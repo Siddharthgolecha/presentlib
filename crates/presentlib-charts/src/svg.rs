@@ -1,0 +1,605 @@
+//! Matching vector SVG renderer for all 14 standard PowerPoint chart kinds.
+
+use std::f32::consts::PI;
+
+use presentlib_ir::{ChartKind, ChartSpec, Color, Theme};
+
+use crate::{contrasting_text, resolve_palette, xml_escape};
+
+/// Render a `ChartSpec` inside `(x, y, width, height)` into SVG elements.
+pub fn render_chart_svg(
+    spec: &ChartSpec,
+    x: f32,
+    y: f32,
+    width: f32,
+    height: f32,
+    theme: &Theme,
+    out: &mut String,
+) {
+    match spec.kind {
+        ChartKind::Pie | ChartKind::Doughnut => render_radial(spec, x, y, width, height, theme, out),
+        ChartKind::Scatter | ChartKind::Bubble => render_xy(spec, x, y, width, height, theme, out),
+        ChartKind::Radar => render_radar(spec, x, y, width, height, theme, out),
+        ChartKind::Bar | ChartKind::StackedBar | ChartKind::StackedBar100 => {
+            render_horizontal_bars(spec, x, y, width, height, theme, out)
+        }
+        ChartKind::Line | ChartKind::Area | ChartKind::StackedArea => {
+            render_line_area(spec, x, y, width, height, theme, out)
+        }
+        ChartKind::Column | ChartKind::StackedColumn | ChartKind::StackedColumn100 => {
+            render_columns(spec, x, y, width, height, theme, out)
+        }
+    }
+}
+
+fn render_radial(
+    spec: &ChartSpec,
+    x: f32,
+    y: f32,
+    width: f32,
+    height: f32,
+    theme: &Theme,
+    out: &mut String,
+) {
+    let s = spec.series.first();
+    let values: &[f32] = s.map(|sr| sr.values.as_slice()).unwrap_or(&[]);
+    if values.is_empty() {
+        return;
+    }
+    let cx = x + width * 0.5;
+    let cy = y + height * 0.5;
+    let outer_r = (width.min(height) * 0.46).max(12.0);
+    let inner_r = if spec.kind == ChartKind::Doughnut {
+        outer_r * (spec.hole_pct.clamp(10, 90) as f32 / 100.0)
+    } else {
+        0.0
+    };
+    let total: f32 = values.iter().sum::<f32>().max(0.0001);
+    let show_values = s
+        .and_then(|sr| sr.show_values)
+        .unwrap_or(spec.data_labels.visible);
+
+    let mut angle = (spec.first_angle as f32 - 90.0).to_radians();
+    for (i, &val) in values.iter().enumerate() {
+        if val <= 0.0 {
+            continue;
+        }
+        let sweep = (val / total) * 2.0 * PI;
+        let end = angle + sweep;
+        let large = if sweep > PI { 1 } else { 0 };
+        let x1 = cx + outer_r * angle.cos();
+        let y1 = cy + outer_r * angle.sin();
+        let x2 = cx + outer_r * end.cos();
+        let y2 = cy + outer_r * end.sin();
+        let clr = resolve_palette(theme, spec.colors.get(i).map(|c| c.as_str()), i);
+
+        if inner_r > 0.5 {
+            let ix1 = cx + inner_r * end.cos();
+            let iy1 = cy + inner_r * end.sin();
+            let ix2 = cx + inner_r * angle.cos();
+            let iy2 = cy + inner_r * angle.sin();
+            out.push_str(&format!(
+                "  <path d=\"M {x1:.2} {y1:.2} A {outer_r:.2} {outer_r:.2} 0 {large} 1 {x2:.2} {y2:.2} L {ix1:.2} {iy1:.2} A {inner_r:.2} {inner_r:.2} 0 {large} 0 {ix2:.2} {iy2:.2} Z\" fill=\"{}\"/>\n",
+                clr.to_css()
+            ));
+        } else {
+            out.push_str(&format!(
+                "  <path d=\"M {cx:.2} {cy:.2} L {x1:.2} {y1:.2} A {outer_r:.2} {outer_r:.2} 0 {large} 1 {x2:.2} {y2:.2} Z\" fill=\"{}\"/>\n",
+                clr.to_css()
+            ));
+        }
+
+        if show_values {
+            let mid_ang = angle + sweep * 0.5;
+            let mid_r = (outer_r + inner_r) * 0.5;
+            let lx = cx + mid_r * mid_ang.cos();
+            let ly = cy + mid_r * mid_ang.sin();
+            out.push_str(&format!(
+                "  <text x=\"{lx:.2}\" y=\"{ly:.2}\" text-anchor=\"middle\" dominant-baseline=\"central\" font-family=\"{}\" font-size=\"10.5\" fill=\"{}\">{}</text>\n",
+                xml_escape(&theme.body_font),
+                contrasting_text(clr).to_css(),
+                fmt_num(val)
+            ));
+        }
+        angle = end;
+    }
+}
+
+fn render_columns(
+    spec: &ChartSpec,
+    x: f32,
+    y: f32,
+    width: f32,
+    height: f32,
+    theme: &Theme,
+    out: &mut String,
+) {
+    let (px, py, pw, ph) = plot_rect(spec, x, y, width, height);
+    let cats = spec
+        .categories
+        .len()
+        .max(spec.series.iter().map(|s| s.values.len()).max().unwrap_or(1));
+    let stacked = matches!(
+        spec.kind,
+        ChartKind::StackedColumn | ChartKind::StackedColumn100
+    );
+    let pct100 = spec.kind == ChartKind::StackedColumn100;
+
+    let max_val = if pct100 {
+        1.0
+    } else if stacked {
+        (0..cats)
+            .map(|c| {
+                spec.series
+                    .iter()
+                    .map(|s| s.values.get(c).copied().unwrap_or(0.0).max(0.0))
+                    .sum::<f32>()
+            })
+            .fold(0.0f32, f32::max)
+            .max(1.0)
+    } else {
+        spec.series
+            .iter()
+            .flat_map(|s| s.values.iter().copied())
+            .fold(0.0f32, f32::max)
+            .max(1.0)
+    };
+
+    draw_grid_and_baseline(px, py, pw, ph, theme, out);
+    let group_w = pw / cats as f32;
+    let muted = theme.resolve_color("muted").unwrap_or(Color::rgb(82, 82, 82));
+
+    for c_idx in 0..cats {
+        let cat = spec.categories.get(c_idx).map(|s| s.as_str()).unwrap_or("");
+        if stacked {
+            let bw = group_w * 0.62;
+            let bx = px + c_idx as f32 * group_w + (group_w - bw) * 0.5;
+            let col_sum: f32 = spec
+                .series
+                .iter()
+                .map(|s| s.values.get(c_idx).copied().unwrap_or(0.0).max(0.0))
+                .sum::<f32>()
+                .max(0.0001);
+            let mut cur_y = py + ph;
+            for (s_idx, s) in spec.series.iter().enumerate() {
+                let v = s.values.get(c_idx).copied().unwrap_or(0.0).max(0.0);
+                if v <= 0.0 {
+                    continue;
+                }
+                let bh = if pct100 {
+                    (v / col_sum) * ph
+                } else {
+                    (v / max_val) * ph
+                };
+                cur_y -= bh;
+                let clr = resolve_palette(
+                    theme,
+                    s.color
+                        .as_deref()
+                        .or_else(|| spec.colors.get(s_idx).map(|c| c.as_str())),
+                    s_idx,
+                );
+                out.push_str(&format!(
+                    "  <rect x=\"{bx:.2}\" y=\"{cur_y:.2}\" width=\"{bw:.2}\" height=\"{bh:.2}\" fill=\"{}\"/>\n",
+                    clr.to_css()
+                ));
+            }
+        } else {
+            let gx = px + c_idx as f32 * group_w + group_w * 0.14;
+            let bw = (group_w * 0.72) / spec.series.len().max(1) as f32;
+            for (s_idx, s) in spec.series.iter().enumerate() {
+                let v = s.values.get(c_idx).copied().unwrap_or(0.0).max(0.0);
+                let bh = (v / max_val) * ph;
+                let clr = resolve_palette(
+                    theme,
+                    s.color
+                        .as_deref()
+                        .or_else(|| spec.colors.get(s_idx).map(|c| c.as_str())),
+                    s_idx,
+                );
+                out.push_str(&format!(
+                    "  <rect x=\"{:.2}\" y=\"{:.2}\" width=\"{:.2}\" height=\"{bh:.2}\" fill=\"{}\"/>\n",
+                    gx + s_idx as f32 * bw,
+                    py + ph - bh,
+                    (bw - 2.0).max(2.0),
+                    clr.to_css()
+                ));
+            }
+        }
+        if !cat.is_empty() {
+            out.push_str(&format!(
+                "  <text x=\"{:.2}\" y=\"{:.2}\" text-anchor=\"middle\" font-family=\"{}\" font-size=\"10\" fill=\"{}\">{}</text>\n",
+                px + (c_idx as f32 + 0.5) * group_w,
+                py + ph + 14.0,
+                xml_escape(&theme.body_font),
+                muted.to_css(),
+                xml_escape(cat)
+            ));
+        }
+    }
+}
+
+fn render_horizontal_bars(
+    spec: &ChartSpec,
+    x: f32,
+    y: f32,
+    width: f32,
+    height: f32,
+    theme: &Theme,
+    out: &mut String,
+) {
+    let cats = spec
+        .categories
+        .len()
+        .max(spec.series.iter().map(|s| s.values.len()).max().unwrap_or(1));
+    let lbl_w = if spec.categories.is_empty() {
+        8.0
+    } else {
+        (width * 0.25).clamp(64.0, 110.0)
+    };
+    let px = x + lbl_w + 6.0;
+    let pw = (width - lbl_w - 14.0).max(30.0);
+    let py = y + 8.0;
+    let ph = (height - 16.0).max(20.0);
+
+    let stacked = matches!(spec.kind, ChartKind::StackedBar | ChartKind::StackedBar100);
+    let pct100 = spec.kind == ChartKind::StackedBar100;
+    let max_val = if pct100 {
+        1.0
+    } else if stacked {
+        (0..cats)
+            .map(|c| {
+                spec.series
+                    .iter()
+                    .map(|s| s.values.get(c).copied().unwrap_or(0.0).max(0.0))
+                    .sum::<f32>()
+            })
+            .fold(0.0f32, f32::max)
+            .max(1.0)
+    } else {
+        spec.series
+            .iter()
+            .flat_map(|s| s.values.iter().copied())
+            .fold(0.0f32, f32::max)
+            .max(1.0)
+    };
+
+    let row_slot = ph / cats as f32;
+    let text_clr = theme.resolve_color("text").unwrap_or(Color::rgb(22, 22, 22));
+
+    for c_idx in 0..cats {
+        let ry = py + c_idx as f32 * row_slot;
+        let bh = (row_slot * 0.68).max(8.0);
+        let by = ry + (row_slot - bh) * 0.5;
+        if let Some(cat) = spec.categories.get(c_idx) {
+            out.push_str(&format!(
+                "  <text x=\"{:.2}\" y=\"{:.2}\" text-anchor=\"end\" dominant-baseline=\"central\" font-family=\"{}\" font-size=\"10.5\" fill=\"{}\">{}</text>\n",
+                x + lbl_w,
+                ry + row_slot * 0.5,
+                xml_escape(&theme.body_font),
+                text_clr.to_css(),
+                xml_escape(cat)
+            ));
+        }
+
+        let row_sum: f32 = spec
+            .series
+            .iter()
+            .map(|s| s.values.get(c_idx).copied().unwrap_or(0.0).max(0.0))
+            .sum::<f32>()
+            .max(0.0001);
+        let mut cur_x = px;
+        for (s_idx, s) in spec.series.iter().enumerate() {
+            let v = s.values.get(c_idx).copied().unwrap_or(0.0).max(0.0);
+            if v <= 0.0 {
+                continue;
+            }
+            let bw = if pct100 {
+                (v / row_sum) * pw
+            } else {
+                (v / max_val) * pw
+            };
+            let clr = resolve_palette(
+                theme,
+                s.color
+                    .as_deref()
+                    .or_else(|| spec.colors.get(s_idx).map(|c| c.as_str())),
+                s_idx,
+            );
+            let seg_y = if stacked {
+                by
+            } else {
+                by + (s_idx as f32) * (bh / spec.series.len().max(1) as f32)
+            };
+            let seg_h = if stacked {
+                bh
+            } else {
+                (bh / spec.series.len().max(1) as f32 - 1.5).max(3.0)
+            };
+            let sx = if stacked { cur_x } else { px };
+            out.push_str(&format!(
+                "  <rect x=\"{sx:.2}\" y=\"{seg_y:.2}\" width=\"{bw:.2}\" height=\"{seg_h:.2}\" fill=\"{}\"/>\n",
+                clr.to_css()
+            ));
+            let show_v = s.show_values.unwrap_or(spec.data_labels.visible);
+            if show_v && bw >= 20.0 {
+                out.push_str(&format!(
+                    "  <text x=\"{:.2}\" y=\"{:.2}\" text-anchor=\"middle\" dominant-baseline=\"central\" font-family=\"{}\" font-size=\"9.5\" fill=\"{}\">{}</text>\n",
+                    sx + bw * 0.5,
+                    seg_y + seg_h * 0.5,
+                    xml_escape(&theme.body_font),
+                    contrasting_text(clr).to_css(),
+                    fmt_num(v)
+                ));
+            }
+            if stacked {
+                cur_x += bw;
+            }
+        }
+    }
+}
+
+fn render_line_area(
+    spec: &ChartSpec,
+    x: f32,
+    y: f32,
+    width: f32,
+    height: f32,
+    theme: &Theme,
+    out: &mut String,
+) {
+    let (px, py, pw, ph) = plot_rect(spec, x, y, width, height);
+    let cats = spec
+        .categories
+        .len()
+        .max(spec.series.iter().map(|s| s.values.len()).max().unwrap_or(1));
+    let max_val = spec
+        .series
+        .iter()
+        .flat_map(|s| s.values.iter().copied())
+        .fold(0.0f32, f32::max)
+        .max(1.0);
+    draw_grid_and_baseline(px, py, pw, ph, theme, out);
+
+    for (s_idx, s) in spec.series.iter().enumerate() {
+        let clr = resolve_palette(
+            theme,
+            s.color
+                .as_deref()
+                .or_else(|| spec.colors.get(s_idx).map(|c| c.as_str())),
+            s_idx,
+        );
+        let mut pts = String::new();
+        for (i, &v) in s.values.iter().enumerate() {
+            let cx = px + ((i as f32 + 0.5) / cats as f32) * pw;
+            let cy = py + ph - (v / max_val) * ph;
+            pts.push_str(&format!("{cx:.2},{cy:.2} "));
+        }
+        if matches!(spec.kind, ChartKind::Area | ChartKind::StackedArea) && !s.values.is_empty() {
+            let first_x = px + (0.5 / cats as f32) * pw;
+            let last_x = px + ((s.values.len() as f32 - 0.5) / cats as f32) * pw;
+            out.push_str(&format!(
+                "  <polygon points=\"{first_x:.2},{:.2} {pts}{last_x:.2},{:.2}\" fill=\"{}\" opacity=\"0.24\"/>\n",
+                py + ph,
+                py + ph,
+                clr.to_css()
+            ));
+        }
+        out.push_str(&format!(
+            "  <polyline points=\"{pts}\" fill=\"none\" stroke=\"{}\" stroke-width=\"2.2\"/>\n",
+            clr.to_css()
+        ));
+        for (i, &v) in s.values.iter().enumerate() {
+            let cx = px + ((i as f32 + 0.5) / cats as f32) * pw;
+            let cy = py + ph - (v / max_val) * ph;
+            out.push_str(&format!(
+                "  <circle cx=\"{cx:.2}\" cy=\"{cy:.2}\" r=\"3\" fill=\"{}\"/>\n",
+                clr.to_css()
+            ));
+        }
+    }
+
+    let muted = theme.resolve_color("muted").unwrap_or(Color::rgb(82, 82, 82));
+    for (i, cat) in spec.categories.iter().enumerate() {
+        let cx = px + ((i as f32 + 0.5) / cats as f32) * pw;
+        out.push_str(&format!(
+            "  <text x=\"{cx:.2}\" y=\"{:.2}\" text-anchor=\"middle\" font-family=\"{}\" font-size=\"10\" fill=\"{}\">{}</text>\n",
+            py + ph + 14.0,
+            xml_escape(&theme.body_font),
+            muted.to_css(),
+            xml_escape(cat)
+        ));
+    }
+}
+
+fn render_xy(
+    spec: &ChartSpec,
+    x: f32,
+    y: f32,
+    width: f32,
+    height: f32,
+    theme: &Theme,
+    out: &mut String,
+) {
+    let (px, py, pw, ph) = plot_rect(spec, x, y, width, height);
+    draw_grid_and_baseline(px, py, pw, ph, theme, out);
+
+    let max_x = spec
+        .series
+        .iter()
+        .flat_map(|s| {
+            if s.x_values.is_empty() {
+                (1..=s.values.len()).map(|i| i as f32).collect::<Vec<_>>()
+            } else {
+                s.x_values.clone()
+            }
+        })
+        .fold(0.0f32, f32::max)
+        .max(1.0);
+    let max_y = spec
+        .series
+        .iter()
+        .flat_map(|s| s.values.iter().copied())
+        .fold(0.0f32, f32::max)
+        .max(1.0);
+    let max_s = spec
+        .series
+        .iter()
+        .flat_map(|s| s.sizes.iter().copied())
+        .fold(0.0f32, f32::max)
+        .max(1.0);
+
+    for (s_idx, s) in spec.series.iter().enumerate() {
+        let clr = resolve_palette(
+            theme,
+            s.color
+                .as_deref()
+                .or_else(|| spec.colors.get(s_idx).map(|c| c.as_str())),
+            s_idx,
+        );
+        for (i, &yv) in s.values.iter().enumerate() {
+            let xv = s.x_values.get(i).copied().unwrap_or((i + 1) as f32);
+            let cx = px + (xv / max_x) * pw * 0.92 + pw * 0.04;
+            let cy = py + ph - (yv / max_y) * ph * 0.9 - ph * 0.05;
+            if spec.kind == ChartKind::Bubble {
+                let sv = s.sizes.get(i).copied().unwrap_or(10.0);
+                let rad = ((sv / max_s).sqrt() * 18.0).clamp(4.0, 22.0);
+                out.push_str(&format!(
+                    "  <circle cx=\"{cx:.2}\" cy=\"{cy:.2}\" r=\"{rad:.2}\" fill=\"{}\" fill-opacity=\"0.65\" stroke=\"{}\" stroke-width=\"1.2\"/>\n",
+                    clr.to_css(),
+                    clr.to_css()
+                ));
+            } else {
+                out.push_str(&format!(
+                    "  <circle cx=\"{cx:.2}\" cy=\"{cy:.2}\" r=\"4.5\" fill=\"{}\"/>\n",
+                    clr.to_css()
+                ));
+            }
+        }
+    }
+}
+
+fn render_radar(
+    spec: &ChartSpec,
+    x: f32,
+    y: f32,
+    width: f32,
+    height: f32,
+    theme: &Theme,
+    out: &mut String,
+) {
+    let n = spec
+        .categories
+        .len()
+        .max(spec.series.iter().map(|s| s.values.len()).max().unwrap_or(3))
+        .max(3);
+    let cx = x + width * 0.5;
+    let cy = y + height * 0.5;
+    let radius = (width.min(height) * 0.38).max(20.0);
+    let border = theme.resolve_color("border").unwrap_or(Color::rgb(224, 224, 224));
+    let muted = theme.resolve_color("muted").unwrap_or(Color::rgb(82, 82, 82));
+
+    // Concentric web rings
+    for ring in 1..=4 {
+        let r = radius * (ring as f32 / 4.0);
+        let mut pts = String::new();
+        for i in 0..n {
+            let ang = -PI / 2.0 + (i as f32 / n as f32) * 2.0 * PI;
+            pts.push_str(&format!("{:.2},{:.2} ", cx + r * ang.cos(), cy + r * ang.sin()));
+        }
+        out.push_str(&format!(
+            "  <polygon points=\"{pts}\" fill=\"none\" stroke=\"{}\" stroke-width=\"0.75\"/>\n",
+            border.to_css()
+        ));
+    }
+
+    // Spokes & category labels
+    for i in 0..n {
+        let ang = -PI / 2.0 + (i as f32 / n as f32) * 2.0 * PI;
+        let sx = cx + radius * ang.cos();
+        let sy = cy + radius * ang.sin();
+        out.push_str(&format!(
+            "  <line x1=\"{cx:.2}\" y1=\"{cy:.2}\" x2=\"{sx:.2}\" y2=\"{sy:.2}\" stroke=\"{}\" stroke-width=\"0.75\"/>\n",
+            border.to_css()
+        ));
+        if let Some(cat) = spec.categories.get(i) {
+            let lx = cx + (radius + 14.0) * ang.cos();
+            let ly = cy + (radius + 14.0) * ang.sin();
+            out.push_str(&format!(
+                "  <text x=\"{lx:.2}\" y=\"{ly:.2}\" text-anchor=\"middle\" dominant-baseline=\"central\" font-family=\"{}\" font-size=\"9.5\" fill=\"{}\">{}</text>\n",
+                xml_escape(&theme.body_font),
+                muted.to_css(),
+                xml_escape(cat)
+            ));
+        }
+    }
+
+    let max_val = spec
+        .series
+        .iter()
+        .flat_map(|s| s.values.iter().copied())
+        .fold(0.0f32, f32::max)
+        .max(1.0);
+
+    for (s_idx, s) in spec.series.iter().enumerate() {
+        let clr = resolve_palette(
+            theme,
+            s.color
+                .as_deref()
+                .or_else(|| spec.colors.get(s_idx).map(|c| c.as_str())),
+            s_idx,
+        );
+        let mut pts = String::new();
+        for i in 0..n {
+            let v = s.values.get(i).copied().unwrap_or(0.0).max(0.0);
+            let r = (v / max_val) * radius;
+            let ang = -PI / 2.0 + (i as f32 / n as f32) * 2.0 * PI;
+            pts.push_str(&format!("{:.2},{:.2} ", cx + r * ang.cos(), cy + r * ang.sin()));
+        }
+        out.push_str(&format!(
+            "  <polygon points=\"{pts}\" fill=\"{}\" fill-opacity=\"0.22\" stroke=\"{}\" stroke-width=\"2\"/>\n",
+            clr.to_css(),
+            clr.to_css()
+        ));
+    }
+}
+
+fn plot_rect(_spec: &ChartSpec, x: f32, y: f32, width: f32, height: f32) -> (f32, f32, f32, f32) {
+    let pad_l = 24.0;
+    let pad_r = 12.0;
+    let pad_t = 12.0;
+    let pad_b = 22.0;
+    (
+        x + pad_l,
+        y + pad_t,
+        (width - pad_l - pad_r).max(20.0),
+        (height - pad_t - pad_b).max(20.0),
+    )
+}
+
+fn draw_grid_and_baseline(px: f32, py: f32, pw: f32, ph: f32, theme: &Theme, out: &mut String) {
+    let border = theme.resolve_color("border").unwrap_or(Color::rgb(224, 224, 224));
+    for step in 1..=3 {
+        let gy = py + ph * (step as f32 / 4.0);
+        out.push_str(&format!(
+            "  <line x1=\"{px:.2}\" y1=\"{gy:.2}\" x2=\"{:.2}\" y2=\"{gy:.2}\" stroke=\"{}\" stroke-width=\"0.6\" opacity=\"0.6\"/>\n",
+            px + pw,
+            border.to_css()
+        ));
+    }
+    out.push_str(&format!(
+        "  <line x1=\"{px:.2}\" y1=\"{:.2}\" x2=\"{:.2}\" y2=\"{:.2}\" stroke=\"{}\" stroke-width=\"1\"/>\n",
+        py + ph,
+        px + pw,
+        py + ph,
+        border.to_css()
+    ));
+}
+
+fn fmt_num(v: f32) -> String {
+    if (v - v.round()).abs() < 0.01 {
+        format!("{}", v.round() as i64)
+    } else {
+        format!("{:.1}", v)
+    }
+}

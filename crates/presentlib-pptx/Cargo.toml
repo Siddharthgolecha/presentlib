@@ -1,0 +1,19 @@
+[package]
+name = "presentlib-pptx"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+presentlib-ir.workspace = true
+presentlib-charts.workspace = true
+presentlib-math.workspace = true
+presentlib-style.workspace = true
+presentlib-layout.workspace = true
+quick-xml.workspace = true
+zip.workspace = true
+image.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+presentlib-parse.workspace = true

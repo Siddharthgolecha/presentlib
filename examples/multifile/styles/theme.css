@@ -1,0 +1,38 @@
+:root {
+  --font-heading: "Helvetica Neue";
+  --font-body: "Helvetica Neue";
+  --color-bg: #FFFFFF;
+  --color-surface: #F4F5F7;
+  --color-text: #161616;
+  --color-muted: #525252;
+  --color-border: #E0E0E0;
+  --color-primary: #0F62FE;
+  --color-purple: #8A3FFC;
+  --color-teal: #009D9A;
+}
+
+slide {
+  padding: 28pt 36pt;
+  gap: 16pt;
+}
+
+.cover-hero {
+  background: linear-gradient(135deg, #0F62FE 0%, #8A3FFC 100%);
+  border-radius: 12pt;
+  padding: 36pt;
+  gap: 12pt;
+  justify-content: center;
+}
+
+.card {
+  background: var(--color-surface);
+  border: 1pt solid var(--color-border);
+  border-radius: 8pt;
+  padding: 16pt;
+  gap: 6pt;
+}
+
+.footer {
+  align-items: center;
+  padding-top: 6pt;
+}

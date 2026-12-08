@@ -1,0 +1,25 @@
+[package]
+name = "presentlib-cli"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "presentlib"
+path = "src/main.rs"
+
+[dependencies]
+presentlib-ir.workspace = true
+presentlib-parse.workspace = true
+presentlib-style.workspace = true
+presentlib-layout.workspace = true
+presentlib-pptx.workspace = true
+presentlib-decompile.workspace = true
+presentlib-svg.workspace = true
+clap.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+cosmic-text.workspace = true
+axum.workspace = true
+tokio.workspace = true
+notify.workspace = true

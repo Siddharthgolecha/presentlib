@@ -1,0 +1,48 @@
+:root {
+  --surface: #F4F4F4;
+  --border: #E0E0E0;
+  --accent: #0F62FE;
+  --muted: #525252;
+}
+
+slide {
+  padding: 26pt 34pt;
+  gap: 16pt;
+}
+
+.title {
+  font-size: 32pt;
+  font-weight: bold;
+}
+
+.sub {
+  font-size: 14pt;
+  color: var(--muted);
+}
+
+.card {
+  background: var(--surface);
+  border: 1pt solid var(--border);
+  border-radius: 8pt;
+  padding: 16pt;
+  gap: 6pt;
+}
+
+.kicker {
+  font-size: 11pt;
+  font-weight: bold;
+}
+
+.big-num {
+  font-size: 34pt;
+  font-weight: bold;
+}
+
+.pill {
+  background: #E8F0FE;
+  color: var(--accent);
+  font-size: 11pt;
+  font-weight: bold;
+  padding: 3pt 8pt;
+  border-radius: 4pt;
+}

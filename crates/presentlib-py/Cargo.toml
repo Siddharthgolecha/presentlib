@@ -1,0 +1,22 @@
+[package]
+name = "presentlib-py"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+name = "presentlib_rs"
+crate-type = ["cdylib", "rlib"]
+
+[features]
+default = []
+extension-module = ["pyo3/extension-module"]
+
+[dependencies]
+presentlib-ir.workspace = true
+presentlib-parse.workspace = true
+presentlib-style.workspace = true
+presentlib-layout.workspace = true
+presentlib-pptx.workspace = true
+presentlib-svg.workspace = true
+pyo3.workspace = true

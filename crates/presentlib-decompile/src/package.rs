@@ -1,0 +1,172 @@
+//! OOXML `.pptx` ZIP package reader and relationship resolver.
+
+use std::collections::HashMap;
+use std::io::{Cursor, Read};
+
+use zip::ZipArchive;
+
+use crate::DecompileError;
+use crate::xml_util::{XmlNode, parse_xml};
+
+pub const EMU_PER_PT: f32 = 12_700.0;
+
+#[derive(Debug, Clone)]
+pub struct Relationship {
+    pub rel_type: String,
+    pub target: String,
+    pub external: bool,
+}
+
+pub struct PptxPackage<'a> {
+    archive: ZipArchive<Cursor<&'a [u8]>>,
+}
+
+impl<'a> PptxPackage<'a> {
+    pub fn open(bytes: &'a [u8]) -> Result<Self, DecompileError> {
+        let archive = ZipArchive::new(Cursor::new(bytes))?;
+        Ok(Self { archive })
+    }
+
+    pub fn read_bytes(&mut self, path: &str) -> Option<Vec<u8>> {
+        let normalized = normalize_zip_path(path);
+        let mut file = self.archive.by_name(&normalized).ok()?;
+        let mut buf = Vec::with_capacity(file.size() as usize);
+        file.read_to_end(&mut buf).ok()?;
+        Some(buf)
+    }
+
+    pub fn read_string(&mut self, path: &str) -> Option<String> {
+        let bytes = self.read_bytes(path)?;
+        String::from_utf8(bytes).ok()
+    }
+
+    pub fn read_xml(&mut self, path: &str) -> Result<Option<XmlNode>, DecompileError> {
+        let Some(text) = self.read_string(path) else {
+            return Ok(None);
+        };
+        let node = parse_xml(&text).map_err(|msg| DecompileError::Xml {
+            part: path.to_string(),
+            message: msg,
+        })?;
+        Ok(Some(node))
+    }
+
+    pub fn read_rels_for(&mut self, part_path: &str) -> HashMap<String, Relationship> {
+        let rels_path = rels_path_for(part_path);
+        let Ok(Some(root)) = self.read_xml(&rels_path) else {
+            return HashMap::new();
+        };
+        let mut map = HashMap::new();
+        for rel in root.children_named("Relationship") {
+            let Some(id) = rel.attr("Id") else { continue };
+            let rel_type = rel.attr("Type").unwrap_or("").to_string();
+            let target = rel.attr("Target").unwrap_or("").to_string();
+            let external = rel
+                .attr("TargetMode")
+                .is_some_and(|m| m.eq_ignore_ascii_case("External"));
+            map.insert(
+                id.to_string(),
+                Relationship {
+                    rel_type,
+                    target,
+                    external,
+                },
+            );
+        }
+        map
+    }
+
+    pub fn read_title(&mut self) -> Option<String> {
+        let root = self.read_xml("docProps/core.xml").ok()??;
+        let title = root.find_descendant("title")?.text_content();
+        let trimmed = title.trim();
+        if trimmed.is_empty() {
+            None
+        } else {
+            Some(trimmed.to_string())
+        }
+    }
+
+    /// Returns `(slide_width_pt, slide_height_pt, ordered_slide_paths)`.
+    pub fn read_presentation_info(&mut self) -> Result<(f32, f32, Vec<String>), DecompileError> {
+        let pres = self
+            .read_xml("ppt/presentation.xml")?
+            .ok_or_else(|| DecompileError::InvalidPptx("missing ppt/presentation.xml".into()))?;
+        let rels = self.read_rels_for("ppt/presentation.xml");
+
+        let (width_pt, height_pt) = pres
+            .child("sldSz")
+            .and_then(|sz| {
+                let cx = sz.attr_i64("cx")? as f32 / EMU_PER_PT;
+                let cy = sz.attr_i64("cy")? as f32 / EMU_PER_PT;
+                Some((cx, cy))
+            })
+            .unwrap_or((960.0, 540.0));
+
+        let mut slide_paths = Vec::new();
+        if let Some(sld_id_lst) = pres.child("sldIdLst") {
+            for sld_id in sld_id_lst.children_named("sldId") {
+                if let Some(rid) = sld_id.attr("r:id").or_else(|| sld_id.attr("id"))
+                    && let Some(rel) = rels.get(rid)
+                {
+                    slide_paths.push(resolve_rel_target("ppt/presentation.xml", &rel.target));
+                }
+            }
+        }
+
+        // Fallback if sldIdLst had unusual rId attributes
+        if slide_paths.is_empty() {
+            let mut found: Vec<(u32, String)> = Vec::new();
+            for i in 0..self.archive.len() {
+                if let Ok(file) = self.archive.by_index(i) {
+                    let name = file.name().to_string();
+                    if let Some(rest) = name.strip_prefix("ppt/slides/slide")
+                        && let Some(num_str) = rest.strip_suffix(".xml")
+                        && let Ok(num) = num_str.parse::<u32>()
+                    {
+                        found.push((num, name));
+                    }
+                }
+            }
+            found.sort_by_key(|(n, _)| *n);
+            slide_paths = found.into_iter().map(|(_, p)| p).collect();
+        }
+
+        Ok((width_pt, height_pt, slide_paths))
+    }
+}
+
+pub fn rels_path_for(part_path: &str) -> String {
+    let norm = normalize_zip_path(part_path);
+    match norm.rsplit_once('/') {
+        Some((dir, file)) => format!("{dir}/_rels/{file}.rels"),
+        None => format!("_rels/{norm}.rels"),
+    }
+}
+
+pub fn resolve_rel_target(base_part: &str, target: &str) -> String {
+    if target.starts_with('/') {
+        return normalize_zip_path(target);
+    }
+    let base_dir = base_part.rsplit_once('/').map(|(d, _)| d).unwrap_or("");
+    let combined = if base_dir.is_empty() {
+        target.to_string()
+    } else {
+        format!("{base_dir}/{target}")
+    };
+    normalize_zip_path(&combined)
+}
+
+pub fn normalize_zip_path(path: &str) -> String {
+    let mut parts: Vec<&str> = Vec::new();
+    for seg in path.trim_start_matches('/').split('/') {
+        match seg {
+            "" | "." => {}
+            ".." => {
+                parts.pop();
+            }
+            other => parts.push(other),
+        }
+    }
+    parts.join("/")
+}

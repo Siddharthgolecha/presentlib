@@ -1,0 +1,173 @@
+//! Lightweight namespace-agnostic XML tree built on `quick-xml` for OOXML parsing.
+
+use quick_xml::Reader;
+use quick_xml::events::Event;
+
+#[derive(Debug, Clone)]
+pub struct XmlNode {
+    pub local_name: String,
+    pub attrs: Vec<(String, String)>,
+    pub children: Vec<XmlChild>,
+}
+
+#[derive(Debug, Clone)]
+pub enum XmlChild {
+    Element(XmlNode),
+    Text(String),
+}
+
+impl XmlNode {
+    pub fn attr(&self, key: &str) -> Option<&str> {
+        // Match exact name first, then local name (after ':')
+        for (k, v) in &self.attrs {
+            if k == key {
+                return Some(v.as_str());
+            }
+        }
+        for (k, v) in &self.attrs {
+            if strip_ns(k) == key {
+                return Some(v.as_str());
+            }
+        }
+        None
+    }
+
+    pub fn attr_i64(&self, key: &str) -> Option<i64> {
+        self.attr(key)?.trim().parse::<i64>().ok()
+    }
+
+    pub fn attr_f32(&self, key: &str) -> Option<f32> {
+        self.attr(key)?.trim().parse::<f32>().ok()
+    }
+
+    pub fn children_elements(&self) -> impl Iterator<Item = &XmlNode> {
+        self.children.iter().filter_map(|c| match c {
+            XmlChild::Element(e) => Some(e),
+            XmlChild::Text(_) => None,
+        })
+    }
+
+    pub fn child(&self, local: &str) -> Option<&XmlNode> {
+        self.children_elements().find(|e| e.local_name == local)
+    }
+
+    pub fn children_named<'a>(&'a self, local: &'a str) -> impl Iterator<Item = &'a XmlNode> {
+        self.children_elements()
+            .filter(move |e| e.local_name == local)
+    }
+
+    pub fn find_descendant(&self, local: &str) -> Option<&XmlNode> {
+        for child in self.children_elements() {
+            if child.local_name == local {
+                return Some(child);
+            }
+            if let Some(found) = child.find_descendant(local) {
+                return Some(found);
+            }
+        }
+        None
+    }
+
+    pub fn find_all_descendants<'a>(&'a self, local: &str, out: &mut Vec<&'a XmlNode>) {
+        for child in self.children_elements() {
+            if child.local_name == local {
+                out.push(child);
+            }
+            child.find_all_descendants(local, out);
+        }
+    }
+
+    pub fn text_content(&self) -> String {
+        let mut out = String::new();
+        self.collect_text(&mut out);
+        out
+    }
+
+    fn collect_text(&self, out: &mut String) {
+        for child in &self.children {
+            match child {
+                XmlChild::Text(t) => out.push_str(t),
+                XmlChild::Element(e) => e.collect_text(out),
+            }
+        }
+    }
+}
+
+pub fn strip_ns(name: &str) -> &str {
+    name.rsplit_once(':').map(|(_, local)| local).unwrap_or(name)
+}
+
+pub fn parse_xml(xml: &str) -> Result<XmlNode, String> {
+    let mut reader = Reader::from_str(xml);
+    reader.config_mut().trim_text(false);
+    let mut stack: Vec<XmlNode> = Vec::new();
+    let mut root: Option<XmlNode> = None;
+
+    loop {
+        match reader.read_event() {
+            Ok(Event::Start(e)) => {
+                let node = element_from_bytes(&e, &reader)?;
+                stack.push(node);
+            }
+            Ok(Event::Empty(e)) => {
+                let node = element_from_bytes(&e, &reader)?;
+                if let Some(parent) = stack.last_mut() {
+                    parent.children.push(XmlChild::Element(node));
+                } else {
+                    root = Some(node);
+                }
+            }
+            Ok(Event::Text(e)) => {
+                let text = e
+                    .unescape()
+                    .map(|c| c.into_owned())
+                    .unwrap_or_else(|_| String::from_utf8_lossy(e.as_ref()).into_owned());
+                if let Some(parent) = stack.last_mut() {
+                    parent.children.push(XmlChild::Text(text));
+                }
+            }
+            Ok(Event::CData(e)) => {
+                let text = String::from_utf8_lossy(e.as_ref()).into_owned();
+                if let Some(parent) = stack.last_mut() {
+                    parent.children.push(XmlChild::Text(text));
+                }
+            }
+            Ok(Event::End(_)) => {
+                if let Some(finished) = stack.pop() {
+                    if let Some(parent) = stack.last_mut() {
+                        parent.children.push(XmlChild::Element(finished));
+                    } else {
+                        root = Some(finished);
+                    }
+                }
+            }
+            Ok(Event::Eof) => break,
+            Ok(_) => {}
+            Err(e) => return Err(format!("XML parse error: {e}")),
+        }
+    }
+
+    root.ok_or_else(|| "empty XML document".to_string())
+}
+
+fn element_from_bytes(
+    e: &quick_xml::events::BytesStart<'_>,
+    reader: &Reader<&[u8]>,
+) -> Result<XmlNode, String> {
+    let raw_name = String::from_utf8_lossy(e.name().as_ref()).into_owned();
+    let local_name = strip_ns(&raw_name).to_string();
+    let mut attrs = Vec::new();
+    for attr in e.attributes().flatten() {
+        let key = String::from_utf8_lossy(attr.key.as_ref()).into_owned();
+        let val = attr
+            .decode_and_unescape_value(reader.decoder())
+            .map(|c| c.into_owned())
+            .unwrap_or_else(|_| String::from_utf8_lossy(&attr.value).into_owned());
+        attrs.push((key, val));
+    }
+    Ok(XmlNode {
+        local_name,
+        attrs,
+        children: Vec::new(),
+    })
+}

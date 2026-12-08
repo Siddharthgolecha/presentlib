@@ -1,0 +1,53 @@
+<!doctype html>
+<deck title="Q4 Data-Driven Review" theme="default" size="16:9">
+  <link rel="stylesheet" href="data_driven.css" />
+
+  <script>
+    export const rows = loadCSV("metrics.csv");
+    export const totalRev = rows.reduce((acc, r) => acc + r.revenue, 0).toFixed(1);
+    export const avgGrowth = Math.round(rows.reduce((acc, r) => acc + r.growth, 0) / rows.length);
+    export const regionsCsv = rows.map(r => r.region).join(", ");
+    export const revenuesCsv = rows.map(r => r.revenue).join(", ");
+    export const fastGrowing = rows.filter(r => r.growth >= 20);
+  </script>
+
+  <component name="kpi-card">
+    <box class="card" animate="fly-in">
+      <p class="kicker" color="{{ accent }}">{{ label }}</p>
+      <p class="big-num">{{ value }}</p>
+      <slot />
+    </box>
+  </component>
+
+  <slide name="Regional Highlights" transition="fade" transition-duration="450">
+    <row align="center" gap="16pt">
+      <col flex="1" gap="4pt">
+        <h1 class="title">Q4 Regional Performance</h1>
+        <p class="sub">Generated live from <b>metrics.csv</b> via embedded QuickJS + reusable components.</p>
+      </col>
+      <stat value="${{ totalRev }}M" label="total revenue" value-color="primary" value-size="36" label-size="12" />
+      <stat value="+{{ avgGrowth }}%" label="avg YoY growth" value-color="teal" value-size="36" label-size="12" />
+    </row>
+
+    <divider />
+
+    <grid columns="3" gap="16pt" flex="1">
+      <kpi-card p-for="r in rows" p-if="r.growth >= 20"
+                label="{{ r.region }}"
+                value="${{ r.revenue }}M"
+                accent="{{ r.color }}">
+        <p class="sub">+{{ r.growth }}% YoY growth</p>
+      </kpi-card>
+    </grid>
+
+    <row gap="20pt" height="175pt" align="stretch">
+      <chart flex="1" kind="column" categories="{{ regionsCsv }}" show-values="true" animate="fade">
+        <series name="Revenue ($M)" color="primary" values="{{ revenuesCsv }}" />
+      </chart>
+      <box width="260pt" class="card" justify="center" animate="fade">
+        <h2>High-Growth Markets</h2>
+        <p class="sub">{{ fastGrowing.length }} of {{ rows.length }} regions exceeded 20% YoY growth in Q4.</p>
+      </box>
+    </row>
+  </slide>
+</deck>

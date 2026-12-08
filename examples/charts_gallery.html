@@ -1,0 +1,79 @@
+<!doctype html>
+<deck title="presentlib-charts Gallery" theme="default" size="16:9">
+  <link rel="stylesheet" href="charts_gallery.css" />
+
+  <slide name="Standard Chart Catalog">
+    <row align="center" gap="12pt">
+      <h1 class="title">presentlib-charts Gallery</h1>
+      <spacer />
+      <p class="sub">All native OOXML charts with embedded <b>.xlsx</b> Edit Data</p>
+    </row>
+
+    <grid columns="3" gap="14pt" flex="1">
+      <col class="chart-card">
+        <p class="card-title">100% Stacked Bar</p>
+        <chart kind="stacked-bar-100" flex="1" gap-width="65">
+          <categories>Ease, Quality, Speed</categories>
+          <series name="Strong" color="primary" values="76, 44, 28" show-values="true" />
+          <series name="Good" color="primary_light" values="24, 40, 56" show-values="true" />
+          <series name="Other" color="neutral" values="0, 16, 16" show-values="false" />
+          <axis pos="bottom" visible="false" />
+          <legend visible="false" />
+        </chart>
+      </col>
+
+      <col class="chart-card">
+        <p class="card-title">Area Trend</p>
+        <chart kind="area" flex="1">
+          <categories>Q1, Q2, Q3, Q4</categories>
+          <series name="Users" color="primary" values="18, 34, 52, 79" />
+          <series name="Active" color="purple" values="12, 24, 41, 64" />
+          <legend pos="bottom" />
+        </chart>
+      </col>
+
+      <col class="chart-card">
+        <p class="card-title">Doughnut + Center KPI</p>
+        <stack group flex="1">
+          <chart kind="doughnut" hole="68">
+            <series values="14, 10, 1" labels=">50%, 30-50%, <30%" colors="primary, purple, navy" show-values="true" label-color="white" />
+            <legend visible="false" />
+          </chart>
+          <col align="center" justify="center">
+            <p size="26" color="primary" weight="bold">96%</p>
+            <p size="9" color="muted">positive</p>
+          </col>
+        </stack>
+      </col>
+
+      <col class="chart-card">
+        <p class="card-title">Scatter Plot</p>
+        <chart kind="scatter" flex="1">
+          <series name="Cohort A" color="primary" x="1, 2.5, 4, 5.5, 7" values="12, 28, 35, 52, 68" />
+          <series name="Cohort B" color="teal" x="1.5, 3, 4.5, 6, 8" values="20, 30, 48, 55, 74" />
+          <axis pos="left" title="Score" gridlines="true" />
+          <axis pos="bottom" title="Weeks" />
+          <legend pos="bottom" />
+        </chart>
+      </col>
+
+      <col class="chart-card">
+        <p class="card-title">Bubble Chart</p>
+        <chart kind="bubble" flex="1">
+          <series name="Markets" color="purple" x="2, 4, 6, 8" values="25, 55, 40, 75" sizes="15, 40, 22, 55" />
+          <legend visible="false" />
+        </chart>
+      </col>
+
+      <col class="chart-card">
+        <p class="card-title">Radar Comparison</p>
+        <chart kind="radar" flex="1">
+          <categories>Speed, Quality, UX, Docs, Cost</categories>
+          <series name="v1 Rust" color="primary" values="95, 90, 92, 85, 94" />
+          <series name="Baseline" color="purple" values="60, 72, 65, 70, 68" />
+          <legend pos="bottom" />
+        </chart>
+      </col>
+    </grid>
+  </slide>
+</deck>

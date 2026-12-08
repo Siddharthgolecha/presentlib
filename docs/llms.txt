@@ -1,0 +1,32 @@
+# presentlib LLM Slide Generation Guide
+
+You are generating a `presentlib` slide specification (YAML or JSON). Run `presentlib schema` for the exact JSON Schema.
+
+## Design Rules (Avoiding the "AI Look")
+1. **Flat & grid-based**: Never add drop shadows, 3D effects, or gradients. Use clean white (`default`, `plex`) or charcoal (`dark`) backgrounds.
+2. **Typography-led hierarchy**: Use flush-left titles (`style: title` or `display`), generous margins (`22pt+`), and clear size contrast between headlines, labels, and captions.
+3. **Restrained colour**: Use ONE primary accent (`primary`, `#0F62FE`) for key callouts and up to 4–6 semantic data colours (`primary_light`, `purple`, `navy`, `teal`, `red`, `neutral`).
+4. **Let data do the work**: Prefer `stat`, `stacked_bars` (with `label_position: above` and row `total`), `donut`, `callout_list`, `table`, and `chart` over generic bulleted walls of text.
+5. **No overflow**: Keep text concise, use `flex: 1` on main content rows/columns, and validate with `presentlib lint spec.yaml --strict`.
+
+## Minimal Example
+```yaml
+presentlib: "0.3"
+theme: default
+size: "16:9"
+slides:
+  - layout: column
+    padding: 24
+    gap: 14
+    children:
+      - type: row
+        align: center
+        children:
+          - {type: text, text: "Quarterly Results", style: title}
+          - {type: spacer}
+          - {type: stat, value: "96%", label: "satisfaction", value_color: primary}
+      - type: callout
+        value: "3.2x"
+        title: "Faster delivery"
+        text: "Median cycle time dropped from 14 days to 4.3 days."
+```

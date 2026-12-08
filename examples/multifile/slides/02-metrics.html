@@ -1,0 +1,15 @@
+<row align="center">
+  <h1>{{ deckMeta.quarter }} Highlights</h1>
+  <spacer />
+  <p size="12" color="muted">{{ deckMeta.team }}</p>
+</row>
+
+<grid columns="3" gap="16pt" flex="1">
+  <col group class="card" p-for="h in highlights" justify="center">
+    <p size="12" weight="bold" color="{{ h.color }}">{{ h.label }}</p>
+    <p size="38" weight="bold" color="{{ h.color }}">{{ h.value }}</p>
+    <p size="12" color="muted">{{ h.note }}</p>
+  </col>
+</grid>
+
+<include src="../partials/footer.html" />

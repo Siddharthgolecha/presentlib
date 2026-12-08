@@ -1,0 +1,158 @@
+use serde::{Deserialize, Serialize};
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ChartKind {
+    Bar,
+    Column,
+    StackedBar,
+    StackedColumn,
+    StackedBar100,
+    StackedColumn100,
+    Line,
+    Area,
+    StackedArea,
+    Pie,
+    Doughnut,
+    Scatter,
+    Bubble,
+    Radar,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum AxisPos {
+    Bottom,
+    Left,
+    Top,
+    Right,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ChartAxis {
+    pub pos: AxisPos,
+    pub title: Option<String>,
+    pub visible: bool,
+    pub gridlines: bool,
+    pub min: Option<f32>,
+    pub max: Option<f32>,
+}
+
+impl Default for ChartAxis {
+    fn default() -> Self {
+        Self {
+            pos: AxisPos::Left,
+            title: None,
+            visible: true,
+            gridlines: true,
+            min: None,
+            max: None,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum LegendPos {
+    Top,
+    Bottom,
+    Left,
+    Right,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ChartLegend {
+    pub visible: bool,
+    pub pos: LegendPos,
+}
+
+impl Default for ChartLegend {
+    fn default() -> Self {
+        Self {
+            visible: true,
+            pos: LegendPos::Bottom,
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct DataLabels {
+    pub visible: bool,
+    pub color: Option<String>,
+    pub show_percent: bool,
+    pub format: Option<String>,
+}
+
+impl Default for DataLabels {
+    fn default() -> Self {
+        Self {
+            visible: false,
+            color: None,
+            show_percent: false,
+            format: None,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct PlotArea {
+    pub x: f32,
+    pub y: f32,
+    pub w: f32,
+    pub h: f32,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ChartSeries {
+    pub name: String,
+    pub color: Option<String>,
+    /// Y values (or slice values for pie/doughnut).
+    pub values: Vec<f32>,
+    /// Optional X coordinates for scatter/bubble charts.
+    pub x_values: Vec<f32>,
+    /// Optional bubble sizes for bubble charts.
+    pub sizes: Vec<f32>,
+    /// Optional per-series override for data labels.
+    pub show_values: Option<bool>,
+    pub label_color: Option<String>,
+    pub format: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ChartSpec {
+    pub kind: ChartKind,
+    pub title: Option<String>,
+    pub categories: Vec<String>,
+    pub series: Vec<ChartSeries>,
+    /// Per-slice colors (pie/doughnut) or palette overrides.
+    pub colors: Vec<String>,
+    /// Doughnut hole percentage (10..90).
+    pub hole_pct: u32,
+    /// Bar/column gap width percentage (0..500).
+    pub gap_width: u32,
+    /// First slice angle in degrees (pie/doughnut).
+    pub first_angle: u32,
+    pub axes: Vec<ChartAxis>,
+    pub legend: ChartLegend,
+    pub data_labels: DataLabels,
+    pub plot_area: Option<PlotArea>,
+}
+
+impl Default for ChartSpec {
+    fn default() -> Self {
+        Self {
+            kind: ChartKind::Column,
+            title: None,
+            categories: Vec::new(),
+            series: Vec::new(),
+            colors: Vec::new(),
+            hole_pct: 65,
+            gap_width: 80,
+            first_angle: 0,
+            axes: Vec::new(),
+            legend: ChartLegend::default(),
+            data_labels: DataLabels::default(),
+            plot_area: None,
+        }
+    }
+}

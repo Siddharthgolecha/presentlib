@@ -1,0 +1,90 @@
+//! Python bindings (`presentlib_rs`) via PyO3 + maturin.
+
+use std::path::Path;
+
+use presentlib_layout::layout_deck;
+use presentlib_parse::{parse_deck_file, parse_deck_str};
+use presentlib_pptx::{render_pptx_bytes, write_pptx_file};
+use presentlib_style::style_deck;
+use presentlib_svg::{SvgOptions, render_deck_svgs};
+use pyo3::exceptions::PyValueError;
+use pyo3::prelude::*;
+
+fn format_warnings(diags: &[presentlib_ir::Diagnostic]) -> Vec<String> {
+    diags
+        .iter()
+        .map(|d| match d.slide {
+            Some(s) => format!("[slide {s}] {}", d.message),
+            None => d.message.clone(),
+        })
+        .collect()
+}
+
+/// Compile an `.html` slide deck on disk to a native `.pptx` file.
+#[pyfunction]
+#[pyo3(signature = (input_path, output_path, strict=false))]
+fn build_file(input_path: &str, output_path: &str, strict: bool) -> PyResult<Vec<String>> {
+    let in_p = Path::new(input_path);
+    let out_p = Path::new(output_path);
+    let deck = parse_deck_file(in_p).map_err(|e| PyValueError::new_err(e.to_string()))?;
+    let styled = style_deck(&deck);
+    let laid = layout_deck(&styled);
+    let warnings = format_warnings(&laid.diagnostics);
+    if strict && !warnings.is_empty() {
+        return Err(PyValueError::new_err(format!(
+            "strict layout check failed:\n{}",
+            warnings.join("\n")
+        )));
+    }
+    write_pptx_file(&laid, out_p, in_p.parent())
+        .map_err(|e| PyValueError::new_err(e.to_string()))?;
+    Ok(warnings)
+}
+
+/// Compile an HTML deck string directly into in-memory `.pptx` bytes.
+#[pyfunction]
+#[pyo3(signature = (html, base_dir=None, strict=false))]
+fn build_str(html: &str, base_dir: Option<&str>, strict: bool) -> PyResult<Vec<u8>> {
+    let base = base_dir.map(Path::new);
+    let deck = parse_deck_str(html, base).map_err(|e| PyValueError::new_err(e.to_string()))?;
+    let styled = style_deck(&deck);
+    let laid = layout_deck(&styled);
+    let warnings = format_warnings(&laid.diagnostics);
+    if strict && !warnings.is_empty() {
+        return Err(PyValueError::new_err(format!(
+            "strict layout check failed:\n{}",
+            warnings.join("\n")
+        )));
+    }
+    render_pptx_bytes(&laid, base).map_err(|e| PyValueError::new_err(e.to_string()))
+}
+
+/// Render an HTML deck string into per-slide SVG strings.
+#[pyfunction]
+#[pyo3(signature = (html, base_dir=None, show_boxes=false))]
+fn render_svgs(html: &str, base_dir: Option<&str>, show_boxes: bool) -> PyResult<Vec<String>> {
+    let base = base_dir.map(Path::new);
+    let deck = parse_deck_str(html, base).map_err(|e| PyValueError::new_err(e.to_string()))?;
+    let styled = style_deck(&deck);
+    let laid = layout_deck(&styled);
+    Ok(render_deck_svgs(&laid, SvgOptions { show_boxes }))
+}
+
+/// Lint an `.html` slide deck and return any overflow or out-of-bounds warnings.
+#[pyfunction]
+fn lint_file(input_path: &str) -> PyResult<Vec<String>> {
+    let deck =
+        parse_deck_file(Path::new(input_path)).map_err(|e| PyValueError::new_err(e.to_string()))?;
+    let styled = style_deck(&deck);
+    let laid = layout_deck(&styled);
+    Ok(format_warnings(&laid.diagnostics))
+}
+
+#[pymodule]
+fn presentlib_rs(m: &Bound<'_, PyModule>) -> PyResult<()> {
+    m.add_function(wrap_pyfunction!(build_file, m)?)?;
+    m.add_function(wrap_pyfunction!(build_str, m)?)?;
+    m.add_function(wrap_pyfunction!(render_svgs, m)?)?;
+    m.add_function(wrap_pyfunction!(lint_file, m)?)?;
+    Ok(())
+}

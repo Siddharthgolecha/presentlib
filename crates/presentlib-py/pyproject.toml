@@ -1,0 +1,14 @@
+[build-system]
+requires = ["maturin>=1.7,<2.0"]
+build-backend = "maturin"
+
+[project]
+name = "presentlib-rs"
+version = "0.1.0"
+description = "HTML + CSS + JS compiler for native editable PowerPoint (.pptx) slides (Rust core)"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+
+[tool.maturin]
+features = ["extension-module"]
+module-name = "presentlib_rs"

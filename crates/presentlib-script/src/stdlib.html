@@ -1,0 +1,66 @@
+<!-- Built-in presentlib HTML/CSS/JS standard library components.
+     Every component here is pure composition over OOXML primitives and can be overridden per deck. -->
+
+<component name="stat">
+  <col group p-if="props.layout !== 'inline'" align="center" gap="2pt">
+    <p weight="bold" wrap="false" text-align="center"
+       size="{{ props.value_size || 40 }}"
+       color="{{ props.value_color || 'text' }}"
+       style="line-height: 1.05">{{ props.value || '' }}</p>
+    <p wrap="false" text-align="center"
+       size="{{ props.label_size || 13 }}"
+       color="{{ props.label_color || 'text' }}"
+       style="line-height: 1.2">{{ props.label || '' }}</p>
+    <p p-if="props.detail" wrap="false" text-align="center"
+       size="{{ props.detail_size || 11 }}"
+       color="muted">{{ props.detail }}</p>
+  </col>
+  <col group p-if="props.layout === 'inline'" align="center" gap="2pt">
+    <row align="baseline" justify="center" gap="6pt">
+      <p weight="bold" wrap="false"
+         size="{{ props.value_size || 40 }}"
+         color="{{ props.value_color || 'text' }}"
+         style="line-height: 1.05">{{ props.value || '' }}</p>
+      <p wrap="false"
+         size="{{ props.label_size || 13 }}"
+         color="{{ props.label_color || 'text' }}"
+         style="line-height: 1.2">{{ props.label || '' }}</p>
+    </row>
+    <p p-if="props.detail" wrap="false" text-align="center"
+       size="{{ props.detail_size || props.label_size || 13 }}"
+       color="{{ props.label_color || 'text' }}"
+       style="line-height: 1.2">{{ props.detail }}</p>
+  </col>
+</component>
+
+<component name="callout">
+  <row group align="center" gap="12pt">
+    <p weight="bold" text-align="right" wrap="false"
+       width="{{ props.value_width || 90 }}"
+       size="{{ props.value_size || 32 }}"
+       color="{{ props.value_color || 'primary' }}">{{ props.value || '' }}</p>
+    <col flex="1" gap="2pt">
+      <p weight="bold" size="{{ props.title_size || 16 }}">{{ props.title || '' }}</p>
+      <slot />
+    </col>
+  </row>
+</component>
+
+<component name="legend-item">
+  <row align="center" gap="5pt">
+    <shape kind="{{ props.marker === 'circle' ? 'circle' : 'rect' }}"
+           width="9pt" height="9pt"
+           bg="{{ props.color || 'primary' }}" />
+    <p wrap="false" size="{{ props.size || 11.5 }}" color="{{ props.text_color || 'text' }}"><slot /></p>
+  </row>
+</component>
+
+<component name="process-step">
+  <shape kind="{{ props.kind || 'chevron' }}" flex="1"
+         bg="{{ props.color || 'primary' }}"
+         color="white"
+         text-align="center"
+         valign="middle">
+    <b>{{ props.title || '' }}</b><br /><slot />
+  </shape>
+</component>

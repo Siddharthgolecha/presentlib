@@ -1,0 +1,16 @@
+[package]
+name = "presentlib-layout"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+presentlib-ir.workspace = true
+presentlib-math.workspace = true
+presentlib-style.workspace = true
+taffy.workspace = true
+cosmic-text.workspace = true
+serde.workspace = true
+
+[dev-dependencies]
+presentlib-parse.workspace = true

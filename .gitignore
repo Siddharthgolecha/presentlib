@@ -1,0 +1,27 @@
+# Rust build artifacts
+/target/
+**/*.rs.bk
+
+# Python virtualenvs, caches, and build artifacts
+.venv/
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+dist/
+build/
+
+# OS & editor files
+.DS_Store
+.vscode/
+*.swp
+*~
+
+# Office lock, auto-saved, and compiled presentation outputs
+~$*
+*\[Auto-saved\]*
+*.pptx
+examples/*.png

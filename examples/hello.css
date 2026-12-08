@@ -1,0 +1,63 @@
+:root {
+  --accent: #0F62FE;
+  --surface: #F4F4F4;
+  --border: #E0E0E0;
+  --muted: #525252;
+}
+
+slide {
+  padding: 28pt 36pt;
+  gap: 18pt;
+}
+
+.topbar {
+  align-items: center;
+  gap: 12pt;
+}
+
+.badge {
+  background: var(--accent);
+  color: #FFFFFF;
+  font-size: 11pt;
+  font-weight: bold;
+  padding: 4pt 10pt;
+  border-radius: 4pt;
+}
+
+.hero-title {
+  font-size: 34pt;
+  font-weight: bold;
+}
+
+.subtitle {
+  font-size: 15pt;
+  color: var(--muted);
+}
+
+.card {
+  background: var(--surface);
+  border: 1pt solid var(--border);
+  border-radius: 8pt;
+  padding: 18pt;
+  gap: 8pt;
+}
+
+.card-kicker {
+  color: var(--accent);
+  font-size: 11pt;
+  font-weight: bold;
+}
+
+.card-title {
+  font-size: 18pt;
+  font-weight: bold;
+}
+
+.accent-panel {
+  background: linear-gradient(135deg, #0F62FE 0%, #8A3FFC 100%);
+  color: #FFFFFF;
+  border-radius: 10pt;
+  padding: 24pt;
+  gap: 12pt;
+  width: 280pt;
+}

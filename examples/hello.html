@@ -1,0 +1,60 @@
+<!doctype html>
+<deck title="presentlib v1 (Rust)" theme="default" size="16:9">
+  <link rel="stylesheet" href="hello.css" />
+
+  <slide name="Overview">
+    <row class="topbar">
+      <h1 class="hero-title">HTML + CSS for Native PowerPoint</h1>
+      <spacer />
+      <text class="badge" wrap="false">RUST v1 ALPHA</text>
+    </row>
+
+    <p class="subtitle">
+      Write standard HTML &amp; CSS slide markup. Compile directly to <b>native, editable .pptx</b> with exact layout metrics.
+    </p>
+
+    <divider />
+
+    <grid columns="3" gap="16pt" flex="1">
+      <box class="card">
+        <p class="card-kicker">01 · PARSE</p>
+        <h2 class="card-title">Standard HTML + CSS</h2>
+        <p>Semantic slide tags, <b>:root</b> variables, cascade specificity, and inline rich text.</p>
+      </box>
+
+      <box class="card">
+        <p class="card-kicker">02 · LAYOUT</p>
+        <h2 class="card-title">Taffy + cosmic-text</h2>
+        <p>Real CSS Flexbox &amp; Grid paired with true glyph shaping so text never clips or overflows.</p>
+      </box>
+
+      <box class="card">
+        <p class="card-kicker">03 · EMIT</p>
+        <h2 class="card-title">Native OOXML &amp; SVG</h2>
+        <p>Direct <b>.pptx</b> XML generation plus sub-5ms SVG previews for instant hot-reload iteration.</p>
+      </box>
+    </grid>
+  </slide>
+
+  <slide name="Architecture">
+    <h1 class="hero-title">Compiler Pipeline</h1>
+    <row gap="24pt" flex="1">
+      <col flex="1" gap="12pt">
+        <h2>Key Design Principles</h2>
+        <ul>
+          <li><b>Single public language:</b> HTML + CSS + JS with zero YAML boilerplate.</li>
+          <li><b>Typed internal IR:</b> Decouples parsing from layout and rendering backends.</li>
+          <li><b>Strict layout linting:</b> Catches overflow and out-of-bounds boxes at compile time.</li>
+          <li><b>Zero external deps:</b> One native Rust binary with embedded QuickJS and SVG preview.</li>
+        </ul>
+      </col>
+
+      <col class="accent-panel" justify="center">
+        <h2 style="color: #FFFFFF; font-size: 22pt;">Single Binary</h2>
+        <p style="color: #E8F0FE; font-size: 13pt;">
+          Compiles decks in milliseconds with exact point-level fidelity across PowerPoint, Keynote, and LibreOffice.
+        </p>
+      </col>
+    </row>
+  </slide>
+</deck>

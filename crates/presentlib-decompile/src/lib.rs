@@ -1,0 +1,347 @@
+//! Reverse compiler: decompiles any `.pptx` (OOXML) presentation into clean, re-compilable
+//! `presentlib` HTML + CSS + JS source files with optional round-trip verification.
+
+mod animations;
+mod chart;
+mod emit;
+mod layout_infer;
+mod package;
+mod slide;
+mod table;
+mod text;
+mod theme;
+mod verify;
+mod xml_util;
+
+use std::collections::HashMap;
+use std::path::Path;
+
+use serde::{Deserialize, Serialize};
+use thiserror::Error;
+
+use crate::emit::{EmittedFiles, emit_project};
+use crate::layout_infer::reconstruct_slide;
+use crate::package::PptxPackage;
+use crate::slide::{ParseContext, ParsedSlide, parse_slide};
+use crate::theme::PptxTheme;
+pub use crate::verify::{RoundTripReport, SlideRoundTripMetrics, verify_roundtrip};
+
+#[derive(Debug, Error)]
+pub enum DecompileError {
+    #[error("I/O error: {0}")]
+    Io(#[from] std::io::Error),
+    #[error("ZIP error: {0}")]
+    Zip(#[from] zip::result::ZipError),
+    #[error("Invalid .pptx archive: {0}")]
+    InvalidPptx(String),
+    #[error("XML parse error in `{part}`: {message}")]
+    Xml { part: String, message: String },
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum LayoutMode {
+    /// Infer clean `<row>`, `<col>`, `<grid>`, and `<box>` cards; keep overlapping items absolute.
+    #[default]
+    Hybrid,
+    /// Infer clean semantic structure AND emit `exact-overrides.css` for 1:1 coordinate pinning.
+    HybridWithExactOverrides,
+    /// Skip flex/grid inference; emit pure `position: absolute` coordinates for every element.
+    Exact,
+}
+
+#[derive(Debug, Clone)]
+pub struct DecompileOptions {
+    pub split_slides: bool,
+    pub layout_mode: LayoutMode,
+    pub extract_data_js: bool,
+    pub verify_roundtrip: bool,
+}
+
+impl Default for DecompileOptions {
+    fn default() -> Self {
+        Self {
+            split_slides: false,
+            layout_mode: LayoutMode::Hybrid,
+            extract_data_js: true,
+            verify_roundtrip: false,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct ElementStats {
+    pub text_boxes: usize,
+    pub shapes: usize,
+    pub images: usize,
+    pub tables: usize,
+    pub charts: usize,
+    pub groups: usize,
+    pub transitions: usize,
+    pub animations: usize,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct DecompileWarning {
+    pub slide: Option<usize>,
+    pub element: Option<String>,
+    pub ooxml_tag: String,
+    pub message: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct DecompileReport {
+    pub slide_count: usize,
+    pub slide_size_pt: (f32, f32),
+    pub stats: ElementStats,
+    pub warnings: Vec<DecompileWarning>,
+    pub roundtrip: Option<RoundTripReport>,
+}
+
+#[derive(Debug, Clone)]
+pub struct ExtractedAsset {
+    pub rel_path: String,
+    pub bytes: Vec<u8>,
+}
+
+pub struct DecompiledProject {
+    pub files: EmittedFiles,
+    pub assets: Vec<ExtractedAsset>,
+    pub parsed_slides: Vec<ParsedSlide>,
+    pub report: DecompileReport,
+}
+
+/// Decompile in-memory `.pptx` bytes into a `DecompiledProject`.
+pub fn decompile_pptx_bytes(
+    bytes: &[u8],
+    opts: &DecompileOptions,
+) -> Result<DecompiledProject, DecompileError> {
+    let mut pkg = PptxPackage::open(bytes)?;
+    let title = pkg.read_title();
+    let (slide_w, slide_h, slide_paths) = pkg.read_presentation_info()?;
+    let theme = PptxTheme::load_from_package(&mut pkg);
+
+    let mut assets = Vec::new();
+    let mut asset_map = HashMap::new();
+    let mut stats = ElementStats::default();
+    let mut warnings = Vec::new();
+    let mut parsed_slides = Vec::with_capacity(slide_paths.len());
+
+    for (idx, spath) in slide_paths.iter().enumerate() {
+        let mut ctx = ParseContext {
+            pkg: &mut pkg,
+            theme: &theme,
+            assets: &mut assets,
+            asset_map: &mut asset_map,
+            stats: &mut stats,
+            warnings: &mut warnings,
+        };
+        if let Some(slide) = parse_slide(idx, spath, &mut ctx) {
+            parsed_slides.push(slide);
+        }
+    }
+
+    let inferred_slides: Vec<_> = parsed_slides
+        .iter()
+        .cloned()
+        .map(|s| reconstruct_slide(s, opts.layout_mode, slide_w, slide_h))
+        .collect();
+
+    let files = emit_project(
+        title.as_deref(),
+        slide_w,
+        slide_h,
+        &theme,
+        &inferred_slides,
+        opts,
+    );
+
+    let report = DecompileReport {
+        slide_count: parsed_slides.len(),
+        slide_size_pt: (slide_w, slide_h),
+        stats,
+        warnings,
+        roundtrip: None,
+    };
+
+    Ok(DecompiledProject {
+        files,
+        assets,
+        parsed_slides,
+        report,
+    })
+}
+
+/// Decompile a `.pptx` file on disk into an output project directory (`deck.html`, `styles.css`,
+/// `assets/`, optional `exact-overrides.css`, optional `data.js`, optional `slides/slide-NN.html`).
+pub fn decompile_pptx_file(
+    input: &Path,
+    output_dir: &Path,
+    opts: &DecompileOptions,
+) -> Result<DecompileReport, DecompileError> {
+    let bytes = std::fs::read(input)?;
+    let mut project = decompile_pptx_bytes(&bytes, opts)?;
+
+    std::fs::create_dir_all(output_dir)?;
+
+    let deck_html_path = output_dir.join("deck.html");
+    std::fs::write(&deck_html_path, &project.files.deck_html)?;
+    std::fs::write(output_dir.join("styles.css"), &project.files.styles_css)?;
+
+    if let Some(ov) = &project.files.exact_overrides_css {
+        std::fs::write(output_dir.join("exact-overrides.css"), ov)?;
+    }
+    if let Some(js) = &project.files.data_js {
+        std::fs::write(output_dir.join("data.js"), js)?;
+    }
+    for (rel, html) in &project.files.slide_files {
+        let p = output_dir.join(rel);
+        if let Some(parent) = p.parent() {
+            std::fs::create_dir_all(parent)?;
+        }
+        std::fs::write(p, html)?;
+    }
+    for asset in &project.assets {
+        let p = output_dir.join(&asset.rel_path);
+        if let Some(parent) = p.parent() {
+            std::fs::create_dir_all(parent)?;
+        }
+        std::fs::write(p, &asset.bytes)?;
+    }
+
+    if opts.verify_roundtrip {
+        project.report.roundtrip = Some(verify_roundtrip(&deck_html_path, &project.parsed_slides));
+    }
+
+    Ok(project.report)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::xml_util::parse_xml;
+    use presentlib_layout::layout_deck;
+    use presentlib_parse::parse_deck_str;
+    use presentlib_pptx::render_pptx_bytes;
+    use presentlib_style::style_deck;
+
+    #[test]
+    fn test_ooxml_color_resolution_and_modifiers() {
+        let theme = PptxTheme::default();
+        let xml = parse_xml(r#"<a:solidFill><a:schemeClr val="accent1"><a:lumMod val="50000"/></a:schemeClr></a:solidFill>"#).unwrap();
+        let c = theme.resolve_color(&xml).unwrap();
+        // Accent1 is #0F62FE; lumMod 50% darkens it cleanly
+        assert!(c.b > c.r);
+        assert!(c.b < 254);
+
+        let xml2 = parse_xml(r#"<a:solidFill><a:srgbClr val="FF8800"><a:alpha val="50000"/></a:srgbClr></a:solidFill>"#).unwrap();
+        let c2 = theme.resolve_color(&xml2).unwrap();
+        assert_eq!((c2.r, c2.g, c2.b), (255, 136, 0));
+        assert!((c2.a - 0.5).abs() < 0.02);
+    }
+
+    #[test]
+    fn test_roundtrip_hello_deck_all_modes() {
+        let src = r#"<!doctype html>
+<deck title="Roundtrip Test" size="16:9">
+  <style>
+    slide { padding: 32pt; gap: 16pt; background: #ffffff; }
+    .card { background: #f4f4f4; border: 1pt solid #e0e0e0; border-radius: 8pt; padding: 16pt; }
+  </style>
+  <slide name="Intro" transition="fade">
+    <notes>Speaker notes here</notes>
+    <h1>Hello Presentlib</h1>
+    <p>Testing <b>bold</b> and <i>italic</i> round-trip.</p>
+    <grid columns="2" gap="16pt">
+      <box class="card">
+        <h2>Card One</h2>
+        <p>First metric value.</p>
+      </box>
+      <box class="card">
+        <h2>Card Two</h2>
+        <p>Second metric value.</p>
+      </box>
+    </grid>
+  </slide>
+</deck>"#;
+
+        let deck = parse_deck_str(src, None).unwrap();
+        let styled = style_deck(&deck);
+        let laid = layout_deck(&styled);
+        let pptx = render_pptx_bytes(&laid, None).unwrap();
+
+        for mode in [
+            LayoutMode::Hybrid,
+            LayoutMode::HybridWithExactOverrides,
+            LayoutMode::Exact,
+        ] {
+            let tmp = std::env::temp_dir().join(format!("presentlib_rt_{mode:?}"));
+            let _ = std::fs::remove_dir_all(&tmp);
+            let in_pptx = tmp.join("in.pptx");
+            std::fs::create_dir_all(&tmp).unwrap();
+            std::fs::write(&in_pptx, &pptx).unwrap();
+            let out_dir = tmp.join("out");
+
+            let report = decompile_pptx_file(
+                &in_pptx,
+                &out_dir,
+                &DecompileOptions {
+                    split_slides: false,
+                    layout_mode: mode,
+                    extract_data_js: true,
+                    verify_roundtrip: true,
+                },
+            )
+            .unwrap();
+
+            assert_eq!(report.slide_count, 1);
+            let rt = report.roundtrip.unwrap();
+            assert!(rt.compile_ok, "mode {mode:?} failed: {:?}", rt.error);
+            assert_eq!(rt.recompiled_slides, 1);
+            assert!(
+                rt.overall_text_retention_pct >= 95.0,
+                "mode {mode:?} text retention too low: {}",
+                rt.overall_text_retention_pct
+            );
+            if mode == LayoutMode::Exact || mode == LayoutMode::HybridWithExactOverrides {
+                assert!(
+                    rt.overall_mean_pos_drift_pt < 5.0,
+                    "mode {mode:?} drift too high: {}",
+                    rt.overall_mean_pos_drift_pt
+                );
+            }
+            let _ = std::fs::remove_dir_all(&tmp);
+        }
+    }
+
+    #[test]
+    fn test_roundtrip_chart_and_table() {
+        let src = r##"<!doctype html>
+<deck title="Data Slide" size="16:9">
+  <slide name="Metrics">
+    <h1>Quarterly Results</h1>
+    <chart kind="column" title="Revenue" show-values="true">
+      <categories>Q1, Q2, Q3, Q4</categories>
+      <series name="2026" color="#0F62FE" values="10, 20, 35, 50"></series>
+    </chart>
+    <table borders="horizontal" header-fill="#0F62FE" zebra="true">
+      <tr><th>Region</th><th>Sales</th></tr>
+      <tr><td>North</td><td>120</td></tr>
+      <tr><td>South</td><td>95</td></tr>
+    </table>
+  </slide>
+</deck>"##;
+
+        let deck = parse_deck_str(src, None).unwrap();
+        let styled = style_deck(&deck);
+        let laid = layout_deck(&styled);
+        let pptx = render_pptx_bytes(&laid, None).unwrap();
+
+        let proj = decompile_pptx_bytes(&pptx, &DecompileOptions::default()).unwrap();
+        assert_eq!(proj.report.stats.charts, 1);
+        assert_eq!(proj.report.stats.tables, 1);
+        assert!(proj.files.data_js.is_some());
+        assert!(proj.files.deck_html.contains("<chart"));
+        assert!(proj.files.deck_html.contains("<table"));
+    }
+}

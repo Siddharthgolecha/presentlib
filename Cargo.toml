@@ -1,0 +1,51 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/presentlib-ir",
+    "crates/presentlib-charts",
+    "crates/presentlib-math",
+    "crates/presentlib-script",
+    "crates/presentlib-parse",
+    "crates/presentlib-style",
+    "crates/presentlib-layout",
+    "crates/presentlib-pptx",
+    "crates/presentlib-decompile",
+    "crates/presentlib-svg",
+    "crates/presentlib-cli",
+    "crates/presentlib-py",
+    "crates/presentlib-wasm",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+authors = ["Siddharth Golecha <siddharth.golecha@ibm.com>"]
+
+[workspace.dependencies]
+presentlib-ir = { path = "crates/presentlib-ir" }
+presentlib-charts = { path = "crates/presentlib-charts" }
+presentlib-math = { path = "crates/presentlib-math" }
+presentlib-script = { path = "crates/presentlib-script" }
+presentlib-parse = { path = "crates/presentlib-parse" }
+presentlib-style = { path = "crates/presentlib-style" }
+presentlib-layout = { path = "crates/presentlib-layout" }
+presentlib-pptx = { path = "crates/presentlib-pptx" }
+presentlib-decompile = { path = "crates/presentlib-decompile" }
+presentlib-svg = { path = "crates/presentlib-svg" }
+
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "2"
+taffy = "0.7"
+cosmic-text = "0.12"
+quick-xml = "0.37"
+zip = { version = "2", default-features = false, features = ["deflate"] }
+clap = { version = "4", features = ["derive"] }
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp"] }
+axum = { version = "0.8", features = ["ws"] }
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync", "net", "time"] }
+notify = "8"
+rquickjs = { version = "0.9", features = ["bindgen", "array-buffer"] }
+pyo3 = { version = "0.30", features = ["abi3-py310"] }
+wasm-bindgen = "0.2"

@@ -1,0 +1,452 @@
+//! OOXML theme, color scheme, color modifiers, slide master, and slide layout resolution.
+
+use std::collections::HashMap;
+
+use presentlib_ir::{Color, Gradient, GradientStop};
+use presentlib_layout::Rect;
+use presentlib_style::Background;
+
+use crate::package::{EMU_PER_PT, PptxPackage, resolve_rel_target};
+use crate::xml_util::XmlNode;
+
+#[derive(Debug, Clone)]
+pub struct PptxTheme {
+    pub colors: HashMap<String, Color>,
+    pub heading_font: String,
+    pub body_font: String,
+    pub clr_map: HashMap<String, String>,
+}
+
+impl Default for PptxTheme {
+    fn default() -> Self {
+        let mut colors = HashMap::new();
+        colors.insert("dk1".into(), Color::rgb(0, 0, 0));
+        colors.insert("lt1".into(), Color::rgb(255, 255, 255));
+        colors.insert("dk2".into(), Color::rgb(68, 84, 106));
+        colors.insert("lt2".into(), Color::rgb(231, 230, 230));
+        colors.insert("accent1".into(), Color::rgb(15, 98, 254));
+        colors.insert("accent2".into(), Color::rgb(105, 41, 196));
+        colors.insert("accent3".into(), Color::rgb(17, 146, 232));
+        colors.insert("accent4".into(), Color::rgb(0, 157, 154));
+        colors.insert("accent5".into(), Color::rgb(159, 24, 83));
+        colors.insert("accent6".into(), Color::rgb(250, 77, 86));
+        colors.insert("hlink".into(), Color::rgb(15, 98, 254));
+        colors.insert("folHlink".into(), Color::rgb(105, 41, 196));
+
+        let mut clr_map = HashMap::new();
+        for (k, v) in [
+            ("bg1", "lt1"),
+            ("tx1", "dk1"),
+            ("bg2", "lt2"),
+            ("tx2", "dk2"),
+            ("accent1", "accent1"),
+            ("accent2", "accent2"),
+            ("accent3", "accent3"),
+            ("accent4", "accent4"),
+            ("accent5", "accent5"),
+            ("accent6", "accent6"),
+            ("hlink", "hlink"),
+            ("folHlink", "folHlink"),
+        ] {
+            clr_map.insert(k.into(), v.into());
+        }
+
+        Self {
+            colors,
+            heading_font: "IBM Plex Sans".into(),
+            body_font: "IBM Plex Sans".into(),
+            clr_map,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Default)]
+pub struct PlaceholderInfo {
+    pub rect: Option<Rect>,
+}
+
+#[derive(Debug, Clone, Default)]
+pub struct LayoutInheritance {
+    pub background: Option<Background>,
+    /// Keyed by `(ph_type, ph_idx)` where `ph_type` is e.g. `"title"`, `"body"`, `""`.
+    pub placeholders: HashMap<(String, String), PlaceholderInfo>,
+    pub clr_map_override: Option<HashMap<String, String>>,
+}
+
+impl PptxTheme {
+    pub fn load_from_package(pkg: &mut PptxPackage<'_>) -> Self {
+        let mut theme = Self::default();
+        if let Ok(Some(root)) = pkg.read_xml("ppt/theme/theme1.xml") {
+            theme.parse_theme_xml(&root);
+        }
+        if let Ok(Some(master)) = pkg.read_xml("ppt/slideMasters/slideMaster1.xml")
+            && let Some(clr_map) = master.child("clrMap")
+        {
+            for (k, v) in &clr_map.attrs {
+                theme.clr_map.insert(k.clone(), v.clone());
+            }
+        }
+        theme
+    }
+
+    fn parse_theme_xml(&mut self, root: &XmlNode) {
+        let Some(elements) = root.child("themeElements") else {
+            return;
+        };
+        if let Some(clr_scheme) = elements.child("clrScheme") {
+            for child in clr_scheme.children_elements() {
+                if let Some(c) = parse_color_node_raw(child) {
+                    self.colors.insert(child.local_name.clone(), c);
+                }
+            }
+        }
+        if let Some(font_scheme) = elements.child("fontScheme") {
+            if let Some(major) = font_scheme.child("majorFont")
+                && let Some(latin) = major.child("latin")
+                && let Some(tf) = latin.attr("typeface")
+                && !tf.is_empty()
+            {
+                self.heading_font = tf.to_string();
+            }
+            if let Some(minor) = font_scheme.child("minorFont")
+                && let Some(latin) = minor.child("latin")
+                && let Some(tf) = latin.attr("typeface")
+                && !tf.is_empty()
+            {
+                self.body_font = tf.to_string();
+            }
+        }
+    }
+
+    #[cfg(test)]
+    pub fn resolve_color(&self, container: &XmlNode) -> Option<Color> {
+        self.resolve_color_with_map(container, None)
+    }
+
+    pub fn resolve_color_with_map(
+        &self,
+        container: &XmlNode,
+        clr_map_ovr: Option<&HashMap<String, String>>,
+    ) -> Option<Color> {
+        // Container might itself be a color element (`srgbClr`, `schemeClr`, `prstClr`, `sysClr`)
+        // or wrap one (e.g., `solidFill`, `gs`).
+        let color_el = if matches!(
+            container.local_name.as_str(),
+            "srgbClr" | "schemeClr" | "sysClr" | "prstClr"
+        ) {
+            container
+        } else {
+            container
+                .children_elements()
+                .find(|c| {
+                    matches!(
+                        c.local_name.as_str(),
+                        "srgbClr" | "schemeClr" | "sysClr" | "prstClr"
+                    )
+                })?
+        };
+
+        let mut base = match color_el.local_name.as_str() {
+            "srgbClr" => parse_hex6(color_el.attr("val")?)?,
+            "sysClr" => parse_hex6(color_el.attr("lastClr").or_else(|| color_el.attr("val"))?)?,
+            "prstClr" => preset_color(color_el.attr("val")?)?,
+            "schemeClr" => {
+                let raw = color_el.attr("val")?;
+                let mapped = clr_map_ovr
+                    .and_then(|m| m.get(raw))
+                    .or_else(|| self.clr_map.get(raw))
+                    .map(|s| s.as_str())
+                    .unwrap_or(raw);
+                *self
+                    .colors
+                    .get(mapped)
+                    .or_else(|| self.colors.get(raw))
+                    .unwrap_or(&Color::BLACK)
+            }
+            _ => return None,
+        };
+
+        // Apply OOXML color modifiers in order
+        for m in color_el.children_elements() {
+            let val = m.attr_f32("val").unwrap_or(0.0) / 100_000.0;
+            match m.local_name.as_str() {
+                "alpha" => base.a = val.clamp(0.0, 1.0),
+                "tint" => base = apply_tint(base, val),
+                "shade" => base = apply_shade(base, val),
+                "lumMod" => base = apply_lum_mod(base, val),
+                "lumOff" => base = apply_lum_off(base, val),
+                _ => {}
+            }
+        }
+        Some(base)
+    }
+
+    pub fn resolve_fill(
+        &self,
+        parent: &XmlNode,
+        clr_map_ovr: Option<&HashMap<String, String>>,
+    ) -> Option<Background> {
+        if parent.child("noFill").is_some() {
+            return None;
+        }
+        if let Some(solid) = parent.child("solidFill") {
+            return self
+                .resolve_color_with_map(solid, clr_map_ovr)
+                .map(Background::Solid);
+        }
+        if let Some(grad) = parent.child("gradFill")
+            && let Some(gs_lst) = grad.child("gsLst")
+        {
+            let mut stops = Vec::new();
+            for gs in gs_lst.children_named("gs") {
+                let pos = gs.attr_f32("pos").unwrap_or(0.0) / 100_000.0;
+                if let Some(c) = self.resolve_color_with_map(gs, clr_map_ovr) {
+                    stops.push(GradientStop {
+                        color: c,
+                        pos: pos.clamp(0.0, 1.0),
+                    });
+                }
+            }
+            if !stops.is_empty() {
+                let angle = grad
+                    .child("lin")
+                    .and_then(|l| l.attr_f32("ang"))
+                    .map(|a| a / 60_000.0)
+                    .unwrap_or(180.0);
+                return Some(Background::Gradient(Gradient { angle, stops }));
+            }
+        }
+        None
+    }
+}
+
+pub fn load_slide_inheritance(
+    pkg: &mut PptxPackage<'_>,
+    slide_path: &str,
+    slide_rels: &HashMap<String, crate::package::Relationship>,
+    theme: &PptxTheme,
+) -> LayoutInheritance {
+    let mut info = LayoutInheritance::default();
+
+    // Find slideLayout relationship
+    let layout_path = slide_rels
+        .values()
+        .find(|r| r.rel_type.ends_with("/slideLayout"))
+        .map(|r| resolve_rel_target(slide_path, &r.target));
+
+    let Some(layout_path) = layout_path else {
+        return info;
+    };
+
+    // Find slideMaster from slideLayout's rels
+    let layout_rels = pkg.read_rels_for(&layout_path);
+    let master_path = layout_rels
+        .values()
+        .find(|r| r.rel_type.ends_with("/slideMaster"))
+        .map(|r| resolve_rel_target(&layout_path, &r.target));
+
+    // Apply master first, then layout overrides
+    if let Some(mp) = master_path
+        && let Ok(Some(master_xml)) = pkg.read_xml(&mp)
+    {
+        if let Some(clr_map) = master_xml.child("clrMap") {
+            let mut m = HashMap::new();
+            for (k, v) in &clr_map.attrs {
+                m.insert(k.clone(), v.clone());
+            }
+            info.clr_map_override = Some(m);
+        }
+        extract_bg_and_placeholders(&master_xml, theme, &mut info);
+    }
+
+    if let Ok(Some(layout_xml)) = pkg.read_xml(&layout_path) {
+        extract_bg_and_placeholders(&layout_xml, theme, &mut info);
+    }
+
+    info
+}
+
+fn extract_bg_and_placeholders(
+    root: &XmlNode,
+    theme: &PptxTheme,
+    info: &mut LayoutInheritance,
+) {
+    let Some(csld) = root.child("cSld") else {
+        return;
+    };
+    if let Some(bg) = csld.child("bg") {
+        if let Some(bg_pr) = bg.child("bgPr")
+            && let Some(fill) = theme.resolve_fill(bg_pr, info.clr_map_override.as_ref())
+        {
+            info.background = Some(fill);
+        } else if let Some(bg_ref) = bg.child("bgRef")
+            && let Some(c) = theme.resolve_color_with_map(bg_ref, info.clr_map_override.as_ref())
+        {
+            info.background = Some(Background::Solid(c));
+        }
+    }
+
+    if let Some(sp_tree) = csld.child("spTree") {
+        for sp in sp_tree.children_named("sp") {
+            let Some(ph) = sp
+                .child("nvSpPr")
+                .and_then(|n| n.child("nvPr"))
+                .and_then(|n| n.child("ph"))
+            else {
+                continue;
+            };
+            let ph_type = ph.attr("type").unwrap_or("").to_string();
+            let ph_idx = ph.attr("idx").unwrap_or("").to_string();
+            let rect = sp
+                .child("spPr")
+                .and_then(|p| p.child("xfrm"))
+                .and_then(parse_xfrm_rect);
+
+            let entry = info.placeholders.entry((ph_type, ph_idx)).or_default();
+            if rect.is_some() {
+                entry.rect = rect;
+            }
+        }
+    }
+}
+
+pub fn parse_xfrm_rect(xfrm: &XmlNode) -> Option<Rect> {
+    let off = xfrm.child("off")?;
+    let ext = xfrm.child("ext")?;
+    let x = off.attr_i64("x")? as f32 / EMU_PER_PT;
+    let y = off.attr_i64("y")? as f32 / EMU_PER_PT;
+    let width = ext.attr_i64("cx")? as f32 / EMU_PER_PT;
+    let height = ext.attr_i64("cy")? as f32 / EMU_PER_PT;
+    Some(Rect {
+        x,
+        y,
+        width,
+        height,
+    })
+}
+
+fn parse_color_node_raw(parent: &XmlNode) -> Option<Color> {
+    if let Some(srgb) = parent.child("srgbClr") {
+        return parse_hex6(srgb.attr("val")?);
+    }
+    if let Some(sys) = parent.child("sysClr") {
+        return parse_hex6(sys.attr("lastClr").or_else(|| sys.attr("val"))?);
+    }
+    None
+}
+
+pub fn parse_hex6(s: &str) -> Option<Color> {
+    let hex = s.trim().trim_start_matches('#');
+    if hex.len() != 6 {
+        return None;
+    }
+    let r = u8::from_str_radix(&hex[0..2], 16).ok()?;
+    let g = u8::from_str_radix(&hex[2..4], 16).ok()?;
+    let b = u8::from_str_radix(&hex[4..6], 16).ok()?;
+    Some(Color::rgb(r, g, b))
+}
+
+fn preset_color(name: &str) -> Option<Color> {
+    match name.to_ascii_lowercase().as_str() {
+        "black" => Some(Color::BLACK),
+        "white" => Some(Color::WHITE),
+        "red" => Some(Color::rgb(255, 0, 0)),
+        "green" => Some(Color::rgb(0, 128, 0)),
+        "blue" => Some(Color::rgb(0, 0, 255)),
+        "gray" | "grey" => Some(Color::rgb(128, 128, 128)),
+        "yellow" => Some(Color::rgb(255, 255, 0)),
+        "orange" => Some(Color::rgb(255, 165, 0)),
+        "purple" => Some(Color::rgb(128, 0, 128)),
+        _ => None,
+    }
+}
+
+fn apply_tint(c: Color, tint: f32) -> Color {
+    let t = tint.clamp(0.0, 1.0);
+    let mix = |ch: u8| -> u8 {
+        let v = (ch as f32) * t + 255.0 * (1.0 - t);
+        v.round().clamp(0.0, 255.0) as u8
+    };
+    Color::rgba(mix(c.r), mix(c.g), mix(c.b), c.a)
+}
+
+fn apply_shade(c: Color, shade: f32) -> Color {
+    let s = shade.clamp(0.0, 1.0);
+    let mix = |ch: u8| -> u8 { ((ch as f32) * s).round().clamp(0.0, 255.0) as u8 };
+    Color::rgba(mix(c.r), mix(c.g), mix(c.b), c.a)
+}
+
+fn rgb_to_hsl(c: Color) -> (f32, f32, f32) {
+    let r = c.r as f32 / 255.0;
+    let g = c.g as f32 / 255.0;
+    let b = c.b as f32 / 255.0;
+    let max = r.max(g).max(b);
+    let min = r.min(g).min(b);
+    let l = (max + min) * 0.5;
+    if (max - min).abs() < 1e-6 {
+        return (0.0, 0.0, l);
+    }
+    let d = max - min;
+    let s = if l > 0.5 {
+        d / (2.0 - max - min)
+    } else {
+        d / (max + min)
+    };
+    let h = if (max - r).abs() < 1e-6 {
+        (g - b) / d + if g < b { 6.0 } else { 0.0 }
+    } else if (max - g).abs() < 1e-6 {
+        (b - r) / d + 2.0
+    } else {
+        (r - g) / d + 4.0
+    } / 6.0;
+    (h, s, l)
+}
+
+fn hsl_to_rgb(h: f32, s: f32, l: f32, a: f32) -> Color {
+    let l = l.clamp(0.0, 1.0);
+    let s = s.clamp(0.0, 1.0);
+    if s < 1e-6 {
+        let v = (l * 255.0).round().clamp(0.0, 255.0) as u8;
+        return Color::rgba(v, v, v, a);
+    }
+    let q = if l < 0.5 {
+        l * (1.0 + s)
+    } else {
+        l + s - l * s
+    };
+    let p = 2.0 * l - q;
+    let hue2rgb = |mut t: f32| -> u8 {
+        if t < 0.0 {
+            t += 1.0;
+        }
+        if t > 1.0 {
+            t -= 1.0;
+        }
+        let v = if t < 1.0 / 6.0 {
+            p + (q - p) * 6.0 * t
+        } else if t < 0.5 {
+            q
+        } else if t < 2.0 / 3.0 {
+            p + (q - p) * (2.0 / 3.0 - t) * 6.0
+        } else {
+            p
+        };
+        (v * 255.0).round().clamp(0.0, 255.0) as u8
+    };
+    Color::rgba(
+        hue2rgb(h + 1.0 / 3.0),
+        hue2rgb(h),
+        hue2rgb(h - 1.0 / 3.0),
+        a,
+    )
+}
+
+fn apply_lum_mod(c: Color, factor: f32) -> Color {
+    let (h, s, l) = rgb_to_hsl(c);
+    hsl_to_rgb(h, s, (l * factor).clamp(0.0, 1.0), c.a)
+}
+
+fn apply_lum_off(c: Color, offset: f32) -> Color {
+    let (h, s, l) = rgb_to_hsl(c);
+    hsl_to_rgb(h, s, (l + offset).clamp(0.0, 1.0), c.a)
+}

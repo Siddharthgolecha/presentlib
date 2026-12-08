@@ -1,0 +1,32 @@
+[project]
+name = "presentlib"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+authors = [
+    { name = "Siddharth Golecha", email = "siddharth.golecha@ibm.com" }
+]
+requires-python = ">=3.12"
+dependencies = [
+    "fonttools>=4.69.1",
+    "lxml>=5.0.0",
+    "pillow>=13.0.0",
+    "pydantic>=2.14.4",
+    "python-pptx>=1.0.2",
+    "pyyaml>=6.0.4",
+]
+
+[project.scripts]
+presentlib = "presentlib.cli:main"
+
+[build-system]
+requires = ["uv_build>=0.11.7,<0.12.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "numpy>=2.5.5",
+    "pymupdf>=2.2",
+    "pytest>=9.2.0",
+    "scikit-image>=0.26.0",
+]

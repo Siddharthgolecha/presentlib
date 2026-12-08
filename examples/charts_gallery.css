@@ -1,0 +1,38 @@
+:root {
+  --surface: #F7F8FA;
+  --border: #E0E0E0;
+  --muted: #525252;
+}
+
+slide {
+  padding: 20pt 28pt;
+  gap: 12pt;
+}
+
+.title {
+  font-size: 28pt;
+  font-weight: bold;
+}
+
+.sub {
+  font-size: 13pt;
+  color: var(--muted);
+}
+
+.chart-card {
+  background: var(--surface);
+  border: 1pt solid var(--border);
+  border-radius: 8pt;
+  padding: 10pt 12pt;
+  gap: 4pt;
+  height: 212pt;
+}
+
+chart {
+  height: 168pt;
+}
+
+.card-title {
+  font-size: 13pt;
+  font-weight: bold;
+}
