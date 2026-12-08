@@ -12,6 +12,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        env:
+          GIT_DEFAULT_HASH: sha256
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
@@ -28,6 +30,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        env:
+          GIT_DEFAULT_HASH: sha256
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
