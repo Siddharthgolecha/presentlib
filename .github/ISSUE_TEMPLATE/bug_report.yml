@@ -1,0 +1,26 @@
+name: Bug report
+description: Report a reproducible problem
+title: "Bug: "
+labels: [bug]
+body:
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: Include the expected and actual behavior.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Steps to reproduce
+      description: Include a minimal shareable deck, command and relevant output. Do not include private data.
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      description: OS, presentlib version or commit, and presentation application if relevant.
+    validations:
+      required: true

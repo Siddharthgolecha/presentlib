@@ -2,7 +2,7 @@ class Presentlib < Formula
   desc "HTML + CSS + JS compiler for native editable PowerPoint (.pptx) slides"
   homepage "https://github.com/siddharthgolecha/presentlib"
   version "0.1.0"
-  license "MIT"
+  license "Apache-2.0"
 
   on_macos do
     if Hardware::CPU.arm?

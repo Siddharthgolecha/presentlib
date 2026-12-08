@@ -1,8 +1,9 @@
 [project]
 name = "presentlib"
 version = "0.1.0"
-description = "Add your description here"
+description = "Build editable PowerPoint slides from declarative specifications"
 readme = "README.md"
+license = "Apache-2.0"
 authors = [
     { name = "Siddharth Golecha", email = "siddharth.golecha@ibm.com" }
 ]
