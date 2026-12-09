@@ -118,6 +118,7 @@ jobs:
         env:
           VERSION: ${{ needs.build.outputs.version }}
           GITHUB_TOKEN: ${{ github.token }}
+          GIT_DEFAULT_HASH: sha256
         run: |
           scripts/publish-docs.sh site "$VERSION" \
             "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" \

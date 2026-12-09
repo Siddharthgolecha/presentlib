@@ -22,7 +22,7 @@ mdbook serve --open                       # preview the book at http://localhost
 cargo doc --workspace --no-deps --open    # Rust API reference, written to target/doc
 ```
 
-The pages link to source files with relative paths such as `../crates/presentlib-style/src/lib.rs:229`, which work on GitHub and in editors. In the published site `scripts/rewrite-docs-links.sh` turns them into GitHub links pinned to the version's commit or tag. To see that locally, and to include the API reference under `api/` as the site does:
+The pages link to source files with relative paths such as `../crates/presentlib-style/src/lib.rs:244`, which work on GitHub and in editors. In the published site `scripts/rewrite-docs-links.sh` turns them into GitHub links pinned to the version's commit or tag. To see that locally, and to include the API reference under `api/` as the site does:
 
 ```bash
 scripts/rewrite-docs-links.sh Siddharthgolecha/presentlib "$(git rev-parse HEAD)" /tmp/docs-src

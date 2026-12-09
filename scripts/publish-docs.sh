@@ -30,6 +30,7 @@ if [ ! -d "$build/$version" ]; then
 fi
 
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+obj_format=$(git -C "$here/.." rev-parse --show-object-format 2>/dev/null || printf '%s' "${GIT_DEFAULT_HASH:-sha1}")
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 site="$work/gh-pages"
@@ -44,7 +45,7 @@ for attempt in 1 2 3 4 5; do
     git clone --quiet --depth 1 --branch gh-pages "$remote" "$site"
     amend=true
   else
-    git init --quiet "$site"
+    git init --quiet --object-format="$obj_format" "$site"
     git -C "$site" checkout --quiet --orphan gh-pages
     git -C "$site" remote add origin "$remote"
   fi

@@ -2,7 +2,7 @@
 # Copy docs/ to an output directory and rewrite repo-relative links to GitHub URLs.
 #
 # The markdown under docs/ links to source files with paths such as
-#   ../crates/presentlib-style/src/lib.rs:229
+#   ../crates/presentlib-style/src/lib.rs:244
 #   ../examples/smartart_gallery.html
 #   ../examples
 # Those work on GitHub and in editors, but not in the published book. This

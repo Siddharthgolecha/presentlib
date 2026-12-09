@@ -28,3 +28,6 @@ build/
 *\[Auto-saved\]*
 *.pptx
 examples/*.png
+
+# Local quality-testing decks (not tracked)
+/quality-testing/

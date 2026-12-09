@@ -1,6 +1,6 @@
 # HTML Reference
 
-presentlib reads a slide-oriented HTML dialect and compiles it to native `.pptx`. This page lists every element and attribute the parser (`crates/presentlib-parse/src/html.rs`) understands. For styling see [CSS Reference](css-reference.md). For data, loops and components see [JS and Templates](js-templates.md).
+presentlib reads a slide-oriented HTML dialect and compiles it to native `.pptx`. This page lists every element and attribute the parser (`crates/presentlib-parse/src/html/`) understands. For styling see [CSS Reference](css-reference.md). For data, loops and components see [JS and Templates](js-templates.md).
 
 - [Parsing rules](#parsing-rules)
 - [Document structure](#document-structure)
