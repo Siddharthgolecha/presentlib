@@ -1,21 +1,47 @@
 //! Slide and slide-layout XML assembly.
 
+use std::collections::HashMap;
 use std::path::Path;
 
 use presentlib_ir::Theme;
-use presentlib_ir::text::xml_escape;
 use presentlib_layout::{LayoutNode, LayoutSlide};
 
+use presentlib_ir::Animation;
+use presentlib_pptx_core::SlideEmitter;
+use presentlib_pptx_core::drawingml::background_xml;
+use presentlib_pptx_core::parts::{
+    PackageParts, SlideCtx, SlideRel, office_rel_type, relationships_xml,
+};
+use presentlib_pptx_shapes::emit_node;
+
 use crate::animations;
-use crate::drawingml::background_xml;
-use crate::emitter::SlideEmitter;
 use crate::ooxml;
-use crate::parts::{PackageParts, SlideCtx, SlideRel, office_rel_type, relationships_xml};
 
 /// A rendered part together with its relationships part.
 pub(crate) struct RenderedPart {
     pub xml: String,
     pub rels_xml: String,
+}
+
+/// Result of emitting a slide's shape tree.
+struct EmittedTree {
+    sp_tree: String,
+    rels: Vec<SlideRel>,
+    animated: Vec<(u32, Animation)>,
+}
+
+/// Emit every child and hand back the accumulated shape tree and relationships.
+fn emit_tree(mut em: SlideEmitter<'_>, children: &[LayoutNode]) -> EmittedTree {
+    let mut ordered: Vec<&LayoutNode> = children.iter().collect();
+    ordered.sort_by_key(|c| c.style.z_index);
+    for child in ordered {
+        emit_node(&mut em, child);
+    }
+    EmittedTree {
+        sp_tree: em.out,
+        rels: em.rels,
+        animated: em.animated,
+    }
 }
 
 fn first_rel(rel_name: &str, target: String) -> SlideRel {
@@ -35,6 +61,7 @@ pub(crate) fn render_layout(
     theme: &Theme,
     base_dir: Option<&Path>,
     parts: &mut PackageParts,
+    slide_targets: &HashMap<String, usize>,
 ) -> RenderedPart {
     let sctx = SlideCtx {
         slide_num: 1,
@@ -44,7 +71,10 @@ pub(crate) fn render_layout(
         "slideMaster",
         "../slideMasters/slideMaster1.xml".to_string(),
     );
-    let tree = SlideEmitter::new(sctx, theme, base_dir, parts, master).emit_tree(&root.children);
+    let tree = emit_tree(
+        SlideEmitter::new(sctx, theme, base_dir, parts, slide_targets, master),
+        &root.children,
+    );
 
     RenderedPart {
         xml: ooxml::custom_slide_layout_xml(name, &background_xml(&root.style), &tree.sp_tree),
@@ -59,6 +89,7 @@ pub(crate) fn render_slide(
     theme: &Theme,
     base_dir: Option<&Path>,
     parts: &mut PackageParts,
+    slide_targets: &HashMap<String, usize>,
 ) -> RenderedPart {
     let sctx = SlideCtx {
         slide_num: slide.index + 1,
@@ -68,43 +99,17 @@ pub(crate) fn render_slide(
         "slideLayout",
         format!("../slideLayouts/slideLayout{layout_num}.xml"),
     );
-    let tree =
-        SlideEmitter::new(sctx, theme, base_dir, parts, layout_rel).emit_tree(&slide.root.children);
+    let tree = emit_tree(
+        SlideEmitter::new(sctx, theme, base_dir, parts, slide_targets, layout_rel),
+        &slide.root.children,
+    );
 
-    let slide_name = slide
-        .name
-        .as_deref()
-        .map(|n| format!(" name=\"{}\"", xml_escape(n)))
-        .unwrap_or_default();
-
-    let xml = format!(
-        r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<p:sld xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main">
-  <p:cSld{name}>
-{bg}    <p:spTree>
-      <p:nvGrpSpPr>
-        <p:cNvPr id="1" name=""/>
-        <p:cNvGrpSpPr/>
-        <p:nvPr/>
-      </p:nvGrpSpPr>
-      <p:grpSpPr>
-        <a:xfrm>
-          <a:off x="0" y="0"/>
-          <a:ext cx="0" cy="0"/>
-          <a:chOff x="0" y="0"/>
-          <a:chExt cx="0" cy="0"/>
-        </a:xfrm>
-      </p:grpSpPr>
-{shapes}    </p:spTree>
-  </p:cSld>
-  <p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr>
-{transition}{timing}</p:sld>
-"#,
-        name = slide_name,
-        bg = background_xml(&slide.root.style),
-        shapes = tree.sp_tree,
-        transition = animations::transition_xml(slide.transition),
-        timing = animations::timing_xml(&tree.animated)
+    let xml = ooxml::slide_document_xml(
+        slide.name.as_deref(),
+        &background_xml(&slide.root.style),
+        &tree.sp_tree,
+        &animations::transition_xml(slide.transition),
+        &animations::timing_xml(&tree.animated),
     );
 
     RenderedPart {

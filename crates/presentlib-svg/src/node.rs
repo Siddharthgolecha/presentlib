@@ -4,7 +4,7 @@ use presentlib_ir::{Color, ImageFit, NodeKind};
 use presentlib_layout::LayoutNode;
 use presentlib_style::Display;
 
-use crate::composites::{TableParams, emit_table_svg};
+use crate::composites::{CodeBlockParams, TableParams, emit_codeblock_svg, emit_table_svg};
 use crate::escape::svg_escape;
 use crate::renderer::SvgRenderer;
 use crate::text::BulletList;
@@ -90,6 +90,31 @@ impl SvgRenderer<'_> {
                 self.emit_backing_rect(ln, &opacity);
                 self.emit_math(ln, latex);
             }
+            NodeKind::CodeBlock {
+                code,
+                lang,
+                line_numbers,
+                highlight_lines,
+                title,
+                code_theme,
+            } => {
+                let params = CodeBlockParams {
+                    code,
+                    lang: lang.as_deref(),
+                    line_numbers: *line_numbers,
+                    highlight_lines,
+                    title: title.as_deref(),
+                    code_theme: code_theme.as_deref(),
+                };
+                emit_codeblock_svg(
+                    ln,
+                    &params,
+                    self.theme,
+                    &mut self.defs,
+                    &mut self.def_counter,
+                    &mut self.out,
+                );
+            }
             NodeKind::Chart(spec) => {
                 presentlib_charts::render_chart_svg(
                     spec,
@@ -130,7 +155,9 @@ impl SvgRenderer<'_> {
             self.out.push_str("  <g data-group=\"true\">\n");
         }
         self.emit_backing_rect(ln, opacity);
-        for child in &ln.children {
+        let mut ordered: Vec<&LayoutNode> = ln.children.iter().collect();
+        ordered.sort_by_key(|c| c.style.z_index);
+        for child in ordered {
             self.emit_node(child);
         }
         if ln.node.grouped {

@@ -1,30 +1,33 @@
 //! Package parts and slide relationships accumulated while emitting slides.
 
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
-use presentlib_ir::text::xml_escape;
+use presentlib_layout::LayoutSlide;
+use presentlib_xml::El;
 
+const REL_NAMESPACE: &str = "http://schemas.openxmlformats.org/package/2006/relationships";
 const OFFICE_REL_BASE: &str = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
 const DIAGRAM_DRAWING_REL: &str =
     "http://schemas.microsoft.com/office/2007/relationships/diagramDrawing";
 
 /// Relationship type URI for a standard Office relationship such as `image` or `chart`.
-pub(crate) fn office_rel_type(name: &str) -> String {
+pub fn office_rel_type(name: &str) -> String {
     format!("{}/{}", OFFICE_REL_BASE, name)
 }
 
 /// Relationship type URI for the Microsoft diagram-drawing part.
-pub(crate) fn diagram_drawing_rel_type() -> String {
+pub fn diagram_drawing_rel_type() -> String {
     DIAGRAM_DRAWING_REL.to_string()
 }
 
-pub(crate) struct MediaItem {
+pub struct MediaItem {
     pub zip_path: String,
     pub ext: String,
     pub bytes: Vec<u8>,
 }
 
-pub(crate) struct ChartPart {
+pub struct ChartPart {
     pub zip_path: String,
     pub rels_zip_path: String,
     pub xlsx_zip_path: String,
@@ -33,7 +36,7 @@ pub(crate) struct ChartPart {
     pub xlsx_bytes: Vec<u8>,
 }
 
-pub(crate) struct DiagramPart {
+pub struct DiagramPart {
     pub index: usize,
     pub data_xml: String,
     pub layout_xml: String,
@@ -43,7 +46,7 @@ pub(crate) struct DiagramPart {
     pub drawing_rels_xml: Option<String>,
 }
 
-pub(crate) struct SlideRel {
+pub struct SlideRel {
     pub rid: String,
     pub rel_type: String,
     pub target: String,
@@ -52,14 +55,14 @@ pub(crate) struct SlideRel {
 
 /// Slide position within the deck, used by slide-number and slide-count text fields.
 #[derive(Clone, Copy)]
-pub(crate) struct SlideCtx {
+pub struct SlideCtx {
     pub slide_num: usize,
     pub slide_count: usize,
 }
 
 /// Parts shared by every slide of the package (media, charts, diagrams).
 #[derive(Default)]
-pub(crate) struct PackageParts {
+pub struct PackageParts {
     pub media: Vec<MediaItem>,
     pub charts: Vec<ChartPart>,
     pub diagrams: Vec<DiagramPart>,
@@ -91,7 +94,7 @@ impl PackageParts {
 }
 
 /// Append a relationship with the next free `rIdN` and return that id.
-pub(crate) fn add_rel(
+pub fn add_rel(
     rels: &mut Vec<SlideRel>,
     rel_type: String,
     target: String,
@@ -107,27 +110,49 @@ pub(crate) fn add_rel(
     rid
 }
 
-/// Serialize relationships as a `.rels` part.
-pub(crate) fn relationships_xml(rels: &[SlideRel]) -> String {
-    let mut xml = String::from(
-        r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
-"#,
-    );
-    for rel in rels {
-        let mode = if rel.external {
-            " TargetMode=\"External\""
-        } else {
-            ""
-        };
-        xml.push_str(&format!(
-            "  <Relationship Id=\"{}\" Type=\"{}\" Target=\"{}\"{}/>\n",
-            rel.rid,
-            rel.rel_type,
-            xml_escape(&rel.target),
-            mode
-        ));
+/// Build a lookup from `#slide-N`, `#N`, and normalized slide names to 1-based slide numbers.
+pub fn build_slide_targets(slides: &[LayoutSlide]) -> HashMap<String, usize> {
+    let mut map = HashMap::new();
+    for (idx, slide) in slides.iter().enumerate() {
+        let num = idx + 1;
+        map.entry(format!("slide-{num}")).or_insert(num);
+        map.entry(format!("slide{num}")).or_insert(num);
+        map.entry(num.to_string()).or_insert(num);
+        if let Some(name) = &slide.name {
+            let trimmed = name.trim().to_ascii_lowercase();
+            if !trimmed.is_empty() {
+                map.entry(trimmed.clone()).or_insert(num);
+                let slug = trimmed.replace(' ', "-");
+                map.entry(slug).or_insert(num);
+            }
+        }
     }
-    xml.push_str("</Relationships>\n");
-    xml
+    map
+}
+
+/// Resolve an `#...` anchor href against `targets`, returning the 1-based target slide number.
+pub fn resolve_slide_target(href: &str, targets: &HashMap<String, usize>) -> Option<usize> {
+    let key = href.trim().strip_prefix('#')?.trim().to_ascii_lowercase();
+    if key.is_empty() {
+        return None;
+    }
+    targets
+        .get(&key)
+        .copied()
+        .or_else(|| targets.get(&key.replace(' ', "-")).copied())
+}
+
+/// Serialize relationships as a `.rels` part.
+pub fn relationships_xml(rels: &[SlideRel]) -> String {
+    let relationships = rels.iter().map(|rel| {
+        El::new("Relationship")
+            .attr("Id", &rel.rid)
+            .attr("Type", &rel.rel_type)
+            .attr("Target", &rel.target)
+            .attr_opt("TargetMode", rel.external.then_some("External"))
+    });
+    El::new("Relationships")
+        .attr("xmlns", REL_NAMESPACE)
+        .children(relationships)
+        .to_document()
 }

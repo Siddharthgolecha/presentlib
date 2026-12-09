@@ -1,0 +1,12 @@
+[package]
+name = "presentlib-pptx-core"
+description = "Internal building blocks shared by the presentlib-pptx emitters (DrawingML helpers, package parts, per-slide emission state)."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+presentlib-ir.workspace = true
+presentlib-xml.workspace = true
+presentlib-layout.workspace = true
+presentlib-style.workspace = true

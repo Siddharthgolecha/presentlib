@@ -1,0 +1,269 @@
+//! DrawingML fragment builders shared by every shape emitter.
+
+use presentlib_ir::Color;
+use presentlib_ir::units::pt_to_emu;
+use presentlib_layout::{LayoutNode, Rect};
+use presentlib_style::{Background, BorderStyle, ComputedStyle};
+use presentlib_xml::El;
+
+/// Alpha below which a color is treated as fully opaque.
+/// Smallest width/height (pt) given to a chart, diagram or table graphic frame.
+pub const MIN_FRAME_EXTENT_PT: f32 = 10.0;
+/// Alpha below which a color is treated as fully opaque.
+const OPAQUE_EPSILON: f32 = 0.005;
+/// DrawingML angle unit: 60,000ths of a degree.
+const ANGLE_UNITS_PER_DEG: f32 = 60_000.0;
+/// DrawingML percentage unit: 100,000ths.
+const PCT_UNITS: f32 = 100_000.0;
+
+/// `<a:noFill/>`
+fn no_fill_el() -> El {
+    El::new("a:noFill")
+}
+
+pub fn xfrm_xml(ln: &LayoutNode) -> String {
+    let x = pt_to_emu(ln.rect.x);
+    let y = pt_to_emu(ln.rect.y);
+    let cx = pt_to_emu(ln.rect.width.max(1.0));
+    let cy = pt_to_emu(ln.rect.height.max(1.0));
+    let rot = (ln.style.rotate_deg.abs() > 0.01)
+        .then(|| (ln.style.rotate_deg * ANGLE_UNITS_PER_DEG).round() as i32);
+    El::new("a:xfrm")
+        .attr_opt("rot", rot)
+        .child(El::new("a:off").attr("x", x).attr("y", y))
+        .child(El::new("a:ext").attr("cx", cx).attr("cy", cy))
+        .to_xml()
+}
+
+fn color_el(c: Color, extra_opacity: f32) -> El {
+    let alpha = (c.a * extra_opacity).clamp(0.0, 1.0);
+    let srgb = El::new("a:srgbClr").attr("val", c.to_ooxml_hex());
+    if (alpha - 1.0).abs() < OPAQUE_EPSILON {
+        srgb
+    } else {
+        srgb.child(El::new("a:alpha").attr("val", (alpha * PCT_UNITS).round() as i32))
+    }
+}
+
+pub fn color_xml(c: Color, extra_opacity: f32) -> String {
+    color_el(c, extra_opacity).to_xml()
+}
+
+pub fn fill_xml(bg: &Background, opacity: f32) -> String {
+    match bg {
+        Background::Solid(c) => El::new("a:solidFill").child(color_el(*c, opacity)).to_xml(),
+        Background::Gradient(g) => {
+            // CSS 0deg = bottom-to-top (270 in OOXML), 90deg = left-to-right (0 in OOXML), 180deg = top-to-bottom (90 in OOXML)
+            let ooxml_deg = (g.angle - 90.0).rem_euclid(360.0);
+            let ang = (ooxml_deg * ANGLE_UNITS_PER_DEG).round() as i32;
+            let stops = g.stops.iter().map(|stop| {
+                El::new("a:gs")
+                    .attr("pos", (stop.pos * PCT_UNITS).round() as i32)
+                    .child(color_el(stop.color, opacity))
+            });
+            El::new("a:gradFill")
+                .child(El::new("a:gsLst").children(stops))
+                .child(El::new("a:lin").attr("ang", ang).attr("scaled", 1))
+                .to_xml()
+        }
+    }
+}
+
+/// The node's background fill, or `<a:noFill/>` when it has none.
+pub fn fill_or_none(style: &ComputedStyle) -> String {
+    style
+        .background
+        .as_ref()
+        .map(|bg| fill_xml(bg, style.opacity))
+        .unwrap_or_else(no_fill_xml)
+}
+
+pub fn no_fill_xml() -> String {
+    no_fill_el().to_xml()
+}
+
+/// `<p:bg>` element for a slide or layout root, or an empty string when it has no background.
+pub fn background_xml(style: &ComputedStyle) -> String {
+    style
+        .background
+        .as_ref()
+        .map(|bg| {
+            let bg_pr = El::new("p:bgPr")
+                .raw(fill_xml(bg, 1.0))
+                .child(El::new("a:effectLst"));
+            format!("    {}\n", El::new("p:bg").child(bg_pr))
+        })
+        .unwrap_or_default()
+}
+
+pub fn prst_dash_el(style: BorderStyle) -> Option<El> {
+    match style {
+        BorderStyle::Solid => None,
+        BorderStyle::Dashed => Some(El::new("a:prstDash").attr("val", "dash")),
+        BorderStyle::Dotted => Some(El::new("a:prstDash").attr("val", "sysDot")),
+    }
+}
+
+/// `<a:ln w="…"><a:solidFill>…</a:solidFill></a:ln>` for a stroke of `width_pt` in `color`.
+pub fn solid_line_xml(width_pt: f32, color: Color, opacity: f32) -> String {
+    styled_line_xml(width_pt, color, BorderStyle::Solid, opacity)
+}
+
+pub fn styled_line_xml(
+    width_pt: f32,
+    color: Color,
+    border_style: BorderStyle,
+    opacity: f32,
+) -> String {
+    El::new("a:ln")
+        .attr("w", pt_to_emu(width_pt))
+        .child(El::new("a:solidFill").child(color_el(color, opacity)))
+        .child_opt(prst_dash_el(border_style))
+        .to_xml()
+}
+
+pub fn line_xml(style: &ComputedStyle) -> String {
+    let borders = style.resolved_borders();
+    if borders.is_uniform()
+        && let Some(side) = borders.top
+    {
+        return styled_line_xml(side.width, side.color, side.style, style.opacity);
+    }
+    El::new("a:ln").child(no_fill_el()).to_xml()
+}
+
+pub fn effect_xml(style: &ComputedStyle) -> String {
+    let Some(sh) = style.box_shadow else {
+        return String::new();
+    };
+    let blur = pt_to_emu(sh.blur.max(0.0));
+    let dist = pt_to_emu((sh.x * sh.x + sh.y * sh.y).sqrt());
+    let dir_deg = sh.y.atan2(sh.x).to_degrees().rem_euclid(360.0);
+    let dir = (dir_deg * ANGLE_UNITS_PER_DEG).round() as i32;
+    let shadow = El::new("a:outerShdw")
+        .attr("blurRad", blur)
+        .attr("dist", dist)
+        .attr("dir", dir)
+        .attr("algn", "tl")
+        .child(color_el(sh.color, style.opacity));
+    El::new("a:effectLst").child(shadow).to_xml()
+}
+
+pub fn prst_geom_xml(prst: &str, radius_pt: f32, width: f32, height: f32) -> String {
+    let av_lst = if prst == "roundRect" {
+        let min_side = width.min(height).max(1.0);
+        let adj = ((radius_pt / min_side).clamp(0.0, 0.5) * PCT_UNITS).round() as i32;
+        El::new("a:avLst").child(
+            El::new("a:gd")
+                .attr("name", "adj")
+                .attr("fmla", format!("val {adj}")),
+        )
+    } else {
+        El::new("a:avLst")
+    };
+    El::new("a:prstGeom")
+        .attr("prst", prst)
+        .child(av_lst)
+        .to_xml()
+}
+
+/// Text-body insets in EMU, from a node's padding.
+#[derive(Clone, Copy)]
+pub struct Insets {
+    pub left: i64,
+    pub top: i64,
+    pub right: i64,
+    pub bottom: i64,
+}
+
+impl Insets {
+    pub fn of(style: &ComputedStyle) -> Self {
+        Self {
+            left: pt_to_emu(style.padding.left),
+            top: pt_to_emu(style.padding.top),
+            right: pt_to_emu(style.padding.right),
+            bottom: pt_to_emu(style.padding.bottom),
+        }
+    }
+}
+
+/// `<p:graphicFrame>` placing `graphic_data` (`<a:graphicData>` content) at `rect`.
+pub fn graphic_frame_xml(
+    id: u32,
+    name: &str,
+    rect: Rect,
+    locks: Option<El>,
+    graphic_data: El,
+) -> String {
+    let x = pt_to_emu(rect.x);
+    let y = pt_to_emu(rect.y);
+    let cx = pt_to_emu(rect.width.max(MIN_FRAME_EXTENT_PT));
+    let cy = pt_to_emu(rect.height.max(MIN_FRAME_EXTENT_PT));
+    let nv = El::new("p:nvGraphicFramePr")
+        .child(El::new("p:cNvPr").attr("id", id).attr("name", name))
+        .child(El::new("p:cNvGraphicFramePr").child_opt(locks))
+        .child(El::new("p:nvPr"));
+    El::new("p:graphicFrame")
+        .child(nv)
+        .child(
+            El::new("p:xfrm")
+                .child(El::new("a:off").attr("x", x).attr("y", y))
+                .child(El::new("a:ext").attr("cx", cx).attr("cy", cy)),
+        )
+        .child(El::new("a:graphic").child(graphic_data))
+        .to_xml()
+}
+
+/// A complete `<p:sp>` element. `body` is a pre-rendered `<p:txBody>` (or empty).
+pub fn sp_xml(id: u32, name: &str, text_box: bool, sp_pr: &str, body: &str) -> String {
+    let mut c_nv_sp_pr = El::new("p:cNvSpPr");
+    if text_box {
+        c_nv_sp_pr = c_nv_sp_pr.attr("txBox", 1);
+    }
+    El::new("p:sp")
+        .child(
+            El::new("p:nvSpPr")
+                .child(El::new("p:cNvPr").attr("id", id).attr("name", name))
+                .child(c_nv_sp_pr)
+                .child(El::new("p:nvPr")),
+        )
+        .child(El::new("p:spPr").raw(sp_pr))
+        .raw(body)
+        .to_xml()
+}
+
+/// Opening tag of a `<p:grpSp>` whose child coordinate space equals its own extents.
+///
+/// The element is left unclosed; close it with [`GROUP_CLOSE_XML`].
+pub fn group_open_xml(id: u32, name: &str, x: i64, y: i64, cx: i64, cy: i64) -> String {
+    let off = || El::new("a:off").attr("x", x).attr("y", y);
+    let ext = || El::new("a:ext").attr("cx", cx).attr("cy", cy);
+    let xfrm = El::new("a:xfrm")
+        .child(off())
+        .child(ext())
+        .child(El::new("a:chOff").attr("x", x).attr("y", y))
+        .child(El::new("a:chExt").attr("cx", cx).attr("cy", cy));
+    let nv = El::new("p:nvGrpSpPr")
+        .child(El::new("p:cNvPr").attr("id", id).attr("name", name))
+        .child(El::new("p:cNvGrpSpPr"))
+        .child(El::new("p:nvPr"));
+    let open = El::new("p:grpSp")
+        .child(nv)
+        .child(El::new("p:grpSpPr").child(xfrm))
+        .to_xml();
+    // Strip the closing tag so children can be appended before `GROUP_CLOSE_XML`.
+    open.strip_suffix(GROUP_CLOSE_XML)
+        .unwrap_or(&open)
+        .to_string()
+}
+
+/// Closing tag matching [`group_open_xml`].
+pub const GROUP_CLOSE_XML: &str = "</p:grpSp>";
+
+/// `<a:prstGeom>` for a plain rectangle.
+pub const RECT_GEOM: &str = r#"<a:prstGeom prst="rect"><a:avLst/></a:prstGeom>"#;
+
+/// The node's `id` attribute, falling back to `fallback` when unset.
+pub fn node_name<'a>(ln: &'a LayoutNode, fallback: &'a str) -> &'a str {
+    ln.node.id.as_deref().unwrap_or(fallback)
+}

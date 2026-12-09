@@ -47,7 +47,9 @@ impl<'a> SvgRenderer<'a> {
     }
 
     fn emit_children(&mut self, children: &[LayoutNode]) {
-        for child in children {
+        let mut ordered: Vec<&LayoutNode> = children.iter().collect();
+        ordered.sort_by_key(|c| c.style.z_index);
+        for child in ordered {
             self.emit_node(child);
         }
     }

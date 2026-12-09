@@ -2,8 +2,9 @@
 
 use cosmic_text::{Attrs, Buffer, Family, Metrics, Shaping, Style, Weight, Wrap};
 use presentlib_ir::text::flatten_bullets;
-use presentlib_ir::{BulletItem, BulletMarker, HAlign, RichSpan, TextField, Theme, VAlign};
+use presentlib_ir::{BulletItem, BulletMarker, Color, HAlign, RichSpan, TextField, Theme, VAlign};
 use presentlib_layout::LayoutNode;
+use presentlib_style::{TextDecoration, TextTransform};
 
 use crate::escape::svg_escape;
 use crate::renderer::{SlideCtx, SvgRenderer};
@@ -28,7 +29,7 @@ pub(crate) struct BulletList<'a> {
 /// A span's byte range within its paragraph's plain text.
 type SpanRange<'a> = (usize, usize, &'a RichSpan);
 
-fn resolve_span_text(span: &RichSpan, sctx: SlideCtx) -> String {
+fn resolve_span_text(span: &RichSpan, sctx: SlideCtx, transform: TextTransform) -> String {
     if let Some(latex) = &span.math {
         return presentlib_math::latex_to_inline_unicode(latex);
     }
@@ -38,16 +39,20 @@ fn resolve_span_text(span: &RichSpan, sctx: SlideCtx) -> String {
             TextField::SlideCount => sctx.slide_count.to_string(),
         };
     }
-    span.text.clone()
+    transform.apply(&span.text)
 }
 
 /// Concatenate a paragraph's spans into plain text, remembering each span's byte range.
-fn flatten_spans<'a>(spans: &'a [RichSpan], sctx: SlideCtx) -> (String, Vec<SpanRange<'a>>) {
+fn flatten_spans<'a>(
+    spans: &'a [RichSpan],
+    sctx: SlideCtx,
+    transform: TextTransform,
+) -> (String, Vec<SpanRange<'a>>) {
     let mut plain = String::new();
     let mut ranges: Vec<SpanRange<'a>> = Vec::with_capacity(spans.len());
     for sp in spans {
         let start = plain.len();
-        plain.push_str(&resolve_span_text(sp, sctx));
+        plain.push_str(&resolve_span_text(sp, sctx, transform));
         ranges.push((start, plain.len(), sp));
     }
     (plain, ranges)
@@ -72,7 +77,32 @@ fn line_height(ln: &LayoutNode) -> f32 {
     (font_size * ln.style.line_height).max(font_size * MIN_LINE_HEIGHT_FACTOR)
 }
 
-fn span_style_attrs(span: &RichSpan, theme: &Theme) -> String {
+fn span_highlight_color(span: &RichSpan, theme: &Theme) -> Option<Color> {
+    if let Some(hl) = &span.highlight {
+        if hl.eq_ignore_ascii_case("mark") {
+            let bg = theme.background;
+            let lum = 0.2126 * (bg.r as f32 / 255.0)
+                + 0.7152 * (bg.g as f32 / 255.0)
+                + 0.0722 * (bg.b as f32 / 255.0);
+            return Some(if lum < 0.5 {
+                Color::rgb(102, 85, 0)
+            } else {
+                Color::rgb(255, 243, 163)
+            });
+        }
+        return theme.resolve_color(hl).or(Some(Color::rgb(255, 243, 163)));
+    }
+    if span.code {
+        return Some(
+            theme
+                .resolve_color("surface")
+                .unwrap_or(Color::rgb(240, 242, 245)),
+        );
+    }
+    None
+}
+
+fn span_style_attrs(span: &RichSpan, theme: &Theme, font_size: f32) -> String {
     let mut attrs = String::new();
     if let Some(b) = span.bold {
         attrs.push_str(if b {
@@ -84,8 +114,20 @@ fn span_style_attrs(span: &RichSpan, theme: &Theme) -> String {
     if span.italic == Some(true) {
         attrs.push_str(" font-style=\"italic\"");
     }
-    if span.underline == Some(true) || span.href.is_some() {
-        attrs.push_str(" text-decoration=\"underline\"");
+    let has_ul = span.underline == Some(true) || span.href.is_some();
+    let has_strike = span.strikethrough == Some(true);
+    match (has_ul, has_strike) {
+        (true, true) => attrs.push_str(" text-decoration=\"underline line-through\""),
+        (true, false) => attrs.push_str(" text-decoration=\"underline\""),
+        (false, true) => attrs.push_str(" text-decoration=\"line-through\""),
+        (false, false) => {}
+    }
+    if span.code {
+        attrs.push_str(&format!(
+            " font-family=\"{}\" font-size=\"{:.2}\"",
+            svg_escape(&theme.mono_font),
+            (font_size * 0.92).max(6.0)
+        ));
     }
     if let Some(c) = span.color.as_deref().and_then(|t| theme.resolve_color(t)) {
         attrs.push_str(&format!(" fill=\"{}\"", c.to_css()));
@@ -119,6 +161,12 @@ fn wrap_in_tspan(attrs: &str, inner: &str) -> String {
     }
 }
 
+struct ShapedLine {
+    markup: String,
+    line_w: f32,
+    highlights: Vec<(f32, f32, Color)>,
+}
+
 /// `<tspan>` markup for the part of each span that falls on the line `[line_start, line_end)`.
 fn build_line_tspans(
     line_start: usize,
@@ -135,7 +183,7 @@ fn build_line_tspans(
         if lo >= hi {
             continue;
         }
-        let mut attrs = span_style_attrs(span, theme);
+        let mut attrs = span_style_attrs(span, theme, ln.effective_font_size);
         if let Some(latex) = &span.math
             && lo == *s_start
             && hi == *s_end
@@ -151,9 +199,39 @@ fn build_line_tspans(
         if let Some(shift) = script_shift_attrs(span, ln.effective_font_size) {
             attrs.push_str(&shift);
         }
-        out.push_str(&wrap_in_tspan(&attrs, &svg_escape(&plain[lo..hi])));
+        let tspan = wrap_in_tspan(&attrs, &svg_escape(&plain[lo..hi]));
+        if let Some(href) = &span.href {
+            out.push_str(&format!("<a href=\"{}\">{tspan}</a>", svg_escape(href)));
+        } else {
+            out.push_str(&tspan);
+        }
     }
     out
+}
+
+fn collect_line_highlights(
+    run: &cosmic_text::LayoutRun<'_>,
+    spans_with_ranges: &[SpanRange<'_>],
+    theme: &Theme,
+) -> Vec<(f32, f32, Color)> {
+    let mut rects = Vec::new();
+    for &(s_start, s_end, span) in spans_with_ranges {
+        let Some(clr) = span_highlight_color(span, theme) else {
+            continue;
+        };
+        let mut min_x = f32::INFINITY;
+        let mut max_x = f32::NEG_INFINITY;
+        for g in run.glyphs {
+            if g.end > s_start && g.start < s_end {
+                min_x = min_x.min(g.x);
+                max_x = max_x.max(g.x + g.w);
+            }
+        }
+        if min_x.is_finite() && max_x > min_x {
+            rects.push((min_x, max_x - min_x, clr));
+        }
+    }
+    rects
 }
 
 impl SvgRenderer<'_> {
@@ -166,7 +244,7 @@ impl SvgRenderer<'_> {
         width: f32,
         wrap: bool,
         italic: bool,
-    ) -> Vec<String> {
+    ) -> Vec<ShapedLine> {
         let font_size = ln.effective_font_size;
         let fs = &mut *self.font_system;
         let mut buf = Buffer::new(fs, Metrics::new(font_size, line_height(ln)));
@@ -185,7 +263,11 @@ impl SvgRenderer<'_> {
         buf.layout_runs()
             .map(|run| {
                 let (ls, le) = run_byte_range(&run);
-                build_line_tspans(ls, le, ranges, plain, ln, self.theme)
+                ShapedLine {
+                    markup: build_line_tspans(ls, le, ranges, plain, ln, self.theme),
+                    line_w: run.line_w,
+                    highlights: collect_line_highlights(&run, ranges, self.theme),
+                }
             })
             .collect()
     }
@@ -208,11 +290,15 @@ impl SvgRenderer<'_> {
             _ => ("start", inner_x),
         };
 
-        let mut lines: Vec<String> = Vec::new();
+        let mut lines: Vec<ShapedLine> = Vec::new();
         for para in paragraphs {
-            let (plain, ranges) = flatten_spans(para, self.sctx);
+            let (plain, ranges) = flatten_spans(para, self.sctx, ln.style.text_transform);
             if plain.is_empty() {
-                lines.push(String::new());
+                lines.push(ShapedLine {
+                    markup: String::new(),
+                    line_w: 0.0,
+                    highlights: Vec::new(),
+                });
                 continue;
             }
             lines.extend(self.shape_lines(ln, &plain, &ranges, inner_w, wrap, ln.style.italic));
@@ -228,16 +314,34 @@ impl SvgRenderer<'_> {
         };
 
         let font_style = if ln.style.italic { "italic" } else { "normal" };
-        for (i, line_markup) in lines.iter().enumerate() {
-            let baseline_y = start_y + (i as f32) * line_h + font_size * BASELINE_FRACTION;
+        let extra_text_attrs = text_style_extra_attrs(ln);
+        for (i, line) in lines.iter().enumerate() {
+            let top_y = start_y + (i as f32) * line_h;
+            let line_left_x = match ln.style.text_align {
+                HAlign::Center => inner_x + (inner_w - line.line_w) * 0.5,
+                HAlign::Right => inner_x + (inner_w - line.line_w),
+                _ => inner_x,
+            };
+            for &(hx, hw, clr) in &line.highlights {
+                self.out.push_str(&format!(
+                    "  <rect x=\"{:.2}\" y=\"{:.2}\" width=\"{:.2}\" height=\"{:.2}\" rx=\"2\" fill=\"{}\"/>\n",
+                    line_left_x + hx - 1.5,
+                    top_y,
+                    hw + 3.0,
+                    font_size * 1.15,
+                    clr.to_css()
+                ));
+            }
+            let baseline_y = top_y + font_size * BASELINE_FRACTION;
             self.out.push_str(&format!(
-                "  <text x=\"{:.2}\" y=\"{:.2}\" text-anchor=\"{anchor}\" font-family=\"{}\" font-size=\"{:.2}\" font-weight=\"{}\" font-style=\"{font_style}\" fill=\"{}\">{line_markup}</text>\n",
+                "  <text x=\"{:.2}\" y=\"{:.2}\" text-anchor=\"{anchor}\" font-family=\"{}\" font-size=\"{:.2}\" font-weight=\"{}\" font-style=\"{font_style}\" fill=\"{}\"{extra_text_attrs}>{}</text>\n",
                 text_x,
                 baseline_y,
                 svg_escape(&ln.style.font_family),
                 font_size,
                 ln.style.font_weight.numeric(),
-                ln.style.color.to_css()
+                ln.style.color.to_css(),
+                line.markup
             ));
         }
     }
@@ -274,23 +378,51 @@ impl SvgRenderer<'_> {
                 ));
             }
 
-            let (plain, ranges) = flatten_spans(spans, self.sctx);
+            let (plain, ranges) = flatten_spans(spans, self.sctx, ln.style.text_transform);
             let width = (inner_w - left_indent).max(MIN_BULLET_WIDTH_PT);
             let lines = self.shape_lines(ln, &plain, &ranges, width, true, false);
-            for (line_count, line_markup) in lines.iter().enumerate() {
-                let baseline_y =
-                    cur_y + (line_count as f32) * line_h + font_size * BASELINE_FRACTION;
+            let extra_text_attrs = text_style_extra_attrs(ln);
+            for (line_count, line) in lines.iter().enumerate() {
+                let top_y = cur_y + (line_count as f32) * line_h;
+                for &(hx, hw, clr) in &line.highlights {
+                    self.out.push_str(&format!(
+                        "  <rect x=\"{:.2}\" y=\"{:.2}\" width=\"{:.2}\" height=\"{:.2}\" rx=\"2\" fill=\"{}\"/>\n",
+                        text_x + hx - 1.5,
+                        top_y,
+                        hw + 3.0,
+                        font_size * 1.15,
+                        clr.to_css()
+                    ));
+                }
+                let baseline_y = top_y + font_size * BASELINE_FRACTION;
                 self.out.push_str(&format!(
-                    "  <text x=\"{:.2}\" y=\"{:.2}\" font-family=\"{}\" font-size=\"{:.2}\" font-weight=\"{}\" fill=\"{}\">{line_markup}</text>\n",
+                    "  <text x=\"{:.2}\" y=\"{:.2}\" font-family=\"{}\" font-size=\"{:.2}\" font-weight=\"{}\" fill=\"{}\"{extra_text_attrs}>{}</text>\n",
                     text_x,
                     baseline_y,
                     svg_escape(&ln.style.font_family),
                     font_size,
                     ln.style.font_weight.numeric(),
-                    ln.style.color.to_css()
+                    ln.style.color.to_css(),
+                    line.markup
                 ));
             }
             cur_y += (lines.len().max(1) as f32) * line_h + list.item_gap_pt;
         }
     }
+}
+
+fn text_style_extra_attrs(ln: &LayoutNode) -> String {
+    let mut s = String::new();
+    if ln.style.letter_spacing.abs() > 0.01 {
+        s.push_str(&format!(
+            " letter-spacing=\"{:.2}\"",
+            ln.style.letter_spacing
+        ));
+    }
+    match ln.style.text_decoration {
+        TextDecoration::Underline => s.push_str(" text-decoration=\"underline\""),
+        TextDecoration::LineThrough => s.push_str(" text-decoration=\"line-through\""),
+        TextDecoration::None => {}
+    }
+    s
 }

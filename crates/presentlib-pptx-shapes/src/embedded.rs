@@ -1,0 +1,166 @@
+//! Emitters for nodes backed by extra package parts: pictures, charts and SmartArt diagrams.
+
+use std::collections::HashMap;
+
+use presentlib_ir::{ChartSpec, SmartArtSpec};
+use presentlib_layout::LayoutNode;
+
+use presentlib_pptx_core::SlideEmitter;
+use presentlib_pptx_core::parts::{
+    ChartPart, DiagramPart, add_rel, diagram_drawing_rel_type, office_rel_type,
+};
+
+use crate::charts::chart_graphic_frame_xml;
+use crate::shapes::emit_picture;
+use crate::smartart::{DiagramRelIds, smartart_graphic_frame_xml};
+
+/// Corner radius (pt) SmartArt shapes use when the node does not set one.
+const SMARTART_DEFAULT_RADIUS_PT: f32 = 6.0;
+
+/// Relationship ids for the four SmartArt parts the graphic frame references.
+struct DiagramRids {
+    data: String,
+    layout: String,
+    quick_style: String,
+    colors: String,
+    drawing: String,
+}
+
+fn smartart_style_ctx(ln: &LayoutNode) -> presentlib_smartart::SmartArtStyleCtx {
+    let style = &ln.style;
+    let gap_pt = if style.column_gap > 0.0 {
+        Some(style.column_gap)
+    } else if style.row_gap > 0.0 {
+        Some(style.row_gap)
+    } else {
+        None
+    };
+    presentlib_smartart::SmartArtStyleCtx {
+        font_family: style.font_family.clone(),
+        font_size_pt: style.font_size,
+        text_color: style.color,
+        border_radius_pt: if style.border_radius > 0.0 {
+            style.border_radius
+        } else {
+            SMARTART_DEFAULT_RADIUS_PT
+        },
+        gap_pt,
+    }
+}
+
+/// Embed a local image and emit a `<p:pic>`; silently skipped when the file is unreadable.
+pub fn emit_image(em: &mut SlideEmitter<'_>, ln: &LayoutNode, src: &str) {
+    if src.is_empty() {
+        return;
+    }
+    let Some(target) = em.parts.embed_media(em.base_dir, src) else {
+        return;
+    };
+    let rid = add_rel(&mut em.rels, office_rel_type("image"), target, false);
+    let id = em.alloc_id();
+    emit_picture(em, id, ln, &rid);
+}
+
+/// Build a native chart part (with embedded workbook) and emit its graphic frame.
+pub fn emit_chart(em: &mut SlideEmitter<'_>, ln: &LayoutNode, spec: &ChartSpec) {
+    let chart_idx = em.parts.charts.len() + 1;
+    let Ok(pkg) = presentlib_charts::build_ooxml_chart(spec, chart_idx, em.theme) else {
+        return;
+    };
+    em.parts.charts.push(ChartPart {
+        zip_path: format!("ppt/charts/chart{chart_idx}.xml"),
+        rels_zip_path: format!("ppt/charts/_rels/chart{chart_idx}.xml.rels"),
+        xlsx_zip_path: format!("ppt/embeddings/chart{chart_idx}.xlsx"),
+        xml: pkg.chart_xml,
+        rels_xml: pkg.chart_rels_xml,
+        xlsx_bytes: pkg.xlsx_bytes,
+    });
+    let rid = add_rel(
+        &mut em.rels,
+        office_rel_type("chart"),
+        format!("../charts/chart{chart_idx}.xml"),
+        false,
+    );
+    let cid = em.alloc_id();
+    em.out
+        .push_str(&chart_graphic_frame_xml(cid, "chart", ln.rect, &rid));
+}
+
+/// Lay out a SmartArt diagram, register its five parts and emit its graphic frame.
+pub fn emit_smartart(em: &mut SlideEmitter<'_>, ln: &LayoutNode, spec: &SmartArtSpec) {
+    let diagram_idx = em.parts.diagrams.len() + 1;
+    let layout = presentlib_smartart::compute_layout(
+        spec,
+        ln.rect.width,
+        ln.rect.height,
+        &smartart_style_ctx(ln),
+        em.theme,
+    );
+
+    let rids = add_diagram_rels(em, diagram_idx);
+
+    // Embed any local images referenced by SmartArt items into ppt/media/.
+    let mut media_targets = HashMap::new();
+    for src in layout.image_sources() {
+        if let Some(target) = em.parts.embed_media(em.base_dir, &src) {
+            media_targets.insert(src, target);
+        }
+    }
+
+    let pkg = presentlib_smartart::build_ooxml_smartart(
+        spec,
+        &layout,
+        &rids.drawing,
+        &media_targets,
+        em.theme,
+    );
+    em.parts.diagrams.push(DiagramPart {
+        index: diagram_idx,
+        data_xml: pkg.data_xml,
+        layout_xml: pkg.layout_xml,
+        colors_xml: pkg.colors_xml,
+        quick_style_xml: pkg.quick_style_xml,
+        drawing_xml: pkg.drawing_xml,
+        drawing_rels_xml: pkg.drawing_rels_xml,
+    });
+
+    let gid = em.alloc_id();
+    let frame_rids = DiagramRelIds {
+        data: &rids.data,
+        layout: &rids.layout,
+        quick_style: &rids.quick_style,
+        colors: &rids.colors,
+    };
+    em.out.push_str(&smartart_graphic_frame_xml(
+        gid,
+        &format!("SmartArt {diagram_idx}"),
+        ln.rect,
+        &frame_rids,
+    ));
+}
+
+fn add_diagram_rels(em: &mut SlideEmitter<'_>, idx: usize) -> DiagramRids {
+    let mut add = |rel_type: String, target: String| add_rel(&mut em.rels, rel_type, target, false);
+    DiagramRids {
+        data: add(
+            office_rel_type("diagramData"),
+            format!("../diagrams/data{idx}.xml"),
+        ),
+        layout: add(
+            office_rel_type("diagramLayout"),
+            format!("../diagrams/layout{idx}.xml"),
+        ),
+        quick_style: add(
+            office_rel_type("diagramQuickStyle"),
+            format!("../diagrams/quickStyle{idx}.xml"),
+        ),
+        colors: add(
+            office_rel_type("diagramColors"),
+            format!("../diagrams/colors{idx}.xml"),
+        ),
+        drawing: add(
+            diagram_drawing_rel_type(),
+            format!("../diagrams/drawing{idx}.xml"),
+        ),
+    }
+}

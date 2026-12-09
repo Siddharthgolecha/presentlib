@@ -1,0 +1,174 @@
+//! Emitters for the individual shape kinds of a slide: boxes and preset geometry, text boxes,
+//! bullets, math, connectors, pictures, tables, charts and SmartArt diagrams.
+//!
+//! [`emit_node`] is the single dispatch point over `NodeKind`.
+
+mod charts;
+mod codeblock;
+mod embedded;
+mod shapes;
+mod smartart;
+mod table;
+
+use presentlib_ir::units::pt_to_emu;
+use presentlib_ir::{Color, NodeKind};
+use presentlib_layout::LayoutNode;
+use presentlib_pptx_core::SlideEmitter;
+use presentlib_pptx_core::drawingml::{GROUP_CLOSE_XML, group_open_xml};
+use presentlib_style::{Background, Display};
+
+use crate::shapes::{BulletList, ConnectorSpec};
+use crate::table::TableParams;
+
+/// Emit `ln` and its descendants into `em`.
+pub fn emit_node(em: &mut SlideEmitter<'_>, ln: &LayoutNode) {
+    if ln.style.display == Display::None {
+        return;
+    }
+    let first_id = em.next_id;
+
+    match &ln.node.kind {
+        NodeKind::Row { .. }
+        | NodeKind::Column { .. }
+        | NodeKind::Grid { .. }
+        | NodeKind::Stack { .. }
+        | NodeKind::Box { .. } => emit_container(em, ln),
+        NodeKind::Text {
+            paragraphs, wrap, ..
+        } => {
+            let id = em.alloc_id();
+            shapes::emit_text_shape(em, id, ln, paragraphs, *wrap);
+        }
+        NodeKind::Bullets {
+            items,
+            marker,
+            indent_pt,
+            item_gap_pt,
+        } => {
+            let id = em.alloc_id();
+            let list = BulletList {
+                items,
+                marker: *marker,
+                indent_pt: *indent_pt,
+                item_gap_pt: *item_gap_pt,
+            };
+            shapes::emit_bullets_shape(em, id, ln, &list);
+        }
+        NodeKind::Shape { shape, label } => {
+            let id = em.alloc_id();
+            shapes::emit_geom_shape(em, id, ln, *shape, label.as_deref());
+        }
+        NodeKind::Divider { .. } => emit_divider(em, ln),
+        NodeKind::Image { src, .. } => embedded::emit_image(em, ln, src),
+        NodeKind::Connector {
+            routing,
+            arrow,
+            dashed,
+            label,
+            ..
+        } => {
+            let id = em.alloc_id();
+            let spec = ConnectorSpec {
+                routing: *routing,
+                arrow: *arrow,
+                dashed: *dashed,
+                label: label.as_deref(),
+            };
+            shapes::emit_connector_shape(em, id, ln, &spec);
+        }
+        NodeKind::Spacer => {}
+        NodeKind::Math { latex } => {
+            let id = em.alloc_id();
+            shapes::emit_math_shape(em, id, ln, latex);
+        }
+        NodeKind::CodeBlock {
+            code,
+            lang,
+            line_numbers,
+            highlight_lines,
+            title,
+            code_theme,
+        } => {
+            let params = codeblock::CodeBlockParams {
+                code,
+                lang: lang.as_deref(),
+                line_numbers: *line_numbers,
+                highlight_lines,
+                title: title.as_deref(),
+                code_theme: code_theme.as_deref(),
+            };
+            codeblock::emit_codeblock(em, ln, &params);
+        }
+        NodeKind::Chart(spec) => embedded::emit_chart(em, ln, spec),
+        NodeKind::SmartArt(spec) => embedded::emit_smartart(em, ln, spec),
+        NodeKind::Table {
+            rows,
+            col_widths,
+            borders,
+            header_fill,
+            zebra,
+        } => {
+            let params = TableParams {
+                rows,
+                col_widths,
+                borders: *borders,
+                header_fill: header_fill.as_deref(),
+                zebra: *zebra,
+            };
+            table::emit_table(em, ln, &params);
+        }
+    }
+
+    if let Some(anim) = ln.node.animate
+        && em.next_id > first_id
+    {
+        em.animated.push((first_id, anim));
+    }
+}
+
+/// Layout containers become a `<p:grpSp>` (when `grouped`) wrapping an optional backing box.
+fn emit_container(em: &mut SlideEmitter<'_>, ln: &LayoutNode) {
+    if ln.node.grouped {
+        let gid = em.alloc_id();
+        let name = ln.node.id.as_deref().unwrap_or(&ln.node.tag);
+        em.out.push_str(&group_open_xml(
+            gid,
+            name,
+            pt_to_emu(ln.rect.x),
+            pt_to_emu(ln.rect.y),
+            pt_to_emu(ln.rect.width.max(1.0)),
+            pt_to_emu(ln.rect.height.max(1.0)),
+        ));
+    }
+    if has_visible_box(ln) {
+        let id = em.alloc_id();
+        shapes::emit_box_shape(em, id, ln);
+    }
+    let mut ordered: Vec<&LayoutNode> = ln.children.iter().collect();
+    ordered.sort_by_key(|c| c.style.z_index);
+    for child in ordered {
+        emit_node(em, child);
+    }
+    if ln.node.grouped {
+        em.out.push_str(GROUP_CLOSE_XML);
+    }
+}
+
+/// A divider is a borderless box filled with the border colour.
+fn emit_divider(em: &mut SlideEmitter<'_>, ln: &LayoutNode) {
+    let id = em.alloc_id();
+    let color = ln.style.border_color.unwrap_or_else(|| {
+        em.theme
+            .resolve_color("border")
+            .unwrap_or(Color::DEFAULT_BORDER)
+    });
+    let mut filled = ln.clone();
+    filled.style.background = Some(Background::Solid(color));
+    filled.style.border_width = 0.0;
+    filled.style.border_sides = Default::default();
+    shapes::emit_box_shape(em, id, &filled);
+}
+
+fn has_visible_box(ln: &LayoutNode) -> bool {
+    ln.style.background.is_some() || ln.style.resolved_borders().has_any()
+}

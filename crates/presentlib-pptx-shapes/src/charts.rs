@@ -1,0 +1,20 @@
+//! Thin wrapper emitting `<p:graphicFrame>` for embedded charts built by `presentlib-charts`.
+
+use presentlib_layout::Rect;
+use presentlib_xml::El;
+
+use presentlib_pptx_core::drawingml::graphic_frame_xml;
+
+const CHART_URI: &str = "http://schemas.openxmlformats.org/drawingml/2006/chart";
+const NS_CHART: &str = "http://schemas.openxmlformats.org/drawingml/2006/chart";
+const NS_REL: &str = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
+
+/// Emit a `<p:graphicFrame>` referencing an embedded OOXML chart relationship `rid`.
+pub fn chart_graphic_frame_xml(id: u32, name: &str, rect: Rect, rid: &str) -> String {
+    let chart = El::new("c:chart")
+        .attr("xmlns:c", NS_CHART)
+        .attr("xmlns:r", NS_REL)
+        .attr("r:id", rid);
+    let graphic_data = El::new("a:graphicData").attr("uri", CHART_URI).child(chart);
+    graphic_frame_xml(id, name, rect, None, graphic_data)
+}
