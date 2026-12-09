@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"constant":["MAX_USER_FACES","MAX_USER_FONT_BYTES","MAX_USER_FONT_TOTAL_BYTES"],"enum":["FaceSource","FontError","GenericFamily","ResolutionKind"],"fn":["add_user_font","bundled_database","bundled_font_system","list_faces","preview_font_system","resolve_family"],"struct":["FontCatalog","FontFace","Resolution"],"trait":["FontResolver"]};

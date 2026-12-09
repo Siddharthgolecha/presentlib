@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"fn":["icon_svg_inner","render_icon_svg"]};

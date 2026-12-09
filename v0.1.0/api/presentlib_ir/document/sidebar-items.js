@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"enum":["Align","AnimationKind","ArrowHead","BulletMarker","ConnectorRouting","DiagnosticLevel","HAlign","ImageFit","Justify","NodeKind","ShapeKind","TableBorder","TextField","TransitionKind","VAlign"],"struct":["Animation","BulletItem","Deck","Diagnostic","Node","RichSpan","Slide","SlideLayoutDef","SlideSize","SourceSpan","TableCell","Transition"]};

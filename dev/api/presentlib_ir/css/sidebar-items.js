@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"enum":["AttributeOperator","Combinator","GeneratedSide","GradientKind","MediaTest","PseudoClass"],"struct":["AttributeSelector","ComplexSelector","CompoundSelector","Declaration","FontFaceRule","Gradient","GradientStop","Shadow","StyleRule","StyleRuleSource","Stylesheet"]};

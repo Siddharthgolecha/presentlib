@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"fn":["table_column_fractions"],"mod":["assets","chart","css","document","dom","fonts","highlight","icons","security","smartart","template","text","theme","units"]};

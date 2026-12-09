@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"enum":["RoundTripStatus"],"fn":["authored_features","collect_features","count_authored"],"struct":["Feature","PackageEvidence"]};

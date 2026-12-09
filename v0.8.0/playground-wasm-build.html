@@ -1,0 +1,372 @@
+<!DOCTYPE html>
+<html lang="en" data-accent-color="teal" data-content_root="./">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"><title>Building the playground WebAssembly package - presentlib documentation</title><link rel="shortcut icon" href="_static/favicon.svg"/><link rel="index" title="Index" href="genindex.html" /><link rel="search" title="Search" href="search.html" /><link rel="next" title="Rust API" href="rust-api.html" /><link rel="prev" title="Web Fonts and Preview Fidelity in presentlib Playground" href="playground-fonts.html" /><script>
+    function setColorMode(t){let e=document.documentElement;e.setAttribute("data-color-mode",t);let a=window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches,s=t;"auto"===t&&(s=a?"dark":"light"),"light"===s?(e.classList.remove("dark"),e.classList.add("light")):(e.classList.remove("light"),e.classList.add("dark"))}
+    setColorMode(localStorage._theme||"auto");
+  </script><link rel="stylesheet" type="text/css" href="_static/pygments.css?v=e1a1ceaf" />
+    <link rel="stylesheet" type="text/css" href="_static/shibuya.css?v=2ceb65ce" />
+    <link media="print" rel="stylesheet" type="text/css" href="_static/print.css?v=20ff2c19" />
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --sy-f-text: "Inter", var(--sy-f-sys), var(--sy-f-cjk), sans-serif;
+  --sy-f-heading: "Inter", var(--sy-f-sys), var(--sy-f-cjk), sans-serif;
+}
+</style>
+    
+  <meta property="og:type" content="website"/><meta property="og:title" content="Building the playground WebAssembly package"/>
+    <meta name="twitter:card" content="summary"/>
+  </head>
+<body><div class="sy-head">
+  <div class="sy-head-blur"></div>
+  <div class="sy-head-inner sy-container mx-auto">
+    <a class="sy-head-brand" href="index.html">
+      <img class="light-logo" src="_static/logo.svg" alt="presentlib" height="28" loading="lazy" />
+      <img class="dark-logo" src="_static/logo-dark.svg" alt="presentlib" height="28" loading="lazy" />
+      <strong>presentlib</strong>
+    </a>
+    <div class="sy-head-nav" id="head-nav">
+      <nav class="sy-head-links"><a data-presentlib-home="true" href="../index.html">Home</a><a data-presentlib-playground="true" href="../playground/">Playground</a></nav>
+      <div class="sy-head-extra flex items-center print:hidden"><form class="searchbox flex items-center" action="search.html" method="get">
+  <input type="text" name="q" placeholder="Search" />
+  <kbd>/</kbd>
+</form><div class="sy-head-socials">
+  <a href="https://github.com/Siddharthgolecha/presentlib" aria-label="GitHub">
+    <iconify-icon icon="simple-icons:github"></iconify-icon>
+  </a></div></div>
+    </div>
+    <div class="sy-head-actions flex items-center shrink-0 print:hidden"><button class="js-theme theme-switch flex items-center"
+data-aria-auto="Switch to light color mode"
+data-aria-light="Switch to dark color mode"
+data-aria-dark="Switch to auto color mode">
+<i class="i-lucide theme-icon"></i>
+</button><button class="md:hidden flex items-center js-menu" aria-label="Menu" type="button" aria-controls="head-nav" aria-expanded="false">
+        <div class="hamburger">
+          <span class="hamburger_1"></span>
+          <span class="hamburger_2"></span>
+          <span class="hamburger_3"></span>
+        </div>
+      </button>
+    </div>
+  </div>
+</div>
+<div class="sy-page sy-container flex mx-auto">
+  <aside id="lside" class="sy-lside md:w-72 md:shrink-0 print:hidden">
+    <div class="sy-lside-inner md:sticky">
+      <div class="sy-scrollbar p-6">
+        <div class="globaltoc" data-expand-depth="1"><p class="caption" role="heading" aria-level="3"><span class="caption-text">Guide</span></p>
+<ul>
+<li class="toctree-l1 _expand"><a class="reference internal" href="guide/index.html">User guide</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="guide/01-getting-started.html">1. Getting started</a></li>
+<li class="toctree-l2"><a class="reference internal" href="guide/02-layout-and-styling.html">2. Layout and styling</a></li>
+<li class="toctree-l2"><a class="reference internal" href="guide/03-content.html">3. Content</a></li>
+<li class="toctree-l2"><a class="reference internal" href="guide/04-data-visualization.html">4. Data visualization</a></li>
+<li class="toctree-l2"><a class="reference internal" href="guide/05-data-driven-decks.html">5. Data-driven decks</a></li>
+<li class="toctree-l2"><a class="reference internal" href="guide/06-structure-and-presentation.html">6. Structure and presentation behavior</a></li>
+<li class="toctree-l2"><a class="reference internal" href="guide/07-templates-and-reuse.html">7. Templates and reuse</a></li>
+<li class="toctree-l2"><a class="reference internal" href="guide/08-integration.html">8. Integration</a></li>
+<li class="toctree-l2"><a class="reference internal" href="guide/09-quality-and-pitfalls.html">9. Quality, accessibility and pitfalls</a></li>
+<li class="toctree-l2"><a class="reference internal" href="guide/10-cookbook.html">10. Cookbook</a></li>
+</ul>
+</li>
+</ul>
+<p class="caption" role="heading" aria-level="3"><span class="caption-text">Using presentlib</span></p>
+<ul>
+<li class="toctree-l1 _expand"><a class="reference internal" href="playground.html">Playground</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="html-reference.html">HTML Reference</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="transitions.html">Slide transitions</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="animations.html">PowerPoint object animations</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="diagram-providers.html">Diagram providers</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="css-reference.html">CSS Reference</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="js-templates.html">JavaScript and Templates</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="api-reference.html">API Reference</a></li>
+</ul>
+<p class="caption" role="heading" aria-level="3"><span class="caption-text">Contributing</span></p>
+<ul class="current">
+<li class="toctree-l1 _expand"><a class="reference internal" href="rust-architecture.html">presentlib Rust Architecture &amp; Distribution Guide</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="playground-architecture.html">Playground architecture</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="playground-security.html">Playground security</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="playground-fonts.html">Web Fonts and Preview Fidelity in presentlib Playground</a></li>
+<li class="toctree-l1 current"><a class="current reference internal" href="#">Building the playground WebAssembly package</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="rust-api.html">Rust API</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="extending.html">Extending presentlib</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="changelog.html">Changelog</a></li>
+</ul>
+        </div>
+      </div>
+    </div>
+  </aside>
+  <div class="lside-overlay js-menu" role="button" aria-label="Close left sidebar" aria-controls="lside" aria-expanded="false"></div>
+  <aside id="rside" class="sy-rside pb-3 w-64 shrink-0 order-last">
+    <button class="rside-close js-menu xl:hidden" aria-label="Close Table of Contents" type="button" aria-controls="rside" aria-expanded="false">
+      <i class="i-lucide close"></i>
+    </button>
+    <div class="sy-scrollbar sy-rside-inner px-6 xl:top-16 xl:sticky xl:pl-0 pt-6 pb-4"><div class="localtoc"><h3>On this page</h3><ul>
+<li><a class="reference internal" href="#toolchain">Toolchain</a></li>
+<li><a class="reference internal" href="#build-locally">Build locally</a></li>
+<li><a class="reference internal" href="#build-in-ci">Build in CI</a></li>
+<li><a class="reference internal" href="#the-debug-hooks-feature">The <code class="docutils literal notranslate"><span class="pre">debug-hooks</span></code> feature</a></li>
+<li><a class="reference internal" href="#size-accounting">Size accounting</a></li>
+<li><a class="reference internal" href="#run-the-webassembly-tests">Run the WebAssembly tests</a></li>
+</ul>
+</div><div id="ethical-ad-placement" data-ea-publisher="readthedocs"></div></div>
+  </aside>
+  <div class="rside-overlay js-menu" role="button" aria-label="Close Table of Contents" aria-controls="rside" aria-expanded="false"></div>
+  <main class="sy-main w-full max-sm:max-w-full print:pt-6">
+<div class="sy-breadcrumbs" role="navigation">
+  <div class="sy-breadcrumbs-inner flex items-center">
+    <div class="md:hidden mr-3">
+      <button class="js-menu" aria-label="Menu" type="button" aria-controls="lside" aria-expanded="false">
+        <i class="i-lucide menu"></i>
+      </button>
+    </div>
+    <ol class="flex-1" itemscope itemtype="https://schema.org/BreadcrumbList"><li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem">
+        <a itemprop="item" href="index.html"><span itemprop="name">presentlib</span></a>
+        <span>/</span>
+        <meta itemprop="position" content="1" />
+      </li><li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem">
+        <strong itemprop="name">Building the playground WebAssembly package</strong>
+        <meta itemprop="position" content="2" />
+      </li></ol>
+    <div class="xl:hidden ml-1">
+      <button class="js-menu" aria-label="Show table of contents" type="button" aria-controls="rside"
+        aria-expanded="false">
+        <i class="i-lucide outdent"></i>
+      </button>
+    </div>
+  </div>
+</div><div class="flex flex-col break-words justify-between">
+      <div class="relative min-w-0 max-w-6xl px-6 pb-6 pt-8 xl:px-12">
+  <article class="yue" role="main">
+          <section id="building-the-playground-webassembly-package">
+<h1>Building the playground WebAssembly package<a class="headerlink" href="#building-the-playground-webassembly-package" title="Link to this heading">#</a></h1>
+<p><code class="docutils literal notranslate"><span class="pre">scripts/build-wasm.sh</span></code> turns the <code class="docutils literal notranslate"><span class="pre">presentlib-wasm</span></code> crate into the package the playground loads
+(<code class="docutils literal notranslate"><span class="pre">playground/src/wasm/pkg/</span></code>) and writes <code class="docutils literal notranslate"><span class="pre">playground/public/build-info.json</span></code>. Both outputs are
+git-ignored. The script needs no network access.</p>
+<section id="toolchain">
+<h2>Toolchain<a class="headerlink" href="#toolchain" title="Link to this heading">#</a></h2>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Tool</p></th>
+<th class="head"><p>Requirement</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>Rust</p></td>
+<td><p>stable, with the target: <code class="docutils literal notranslate"><span class="pre">rustup</span> <span class="pre">target</span> <span class="pre">add</span> <span class="pre">wasm32-unknown-unknown</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">wasm-bindgen-cli</span></code></p></td>
+<td><p>exactly the version in <code class="docutils literal notranslate"><span class="pre">Cargo.lock</span></code>: <code class="docutils literal notranslate"><span class="pre">cargo</span> <span class="pre">install</span> <span class="pre">wasm-bindgen-cli</span> <span class="pre">--version</span> <span class="pre">&quot;$(python3</span> <span class="pre">scripts/wasm-bindgen-version.py)&quot;</span> <span class="pre">--locked</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">wasm-opt</span></code> (binaryen)</p></td>
+<td><p>optional but expected for published builds (<code class="docutils literal notranslate"><span class="pre">apt-get</span> <span class="pre">install</span> <span class="pre">binaryen</span></code>, <code class="docutils literal notranslate"><span class="pre">brew</span> <span class="pre">install</span> <span class="pre">binaryen</span></code>)</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">python3</span></code></p></td>
+<td><p>used for the version check, the size accounting and <code class="docutils literal notranslate"><span class="pre">build-info.json</span></code>; the <code class="docutils literal notranslate"><span class="pre">brotli</span></code> module is optional</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>The CLI and the <code class="docutils literal notranslate"><span class="pre">wasm-bindgen</span></code> crate must match exactly or the generated glue refuses to load. The
+script stops with the install command when they differ.</p>
+</section>
+<section id="build-locally">
+<h2>Build locally<a class="headerlink" href="#build-locally" title="Link to this heading">#</a></h2>
+<div class="highlight-sh notranslate"><div class="highlight"><pre><span></span><span data-line="1">scripts/build-wasm.sh
+</span></pre></div>
+</div>
+<p>It can be run from any directory. Steps:</p>
+<ol class="arabic simple">
+<li><p>Export <code class="docutils literal notranslate"><span class="pre">PRESENTLIB_COMMIT</span></code> (<code class="docutils literal notranslate"><span class="pre">git</span> <span class="pre">rev-parse</span> <span class="pre">--short</span> <span class="pre">HEAD</span></code>) and <code class="docutils literal notranslate"><span class="pre">PRESENTLIB_DIRTY</span></code> (uncommitted changes in
+<code class="docutils literal notranslate"><span class="pre">crates/</span></code>, <code class="docutils literal notranslate"><span class="pre">playground/</span></code>, <code class="docutils literal notranslate"><span class="pre">scripts/</span></code>, <code class="docutils literal notranslate"><span class="pre">Cargo.toml</span></code>, <code class="docutils literal notranslate"><span class="pre">Cargo.lock</span></code>). <code class="docutils literal notranslate"><span class="pre">crates/presentlib-wasm/build.rs</span></code>
+embeds them, so <code class="docutils literal notranslate"><span class="pre">Compiler.buildInfo()</span></code> reports what was built.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">cargo</span> <span class="pre">build</span> <span class="pre">-p</span> <span class="pre">presentlib-wasm</span> <span class="pre">--target</span> <span class="pre">wasm32-unknown-unknown</span> <span class="pre">--profile</span> <span class="pre">wasm-release</span> <span class="pre">--locked</span></code>
+(plus <code class="docutils literal notranslate"><span class="pre">--features</span> <span class="pre">debug-hooks</span></code>, see below).</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">wasm-bindgen</span> <span class="pre">--target</span> <span class="pre">web</span> <span class="pre">--typescript</span> <span class="pre">--out-dir</span> <span class="pre">playground/src/wasm/pkg</span> <span class="pre">--out-name</span> <span class="pre">presentlib_wasm</span></code>.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">wasm-opt</span> <span class="pre">-Oz</span> <span class="pre">--enable-bulk-memory</span> <span class="pre">--enable-sign-ext</span> <span class="pre">--enable-nontrapping-float-to-int</span> <span class="pre">--enable-mutable-globals</span> <span class="pre">--enable-reference-types</span> <span class="pre">--enable-multivalue</span> <span class="pre">--strip-debug</span> <span class="pre">--strip-producers</span></code>.
+If <code class="docutils literal notranslate"><span class="pre">wasm-opt</span></code> is missing or fails, a warning is printed and the unoptimised module is kept
+(<code class="docutils literal notranslate"><span class="pre">optimized:</span> <span class="pre">false</span></code> in <code class="docutils literal notranslate"><span class="pre">build-info.json</span></code>).</p></li>
+<li><p>Measure the module and write <code class="docutils literal notranslate"><span class="pre">build-info.json</span></code>.</p></li>
+</ol>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Variable</p></th>
+<th class="head"><p>Default</p></th>
+<th class="head"><p>Meaning</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">PROFILE</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">wasm-release</span></code></p></td>
+<td><p>cargo profile (<code class="docutils literal notranslate"><span class="pre">opt-level</span> <span class="pre">=</span> <span class="pre">&quot;z&quot;</span></code>, LTO, <code class="docutils literal notranslate"><span class="pre">panic</span> <span class="pre">=</span> <span class="pre">&quot;abort&quot;</span></code>, stripped; defined in the root <code class="docutils literal notranslate"><span class="pre">Cargo.toml</span></code>)</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">PLAYGROUND_DEBUG_HOOKS</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">1</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">1</span></code> adds <code class="docutils literal notranslate"><span class="pre">--features</span> <span class="pre">debug-hooks</span></code>; <code class="docutils literal notranslate"><span class="pre">0</span></code> leaves it out</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">SKIP_OPT</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">0</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">1</span></code> skips <code class="docutils literal notranslate"><span class="pre">wasm-opt</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">SOURCE_DATE_EPOCH</span></code></p></td>
+<td><p>unset</p></td>
+<td><p>fixes <code class="docutils literal notranslate"><span class="pre">builtAt</span></code>; everything else in the output is deterministic for the same sources and toolchain</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p><code class="docutils literal notranslate"><span class="pre">playground/public/build-info.json</span></code> fields: <code class="docutils literal notranslate"><span class="pre">version</span></code>, <code class="docutils literal notranslate"><span class="pre">commit</span></code>, <code class="docutils literal notranslate"><span class="pre">dirty</span></code>, <code class="docutils literal notranslate"><span class="pre">builtAt</span></code>, <code class="docutils literal notranslate"><span class="pre">wasmBytes</span></code> (shipped
+module), <code class="docutils literal notranslate"><span class="pre">wasmRawBytes</span></code> (before <code class="docutils literal notranslate"><span class="pre">wasm-opt</span></code>), <code class="docutils literal notranslate"><span class="pre">wasmGzipBytes</span></code> (gzip -9), <code class="docutils literal notranslate"><span class="pre">wasmBrotliBytes</span></code> (brotli -11, or
+<code class="docutils literal notranslate"><span class="pre">null</span></code> without the Python <code class="docutils literal notranslate"><span class="pre">brotli</span></code> module), <code class="docutils literal notranslate"><span class="pre">optimized</span></code>, <code class="docutils literal notranslate"><span class="pre">features</span></code>, <code class="docutils literal notranslate"><span class="pre">profile</span></code>, <code class="docutils literal notranslate"><span class="pre">rustc</span></code>, <code class="docutils literal notranslate"><span class="pre">wasmBindgen</span></code>.</p>
+</section>
+<section id="build-in-ci">
+<h2>Build in CI<a class="headerlink" href="#build-in-ci" title="Link to this heading">#</a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">.github/workflows/playground.yml</span></code> (job <code class="docutils literal notranslate"><span class="pre">wasm</span></code>) installs the pinned <code class="docutils literal notranslate"><span class="pre">wasm-bindgen-cli</span></code> and <code class="docutils literal notranslate"><span class="pre">binaryen</span></code>,
+runs <code class="docutils literal notranslate"><span class="pre">scripts/build-wasm.sh</span></code> and uploads <code class="docutils literal notranslate"><span class="pre">playground/src/wasm/pkg</span></code> and <code class="docutils literal notranslate"><span class="pre">playground/public/build-info.json</span></code>
+as the <code class="docutils literal notranslate"><span class="pre">playground-wasm</span></code> artifact. The <code class="docutils literal notranslate"><span class="pre">web</span></code> job restores it into <code class="docutils literal notranslate"><span class="pre">playground/</span></code> before the tests and the
+Vite build.</p>
+</section>
+<section id="the-debug-hooks-feature">
+<h2>The <code class="docutils literal notranslate"><span class="pre">debug-hooks</span></code> feature<a class="headerlink" href="#the-debug-hooks-feature" title="Link to this heading">#</a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">debug-hooks</span></code> adds <code class="docutils literal notranslate"><span class="pre">Compiler.debugTrap()</span></code> to the module. It deliberately traps (<code class="docutils literal notranslate"><span class="pre">unreachable</span></code>) so the
+end-to-end tests can prove that the SDK recovers from a WebAssembly crash. The worker only calls it
+when debug mode is on, but the export would still exist in the shipped binary, so a build that
+reaches users must not contain it. The build script enables it by default for the dev and test
+playground. <strong>A published build must set <code class="docutils literal notranslate"><span class="pre">PLAYGROUND_DEBUG_HOOKS=0</span></code>.</strong> Check <code class="docutils literal notranslate"><span class="pre">features</span></code> in
+<code class="docutils literal notranslate"><span class="pre">build-info.json</span></code>: it must be <code class="docutils literal notranslate"><span class="pre">[]</span></code>.</p>
+</section>
+<section id="size-accounting">
+<h2>Size accounting<a class="headerlink" href="#size-accounting" title="Link to this heading">#</a></h2>
+<p>Measured by <code class="docutils literal notranslate"><span class="pre">scripts/build-wasm.sh</span></code> (it prints the same table and writes it to <code class="docutils literal notranslate"><span class="pre">build-info.json</span></code>).
+Release variant (<code class="docutils literal notranslate"><span class="pre">PLAYGROUND_DEBUG_HOOKS=0</span></code>, <code class="docutils literal notranslate"><span class="pre">features:</span> <span class="pre">[]</span></code>), commit <code class="docutils literal notranslate"><span class="pre">f845188</span></code>, <code class="docutils literal notranslate"><span class="pre">wasm-release</span></code>
+profile, rustc 1.97.1, wasm-bindgen 0.2.130, wasm-opt 134, Apple M1 Pro, macOS (darwin 27.2.0 arm64).</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Stage</p></th>
+<th class="head text-right"><p>Bytes</p></th>
+<th class="head text-right"><p>Size</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">wasm-bindgen</span></code> output (before <code class="docutils literal notranslate"><span class="pre">wasm-opt</span></code>)</p></td>
+<td class="text-right"><p>7,136,182</p></td>
+<td class="text-right"><p>6,969 KiB</p></td>
+</tr>
+<tr class="row-odd"><td><p>After <code class="docutils literal notranslate"><span class="pre">wasm-opt</span> <span class="pre">-Oz</span></code> (shipped)</p></td>
+<td class="text-right"><p>6,414,996</p></td>
+<td class="text-right"><p>6,265 KiB</p></td>
+</tr>
+<tr class="row-even"><td><p>gzip -9</p></td>
+<td class="text-right"><p>3,013,639</p></td>
+<td class="text-right"><p>2,943 KiB</p></td>
+</tr>
+<tr class="row-odd"><td><p>brotli -11</p></td>
+<td class="text-right"><p>2,174,103</p></td>
+<td class="text-right"><p>2,123 KiB</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Contribution</p></th>
+<th class="head text-right"><p>Size</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>Bundled fonts (20 faces of Liberation Sans/Serif/Mono, Carlito, Caladea), raw TTF in the module</p></td>
+<td class="text-right"><p>2,912,224 B (2,844 KiB)</p></td>
+</tr>
+<tr class="row-odd"><td><p>Everything else (parse, style, layout, PPTX, SVG, charts), by subtraction</p></td>
+<td class="text-right"><p>about 3,503,000 B (3,421 KiB)</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>The fonts are roughly 45 % of the raw module. They compress less than code, so their share of the
+download is similar. Candidate reductions that were <strong>not</strong> done: subsetting the fonts (would break
+user text outside the subset), compressing the font blobs inside the module, and splitting the
+fonts into a lazily fetched second asset. Each trades correctness or complexity for bytes; revisit
+if the cold-load time becomes a problem. GitHub Pages serves the <code class="docutils literal notranslate"><span class="pre">.wasm</span></code> compressed (gzip), so the
+practical download is about 2.9 MiB.</p>
+<p>The measured compile and initialisation times are in <code class="docutils literal notranslate"><span class="pre">playground/bench/results.json</span></code> (generate
+with <code class="docutils literal notranslate"><span class="pre">node</span> <span class="pre">bench/bench.mjs</span> <span class="pre">--json</span> <span class="pre">bench/results.json</span></code>) and summarised in
+<a class="reference internal" href="playground-architecture.html#performance-measured"><span class="std std-ref">Performance targets</span></a>.</p>
+</section>
+<section id="run-the-webassembly-tests">
+<h2>Run the WebAssembly tests<a class="headerlink" href="#run-the-webassembly-tests" title="Link to this heading">#</a></h2>
+<div class="highlight-sh notranslate"><div class="highlight"><pre><span></span><span data-line="1">scripts/build-wasm.sh
+</span><span data-line="2"><span class="nb">cd</span><span class="w"> </span>playground
+</span><span data-line="3">npx<span class="w"> </span>vitest<span class="w"> </span>run<span class="w"> </span>tests/wasm
+</span></pre></div>
+</div>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">tests/wasm/wasm.test.ts</span></code> loads the package in Node with <code class="docutils literal notranslate"><span class="pre">initSync({</span> <span class="pre">module</span> <span class="pre">})</span></code> and checks every
+example (SVG and PPTX), the legacy exports, error recovery, unsupported features, limits, uploaded assets, a fuzz
+corpus, memory growth and timings.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">tests/wasm/parity.test.ts</span></code> compares each example’s PPTX with the one produced by a native
+<code class="docutils literal notranslate"><span class="pre">presentlib</span></code> binary: slide count and text must match, shape counts are reported only. Set
+<code class="docutils literal notranslate"><span class="pre">PL_BASELINE_BIN=/path/to/presentlib</span></code> to enable it.</p></li>
+<li><p>Without <code class="docutils literal notranslate"><span class="pre">playground/src/wasm/pkg</span></code> the suites are skipped with a visible reason. With <code class="docutils literal notranslate"><span class="pre">CI=true</span></code> a
+missing package is a failure.</p></li>
+</ul>
+</section>
+</section>
+
+        </article><button class="back-to-top" type="button">
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+    <path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8v12z"></path>
+  </svg>
+  <span>Back to top</span>
+</button><div class="navigation flex print:hidden"><div class="navigation-prev">
+    <a href="playground-fonts.html">
+      <i class="i-lucide chevron-left"></i>
+      <div class="page-info">
+        <span>Previous</span><div class="title">Web Fonts and Preview Fidelity in presentlib Playground</div></div>
+    </a>
+  </div><div class="navigation-next">
+    <a href="rust-api.html">
+      <div class="page-info">
+        <span>Next</span>
+        <div class="title">Rust API</div>
+      </div>
+      <i class="i-lucide chevron-right"></i>
+    </a>
+  </div></div></div>
+    </div>
+  </main>
+</div>
+<footer class="sy-foot">
+  <div class="sy-foot-inner sy-container mx-auto">
+    <div class="sy-foot-reserved md:flex justify-between items-center">
+      <div class="sy-foot-copyright"><p>presentlib contributors</p>
+  
+  <p>
+    Made with
+    
+    <a href="https://www.sphinx-doc.org/">Sphinx</a> and
+    
+    <a href="https://shibuya.lepture.com">Shibuya theme</a>.
+  </p>
+</div>
+      <div class="sy-foot-socials">
+  <a href="https://github.com/Siddharthgolecha/presentlib" aria-label="GitHub">
+    <iconify-icon icon="simple-icons:github"></iconify-icon>
+  </a></div>
+    </div>
+  </div>
+</footer>
+      <script src="_static/documentation_options.js?v=5929fcd5"></script>
+      <script src="_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
+      <script src="_static/shibuya.js?v=50760d75"></script>
+      <script src="_static/version-selector.js?v=9ce49589"></script></body>
+</html>

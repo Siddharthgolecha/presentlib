@@ -1,0 +1,1422 @@
+<!DOCTYPE html>
+<html lang="en" data-accent-color="teal" data-content_root="../">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"><title>9. Quality, accessibility and pitfalls - presentlib documentation</title><link rel="shortcut icon" href="../_static/favicon.svg"/><link rel="index" title="Index" href="../genindex.html" /><link rel="search" title="Search" href="../search.html" /><link rel="next" title="10. Cookbook" href="10-cookbook.html" /><link rel="prev" title="8. Integration" href="08-integration.html" /><script>
+    function setColorMode(t){let e=document.documentElement;e.setAttribute("data-color-mode",t);let a=window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches,s=t;"auto"===t&&(s=a?"dark":"light"),"light"===s?(e.classList.remove("dark"),e.classList.add("light")):(e.classList.remove("light"),e.classList.add("dark"))}
+    setColorMode(localStorage._theme||"auto");
+  </script><link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=e1a1ceaf" />
+    <link rel="stylesheet" type="text/css" href="../_static/shibuya.css?v=2ceb65ce" />
+    <link media="print" rel="stylesheet" type="text/css" href="../_static/print.css?v=20ff2c19" />
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --sy-f-text: "Inter", var(--sy-f-sys), var(--sy-f-cjk), sans-serif;
+  --sy-f-heading: "Inter", var(--sy-f-sys), var(--sy-f-cjk), sans-serif;
+}
+</style>
+    
+  <meta property="og:type" content="website"/><meta property="og:title" content="9. Quality, accessibility and pitfalls"/>
+    <meta name="twitter:card" content="summary"/>
+  </head>
+<body><div class="sy-head">
+  <div class="sy-head-blur"></div>
+  <div class="sy-head-inner sy-container mx-auto">
+    <a class="sy-head-brand" href="../index.html">
+      <img class="light-logo" src="../_static/logo.svg" alt="presentlib" height="28" loading="lazy" />
+      <img class="dark-logo" src="../_static/logo-dark.svg" alt="presentlib" height="28" loading="lazy" />
+      <strong>presentlib</strong>
+    </a>
+    <div class="sy-head-nav" id="head-nav">
+      <nav class="sy-head-links"><a data-presentlib-home="true" href="../../index.html">Home</a><a data-presentlib-playground="true" href="../../playground/">Playground</a></nav>
+      <div class="sy-head-extra flex items-center print:hidden"><form class="searchbox flex items-center" action="../search.html" method="get">
+  <input type="text" name="q" placeholder="Search" />
+  <kbd>/</kbd>
+</form><div class="sy-head-socials">
+  <a href="https://github.com/Siddharthgolecha/presentlib" aria-label="GitHub">
+    <iconify-icon icon="simple-icons:github"></iconify-icon>
+  </a></div></div>
+    </div>
+    <div class="sy-head-actions flex items-center shrink-0 print:hidden"><button class="js-theme theme-switch flex items-center"
+data-aria-auto="Switch to light color mode"
+data-aria-light="Switch to dark color mode"
+data-aria-dark="Switch to auto color mode">
+<i class="i-lucide theme-icon"></i>
+</button><button class="md:hidden flex items-center js-menu" aria-label="Menu" type="button" aria-controls="head-nav" aria-expanded="false">
+        <div class="hamburger">
+          <span class="hamburger_1"></span>
+          <span class="hamburger_2"></span>
+          <span class="hamburger_3"></span>
+        </div>
+      </button>
+    </div>
+  </div>
+</div>
+<div class="sy-page sy-container flex mx-auto">
+  <aside id="lside" class="sy-lside md:w-72 md:shrink-0 print:hidden">
+    <div class="sy-lside-inner md:sticky">
+      <div class="sy-scrollbar p-6">
+        <div class="globaltoc" data-expand-depth="1"><p class="caption" role="heading" aria-level="3"><span class="caption-text">Guide</span></p>
+<ul class="current">
+<li class="toctree-l1 current"><a class="reference internal" href="index.html">User guide</a><ul class="current">
+<li class="toctree-l2"><a class="reference internal" href="01-getting-started.html">1. Getting started</a></li>
+<li class="toctree-l2"><a class="reference internal" href="02-layout-and-styling.html">2. Layout and styling</a></li>
+<li class="toctree-l2"><a class="reference internal" href="03-content.html">3. Content</a></li>
+<li class="toctree-l2"><a class="reference internal" href="04-data-visualization.html">4. Data visualization</a></li>
+<li class="toctree-l2"><a class="reference internal" href="05-data-driven-decks.html">5. Data-driven decks</a></li>
+<li class="toctree-l2"><a class="reference internal" href="06-structure-and-presentation.html">6. Structure and presentation behavior</a></li>
+<li class="toctree-l2"><a class="reference internal" href="07-templates-and-reuse.html">7. Templates and reuse</a></li>
+<li class="toctree-l2"><a class="reference internal" href="08-integration.html">8. Integration</a></li>
+<li class="toctree-l2 current"><a class="current reference internal" href="#">9. Quality, accessibility and pitfalls</a></li>
+<li class="toctree-l2"><a class="reference internal" href="10-cookbook.html">10. Cookbook</a></li>
+</ul>
+</li>
+</ul>
+<p class="caption" role="heading" aria-level="3"><span class="caption-text">Using presentlib</span></p>
+<ul>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../playground.html">Playground</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../html-reference.html">HTML Reference</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../transitions.html">Slide transitions</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../animations.html">PowerPoint object animations</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../diagram-providers.html">Diagram providers</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../css-reference.html">CSS Reference</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../js-templates.html">JavaScript and Templates</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../api-reference.html">API Reference</a></li>
+</ul>
+<p class="caption" role="heading" aria-level="3"><span class="caption-text">Contributing</span></p>
+<ul>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../rust-architecture.html">presentlib Rust Architecture &amp; Distribution Guide</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../playground-architecture.html">Playground architecture</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../playground-security.html">Playground security</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../playground-fonts.html">Web Fonts and Preview Fidelity in presentlib Playground</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../playground-wasm-build.html">Building the playground WebAssembly package</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../rust-api.html">Rust API</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../extending.html">Extending presentlib</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../changelog.html">Changelog</a></li>
+</ul>
+        </div>
+      </div>
+    </div>
+  </aside>
+  <div class="lside-overlay js-menu" role="button" aria-label="Close left sidebar" aria-controls="lside" aria-expanded="false"></div>
+  <aside id="rside" class="sy-rside pb-3 w-64 shrink-0 order-last">
+    <button class="rside-close js-menu xl:hidden" aria-label="Close Table of Contents" type="button" aria-controls="rside" aria-expanded="false">
+      <i class="i-lucide close"></i>
+    </button>
+    <div class="sy-scrollbar sy-rside-inner px-6 xl:top-16 xl:sticky xl:pl-0 pt-6 pb-4"><div class="localtoc"><h3>On this page</h3><ul>
+<li><a class="reference internal" href="#the-checking-tools">The checking tools</a></li>
+<li><a class="reference internal" href="#lint-and-strict-mode">Lint and strict mode</a></li>
+<li><a class="reference internal" href="#a-broken-deck-and-its-fix">A broken deck and its fix</a><ul>
+<li><a class="reference internal" href="#warned-text-taller-than-its-box">Warned: text taller than its box</a></li>
+<li><a class="reference internal" href="#warned-a-child-wider-than-the-slide">Warned: a child wider than the slide</a></li>
+<li><a class="reference internal" href="#warned-an-unknown-layout-name">Warned: an unknown layout name</a></li>
+<li><a class="reference internal" href="#warned-with-typography-a-label-in-a-narrow-box">Warned with <code class="docutils literal notranslate"><span class="pre">--typography</span></code>: a label in a narrow box</a></li>
+<li><a class="reference internal" href="#advisories-for-unsupported-css-values-and-misplaced-settings">Advisories for unsupported CSS values and misplaced settings</a></li>
+</ul>
+</li>
+<li><a class="reference internal" href="#looking-at-the-layout">Looking at the layout</a></li>
+<li><a class="reference internal" href="#exporting-previews">Exporting previews</a></li>
+<li><a class="reference internal" href="#text-fit">Text fit</a></li>
+<li><a class="reference internal" href="#accessibility">Accessibility</a><ul>
+<li><a class="reference internal" href="#what-the-check-reports">What the check reports</a></li>
+</ul>
+</li>
+<li><a class="reference internal" href="#timed-slides-and-awkward-wraps">Timed slides and awkward wraps</a><ul>
+<li><a class="reference internal" href="#effects-cut-off-by-advance-after">Effects cut off by <code class="docutils literal notranslate"><span class="pre">advance-after</span></code></a></li>
+<li><a class="reference internal" href="#wraps-with-typography">Wraps, with <code class="docutils literal notranslate"><span class="pre">--typography</span></code></a></li>
+</ul>
+</li>
+<li><a class="reference internal" href="#rendering-with-libreoffice">Rendering with LibreOffice</a></li>
+<li><a class="reference internal" href="#skipped-and-ignored-input">Skipped and ignored input</a><ul>
+<li><a class="reference internal" href="#css-skipped-with-an-advisory">CSS skipped with an advisory</a></li>
+<li><a class="reference internal" href="#misplaced-attributes-and-elements">Misplaced attributes and elements</a></li>
+<li><a class="reference internal" href="#misspelt-or-unsupported-tags">Misspelt or unsupported tags</a></li>
+<li><a class="reference internal" href="#selector-aliases">Selector aliases</a></li>
+<li><a class="reference internal" href="#unknown-values-of-enumerated-settings">Unknown values of enumerated settings</a></li>
+<li><a class="reference internal" href="#what-lint-does-report">What lint does report</a></li>
+<li><a class="reference internal" href="#intentional-overlap-and-autofit">Intentional overlap and autofit</a></li>
+</ul>
+</li>
+<li><a class="reference internal" href="#a-ci-check">A CI check</a></li>
+<li><a class="reference internal" href="#edge-cases">Edge cases</a></li>
+<li><a class="reference internal" href="#see-also">See also</a></li>
+</ul>
+</div><div id="ethical-ad-placement" data-ea-publisher="readthedocs"></div></div>
+  </aside>
+  <div class="rside-overlay js-menu" role="button" aria-label="Close Table of Contents" aria-controls="rside" aria-expanded="false"></div>
+  <main class="sy-main w-full max-sm:max-w-full print:pt-6">
+<div class="sy-breadcrumbs" role="navigation">
+  <div class="sy-breadcrumbs-inner flex items-center">
+    <div class="md:hidden mr-3">
+      <button class="js-menu" aria-label="Menu" type="button" aria-controls="lside" aria-expanded="false">
+        <i class="i-lucide menu"></i>
+      </button>
+    </div>
+    <ol class="flex-1" itemscope itemtype="https://schema.org/BreadcrumbList"><li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem">
+        <a itemprop="item" href="../index.html"><span itemprop="name">presentlib</span></a>
+        <span>/</span>
+        <meta itemprop="position" content="1" />
+      </li><li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem">
+        <a itemprop="item" href="index.html"><span itemprop="name">User guide</span></a>
+        <span>/</span>
+        <meta itemprop="position" content="2" />
+      </li><li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem">
+        <strong itemprop="name">9. Quality, accessibility and pitfalls</strong>
+        <meta itemprop="position" content="3" />
+      </li></ol>
+    <div class="xl:hidden ml-1">
+      <button class="js-menu" aria-label="Show table of contents" type="button" aria-controls="rside"
+        aria-expanded="false">
+        <i class="i-lucide outdent"></i>
+      </button>
+    </div>
+  </div>
+</div><div class="flex flex-col break-words justify-between">
+      <div class="relative min-w-0 max-w-6xl px-6 pb-6 pt-8 xl:px-12">
+  <article class="yue" role="main">
+          <section id="quality-accessibility-and-pitfalls">
+<span id="9-quality-accessibility-and-pitfalls"></span><h1>9. Quality, accessibility and pitfalls<a class="headerlink" href="#quality-accessibility-and-pitfalls" title="Link to this heading">#</a></h1>
+<p>presentlib accepts almost any input. A deck can build without a message and still look wrong, because most mistakes are not errors. This chapter covers the commands that catch problems before an audience does, the accessibility check, and one reference of the constructs that are skipped with only an advisory, or with no message at all.</p>
+<ul class="simple">
+<li><p><a class="reference internal" href="#the-checking-tools">The checking tools</a></p></li>
+<li><p><a class="reference internal" href="#lint-and-strict-mode">Lint and strict mode</a></p></li>
+<li><p><a class="reference internal" href="#a-broken-deck-and-its-fix">A broken deck and its fix</a></p></li>
+<li><p><a class="reference internal" href="#looking-at-the-layout">Looking at the layout</a></p></li>
+<li><p><a class="reference internal" href="#exporting-previews">Exporting previews</a></p></li>
+<li><p><a class="reference internal" href="#text-fit">Text fit</a></p></li>
+<li><p><a class="reference internal" href="#accessibility">Accessibility</a></p></li>
+<li><p><a class="reference internal" href="#timed-slides-and-awkward-wraps">Timed slides and awkward wraps</a></p></li>
+<li><p><a class="reference internal" href="#rendering-with-libreoffice">Rendering with LibreOffice</a></p></li>
+<li><p><a class="reference internal" href="#skipped-and-ignored-input">Skipped and ignored input</a></p></li>
+<li><p><a class="reference internal" href="#a-ci-check">A CI check</a></p></li>
+<li><p><a class="reference internal" href="#edge-cases">Edge cases</a></p></li>
+<li><p><a class="reference internal" href="#see-also">See also</a></p></li>
+</ul>
+<p>The examples are in <a class="reference external" href="https://github.com/Siddharthgolecha/presentlib/tree/v0.9.0/examples/guide/09-quality-and-pitfalls/"><code class="docutils literal notranslate"><span class="pre">examples/guide/09-quality-and-pitfalls/</span></code></a>:</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>File</p></th>
+<th class="head"><p>Purpose</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><a class="reference external" href="https://github.com/Siddharthgolecha/presentlib/blob/v0.9.0/examples/guide/09-quality-and-pitfalls/broken.html"><code class="docutils literal notranslate"><span class="pre">broken.html</span></code></a></p></td>
+<td><p><strong>Intentionally failing.</strong> Three slides on global temperature with five mistakes: a skipped <code class="docutils literal notranslate"><span class="pre">calc()</span></code>, text taller than its box, <code class="docutils literal notranslate"><span class="pre">layout=&quot;row&quot;</span></code> on a <code class="docutils literal notranslate"><span class="pre">&lt;box&gt;</span></code>, a cramped label and a child wider than the slide. Do not copy it.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference external" href="https://github.com/Siddharthgolecha/presentlib/blob/v0.9.0/examples/guide/09-quality-and-pitfalls/fixed.html"><code class="docutils literal notranslate"><span class="pre">fixed.html</span></code></a></p></td>
+<td><p>The same slides, corrected. Passes <code class="docutils literal notranslate"><span class="pre">lint</span> <span class="pre">--strict</span> <span class="pre">--accessibility</span> <span class="pre">--typography</span></code> and <code class="docutils literal notranslate"><span class="pre">build</span> <span class="pre">--strict</span></code>.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference external" href="https://github.com/Siddharthgolecha/presentlib/blob/v0.9.0/examples/guide/09-quality-and-pitfalls/accessibility.html"><code class="docutils literal notranslate"><span class="pre">accessibility.html</span></code></a></p></td>
+<td><p>A chart and a NASA photograph with descriptions, decorative icons, and a slide that compares weak and useful alt text. Passes <code class="docutils literal notranslate"><span class="pre">lint</span> <span class="pre">--accessibility</span> <span class="pre">--strict</span></code>.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference external" href="https://github.com/Siddharthgolecha/presentlib/blob/v0.9.0/examples/guide/09-quality-and-pitfalls/timing-and-wraps.html"><code class="docutils literal notranslate"><span class="pre">timing-and-wraps.html</span></code></a></p></td>
+<td><p><strong>Intentionally failing.</strong> A slide that advances too early, a cramped label and a number split from its unit, each followed by its fix.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference external" href="https://github.com/Siddharthgolecha/presentlib/blob/v0.9.0/examples/guide/09-quality-and-pitfalls/ci.sh"><code class="docutils literal notranslate"><span class="pre">ci.sh</span></code></a></p></td>
+<td><p>The CI script from <a class="reference internal" href="#a-ci-check">A CI check</a>.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference external" href="https://github.com/Siddharthgolecha/presentlib/blob/v0.9.0/examples/guide/09-quality-and-pitfalls/make-data.py"><code class="docutils literal notranslate"><span class="pre">make-data.py</span></code></a>, <a class="reference external" href="https://github.com/Siddharthgolecha/presentlib/blob/v0.9.0/examples/guide/09-quality-and-pitfalls/temperature.csv"><code class="docutils literal notranslate"><span class="pre">temperature.csv</span></code></a>, <a class="reference external" href="https://github.com/Siddharthgolecha/presentlib/blob/v0.9.0/examples/guide/09-quality-and-pitfalls/SOURCES.md"><code class="docutils literal notranslate"><span class="pre">SOURCES.md</span></code></a></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">make-data.py</span></code> writes <code class="docutils literal notranslate"><span class="pre">temperature.csv</span></code> from the HadCRUT5 data and checks every figure the decks quote. <code class="docutils literal notranslate"><span class="pre">SOURCES.md</span></code> lists the sources and licences.</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>The figures are real: HadCRUT5 global temperature from the Met Office Hadley Centre, through Our World in Data, given as the difference from the 1861 to 1890 average.</p>
+<p>Run the commands from the repository root.</p>
+<section id="the-checking-tools">
+<h2>The checking tools<a class="headerlink" href="#the-checking-tools" title="Link to this heading">#</a></h2>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Tool</p></th>
+<th class="head"><p>Answers</p></th>
+<th class="head"><p>Needs</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">presentlib</span> <span class="pre">lint</span></code></p></td>
+<td><p>Does text overflow, does anything fall off the slide, and does <code class="docutils literal notranslate"><span class="pre">advance-after</span></code> cut off an effect?</p></td>
+<td><p>Nothing</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">presentlib</span> <span class="pre">lint</span> <span class="pre">--accessibility</span></code></p></td>
+<td><p>Do informative visuals have a description?</p></td>
+<td><p>Nothing</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">presentlib</span> <span class="pre">lint</span> <span class="pre">--typography</span></code></p></td>
+<td><p>Does short text wrap, or a number land on a different line from its unit?</p></td>
+<td><p>Nothing</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">presentlib</span> <span class="pre">dev</span></code></p></td>
+<td><p>What does it look like while I edit?</p></td>
+<td><p>A browser</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">presentlib</span> <span class="pre">build</span> <span class="pre">--svg</span> <span class="pre">DIR</span></code> (and <code class="docutils literal notranslate"><span class="pre">--png</span></code>, <code class="docutils literal notranslate"><span class="pre">--pdf</span></code>)</p></td>
+<td><p>What does it look like?</p></td>
+<td><p>Nothing</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">--initial-preview</span></code></p></td>
+<td><p>What does the slide show before its entrance animations play?</p></td>
+<td><p>Nothing</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">--show-boxes</span></code></p></td>
+<td><p>Where did each element end up?</p></td>
+<td><p>Nothing</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">presentlib</span> <span class="pre">inspect</span> <span class="pre">--layout</span></code></p></td>
+<td><p>What exact positions did layout produce?</p></td>
+<td><p>Nothing</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">presentlib</span> <span class="pre">inspect</span> <span class="pre">--native</span></code></p></td>
+<td><p>Which native PowerPoint attributes does the deck use, and which template layouts and placeholders exist?</p></td>
+<td><p>Nothing</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">presentlib</span> <span class="pre">verify</span> <span class="pre">--native</span></code></p></td>
+<td><p>Do the native package features survive a decompile and rebuild?</p></td>
+<td><p>Nothing</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">presentlib</span> <span class="pre">verify</span></code></p></td>
+<td><p>What does a second renderer make of the <code class="docutils literal notranslate"><span class="pre">.pptx</span></code>?</p></td>
+<td><p>LibreOffice (<code class="docutils literal notranslate"><span class="pre">soffice</span></code>)</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>Run strict lint first, then look at a render. Use <code class="docutils literal notranslate"><span class="pre">inspect</span> <span class="pre">--layout</span></code> when you need coordinates, and <code class="docutils literal notranslate"><span class="pre">verify</span> <span class="pre">--native</span></code> before you hand a deck to someone who will edit it.</p>
+<pre  class="mermaid">
+        flowchart LR
+  A[Edit deck] --&gt; B[lint --strict --accessibility --typography]
+  B --&gt;|Warnings| A
+  B --&gt;|Clean| C[build --strict]
+  C --&gt; D[Look at --svg or --png preview]
+  D --&gt;|Looks wrong| A
+  D --&gt;|Looks right| E[verify --native, or verify with LibreOffice]
+  E --&gt; F[Open in PowerPoint and check]
+    </pre><p>Lint covers geometry, slide timing, missing files and template placeholders. With the flags, it also checks descriptions and awkward wraps. The preview step stays in the sequence because the advisories in <a class="reference internal" href="#skipped-and-ignored-input">skipped and ignored input</a> allow lint to pass.</p>
+</section>
+<section id="lint-and-strict-mode">
+<h2>Lint and strict mode<a class="headerlink" href="#lint-and-strict-mode" title="Link to this heading">#</a></h2>
+<p>Problem: a warning scrolls past in the terminal and the build still succeeds, so a bad deck gets published.</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span data-line="1">presentlib<span class="w"> </span>lint<span class="w"> </span>deck.html<span class="w">            </span><span class="c1"># print warnings, exit 0</span>
+</span><span data-line="2">presentlib<span class="w"> </span>lint<span class="w"> </span>deck.html<span class="w"> </span>--strict<span class="w">   </span><span class="c1"># print warnings, exit 1 if there are any</span>
+</span><span data-line="3">presentlib<span class="w"> </span>build<span class="w"> </span>deck.html<span class="w"> </span>--strict<span class="w">  </span><span class="c1"># same check, and write nothing on failure</span>
+</span></pre></div>
+</div>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Situation</p></th>
+<th class="head"><p>Exit code</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>Clean deck</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">0</span></code>, prints <code class="docutils literal notranslate"><span class="pre">ok:</span> <span class="pre">no</span> <span class="pre">layout</span> <span class="pre">warnings</span> <span class="pre">(N</span> <span class="pre">slides)</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p>Advisories only, with or without <code class="docutils literal notranslate"><span class="pre">--strict</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">0</span></code>, prints the advisories, then <code class="docutils literal notranslate"><span class="pre">ok:</span> <span class="pre">no</span> <span class="pre">layout</span> <span class="pre">warnings</span> <span class="pre">(N</span> <span class="pre">slides)</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p>Warnings, no <code class="docutils literal notranslate"><span class="pre">--strict</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">0</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p>Warnings, <code class="docutils literal notranslate"><span class="pre">--strict</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">1</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p>An error on an element, such as a diagram provider that cannot run, with or without <code class="docutils literal notranslate"><span class="pre">--strict</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">1</span></code>, prints <code class="docutils literal notranslate"><span class="pre">error</span> <span class="pre">[slide</span> <span class="pre">N</span> <span class="pre">(line:col)]:</span> <span class="pre">&lt;message&gt;</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p>Parse error, script error, missing input or included file</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">1</span></code>, prints <code class="docutils literal notranslate"><span class="pre">error:</span> <span class="pre">&lt;message&gt;</span></code></p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>A script error and a missing input file, as run:</p>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span><span data-line="1">error: Script error: JavaScript error: boom.html:1:7: boom
+</span><span data-line="2">error: I/O error reading 'missing.html': No such file or directory (os error 2)
+</span></pre></div>
+</div>
+<p>Both exit with <code class="docutils literal notranslate"><span class="pre">1</span></code> even without <code class="docutils literal notranslate"><span class="pre">--strict</span></code>. Warnings print as <code class="docutils literal notranslate"><span class="pre">warning</span> <span class="pre">[slide</span> <span class="pre">N</span> <span class="pre">(line:col)]:</span> <span class="pre">&lt;message&gt;</span></code>, where <code class="docutils literal notranslate"><span class="pre">line:col</span></code> is where the tag starts in the source file and slides are numbered from 1. Errors on an element use the same form with <code class="docutils literal notranslate"><span class="pre">error</span></code>. <a class="reference external" href="https://github.com/Siddharthgolecha/presentlib/blob/v0.9.0/examples/guide/08-integration/providers/deck.html"><code class="docutils literal notranslate"><span class="pre">providers/deck.html</span></code></a> from chapter 8 prints one when no diagram provider is configured, and plain <code class="docutils literal notranslate"><span class="pre">lint</span></code> exits <code class="docutils literal notranslate"><span class="pre">1</span></code> on it:</p>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span><span data-line="1">error [slide 2 (47:5)]: &lt;diagram engine="steps"&gt;: external diagram providers require a configured CLI or Studio host
+</span></pre></div>
+</div>
+<p>Advisories print as <code class="docutils literal notranslate"><span class="pre">advisory</span> <span class="pre">[line:col]:</span> <span class="pre">&lt;message&gt;</span></code>, with a slide number as well when they belong to an element. They report input that presentlib skipped or replaced: CSS it cannot apply, a <code class="docutils literal notranslate"><span class="pre">var()</span></code> that is never declared, an unknown value such as <code class="docutils literal notranslate"><span class="pre">theme=&quot;nonesuch&quot;</span></code>, a deck setting or <code class="docutils literal notranslate"><span class="pre">&lt;style&gt;</span></code> block placed on a slide, a CSS property written as an attribute, a misspelt attribute, or an unrecognised HTML tag. <code class="docutils literal notranslate"><span class="pre">lint</span></code> and <code class="docutils literal notranslate"><span class="pre">build</span></code> print them, but <code class="docutils literal notranslate"><span class="pre">--strict</span></code> does not count them, so a deck with only advisories passes <code class="docutils literal notranslate"><span class="pre">lint</span> <span class="pre">--strict</span></code> and <code class="docutils literal notranslate"><span class="pre">build</span> <span class="pre">--strict</span></code>. Read them anyway: each one is something in your source that has no effect, or not the effect you wrote.</p>
+</section>
+<section id="a-broken-deck-and-its-fix">
+<h2>A broken deck and its fix<a class="headerlink" href="#a-broken-deck-and-its-fix" title="Link to this heading">#</a></h2>
+<p><a class="reference external" href="https://github.com/Siddharthgolecha/presentlib/blob/v0.9.0/examples/guide/09-quality-and-pitfalls/broken.html"><code class="docutils literal notranslate"><span class="pre">broken.html</span></code></a> is <strong>intentionally failing</strong>. Its header comment says so. It is a test input, not a template.</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span data-line="1">presentlib<span class="w"> </span>lint<span class="w"> </span>examples/guide/09-quality-and-pitfalls/broken.html<span class="w"> </span>--strict
+</span></pre></div>
+</div>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span><span data-line="1">advisory [slide 2 (42:5)]: 'layout' on &lt;box&gt; is ignored. Use a container such as &lt;row&gt; or &lt;column&gt;.
+</span><span data-line="2">advisory [18:5]: unresolved or unsupported CSS value for `width`: calc(100% - 40pt)
+</span><span data-line="3">warning [slide 1 (32:7)]: &lt;p&gt; text overflows box vertically (needs 122.5pt, has 8.0pt)
+</span><span data-line="4">warning [slide 2 (44:9)]: &lt;p&gt; extends 20.4pt below the &lt;column&gt;
+</span><span data-line="5">warning [slide 2 (45:9)]: &lt;p&gt; extends 63.2pt below the &lt;column&gt;
+</span><span data-line="6">warning [slide 2 (46:9)]: &lt;p&gt; extends 87.1pt below the &lt;column&gt;
+</span><span data-line="7">warning [slide 2 (49:9)]: &lt;p&gt; extends 20.4pt below the &lt;column&gt;
+</span><span data-line="8">warning [slide 2 (50:9)]: &lt;p&gt; extends 44.3pt below the &lt;column&gt;
+</span><span data-line="9">warning [slide 2 (51:9)]: &lt;p&gt; extends 68.2pt below the &lt;column&gt;
+</span><span data-line="10">warning [slide 2 (54:9)]: &lt;p&gt; extends 20.4pt below the &lt;column&gt;
+</span><span data-line="11">warning [slide 2 (55:9)]: &lt;p&gt; extends 44.3pt below the &lt;column&gt;
+</span><span data-line="12">warning [slide 2 (56:9)]: &lt;p&gt; extends 68.2pt below the &lt;column&gt;
+</span><span data-line="13">warning [slide 3 (80:5)]: &lt;box&gt; extends outside slide bounds (44.0, 79.0, 1200.0x402.0 vs 960x540)
+</span><span data-line="14">warning [slide 3 (81:7)]: &lt;chart&gt; extends outside slide bounds (44.0, 79.0, 1200.0x402.0 vs 960x540)
+</span></pre></div>
+</div>
+<p>Strict lint exits <code class="docutils literal notranslate"><span class="pre">1</span></code> on the warnings. The two advisories do not count for <code class="docutils literal notranslate"><span class="pre">--strict</span></code>. Without <code class="docutils literal notranslate"><span class="pre">--strict</span></code> the same lines print and the exit code is <code class="docutils literal notranslate"><span class="pre">0</span></code>. <code class="docutils literal notranslate"><span class="pre">build</span> <span class="pre">--strict</span></code> on this deck exits <code class="docutils literal notranslate"><span class="pre">1</span></code> and writes no <code class="docutils literal notranslate"><span class="pre">.pptx</span></code>. The first paragraph needs 122.5 pt. Its 40 pt frame has 16 pt of padding at the top and bottom, leaving 8 pt for text.</p>
+<p>With <code class="docutils literal notranslate"><span class="pre">--typography</span></code>, lint also flags the cramped label:</p>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span><span data-line="1">warning [slide 2 (45:9)]: &lt;p&gt; short text wraps onto 2 lines ("2024, the" / "warmest year"); widen or shorten it, or break it with &lt;br&gt;
+</span></pre></div>
+</div>
+<p>The fixed deck:</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span data-line="1">presentlib<span class="w"> </span>lint<span class="w"> </span>examples/guide/09-quality-and-pitfalls/fixed.html<span class="w"> </span>--strict<span class="w"> </span>--accessibility<span class="w"> </span>--typography
+</span></pre></div>
+</div>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span><span data-line="1">ok: no layout warnings (3 slides)
+</span></pre></div>
+</div>
+<p>On slide 2, the <code class="docutils literal notranslate"><span class="pre">layout=&quot;row&quot;</span></code> advisory explains why the cards stack in a column. The fixed-height box squeezes the three cards, and the warnings identify the paragraphs that spill below them. The typography warning identifies a label that also wraps in the preview.</p>
+<section id="warned-text-taller-than-its-box">
+<h3>Warned: text taller than its box<a class="headerlink" href="#warned-text-taller-than-its-box" title="Link to this heading">#</a></h3>
+<div class="highlight-html notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="cm">&lt;!-- broken: 40pt is not enough for the text --&gt;</span>
+</span><span data-line="2"><span class="p">&lt;</span><span class="nt">p</span> <span class="na">class</span><span class="o">=</span><span class="s">"card note"</span> <span class="na">width</span><span class="o">=</span><span class="s">"280pt"</span> <span class="na">height</span><span class="o">=</span><span class="s">"40pt"</span><span class="p">&gt;</span>The global average for 2020 to 2025 is 1.33<span class="ni">&amp;nbsp;</span>°C above …<span class="p">&lt;/</span><span class="nt">p</span><span class="p">&gt;</span>
+</span><span data-line="3">
+</span><span data-line="4"><span class="cm">&lt;!-- fixed: no fixed height, so the element grows to fit --&gt;</span>
+</span><span data-line="5"><span class="p">&lt;</span><span class="nt">p</span> <span class="na">class</span><span class="o">=</span><span class="s">"card note"</span> <span class="na">width</span><span class="o">=</span><span class="s">"280pt"</span><span class="p">&gt;</span>The global average for 2020 to 2025 is 1.33<span class="ni">&amp;nbsp;</span>°C above …<span class="p">&lt;/</span><span class="nt">p</span><span class="p">&gt;</span>
+</span></pre></div>
+</div>
+<p>The paragraphs are shortened here. Remove the fixed height, or use <a class="reference internal" href="#text-fit"><code class="docutils literal notranslate"><span class="pre">autofit</span></code></a> when the box size is a design requirement.</p>
+<p><img alt="Preview of the corrected overflow slide: a column chart of global temperature by decade from the 1950s to 2020 to 2025, beside a note card that grows to fit its text" src="../_images/fixed-overflow.png" /></p>
+<p><em>Slide 1 of <code class="docutils literal notranslate"><span class="pre">fixed.html</span></code>: with no fixed height, the note card grows to hold its six lines. This is a preview rendered by presentlib, not a PowerPoint screenshot.</em></p>
+</section>
+<section id="warned-a-child-wider-than-the-slide">
+<h3>Warned: a child wider than the slide<a class="headerlink" href="#warned-a-child-wider-than-the-slide" title="Link to this heading">#</a></h3>
+<div class="highlight-html notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="cm">&lt;!-- broken: the slide is 960pt wide --&gt;</span>
+</span><span data-line="2"><span class="p">&lt;</span><span class="nt">box</span> <span class="na">width</span><span class="o">=</span><span class="s">"1200pt"</span> <span class="na">flex</span><span class="o">=</span><span class="s">"1"</span><span class="p">&gt;</span>
+</span><span data-line="3">
+</span><span data-line="4"><span class="cm">&lt;!-- fixed: no width, so the box fills the slide's content area --&gt;</span>
+</span><span data-line="5"><span class="p">&lt;</span><span class="nt">box</span> <span class="na">flex</span><span class="o">=</span><span class="s">"1"</span><span class="p">&gt;</span>
+</span></pre></div>
+</div>
+<p>Lint reports both the box and the chart inside it.</p>
+</section>
+<section id="warned-an-unknown-layout-name">
+<h3>Warned: an unknown layout name<a class="headerlink" href="#warned-an-unknown-layout-name" title="Link to this heading">#</a></h3>
+<div class="highlight-html notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="p">&lt;</span><span class="nt">slide</span> <span class="na">layout</span><span class="o">=</span><span class="s">"Title Slide"</span><span class="p">&gt;</span>   <span class="cm">&lt;!-- warns when the deck or template has no such layout --&gt;</span>
+</span></pre></div>
+</div>
+<p>A deck with no layout of that name prints <code class="docutils literal notranslate"><span class="pre">warning</span> <span class="pre">[slide</span> <span class="pre">1</span> <span class="pre">(2:1)]:</span> <span class="pre">&lt;slide&gt;</span> <span class="pre">references</span> <span class="pre">unknown</span> <span class="pre">layout</span> <span class="pre">'Title</span> <span class="pre">Slide'</span></code>. Unknown layouts, template placeholders and transitions can fail strict lint. Unknown values for chart types and other enumerated settings produce <a class="reference internal" href="#unknown-values-of-enumerated-settings">advisories</a>. For layouts and placeholders, see the <a class="reference internal" href="07-templates-and-reuse.html"><span class="std std-doc">templates chapter</span></a>.</p>
+</section>
+<section id="warned-with-typography-a-label-in-a-narrow-box">
+<span id="warned-with---typography-a-label-in-a-narrow-box"></span><h3>Warned with <code class="docutils literal notranslate"><span class="pre">--typography</span></code>: a label in a narrow box<a class="headerlink" href="#warned-with-typography-a-label-in-a-narrow-box" title="Link to this heading">#</a></h3>
+<div class="highlight-html notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="cm">&lt;!-- broken: 90pt is too narrow, so the label wraps --&gt;</span>
+</span><span data-line="2"><span class="p">&lt;</span><span class="nt">p</span> <span class="na">class</span><span class="o">=</span><span class="s">"label"</span> <span class="na">width</span><span class="o">=</span><span class="s">"90pt"</span><span class="p">&gt;</span>2024, the warmest year<span class="p">&lt;/</span><span class="nt">p</span><span class="p">&gt;</span>
+</span><span data-line="3">
+</span><span data-line="4"><span class="cm">&lt;!-- fixed: the label has the card's full width --&gt;</span>
+</span><span data-line="5"><span class="p">&lt;</span><span class="nt">p</span> <span class="na">class</span><span class="o">=</span><span class="s">"label"</span><span class="p">&gt;</span>2024, the warmest year<span class="p">&lt;/</span><span class="nt">p</span><span class="p">&gt;</span>
+</span></pre></div>
+</div>
+<p>A wrapped label still fits inside the card, so plain lint has nothing to report. See <a class="reference internal" href="#timed-slides-and-awkward-wraps">Timed slides and awkward wraps</a> for the typography check.</p>
+</section>
+<section id="advisories-for-unsupported-css-values-and-misplaced-settings">
+<h3>Advisories for unsupported CSS values and misplaced settings<a class="headerlink" href="#advisories-for-unsupported-css-values-and-misplaced-settings" title="Link to this heading">#</a></h3>
+<div class="highlight-css notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="c">/* 1. Mixes a percentage with points, so the declaration is skipped with an advisory. */</span>
+</span><span data-line="2"><span class="p">.</span><span class="nc">cards</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">width</span><span class="p">:</span><span class="w"> </span><span class="nb">calc</span><span class="p">(</span><span class="mi">100</span><span class="kt">%</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="mi">40</span><span class="kt">pt</span><span class="p">);</span><span class="w"> </span><span class="k">gap</span><span class="p">:</span><span class="w"> </span><span class="mi">16</span><span class="kt">pt</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
+</span></pre></div>
+</div>
+<div class="highlight-css notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="c">/* 1. calc() in one unit, or no width at all: a row already fills the slide's content box. */</span>
+</span><span data-line="2"><span class="p">.</span><span class="nc">cards</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">gap</span><span class="p">:</span><span class="w"> </span><span class="mi">16</span><span class="kt">pt</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
+</span></pre></div>
+</div>
+<p><code class="docutils literal notranslate"><span class="pre">calc()</span></code> itself is supported. <code class="docutils literal notranslate"><span class="pre">calc(800pt</span> <span class="pre">-</span> <span class="pre">40pt)</span></code> gives 760 pt and <code class="docutils literal notranslate"><span class="pre">calc(100%</span> <span class="pre">-</span> <span class="pre">10%)</span></code> gives 90% of the parent. An expression that mixes a percentage with an absolute length cannot be resolved, so the declaration is skipped with the advisory shown above and the element keeps its default width. Use a fixed length, a <code class="docutils literal notranslate"><span class="pre">calc()</span></code> in one unit, or <code class="docutils literal notranslate"><span class="pre">flex</span></code>.</p>
+<div class="highlight-html notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="p">&lt;</span><span class="nt">box</span> <span class="na">layout</span><span class="o">=</span><span class="s">"row"</span> <span class="na">class</span><span class="o">=</span><span class="s">"cards"</span> <span class="na">height</span><span class="o">=</span><span class="s">"200pt"</span><span class="p">&gt;</span>   <span class="cm">&lt;!-- broken: a box is always a column --&gt;</span>
+</span><span data-line="2"><span class="p">&lt;</span><span class="nt">row</span> <span class="na">class</span><span class="o">=</span><span class="s">"cards"</span> <span class="na">height</span><span class="o">=</span><span class="s">"200pt"</span><span class="p">&gt;</span>                <span class="cm">&lt;!-- fixed --&gt;</span>
+</span></pre></div>
+</div>
+<p><code class="docutils literal notranslate"><span class="pre">&lt;box&gt;</span></code> has no <code class="docutils literal notranslate"><span class="pre">layout</span></code> attribute. The advisory names the attribute, and the cards stay in a column. Use <code class="docutils literal notranslate"><span class="pre">&lt;row&gt;</span></code>, <code class="docutils literal notranslate"><span class="pre">&lt;column&gt;</span></code> or <code class="docutils literal notranslate"><span class="pre">&lt;grid&gt;</span></code> to choose the direction.</p>
+<div class="highlight-html notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="p">&lt;</span><span class="nt">h1</span> <span class="na">align</span><span class="o">=</span><span class="s">"center"</span><span class="p">&gt;</span>Centred?<span class="p">&lt;/</span><span class="nt">h1</span><span class="p">&gt;</span>          <span class="cm">&lt;!-- broken: align positions children, text is unchanged --&gt;</span>
+</span><span data-line="2"><span class="p">&lt;</span><span class="nt">p</span> <span class="na">text-align</span><span class="o">=</span><span class="s">"center"</span><span class="p">&gt;</span>Centred text<span class="p">&lt;/</span><span class="nt">p</span><span class="p">&gt;</span>   <span class="cm">&lt;!-- fixed --&gt;</span>
+</span><span data-line="3">
+</span><span data-line="4"><span class="p">&lt;</span><span class="nt">slide</span> <span class="na">size</span><span class="o">=</span><span class="s">"4:3"</span> <span class="na">theme</span><span class="o">=</span><span class="s">"dark"</span><span class="p">&gt;</span>           <span class="cm">&lt;!-- broken: ignored on a slide --&gt;</span>
+</span><span data-line="5"><span class="p">&lt;</span><span class="nt">deck</span> <span class="na">size</span><span class="o">=</span><span class="s">"16:9"</span> <span class="na">theme</span><span class="o">=</span><span class="s">"dark"</span><span class="p">&gt;</span>           <span class="cm">&lt;!-- fixed --&gt;</span>
+</span></pre></div>
+</div>
+<p><code class="docutils literal notranslate"><span class="pre">size</span></code> and <code class="docutils literal notranslate"><span class="pre">theme</span></code> on a <code class="docutils literal notranslate"><span class="pre">&lt;slide&gt;</span></code> print <code class="docutils literal notranslate"><span class="pre">'size'</span> <span class="pre">on</span> <span class="pre">&lt;slide&gt;</span> <span class="pre">is</span> <span class="pre">ignored.</span> <span class="pre">Set</span> <span class="pre">it</span> <span class="pre">on</span> <span class="pre">&lt;deck&gt;.</span></code> and the same for <code class="docutils literal notranslate"><span class="pre">theme</span></code>. <code class="docutils literal notranslate"><span class="pre">align</span></code> on a heading prints nothing, because it is a valid attribute that positions children. The heading text stays where it was.</p>
+<p>Advisories do not fail <code class="docutils literal notranslate"><span class="pre">--strict</span></code>. A selector that matches no elements still produces no diagnostic.</p>
+</section>
+</section>
+<section id="looking-at-the-layout">
+<h2>Looking at the layout<a class="headerlink" href="#looking-at-the-layout" title="Link to this heading">#</a></h2>
+<p>Render SVG previews with a dashed box around every element:</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span data-line="1">presentlib<span class="w"> </span>build<span class="w"> </span>deck.html<span class="w"> </span>-o<span class="w"> </span>deck.pptx<span class="w"> </span>--svg<span class="w"> </span>preview/<span class="w"> </span>--show-boxes
+</span></pre></div>
+</div>
+<p>The boxes show where layout placed things, which usually explains why two cards differ in height or why a footer is not at the bottom. On the first slide of <a class="reference external" href="https://github.com/Siddharthgolecha/presentlib/blob/v0.9.0/examples/guide/09-quality-and-pitfalls/accessibility.html"><code class="docutils literal notranslate"><span class="pre">accessibility.html</span></code></a>, the boxes show that the chart and the picture column share one row that fills the height between the lead and the source line. The picture keeps its own 200 by 203 pt size, so the space under the caption belongs to the column, not to the picture. The boxes appear in the SVG, PNG and PDF previews, not in the <code class="docutils literal notranslate"><span class="pre">.pptx</span></code>.</p>
+<p><img alt="Preview with dashed layout boxes drawn around the title, lead, decade chart, Earth photograph, caption and source line" src="../_images/show-boxes.png" /></p>
+<p><em>The first slide of <code class="docutils literal notranslate"><span class="pre">accessibility.html</span></code> built with <code class="docutils literal notranslate"><span class="pre">--show-boxes</span></code>: the dashed rectangles are the boxes layout computed. This is a preview rendered by presentlib, not a PowerPoint screenshot.</em></p>
+<p>When you need numbers, dump the resolved layout as JSON:</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span data-line="1">presentlib<span class="w"> </span>inspect<span class="w"> </span>deck.html<span class="w"> </span>--layout<span class="w"> </span>&gt;<span class="w"> </span>layout.json<span class="w">   </span><span class="c1"># positions and sizes after layout</span>
+</span><span data-line="2">presentlib<span class="w"> </span>inspect<span class="w"> </span>deck.html<span class="w"> </span>&gt;<span class="w"> </span>ir.json<span class="w">                </span><span class="c1"># the parsed deck, before layout</span>
+</span></pre></div>
+</div>
+<p>For <a class="reference external" href="https://github.com/Siddharthgolecha/presentlib/blob/v0.9.0/examples/guide/09-quality-and-pitfalls/fixed.html"><code class="docutils literal notranslate"><span class="pre">fixed.html</span></code></a> the layout JSON is about 820 KB and the pre-layout JSON about 140 KB, so write them to a file. The layout JSON has the top-level keys <code class="docutils literal notranslate"><span class="pre">title</span></code>, <code class="docutils literal notranslate"><span class="pre">metadata</span></code>, <code class="docutils literal notranslate"><span class="pre">sections</span></code>, <code class="docutils literal notranslate"><span class="pre">theme</span></code>, <code class="docutils literal notranslate"><span class="pre">width_pt</span></code>, <code class="docutils literal notranslate"><span class="pre">height_pt</span></code>, <code class="docutils literal notranslate"><span class="pre">layouts</span></code>, <code class="docutils literal notranslate"><span class="pre">slides</span></code> and <code class="docutils literal notranslate"><span class="pre">diagnostics</span></code>. Each slide has a <code class="docutils literal notranslate"><span class="pre">root</span></code>. Each node has <code class="docutils literal notranslate"><span class="pre">rect</span></code> (<code class="docutils literal notranslate"><span class="pre">x</span></code>, <code class="docutils literal notranslate"><span class="pre">y</span></code>, <code class="docutils literal notranslate"><span class="pre">width</span></code>, <code class="docutils literal notranslate"><span class="pre">height</span></code> in points), <code class="docutils literal notranslate"><span class="pre">node</span></code> (with <code class="docutils literal notranslate"><span class="pre">tag</span></code>), <code class="docutils literal notranslate"><span class="pre">style</span></code> and <code class="docutils literal notranslate"><span class="pre">children</span></code>. A script can assert positions:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="kn">import</span><span class="w"> </span><span class="nn">json</span><span class="o">,</span><span class="w"> </span><span class="nn">subprocess</span>
+</span><span data-line="2">
+</span><span data-line="3"><span class="n">out</span> <span class="o">=</span> <span class="n">subprocess</span><span class="o">.</span><span class="n">run</span><span class="p">([</span><span class="s2">"presentlib"</span><span class="p">,</span> <span class="s2">"inspect"</span><span class="p">,</span> <span class="s2">"deck.html"</span><span class="p">,</span> <span class="s2">"--layout"</span><span class="p">],</span>
+</span><span data-line="4">                     <span class="n">capture_output</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">text</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">check</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span><span class="o">.</span><span class="n">stdout</span>
+</span><span data-line="5"><span class="n">deck</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span><span class="n">out</span><span class="p">)</span>
+</span><span data-line="6">
+</span><span data-line="7"><span class="k">def</span><span class="w"> </span><span class="nf">walk</span><span class="p">(</span><span class="n">node</span><span class="p">):</span>
+</span><span data-line="8">    <span class="k">yield</span> <span class="n">node</span>
+</span><span data-line="9">    <span class="k">for</span> <span class="n">child</span> <span class="ow">in</span> <span class="n">node</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"children"</span><span class="p">,</span> <span class="p">[]):</span>
+</span><span data-line="10">        <span class="k">yield from</span> <span class="n">walk</span><span class="p">(</span><span class="n">child</span><span class="p">)</span>
+</span><span data-line="11">
+</span><span data-line="12"><span class="k">for</span> <span class="n">slide</span> <span class="ow">in</span> <span class="n">deck</span><span class="p">[</span><span class="s2">"slides"</span><span class="p">]:</span>
+</span><span data-line="13">    <span class="k">for</span> <span class="n">node</span> <span class="ow">in</span> <span class="n">walk</span><span class="p">(</span><span class="n">slide</span><span class="p">[</span><span class="s2">"root"</span><span class="p">]):</span>
+</span><span data-line="14">        <span class="n">r</span> <span class="o">=</span> <span class="n">node</span><span class="p">[</span><span class="s2">"rect"</span><span class="p">]</span>
+</span><span data-line="15">        <span class="k">assert</span> <span class="n">r</span><span class="p">[</span><span class="s2">"x"</span><span class="p">]</span> <span class="o">+</span> <span class="n">r</span><span class="p">[</span><span class="s2">"width"</span><span class="p">]</span> <span class="o">&lt;=</span> <span class="n">deck</span><span class="p">[</span><span class="s2">"width_pt"</span><span class="p">]</span> <span class="o">+</span> <span class="mi">1</span><span class="p">,</span> <span class="n">node</span><span class="p">[</span><span class="s2">"node"</span><span class="p">][</span><span class="s2">"tag"</span><span class="p">]</span>
+</span></pre></div>
+</div>
+<p>Run against <code class="docutils literal notranslate"><span class="pre">fixed.html</span></code>, this checks 3 slides at 960 x 540 pt and finds nothing outside the slide. Run against <code class="docutils literal notranslate"><span class="pre">broken.html</span></code>, it stops with <code class="docutils literal notranslate"><span class="pre">AssertionError:</span> <span class="pre">box</span></code>, the 1,200 pt box on slide 3. The <code class="docutils literal notranslate"><span class="pre">+</span> <span class="pre">1</span></code> mirrors the 1 pt tolerance in the <a class="reference internal" href="../api-reference.html#diagnostics"><span class="std std-ref">diagnostics table</span></a>.</p>
+</section>
+<section id="exporting-previews">
+<h2>Exporting previews<a class="headerlink" href="#exporting-previews" title="Link to this heading">#</a></h2>
+<p>Build the fixed deck in four formats from one layout pass:</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span data-line="1">presentlib<span class="w"> </span>build<span class="w"> </span>examples/guide/09-quality-and-pitfalls/fixed.html<span class="w"> </span>--strict<span class="w"> </span>-o<span class="w"> </span>checked.pptx<span class="w"> </span><span class="se">\</span>
+</span><span data-line="2"><span class="w">  </span>--svg<span class="w"> </span>checked-svg<span class="w"> </span>--png<span class="w"> </span>checked-png<span class="w"> </span>--pdf<span class="w"> </span>checked.pdf
+</span></pre></div>
+</div>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Flag</p></th>
+<th class="head"><p>Output</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">--svg</span> <span class="pre">DIR</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">slide-1.svg</span></code>, <code class="docutils literal notranslate"><span class="pre">slide-2.svg</span></code>, …</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">--png</span> <span class="pre">DIR</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">slide-1.png</span></code>, … (<code class="docutils literal notranslate"><span class="pre">--png-scale</span> <span class="pre">N</span></code> sets the scale relative to 96 dpi)</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">--pdf</span> <span class="pre">FILE</span></code></p></td>
+<td><p>One multi-page vector PDF</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">--show-boxes</span></code></p></td>
+<td><p>Dashed layout boxes in the SVG, PNG and PDF previews</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>The command writes all four outputs. Use the PDF for a static review, PNGs for a handout, and keep the <code class="docutils literal notranslate"><span class="pre">.pptx</span></code> for editing. The previews are presentlib’s own rendering, not PowerPoint’s: native chart layout, Zoom behaviour, transitions and media playback depend on the viewer.</p>
+<p>PNG and PDF export can use fonts loaded by the deck or installed on the host. If the requested family is unavailable, the renderer can use a bundled Liberation font and keep PDF text selectable.</p>
+</section>
+<section id="text-fit">
+<h2>Text fit<a class="headerlink" href="#text-fit" title="Link to this heading">#</a></h2>
+<p>Lint flags text that does not fit its own box. Two attributes change how text behaves in a box:</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Attribute</p></th>
+<th class="head"><p>Effect</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">autofit</span></code> (bare or <code class="docutils literal notranslate"><span class="pre">true</span></code>)</p></td>
+<td><p>Shrinks the font so the text fits the box</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">wrap=&quot;false&quot;</span></code></p></td>
+<td><p>Turns off line wrapping</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>Same paragraph, 300 pt wide and 40 pt tall, with and without <code class="docutils literal notranslate"><span class="pre">autofit</span></code>:</p>
+<div class="highlight-html notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="p">&lt;</span><span class="nt">p</span> <span class="na">width</span><span class="o">=</span><span class="s">"300pt"</span> <span class="na">height</span><span class="o">=</span><span class="s">"40pt"</span><span class="p">&gt;</span>This paragraph is much longer than the height it was given, so the text needs more room than the box has.<span class="p">&lt;/</span><span class="nt">p</span><span class="p">&gt;</span>
+</span><span data-line="2"><span class="p">&lt;</span><span class="nt">p</span> <span class="na">width</span><span class="o">=</span><span class="s">"300pt"</span> <span class="na">height</span><span class="o">=</span><span class="s">"40pt"</span> <span class="na">autofit</span><span class="p">&gt;</span>This paragraph is much longer than the height it was given, so the text needs more room than the box has.<span class="p">&lt;/</span><span class="nt">p</span><span class="p">&gt;</span>
+</span></pre></div>
+</div>
+<p>Each paragraph alone on a slide, run through <code class="docutils literal notranslate"><span class="pre">lint</span> <span class="pre">--strict</span></code>:</p>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span><span data-line="1">(first)   warning [slide 1 (3:5)]: &lt;p&gt; text overflows box vertically (needs 57.7pt, has 40.0pt)   exit 1
+</span><span data-line="2">(second)  ok: no layout warnings (1 slides)                                                      exit 0
+</span></pre></div>
+</div>
+<p>In the SVG output the text is 14 pt without <code class="docutils literal notranslate"><span class="pre">autofit</span></code> and 12.24 pt with it. The text got smaller instead of overflowing. That is the intended trade, but a long paragraph in a small box becomes hard to read, so review it on screen.</p>
+</section>
+<section id="accessibility">
+<h2>Accessibility<a class="headerlink" href="#accessibility" title="Link to this heading">#</a></h2>
+<p>Problem: a chart, an icon or a picture is read as nothing, or as noise, by a screen reader. Add <code class="docutils literal notranslate"><span class="pre">alt</span></code> to a visual that carries information, and <code class="docutils literal notranslate"><span class="pre">decorative</span></code> to one that does not. Both end up in the PowerPoint Reading Order pane, and the SVG preview carries the matching accessible label.</p>
+<p><a class="reference external" href="https://github.com/Siddharthgolecha/presentlib/blob/v0.9.0/examples/guide/09-quality-and-pitfalls/accessibility.html"><code class="docutils literal notranslate"><span class="pre">accessibility.html</span></code></a> uses both:</p>
+<div class="highlight-html notranslate"><div class="highlight"><pre><span></span><span data-line="1">      <span class="cm">&lt;!-- informative: the description states the point, not "a chart" --&gt;</span>
+</span><span data-line="2">      <span class="p">&lt;</span><span class="nt">chart</span> <span class="na">kind</span><span class="o">=</span><span class="s">"column"</span> <span class="na">flex</span><span class="o">=</span><span class="s">"1"</span> <span class="na">show-legend</span><span class="o">=</span><span class="s">"false"</span> <span class="na">gap-width</span><span class="o">=</span><span class="s">"40"</span>
+</span><span data-line="3">             <span class="na">categories</span><span class="o">=</span><span class="s">"1850s, 1860s, 1870s, 1880s, 1890s, 1900s, 1910s, 1920s, 1930s, 1940s, 1950s, 1960s, 1970s, 1980s, 1990s, 2000s, 2010s, 2020s"</span>
+</span><span data-line="4">             <span class="na">alt</span><span class="o">=</span><span class="s">"Column chart of decade averages. From the 1850s to the 1910s they stay within 0.1 °C of the 1861 to 1890 average. They reach 0.34 °C in the 1940s, then rise every decade from the 1960s, to 1.09 °C in the 2010s and 1.33 °C in 2020 to 2025."</span><span class="p">&gt;</span>
+</span></pre></div>
+</div>
+<div class="highlight-html notranslate"><div class="highlight"><pre><span></span><span data-line="1">        <span class="p">&lt;</span><span class="nt">image</span> <span class="na">src</span><span class="o">=</span><span class="s">"assets/earth-apollo-17.png"</span> <span class="na">width</span><span class="o">=</span><span class="s">"200pt"</span> <span class="na">height</span><span class="o">=</span><span class="s">"203pt"</span> <span class="na">fit</span><span class="o">=</span><span class="s">"contain"</span>
+</span><span data-line="2">               <span class="na">alt</span><span class="o">=</span><span class="s">"Earth photographed from Apollo 17: Africa, the Arabian Peninsula and Madagascar under scattered cloud, with the Antarctic ice cap at the bottom."</span> <span class="p">/&gt;</span>
+</span></pre></div>
+</div>
+<div class="highlight-html notranslate"><div class="highlight"><pre><span></span><span data-line="1">        <span class="cm">&lt;!-- decorative: no alt, excluded from the reading order --&gt;</span>
+</span><span data-line="2">        <span class="p">&lt;</span><span class="nt">icon</span> <span class="na">name</span><span class="o">=</span><span class="s">"flame"</span> <span class="na">size</span><span class="o">=</span><span class="s">"26pt"</span> <span class="na">color</span><span class="o">=</span><span class="s">"primary"</span> <span class="na">decorative</span> <span class="p">/&gt;</span>
+</span><span data-line="3">        <span class="p">&lt;</span><span class="nt">p</span> <span class="na">class</span><span class="o">=</span><span class="s">"fact"</span> <span class="na">flex</span><span class="o">=</span><span class="s">"1"</span><span class="p">&gt;&lt;</span><span class="nt">b</span><span class="p">&gt;</span>2024<span class="p">&lt;/</span><span class="nt">b</span><span class="p">&gt;</span> was the warmest year on record, 1.53<span class="ni">&amp;nbsp;</span>°C above 1861 to 1890.<span class="p">&lt;/</span><span class="nt">p</span><span class="p">&gt;</span>
+</span></pre></div>
+</div>
+<p>The deck has three slides. Slide 1 gives a column chart of global temperature by decade and the Apollo 17 photograph of Earth an <code class="docutils literal notranslate"><span class="pre">alt</span></code> each. Slide 2 marks three icons <code class="docutils literal notranslate"><span class="pre">decorative</span></code>, because the text beside each says the same, and gives a SmartArt process an <code class="docutils literal notranslate"><span class="pre">alt</span></code>, because its steps are not in the text. Slide 3 sets weak descriptions beside useful ones. The <code class="docutils literal notranslate"><span class="pre">alt</span></code> attribute is accepted on pictures, SVG, icons, shapes, charts, SmartArt and diagrams.</p>
+<p><img alt="Preview of a column chart of global temperature by decade from the 1850s to 2020 to 2025 beside the Apollo 17 photograph of Earth, both given descriptions in the source" src="../_images/accessible-visuals.png" /></p>
+<p><em>The chart and the photograph on the first slide of <code class="docutils literal notranslate"><span class="pre">accessibility.html</span></code> each carry an <code class="docutils literal notranslate"><span class="pre">alt</span></code> in the source. The descriptions are not visible on the slide: the chart’s says what the bars show, and the photograph’s says what is in the picture. This is a preview rendered by presentlib, not a PowerPoint screenshot.</em></p>
+<p>The check:</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span data-line="1">presentlib<span class="w"> </span>lint<span class="w"> </span>examples/guide/09-quality-and-pitfalls/accessibility.html<span class="w"> </span>--accessibility<span class="w"> </span>--strict
+</span></pre></div>
+</div>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span><span data-line="1">ok: no layout warnings (3 slides)
+</span></pre></div>
+</div>
+<section id="what-the-check-reports">
+<h3>What the check reports<a class="headerlink" href="#what-the-check-reports" title="Link to this heading">#</a></h3>
+<p>A variant of the deck with the chart’s <code class="docutils literal notranslate"><span class="pre">alt</span></code> removed and <code class="docutils literal notranslate"><span class="pre">alt=&quot;Flame</span> <span class="pre">icon&quot;</span></code> added to the decorative flame icon:</p>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span><span data-line="1">$ presentlib lint acc-bad.html --accessibility --strict
+</span><span data-line="2">warning [slide 1 (23:7)]: &lt;chart&gt; informative visuals need alt text or a decorative attribute
+</span><span data-line="3">warning [slide 2 (44:9)]: &lt;icon&gt; decorative objects should omit alt text
+</span></pre></div>
+</div>
+<p>Exit code <code class="docutils literal notranslate"><span class="pre">1</span></code>. The two messages behave differently:</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Message</p></th>
+<th class="head"><p>Needs <code class="docutils literal notranslate"><span class="pre">--accessibility</span></code>?</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">informative</span> <span class="pre">visuals</span> <span class="pre">need</span> <span class="pre">alt</span> <span class="pre">text</span> <span class="pre">or</span> <span class="pre">a</span> <span class="pre">decorative</span> <span class="pre">attribute</span></code></p></td>
+<td><p>Yes. Without the flag the same deck reports only the second message.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">decorative</span> <span class="pre">objects</span> <span class="pre">should</span> <span class="pre">omit</span> <span class="pre">alt</span> <span class="pre">text</span></code></p></td>
+<td><p>No. It is reported on every <code class="docutils literal notranslate"><span class="pre">lint</span></code> run.</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>The missing-description check covers images, SVG, icons, diagrams, SmartArt, charts and media. Shapes accept <code class="docutils literal notranslate"><span class="pre">alt</span></code> but are not checked for a missing one. The check does not look inside a <code class="docutils literal notranslate"><span class="pre">decorative</span></code> object or inside a diagram. An element with <code class="docutils literal notranslate"><span class="pre">display:</span> <span class="pre">none</span></code> is skipped.</p>
+<p>SmartArt is checked like any other visual. Without its <code class="docutils literal notranslate"><span class="pre">alt</span></code>, the SmartArt on slide 2 of <code class="docutils literal notranslate"><span class="pre">accessibility.html</span></code> passes plain <code class="docutils literal notranslate"><span class="pre">lint</span> <span class="pre">--strict</span></code> but fails <code class="docutils literal notranslate"><span class="pre">lint</span> <span class="pre">--accessibility</span> <span class="pre">--strict</span></code> with <code class="docutils literal notranslate"><span class="pre">warning</span> <span class="pre">[slide</span> <span class="pre">2</span> <span class="pre">(57:5)]:</span> <span class="pre">&lt;smartart&gt;</span> <span class="pre">informative</span> <span class="pre">visuals</span> <span class="pre">need</span> <span class="pre">alt</span> <span class="pre">text</span> <span class="pre">or</span> <span class="pre">a</span> <span class="pre">decorative</span> <span class="pre">attribute</span></code>.</p>
+<p>Important considerations:</p>
+<ul class="simple">
+<li><p>Lint checks that a description exists. It cannot check that the description is true or useful, or that the reading order is right. <code class="docutils literal notranslate"><span class="pre">alt=&quot;Chart&quot;</span></code> passes. Slide 3 of the example lists such weak descriptions next to useful ones. Open the Reading Order pane in PowerPoint.</p></li>
+<li><p>A whitespace-only <code class="docutils literal notranslate"><span class="pre">alt</span></code> counts as missing.</p></li>
+<li><p>A bare <code class="docutils literal notranslate"><span class="pre">decorative</span></code> attribute works. So do <code class="docutils literal notranslate"><span class="pre">decorative=&quot;true&quot;</span></code> and <code class="docutils literal notranslate"><span class="pre">decorative=&quot;1&quot;</span></code>.</p></li>
+<li><p>Describe what a reader would miss without the visual. For a chart, that is the pattern and the key values. For a photograph, it is what the picture shows, not its file name.</p></li>
+</ul>
+</section>
+</section>
+<section id="timed-slides-and-awkward-wraps">
+<h2>Timed slides and awkward wraps<a class="headerlink" href="#timed-slides-and-awkward-wraps" title="Link to this heading">#</a></h2>
+<p>Problem: a self-running slide moves on while an effect is still playing, or a label that looked fine breaks in an odd place.</p>
+<p><a class="reference external" href="https://github.com/Siddharthgolecha/presentlib/blob/v0.9.0/examples/guide/09-quality-and-pitfalls/timing-and-wraps.html"><code class="docutils literal notranslate"><span class="pre">timing-and-wraps.html</span></code></a> has one slide of each, each followed by the same slide fixed:</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span data-line="1">presentlib<span class="w"> </span>lint<span class="w"> </span>examples/guide/09-quality-and-pitfalls/timing-and-wraps.html<span class="w"> </span>--strict<span class="w"> </span>--typography
+</span></pre></div>
+</div>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span><span data-line="1">warning [slide 1 (22:3)]: advance-after is 3000ms but the automatic effects run until 3600ms; the slide advances on the timer and cuts off effects still running. Set advance-after to at least 3600ms
+</span><span data-line="2">warning [slide 3 (57:9)]: &lt;p&gt; short text wraps onto 2 lines ("Warmest year on" / "record"); widen or shorten it, or break it with &lt;br&gt;
+</span><span data-line="3">warning [slide 3 (68:5)]: &lt;p&gt; "1.53" and "°C" are split across lines ("The 2024 global average was the first a…" / "°C above the 1861 to 1890 average."); join them with &amp;nbsp;
+</span></pre></div>
+</div>
+<p>Exit code <code class="docutils literal notranslate"><span class="pre">1</span></code>. Without <code class="docutils literal notranslate"><span class="pre">--typography</span></code>, the same run prints only the first warning. Slides 2 and 4, the fixed versions, produce nothing.</p>
+<section id="effects-cut-off-by-advance-after">
+<h3>Effects cut off by <code class="docutils literal notranslate"><span class="pre">advance-after</span></code><a class="headerlink" href="#effects-cut-off-by-advance-after" title="Link to this heading">#</a></h3>
+<p>The timer starts when the incoming transition ends. PowerPoint advances when it fires, even if effects are still running, and Studio and Playground do the same. Lint runs this check on every deck, with no flag.</p>
+<ul>
+<li><p>It times the automatic effects: those set to With Previous or After Previous before the first click. An After Previous effect starts when the longest effect before it ends. On slide 1, the title and the chart fade in together over 600 ms. The paragraph below them starts after them at 600 ms, then adds a 2,400 ms delay and a 600 ms fade, so it ends at 3,600 ms:</p>
+<div class="highlight-html notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="p">&lt;</span><span class="nt">slide</span> <span class="na">name</span><span class="o">=</span><span class="s">"Timer too short"</span> <span class="na">advance-after</span><span class="o">=</span><span class="s">"3000ms"</span><span class="p">&gt;</span>
+</span></pre></div>
+</div>
+<div class="highlight-html notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="p">&lt;</span><span class="nt">p</span> <span class="na">class</span><span class="o">=</span><span class="s">"lead"</span> <span class="na">animate-sequence</span><span class="o">=</span><span class="s">'[{"effect":"entrance-fade","trigger":"after-previous","delayMs":2400,"durationMs":600}]'</span><span class="p">&gt;</span>2020 to 2025 averaged 1.33<span class="ni">&amp;nbsp;</span>°C above 1861 to 1890. The warmest single year was 2024, at 1.53<span class="ni">&amp;nbsp;</span>°C.<span class="p">&lt;/</span><span class="nt">p</span><span class="p">&gt;</span>
+</span></pre></div>
+</div>
+<p>Slide 2 is the same slide with <code class="docutils literal notranslate"><span class="pre">advance-after=&quot;6000ms&quot;</span></code>: the effects end at 3.6 s, and the paragraph gets 2.4 s of reading time after that.</p>
+</li>
+<li><p>Repeat counts and auto-reverse are included. An effect that repeats until the slide ends or the next click is left out, because it is meant to be cut off. On-click effects are left out too.</p></li>
+<li><p>A timed caption that only fades in still needs reading time after it appears, and lint cannot know how long that is. Leave that time in <code class="docutils literal notranslate"><span class="pre">advance-after</span></code> yourself. <a class="reference internal" href="../js-templates.html#motion-helpers"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">presentlib.motion</span></code></span></a> computes both from the same steps.</p></li>
+</ul>
+</section>
+<section id="wraps-with-typography">
+<span id="wraps-with---typography"></span><h3>Wraps, with <code class="docutils literal notranslate"><span class="pre">--typography</span></code><a class="headerlink" href="#wraps-with-typography" title="Link to this heading">#</a></h3>
+<p>The flag reports two things:</p>
+<ul class="simple">
+<li><p><strong>Short text that wraps.</strong> Six words or fewer on more than one line, in a heading, paragraph or shape. These are usually labels, where a wrap is rarely planned.</p></li>
+<li><p><strong>A number split from its unit.</strong> A line that ends with a number while the next starts with a unit such as <code class="docutils literal notranslate"><span class="pre">m</span></code>, <code class="docutils literal notranslate"><span class="pre">km</span></code>, <code class="docutils literal notranslate"><span class="pre">t</span></code>, <code class="docutils literal notranslate"><span class="pre">%</span></code>, <code class="docutils literal notranslate"><span class="pre">°C</span></code> or <code class="docutils literal notranslate"><span class="pre">million</span></code>. This is reported for text of any length.</p></li>
+</ul>
+<p>The check uses the line breaks of the SVG previews. PowerPoint measures text itself, so a label that only just fits in the preview can break at a different place in PowerPoint. Give a label room, or break it yourself.</p>
+<p><img alt="Preview of the slide before the fix: the label Warmest year on record wraps onto two lines and 1.53 is split from °C at a line end" src="../_images/wraps-before.png" /></p>
+<p><em>Slide 3 of <code class="docutils literal notranslate"><span class="pre">timing-and-wraps.html</span></code>, before the fix. The first card’s label is 120 pt wide and wraps, and “1.53” ends one line while “°C” starts the next.</em></p>
+<p><img alt="Preview of the slide after the fix: every card label fits on one line and 1.53 °C stays together" src="../_images/wraps-after.png" /></p>
+<p><em>Slide 4, after the fix. The label has the card’s full width, and <code class="docutils literal notranslate"><span class="pre">&amp;nbsp;</span></code> keeps each number with its unit. These are previews rendered by presentlib, not PowerPoint screenshots.</em></p>
+<p>The two slides differ only in these lines:</p>
+<div class="highlight-html notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="cm">&lt;!-- before --&gt;</span>
+</span><span data-line="2"><span class="p">&lt;</span><span class="nt">p</span> <span class="na">class</span><span class="o">=</span><span class="s">"label"</span> <span class="na">width</span><span class="o">=</span><span class="s">"120pt"</span><span class="p">&gt;</span>Warmest year on record<span class="p">&lt;/</span><span class="nt">p</span><span class="p">&gt;</span>
+</span><span data-line="3"><span class="p">&lt;</span><span class="nt">p</span> <span class="na">class</span><span class="o">=</span><span class="s">"lead"</span> <span class="na">width</span><span class="o">=</span><span class="s">"560pt"</span><span class="p">&gt;</span>The 2024 global average was the first above 1.5 °C: it came in at 1.53 °C above the 1861 to 1890 average.<span class="p">&lt;/</span><span class="nt">p</span><span class="p">&gt;</span>
+</span><span data-line="4">
+</span><span data-line="5"><span class="cm">&lt;!-- after --&gt;</span>
+</span><span data-line="6"><span class="p">&lt;</span><span class="nt">p</span> <span class="na">class</span><span class="o">=</span><span class="s">"label"</span><span class="p">&gt;</span>2024, the warmest year<span class="p">&lt;/</span><span class="nt">p</span><span class="p">&gt;</span>
+</span><span data-line="7"><span class="p">&lt;</span><span class="nt">p</span> <span class="na">class</span><span class="o">=</span><span class="s">"lead"</span> <span class="na">width</span><span class="o">=</span><span class="s">"560pt"</span><span class="p">&gt;</span>The 2024 global average was the first above 1.5<span class="ni">&amp;nbsp;</span>°C: it came in at 1.53<span class="ni">&amp;nbsp;</span>°C above the 1861 to 1890 average.<span class="p">&lt;/</span><span class="nt">p</span><span class="p">&gt;</span>
+</span></pre></div>
+</div>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>To fix</p></th>
+<th class="head"><p>Do</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>A label that wraps by accident</p></td>
+<td><p>Widen the box, or shorten the text. The example drops the fixed width, so the label has the whole card.</p></td>
+</tr>
+<tr class="row-odd"><td><p>A label that should take two lines</p></td>
+<td><p>Put a <code class="docutils literal notranslate"><span class="pre">&lt;br</span> <span class="pre">/&gt;</span></code> where it should break. Lint does not report authored breaks.</p></td>
+</tr>
+<tr class="row-even"><td><p>A number and its unit</p></td>
+<td><p>Join them with <code class="docutils literal notranslate"><span class="pre">&amp;nbsp;</span></code>, as in <code class="docutils literal notranslate"><span class="pre">1.53&amp;nbsp;°C</span></code>. The non-breaking space is kept in the <code class="docutils literal notranslate"><span class="pre">.pptx</span></code>.</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>The flag is off by default because a short title on two lines is a common, deliberate choice. Lists, tables, charts, SmartArt, rotated text and slide layouts are not checked.</p>
+</section>
+</section>
+<section id="rendering-with-libreoffice">
+<h2>Rendering with LibreOffice<a class="headerlink" href="#rendering-with-libreoffice" title="Link to this heading">#</a></h2>
+<p>The SVG preview is presentlib’s rendering. PowerPoint draws from the <code class="docutils literal notranslate"><span class="pre">.pptx</span></code>, so <code class="docutils literal notranslate"><span class="pre">verify</span></code> checks that file with a different renderer:</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span data-line="1">presentlib<span class="w"> </span>verify<span class="w"> </span>examples/guide/09-quality-and-pitfalls/fixed.html<span class="w"> </span>-o<span class="w"> </span>verify/
+</span></pre></div>
+</div>
+<p><code class="docutils literal notranslate"><span class="pre">soffice</span></code> must be on <code class="docutils literal notranslate"><span class="pre">PATH</span></code>. The command prints:</p>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span><span data-line="1">wrote verify/fixed.pptx
+</span><span data-line="2">rendered ground-truth PDF in verify/
+</span></pre></div>
+</div>
+<p>Exit code <code class="docutils literal notranslate"><span class="pre">0</span></code>. <code class="docutils literal notranslate"><span class="pre">verify/</span></code> then holds <code class="docutils literal notranslate"><span class="pre">fixed.pptx</span></code> (about 17 KB) and <code class="docutils literal notranslate"><span class="pre">fixed.pdf</span></code> (about 95 KB). LibreOffice can also print Fontconfig warnings on stderr. Compare the PDF with the SVG preview yourself: <code class="docutils literal notranslate"><span class="pre">verify</span></code> renders it but does not compare the two.</p>
+<p>Use <code class="docutils literal notranslate"><span class="pre">verify</span> <span class="pre">--template</span> <span class="pre">corporate.pptx</span> <span class="pre">--css</span> <span class="pre">overrides.css</span> <span class="pre">deck.html</span></code> to check a build that uses a template or extra stylesheets. Repeat <code class="docutils literal notranslate"><span class="pre">--css</span></code> for each stylesheet, in build order.</p>
+<p>Without LibreOffice on <code class="docutils literal notranslate"><span class="pre">PATH</span></code>, <code class="docutils literal notranslate"><span class="pre">verify</span></code> still writes the <code class="docutils literal notranslate"><span class="pre">.pptx</span></code>, then fails with <code class="docutils literal notranslate"><span class="pre">error:</span> <span class="pre">LibreOffice</span> <span class="pre">verification</span> <span class="pre">failed:</span> <span class="pre">could</span> <span class="pre">not</span> <span class="pre">start</span> <span class="pre">soffice:</span> <span class="pre">No</span> <span class="pre">such</span> <span class="pre">file</span> <span class="pre">or</span> <span class="pre">directory</span> <span class="pre">(os</span> <span class="pre">error</span> <span class="pre">2)</span></code> and exit code <code class="docutils literal notranslate"><span class="pre">1</span></code>. <code class="docutils literal notranslate"><span class="pre">verify</span> <span class="pre">--native</span></code> needs no LibreOffice. Its feature report compares visible corner radii and treats omitted arrowheads and explicit <code class="docutils literal notranslate"><span class="pre">type=&quot;none&quot;</span></code> alike. It also reports whether each slide’s transition and advance settings and its animation timeline survive. For SmartArt it compares diagram layouts, quick styles, colour schemes, palettes and item counts. For charts it compares data labels, number formats, label colours, gaps and value-axis settings. Animation steps are matched to their targets by content and position, not by their order in the shape tree. For <code class="docutils literal notranslate"><span class="pre">timing-and-wraps.html</span></code>:</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span data-line="1">presentlib<span class="w"> </span>verify<span class="w"> </span>--native<span class="w"> </span>examples/guide/09-quality-and-pitfalls/timing-and-wraps.html
+</span></pre></div>
+</div>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span><span data-line="1">Slide 1 transition and advance settings preserved
+</span><span data-line="2">Slide 2 transition and advance settings preserved
+</span><span data-line="3">Slide 1 animation timeline preserved
+</span><span data-line="4">Slide 2 animation timeline preserved
+</span><span data-line="5">Native slide XML features (emitted / rebuilt / lost)
+</span><span data-line="6">advance {"onClick":true,"afterMs":3000}: 1 / 1 / 0
+</span><span data-line="7">advance {"onClick":true,"afterMs":6000}: 1 / 1 / 0
+</span><span data-line="8">animEffect transition=in filter=fade: 6 / 6 / 0
+</span><span data-line="9">cTn presetID=10 presetClass=entr nodeType=afterEffect: 2 / 2 / 0
+</span><span data-line="10">cTn presetID=10 presetClass=entr nodeType=withEffect: 4 / 4 / 0
+</span><span data-line="11">roundRect corner-radius=6.00pt: 22 / 22 / 0
+</span><span data-line="12">roundRect corner-radius=8.00pt: 6 / 6 / 0
+</span></pre></div>
+</div>
+<p><code class="docutils literal notranslate"><span class="pre">verify</span></code> prints layout warnings but not lint’s timer and typography checks, and it stops only on errors, so this deck’s timer problem does not appear here. On a deck with a corporate template, the report names any inherited artwork or placeholder bindings that decompile could not retain (see <a class="reference internal" href="07-templates-and-reuse.html#what-decompile-keeps"><span class="std std-ref">what decompile keeps</span></a>). A completed rebuild can report lost features while returning exit code <code class="docutils literal notranslate"><span class="pre">0</span></code>. Differences between the SVG and the PDF are worth a look. For example, chart axis steps and legend wrapping in the SVG are approximations of what PowerPoint and LibreOffice draw.</p>
+</section>
+<section id="skipped-and-ignored-input">
+<h2>Skipped and ignored input<a class="headerlink" href="#skipped-and-ignored-input" title="Link to this heading">#</a></h2>
+<p>These inputs build in strict mode. Check the advisory lines for skipped declarations, misplaced settings and fallbacks, then inspect the rendered slide.</p>
+<section id="css-skipped-with-an-advisory">
+<h3>CSS skipped with an advisory<a class="headerlink" href="#css-skipped-with-an-advisory" title="Link to this heading">#</a></h3>
+<p><code class="docutils literal notranslate"><span class="pre">lint</span></code> and <code class="docutils literal notranslate"><span class="pre">build</span></code> print an advisory for each of these, and the rest of the stylesheet still applies.</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>You write</p></th>
+<th class="head"><p>What happens</p></th>
+<th class="head"><p>Do this instead</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">&#64;import</span></code>, <code class="docutils literal notranslate"><span class="pre">&#64;keyframes</span></code> (also <code class="docutils literal notranslate"><span class="pre">&#64;layer</span></code>, <code class="docutils literal notranslate"><span class="pre">&#64;supports</span></code>, <code class="docutils literal notranslate"><span class="pre">&#64;container</span></code>)</p></td>
+<td><p>The rule is skipped: <code class="docutils literal notranslate"><span class="pre">unsupported</span> <span class="pre">CSS</span> <span class="pre">rule</span></code> for <code class="docutils literal notranslate"><span class="pre">&#64;import</span></code>, <code class="docutils literal notranslate"><span class="pre">unsupported</span> <span class="pre">CSS</span> <span class="pre">at-rule</span></code> for the others. Nothing is imported, and the next rule still applies.</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">&lt;link</span> <span class="pre">rel=&quot;stylesheet&quot;&gt;</span></code>, <a class="reference internal" href="../animations.html"><span class="std std-doc">PowerPoint animation presets</span></a></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">:hover</span></code>, <code class="docutils literal notranslate"><span class="pre">:has()</span></code> and other browser states</p></td>
+<td><p>The whole rule is skipped: <code class="docutils literal notranslate"><span class="pre">unsupported</span> <span class="pre">or</span> <span class="pre">invalid</span> <span class="pre">CSS</span> <span class="pre">selector</span></code>.</p></td>
+<td><p>A plain class</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">outline</span></code>, <code class="docutils literal notranslate"><span class="pre">filter</span></code></p></td>
+<td><p>The declaration is skipped: <code class="docutils literal notranslate"><span class="pre">unsupported</span> <span class="pre">CSS</span> <span class="pre">declaration</span></code>.</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">border</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p>A supported property with an invalid value (<code class="docutils literal notranslate"><span class="pre">padding:</span> <span class="pre">banana</span></code>)</p></td>
+<td><p>The declaration is skipped: <code class="docutils literal notranslate"><span class="pre">unsupported</span> <span class="pre">CSS</span> <span class="pre">declaration</span></code>. The previous value stays.</p></td>
+<td><p>Check the value in the <a class="reference internal" href="../css-reference.html"><span class="std std-doc">CSS reference</span></a></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">calc()</span></code> that mixes a percentage with an absolute length (<code class="docutils literal notranslate"><span class="pre">calc(100%</span> <span class="pre">-</span> <span class="pre">40pt)</span></code>)</p></td>
+<td><p>The declaration is skipped: <code class="docutils literal notranslate"><span class="pre">unresolved</span> <span class="pre">or</span> <span class="pre">unsupported</span> <span class="pre">CSS</span> <span class="pre">value</span> <span class="pre">for</span></code>, then the property and value. The default applies.</p></td>
+<td><p>A fixed length, a <code class="docutils literal notranslate"><span class="pre">calc()</span></code> in one unit, or <code class="docutils literal notranslate"><span class="pre">flex</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">var(--name)</span></code> that is never declared, such as <code class="docutils literal notranslate"><span class="pre">var(--primary)</span></code></p></td>
+<td><p>The declaration is skipped, with the same advisory.</p></td>
+<td><p>Declare <code class="docutils literal notranslate"><span class="pre">--name</span></code>, or write the bare token (<code class="docutils literal notranslate"><span class="pre">primary</span></code>)</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">transform:</span> <span class="pre">scale(2)</span></code> on text</p></td>
+<td><p>Not applied: <code class="docutils literal notranslate"><span class="pre">CSS</span> <span class="pre">transform</span> <span class="pre">cannot</span> <span class="pre">be</span> <span class="pre">expressed</span> <span class="pre">for</span> <span class="pre">this</span> <span class="pre">editable</span> <span class="pre">element</span></code>.</p></td>
+<td><p>A larger <code class="docutils literal notranslate"><span class="pre">font-size</span></code>, <code class="docutils literal notranslate"><span class="pre">width</span></code> and <code class="docutils literal notranslate"><span class="pre">height</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">grid-template-columns:</span> <span class="pre">repeat(auto-fill,</span> <span class="pre">100pt)</span></code> or <code class="docutils literal notranslate"><span class="pre">repeat(auto-fit,</span> <span class="pre">100pt)</span></code></p></td>
+<td><p>The declaration is skipped: <code class="docutils literal notranslate"><span class="pre">unsupported</span> <span class="pre">CSS</span> <span class="pre">declaration</span></code>. The grid uses its <code class="docutils literal notranslate"><span class="pre">columns</span></code> attribute, or two equal columns.</p></td>
+<td><p>Use fixed repeats such as <code class="docutils literal notranslate"><span class="pre">repeat(3,</span> <span class="pre">100pt)</span></code>, lengths, percentages, <code class="docutils literal notranslate"><span class="pre">fr</span></code> or <code class="docutils literal notranslate"><span class="pre">minmax()</span></code>.</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>These work as in a browser and need no workaround: <code class="docutils literal notranslate"><span class="pre">calc()</span></code>, <code class="docutils literal notranslate"><span class="pre">min()</span></code>, <code class="docutils literal notranslate"><span class="pre">max()</span></code> and <code class="docutils literal notranslate"><span class="pre">clamp()</span></code> in compatible units; <code class="docutils literal notranslate"><span class="pre">em</span></code>, <code class="docutils literal notranslate"><span class="pre">rem</span></code>, <code class="docutils literal notranslate"><span class="pre">vw</span></code>, <code class="docutils literal notranslate"><span class="pre">vh</span></code>, <code class="docutils literal notranslate"><span class="pre">vmin</span></code> and <code class="docutils literal notranslate"><span class="pre">vmax</span></code>; <code class="docutils literal notranslate"><span class="pre">&#64;media</span></code> on the slide size and orientation; attribute selectors; the <code class="docutils literal notranslate"><span class="pre">+</span></code> and <code class="docutils literal notranslate"><span class="pre">~</span></code> combinators; <code class="docutils literal notranslate"><span class="pre">:not()</span></code>, <code class="docutils literal notranslate"><span class="pre">:is()</span></code> and <code class="docutils literal notranslate"><span class="pre">:where()</span></code>; <code class="docutils literal notranslate"><span class="pre">::before</span></code> and <code class="docutils literal notranslate"><span class="pre">::after</span></code> with <code class="docutils literal notranslate"><span class="pre">content</span></code>; <code class="docutils literal notranslate"><span class="pre">white-space</span></code>; <code class="docutils literal notranslate"><span class="pre">transform:</span> <span class="pre">scale()</span></code> on shapes and pictures; and custom properties declared on any selector, not only <code class="docutils literal notranslate"><span class="pre">:root</span></code>. The <a class="reference internal" href="../css-reference.html"><span class="std std-doc">CSS reference</span></a> lists the accepted values, and its <a class="reference internal" href="../css-reference.html#compatibility-and-editability"><span class="std std-ref">compatibility table</span></a> lists what is skipped.</p>
+</section>
+<section id="misplaced-attributes-and-elements">
+<h3>Misplaced attributes and elements<a class="headerlink" href="#misplaced-attributes-and-elements" title="Link to this heading">#</a></h3>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>You write</p></th>
+<th class="head"><p>What happens</p></th>
+<th class="head"><p>Do this instead</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">&lt;style&gt;</span></code> inside a <code class="docutils literal notranslate"><span class="pre">&lt;slide&gt;</span></code></p></td>
+<td><p>Advisory: <code class="docutils literal notranslate"><span class="pre">&lt;style&gt;</span> <span class="pre">inside</span> <span class="pre">&lt;slide&gt;</span> <span class="pre">is</span> <span class="pre">ignored.</span> <span class="pre">Move</span> <span class="pre">it</span> <span class="pre">to</span> <span class="pre">deck</span> <span class="pre">level.</span></code> Its rules are ignored.</p></td>
+<td><p>Put <code class="docutils literal notranslate"><span class="pre">&lt;style&gt;</span></code> at deck level</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">&lt;script&gt;</span></code> inside a <code class="docutils literal notranslate"><span class="pre">&lt;slide&gt;</span></code></p></td>
+<td><p>Advisory: <code class="docutils literal notranslate"><span class="pre">&lt;script&gt;</span> <span class="pre">inside</span> <span class="pre">&lt;slide&gt;</span> <span class="pre">has</span> <span class="pre">no</span> <span class="pre">slide</span> <span class="pre">scope.</span> <span class="pre">Move</span> <span class="pre">it</span> <span class="pre">to</span> <span class="pre">deck</span> <span class="pre">level.</span></code> The script still runs, in the shared deck scope, when scripting is enabled.</p></td>
+<td><p>Put <code class="docutils literal notranslate"><span class="pre">&lt;script&gt;</span></code> at deck level</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">theme</span></code> or <code class="docutils literal notranslate"><span class="pre">size</span></code> on <code class="docutils literal notranslate"><span class="pre">&lt;slide&gt;</span></code></p></td>
+<td><p>Advisory: <code class="docutils literal notranslate"><span class="pre">'size'</span> <span class="pre">on</span> <span class="pre">&lt;slide&gt;</span> <span class="pre">is</span> <span class="pre">ignored.</span> <span class="pre">Set</span> <span class="pre">it</span> <span class="pre">on</span> <span class="pre">&lt;deck&gt;.</span></code> The deck settings apply.</p></td>
+<td><p>Put them on <code class="docutils literal notranslate"><span class="pre">&lt;deck&gt;</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">align=&quot;center&quot;</span></code> to centre text</p></td>
+<td><p>Centres children across the container, text is unchanged</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">text-align=&quot;center&quot;</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p>A CSS name as an attribute: <code class="docutils literal notranslate"><span class="pre">box-shadow=&quot;…&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">min-width=&quot;…&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">border-bottom=&quot;…&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">padding-top=&quot;…&quot;</span></code></p></td>
+<td><p>Advisory: <code class="docutils literal notranslate"><span class="pre">CSS</span> <span class="pre">property</span> <span class="pre">'box-shadow'</span> <span class="pre">on</span> <span class="pre">&lt;box&gt;</span> <span class="pre">is</span> <span class="pre">ignored</span> <span class="pre">as</span> <span class="pre">an</span> <span class="pre">attribute.</span> <span class="pre">Use</span> <span class="pre">a</span> <span class="pre">stylesheet</span> <span class="pre">or</span> <span class="pre">style=&quot;…&quot;.</span></code></p></td>
+<td><p>A stylesheet or <code class="docutils literal notranslate"><span class="pre">style=&quot;...&quot;</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">layout=&quot;row&quot;</span></code> on a <code class="docutils literal notranslate"><span class="pre">&lt;box&gt;</span></code></p></td>
+<td><p>Advisory. The box stays a column.</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">&lt;row&gt;</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p>A swapped-letter spelling such as <code class="docutils literal notranslate"><span class="pre">widht=&quot;300pt&quot;</span></code></p></td>
+<td><p>Advisory: <code class="docutils literal notranslate"><span class="pre">Unrecognized</span> <span class="pre">attribute</span> <span class="pre">'widht'</span> <span class="pre">on</span> <span class="pre">&lt;p&gt;.</span> <span class="pre">Did</span> <span class="pre">you</span> <span class="pre">mean</span> <span class="pre">'width'?</span></code> Other unknown names, such as <code class="docutils literal notranslate"><span class="pre">bakground</span></code>, also report an advisory.</p></td>
+<td><p>Check the spelling against the <a class="reference internal" href="../html-reference.html"><span class="std std-doc">HTML reference</span></a></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">**bold**</span></code>, <code class="docutils literal notranslate"><span class="pre">{color:text}</span></code></p></td>
+<td><p>Printed literally</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">&lt;b&gt;</span></code> and <code class="docutils literal notranslate"><span class="pre">color</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">&lt;legend&gt;</span></code> outside a <code class="docutils literal notranslate"><span class="pre">&lt;chart&gt;</span></code> or <code class="docutils literal notranslate"><span class="pre">&lt;fieldset&gt;</span></code></p></td>
+<td><p>Generic container</p></td>
+<td><p>Use it inside <code class="docutils literal notranslate"><span class="pre">&lt;chart&gt;</span></code> or <code class="docutils literal notranslate"><span class="pre">&lt;fieldset&gt;</span></code></p></td>
+</tr>
+</tbody>
+</table>
+</div>
+</section>
+<section id="misspelt-or-unsupported-tags">
+<h3>Misspelt or unsupported tags<a class="headerlink" href="#misspelt-or-unsupported-tags" title="Link to this heading">#</a></h3>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>You write</p></th>
+<th class="head"><p>What happens</p></th>
+<th class="head"><p>Do this instead</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">&lt;headr&gt;</span></code></p></td>
+<td><p>Generic container, with the advisory <code class="docutils literal notranslate"><span class="pre">HTML</span> <span class="pre">element</span> <span class="pre">&lt;headr&gt;</span> <span class="pre">is</span> <span class="pre">not</span> <span class="pre">recognized</span> <span class="pre">and</span> <span class="pre">was</span> <span class="pre">lowered</span> <span class="pre">as</span> <span class="pre">a</span> <span class="pre">generic</span> <span class="pre">box</span></code></p></td>
+<td><p>A supported element from the <a class="reference internal" href="../html-reference.html"><span class="std std-doc">element index</span></a></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">&lt;custom-typo&gt;</span></code> with no matching component</p></td>
+<td><p>Generic container, with the advisory <code class="docutils literal notranslate"><span class="pre">Undefined</span> <span class="pre">component</span> <span class="pre">&lt;custom-typo&gt;</span> <span class="pre">was</span> <span class="pre">lowered</span> <span class="pre">as</span> <span class="pre">a</span> <span class="pre">generic</span> <span class="pre">box</span></code></p></td>
+<td><p>A supported element, or a <a class="reference internal" href="05-data-driven-decks.html"><span class="std std-doc">component</span></a></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">&lt;icon</span> <span class="pre">name=&quot;no-such-icon&quot;&gt;</span></code></p></td>
+<td><p>Advisory: <code class="docutils literal notranslate"><span class="pre">Unknown</span> <span class="pre">name='no-such-icon'</span> <span class="pre">on</span> <span class="pre">&lt;icon&gt;</span> <span class="pre">(the</span> <span class="pre">icon</span> <span class="pre">will</span> <span class="pre">not</span> <span class="pre">render)</span></code></p></td>
+<td><p>A built-in icon name</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+</section>
+<section id="selector-aliases">
+<h3>Selector aliases<a class="headerlink" href="#selector-aliases" title="Link to this heading">#</a></h3>
+<p>Use either spelling in CSS for columns (<code class="docutils literal notranslate"><span class="pre">col</span></code> or <code class="docutils literal notranslate"><span class="pre">column</span></code>), images (<code class="docutils literal notranslate"><span class="pre">img</span></code> or <code class="docutils literal notranslate"><span class="pre">image</span></code>), and dividers (<code class="docutils literal notranslate"><span class="pre">hr</span></code> or <code class="docutils literal notranslate"><span class="pre">divider</span></code>).</p>
+<p>Unknown attributes on supported elements report advisories. Author-defined <code class="docutils literal notranslate"><span class="pre">data-*</span></code> hooks remain available for CSS selectors. The chart-specific <code class="docutils literal notranslate"><span class="pre">data-labels</span></code> mistake reports an advisory pointing to <code class="docutils literal notranslate"><span class="pre">show-values</span></code>.</p>
+</section>
+<section id="unknown-values-of-enumerated-settings">
+<h3>Unknown values of enumerated settings<a class="headerlink" href="#unknown-values-of-enumerated-settings" title="Link to this heading">#</a></h3>
+<p>Each unknown value prints an advisory that names the fallback, such as <code class="docutils literal notranslate"><span class="pre">Unknown</span> <span class="pre">kind='sparkly'</span> <span class="pre">on</span> <span class="pre">&lt;chart&gt;</span> <span class="pre">(using</span> <span class="pre">column)</span></code>, and uses the fallback shown below.</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>You write</p></th>
+<th class="head"><p>What happens</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">&lt;deck</span> <span class="pre">theme=&quot;nonesuch&quot;&gt;</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">default</span></code> theme</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">&lt;deck</span> <span class="pre">size=&quot;banana&quot;&gt;</span></code></p></td>
+<td><p>16:9</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">&lt;chart</span> <span class="pre">kind=&quot;sparkly&quot;&gt;</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">column</span></code> chart</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">&lt;smartart</span> <span class="pre">quick-style=&quot;fancy&quot;&gt;</span></code></p></td>
+<td><p>Default quick style (<code class="docutils literal notranslate"><span class="pre">flat</span></code>)</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">&lt;smartart</span> <span class="pre">color-scheme=&quot;rainbow&quot;&gt;</span></code></p></td>
+<td><p>Default colour scheme (<code class="docutils literal notranslate"><span class="pre">colorful</span></code>)</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">&lt;smartart</span> <span class="pre">type=&quot;nonsense&quot;&gt;</span></code></p></td>
+<td><p>Default layout (<code class="docutils literal notranslate"><span class="pre">chevron</span></code>)</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">&lt;shape</span> <span class="pre">kind=&quot;blorp&quot;&gt;</span></code></p></td>
+<td><p>Same as <code class="docutils literal notranslate"><span class="pre">rect</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">&lt;p</span> <span class="pre">text-style=&quot;giant&quot;&gt;</span></code></p></td>
+<td><p>Inherited typography</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+</section>
+<section id="what-lint-does-report">
+<h3>What lint does report<a class="headerlink" href="#what-lint-does-report" title="Link to this heading">#</a></h3>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Mistake</p></th>
+<th class="head"><p>Message</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>Text taller than its own box by more than 2.5 pt</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">&lt;tag&gt;</span> <span class="pre">text</span> <span class="pre">overflows</span> <span class="pre">box</span> <span class="pre">vertically</span> <span class="pre">(needs</span> <span class="pre">Npt,</span> <span class="pre">has</span> <span class="pre">Mpt)</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p>Text wider than its own box by more than 2.5 pt, as with <code class="docutils literal notranslate"><span class="pre">wrap=&quot;false&quot;</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">&lt;tag&gt;</span> <span class="pre">text</span> <span class="pre">overflows</span> <span class="pre">box</span> <span class="pre">horizontally</span> <span class="pre">(needs</span> <span class="pre">Npt,</span> <span class="pre">has</span> <span class="pre">Mpt)</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p>An in-flow child more than 2.5 pt below its parent</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">&lt;tag&gt;</span> <span class="pre">extends</span> <span class="pre">Npt</span> <span class="pre">below</span> <span class="pre">the</span> <span class="pre">&lt;parent&gt;</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p>An in-flow child more than 2.5 pt below a grid or slide’s padded area</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">&lt;tag&gt;</span> <span class="pre">extends</span> <span class="pre">Npt</span> <span class="pre">below</span> <span class="pre">the</span> <span class="pre">&lt;parent&gt;</span> <span class="pre">content</span> <span class="pre">area</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p>An element past the slide edge by more than 1 pt</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">&lt;tag&gt;</span> <span class="pre">extends</span> <span class="pre">outside</span> <span class="pre">slide</span> <span class="pre">bounds</span> <span class="pre">(…)</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p>SmartArt text or shapes that do not fit</p></td>
+<td><p>SmartArt messages</p></td>
+</tr>
+<tr class="row-even"><td><p>An unknown <code class="docutils literal notranslate"><span class="pre">layout</span></code> name</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">&lt;slide&gt;</span> <span class="pre">references</span> <span class="pre">unknown</span> <span class="pre">layout</span> <span class="pre">'…'</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p>A <code class="docutils literal notranslate"><span class="pre">placeholder</span></code> that the slide’s template layout does not have</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">cannot</span> <span class="pre">bind</span> <span class="pre">placeholder</span> <span class="pre">'…':</span> <span class="pre">no</span> <span class="pre">match</span> <span class="pre">on</span> <span class="pre">the</span> <span class="pre">selected</span> <span class="pre">layout</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p>A <code class="docutils literal notranslate"><span class="pre">placeholder</span></code> on the wrong kind of element, such as a <code class="docutils literal notranslate"><span class="pre">&lt;box&gt;</span></code> on a picture placeholder</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">placeholder</span> <span class="pre">'pic'</span> <span class="pre">is</span> <span class="pre">incompatible</span> <span class="pre">with</span> <span class="pre">&lt;box&gt;</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p>An HTML <code class="docutils literal notranslate"><span class="pre">&lt;layout&gt;</span></code> used in a deck with a corporate template</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">HTML</span> <span class="pre">layout</span> <span class="pre">'…'</span> <span class="pre">cannot</span> <span class="pre">be</span> <span class="pre">used</span> <span class="pre">with</span> <span class="pre">a</span> <span class="pre">corporate</span> <span class="pre">template</span></code>. <code class="docutils literal notranslate"><span class="pre">build</span></code> also stops with this error.</p></td>
+</tr>
+<tr class="row-even"><td><p>An image, video or audio file that cannot be read</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">missing-asset:</span> <span class="pre">image</span> <span class="pre">'…'</span> <span class="pre">could</span> <span class="pre">not</span> <span class="pre">be</span> <span class="pre">read:</span> <span class="pre">…</span></code>, or <code class="docutils literal notranslate"><span class="pre">media</span></code> for video and audio</p></td>
+</tr>
+<tr class="row-odd"><td><p>An unknown transition, such as <code class="docutils literal notranslate"><span class="pre">&lt;deck</span> <span class="pre">transition=&quot;swirl&quot;&gt;</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Unknown</span> <span class="pre">slide</span> <span class="pre">transition</span> <span class="pre">'swirl'.</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p>A link to a slide that doesn’t exist, such as <code class="docutils literal notranslate"><span class="pre">&lt;a</span> <span class="pre">href=&quot;#Missing&quot;&gt;</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">slide</span> <span class="pre">link</span> <span class="pre">target</span> <span class="pre">&quot;#Missing&quot;</span> <span class="pre">was</span> <span class="pre">not</span> <span class="pre">found</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p>An automatic effect still running when <code class="docutils literal notranslate"><span class="pre">advance-after</span></code> fires</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">advance-after</span> <span class="pre">is</span> <span class="pre">Nms</span> <span class="pre">but</span> <span class="pre">the</span> <span class="pre">automatic</span> <span class="pre">effects</span> <span class="pre">run</span> <span class="pre">until</span> <span class="pre">Mms;</span> <span class="pre">…</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p>With <code class="docutils literal notranslate"><span class="pre">--accessibility</span></code></p></td>
+<td><p>The two accessibility messages above</p></td>
+</tr>
+<tr class="row-odd"><td><p>With <code class="docutils literal notranslate"><span class="pre">--typography</span></code></p></td>
+<td><p>The two wrap messages above</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+</section>
+<section id="intentional-overlap-and-autofit">
+<h3>Intentional overlap and autofit<a class="headerlink" href="#intentional-overlap-and-autofit" title="Link to this heading">#</a></h3>
+<p>Lint checks the in-flow children of a container even when the container is absolutely positioned. To fix a paragraph that spills below its card, make room for the text or let the card grow. Intentional overlays can use absolute positioning. Review those overlaps in a preview.</p>
+<p>With <code class="docutils literal notranslate"><span class="pre">autofit</span></code>, lint checks whether the text fits at the reduced font size. Review the preview to see whether that size is readable.</p>
+</section>
+</section>
+<section id="a-ci-check">
+<h2>A CI check<a class="headerlink" href="#a-ci-check" title="Link to this heading">#</a></h2>
+<p><a class="reference external" href="https://github.com/Siddharthgolecha/presentlib/blob/v0.9.0/examples/guide/09-quality-and-pitfalls/ci.sh"><code class="docutils literal notranslate"><span class="pre">ci.sh</span></code></a> runs strict lint (with <code class="docutils literal notranslate"><span class="pre">--accessibility</span></code> and <code class="docutils literal notranslate"><span class="pre">--typography</span></code>), a strict build and <code class="docutils literal notranslate"><span class="pre">verify</span> <span class="pre">--native</span></code> on the decks that must stay clean. It then asserts that the two intentionally failing decks still fail, and that a failed strict build writes nothing, so a regression in the check itself cannot go unnoticed. An excerpt:</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="c1"># Decks that must stay clean. Add yours here.</span>
+</span><span data-line="2"><span class="k">for</span><span class="w"> </span>deck<span class="w"> </span><span class="k">in</span><span class="w"> </span>fixed.html<span class="w"> </span>accessibility.html<span class="p">;</span><span class="w"> </span><span class="k">do</span>
+</span><span data-line="3"><span class="w">  </span><span class="c1"># fail on layout, accessibility and typography warnings</span>
+</span><span data-line="4"><span class="w">  </span><span class="s2">"</span><span class="nv">$PRESENTLIB</span><span class="s2">"</span><span class="w"> </span>lint<span class="w"> </span><span class="s2">"</span><span class="nv">$deck</span><span class="s2">"</span><span class="w"> </span>--strict<span class="w"> </span>--accessibility<span class="w"> </span>--typography
+</span><span data-line="5"><span class="w">  </span><span class="s2">"</span><span class="nv">$PRESENTLIB</span><span class="s2">"</span><span class="w"> </span>build<span class="w"> </span><span class="s2">"</span><span class="nv">$deck</span><span class="s2">"</span><span class="w"> </span>--strict<span class="w"> </span>-o<span class="w"> </span><span class="s2">"</span><span class="nv">$OUT</span><span class="s2">/</span><span class="si">${</span><span class="nv">deck</span><span class="p">%.html</span><span class="si">}</span><span class="s2">.pptx"</span><span class="w"> </span>--svg<span class="w"> </span><span class="s2">"</span><span class="nv">$OUT</span><span class="s2">/</span><span class="si">${</span><span class="nv">deck</span><span class="p">%.html</span><span class="si">}</span><span class="s2">-svg"</span>
+</span><span data-line="6"><span class="w">  </span><span class="c1"># check the package and compare a decompile and rebuild (no LibreOffice needed)</span>
+</span><span data-line="7"><span class="w">  </span><span class="s2">"</span><span class="nv">$PRESENTLIB</span><span class="s2">"</span><span class="w"> </span>verify<span class="w"> </span>--native<span class="w"> </span><span class="s2">"</span><span class="nv">$deck</span><span class="s2">"</span><span class="w"> </span>-o<span class="w"> </span><span class="s2">"</span><span class="nv">$OUT</span><span class="s2">/</span><span class="si">${</span><span class="nv">deck</span><span class="p">%.html</span><span class="si">}</span><span class="s2">-verify"</span>
+</span><span data-line="8"><span class="k">done</span>
+</span><span data-line="9">
+</span><span data-line="10"><span class="c1"># The intentionally broken decks must keep failing, which proves the check still works.</span>
+</span><span data-line="11"><span class="k">if</span><span class="w"> </span><span class="s2">"</span><span class="nv">$PRESENTLIB</span><span class="s2">"</span><span class="w"> </span>lint<span class="w"> </span>broken.html<span class="w"> </span>--strict<span class="w"> </span>&gt;/dev/null<span class="w"> </span><span class="m">2</span>&gt;<span class="p">&amp;</span><span class="m">1</span><span class="p">;</span><span class="w"> </span><span class="k">then</span>
+</span><span data-line="12"><span class="w">  </span><span class="nb">echo</span><span class="w"> </span><span class="s2">"error: broken.html passed strict lint, so the CI check is not catching problems"</span><span class="w"> </span>&gt;<span class="p">&amp;</span><span class="m">2</span>
+</span><span data-line="13"><span class="w">  </span><span class="nb">exit</span><span class="w"> </span><span class="m">1</span>
+</span><span data-line="14"><span class="k">fi</span>
+</span></pre></div>
+</div>
+<p>Run as <code class="docutils literal notranslate"><span class="pre">PRESENTLIB=/path/to/presentlib</span> <span class="pre">./ci.sh</span></code> (default: <code class="docutils literal notranslate"><span class="pre">presentlib</span></code> on <code class="docutils literal notranslate"><span class="pre">PATH</span></code>). Each clean deck prints <code class="docutils literal notranslate"><span class="pre">ok:</span> <span class="pre">no</span> <span class="pre">layout</span> <span class="pre">warnings</span></code>, the files it wrote, and the <code class="docutils literal notranslate"><span class="pre">verify</span> <span class="pre">--native</span></code> table of package features (emitted, rebuilt after a decompile, and lost). The script ends with <code class="docutils literal notranslate"><span class="pre">ci:</span> <span class="pre">all</span> <span class="pre">checks</span> <span class="pre">passed</span></code>.</p>
+<p>Exit code <code class="docutils literal notranslate"><span class="pre">0</span></code>. <code class="docutils literal notranslate"><span class="pre">set</span> <span class="pre">-euo</span> <span class="pre">pipefail</span></code> makes the first failing command fail the job. <code class="docutils literal notranslate"><span class="pre">build</span> <span class="pre">--strict</span></code> writes nothing when it fails, so a job cannot publish a deck with warnings. If the runner has LibreOffice, <code class="docutils literal notranslate"><span class="pre">presentlib</span> <span class="pre">verify</span> <span class="pre">deck.html</span> <span class="pre">-o</span> <span class="pre">artifacts/</span></code> (without <code class="docutils literal notranslate"><span class="pre">--native</span></code>) also keeps a PDF as a build artifact.</p>
+<p>The repository runs the same idea over every example: <a class="reference external" href="https://github.com/Siddharthgolecha/presentlib/blob/v0.9.0/scripts/check-examples.sh"><code class="docutils literal notranslate"><span class="pre">scripts/check-examples.sh</span></code></a> lints and builds each deck under <code class="docutils literal notranslate"><span class="pre">examples/</span></code> in CI, and expects the five decks that demonstrate a failure to fail with their intended message.</p>
+</section>
+<section id="edge-cases">
+<h2>Edge cases<a class="headerlink" href="#edge-cases" title="Link to this heading">#</a></h2>
+<ul class="simple">
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">--strict</span></code> writes nothing.</strong> On a warning, <code class="docutils literal notranslate"><span class="pre">build</span> <span class="pre">--strict</span></code> exits <code class="docutils literal notranslate"><span class="pre">1</span></code> and produces no <code class="docutils literal notranslate"><span class="pre">.pptx</span></code>, as the broken deck shows. Advisories alone do not stop it.</p></li>
+<li><p><strong>Errors always fail.</strong> Both <code class="docutils literal notranslate"><span class="pre">lint</span></code> and <code class="docutils literal notranslate"><span class="pre">build</span></code> exit <code class="docutils literal notranslate"><span class="pre">1</span></code> on errors, including a diagram provider failure. Warnings cause a failure with <code class="docutils literal notranslate"><span class="pre">--strict</span></code>. Advisories allow the command to complete.</p></li>
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">autofit</span></code> hides overflow from lint.</strong> Review autofit text on screen.</p></li>
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">--accessibility</span></code> is opt-in for missing descriptions.</strong> The conflict check (<code class="docutils literal notranslate"><span class="pre">decorative</span></code> plus <code class="docutils literal notranslate"><span class="pre">alt</span></code>) runs on every <code class="docutils literal notranslate"><span class="pre">lint</span></code>.</p></li>
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">verify</span></code> needs LibreOffice.</strong> Without <code class="docutils literal notranslate"><span class="pre">soffice</span></code>, <code class="docutils literal notranslate"><span class="pre">verify</span></code> fails after writing the <code class="docutils literal notranslate"><span class="pre">.pptx</span></code>. <code class="docutils literal notranslate"><span class="pre">verify</span> <span class="pre">--native</span></code> needs no LibreOffice.</p></li>
+<li><p><strong>Large <code class="docutils literal notranslate"><span class="pre">inspect</span></code> output.</strong> <code class="docutils literal notranslate"><span class="pre">inspect</span> <span class="pre">--layout</span></code> on the chapter 3 deck writes about 3.9 MB of JSON. Redirect it to a file, or pipe it into <code class="docutils literal notranslate"><span class="pre">head</span></code> or <code class="docutils literal notranslate"><span class="pre">jq</span></code>: <code class="docutils literal notranslate"><span class="pre">inspect</span></code> stops quietly with status 0 when the reader closes the pipe.</p></li>
+<li><p><strong>Keep a broken fixture.</strong> A deliberately broken deck, asserted in CI, proves the check still catches problems.</p></li>
+<li><p><strong>A render is still required.</strong> Everything in the <a class="reference internal" href="#skipped-and-ignored-input">skipped and ignored input</a> tables passes <code class="docutils literal notranslate"><span class="pre">--strict</span></code>. Look at <code class="docutils literal notranslate"><span class="pre">--svg</span></code> or <code class="docutils literal notranslate"><span class="pre">--png</span></code> output before sharing a deck.</p></li>
+</ul>
+</section>
+<section id="see-also">
+<h2>See also<a class="headerlink" href="#see-also" title="Link to this heading">#</a></h2>
+<ul class="simple">
+<li><p><a class="reference internal" href="../api-reference.html"><span class="std std-doc">API reference: CLI</span></a> lists every flag and the exit codes.</p></li>
+<li><p><a class="reference internal" href="../api-reference.html#diagnostics"><span class="std std-ref">API reference: diagnostics</span></a> lists the lint messages.</p></li>
+<li><p><a class="reference internal" href="../html-reference.html#accessibility-metadata"><span class="std std-ref">HTML reference: accessibility metadata</span></a></p></li>
+<li><p><a class="reference internal" href="../html-reference.html#common-mistakes"><span class="std std-ref">HTML reference: common mistakes</span></a></p></li>
+<li><p><a class="reference internal" href="../css-reference.html#compatibility-and-editability"><span class="std std-ref">CSS reference: not supported</span></a></p></li>
+<li><p>Previous: <a class="reference internal" href="08-integration.html"><span class="std std-doc">8. Integration</span></a></p></li>
+<li><p>Next: <a class="reference internal" href="10-cookbook.html"><span class="std std-doc">10. Cookbook</span></a></p></li>
+</ul>
+</section>
+</section>
+
+        </article><button class="back-to-top" type="button">
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+    <path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8v12z"></path>
+  </svg>
+  <span>Back to top</span>
+</button><div class="navigation flex print:hidden"><div class="navigation-prev">
+    <a href="08-integration.html">
+      <i class="i-lucide chevron-left"></i>
+      <div class="page-info">
+        <span>Previous</span><div class="title">8. Integration</div></div>
+    </a>
+  </div><div class="navigation-next">
+    <a href="10-cookbook.html">
+      <div class="page-info">
+        <span>Next</span>
+        <div class="title">10. Cookbook</div>
+      </div>
+      <i class="i-lucide chevron-right"></i>
+    </a>
+  </div></div></div>
+    </div>
+  </main>
+</div>
+<footer class="sy-foot">
+  <div class="sy-foot-inner sy-container mx-auto">
+    <div class="sy-foot-reserved md:flex justify-between items-center">
+      <div class="sy-foot-copyright"><p>presentlib contributors</p>
+  
+  <p>
+    Made with
+    
+    <a href="https://www.sphinx-doc.org/">Sphinx</a> and
+    
+    <a href="https://shibuya.lepture.com">Shibuya theme</a>.
+  </p>
+</div>
+      <div class="sy-foot-socials">
+  <a href="https://github.com/Siddharthgolecha/presentlib" aria-label="GitHub">
+    <iconify-icon icon="simple-icons:github"></iconify-icon>
+  </a></div>
+    </div>
+  </div>
+</footer>
+      <script src="../_static/documentation_options.js?v=5929fcd5"></script>
+      <script src="../_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
+      <script src="../_static/shibuya.js?v=50760d75"></script>
+      <script type="module">import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@11.12.1/dist/mermaid.esm.min.mjs";
+
+
+
+
+
+const initStyles = () => {
+    const defaultStyle = document.createElement('style');
+    defaultStyle.textContent = "pre.mermaid {\n    /* Same as .mermaid-container > pre */\n    display: block;\n    width: 100%;\n}\n\npre.mermaid > svg {\n    /* Same as .mermaid-container > pre > svg */\n    height: 500px;\n    width: 100%;\n    max-width: 100% !important;\n}";
+    document.head.appendChild(defaultStyle);
+
+    const fullscreenStyle = document.createElement('style');
+    fullscreenStyle.textContent = ".mermaid-container {\n    position: relative;\n    display: flex;\n    flex-direction: row;\n    width: 100%;\n}\n\n.mermaid-container > pre {\n    display: block;\n    width: 100%;\n}\n\n.mermaid-container > pre > svg {\n    height: 500px;\n    width: 100%;\n    max-width: 100% !important;\n}\n\n.mermaid-fullscreen-btn {\n    position: absolute;\n    width: 28px;\n    height: 28px;\n    background: rgba(255, 255, 255, 0.95);\n    border: 1px solid rgba(0, 0, 0, 0.3);\n    border-radius: 4px;\n    cursor: pointer;\n    display: flex;\n    align-items: center;\n    justify-content: center;\n    transition: all 0.2s;\n    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);\n    font-size: 14px;\n    line-height: 1;\n    padding: 0;\n    color: #333;\n}\n\n.mermaid-fullscreen-btn:hover {\n    opacity: 100% !important;\n    background: rgba(255, 255, 255, 1);\n    box-shadow: 0 3px 10px rgba(0, 0, 0, 0.3);\n    transform: scale(1.1);\n}\n\n.mermaid-fullscreen-btn.dark-theme {\n    background: rgba(50, 50, 50, 0.95);\n    border: 1px solid rgba(255, 255, 255, 0.3);\n    color: #e0e0e0;\n}\n\n.mermaid-fullscreen-btn.dark-theme:hover {\n    background: rgba(60, 60, 60, 1);\n    box-shadow: 0 3px 10px rgba(255, 255, 255, 0.2);\n}\n\n.mermaid-fullscreen-modal {\n    display: none;\n    position: fixed !important;\n    top: 0 !important;\n    left: 0 !important;\n    width: 95vw;\n    height: 100vh;\n    background: rgba(255, 255, 255, 0.98);\n    z-index: 9999;\n    padding: 20px;\n    overflow: auto;\n}\n\n.mermaid-fullscreen-modal.dark-theme {\n    background: rgba(0, 0, 0, 0.98);\n}\n\n.mermaid-fullscreen-modal.active {\n    display: flex;\n    align-items: center;\n    justify-content: center;\n}\n\n.mermaid-container-fullscreen {\n    position: relative;\n    width: 95vw;\n    height: 90vh;\n    max-width: 95vw;\n    max-height: 90vh;\n    background: white;\n    border-radius: 8px;\n    padding: 20px;\n    box-shadow: 0 10px 40px rgba(0, 0, 0, 0.3);\n    overflow: auto;\n    display: flex;\n    align-items: center;\n    justify-content: center;\n}\n\n.mermaid-container-fullscreen.dark-theme {\n    background: #1a1a1a;\n    box-shadow: 0 10px 40px rgba(0, 0, 0, 0.8);\n}\n\n.mermaid-container-fullscreen pre.mermaid {\n    width: 100%;\n    height: 100%;\n    display: flex;\n    align-items: center;\n    justify-content: center;\n}\n\n.mermaid-container-fullscreen .mermaid svg {\n    height: 100% !important;\n    width: 100% !important;\n    cursor: grab;\n}\n\n.mermaid-fullscreen-close {\n    position: fixed !important;\n    top: 20px !important;\n    right: 20px !important;\n    width: 40px;\n    height: 40px;\n    background: rgba(255, 255, 255, 0.95);\n    border: 1px solid rgba(0, 0, 0, 0.2);\n    border-radius: 50%;\n    cursor: pointer;\n    z-index: 10000;\n    display: flex;\n    align-items: center;\n    justify-content: center;\n    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);\n    transition: all 0.2s;\n    font-size: 24px;\n    line-height: 1;\n    color: #333;\n}\n\n.mermaid-fullscreen-close:hover {\n    background: white;\n    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.4);\n    transform: scale(1.1);\n}\n\n.mermaid-fullscreen-close.dark-theme {\n    background: rgba(50, 50, 50, 0.95);\n    border: 1px solid rgba(255, 255, 255, 0.2);\n    color: #e0e0e0;\n}\n\n.mermaid-fullscreen-close.dark-theme:hover {\n    background: rgba(60, 60, 60, 1);\n    box-shadow: 0 6px 16px rgba(255, 255, 255, 0.2);\n}\n\n.mermaid-fullscreen-modal .mermaid-fullscreen-btn {\n    display: none !important;\n}";
+    document.head.appendChild(fullscreenStyle);
+}
+
+// Detect if page has dark background
+const isDarkTheme = () => {
+    // We use a set of heuristics:
+    // 1. Check for common dark mode classes or attributes
+    // 2. Check computed background color brightness
+    if (document.documentElement.classList.contains('dark') ||
+        document.documentElement.getAttribute('data-theme') === 'dark' ||
+        document.body.classList.contains('dark') ||
+        document.body.getAttribute('data-theme') === 'dark') {
+        // console.log("Dark theme detected via class/attribute");
+        return true;
+    }
+    if (document.documentElement.classList.contains('light') ||
+        document.documentElement.getAttribute('data-theme') === 'light' ||
+        document.body.classList.contains('light') ||
+        document.body.getAttribute('data-theme') === 'light') {
+        // console.log("Light theme detected via class/attribute");
+        return false;
+    }
+    if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
+        // console.log("Dark theme detected via prefers-color-scheme");
+        return true;
+    }
+    const bgColor = window.getComputedStyle(document.body).backgroundColor;
+    const match = bgColor.match(/rgb\((\d+),\s*(\d+),\s*(\d+)/);
+    if (match) {
+        const r = parseInt(match[1]);
+        const g = parseInt(match[2]);
+        const b = parseInt(match[3]);
+        const brightness = (r * 299 + g * 587 + b * 114) / 1000;
+        // console.log("Background color brightness:", brightness);
+        return brightness < 128;
+    }
+    // console.log("No dark or light theme detected, defaulting to light theme");
+    return false;
+};
+
+let darkTheme = isDarkTheme();
+let modal = null;
+let modalContent = null;
+let previousScrollOffset = [window.scrollX, window.scrollY];
+let _lazyObserver = null;
+let _renderQueue = Promise.resolve();
+let closeModal = () => {};
+
+document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && modal?.classList.contains('active')) {
+        closeModal();
+    }
+});
+
+// Apply d3 zoom to each SVG. Idempotent: an SVG already wrapped is skipped,
+// so this is safe to call both for the initial batch and for diagrams that
+// render lazily once they become visible.
+const addZoomToSvgs = (svgs) => {
+    svgs.each(function() {
+        if (this.getAttribute('data-zoom-applied') === 'true') return;
+        var svg = d3.select(this);
+        svg.html("<g class='wrapper'>" + svg.html() + "</g>");
+        var inner = svg.select("g");
+        var zoom = d3.zoom().on("zoom", function(event) {
+            inner.attr("transform", event.transform);
+        });
+        svg.call(zoom);
+        this.setAttribute('data-zoom-applied', 'true');
+    });
+};
+
+const runMermaid = async (rerun) => {
+    console.log("Running mermaid diagrams, rerun =", rerun);
+    // clear all existing mermaid charts
+    let all_mermaids = document.querySelectorAll(".mermaid");
+
+    if (rerun) {
+        // Disconnect any previous lazy rendering observer
+        if (_lazyObserver) {
+            _lazyObserver.disconnect();
+            _lazyObserver = null;
+        }
+
+        all_mermaids.forEach((el) => {
+            el.removeAttribute('data-mermaid-deferred');
+            el.removeAttribute('data-mermaid-render-failed');
+            if(!el.hasAttribute("data-original-code")) {
+                // store original code
+                // console.log(`Storing original code for first run: `, el.innerHTML);
+                el.setAttribute('data-original-code', el.innerHTML);
+            }
+            if(el.getAttribute("data-processed") === "true") {
+                // remove and restore original
+                el.removeAttribute("data-processed");
+                // console.log(`Restoring original code for re-run: `, el.getAttribute('data-original-code'));
+                el.innerHTML = el.getAttribute('data-original-code');
+            } else {
+                // store original code
+                // console.log(`Storing original code for re-run: `, el.innerHTML);
+                el.setAttribute('data-original-code', el.innerHTML);
+            }
+        });
+
+        // Separate visible and hidden elements. Mermaid's layout engine measures
+        // text dimensions via the DOM, which fails for elements hidden by a parent
+        // (e.g., Reveal.js non-active slides, sphinx-design unopened tabs),
+        // producing broken SVGs. Render visible elements now, defer hidden ones.
+        const visible = [];
+        const hidden = [];
+        all_mermaids.forEach((el) => {
+            // offsetParent is null for display:none ancestors.
+            // getClientRects().length > 0 catches position:fixed elements
+            // (which also have null offsetParent but are still visible).
+            if (el.offsetParent !== null || el.getClientRects().length > 0) {
+                visible.push(el);
+            } else {
+                hidden.push(el);
+                el.setAttribute('data-mermaid-deferred', 'true');
+            }
+        });
+
+        if (visible.length > 0) {
+            try {
+                await mermaid.run({ nodes: visible });
+            } catch (e) {
+                console.error("Mermaid rendering failed:", e);
+            }
+        }
+
+        // Lazily render hidden elements when they become visible.
+        // Uses a promise chain (_renderQueue) to serialize rendering,
+        // since IntersectionObserver may report multiple entries at once
+        // and mermaid.run() is not safe to call concurrently.
+        if (hidden.length > 0) {
+            if (typeof IntersectionObserver === 'undefined') {
+                console.warn("IntersectionObserver not available; hidden mermaid diagrams will not render.");
+            } else {
+                _renderQueue = Promise.resolve();
+                _lazyObserver = new IntersectionObserver((entries) => {
+                    for (const entry of entries) {
+                        if (entry.isIntersecting && entry.target.getAttribute("data-processed") !== "true") {
+                            _lazyObserver.unobserve(entry.target);
+                            const el = entry.target;
+                            _renderQueue = _renderQueue.then(async () => {
+                                try {
+                                    await mermaid.run({ nodes: [el] });
+                                    el.removeAttribute('data-mermaid-deferred');
+                                    // Apply zoom to the now-rendered diagram, matching
+                                    // the decoration visible diagrams receive.
+                                    if (false) {
+                                        addZoomToSvgs(d3.selectAll("").select(function() {
+                                            return this.querySelector("svg");
+                                        }));
+                                    }
+                                } catch (e) {
+                                    console.error("Mermaid deferred rendering failed:", e);
+                                    el.removeAttribute('data-mermaid-deferred');
+                                    el.setAttribute('data-mermaid-render-failed', 'true');
+                                }
+                            });
+                        }
+                    }
+                });
+                hidden.forEach((el) => _lazyObserver.observe(el));
+            }
+        }
+    }
+
+    all_mermaids = document.querySelectorAll(".mermaid");
+    // Exclude deferred (hidden) and render-failed elements from completion checks
+    const mermaids_active = document.querySelectorAll(".mermaid:not([data-mermaid-deferred]):not([data-mermaid-render-failed])");
+    const mermaids_processed = document.querySelectorAll(".mermaid:not([data-mermaid-deferred]):not([data-mermaid-render-failed])[data-processed='true']");
+
+    if (false) {
+        const mermaids_to_add_zoom = 0 === -1 ? mermaids_active.length : 0;
+        if(mermaids_to_add_zoom > 0) {
+            var svgs = d3.selectAll("").select(function() {
+                return this.querySelector("svg");
+            });
+            // Wait until every active (visible) diagram has rendered. Deferred
+            // diagrams are excluded, so a fixed d3_node_count that counts a
+            // hidden diagram no longer loops forever waiting for its SVG.
+            if(mermaids_active.length !== mermaids_processed.length) {
+                setTimeout(() => runMermaid(false), 200);
+                return;
+            }
+            addZoomToSvgs(svgs);
+        }
+    } else if(mermaids_active.length !== mermaids_processed.length) {
+        // Wait for mermaid to process all diagrams
+        setTimeout(() => runMermaid(false), 200);
+        return;
+    }
+
+    // Stop here if not adding fullscreen capability
+    if (!true) return;
+
+    if (modal !== null ) {
+        // Destroy existing modal
+        modal.remove();
+        modal = null;
+        modalContent = null;
+    }
+
+    modal = document.createElement('div');
+    modal.className = 'mermaid-fullscreen-modal' + (darkTheme ? ' dark-theme' : '');
+    modal.setAttribute('role', 'dialog');
+    modal.setAttribute('aria-modal', 'true');
+    modal.setAttribute('aria-label', 'Fullscreen diagram viewer');
+    modal.innerHTML = `
+        <button class="mermaid-fullscreen-close${darkTheme ? ' dark-theme' : ''}" aria-label="Close fullscreen">✕</button>
+        <div class="mermaid-container-fullscreen${darkTheme ? ' dark-theme' : ''}"></div>
+    `;
+    document.body.appendChild(modal);
+
+    modalContent = modal.querySelector('.mermaid-container-fullscreen');
+    const closeBtn = modal.querySelector('.mermaid-fullscreen-close');
+
+    closeModal = () => {
+        modal.classList.remove('active');
+        modalContent.innerHTML = '';
+        document.body.style.overflow = ''
+        window.scrollTo({left: previousScrollOffset[0], top: previousScrollOffset[1], behavior: 'instant'});
+    };
+
+    closeBtn.addEventListener('click', closeModal);
+    modal.addEventListener('click', (e) => {
+        if (e.target === modal) closeModal();
+    });
+    document.querySelectorAll('.mermaid').forEach((mermaidDiv) => {
+        if (mermaidDiv.parentNode.classList.contains('mermaid-container') ||
+            mermaidDiv.closest('.mermaid-fullscreen-modal')) {
+            // Already processed, adjust button class if needed
+            const existingBtn = mermaidDiv.parentNode.querySelector('.mermaid-fullscreen-btn');
+            if (existingBtn) {
+                existingBtn.className = 'mermaid-fullscreen-btn' + (darkTheme ? ' dark-theme' : '');
+            }
+            return;
+        }
+
+        const container = document.createElement('div');
+        container.className = 'mermaid-container';
+        mermaidDiv.parentNode.insertBefore(container, mermaidDiv);
+        container.appendChild(mermaidDiv);
+
+        const fullscreenBtn = document.createElement('button');
+        fullscreenBtn.className = 'mermaid-fullscreen-btn' + (darkTheme ? ' dark-theme' : '');
+        fullscreenBtn.setAttribute('aria-label', 'View diagram in fullscreen');
+        fullscreenBtn.textContent = "\u26f6";
+        fullscreenBtn.style.opacity = "50%";
+
+        // Calculate dynamic position based on diagram's margin and padding
+        const diagramStyle = window.getComputedStyle(mermaidDiv);
+        const marginTop = parseFloat(diagramStyle.marginTop) || 0;
+        const marginRight = parseFloat(diagramStyle.marginRight) || 0;
+        const paddingTop = parseFloat(diagramStyle.paddingTop) || 0;
+        const paddingRight = parseFloat(diagramStyle.paddingRight) || 0;
+        fullscreenBtn.style.top = `${marginTop + paddingTop + 4}px`;
+        fullscreenBtn.style.right = `${marginRight + paddingRight + 4}px`;
+
+        fullscreenBtn.addEventListener('click', () => {
+            previousScrollOffset = [window.scrollX, window.scrollY];
+            const clone = mermaidDiv.cloneNode(true);
+            modalContent.innerHTML = '';
+            modalContent.appendChild(clone);
+
+            const svg = clone.querySelector('svg');
+            if (svg) {
+                svg.removeAttribute('width');
+                svg.removeAttribute('height');
+                svg.style.width = '100%';
+                svg.style.height = 'auto';
+                svg.style.maxWidth = '100%';
+                svg.style.display = 'block';
+
+                if (false) {
+                    setTimeout(() => {
+                        const g = svg.querySelector('g');
+                        if (g) {
+                            var svgD3 = d3.select(svg);
+                            svgD3.html("<g class='wrapper'>" + svgD3.html() + "</g>");
+                            var inner = svgD3.select("g");
+                            var zoom = d3.zoom().on("zoom", function(event) {
+                                inner.attr("transform", event.transform);
+                            });
+                            svgD3.call(zoom);
+                        }
+                    }, 100);
+                }
+            }
+
+            modal.classList.add('active');
+            document.body.style.overflow = 'hidden';
+        });
+        container.appendChild(fullscreenBtn);
+    });
+};
+
+
+
+const load = async () => {
+    initStyles();
+
+
+    await runMermaid(true);
+
+    const reRunIfThemeChanges = async () => {
+        const newDarkTheme = isDarkTheme();
+        if (newDarkTheme !== darkTheme) {
+            darkTheme = newDarkTheme;
+            console.log("Theme change detected, re-running mermaid with", darkTheme ? "dark" : "default", "theme");
+            await mermaid.initialize(
+                {...{"startOnLoad": false},
+                ...{ darkMode: darkTheme, theme: darkTheme ? "dark" : "default" },
+                }
+            );
+            await runMermaid(true);
+        }
+    };
+
+    // Update theme classes when theme changes
+    const themeObserver = new MutationObserver(reRunIfThemeChanges);
+    themeObserver.observe(document.documentElement, {
+        attributes: true,
+        attributeFilter: ['class', 'style', 'data-theme']
+    });
+    themeObserver.observe(document.body, {
+        attributes: true,
+        attributeFilter: ['class', 'style', 'data-theme']
+    });
+};
+
+
+
+
+
+console.log("Initializing mermaid with", darkTheme ? "dark" : "default", "theme");
+mermaid.initialize(
+    {...{"startOnLoad": false},
+    ...{ darkMode: darkTheme, theme: darkTheme ? "dark" : "default" },
+    }
+);
+
+window.addEventListener("load", load);
+window.runMermaid = runMermaid;</script>
+      <script src="../_static/version-selector.js?v=9ce49589"></script></body>
+</html>

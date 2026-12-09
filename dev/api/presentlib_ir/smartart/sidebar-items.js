@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"constant":["SMARTART_LAYOUT_TEXT_PREFIX"],"enum":["SmartArtColorScheme","SmartArtDirection","SmartArtKind","SmartArtQuickStyle","SmartArtRole"],"fn":["matrix_axis_labels"],"struct":["SmartArtItem","SmartArtSpec"]};

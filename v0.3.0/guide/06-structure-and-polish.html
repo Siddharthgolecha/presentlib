@@ -1,0 +1,381 @@
+<!DOCTYPE html>
+<html lang="en" data-accent-color="teal" data-content_root="../">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"><title>6. Structure and polish - presentlib documentation</title><link rel="shortcut icon" href="../_static/favicon.svg"/><link rel="index" title="Index" href="../genindex.html" /><link rel="search" title="Search" href="../search.html" /><link rel="next" title="7. Integration" href="07-integration.html" /><link rel="prev" title="5. Data-driven decks" href="05-data-driven-decks.html" /><script>
+    function setColorMode(t){let e=document.documentElement;e.setAttribute("data-color-mode",t);let a=window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches,s=t;"auto"===t&&(s=a?"dark":"light"),"light"===s?(e.classList.remove("dark"),e.classList.add("light")):(e.classList.remove("light"),e.classList.add("dark"))}
+    setColorMode(localStorage._theme||"auto");
+  </script><link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=e1a1ceaf" />
+    <link rel="stylesheet" type="text/css" href="../_static/shibuya.css?v=2ceb65ce" />
+    <link media="print" rel="stylesheet" type="text/css" href="../_static/print.css?v=20ff2c19" />
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --sy-f-text: "Inter", var(--sy-f-sys), var(--sy-f-cjk), sans-serif;
+  --sy-f-heading: "Inter", var(--sy-f-sys), var(--sy-f-cjk), sans-serif;
+}
+</style>
+    
+  <meta property="og:type" content="website"/><meta property="og:title" content="6. Structure and polish"/>
+    <meta name="twitter:card" content="summary"/>
+  </head>
+<body><div class="sy-head">
+  <div class="sy-head-blur"></div>
+  <div class="sy-head-inner sy-container mx-auto">
+    <a class="sy-head-brand" href="../index.html">
+      <img class="light-logo" src="../_static/logo.svg" alt="presentlib documentation" height="28" loading="lazy" />
+      <img class="dark-logo" src="../_static/logo-dark.svg" alt="presentlib documentation" height="28" loading="lazy" />
+      <strong>presentlib documentation</strong>
+    </a>
+    <div class="sy-head-nav" id="head-nav">
+      <nav class="sy-head-links"><a data-presentlib-home="true" href="../../index.html">Home</a><a data-presentlib-playground="true" href="../../playground/">Playground</a></nav>
+      <div class="sy-head-extra flex items-center print:hidden"><form class="searchbox flex items-center" action="../search.html" method="get">
+  <input type="text" name="q" placeholder="Search" />
+  <kbd>/</kbd>
+</form><div class="sy-head-socials">
+  <a href="https://github.com/Siddharthgolecha/presentlib" aria-label="GitHub">
+    <iconify-icon icon="simple-icons:github"></iconify-icon>
+  </a></div></div>
+    </div>
+    <div class="sy-head-actions flex items-center shrink-0 print:hidden"><button class="js-theme theme-switch flex items-center"
+data-aria-auto="Switch to light color mode"
+data-aria-light="Switch to dark color mode"
+data-aria-dark="Switch to auto color mode">
+<i class="i-lucide theme-icon"></i>
+</button><button class="md:hidden flex items-center js-menu" aria-label="Menu" type="button" aria-controls="head-nav" aria-expanded="false">
+        <div class="hamburger">
+          <span class="hamburger_1"></span>
+          <span class="hamburger_2"></span>
+          <span class="hamburger_3"></span>
+        </div>
+      </button>
+    </div>
+  </div>
+</div>
+<div class="sy-page sy-container flex mx-auto">
+  <aside id="lside" class="sy-lside md:w-72 md:shrink-0 print:hidden">
+    <div class="sy-lside-inner md:sticky">
+      <div class="sy-scrollbar p-6">
+        <div class="globaltoc" data-expand-depth="1"><p class="caption" role="heading" aria-level="3"><span class="caption-text">Guide</span></p>
+<ul class="current">
+<li class="toctree-l1 current"><a class="reference internal" href="index.html">User guide</a><ul class="current">
+<li class="toctree-l2"><a class="reference internal" href="01-getting-started.html">1. Getting started</a></li>
+<li class="toctree-l2"><a class="reference internal" href="02-layout-and-styling.html">2. Layout and styling</a></li>
+<li class="toctree-l2"><a class="reference internal" href="03-text-media-shapes.html">3. Text, media and shapes</a></li>
+<li class="toctree-l2"><a class="reference internal" href="04-data-visualization.html">4. Data visualization</a></li>
+<li class="toctree-l2"><a class="reference internal" href="05-data-driven-decks.html">5. Data-driven decks</a></li>
+<li class="toctree-l2 current"><a class="current reference internal" href="#">6. Structure and polish</a></li>
+<li class="toctree-l2"><a class="reference internal" href="07-integration.html">7. Integration</a></li>
+<li class="toctree-l2"><a class="reference internal" href="08-quality-and-pitfalls.html">8. Quality and pitfalls</a></li>
+<li class="toctree-l2"><a class="reference internal" href="09-cookbook.html">9. Cookbook</a></li>
+</ul>
+</li>
+</ul>
+<p class="caption" role="heading" aria-level="3"><span class="caption-text">Using presentlib</span></p>
+<ul>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../html-reference.html">HTML Reference</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../diagram-providers.html">Diagram providers</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../css-reference.html">CSS Reference</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../js-templates.html">JavaScript and Templates</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../api-reference.html">API Reference</a></li>
+</ul>
+<p class="caption" role="heading" aria-level="3"><span class="caption-text">Contributing</span></p>
+<ul>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../rust-architecture.html">presentlib Rust Architecture &amp; Distribution Guide</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../rust-api.html">Rust API</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../extending.html">Extending presentlib</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../changelog.html">Changelog</a></li>
+</ul>
+        </div>
+      </div>
+    </div>
+  </aside>
+  <div class="lside-overlay js-menu" role="button" aria-label="Close left sidebar" aria-controls="lside" aria-expanded="false"></div>
+  <aside id="rside" class="sy-rside pb-3 w-64 shrink-0 order-last">
+    <button class="rside-close js-menu xl:hidden" aria-label="Close Table of Contents" type="button" aria-controls="rside" aria-expanded="false">
+      <i class="i-lucide close"></i>
+    </button>
+    <div class="sy-scrollbar sy-rside-inner px-6 xl:top-16 xl:sticky xl:pl-0 pt-6 pb-4"><div class="localtoc"><h3>On this page</h3><ul>
+<li><a class="reference internal" href="#sections">Sections</a></li>
+<li><a class="reference internal" href="#headers-and-footers">Headers and footers</a></li>
+<li><a class="reference internal" href="#speaker-notes">Speaker notes</a></li>
+<li><a class="reference internal" href="#links">Links</a></li>
+<li><a class="reference internal" href="#reusable-layouts">Reusable layouts</a></li>
+<li><a class="reference internal" href="#transitions">Transitions</a></li>
+<li><a class="reference internal" href="#animation">Animation</a></li>
+<li><a class="reference internal" href="#corporate-templates">Corporate templates</a></li>
+<li><a class="reference internal" href="#edge-cases">Edge cases</a></li>
+<li><a class="reference internal" href="#see-also">See also</a></li>
+</ul>
+</div><div id="ethical-ad-placement" data-ea-publisher="readthedocs"></div></div>
+  </aside>
+  <div class="rside-overlay js-menu" role="button" aria-label="Close Table of Contents" aria-controls="rside" aria-expanded="false"></div>
+  <main class="sy-main w-full max-sm:max-w-full print:pt-6">
+<div class="sy-breadcrumbs" role="navigation">
+  <div class="sy-breadcrumbs-inner flex items-center">
+    <div class="md:hidden mr-3">
+      <button class="js-menu" aria-label="Menu" type="button" aria-controls="lside" aria-expanded="false">
+        <i class="i-lucide menu"></i>
+      </button>
+    </div>
+    <ol class="flex-1" itemscope itemtype="https://schema.org/BreadcrumbList"><li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem">
+        <a itemprop="item" href="../index.html"><span itemprop="name">presentlib documentation</span></a>
+        <span>/</span>
+        <meta itemprop="position" content="1" />
+      </li><li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem">
+        <a itemprop="item" href="index.html"><span itemprop="name">User guide</span></a>
+        <span>/</span>
+        <meta itemprop="position" content="2" />
+      </li><li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem">
+        <strong itemprop="name">6. Structure and polish</strong>
+        <meta itemprop="position" content="3" />
+      </li></ol>
+    <div class="xl:hidden ml-1">
+      <button class="js-menu" aria-label="Show table of contents" type="button" aria-controls="rside"
+        aria-expanded="false">
+        <i class="i-lucide outdent"></i>
+      </button>
+    </div>
+  </div>
+</div><div class="flex flex-col break-words justify-between">
+      <div class="relative min-w-0 max-w-6xl px-6 pb-6 pt-8 xl:px-12">
+  <article class="yue" role="main">
+          <section id="structure-and-polish">
+<span id="6-structure-and-polish"></span><h1>6. Structure and polish<a class="headerlink" href="#structure-and-polish" title="Link to this heading">#</a></h1>
+<p>This chapter covers what sits around the slide content: sections, headers and footers, speaker notes, links between slides, reusable layouts, transitions and animations, and corporate templates. These features are cheap to add and make a deck feel finished.</p>
+<ul class="simple">
+<li><p><a class="reference internal" href="#sections">Sections</a></p></li>
+<li><p><a class="reference internal" href="#headers-and-footers">Headers and footers</a></p></li>
+<li><p><a class="reference internal" href="#speaker-notes">Speaker notes</a></p></li>
+<li><p><a class="reference internal" href="#links">Links</a></p></li>
+<li><p><a class="reference internal" href="#reusable-layouts">Reusable layouts</a></p></li>
+<li><p><a class="reference internal" href="#transitions">Transitions</a></p></li>
+<li><p><a class="reference internal" href="#animation">Animation</a></p></li>
+<li><p><a class="reference internal" href="#corporate-templates">Corporate templates</a></p></li>
+<li><p><a class="reference internal" href="#edge-cases">Edge cases</a></p></li>
+<li><p><a class="reference internal" href="#see-also">See also</a></p></li>
+</ul>
+<p>The example is <a class="reference external" href="https://github.com/Siddharthgolecha/presentlib/blob/v0.3.0/examples/guide/06-polish.html"><code class="docutils literal notranslate"><span class="pre">examples/guide/06-polish.html</span></code></a>. Opening the compiled file shows two sections, notes on two slides, a slide-number field in the footer, slide-jump links, and animation timing on the third slide. Those were checked in the <code class="docutils literal notranslate"><span class="pre">.pptx</span></code> XML.</p>
+<section id="sections">
+<h2>Sections<a class="headerlink" href="#sections" title="Link to this heading">#</a></h2>
+<div class="highlight-html notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="p">&lt;</span><span class="nt">deck</span> <span class="na">title</span><span class="o">=</span><span class="s">"Structure and Polish"</span><span class="p">&gt;</span>
+</span><span data-line="2">  <span class="p">&lt;</span><span class="nt">section</span> <span class="na">name</span><span class="o">=</span><span class="s">"Opening"</span><span class="p">&gt;</span>
+</span><span data-line="3">    <span class="p">&lt;</span><span class="nt">slide</span> <span class="na">name</span><span class="o">=</span><span class="s">"Divider"</span><span class="p">&gt;</span> ... <span class="p">&lt;/</span><span class="nt">slide</span><span class="p">&gt;</span>
+</span><span data-line="4">    <span class="p">&lt;</span><span class="nt">slide</span> <span class="na">name</span><span class="o">=</span><span class="s">"Agenda"</span><span class="p">&gt;</span> ... <span class="p">&lt;/</span><span class="nt">slide</span><span class="p">&gt;</span>
+</span><span data-line="5">  <span class="p">&lt;/</span><span class="nt">section</span><span class="p">&gt;</span>
+</span><span data-line="6">  <span class="p">&lt;</span><span class="nt">section</span> <span class="na">name</span><span class="o">=</span><span class="s">"Motion"</span><span class="p">&gt;</span>
+</span><span data-line="7">    <span class="p">&lt;</span><span class="nt">slide</span> <span class="na">name</span><span class="o">=</span><span class="s">"Reveal"</span><span class="p">&gt;</span> ... <span class="p">&lt;/</span><span class="nt">slide</span><span class="p">&gt;</span>
+</span><span data-line="8">  <span class="p">&lt;/</span><span class="nt">section</span><span class="p">&gt;</span>
+</span><span data-line="9"><span class="p">&lt;/</span><span class="nt">deck</span><span class="p">&gt;</span>
+</span></pre></div>
+</div>
+<p><code class="docutils literal notranslate"><span class="pre">&lt;section&gt;</span></code> becomes a native PowerPoint section, which shows in the slide sorter and sidebar. It has no effect on layout. Slides outside any section stay ungrouped. Sections are for navigating and reorganising a long deck.</p>
+</section>
+<section id="headers-and-footers">
+<h2>Headers and footers<a class="headerlink" href="#headers-and-footers" title="Link to this heading">#</a></h2>
+<div class="highlight-html notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="p">&lt;</span><span class="nt">footer</span><span class="p">&gt;</span>
+</span><span data-line="2">  <span class="p">&lt;</span><span class="nt">row</span> <span class="na">align</span><span class="o">=</span><span class="s">"center"</span><span class="p">&gt;</span>
+</span><span data-line="3">    <span class="p">&lt;</span><span class="nt">caption</span> <span class="na">color</span><span class="o">=</span><span class="s">"muted"</span><span class="p">&gt;</span>Example Co<span class="p">&lt;/</span><span class="nt">caption</span><span class="p">&gt;</span>
+</span><span data-line="4">    <span class="p">&lt;</span><span class="nt">spacer</span> <span class="p">/&gt;</span>
+</span><span data-line="5">    <span class="p">&lt;</span><span class="nt">caption</span> <span class="na">color</span><span class="o">=</span><span class="s">"muted"</span><span class="p">&gt;</span>Slide <span class="p">&lt;</span><span class="nt">slide-number</span> <span class="p">/&gt;</span> of <span class="p">&lt;</span><span class="nt">slide-count</span> <span class="p">/&gt;&lt;/</span><span class="nt">caption</span><span class="p">&gt;</span>
+</span><span data-line="6">  <span class="p">&lt;/</span><span class="nt">row</span><span class="p">&gt;</span>
+</span><span data-line="7"><span class="p">&lt;/</span><span class="nt">footer</span><span class="p">&gt;</span>
+</span></pre></div>
+</div>
+<ul class="simple">
+<li><p>A <code class="docutils literal notranslate"><span class="pre">&lt;header&gt;</span></code> is added to the top of every slide and a <code class="docutils literal notranslate"><span class="pre">&lt;footer&gt;</span></code> to the bottom. They are ordinary content, so they take part in layout.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">&lt;slide-number</span> <span class="pre">/&gt;</span></code> and <code class="docutils literal notranslate"><span class="pre">&lt;slide-count</span> <span class="pre">/&gt;</span></code> are live fields. They stay correct when slides are reordered in PowerPoint.</p></li>
+<li><p>A slide opts out with <code class="docutils literal notranslate"><span class="pre">no-header</span></code>, <code class="docutils literal notranslate"><span class="pre">no-footer</span></code>, or <code class="docutils literal notranslate"><span class="pre">no-master</span></code> for both.</p></li>
+<li><p><strong>The footer follows the content, it is not pinned to the bottom.</strong> A slide is a column, and the footer is its last child. On a short slide the footer therefore sits right under the content. Give the content <code class="docutils literal notranslate"><span class="pre">flex=&quot;1&quot;</span></code>, or end the slide with a <code class="docutils literal notranslate"><span class="pre">&lt;spacer</span> <span class="pre">/&gt;</span></code>, so the footer is pushed down. The example does both. A first version without them had the footer floating under a row of cards.</p></li>
+</ul>
+</section>
+<section id="speaker-notes">
+<h2>Speaker notes<a class="headerlink" href="#speaker-notes" title="Link to this heading">#</a></h2>
+<div class="highlight-html notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="p">&lt;</span><span class="nt">notes</span><span class="p">&gt;</span>
+</span><span data-line="2">  <span class="p">&lt;</span><span class="nt">p</span><span class="p">&gt;</span>Walk the audience through the sections.<span class="p">&lt;/</span><span class="nt">p</span><span class="p">&gt;</span>
+</span><span data-line="3">  <span class="p">&lt;</span><span class="nt">ul</span><span class="p">&gt;</span>
+</span><span data-line="4">    <span class="p">&lt;</span><span class="nt">li</span><span class="p">&gt;</span>Notes accept <span class="p">&lt;</span><span class="nt">b</span><span class="p">&gt;</span>bold<span class="p">&lt;/</span><span class="nt">b</span><span class="p">&gt;</span>, <span class="p">&lt;</span><span class="nt">i</span><span class="p">&gt;</span>italic<span class="p">&lt;/</span><span class="nt">i</span><span class="p">&gt;</span> and <span class="p">&lt;</span><span class="nt">code</span><span class="p">&gt;</span>code<span class="p">&lt;/</span><span class="nt">code</span><span class="p">&gt;</span>.<span class="p">&lt;/</span><span class="nt">li</span><span class="p">&gt;</span>
+</span><span data-line="5">  <span class="p">&lt;/</span><span class="nt">ul</span><span class="p">&gt;</span>
+</span><span data-line="6"><span class="p">&lt;/</span><span class="nt">notes</span><span class="p">&gt;</span>
+</span></pre></div>
+</div>
+<ul class="simple">
+<li><p>A <code class="docutils literal notranslate"><span class="pre">&lt;notes&gt;</span></code> child can hold <code class="docutils literal notranslate"><span class="pre">&lt;p&gt;</span></code>, <code class="docutils literal notranslate"><span class="pre">&lt;ul&gt;</span></code>, <code class="docutils literal notranslate"><span class="pre">&lt;ol&gt;</span></code>, <code class="docutils literal notranslate"><span class="pre">&lt;li&gt;</span></code> and the inline tags <code class="docutils literal notranslate"><span class="pre">b</span> <span class="pre">i</span> <span class="pre">u</span> <span class="pre">s</span> <span class="pre">code</span> <span class="pre">mark</span> <span class="pre">a</span></code>. They become formatted paragraphs and real bullets in the notes pane.</p></li>
+<li><p>For short plain notes, use the attribute: <code class="docutils literal notranslate"><span class="pre">&lt;slide</span> <span class="pre">notes=&quot;Speaker</span> <span class="pre">notes&quot;&gt;</span></code>. A <code class="docutils literal notranslate"><span class="pre">&lt;notes&gt;</span></code> child overrides it.</p></li>
+</ul>
+</section>
+<section id="links">
+<h2>Links<a class="headerlink" href="#links" title="Link to this heading">#</a></h2>
+<div class="highlight-html notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="p">&lt;</span><span class="nt">a</span> <span class="na">href</span><span class="o">=</span><span class="s">"#Reveal"</span><span class="p">&gt;</span>Build up a slide step by step<span class="p">&lt;/</span><span class="nt">a</span><span class="p">&gt;</span>
+</span><span data-line="2"><span class="p">&lt;</span><span class="nt">a</span> <span class="na">href</span><span class="o">=</span><span class="s">"#slide-4"</span><span class="p">&gt;</span>Transitions, by slide number<span class="p">&lt;/</span><span class="nt">a</span><span class="p">&gt;</span>
+</span><span data-line="3"><span class="p">&lt;</span><span class="nt">a</span> <span class="na">href</span><span class="o">=</span><span class="s">"https://example.com/handbook"</span><span class="p">&gt;</span>An external link<span class="p">&lt;/</span><span class="nt">a</span><span class="p">&gt;</span>
+</span></pre></div>
+</div>
+<p>A link that starts with <code class="docutils literal notranslate"><span class="pre">#</span></code> jumps to a slide, by name or as <code class="docutils literal notranslate"><span class="pre">#slide-N</span></code>. It compiles to a native slide-jump action (<code class="docutils literal notranslate"><span class="pre">ppaction://hlinksldjump</span></code> in the file). Anything else is an ordinary hyperlink.</p>
+</section>
+<section id="reusable-layouts">
+<h2>Reusable layouts<a class="headerlink" href="#reusable-layouts" title="Link to this heading">#</a></h2>
+<p>A deck-level <code class="docutils literal notranslate"><span class="pre">&lt;layout&gt;</span></code> defines a layout that several slides share. A <code class="docutils literal notranslate"><span class="pre">&lt;slot</span> <span class="pre">/&gt;</span></code> inside it marks where the slide’s content goes:</p>
+<div class="highlight-html notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="p">&lt;</span><span class="nt">layout</span> <span class="na">name</span><span class="o">=</span><span class="s">"divider"</span><span class="p">&gt;</span>
+</span><span data-line="2">  <span class="p">&lt;</span><span class="nt">box</span> <span class="na">bg</span><span class="o">=</span><span class="s">"primary"</span> <span class="na">flex</span><span class="o">=</span><span class="s">"1"</span> <span class="na">justify</span><span class="o">=</span><span class="s">"center"</span><span class="p">&gt;&lt;</span><span class="nt">slot</span> <span class="p">/&gt;&lt;/</span><span class="nt">box</span><span class="p">&gt;</span>
+</span><span data-line="3"><span class="p">&lt;/</span><span class="nt">layout</span><span class="p">&gt;</span>
+</span><span data-line="4">
+</span><span data-line="5"><span class="p">&lt;</span><span class="nt">slide</span> <span class="na">name</span><span class="o">=</span><span class="s">"Divider"</span> <span class="na">layout</span><span class="o">=</span><span class="s">"divider"</span> <span class="na">no-header</span> <span class="na">no-footer</span> <span class="na">justify</span><span class="o">=</span><span class="s">"center"</span><span class="p">&gt;</span>
+</span><span data-line="6">  <span class="p">&lt;</span><span class="nt">p</span> <span class="na">color</span><span class="o">=</span><span class="s">"white"</span> <span class="na">size</span><span class="o">=</span><span class="s">"12"</span> <span class="na">weight</span><span class="o">=</span><span class="s">"bold"</span><span class="p">&gt;</span>PART ONE<span class="p">&lt;/</span><span class="nt">p</span><span class="p">&gt;</span>
+</span><span data-line="7">  <span class="p">&lt;</span><span class="nt">h1</span> <span class="na">color</span><span class="o">=</span><span class="s">"white"</span><span class="p">&gt;</span>Structure<span class="p">&lt;/</span><span class="nt">h1</span><span class="p">&gt;</span>
+</span><span data-line="8"><span class="p">&lt;/</span><span class="nt">slide</span><span class="p">&gt;</span>
+</span></pre></div>
+</div>
+<p>In the compiled file the layout becomes its own slide layout, and each slide that names it is attached to it. The example’s divider fills the whole page. The slide’s text is laid out inside the band, with the heading centred vertically.</p>
+<p>How layouts behave:</p>
+<ul class="simple">
+<li><p><strong>The slot is a region, and the slide is laid out inside it.</strong> The layout is laid out first. The slide’s own box then takes the slot’s position and size, so the slide’s <code class="docutils literal notranslate"><span class="pre">padding</span></code>, <code class="docutils literal notranslate"><span class="pre">gap</span></code>, <code class="docutils literal notranslate"><span class="pre">justify</span></code> and <code class="docutils literal notranslate"><span class="pre">align</span></code> apply inside the slot.</p></li>
+<li><p><strong>A slot grows to fill free space</strong> (<code class="docutils literal notranslate"><span class="pre">flex=&quot;1&quot;</span></code>) unless you give it a <code class="docutils literal notranslate"><span class="pre">flex</span></code>, <code class="docutils literal notranslate"><span class="pre">width</span></code> or <code class="docutils literal notranslate"><span class="pre">height</span></code>. It is an ordinary box, so it can also be padded, aligned or placed inside other boxes. Use a single <code class="docutils literal notranslate"><span class="pre">&lt;slot</span> <span class="pre">/&gt;</span></code>. When a layout has several, only the first receives slide content and the build warns.</p></li>
+<li><p><strong>A layout without a slot is a backdrop.</strong> Its elements are drawn first, then the slide’s own elements, and the slide fills the whole page.</p></li>
+<li><p><strong>The layout root is not a slide.</strong> Its tag is <code class="docutils literal notranslate"><span class="pre">layout</span></code>, so a deck-wide rule such as <code class="docutils literal notranslate"><span class="pre">slide</span> <span class="pre">{</span> <span class="pre">padding:</span> <span class="pre">30pt</span> <span class="pre">44pt</span> <span class="pre">}</span></code> does not apply to it. Style the layout with a <code class="docutils literal notranslate"><span class="pre">layout</span> <span class="pre">{</span> <span class="pre">...</span> <span class="pre">}</span></code> rule or with attributes on <code class="docutils literal notranslate"><span class="pre">&lt;layout&gt;</span></code>.</p></li>
+<li><p><strong>A slide’s <code class="docutils literal notranslate"><span class="pre">bg</span></code> fills the slot, not the page.</strong> The layout’s own background and shapes sit behind it.</p></li>
+<li><p><strong>The slot’s size is fixed by the layout.</strong> Slide content cannot make the slot larger. Content that does not fit shows up in <code class="docutils literal notranslate"><span class="pre">presentlib</span> <span class="pre">lint</span></code> as overflow. The slide’s shapes are placed at fixed positions, so editing the layout in PowerPoint does not move them.</p></li>
+<li><p><strong>A layout cannot be combined with a corporate template.</strong> With a template active, a slide that names a deck layout produces a warning, and <code class="docutils literal notranslate"><span class="pre">build</span></code> fails with an incompatible-layout error. Use the template’s own layouts instead (next section).</p></li>
+</ul>
+</section>
+<section id="transitions">
+<h2>Transitions<a class="headerlink" href="#transitions" title="Link to this heading">#</a></h2>
+<div class="highlight-html notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="p">&lt;</span><span class="nt">deck</span> <span class="na">transition</span><span class="o">=</span><span class="s">"fade"</span><span class="p">&gt;</span> ... <span class="p">&lt;/</span><span class="nt">deck</span><span class="p">&gt;</span>
+</span><span data-line="2">
+</span><span data-line="3"><span class="p">&lt;</span><span class="nt">slide</span> <span class="na">name</span><span class="o">=</span><span class="s">"Slide transitions"</span> <span class="na">transition</span><span class="o">=</span><span class="s">"push"</span> <span class="na">transition-dir</span><span class="o">=</span><span class="s">"left"</span> <span class="na">transition-duration</span><span class="o">=</span><span class="s">"700ms"</span><span class="p">&gt;</span> ... <span class="p">&lt;/</span><span class="nt">slide</span><span class="p">&gt;</span>
+</span><span data-line="4"><span class="p">&lt;</span><span class="nt">slide</span> <span class="na">name</span><span class="o">=</span><span class="s">"Divider"</span> <span class="na">transition</span><span class="o">=</span><span class="s">"none"</span><span class="p">&gt;</span> ... <span class="p">&lt;/</span><span class="nt">slide</span><span class="p">&gt;</span>
+</span></pre></div>
+</div>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">transition</span></code> on <code class="docutils literal notranslate"><span class="pre">&lt;deck&gt;</span></code> is the default for every slide. A slide overrides it, and <code class="docutils literal notranslate"><span class="pre">none</span></code> turns it off.</p></li>
+<li><p>Values: <code class="docutils literal notranslate"><span class="pre">fade</span></code>, <code class="docutils literal notranslate"><span class="pre">push</span></code>, <code class="docutils literal notranslate"><span class="pre">wipe</span></code>, <code class="docutils literal notranslate"><span class="pre">cut</span></code>, <code class="docutils literal notranslate"><span class="pre">zoom</span></code>, <code class="docutils literal notranslate"><span class="pre">morph</span></code>, <code class="docutils literal notranslate"><span class="pre">split</span></code>, <code class="docutils literal notranslate"><span class="pre">reveal</span></code>, <code class="docutils literal notranslate"><span class="pre">cover</span></code>, <code class="docutils literal notranslate"><span class="pre">none</span></code>. <code class="docutils literal notranslate"><span class="pre">push</span></code>, <code class="docutils literal notranslate"><span class="pre">wipe</span></code>, <code class="docutils literal notranslate"><span class="pre">cover</span></code> and <code class="docutils literal notranslate"><span class="pre">reveal</span></code> take <code class="docutils literal notranslate"><span class="pre">transition-dir</span></code> (<code class="docutils literal notranslate"><span class="pre">left</span></code>, <code class="docutils literal notranslate"><span class="pre">right</span></code>, <code class="docutils literal notranslate"><span class="pre">up</span></code>, <code class="docutils literal notranslate"><span class="pre">down</span></code>).</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">transition-duration</span></code> is in milliseconds and defaults to 500.</p></li>
+<li><p>The compiled slide with <code class="docutils literal notranslate"><span class="pre">transition=&quot;push&quot;</span> <span class="pre">transition-dir=&quot;left&quot;</span></code> contains <code class="docutils literal notranslate"><span class="pre">&lt;p:push</span> <span class="pre">dir=&quot;l&quot;/&gt;</span></code>. An unrecognised transition name is ignored silently.</p></li>
+</ul>
+</section>
+<section id="animation">
+<h2>Animation<a class="headerlink" href="#animation" title="Link to this heading">#</a></h2>
+<div class="highlight-html notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="p">&lt;</span><span class="nt">box</span> <span class="na">class</span><span class="o">=</span><span class="s">"card"</span> <span class="na">animate</span><span class="o">=</span><span class="s">"fade"</span> <span class="na">animate-order</span><span class="o">=</span><span class="s">"1"</span><span class="p">&gt;</span> ... <span class="p">&lt;/</span><span class="nt">box</span><span class="p">&gt;</span>
+</span><span data-line="2"><span class="p">&lt;</span><span class="nt">box</span> <span class="na">class</span><span class="o">=</span><span class="s">"card"</span> <span class="na">animate</span><span class="o">=</span><span class="s">"fly-in"</span> <span class="na">animate-dir</span><span class="o">=</span><span class="s">"up"</span> <span class="na">animate-trigger</span><span class="o">=</span><span class="s">"after-previous"</span> <span class="na">animate-order</span><span class="o">=</span><span class="s">"2"</span><span class="p">&gt;</span> ... <span class="p">&lt;/</span><span class="nt">box</span><span class="p">&gt;</span>
+</span><span data-line="3"><span class="p">&lt;</span><span class="nt">box</span> <span class="na">class</span><span class="o">=</span><span class="s">"card"</span> <span class="na">animate</span><span class="o">=</span><span class="s">"zoom"</span> <span class="na">animate-trigger</span><span class="o">=</span><span class="s">"with-previous"</span> <span class="na">animate-delay</span><span class="o">=</span><span class="s">"300ms"</span> <span class="na">animate-order</span><span class="o">=</span><span class="s">"3"</span><span class="p">&gt;</span> ... <span class="p">&lt;/</span><span class="nt">box</span><span class="p">&gt;</span>
+</span></pre></div>
+</div>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Attribute</p></th>
+<th class="head"><p>Values</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">animate</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">appear</span> <span class="pre">fade</span> <span class="pre">fly-in</span> <span class="pre">wipe</span> <span class="pre">zoom</span> <span class="pre">float-in</span> <span class="pre">split</span> <span class="pre">fade-out</span> <span class="pre">disappear</span> <span class="pre">pulse</span> <span class="pre">grow</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">animate-trigger</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">on-click</span></code> (default), <code class="docutils literal notranslate"><span class="pre">with-previous</span></code>, <code class="docutils literal notranslate"><span class="pre">after-previous</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">animate-order</span></code></p></td>
+<td><p>Integer playback order</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">animate-dir</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">left</span> <span class="pre">right</span> <span class="pre">up</span> <span class="pre">down</span></code>, for <code class="docutils literal notranslate"><span class="pre">fly-in</span></code> and <code class="docutils literal notranslate"><span class="pre">wipe</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">animate-delay</span></code>, <code class="docutils literal notranslate"><span class="pre">animate-duration</span></code></p></td>
+<td><p>Milliseconds. Defaults <code class="docutils literal notranslate"><span class="pre">0</span></code> and <code class="docutils literal notranslate"><span class="pre">400</span></code></p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>The slide with these three cards compiles to a native PowerPoint timing tree (a <code class="docutils literal notranslate"><span class="pre">&lt;p:timing&gt;</span></code> element in the slide XML). Use animation to control pacing, not for decoration: reveal a list one point at a time, not every box.</p>
+</section>
+<section id="corporate-templates">
+<h2>Corporate templates<a class="headerlink" href="#corporate-templates" title="Link to this heading">#</a></h2>
+<p>A <code class="docutils literal notranslate"><span class="pre">.pptx</span></code> or <code class="docutils literal notranslate"><span class="pre">.potx</span></code> can supply the theme colours, fonts, masters and layouts:</p>
+<div class="highlight-html notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="p">&lt;</span><span class="nt">deck</span> <span class="na">template</span><span class="o">=</span><span class="s">"brand.pptx"</span><span class="p">&gt;</span>
+</span><span data-line="2">  <span class="p">&lt;</span><span class="nt">slide</span> <span class="na">layout</span><span class="o">=</span><span class="s">"Title Slide"</span><span class="p">&gt;</span>
+</span><span data-line="3">    <span class="p">&lt;</span><span class="nt">h1</span> <span class="na">placeholder</span><span class="o">=</span><span class="s">"title"</span><span class="p">&gt;</span>Q4 Results<span class="p">&lt;/</span><span class="nt">h1</span><span class="p">&gt;</span>
+</span><span data-line="4">  <span class="p">&lt;/</span><span class="nt">slide</span><span class="p">&gt;</span>
+</span><span data-line="5"><span class="p">&lt;/</span><span class="nt">deck</span><span class="p">&gt;</span>
+</span></pre></div>
+</div>
+<p>or on the command line: <code class="docutils literal notranslate"><span class="pre">presentlib</span> <span class="pre">build</span> <span class="pre">deck.html</span> <span class="pre">--template</span> <span class="pre">brand.pptx</span></code>, which takes precedence over the attribute.</p>
+<ul class="simple">
+<li><p>The template’s colours and heading and body fonts become the deck theme, unless the deck sets <code class="docutils literal notranslate"><span class="pre">theme</span></code>. Its masters, layouts and media are copied into the output unchanged.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">layout=&quot;Title</span> <span class="pre">Slide&quot;</span></code> picks a template layout by name, ignoring case. If a slide has no <code class="docutils literal notranslate"><span class="pre">layout</span></code>, the deck uses <code class="docutils literal notranslate"><span class="pre">Title</span> <span class="pre">and</span> <span class="pre">Content</span></code> when present, or the first layout.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">placeholder=&quot;title&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">subTitle</span></code>, <code class="docutils literal notranslate"><span class="pre">body</span></code>, <code class="docutils literal notranslate"><span class="pre">pic</span></code>, <code class="docutils literal notranslate"><span class="pre">tbl</span></code> or <code class="docutils literal notranslate"><span class="pre">idx:N</span></code> places an element at that placeholder’s position and size and marks it as a native placeholder. Other elements lay out normally.</p></li>
+<li><p>Templates are read from disk, so they are not available in the WebAssembly build.</p></li>
+</ul>
+<p>A template does not have to come from PowerPoint. I used a deck that presentlib itself built as the template, and the output reused its master, layout and theme. That deck has one layout, named <code class="docutils literal notranslate"><span class="pre">Blank</span></code>, so <code class="docutils literal notranslate"><span class="pre">layout=&quot;Title</span> <span class="pre">Slide&quot;</span></code> produced the warning <code class="docutils literal notranslate"><span class="pre">&lt;slide&gt;</span> <span class="pre">references</span> <span class="pre">unknown</span> <span class="pre">layout</span> <span class="pre">'Title</span> <span class="pre">Slide'</span></code>. When you reference a layout name, make sure it exists in the file. List the names in your template before you rely on them.</p>
+</section>
+<section id="edge-cases">
+<h2>Edge cases<a class="headerlink" href="#edge-cases" title="Link to this heading">#</a></h2>
+<ul class="simple">
+<li><p><strong>Unknown names are ignored or warned.</strong> An unknown <code class="docutils literal notranslate"><span class="pre">transition</span></code> value is ignored without a warning. An unknown <code class="docutils literal notranslate"><span class="pre">layout</span></code> name gives a warning.</p></li>
+<li><p><strong>Header and footer take space.</strong> They are part of the column, so a tall slide body leaves less room for the content in between.</p></li>
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">color</span></code> on <code class="docutils literal notranslate"><span class="pre">&lt;li&gt;</span></code> has no visible effect.</strong> Put the colour on an inline element inside it.</p></li>
+<li><p><strong>Layout and template are exclusive.</strong> Do not mix <code class="docutils literal notranslate"><span class="pre">&lt;layout&gt;</span></code> definitions with <code class="docutils literal notranslate"><span class="pre">template</span></code>.</p></li>
+<li><p><strong>A <code class="docutils literal notranslate"><span class="pre">&lt;style&gt;</span></code> inside a slide is ignored.</strong> Put styles at deck level.</p></li>
+<li><p><strong>Animation order.</strong> Give every animated item an <code class="docutils literal notranslate"><span class="pre">animate-order</span></code> when the sequence matters, as the example does.</p></li>
+</ul>
+</section>
+<section id="see-also">
+<h2>See also<a class="headerlink" href="#see-also" title="Link to this heading">#</a></h2>
+<ul class="simple">
+<li><p><a class="reference internal" href="../html-reference.html#document-structure"><span class="std std-ref">HTML reference: document structure</span></a>, <a class="reference internal" href="../html-reference.html#attributes-on-every-element"><span class="std std-ref">attributes on every element</span></a>, <a class="reference internal" href="../html-reference.html#templates"><span class="std std-ref">templates</span></a></p></li>
+<li><p>Previous: <a class="reference internal" href="05-data-driven-decks.html"><span class="std std-doc">5. Data-driven decks</span></a></p></li>
+<li><p>Next: <a class="reference internal" href="07-integration.html"><span class="std std-doc">7. Integration</span></a></p></li>
+</ul>
+</section>
+</section>
+
+        </article><button class="back-to-top" type="button">
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+    <path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8v12z"></path>
+  </svg>
+  <span>Back to top</span>
+</button><div class="navigation flex print:hidden"><div class="navigation-prev">
+    <a href="05-data-driven-decks.html">
+      <i class="i-lucide chevron-left"></i>
+      <div class="page-info">
+        <span>Previous</span><div class="title">5. Data-driven decks</div></div>
+    </a>
+  </div><div class="navigation-next">
+    <a href="07-integration.html">
+      <div class="page-info">
+        <span>Next</span>
+        <div class="title">7. Integration</div>
+      </div>
+      <i class="i-lucide chevron-right"></i>
+    </a>
+  </div></div></div>
+    </div>
+  </main>
+</div>
+<footer class="sy-foot">
+  <div class="sy-foot-inner sy-container mx-auto">
+    <div class="sy-foot-reserved md:flex justify-between items-center">
+      <div class="sy-foot-copyright"><p>presentlib contributors</p>
+  
+  <p>
+    Made with
+    
+    <a href="https://www.sphinx-doc.org/">Sphinx</a> and
+    
+    <a href="https://shibuya.lepture.com">Shibuya theme</a>.
+  </p>
+</div>
+      <div class="sy-foot-socials">
+  <a href="https://github.com/Siddharthgolecha/presentlib" aria-label="GitHub">
+    <iconify-icon icon="simple-icons:github"></iconify-icon>
+  </a></div>
+    </div>
+  </div>
+</footer>
+      <script src="../_static/documentation_options.js?v=5929fcd5"></script>
+      <script src="../_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
+      <script src="../_static/shibuya.js?v=50760d75"></script>
+      <script src="../_static/version-selector.js?v=31aba2d1"></script></body>
+</html>

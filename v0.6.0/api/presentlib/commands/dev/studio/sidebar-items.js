@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"fn":["build_revision","compile_once","error_messages","render_svgs","slide_payloads"],"struct":["SlidePayload","StudioRevision","StudioState"]};

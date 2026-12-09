@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"enum":["LayerMode"],"fn":["prepare_playback_slide"],"struct":["AnimationArtwork","AudioArtwork","MotionObject","PlaybackArtwork","PlaybackEffect","PlaybackSettings","TextCluster"]};

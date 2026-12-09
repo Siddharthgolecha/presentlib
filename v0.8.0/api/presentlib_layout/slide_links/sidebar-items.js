@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"fn":["build_slide_targets","resolve_slide_target","slide_links"],"struct":["SlideLink"]};

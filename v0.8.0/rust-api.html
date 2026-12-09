@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="en" data-accent-color="teal" data-content_root="./">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"><title>Rust API - presentlib documentation</title><link rel="shortcut icon" href="_static/favicon.svg"/><link rel="index" title="Index" href="genindex.html" /><link rel="search" title="Search" href="search.html" /><link rel="next" title="Extending presentlib" href="extending.html" /><link rel="prev" title="Building the playground WebAssembly package" href="playground-wasm-build.html" /><script>
+    function setColorMode(t){let e=document.documentElement;e.setAttribute("data-color-mode",t);let a=window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches,s=t;"auto"===t&&(s=a?"dark":"light"),"light"===s?(e.classList.remove("dark"),e.classList.add("light")):(e.classList.remove("light"),e.classList.add("dark"))}
+    setColorMode(localStorage._theme||"auto");
+  </script><link rel="stylesheet" type="text/css" href="_static/pygments.css?v=e1a1ceaf" />
+    <link rel="stylesheet" type="text/css" href="_static/shibuya.css?v=2ceb65ce" />
+    <link media="print" rel="stylesheet" type="text/css" href="_static/print.css?v=20ff2c19" />
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --sy-f-text: "Inter", var(--sy-f-sys), var(--sy-f-cjk), sans-serif;
+  --sy-f-heading: "Inter", var(--sy-f-sys), var(--sy-f-cjk), sans-serif;
+}
+</style>
+    
+  <meta property="og:type" content="website"/><meta property="og:title" content="Rust API"/>
+    <meta name="twitter:card" content="summary"/>
+  </head>
+<body><div class="sy-head">
+  <div class="sy-head-blur"></div>
+  <div class="sy-head-inner sy-container mx-auto">
+    <a class="sy-head-brand" href="index.html">
+      <img class="light-logo" src="_static/logo.svg" alt="presentlib" height="28" loading="lazy" />
+      <img class="dark-logo" src="_static/logo-dark.svg" alt="presentlib" height="28" loading="lazy" />
+      <strong>presentlib</strong>
+    </a>
+    <div class="sy-head-nav" id="head-nav">
+      <nav class="sy-head-links"><a data-presentlib-home="true" href="../index.html">Home</a><a data-presentlib-playground="true" href="../playground/">Playground</a></nav>
+      <div class="sy-head-extra flex items-center print:hidden"><form class="searchbox flex items-center" action="search.html" method="get">
+  <input type="text" name="q" placeholder="Search" />
+  <kbd>/</kbd>
+</form><div class="sy-head-socials">
+  <a href="https://github.com/Siddharthgolecha/presentlib" aria-label="GitHub">
+    <iconify-icon icon="simple-icons:github"></iconify-icon>
+  </a></div></div>
+    </div>
+    <div class="sy-head-actions flex items-center shrink-0 print:hidden"><button class="js-theme theme-switch flex items-center"
+data-aria-auto="Switch to light color mode"
+data-aria-light="Switch to dark color mode"
+data-aria-dark="Switch to auto color mode">
+<i class="i-lucide theme-icon"></i>
+</button><button class="md:hidden flex items-center js-menu" aria-label="Menu" type="button" aria-controls="head-nav" aria-expanded="false">
+        <div class="hamburger">
+          <span class="hamburger_1"></span>
+          <span class="hamburger_2"></span>
+          <span class="hamburger_3"></span>
+        </div>
+      </button>
+    </div>
+  </div>
+</div>
+<div class="sy-page sy-container flex mx-auto">
+  <aside id="lside" class="sy-lside md:w-72 md:shrink-0 print:hidden">
+    <div class="sy-lside-inner md:sticky">
+      <div class="sy-scrollbar p-6">
+        <div class="globaltoc" data-expand-depth="1"><p class="caption" role="heading" aria-level="3"><span class="caption-text">Guide</span></p>
+<ul>
+<li class="toctree-l1 _expand"><a class="reference internal" href="guide/index.html">User guide</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="guide/01-getting-started.html">1. Getting started</a></li>
+<li class="toctree-l2"><a class="reference internal" href="guide/02-layout-and-styling.html">2. Layout and styling</a></li>
+<li class="toctree-l2"><a class="reference internal" href="guide/03-content.html">3. Content</a></li>
+<li class="toctree-l2"><a class="reference internal" href="guide/04-data-visualization.html">4. Data visualization</a></li>
+<li class="toctree-l2"><a class="reference internal" href="guide/05-data-driven-decks.html">5. Data-driven decks</a></li>
+<li class="toctree-l2"><a class="reference internal" href="guide/06-structure-and-presentation.html">6. Structure and presentation behavior</a></li>
+<li class="toctree-l2"><a class="reference internal" href="guide/07-templates-and-reuse.html">7. Templates and reuse</a></li>
+<li class="toctree-l2"><a class="reference internal" href="guide/08-integration.html">8. Integration</a></li>
+<li class="toctree-l2"><a class="reference internal" href="guide/09-quality-and-pitfalls.html">9. Quality, accessibility and pitfalls</a></li>
+<li class="toctree-l2"><a class="reference internal" href="guide/10-cookbook.html">10. Cookbook</a></li>
+</ul>
+</li>
+</ul>
+<p class="caption" role="heading" aria-level="3"><span class="caption-text">Using presentlib</span></p>
+<ul>
+<li class="toctree-l1 _expand"><a class="reference internal" href="playground.html">Playground</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="html-reference.html">HTML Reference</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="transitions.html">Slide transitions</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="animations.html">PowerPoint object animations</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="diagram-providers.html">Diagram providers</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="css-reference.html">CSS Reference</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="js-templates.html">JavaScript and Templates</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="api-reference.html">API Reference</a></li>
+</ul>
+<p class="caption" role="heading" aria-level="3"><span class="caption-text">Contributing</span></p>
+<ul class="current">
+<li class="toctree-l1 _expand"><a class="reference internal" href="rust-architecture.html">presentlib Rust Architecture &amp; Distribution Guide</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="playground-architecture.html">Playground architecture</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="playground-security.html">Playground security</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="playground-fonts.html">Web Fonts and Preview Fidelity in presentlib Playground</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="playground-wasm-build.html">Building the playground WebAssembly package</a></li>
+<li class="toctree-l1 current"><a class="current reference internal" href="#">Rust API</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="extending.html">Extending presentlib</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="changelog.html">Changelog</a></li>
+</ul>
+        </div>
+      </div>
+    </div>
+  </aside>
+  <div class="lside-overlay js-menu" role="button" aria-label="Close left sidebar" aria-controls="lside" aria-expanded="false"></div>
+  <aside id="rside" class="sy-rside pb-3 w-64 shrink-0 order-last">
+    <button class="rside-close js-menu xl:hidden" aria-label="Close Table of Contents" type="button" aria-controls="rside" aria-expanded="false">
+      <i class="i-lucide close"></i>
+    </button>
+    <div class="sy-scrollbar sy-rside-inner px-6 xl:top-16 xl:sticky xl:pl-0 pt-6 pb-4"><div class="localtoc"><h3>On this page</h3><ul>
+<li><a class="reference internal" href="#compiler-pipeline">Compiler pipeline</a></li>
+<li><a class="reference internal" href="#shared-types-and-engines">Shared types and engines</a></li>
+<li><a class="reference internal" href="#front-ends-and-bindings">Front ends and bindings</a></li>
+<li><a class="reference internal" href="#building-the-reference-locally">Building the reference locally</a></li>
+</ul>
+</div><div id="ethical-ad-placement" data-ea-publisher="readthedocs"></div></div>
+  </aside>
+  <div class="rside-overlay js-menu" role="button" aria-label="Close Table of Contents" aria-controls="rside" aria-expanded="false"></div>
+  <main class="sy-main w-full max-sm:max-w-full print:pt-6">
+<div class="sy-breadcrumbs" role="navigation">
+  <div class="sy-breadcrumbs-inner flex items-center">
+    <div class="md:hidden mr-3">
+      <button class="js-menu" aria-label="Menu" type="button" aria-controls="lside" aria-expanded="false">
+        <i class="i-lucide menu"></i>
+      </button>
+    </div>
+    <ol class="flex-1" itemscope itemtype="https://schema.org/BreadcrumbList"><li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem">
+        <a itemprop="item" href="index.html"><span itemprop="name">presentlib</span></a>
+        <span>/</span>
+        <meta itemprop="position" content="1" />
+      </li><li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem">
+        <strong itemprop="name">Rust API</strong>
+        <meta itemprop="position" content="2" />
+      </li></ol>
+    <div class="xl:hidden ml-1">
+      <button class="js-menu" aria-label="Show table of contents" type="button" aria-controls="rside"
+        aria-expanded="false">
+        <i class="i-lucide outdent"></i>
+      </button>
+    </div>
+  </div>
+</div><div class="flex flex-col break-words justify-between">
+      <div class="relative min-w-0 max-w-6xl px-6 pb-6 pt-8 xl:px-12">
+  <article class="yue" role="main">
+          <section id="rust-api">
+<h1>Rust API<a class="headerlink" href="#rust-api" title="Link to this heading">#</a></h1>
+<p>The generated Rust API reference (<code class="docutils literal notranslate"><span class="pre">cargo</span> <span class="pre">doc</span></code>) for the workspace is published next to this book. Each link below opens the rustdoc page for a public crate. The internal crates <code class="docutils literal notranslate"><span class="pre">presentlib-xml</span></code>, <code class="docutils literal notranslate"><span class="pre">presentlib-pptx-core</span></code> and <code class="docutils literal notranslate"><span class="pre">presentlib-pptx-shapes</span></code> are built into the same output and reachable from the sidebar, but they are not listed here because <code class="docutils literal notranslate"><span class="pre">presentlib-pptx</span></code> is the public PPTX API (see <a class="reference internal" href="rust-architecture.html#layering"><span class="std std-ref">Layering</span></a>). For what each crate does and how they connect, see <a class="reference internal" href="rust-architecture.html"><span class="std std-doc">Rust Architecture</span></a> and <a class="reference internal" href="extending.html"><span class="std std-doc">Extending presentlib</span></a>.</p>
+<p>Browse all crates at <a href="api/presentlib_ir/index.html"><code>api/</code></a> using the sidebar, or search with the box at the top of any rustdoc page.</p>
+<section id="compiler-pipeline">
+<h2>Compiler pipeline<a class="headerlink" href="#compiler-pipeline" title="Link to this heading">#</a></h2>
+<p>A deck flows through these crates in order.</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head text-left"><p>Stage</p></th>
+<th class="head text-left"><p>Crate</p></th>
+<th class="head text-left"><p>Rustdoc</p></th>
+<th class="head text-left"><p>Key entry point</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td class="text-left"><p>Script expansion</p></td>
+<td class="text-left"><p><code class="docutils literal notranslate"><span class="pre">presentlib-script</span></code></p></td>
+<td class="text-left"><p><a href="api/presentlib_script/index.html"><code>presentlib_script</code></a></p></td>
+<td class="text-left"><p><code class="docutils literal notranslate"><span class="pre">expand_dom_with_stdlib</span></code></p></td>
+</tr>
+<tr class="row-odd"><td class="text-left"><p>Parse</p></td>
+<td class="text-left"><p><code class="docutils literal notranslate"><span class="pre">presentlib-parse</span></code></p></td>
+<td class="text-left"><p><a href="api/presentlib_parse/index.html"><code>presentlib_parse</code></a></p></td>
+<td class="text-left"><p><code class="docutils literal notranslate"><span class="pre">parse_deck</span></code></p></td>
+</tr>
+<tr class="row-even"><td class="text-left"><p>Style</p></td>
+<td class="text-left"><p><code class="docutils literal notranslate"><span class="pre">presentlib-style</span></code></p></td>
+<td class="text-left"><p><a href="api/presentlib_style/index.html"><code>presentlib_style</code></a></p></td>
+<td class="text-left"><p><code class="docutils literal notranslate"><span class="pre">style_deck</span></code></p></td>
+</tr>
+<tr class="row-odd"><td class="text-left"><p>Layout</p></td>
+<td class="text-left"><p><code class="docutils literal notranslate"><span class="pre">presentlib-layout</span></code></p></td>
+<td class="text-left"><p><a href="api/presentlib_layout/index.html"><code>presentlib_layout</code></a></p></td>
+<td class="text-left"><p><code class="docutils literal notranslate"><span class="pre">layout_deck</span></code></p></td>
+</tr>
+<tr class="row-even"><td class="text-left"><p>PPTX output</p></td>
+<td class="text-left"><p><code class="docutils literal notranslate"><span class="pre">presentlib-pptx</span></code></p></td>
+<td class="text-left"><p><a href="api/presentlib_pptx/index.html"><code>presentlib_pptx</code></a></p></td>
+<td class="text-left"><p><code class="docutils literal notranslate"><span class="pre">render_pptx_bytes</span></code></p></td>
+</tr>
+<tr class="row-odd"><td class="text-left"><p>SVG output</p></td>
+<td class="text-left"><p><code class="docutils literal notranslate"><span class="pre">presentlib-svg</span></code></p></td>
+<td class="text-left"><p><a href="api/presentlib_svg/index.html"><code>presentlib_svg</code></a></p></td>
+<td class="text-left"><p><code class="docutils literal notranslate"><span class="pre">render_deck_svgs</span></code></p></td>
+</tr>
+<tr class="row-even"><td class="text-left"><p>Decompile</p></td>
+<td class="text-left"><p><code class="docutils literal notranslate"><span class="pre">presentlib-decompile</span></code></p></td>
+<td class="text-left"><p><a href="api/presentlib_decompile/index.html"><code>presentlib_decompile</code></a></p></td>
+<td class="text-left"><p><code class="docutils literal notranslate"><span class="pre">decompile_pptx_bytes</span></code></p></td>
+</tr>
+</tbody>
+</table>
+</div>
+</section>
+<section id="shared-types-and-engines">
+<h2>Shared types and engines<a class="headerlink" href="#shared-types-and-engines" title="Link to this heading">#</a></h2>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head text-left"><p>Crate</p></th>
+<th class="head text-left"><p>Rustdoc</p></th>
+<th class="head text-left"><p>Purpose</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td class="text-left"><p><code class="docutils literal notranslate"><span class="pre">presentlib-ir</span></code></p></td>
+<td class="text-left"><p><a href="api/presentlib_ir/index.html"><code>presentlib_ir</code></a></p></td>
+<td class="text-left"><p><code class="docutils literal notranslate"><span class="pre">Deck</span></code>, <code class="docutils literal notranslate"><span class="pre">Slide</span></code> and <code class="docutils literal notranslate"><span class="pre">Node</span></code> IR, raw DOM, units, themes, CSS AST, <code class="docutils literal notranslate"><span class="pre">Diagnostic</span></code></p></td>
+</tr>
+<tr class="row-odd"><td class="text-left"><p><code class="docutils literal notranslate"><span class="pre">presentlib-charts</span></code></p></td>
+<td class="text-left"><p><a href="api/presentlib_charts/index.html"><code>presentlib_charts</code></a></p></td>
+<td class="text-left"><p>14 chart kinds plus combo charts: native chart XML, embedded workbook, SVG</p></td>
+</tr>
+<tr class="row-even"><td class="text-left"><p><code class="docutils literal notranslate"><span class="pre">presentlib-math</span></code></p></td>
+<td class="text-left"><p><a href="api/presentlib_math/index.html"><code>presentlib_math</code></a></p></td>
+<td class="text-left"><p>LaTeX to OMML, SVG and Unicode</p></td>
+</tr>
+<tr class="row-odd"><td class="text-left"><p><code class="docutils literal notranslate"><span class="pre">presentlib-smartart</span></code></p></td>
+<td class="text-left"><p><a href="api/presentlib_smartart/index.html"><code>presentlib_smartart</code></a></p></td>
+<td class="text-left"><p>23 SmartArt layouts: geometry, OOXML parts, SVG preview</p></td>
+</tr>
+<tr class="row-even"><td class="text-left"><p><code class="docutils literal notranslate"><span class="pre">presentlib-diagram</span></code></p></td>
+<td class="text-left"><p><a href="api/presentlib_diagram/index.html"><code>presentlib_diagram</code></a></p></td>
+<td class="text-left"><p>Mermaid flowchart and sequence diagrams as positioned native shapes (<code class="docutils literal notranslate"><span class="pre">compile_diagram</span></code>)</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+</section>
+<section id="front-ends-and-bindings">
+<h2>Front ends and bindings<a class="headerlink" href="#front-ends-and-bindings" title="Link to this heading">#</a></h2>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head text-left"><p>Crate</p></th>
+<th class="head text-left"><p>Rustdoc</p></th>
+<th class="head text-left"><p>Purpose</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td class="text-left"><p><code class="docutils literal notranslate"><span class="pre">presentlib-cli</span></code></p></td>
+<td class="text-left"><p><a href="api/presentlib/index.html"><code>presentlib</code></a></p></td>
+<td class="text-left"><p>The <code class="docutils literal notranslate"><span class="pre">presentlib</span></code> command line binary. See the <a class="reference internal" href="api-reference.html"><span class="std std-doc">API Reference</span></a> for flags.</p></td>
+</tr>
+<tr class="row-odd"><td class="text-left"><p><code class="docutils literal notranslate"><span class="pre">presentlib-py</span></code></p></td>
+<td class="text-left"><p><a href="api/presentlib_rs/index.html"><code>presentlib_rs</code></a></p></td>
+<td class="text-left"><p>PyO3 Python bindings, library name <code class="docutils literal notranslate"><span class="pre">presentlib_rs</span></code></p></td>
+</tr>
+<tr class="row-even"><td class="text-left"><p><code class="docutils literal notranslate"><span class="pre">presentlib-wasm</span></code></p></td>
+<td class="text-left"><p><a href="api/presentlib_wasm/index.html"><code>presentlib_wasm</code></a></p></td>
+<td class="text-left"><p><code class="docutils literal notranslate"><span class="pre">wasm-bindgen</span></code> bindings for browsers</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+</section>
+<section id="building-the-reference-locally">
+<h2>Building the reference locally<a class="headerlink" href="#building-the-reference-locally" title="Link to this heading">#</a></h2>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span data-line="1">cargo<span class="w"> </span>doc<span class="w"> </span>--workspace<span class="w"> </span>--no-deps<span class="w"> </span>--open
+</span></pre></div>
+</div>
+<p>Rustdoc output goes to <code class="docutils literal notranslate"><span class="pre">target/doc/</span></code>. In the published site it is copied to <code class="docutils literal notranslate"><span class="pre">api/</span></code> inside each version of the book, so the links above only resolve there.</p>
+</section>
+</section>
+
+        </article><button class="back-to-top" type="button">
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+    <path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8v12z"></path>
+  </svg>
+  <span>Back to top</span>
+</button><div class="navigation flex print:hidden"><div class="navigation-prev">
+    <a href="playground-wasm-build.html">
+      <i class="i-lucide chevron-left"></i>
+      <div class="page-info">
+        <span>Previous</span><div class="title">Building the playground WebAssembly package</div></div>
+    </a>
+  </div><div class="navigation-next">
+    <a href="extending.html">
+      <div class="page-info">
+        <span>Next</span>
+        <div class="title">Extending presentlib</div>
+      </div>
+      <i class="i-lucide chevron-right"></i>
+    </a>
+  </div></div></div>
+    </div>
+  </main>
+</div>
+<footer class="sy-foot">
+  <div class="sy-foot-inner sy-container mx-auto">
+    <div class="sy-foot-reserved md:flex justify-between items-center">
+      <div class="sy-foot-copyright"><p>presentlib contributors</p>
+  
+  <p>
+    Made with
+    
+    <a href="https://www.sphinx-doc.org/">Sphinx</a> and
+    
+    <a href="https://shibuya.lepture.com">Shibuya theme</a>.
+  </p>
+</div>
+      <div class="sy-foot-socials">
+  <a href="https://github.com/Siddharthgolecha/presentlib" aria-label="GitHub">
+    <iconify-icon icon="simple-icons:github"></iconify-icon>
+  </a></div>
+    </div>
+  </div>
+</footer>
+      <script src="_static/documentation_options.js?v=5929fcd5"></script>
+      <script src="_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
+      <script src="_static/shibuya.js?v=50760d75"></script>
+      <script src="_static/version-selector.js?v=9ce49589"></script></body>
+</html>

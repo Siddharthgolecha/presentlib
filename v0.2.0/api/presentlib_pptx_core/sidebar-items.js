@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"mod":["drawingml","parts"],"struct":["SlideEmitter"]};

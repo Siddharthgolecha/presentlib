@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"constant":["FALLBACK_TARGET_PX","MAX_FALLBACK_SCALE","MAX_PNG_ALLOC_BYTES","MAX_PNG_SIDE_PX","SVG_NS"],"fn":["normalize_svg","parse_options","png_image","rasterize_fallback","svg_image","svg_length","valid_size","view_box_size","viewport_size"],"static":["FONTS"]};

@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"fn":["add_artwork","inline_images"]};

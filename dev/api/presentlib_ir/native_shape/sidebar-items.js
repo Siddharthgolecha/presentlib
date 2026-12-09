@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"constant":["MIN_ROUNDED_RADIUS_PT"],"fn":["bullet_font_family","format_ordered_marker","preset_adjustment"],"struct":["LineEnd"]};

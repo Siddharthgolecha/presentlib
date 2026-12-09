@@ -1,0 +1,365 @@
+<!DOCTYPE html>
+<html lang="en" data-accent-color="teal" data-content_root="./">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"><title>Slide transitions - presentlib documentation</title><link rel="shortcut icon" href="_static/favicon.svg"/><link rel="index" title="Index" href="genindex.html" /><link rel="search" title="Search" href="search.html" /><link rel="next" title="PowerPoint object animations" href="animations.html" /><link rel="prev" title="HTML Reference" href="html-reference.html" /><script>
+    function setColorMode(t){let e=document.documentElement;e.setAttribute("data-color-mode",t);let a=window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches,s=t;"auto"===t&&(s=a?"dark":"light"),"light"===s?(e.classList.remove("dark"),e.classList.add("light")):(e.classList.remove("light"),e.classList.add("dark"))}
+    setColorMode(localStorage._theme||"auto");
+  </script><link rel="stylesheet" type="text/css" href="_static/pygments.css?v=e1a1ceaf" />
+    <link rel="stylesheet" type="text/css" href="_static/shibuya.css?v=2ceb65ce" />
+    <link media="print" rel="stylesheet" type="text/css" href="_static/print.css?v=20ff2c19" />
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --sy-f-text: "Inter", var(--sy-f-sys), var(--sy-f-cjk), sans-serif;
+  --sy-f-heading: "Inter", var(--sy-f-sys), var(--sy-f-cjk), sans-serif;
+}
+</style>
+    
+  <meta property="og:type" content="website"/><meta property="og:title" content="Slide transitions"/>
+    <meta name="twitter:card" content="summary"/>
+  </head>
+<body><div class="sy-head">
+  <div class="sy-head-blur"></div>
+  <div class="sy-head-inner sy-container mx-auto">
+    <a class="sy-head-brand" href="index.html">
+      <img class="light-logo" src="_static/logo.svg" alt="presentlib" height="28" loading="lazy" />
+      <img class="dark-logo" src="_static/logo-dark.svg" alt="presentlib" height="28" loading="lazy" />
+      <strong>presentlib</strong>
+    </a>
+    <div class="sy-head-nav" id="head-nav">
+      <nav class="sy-head-links"><a data-presentlib-home="true" href="../index.html">Home</a><a data-presentlib-playground="true" href="../playground/">Playground</a></nav>
+      <div class="sy-head-extra flex items-center print:hidden"><form class="searchbox flex items-center" action="search.html" method="get">
+  <input type="text" name="q" placeholder="Search" />
+  <kbd>/</kbd>
+</form><div class="sy-head-socials">
+  <a href="https://github.com/Siddharthgolecha/presentlib" aria-label="GitHub">
+    <iconify-icon icon="simple-icons:github"></iconify-icon>
+  </a></div></div>
+    </div>
+    <div class="sy-head-actions flex items-center shrink-0 print:hidden"><button class="js-theme theme-switch flex items-center"
+data-aria-auto="Switch to light color mode"
+data-aria-light="Switch to dark color mode"
+data-aria-dark="Switch to auto color mode">
+<i class="i-lucide theme-icon"></i>
+</button><button class="md:hidden flex items-center js-menu" aria-label="Menu" type="button" aria-controls="head-nav" aria-expanded="false">
+        <div class="hamburger">
+          <span class="hamburger_1"></span>
+          <span class="hamburger_2"></span>
+          <span class="hamburger_3"></span>
+        </div>
+      </button>
+    </div>
+  </div>
+</div>
+<div class="sy-page sy-container flex mx-auto">
+  <aside id="lside" class="sy-lside md:w-72 md:shrink-0 print:hidden">
+    <div class="sy-lside-inner md:sticky">
+      <div class="sy-scrollbar p-6">
+        <div class="globaltoc" data-expand-depth="1"><p class="caption" role="heading" aria-level="3"><span class="caption-text">Guide</span></p>
+<ul>
+<li class="toctree-l1 _expand"><a class="reference internal" href="guide/index.html">User guide</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="guide/01-getting-started.html">1. Getting started</a></li>
+<li class="toctree-l2"><a class="reference internal" href="guide/02-layout-and-styling.html">2. Layout and styling</a></li>
+<li class="toctree-l2"><a class="reference internal" href="guide/03-content.html">3. Content</a></li>
+<li class="toctree-l2"><a class="reference internal" href="guide/04-data-visualization.html">4. Data visualization</a></li>
+<li class="toctree-l2"><a class="reference internal" href="guide/05-data-driven-decks.html">5. Data-driven decks</a></li>
+<li class="toctree-l2"><a class="reference internal" href="guide/06-structure-and-presentation.html">6. Structure and presentation behavior</a></li>
+<li class="toctree-l2"><a class="reference internal" href="guide/07-templates-and-reuse.html">7. Templates and reuse</a></li>
+<li class="toctree-l2"><a class="reference internal" href="guide/08-integration.html">8. Integration</a></li>
+<li class="toctree-l2"><a class="reference internal" href="guide/09-quality-and-pitfalls.html">9. Quality, accessibility and pitfalls</a></li>
+<li class="toctree-l2"><a class="reference internal" href="guide/10-cookbook.html">10. Cookbook</a></li>
+</ul>
+</li>
+</ul>
+<p class="caption" role="heading" aria-level="3"><span class="caption-text">Using presentlib</span></p>
+<ul class="current">
+<li class="toctree-l1 _expand"><a class="reference internal" href="playground.html">Playground</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="html-reference.html">HTML Reference</a></li>
+<li class="toctree-l1 current"><a class="current reference internal" href="#">Slide transitions</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="animations.html">PowerPoint object animations</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="diagram-providers.html">Diagram providers</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="css-reference.html">CSS Reference</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="js-templates.html">JavaScript and Templates</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="api-reference.html">API Reference</a></li>
+</ul>
+<p class="caption" role="heading" aria-level="3"><span class="caption-text">Contributing</span></p>
+<ul>
+<li class="toctree-l1 _expand"><a class="reference internal" href="rust-architecture.html">presentlib Rust Architecture &amp; Distribution Guide</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="playground-architecture.html">Playground architecture</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="playground-security.html">Playground security</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="playground-fonts.html">Web Fonts and Preview Fidelity in presentlib Playground</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="playground-wasm-build.html">Building the playground WebAssembly package</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="rust-api.html">Rust API</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="extending.html">Extending presentlib</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="changelog.html">Changelog</a></li>
+</ul>
+        </div>
+      </div>
+    </div>
+  </aside>
+  <div class="lside-overlay js-menu" role="button" aria-label="Close left sidebar" aria-controls="lside" aria-expanded="false"></div>
+  <aside id="rside" class="sy-rside pb-3 w-64 shrink-0 order-last">
+    <button class="rside-close js-menu xl:hidden" aria-label="Close Table of Contents" type="button" aria-controls="rside" aria-expanded="false">
+      <i class="i-lucide close"></i>
+    </button>
+    <div class="sy-scrollbar sy-rside-inner px-6 xl:top-16 xl:sticky xl:pl-0 pt-6 pb-4"><div class="localtoc"><h3>On this page</h3><ul>
+<li><a class="reference internal" href="#settings-and-inheritance">Settings and inheritance</a></li>
+<li><a class="reference internal" href="#transition-sounds-and-background-music">Transition sounds and background music</a><ul>
+<li><a class="reference internal" href="#put-the-cue-back-in-the-mp4">Put the cue back in the MP4</a></li>
+</ul>
+</li>
+<li><a class="reference internal" href="#effect-names-and-options">Effect names and options</a></li>
+</ul>
+</div><div id="ethical-ad-placement" data-ea-publisher="readthedocs"></div></div>
+  </aside>
+  <div class="rside-overlay js-menu" role="button" aria-label="Close Table of Contents" aria-controls="rside" aria-expanded="false"></div>
+  <main class="sy-main w-full max-sm:max-w-full print:pt-6">
+<div class="sy-breadcrumbs" role="navigation">
+  <div class="sy-breadcrumbs-inner flex items-center">
+    <div class="md:hidden mr-3">
+      <button class="js-menu" aria-label="Menu" type="button" aria-controls="lside" aria-expanded="false">
+        <i class="i-lucide menu"></i>
+      </button>
+    </div>
+    <ol class="flex-1" itemscope itemtype="https://schema.org/BreadcrumbList"><li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem">
+        <a itemprop="item" href="index.html"><span itemprop="name">presentlib</span></a>
+        <span>/</span>
+        <meta itemprop="position" content="1" />
+      </li><li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem">
+        <strong itemprop="name">Slide transitions</strong>
+        <meta itemprop="position" content="2" />
+      </li></ol>
+    <div class="xl:hidden ml-1">
+      <button class="js-menu" aria-label="Show table of contents" type="button" aria-controls="rside"
+        aria-expanded="false">
+        <i class="i-lucide outdent"></i>
+      </button>
+    </div>
+  </div>
+</div><div class="flex flex-col break-words justify-between">
+      <div class="relative min-w-0 max-w-6xl px-6 pb-6 pt-8 xl:px-12">
+  <article class="yue" role="main">
+          <section id="slide-transitions">
+<h1>Slide transitions<a class="headerlink" href="#slide-transitions" title="Link to this heading">#</a></h1>
+<p>A transition belongs to the slide you are entering. Presentlib exports it as an editable PowerPoint effect. Use the <strong>Present</strong> button in Studio or fullscreen in Playground to play transitions in the browser.</p>
+<div class="highlight-html notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="p">&lt;</span><span class="nt">deck</span> <span class="na">transition</span><span class="o">=</span><span class="s">"fade"</span> <span class="na">transition-duration</span><span class="o">=</span><span class="s">"350ms"</span> <span class="na">advance-on-click</span><span class="o">=</span><span class="s">"true"</span><span class="p">&gt;</span>
+</span><span data-line="2">  <span class="p">&lt;</span><span class="nt">slide</span> <span class="na">transition</span><span class="o">=</span><span class="s">"none"</span><span class="p">&gt;&lt;</span><span class="nt">h1</span><span class="p">&gt;</span>Harbor shuttle launch<span class="p">&lt;/</span><span class="nt">h1</span><span class="p">&gt;&lt;/</span><span class="nt">slide</span><span class="p">&gt;</span>
+</span><span data-line="3">  <span class="p">&lt;</span><span class="nt">slide</span> <span class="na">transition</span><span class="o">=</span><span class="s">"push"</span> <span class="na">transition-dir</span><span class="o">=</span><span class="s">"left"</span> <span class="na">transition-duration</span><span class="o">=</span><span class="s">"0.65s"</span><span class="p">&gt;</span>
+</span><span data-line="4">    <span class="p">&lt;</span><span class="nt">h1</span> <span class="na">morph-id</span><span class="o">=</span><span class="s">"route"</span><span class="p">&gt;</span>West Pier to Market<span class="p">&lt;/</span><span class="nt">h1</span><span class="p">&gt;</span>
+</span><span data-line="5">  <span class="p">&lt;/</span><span class="nt">slide</span><span class="p">&gt;</span>
+</span><span data-line="6">  <span class="p">&lt;</span><span class="nt">slide</span> <span class="na">transition</span><span class="o">=</span><span class="s">"morph"</span> <span class="na">transition-option</span><span class="o">=</span><span class="s">"words"</span> <span class="na">transition-duration</span><span class="o">=</span><span class="s">"850ms"</span><span class="p">&gt;</span>
+</span><span data-line="7">    <span class="p">&lt;</span><span class="nt">h1</span> <span class="na">morph-id</span><span class="o">=</span><span class="s">"route"</span><span class="p">&gt;</span>West Pier to Market and Library<span class="p">&lt;/</span><span class="nt">h1</span><span class="p">&gt;</span>
+</span><span data-line="8">  <span class="p">&lt;/</span><span class="nt">slide</span><span class="p">&gt;</span>
+</span><span data-line="9">  <span class="p">&lt;</span><span class="nt">slide</span> <span class="na">transition</span><span class="o">=</span><span class="s">"none"</span> <span class="na">advance-on-click</span><span class="o">=</span><span class="s">"false"</span> <span class="na">advance-after</span><span class="o">=</span><span class="s">"2s"</span><span class="p">&gt;</span>
+</span><span data-line="10">    <span class="p">&lt;</span><span class="nt">h1</span><span class="p">&gt;</span>Service starts Saturday<span class="p">&lt;/</span><span class="nt">h1</span><span class="p">&gt;</span>
+</span><span data-line="11">  <span class="p">&lt;/</span><span class="nt">slide</span><span class="p">&gt;</span>
+</span><span data-line="12">  <span class="p">&lt;</span><span class="nt">slide</span><span class="p">&gt;&lt;</span><span class="nt">h1</span><span class="p">&gt;</span>Operations contacts<span class="p">&lt;/</span><span class="nt">h1</span><span class="p">&gt;&lt;/</span><span class="nt">slide</span><span class="p">&gt;</span>
+</span><span data-line="13"><span class="p">&lt;/</span><span class="nt">deck</span><span class="p">&gt;</span>
+</span></pre></div>
+</div>
+<p>The <a class="reference external" href="https://github.com/Siddharthgolecha/presentlib/blob/92769e3c05ac4466f084bace4f2599108cc0c1d6df178b4643e61b86d2b2d88f/examples/transitions/catalog.html">catalog</a> previews every effect family, and the <a class="reference external" href="https://github.com/Siddharthgolecha/presentlib/blob/92769e3c05ac4466f084bace4f2599108cc0c1d6df178b4643e61b86d2b2d88f/examples/transitions/launch.html">launch deck</a> combines effects and timed advance in a briefing. The <a class="reference external" href="https://github.com/Siddharthgolecha/presentlib/blob/92769e3c05ac4466f084bace4f2599108cc0c1d6df178b4643e61b86d2b2d88f/examples/transitions/presentlib-trailer/deck.html">presentlib launch film</a> chains 41 scenes with Morph, character-by-character Morph, hard cuts and <code class="docutils literal notranslate"><span class="pre">advance-after</span></code>, and plays on its own. <a class="reference external" href="https://github.com/Siddharthgolecha/presentlib/blob/92769e3c05ac4466f084bace4f2599108cc0c1d6df178b4643e61b86d2b2d88f/examples/transitions/presentlib-trailer/deck.pptx"><code class="docutils literal notranslate"><span class="pre">deck.pptx</span></code></a> embeds the original score as background audio. The <a class="reference external" href="https://github.com/Siddharthgolecha/presentlib/blob/92769e3c05ac4466f084bace4f2599108cc0c1d6df178b4643e61b86d2b2d88f/examples/transitions/presentlib-trailer/presentlib-trailer.mp4">720p movie export</a> includes the score and scene-synced effects. See the <a class="reference external" href="https://github.com/Siddharthgolecha/presentlib/blob/92769e3c05ac4466f084bace4f2599108cc0c1d6df178b4643e61b86d2b2d88f/examples/transitions/presentlib-trailer/CREDITS.md">credits</a> for the soundtrack source. Run either deck with <code class="docutils literal notranslate"><span class="pre">presentlib</span> <span class="pre">dev</span> <span class="pre">deck.html</span></code> or export it with <code class="docutils literal notranslate"><span class="pre">presentlib</span> <span class="pre">build</span> <span class="pre">deck.html</span> <span class="pre">-o</span> <span class="pre">deck.pptx</span></code>. Use <code class="docutils literal notranslate"><span class="pre">presentlib</span> <span class="pre">verify</span> <span class="pre">--native</span> <span class="pre">deck.html</span></code> to compare transition settings after decompiling and rebuilding the exported file.</p>
+<p>For a walkthrough that combines object Morph, a motion path and timed advance, open the <a class="reference internal" href="guide/06-structure-and-presentation.html#rehearse-animations-and-transitions"><span class="std std-ref">shuttle rehearsal</span></a> in Studio or Playground.</p>
+<section id="settings-and-inheritance">
+<h2>Settings and inheritance<a class="headerlink" href="#settings-and-inheritance" title="Link to this heading">#</a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">transition</span></code> on a deck supplies defaults. A slide can keep the inherited effect and change just the duration, direction, or option. Naming an effect on the slide starts it with that effect’s defaults. <code class="docutils literal notranslate"><span class="pre">transition=&quot;none&quot;</span></code> clears the visual effect and leaves the advance settings active.</p>
+<p>Write times as whole milliseconds (<code class="docutils literal notranslate"><span class="pre">850</span></code> or <code class="docutils literal notranslate"><span class="pre">850ms</span></code>) or seconds with up to three decimal places (<code class="docutils literal notranslate"><span class="pre">0.85s</span></code>). PowerPoint supports exact durations through its Office 2010 extension. A deck imported from PowerPoint may use <code class="docutils literal notranslate"><span class="pre">transition-speed=&quot;fast|medium|slow&quot;</span></code>. Browser playback uses 500, 750, and 1,000 ms for those three legacy speeds, matching PowerPoint for Mac.</p>
+<p>New effects use the defaults measured in the PowerPoint for Mac gallery, including timing changes for options such as Ripple from a corner or Fly Through with Bounce. Earlier Presentlib effects (<code class="docutils literal notranslate"><span class="pre">fade</span></code>, <code class="docutils literal notranslate"><span class="pre">push</span></code>, <code class="docutils literal notranslate"><span class="pre">wipe</span></code>, <code class="docutils literal notranslate"><span class="pre">cut</span></code>, <code class="docutils literal notranslate"><span class="pre">zoom</span></code>, <code class="docutils literal notranslate"><span class="pre">morph</span></code>, <code class="docutils literal notranslate"><span class="pre">split</span></code>, <code class="docutils literal notranslate"><span class="pre">reveal</span></code>, and <code class="docutils literal notranslate"><span class="pre">cover</span></code>) keep their 500 ms authoring default. Diagonal Wipe uses the 1 s Strips default. Set <code class="docutils literal notranslate"><span class="pre">transition-duration</span></code> to choose an exact time. The <a class="reference external" href="https://github.com/Siddharthgolecha/presentlib/blob/92769e3c05ac4466f084bace4f2599108cc0c1d6df178b4643e61b86d2b2d88f/crates/presentlib-cli/tests/fixtures/powerpoint-mac-gallery.json">gallery fixture</a> records the native options and timings.</p>
+<p>Click advance defaults to enabled. Set <code class="docutils literal notranslate"><span class="pre">advance-after=&quot;3s&quot;</span></code> for timed advance or <code class="docutils literal notranslate"><span class="pre">advance-after=&quot;none&quot;</span></code> to clear a deck timer. <code class="docutils literal notranslate"><span class="pre">advance-on-click=&quot;false&quot;</span></code> disables clicks on the presentation stage. Keyboard and toolbar navigation remain available. The timer starts after the incoming transition. Object animations run during that interval. Effects still running when it fires are cut off; <code class="docutils literal notranslate"><span class="pre">presentlib</span> <span class="pre">lint</span></code> warns when a slide’s automatic effects outlast its timer. Browser playback pauses while the tab is hidden, and reduced motion skips the transition while keeping the advance timer.</p>
+<p>Use <code class="docutils literal notranslate"><span class="pre">transition-dir</span></code> for direction. The older <code class="docutils literal notranslate"><span class="pre">transition-direction</span></code> spelling is accepted. If both disagree, the compiler uses <code class="docutils literal notranslate"><span class="pre">transition-dir</span></code> and issues a warning. Invalid effects, settings, and duplicate Morph names fail a build in strict mode.</p>
+</section>
+<section id="transition-sounds-and-background-music">
+<h2>Transition sounds and background music<a class="headerlink" href="#transition-sounds-and-background-music" title="Link to this heading">#</a></h2>
+<p>Set <code class="docutils literal notranslate"><span class="pre">transition-sound=&quot;boarding.wav&quot;</span></code> on an incoming slide or set <code class="docutils literal notranslate"><span class="pre">transition-sound:</span> <span class="pre">url(&quot;boarding.wav&quot;)</span></code> in CSS. The PCM WAV cue can accompany a visual effect or play on its own.</p>
+<div class="highlight-css notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="nt">slide</span><span class="p">.</span><span class="nc">opening</span><span class="w"> </span><span class="p">{</span>
+</span><span data-line="2"><span class="w">  </span><span class="n">background-audio</span><span class="p">:</span><span class="w"> </span><span class="nb">url</span><span class="p">(</span><span class="s2">"harbor-loop.mp3"</span><span class="p">);</span>
+</span><span data-line="3"><span class="w">  </span><span class="n">background-audio-slides</span><span class="p">:</span><span class="w"> </span><span class="mi">2</span><span class="p">;</span>
+</span><span data-line="4"><span class="w">  </span><span class="n">background-audio-loop</span><span class="p">:</span><span class="w"> </span><span class="n">true</span><span class="p">;</span>
+</span><span data-line="5"><span class="p">}</span>
+</span></pre></div>
+</div>
+<p>The music starts on the opening slide and continues onto the second slide. The count includes the declaring slide and defaults to one. Use <code class="docutils literal notranslate"><span class="pre">end</span></code> to count through the last slide. Looping defaults to <code class="docutils literal notranslate"><span class="pre">false</span></code>. MP3, PCM WAV, and AAC M4A are supported for music. A slideshow that begins inside a range starts music only if the current slide declares a track.</p>
+<p>Declare slide audio on an HTML-authored slide. The slide attributes <code class="docutils literal notranslate"><span class="pre">background-audio</span></code>, <code class="docutils literal notranslate"><span class="pre">background-audio-slides</span></code>, and <code class="docutils literal notranslate"><span class="pre">background-audio-loop</span></code> use the same settings. Script expressions can set these attributes from deck data. PowerPoint shows an editable audio object for the track in the editor and hides its icon during Slide Show. Find the transition cue on the <strong>Transitions</strong> tab.</p>
+<p><a class="reference internal" href="animations.html#animation-sounds"><span class="std std-ref">Rehearse the complete audio example</span></a>.</p>
+<p>On PowerPoint for Mac 16.115.1, the rehearsal’s transition cue played during Slide Show. An MP4 export of its timed version included the animation cue and background music and omitted the transition cue.</p>
+<section id="put-the-cue-back-in-the-mp4">
+<h3>Put the cue back in the MP4<a class="headerlink" href="#put-the-cue-back-in-the-mp4" title="Link to this heading">#</a></h3>
+<p>For a cue that should play during the visual transition, mix its WAV into the exported movie at the first transition frame. This keeps the authored PowerPoint deck and its Slide Show cue intact. Use the time measured in the exported movie, since frame rounding can shift it from the sum of the authored slide timers.</p>
+<p>The example below adds <code class="docutils literal notranslate"><span class="pre">boarding.wav</span></code> at 3.037 seconds in the timed rehearsal. It mixes with the movie’s existing audio and copies the encoded video.</p>
+<div class="highlight-sh notranslate"><div class="highlight"><pre><span></span><span data-line="1">ffmpeg<span class="w"> </span>-i<span class="w"> </span>rehearsal.mp4<span class="w"> </span>-i<span class="w"> </span>boarding.wav<span class="w"> </span><span class="se">\</span>
+</span><span data-line="2"><span class="w">  </span>-filter_complex<span class="w"> </span><span class="s1">'[0:a:0]aresample=48000,aformat=channel_layouts=stereo[bed];[1:a:0]aresample=48000,aformat=channel_layouts=stereo,adelay=3037:all=1[cue];[bed][cue]amix=inputs=2:duration=longest:normalize=0[audio]'</span><span class="w"> </span><span class="se">\</span>
+</span><span data-line="3"><span class="w">  </span>-map<span class="w"> </span><span class="m">0</span>:v:0<span class="w"> </span>-map<span class="w"> </span><span class="s1">'[audio]'</span><span class="w"> </span>-c:v<span class="w"> </span>copy<span class="w"> </span>-c:a<span class="w"> </span>aac<span class="w"> </span>-b:a<span class="w"> </span>192k<span class="w"> </span><span class="se">\</span>
+</span><span data-line="4"><span class="w">  </span>-movflags<span class="w"> </span>+faststart<span class="w"> </span>rehearsal-with-cue.mp4
+</span></pre></div>
+</div>
+<p>For a cue that can play after the transition, put <code class="docutils literal notranslate"><span class="pre">animation-sound</span></code> on an entrance effect that starts <code class="docutils literal notranslate"><span class="pre">with-previous</span></code> on the incoming slide. In the Mac movie export, this cue followed the visual fade. Use this cue in place of the transition sound if the same deck will also play live.</p>
+</section>
+</section>
+<section id="effect-names-and-options">
+<h2>Effect names and options<a class="headerlink" href="#effect-names-and-options" title="Link to this heading">#</a></h2>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>PowerPoint effect</p></th>
+<th class="head"><p>Presentlib value</p></th>
+<th class="head"><p>Settings</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>Cut, Fade</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">cut</span></code>, <code class="docutils literal notranslate"><span class="pre">fade</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">smooth</span></code>, <code class="docutils literal notranslate"><span class="pre">through-black</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p>Push, Wipe</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">push</span></code>, <code class="docutils literal notranslate"><span class="pre">wipe</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">left</span></code>, <code class="docutils literal notranslate"><span class="pre">right</span></code>, <code class="docutils literal notranslate"><span class="pre">up</span></code>, <code class="docutils literal notranslate"><span class="pre">down</span></code>. Push and Wipe name the direction of travel. For example, <code class="docutils literal notranslate"><span class="pre">up</span></code> enters from the bottom. Diagonal Wipe exports as Strips.</p></td>
+</tr>
+<tr class="row-even"><td><p>Cover, Uncover</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">cover</span></code>, <code class="docutils literal notranslate"><span class="pre">reveal</span></code></p></td>
+<td><p>Cardinal directions plus <code class="docutils literal notranslate"><span class="pre">up-left</span></code>, <code class="docutils literal notranslate"><span class="pre">up-right</span></code>, <code class="docutils literal notranslate"><span class="pre">down-left</span></code>, <code class="docutils literal notranslate"><span class="pre">down-right</span></code>. <code class="docutils literal notranslate"><span class="pre">uncover</span></code> is an alias for <code class="docutils literal notranslate"><span class="pre">reveal</span></code>.</p></td>
+</tr>
+<tr class="row-odd"><td><p>Reveal</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">reveal-smooth</span></code></p></td>
+<td><p>Left/right direction and <code class="docutils literal notranslate"><span class="pre">smooth</span></code> or <code class="docutils literal notranslate"><span class="pre">through-black</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p>Split</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">split</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">horizontal-in</span></code>, <code class="docutils literal notranslate"><span class="pre">horizontal-out</span></code>, <code class="docutils literal notranslate"><span class="pre">vertical-in</span></code>, <code class="docutils literal notranslate"><span class="pre">vertical-out</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p>Blinds, Checkerboard, Random Bars, Comb</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">blinds</span></code>, <code class="docutils literal notranslate"><span class="pre">checkerboard</span></code>, <code class="docutils literal notranslate"><span class="pre">random-bars</span></code>, <code class="docutils literal notranslate"><span class="pre">comb</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">horizontal</span></code> or <code class="docutils literal notranslate"><span class="pre">vertical</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p>Shape</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">circle</span></code>, <code class="docutils literal notranslate"><span class="pre">diamond</span></code>, <code class="docutils literal notranslate"><span class="pre">plus</span></code>, <code class="docutils literal notranslate"><span class="pre">zoom</span></code></p></td>
+<td><p>Use the first three values for the same-named options. Use <code class="docutils literal notranslate"><span class="pre">zoom</span></code> with <code class="docutils literal notranslate"><span class="pre">in</span></code> or <code class="docutils literal notranslate"><span class="pre">out</span></code> for Shape In or Out.</p></td>
+</tr>
+<tr class="row-odd"><td><p>Dissolve</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">dissolve</span></code></p></td>
+<td><p>Default</p></td>
+</tr>
+<tr class="row-even"><td><p>Strips</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">strips</span></code></p></td>
+<td><p>Diagonal directions</p></td>
+</tr>
+<tr class="row-odd"><td><p>Clock</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">wheel</span></code>, <code class="docutils literal notranslate"><span class="pre">wheel-reverse</span></code>, <code class="docutils literal notranslate"><span class="pre">wedge</span></code></p></td>
+<td><p>Clockwise, Anticlockwise, and Wedge, respectively. Wheels also accept <code class="docutils literal notranslate"><span class="pre">1-spoke</span></code>, <code class="docutils literal notranslate"><span class="pre">2-spokes</span></code>, <code class="docutils literal notranslate"><span class="pre">3-spokes</span></code>, <code class="docutils literal notranslate"><span class="pre">4-spokes</span></code>, or <code class="docutils literal notranslate"><span class="pre">8-spokes</span></code>.</p></td>
+</tr>
+<tr class="row-even"><td><p>Random, Flash, Honeycomb</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">random</span></code>, <code class="docutils literal notranslate"><span class="pre">flash</span></code>, <code class="docutils literal notranslate"><span class="pre">honeycomb</span></code></p></td>
+<td><p>Default</p></td>
+</tr>
+<tr class="row-odd"><td><p>Zoom</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">warp</span></code>, <code class="docutils literal notranslate"><span class="pre">newsflash</span></code></p></td>
+<td><p>Use <code class="docutils literal notranslate"><span class="pre">warp</span></code> for In or Out and <code class="docutils literal notranslate"><span class="pre">newsflash</span></code> for Zoom and Rotate.</p></td>
+</tr>
+<tr class="row-even"><td><p>Vortex, Pan</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">vortex</span></code>, <code class="docutils literal notranslate"><span class="pre">pan</span></code></p></td>
+<td><p>Cardinal directions</p></td>
+</tr>
+<tr class="row-odd"><td><p>Switch, Flip, Gallery, Conveyor, Ferris Wheel</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">switch</span></code>, <code class="docutils literal notranslate"><span class="pre">flip</span></code>, <code class="docutils literal notranslate"><span class="pre">gallery</span></code>, <code class="docutils literal notranslate"><span class="pre">conveyor</span></code>, <code class="docutils literal notranslate"><span class="pre">ferris-wheel</span></code></p></td>
+<td><p>Left/right direction</p></td>
+</tr>
+<tr class="row-even"><td><p>Ripple</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">ripple</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">center</span></code> or diagonal directions</p></td>
+</tr>
+<tr class="row-odd"><td><p>Cube, Box, Rotate, Orbit</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">prism</span></code></p></td>
+<td><p>Cardinal direction and, respectively, <code class="docutils literal notranslate"><span class="pre">smooth</span></code>, <code class="docutils literal notranslate"><span class="pre">inverted</span></code>, <code class="docutils literal notranslate"><span class="pre">content</span></code>, <code class="docutils literal notranslate"><span class="pre">content-inverted</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p>Doors, Window</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">doors</span></code>, <code class="docutils literal notranslate"><span class="pre">window</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">horizontal</span></code> or <code class="docutils literal notranslate"><span class="pre">vertical</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p>Glitter</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">glitter</span></code></p></td>
+<td><p>Cardinal direction and <code class="docutils literal notranslate"><span class="pre">diamond</span></code> or <code class="docutils literal notranslate"><span class="pre">hexagon</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p>Fly Through</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">fly-through</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">in</span></code>, <code class="docutils literal notranslate"><span class="pre">out</span></code>, <code class="docutils literal notranslate"><span class="pre">in-bounce</span></code>, <code class="docutils literal notranslate"><span class="pre">out-bounce</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p>Shred</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">shred</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">strips-in</span></code>, <code class="docutils literal notranslate"><span class="pre">strips-out</span></code>, <code class="docutils literal notranslate"><span class="pre">rectangle-in</span></code>, <code class="docutils literal notranslate"><span class="pre">rectangle-out</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p>Fall Over, Drape, Wind, Peel Off, Airplane, Origami</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">fall-over</span></code>, <code class="docutils literal notranslate"><span class="pre">drape</span></code>, <code class="docutils literal notranslate"><span class="pre">wind</span></code>, <code class="docutils literal notranslate"><span class="pre">peel-off</span></code>, <code class="docutils literal notranslate"><span class="pre">airplane</span></code>, <code class="docutils literal notranslate"><span class="pre">origami</span></code></p></td>
+<td><p>Left/right direction</p></td>
+</tr>
+<tr class="row-odd"><td><p>Curtains, Prestige, Fracture, Crush</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">curtains</span></code>, <code class="docutils literal notranslate"><span class="pre">prestige</span></code>, <code class="docutils literal notranslate"><span class="pre">fracture</span></code>, <code class="docutils literal notranslate"><span class="pre">crush</span></code></p></td>
+<td><p>Default</p></td>
+</tr>
+<tr class="row-even"><td><p>Page Curl</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">page-curl</span></code></p></td>
+<td><p>Left/right direction and <code class="docutils literal notranslate"><span class="pre">single</span></code> or <code class="docutils literal notranslate"><span class="pre">double</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p>Morph</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">morph</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">objects</span></code>, <code class="docutils literal notranslate"><span class="pre">words</span></code>, <code class="docutils literal notranslate"><span class="pre">characters</span></code></p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>Morph matches named objects across consecutive slides. Put the same <code class="docutils literal notranslate"><span class="pre">morph-id</span></code> on each object, or on an explicit <code class="docutils literal notranslate"><span class="pre">&lt;group&gt;</span></code>. Use a name only once per slide. The ID is independent of HTML <code class="docutils literal notranslate"><span class="pre">id</span></code> and appears in PowerPoint’s Selection Pane with a <code class="docutils literal notranslate"><span class="pre">!!</span></code> prefix.</p>
+<p>Objects with no match on the previous slide fade in during the Morph. PowerPoint can draw such an object above a matched shape that is moving or resizing, whatever their z-order. If a new object should stay hidden behind one, give it an entrance, such as <code class="docutils literal notranslate"><span class="pre">pptx-entrance-appear</span></code> with no delay: an object with an entrance stays hidden until the transition ends.</p>
+<p>The Playground’s <strong>Motion</strong> examples use Morph for interactive tabs and for a self-running film whose letterbox bars open and close between scenes. The Cookbook combines those patterns in a kiosk explorer of four public climate records, generated from JSON, and a 33-scene film timed by its narration. <a class="reference internal" href="guide/06-structure-and-presentation.html#motion-storytelling-patterns"><span class="std std-ref">Motion presets</span></a> · <a class="reference internal" href="guide/10-cookbook.html#scenario-9-kiosk-explorer-for-public-climate-records"><span class="std std-ref">Kiosk explorer</span></a> · <a class="reference internal" href="guide/10-cookbook.html#scenario-2-self-running-cinematic-film"><span class="std std-ref">Self-running film</span></a></p>
+<p>PowerPoint runs the original effects. Studio and Playground recreate these using CSS, SVG and Canvas. Advanced effects use simplified folds, particles, and lighting. Browser Morph moves named objects and shaped text clusters in SVG. Matched single shapes with solid paint interpolate their outlines, rotation, and color. Complex artwork crossfades in its moving frame. The incoming slide’s entrance objects retain their starting visibility during the transition. The editor thumbnails and file-based SVG, PNG, and PDF previews are still images.</p>
+</section>
+</section>
+
+        </article><button class="back-to-top" type="button">
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+    <path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8v12z"></path>
+  </svg>
+  <span>Back to top</span>
+</button><div class="navigation flex print:hidden"><div class="navigation-prev">
+    <a href="html-reference.html">
+      <i class="i-lucide chevron-left"></i>
+      <div class="page-info">
+        <span>Previous</span><div class="title">HTML Reference</div></div>
+    </a>
+  </div><div class="navigation-next">
+    <a href="animations.html">
+      <div class="page-info">
+        <span>Next</span>
+        <div class="title">PowerPoint object animations</div>
+      </div>
+      <i class="i-lucide chevron-right"></i>
+    </a>
+  </div></div></div>
+    </div>
+  </main>
+</div>
+<footer class="sy-foot">
+  <div class="sy-foot-inner sy-container mx-auto">
+    <div class="sy-foot-reserved md:flex justify-between items-center">
+      <div class="sy-foot-copyright"><p>presentlib contributors</p>
+  
+  <p>
+    Made with
+    
+    <a href="https://www.sphinx-doc.org/">Sphinx</a> and
+    
+    <a href="https://shibuya.lepture.com">Shibuya theme</a>.
+  </p>
+</div>
+      <div class="sy-foot-socials">
+  <a href="https://github.com/Siddharthgolecha/presentlib" aria-label="GitHub">
+    <iconify-icon icon="simple-icons:github"></iconify-icon>
+  </a></div>
+    </div>
+  </div>
+</footer>
+      <script src="_static/documentation_options.js?v=5929fcd5"></script>
+      <script src="_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
+      <script src="_static/shibuya.js?v=50760d75"></script>
+      <script src="_static/version-selector.js?v=9ce49589"></script></body>
+</html>

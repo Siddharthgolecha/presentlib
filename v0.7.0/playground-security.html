@@ -1,0 +1,777 @@
+<!DOCTYPE html>
+<html lang="en" data-accent-color="teal" data-content_root="./">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"><title>Playground security - presentlib documentation</title><link rel="shortcut icon" href="_static/favicon.svg"/><link rel="index" title="Index" href="genindex.html" /><link rel="search" title="Search" href="search.html" /><link rel="next" title="Web Fonts and Preview Fidelity in presentlib Playground" href="playground-fonts.html" /><link rel="prev" title="Playground architecture" href="playground-architecture.html" /><script>
+    function setColorMode(t){let e=document.documentElement;e.setAttribute("data-color-mode",t);let a=window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches,s=t;"auto"===t&&(s=a?"dark":"light"),"light"===s?(e.classList.remove("dark"),e.classList.add("light")):(e.classList.remove("light"),e.classList.add("dark"))}
+    setColorMode(localStorage._theme||"auto");
+  </script><link rel="stylesheet" type="text/css" href="_static/pygments.css?v=e1a1ceaf" />
+    <link rel="stylesheet" type="text/css" href="_static/shibuya.css?v=2ceb65ce" />
+    <link media="print" rel="stylesheet" type="text/css" href="_static/print.css?v=20ff2c19" />
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --sy-f-text: "Inter", var(--sy-f-sys), var(--sy-f-cjk), sans-serif;
+  --sy-f-heading: "Inter", var(--sy-f-sys), var(--sy-f-cjk), sans-serif;
+}
+</style>
+    
+  <meta property="og:type" content="website"/><meta property="og:title" content="Playground security"/>
+    <meta name="twitter:card" content="summary"/>
+  </head>
+<body><div class="sy-head">
+  <div class="sy-head-blur"></div>
+  <div class="sy-head-inner sy-container mx-auto">
+    <a class="sy-head-brand" href="index.html">
+      <img class="light-logo" src="_static/logo.svg" alt="presentlib" height="28" loading="lazy" />
+      <img class="dark-logo" src="_static/logo-dark.svg" alt="presentlib" height="28" loading="lazy" />
+      <strong>presentlib</strong>
+    </a>
+    <div class="sy-head-nav" id="head-nav">
+      <nav class="sy-head-links"><a data-presentlib-home="true" href="../index.html">Home</a><a data-presentlib-playground="true" href="../playground/">Playground</a></nav>
+      <div class="sy-head-extra flex items-center print:hidden"><form class="searchbox flex items-center" action="search.html" method="get">
+  <input type="text" name="q" placeholder="Search" />
+  <kbd>/</kbd>
+</form><div class="sy-head-socials">
+  <a href="https://github.com/Siddharthgolecha/presentlib" aria-label="GitHub">
+    <iconify-icon icon="simple-icons:github"></iconify-icon>
+  </a></div></div>
+    </div>
+    <div class="sy-head-actions flex items-center shrink-0 print:hidden"><button class="js-theme theme-switch flex items-center"
+data-aria-auto="Switch to light color mode"
+data-aria-light="Switch to dark color mode"
+data-aria-dark="Switch to auto color mode">
+<i class="i-lucide theme-icon"></i>
+</button><button class="md:hidden flex items-center js-menu" aria-label="Menu" type="button" aria-controls="head-nav" aria-expanded="false">
+        <div class="hamburger">
+          <span class="hamburger_1"></span>
+          <span class="hamburger_2"></span>
+          <span class="hamburger_3"></span>
+        </div>
+      </button>
+    </div>
+  </div>
+</div>
+<div class="sy-page sy-container flex mx-auto">
+  <aside id="lside" class="sy-lside md:w-72 md:shrink-0 print:hidden">
+    <div class="sy-lside-inner md:sticky">
+      <div class="sy-scrollbar p-6">
+        <div class="globaltoc" data-expand-depth="1"><p class="caption" role="heading" aria-level="3"><span class="caption-text">Guide</span></p>
+<ul>
+<li class="toctree-l1 _expand"><a class="reference internal" href="guide/index.html">User guide</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="guide/01-getting-started.html">1. Getting started</a></li>
+<li class="toctree-l2"><a class="reference internal" href="guide/02-layout-and-styling.html">2. Layout and styling</a></li>
+<li class="toctree-l2"><a class="reference internal" href="guide/03-content.html">3. Content</a></li>
+<li class="toctree-l2"><a class="reference internal" href="guide/04-data-visualization.html">4. Data visualization</a></li>
+<li class="toctree-l2"><a class="reference internal" href="guide/05-data-driven-decks.html">5. Data-driven decks</a></li>
+<li class="toctree-l2"><a class="reference internal" href="guide/06-structure-and-presentation.html">6. Structure and presentation behavior</a></li>
+<li class="toctree-l2"><a class="reference internal" href="guide/07-templates-and-reuse.html">7. Templates and reuse</a></li>
+<li class="toctree-l2"><a class="reference internal" href="guide/08-integration.html">8. Integration</a></li>
+<li class="toctree-l2"><a class="reference internal" href="guide/09-quality-and-pitfalls.html">9. Quality, accessibility and pitfalls</a></li>
+<li class="toctree-l2"><a class="reference internal" href="guide/10-cookbook.html">10. Cookbook</a></li>
+</ul>
+</li>
+</ul>
+<p class="caption" role="heading" aria-level="3"><span class="caption-text">Using presentlib</span></p>
+<ul>
+<li class="toctree-l1 _expand"><a class="reference internal" href="playground.html">Playground</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="html-reference.html">HTML Reference</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="diagram-providers.html">Diagram providers</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="css-reference.html">CSS Reference</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="js-templates.html">JavaScript and Templates</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="api-reference.html">API Reference</a></li>
+</ul>
+<p class="caption" role="heading" aria-level="3"><span class="caption-text">Contributing</span></p>
+<ul class="current">
+<li class="toctree-l1 _expand"><a class="reference internal" href="rust-architecture.html">presentlib Rust Architecture &amp; Distribution Guide</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="playground-architecture.html">Playground architecture</a></li>
+<li class="toctree-l1 current"><a class="current reference internal" href="#">Playground security</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="playground-fonts.html">Web Fonts and Preview Fidelity in presentlib Playground</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="playground-wasm-build.html">Building the playground WebAssembly package</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="rust-api.html">Rust API</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="extending.html">Extending presentlib</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="changelog.html">Changelog</a></li>
+</ul>
+        </div>
+      </div>
+    </div>
+  </aside>
+  <div class="lside-overlay js-menu" role="button" aria-label="Close left sidebar" aria-controls="lside" aria-expanded="false"></div>
+  <aside id="rside" class="sy-rside pb-3 w-64 shrink-0 order-last">
+    <button class="rside-close js-menu xl:hidden" aria-label="Close Table of Contents" type="button" aria-controls="rside" aria-expanded="false">
+      <i class="i-lucide close"></i>
+    </button>
+    <div class="sy-scrollbar sy-rside-inner px-6 xl:top-16 xl:sticky xl:pl-0 pt-6 pb-4"><div class="localtoc"><h3>On this page</h3><ul>
+<li><a class="reference internal" href="#what-is-protected">What is protected</a></li>
+<li><a class="reference internal" href="#trust-boundaries">Trust boundaries</a></li>
+<li><a class="reference internal" href="#threats-and-defences">Threats and defences</a><ul>
+<li><a class="reference internal" href="#script-execution-in-the-page-xss">Script execution in the page (XSS)</a></li>
+<li><a class="reference internal" href="#network-access-and-tracking">Network access and tracking</a></li>
+<li><a class="reference internal" href="#denial-of-service-the-visitor-s-own-tab">Denial of service (the visitor&#8217;s own tab)</a></li>
+<li><a class="reference internal" href="#debug-hooks">Debug hooks</a></li>
+<li><a class="reference internal" href="#local-data">Local data</a></li>
+<li><a class="reference internal" href="#supply-chain">Supply chain</a></li>
+</ul>
+</li>
+<li><a class="reference internal" href="#known-gaps">Known gaps</a></li>
+<li><a class="reference internal" href="#reporting">Reporting</a></li>
+</ul>
+</div><div id="ethical-ad-placement" data-ea-publisher="readthedocs"></div></div>
+  </aside>
+  <div class="rside-overlay js-menu" role="button" aria-label="Close Table of Contents" aria-controls="rside" aria-expanded="false"></div>
+  <main class="sy-main w-full max-sm:max-w-full print:pt-6">
+<div class="sy-breadcrumbs" role="navigation">
+  <div class="sy-breadcrumbs-inner flex items-center">
+    <div class="md:hidden mr-3">
+      <button class="js-menu" aria-label="Menu" type="button" aria-controls="lside" aria-expanded="false">
+        <i class="i-lucide menu"></i>
+      </button>
+    </div>
+    <ol class="flex-1" itemscope itemtype="https://schema.org/BreadcrumbList"><li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem">
+        <a itemprop="item" href="index.html"><span itemprop="name">presentlib</span></a>
+        <span>/</span>
+        <meta itemprop="position" content="1" />
+      </li><li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem">
+        <strong itemprop="name">Playground security</strong>
+        <meta itemprop="position" content="2" />
+      </li></ol>
+    <div class="xl:hidden ml-1">
+      <button class="js-menu" aria-label="Show table of contents" type="button" aria-controls="rside"
+        aria-expanded="false">
+        <i class="i-lucide outdent"></i>
+      </button>
+    </div>
+  </div>
+</div><div class="flex flex-col break-words justify-between">
+      <div class="relative min-w-0 max-w-6xl px-6 pb-6 pt-8 xl:px-12">
+  <article class="yue" role="main">
+          <section id="playground-security">
+<h1>Playground security<a class="headerlink" href="#playground-security" title="Link to this heading">#</a></h1>
+<p>The playground is a public web page that compiles text the visitor types, pastes, imports or opens
+from a link. There is no server component: everything runs in the visitor’s browser. This page is the
+threat model, what defends against each threat, and which test backs each claim. It states what is
+<strong>not</strong> covered as plainly as what is.</p>
+<p>For the design overview see <a class="reference internal" href="playground-architecture.html#security"><span class="std std-ref">Playground architecture</span></a>.</p>
+<section id="what-is-protected">
+<h2>What is protected<a class="headerlink" href="#what-is-protected" title="Link to this heading">#</a></h2>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Asset</p></th>
+<th class="head"><p>Why it matters</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>The page’s origin (<code class="docutils literal notranslate"><span class="pre">siddharthgolecha.github.io</span></code>)</p></td>
+<td><p>Other GitHub Pages sites under the same user origin share <code class="docutils literal notranslate"><span class="pre">localStorage</span></code>, cookies and IndexedDB with the page</p></td>
+</tr>
+<tr class="row-odd"><td><p>The visitor’s presentation source and uploaded files</p></td>
+<td><p>Private work; must not leave the browser unless the visitor shares it</p></td>
+</tr>
+<tr class="row-even"><td><p>The visitor’s CPU and memory</p></td>
+<td><p>A tab must stay usable after hostile input</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+</section>
+<section id="trust-boundaries">
+<h2>Trust boundaries<a class="headerlink" href="#trust-boundaries" title="Link to this heading">#</a></h2>
+<pre  class="mermaid">
+        flowchart LR
+    Input[&quot;Untrusted input&lt;br/&gt;typed source, imported .html/.zip,&lt;br/&gt;share link, uploaded fonts and images&quot;] --&gt; Worker
+    subgraph Worker[&quot;Web Worker (no DOM)&quot;]
+        Wasm[&quot;presentlib WebAssembly&lt;br/&gt;limits, no scripts, no files, no network&quot;]
+    end
+    Worker -- &quot;SVG strings, diagnostics, .pptx bytes&quot; --&gt; Sanitiser[&quot;Allow-list SVG sanitiser&quot;]
+    Sanitiser --&gt; DOM[&quot;Page DOM (CSP-restricted)&quot;]
+    </pre><p>Everything that crosses from the worker to the page is treated as untrusted, including the compiler’s
+own SVG. The compiler is not trusted to produce safe markup: the sanitiser is a separate layer.</p>
+</section>
+<section id="threats-and-defences">
+<h2>Threats and defences<a class="headerlink" href="#threats-and-defences" title="Link to this heading">#</a></h2>
+<section id="script-execution-in-the-page-xss">
+<h3>Script execution in the page (XSS)<a class="headerlink" href="#script-execution-in-the-page-xss" title="Link to this heading">#</a></h3>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Vector</p></th>
+<th class="head"><p>Defence</p></th>
+<th class="head"><p>Evidence</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">&lt;script&gt;</span></code> in the deck</p></td>
+<td><p>The WebAssembly build has no script engine; <code class="docutils literal notranslate"><span class="pre">&lt;script&gt;</span></code> produces an <code class="docutils literal notranslate"><span class="pre">unsupported-script</span></code> error diagnostic and no output</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">crates/presentlib-wasm/src/tests.rs</span></code>, <code class="docutils literal notranslate"><span class="pre">playground/tests/wasm/wasm.test.ts</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p>Script, event handlers (<code class="docutils literal notranslate"><span class="pre">onload</span></code>, <code class="docutils literal notranslate"><span class="pre">onerror</span></code>, <code class="docutils literal notranslate"><span class="pre">onclick</span></code>), <code class="docutils literal notranslate"><span class="pre">foreignObject</span></code>, <code class="docutils literal notranslate"><span class="pre">javascript:</span></code> links in markup that reaches the SVG</p></td>
+<td><p>The compiler’s SVG goes through an allow-list sanitiser: only allow-listed elements and attributes survive, and every value is re-escaped. Removed items are reported, not silently dropped</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">playground/tests/ui-lib/sanitize-svg.test.ts</span></code> (40+ hostile payloads); <code class="docutils literal notranslate"><span class="pre">e2e/security.spec.ts</span></code> “script, event handlers, external resources…” in three browsers</p></td>
+</tr>
+<tr class="row-even"><td><p>Inline script injected into the page</p></td>
+<td><p>CSP <code class="docutils literal notranslate"><span class="pre">script-src</span> <span class="pre">'self'</span> <span class="pre">'wasm-unsafe-eval'</span></code>: no <code class="docutils literal notranslate"><span class="pre">'unsafe-inline'</span></code>, no <code class="docutils literal notranslate"><span class="pre">'unsafe-eval'</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">e2e/security.spec.ts</span></code> “the CSP meta tag is present…” (asserts the directives and that an injected inline <code class="docutils literal notranslate"><span class="pre">&lt;script&gt;</span></code> does not run)</p></td>
+</tr>
+<tr class="row-odd"><td><p>Mutation XSS / namespace tricks in the sanitiser</p></td>
+<td><p>The sanitiser parses to its own tree and serialises from allow-lists. It never hands the input string to <code class="docutils literal notranslate"><span class="pre">innerHTML</span></code> unchanged</p></td>
+<td><p>Payload corpus in <code class="docutils literal notranslate"><span class="pre">sanitize-svg.test.ts</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p>Downloaded SVG opened directly</p></td>
+<td><p>Downloads are the sanitised markup, so they contain no script either</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">e2e/core.spec.ts</span></code> “downloads the current slide as SVG”</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+</section>
+<section id="network-access-and-tracking">
+<h3>Network access and tracking<a class="headerlink" href="#network-access-and-tracking" title="Link to this heading">#</a></h3>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Vector</p></th>
+<th class="head"><p>Defence</p></th>
+<th class="head"><p>Evidence</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>External <code class="docutils literal notranslate"><span class="pre">&lt;img</span> <span class="pre">src&gt;</span></code>, CSS <code class="docutils literal notranslate"><span class="pre">url()</span></code>, <code class="docutils literal notranslate"><span class="pre">&#64;import</span></code>, <code class="docutils literal notranslate"><span class="pre">&#64;font-face</span> <span class="pre">src</span></code> in a deck</p></td>
+<td><p>The WebAssembly build has no network and no file system. The sanitiser removes external <code class="docutils literal notranslate"><span class="pre">href</span></code> and <code class="docutils literal notranslate"><span class="pre">url()</span></code>. CSP <code class="docutils literal notranslate"><span class="pre">connect-src</span> <span class="pre">'self'</span></code>, <code class="docutils literal notranslate"><span class="pre">img-src</span> <span class="pre">'self'</span> <span class="pre">data:</span> <span class="pre">blob:</span></code>, <code class="docutils literal notranslate"><span class="pre">font-src</span> <span class="pre">'self'</span></code>, <code class="docutils literal notranslate"><span class="pre">default-src</span> <span class="pre">'none'</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">e2e/security.spec.ts</span></code> records every request during a hostile deck and asserts none left the origin</p></td>
+</tr>
+<tr class="row-odd"><td><p>The page itself phoning home</p></td>
+<td><p>No analytics, no upload path. Sharing is a URL fragment the visitor copies; fragments are not sent to servers</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">e2e/app.spec.ts</span></code> “a share link round-trips … and never leaves the page”</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>CSP is delivered through a <code class="docutils literal notranslate"><span class="pre">&lt;meta&gt;</span></code> tag because GitHub Pages cannot set response headers. A <code class="docutils literal notranslate"><span class="pre">&lt;meta&gt;</span></code> CSP
+does not support <code class="docutils literal notranslate"><span class="pre">frame-ancestors</span></code>, <code class="docutils literal notranslate"><span class="pre">report-uri</span></code> or <code class="docutils literal notranslate"><span class="pre">sandbox</span></code>, so those protections are not available.</p>
+</section>
+<section id="denial-of-service-the-visitor-s-own-tab">
+<span id="denial-of-service-the-visitors-own-tab"></span><h3>Denial of service (the visitor’s own tab)<a class="headerlink" href="#denial-of-service-the-visitor-s-own-tab" title="Link to this heading">#</a></h3>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Vector</p></th>
+<th class="head"><p>Defence</p></th>
+<th class="head"><p>Evidence</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>Huge source</p></td>
+<td><p>2 MiB of text per compile, enforced in Rust before parsing: <code class="docutils literal notranslate"><span class="pre">limit-exceeded</span></code> diagnostic</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">e2e/security.spec.ts</span></code> “an oversized request…”</p></td>
+</tr>
+<tr class="row-odd"><td><p>Deeply nested markup</p></td>
+<td><p>Parser stops at 100 nested elements with an <code class="docutils literal notranslate"><span class="pre">html-parse</span></code> error (stack overflow in the parser or layout recursion would otherwise abort the module)</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">crates/presentlib-wasm/src/tests.rs</span></code>; <code class="docutils literal notranslate"><span class="pre">e2e/security.spec.ts</span></code> “an enormous element depth…”</p></td>
+</tr>
+<tr class="row-even"><td><p>Many slides, assets, layout nodes</p></td>
+<td><p>200 slides, 16 MiB per asset, 64 MiB and 512 assets in total, 100 000 layout nodes</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">playground/tests/wasm/wasm.test.ts</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p>Infinite or very slow compile</p></td>
+<td><p>Compilation runs in a worker; after 10 s the client terminates it and starts a new one, replaying assets and fonts</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">e2e/core.spec.ts</span></code> “a hung worker is terminated after the timeout…” (real busy-loop in the worker)</p></td>
+</tr>
+<tr class="row-even"><td><p>WebAssembly trap</p></td>
+<td><p>Panics abort the module; the client replaces the worker and shows <code class="docutils literal notranslate"><span class="pre">internal-panic</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">e2e/core.spec.ts</span></code> “a real wasm trap restarts the worker…” (debug build only)</p></td>
+</tr>
+<tr class="row-odd"><td><p>Repeated compiles leaking memory</p></td>
+<td><p>WebAssembly linear memory measured flat over 300 compiles</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">playground/bench/bench.mjs</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p>Compression bomb in a share link</p></td>
+<td><p>Fragment limited to 512 KiB before decoding; inflate is streamed and aborted at 2 MiB</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">playground/tests/ui-lib/share.test.ts</span></code>; <code class="docutils literal notranslate"><span class="pre">e2e/app.spec.ts</span></code> “a decompression bomb…”</p></td>
+</tr>
+<tr class="row-odd"><td><p>Zip bomb in a project import</p></td>
+<td><p>Entry count, per-entry and total sizes are checked against the central directory <strong>before</strong> inflating; the inflated size is verified afterwards</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">playground/tests/ui-lib/archive.test.ts</span></code>; <code class="docutils literal notranslate"><span class="pre">e2e/security.spec.ts</span></code> “a zip bomb is refused…”</p></td>
+</tr>
+<tr class="row-even"><td><p>Path traversal in a zip</p></td>
+<td><p>Every entry path is validated; <code class="docutils literal notranslate"><span class="pre">..</span></code>, absolute and backslash paths are refused</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">archive.test.ts</span></code>; <code class="docutils literal notranslate"><span class="pre">e2e/security.spec.ts</span></code> “a zip with a path-traversal entry…”</p></td>
+</tr>
+<tr class="row-odd"><td><p>Malformed font or image</p></td>
+<td><p>The font is parsed by the compiler and refused with an error if it is not a font; an unreadable image yields a diagnostic</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">e2e/security.spec.ts</span></code> “a file that is not a font…”, “a corrupt image asset…”</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>A hostile deck can still cost the visitor up to the 10 second timeout of one worker’s CPU. That is the
+accepted worst case. It cannot freeze the tab, because the work is off the main thread.</p>
+</section>
+<section id="debug-hooks">
+<h3>Debug hooks<a class="headerlink" href="#debug-hooks" title="Link to this heading">#</a></h3>
+<p><code class="docutils literal notranslate"><span class="pre">Compiler.debugTrap()</span></code> deliberately aborts the module so the test suite can prove crash recovery
+against a real trap. It exists only in a <code class="docutils literal notranslate"><span class="pre">debug-hooks</span></code> build.</p>
+<ul class="simple">
+<li><p>CI builds two variants. <strong>Only the release variant (no hooks) is published.</strong></p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">scripts/publish-playground.sh</span></code> refuses any build whose <code class="docutils literal notranslate"><span class="pre">build-info.json</span></code> lists a compiler feature.
+<code class="docutils literal notranslate"><span class="pre">scripts/test_publish_playground.py</span></code> covers it.</p></li>
+<li><p>The worker also refuses debug commands unless the page was opened with <code class="docutils literal notranslate"><span class="pre">?debug</span></code>, and tells the caller
+when the hook is not compiled in.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">e2e/core.spec.ts</span></code> “the release build has no way to trap the compiler, even with ?debug” runs in the
+release variant.</p></li>
+</ul>
+</section>
+<section id="local-data">
+<h3>Local data<a class="headerlink" href="#local-data" title="Link to this heading">#</a></h3>
+<p>Projects are stored in the visitor’s IndexedDB (with <code class="docutils literal notranslate"><span class="pre">localStorage</span></code> and memory as fallbacks) under the
+page’s origin. Any script on the same origin can read them. This is why the page must never execute
+user-supplied script (above) and why <code class="docutils literal notranslate"><span class="pre">connect-src</span></code> is <code class="docutils literal notranslate"><span class="pre">'self'</span></code>. Other pages published under
+<code class="docutils literal notranslate"><span class="pre">siddharthgolecha.github.io</span></code> share that origin’s storage. This is inherent to GitHub Pages user sites and
+is not mitigated by the playground; a custom domain would isolate it.</p>
+</section>
+<section id="supply-chain">
+<h3>Supply chain<a class="headerlink" href="#supply-chain" title="Link to this heading">#</a></h3>
+<ul class="simple">
+<li><p>Fonts are vendored (Liberation, Carlito, Caladea; SIL OFL and Apache-2.0) and embedded in the module.
+There are no third-party requests at runtime.</p></li>
+<li><p>The web app has two runtime dependency groups: CodeMirror 6 packages and <code class="docutils literal notranslate"><span class="pre">fflate</span></code>. <code class="docutils literal notranslate"><span class="pre">npm</span> <span class="pre">audit</span></code> is not
+gated in CI today.</p></li>
+<li><p>The <code class="docutils literal notranslate"><span class="pre">wasm-bindgen</span></code> CLI is pinned to the version in <code class="docutils literal notranslate"><span class="pre">Cargo.lock</span></code>; the build fails on a mismatch.</p></li>
+</ul>
+</section>
+</section>
+<section id="known-gaps">
+<h2>Known gaps<a class="headerlink" href="#known-gaps" title="Link to this heading">#</a></h2>
+<ol class="arabic simple">
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">style-src</span> <span class="pre">'unsafe-inline'</span></code>.</strong> The compiler’s SVG uses <code class="docutils literal notranslate"><span class="pre">style</span></code> attributes and CodeMirror injects
+styles. A strict style policy would need nonces, which a static <code class="docutils literal notranslate"><span class="pre">&lt;meta&gt;</span></code> CSP cannot supply. The
+sanitiser filters <code class="docutils literal notranslate"><span class="pre">style</span></code> attributes to a safe subset; CSS cannot execute script in current browsers,
+but this is the weakest part of the CSP.</p></li>
+<li><p><strong>No <code class="docutils literal notranslate"><span class="pre">frame-ancestors</span></code>.</strong> The playground can be framed by any site (clickjacking). Not mitigable with
+a <code class="docutils literal notranslate"><span class="pre">&lt;meta&gt;</span></code> CSP on GitHub Pages. The page holds no secrets or accounts, so the impact is low.</p></li>
+<li><p><strong>Shared origin storage</strong> on <code class="docutils literal notranslate"><span class="pre">github.io</span></code>, as described under Local data.</p></li>
+<li><p><strong>Compile time, not CPU time, is limited.</strong> The 10 s timeout is wall-clock. A hostile deck that takes
+9.9 s will use that much CPU on a core.</p></li>
+<li><p><strong>Fuzzing is limited.</strong> <code class="docutils literal notranslate"><span class="pre">crates/presentlib-wasm</span></code> tests and <code class="docutils literal notranslate"><span class="pre">tests/wasm/wasm.test.ts</span></code> include a small
+fuzz corpus, not a continuous fuzzer.</p></li>
+<li><p><strong>Sanitiser review was done by tests and one independent read, not by an external audit.</strong></p></li>
+<li><p><strong>Scripting is unsupported.</strong> When it arrives, it must run in a separate worker without DOM or
+network (see the scripting plan in the architecture page), never in the main context.</p></li>
+</ol>
+</section>
+<section id="reporting">
+<h2>Reporting<a class="headerlink" href="#reporting" title="Link to this heading">#</a></h2>
+<p>Report a vulnerability privately through GitHub’s “Report a vulnerability” on the repository’s Security
+tab rather than a public issue.</p>
+</section>
+</section>
+
+        </article><button class="back-to-top" type="button">
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+    <path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8v12z"></path>
+  </svg>
+  <span>Back to top</span>
+</button><div class="navigation flex print:hidden"><div class="navigation-prev">
+    <a href="playground-architecture.html">
+      <i class="i-lucide chevron-left"></i>
+      <div class="page-info">
+        <span>Previous</span><div class="title">Playground architecture</div></div>
+    </a>
+  </div><div class="navigation-next">
+    <a href="playground-fonts.html">
+      <div class="page-info">
+        <span>Next</span>
+        <div class="title">Web Fonts and Preview Fidelity in presentlib Playground</div>
+      </div>
+      <i class="i-lucide chevron-right"></i>
+    </a>
+  </div></div></div>
+    </div>
+  </main>
+</div>
+<footer class="sy-foot">
+  <div class="sy-foot-inner sy-container mx-auto">
+    <div class="sy-foot-reserved md:flex justify-between items-center">
+      <div class="sy-foot-copyright"><p>presentlib contributors</p>
+  
+  <p>
+    Made with
+    
+    <a href="https://www.sphinx-doc.org/">Sphinx</a> and
+    
+    <a href="https://shibuya.lepture.com">Shibuya theme</a>.
+  </p>
+</div>
+      <div class="sy-foot-socials">
+  <a href="https://github.com/Siddharthgolecha/presentlib" aria-label="GitHub">
+    <iconify-icon icon="simple-icons:github"></iconify-icon>
+  </a></div>
+    </div>
+  </div>
+</footer>
+      <script src="_static/documentation_options.js?v=5929fcd5"></script>
+      <script src="_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
+      <script src="_static/shibuya.js?v=50760d75"></script>
+      <script type="module">import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@11.12.1/dist/mermaid.esm.min.mjs";
+
+
+
+
+
+const initStyles = () => {
+    const defaultStyle = document.createElement('style');
+    defaultStyle.textContent = "pre.mermaid {\n    /* Same as .mermaid-container > pre */\n    display: block;\n    width: 100%;\n}\n\npre.mermaid > svg {\n    /* Same as .mermaid-container > pre > svg */\n    height: 500px;\n    width: 100%;\n    max-width: 100% !important;\n}";
+    document.head.appendChild(defaultStyle);
+
+    const fullscreenStyle = document.createElement('style');
+    fullscreenStyle.textContent = ".mermaid-container {\n    position: relative;\n    display: flex;\n    flex-direction: row;\n    width: 100%;\n}\n\n.mermaid-container > pre {\n    display: block;\n    width: 100%;\n}\n\n.mermaid-container > pre > svg {\n    height: 500px;\n    width: 100%;\n    max-width: 100% !important;\n}\n\n.mermaid-fullscreen-btn {\n    position: absolute;\n    width: 28px;\n    height: 28px;\n    background: rgba(255, 255, 255, 0.95);\n    border: 1px solid rgba(0, 0, 0, 0.3);\n    border-radius: 4px;\n    cursor: pointer;\n    display: flex;\n    align-items: center;\n    justify-content: center;\n    transition: all 0.2s;\n    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);\n    font-size: 14px;\n    line-height: 1;\n    padding: 0;\n    color: #333;\n}\n\n.mermaid-fullscreen-btn:hover {\n    opacity: 100% !important;\n    background: rgba(255, 255, 255, 1);\n    box-shadow: 0 3px 10px rgba(0, 0, 0, 0.3);\n    transform: scale(1.1);\n}\n\n.mermaid-fullscreen-btn.dark-theme {\n    background: rgba(50, 50, 50, 0.95);\n    border: 1px solid rgba(255, 255, 255, 0.3);\n    color: #e0e0e0;\n}\n\n.mermaid-fullscreen-btn.dark-theme:hover {\n    background: rgba(60, 60, 60, 1);\n    box-shadow: 0 3px 10px rgba(255, 255, 255, 0.2);\n}\n\n.mermaid-fullscreen-modal {\n    display: none;\n    position: fixed !important;\n    top: 0 !important;\n    left: 0 !important;\n    width: 95vw;\n    height: 100vh;\n    background: rgba(255, 255, 255, 0.98);\n    z-index: 9999;\n    padding: 20px;\n    overflow: auto;\n}\n\n.mermaid-fullscreen-modal.dark-theme {\n    background: rgba(0, 0, 0, 0.98);\n}\n\n.mermaid-fullscreen-modal.active {\n    display: flex;\n    align-items: center;\n    justify-content: center;\n}\n\n.mermaid-container-fullscreen {\n    position: relative;\n    width: 95vw;\n    height: 90vh;\n    max-width: 95vw;\n    max-height: 90vh;\n    background: white;\n    border-radius: 8px;\n    padding: 20px;\n    box-shadow: 0 10px 40px rgba(0, 0, 0, 0.3);\n    overflow: auto;\n    display: flex;\n    align-items: center;\n    justify-content: center;\n}\n\n.mermaid-container-fullscreen.dark-theme {\n    background: #1a1a1a;\n    box-shadow: 0 10px 40px rgba(0, 0, 0, 0.8);\n}\n\n.mermaid-container-fullscreen pre.mermaid {\n    width: 100%;\n    height: 100%;\n    display: flex;\n    align-items: center;\n    justify-content: center;\n}\n\n.mermaid-container-fullscreen .mermaid svg {\n    height: 100% !important;\n    width: 100% !important;\n    cursor: grab;\n}\n\n.mermaid-fullscreen-close {\n    position: fixed !important;\n    top: 20px !important;\n    right: 20px !important;\n    width: 40px;\n    height: 40px;\n    background: rgba(255, 255, 255, 0.95);\n    border: 1px solid rgba(0, 0, 0, 0.2);\n    border-radius: 50%;\n    cursor: pointer;\n    z-index: 10000;\n    display: flex;\n    align-items: center;\n    justify-content: center;\n    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);\n    transition: all 0.2s;\n    font-size: 24px;\n    line-height: 1;\n    color: #333;\n}\n\n.mermaid-fullscreen-close:hover {\n    background: white;\n    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.4);\n    transform: scale(1.1);\n}\n\n.mermaid-fullscreen-close.dark-theme {\n    background: rgba(50, 50, 50, 0.95);\n    border: 1px solid rgba(255, 255, 255, 0.2);\n    color: #e0e0e0;\n}\n\n.mermaid-fullscreen-close.dark-theme:hover {\n    background: rgba(60, 60, 60, 1);\n    box-shadow: 0 6px 16px rgba(255, 255, 255, 0.2);\n}\n\n.mermaid-fullscreen-modal .mermaid-fullscreen-btn {\n    display: none !important;\n}";
+    document.head.appendChild(fullscreenStyle);
+}
+
+// Detect if page has dark background
+const isDarkTheme = () => {
+    // We use a set of heuristics:
+    // 1. Check for common dark mode classes or attributes
+    // 2. Check computed background color brightness
+    if (document.documentElement.classList.contains('dark') ||
+        document.documentElement.getAttribute('data-theme') === 'dark' ||
+        document.body.classList.contains('dark') ||
+        document.body.getAttribute('data-theme') === 'dark') {
+        // console.log("Dark theme detected via class/attribute");
+        return true;
+    }
+    if (document.documentElement.classList.contains('light') ||
+        document.documentElement.getAttribute('data-theme') === 'light' ||
+        document.body.classList.contains('light') ||
+        document.body.getAttribute('data-theme') === 'light') {
+        // console.log("Light theme detected via class/attribute");
+        return false;
+    }
+    if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
+        // console.log("Dark theme detected via prefers-color-scheme");
+        return true;
+    }
+    const bgColor = window.getComputedStyle(document.body).backgroundColor;
+    const match = bgColor.match(/rgb\((\d+),\s*(\d+),\s*(\d+)/);
+    if (match) {
+        const r = parseInt(match[1]);
+        const g = parseInt(match[2]);
+        const b = parseInt(match[3]);
+        const brightness = (r * 299 + g * 587 + b * 114) / 1000;
+        // console.log("Background color brightness:", brightness);
+        return brightness < 128;
+    }
+    // console.log("No dark or light theme detected, defaulting to light theme");
+    return false;
+};
+
+let darkTheme = isDarkTheme();
+let modal = null;
+let modalContent = null;
+let previousScrollOffset = [window.scrollX, window.scrollY];
+let _lazyObserver = null;
+let _renderQueue = Promise.resolve();
+let closeModal = () => {};
+
+document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && modal?.classList.contains('active')) {
+        closeModal();
+    }
+});
+
+// Apply d3 zoom to each SVG. Idempotent: an SVG already wrapped is skipped,
+// so this is safe to call both for the initial batch and for diagrams that
+// render lazily once they become visible.
+const addZoomToSvgs = (svgs) => {
+    svgs.each(function() {
+        if (this.getAttribute('data-zoom-applied') === 'true') return;
+        var svg = d3.select(this);
+        svg.html("<g class='wrapper'>" + svg.html() + "</g>");
+        var inner = svg.select("g");
+        var zoom = d3.zoom().on("zoom", function(event) {
+            inner.attr("transform", event.transform);
+        });
+        svg.call(zoom);
+        this.setAttribute('data-zoom-applied', 'true');
+    });
+};
+
+const runMermaid = async (rerun) => {
+    console.log("Running mermaid diagrams, rerun =", rerun);
+    // clear all existing mermaid charts
+    let all_mermaids = document.querySelectorAll(".mermaid");
+
+    if (rerun) {
+        // Disconnect any previous lazy rendering observer
+        if (_lazyObserver) {
+            _lazyObserver.disconnect();
+            _lazyObserver = null;
+        }
+
+        all_mermaids.forEach((el) => {
+            el.removeAttribute('data-mermaid-deferred');
+            el.removeAttribute('data-mermaid-render-failed');
+            if(!el.hasAttribute("data-original-code")) {
+                // store original code
+                // console.log(`Storing original code for first run: `, el.innerHTML);
+                el.setAttribute('data-original-code', el.innerHTML);
+            }
+            if(el.getAttribute("data-processed") === "true") {
+                // remove and restore original
+                el.removeAttribute("data-processed");
+                // console.log(`Restoring original code for re-run: `, el.getAttribute('data-original-code'));
+                el.innerHTML = el.getAttribute('data-original-code');
+            } else {
+                // store original code
+                // console.log(`Storing original code for re-run: `, el.innerHTML);
+                el.setAttribute('data-original-code', el.innerHTML);
+            }
+        });
+
+        // Separate visible and hidden elements. Mermaid's layout engine measures
+        // text dimensions via the DOM, which fails for elements hidden by a parent
+        // (e.g., Reveal.js non-active slides, sphinx-design unopened tabs),
+        // producing broken SVGs. Render visible elements now, defer hidden ones.
+        const visible = [];
+        const hidden = [];
+        all_mermaids.forEach((el) => {
+            // offsetParent is null for display:none ancestors.
+            // getClientRects().length > 0 catches position:fixed elements
+            // (which also have null offsetParent but are still visible).
+            if (el.offsetParent !== null || el.getClientRects().length > 0) {
+                visible.push(el);
+            } else {
+                hidden.push(el);
+                el.setAttribute('data-mermaid-deferred', 'true');
+            }
+        });
+
+        if (visible.length > 0) {
+            try {
+                await mermaid.run({ nodes: visible });
+            } catch (e) {
+                console.error("Mermaid rendering failed:", e);
+            }
+        }
+
+        // Lazily render hidden elements when they become visible.
+        // Uses a promise chain (_renderQueue) to serialize rendering,
+        // since IntersectionObserver may report multiple entries at once
+        // and mermaid.run() is not safe to call concurrently.
+        if (hidden.length > 0) {
+            if (typeof IntersectionObserver === 'undefined') {
+                console.warn("IntersectionObserver not available; hidden mermaid diagrams will not render.");
+            } else {
+                _renderQueue = Promise.resolve();
+                _lazyObserver = new IntersectionObserver((entries) => {
+                    for (const entry of entries) {
+                        if (entry.isIntersecting && entry.target.getAttribute("data-processed") !== "true") {
+                            _lazyObserver.unobserve(entry.target);
+                            const el = entry.target;
+                            _renderQueue = _renderQueue.then(async () => {
+                                try {
+                                    await mermaid.run({ nodes: [el] });
+                                    el.removeAttribute('data-mermaid-deferred');
+                                    // Apply zoom to the now-rendered diagram, matching
+                                    // the decoration visible diagrams receive.
+                                    if (false) {
+                                        addZoomToSvgs(d3.selectAll("").select(function() {
+                                            return this.querySelector("svg");
+                                        }));
+                                    }
+                                } catch (e) {
+                                    console.error("Mermaid deferred rendering failed:", e);
+                                    el.removeAttribute('data-mermaid-deferred');
+                                    el.setAttribute('data-mermaid-render-failed', 'true');
+                                }
+                            });
+                        }
+                    }
+                });
+                hidden.forEach((el) => _lazyObserver.observe(el));
+            }
+        }
+    }
+
+    all_mermaids = document.querySelectorAll(".mermaid");
+    // Exclude deferred (hidden) and render-failed elements from completion checks
+    const mermaids_active = document.querySelectorAll(".mermaid:not([data-mermaid-deferred]):not([data-mermaid-render-failed])");
+    const mermaids_processed = document.querySelectorAll(".mermaid:not([data-mermaid-deferred]):not([data-mermaid-render-failed])[data-processed='true']");
+
+    if (false) {
+        const mermaids_to_add_zoom = 0 === -1 ? mermaids_active.length : 0;
+        if(mermaids_to_add_zoom > 0) {
+            var svgs = d3.selectAll("").select(function() {
+                return this.querySelector("svg");
+            });
+            // Wait until every active (visible) diagram has rendered. Deferred
+            // diagrams are excluded, so a fixed d3_node_count that counts a
+            // hidden diagram no longer loops forever waiting for its SVG.
+            if(mermaids_active.length !== mermaids_processed.length) {
+                setTimeout(() => runMermaid(false), 200);
+                return;
+            }
+            addZoomToSvgs(svgs);
+        }
+    } else if(mermaids_active.length !== mermaids_processed.length) {
+        // Wait for mermaid to process all diagrams
+        setTimeout(() => runMermaid(false), 200);
+        return;
+    }
+
+    // Stop here if not adding fullscreen capability
+    if (!true) return;
+
+    if (modal !== null ) {
+        // Destroy existing modal
+        modal.remove();
+        modal = null;
+        modalContent = null;
+    }
+
+    modal = document.createElement('div');
+    modal.className = 'mermaid-fullscreen-modal' + (darkTheme ? ' dark-theme' : '');
+    modal.setAttribute('role', 'dialog');
+    modal.setAttribute('aria-modal', 'true');
+    modal.setAttribute('aria-label', 'Fullscreen diagram viewer');
+    modal.innerHTML = `
+        <button class="mermaid-fullscreen-close${darkTheme ? ' dark-theme' : ''}" aria-label="Close fullscreen">✕</button>
+        <div class="mermaid-container-fullscreen${darkTheme ? ' dark-theme' : ''}"></div>
+    `;
+    document.body.appendChild(modal);
+
+    modalContent = modal.querySelector('.mermaid-container-fullscreen');
+    const closeBtn = modal.querySelector('.mermaid-fullscreen-close');
+
+    closeModal = () => {
+        modal.classList.remove('active');
+        modalContent.innerHTML = '';
+        document.body.style.overflow = ''
+        window.scrollTo({left: previousScrollOffset[0], top: previousScrollOffset[1], behavior: 'instant'});
+    };
+
+    closeBtn.addEventListener('click', closeModal);
+    modal.addEventListener('click', (e) => {
+        if (e.target === modal) closeModal();
+    });
+    document.querySelectorAll('.mermaid').forEach((mermaidDiv) => {
+        if (mermaidDiv.parentNode.classList.contains('mermaid-container') ||
+            mermaidDiv.closest('.mermaid-fullscreen-modal')) {
+            // Already processed, adjust button class if needed
+            const existingBtn = mermaidDiv.parentNode.querySelector('.mermaid-fullscreen-btn');
+            if (existingBtn) {
+                existingBtn.className = 'mermaid-fullscreen-btn' + (darkTheme ? ' dark-theme' : '');
+            }
+            return;
+        }
+
+        const container = document.createElement('div');
+        container.className = 'mermaid-container';
+        mermaidDiv.parentNode.insertBefore(container, mermaidDiv);
+        container.appendChild(mermaidDiv);
+
+        const fullscreenBtn = document.createElement('button');
+        fullscreenBtn.className = 'mermaid-fullscreen-btn' + (darkTheme ? ' dark-theme' : '');
+        fullscreenBtn.setAttribute('aria-label', 'View diagram in fullscreen');
+        fullscreenBtn.textContent = "\u26f6";
+        fullscreenBtn.style.opacity = "50%";
+
+        // Calculate dynamic position based on diagram's margin and padding
+        const diagramStyle = window.getComputedStyle(mermaidDiv);
+        const marginTop = parseFloat(diagramStyle.marginTop) || 0;
+        const marginRight = parseFloat(diagramStyle.marginRight) || 0;
+        const paddingTop = parseFloat(diagramStyle.paddingTop) || 0;
+        const paddingRight = parseFloat(diagramStyle.paddingRight) || 0;
+        fullscreenBtn.style.top = `${marginTop + paddingTop + 4}px`;
+        fullscreenBtn.style.right = `${marginRight + paddingRight + 4}px`;
+
+        fullscreenBtn.addEventListener('click', () => {
+            previousScrollOffset = [window.scrollX, window.scrollY];
+            const clone = mermaidDiv.cloneNode(true);
+            modalContent.innerHTML = '';
+            modalContent.appendChild(clone);
+
+            const svg = clone.querySelector('svg');
+            if (svg) {
+                svg.removeAttribute('width');
+                svg.removeAttribute('height');
+                svg.style.width = '100%';
+                svg.style.height = 'auto';
+                svg.style.maxWidth = '100%';
+                svg.style.display = 'block';
+
+                if (false) {
+                    setTimeout(() => {
+                        const g = svg.querySelector('g');
+                        if (g) {
+                            var svgD3 = d3.select(svg);
+                            svgD3.html("<g class='wrapper'>" + svgD3.html() + "</g>");
+                            var inner = svgD3.select("g");
+                            var zoom = d3.zoom().on("zoom", function(event) {
+                                inner.attr("transform", event.transform);
+                            });
+                            svgD3.call(zoom);
+                        }
+                    }, 100);
+                }
+            }
+
+            modal.classList.add('active');
+            document.body.style.overflow = 'hidden';
+        });
+        container.appendChild(fullscreenBtn);
+    });
+};
+
+
+
+const load = async () => {
+    initStyles();
+
+
+    await runMermaid(true);
+
+    const reRunIfThemeChanges = async () => {
+        const newDarkTheme = isDarkTheme();
+        if (newDarkTheme !== darkTheme) {
+            darkTheme = newDarkTheme;
+            console.log("Theme change detected, re-running mermaid with", darkTheme ? "dark" : "default", "theme");
+            await mermaid.initialize(
+                {...{"startOnLoad": false},
+                ...{ darkMode: darkTheme, theme: darkTheme ? "dark" : "default" },
+                }
+            );
+            await runMermaid(true);
+        }
+    };
+
+    // Update theme classes when theme changes
+    const themeObserver = new MutationObserver(reRunIfThemeChanges);
+    themeObserver.observe(document.documentElement, {
+        attributes: true,
+        attributeFilter: ['class', 'style', 'data-theme']
+    });
+    themeObserver.observe(document.body, {
+        attributes: true,
+        attributeFilter: ['class', 'style', 'data-theme']
+    });
+};
+
+
+
+
+
+console.log("Initializing mermaid with", darkTheme ? "dark" : "default", "theme");
+mermaid.initialize(
+    {...{"startOnLoad": false},
+    ...{ darkMode: darkTheme, theme: darkTheme ? "dark" : "default" },
+    }
+);
+
+window.addEventListener("load", load);
+window.runMermaid = runMermaid;</script>
+      <script src="_static/version-selector.js?v=9ce49589"></script></body>
+</html>

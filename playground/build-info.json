@@ -1,0 +1,15 @@
+{
+  "version": "0.9.0",
+  "commit": "34a1ba7",
+  "dirty": false,
+  "builtAt": "2026-12-21T09:08:49Z",
+  "wasmBytes": 7979080,
+  "wasmRawBytes": 8824928,
+  "wasmGzipBytes": 3438068,
+  "wasmBrotliBytes": null,
+  "optimized": true,
+  "features": [],
+  "profile": "wasm-release",
+  "rustc": "rustc 1.100.1 (20ddd0171 2026-11-25)",
+  "wasmBindgen": "0.2.130"
+}

@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"constant":["MAX_EXPORT_RASTER_PIXELS"],"fn":["allowed_usvg_image_data","checked_dimension","load_export_fonts","write_pdf","write_pngs"],"struct":["PngExport"]};

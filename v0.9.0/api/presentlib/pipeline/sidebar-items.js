@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"fn":["append_extra_css","compile_layout","compile_layout_with","file_stem_or_deck","has_errors","has_strict_diagnostics","parent_or_cwd","print_diagnostics"],"struct":["DeckSource"],"type":["CliResult"]};
