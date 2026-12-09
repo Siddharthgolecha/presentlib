@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"fn":["compile_to_pptx","compile_to_pptx_with_assets","compile_to_svgs","compile_to_svgs_with_assets","lint_html","lint_html_with_assets"],"mod":["diag","session"],"struct":["Compiler"]};

@@ -1,0 +1,1187 @@
+<!DOCTYPE html>
+<html lang="en" data-accent-color="teal" data-content_root="../">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"><title>8. Integration - presentlib documentation</title><link rel="shortcut icon" href="../_static/favicon.svg"/><link rel="index" title="Index" href="../genindex.html" /><link rel="search" title="Search" href="../search.html" /><link rel="next" title="9. Quality, accessibility and pitfalls" href="09-quality-and-pitfalls.html" /><link rel="prev" title="7. Templates and reuse" href="07-templates-and-reuse.html" /><script>
+    function setColorMode(t){let e=document.documentElement;e.setAttribute("data-color-mode",t);let a=window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches,s=t;"auto"===t&&(s=a?"dark":"light"),"light"===s?(e.classList.remove("dark"),e.classList.add("light")):(e.classList.remove("light"),e.classList.add("dark"))}
+    setColorMode(localStorage._theme||"auto");
+  </script><link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=e1a1ceaf" />
+    <link rel="stylesheet" type="text/css" href="../_static/shibuya.css?v=2ceb65ce" />
+    <link media="print" rel="stylesheet" type="text/css" href="../_static/print.css?v=20ff2c19" />
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --sy-f-text: "Inter", var(--sy-f-sys), var(--sy-f-cjk), sans-serif;
+  --sy-f-heading: "Inter", var(--sy-f-sys), var(--sy-f-cjk), sans-serif;
+}
+</style>
+    
+  <meta property="og:type" content="website"/><meta property="og:title" content="8. Integration"/>
+    <meta name="twitter:card" content="summary"/>
+  </head>
+<body><div class="sy-head">
+  <div class="sy-head-blur"></div>
+  <div class="sy-head-inner sy-container mx-auto">
+    <a class="sy-head-brand" href="../index.html">
+      <img class="light-logo" src="../_static/logo.svg" alt="presentlib" height="28" loading="lazy" />
+      <img class="dark-logo" src="../_static/logo-dark.svg" alt="presentlib" height="28" loading="lazy" />
+      <strong>presentlib</strong>
+    </a>
+    <div class="sy-head-nav" id="head-nav">
+      <nav class="sy-head-links"><a data-presentlib-home="true" href="../../index.html">Home</a><a data-presentlib-playground="true" href="../../playground/">Playground</a></nav>
+      <div class="sy-head-extra flex items-center print:hidden"><form class="searchbox flex items-center" action="../search.html" method="get">
+  <input type="text" name="q" placeholder="Search" />
+  <kbd>/</kbd>
+</form><div class="sy-head-socials">
+  <a href="https://github.com/Siddharthgolecha/presentlib" aria-label="GitHub">
+    <iconify-icon icon="simple-icons:github"></iconify-icon>
+  </a></div></div>
+    </div>
+    <div class="sy-head-actions flex items-center shrink-0 print:hidden"><button class="js-theme theme-switch flex items-center"
+data-aria-auto="Switch to light color mode"
+data-aria-light="Switch to dark color mode"
+data-aria-dark="Switch to auto color mode">
+<i class="i-lucide theme-icon"></i>
+</button><button class="md:hidden flex items-center js-menu" aria-label="Menu" type="button" aria-controls="head-nav" aria-expanded="false">
+        <div class="hamburger">
+          <span class="hamburger_1"></span>
+          <span class="hamburger_2"></span>
+          <span class="hamburger_3"></span>
+        </div>
+      </button>
+    </div>
+  </div>
+</div>
+<div class="sy-page sy-container flex mx-auto">
+  <aside id="lside" class="sy-lside md:w-72 md:shrink-0 print:hidden">
+    <div class="sy-lside-inner md:sticky">
+      <div class="sy-scrollbar p-6">
+        <div class="globaltoc" data-expand-depth="1"><p class="caption" role="heading" aria-level="3"><span class="caption-text">Guide</span></p>
+<ul class="current">
+<li class="toctree-l1 current"><a class="reference internal" href="index.html">User guide</a><ul class="current">
+<li class="toctree-l2"><a class="reference internal" href="01-getting-started.html">1. Getting started</a></li>
+<li class="toctree-l2"><a class="reference internal" href="02-layout-and-styling.html">2. Layout and styling</a></li>
+<li class="toctree-l2"><a class="reference internal" href="03-content.html">3. Content</a></li>
+<li class="toctree-l2"><a class="reference internal" href="04-data-visualization.html">4. Data visualization</a></li>
+<li class="toctree-l2"><a class="reference internal" href="05-data-driven-decks.html">5. Data-driven decks</a></li>
+<li class="toctree-l2"><a class="reference internal" href="06-structure-and-presentation.html">6. Structure and presentation behavior</a></li>
+<li class="toctree-l2"><a class="reference internal" href="07-templates-and-reuse.html">7. Templates and reuse</a></li>
+<li class="toctree-l2 current"><a class="current reference internal" href="#">8. Integration</a></li>
+<li class="toctree-l2"><a class="reference internal" href="09-quality-and-pitfalls.html">9. Quality, accessibility and pitfalls</a></li>
+<li class="toctree-l2"><a class="reference internal" href="10-cookbook.html">10. Cookbook</a></li>
+</ul>
+</li>
+</ul>
+<p class="caption" role="heading" aria-level="3"><span class="caption-text">Using presentlib</span></p>
+<ul>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../playground.html">Playground</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../html-reference.html">HTML Reference</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../diagram-providers.html">Diagram providers</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../css-reference.html">CSS Reference</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../js-templates.html">JavaScript and Templates</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../api-reference.html">API Reference</a></li>
+</ul>
+<p class="caption" role="heading" aria-level="3"><span class="caption-text">Contributing</span></p>
+<ul>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../rust-architecture.html">presentlib Rust Architecture &amp; Distribution Guide</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../playground-architecture.html">Playground architecture</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../playground-security.html">Playground security</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../playground-fonts.html">Web Fonts and Preview Fidelity in presentlib Playground</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../playground-wasm-build.html">Building the playground WebAssembly package</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../rust-api.html">Rust API</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../extending.html">Extending presentlib</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../changelog.html">Changelog</a></li>
+</ul>
+        </div>
+      </div>
+    </div>
+  </aside>
+  <div class="lside-overlay js-menu" role="button" aria-label="Close left sidebar" aria-controls="lside" aria-expanded="false"></div>
+  <aside id="rside" class="sy-rside pb-3 w-64 shrink-0 order-last">
+    <button class="rside-close js-menu xl:hidden" aria-label="Close Table of Contents" type="button" aria-controls="rside" aria-expanded="false">
+      <i class="i-lucide close"></i>
+    </button>
+    <div class="sy-scrollbar sy-rside-inner px-6 xl:top-16 xl:sticky xl:pl-0 pt-6 pb-4"><div class="localtoc"><h3>On this page</h3><ul>
+<li><a class="reference internal" href="#splitting-a-deck-across-files">Splitting a deck across files</a><ul>
+<li><a class="reference internal" href="#minimal-example">Minimal example</a></li>
+<li><a class="reference internal" href="#full-example">Full example</a></li>
+<li><a class="reference internal" href="#which-path-resolves-from-where">Which path resolves from where</a></li>
+<li><a class="reference internal" href="#alternative-one-big-file">Alternative: one big file</a></li>
+</ul>
+</li>
+<li><a class="reference internal" href="#python">Python</a><ul>
+<li><a class="reference internal" href="#id1">Minimal example</a></li>
+<li><a class="reference internal" href="#id2">Full example</a></li>
+<li><a class="reference internal" href="#before-and-after-shelling-out">Before and after: shelling out</a></li>
+<li><a class="reference internal" href="#python-edge-cases">Python edge cases</a></li>
+</ul>
+</li>
+<li><a class="reference internal" href="#rust">Rust</a></li>
+<li><a class="reference internal" href="#webassembly">WebAssembly</a><ul>
+<li><a class="reference internal" href="#id3">Minimal example</a></li>
+<li><a class="reference internal" href="#id4">Full example</a></li>
+<li><a class="reference internal" href="#webassembly-limits">WebAssembly limits</a></li>
+<li><a class="reference internal" href="#alternative-expand-with-the-cli-compile-in-the-browser">Alternative: expand with the CLI, compile in the browser</a></li>
+</ul>
+</li>
+<li><a class="reference internal" href="#diagram-providers">Diagram providers</a><ul>
+<li><a class="reference internal" href="#id5">Minimal example</a></li>
+<li><a class="reference internal" href="#id6">Full example</a></li>
+<li><a class="reference internal" href="#the-request-and-response-protocol">The request and response protocol</a></li>
+<li><a class="reference internal" href="#output-modes">Output modes</a></li>
+<li><a class="reference internal" href="#draw-io-and-mermaid-cli">draw.io and Mermaid CLI</a></li>
+<li><a class="reference internal" href="#configuration-timeouts-and-limits">Configuration, timeouts and limits</a></li>
+<li><a class="reference internal" href="#provider-edge-cases">Provider edge cases</a></li>
+</ul>
+</li>
+<li><a class="reference internal" href="#choosing-an-interface">Choosing an interface</a></li>
+<li><a class="reference internal" href="#edge-cases">Edge cases</a></li>
+<li><a class="reference internal" href="#see-also">See also</a></li>
+</ul>
+</div><div id="ethical-ad-placement" data-ea-publisher="readthedocs"></div></div>
+  </aside>
+  <div class="rside-overlay js-menu" role="button" aria-label="Close Table of Contents" aria-controls="rside" aria-expanded="false"></div>
+  <main class="sy-main w-full max-sm:max-w-full print:pt-6">
+<div class="sy-breadcrumbs" role="navigation">
+  <div class="sy-breadcrumbs-inner flex items-center">
+    <div class="md:hidden mr-3">
+      <button class="js-menu" aria-label="Menu" type="button" aria-controls="lside" aria-expanded="false">
+        <i class="i-lucide menu"></i>
+      </button>
+    </div>
+    <ol class="flex-1" itemscope itemtype="https://schema.org/BreadcrumbList"><li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem">
+        <a itemprop="item" href="../index.html"><span itemprop="name">presentlib</span></a>
+        <span>/</span>
+        <meta itemprop="position" content="1" />
+      </li><li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem">
+        <a itemprop="item" href="index.html"><span itemprop="name">User guide</span></a>
+        <span>/</span>
+        <meta itemprop="position" content="2" />
+      </li><li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem">
+        <strong itemprop="name">8. Integration</strong>
+        <meta itemprop="position" content="3" />
+      </li></ol>
+    <div class="xl:hidden ml-1">
+      <button class="js-menu" aria-label="Show table of contents" type="button" aria-controls="rside"
+        aria-expanded="false">
+        <i class="i-lucide outdent"></i>
+      </button>
+    </div>
+  </div>
+</div><div class="flex flex-col break-words justify-between">
+      <div class="relative min-w-0 max-w-6xl px-6 pb-6 pt-8 xl:px-12">
+  <article class="yue" role="main">
+          <section id="integration">
+<span id="8-integration"></span><h1>8. Integration<a class="headerlink" href="#integration" title="Link to this heading">#</a></h1>
+<p>Split a deck across files, build it from Python, Rust or WebAssembly, run diagram providers, and pick the interface that fits your workflow.</p>
+<ul class="simple">
+<li><p><a class="reference internal" href="#splitting-a-deck-across-files">Splitting a deck across files</a></p></li>
+<li><p><a class="reference internal" href="#python">Python</a></p></li>
+<li><p><a class="reference internal" href="#rust">Rust</a></p></li>
+<li><p><a class="reference internal" href="#webassembly">WebAssembly</a></p></li>
+<li><p><a class="reference internal" href="#diagram-providers">Diagram providers</a></p></li>
+<li><p><a class="reference internal" href="#choosing-an-interface">Choosing an interface</a></p></li>
+<li><p><a class="reference internal" href="#edge-cases">Edge cases</a></p></li>
+<li><p><a class="reference internal" href="#see-also">See also</a></p></li>
+</ul>
+<p>The diagram compares the four interfaces by how a deck gets in and what comes out. Details are in <a class="reference internal" href="#choosing-an-interface">Choosing an interface</a>.</p>
+<pre  class="mermaid">
+        flowchart LR
+  Deck[deck.html and files] --&gt; CLI[CLI: build, lint, dev, verify]
+  Deck --&gt; Py[Python: presentlib_rs]
+  Deck --&gt; Rs[Rust crates]
+  Html[Self-contained HTML string] --&gt; Wasm[WebAssembly: lint_html, compile_to_svgs, compile_to_pptx]
+  CLI --&gt; Files[PPTX, SVG, PNG, PDF files]
+  Py --&gt; Bytes[PPTX bytes and SVG strings]
+  Rs --&gt; Model[PPTX bytes, SVG strings and the layout model]
+  Wasm --&gt; Bytes2[PPTX bytes and SVG strings]
+  CLI --&gt; Studio[Studio live preview]
+  CLI -.-&gt; Prov[External diagram providers]
+    </pre><p>The runnable examples are in <a class="reference external" href="https://github.com/Siddharthgolecha/presentlib/blob/v0.5.0/examples/guide/08-integration/multifile/deck.html"><code class="docutils literal notranslate"><span class="pre">examples/guide/08-integration/</span></code></a>:</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Path</p></th>
+<th class="head"><p>Used in</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><a class="reference external" href="https://github.com/Siddharthgolecha/presentlib/blob/v0.5.0/examples/guide/08-integration/multifile/deck.html"><code class="docutils literal notranslate"><span class="pre">multifile/deck.html</span></code></a></p></td>
+<td><p>Multi-file deck, Python and Rust</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference external" href="https://github.com/Siddharthgolecha/presentlib/blob/v0.5.0/examples/guide/08-integration/python-api.py"><code class="docutils literal notranslate"><span class="pre">python-api.py</span></code></a></p></td>
+<td><p>Python</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference external" href="https://github.com/Siddharthgolecha/presentlib/blob/v0.5.0/examples/guide/08-integration/wasm-build.cjs"><code class="docutils literal notranslate"><span class="pre">wasm-build.cjs</span></code></a>, <a class="reference external" href="https://github.com/Siddharthgolecha/presentlib/blob/v0.5.0/examples/guide/08-integration/wasm-status.html"><code class="docutils literal notranslate"><span class="pre">wasm-status.html</span></code></a></p></td>
+<td><p>WebAssembly</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference external" href="https://github.com/Siddharthgolecha/presentlib/blob/v0.5.0/examples/guide/08-integration/providers/deck.html"><code class="docutils literal notranslate"><span class="pre">providers/deck.html</span></code></a>, <a class="reference external" href="https://github.com/Siddharthgolecha/presentlib/blob/v0.5.0/examples/guide/08-integration/providers/providers.json"><code class="docutils literal notranslate"><span class="pre">providers/providers.json</span></code></a>, <a class="reference external" href="https://github.com/Siddharthgolecha/presentlib/blob/v0.5.0/examples/guide/08-integration/providers/steps.mjs"><code class="docutils literal notranslate"><span class="pre">providers/steps.mjs</span></code></a></p></td>
+<td><p>Diagram providers</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<section id="splitting-a-deck-across-files">
+<h2>Splitting a deck across files<a class="headerlink" href="#splitting-a-deck-across-files" title="Link to this heading">#</a></h2>
+<p>A deck with more than a handful of slides is hard to review as one file. Several people editing one <code class="docutils literal notranslate"><span class="pre">deck.html</span></code> collide, shared fragments such as a footer get copied between slides, and the deck file stops being a table of contents. Splitting by purpose fixes this: one file per slide, shared partials, one stylesheet, one data script.</p>
+<section id="minimal-example">
+<h3>Minimal example<a class="headerlink" href="#minimal-example" title="Link to this heading">#</a></h3>
+<div class="highlight-html notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="p">&lt;</span><span class="nt">deck</span> <span class="na">title</span><span class="o">=</span><span class="s">"Engineering Review"</span><span class="p">&gt;</span>
+</span><span data-line="2">  <span class="p">&lt;</span><span class="nt">slide</span> <span class="na">src</span><span class="o">=</span><span class="s">"slides/02-metrics.html"</span> <span class="na">name</span><span class="o">=</span><span class="s">"Metrics"</span> <span class="p">/&gt;</span>
+</span><span data-line="3"><span class="p">&lt;/</span><span class="nt">deck</span><span class="p">&gt;</span>
+</span></pre></div>
+</div>
+<p><code class="docutils literal notranslate"><span class="pre">slides/02-metrics.html</span></code> holds only the slide body, with no <code class="docutils literal notranslate"><span class="pre">&lt;slide&gt;</span></code> wrapper. The referencing tag supplies <code class="docutils literal notranslate"><span class="pre">name</span></code>, <code class="docutils literal notranslate"><span class="pre">transition</span></code> and the other slide attributes.</p>
+</section>
+<section id="full-example">
+<h3>Full example<a class="headerlink" href="#full-example" title="Link to this heading">#</a></h3>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span><span data-line="1">multifile/
+</span><span data-line="2">  deck.html               settings, includes, the slide list
+</span><span data-line="3">  components.html         &lt;component&gt; definitions
+</span><span data-line="4">  styles/brand.css        external stylesheet
+</span><span data-line="5">  scripts/data.js         shared data
+</span><span data-line="6">  partials/header.html, footer.html, source-note.html
+</span><span data-line="7">  slides/01-cover.html, 02-metrics.html, 03-roadmap.html
+</span></pre></div>
+</div>
+<div class="highlight-html notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="p">&lt;</span><span class="nt">deck</span> <span class="na">title</span><span class="o">=</span><span class="s">"Engineering Review"</span> <span class="na">author</span><span class="o">=</span><span class="s">"Platform Team"</span> <span class="na">size</span><span class="o">=</span><span class="s">"16:9"</span> <span class="na">transition</span><span class="o">=</span><span class="s">"fade"</span><span class="p">&gt;</span>
+</span><span data-line="2">  <span class="p">&lt;</span><span class="nt">link</span> <span class="na">rel</span><span class="o">=</span><span class="s">"stylesheet"</span> <span class="na">href</span><span class="o">=</span><span class="s">"styles/brand.css"</span> <span class="p">/&gt;</span>
+</span><span data-line="3">  <span class="p">&lt;</span><span class="nt">link</span> <span class="na">rel</span><span class="o">=</span><span class="s">"component"</span> <span class="na">href</span><span class="o">=</span><span class="s">"components.html"</span> <span class="p">/&gt;</span>
+</span><span data-line="4">  <span class="p">&lt;</span><span class="nt">script</span> <span class="na">src</span><span class="o">=</span><span class="s">"scripts/data.js"</span><span class="p">&gt;&lt;/</span><span class="nt">script</span><span class="p">&gt;</span>
+</span><span data-line="5">
+</span><span data-line="6">  <span class="p">&lt;</span><span class="nt">header</span><span class="p">&gt;&lt;</span><span class="nt">include</span> <span class="na">src</span><span class="o">=</span><span class="s">"partials/header.html"</span> <span class="p">/&gt;&lt;/</span><span class="nt">header</span><span class="p">&gt;</span>
+</span><span data-line="7">  <span class="p">&lt;</span><span class="nt">footer</span><span class="p">&gt;&lt;</span><span class="nt">include</span> <span class="na">src</span><span class="o">=</span><span class="s">"partials/footer.html"</span> <span class="p">/&gt;&lt;/</span><span class="nt">footer</span><span class="p">&gt;</span>
+</span><span data-line="8">
+</span><span data-line="9">  <span class="p">&lt;</span><span class="nt">include</span> <span class="na">src</span><span class="o">=</span><span class="s">"slides/01-cover.html"</span> <span class="p">/&gt;</span>                    <span class="cm">&lt;!-- file holds a whole &lt;slide&gt; --&gt;</span>
+</span><span data-line="10">  <span class="p">&lt;</span><span class="nt">slide</span> <span class="na">src</span><span class="o">=</span><span class="s">"slides/02-metrics.html"</span> <span class="na">name</span><span class="o">=</span><span class="s">"Metrics"</span> <span class="p">/&gt;</span>     <span class="cm">&lt;!-- file holds only the body --&gt;</span>
+</span><span data-line="11">  <span class="p">&lt;</span><span class="nt">slide</span> <span class="na">src</span><span class="o">=</span><span class="s">"slides/03-roadmap.html"</span> <span class="na">name</span><span class="o">=</span><span class="s">"Roadmap"</span> <span class="p">/&gt;</span>
+</span><span data-line="12"><span class="p">&lt;/</span><span class="nt">deck</span><span class="p">&gt;</span>
+</span></pre></div>
+</div>
+<p>Validate and build it like any other deck:</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span data-line="1">presentlib<span class="w"> </span>lint<span class="w"> </span>examples/guide/08-integration/multifile/deck.html<span class="w"> </span>--strict
+</span><span data-line="2">presentlib<span class="w"> </span>build<span class="w"> </span>examples/guide/08-integration/multifile/deck.html<span class="w"> </span>--strict<span class="w"> </span>-o<span class="w"> </span>review.pptx<span class="w"> </span>--svg<span class="w"> </span>review-preview
+</span></pre></div>
+</div>
+<p>What each part does:</p>
+<ul class="simple">
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">&lt;include&gt;</span></code> and <code class="docutils literal notranslate"><span class="pre">&lt;slide</span> <span class="pre">src&gt;</span></code>.</strong> <code class="docutils literal notranslate"><span class="pre">&lt;include&gt;</span></code> replaces itself with the parsed file, so the file carries its own <code class="docutils literal notranslate"><span class="pre">&lt;slide&gt;</span></code>. <code class="docutils literal notranslate"><span class="pre">&lt;slide</span> <span class="pre">src&gt;</span></code> loads the file as the slide body, and if the file contains its own <code class="docutils literal notranslate"><span class="pre">&lt;slide&gt;</span></code>, the referencing tag’s attributes are merged in without overriding. Use <code class="docutils literal notranslate"><span class="pre">&lt;slide</span> <span class="pre">src&gt;</span></code> when the deck file should read as a table of contents.</p></li>
+<li><p><strong>Shared data.</strong> <a class="reference external" href="https://github.com/Siddharthgolecha/presentlib/blob/v0.5.0/examples/guide/08-integration/multifile/scripts/data.js"><code class="docutils literal notranslate"><span class="pre">scripts/data.js</span></code></a> exports <code class="docutils literal notranslate"><span class="pre">deckMeta</span></code>, <code class="docutils literal notranslate"><span class="pre">metrics</span></code> and <code class="docutils literal notranslate"><span class="pre">roadmap</span></code> once. Every included file, including the header and footer partials, can use them in <code class="docutils literal notranslate"><span class="pre">{{</span> <span class="pre">}}</span></code> and <code class="docutils literal notranslate"><span class="pre">p-for</span></code>. Includes are resolved first, then scripts and templates run.</p></li>
+<li><p><strong>One component, many slides.</strong> <a class="reference external" href="https://github.com/Siddharthgolecha/presentlib/blob/v0.5.0/examples/guide/08-integration/multifile/components.html"><code class="docutils literal notranslate"><span class="pre">components.html</span></code></a> defines <code class="docutils literal notranslate"><span class="pre">metric-card</span></code>. The metrics slide repeats it with <code class="docutils literal notranslate"><span class="pre">p-for</span></code>, so a change to the card appears everywhere. See <a class="reference internal" href="05-data-driven-decks.html"><span class="std std-doc">chapter 5</span></a> for component rules.</p></li>
+<li><p><strong>Partials inside slide files.</strong> <code class="docutils literal notranslate"><span class="pre">slides/02-metrics.html</span></code> includes <code class="docutils literal notranslate"><span class="pre">../partials/source-note.html</span></code>. Nested includes are allowed up to 16 levels.</p></li>
+<li><p><strong>Layout cost.</strong> A header or footer partial is ordinary content in each slide’s column, which is why the slides end with a <code class="docutils literal notranslate"><span class="pre">&lt;spacer</span> <span class="pre">/&gt;</span></code>.</p></li>
+</ul>
+<pre  class="mermaid">
+        flowchart TD
+  Deck[multifile/deck.html] --&gt; Inc[include: slides/01-cover.html]
+  Deck --&gt; Src1[slide src: slides/02-metrics.html]
+  Deck --&gt; Src2[slide src: slides/03-roadmap.html]
+  Deck --&gt; Css[styles/brand.css]
+  Deck --&gt; Cmp[components.html]
+  Deck --&gt; Js[scripts/data.js]
+  Deck --&gt; Hdr[partials/header.html]
+  Deck --&gt; Ftr[partials/footer.html]
+  Src1 --&gt; Note[partials/source-note.html]
+  Js -.-&gt; Src1
+  Cmp -.-&gt; Src1
+    </pre><p>Solid arrows are references in the markup. Dotted arrows show shared data and the component being used inside a slide.</p>
+<p><img alt="Preview of the metrics slide of the multi-file deck, with three metric cards generated by one component" src="../_images/multifile-metrics.png" /></p>
+<p><em>The <code class="docutils literal notranslate"><span class="pre">02-metrics.html</span></code> slide of the multi-file deck: three cards from one <code class="docutils literal notranslate"><span class="pre">metric-card</span></code> component, a source note from a partial, and a footer from <code class="docutils literal notranslate"><span class="pre">partials/footer.html</span></code>. This is a preview rendered by presentlib, not a PowerPoint screenshot.</em></p>
+</section>
+<section id="which-path-resolves-from-where">
+<h3>Which path resolves from where<a class="headerlink" href="#which-path-resolves-from-where" title="Link to this heading">#</a></h3>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Reference</p></th>
+<th class="head"><p>Resolved relative to</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">&lt;include</span> <span class="pre">src&gt;</span></code>, <code class="docutils literal notranslate"><span class="pre">&lt;slide</span> <span class="pre">src&gt;</span></code>, <code class="docutils literal notranslate"><span class="pre">&lt;link</span> <span class="pre">href&gt;</span></code> (stylesheet or component)</p></td>
+<td><p>The file that contains the reference</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">&lt;script</span> <span class="pre">src&gt;</span></code>, <code class="docutils literal notranslate"><span class="pre">loadJSON</span></code>, <code class="docutils literal notranslate"><span class="pre">loadCSV</span></code></p></td>
+<td><p>The main deck file’s directory, even when called from an included file</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">&lt;img</span> <span class="pre">src&gt;</span></code> inside an included or <code class="docutils literal notranslate"><span class="pre">src</span></code> slide file</p></td>
+<td><p>The main deck file’s directory (observed, see below)</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p><code class="docutils literal notranslate"><span class="pre">loadJSON</span></code> and <code class="docutils literal notranslate"><span class="pre">loadCSV</span></code> reject absolute paths and any path containing <code class="docutils literal notranslate"><span class="pre">..</span></code>.</p>
+<p>Image paths follow the main deck, not the included file. The check below used a slide file at <code class="docutils literal notranslate"><span class="pre">slides/a.html</span></code> and an image at <code class="docutils literal notranslate"><span class="pre">assets/sample.png</span></code>, next to the main deck:</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p><code class="docutils literal notranslate"><span class="pre">&lt;img</span> <span class="pre">src&gt;</span></code> in <code class="docutils literal notranslate"><span class="pre">slides/a.html</span></code></p></th>
+<th class="head"><p>Result</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">assets/sample.png</span></code></p></td>
+<td><p>One image in <code class="docutils literal notranslate"><span class="pre">ppt/media</span></code>.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">../assets/sample.png</span></code></p></td>
+<td><p>No image embedded. <code class="docutils literal notranslate"><span class="pre">lint</span> <span class="pre">--strict</span></code> reported no warning.</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>When an included slide shows no picture, check the <code class="docutils literal notranslate"><span class="pre">src</span></code> path against the main deck’s directory first.</p>
+</section>
+<section id="alternative-one-big-file">
+<h3>Alternative: one big file<a class="headerlink" href="#alternative-one-big-file" title="Link to this heading">#</a></h3>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Single <code class="docutils literal notranslate"><span class="pre">deck.html</span></code></p></th>
+<th class="head"><p>Split deck</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>Footer markup repeated in every slide</p></td>
+<td><p>One <code class="docutils literal notranslate"><span class="pre">partials/footer.html</span></code>, included once in <code class="docutils literal notranslate"><span class="pre">&lt;footer&gt;</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p>Data hard-coded in each card</p></td>
+<td><p>One <code class="docutils literal notranslate"><span class="pre">data.js</span></code>, cards generated with <code class="docutils literal notranslate"><span class="pre">p-for</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p>Review diffs mix every slide</p></td>
+<td><p>One file per slide</p></td>
+</tr>
+<tr class="row-odd"><td><p>Works with every interface</p></td>
+<td><p>Needs a file system, so not WebAssembly</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>The last row is the main trade-off. A split deck needs the CLI, Python or Rust. For WebAssembly, flatten the deck first (see <a class="reference internal" href="#webassembly">WebAssembly</a>).</p>
+</section>
+</section>
+<section id="python">
+<h2>Python<a class="headerlink" href="#python" title="Link to this heading">#</a></h2>
+<p>Python fits applications that produce reports from data and want PPTX bytes in memory, without calling a subprocess. The module is <code class="docutils literal notranslate"><span class="pre">presentlib_rs</span></code>.</p>
+<section id="id1">
+<span id="minimal-example-1"></span><h3>Minimal example<a class="headerlink" href="#id1" title="Link to this heading">#</a></h3>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="kn">import</span><span class="w"> </span><span class="nn">presentlib_rs</span>
+</span><span data-line="2">
+</span><span data-line="3"><span class="n">html</span> <span class="o">=</span> <span class="s1">'&lt;deck&gt;&lt;slide&gt;&lt;h1&gt;Hello&lt;/h1&gt;&lt;/slide&gt;&lt;/deck&gt;'</span>
+</span><span data-line="4"><span class="n">data</span> <span class="o">=</span> <span class="n">presentlib_rs</span><span class="o">.</span><span class="n">build_str</span><span class="p">(</span><span class="n">html</span><span class="p">,</span> <span class="n">strict</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>   <span class="c1"># bytes of the .pptx</span>
+</span></pre></div>
+</div>
+</section>
+<section id="id2">
+<span id="full-example-1"></span><h3>Full example<a class="headerlink" href="#id2" title="Link to this heading">#</a></h3>
+<p><a class="reference external" href="https://github.com/Siddharthgolecha/presentlib/blob/v0.5.0/examples/guide/08-integration/python-api.py"><code class="docutils literal notranslate"><span class="pre">python-api.py</span></code></a> builds a deck from Python data, renders its SVG previews, builds and lints the multi-file deck, loads files from a string through <code class="docutils literal notranslate"><span class="pre">base_dir</span></code>, and triggers both error types.</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="n">data</span>     <span class="o">=</span> <span class="n">presentlib_rs</span><span class="o">.</span><span class="n">build_str</span><span class="p">(</span><span class="n">html</span><span class="p">,</span> <span class="n">strict</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>          <span class="c1"># bytes</span>
+</span><span data-line="2"><span class="n">svgs</span>     <span class="o">=</span> <span class="n">presentlib_rs</span><span class="o">.</span><span class="n">render_svgs</span><span class="p">(</span><span class="n">html</span><span class="p">)</span>                     <span class="c1"># list[str]</span>
+</span><span data-line="3"><span class="n">warnings</span> <span class="o">=</span> <span class="n">presentlib_rs</span><span class="o">.</span><span class="n">build_file</span><span class="p">(</span><span class="s2">"deck.html"</span><span class="p">,</span> <span class="s2">"deck.pptx"</span><span class="p">)</span>  <span class="c1"># list[str]</span>
+</span><span data-line="4"><span class="n">problems</span> <span class="o">=</span> <span class="n">presentlib_rs</span><span class="o">.</span><span class="n">lint_file</span><span class="p">(</span><span class="s2">"deck.html"</span><span class="p">)</span>                <span class="c1"># list[str]</span>
+</span><span data-line="5"><span class="n">fragment</span> <span class="o">=</span> <span class="n">presentlib_rs</span><span class="o">.</span><span class="n">build_str</span><span class="p">(</span><span class="n">html</span><span class="p">,</span> <span class="n">base_dir</span><span class="o">=</span><span class="s2">"multifile"</span><span class="p">)</span> <span class="c1"># resolve files from base_dir</span>
+</span></pre></div>
+</div>
+<p>Run it from the repository root with the module importable:</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span data-line="1">.venv/bin/python<span class="w"> </span>examples/guide/08-integration/python-api.py
+</span></pre></div>
+</div>
+<p>Output of the run in this repository, using the release extension library copied to a scratch directory as <code class="docutils literal notranslate"><span class="pre">presentlib_rs.so</span></code> and exposed with <code class="docutils literal notranslate"><span class="pre">PYTHONPATH</span></code>:</p>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span><span data-line="1">build_str: 9174 bytes
+</span><span data-line="2">render_svgs: 1 slide(s)
+</span><span data-line="3">build_file warnings: []
+</span><span data-line="4">lint_file problems: []
+</span><span data-line="5">build_str with base_dir: 6480 bytes
+</span><span data-line="6">strict build refused: strict layout check failed:
+</span><span data-line="7">build error: Script error: JavaScript error: missing is not defined
+</span></pre></div>
+</div>
+<p>To install the module from source, build a wheel with <code class="docutils literal notranslate"><span class="pre">uvx</span> <span class="pre">maturin</span> <span class="pre">build</span> <span class="pre">--release</span></code> in <code class="docutils literal notranslate"><span class="pre">crates/presentlib-py</span></code> and install it with <code class="docutils literal notranslate"><span class="pre">pip</span></code>. This environment did not have the module installed in <code class="docutils literal notranslate"><span class="pre">.venv</span></code>, so the run above used the already-built extension library.</p>
+<p>What the example does and why it matters:</p>
+<ol class="arabic simple">
+<li><p><strong>Generate markup from data.</strong> The script joins quarters and values into <code class="docutils literal notranslate"><span class="pre">categories</span></code> and <code class="docutils literal notranslate"><span class="pre">values</span></code> strings and escapes the text. Keep commas out of fields that are themselves comma-delimited. A chart built this way can come straight from a query or notebook.</p></li>
+<li><p><strong>Build in memory.</strong> <code class="docutils literal notranslate"><span class="pre">build_str</span></code> returns the whole <code class="docutils literal notranslate"><span class="pre">.pptx</span></code> as bytes. Write them to disk, return them from a web handler, or attach them to a message.</p></li>
+<li><p><strong>Build from a file.</strong> <code class="docutils literal notranslate"><span class="pre">build_file</span></code> resolves relative paths from the deck file, so the multi-file deck works unchanged and returns its warnings.</p></li>
+<li><p><strong>Fail loudly in automation.</strong> With <code class="docutils literal notranslate"><span class="pre">strict=True</span></code>, any warning raises <code class="docutils literal notranslate"><span class="pre">ValueError</span></code> and writes nothing. A parse, script or build error raises <code class="docutils literal notranslate"><span class="pre">ValueError</span></code> too.</p></li>
+</ol>
+<pre  class="mermaid">
+        sequenceDiagram
+  participant App as Python application
+  participant Mod as presentlib_rs
+  App-&gt;&gt;Mod: build_str(html, strict=True)
+  alt clean deck
+    Mod--&gt;&gt;App: PPTX bytes
+  else warning, parse error or script error
+    Mod--&gt;&gt;App: ValueError, nothing written
+  end
+    </pre></section>
+<section id="before-and-after-shelling-out">
+<h3>Before and after: shelling out<a class="headerlink" href="#before-and-after-shelling-out" title="Link to this heading">#</a></h3>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="c1"># Before: write a temp file, run the CLI, read the result back.</span>
+</span><span data-line="2"><span class="kn">import</span><span class="w"> </span><span class="nn">subprocess</span><span class="o">,</span><span class="w"> </span><span class="nn">pathlib</span>
+</span><span data-line="3"><span class="n">pathlib</span><span class="o">.</span><span class="n">Path</span><span class="p">(</span><span class="s2">"tmp.html"</span><span class="p">)</span><span class="o">.</span><span class="n">write_text</span><span class="p">(</span><span class="n">html</span><span class="p">)</span>
+</span><span data-line="4"><span class="n">subprocess</span><span class="o">.</span><span class="n">run</span><span class="p">([</span><span class="s2">"presentlib"</span><span class="p">,</span> <span class="s2">"build"</span><span class="p">,</span> <span class="s2">"tmp.html"</span><span class="p">,</span> <span class="s2">"--strict"</span><span class="p">,</span> <span class="s2">"-o"</span><span class="p">,</span> <span class="s2">"tmp.pptx"</span><span class="p">],</span> <span class="n">check</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+</span><span data-line="5"><span class="n">data</span> <span class="o">=</span> <span class="n">pathlib</span><span class="o">.</span><span class="n">Path</span><span class="p">(</span><span class="s2">"tmp.pptx"</span><span class="p">)</span><span class="o">.</span><span class="n">read_bytes</span><span class="p">()</span>
+</span><span data-line="6">
+</span><span data-line="7"><span class="c1"># After: one call, no temp files, the error arrives as an exception.</span>
+</span><span data-line="8"><span class="n">data</span> <span class="o">=</span> <span class="n">presentlib_rs</span><span class="o">.</span><span class="n">build_str</span><span class="p">(</span><span class="n">html</span><span class="p">,</span> <span class="n">strict</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+</span></pre></div>
+</div>
+<p>Shelling out is still the right choice when you need CLI-only features such as <code class="docutils literal notranslate"><span class="pre">--css</span></code>, <code class="docutils literal notranslate"><span class="pre">--template</span></code>, <code class="docutils literal notranslate"><span class="pre">--diagram-config</span></code>, <code class="docutils literal notranslate"><span class="pre">--png</span></code>, <code class="docutils literal notranslate"><span class="pre">--pdf</span></code> or <code class="docutils literal notranslate"><span class="pre">verify</span></code>.</p>
+</section>
+<section id="python-edge-cases">
+<h3>Python edge cases<a class="headerlink" href="#python-edge-cases" title="Link to this heading">#</a></h3>
+<ul class="simple">
+<li><p><strong>Relative paths.</strong> Pass <code class="docutils literal notranslate"><span class="pre">base_dir</span></code> to <code class="docutils literal notranslate"><span class="pre">build_str</span></code> and <code class="docutils literal notranslate"><span class="pre">render_svgs</span></code> when the string refers to files. Without it, paths resolve from the current working directory. In the run above, a string with <code class="docutils literal notranslate"><span class="pre">&lt;include</span> <span class="pre">src=&quot;slides/01-cover.html&quot;</span> <span class="pre">/&gt;</span></code> and no <code class="docutils literal notranslate"><span class="pre">base_dir</span></code> failed with <code class="docutils literal notranslate"><span class="pre">I/O</span> <span class="pre">error</span> <span class="pre">reading</span> <span class="pre">'slides/01-cover.html':</span> <span class="pre">No</span> <span class="pre">such</span> <span class="pre">file</span> <span class="pre">or</span> <span class="pre">directory</span></code>.</p></li>
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">--css</span></code> has no Python equivalent.</strong> Put CSS in the deck with <code class="docutils literal notranslate"><span class="pre">&lt;style&gt;</span></code> or <code class="docutils literal notranslate"><span class="pre">&lt;link&gt;</span></code>.</p></li>
+<li><p><strong>One exception type.</strong> Parse, script and build failures all raise <code class="docutils literal notranslate"><span class="pre">ValueError</span></code>. Read the message to tell them apart. The strict message starts with <code class="docutils literal notranslate"><span class="pre">strict</span> <span class="pre">layout</span> <span class="pre">check</span> <span class="pre">failed:</span></code>.</p></li>
+<li><p><strong>No diagram configuration.</strong> The Python functions take no diagram config. In the run above, a deck with <code class="docutils literal notranslate"><span class="pre">&lt;diagram</span> <span class="pre">engine=&quot;steps&quot;&gt;</span></code> built without a provider and produced a warning, <code class="docutils literal notranslate"><span class="pre">&lt;diagram&gt;</span> <span class="pre">failed</span> <span class="pre">to</span> <span class="pre">compile:</span> <span class="pre">unsupported</span> <span class="pre">or</span> <span class="pre">unrecognized</span> <span class="pre">diagram</span> <span class="pre">header</span></code>, and <code class="docutils literal notranslate"><span class="pre">strict=True</span></code> raised on it. Use the CLI for external providers.</p></li>
+<li><p><strong>Scripts and templates work.</strong> <code class="docutils literal notranslate"><span class="pre">&lt;script&gt;</span></code>, <code class="docutils literal notranslate"><span class="pre">&lt;component&gt;</span></code>, <code class="docutils literal notranslate"><span class="pre">p-for</span></code> and <code class="docutils literal notranslate"><span class="pre">&lt;include&gt;</span></code> all work from Python.</p></li>
+</ul>
+</section>
+</section>
+<section id="rust">
+<h2>Rust<a class="headerlink" href="#rust" title="Link to this heading">#</a></h2>
+<p>Use the Rust crates when an application needs the laid-out model, for example to inspect computed positions or to produce several outputs from one layout pass.</p>
+<p>The pipeline is parse, style, layout, then one or more renderers. <a class="reference external" href="https://github.com/Siddharthgolecha/presentlib/blob/v0.5.0/crates/presentlib-cli/examples/render_report.rs"><code class="docutils literal notranslate"><span class="pre">render_report.rs</span></code></a> renders the multi-file deck:</p>
+<div class="highlight-rust notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="kd">let</span><span class="w"> </span><span class="n">deck</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">parse_deck_file</span><span class="p">(</span><span class="o">&amp;</span><span class="n">source</span><span class="p">)</span><span class="o">?</span><span class="p">;</span>
+</span><span data-line="2"><span class="kd">let</span><span class="w"> </span><span class="n">styled</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">style_deck</span><span class="p">(</span><span class="o">&amp;</span><span class="n">deck</span><span class="p">);</span>
+</span><span data-line="3"><span class="kd">let</span><span class="w"> </span><span class="n">base_dir</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">source</span><span class="p">.</span><span class="n">parent</span><span class="p">();</span>
+</span><span data-line="4"><span class="kd">let</span><span class="w"> </span><span class="n">layout</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">layout_deck_with</span><span class="p">(</span><span class="o">&amp;</span><span class="n">styled</span><span class="p">,</span><span class="w"> </span><span class="n">LayoutOptions</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">base_dir</span><span class="p">,</span><span class="w"> </span><span class="o">..</span><span class="nb">Default</span><span class="p">::</span><span class="n">default</span><span class="p">()</span><span class="w"> </span><span class="p">});</span>
+</span><span data-line="5">
+</span><span data-line="6"><span class="k">if</span><span class="w"> </span><span class="o">!</span><span class="n">layout</span><span class="p">.</span><span class="n">diagnostics</span><span class="p">.</span><span class="n">is_empty</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
+</span><span data-line="7"><span class="w">    </span><span class="c1">// report each diagnostic.message, then fail</span>
+</span><span data-line="8"><span class="p">}</span>
+</span><span data-line="9">
+</span><span data-line="10"><span class="kd">let</span><span class="w"> </span><span class="n">pptx</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">render_pptx_bytes</span><span class="p">(</span><span class="o">&amp;</span><span class="n">layout</span><span class="p">,</span><span class="w"> </span><span class="n">base_dir</span><span class="p">)</span><span class="o">?</span><span class="p">;</span>
+</span><span data-line="11"><span class="kd">let</span><span class="w"> </span><span class="n">previews</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">render_deck_svgs</span><span class="p">(</span><span class="o">&amp;</span><span class="n">layout</span><span class="p">,</span><span class="w"> </span><span class="n">SvgOptions</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">base_dir</span><span class="p">:</span><span class="w"> </span><span class="nc">base_dir</span><span class="p">.</span><span class="n">map</span><span class="p">(</span><span class="n">PathBuf</span><span class="p">::</span><span class="n">from</span><span class="p">),</span><span class="w"> </span><span class="o">..</span><span class="nb">Default</span><span class="p">::</span><span class="n">default</span><span class="p">()</span><span class="w"> </span><span class="p">});</span>
+</span></pre></div>
+</div>
+<p>Run it from the repository root:</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span data-line="1">cargo<span class="w"> </span>run<span class="w"> </span>--locked<span class="w"> </span>-p<span class="w"> </span>presentlib-cli<span class="w"> </span>--example<span class="w"> </span>render_report<span class="w"> </span>--<span class="w"> </span>rust-report
+</span></pre></div>
+</div>
+<p>This step was not executed here, because the example needs a Cargo build. The source file points at <code class="docutils literal notranslate"><span class="pre">examples/guide/08-integration/multifile/deck.html</span></code>. The CLI run of that same deck, <code class="docutils literal notranslate"><span class="pre">lint</span> <span class="pre">--strict</span></code> and <code class="docutils literal notranslate"><span class="pre">build</span> <span class="pre">--strict</span></code>, completed without warnings.</p>
+<pre  class="mermaid">
+        flowchart LR
+  A[parse_deck_file] --&gt; B[style_deck]
+  B --&gt; C[layout_deck_with]
+  C --&gt; D{layout.diagnostics empty?}
+  D --&gt;|No| E[Report and stop]
+  D --&gt;|Yes| F[render_pptx_bytes]
+  D --&gt;|Yes| G[render_deck_svgs]
+    </pre><p>What it does and why it matters:</p>
+<ul class="simple">
+<li><p><strong>One layout, many outputs.</strong> The PPTX bytes and the SVG previews come from the same <code class="docutils literal notranslate"><span class="pre">layout</span></code>, so they cannot drift apart.</p></li>
+<li><p><strong>A gate before rendering.</strong> Any layout diagnostic stops the report. This is the library equivalent of <code class="docutils literal notranslate"><span class="pre">--strict</span></code>.</p></li>
+<li><p><strong>Consistent assets.</strong> Pass the deck’s directory as <code class="docutils literal notranslate"><span class="pre">base_dir</span></code> to the layout, PPTX and SVG stages so relative images and fonts resolve the same way in each.</p></li>
+</ul>
+<p>The example lives in the CLI crate so Cargo reuses its dependencies. In your own binary, depend on <code class="docutils literal notranslate"><span class="pre">presentlib-parse</span></code>, <code class="docutils literal notranslate"><span class="pre">presentlib-style</span></code>, <code class="docutils literal notranslate"><span class="pre">presentlib-layout</span></code>, <code class="docutils literal notranslate"><span class="pre">presentlib-pptx</span></code> and <code class="docutils literal notranslate"><span class="pre">presentlib-svg</span></code>. Script expansion (<code class="docutils literal notranslate"><span class="pre">presentlib-script</span></code>) is part of parsing. See the <a class="reference internal" href="../rust-api.html"><span class="std std-doc">Rust API</span></a> for the crate list and entry points.</p>
+</section>
+<section id="webassembly">
+<h2>WebAssembly<a class="headerlink" href="#webassembly" title="Link to this heading">#</a></h2>
+<p>Use WebAssembly when a browser or Node process owns the input and the output and the deck is self-contained.</p>
+<section id="id3">
+<span id="minimal-example-2"></span><h3>Minimal example<a class="headerlink" href="#id3" title="Link to this heading">#</a></h3>
+<div class="highlight-js notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="kd">const</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">lint_html</span><span class="p">,</span><span class="w"> </span><span class="nx">compile_to_svgs</span><span class="p">,</span><span class="w"> </span><span class="nx">compile_to_pptx</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">require</span><span class="p">(</span><span class="s2">"./pkg/presentlib_wasm.js"</span><span class="p">);</span>
+</span><span data-line="2">
+</span><span data-line="3"><span class="kd">const</span><span class="w"> </span><span class="nx">html</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"&lt;deck&gt;...&lt;/deck&gt;"</span><span class="p">;</span>
+</span><span data-line="4"><span class="kd">const</span><span class="w"> </span><span class="nx">diagnostics</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">JSON</span><span class="p">.</span><span class="nx">parse</span><span class="p">(</span><span class="nx">lint_html</span><span class="p">(</span><span class="nx">html</span><span class="p">));</span><span class="w">   </span><span class="c1">// array of diagnostics</span>
+</span><span data-line="5"><span class="kd">const</span><span class="w"> </span><span class="nx">svgs</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">JSON</span><span class="p">.</span><span class="nx">parse</span><span class="p">(</span><span class="nx">compile_to_svgs</span><span class="p">(</span><span class="nx">html</span><span class="p">,</span><span class="w"> </span><span class="kc">false</span><span class="p">));</span><span class="w"> </span><span class="c1">// array of SVG strings</span>
+</span><span data-line="6"><span class="kd">const</span><span class="w"> </span><span class="nx">pptx</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">compile_to_pptx</span><span class="p">(</span><span class="nx">html</span><span class="p">);</span><span class="w">                    </span><span class="c1">// Uint8Array</span>
+</span></pre></div>
+</div>
+</section>
+<section id="id4">
+<span id="full-example-2"></span><h3>Full example<a class="headerlink" href="#id4" title="Link to this heading">#</a></h3>
+<p><a class="reference external" href="https://github.com/Siddharthgolecha/presentlib/blob/v0.5.0/examples/guide/08-integration/wasm-build.cjs"><code class="docutils literal notranslate"><span class="pre">wasm-build.cjs</span></code></a> reads <a class="reference external" href="https://github.com/Siddharthgolecha/presentlib/blob/v0.5.0/examples/guide/08-integration/wasm-status.html"><code class="docutils literal notranslate"><span class="pre">wasm-status.html</span></code></a>, a chart-only deck, lints it, and writes <code class="docutils literal notranslate"><span class="pre">slide-1.svg</span></code> and <code class="docutils literal notranslate"><span class="pre">order-readiness.pptx</span></code>. Build the Node bindings first:</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="nv">work</span><span class="o">=</span><span class="k">$(</span>mktemp<span class="w"> </span>-d<span class="k">)</span>
+</span><span data-line="2">rustup<span class="w"> </span>target<span class="w"> </span>add<span class="w"> </span>wasm32-unknown-unknown
+</span><span data-line="3"><span class="nv">bindgen</span><span class="o">=</span><span class="k">$(</span>cargo<span class="w"> </span>pkgid<span class="w"> </span>-p<span class="w"> </span>wasm-bindgen<span class="k">)</span>
+</span><span data-line="4">cargo<span class="w"> </span>install<span class="w"> </span>wasm-bindgen-cli<span class="w"> </span>--locked<span class="w"> </span>--version<span class="w"> </span><span class="s2">"</span><span class="si">${</span><span class="nv">bindgen</span><span class="p">##*@</span><span class="si">}</span><span class="s2">"</span><span class="w"> </span>--root<span class="w"> </span><span class="s2">"</span><span class="nv">$work</span><span class="s2">/tools"</span>
+</span><span data-line="5">cargo<span class="w"> </span>build<span class="w"> </span>--locked<span class="w"> </span>--target<span class="w"> </span>wasm32-unknown-unknown<span class="w"> </span>-p<span class="w"> </span>presentlib-wasm
+</span><span data-line="6"><span class="s2">"</span><span class="nv">$work</span><span class="s2">/tools/bin/wasm-bindgen"</span><span class="w"> </span>--target<span class="w"> </span>nodejs<span class="w"> </span>--out-dir<span class="w"> </span><span class="s2">"</span><span class="nv">$work</span><span class="s2">/pkg"</span><span class="w"> </span><span class="se">\</span>
+</span><span data-line="7"><span class="w">  </span>target/wasm32-unknown-unknown/debug/presentlib_wasm.wasm
+</span><span data-line="8">node<span class="w"> </span>examples/guide/08-integration/wasm-build.cjs<span class="w"> </span><span class="s2">"</span><span class="nv">$work</span><span class="s2">/pkg/presentlib_wasm.js"</span><span class="w"> </span><span class="s2">"</span><span class="nv">$work</span><span class="s2">/out"</span>
+</span></pre></div>
+</div>
+<p>This step was not executed here. The <code class="docutils literal notranslate"><span class="pre">wasm32-unknown-unknown</span></code> target and a built <code class="docutils literal notranslate"><span class="pre">presentlib_wasm.wasm</span></code> exist, but <code class="docutils literal notranslate"><span class="pre">wasm-bindgen</span></code> was not installed, so no bindings could be generated. The deck itself passes <code class="docutils literal notranslate"><span class="pre">presentlib</span> <span class="pre">lint</span> <span class="pre">--strict</span></code> with the native CLI, which checks the markup but not the WebAssembly runtime.</p>
+<p>For a browser, generate bindings with <code class="docutils literal notranslate"><span class="pre">wasm-bindgen</span> <span class="pre">--target</span> <span class="pre">web</span></code>, serve the files over HTTP, import the module and call its default <code class="docutils literal notranslate"><span class="pre">init()</span></code> before the three exports. To download the PPTX, wrap the bytes in a <code class="docutils literal notranslate"><span class="pre">Blob</span></code> with the type <code class="docutils literal notranslate"><span class="pre">application/vnd.openxmlformats-officedocument.presentationml.presentation</span></code>.</p>
+</section>
+<section id="webassembly-limits">
+<h3>WebAssembly limits<a class="headerlink" href="#webassembly-limits" title="Link to this heading">#</a></h3>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Limit</p></th>
+<th class="head"><p>Consequence</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>Bundled fonts only</p></td>
+<td><p>There is no operating-system font database. Layout and SVG use the bundled Liberation, Carlito and Caladea families, and other family names fall back to one of them. See <a class="reference internal" href="../playground-fonts.html"><span class="std std-doc">Playground fonts</span></a>.</p></td>
+</tr>
+<tr class="row-odd"><td><p>No script engine</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">&lt;script&gt;</span></code>, <code class="docutils literal notranslate"><span class="pre">&lt;component&gt;</span></code>, <code class="docutils literal notranslate"><span class="pre">p-for</span></code>, <code class="docutils literal notranslate"><span class="pre">p-if</span></code> and <code class="docutils literal notranslate"><span class="pre">{{</span> <span class="pre">}}</span></code> are not processed. Expand the deck first.</p></td>
+</tr>
+<tr class="row-even"><td><p>No file access and no base directory</p></td>
+<td><p>The three functions read no files, so <code class="docutils literal notranslate"><span class="pre">&lt;include</span> <span class="pre">src&gt;</span></code>, <code class="docutils literal notranslate"><span class="pre">&lt;slide</span> <span class="pre">src&gt;</span></code>, <code class="docutils literal notranslate"><span class="pre">&lt;link</span> <span class="pre">href&gt;</span></code>, <code class="docutils literal notranslate"><span class="pre">&lt;img</span> <span class="pre">src&gt;</span></code>, <code class="docutils literal notranslate"><span class="pre">&#64;font-face</span></code> files, <code class="docutils literal notranslate"><span class="pre">&lt;deck</span> <span class="pre">template&gt;</span></code>, <code class="docutils literal notranslate"><span class="pre">&lt;video&gt;</span></code> and <code class="docutils literal notranslate"><span class="pre">&lt;audio&gt;</span></code> do not work. <code class="docutils literal notranslate"><span class="pre">&lt;icon&gt;</span></code>, inline <code class="docutils literal notranslate"><span class="pre">&lt;svg&gt;</span></code> and <code class="docutils literal notranslate"><span class="pre">&lt;diagram&gt;</span></code> need no files and work. The stateful <code class="docutils literal notranslate"><span class="pre">Compiler</span></code> session accepts files and images in memory instead; see <a class="reference internal" href="../playground-architecture.html"><span class="std std-doc">Playground architecture</span></a>.</p></td>
+</tr>
+<tr class="row-odd"><td><p>External diagram engines</p></td>
+<td><p>Not available. The default diagram provider is used and selecting another engine reports an error.</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>Compilation errors are thrown as strings. Run <code class="docutils literal notranslate"><span class="pre">lint_html</span></code> before compiling and treat any returned diagnostic as a stop, as the example does. The <a class="reference internal" href="../playground.html"><span class="std std-doc">browser playground</span></a> shows the same compiler with structured diagnostics.</p>
+</section>
+<section id="alternative-expand-with-the-cli-compile-in-the-browser">
+<h3>Alternative: expand with the CLI, compile in the browser<a class="headerlink" href="#alternative-expand-with-the-cli-compile-in-the-browser" title="Link to this heading">#</a></h3>
+<p>If you need scripts or files but want to compile in a browser, expand the deck on a server first and send only the self-contained result. The alternative is to build the whole deck on the server with the CLI or Python and send the <code class="docutils literal notranslate"><span class="pre">.pptx</span></code> instead. Choose WebAssembly only when sending the deck to a server is not an option.</p>
+</section>
+</section>
+<section id="diagram-providers">
+<h2>Diagram providers<a class="headerlink" href="#diagram-providers" title="Link to this heading">#</a></h2>
+<pre  class="mermaid">
+        sequenceDiagram
+  participant P as presentlib build
+  participant D as Provider, for example steps.mjs
+  P-&gt;&gt;D: one JSON request on stdin: version, source, width_pt, height_pt, theme, output
+  D--&gt;&gt;P: one JSON response on stdout: svg, png or native
+  Note over P,D: 30 second timeout and 32 MiB output limit. Logs go to stderr.
+  P-&gt;&gt;P: embed the picture or create editable shapes
+    </pre><p>The default provider compiles flowcharts and sequence diagrams into editable PowerPoint shapes. Add a provider when you need other diagram types, existing artwork, or a layout library of your own. Provider settings are in <a class="reference internal" href="../diagram-providers.html"><span class="std std-doc">Diagram providers</span></a>.</p>
+<section id="id5">
+<span id="minimal-example-3"></span><h3>Minimal example<a class="headerlink" href="#id5" title="Link to this heading">#</a></h3>
+<div class="highlight-html notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="p">&lt;</span><span class="nt">diagram</span> <span class="na">engine</span><span class="o">=</span><span class="s">"steps"</span> <span class="na">output</span><span class="o">=</span><span class="s">"native"</span> <span class="na">height</span><span class="o">=</span><span class="s">"120pt"</span><span class="p">&gt;</span>Export → Publish → Archive<span class="p">&lt;/</span><span class="nt">diagram</span><span class="p">&gt;</span>
+</span></pre></div>
+</div>
+<div class="highlight-json notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="p">{</span><span class="w"> </span><span class="nt">"providers"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nt">"steps"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nt">"command"</span><span class="p">:</span><span class="w"> </span><span class="s2">"node"</span><span class="p">,</span><span class="w"> </span><span class="nt">"args"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="s2">"steps.mjs"</span><span class="p">]</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="p">}</span>
+</span></pre></div>
+</div>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span data-line="1">presentlib<span class="w"> </span>build<span class="w"> </span>deck.html<span class="w"> </span>--diagram-config<span class="w"> </span>providers.json<span class="w"> </span>-o<span class="w"> </span>deck.pptx
+</span></pre></div>
+</div>
+</section>
+<section id="id6">
+<span id="full-example-3"></span><h3>Full example<a class="headerlink" href="#id6" title="Link to this heading">#</a></h3>
+<p><a class="reference external" href="https://github.com/Siddharthgolecha/presentlib/blob/v0.5.0/examples/guide/08-integration/providers/deck.html"><code class="docutils literal notranslate"><span class="pre">providers/deck.html</span></code></a> has a built-in flowchart on slide 1 and a custom provider diagram on slide 2. <a class="reference external" href="https://github.com/Siddharthgolecha/presentlib/blob/v0.5.0/examples/guide/08-integration/providers/steps.mjs"><code class="docutils literal notranslate"><span class="pre">providers/steps.mjs</span></code></a> reads one JSON request from stdin, splits the arrow-separated text, and prints one JSON response with native shapes and connectors.</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="nb">cd</span><span class="w"> </span>examples/guide/08-integration/providers
+</span><span data-line="2">presentlib<span class="w"> </span>build<span class="w"> </span>deck.html<span class="w"> </span>--strict<span class="w"> </span>--diagram-config<span class="w"> </span>providers.json<span class="w"> </span>-o<span class="w"> </span>providers.pptx<span class="w"> </span>--svg<span class="w"> </span>preview
+</span></pre></div>
+</div>
+<p>Executed here with Node available. The build wrote two slides and the SVG previews with no warnings. The PNG preview of slide 2 showed three rounded boxes joined by two arrows. Running the provider by hand with a request on stdin returned a <code class="docutils literal notranslate"><span class="pre">native</span></code> response with two shapes and one connector.</p>
+<p>What it does and why it matters:</p>
+<ul class="simple">
+<li><p><strong>The built-in provider needs no setup.</strong> Slide 1 is a flowchart that becomes individual PowerPoint shapes.</p></li>
+<li><p><strong>A custom provider is a small program.</strong> <code class="docutils literal notranslate"><span class="pre">steps.mjs</span></code> can call any local library, run another CLI, or be written in another language. Replace the layout code and keep the protocol.</p></li>
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">output=&quot;native&quot;</span></code> keeps the result editable.</strong> Each box is its own PowerPoint object.</p></li>
+</ul>
+</section>
+<section id="the-request-and-response-protocol">
+<h3>The request and response protocol<a class="headerlink" href="#the-request-and-response-protocol" title="Link to this heading">#</a></h3>
+<p>Presentlib writes one JSON request to stdin and closes the stream. The request contains <code class="docutils literal notranslate"><span class="pre">version:</span> <span class="pre">1</span></code>, <code class="docutils literal notranslate"><span class="pre">source</span></code>, <code class="docutils literal notranslate"><span class="pre">width_pt</span></code>, <code class="docutils literal notranslate"><span class="pre">height_pt</span></code>, <code class="docutils literal notranslate"><span class="pre">theme</span></code> and <code class="docutils literal notranslate"><span class="pre">output</span></code>. The provider returns one JSON object on stdout and exits. Write diagnostics to stderr.</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Response <code class="docutils literal notranslate"><span class="pre">type</span></code></p></th>
+<th class="head"><p>Fields beyond <code class="docutils literal notranslate"><span class="pre">version:</span> <span class="pre">1</span></code> and <code class="docutils literal notranslate"><span class="pre">type</span></code></p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">svg</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">svg</span></code>, the whole static self-contained SVG. Optional <code class="docutils literal notranslate"><span class="pre">fallback_png</span></code> as base64 PNG for automatic mode.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">png</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">png</span></code>, base64 PNG data.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">native</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">width_pt</span></code>, <code class="docutils literal notranslate"><span class="pre">height_pt</span></code>, and <code class="docutils literal notranslate"><span class="pre">elements</span></code> in points relative to the provider viewport.</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>Native elements are <code class="docutils literal notranslate"><span class="pre">shape</span></code> (<code class="docutils literal notranslate"><span class="pre">rect</span></code>, <code class="docutils literal notranslate"><span class="pre">label</span></code>, optional <code class="docutils literal notranslate"><span class="pre">fill</span></code>, <code class="docutils literal notranslate"><span class="pre">stroke</span></code>, <code class="docutils literal notranslate"><span class="pre">font_size</span></code>, <code class="docutils literal notranslate"><span class="pre">bold</span></code>), <code class="docutils literal notranslate"><span class="pre">text</span></code> (<code class="docutils literal notranslate"><span class="pre">rect</span></code>, <code class="docutils literal notranslate"><span class="pre">text</span></code>) and <code class="docutils literal notranslate"><span class="pre">connector</span></code> (<code class="docutils literal notranslate"><span class="pre">points</span></code>, optional <code class="docutils literal notranslate"><span class="pre">arrow</span></code>, <code class="docutils literal notranslate"><span class="pre">stroke</span></code>, <code class="docutils literal notranslate"><span class="pre">dashed</span></code>, <code class="docutils literal notranslate"><span class="pre">label</span></code>, <code class="docutils literal notranslate"><span class="pre">label_at</span></code>). Colours use <code class="docutils literal notranslate"><span class="pre">{&quot;r&quot;:15,&quot;g&quot;:98,&quot;b&quot;:254,&quot;a&quot;:1.0}</span></code>. Keep coordinates inside the declared viewport.</p>
+</section>
+<section id="output-modes">
+<h3>Output modes<a class="headerlink" href="#output-modes" title="Link to this heading">#</a></h3>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p><code class="docutils literal notranslate"><span class="pre">output</span></code></p></th>
+<th class="head"><p>Behaviour</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">auto</span></code> (default)</p></td>
+<td><p>Embed vector output as one picture when both PowerPoint and the SVG preview can show it. Otherwise use a provider-rendered PNG with a warning. Structured output stays editable.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">svg</span></code></p></td>
+<td><p>Require compatible vector output. The picture is selectable as one object. Text inside it can become outlines.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">native</span></code></p></td>
+<td><p>Require structured output. The optional draw.io and Mermaid adapters return images, so <code class="docutils literal notranslate"><span class="pre">native</span></code> suits custom providers.</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+</section>
+<section id="draw-io-and-mermaid-cli">
+<span id="drawio-and-mermaid-cli"></span><h3>draw.io and Mermaid CLI<a class="headerlink" href="#draw-io-and-mermaid-cli" title="Link to this heading">#</a></h3>
+<div class="highlight-html notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="p">&lt;</span><span class="nt">diagram</span> <span class="na">engine</span><span class="o">=</span><span class="s">"drawio"</span> <span class="na">src</span><span class="o">=</span><span class="s">"architecture.drawio"</span> <span class="na">height</span><span class="o">=</span><span class="s">"300pt"</span><span class="p">&gt;&lt;/</span><span class="nt">diagram</span><span class="p">&gt;</span>
+</span><span data-line="2"><span class="p">&lt;</span><span class="nt">diagram</span> <span class="na">engine</span><span class="o">=</span><span class="s">"mermaid"</span> <span class="na">output</span><span class="o">=</span><span class="s">"svg"</span> <span class="na">height</span><span class="o">=</span><span class="s">"300pt"</span><span class="p">&gt;</span>
+</span><span data-line="3">  stateDiagram-v2
+</span><span data-line="4">    [*] --&gt; Draft
+</span><span data-line="5">    Draft --&gt; Review
+</span><span data-line="6"><span class="p">&lt;/</span><span class="nt">diagram</span><span class="p">&gt;</span>
+</span></pre></div>
+</div>
+<p><a class="reference external" href="https://github.com/Siddharthgolecha/presentlib/blob/v0.5.0/examples/guide/08-integration/providers/providers-external.json"><code class="docutils literal notranslate"><span class="pre">providers/providers-external.json</span></code></a> shows the configuration keys: <code class="docutils literal notranslate"><span class="pre">drawio</span></code>, <code class="docutils literal notranslate"><span class="pre">mermaid</span></code>, <code class="docutils literal notranslate"><span class="pre">mermaid_puppeteer_config</span></code> and <code class="docutils literal notranslate"><span class="pre">providers</span></code>.</p>
+<p>Requirements from the reference:</p>
+<ul class="simple">
+<li><p>draw.io Desktop 32.8.0, configured with the path to its executable. On macOS this is typically <code class="docutils literal notranslate"><span class="pre">/Applications/draw.io.app/Contents/MacOS/draw.io</span></code>. It reads the first page of a local <code class="docutils literal notranslate"><span class="pre">.drawio</span></code> file.</p></li>
+<li><p>Mermaid CLI 12.2.0, installed with <code class="docutils literal notranslate"><span class="pre">npm</span> <span class="pre">install</span> <span class="pre">--save-exact</span> <span class="pre">&#64;mermaid-js/mermaid-cli&#64;12.2.0</span></code>, with the path to <code class="docutils literal notranslate"><span class="pre">node_modules/.bin/mmdc</span></code> configured. It also needs Chromium. To use an installed Chrome, set <code class="docutils literal notranslate"><span class="pre">mermaid_puppeteer_config</span></code> to a Puppeteer JSON file containing its <code class="docutils literal notranslate"><span class="pre">executablePath</span></code>.</p></li>
+</ul>
+<p>Neither tool was installed here, so these two engines were not executed. The failures that did run are useful to know:</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Situation</p></th>
+<th class="head"><p>Message</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">engine=&quot;mermaid&quot;</span></code> with an empty provider config</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">configure</span> <span class="pre">mermaid</span> <span class="pre">in</span> <span class="pre">--diagram-config</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">mermaid</span></code> set to a program that does not exist</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">could</span> <span class="pre">not</span> <span class="pre">start</span> <span class="pre">nonexistent-mmdc:</span> <span class="pre">No</span> <span class="pre">such</span> <span class="pre">file</span> <span class="pre">or</span> <span class="pre">directory</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">engine=&quot;steps&quot;</span></code> without <code class="docutils literal notranslate"><span class="pre">--diagram-config</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">unknown</span> <span class="pre">diagram</span> <span class="pre">provider</span> <span class="pre">&quot;steps&quot;;</span> <span class="pre">register</span> <span class="pre">it</span> <span class="pre">in</span> <span class="pre">--diagram-config</span></code></p></td>
+</tr>
+</tbody>
+</table>
+</div>
+</section>
+<section id="configuration-timeouts-and-limits">
+<h3>Configuration, timeouts and limits<a class="headerlink" href="#configuration-timeouts-and-limits" title="Link to this heading">#</a></h3>
+<ul class="simple">
+<li><p>Bare executable names use <code class="docutils literal notranslate"><span class="pre">PATH</span></code>. Relative paths that include a directory resolve from the configuration file, and custom providers run with that directory as their working directory. The example config uses <code class="docutils literal notranslate"><span class="pre">&quot;args&quot;:</span> <span class="pre">[&quot;steps.mjs&quot;]</span></code> for that reason.</p></li>
+<li><p>Provider calls have a 30-second timeout and a 32 MiB output limit.</p></li>
+<li><p>Providers run with your user permissions. Use only configurations and providers you trust.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">src</span></code> is relative to the deck directory and supplies the entire source. Mermaid also accepts an inline block.</p></li>
+<li><p>Restart Studio after changing the provider configuration. Source edits trigger a rebuild, and a failed rebuild keeps the previous preview visible.</p></li>
+</ul>
+</section>
+<section id="provider-edge-cases">
+<h3>Provider edge cases<a class="headerlink" href="#provider-edge-cases" title="Link to this heading">#</a></h3>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">lint</span></code> has no <code class="docutils literal notranslate"><span class="pre">--diagram-config</span></code> flag. In this run, <code class="docutils literal notranslate"><span class="pre">presentlib</span> <span class="pre">lint</span> <span class="pre">providers/deck.html</span> <span class="pre">--strict</span></code> exited with an error for the custom-provider slide, and <code class="docutils literal notranslate"><span class="pre">build</span> <span class="pre">...</span> <span class="pre">--diagram-config</span></code> succeeded. Lint provider decks through <code class="docutils literal notranslate"><span class="pre">build</span> <span class="pre">--strict</span></code> with the config.</p></li>
+<li><p>Keep stdout for the single JSON response. A stray <code class="docutils literal notranslate"><span class="pre">console.log</span></code> breaks the protocol, so send logs to stderr.</p></li>
+<li><p>Give each diagram an <code class="docutils literal notranslate"><span class="pre">alt</span></code> text. <code class="docutils literal notranslate"><span class="pre">lint</span> <span class="pre">--accessibility</span></code> checks supported visuals for descriptions.</p></li>
+</ul>
+</section>
+</section>
+<section id="choosing-an-interface">
+<h2>Choosing an interface<a class="headerlink" href="#choosing-an-interface" title="Link to this heading">#</a></h2>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p></p></th>
+<th class="head"><p>CLI</p></th>
+<th class="head"><p>Python</p></th>
+<th class="head"><p>Rust</p></th>
+<th class="head"><p>WebAssembly</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>Scripts, <code class="docutils literal notranslate"><span class="pre">p-for</span></code>, <code class="docutils literal notranslate"><span class="pre">{{</span> <span class="pre">}}</span></code>, components</p></td>
+<td><p>Yes</p></td>
+<td><p>Yes</p></td>
+<td><p>Yes (parse stage)</p></td>
+<td><p>No</p></td>
+</tr>
+<tr class="row-odd"><td><p>File access (<code class="docutils literal notranslate"><span class="pre">&lt;include&gt;</span></code>, images, data)</p></td>
+<td><p>Yes</p></td>
+<td><p>Yes, from the file or <code class="docutils literal notranslate"><span class="pre">base_dir</span></code></p></td>
+<td><p>Yes, through <code class="docutils literal notranslate"><span class="pre">base_dir</span></code></p></td>
+<td><p>No</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">--css</span></code>, <code class="docutils literal notranslate"><span class="pre">--template</span></code></p></td>
+<td><p>Yes</p></td>
+<td><p>Template in the deck only, no <code class="docutils literal notranslate"><span class="pre">--css</span></code></p></td>
+<td><p>Through the crate APIs</p></td>
+<td><p>No</p></td>
+</tr>
+<tr class="row-odd"><td><p>External diagram providers</p></td>
+<td><p>Yes, <code class="docutils literal notranslate"><span class="pre">--diagram-config</span></code></p></td>
+<td><p>No</p></td>
+<td><p>Not covered here</p></td>
+<td><p>No</p></td>
+</tr>
+<tr class="row-even"><td><p>Output</p></td>
+<td><p>Files: PPTX, SVG, PNG, PDF</p></td>
+<td><p>PPTX bytes, SVG strings</p></td>
+<td><p>PPTX bytes, SVG strings, layout model</p></td>
+<td><p>PPTX bytes, SVG strings</p></td>
+</tr>
+<tr class="row-odd"><td><p>Diagnostics</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">lint</span> <span class="pre">--strict</span></code>, <code class="docutils literal notranslate"><span class="pre">build</span> <span class="pre">--strict</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">lint_file</span></code>, <code class="docutils literal notranslate"><span class="pre">strict=True</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">layout.diagnostics</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">lint_html</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p>Live preview</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">dev</span></code></p></td>
+<td><p>No</p></td>
+<td><p>No</p></td>
+<td><p>You build it</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>The CLI row for <code class="docutils literal notranslate"><span class="pre">--template</span></code> and the Python row follow the <a class="reference internal" href="../api-reference.html"><span class="std std-doc">API reference</span></a>. Rust is covered through its crates, not a single function.</p>
+<p>Choose by the question you are asking:</p>
+<ol class="arabic simple">
+<li><p><strong>Authors edit decks and want live preview, or CI needs files on disk.</strong> Use the CLI.</p></li>
+<li><p><strong>An application produces decks from data or returns bytes.</strong> Use Python.</p></li>
+<li><p><strong>An application needs positions or several outputs from one layout.</strong> Use Rust.</p></li>
+<li><p><strong>The deck is self-contained and the browser or Node owns input and output.</strong> Use WebAssembly, and run <code class="docutils literal notranslate"><span class="pre">lint_html</span></code> first.</p></li>
+<li><p><strong>You need a diagram type the built-in provider does not draw.</strong> Use the CLI with a provider config.</p></li>
+</ol>
+</section>
+<section id="edge-cases">
+<h2>Edge cases<a class="headerlink" href="#edge-cases" title="Link to this heading">#</a></h2>
+<ul class="simple">
+<li><p><strong>Two path bases.</strong> Include, slide and link paths resolve from the containing file. Script and data paths resolve from the main deck. Images in included files follow the main deck. When a path fails, decide which kind it is.</p></li>
+<li><p><strong>No <code class="docutils literal notranslate"><span class="pre">..</span></code> in data paths.</strong> <code class="docutils literal notranslate"><span class="pre">loadCSV</span></code> and <code class="docutils literal notranslate"><span class="pre">loadJSON</span></code> reject any path containing <code class="docutils literal notranslate"><span class="pre">..</span></code>.</p></li>
+<li><p><strong>Silent missing images.</strong> A wrong image path in an included file embedded nothing and produced no lint warning in this run.</p></li>
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">strict</span></code> message.</strong> In Python the exception text starts <code class="docutils literal notranslate"><span class="pre">strict</span> <span class="pre">layout</span> <span class="pre">check</span> <span class="pre">failed:</span></code>, followed by the warnings.</p></li>
+<li><p><strong>Bytes are the whole file.</strong> <code class="docutils literal notranslate"><span class="pre">build_str</span></code> returns a complete <code class="docutils literal notranslate"><span class="pre">.pptx</span></code>. There is no streaming.</p></li>
+<li><p><strong>WebAssembly failures.</strong> Foreseeable failures are errors or diagnostics, not traps. A trap is still possible for a compiler bug. Run the module in a Web Worker so that a crash can be recovered by restarting it, as the playground does.</p></li>
+<li><p><strong>Provider limits.</strong> 30 seconds per call and 32 MiB of output.</p></li>
+</ul>
+</section>
+<section id="see-also">
+<h2>See also<a class="headerlink" href="#see-also" title="Link to this heading">#</a></h2>
+<ul class="simple">
+<li><p><a class="reference internal" href="../api-reference.html"><span class="std std-doc">API reference</span></a>: every CLI flag, the Python and WebAssembly signatures, diagnostics</p></li>
+<li><p><a class="reference internal" href="../diagram-providers.html"><span class="std std-doc">Diagram providers</span></a>: setup and protocol reference</p></li>
+<li><p><a class="reference internal" href="../html-reference.html#composing-files"><span class="std std-ref">HTML reference: composing files</span></a></p></li>
+<li><p><a class="reference internal" href="../js-templates.html"><span class="std std-doc">JS and templates</span></a>: sandbox limits and path rules</p></li>
+<li><p><a class="reference internal" href="../rust-api.html"><span class="std std-doc">Rust API</span></a>: crate list and entry points</p></li>
+<li><p>Previous: <a class="reference internal" href="07-templates-and-reuse.html"><span class="std std-doc">7. Templates and reuse</span></a></p></li>
+<li><p>Next: <a class="reference internal" href="09-quality-and-pitfalls.html"><span class="std std-doc">9. Quality, accessibility and pitfalls</span></a></p></li>
+</ul>
+</section>
+</section>
+
+        </article><button class="back-to-top" type="button">
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+    <path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8v12z"></path>
+  </svg>
+  <span>Back to top</span>
+</button><div class="navigation flex print:hidden"><div class="navigation-prev">
+    <a href="07-templates-and-reuse.html">
+      <i class="i-lucide chevron-left"></i>
+      <div class="page-info">
+        <span>Previous</span><div class="title">7. Templates and reuse</div></div>
+    </a>
+  </div><div class="navigation-next">
+    <a href="09-quality-and-pitfalls.html">
+      <div class="page-info">
+        <span>Next</span>
+        <div class="title">9. Quality, accessibility and pitfalls</div>
+      </div>
+      <i class="i-lucide chevron-right"></i>
+    </a>
+  </div></div></div>
+    </div>
+  </main>
+</div>
+<footer class="sy-foot">
+  <div class="sy-foot-inner sy-container mx-auto">
+    <div class="sy-foot-reserved md:flex justify-between items-center">
+      <div class="sy-foot-copyright"><p>presentlib contributors</p>
+  
+  <p>
+    Made with
+    
+    <a href="https://www.sphinx-doc.org/">Sphinx</a> and
+    
+    <a href="https://shibuya.lepture.com">Shibuya theme</a>.
+  </p>
+</div>
+      <div class="sy-foot-socials">
+  <a href="https://github.com/Siddharthgolecha/presentlib" aria-label="GitHub">
+    <iconify-icon icon="simple-icons:github"></iconify-icon>
+  </a></div>
+    </div>
+  </div>
+</footer>
+      <script src="../_static/documentation_options.js?v=5929fcd5"></script>
+      <script src="../_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
+      <script src="../_static/shibuya.js?v=50760d75"></script>
+      <script type="module">import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@11.12.1/dist/mermaid.esm.min.mjs";
+
+
+
+
+
+const initStyles = () => {
+    const defaultStyle = document.createElement('style');
+    defaultStyle.textContent = "pre.mermaid {\n    /* Same as .mermaid-container > pre */\n    display: block;\n    width: 100%;\n}\n\npre.mermaid > svg {\n    /* Same as .mermaid-container > pre > svg */\n    height: 500px;\n    width: 100%;\n    max-width: 100% !important;\n}";
+    document.head.appendChild(defaultStyle);
+
+    const fullscreenStyle = document.createElement('style');
+    fullscreenStyle.textContent = ".mermaid-container {\n    position: relative;\n    display: flex;\n    flex-direction: row;\n    width: 100%;\n}\n\n.mermaid-container > pre {\n    display: block;\n    width: 100%;\n}\n\n.mermaid-container > pre > svg {\n    height: 500px;\n    width: 100%;\n    max-width: 100% !important;\n}\n\n.mermaid-fullscreen-btn {\n    position: absolute;\n    width: 28px;\n    height: 28px;\n    background: rgba(255, 255, 255, 0.95);\n    border: 1px solid rgba(0, 0, 0, 0.3);\n    border-radius: 4px;\n    cursor: pointer;\n    display: flex;\n    align-items: center;\n    justify-content: center;\n    transition: all 0.2s;\n    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);\n    font-size: 14px;\n    line-height: 1;\n    padding: 0;\n    color: #333;\n}\n\n.mermaid-fullscreen-btn:hover {\n    opacity: 100% !important;\n    background: rgba(255, 255, 255, 1);\n    box-shadow: 0 3px 10px rgba(0, 0, 0, 0.3);\n    transform: scale(1.1);\n}\n\n.mermaid-fullscreen-btn.dark-theme {\n    background: rgba(50, 50, 50, 0.95);\n    border: 1px solid rgba(255, 255, 255, 0.3);\n    color: #e0e0e0;\n}\n\n.mermaid-fullscreen-btn.dark-theme:hover {\n    background: rgba(60, 60, 60, 1);\n    box-shadow: 0 3px 10px rgba(255, 255, 255, 0.2);\n}\n\n.mermaid-fullscreen-modal {\n    display: none;\n    position: fixed !important;\n    top: 0 !important;\n    left: 0 !important;\n    width: 95vw;\n    height: 100vh;\n    background: rgba(255, 255, 255, 0.98);\n    z-index: 9999;\n    padding: 20px;\n    overflow: auto;\n}\n\n.mermaid-fullscreen-modal.dark-theme {\n    background: rgba(0, 0, 0, 0.98);\n}\n\n.mermaid-fullscreen-modal.active {\n    display: flex;\n    align-items: center;\n    justify-content: center;\n}\n\n.mermaid-container-fullscreen {\n    position: relative;\n    width: 95vw;\n    height: 90vh;\n    max-width: 95vw;\n    max-height: 90vh;\n    background: white;\n    border-radius: 8px;\n    padding: 20px;\n    box-shadow: 0 10px 40px rgba(0, 0, 0, 0.3);\n    overflow: auto;\n    display: flex;\n    align-items: center;\n    justify-content: center;\n}\n\n.mermaid-container-fullscreen.dark-theme {\n    background: #1a1a1a;\n    box-shadow: 0 10px 40px rgba(0, 0, 0, 0.8);\n}\n\n.mermaid-container-fullscreen pre.mermaid {\n    width: 100%;\n    height: 100%;\n    display: flex;\n    align-items: center;\n    justify-content: center;\n}\n\n.mermaid-container-fullscreen .mermaid svg {\n    height: 100% !important;\n    width: 100% !important;\n    cursor: grab;\n}\n\n.mermaid-fullscreen-close {\n    position: fixed !important;\n    top: 20px !important;\n    right: 20px !important;\n    width: 40px;\n    height: 40px;\n    background: rgba(255, 255, 255, 0.95);\n    border: 1px solid rgba(0, 0, 0, 0.2);\n    border-radius: 50%;\n    cursor: pointer;\n    z-index: 10000;\n    display: flex;\n    align-items: center;\n    justify-content: center;\n    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);\n    transition: all 0.2s;\n    font-size: 24px;\n    line-height: 1;\n    color: #333;\n}\n\n.mermaid-fullscreen-close:hover {\n    background: white;\n    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.4);\n    transform: scale(1.1);\n}\n\n.mermaid-fullscreen-close.dark-theme {\n    background: rgba(50, 50, 50, 0.95);\n    border: 1px solid rgba(255, 255, 255, 0.2);\n    color: #e0e0e0;\n}\n\n.mermaid-fullscreen-close.dark-theme:hover {\n    background: rgba(60, 60, 60, 1);\n    box-shadow: 0 6px 16px rgba(255, 255, 255, 0.2);\n}\n\n.mermaid-fullscreen-modal .mermaid-fullscreen-btn {\n    display: none !important;\n}";
+    document.head.appendChild(fullscreenStyle);
+}
+
+// Detect if page has dark background
+const isDarkTheme = () => {
+    // We use a set of heuristics:
+    // 1. Check for common dark mode classes or attributes
+    // 2. Check computed background color brightness
+    if (document.documentElement.classList.contains('dark') ||
+        document.documentElement.getAttribute('data-theme') === 'dark' ||
+        document.body.classList.contains('dark') ||
+        document.body.getAttribute('data-theme') === 'dark') {
+        // console.log("Dark theme detected via class/attribute");
+        return true;
+    }
+    if (document.documentElement.classList.contains('light') ||
+        document.documentElement.getAttribute('data-theme') === 'light' ||
+        document.body.classList.contains('light') ||
+        document.body.getAttribute('data-theme') === 'light') {
+        // console.log("Light theme detected via class/attribute");
+        return false;
+    }
+    if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
+        // console.log("Dark theme detected via prefers-color-scheme");
+        return true;
+    }
+    const bgColor = window.getComputedStyle(document.body).backgroundColor;
+    const match = bgColor.match(/rgb\((\d+),\s*(\d+),\s*(\d+)/);
+    if (match) {
+        const r = parseInt(match[1]);
+        const g = parseInt(match[2]);
+        const b = parseInt(match[3]);
+        const brightness = (r * 299 + g * 587 + b * 114) / 1000;
+        // console.log("Background color brightness:", brightness);
+        return brightness < 128;
+    }
+    // console.log("No dark or light theme detected, defaulting to light theme");
+    return false;
+};
+
+let darkTheme = isDarkTheme();
+let modal = null;
+let modalContent = null;
+let previousScrollOffset = [window.scrollX, window.scrollY];
+let _lazyObserver = null;
+let _renderQueue = Promise.resolve();
+let closeModal = () => {};
+
+document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && modal?.classList.contains('active')) {
+        closeModal();
+    }
+});
+
+// Apply d3 zoom to each SVG. Idempotent: an SVG already wrapped is skipped,
+// so this is safe to call both for the initial batch and for diagrams that
+// render lazily once they become visible.
+const addZoomToSvgs = (svgs) => {
+    svgs.each(function() {
+        if (this.getAttribute('data-zoom-applied') === 'true') return;
+        var svg = d3.select(this);
+        svg.html("<g class='wrapper'>" + svg.html() + "</g>");
+        var inner = svg.select("g");
+        var zoom = d3.zoom().on("zoom", function(event) {
+            inner.attr("transform", event.transform);
+        });
+        svg.call(zoom);
+        this.setAttribute('data-zoom-applied', 'true');
+    });
+};
+
+const runMermaid = async (rerun) => {
+    console.log("Running mermaid diagrams, rerun =", rerun);
+    // clear all existing mermaid charts
+    let all_mermaids = document.querySelectorAll(".mermaid");
+
+    if (rerun) {
+        // Disconnect any previous lazy rendering observer
+        if (_lazyObserver) {
+            _lazyObserver.disconnect();
+            _lazyObserver = null;
+        }
+
+        all_mermaids.forEach((el) => {
+            el.removeAttribute('data-mermaid-deferred');
+            el.removeAttribute('data-mermaid-render-failed');
+            if(!el.hasAttribute("data-original-code")) {
+                // store original code
+                // console.log(`Storing original code for first run: `, el.innerHTML);
+                el.setAttribute('data-original-code', el.innerHTML);
+            }
+            if(el.getAttribute("data-processed") === "true") {
+                // remove and restore original
+                el.removeAttribute("data-processed");
+                // console.log(`Restoring original code for re-run: `, el.getAttribute('data-original-code'));
+                el.innerHTML = el.getAttribute('data-original-code');
+            } else {
+                // store original code
+                // console.log(`Storing original code for re-run: `, el.innerHTML);
+                el.setAttribute('data-original-code', el.innerHTML);
+            }
+        });
+
+        // Separate visible and hidden elements. Mermaid's layout engine measures
+        // text dimensions via the DOM, which fails for elements hidden by a parent
+        // (e.g., Reveal.js non-active slides, sphinx-design unopened tabs),
+        // producing broken SVGs. Render visible elements now, defer hidden ones.
+        const visible = [];
+        const hidden = [];
+        all_mermaids.forEach((el) => {
+            // offsetParent is null for display:none ancestors.
+            // getClientRects().length > 0 catches position:fixed elements
+            // (which also have null offsetParent but are still visible).
+            if (el.offsetParent !== null || el.getClientRects().length > 0) {
+                visible.push(el);
+            } else {
+                hidden.push(el);
+                el.setAttribute('data-mermaid-deferred', 'true');
+            }
+        });
+
+        if (visible.length > 0) {
+            try {
+                await mermaid.run({ nodes: visible });
+            } catch (e) {
+                console.error("Mermaid rendering failed:", e);
+            }
+        }
+
+        // Lazily render hidden elements when they become visible.
+        // Uses a promise chain (_renderQueue) to serialize rendering,
+        // since IntersectionObserver may report multiple entries at once
+        // and mermaid.run() is not safe to call concurrently.
+        if (hidden.length > 0) {
+            if (typeof IntersectionObserver === 'undefined') {
+                console.warn("IntersectionObserver not available; hidden mermaid diagrams will not render.");
+            } else {
+                _renderQueue = Promise.resolve();
+                _lazyObserver = new IntersectionObserver((entries) => {
+                    for (const entry of entries) {
+                        if (entry.isIntersecting && entry.target.getAttribute("data-processed") !== "true") {
+                            _lazyObserver.unobserve(entry.target);
+                            const el = entry.target;
+                            _renderQueue = _renderQueue.then(async () => {
+                                try {
+                                    await mermaid.run({ nodes: [el] });
+                                    el.removeAttribute('data-mermaid-deferred');
+                                    // Apply zoom to the now-rendered diagram, matching
+                                    // the decoration visible diagrams receive.
+                                    if (false) {
+                                        addZoomToSvgs(d3.selectAll("").select(function() {
+                                            return this.querySelector("svg");
+                                        }));
+                                    }
+                                } catch (e) {
+                                    console.error("Mermaid deferred rendering failed:", e);
+                                    el.removeAttribute('data-mermaid-deferred');
+                                    el.setAttribute('data-mermaid-render-failed', 'true');
+                                }
+                            });
+                        }
+                    }
+                });
+                hidden.forEach((el) => _lazyObserver.observe(el));
+            }
+        }
+    }
+
+    all_mermaids = document.querySelectorAll(".mermaid");
+    // Exclude deferred (hidden) and render-failed elements from completion checks
+    const mermaids_active = document.querySelectorAll(".mermaid:not([data-mermaid-deferred]):not([data-mermaid-render-failed])");
+    const mermaids_processed = document.querySelectorAll(".mermaid:not([data-mermaid-deferred]):not([data-mermaid-render-failed])[data-processed='true']");
+
+    if (false) {
+        const mermaids_to_add_zoom = 0 === -1 ? mermaids_active.length : 0;
+        if(mermaids_to_add_zoom > 0) {
+            var svgs = d3.selectAll("").select(function() {
+                return this.querySelector("svg");
+            });
+            // Wait until every active (visible) diagram has rendered. Deferred
+            // diagrams are excluded, so a fixed d3_node_count that counts a
+            // hidden diagram no longer loops forever waiting for its SVG.
+            if(mermaids_active.length !== mermaids_processed.length) {
+                setTimeout(() => runMermaid(false), 200);
+                return;
+            }
+            addZoomToSvgs(svgs);
+        }
+    } else if(mermaids_active.length !== mermaids_processed.length) {
+        // Wait for mermaid to process all diagrams
+        setTimeout(() => runMermaid(false), 200);
+        return;
+    }
+
+    // Stop here if not adding fullscreen capability
+    if (!true) return;
+
+    if (modal !== null ) {
+        // Destroy existing modal
+        modal.remove();
+        modal = null;
+        modalContent = null;
+    }
+
+    modal = document.createElement('div');
+    modal.className = 'mermaid-fullscreen-modal' + (darkTheme ? ' dark-theme' : '');
+    modal.setAttribute('role', 'dialog');
+    modal.setAttribute('aria-modal', 'true');
+    modal.setAttribute('aria-label', 'Fullscreen diagram viewer');
+    modal.innerHTML = `
+        <button class="mermaid-fullscreen-close${darkTheme ? ' dark-theme' : ''}" aria-label="Close fullscreen">✕</button>
+        <div class="mermaid-container-fullscreen${darkTheme ? ' dark-theme' : ''}"></div>
+    `;
+    document.body.appendChild(modal);
+
+    modalContent = modal.querySelector('.mermaid-container-fullscreen');
+    const closeBtn = modal.querySelector('.mermaid-fullscreen-close');
+
+    closeModal = () => {
+        modal.classList.remove('active');
+        modalContent.innerHTML = '';
+        document.body.style.overflow = ''
+        window.scrollTo({left: previousScrollOffset[0], top: previousScrollOffset[1], behavior: 'instant'});
+    };
+
+    closeBtn.addEventListener('click', closeModal);
+    modal.addEventListener('click', (e) => {
+        if (e.target === modal) closeModal();
+    });
+    document.querySelectorAll('.mermaid').forEach((mermaidDiv) => {
+        if (mermaidDiv.parentNode.classList.contains('mermaid-container') ||
+            mermaidDiv.closest('.mermaid-fullscreen-modal')) {
+            // Already processed, adjust button class if needed
+            const existingBtn = mermaidDiv.parentNode.querySelector('.mermaid-fullscreen-btn');
+            if (existingBtn) {
+                existingBtn.className = 'mermaid-fullscreen-btn' + (darkTheme ? ' dark-theme' : '');
+            }
+            return;
+        }
+
+        const container = document.createElement('div');
+        container.className = 'mermaid-container';
+        mermaidDiv.parentNode.insertBefore(container, mermaidDiv);
+        container.appendChild(mermaidDiv);
+
+        const fullscreenBtn = document.createElement('button');
+        fullscreenBtn.className = 'mermaid-fullscreen-btn' + (darkTheme ? ' dark-theme' : '');
+        fullscreenBtn.setAttribute('aria-label', 'View diagram in fullscreen');
+        fullscreenBtn.textContent = "\u26f6";
+        fullscreenBtn.style.opacity = "50%";
+
+        // Calculate dynamic position based on diagram's margin and padding
+        const diagramStyle = window.getComputedStyle(mermaidDiv);
+        const marginTop = parseFloat(diagramStyle.marginTop) || 0;
+        const marginRight = parseFloat(diagramStyle.marginRight) || 0;
+        const paddingTop = parseFloat(diagramStyle.paddingTop) || 0;
+        const paddingRight = parseFloat(diagramStyle.paddingRight) || 0;
+        fullscreenBtn.style.top = `${marginTop + paddingTop + 4}px`;
+        fullscreenBtn.style.right = `${marginRight + paddingRight + 4}px`;
+
+        fullscreenBtn.addEventListener('click', () => {
+            previousScrollOffset = [window.scrollX, window.scrollY];
+            const clone = mermaidDiv.cloneNode(true);
+            modalContent.innerHTML = '';
+            modalContent.appendChild(clone);
+
+            const svg = clone.querySelector('svg');
+            if (svg) {
+                svg.removeAttribute('width');
+                svg.removeAttribute('height');
+                svg.style.width = '100%';
+                svg.style.height = 'auto';
+                svg.style.maxWidth = '100%';
+                svg.style.display = 'block';
+
+                if (false) {
+                    setTimeout(() => {
+                        const g = svg.querySelector('g');
+                        if (g) {
+                            var svgD3 = d3.select(svg);
+                            svgD3.html("<g class='wrapper'>" + svgD3.html() + "</g>");
+                            var inner = svgD3.select("g");
+                            var zoom = d3.zoom().on("zoom", function(event) {
+                                inner.attr("transform", event.transform);
+                            });
+                            svgD3.call(zoom);
+                        }
+                    }, 100);
+                }
+            }
+
+            modal.classList.add('active');
+            document.body.style.overflow = 'hidden';
+        });
+        container.appendChild(fullscreenBtn);
+    });
+};
+
+
+
+const load = async () => {
+    initStyles();
+
+
+    await runMermaid(true);
+
+    const reRunIfThemeChanges = async () => {
+        const newDarkTheme = isDarkTheme();
+        if (newDarkTheme !== darkTheme) {
+            darkTheme = newDarkTheme;
+            console.log("Theme change detected, re-running mermaid with", darkTheme ? "dark" : "default", "theme");
+            await mermaid.initialize(
+                {...{"startOnLoad": false},
+                ...{ darkMode: darkTheme, theme: darkTheme ? "dark" : "default" },
+                }
+            );
+            await runMermaid(true);
+        }
+    };
+
+    // Update theme classes when theme changes
+    const themeObserver = new MutationObserver(reRunIfThemeChanges);
+    themeObserver.observe(document.documentElement, {
+        attributes: true,
+        attributeFilter: ['class', 'style', 'data-theme']
+    });
+    themeObserver.observe(document.body, {
+        attributes: true,
+        attributeFilter: ['class', 'style', 'data-theme']
+    });
+};
+
+
+
+
+
+console.log("Initializing mermaid with", darkTheme ? "dark" : "default", "theme");
+mermaid.initialize(
+    {...{"startOnLoad": false},
+    ...{ darkMode: darkTheme, theme: darkTheme ? "dark" : "default" },
+    }
+);
+
+window.addEventListener("load", load);
+window.runMermaid = runMermaid;</script>
+      <script src="../_static/version-selector.js?v=9ce49589"></script></body>
+</html>

@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"constant":["STUDIO_HTML"],"fn":["asset_handler","build_router","compile_once","download_pptx_handler","handle_socket","index_handler","mime_for_path","run","serve","state_handler","ws_handler"],"struct":["AppState","DevArgs","SlidePayload","StudioState"]};

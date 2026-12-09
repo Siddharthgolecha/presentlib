@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"enum":["BuiltinEngine"],"fn":["dark_background","drawio_fitted_px","strip_drawio_doctype"],"mod":["media","process","protocol"],"struct":["BuiltinJob","BuiltinTarget","Config","CustomProvider","DiagramHost"]};

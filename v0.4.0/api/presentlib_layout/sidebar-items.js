@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"fn":["contains_zoom","image_dimensions","layout_deck","layout_deck_with","layout_deck_with_diagram_provider","native_connection_site","table_cell_rectangles","zoom_tiles"],"mod":["diagram"],"struct":["LayoutDeck","LayoutNode","LayoutOptions","LayoutSlide","LayoutTemplate","LoadedFont","PlaceholderMatch","Rect"]};

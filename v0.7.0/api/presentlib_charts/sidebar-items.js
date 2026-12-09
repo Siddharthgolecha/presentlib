@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"enum":["ChartError"],"fn":["build_chart_xlsx","build_chartex_styles","build_ooxml_chart","build_ooxml_chartex","chart_callout_geometry","render_chart_svg","render_chartex_svg"],"struct":["ChartCalloutGeometry","ChartPackage"]};

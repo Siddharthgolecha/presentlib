@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"fn":["count_slide_signatures","scan_package","signature_fields"],"struct":["PackageScan"]};

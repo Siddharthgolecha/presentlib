@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"enum":["MathNode"],"fn":["parse_latex","parse_latex_with_diagnostics"]};

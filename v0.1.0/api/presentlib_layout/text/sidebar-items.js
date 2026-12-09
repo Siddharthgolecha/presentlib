@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"fn":["autofit_font_size","measure_bullets","measure_paragraphs"]};

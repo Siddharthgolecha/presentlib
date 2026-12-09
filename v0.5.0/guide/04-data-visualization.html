@@ -1,0 +1,1189 @@
+<!DOCTYPE html>
+<html lang="en" data-accent-color="teal" data-content_root="../">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"><title>4. Data visualization - presentlib documentation</title><link rel="shortcut icon" href="../_static/favicon.svg"/><link rel="index" title="Index" href="../genindex.html" /><link rel="search" title="Search" href="../search.html" /><link rel="next" title="5. Data-driven decks" href="05-data-driven-decks.html" /><link rel="prev" title="3. Content" href="03-content.html" /><script>
+    function setColorMode(t){let e=document.documentElement;e.setAttribute("data-color-mode",t);let a=window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches,s=t;"auto"===t&&(s=a?"dark":"light"),"light"===s?(e.classList.remove("dark"),e.classList.add("light")):(e.classList.remove("light"),e.classList.add("dark"))}
+    setColorMode(localStorage._theme||"auto");
+  </script><link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=e1a1ceaf" />
+    <link rel="stylesheet" type="text/css" href="../_static/shibuya.css?v=2ceb65ce" />
+    <link media="print" rel="stylesheet" type="text/css" href="../_static/print.css?v=20ff2c19" />
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --sy-f-text: "Inter", var(--sy-f-sys), var(--sy-f-cjk), sans-serif;
+  --sy-f-heading: "Inter", var(--sy-f-sys), var(--sy-f-cjk), sans-serif;
+}
+</style>
+    
+  <meta property="og:type" content="website"/><meta property="og:title" content="4. Data visualization"/>
+    <meta name="twitter:card" content="summary"/>
+  </head>
+<body><div class="sy-head">
+  <div class="sy-head-blur"></div>
+  <div class="sy-head-inner sy-container mx-auto">
+    <a class="sy-head-brand" href="../index.html">
+      <img class="light-logo" src="../_static/logo.svg" alt="presentlib" height="28" loading="lazy" />
+      <img class="dark-logo" src="../_static/logo-dark.svg" alt="presentlib" height="28" loading="lazy" />
+      <strong>presentlib</strong>
+    </a>
+    <div class="sy-head-nav" id="head-nav">
+      <nav class="sy-head-links"><a data-presentlib-home="true" href="../../index.html">Home</a><a data-presentlib-playground="true" href="../../playground/">Playground</a></nav>
+      <div class="sy-head-extra flex items-center print:hidden"><form class="searchbox flex items-center" action="../search.html" method="get">
+  <input type="text" name="q" placeholder="Search" />
+  <kbd>/</kbd>
+</form><div class="sy-head-socials">
+  <a href="https://github.com/Siddharthgolecha/presentlib" aria-label="GitHub">
+    <iconify-icon icon="simple-icons:github"></iconify-icon>
+  </a></div></div>
+    </div>
+    <div class="sy-head-actions flex items-center shrink-0 print:hidden"><button class="js-theme theme-switch flex items-center"
+data-aria-auto="Switch to light color mode"
+data-aria-light="Switch to dark color mode"
+data-aria-dark="Switch to auto color mode">
+<i class="i-lucide theme-icon"></i>
+</button><button class="md:hidden flex items-center js-menu" aria-label="Menu" type="button" aria-controls="head-nav" aria-expanded="false">
+        <div class="hamburger">
+          <span class="hamburger_1"></span>
+          <span class="hamburger_2"></span>
+          <span class="hamburger_3"></span>
+        </div>
+      </button>
+    </div>
+  </div>
+</div>
+<div class="sy-page sy-container flex mx-auto">
+  <aside id="lside" class="sy-lside md:w-72 md:shrink-0 print:hidden">
+    <div class="sy-lside-inner md:sticky">
+      <div class="sy-scrollbar p-6">
+        <div class="globaltoc" data-expand-depth="1"><p class="caption" role="heading" aria-level="3"><span class="caption-text">Guide</span></p>
+<ul class="current">
+<li class="toctree-l1 current"><a class="reference internal" href="index.html">User guide</a><ul class="current">
+<li class="toctree-l2"><a class="reference internal" href="01-getting-started.html">1. Getting started</a></li>
+<li class="toctree-l2"><a class="reference internal" href="02-layout-and-styling.html">2. Layout and styling</a></li>
+<li class="toctree-l2"><a class="reference internal" href="03-content.html">3. Content</a></li>
+<li class="toctree-l2 current"><a class="current reference internal" href="#">4. Data visualization</a></li>
+<li class="toctree-l2"><a class="reference internal" href="05-data-driven-decks.html">5. Data-driven decks</a></li>
+<li class="toctree-l2"><a class="reference internal" href="06-structure-and-presentation.html">6. Structure and presentation behavior</a></li>
+<li class="toctree-l2"><a class="reference internal" href="07-templates-and-reuse.html">7. Templates and reuse</a></li>
+<li class="toctree-l2"><a class="reference internal" href="08-integration.html">8. Integration</a></li>
+<li class="toctree-l2"><a class="reference internal" href="09-quality-and-pitfalls.html">9. Quality, accessibility and pitfalls</a></li>
+<li class="toctree-l2"><a class="reference internal" href="10-cookbook.html">10. Cookbook</a></li>
+</ul>
+</li>
+</ul>
+<p class="caption" role="heading" aria-level="3"><span class="caption-text">Using presentlib</span></p>
+<ul>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../playground.html">Playground</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../html-reference.html">HTML Reference</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../diagram-providers.html">Diagram providers</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../css-reference.html">CSS Reference</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../js-templates.html">JavaScript and Templates</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../api-reference.html">API Reference</a></li>
+</ul>
+<p class="caption" role="heading" aria-level="3"><span class="caption-text">Contributing</span></p>
+<ul>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../rust-architecture.html">presentlib Rust Architecture &amp; Distribution Guide</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../playground-architecture.html">Playground architecture</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../playground-security.html">Playground security</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../playground-fonts.html">Web Fonts and Preview Fidelity in presentlib Playground</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../playground-wasm-build.html">Building the playground WebAssembly package</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../rust-api.html">Rust API</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../extending.html">Extending presentlib</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../changelog.html">Changelog</a></li>
+</ul>
+        </div>
+      </div>
+    </div>
+  </aside>
+  <div class="lside-overlay js-menu" role="button" aria-label="Close left sidebar" aria-controls="lside" aria-expanded="false"></div>
+  <aside id="rside" class="sy-rside pb-3 w-64 shrink-0 order-last">
+    <button class="rside-close js-menu xl:hidden" aria-label="Close Table of Contents" type="button" aria-controls="rside" aria-expanded="false">
+      <i class="i-lucide close"></i>
+    </button>
+    <div class="sy-scrollbar sy-rside-inner px-6 xl:top-16 xl:sticky xl:pl-0 pt-6 pb-4"><div class="localtoc"><h3>On this page</h3><ul>
+<li><a class="reference internal" href="#the-problem">The problem</a></li>
+<li><a class="reference internal" href="#choosing-a-form">Choosing a form</a></li>
+<li><a class="reference internal" href="#charts">Charts</a></li>
+<li><a class="reference internal" href="#combo-charts-trendlines-and-error-bars">Combo charts, trendlines and error bars</a></li>
+<li><a class="reference internal" href="#parts-of-a-whole">Parts of a whole</a></li>
+<li><a class="reference internal" href="#the-embedded-workbook">The embedded workbook</a></li>
+<li><a class="reference internal" href="#tables">Tables</a></li>
+<li><a class="reference internal" href="#before-and-after-a-table-against-a-chart">Before and after: a table against a chart</a></li>
+<li><a class="reference internal" href="#in-cell-visuals">In-cell visuals</a></li>
+<li><a class="reference internal" href="#smartart">SmartArt</a><ul>
+<li><a class="reference internal" href="#families-and-layouts">Families and layouts</a></li>
+<li><a class="reference internal" href="#quick-styles-and-colour-schemes">Quick styles and colour schemes</a></li>
+<li><a class="reference internal" href="#picture-layouts">Picture layouts</a></li>
+</ul>
+</li>
+<li><a class="reference internal" href="#chartex-kinds-waterfall-funnel-and-treemap">ChartEx kinds: waterfall, funnel and treemap</a></li>
+<li><a class="reference internal" href="#full-example-an-operations-review">Full example: an operations review</a></li>
+<li><a class="reference internal" href="#previewing-and-checking">Previewing and checking</a></li>
+<li><a class="reference internal" href="#edge-cases">Edge cases</a></li>
+<li><a class="reference internal" href="#see-also">See also</a></li>
+</ul>
+</div><div id="ethical-ad-placement" data-ea-publisher="readthedocs"></div></div>
+  </aside>
+  <div class="rside-overlay js-menu" role="button" aria-label="Close Table of Contents" aria-controls="rside" aria-expanded="false"></div>
+  <main class="sy-main w-full max-sm:max-w-full print:pt-6">
+<div class="sy-breadcrumbs" role="navigation">
+  <div class="sy-breadcrumbs-inner flex items-center">
+    <div class="md:hidden mr-3">
+      <button class="js-menu" aria-label="Menu" type="button" aria-controls="lside" aria-expanded="false">
+        <i class="i-lucide menu"></i>
+      </button>
+    </div>
+    <ol class="flex-1" itemscope itemtype="https://schema.org/BreadcrumbList"><li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem">
+        <a itemprop="item" href="../index.html"><span itemprop="name">presentlib</span></a>
+        <span>/</span>
+        <meta itemprop="position" content="1" />
+      </li><li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem">
+        <a itemprop="item" href="index.html"><span itemprop="name">User guide</span></a>
+        <span>/</span>
+        <meta itemprop="position" content="2" />
+      </li><li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem">
+        <strong itemprop="name">4. Data visualization</strong>
+        <meta itemprop="position" content="3" />
+      </li></ol>
+    <div class="xl:hidden ml-1">
+      <button class="js-menu" aria-label="Show table of contents" type="button" aria-controls="rside"
+        aria-expanded="false">
+        <i class="i-lucide outdent"></i>
+      </button>
+    </div>
+  </div>
+</div><div class="flex flex-col break-words justify-between">
+      <div class="relative min-w-0 max-w-6xl px-6 pb-6 pt-8 xl:px-12">
+  <article class="yue" role="main">
+          <section id="data-visualization">
+<span id="4-data-visualization"></span><h1>4. Data visualization<a class="headerlink" href="#data-visualization" title="Link to this heading">#</a></h1>
+<p>This chapter covers the three native ways to show structured information: charts, tables and SmartArt. All three compile to native PowerPoint objects. A chart keeps its data behind “Edit Data”, a table is a real table, and SmartArt opens in the Text Pane. The chapter ends with a decision table for choosing between them and a diagram.</p>
+<ul class="simple">
+<li><p><a class="reference internal" href="#the-problem">The problem</a></p></li>
+<li><p><a class="reference internal" href="#choosing-a-form">Choosing a form</a></p></li>
+<li><p><a class="reference internal" href="#charts">Charts</a></p></li>
+<li><p><a class="reference internal" href="#combo-charts-trendlines-and-error-bars">Combo charts, trendlines and error bars</a></p></li>
+<li><p><a class="reference internal" href="#parts-of-a-whole">Parts of a whole</a></p></li>
+<li><p><a class="reference internal" href="#the-embedded-workbook">The embedded workbook</a></p></li>
+<li><p><a class="reference internal" href="#tables">Tables</a></p></li>
+<li><p><a class="reference internal" href="#before-and-after-a-table-against-a-chart">Before and after: a table against a chart</a></p></li>
+<li><p><a class="reference internal" href="#in-cell-visuals">In-cell visuals</a></p></li>
+<li><p><a class="reference internal" href="#smartart">SmartArt</a></p></li>
+<li><p><a class="reference internal" href="#chartex-kinds-waterfall-funnel-and-treemap">ChartEx kinds: waterfall, funnel and treemap</a></p></li>
+<li><p><a class="reference internal" href="#full-example-an-operations-review">Full example: an operations review</a></p></li>
+<li><p><a class="reference internal" href="#previewing-and-checking">Previewing and checking</a></p></li>
+<li><p><a class="reference internal" href="#edge-cases">Edge cases</a></p></li>
+<li><p><a class="reference internal" href="#see-also">See also</a></p></li>
+</ul>
+<p>The examples for this chapter are in <a class="reference external" href="https://github.com/Siddharthgolecha/presentlib/tree/v0.5.0/examples/guide/04-data-visualization/"><code class="docutils literal notranslate"><span class="pre">examples/guide/04-data-visualization/</span></code></a>:</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>File</p></th>
+<th class="head"><p>Contents</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><a class="reference external" href="https://github.com/Siddharthgolecha/presentlib/blob/v0.5.0/examples/guide/04-data-visualization/charts-tables.html"><code class="docutils literal notranslate"><span class="pre">charts-tables.html</span></code></a></p></td>
+<td><p>Charts, error bars, trendlines, tables, a table-against-chart comparison, data bars and sparklines</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference external" href="https://github.com/Siddharthgolecha/presentlib/blob/v0.5.0/examples/guide/04-data-visualization/smartart.html"><code class="docutils literal notranslate"><span class="pre">smartart.html</span></code></a></p></td>
+<td><p>The three SmartArt authoring forms, hierarchy, matrix, cycle, funnel, quick styles, colour schemes, picture layout</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference external" href="https://github.com/Siddharthgolecha/presentlib/blob/v0.5.0/examples/guide/04-data-visualization/operations-review.html"><code class="docutils literal notranslate"><span class="pre">operations-review.html</span></code></a></p></td>
+<td><p>A scorecard table, a line chart with uncertainty, and the waterfall, funnel and treemap kinds</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>For every chart kind, see <a class="reference external" href="https://github.com/Siddharthgolecha/presentlib/blob/v0.5.0/examples/charts_gallery.html"><code class="docutils literal notranslate"><span class="pre">examples/charts_gallery.html</span></code></a>. For every SmartArt layout, see <a class="reference external" href="https://github.com/Siddharthgolecha/presentlib/blob/v0.5.0/examples/smartart_gallery.html"><code class="docutils literal notranslate"><span class="pre">examples/smartart_gallery.html</span></code></a>.</p>
+<section id="the-problem">
+<h2>The problem<a class="headerlink" href="#the-problem" title="Link to this heading">#</a></h2>
+<p>A slide that shows data usually goes wrong in one of two ways. The author pastes a screenshot of a chart, which cannot be edited or restyled, or the author draws bars by hand with shapes and has to move every one of them when a number changes. presentlib instead compiles a short text description into a native object that PowerPoint can edit:</p>
+<div class="highlight-html notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="p">&lt;</span><span class="nt">chart</span> <span class="na">kind</span><span class="o">=</span><span class="s">"column"</span> <span class="na">categories</span><span class="o">=</span><span class="s">"Q1, Q2, Q3"</span> <span class="na">values</span><span class="o">=</span><span class="s">"12, 18, 24"</span> <span class="na">name</span><span class="o">=</span><span class="s">"Revenue"</span> <span class="p">/&gt;</span>
+</span></pre></div>
+</div>
+<p>This is the smallest useful chart. <code class="docutils literal notranslate"><span class="pre">values</span></code> and <code class="docutils literal notranslate"><span class="pre">name</span></code> are a shorthand for a single series. The result is a native chart with an embedded workbook, not a picture.</p>
+</section>
+<section id="choosing-a-form">
+<h2>Choosing a form<a class="headerlink" href="#choosing-a-form" title="Link to this heading">#</a></h2>
+<pre  class="mermaid">
+        flowchart TD
+  Start{What structured information do you want to show?}
+  
+  Start --&gt;|Quantitative values| Quant{Do readers need exact numbers or visual trends?}
+  Quant --&gt;|Exact numbers to look up| TabDecision{Need in-cell visual cues?}
+  TabDecision --&gt;|Numbers only| TableNode[table: Clean structured tabular data]
+  TabDecision --&gt;|Numbers with visual context| InCellNode[table with data-bar or sparkline: In-cell indicators]
+  
+  Quant --&gt;|Trends, comparisons, or shares| ChartDecision{Specialized chart structure?}
+  ChartDecision --&gt;|Standard trends or rankings| ChartNode[chart: Column, bar, line, combo, pie, or doughnut]
+  ChartDecision --&gt;|Bridges, funnels, or hierarchical shares| ChartExNode[chart kind waterfall, funnel, or treemap]
+  
+  Start --&gt;|Qualitative steps or relationships| Qual{Text-first structure or custom flow?}
+  Qual --&gt;|Steps, hierarchies, cycles, matrices| SmartArtNode[smartart: Native SmartArt with Text Pane support]
+  Qual --&gt;|Custom network or code-defined graph| DiagramNode[diagram with Mermaid or shape with connector]
+    </pre><div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>You want to show</p></th>
+<th class="head"><p>Use</p></th>
+<th class="head"><p>Why</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>A comparison, a trend or a share</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">&lt;chart&gt;</span></code></p></td>
+<td><p>Position and length are read faster than numbers</p></td>
+</tr>
+<tr class="row-odd"><td><p>Exact values the reader will look up</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">&lt;table&gt;</span></code></p></td>
+<td><p>No guessing from a bar height</p></td>
+</tr>
+<tr class="row-even"><td><p>Exact values plus a quick visual cue per row</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">&lt;table&gt;</span></code> with <code class="docutils literal notranslate"><span class="pre">&lt;data-bar&gt;</span></code> or <code class="docutils literal notranslate"><span class="pre">&lt;sparkline&gt;</span></code></p></td>
+<td><p>The table stays native and each cell gets a visual</p></td>
+</tr>
+<tr class="row-odd"><td><p>Steps, hierarchy, cycles or relationships made of short text</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">&lt;smartart&gt;</span></code></p></td>
+<td><p>Text-first diagrams that the author can restructure in PowerPoint</p></td>
+</tr>
+<tr class="row-even"><td><p>Free-form boxes and arrows, or flow charts written as code</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">&lt;diagram&gt;</span></code> or <code class="docutils literal notranslate"><span class="pre">&lt;shape&gt;</span></code> with <code class="docutils literal notranslate"><span class="pre">&lt;connector&gt;</span></code></p></td>
+<td><p>Full control of placement and routing. See <a class="reference internal" href="03-content.html"><span class="std std-doc">chapter 3</span></a></p></td>
+</tr>
+<tr class="row-odd"><td><p>A bridge, a conversion or a hierarchical share</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">&lt;chart</span> <span class="pre">kind=&quot;waterfall&quot;&gt;</span></code>, <code class="docutils literal notranslate"><span class="pre">funnel</span></code> or <code class="docutils literal notranslate"><span class="pre">treemap</span></code></p></td>
+<td><p>Dedicated chart kinds, with a viewer compatibility note below</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>Two rules of thumb. If the reader needs the numbers, use a table, and if the reader needs the shape of the numbers, use a chart. If the content is words in boxes with a relationship between them, use SmartArt before drawing it by hand.</p>
+</section>
+<section id="charts">
+<h2>Charts<a class="headerlink" href="#charts" title="Link to this heading">#</a></h2>
+<p>The first slide of <code class="docutils literal notranslate"><span class="pre">charts-tables.html</span></code> shows two ordinary charts side by side:</p>
+<div class="highlight-html notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="p">&lt;</span><span class="nt">chart</span> <span class="na">kind</span><span class="o">=</span><span class="s">"column"</span> <span class="na">flex</span><span class="o">=</span><span class="s">"1"</span> <span class="na">categories</span><span class="o">=</span><span class="s">"Q1, Q2, Q3, Q4"</span> <span class="na">show-values</span><span class="o">=</span><span class="s">"true"</span>
+</span><span data-line="2">       <span class="na">alt</span><span class="o">=</span><span class="s">"Revenue by quarter. 2026 is above 2025 in every quarter."</span><span class="p">&gt;</span>
+</span><span data-line="3">  <span class="p">&lt;</span><span class="nt">series</span> <span class="na">name</span><span class="o">=</span><span class="s">"2025"</span> <span class="na">color</span><span class="o">=</span><span class="s">"neutral"</span> <span class="na">values</span><span class="o">=</span><span class="s">"12, 18, 24, 31"</span> <span class="p">/&gt;</span>
+</span><span data-line="4">  <span class="p">&lt;</span><span class="nt">series</span> <span class="na">name</span><span class="o">=</span><span class="s">"2026"</span> <span class="na">color</span><span class="o">=</span><span class="s">"primary"</span> <span class="na">values</span><span class="o">=</span><span class="s">"15, 22, 29, 38"</span> <span class="p">/&gt;</span>
+</span><span data-line="5">  <span class="p">&lt;</span><span class="nt">legend</span> <span class="na">pos</span><span class="o">=</span><span class="s">"bottom"</span> <span class="p">/&gt;</span>
+</span><span data-line="6"><span class="p">&lt;/</span><span class="nt">chart</span><span class="p">&gt;</span>
+</span><span data-line="7">
+</span><span data-line="8"><span class="p">&lt;</span><span class="nt">chart</span> <span class="na">kind</span><span class="o">=</span><span class="s">"line"</span> <span class="na">flex</span><span class="o">=</span><span class="s">"1"</span> <span class="na">categories</span><span class="o">=</span><span class="s">"Jan, Feb, Mar, Apr, May, Jun"</span>
+</span><span data-line="9">       <span class="na">alt</span><span class="o">=</span><span class="s">"Active users grow from 40 to 88 thousand and pass the target of 60 in April."</span><span class="p">&gt;</span>
+</span><span data-line="10">  <span class="p">&lt;</span><span class="nt">series</span> <span class="na">name</span><span class="o">=</span><span class="s">"Users"</span> <span class="na">color</span><span class="o">=</span><span class="s">"teal"</span> <span class="na">values</span><span class="o">=</span><span class="s">"40, 46, 55, 61, 74, 88"</span> <span class="p">/&gt;</span>
+</span><span data-line="11">  <span class="p">&lt;</span><span class="nt">axis</span> <span class="na">pos</span><span class="o">=</span><span class="s">"left"</span> <span class="na">title</span><span class="o">=</span><span class="s">"Users (k)"</span> <span class="na">min</span><span class="o">=</span><span class="s">"0"</span> <span class="na">max</span><span class="o">=</span><span class="s">"100"</span> <span class="p">/&gt;</span>
+</span><span data-line="12">  <span class="p">&lt;</span><span class="nt">ref-line</span> <span class="na">axis</span><span class="o">=</span><span class="s">"left"</span> <span class="na">value</span><span class="o">=</span><span class="s">"60"</span> <span class="na">label</span><span class="o">=</span><span class="s">"Target"</span> <span class="na">color</span><span class="o">=</span><span class="s">"red"</span> <span class="p">/&gt;</span>
+</span><span data-line="13">  <span class="p">&lt;</span><span class="nt">callout</span> <span class="na">series</span><span class="o">=</span><span class="s">"0"</span> <span class="na">point</span><span class="o">=</span><span class="s">"3"</span> <span class="na">dx</span><span class="o">=</span><span class="s">"-70pt"</span> <span class="na">dy</span><span class="o">=</span><span class="s">"-40pt"</span><span class="p">&gt;</span>Target passed<span class="p">&lt;/</span><span class="nt">callout</span><span class="p">&gt;</span>
+</span><span data-line="14">  <span class="p">&lt;</span><span class="nt">legend</span> <span class="na">visible</span><span class="o">=</span><span class="s">"false"</span> <span class="p">/&gt;</span>
+</span><span data-line="15"><span class="p">&lt;/</span><span class="nt">chart</span><span class="p">&gt;</span>
+</span></pre></div>
+</div>
+<p>What each part does:</p>
+<ul class="simple">
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">kind</span></code></strong> selects the chart type: <code class="docutils literal notranslate"><span class="pre">column</span></code>, <code class="docutils literal notranslate"><span class="pre">bar</span></code>, <code class="docutils literal notranslate"><span class="pre">stacked_column</span></code>, <code class="docutils literal notranslate"><span class="pre">stacked_bar</span></code>, the <code class="docutils literal notranslate"><span class="pre">_100</span></code> stacked forms, <code class="docutils literal notranslate"><span class="pre">line</span></code>, <code class="docutils literal notranslate"><span class="pre">area</span></code>, <code class="docutils literal notranslate"><span class="pre">stacked_area</span></code>, <code class="docutils literal notranslate"><span class="pre">pie</span></code>, <code class="docutils literal notranslate"><span class="pre">doughnut</span></code>, <code class="docutils literal notranslate"><span class="pre">scatter</span></code>, <code class="docutils literal notranslate"><span class="pre">bubble</span></code>, <code class="docutils literal notranslate"><span class="pre">radar</span></code> or <code class="docutils literal notranslate"><span class="pre">combo</span></code>. Hyphens work in place of underscores.</p></li>
+<li><p><strong>Data is text.</strong> <code class="docutils literal notranslate"><span class="pre">categories</span></code> and <code class="docutils literal notranslate"><span class="pre">values</span></code> are comma-separated strings. This is what makes charts easy to drive from a script (<a class="reference internal" href="05-data-driven-decks.html"><span class="std std-doc">chapter 5</span></a>).</p></li>
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">&lt;series&gt;</span></code></strong> carries <code class="docutils literal notranslate"><span class="pre">name</span></code>, <code class="docutils literal notranslate"><span class="pre">color</span></code> and <code class="docutils literal notranslate"><span class="pre">values</span></code>. A colour is a theme token (<code class="docutils literal notranslate"><span class="pre">primary</span></code>, <code class="docutils literal notranslate"><span class="pre">teal</span></code>, <code class="docutils literal notranslate"><span class="pre">neutral</span></code>) or a hex value, so the chart follows the deck theme.</p></li>
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">&lt;legend&gt;</span></code></strong> takes <code class="docutils literal notranslate"><span class="pre">pos</span></code> (<code class="docutils literal notranslate"><span class="pre">bottom</span></code>, <code class="docutils literal notranslate"><span class="pre">top</span></code>, <code class="docutils literal notranslate"><span class="pre">left</span></code>, <code class="docutils literal notranslate"><span class="pre">right</span></code>) or <code class="docutils literal notranslate"><span class="pre">visible=&quot;false&quot;</span></code>.</p></li>
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">&lt;axis&gt;</span></code></strong> titles an axis and can set <code class="docutils literal notranslate"><span class="pre">min</span></code>, <code class="docutils literal notranslate"><span class="pre">max</span></code>, <code class="docutils literal notranslate"><span class="pre">scale=&quot;log&quot;</span></code> and <code class="docutils literal notranslate"><span class="pre">gridlines</span></code>. <code class="docutils literal notranslate"><span class="pre">pos</span></code> is <code class="docutils literal notranslate"><span class="pre">left</span></code>, <code class="docutils literal notranslate"><span class="pre">bottom</span></code>, <code class="docutils literal notranslate"><span class="pre">top</span></code> or <code class="docutils literal notranslate"><span class="pre">right</span></code>.</p></li>
+</ul>
+<p>Presentlib uses the same value-axis scale and tick intervals in the preview and the exported chart. PowerPoint retains those bounds when you edit the chart data. In Format Axis, reset the bounds and units to automatic if you want PowerPoint to rescale the chart.</p>
+<ul class="simple">
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">&lt;ref-line&gt;</span></code></strong> draws a horizontal (<code class="docutils literal notranslate"><span class="pre">axis=&quot;left&quot;</span></code>) or vertical (<code class="docutils literal notranslate"><span class="pre">axis=&quot;bottom&quot;</span></code>) reference at a value, with an optional <code class="docutils literal notranslate"><span class="pre">label</span></code>.</p></li>
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">&lt;callout&gt;</span></code></strong> adds an editable label with a leader line at one point. <code class="docutils literal notranslate"><span class="pre">series</span></code> and <code class="docutils literal notranslate"><span class="pre">point</span></code> are zero-based, and <code class="docutils literal notranslate"><span class="pre">dx</span></code> and <code class="docutils literal notranslate"><span class="pre">dy</span></code> are offsets from the point. Here the callout marks April, which is point 3.</p></li>
+<li><p><strong>Data labels</strong> come from <code class="docutils literal notranslate"><span class="pre">show-values=&quot;true&quot;</span></code>, or from a <code class="docutils literal notranslate"><span class="pre">&lt;datalabels</span> <span class="pre">visible=&quot;true&quot;</span> <span class="pre">color=&quot;white&quot;</span> <span class="pre">/&gt;</span></code> child. The stacked bar on the third slide uses the child form. <code class="docutils literal notranslate"><span class="pre">show-percent</span></code>, <code class="docutils literal notranslate"><span class="pre">format</span></code>, <code class="docutils literal notranslate"><span class="pre">label-color</span></code> and per-series <code class="docutils literal notranslate"><span class="pre">label-points</span></code> refine them.</p></li>
+<li><p><strong>Give the chart a size.</strong> <code class="docutils literal notranslate"><span class="pre">flex=&quot;1&quot;</span></code> in a <code class="docutils literal notranslate"><span class="pre">row</span></code> or <code class="docutils literal notranslate"><span class="pre">column</span></code> lets the chart fill the space left over. Without a size it has only its default size.</p></li>
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">alt</span></code></strong> is the description that screen readers read. See <a class="reference internal" href="09-quality-and-pitfalls.html"><span class="std std-doc">chapter 9</span></a> for the accessibility lint.</p></li>
+</ul>
+<p><img alt="Column and line charts preview" src="../_images/column-and-line-charts.png" />
+<em>Slide preview rendered by presentlib, showing side-by-side native column and line charts with values, target reference line, and callout.</em></p>
+</section>
+<section id="combo-charts-trendlines-and-error-bars">
+<h2>Combo charts, trendlines and error bars<a class="headerlink" href="#combo-charts-trendlines-and-error-bars" title="Link to this heading">#</a></h2>
+<p>Two series with different units need two value axes. A <code class="docutils literal notranslate"><span class="pre">combo</span></code> chart gives each series its own <code class="docutils literal notranslate"><span class="pre">kind</span></code> and lets one series use the right-hand axis:</p>
+<div class="highlight-html notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="p">&lt;</span><span class="nt">chart</span> <span class="na">flex</span><span class="o">=</span><span class="s">"1"</span> <span class="na">kind</span><span class="o">=</span><span class="s">"combo"</span> <span class="na">categories</span><span class="o">=</span><span class="s">"Q1, Q2, Q3, Q4"</span><span class="p">&gt;</span>
+</span><span data-line="2">  <span class="p">&lt;</span><span class="nt">series</span> <span class="na">name</span><span class="o">=</span><span class="s">"Revenue ($M)"</span> <span class="na">kind</span><span class="o">=</span><span class="s">"column"</span> <span class="na">color</span><span class="o">=</span><span class="s">"primary"</span> <span class="na">values</span><span class="o">=</span><span class="s">"42, 58, 74, 96"</span> <span class="na">show-values</span><span class="o">=</span><span class="s">"true"</span><span class="p">&gt;</span>
+</span><span data-line="3">    <span class="p">&lt;</span><span class="nt">trendline</span> <span class="na">type</span><span class="o">=</span><span class="s">"linear"</span> <span class="na">color</span><span class="o">=</span><span class="s">"navy"</span> <span class="na">display-r2</span> <span class="p">/&gt;</span>
+</span><span data-line="4">  <span class="p">&lt;/</span><span class="nt">series</span><span class="p">&gt;</span>
+</span><span data-line="5">  <span class="p">&lt;</span><span class="nt">series</span> <span class="na">name</span><span class="o">=</span><span class="s">"Gross margin (%)"</span> <span class="na">kind</span><span class="o">=</span><span class="s">"line"</span> <span class="na">axis</span><span class="o">=</span><span class="s">"right"</span> <span class="na">color</span><span class="o">=</span><span class="s">"teal"</span> <span class="na">values</span><span class="o">=</span><span class="s">"51, 54, 59, 63"</span> <span class="p">/&gt;</span>
+</span><span data-line="6">  <span class="p">&lt;</span><span class="nt">axis</span> <span class="na">pos</span><span class="o">=</span><span class="s">"left"</span> <span class="na">title</span><span class="o">=</span><span class="s">"Revenue ($M)"</span> <span class="p">/&gt;</span>
+</span><span data-line="7">  <span class="p">&lt;</span><span class="nt">axis</span> <span class="na">pos</span><span class="o">=</span><span class="s">"right"</span> <span class="na">title</span><span class="o">=</span><span class="s">"Margin (%)"</span> <span class="na">gridlines</span><span class="o">=</span><span class="s">"false"</span> <span class="p">/&gt;</span>
+</span><span data-line="8">  <span class="p">&lt;</span><span class="nt">legend</span> <span class="na">pos</span><span class="o">=</span><span class="s">"bottom"</span> <span class="p">/&gt;</span>
+</span><span data-line="9"><span class="p">&lt;/</span><span class="nt">chart</span><span class="p">&gt;</span>
+</span></pre></div>
+</div>
+<p>Plotted on a single axis, the margin line would sit flat at the bottom of the chart, because its values are small next to the revenue values. <code class="docutils literal notranslate"><span class="pre">axis=&quot;right&quot;</span></code> is what keeps both series readable.</p>
+<ul class="simple">
+<li><p>A series in a <code class="docutils literal notranslate"><span class="pre">combo</span></code> chart sets <code class="docutils literal notranslate"><span class="pre">kind</span></code> to <code class="docutils literal notranslate"><span class="pre">column</span></code>, <code class="docutils literal notranslate"><span class="pre">line</span></code> or <code class="docutils literal notranslate"><span class="pre">area</span></code>.</p></li>
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">&lt;trendline&gt;</span></code></strong> goes inside the series it fits. <code class="docutils literal notranslate"><span class="pre">type</span></code> is <code class="docutils literal notranslate"><span class="pre">linear</span></code>, <code class="docutils literal notranslate"><span class="pre">exponential</span></code>, <code class="docutils literal notranslate"><span class="pre">logarithmic</span></code>, <code class="docutils literal notranslate"><span class="pre">polynomial</span></code> (with <code class="docutils literal notranslate"><span class="pre">order</span></code> from 2 to 6), <code class="docutils literal notranslate"><span class="pre">power</span></code> or <code class="docutils literal notranslate"><span class="pre">moving-average</span></code> (with <code class="docutils literal notranslate"><span class="pre">period</span></code>). <code class="docutils literal notranslate"><span class="pre">display-eq</span></code> and <code class="docutils literal notranslate"><span class="pre">display-r2</span></code> print the equation and the R squared value on the chart, and <code class="docutils literal notranslate"><span class="pre">dashed</span></code> defaults to <code class="docutils literal notranslate"><span class="pre">true</span></code>.</p></li>
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">&lt;error-bars&gt;</span></code></strong> goes inside a series, as a fixed amount, a percentage, or custom values:</p></li>
+</ul>
+<div class="highlight-html notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="p">&lt;</span><span class="nt">series</span> <span class="na">name</span><span class="o">=</span><span class="s">"Latency"</span> <span class="na">color</span><span class="o">=</span><span class="s">"primary"</span> <span class="na">values</span><span class="o">=</span><span class="s">"120, 135, 128"</span><span class="p">&gt;</span>
+</span><span data-line="2">  <span class="p">&lt;</span><span class="nt">error-bars</span> <span class="na">type</span><span class="o">=</span><span class="s">"custom"</span> <span class="na">plus</span><span class="o">=</span><span class="s">"8, 12, 6"</span> <span class="na">minus</span><span class="o">=</span><span class="s">"5, 9, 4"</span> <span class="p">/&gt;</span>
+</span><span data-line="3"><span class="p">&lt;/</span><span class="nt">series</span><span class="p">&gt;</span>
+</span></pre></div>
+</div>
+<p>Custom error bars need one plus value and one minus value per point. <code class="docutils literal notranslate"><span class="pre">type=&quot;fixed&quot;</span> <span class="pre">value=&quot;2&quot;</span></code> and <code class="docutils literal notranslate"><span class="pre">type=&quot;percentage&quot;</span> <span class="pre">value=&quot;10&quot;</span></code> take a single amount. Ordinary column and line previews draw the bars.</p>
+<p>Running the build on <code class="docutils literal notranslate"><span class="pre">charts-tables.html</span></code> and reading the compiled chart parts confirms what reached the file. The combo slide contains a <code class="docutils literal notranslate"><span class="pre">linear</span></code> trendline with <code class="docutils literal notranslate"><span class="pre">dispRSqr</span></code> set to <code class="docutils literal notranslate"><span class="pre">1</span></code> and <code class="docutils literal notranslate"><span class="pre">dispEq</span></code> set to <code class="docutils literal notranslate"><span class="pre">0</span></code>. The polynomial trendline on the fourth slide has <code class="docutils literal notranslate"><span class="pre">order</span></code> <code class="docutils literal notranslate"><span class="pre">2</span></code> and <code class="docutils literal notranslate"><span class="pre">dispEq</span></code> <code class="docutils literal notranslate"><span class="pre">1</span></code>. The custom error bars compile to <code class="docutils literal notranslate"><span class="pre">errBarType</span></code> <code class="docutils literal notranslate"><span class="pre">both</span></code>.</p>
+<p><img alt="Combo chart and trendline preview" src="../_images/combo-and-trendlines.png" />
+<em>Slide preview rendered by presentlib, showing a dual-axis combo chart with revenue columns, gross margin line, and linear trendline.</em></p>
+</section>
+<section id="parts-of-a-whole">
+<h2>Parts of a whole<a class="headerlink" href="#parts-of-a-whole" title="Link to this heading">#</a></h2>
+<div class="highlight-html notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="p">&lt;</span><span class="nt">stack</span> <span class="na">flex</span><span class="o">=</span><span class="s">"1"</span><span class="p">&gt;</span>
+</span><span data-line="2">  <span class="p">&lt;</span><span class="nt">chart</span> <span class="na">kind</span><span class="o">=</span><span class="s">"doughnut"</span> <span class="na">hole</span><span class="o">=</span><span class="s">"65"</span> <span class="na">alt</span><span class="o">=</span><span class="s">"Revenue mix: product 62 percent, services 25, licences 13."</span><span class="p">&gt;</span>
+</span><span data-line="3">    <span class="p">&lt;</span><span class="nt">series</span> <span class="na">labels</span><span class="o">=</span><span class="s">"Product, Services, Licences"</span> <span class="na">colors</span><span class="o">=</span><span class="s">"primary, purple, teal"</span>
+</span><span data-line="4">            <span class="na">values</span><span class="o">=</span><span class="s">"62, 25, 13"</span> <span class="na">show-values</span><span class="o">=</span><span class="s">"true"</span> <span class="na">label-color</span><span class="o">=</span><span class="s">"white"</span> <span class="p">/&gt;</span>
+</span><span data-line="5">    <span class="p">&lt;</span><span class="nt">legend</span> <span class="na">pos</span><span class="o">=</span><span class="s">"bottom"</span> <span class="p">/&gt;</span>
+</span><span data-line="6">  <span class="p">&lt;/</span><span class="nt">chart</span><span class="p">&gt;</span>
+</span><span data-line="7">  <span class="p">&lt;</span><span class="nt">column</span> <span class="na">align</span><span class="o">=</span><span class="s">"center"</span> <span class="na">justify</span><span class="o">=</span><span class="s">"center"</span><span class="p">&gt;</span>
+</span><span data-line="8">    <span class="p">&lt;</span><span class="nt">p</span> <span class="na">class</span><span class="o">=</span><span class="s">"center-num"</span><span class="p">&gt;</span>$38M<span class="p">&lt;/</span><span class="nt">p</span><span class="p">&gt;</span>
+</span><span data-line="9">    <span class="p">&lt;</span><span class="nt">p</span> <span class="na">class</span><span class="o">=</span><span class="s">"note"</span><span class="p">&gt;</span>Q4 total<span class="p">&lt;/</span><span class="nt">p</span><span class="p">&gt;</span>
+</span><span data-line="10">  <span class="p">&lt;/</span><span class="nt">column</span><span class="p">&gt;</span>
+</span><span data-line="11"><span class="p">&lt;/</span><span class="nt">stack</span><span class="p">&gt;</span>
+</span></pre></div>
+</div>
+<p>This shows how features compose. A <code class="docutils literal notranslate"><span class="pre">&lt;stack&gt;</span></code> layers a text block over a doughnut, which puts a headline number in the hole. The chart stays a native chart and the number stays editable text.</p>
+<ul class="simple">
+<li><p>For <code class="docutils literal notranslate"><span class="pre">pie</span></code> and <code class="docutils literal notranslate"><span class="pre">doughnut</span></code>, <code class="docutils literal notranslate"><span class="pre">labels</span></code> and <code class="docutils literal notranslate"><span class="pre">colors</span></code> on the series name each slice. <code class="docutils literal notranslate"><span class="pre">hole</span></code> sets the doughnut hole size from 10 to 90, and <code class="docutils literal notranslate"><span class="pre">first-angle</span></code> rotates the start.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">show-percent=&quot;true&quot;</span></code> labels slices with percentages instead of values.</p></li>
+<li><p>Stacked kinds such as <code class="docutils literal notranslate"><span class="pre">stacked-bar</span></code> take <code class="docutils literal notranslate"><span class="pre">gap-width</span></code> to set bar spacing.</p></li>
+</ul>
+</section>
+<section id="the-embedded-workbook">
+<h2>The embedded workbook<a class="headerlink" href="#the-embedded-workbook" title="Link to this heading">#</a></h2>
+<p>Every chart in a built deck carries an embedded <code class="docutils literal notranslate"><span class="pre">.xlsx</span></code> workbook. In PowerPoint, “Edit Data” opens it, and the chart follows the cells. There is nothing to enable. Opening the built <code class="docutils literal notranslate"><span class="pre">charts-tables.html</span></code> package shows eight charts and eight workbooks under <code class="docutils literal notranslate"><span class="pre">ppt/embeddings/</span></code>. The first workbook holds the first chart’s data as a table:</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Category</p></th>
+<th class="head"><p>2025</p></th>
+<th class="head"><p>2026</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>Q1</p></td>
+<td><p>12</p></td>
+<td><p>15</p></td>
+</tr>
+<tr class="row-odd"><td><p>Q2</p></td>
+<td><p>18</p></td>
+<td><p>22</p></td>
+</tr>
+<tr class="row-even"><td><p>Q3</p></td>
+<td><p>24</p></td>
+<td><p>29</p></td>
+</tr>
+<tr class="row-odd"><td><p>Q4</p></td>
+<td><p>31</p></td>
+<td><p>38</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>Editing the workbook in PowerPoint changes the chart but not the HTML source. Keep the HTML as the source of truth and rebuild when numbers change. A callout, a data bar or a sparkline is a separate slide object, so reposition it after editing data in PowerPoint (see <a class="reference internal" href="#in-cell-visuals">In-cell visuals</a>).</p>
+</section>
+<section id="tables">
+<h2>Tables<a class="headerlink" href="#tables" title="Link to this heading">#</a></h2>
+<div class="highlight-html notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="p">&lt;</span><span class="nt">table</span> <span class="na">borders</span><span class="o">=</span><span class="s">"horizontal"</span> <span class="na">header-fill</span><span class="o">=</span><span class="s">"surface"</span> <span class="na">zebra</span> <span class="na">col-widths</span><span class="o">=</span><span class="s">"2, 1, 1"</span><span class="p">&gt;</span>
+</span><span data-line="2">  <span class="p">&lt;</span><span class="nt">thead</span><span class="p">&gt;&lt;</span><span class="nt">tr</span><span class="p">&gt;&lt;</span><span class="nt">th</span><span class="p">&gt;</span>Region<span class="p">&lt;/</span><span class="nt">th</span><span class="p">&gt;&lt;</span><span class="nt">th</span> <span class="na">align</span><span class="o">=</span><span class="s">"right"</span><span class="p">&gt;</span>Revenue<span class="p">&lt;/</span><span class="nt">th</span><span class="p">&gt;&lt;</span><span class="nt">th</span> <span class="na">align</span><span class="o">=</span><span class="s">"right"</span><span class="p">&gt;</span>Growth<span class="p">&lt;/</span><span class="nt">th</span><span class="p">&gt;&lt;/</span><span class="nt">tr</span><span class="p">&gt;&lt;/</span><span class="nt">thead</span><span class="p">&gt;</span>
+</span><span data-line="3">  <span class="p">&lt;</span><span class="nt">tbody</span><span class="p">&gt;</span>
+</span><span data-line="4">    <span class="p">&lt;</span><span class="nt">tr</span><span class="p">&gt;&lt;</span><span class="nt">td</span><span class="p">&gt;</span>EMEA<span class="p">&lt;/</span><span class="nt">td</span><span class="p">&gt;&lt;</span><span class="nt">td</span> <span class="na">align</span><span class="o">=</span><span class="s">"right"</span><span class="p">&gt;</span>$4.2M<span class="p">&lt;/</span><span class="nt">td</span><span class="p">&gt;&lt;</span><span class="nt">td</span> <span class="na">align</span><span class="o">=</span><span class="s">"right"</span> <span class="na">color</span><span class="o">=</span><span class="s">"green"</span><span class="p">&gt;</span>+12%<span class="p">&lt;/</span><span class="nt">td</span><span class="p">&gt;&lt;/</span><span class="nt">tr</span><span class="p">&gt;</span>
+</span><span data-line="5">    <span class="p">&lt;</span><span class="nt">tr</span><span class="p">&gt;&lt;</span><span class="nt">td</span><span class="p">&gt;</span>Americas<span class="p">&lt;/</span><span class="nt">td</span><span class="p">&gt;&lt;</span><span class="nt">td</span> <span class="na">align</span><span class="o">=</span><span class="s">"right"</span><span class="p">&gt;</span>$4.8M<span class="p">&lt;/</span><span class="nt">td</span><span class="p">&gt;&lt;</span><span class="nt">td</span> <span class="na">align</span><span class="o">=</span><span class="s">"right"</span> <span class="na">color</span><span class="o">=</span><span class="s">"red"</span><span class="p">&gt;</span>-3%<span class="p">&lt;/</span><span class="nt">td</span><span class="p">&gt;&lt;/</span><span class="nt">tr</span><span class="p">&gt;</span>
+</span><span data-line="6">    <span class="p">&lt;</span><span class="nt">tr</span><span class="p">&gt;&lt;</span><span class="nt">td</span> <span class="na">colspan</span><span class="o">=</span><span class="s">"3"</span> <span class="na">bg</span><span class="o">=</span><span class="s">"surface"</span><span class="p">&gt;&lt;</span><span class="nt">i</span><span class="p">&gt;</span>Growth is year over year.<span class="p">&lt;/</span><span class="nt">i</span><span class="p">&gt;&lt;/</span><span class="nt">td</span><span class="p">&gt;&lt;/</span><span class="nt">tr</span><span class="p">&gt;</span>
+</span><span data-line="7">  <span class="p">&lt;/</span><span class="nt">tbody</span><span class="p">&gt;</span>
+</span><span data-line="8"><span class="p">&lt;/</span><span class="nt">table</span><span class="p">&gt;</span>
+</span></pre></div>
+</div>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Attribute</p></th>
+<th class="head"><p>Effect</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">borders</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">all</span></code> or <code class="docutils literal notranslate"><span class="pre">none</span></code>. Any other value, including <code class="docutils literal notranslate"><span class="pre">horizontal</span></code>, gives horizontal rules. This is also the default.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">header-fill</span></code></p></td>
+<td><p>Fill for the header row, as a colour or theme token</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">zebra</span></code></p></td>
+<td><p>Shades alternate rows</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">col-widths</span></code></p></td>
+<td><p>Relative weights such as <code class="docutils literal notranslate"><span class="pre">&quot;2,</span> <span class="pre">1,</span> <span class="pre">1&quot;</span></code>, or <code class="docutils literal notranslate"><span class="pre">auto</span></code></p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>Cells take <code class="docutils literal notranslate"><span class="pre">colspan</span></code>, <code class="docutils literal notranslate"><span class="pre">rowspan</span></code>, <code class="docutils literal notranslate"><span class="pre">bg</span></code>, <code class="docutils literal notranslate"><span class="pre">color</span></code>, <code class="docutils literal notranslate"><span class="pre">border-color</span></code> and <code class="docutils literal notranslate"><span class="pre">align</span></code>. The second table on the tables slide uses <code class="docutils literal notranslate"><span class="pre">rowspan=&quot;2&quot;</span></code> on the first body cell, a <code class="docutils literal notranslate"><span class="pre">header-fill=&quot;primary&quot;</span></code> header with white text, and <code class="docutils literal notranslate"><span class="pre">borders=&quot;all&quot;</span></code>:</p>
+<div class="highlight-html notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="p">&lt;</span><span class="nt">tr</span><span class="p">&gt;&lt;</span><span class="nt">td</span> <span class="na">rowspan</span><span class="o">=</span><span class="s">"2"</span><span class="p">&gt;</span>Platform<span class="p">&lt;/</span><span class="nt">td</span><span class="p">&gt;&lt;</span><span class="nt">td</span> <span class="na">align</span><span class="o">=</span><span class="s">"center"</span><span class="p">&gt;</span>4<span class="p">&lt;/</span><span class="nt">td</span><span class="p">&gt;&lt;</span><span class="nt">td</span> <span class="na">align</span><span class="o">=</span><span class="s">"center"</span><span class="p">&gt;</span>6<span class="p">&lt;/</span><span class="nt">td</span><span class="p">&gt;&lt;/</span><span class="nt">tr</span><span class="p">&gt;</span>
+</span><span data-line="2"><span class="p">&lt;</span><span class="nt">tr</span><span class="p">&gt;&lt;</span><span class="nt">td</span> <span class="na">align</span><span class="o">=</span><span class="s">"center"</span><span class="p">&gt;</span>5<span class="p">&lt;/</span><span class="nt">td</span><span class="p">&gt;&lt;</span><span class="nt">td</span> <span class="na">align</span><span class="o">=</span><span class="s">"center"</span><span class="p">&gt;</span>7<span class="p">&lt;/</span><span class="nt">td</span><span class="p">&gt;&lt;/</span><span class="nt">tr</span><span class="p">&gt;</span>
+</span></pre></div>
+</div>
+<ul class="simple">
+<li><p>Right-align numbers so digits line up.</p></li>
+<li><p>A table’s height comes from its rows. In the example the tables sit in a <code class="docutils literal notranslate"><span class="pre">row</span></code> with <code class="docutils literal notranslate"><span class="pre">align=&quot;start&quot;</span></code>, so they keep their own height and are not stretched to fill the slide.</p></li>
+<li><p>A cell holds inline markup in a single paragraph by default. For richer cells, the reference lists <code class="docutils literal notranslate"><span class="pre">col-widths=&quot;auto&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">padding</span></code>, <code class="docutils literal notranslate"><span class="pre">valign</span></code>, per-side border colours and several <code class="docutils literal notranslate"><span class="pre">&lt;p&gt;</span></code> elements per cell.</p></li>
+<li><p>Use a template expression in <code class="docutils literal notranslate"><span class="pre">bg</span></code> for a conditional fill computed at build time. The operations review uses <code class="docutils literal notranslate"><span class="pre">bg=&quot;{{</span> <span class="pre">targetMet</span> <span class="pre">?</span> <span class="pre">'#DCFCE7'</span> <span class="pre">:</span> <span class="pre">'#FEE2E2'</span> <span class="pre">}}&quot;</span></code>.</p></li>
+</ul>
+<p><img alt="Native tables preview" src="../_images/tables.png" />
+<em>Slide preview rendered by presentlib, showing native tables with horizontal rules, zebra striping, row spanning, and custom header fills.</em></p>
+</section>
+<section id="before-and-after-a-table-against-a-chart">
+<h2>Before and after: a table against a chart<a class="headerlink" href="#before-and-after-a-table-against-a-chart" title="Link to this heading">#</a></h2>
+<p>The same three numbers are shown twice on the sixth slide of <code class="docutils literal notranslate"><span class="pre">charts-tables.html</span></code>:</p>
+<div class="highlight-html notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="p">&lt;</span><span class="nt">table</span> <span class="na">flex</span><span class="o">=</span><span class="s">"1"</span> <span class="na">borders</span><span class="o">=</span><span class="s">"horizontal"</span> <span class="na">header-fill</span><span class="o">=</span><span class="s">"surface"</span> <span class="na">col-widths</span><span class="o">=</span><span class="s">"2, 1"</span><span class="p">&gt;</span>
+</span><span data-line="2">  <span class="p">&lt;</span><span class="nt">thead</span><span class="p">&gt;&lt;</span><span class="nt">tr</span><span class="p">&gt;&lt;</span><span class="nt">th</span><span class="p">&gt;</span>Region<span class="p">&lt;/</span><span class="nt">th</span><span class="p">&gt;&lt;</span><span class="nt">th</span> <span class="na">align</span><span class="o">=</span><span class="s">"right"</span><span class="p">&gt;</span>Revenue ($M)<span class="p">&lt;/</span><span class="nt">th</span><span class="p">&gt;&lt;/</span><span class="nt">tr</span><span class="p">&gt;&lt;/</span><span class="nt">thead</span><span class="p">&gt;</span>
+</span><span data-line="3">  <span class="p">&lt;</span><span class="nt">tbody</span><span class="p">&gt;</span>
+</span><span data-line="4">    <span class="p">&lt;</span><span class="nt">tr</span><span class="p">&gt;&lt;</span><span class="nt">td</span><span class="p">&gt;</span>EMEA<span class="p">&lt;/</span><span class="nt">td</span><span class="p">&gt;&lt;</span><span class="nt">td</span> <span class="na">align</span><span class="o">=</span><span class="s">"right"</span><span class="p">&gt;</span>4.2<span class="p">&lt;/</span><span class="nt">td</span><span class="p">&gt;&lt;/</span><span class="nt">tr</span><span class="p">&gt;</span>
+</span><span data-line="5">    <span class="p">&lt;</span><span class="nt">tr</span><span class="p">&gt;&lt;</span><span class="nt">td</span><span class="p">&gt;</span>APAC<span class="p">&lt;/</span><span class="nt">td</span><span class="p">&gt;&lt;</span><span class="nt">td</span> <span class="na">align</span><span class="o">=</span><span class="s">"right"</span><span class="p">&gt;</span>2.4<span class="p">&lt;/</span><span class="nt">td</span><span class="p">&gt;&lt;/</span><span class="nt">tr</span><span class="p">&gt;</span>
+</span><span data-line="6">    <span class="p">&lt;</span><span class="nt">tr</span><span class="p">&gt;&lt;</span><span class="nt">td</span><span class="p">&gt;</span>Americas<span class="p">&lt;/</span><span class="nt">td</span><span class="p">&gt;&lt;</span><span class="nt">td</span> <span class="na">align</span><span class="o">=</span><span class="s">"right"</span><span class="p">&gt;</span>4.8<span class="p">&lt;/</span><span class="nt">td</span><span class="p">&gt;&lt;/</span><span class="nt">tr</span><span class="p">&gt;</span>
+</span><span data-line="7">  <span class="p">&lt;/</span><span class="nt">tbody</span><span class="p">&gt;</span>
+</span><span data-line="8"><span class="p">&lt;/</span><span class="nt">table</span><span class="p">&gt;</span>
+</span><span data-line="9">
+</span><span data-line="10"><span class="p">&lt;</span><span class="nt">chart</span> <span class="na">kind</span><span class="o">=</span><span class="s">"bar"</span> <span class="na">flex</span><span class="o">=</span><span class="s">"1"</span> <span class="na">height</span><span class="o">=</span><span class="s">"200pt"</span> <span class="na">categories</span><span class="o">=</span><span class="s">"Americas, EMEA, APAC"</span> <span class="na">show-values</span><span class="o">=</span><span class="s">"true"</span>
+</span><span data-line="11">       <span class="na">alt</span><span class="o">=</span><span class="s">"Revenue by region in millions: Americas 4.8, EMEA 4.2, APAC 2.4."</span><span class="p">&gt;</span>
+</span><span data-line="12">  <span class="p">&lt;</span><span class="nt">series</span> <span class="na">name</span><span class="o">=</span><span class="s">"Revenue ($M)"</span> <span class="na">color</span><span class="o">=</span><span class="s">"primary"</span> <span class="na">values</span><span class="o">=</span><span class="s">"4.8, 4.2, 2.4"</span> <span class="p">/&gt;</span>
+</span><span data-line="13">  <span class="p">&lt;</span><span class="nt">legend</span> <span class="na">visible</span><span class="o">=</span><span class="s">"false"</span> <span class="p">/&gt;</span>
+</span><span data-line="14"><span class="p">&lt;/</span><span class="nt">chart</span><span class="p">&gt;</span>
+</span></pre></div>
+</div>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p></p></th>
+<th class="head"><p>Table</p></th>
+<th class="head"><p>Bar chart</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>Reader finds an exact value</p></td>
+<td><p>Immediately</p></td>
+<td><p>Needs the data label</p></td>
+</tr>
+<tr class="row-odd"><td><p>Reader sees that APAC is about half of the others</p></td>
+<td><p>Has to compare numbers</p></td>
+<td><p>Sees it from the bar length</p></td>
+</tr>
+<tr class="row-even"><td><p>Reader sees the ranking</p></td>
+<td><p>Has to sort mentally</p></td>
+<td><p>Visible when categories are ordered by value</p></td>
+</tr>
+<tr class="row-odd"><td><p>Lines of source</p></td>
+<td><p>One row per region</p></td>
+<td><p>One category and one value per region</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>Both forms are native and editable, so the choice is about the reader and not about the tool. When both matter, put the chart next to the table, or use a table with in-cell visuals.</p>
+<p>The chart lists the categories from largest to smallest, so it reads as a ranking. In the SVG and PNG preview the first category is drawn at the top of a <code class="docutils literal notranslate"><span class="pre">bar</span></code> chart. Check the order in the viewer you present with.</p>
+</section>
+<section id="in-cell-visuals">
+<h2>In-cell visuals<a class="headerlink" href="#in-cell-visuals" title="Link to this heading">#</a></h2>
+<p>A table can carry a visual in a cell:</p>
+<div class="highlight-html notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="p">&lt;</span><span class="nt">tr</span><span class="p">&gt;</span>
+</span><span data-line="2">  <span class="p">&lt;</span><span class="nt">td</span><span class="p">&gt;</span>Support<span class="p">&lt;/</span><span class="nt">td</span><span class="p">&gt;&lt;</span><span class="nt">td</span> <span class="na">align</span><span class="o">=</span><span class="s">"right"</span><span class="p">&gt;</span>91%<span class="p">&lt;/</span><span class="nt">td</span><span class="p">&gt;</span>
+</span><span data-line="3">  <span class="p">&lt;</span><span class="nt">td</span><span class="p">&gt;&lt;</span><span class="nt">data-bar</span> <span class="na">value</span><span class="o">=</span><span class="s">"91"</span> <span class="na">max</span><span class="o">=</span><span class="s">"100"</span> <span class="na">color</span><span class="o">=</span><span class="s">"primary"</span> <span class="na">track</span><span class="o">=</span><span class="s">"#DBEAFE"</span> <span class="p">/&gt;&lt;/</span><span class="nt">td</span><span class="p">&gt;</span>
+</span><span data-line="4">  <span class="p">&lt;</span><span class="nt">td</span><span class="p">&gt;&lt;</span><span class="nt">sparkline</span> <span class="na">values</span><span class="o">=</span><span class="s">"78,84,83,88,91"</span> <span class="na">color</span><span class="o">=</span><span class="s">"primary"</span> <span class="p">/&gt;&lt;/</span><span class="nt">td</span><span class="p">&gt;</span>
+</span><span data-line="5"><span class="p">&lt;/</span><span class="nt">tr</span><span class="p">&gt;</span>
+</span></pre></div>
+</div>
+<ul class="simple">
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">&lt;data-bar&gt;</span></code></strong> draws a bar for <code class="docutils literal notranslate"><span class="pre">value</span></code> on a scale from <code class="docutils literal notranslate"><span class="pre">min</span></code> to <code class="docutils literal notranslate"><span class="pre">max</span></code> (the operations review sets both). <code class="docutils literal notranslate"><span class="pre">color</span></code> is the fill and <code class="docutils literal notranslate"><span class="pre">track</span></code> is the background.</p></li>
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">&lt;sparkline&gt;</span></code></strong> draws a small line from comma-separated <code class="docutils literal notranslate"><span class="pre">values</span></code>.</p></li>
+<li><p>The table stays native. The bars and sparklines are editable slide objects placed over the cells at build time. If you resize a cell in PowerPoint, move the visual by hand, or rebuild from source.</p></li>
+<li><p>Keep the number visible. The example shows <code class="docutils literal notranslate"><span class="pre">91%</span></code> next to the bar, so the visual supports the value and does not replace it.</p></li>
+</ul>
+<p><img alt="In-cell visuals preview" src="../_images/in-cell-visuals.png" />
+<em>Slide preview rendered by presentlib, showing data bars and sparklines embedded within native table cells.</em></p>
+</section>
+<section id="smartart">
+<h2>SmartArt<a class="headerlink" href="#smartart" title="Link to this heading">#</a></h2>
+<p>SmartArt compiles to native, editable PowerPoint SmartArt. There are three ways to author the same diagram. The first slide of <code class="docutils literal notranslate"><span class="pre">smartart.html</span></code> shows them one above the other.</p>
+<div class="highlight-html notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="cm">&lt;!-- 1. Explicit element --&gt;</span>
+</span><span data-line="2"><span class="p">&lt;</span><span class="nt">smartart</span> <span class="na">type</span><span class="o">=</span><span class="s">"chevron"</span> <span class="na">quick-style</span><span class="o">=</span><span class="s">"gradient"</span> <span class="na">height</span><span class="o">=</span><span class="s">"95pt"</span><span class="p">&gt;</span>
+</span><span data-line="3">  <span class="p">&lt;</span><span class="nt">item</span> <span class="na">title</span><span class="o">=</span><span class="s">"1. Discover"</span><span class="p">&gt;</span>Research <span class="p">&lt;</span><span class="nt">b</span><span class="p">&gt;</span>users<span class="p">&lt;/</span><span class="nt">b</span><span class="p">&gt;&lt;/</span><span class="nt">item</span><span class="p">&gt;</span>
+</span><span data-line="4">  <span class="p">&lt;</span><span class="nt">item</span> <span class="na">title</span><span class="o">=</span><span class="s">"2. Build"</span> <span class="na">class</span><span class="o">=</span><span class="s">"highlight"</span><span class="p">&gt;</span>Ship a slice<span class="p">&lt;/</span><span class="nt">item</span><span class="p">&gt;</span>
+</span><span data-line="5">  <span class="p">&lt;</span><span class="nt">item</span> <span class="na">title</span><span class="o">=</span><span class="s">"3. Measure"</span><span class="p">&gt;</span>Check results<span class="p">&lt;/</span><span class="nt">item</span><span class="p">&gt;</span>
+</span><span data-line="6"><span class="p">&lt;/</span><span class="nt">smartart</span><span class="p">&gt;</span>
+</span><span data-line="7">
+</span><span data-line="8"><span class="cm">&lt;!-- 2. Attribute on a list --&gt;</span>
+</span><span data-line="9"><span class="p">&lt;</span><span class="nt">ul</span> <span class="na">smartart</span><span class="o">=</span><span class="s">"arrow-process"</span> <span class="na">quick-style</span><span class="o">=</span><span class="s">"subtle"</span> <span class="na">colors</span><span class="o">=</span><span class="s">"navy, primary, purple, teal"</span> <span class="na">height</span><span class="o">=</span><span class="s">"95pt"</span><span class="p">&gt;</span>
+</span><span data-line="10">  <span class="p">&lt;</span><span class="nt">li</span><span class="p">&gt;&lt;</span><span class="nt">b</span><span class="p">&gt;</span>Parse<span class="p">&lt;/</span><span class="nt">b</span><span class="p">&gt;&lt;/</span><span class="nt">li</span><span class="p">&gt;</span> <span class="p">&lt;</span><span class="nt">li</span><span class="p">&gt;&lt;</span><span class="nt">b</span><span class="p">&gt;</span>Style<span class="p">&lt;/</span><span class="nt">b</span><span class="p">&gt;&lt;/</span><span class="nt">li</span><span class="p">&gt;</span> <span class="p">&lt;</span><span class="nt">li</span><span class="p">&gt;&lt;</span><span class="nt">b</span><span class="p">&gt;</span>Layout<span class="p">&lt;/</span><span class="nt">b</span><span class="p">&gt;&lt;/</span><span class="nt">li</span><span class="p">&gt;</span> <span class="p">&lt;</span><span class="nt">li</span><span class="p">&gt;&lt;</span><span class="nt">b</span><span class="p">&gt;</span>Emit<span class="p">&lt;/</span><span class="nt">b</span><span class="p">&gt;&lt;/</span><span class="nt">li</span><span class="p">&gt;</span>
+</span><span data-line="11"><span class="p">&lt;/</span><span class="nt">ul</span><span class="p">&gt;</span>
+</span><span data-line="12">
+</span><span data-line="13"><span class="cm">&lt;!-- 3. CSS rule on a container --&gt;</span>
+</span><span data-line="14"><span class="p">&lt;</span><span class="nt">row</span> <span class="na">class</span><span class="o">=</span><span class="s">"css-steps"</span> <span class="na">height</span><span class="o">=</span><span class="s">"95pt"</span><span class="p">&gt;</span>
+</span><span data-line="15">  <span class="p">&lt;</span><span class="nt">box</span><span class="p">&gt;&lt;</span><span class="nt">p</span><span class="p">&gt;</span>Phase 1<span class="p">&lt;/</span><span class="nt">p</span><span class="p">&gt;&lt;/</span><span class="nt">box</span><span class="p">&gt;</span> <span class="p">&lt;</span><span class="nt">box</span><span class="p">&gt;&lt;</span><span class="nt">p</span><span class="p">&gt;</span>Phase 2<span class="p">&lt;/</span><span class="nt">p</span><span class="p">&gt;&lt;/</span><span class="nt">box</span><span class="p">&gt;</span> <span class="p">&lt;</span><span class="nt">box</span><span class="p">&gt;&lt;</span><span class="nt">p</span><span class="p">&gt;</span>Phase 3<span class="p">&lt;/</span><span class="nt">p</span><span class="p">&gt;&lt;/</span><span class="nt">box</span><span class="p">&gt;</span>
+</span><span data-line="16"><span class="p">&lt;/</span><span class="nt">row</span><span class="p">&gt;</span>
+</span></pre></div>
+</div>
+<div class="highlight-css notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="p">.</span><span class="nc">css-steps</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">smartart</span><span class="p">:</span><span class="w"> </span><span class="n">steps</span><span class="p">;</span><span class="w"> </span><span class="n">smartart-style</span><span class="p">:</span><span class="w"> </span><span class="k">outline</span><span class="p">;</span><span class="w"> </span><span class="k">gap</span><span class="p">:</span><span class="w"> </span><span class="mi">14</span><span class="kt">pt</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
+</span><span data-line="2"><span class="p">.</span><span class="nc">highlight</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">background</span><span class="p">:</span><span class="w"> </span><span class="mh">#6929c4</span><span class="p">;</span><span class="w"> </span><span class="k">color</span><span class="p">:</span><span class="w"> </span><span class="mh">#ffffff</span><span class="p">;</span><span class="w"> </span><span class="p">}</span><span class="w">   </span><span class="c">/* per-item styling */</span>
+</span></pre></div>
+</div>
+<p>Pick the form that matches where your content lives:</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Form</p></th>
+<th class="head"><p>Use when</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">&lt;smartart&gt;</span></code> element</p></td>
+<td><p>The diagram is authored on purpose. Only this form takes <code class="docutils literal notranslate"><span class="pre">type</span></code>, item <code class="docutils literal notranslate"><span class="pre">title</span></code>, <code class="docutils literal notranslate"><span class="pre">role</span></code>, <code class="docutils literal notranslate"><span class="pre">img</span></code> and nested items directly.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">smartart</span></code> attribute on a list</p></td>
+<td><p>A plain bullet list should become a diagram, so the source stays readable as a list</p></td>
+</tr>
+<tr class="row-even"><td><p>CSS <code class="docutils literal notranslate"><span class="pre">smartart:</span></code> on a container</p></td>
+<td><p>A loop already produces boxes (<a class="reference internal" href="05-data-driven-decks.html"><span class="std std-doc">chapter 5</span></a>) and you want to switch the look in the stylesheet</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<section id="families-and-layouts">
+<h3>Families and layouts<a class="headerlink" href="#families-and-layouts" title="Link to this heading">#</a></h3>
+<p>Layout names are case-insensitive and <code class="docutils literal notranslate"><span class="pre">_</span></code> counts as <code class="docutils literal notranslate"><span class="pre">-</span></code>. The full table with aliases and default heights is in the <a class="reference internal" href="../html-reference.html#layouts"><span class="std std-ref">HTML reference</span></a>.</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Family</p></th>
+<th class="head"><p>Layouts</p></th>
+<th class="head"><p>Use for</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>Process</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">chevron</span></code>, <code class="docutils literal notranslate"><span class="pre">arrow-process</span></code>, <code class="docutils literal notranslate"><span class="pre">steps</span></code>, <code class="docutils literal notranslate"><span class="pre">timeline</span></code></p></td>
+<td><p>Sequences</p></td>
+</tr>
+<tr class="row-odd"><td><p>List</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">horizontal-list</span></code>, <code class="docutils literal notranslate"><span class="pre">vertical-list</span></code>, <code class="docutils literal notranslate"><span class="pre">accent-list</span></code></p></td>
+<td><p>Grouped points</p></td>
+</tr>
+<tr class="row-even"><td><p>Hierarchy</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">org-chart</span></code>, <code class="docutils literal notranslate"><span class="pre">horizontal-hierarchy</span></code></p></td>
+<td><p>Reporting lines and trees</p></td>
+</tr>
+<tr class="row-odd"><td><p>Cycle</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">cycle</span></code>, <code class="docutils literal notranslate"><span class="pre">radial</span></code></p></td>
+<td><p>Loops and hub-and-spoke</p></td>
+</tr>
+<tr class="row-even"><td><p>Matrix</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">matrix</span></code>, <code class="docutils literal notranslate"><span class="pre">titled-matrix</span></code></p></td>
+<td><p>Two-by-two comparisons</p></td>
+</tr>
+<tr class="row-odd"><td><p>Pyramid</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">pyramid</span></code>, <code class="docutils literal notranslate"><span class="pre">inverted-pyramid</span></code>, <code class="docutils literal notranslate"><span class="pre">funnel</span></code></p></td>
+<td><p>Levels and conversion</p></td>
+</tr>
+<tr class="row-even"><td><p>Relationship</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">venn</span></code>, <code class="docutils literal notranslate"><span class="pre">converging</span></code>, <code class="docutils literal notranslate"><span class="pre">target</span></code>, <code class="docutils literal notranslate"><span class="pre">equation</span></code></p></td>
+<td><p>Overlaps and combinations</p></td>
+</tr>
+<tr class="row-odd"><td><p>Picture</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">picture-strips</span></code>, <code class="docutils literal notranslate"><span class="pre">captioned-pictures</span></code>, <code class="docutils literal notranslate"><span class="pre">picture-accent</span></code></p></td>
+<td><p>Items with images</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p><img alt="SmartArt process layouts preview" src="../_images/smartart-process.png" />
+<em>Slide preview rendered by presentlib, showing chevron, arrow process, and step diagrams in native SmartArt format.</em></p>
+<p>The second and third slides of <code class="docutils literal notranslate"><span class="pre">smartart.html</span></code> show a hierarchy, a matrix, a cycle and a funnel:</p>
+<div class="highlight-html notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="p">&lt;</span><span class="nt">smartart</span> <span class="na">type</span><span class="o">=</span><span class="s">"org-chart"</span> <span class="na">quick-style</span><span class="o">=</span><span class="s">"elevated"</span> <span class="na">flex</span><span class="o">=</span><span class="s">"1"</span><span class="p">&gt;</span>
+</span><span data-line="2">  <span class="p">&lt;</span><span class="nt">item</span> <span class="na">title</span><span class="o">=</span><span class="s">"Head of Product"</span><span class="p">&gt;</span>
+</span><span data-line="3">    <span class="p">&lt;</span><span class="nt">item</span> <span class="na">title</span><span class="o">=</span><span class="s">"Chief of Staff"</span> <span class="na">role</span><span class="o">=</span><span class="s">"assistant"</span> <span class="p">/&gt;</span>
+</span><span data-line="4">    <span class="p">&lt;</span><span class="nt">item</span> <span class="na">title</span><span class="o">=</span><span class="s">"Design"</span><span class="p">&gt;&lt;</span><span class="nt">item</span> <span class="na">title</span><span class="o">=</span><span class="s">"Research"</span> <span class="p">/&gt;&lt;</span><span class="nt">item</span> <span class="na">title</span><span class="o">=</span><span class="s">"Systems"</span> <span class="p">/&gt;&lt;/</span><span class="nt">item</span><span class="p">&gt;</span>
+</span><span data-line="5">    <span class="p">&lt;</span><span class="nt">item</span> <span class="na">title</span><span class="o">=</span><span class="s">"Engineering"</span><span class="p">&gt;&lt;</span><span class="nt">item</span> <span class="na">title</span><span class="o">=</span><span class="s">"Web"</span> <span class="p">/&gt;&lt;</span><span class="nt">item</span> <span class="na">title</span><span class="o">=</span><span class="s">"Platform"</span> <span class="p">/&gt;&lt;/</span><span class="nt">item</span><span class="p">&gt;</span>
+</span><span data-line="6">  <span class="p">&lt;/</span><span class="nt">item</span><span class="p">&gt;</span>
+</span><span data-line="7"><span class="p">&lt;/</span><span class="nt">smartart</span><span class="p">&gt;</span>
+</span><span data-line="8">
+</span><span data-line="9"><span class="p">&lt;</span><span class="nt">smartart</span> <span class="na">type</span><span class="o">=</span><span class="s">"titled-matrix"</span> <span class="na">x-axis</span><span class="o">=</span><span class="s">"Effort"</span> <span class="na">y-axis</span><span class="o">=</span><span class="s">"Impact"</span> <span class="na">flex</span><span class="o">=</span><span class="s">"1"</span><span class="p">&gt;</span>
+</span><span data-line="10">  <span class="p">&lt;</span><span class="nt">item</span> <span class="na">title</span><span class="o">=</span><span class="s">"Quick wins"</span><span class="p">&gt;</span>Ship first<span class="p">&lt;/</span><span class="nt">item</span><span class="p">&gt;</span>
+</span><span data-line="11">  <span class="p">&lt;</span><span class="nt">item</span> <span class="na">title</span><span class="o">=</span><span class="s">"Big bets"</span><span class="p">&gt;</span>Plan a roadmap<span class="p">&lt;/</span><span class="nt">item</span><span class="p">&gt;</span>
+</span><span data-line="12">  <span class="p">&lt;</span><span class="nt">item</span> <span class="na">title</span><span class="o">=</span><span class="s">"Fill-ins"</span><span class="p">&gt;</span>Automate<span class="p">&lt;/</span><span class="nt">item</span><span class="p">&gt;</span>
+</span><span data-line="13">  <span class="p">&lt;</span><span class="nt">item</span> <span class="na">title</span><span class="o">=</span><span class="s">"Defer"</span><span class="p">&gt;</span>Cut scope<span class="p">&lt;/</span><span class="nt">item</span><span class="p">&gt;</span>
+</span><span data-line="14"><span class="p">&lt;/</span><span class="nt">smartart</span><span class="p">&gt;</span>
+</span></pre></div>
+</div>
+<ul class="simple">
+<li><p><strong>Nesting makes hierarchy.</strong> In the <code class="docutils literal notranslate"><span class="pre">org-chart</span></code>, nested <code class="docutils literal notranslate"><span class="pre">&lt;item&gt;</span></code> elements are reports, and <code class="docutils literal notranslate"><span class="pre">role=&quot;assistant&quot;</span></code> makes a side branch (“Chief of Staff” in the example).</p></li>
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">titled-matrix</span></code></strong> takes <code class="docutils literal notranslate"><span class="pre">x-axis</span></code> and <code class="docutils literal notranslate"><span class="pre">y-axis</span></code> labels.</p></li>
+<li><p><strong>Item text.</strong> <code class="docutils literal notranslate"><span class="pre">title</span></code> is the heading. The rest of the item’s content is body text and supports inline markup such as <code class="docutils literal notranslate"><span class="pre">&lt;b&gt;</span></code>.</p></li>
+<li><p><strong>Size it.</strong> Give the diagram a <code class="docutils literal notranslate"><span class="pre">height</span></code>, or <code class="docutils literal notranslate"><span class="pre">flex=&quot;1&quot;</span></code> inside a column. With <code class="docutils literal notranslate"><span class="pre">height=&quot;auto&quot;</span></code> the layout’s default height is used.</p></li>
+</ul>
+</section>
+<section id="quick-styles-and-colour-schemes">
+<h3>Quick styles and colour schemes<a class="headerlink" href="#quick-styles-and-colour-schemes" title="Link to this heading">#</a></h3>
+<p><code class="docutils literal notranslate"><span class="pre">quick-style</span></code> sets the look and <code class="docutils literal notranslate"><span class="pre">color-scheme</span></code> sets the palette:</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Setting</p></th>
+<th class="head"><p>Values</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">quick-style</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">flat</span></code>, <code class="docutils literal notranslate"><span class="pre">subtle</span></code>, <code class="docutils literal notranslate"><span class="pre">elevated</span></code>, <code class="docutils literal notranslate"><span class="pre">outline</span></code>, <code class="docutils literal notranslate"><span class="pre">gradient</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">color-scheme</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">colorful</span></code>, <code class="docutils literal notranslate"><span class="pre">monochrome</span></code>, <code class="docutils literal notranslate"><span class="pre">accent-gradient</span></code>, <code class="docutils literal notranslate"><span class="pre">dark-outline</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">colors</span></code></p></td>
+<td><p>Comma-separated theme tokens or hex colours, used to colour items in turn</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>The fourth slide of <code class="docutils literal notranslate"><span class="pre">smartart.html</span></code> draws the same three-step process in each quick style. The <code class="docutils literal notranslate"><span class="pre">outline</span></code> row uses <code class="docutils literal notranslate"><span class="pre">color-scheme=&quot;dark-outline&quot;</span></code> and the <code class="docutils literal notranslate"><span class="pre">gradient</span></code> row uses <code class="docutils literal notranslate"><span class="pre">color-scheme=&quot;accent-gradient&quot;</span></code>. The funnel on the third slide uses <code class="docutils literal notranslate"><span class="pre">monochrome</span></code>. A per-item class, such as <code class="docutils literal notranslate"><span class="pre">.highlight</span></code> above, overrides one item’s <code class="docutils literal notranslate"><span class="pre">background</span></code>, <code class="docutils literal notranslate"><span class="pre">color</span></code>, <code class="docutils literal notranslate"><span class="pre">border-color</span></code>, <code class="docutils literal notranslate"><span class="pre">border-width</span></code> and <code class="docutils literal notranslate"><span class="pre">border-radius</span></code>.</p>
+</section>
+<section id="picture-layouts">
+<h3>Picture layouts<a class="headerlink" href="#picture-layouts" title="Link to this heading">#</a></h3>
+<div class="highlight-html notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="p">&lt;</span><span class="nt">smartart</span> <span class="na">type</span><span class="o">=</span><span class="s">"captioned-pictures"</span> <span class="na">color-scheme</span><span class="o">=</span><span class="s">"monochrome"</span> <span class="na">quick-style</span><span class="o">=</span><span class="s">"subtle"</span> <span class="na">flex</span><span class="o">=</span><span class="s">"1"</span><span class="p">&gt;</span>
+</span><span data-line="2">  <span class="p">&lt;</span><span class="nt">item</span> <span class="na">title</span><span class="o">=</span><span class="s">"Dashboard"</span> <span class="na">img</span><span class="o">=</span><span class="s">"assets/sample.png"</span><span class="p">&gt;</span>Native charts<span class="p">&lt;/</span><span class="nt">item</span><span class="p">&gt;</span>
+</span><span data-line="3">  <span class="p">&lt;</span><span class="nt">item</span> <span class="na">title</span><span class="o">=</span><span class="s">"Metrics"</span> <span class="na">img</span><span class="o">=</span><span class="s">"assets/sample.png"</span><span class="p">&gt;</span>Exact layout<span class="p">&lt;/</span><span class="nt">item</span><span class="p">&gt;</span>
+</span><span data-line="4">  <span class="p">&lt;</span><span class="nt">item</span> <span class="na">title</span><span class="o">=</span><span class="s">"Export"</span> <span class="na">img</span><span class="o">=</span><span class="s">"assets/sample.png"</span><span class="p">&gt;</span>Editable PPTX<span class="p">&lt;/</span><span class="nt">item</span><span class="p">&gt;</span>
+</span><span data-line="5"><span class="p">&lt;/</span><span class="nt">smartart</span><span class="p">&gt;</span>
+</span></pre></div>
+</div>
+<p>Picture layouts draw each item’s <code class="docutils literal notranslate"><span class="pre">img</span></code>. The path resolves relative to the deck file, so <code class="docutils literal notranslate"><span class="pre">smartart.html</span></code> uses its own <code class="docutils literal notranslate"><span class="pre">assets/sample.png</span></code>. An item without an image is drawn as an empty tile.</p>
+</section>
+</section>
+<section id="chartex-kinds-waterfall-funnel-and-treemap">
+<h2>ChartEx kinds: waterfall, funnel and treemap<a class="headerlink" href="#chartex-kinds-waterfall-funnel-and-treemap" title="Link to this heading">#</a></h2>
+<p>Three kinds use <code class="docutils literal notranslate"><span class="pre">&lt;item&gt;</span></code> children instead of series:</p>
+<div class="highlight-html notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="p">&lt;</span><span class="nt">chart</span> <span class="na">kind</span><span class="o">=</span><span class="s">"waterfall"</span> <span class="na">width</span><span class="o">=</span><span class="s">"780pt"</span> <span class="na">height</span><span class="o">=</span><span class="s">"350pt"</span> <span class="na">alt</span><span class="o">=</span><span class="s">"Operating budget grows from 100 to 123."</span><span class="p">&gt;</span>
+</span><span data-line="2">  <span class="p">&lt;</span><span class="nt">item</span> <span class="na">label</span><span class="o">=</span><span class="s">"Opening"</span> <span class="na">value</span><span class="o">=</span><span class="s">"100"</span> <span class="na">total</span> <span class="p">/&gt;</span>
+</span><span data-line="3">  <span class="p">&lt;</span><span class="nt">item</span> <span class="na">label</span><span class="o">=</span><span class="s">"New projects"</span> <span class="na">value</span><span class="o">=</span><span class="s">"30"</span> <span class="p">/&gt;</span>
+</span><span data-line="4">  <span class="p">&lt;</span><span class="nt">item</span> <span class="na">label</span><span class="o">=</span><span class="s">"Savings"</span> <span class="na">value</span><span class="o">=</span><span class="s">"-7"</span> <span class="p">/&gt;</span>
+</span><span data-line="5">  <span class="p">&lt;</span><span class="nt">item</span> <span class="na">label</span><span class="o">=</span><span class="s">"Closing"</span> <span class="na">value</span><span class="o">=</span><span class="s">"123"</span> <span class="na">total</span> <span class="p">/&gt;</span>
+</span><span data-line="6"><span class="p">&lt;/</span><span class="nt">chart</span><span class="p">&gt;</span>
+</span><span data-line="7">
+</span><span data-line="8"><span class="p">&lt;</span><span class="nt">chart</span> <span class="na">kind</span><span class="o">=</span><span class="s">"funnel"</span> <span class="na">width</span><span class="o">=</span><span class="s">"400pt"</span> <span class="na">height</span><span class="o">=</span><span class="s">"330pt"</span> <span class="na">alt</span><span class="o">=</span><span class="s">"90 submissions narrowed to 15 accepted projects."</span><span class="p">&gt;</span>
+</span><span data-line="9">  <span class="p">&lt;</span><span class="nt">item</span> <span class="na">label</span><span class="o">=</span><span class="s">"Submitted"</span> <span class="na">value</span><span class="o">=</span><span class="s">"90"</span> <span class="p">/&gt;</span>
+</span><span data-line="10">  <span class="p">&lt;</span><span class="nt">item</span> <span class="na">label</span><span class="o">=</span><span class="s">"Reviewed"</span> <span class="na">value</span><span class="o">=</span><span class="s">"46"</span> <span class="p">/&gt;</span>
+</span><span data-line="11">  <span class="p">&lt;</span><span class="nt">item</span> <span class="na">label</span><span class="o">=</span><span class="s">"Accepted"</span> <span class="na">value</span><span class="o">=</span><span class="s">"15"</span> <span class="p">/&gt;</span>
+</span><span data-line="12"><span class="p">&lt;/</span><span class="nt">chart</span><span class="p">&gt;</span>
+</span><span data-line="13">
+</span><span data-line="14"><span class="p">&lt;</span><span class="nt">chart</span> <span class="na">kind</span><span class="o">=</span><span class="s">"treemap"</span> <span class="na">width</span><span class="o">=</span><span class="s">"400pt"</span> <span class="na">height</span><span class="o">=</span><span class="s">"330pt"</span> <span class="na">alt</span><span class="o">=</span><span class="s">"Project allocations by team and activity."</span><span class="p">&gt;</span>
+</span><span data-line="15">  <span class="p">&lt;</span><span class="nt">item</span> <span class="na">path</span><span class="o">=</span><span class="s">"Operations/Automation"</span> <span class="na">value</span><span class="o">=</span><span class="s">"28"</span> <span class="p">/&gt;</span>
+</span><span data-line="16">  <span class="p">&lt;</span><span class="nt">item</span> <span class="na">path</span><span class="o">=</span><span class="s">"Engineering/Data"</span> <span class="na">value</span><span class="o">=</span><span class="s">"25"</span> <span class="p">/&gt;</span>
+</span><span data-line="17"><span class="p">&lt;/</span><span class="nt">chart</span><span class="p">&gt;</span>
+</span></pre></div>
+</div>
+<ul class="simple">
+<li><p>A waterfall marks totals and subtotals with <code class="docutils literal notranslate"><span class="pre">total</span></code>. Other items are signed movements.</p></li>
+<li><p>Funnel and treemap values are nonnegative. A treemap uses <code class="docutils literal notranslate"><span class="pre">path=&quot;Group/Item&quot;</span></code> to express the hierarchy and needs at least one positive value.</p></li>
+<li><p><strong>Viewer compatibility.</strong> These kinds compile to ChartEx parts. The built operations review contains <code class="docutils literal notranslate"><span class="pre">chartEx2.xml</span></code>, <code class="docutils literal notranslate"><span class="pre">chartEx3.xml</span></code> and <code class="docutils literal notranslate"><span class="pre">chartEx4.xml</span></code> with embedded workbooks. Recent PowerPoint versions show native charts with an embedded workbook, and earlier versions display a placeholder. Other viewers may not draw them. Check support in the viewer that will present the deck, and keep a standalone table or an ordinary bar chart as a fallback for reports that must open anywhere.</p></li>
+<li><p>The SVG and PNG previews draw these three kinds as plain blocks that approximate the chart, with default colours and no styling. They are a layout check, not the final look.</p></li>
+</ul>
+<p><img alt="ChartEx waterfall and advanced kinds preview" src="../_images/waterfall-and-chartex.png" />
+<em>Slide preview rendered by presentlib, illustrating a ChartEx headcount waterfall chart alongside funnel and treemap layouts.</em></p>
+</section>
+<section id="full-example-an-operations-review">
+<h2>Full example: an operations review<a class="headerlink" href="#full-example-an-operations-review" title="Link to this heading">#</a></h2>
+<p><a class="reference external" href="https://github.com/Siddharthgolecha/presentlib/blob/v0.5.0/examples/guide/04-data-visualization/operations-review.html"><code class="docutils literal notranslate"><span class="pre">operations-review.html</span></code></a> combines the pieces above in three slides: a native scorecard table with a conditional fill, a data bar and a sparkline, a line chart with fixed error bars, a chart data table and a callout, and then a waterfall, a funnel and a treemap.</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span data-line="1">presentlib<span class="w"> </span>lint<span class="w"> </span>examples/guide/04-data-visualization/operations-review.html<span class="w"> </span>--strict<span class="w"> </span>--accessibility
+</span><span data-line="2">presentlib<span class="w"> </span>build<span class="w"> </span>examples/guide/04-data-visualization/operations-review.html<span class="w"> </span>--strict<span class="w"> </span>-o<span class="w"> </span>operations.pptx<span class="w"> </span><span class="se">\</span>
+</span><span data-line="3"><span class="w">  </span>--svg<span class="w"> </span>operations-svg<span class="w"> </span>--png<span class="w"> </span>operations-png<span class="w"> </span>--pdf<span class="w"> </span>operations.pdf
+</span></pre></div>
+</div>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Question</p></th>
+<th class="head"><p>What the deck uses</p></th>
+<th class="head"><p>What to check</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>Did the service meet its target?</p></td>
+<td><p>A conditional fill, a data bar scaled from 0 to 100, and a sparkline in a native table</p></td>
+<td><p>Keep the numerical result visible. Derive the status and bar from the same value in a recurring report.</p></td>
+</tr>
+<tr class="row-odd"><td><p>How large is the uncertainty in demand?</p></td>
+<td><p>Fixed error bars, a chart data table (<code class="docutils literal notranslate"><span class="pre">&lt;data-table</span> <span class="pre">/&gt;</span></code>) and a callout on point 2 of series 0</p></td>
+<td><p>Replace the illustrative margin with the appropriate uncertainty measure. Custom bars need one plus and one minus value per point.</p></td>
+</tr>
+<tr class="row-even"><td><p>How did the budget change?</p></td>
+<td><p>A waterfall with signed movements and explicit opening and closing totals</p></td>
+<td><p>Reconcile the closing total with the opening balance and the movements.</p></td>
+</tr>
+<tr class="row-odd"><td><p>How many submissions advanced?</p></td>
+<td><p>A funnel with one nonnegative count per stage</p></td>
+<td><p>Present the stages in the same order as the underlying process.</p></td>
+</tr>
+<tr class="row-even"><td><p>How is work allocated within teams?</p></td>
+<td><p>A treemap with slash-delimited group and item paths</p></td>
+<td><p>Use a bar chart if precise comparisons are the main goal.</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p><code class="docutils literal notranslate"><span class="pre">presentlib</span> <span class="pre">build</span></code> only needs <code class="docutils literal notranslate"><span class="pre">-o</span></code>. The <code class="docutils literal notranslate"><span class="pre">--svg</span></code> and <code class="docutils literal notranslate"><span class="pre">--png</span></code> options are optional previews. The <code class="docutils literal notranslate"><span class="pre">--pdf</span></code> option was not run for this chapter, because it needs LibreOffice, so treat that part of the command as not executed.</p>
+<p>The sparklines, data bars and the chart callout are separate slide objects. Review their positions if you resize a table cell or change chart values in PowerPoint. In the PNG preview of this deck, the chart’s <code class="docutils literal notranslate"><span class="pre">&lt;data-table</span> <span class="pre">/&gt;</span></code> labels were drawn stretched below the plot. If a review copy must be legible in every viewer, use a standalone <code class="docutils literal notranslate"><span class="pre">&lt;table&gt;</span></code> below the chart instead of <code class="docutils literal notranslate"><span class="pre">&lt;data-table</span> <span class="pre">/&gt;</span></code>.</p>
+</section>
+<section id="previewing-and-checking">
+<h2>Previewing and checking<a class="headerlink" href="#previewing-and-checking" title="Link to this heading">#</a></h2>
+<p>Run <code class="docutils literal notranslate"><span class="pre">presentlib</span> <span class="pre">build</span> <span class="pre">deck.html</span> <span class="pre">--svg</span> <span class="pre">out</span></code> or <code class="docutils literal notranslate"><span class="pre">--png</span> <span class="pre">out</span></code> for a quick look at layout. These previews are an approximation of PowerPoint’s chart engine, so use them to check placement and overlap, not final chart styling. Things seen when reviewing this chapter’s decks:</p>
+<ul class="simple">
+<li><p>Axis numbers sit at fixed steps, which can differ from the steps PowerPoint chooses.</p></li>
+<li><p>The callout leader and label were drawn in the preview, and their position follows the <code class="docutils literal notranslate"><span class="pre">dx</span></code> and <code class="docutils literal notranslate"><span class="pre">dy</span></code> offsets from the point.</p></li>
+<li><p>Waterfall, funnel and treemap previews are plain blocks (see above).</p></li>
+<li><p>In <code class="docutils literal notranslate"><span class="pre">charts-tables.html</span></code> the polynomial trendline is on a <code class="docutils literal notranslate"><span class="pre">line</span></code> chart. An earlier attempt on a <code class="docutils literal notranslate"><span class="pre">scatter</span></code> chart drew the points but no trendline in the preview, so the example uses a line chart.</p></li>
+</ul>
+<p>Run these checks on every deck:</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span data-line="1">presentlib<span class="w"> </span>lint<span class="w"> </span>charts-tables.html<span class="w"> </span>--strict<span class="w"> </span>--accessibility
+</span><span data-line="2">presentlib<span class="w"> </span>build<span class="w"> </span>charts-tables.html<span class="w"> </span>--strict<span class="w"> </span>-o<span class="w"> </span>charts.pptx<span class="w"> </span>--svg<span class="w"> </span>charts-svg
+</span></pre></div>
+</div>
+<p>Both commands succeeded for all three example decks. The charts and SmartArt objects carry an <code class="docutils literal notranslate"><span class="pre">alt</span></code> description because <code class="docutils literal notranslate"><span class="pre">lint</span> <span class="pre">--accessibility</span></code> reported the list and row SmartArt in an earlier draft of <code class="docutils literal notranslate"><span class="pre">smartart.html</span></code> as informative visuals without alt text. <code class="docutils literal notranslate"><span class="pre">presentlib</span> <span class="pre">verify</span></code> renders the deck a second time with LibreOffice and was not run for this chapter.</p>
+</section>
+<section id="edge-cases">
+<h2>Edge cases<a class="headerlink" href="#edge-cases" title="Link to this heading">#</a></h2>
+<p>These were checked by running the CLI on small decks.</p>
+<ul class="simple">
+<li><p><strong>Unknown chart <code class="docutils literal notranslate"><span class="pre">kind</span></code>.</strong> <code class="docutils literal notranslate"><span class="pre">kind=&quot;sparkly&quot;</span></code> compiled to a column chart (<code class="docutils literal notranslate"><span class="pre">barDir</span></code> <code class="docutils literal notranslate"><span class="pre">col</span></code> in the chart part). Strict lint and strict build both passed with no message, so check the result after changing <code class="docutils literal notranslate"><span class="pre">kind</span></code>.</p></li>
+<li><p><strong>Unknown <code class="docutils literal notranslate"><span class="pre">quick-style</span></code> or <code class="docutils literal notranslate"><span class="pre">color-scheme</span></code>.</strong> <code class="docutils literal notranslate"><span class="pre">quick-style=&quot;fancy&quot;</span></code> and <code class="docutils literal notranslate"><span class="pre">color-scheme=&quot;rainbow&quot;</span></code> passed strict lint and strict build with no message. The reference says the default is used instead.</p></li>
+<li><p><strong>SmartArt text that does not fit.</strong> SmartArt shrinks text to fit down to an 8pt floor. A long title and body in a 60pt-tall <code class="docutils literal notranslate"><span class="pre">chevron</span></code> produced <code class="docutils literal notranslate"><span class="pre">SmartArt</span> <span class="pre">(chevron)</span> <span class="pre">item</span> <span class="pre">'...'</span> <span class="pre">overflows</span> <span class="pre">its</span> <span class="pre">node</span> <span class="pre">box</span> <span class="pre">(307x60pt)</span> <span class="pre">even</span> <span class="pre">at</span> <span class="pre">8pt</span> <span class="pre">autofit</span> <span class="pre">floor</span></code>. The same warning was printed four times for the one item. <code class="docutils literal notranslate"><span class="pre">lint</span></code> exits 0 and <code class="docutils literal notranslate"><span class="pre">lint</span> <span class="pre">--strict</span></code> and <code class="docutils literal notranslate"><span class="pre">build</span> <span class="pre">--strict</span></code> exit 1. A moderately long item in a taller diagram shrank its text and gave no warning. Shorten the text or give the diagram more height or width.</p></li>
+<li><p><strong>SmartArt with no items</strong> is an error: <code class="docutils literal notranslate"><span class="pre">SmartArt</span> <span class="pre">(cycle)</span> <span class="pre">has</span> <span class="pre">no</span> <span class="pre">items</span> <span class="pre">—</span> <span class="pre">add</span> <span class="pre">&lt;item&gt;</span> <span class="pre">or</span> <span class="pre">&lt;li&gt;</span> <span class="pre">elements</span></code>.</p></li>
+<li><p><strong>Picture SmartArt without <code class="docutils literal notranslate"><span class="pre">img</span></code></strong> passed strict lint and draws empty tiles, so no message warns you.</p></li>
+<li><p><strong>Short data lists.</strong> A <code class="docutils literal notranslate"><span class="pre">values</span></code> list of two numbers for four categories passed strict lint and strict build with no message. Data lists are matched by position, so count them yourself, or build them in a script.</p></li>
+<li><p><strong>Treemap with no positive value</strong> is an error: <code class="docutils literal notranslate"><span class="pre">&lt;chart&gt;:</span> <span class="pre">treemap</span> <span class="pre">values</span> <span class="pre">must</span> <span class="pre">have</span> <span class="pre">a</span> <span class="pre">positive</span> <span class="pre">total</span></code>. It stops both lint and build.</p></li>
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">&lt;legend&gt;</span></code>, <code class="docutils literal notranslate"><span class="pre">&lt;axis&gt;</span></code> and friends are only valid inside <code class="docutils literal notranslate"><span class="pre">&lt;chart&gt;</span></code>.</strong> A <code class="docutils literal notranslate"><span class="pre">&lt;legend&gt;</span></code> directly in a slide passed strict lint, because it is treated as a generic container. For a manual legend entry, use the <code class="docutils literal notranslate"><span class="pre">legend-item</span></code> component.</p></li>
+<li><p><strong>Table visuals are placed at build time.</strong> Rebuild from source when a layout change should update cells and their visuals together.</p></li>
+</ul>
+</section>
+<section id="see-also">
+<h2>See also<a class="headerlink" href="#see-also" title="Link to this heading">#</a></h2>
+<ul class="simple">
+<li><p><a class="reference internal" href="../html-reference.html#tables"><span class="std std-ref">HTML reference: tables</span></a>, <a class="reference internal" href="../html-reference.html#charts"><span class="std std-ref">charts</span></a>, <a class="reference internal" href="../html-reference.html#smartart"><span class="std std-ref">SmartArt</span></a></p></li>
+<li><p><a class="reference internal" href="../css-reference.html#smartart-properties"><span class="std std-ref">CSS reference: SmartArt properties</span></a></p></li>
+<li><p><a class="reference internal" href="../js-templates.html"><span class="std std-doc">JavaScript templates</span></a>: build chart and table data in a script</p></li>
+<li><p><a class="reference internal" href="../api-reference.html"><span class="std std-doc">API reference</span></a>: <code class="docutils literal notranslate"><span class="pre">lint</span></code>, <code class="docutils literal notranslate"><span class="pre">build</span></code>, <code class="docutils literal notranslate"><span class="pre">--svg</span></code>, <code class="docutils literal notranslate"><span class="pre">--png</span></code>, <code class="docutils literal notranslate"><span class="pre">--pdf</span></code></p></li>
+<li><p>Previous: <a class="reference internal" href="03-content.html"><span class="std std-doc">3. Content</span></a></p></li>
+<li><p>Next: <a class="reference internal" href="05-data-driven-decks.html"><span class="std std-doc">5. Data-driven decks</span></a></p></li>
+</ul>
+</section>
+</section>
+
+        </article><button class="back-to-top" type="button">
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+    <path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8v12z"></path>
+  </svg>
+  <span>Back to top</span>
+</button><div class="navigation flex print:hidden"><div class="navigation-prev">
+    <a href="03-content.html">
+      <i class="i-lucide chevron-left"></i>
+      <div class="page-info">
+        <span>Previous</span><div class="title">3. Content</div></div>
+    </a>
+  </div><div class="navigation-next">
+    <a href="05-data-driven-decks.html">
+      <div class="page-info">
+        <span>Next</span>
+        <div class="title">5. Data-driven decks</div>
+      </div>
+      <i class="i-lucide chevron-right"></i>
+    </a>
+  </div></div></div>
+    </div>
+  </main>
+</div>
+<footer class="sy-foot">
+  <div class="sy-foot-inner sy-container mx-auto">
+    <div class="sy-foot-reserved md:flex justify-between items-center">
+      <div class="sy-foot-copyright"><p>presentlib contributors</p>
+  
+  <p>
+    Made with
+    
+    <a href="https://www.sphinx-doc.org/">Sphinx</a> and
+    
+    <a href="https://shibuya.lepture.com">Shibuya theme</a>.
+  </p>
+</div>
+      <div class="sy-foot-socials">
+  <a href="https://github.com/Siddharthgolecha/presentlib" aria-label="GitHub">
+    <iconify-icon icon="simple-icons:github"></iconify-icon>
+  </a></div>
+    </div>
+  </div>
+</footer>
+      <script src="../_static/documentation_options.js?v=5929fcd5"></script>
+      <script src="../_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
+      <script src="../_static/shibuya.js?v=50760d75"></script>
+      <script type="module">import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@11.12.1/dist/mermaid.esm.min.mjs";
+
+
+
+
+
+const initStyles = () => {
+    const defaultStyle = document.createElement('style');
+    defaultStyle.textContent = "pre.mermaid {\n    /* Same as .mermaid-container > pre */\n    display: block;\n    width: 100%;\n}\n\npre.mermaid > svg {\n    /* Same as .mermaid-container > pre > svg */\n    height: 500px;\n    width: 100%;\n    max-width: 100% !important;\n}";
+    document.head.appendChild(defaultStyle);
+
+    const fullscreenStyle = document.createElement('style');
+    fullscreenStyle.textContent = ".mermaid-container {\n    position: relative;\n    display: flex;\n    flex-direction: row;\n    width: 100%;\n}\n\n.mermaid-container > pre {\n    display: block;\n    width: 100%;\n}\n\n.mermaid-container > pre > svg {\n    height: 500px;\n    width: 100%;\n    max-width: 100% !important;\n}\n\n.mermaid-fullscreen-btn {\n    position: absolute;\n    width: 28px;\n    height: 28px;\n    background: rgba(255, 255, 255, 0.95);\n    border: 1px solid rgba(0, 0, 0, 0.3);\n    border-radius: 4px;\n    cursor: pointer;\n    display: flex;\n    align-items: center;\n    justify-content: center;\n    transition: all 0.2s;\n    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);\n    font-size: 14px;\n    line-height: 1;\n    padding: 0;\n    color: #333;\n}\n\n.mermaid-fullscreen-btn:hover {\n    opacity: 100% !important;\n    background: rgba(255, 255, 255, 1);\n    box-shadow: 0 3px 10px rgba(0, 0, 0, 0.3);\n    transform: scale(1.1);\n}\n\n.mermaid-fullscreen-btn.dark-theme {\n    background: rgba(50, 50, 50, 0.95);\n    border: 1px solid rgba(255, 255, 255, 0.3);\n    color: #e0e0e0;\n}\n\n.mermaid-fullscreen-btn.dark-theme:hover {\n    background: rgba(60, 60, 60, 1);\n    box-shadow: 0 3px 10px rgba(255, 255, 255, 0.2);\n}\n\n.mermaid-fullscreen-modal {\n    display: none;\n    position: fixed !important;\n    top: 0 !important;\n    left: 0 !important;\n    width: 95vw;\n    height: 100vh;\n    background: rgba(255, 255, 255, 0.98);\n    z-index: 9999;\n    padding: 20px;\n    overflow: auto;\n}\n\n.mermaid-fullscreen-modal.dark-theme {\n    background: rgba(0, 0, 0, 0.98);\n}\n\n.mermaid-fullscreen-modal.active {\n    display: flex;\n    align-items: center;\n    justify-content: center;\n}\n\n.mermaid-container-fullscreen {\n    position: relative;\n    width: 95vw;\n    height: 90vh;\n    max-width: 95vw;\n    max-height: 90vh;\n    background: white;\n    border-radius: 8px;\n    padding: 20px;\n    box-shadow: 0 10px 40px rgba(0, 0, 0, 0.3);\n    overflow: auto;\n    display: flex;\n    align-items: center;\n    justify-content: center;\n}\n\n.mermaid-container-fullscreen.dark-theme {\n    background: #1a1a1a;\n    box-shadow: 0 10px 40px rgba(0, 0, 0, 0.8);\n}\n\n.mermaid-container-fullscreen pre.mermaid {\n    width: 100%;\n    height: 100%;\n    display: flex;\n    align-items: center;\n    justify-content: center;\n}\n\n.mermaid-container-fullscreen .mermaid svg {\n    height: 100% !important;\n    width: 100% !important;\n    cursor: grab;\n}\n\n.mermaid-fullscreen-close {\n    position: fixed !important;\n    top: 20px !important;\n    right: 20px !important;\n    width: 40px;\n    height: 40px;\n    background: rgba(255, 255, 255, 0.95);\n    border: 1px solid rgba(0, 0, 0, 0.2);\n    border-radius: 50%;\n    cursor: pointer;\n    z-index: 10000;\n    display: flex;\n    align-items: center;\n    justify-content: center;\n    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);\n    transition: all 0.2s;\n    font-size: 24px;\n    line-height: 1;\n    color: #333;\n}\n\n.mermaid-fullscreen-close:hover {\n    background: white;\n    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.4);\n    transform: scale(1.1);\n}\n\n.mermaid-fullscreen-close.dark-theme {\n    background: rgba(50, 50, 50, 0.95);\n    border: 1px solid rgba(255, 255, 255, 0.2);\n    color: #e0e0e0;\n}\n\n.mermaid-fullscreen-close.dark-theme:hover {\n    background: rgba(60, 60, 60, 1);\n    box-shadow: 0 6px 16px rgba(255, 255, 255, 0.2);\n}\n\n.mermaid-fullscreen-modal .mermaid-fullscreen-btn {\n    display: none !important;\n}";
+    document.head.appendChild(fullscreenStyle);
+}
+
+// Detect if page has dark background
+const isDarkTheme = () => {
+    // We use a set of heuristics:
+    // 1. Check for common dark mode classes or attributes
+    // 2. Check computed background color brightness
+    if (document.documentElement.classList.contains('dark') ||
+        document.documentElement.getAttribute('data-theme') === 'dark' ||
+        document.body.classList.contains('dark') ||
+        document.body.getAttribute('data-theme') === 'dark') {
+        // console.log("Dark theme detected via class/attribute");
+        return true;
+    }
+    if (document.documentElement.classList.contains('light') ||
+        document.documentElement.getAttribute('data-theme') === 'light' ||
+        document.body.classList.contains('light') ||
+        document.body.getAttribute('data-theme') === 'light') {
+        // console.log("Light theme detected via class/attribute");
+        return false;
+    }
+    if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
+        // console.log("Dark theme detected via prefers-color-scheme");
+        return true;
+    }
+    const bgColor = window.getComputedStyle(document.body).backgroundColor;
+    const match = bgColor.match(/rgb\((\d+),\s*(\d+),\s*(\d+)/);
+    if (match) {
+        const r = parseInt(match[1]);
+        const g = parseInt(match[2]);
+        const b = parseInt(match[3]);
+        const brightness = (r * 299 + g * 587 + b * 114) / 1000;
+        // console.log("Background color brightness:", brightness);
+        return brightness < 128;
+    }
+    // console.log("No dark or light theme detected, defaulting to light theme");
+    return false;
+};
+
+let darkTheme = isDarkTheme();
+let modal = null;
+let modalContent = null;
+let previousScrollOffset = [window.scrollX, window.scrollY];
+let _lazyObserver = null;
+let _renderQueue = Promise.resolve();
+let closeModal = () => {};
+
+document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && modal?.classList.contains('active')) {
+        closeModal();
+    }
+});
+
+// Apply d3 zoom to each SVG. Idempotent: an SVG already wrapped is skipped,
+// so this is safe to call both for the initial batch and for diagrams that
+// render lazily once they become visible.
+const addZoomToSvgs = (svgs) => {
+    svgs.each(function() {
+        if (this.getAttribute('data-zoom-applied') === 'true') return;
+        var svg = d3.select(this);
+        svg.html("<g class='wrapper'>" + svg.html() + "</g>");
+        var inner = svg.select("g");
+        var zoom = d3.zoom().on("zoom", function(event) {
+            inner.attr("transform", event.transform);
+        });
+        svg.call(zoom);
+        this.setAttribute('data-zoom-applied', 'true');
+    });
+};
+
+const runMermaid = async (rerun) => {
+    console.log("Running mermaid diagrams, rerun =", rerun);
+    // clear all existing mermaid charts
+    let all_mermaids = document.querySelectorAll(".mermaid");
+
+    if (rerun) {
+        // Disconnect any previous lazy rendering observer
+        if (_lazyObserver) {
+            _lazyObserver.disconnect();
+            _lazyObserver = null;
+        }
+
+        all_mermaids.forEach((el) => {
+            el.removeAttribute('data-mermaid-deferred');
+            el.removeAttribute('data-mermaid-render-failed');
+            if(!el.hasAttribute("data-original-code")) {
+                // store original code
+                // console.log(`Storing original code for first run: `, el.innerHTML);
+                el.setAttribute('data-original-code', el.innerHTML);
+            }
+            if(el.getAttribute("data-processed") === "true") {
+                // remove and restore original
+                el.removeAttribute("data-processed");
+                // console.log(`Restoring original code for re-run: `, el.getAttribute('data-original-code'));
+                el.innerHTML = el.getAttribute('data-original-code');
+            } else {
+                // store original code
+                // console.log(`Storing original code for re-run: `, el.innerHTML);
+                el.setAttribute('data-original-code', el.innerHTML);
+            }
+        });
+
+        // Separate visible and hidden elements. Mermaid's layout engine measures
+        // text dimensions via the DOM, which fails for elements hidden by a parent
+        // (e.g., Reveal.js non-active slides, sphinx-design unopened tabs),
+        // producing broken SVGs. Render visible elements now, defer hidden ones.
+        const visible = [];
+        const hidden = [];
+        all_mermaids.forEach((el) => {
+            // offsetParent is null for display:none ancestors.
+            // getClientRects().length > 0 catches position:fixed elements
+            // (which also have null offsetParent but are still visible).
+            if (el.offsetParent !== null || el.getClientRects().length > 0) {
+                visible.push(el);
+            } else {
+                hidden.push(el);
+                el.setAttribute('data-mermaid-deferred', 'true');
+            }
+        });
+
+        if (visible.length > 0) {
+            try {
+                await mermaid.run({ nodes: visible });
+            } catch (e) {
+                console.error("Mermaid rendering failed:", e);
+            }
+        }
+
+        // Lazily render hidden elements when they become visible.
+        // Uses a promise chain (_renderQueue) to serialize rendering,
+        // since IntersectionObserver may report multiple entries at once
+        // and mermaid.run() is not safe to call concurrently.
+        if (hidden.length > 0) {
+            if (typeof IntersectionObserver === 'undefined') {
+                console.warn("IntersectionObserver not available; hidden mermaid diagrams will not render.");
+            } else {
+                _renderQueue = Promise.resolve();
+                _lazyObserver = new IntersectionObserver((entries) => {
+                    for (const entry of entries) {
+                        if (entry.isIntersecting && entry.target.getAttribute("data-processed") !== "true") {
+                            _lazyObserver.unobserve(entry.target);
+                            const el = entry.target;
+                            _renderQueue = _renderQueue.then(async () => {
+                                try {
+                                    await mermaid.run({ nodes: [el] });
+                                    el.removeAttribute('data-mermaid-deferred');
+                                    // Apply zoom to the now-rendered diagram, matching
+                                    // the decoration visible diagrams receive.
+                                    if (false) {
+                                        addZoomToSvgs(d3.selectAll("").select(function() {
+                                            return this.querySelector("svg");
+                                        }));
+                                    }
+                                } catch (e) {
+                                    console.error("Mermaid deferred rendering failed:", e);
+                                    el.removeAttribute('data-mermaid-deferred');
+                                    el.setAttribute('data-mermaid-render-failed', 'true');
+                                }
+                            });
+                        }
+                    }
+                });
+                hidden.forEach((el) => _lazyObserver.observe(el));
+            }
+        }
+    }
+
+    all_mermaids = document.querySelectorAll(".mermaid");
+    // Exclude deferred (hidden) and render-failed elements from completion checks
+    const mermaids_active = document.querySelectorAll(".mermaid:not([data-mermaid-deferred]):not([data-mermaid-render-failed])");
+    const mermaids_processed = document.querySelectorAll(".mermaid:not([data-mermaid-deferred]):not([data-mermaid-render-failed])[data-processed='true']");
+
+    if (false) {
+        const mermaids_to_add_zoom = 0 === -1 ? mermaids_active.length : 0;
+        if(mermaids_to_add_zoom > 0) {
+            var svgs = d3.selectAll("").select(function() {
+                return this.querySelector("svg");
+            });
+            // Wait until every active (visible) diagram has rendered. Deferred
+            // diagrams are excluded, so a fixed d3_node_count that counts a
+            // hidden diagram no longer loops forever waiting for its SVG.
+            if(mermaids_active.length !== mermaids_processed.length) {
+                setTimeout(() => runMermaid(false), 200);
+                return;
+            }
+            addZoomToSvgs(svgs);
+        }
+    } else if(mermaids_active.length !== mermaids_processed.length) {
+        // Wait for mermaid to process all diagrams
+        setTimeout(() => runMermaid(false), 200);
+        return;
+    }
+
+    // Stop here if not adding fullscreen capability
+    if (!true) return;
+
+    if (modal !== null ) {
+        // Destroy existing modal
+        modal.remove();
+        modal = null;
+        modalContent = null;
+    }
+
+    modal = document.createElement('div');
+    modal.className = 'mermaid-fullscreen-modal' + (darkTheme ? ' dark-theme' : '');
+    modal.setAttribute('role', 'dialog');
+    modal.setAttribute('aria-modal', 'true');
+    modal.setAttribute('aria-label', 'Fullscreen diagram viewer');
+    modal.innerHTML = `
+        <button class="mermaid-fullscreen-close${darkTheme ? ' dark-theme' : ''}" aria-label="Close fullscreen">✕</button>
+        <div class="mermaid-container-fullscreen${darkTheme ? ' dark-theme' : ''}"></div>
+    `;
+    document.body.appendChild(modal);
+
+    modalContent = modal.querySelector('.mermaid-container-fullscreen');
+    const closeBtn = modal.querySelector('.mermaid-fullscreen-close');
+
+    closeModal = () => {
+        modal.classList.remove('active');
+        modalContent.innerHTML = '';
+        document.body.style.overflow = ''
+        window.scrollTo({left: previousScrollOffset[0], top: previousScrollOffset[1], behavior: 'instant'});
+    };
+
+    closeBtn.addEventListener('click', closeModal);
+    modal.addEventListener('click', (e) => {
+        if (e.target === modal) closeModal();
+    });
+    document.querySelectorAll('.mermaid').forEach((mermaidDiv) => {
+        if (mermaidDiv.parentNode.classList.contains('mermaid-container') ||
+            mermaidDiv.closest('.mermaid-fullscreen-modal')) {
+            // Already processed, adjust button class if needed
+            const existingBtn = mermaidDiv.parentNode.querySelector('.mermaid-fullscreen-btn');
+            if (existingBtn) {
+                existingBtn.className = 'mermaid-fullscreen-btn' + (darkTheme ? ' dark-theme' : '');
+            }
+            return;
+        }
+
+        const container = document.createElement('div');
+        container.className = 'mermaid-container';
+        mermaidDiv.parentNode.insertBefore(container, mermaidDiv);
+        container.appendChild(mermaidDiv);
+
+        const fullscreenBtn = document.createElement('button');
+        fullscreenBtn.className = 'mermaid-fullscreen-btn' + (darkTheme ? ' dark-theme' : '');
+        fullscreenBtn.setAttribute('aria-label', 'View diagram in fullscreen');
+        fullscreenBtn.textContent = "\u26f6";
+        fullscreenBtn.style.opacity = "50%";
+
+        // Calculate dynamic position based on diagram's margin and padding
+        const diagramStyle = window.getComputedStyle(mermaidDiv);
+        const marginTop = parseFloat(diagramStyle.marginTop) || 0;
+        const marginRight = parseFloat(diagramStyle.marginRight) || 0;
+        const paddingTop = parseFloat(diagramStyle.paddingTop) || 0;
+        const paddingRight = parseFloat(diagramStyle.paddingRight) || 0;
+        fullscreenBtn.style.top = `${marginTop + paddingTop + 4}px`;
+        fullscreenBtn.style.right = `${marginRight + paddingRight + 4}px`;
+
+        fullscreenBtn.addEventListener('click', () => {
+            previousScrollOffset = [window.scrollX, window.scrollY];
+            const clone = mermaidDiv.cloneNode(true);
+            modalContent.innerHTML = '';
+            modalContent.appendChild(clone);
+
+            const svg = clone.querySelector('svg');
+            if (svg) {
+                svg.removeAttribute('width');
+                svg.removeAttribute('height');
+                svg.style.width = '100%';
+                svg.style.height = 'auto';
+                svg.style.maxWidth = '100%';
+                svg.style.display = 'block';
+
+                if (false) {
+                    setTimeout(() => {
+                        const g = svg.querySelector('g');
+                        if (g) {
+                            var svgD3 = d3.select(svg);
+                            svgD3.html("<g class='wrapper'>" + svgD3.html() + "</g>");
+                            var inner = svgD3.select("g");
+                            var zoom = d3.zoom().on("zoom", function(event) {
+                                inner.attr("transform", event.transform);
+                            });
+                            svgD3.call(zoom);
+                        }
+                    }, 100);
+                }
+            }
+
+            modal.classList.add('active');
+            document.body.style.overflow = 'hidden';
+        });
+        container.appendChild(fullscreenBtn);
+    });
+};
+
+
+
+const load = async () => {
+    initStyles();
+
+
+    await runMermaid(true);
+
+    const reRunIfThemeChanges = async () => {
+        const newDarkTheme = isDarkTheme();
+        if (newDarkTheme !== darkTheme) {
+            darkTheme = newDarkTheme;
+            console.log("Theme change detected, re-running mermaid with", darkTheme ? "dark" : "default", "theme");
+            await mermaid.initialize(
+                {...{"startOnLoad": false},
+                ...{ darkMode: darkTheme, theme: darkTheme ? "dark" : "default" },
+                }
+            );
+            await runMermaid(true);
+        }
+    };
+
+    // Update theme classes when theme changes
+    const themeObserver = new MutationObserver(reRunIfThemeChanges);
+    themeObserver.observe(document.documentElement, {
+        attributes: true,
+        attributeFilter: ['class', 'style', 'data-theme']
+    });
+    themeObserver.observe(document.body, {
+        attributes: true,
+        attributeFilter: ['class', 'style', 'data-theme']
+    });
+};
+
+
+
+
+
+console.log("Initializing mermaid with", darkTheme ? "dark" : "default", "theme");
+mermaid.initialize(
+    {...{"startOnLoad": false},
+    ...{ darkMode: darkTheme, theme: darkTheme ? "dark" : "default" },
+    }
+);
+
+window.addEventListener("load", load);
+window.runMermaid = runMermaid;</script>
+      <script src="../_static/version-selector.js?v=9ce49589"></script></body>
+</html>

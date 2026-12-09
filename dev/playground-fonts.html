@@ -1,0 +1,490 @@
+<!DOCTYPE html>
+<html lang="en" data-accent-color="teal" data-content_root="./">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"><title>Web Fonts and Preview Fidelity in presentlib Playground - presentlib documentation</title><link rel="shortcut icon" href="_static/favicon.svg"/><link rel="index" title="Index" href="genindex.html" /><link rel="search" title="Search" href="search.html" /><link rel="next" title="Building the playground WebAssembly package" href="playground-wasm-build.html" /><link rel="prev" title="Playground security" href="playground-security.html" /><script>
+    function setColorMode(t){let e=document.documentElement;e.setAttribute("data-color-mode",t);let a=window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches,s=t;"auto"===t&&(s=a?"dark":"light"),"light"===s?(e.classList.remove("dark"),e.classList.add("light")):(e.classList.remove("light"),e.classList.add("dark"))}
+    setColorMode(localStorage._theme||"auto");
+  </script><link rel="stylesheet" type="text/css" href="_static/pygments.css?v=e1a1ceaf" />
+    <link rel="stylesheet" type="text/css" href="_static/shibuya.css?v=2ceb65ce" />
+    <link media="print" rel="stylesheet" type="text/css" href="_static/print.css?v=20ff2c19" />
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --sy-f-text: "Inter", var(--sy-f-sys), var(--sy-f-cjk), sans-serif;
+  --sy-f-heading: "Inter", var(--sy-f-sys), var(--sy-f-cjk), sans-serif;
+}
+</style>
+    
+  <meta property="og:type" content="website"/><meta property="og:title" content="Web Fonts and Preview Fidelity in presentlib Playground"/>
+    <meta name="twitter:card" content="summary"/>
+  </head>
+<body><div class="sy-head">
+  <div class="sy-head-blur"></div>
+  <div class="sy-head-inner sy-container mx-auto">
+    <a class="sy-head-brand" href="index.html">
+      <img class="light-logo" src="_static/logo.svg" alt="presentlib" height="28" loading="lazy" />
+      <img class="dark-logo" src="_static/logo-dark.svg" alt="presentlib" height="28" loading="lazy" />
+      <strong>presentlib</strong>
+    </a>
+    <div class="sy-head-nav" id="head-nav">
+      <nav class="sy-head-links"><a data-presentlib-home="true" href="../index.html">Home</a><a data-presentlib-playground="true" href="../playground/">Playground</a></nav>
+      <div class="sy-head-extra flex items-center print:hidden"><form class="searchbox flex items-center" action="search.html" method="get">
+  <input type="text" name="q" placeholder="Search" />
+  <kbd>/</kbd>
+</form><div class="sy-head-socials">
+  <a href="https://github.com/Siddharthgolecha/presentlib" aria-label="GitHub">
+    <iconify-icon icon="simple-icons:github"></iconify-icon>
+  </a></div></div>
+    </div>
+    <div class="sy-head-actions flex items-center shrink-0 print:hidden"><button class="js-theme theme-switch flex items-center"
+data-aria-auto="Switch to light color mode"
+data-aria-light="Switch to dark color mode"
+data-aria-dark="Switch to auto color mode">
+<i class="i-lucide theme-icon"></i>
+</button><button class="md:hidden flex items-center js-menu" aria-label="Menu" type="button" aria-controls="head-nav" aria-expanded="false">
+        <div class="hamburger">
+          <span class="hamburger_1"></span>
+          <span class="hamburger_2"></span>
+          <span class="hamburger_3"></span>
+        </div>
+      </button>
+    </div>
+  </div>
+</div>
+<div class="sy-page sy-container flex mx-auto">
+  <aside id="lside" class="sy-lside md:w-72 md:shrink-0 print:hidden">
+    <div class="sy-lside-inner md:sticky">
+      <div class="sy-scrollbar p-6">
+        <div class="globaltoc" data-expand-depth="1"><p class="caption" role="heading" aria-level="3"><span class="caption-text">Guide</span></p>
+<ul>
+<li class="toctree-l1 _expand"><a class="reference internal" href="guide/index.html">User guide</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="guide/01-getting-started.html">1. Getting started</a></li>
+<li class="toctree-l2"><a class="reference internal" href="guide/02-layout-and-styling.html">2. Layout and styling</a></li>
+<li class="toctree-l2"><a class="reference internal" href="guide/03-content.html">3. Content</a></li>
+<li class="toctree-l2"><a class="reference internal" href="guide/04-data-visualization.html">4. Data visualization</a></li>
+<li class="toctree-l2"><a class="reference internal" href="guide/05-data-driven-decks.html">5. Data-driven decks</a></li>
+<li class="toctree-l2"><a class="reference internal" href="guide/06-structure-and-presentation.html">6. Structure and presentation behavior</a></li>
+<li class="toctree-l2"><a class="reference internal" href="guide/07-templates-and-reuse.html">7. Templates and reuse</a></li>
+<li class="toctree-l2"><a class="reference internal" href="guide/08-integration.html">8. Integration</a></li>
+<li class="toctree-l2"><a class="reference internal" href="guide/09-quality-and-pitfalls.html">9. Quality, accessibility and pitfalls</a></li>
+<li class="toctree-l2"><a class="reference internal" href="guide/10-cookbook.html">10. Cookbook</a></li>
+</ul>
+</li>
+</ul>
+<p class="caption" role="heading" aria-level="3"><span class="caption-text">Using presentlib</span></p>
+<ul>
+<li class="toctree-l1 _expand"><a class="reference internal" href="playground.html">Playground</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="html-reference.html">HTML Reference</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="transitions.html">Slide transitions</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="animations.html">PowerPoint object animations</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="diagram-providers.html">Diagram providers</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="css-reference.html">CSS Reference</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="js-templates.html">JavaScript and Templates</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="api-reference.html">API Reference</a></li>
+</ul>
+<p class="caption" role="heading" aria-level="3"><span class="caption-text">Contributing</span></p>
+<ul class="current">
+<li class="toctree-l1 _expand"><a class="reference internal" href="rust-architecture.html">presentlib Rust Architecture &amp; Distribution Guide</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="playground-architecture.html">Playground architecture</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="playground-security.html">Playground security</a></li>
+<li class="toctree-l1 current"><a class="current reference internal" href="#">Web Fonts and Preview Fidelity in presentlib Playground</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="playground-wasm-build.html">Building the playground WebAssembly package</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="rust-api.html">Rust API</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="extending.html">Extending presentlib</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="changelog.html">Changelog</a></li>
+</ul>
+        </div>
+      </div>
+    </div>
+  </aside>
+  <div class="lside-overlay js-menu" role="button" aria-label="Close left sidebar" aria-controls="lside" aria-expanded="false"></div>
+  <aside id="rside" class="sy-rside pb-3 w-64 shrink-0 order-last">
+    <button class="rside-close js-menu xl:hidden" aria-label="Close Table of Contents" type="button" aria-controls="rside" aria-expanded="false">
+      <i class="i-lucide close"></i>
+    </button>
+    <div class="sy-scrollbar sy-rside-inner px-6 xl:top-16 xl:sticky xl:pl-0 pt-6 pb-4"><div class="localtoc"><h3>On this page</h3><ul>
+<li><a class="reference internal" href="#overview-shipped-web-fonts">1. Overview &amp; Shipped Web Fonts</a><ul>
+<li><a class="reference internal" href="#shipped-font-families-20-faces-total">Shipped Font Families (20 Faces Total)</a></li>
+<li><a class="reference internal" href="#css-font-face-preloading">CSS <code class="docutils literal notranslate"><span class="pre">@font-face</span></code> &amp; Preloading</a></li>
+</ul>
+</li>
+<li><a class="reference internal" href="#licences-distribution">2. Licences &amp; Distribution</a></li>
+<li><a class="reference internal" href="#why-liberation-carlito-and-caladea">3. Why Liberation, Carlito, and Caladea?</a></li>
+<li><a class="reference internal" href="#font-resolution-alias-table">4. Font Resolution &amp; Alias Table</a></li>
+<li><a class="reference internal" href="#layout-svg-preview-and-pptx-relationships">5. Layout, SVG Preview, and PPTX Relationships</a><ul>
+<li><a class="reference internal" href="#pptx-font-embedding-specifics">PPTX Font Embedding Specifics</a></li>
+</ul>
+</li>
+<li><a class="reference internal" href="#what-powerpoint-does-if-fonts-are-missing">6. What PowerPoint Does if Fonts are Missing</a></li>
+<li><a class="reference internal" href="#browser-preview-vs-powerpoint-rendering-differences">7. Browser Preview vs PowerPoint Rendering Differences</a></li>
+<li><a class="reference internal" href="#user-uploaded-fonts-in-the-playground">8. User-Uploaded Fonts in the Playground</a></li>
+<li><a class="reference internal" href="#guidance-for-authors">9. Guidance for Authors</a></li>
+</ul>
+</div><div id="ethical-ad-placement" data-ea-publisher="readthedocs"></div></div>
+  </aside>
+  <div class="rside-overlay js-menu" role="button" aria-label="Close Table of Contents" aria-controls="rside" aria-expanded="false"></div>
+  <main class="sy-main w-full max-sm:max-w-full print:pt-6">
+<div class="sy-breadcrumbs" role="navigation">
+  <div class="sy-breadcrumbs-inner flex items-center">
+    <div class="md:hidden mr-3">
+      <button class="js-menu" aria-label="Menu" type="button" aria-controls="lside" aria-expanded="false">
+        <i class="i-lucide menu"></i>
+      </button>
+    </div>
+    <ol class="flex-1" itemscope itemtype="https://schema.org/BreadcrumbList"><li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem">
+        <a itemprop="item" href="index.html"><span itemprop="name">presentlib</span></a>
+        <span>/</span>
+        <meta itemprop="position" content="1" />
+      </li><li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem">
+        <strong itemprop="name">Web Fonts and Preview Fidelity in presentlib Playground</strong>
+        <meta itemprop="position" content="2" />
+      </li></ol>
+    <div class="xl:hidden ml-1">
+      <button class="js-menu" aria-label="Show table of contents" type="button" aria-controls="rside"
+        aria-expanded="false">
+        <i class="i-lucide outdent"></i>
+      </button>
+    </div>
+  </div>
+</div><div class="flex flex-col break-words justify-between">
+      <div class="relative min-w-0 max-w-6xl px-6 pb-6 pt-8 xl:px-12">
+  <article class="yue" role="main">
+          <section id="web-fonts-and-preview-fidelity-in-presentlib-playground">
+<h1>Web Fonts and Preview Fidelity in presentlib Playground<a class="headerlink" href="#web-fonts-and-preview-fidelity-in-presentlib-playground" title="Link to this heading">#</a></h1>
+<p>This document details how font resolution, WOFF2 conversion, SVG preview rendering, and PowerPoint (<code class="docutils literal notranslate"><span class="pre">.pptx</span></code>) export work together in <code class="docutils literal notranslate"><span class="pre">presentlib</span></code> and the web playground.</p>
+<hr class="docutils" />
+<section id="overview-shipped-web-fonts">
+<span id="1-overview--shipped-web-fonts"></span><h2>1. Overview &amp; Shipped Web Fonts<a class="headerlink" href="#overview-shipped-web-fonts" title="Link to this heading">#</a></h2>
+<p>The <code class="docutils literal notranslate"><span class="pre">presentlib</span></code> playground runs the full Rust compiler in WebAssembly inside the browser. Layout shaping and line breaking are executed headlessly using <code class="docutils literal notranslate"><span class="pre">cosmic-text</span></code> and <code class="docutils literal notranslate"><span class="pre">rustybuzz</span></code>.</p>
+<p>To ensure that the browser’s rendered SVG slide previews match the compiler’s measured metrics down to the sub-pixel level, the playground bundles metric-compatible WOFF2 web fonts generated deterministically from vendored TrueType fonts in <code class="docutils literal notranslate"><span class="pre">crates/presentlib-fonts/fonts/</span></code>.</p>
+<section id="shipped-font-families-20-faces-total">
+<h3>Shipped Font Families (20 Faces Total)<a class="headerlink" href="#shipped-font-families-20-faces-total" title="Link to this heading">#</a></h3>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Family Name</p></th>
+<th class="head"><p>Metric Compatible With</p></th>
+<th class="head"><p>Weights</p></th>
+<th class="head"><p>Styles</p></th>
+<th class="head"><p>Format</p></th>
+<th class="head"><p>Total Size (WOFF2)</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><strong>Liberation Sans</strong></p></td>
+<td><p>Arial, Helvetica, Helvetica Neue</p></td>
+<td><p>400 (Regular), 700 (Bold)</p></td>
+<td><p>Normal, Italic</p></td>
+<td><p>WOFF2</p></td>
+<td><p>~237 KB</p></td>
+</tr>
+<tr class="row-odd"><td><p><strong>Liberation Serif</strong></p></td>
+<td><p>Times New Roman, Times</p></td>
+<td><p>400 (Regular), 700 (Bold)</p></td>
+<td><p>Normal, Italic</p></td>
+<td><p>WOFF2</p></td>
+<td><p>~221 KB</p></td>
+</tr>
+<tr class="row-even"><td><p><strong>Liberation Mono</strong></p></td>
+<td><p>Courier New, Courier</p></td>
+<td><p>400 (Regular), 700 (Bold)</p></td>
+<td><p>Normal, Italic</p></td>
+<td><p>WOFF2</p></td>
+<td><p>~199 KB</p></td>
+</tr>
+<tr class="row-odd"><td><p><strong>Carlito</strong></p></td>
+<td><p>Calibri, Calibri Light</p></td>
+<td><p>400 (Regular), 700 (Bold)</p></td>
+<td><p>Normal, Italic</p></td>
+<td><p>WOFF2</p></td>
+<td><p>~345 KB</p></td>
+</tr>
+<tr class="row-even"><td><p><strong>Caladea</strong></p></td>
+<td><p>Cambria</p></td>
+<td><p>400 (Regular), 700 (Bold)</p></td>
+<td><p>Normal, Italic</p></td>
+<td><p>WOFF2</p></td>
+<td><p>~70 KB</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<ul class="simple">
+<li><p><strong>Total TTF Source Size:</strong> 2,912,224 bytes (~2.91 MB)</p></li>
+<li><p><strong>Total WOFF2 Web Font Size:</strong> 1,071,920 bytes (~1.07 MB, <strong>63.2% size reduction</strong>)</p></li>
+<li><p><strong>Build Tool:</strong> <code class="docutils literal notranslate"><span class="pre">scripts/build-web-fonts.py</span></code> (using <code class="docutils literal notranslate"><span class="pre">fontTools.ttLib</span></code> and <code class="docutils literal notranslate"><span class="pre">brotli</span></code>)</p></li>
+<li><p><strong>OpenType Preservation:</strong> All glyph metrics (<code class="docutils literal notranslate"><span class="pre">hmtx</span></code>, <code class="docutils literal notranslate"><span class="pre">head</span></code>, <code class="docutils literal notranslate"><span class="pre">OS/2</span></code>, <code class="docutils literal notranslate"><span class="pre">hhea</span></code>) and OpenType layout features (<code class="docutils literal notranslate"><span class="pre">GPOS</span></code>, <code class="docutils literal notranslate"><span class="pre">GSUB</span></code>, <code class="docutils literal notranslate"><span class="pre">kern</span></code>, <code class="docutils literal notranslate"><span class="pre">GDEF</span></code>) are preserved identically to match <code class="docutils literal notranslate"><span class="pre">rustybuzz</span></code> shaping.</p></li>
+</ul>
+</section>
+<section id="css-font-face-preloading">
+<span id="css-font-face--preloading"></span><h3>CSS <code class="docutils literal notranslate"><span class="pre">&#64;font-face</span></code> &amp; Preloading<a class="headerlink" href="#css-font-face-preloading" title="Link to this heading">#</a></h3>
+<ol class="arabic">
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">playground/src/styles/fonts.generated.css</span></code></strong>:
+Declares <code class="docutils literal notranslate"><span class="pre">&#64;font-face</span></code> rules for all 20 faces with <code class="docutils literal notranslate"><span class="pre">font-display:</span> <span class="pre">block</span></code>.</p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">font-display:</span> <span class="pre">block</span></code> avoids fallback flashes and layout jumps while web fonts load.</p></li>
+<li><p>Font source URLs are emitted as <code class="docutils literal notranslate"><span class="pre">/fonts/&lt;Name&gt;.woff2</span></code>. In Vite development mode, these resolve to <code class="docutils literal notranslate"><span class="pre">playground/public/fonts/</span></code>. In production builds with <code class="docutils literal notranslate"><span class="pre">base:</span> <span class="pre">&quot;./&quot;</span></code>, Vite automatically rewrites absolute public-dir URLs in CSS relative to the emitted CSS file (<code class="docutils literal notranslate"><span class="pre">url(../fonts/&lt;Name&gt;.woff2)</span></code>), guaranteeing zero broken paths when deployed to GitHub Pages or sub-path URLs.</p></li>
+</ul>
+</li>
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">playground/index.html</span></code> Preloading</strong>:
+The HTML shell includes:</p>
+<div class="highlight-html notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="p">&lt;</span><span class="nt">link</span> <span class="na">rel</span><span class="o">=</span><span class="s">"preload"</span> <span class="na">href</span><span class="o">=</span><span class="s">"./fonts/LiberationSans-Regular.woff2"</span> <span class="na">as</span><span class="o">=</span><span class="s">"font"</span> <span class="na">type</span><span class="o">=</span><span class="s">"font/woff2"</span> <span class="na">crossorigin</span><span class="p">&gt;</span>
+</span><span data-line="2"><span class="p">&lt;</span><span class="nt">link</span> <span class="na">rel</span><span class="o">=</span><span class="s">"preload"</span> <span class="na">href</span><span class="o">=</span><span class="s">"./fonts/LiberationSans-Bold.woff2"</span> <span class="na">as</span><span class="o">=</span><span class="s">"font"</span> <span class="na">type</span><span class="o">=</span><span class="s">"font/woff2"</span> <span class="na">crossorigin</span><span class="p">&gt;</span>
+</span></pre></div>
+</div>
+<p>This ensures the primary presentation typography is available immediately on first paint.</p>
+</li>
+</ol>
+</section>
+</section>
+<hr class="docutils" />
+<section id="licences-distribution">
+<span id="2-licences--distribution"></span><h2>2. Licences &amp; Distribution<a class="headerlink" href="#licences-distribution" title="Link to this heading">#</a></h2>
+<p>The bundled web fonts are open-source fonts licensed for free redistribution and embedding:</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Family</p></th>
+<th class="head"><p>Copyright Holders</p></th>
+<th class="head"><p>Licence</p></th>
+<th class="head"><p>Included File</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><strong>Liberation (Sans, Serif, Mono)</strong></p></td>
+<td><p>Copyright 2012 Red Hat, Inc.; Digitized data copyright 2010 Google Corp.</p></td>
+<td><p>SIL Open Font License 1.1 (OFL-1.1)</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">LICENSES/LICENSE-Liberation.txt</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><strong>Carlito</strong></p></td>
+<td><p>Copyright 2013 The Carlito Project Authors</p></td>
+<td><p>SIL Open Font License 1.1 (OFL-1.1)</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">LICENSES/LICENSE-Carlito.txt</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><strong>Caladea</strong></p></td>
+<td><p>Copyright 2012 The Caladea Project Authors (Carolina Giovagnoli &amp; Andrés Torresi)</p></td>
+<td><p>SIL Open Font License 1.1 / Apache 2.0</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">LICENSES/LICENSE-Caladea.txt</span></code>, <code class="docutils literal notranslate"><span class="pre">LICENSES/LICENSE-Caladea-Apache-2.0.txt</span></code></p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>The playground build outputs these license files to <code class="docutils literal notranslate"><span class="pre">playground/public/fonts/LICENSES/</span></code> alongside a top-level notice at <code class="docutils literal notranslate"><span class="pre">playground/public/fonts/LICENSES.txt</span></code>.</p>
+</section>
+<hr class="docutils" />
+<section id="why-liberation-carlito-and-caladea">
+<span id="3-why-liberation-carlito-and-caladea"></span><h2>3. Why Liberation, Carlito, and Caladea?<a class="headerlink" href="#why-liberation-carlito-and-caladea" title="Link to this heading">#</a></h2>
+<p>Proprietary desktop fonts like <em>Arial</em>, <em>Helvetica Neue</em>, <em>Calibri</em>, <em>Cambria</em>, and <em>Times New Roman</em> cannot be redistributed in open-source libraries or browser web bundles.</p>
+<ul class="simple">
+<li><p><strong>Liberation Sans, Serif, and Mono</strong> (developed by Red Hat / Google) provide exact metric compatibility with Arial/Helvetica, Times New Roman, and Courier New respectively.</p></li>
+<li><p><strong>Carlito</strong> (developed by Google / Lukáš Tinkl) provides exact metric compatibility with Microsoft’s default presentation font, <em>Calibri</em>.</p></li>
+<li><p><strong>Caladea</strong> (developed by Huerta Tipográfica) provides exact metric compatibility with Microsoft’s default serif font, <em>Cambria</em>.</p></li>
+</ul>
+<p>“Metric-compatible” means every glyph has the exact same character advance width, line ascender, descender, and bounding box ratios as its proprietary counterpart.</p>
+</section>
+<hr class="docutils" />
+<section id="font-resolution-alias-table">
+<span id="4-font-resolution--alias-table"></span><h2>4. Font Resolution &amp; Alias Table<a class="headerlink" href="#font-resolution-alias-table" title="Link to this heading">#</a></h2>
+<p>In <code class="docutils literal notranslate"><span class="pre">crates/presentlib-fonts/src/catalog.rs</span></code>, the compiler implements a deterministic fallback hierarchy for any requested <code class="docutils literal notranslate"><span class="pre">font-family</span></code> name:</p>
+<ol class="arabic simple">
+<li><p><strong>Installed / Bundled Face:</strong> An exact match (case-insensitive, quotes and whitespace stripped) uses the installed face.</p></li>
+<li><p><strong>CSS Generics:</strong> Generic keywords map to standard bundled faces:</p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">sans-serif</span></code>, <code class="docutils literal notranslate"><span class="pre">system-ui</span></code>, <code class="docutils literal notranslate"><span class="pre">ui-sans-serif</span></code>, <code class="docutils literal notranslate"><span class="pre">-apple-system</span></code>, <code class="docutils literal notranslate"><span class="pre">blinkmacsystemfont</span></code>, <code class="docutils literal notranslate"><span class="pre">cursive</span></code>, <code class="docutils literal notranslate"><span class="pre">fantasy</span></code> $\rightarrow$ <strong>Liberation Sans</strong></p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">serif</span></code>, <code class="docutils literal notranslate"><span class="pre">ui-serif</span></code> $\rightarrow$ <strong>Liberation Serif</strong></p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">monospace</span></code>, <code class="docutils literal notranslate"><span class="pre">ui-monospace</span></code> $\rightarrow$ <strong>Liberation Mono</strong></p></li>
+</ul>
+</li>
+<li><p><strong>Well-Known Aliases:</strong></p>
+<ul class="simple">
+<li><p><strong>Liberation Sans:</strong> <code class="docutils literal notranslate"><span class="pre">helvetica</span> <span class="pre">neue</span></code>, <code class="docutils literal notranslate"><span class="pre">helvetica</span></code>, <code class="docutils literal notranslate"><span class="pre">arial</span></code>, <code class="docutils literal notranslate"><span class="pre">arial</span> <span class="pre">nova</span></code>, <code class="docutils literal notranslate"><span class="pre">segoe</span> <span class="pre">ui</span></code>, <code class="docutils literal notranslate"><span class="pre">inter</span></code>, <code class="docutils literal notranslate"><span class="pre">roboto</span></code>, <code class="docutils literal notranslate"><span class="pre">sf</span> <span class="pre">pro</span></code>, <code class="docutils literal notranslate"><span class="pre">sf</span> <span class="pre">pro</span> <span class="pre">text</span></code>, <code class="docutils literal notranslate"><span class="pre">sf</span> <span class="pre">pro</span> <span class="pre">display</span></code>, <code class="docutils literal notranslate"><span class="pre">san</span> <span class="pre">francisco</span></code>, <code class="docutils literal notranslate"><span class="pre">verdana</span></code>, <code class="docutils literal notranslate"><span class="pre">tahoma</span></code>, <code class="docutils literal notranslate"><span class="pre">trebuchet</span> <span class="pre">ms</span></code>, <code class="docutils literal notranslate"><span class="pre">open</span> <span class="pre">sans</span></code>, <code class="docutils literal notranslate"><span class="pre">lato</span></code>, <code class="docutils literal notranslate"><span class="pre">noto</span> <span class="pre">sans</span></code>, <code class="docutils literal notranslate"><span class="pre">source</span> <span class="pre">sans</span> <span class="pre">pro</span></code>, <code class="docutils literal notranslate"><span class="pre">ibm</span> <span class="pre">plex</span> <span class="pre">sans</span></code></p></li>
+<li><p><strong>Carlito:</strong> <code class="docutils literal notranslate"><span class="pre">calibri</span></code>, <code class="docutils literal notranslate"><span class="pre">calibri</span> <span class="pre">light</span></code></p></li>
+<li><p><strong>Caladea:</strong> <code class="docutils literal notranslate"><span class="pre">cambria</span></code></p></li>
+<li><p><strong>Liberation Serif:</strong> <code class="docutils literal notranslate"><span class="pre">times</span> <span class="pre">new</span> <span class="pre">roman</span></code>, <code class="docutils literal notranslate"><span class="pre">times</span></code>, <code class="docutils literal notranslate"><span class="pre">georgia</span></code>, <code class="docutils literal notranslate"><span class="pre">garamond</span></code>, <code class="docutils literal notranslate"><span class="pre">palatino</span></code>, <code class="docutils literal notranslate"><span class="pre">palatino</span> <span class="pre">linotype</span></code>, <code class="docutils literal notranslate"><span class="pre">book</span> <span class="pre">antiqua</span></code>, <code class="docutils literal notranslate"><span class="pre">baskerville</span></code>, <code class="docutils literal notranslate"><span class="pre">constantia</span></code>, <code class="docutils literal notranslate"><span class="pre">ibm</span> <span class="pre">plex</span> <span class="pre">serif</span></code></p></li>
+<li><p><strong>Liberation Mono:</strong> <code class="docutils literal notranslate"><span class="pre">menlo</span></code>, <code class="docutils literal notranslate"><span class="pre">consolas</span></code>, <code class="docutils literal notranslate"><span class="pre">courier</span> <span class="pre">new</span></code>, <code class="docutils literal notranslate"><span class="pre">courier</span></code>, <code class="docutils literal notranslate"><span class="pre">monaco</span></code>, <code class="docutils literal notranslate"><span class="pre">sf</span> <span class="pre">mono</span></code>, <code class="docutils literal notranslate"><span class="pre">lucida</span> <span class="pre">console</span></code>, <code class="docutils literal notranslate"><span class="pre">cascadia</span> <span class="pre">code</span></code>, <code class="docutils literal notranslate"><span class="pre">cascadia</span> <span class="pre">mono</span></code>, <code class="docutils literal notranslate"><span class="pre">fira</span> <span class="pre">code</span></code>, <code class="docutils literal notranslate"><span class="pre">fira</span> <span class="pre">mono</span></code>, <code class="docutils literal notranslate"><span class="pre">jetbrains</span> <span class="pre">mono</span></code>, <code class="docutils literal notranslate"><span class="pre">source</span> <span class="pre">code</span> <span class="pre">pro</span></code>, <code class="docutils literal notranslate"><span class="pre">ibm</span> <span class="pre">plex</span> <span class="pre">mono</span></code>, <code class="docutils literal notranslate"><span class="pre">dejavu</span> <span class="pre">sans</span> <span class="pre">mono</span></code></p></li>
+</ul>
+</li>
+<li><p><strong>Fallback:</strong> Any unknown or unmapped family defaults to <strong>Liberation Sans</strong>.</p></li>
+</ol>
+</section>
+<hr class="docutils" />
+<section id="layout-svg-preview-and-pptx-relationships">
+<span id="5-layout-svg-preview-and-pptx-relationships"></span><h2>5. Layout, SVG Preview, and PPTX Relationships<a class="headerlink" href="#layout-svg-preview-and-pptx-relationships" title="Link to this heading">#</a></h2>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="o">+---------------------------------------------------------------------------------+</span>
+</span><span data-line="2"><span class="o">|</span>                                 <span class="n">Author</span> <span class="n">Input</span>                                    <span class="o">|</span>
+</span><span data-line="3"><span class="o">|</span>                         <span class="n">font</span><span class="o">-</span><span class="n">family</span><span class="p">:</span> <span class="s2">"Helvetica Neue"</span>                           <span class="o">|</span>
+</span><span data-line="4"><span class="o">+---------------------------------------------------------------------------------+</span>
+</span><span data-line="5">                                       <span class="o">|</span>
+</span><span data-line="6">                                       <span class="n">v</span>
+</span><span data-line="7"><span class="o">+---------------------------------------------------------------------------------+</span>
+</span><span data-line="8"><span class="o">|</span>                         <span class="n">Compiler</span> <span class="n">Layout</span> <span class="p">(</span><span class="n">cosmic</span><span class="o">-</span><span class="n">text</span><span class="p">)</span>                          <span class="o">|</span>
+</span><span data-line="9"><span class="o">|</span>             <span class="n">Resolves</span> <span class="n">to</span><span class="p">:</span> <span class="n">Liberation</span> <span class="n">Sans</span> <span class="p">(</span><span class="n">metrics</span> <span class="o">=</span> <span class="n">Helvetica</span> <span class="n">Neue</span><span class="p">)</span>             <span class="o">|</span>
+</span><span data-line="10"><span class="o">|</span>                  <span class="n">Calculates</span> <span class="n">line</span> <span class="n">wraps</span><span class="p">,</span> <span class="n">box</span> <span class="n">sizes</span><span class="p">,</span> <span class="n">baseline</span> <span class="n">offsets</span>             <span class="o">|</span>
+</span><span data-line="11"><span class="o">+---------------------------------------------------------------------------------+</span>
+</span><span data-line="12">                       <span class="o">/</span>                               \
+</span><span data-line="13">                      <span class="o">/</span>                                 \
+</span><span data-line="14">                     <span class="n">v</span>                                   <span class="n">v</span>
+</span><span data-line="15"><span class="o">+----------------------------------------+</span>   <span class="o">+------------------------------------+</span>
+</span><span data-line="16"><span class="o">|</span>            <span class="n">SVG</span> <span class="n">Slide</span> <span class="n">Preview</span>           <span class="o">|</span>   <span class="o">|</span>            <span class="n">PPTX</span> <span class="n">Package</span>            <span class="o">|</span>
+</span><span data-line="17"><span class="o">|</span>  <span class="n">CSS</span> <span class="n">Stack</span><span class="p">:</span>                            <span class="o">|</span>   <span class="o">|</span>  <span class="n">DrawingML</span><span class="p">:</span>                        <span class="o">|</span>
+</span><span data-line="18"><span class="o">|</span>  <span class="s2">"Liberation Sans"</span><span class="p">,</span> <span class="s2">"Helvetica Neue"</span><span class="p">,</span>  <span class="o">|</span>   <span class="o">|</span>  <span class="o">&lt;</span><span class="n">a</span><span class="p">:</span><span class="n">latin</span> <span class="n">typeface</span><span class="o">=</span><span class="s2">"Helvetica      |</span>
+</span><span data-line="19"><span class="o">|</span>  <span class="n">sans</span><span class="o">-</span><span class="n">serif</span>                            <span class="o">|</span>   <span class="o">|</span>                    <span class="n">Neue</span><span class="s2">"/&gt;         |</span>
+</span><span data-line="20"><span class="o">|</span>  <span class="n">Renders</span> <span class="n">via</span> <span class="n">bundled</span> <span class="n">WOFF2</span> <span class="n">web</span> <span class="n">font</span>    <span class="o">|</span>   <span class="o">|</span>  <span class="n">Uses</span> <span class="n">target</span> <span class="n">system</span><span class="s1">'s native font; |</span>
+</span><span data-line="21"><span class="o">|</span>  <span class="k">with</span> <span class="n">identical</span> <span class="n">metrics</span> <span class="n">to</span> <span class="n">layout</span><span class="o">.</span>     <span class="o">|</span>   <span class="o">|</span>  <span class="n">preserves</span> <span class="n">requested</span> <span class="n">typeface</span> <span class="n">name</span><span class="o">.|</span>
+</span><span data-line="22"><span class="o">+----------------------------------------+</span>   <span class="o">+------------------------------------+</span>
+</span></pre></div>
+</div>
+<section id="pptx-font-embedding-specifics">
+<h3>PPTX Font Embedding Specifics<a class="headerlink" href="#pptx-font-embedding-specifics" title="Link to this heading">#</a></h3>
+<ul class="simple">
+<li><p><strong>Requested Typeface Preserved:</strong> PPTX packages preserve the author’s requested font name in <code class="docutils literal notranslate"><span class="pre">&lt;a:latin</span> <span class="pre">typeface=&quot;...&quot;/&gt;</span></code> (e.g. <code class="docutils literal notranslate"><span class="pre">&lt;a:latin</span> <span class="pre">typeface=&quot;Helvetica</span> <span class="pre">Neue&quot;/&gt;</span></code>). When opened in PowerPoint on macOS or Windows, PowerPoint renders the native system font.</p></li>
+<li><p><strong>Bundled Fonts are NOT Embedded:</strong> The 5 bundled Liberation/Carlito/Caladea fonts are never embedded into generated <code class="docutils literal notranslate"><span class="pre">.pptx</span></code> archives (saving ~1-3 MB per presentation file).</p></li>
+<li><p><strong>User-Uploaded Fonts Embedding:</strong> When an author loads custom fonts via CSS <code class="docutils literal notranslate"><span class="pre">&#64;font-face</span></code>:</p>
+<ul>
+<li><p><code class="docutils literal notranslate"><span class="pre">embed</span></code> defaults to <code class="docutils literal notranslate"><span class="pre">true</span></code> (unless <code class="docutils literal notranslate"><span class="pre">font-embed:</span> <span class="pre">none</span></code> is set).</p></li>
+<li><p>Valid <code class="docutils literal notranslate"><span class="pre">.ttf</span></code> and <code class="docutils literal notranslate"><span class="pre">.otf</span></code> font binaries are written directly into <code class="docutils literal notranslate"><span class="pre">ppt/fonts/font{N}.fntdata</span></code> with content type <code class="docutils literal notranslate"><span class="pre">application/x-fontdata</span></code> and registered in <code class="docutils literal notranslate"><span class="pre">ppt/presentation.xml</span></code> under <code class="docutils literal notranslate"><span class="pre">&lt;p:embeddedFontLst&gt;</span></code>.</p></li>
+<li><p><strong>No Obfuscation:</strong> Font bytes are written raw without XOR/DRM scrambling.</p></li>
+<li><p><strong>Restricted License Check:</strong> If the font’s <code class="docutils literal notranslate"><span class="pre">OS/2.fsType</span></code> bit indicates restricted embedding (<code class="docutils literal notranslate"><span class="pre">0x0002</span></code>), the compiler emits a diagnostic warning because PowerPoint may refuse to load restricted fonts.</p></li>
+</ul>
+</li>
+</ul>
+</section>
+</section>
+<hr class="docutils" />
+<section id="what-powerpoint-does-if-fonts-are-missing">
+<span id="6-what-powerpoint-does-if-fonts-are-missing"></span><h2>6. What PowerPoint Does if Fonts are Missing<a class="headerlink" href="#what-powerpoint-does-if-fonts-are-missing" title="Link to this heading">#</a></h2>
+<p>When opening a presentation on a system where a requested font is absent (for example, opening a deck with <code class="docutils literal notranslate"><span class="pre">Helvetica</span> <span class="pre">Neue</span></code> or <code class="docutils literal notranslate"><span class="pre">Menlo</span></code> on Windows):</p>
+<ol class="arabic simple">
+<li><p><strong>Font Substitution Table:</strong> PowerPoint consults its internal substitution table and maps missing fonts to system fallbacks (e.g., <code class="docutils literal notranslate"><span class="pre">Helvetica</span> <span class="pre">Neue</span></code> $\rightarrow$ <code class="docutils literal notranslate"><span class="pre">Arial</span></code>, <code class="docutils literal notranslate"><span class="pre">Menlo</span></code> $\rightarrow$ <code class="docutils literal notranslate"><span class="pre">Consolas</span></code>).</p></li>
+<li><p><strong>Metric Differences:</strong></p>
+<ul class="simple">
+<li><p>While <code class="docutils literal notranslate"><span class="pre">Arial</span></code> is metric-compatible with <code class="docutils literal notranslate"><span class="pre">Helvetica</span> <span class="pre">Neue</span></code>, <code class="docutils literal notranslate"><span class="pre">Consolas</span></code> is <strong>not</strong> metric-compatible with <code class="docutils literal notranslate"><span class="pre">Menlo</span></code> (different character advances and x-heights).</p></li>
+<li><p>Non-metric-compatible substitutions can cause lines to wrap differently or overflow text boxes.</p></li>
+</ul>
+</li>
+</ol>
+</section>
+<hr class="docutils" />
+<section id="browser-preview-vs-powerpoint-rendering-differences">
+<span id="7-browser-preview-vs-powerpoint-rendering-differences"></span><h2>7. Browser Preview vs PowerPoint Rendering Differences<a class="headerlink" href="#browser-preview-vs-powerpoint-rendering-differences" title="Link to this heading">#</a></h2>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Dimension</p></th>
+<th class="head"><p>Playground SVG Preview</p></th>
+<th class="head"><p>PowerPoint Desktop (Office)</p></th>
+<th class="head"><p>Mitigation in presentlib</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><strong>Font Face</strong></p></td>
+<td><p>Bundled WOFF2 (Liberation / Carlito / Caladea)</p></td>
+<td><p>Local System Font (Arial / Calibri / Cambria)</p></td>
+<td><p>Bundled faces are strictly metric-compatible with standard Office fonts.</p></td>
+</tr>
+<tr class="row-odd"><td><p><strong>Advance Width Safety</strong></p></td>
+<td><p>Browser SVG subpixel float advance</p></td>
+<td><p>PowerPoint GDI / DirectWrite shaping</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">presentlib-layout</span></code> applies <code class="docutils literal notranslate"><span class="pre">WIDTH_SAFETY_FACTOR</span> <span class="pre">=</span> <span class="pre">1.02</span></code> (~2% safety margin) + 2.0 pt pad to text frames to absorb subtle engine rounding and prevent re-wrapping.</p></td>
+</tr>
+<tr class="row-even"><td><p><strong>Line-Height &amp; Vertical Metrics</strong></p></td>
+<td><p>SVG CSS line-box and baseline positioning</p></td>
+<td><p>DrawingML line spacing (EMU) and font ascender/descender tables</p></td>
+<td><p>Layout explicitly computes paragraph heights and inter-paragraph margins using font metrics.</p></td>
+</tr>
+<tr class="row-odd"><td><p><strong>Kerning &amp; Hinting</strong></p></td>
+<td><p>Browser text shaping (HarfBuzz / CoreText / DirectWrite)</p></td>
+<td><p>Office text shaping (DirectWrite / GDI)</p></td>
+<td><p>Layout shapes with default OpenType features; safety margins buffer sub-pixel kerning deltas.</p></td>
+</tr>
+<tr class="row-even"><td><p><strong>Visual Effects &amp; Filters</strong></p></td>
+<td><p>SVG <code class="docutils literal notranslate"><span class="pre">&lt;filter&gt;</span></code>, CSS drop-shadow, linear/radial gradients</p></td>
+<td><p>Native DrawingML shapes, bevels, 3D extrusions</p></td>
+<td><p>Core visual effects map to native DrawingML equivalents where possible.</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+</section>
+<hr class="docutils" />
+<section id="user-uploaded-fonts-in-the-playground">
+<span id="8-user-uploaded-fonts-in-the-playground"></span><h2>8. User-Uploaded Fonts in the Playground<a class="headerlink" href="#user-uploaded-fonts-in-the-playground" title="Link to this heading">#</a></h2>
+<p>When custom fonts are added in the playground (via uploaded <code class="docutils literal notranslate"><span class="pre">.ttf</span></code>/<code class="docutils literal notranslate"><span class="pre">.otf</span></code> assets or markdown <code class="docutils literal notranslate"><span class="pre">&#64;font-face</span></code> rules):</p>
+<ol class="arabic simple">
+<li><p><strong>In-Memory Wasm Loading:</strong> The Wasm compiler loads font bytes into its <code class="docutils literal notranslate"><span class="pre">FontSystem</span></code> database, registering the font family for layout measurement and text shaping.</p></li>
+<li><p><strong>Dynamic Browser FontFace:</strong> The UI shell injects the font into the browser’s <code class="docutils literal notranslate"><span class="pre">document.fonts</span></code> via <code class="docutils literal notranslate"><span class="pre">new</span> <span class="pre">FontFace(family,</span> <span class="pre">binaryUrl).load()</span></code>, allowing immediate live SVG preview.</p></li>
+<li><p><strong>PPTX Export:</strong> The compiler includes the font as an embedded <code class="docutils literal notranslate"><span class="pre">fontdata</span></code> part in the downloaded <code class="docutils literal notranslate"><span class="pre">.pptx</span></code> bundle (unless <code class="docutils literal notranslate"><span class="pre">font-embed:</span> <span class="pre">none</span></code> is configured), ensuring fidelity when the PPTX is opened on machines without the font installed.</p></li>
+</ol>
+</section>
+<hr class="docutils" />
+<section id="guidance-for-authors">
+<span id="9-guidance-for-authors"></span><h2>9. Guidance for Authors<a class="headerlink" href="#guidance-for-authors" title="Link to this heading">#</a></h2>
+<ol class="arabic simple">
+<li><p><strong>Universal Families for Maximum Predictability:</strong>
+Use standard cross-platform font families for identical rendering between the playground preview and PowerPoint desktop:</p>
+<ul class="simple">
+<li><p>Sans-serif: <code class="docutils literal notranslate"><span class="pre">Calibri</span></code>, <code class="docutils literal notranslate"><span class="pre">Arial</span></code>, <code class="docutils literal notranslate"><span class="pre">Segoe</span> <span class="pre">UI</span></code>, <code class="docutils literal notranslate"><span class="pre">Trebuchet</span> <span class="pre">MS</span></code>, <code class="docutils literal notranslate"><span class="pre">Verdana</span></code></p></li>
+<li><p>Serif: <code class="docutils literal notranslate"><span class="pre">Cambria</span></code>, <code class="docutils literal notranslate"><span class="pre">Times</span> <span class="pre">New</span> <span class="pre">Roman</span></code>, <code class="docutils literal notranslate"><span class="pre">Georgia</span></code></p></li>
+<li><p>Monospace: <code class="docutils literal notranslate"><span class="pre">Courier</span> <span class="pre">New</span></code>, <code class="docutils literal notranslate"><span class="pre">Consolas</span></code></p></li>
+</ul>
+</li>
+<li><p><strong>macOS-specific Fonts:</strong>
+Avoid relying on <code class="docutils literal notranslate"><span class="pre">Helvetica</span> <span class="pre">Neue</span></code> or <code class="docutils literal notranslate"><span class="pre">Menlo</span></code> for tight multi-line layouts if your audience will open the <code class="docutils literal notranslate"><span class="pre">.pptx</span></code> on Windows, as PowerPoint’s fallback substitution may alter text wrapping.</p></li>
+<li><p><strong>Custom Brand Fonts:</strong>
+When custom branding typography is required, declare an explicit <code class="docutils literal notranslate"><span class="pre">&#64;font-face</span></code> rule with TrueType/OpenType files. The compiler will embed the font directly into your PPTX deck.</p></li>
+</ol>
+</section>
+</section>
+
+        </article><button class="back-to-top" type="button">
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+    <path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8v12z"></path>
+  </svg>
+  <span>Back to top</span>
+</button><div class="navigation flex print:hidden"><div class="navigation-prev">
+    <a href="playground-security.html">
+      <i class="i-lucide chevron-left"></i>
+      <div class="page-info">
+        <span>Previous</span><div class="title">Playground security</div></div>
+    </a>
+  </div><div class="navigation-next">
+    <a href="playground-wasm-build.html">
+      <div class="page-info">
+        <span>Next</span>
+        <div class="title">Building the playground WebAssembly package</div>
+      </div>
+      <i class="i-lucide chevron-right"></i>
+    </a>
+  </div></div></div>
+    </div>
+  </main>
+</div>
+<footer class="sy-foot">
+  <div class="sy-foot-inner sy-container mx-auto">
+    <div class="sy-foot-reserved md:flex justify-between items-center">
+      <div class="sy-foot-copyright"><p>presentlib contributors</p>
+  
+  <p>
+    Made with
+    
+    <a href="https://www.sphinx-doc.org/">Sphinx</a> and
+    
+    <a href="https://shibuya.lepture.com">Shibuya theme</a>.
+  </p>
+</div>
+      <div class="sy-foot-socials">
+  <a href="https://github.com/Siddharthgolecha/presentlib" aria-label="GitHub">
+    <iconify-icon icon="simple-icons:github"></iconify-icon>
+  </a></div>
+    </div>
+  </div>
+</footer>
+      <script src="_static/documentation_options.js?v=5929fcd5"></script>
+      <script src="_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
+      <script src="_static/shibuya.js?v=50760d75"></script>
+      <script src="_static/version-selector.js?v=9ce49589"></script></body>
+</html>

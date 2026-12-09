@@ -1,0 +1,162 @@
+[
+  {
+    "family": "Caladea",
+    "weight": 700,
+    "style": "normal",
+    "file": "Caladea-Bold.woff2",
+    "sha256": "ee5a83993e2c31569f4019aa953ee81e2d7c24c02acf75fcd24133232d9311d8",
+    "bytes": 16836
+  },
+  {
+    "family": "Caladea",
+    "weight": 700,
+    "style": "italic",
+    "file": "Caladea-BoldItalic.woff2",
+    "sha256": "4dc0d5a3ad10d96c084b96a7404e3cbc1e9bf75fe529b684afecb0c364827872",
+    "bytes": 17736
+  },
+  {
+    "family": "Caladea",
+    "weight": 400,
+    "style": "italic",
+    "file": "Caladea-Italic.woff2",
+    "sha256": "de9b7ed59778f722d864806c5a51132731ca513ab90d9db9bdd38ad7886b24f2",
+    "bytes": 17980
+  },
+  {
+    "family": "Caladea",
+    "weight": 400,
+    "style": "normal",
+    "file": "Caladea-Regular.woff2",
+    "sha256": "d044c301ba68731eca3eb2798fa4c2f50122026b948c1ba9b372fa92ea0c5c9a",
+    "bytes": 17264
+  },
+  {
+    "family": "Carlito",
+    "weight": 700,
+    "style": "normal",
+    "file": "Carlito-Bold.woff2",
+    "sha256": "a31720aa27980ff9545b51d98a37a33f671df109b535b6f91ef0d7435cc02ee6",
+    "bytes": 85032
+  },
+  {
+    "family": "Carlito",
+    "weight": 700,
+    "style": "italic",
+    "file": "Carlito-BoldItalic.woff2",
+    "sha256": "8ff5654bd138aa5f7530b0f2fa7dffea35245d8bb5aa95a387422c1ccf245cb1",
+    "bytes": 89628
+  },
+  {
+    "family": "Carlito",
+    "weight": 400,
+    "style": "italic",
+    "file": "Carlito-Italic.woff2",
+    "sha256": "14a30e87ab6df288a6ebeef8cd2cb41b4768448cbd86ac82431c13dd92fc2d42",
+    "bytes": 87508
+  },
+  {
+    "family": "Carlito",
+    "weight": 400,
+    "style": "normal",
+    "file": "Carlito-Regular.woff2",
+    "sha256": "260038c67f3226c6dcdd6837ea09d5206c6716755f6e198720059d23f4c42c4e",
+    "bytes": 82276
+  },
+  {
+    "family": "Liberation Mono",
+    "weight": 700,
+    "style": "normal",
+    "file": "LiberationMono-Bold.woff2",
+    "sha256": "cba833eee319cb1a978779fcb4c5f2c34a77b2a3b45df13536c24ed7e32693a6",
+    "bytes": 47548
+  },
+  {
+    "family": "Liberation Mono",
+    "weight": 700,
+    "style": "italic",
+    "file": "LiberationMono-BoldItalic.woff2",
+    "sha256": "99402a0a208497dadfcf77c447007b14726e2505aae3692b41e195a909672a40",
+    "bytes": 52852
+  },
+  {
+    "family": "Liberation Mono",
+    "weight": 400,
+    "style": "italic",
+    "file": "LiberationMono-Italic.woff2",
+    "sha256": "05570070385fe2fcf5747ab6fcfb2168c402c65820000d575f8c2470777c48d8",
+    "bytes": 52340
+  },
+  {
+    "family": "Liberation Mono",
+    "weight": 400,
+    "style": "normal",
+    "file": "LiberationMono-Regular.woff2",
+    "sha256": "798de01f80df9f271a481626f45e32a41bac66104b5e8a65427f05fae0b2f456",
+    "bytes": 46608
+  },
+  {
+    "family": "Liberation Sans",
+    "weight": 700,
+    "style": "normal",
+    "file": "LiberationSans-Bold.woff2",
+    "sha256": "66c35f0bd552828dc4a0b3aaca14d7ba0c519eb219dfa871595eb6424c697e0c",
+    "bytes": 57620
+  },
+  {
+    "family": "Liberation Sans",
+    "weight": 700,
+    "style": "italic",
+    "file": "LiberationSans-BoldItalic.woff2",
+    "sha256": "2fdf4a560daef24e7b4f275c99be4c11b94e1dc06ca4ec7ab55d81a478c4c376",
+    "bytes": 61256
+  },
+  {
+    "family": "Liberation Sans",
+    "weight": 400,
+    "style": "italic",
+    "file": "LiberationSans-Italic.woff2",
+    "sha256": "478767910148cce063c322331275d90e167a1cea50a325f663721e4db7b59cab",
+    "bytes": 60772
+  },
+  {
+    "family": "Liberation Sans",
+    "weight": 400,
+    "style": "normal",
+    "file": "LiberationSans-Regular.woff2",
+    "sha256": "1b17a123fd741e502ad94df4c2c602b3044849e0dba5674b0265aeac880be6a1",
+    "bytes": 57156
+  },
+  {
+    "family": "Liberation Serif",
+    "weight": 700,
+    "style": "normal",
+    "file": "LiberationSerif-Bold.woff2",
+    "sha256": "27497fcb47549d85c30efae8adaa0267365e8a9d5f90822d661b5da2c1b462e2",
+    "bytes": 53548
+  },
+  {
+    "family": "Liberation Serif",
+    "weight": 700,
+    "style": "italic",
+    "file": "LiberationSerif-BoldItalic.woff2",
+    "sha256": "586fcfd70af2d1be9f77a0e0197b5a1d3fb9857553f9f9d24252c502caf40302",
+    "bytes": 57200
+  },
+  {
+    "family": "Liberation Serif",
+    "weight": 400,
+    "style": "italic",
+    "file": "LiberationSerif-Italic.woff2",
+    "sha256": "f1fcae21dd6b3665d7c5665c35cf76a92bf7422779db774c22f6774542af5f36",
+    "bytes": 57400
+  },
+  {
+    "family": "Liberation Serif",
+    "weight": 400,
+    "style": "normal",
+    "file": "LiberationSerif-Regular.woff2",
+    "sha256": "7b837bfddd93913eee11f452d7d5ac2e874dedf9535ef24b74621b54350c9855",
+    "bytes": 53200
+  }
+]

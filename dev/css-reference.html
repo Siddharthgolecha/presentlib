@@ -1,0 +1,1446 @@
+<!DOCTYPE html>
+<html lang="en" data-accent-color="teal" data-content_root="./">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"><title>CSS Reference - presentlib documentation</title><link rel="shortcut icon" href="_static/favicon.svg"/><link rel="index" title="Index" href="genindex.html" /><link rel="search" title="Search" href="search.html" /><link rel="next" title="JavaScript and Templates" href="js-templates.html" /><link rel="prev" title="Diagram providers" href="diagram-providers.html" /><script>
+    function setColorMode(t){let e=document.documentElement;e.setAttribute("data-color-mode",t);let a=window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches,s=t;"auto"===t&&(s=a?"dark":"light"),"light"===s?(e.classList.remove("dark"),e.classList.add("light")):(e.classList.remove("light"),e.classList.add("dark"))}
+    setColorMode(localStorage._theme||"auto");
+  </script><link rel="stylesheet" type="text/css" href="_static/pygments.css?v=e1a1ceaf" />
+    <link rel="stylesheet" type="text/css" href="_static/shibuya.css?v=2ceb65ce" />
+    <link media="print" rel="stylesheet" type="text/css" href="_static/print.css?v=20ff2c19" />
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --sy-f-text: "Inter", var(--sy-f-sys), var(--sy-f-cjk), sans-serif;
+  --sy-f-heading: "Inter", var(--sy-f-sys), var(--sy-f-cjk), sans-serif;
+}
+</style>
+    
+  <meta property="og:type" content="website"/><meta property="og:title" content="CSS Reference"/>
+    <meta name="twitter:card" content="summary"/>
+  </head>
+<body><div class="sy-head">
+  <div class="sy-head-blur"></div>
+  <div class="sy-head-inner sy-container mx-auto">
+    <a class="sy-head-brand" href="index.html">
+      <img class="light-logo" src="_static/logo.svg" alt="presentlib" height="28" loading="lazy" />
+      <img class="dark-logo" src="_static/logo-dark.svg" alt="presentlib" height="28" loading="lazy" />
+      <strong>presentlib</strong>
+    </a>
+    <div class="sy-head-nav" id="head-nav">
+      <nav class="sy-head-links"><a data-presentlib-home="true" href="../index.html">Home</a><a data-presentlib-playground="true" href="../playground/">Playground</a></nav>
+      <div class="sy-head-extra flex items-center print:hidden"><form class="searchbox flex items-center" action="search.html" method="get">
+  <input type="text" name="q" placeholder="Search" />
+  <kbd>/</kbd>
+</form><div class="sy-head-socials">
+  <a href="https://github.com/Siddharthgolecha/presentlib" aria-label="GitHub">
+    <iconify-icon icon="simple-icons:github"></iconify-icon>
+  </a></div></div>
+    </div>
+    <div class="sy-head-actions flex items-center shrink-0 print:hidden"><button class="js-theme theme-switch flex items-center"
+data-aria-auto="Switch to light color mode"
+data-aria-light="Switch to dark color mode"
+data-aria-dark="Switch to auto color mode">
+<i class="i-lucide theme-icon"></i>
+</button><button class="md:hidden flex items-center js-menu" aria-label="Menu" type="button" aria-controls="head-nav" aria-expanded="false">
+        <div class="hamburger">
+          <span class="hamburger_1"></span>
+          <span class="hamburger_2"></span>
+          <span class="hamburger_3"></span>
+        </div>
+      </button>
+    </div>
+  </div>
+</div>
+<div class="sy-page sy-container flex mx-auto">
+  <aside id="lside" class="sy-lside md:w-72 md:shrink-0 print:hidden">
+    <div class="sy-lside-inner md:sticky">
+      <div class="sy-scrollbar p-6">
+        <div class="globaltoc" data-expand-depth="1"><p class="caption" role="heading" aria-level="3"><span class="caption-text">Guide</span></p>
+<ul>
+<li class="toctree-l1 _expand"><a class="reference internal" href="guide/index.html">User guide</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="guide/01-getting-started.html">1. Getting started</a></li>
+<li class="toctree-l2"><a class="reference internal" href="guide/02-layout-and-styling.html">2. Layout and styling</a></li>
+<li class="toctree-l2"><a class="reference internal" href="guide/03-content.html">3. Content</a></li>
+<li class="toctree-l2"><a class="reference internal" href="guide/04-data-visualization.html">4. Data visualization</a></li>
+<li class="toctree-l2"><a class="reference internal" href="guide/05-data-driven-decks.html">5. Data-driven decks</a></li>
+<li class="toctree-l2"><a class="reference internal" href="guide/06-structure-and-presentation.html">6. Structure and presentation behavior</a></li>
+<li class="toctree-l2"><a class="reference internal" href="guide/07-templates-and-reuse.html">7. Templates and reuse</a></li>
+<li class="toctree-l2"><a class="reference internal" href="guide/08-integration.html">8. Integration</a></li>
+<li class="toctree-l2"><a class="reference internal" href="guide/09-quality-and-pitfalls.html">9. Quality, accessibility and pitfalls</a></li>
+<li class="toctree-l2"><a class="reference internal" href="guide/10-cookbook.html">10. Cookbook</a></li>
+</ul>
+</li>
+</ul>
+<p class="caption" role="heading" aria-level="3"><span class="caption-text">Using presentlib</span></p>
+<ul class="current">
+<li class="toctree-l1 _expand"><a class="reference internal" href="playground.html">Playground</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="html-reference.html">HTML Reference</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="transitions.html">Slide transitions</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="animations.html">PowerPoint object animations</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="diagram-providers.html">Diagram providers</a></li>
+<li class="toctree-l1 current"><a class="current reference internal" href="#">CSS Reference</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="js-templates.html">JavaScript and Templates</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="api-reference.html">API Reference</a></li>
+</ul>
+<p class="caption" role="heading" aria-level="3"><span class="caption-text">Contributing</span></p>
+<ul>
+<li class="toctree-l1 _expand"><a class="reference internal" href="rust-architecture.html">presentlib Rust Architecture &amp; Distribution Guide</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="playground-architecture.html">Playground architecture</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="playground-security.html">Playground security</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="playground-fonts.html">Web Fonts and Preview Fidelity in presentlib Playground</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="playground-wasm-build.html">Building the playground WebAssembly package</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="rust-api.html">Rust API</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="extending.html">Extending presentlib</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="changelog.html">Changelog</a></li>
+</ul>
+        </div>
+      </div>
+    </div>
+  </aside>
+  <div class="lside-overlay js-menu" role="button" aria-label="Close left sidebar" aria-controls="lside" aria-expanded="false"></div>
+  <aside id="rside" class="sy-rside pb-3 w-64 shrink-0 order-last">
+    <button class="rside-close js-menu xl:hidden" aria-label="Close Table of Contents" type="button" aria-controls="rside" aria-expanded="false">
+      <i class="i-lucide close"></i>
+    </button>
+    <div class="sy-scrollbar sy-rside-inner px-6 xl:top-16 xl:sticky xl:pl-0 pt-6 pb-4"><div class="localtoc"><h3>On this page</h3><ul>
+<li><a class="reference internal" href="#where-styles-come-from">Where styles come from</a></li>
+<li><a class="reference internal" href="#selectors">Selectors</a></li>
+<li><a class="reference internal" href="#cascade-and-inheritance">Cascade and inheritance</a></li>
+<li><a class="reference internal" href="#units">Units</a></li>
+<li><a class="reference internal" href="#colours-and-theme-tokens">Colours and theme tokens</a></li>
+<li><a class="reference internal" href="#custom-properties-and-var">Custom properties and var()</a></li>
+<li><a class="reference internal" href="#properties">Properties</a><ul>
+<li><a class="reference internal" href="#layout">Layout</a></li>
+<li><a class="reference internal" href="#box-model-and-position">Box model and position</a></li>
+<li><a class="reference internal" href="#visual">Visual</a></li>
+<li><a class="reference internal" href="#font-face"><code class="docutils literal notranslate"><span class="pre">@font-face</span></code></a></li>
+<li><a class="reference internal" href="#typography">Typography</a></li>
+<li><a class="reference internal" href="#chart-axis-gridline-properties">Chart axis gridline properties</a></li>
+</ul>
+</li>
+<li><a class="reference internal" href="#smartart-properties">SmartArt properties</a></li>
+<li><a class="reference internal" href="#object-animation">Object animation</a></li>
+<li><a class="reference internal" href="#compatibility-and-editability">Compatibility and editability</a></li>
+</ul>
+</div><div id="ethical-ad-placement" data-ea-publisher="readthedocs"></div></div>
+  </aside>
+  <div class="rside-overlay js-menu" role="button" aria-label="Close Table of Contents" aria-controls="rside" aria-expanded="false"></div>
+  <main class="sy-main w-full max-sm:max-w-full print:pt-6">
+<div class="sy-breadcrumbs" role="navigation">
+  <div class="sy-breadcrumbs-inner flex items-center">
+    <div class="md:hidden mr-3">
+      <button class="js-menu" aria-label="Menu" type="button" aria-controls="lside" aria-expanded="false">
+        <i class="i-lucide menu"></i>
+      </button>
+    </div>
+    <ol class="flex-1" itemscope itemtype="https://schema.org/BreadcrumbList"><li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem">
+        <a itemprop="item" href="index.html"><span itemprop="name">presentlib</span></a>
+        <span>/</span>
+        <meta itemprop="position" content="1" />
+      </li><li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem">
+        <strong itemprop="name">CSS Reference</strong>
+        <meta itemprop="position" content="2" />
+      </li></ol>
+    <div class="xl:hidden ml-1">
+      <button class="js-menu" aria-label="Show table of contents" type="button" aria-controls="rside"
+        aria-expanded="false">
+        <i class="i-lucide outdent"></i>
+      </button>
+    </div>
+  </div>
+</div><div class="flex flex-col break-words justify-between">
+      <div class="relative min-w-0 max-w-6xl px-6 pb-6 pt-8 xl:px-12">
+  <article class="yue" role="main">
+          <section id="css-reference">
+<h1>CSS Reference<a class="headerlink" href="#css-reference" title="Link to this heading">#</a></h1>
+<p>PresentLib resolves CSS while building a deck and emits editable PowerPoint text, shapes, pictures, and tables. The slide stores resolved geometry. Moving or editing a PowerPoint object does not rerun the deck’s stylesheet. See the <a class="reference internal" href="html-reference.html"><span class="std std-doc">HTML Reference</span></a> for deck elements and the <a class="reference internal" href="#compatibility-and-editability">compatibility table</a> for output limits.</p>
+<ul class="simple">
+<li><p><a class="reference internal" href="#where-styles-come-from">Where styles come from</a></p></li>
+<li><p><a class="reference internal" href="#selectors">Selectors</a></p></li>
+<li><p><a class="reference internal" href="#cascade-and-inheritance">Cascade and inheritance</a></p></li>
+<li><p><a class="reference internal" href="#units">Units</a></p></li>
+<li><p><a class="reference internal" href="#colours-and-theme-tokens">Colours and theme tokens</a></p></li>
+<li><p><a class="reference internal" href="#custom-properties-and-var">Custom properties and var()</a></p></li>
+<li><p><a class="reference internal" href="#properties">Properties</a></p></li>
+<li><p><a class="reference internal" href="#smartart-properties">SmartArt properties</a></p></li>
+<li><p><a class="reference internal" href="#compatibility-and-editability">Compatibility and editability</a></p></li>
+</ul>
+<section id="where-styles-come-from">
+<h2>Where styles come from<a class="headerlink" href="#where-styles-come-from" title="Link to this heading">#</a></h2>
+<ol class="arabic simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">&lt;style&gt;</span></code> blocks and <code class="docutils literal notranslate"><span class="pre">&lt;link</span> <span class="pre">rel=&quot;stylesheet&quot;&gt;</span></code> in the deck, in document order.</p></li>
+<li><p>Files passed with the CLI <code class="docutils literal notranslate"><span class="pre">--css</span></code> flag (applied after the deck’s own sheets).</p></li>
+<li><p>HTML presentational attributes such as <code class="docutils literal notranslate"><span class="pre">gap=&quot;16pt&quot;</span></code> and <code class="docutils literal notranslate"><span class="pre">bg=&quot;surface&quot;</span></code> (<a class="reference internal" href="html-reference.html#attributes-on-every-element"><span class="std std-ref">list</span></a>).</p></li>
+<li><p>Inline <code class="docutils literal notranslate"><span class="pre">style=&quot;...&quot;</span></code>.</p></li>
+</ol>
+<p>Relative <code class="docutils literal notranslate"><span class="pre">url()</span></code> values in linked stylesheets and CLI <code class="docutils literal notranslate"><span class="pre">--css</span></code> files resolve from that stylesheet’s directory. Embedded styles continue to use the deck’s asset directory. WASM supports embedded CSS and has no local filesystem for resolving linked CSS or loading local fonts and images.</p>
+<div class="highlight-html notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="p">&lt;</span><span class="nt">link</span> <span class="na">rel</span><span class="o">=</span><span class="s">"stylesheet"</span> <span class="na">href</span><span class="o">=</span><span class="s">"theme.css"</span> <span class="p">/&gt;</span>
+</span><span data-line="2"><span class="p">&lt;</span><span class="nt">p</span> <span class="na">style</span><span class="o">=</span><span class="s">"color: var(--accent); font-size: 18pt"</span><span class="p">&gt;</span>Hello<span class="p">&lt;/</span><span class="nt">p</span><span class="p">&gt;</span>
+</span></pre></div>
+</div>
+</section>
+<section id="selectors">
+<h2>Selectors<a class="headerlink" href="#selectors" title="Link to this heading">#</a></h2>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Selector</p></th>
+<th class="head"><p>Example</p></th>
+<th class="head"><p>Notes</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>Tag</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">slide</span></code>, <code class="docutils literal notranslate"><span class="pre">h1</span></code>, <code class="docutils literal notranslate"><span class="pre">column</span></code></p></td>
+<td><p>Matches the internal element name. See below.</p></td>
+</tr>
+<tr class="row-odd"><td><p>Universal</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">*</span></code></p></td>
+<td><p>Counts as no tag for specificity.</p></td>
+</tr>
+<tr class="row-even"><td><p>Class</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">.card</span></code></p></td>
+<td><p>Several allowed: <code class="docutils literal notranslate"><span class="pre">.card.wide</span></code>.</p></td>
+</tr>
+<tr class="row-odd"><td><p>ID</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">#title</span></code></p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-even"><td><p>Attribute</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">[data-kind]</span></code>, <code class="docutils literal notranslate"><span class="pre">[data-kind=&quot;callout&quot;</span> <span class="pre">i]</span></code></p></td>
+<td><p>Presence; operators <code class="docutils literal notranslate"><span class="pre">=</span></code>, <code class="docutils literal notranslate"><span class="pre">~=</span></code>, <code class="docutils literal notranslate"><span class="pre">|=</span></code>, <code class="docutils literal notranslate"><span class="pre">^=</span></code>, <code class="docutils literal notranslate"><span class="pre">$=</span></code>, and <code class="docutils literal notranslate"><span class="pre">*=</span></code>. Supports <code class="docutils literal notranslate"><span class="pre">i</span></code> and <code class="docutils literal notranslate"><span class="pre">s</span></code> flags.</p></td>
+</tr>
+<tr class="row-odd"><td><p>Pseudo-classes</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">:first-child</span></code>, <code class="docutils literal notranslate"><span class="pre">:last-child</span></code>, <code class="docutils literal notranslate"><span class="pre">:nth-child(2n</span> <span class="pre">+</span> <span class="pre">1)</span></code>, <code class="docutils literal notranslate"><span class="pre">:nth-last-child(even)</span></code>, <code class="docutils literal notranslate"><span class="pre">:checked</span></code>, <code class="docutils literal notranslate"><span class="pre">:link</span></code>, <code class="docutils literal notranslate"><span class="pre">:dir(rtl)</span></code>, <code class="docutils literal notranslate"><span class="pre">:lang(en)</span></code></p></td>
+<td><p>Structural selectors count source elements from 1. <code class="docutils literal notranslate"><span class="pre">:checked</span></code> matches checked checkboxes, <code class="docutils literal notranslate"><span class="pre">:link</span></code> matches elements with <code class="docutils literal notranslate"><span class="pre">href</span></code>, <code class="docutils literal notranslate"><span class="pre">:dir()</span></code> matches inherited/authored <code class="docutils literal notranslate"><span class="pre">dir</span></code>, and <code class="docutils literal notranslate"><span class="pre">:lang()</span></code> matches BCP-47 prefixes.</p></td>
+</tr>
+<tr class="row-even"><td><p>Selector functions</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">:is(...)</span></code>, <code class="docutils literal notranslate"><span class="pre">:not(...)</span></code>, <code class="docutils literal notranslate"><span class="pre">:where(...)</span></code></p></td>
+<td><p>Nested selector lists; <code class="docutils literal notranslate"><span class="pre">:where()</span></code> contributes no specificity.</p></td>
+</tr>
+<tr class="row-odd"><td><p>Generated text</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">.card::before</span></code>, <code class="docutils literal notranslate"><span class="pre">.card::after</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">content</span></code> accepts quoted text, <code class="docutils literal notranslate"><span class="pre">attr(name)</span></code>, or <code class="docutils literal notranslate"><span class="pre">none</span></code>. Generates runs for text elements or text boxes for layout containers.</p></td>
+</tr>
+<tr class="row-even"><td><p>Descendant</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">slide</span> <span class="pre">.card</span> <span class="pre">p</span></code></p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-odd"><td><p>Child</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">row</span> <span class="pre">&gt;</span> <span class="pre">.card</span></code></p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-even"><td><p>Adjacent / general sibling</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">.label</span> <span class="pre">+</span> <span class="pre">p</span></code>, <code class="docutils literal notranslate"><span class="pre">.label</span> <span class="pre">~</span> <span class="pre">p</span></code></p></td>
+<td><p>Uses source order, including where Grid and Flexbox place items in a different order.</p></td>
+</tr>
+<tr class="row-odd"><td><p>List</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">h1,</span> <span class="pre">h2</span></code></p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">:root</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">:root</span> <span class="pre">{</span> <span class="pre">--accent:</span> <span class="pre">#0F62FE;</span> <span class="pre">}</span></code></p></td>
+<td><p>Only its <code class="docutils literal notranslate"><span class="pre">--custom</span></code> properties are used. Other declarations in a <code class="docutils literal notranslate"><span class="pre">:root</span></code> rule are discarded.</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p><strong>Tags are matched against the internal name, not the source tag:</strong></p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Source tag</p></th>
+<th class="head"><p>Selector</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">col</span></code>, <code class="docutils literal notranslate"><span class="pre">column</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">column</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">img</span></code>, <code class="docutils literal notranslate"><span class="pre">image</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">image</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">hr</span></code>, <code class="docutils literal notranslate"><span class="pre">divider</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">divider</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">box</span></code>, <code class="docutils literal notranslate"><span class="pre">div</span></code>, <code class="docutils literal notranslate"><span class="pre">card</span></code>, <code class="docutils literal notranslate"><span class="pre">section</span></code>, <code class="docutils literal notranslate"><span class="pre">group</span></code></p></td>
+<td><p>the same name</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">h1</span> <span class="pre">h2</span> <span class="pre">h3</span> <span class="pre">h4</span> <span class="pre">h5</span> <span class="pre">h6</span> <span class="pre">p</span> <span class="pre">text</span> <span class="pre">span</span> <span class="pre">subtitle</span> <span class="pre">caption</span> <span class="pre">figcaption</span> <span class="pre">dt</span> <span class="pre">dd</span> <span class="pre">cite</span> <span class="pre">time</span> <span class="pre">a</span> <span class="pre">ul</span> <span class="pre">ol</span> <span class="pre">bullets</span> <span class="pre">row</span> <span class="pre">grid</span> <span class="pre">stack</span> <span class="pre">shape</span> <span class="pre">spacer</span> <span class="pre">math</span> <span class="pre">chart</span> <span class="pre">axis</span> <span class="pre">table</span> <span class="pre">smartart</span> <span class="pre">progress</span> <span class="pre">meter</span> <span class="pre">fieldset</span> <span class="pre">legend</span> <span class="pre">label</span> <span class="pre">input</span></code></p></td>
+<td><p>the same name</p></td>
+</tr>
+<tr class="row-odd"><td><p>the deck’s slides</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">slide</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p>the root of a deck <code class="docutils literal notranslate"><span class="pre">&lt;layout&gt;</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">layout</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p>a <code class="docutils literal notranslate"><span class="pre">&lt;slot</span> <span class="pre">/&gt;</span></code> inside a <code class="docutils literal notranslate"><span class="pre">&lt;layout&gt;</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">slot</span></code></p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p><code class="docutils literal notranslate"><span class="pre">:has()</span></code>, runtime states such as <code class="docutils literal notranslate"><span class="pre">:hover</span></code>, and pseudo-elements beyond <code class="docutils literal notranslate"><span class="pre">::before</span></code> and <code class="docutils literal notranslate"><span class="pre">::after</span></code> are unsupported. An unsupported selector in an ordinary selector list causes the rule to be skipped with a CSS advisory. <code class="docutils literal notranslate"><span class="pre">:is()</span></code> and <code class="docutils literal notranslate"><span class="pre">:where()</span></code> accept valid members of a mixed selector list.</p>
+<p><code class="docutils literal notranslate"><span class="pre">&#64;font-face</span></code> and slide-size <code class="docutils literal notranslate"><span class="pre">&#64;media</span></code> rules are supported. Media queries accept <code class="docutils literal notranslate"><span class="pre">all</span></code> and <code class="docutils literal notranslate"><span class="pre">screen</span></code>, width and height (including <code class="docutils literal notranslate"><span class="pre">min-</span></code> and <code class="docutils literal notranslate"><span class="pre">max-</span></code>), and orientation. Dimensions use absolute units. Combine conditions with <code class="docutils literal notranslate"><span class="pre">and</span></code> and alternatives with commas. Media queries evaluate against the authored slide size. PresentLib reports skipped at-rules such as <code class="docutils literal notranslate"><span class="pre">&#64;import</span></code>, <code class="docutils literal notranslate"><span class="pre">&#64;layer</span></code>, <code class="docutils literal notranslate"><span class="pre">&#64;supports</span></code>, <code class="docutils literal notranslate"><span class="pre">&#64;container</span></code>, and <code class="docutils literal notranslate"><span class="pre">&#64;keyframes</span></code>.</p>
+</section>
+<section id="cascade-and-inheritance">
+<h2>Cascade and inheritance<a class="headerlink" href="#cascade-and-inheritance" title="Link to this heading">#</a></h2>
+<pre  class="mermaid">
+        flowchart TD
+    A[1. Kind defaults] --&gt; B[2. Stylesheet rules]
+    B --&gt; C[3. HTML attributes]
+    C --&gt; D[4. Inline style]
+    D --&gt; E[5. Important stylesheet rules]
+    E --&gt; F[6. Important inline style]
+    F --&gt; G[Computed style]
+    P[Parent typography] -.-&gt;|inherited first| A
+    </pre><p>Declarations are applied in this order, and later steps win:</p>
+<ol class="arabic simple">
+<li><p>Built-in defaults for the element kind (for example, rows are horizontal flex containers and <code class="docutils literal notranslate"><span class="pre">spacer</span></code> has <code class="docutils literal notranslate"><span class="pre">flex-grow:</span> <span class="pre">1</span></code>).</p></li>
+<li><p>Stylesheet rules without <code class="docutils literal notranslate"><span class="pre">!important</span></code>, ordered by specificity, then stylesheet order, then rule order.</p></li>
+<li><p>HTML presentational attributes.</p></li>
+<li><p>Inline <code class="docutils literal notranslate"><span class="pre">style</span></code>.</p></li>
+<li><p>Stylesheet rules with <code class="docutils literal notranslate"><span class="pre">!important</span></code>.</p></li>
+<li><p>Inline declarations with <code class="docutils literal notranslate"><span class="pre">!important</span></code>.</p></li>
+</ol>
+<p>Specificity is <code class="docutils literal notranslate"><span class="pre">(ids,</span> <span class="pre">classes</span> <span class="pre">plus</span> <span class="pre">pseudo-classes,</span> <span class="pre">tags)</span></code> summed over the whole selector and compared in that order.</p>
+<p><strong>Inherited properties:</strong> <code class="docutils literal notranslate"><span class="pre">color</span></code>, <code class="docutils literal notranslate"><span class="pre">font-family</span></code>, <code class="docutils literal notranslate"><span class="pre">font-size</span></code>, <code class="docutils literal notranslate"><span class="pre">font-weight</span></code>, <code class="docutils literal notranslate"><span class="pre">font-style</span></code>, <code class="docutils literal notranslate"><span class="pre">line-height</span></code>, <code class="docutils literal notranslate"><span class="pre">white-space</span></code>, <code class="docutils literal notranslate"><span class="pre">text-align</span></code>, <code class="docutils literal notranslate"><span class="pre">vertical-align</span></code>, <code class="docutils literal notranslate"><span class="pre">letter-spacing</span></code>, <code class="docutils literal notranslate"><span class="pre">text-transform</span></code>, <code class="docutils literal notranslate"><span class="pre">text-decoration</span></code>, <code class="docutils literal notranslate"><span class="pre">direction</span></code>, <code class="docutils literal notranslate"><span class="pre">accent-color</span></code>, <code class="docutils literal notranslate"><span class="pre">list-style-type</span></code>, and <code class="docutils literal notranslate"><span class="pre">caption-side</span></code>. Every other property starts from its default on each element and is not inherited.</p>
+<p>The slide root takes the theme background, and its width and height are fixed to the deck size.</p>
+</section>
+<section id="units">
+<h2>Units<a class="headerlink" href="#units" title="Link to this heading">#</a></h2>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Unit</p></th>
+<th class="head"><p>Meaning</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">pt</span></code></p></td>
+<td><p>Point. The native unit. 1 pt = 1/72 in.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">in</span></code></p></td>
+<td><p>Inches.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">cm</span></code>, <code class="docutils literal notranslate"><span class="pre">mm</span></code></p></td>
+<td><p>Centimetres, millimetres.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">px</span></code></p></td>
+<td><p>0.75 pt (CSS reference pixel, 96 px = 1 in).</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">%</span></code></p></td>
+<td><p>Percentage for supported sizing, positioning, spacing, Grid tracks, and paint values.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">em</span></code>, <code class="docutils literal notranslate"><span class="pre">rem</span></code></p></td>
+<td><p>Computed font size and the deck’s default body font size. For <code class="docutils literal notranslate"><span class="pre">font-size</span></code>, <code class="docutils literal notranslate"><span class="pre">em</span></code> and percentages use the parent font size.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">vw</span></code>, <code class="docutils literal notranslate"><span class="pre">vh</span></code>, <code class="docutils literal notranslate"><span class="pre">vmin</span></code>, <code class="docutils literal notranslate"><span class="pre">vmax</span></code></p></td>
+<td><p>One percent of the authored slide width, height, smaller side, or larger side.</p></td>
+</tr>
+<tr class="row-odd"><td><p>(none)</p></td>
+<td><p>A bare number is points.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">auto</span></code></p></td>
+<td><p>Automatic size.</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>A 16:9 slide is 960 × 540 pt. <code class="docutils literal notranslate"><span class="pre">calc()</span></code>, <code class="docutils literal notranslate"><span class="pre">min()</span></code>, <code class="docutils literal notranslate"><span class="pre">max()</span></code>, and <code class="docutils literal notranslate"><span class="pre">clamp()</span></code> resolve compatible numbers, lengths, or percentages. Expressions mixing a percentage with an absolute length are reported unless the values resolve to the same unit. The <code class="docutils literal notranslate"><span class="pre">fr</span></code> unit is available in Grid tracks and PresentLib’s <code class="docutils literal notranslate"><span class="pre">columns</span></code> attribute.</p>
+</section>
+<section id="colours-and-theme-tokens">
+<h2>Colours and theme tokens<a class="headerlink" href="#colours-and-theme-tokens" title="Link to this heading">#</a></h2>
+<p>A colour value can be:</p>
+<ul class="simple">
+<li><p>A theme token: <code class="docutils literal notranslate"><span class="pre">primary</span></code>, <code class="docutils literal notranslate"><span class="pre">primary_light</span></code>, <code class="docutils literal notranslate"><span class="pre">purple</span></code>, <code class="docutils literal notranslate"><span class="pre">navy</span></code>, <code class="docutils literal notranslate"><span class="pre">teal</span></code>, <code class="docutils literal notranslate"><span class="pre">green</span></code>, <code class="docutils literal notranslate"><span class="pre">red</span></code>, <code class="docutils literal notranslate"><span class="pre">orange</span></code>, <code class="docutils literal notranslate"><span class="pre">neutral</span></code>, <code class="docutils literal notranslate"><span class="pre">text</span></code>, <code class="docutils literal notranslate"><span class="pre">muted</span></code>, <code class="docutils literal notranslate"><span class="pre">subtle</span></code>, <code class="docutils literal notranslate"><span class="pre">border</span></code>, <code class="docutils literal notranslate"><span class="pre">surface</span></code>, <code class="docutils literal notranslate"><span class="pre">background</span></code> (alias <code class="docutils literal notranslate"><span class="pre">bg</span></code>). Hyphens and underscores are interchangeable (<code class="docutils literal notranslate"><span class="pre">primary-light</span></code>).</p></li>
+<li><p>A hex colour: <code class="docutils literal notranslate"><span class="pre">#rgb</span></code>, <code class="docutils literal notranslate"><span class="pre">#rgba</span></code>, <code class="docutils literal notranslate"><span class="pre">#rrggbb</span></code>, <code class="docutils literal notranslate"><span class="pre">#rrggbbaa</span></code>.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">rgb(r,</span> <span class="pre">g,</span> <span class="pre">b)</span></code> or <code class="docutils literal notranslate"><span class="pre">rgba(r,</span> <span class="pre">g,</span> <span class="pre">b,</span> <span class="pre">a)</span></code> with <code class="docutils literal notranslate"><span class="pre">r</span> <span class="pre">g</span> <span class="pre">b</span></code> 0-255 and <code class="docutils literal notranslate"><span class="pre">a</span></code> 0-1.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">white</span></code>, <code class="docutils literal notranslate"><span class="pre">black</span></code>, <code class="docutils literal notranslate"><span class="pre">gray</span></code> (<code class="docutils literal notranslate"><span class="pre">grey</span></code>), <code class="docutils literal notranslate"><span class="pre">transparent</span></code>, <code class="docutils literal notranslate"><span class="pre">none</span></code>.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">var(--name)</span></code>.</p></li>
+</ul>
+<pre  class="mermaid">
+        flowchart LR
+    T[deck theme attribute] --&gt; K[Theme tokens and fonts]
+    X[template pptx colours and fonts] --&gt; K
+    R[root custom properties] --&gt;|replace or add| K
+    K --&gt; C[color, background, border values]
+    K --&gt; F[font-family heading, body, mono]
+    </pre><p><img alt="Preview of a slide styled by a theme stylesheet with a badge and three cards" src="_images/hello-theme.png" /></p>
+<p><em>Preview of <a class="reference external" href="https://github.com/Siddharthgolecha/presentlib/blob/24830dcaf96a198095608fac5eb073f6f5ecb8606913ac418f1d4a2f6d2c1528/examples/hello.html"><code class="docutils literal notranslate"><span class="pre">examples/hello.html</span></code></a>, slide 1. Its <a class="reference external" href="https://github.com/Siddharthgolecha/presentlib/blob/24830dcaf96a198095608fac5eb073f6f5ecb8606913ac418f1d4a2f6d2c1528/examples/hello.css"><code class="docutils literal notranslate"><span class="pre">hello.css</span></code></a> sets <code class="docutils literal notranslate"><span class="pre">--accent</span></code>, <code class="docutils literal notranslate"><span class="pre">--surface</span></code>, <code class="docutils literal notranslate"><span class="pre">--border</span></code> and <code class="docutils literal notranslate"><span class="pre">--muted</span></code> in <code class="docutils literal notranslate"><span class="pre">:root</span></code> and uses them with <code class="docutils literal notranslate"><span class="pre">var()</span></code>. Previews approximate PowerPoint.</em></p>
+<p>Token values depend on the deck theme (<code class="docutils literal notranslate"><span class="pre">&lt;deck</span> <span class="pre">theme=&quot;default</span> <span class="pre">|</span> <span class="pre">plex</span> <span class="pre">|</span> <span class="pre">dark&quot;&gt;</span></code>):</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Token</p></th>
+<th class="head"><p><code class="docutils literal notranslate"><span class="pre">default</span></code> / <code class="docutils literal notranslate"><span class="pre">plex</span></code></p></th>
+<th class="head"><p><code class="docutils literal notranslate"><span class="pre">dark</span></code></p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">background</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">#FFFFFF</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">#161616</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">surface</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">#F4F4F4</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">#262626</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">text</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">#161616</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">#F4F4F4</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">muted</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">#525252</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">#C6C6C6</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">subtle</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">#8D8D8D</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">#8D8D8D</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">border</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">#E0E0E0</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">#393939</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">primary</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">#0F62FE</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">#4589FF</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">primary_light</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">#70A1FF</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">#A6C8FF</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">purple</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">#A56EFF</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">#A56EFF</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">navy</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">#002D5C</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">#0043CE</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">teal</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">#009D9A</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">#08BDBA</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">green</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">#198038</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">#42BE65</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">red</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">#FA4D56</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">#FA4D56</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">orange</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">#FF832B</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">#FF832B</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">neutral</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">#DCDCDC</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">#8D8D8D</span></code></p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>Fonts: <code class="docutils literal notranslate"><span class="pre">default</span></code> and <code class="docutils literal notranslate"><span class="pre">dark</span></code> use Helvetica Neue, <code class="docutils literal notranslate"><span class="pre">plex</span></code> uses IBM Plex Sans, and monospace is Menlo. In <code class="docutils literal notranslate"><span class="pre">font-family</span></code>, the words <code class="docutils literal notranslate"><span class="pre">heading</span></code>, <code class="docutils literal notranslate"><span class="pre">body</span></code> and <code class="docutils literal notranslate"><span class="pre">mono</span></code> refer to the theme fonts.</p>
+</section>
+<section id="custom-properties-and-var">
+<h2>Custom properties and var()<a class="headerlink" href="#custom-properties-and-var" title="Link to this heading">#</a></h2>
+<p>Declare variables in a <code class="docutils literal notranslate"><span class="pre">:root</span></code> rule:</p>
+<div class="highlight-css notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="p">:</span><span class="nd">root</span><span class="w"> </span><span class="p">{</span>
+</span><span data-line="2"><span class="w">  </span><span class="nv">--accent</span><span class="p">:</span><span class="w"> </span><span class="mh">#0F62FE</span><span class="p">;</span>
+</span><span data-line="3"><span class="w">  </span><span class="nv">--font-heading</span><span class="p">:</span><span class="w"> </span><span class="s2">"IBM Plex Sans"</span><span class="p">;</span>
+</span><span data-line="4"><span class="w">  </span><span class="nv">--color-brand-mint</span><span class="p">:</span><span class="w"> </span><span class="mh">#00CC88</span><span class="p">;</span>
+</span><span data-line="5"><span class="p">}</span>
+</span></pre></div>
+</div>
+<ul class="simple">
+<li><p>Custom properties cascade through matching selectors and inline declarations and inherit their computed values. Use <code class="docutils literal notranslate"><span class="pre">var(--accent,</span> <span class="pre">rgb(0,</span> <span class="pre">0,</span> <span class="pre">0))</span></code> or a nested fallback in CSS and presentational attributes.</p></li>
+<li><p>Define deck-wide defaults in <code class="docutils literal notranslate"><span class="pre">:root</span></code>. Other selectors can override individual elements and their descendants.</p></li>
+<li><p><strong>Theme overrides.</strong> Variables also reshape the theme:</p>
+<ul>
+<li><p>Fonts: <code class="docutils literal notranslate"><span class="pre">--font-heading</span></code> (or <code class="docutils literal notranslate"><span class="pre">--heading-font</span></code>), <code class="docutils literal notranslate"><span class="pre">--font-body</span></code> (<code class="docutils literal notranslate"><span class="pre">--body-font</span></code>, <code class="docutils literal notranslate"><span class="pre">--font-sans</span></code>), <code class="docutils literal notranslate"><span class="pre">--font-mono</span></code> (<code class="docutils literal notranslate"><span class="pre">--mono-font</span></code>).</p></li>
+<li><p>Colours: any <code class="docutils literal notranslate"><span class="pre">--name</span></code> or <code class="docutils literal notranslate"><span class="pre">--color-name</span></code> whose value is a valid colour becomes a theme token <code class="docutils literal notranslate"><span class="pre">name</span></code>. After <code class="docutils literal notranslate"><span class="pre">--accent:</span> <span class="pre">#0F62FE</span></code>, you can write <code class="docutils literal notranslate"><span class="pre">color=&quot;accent&quot;</span></code> in HTML. <code class="docutils literal notranslate"><span class="pre">--primary:</span> <span class="pre">#FF5500</span></code> replaces the <code class="docutils literal notranslate"><span class="pre">primary</span></code> token. <code class="docutils literal notranslate"><span class="pre">--bg</span></code> or <code class="docutils literal notranslate"><span class="pre">--background</span></code> also sets the slide background.</p></li>
+<li><p>Text styles are rebuilt with the new fonts and colours.</p></li>
+</ul>
+</li>
+</ul>
+</section>
+<section id="properties">
+<h2>Properties<a class="headerlink" href="#properties" title="Link to this heading">#</a></h2>
+<section id="layout">
+<h3>Layout<a class="headerlink" href="#layout" title="Link to this heading">#</a></h3>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Property</p></th>
+<th class="head"><p>Values</p></th>
+<th class="head"><p>Notes</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">display</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">flex</span></code>, <code class="docutils literal notranslate"><span class="pre">grid</span></code>, <code class="docutils literal notranslate"><span class="pre">stack</span></code>, <code class="docutils literal notranslate"><span class="pre">block</span></code>, <code class="docutils literal notranslate"><span class="pre">none</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">none</span></code> hides the element in layout, SVG and PPTX output.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">flex-direction</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">row</span></code>, <code class="docutils literal notranslate"><span class="pre">column</span></code>, <code class="docutils literal notranslate"><span class="pre">row-reverse</span></code>, <code class="docutils literal notranslate"><span class="pre">column-reverse</span></code></p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">flex-flow</span></code></p></td>
+<td><p>Direction and wrapping</p></td>
+<td><p>Shorthand for <code class="docutils literal notranslate"><span class="pre">flex-direction</span></code> and <code class="docutils literal notranslate"><span class="pre">flex-wrap</span></code>.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">flex-wrap</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">nowrap</span></code>, <code class="docutils literal notranslate"><span class="pre">wrap</span></code>, <code class="docutils literal notranslate"><span class="pre">wrap-reverse</span></code></p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">flex</span></code></p></td>
+<td><p>Grow, shrink, basis; <code class="docutils literal notranslate"><span class="pre">auto</span></code>, <code class="docutils literal notranslate"><span class="pre">none</span></code>, <code class="docutils literal notranslate"><span class="pre">initial</span></code></p></td>
+<td><p>A bare number retains PresentLib’s legacy grow shorthand.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">flex-grow</span></code>, <code class="docutils literal notranslate"><span class="pre">flex-shrink</span></code>, <code class="docutils literal notranslate"><span class="pre">flex-basis</span></code></p></td>
+<td><p>Nonnegative numbers for grow/shrink; length, percentage, or <code class="docutils literal notranslate"><span class="pre">auto</span></code> for basis</p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">order</span></code></p></td>
+<td><p>Integer</p></td>
+<td><p>Flex/Grid placement. Source order breaks ties and remains the default PowerPoint object order.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">align-items</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">start</span></code> (<code class="docutils literal notranslate"><span class="pre">flex-start</span></code>), <code class="docutils literal notranslate"><span class="pre">center</span></code>, <code class="docutils literal notranslate"><span class="pre">end</span></code> (<code class="docutils literal notranslate"><span class="pre">flex-end</span></code>), <code class="docutils literal notranslate"><span class="pre">stretch</span></code>, <code class="docutils literal notranslate"><span class="pre">baseline</span></code></p></td>
+<td><p>Cross axis.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">align-self</span></code></p></td>
+<td><p>same as <code class="docutils literal notranslate"><span class="pre">align-items</span></code></p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">justify-content</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">start</span></code> (<code class="docutils literal notranslate"><span class="pre">flex-start</span></code>), <code class="docutils literal notranslate"><span class="pre">center</span></code>, <code class="docutils literal notranslate"><span class="pre">end</span></code> (<code class="docutils literal notranslate"><span class="pre">flex-end</span></code>), <code class="docutils literal notranslate"><span class="pre">space-between</span></code>, <code class="docutils literal notranslate"><span class="pre">space-around</span></code>, <code class="docutils literal notranslate"><span class="pre">space-evenly</span></code></p></td>
+<td><p>Main axis.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">align-content</span></code></p></td>
+<td><p>Like <code class="docutils literal notranslate"><span class="pre">justify-content</span></code>, plus <code class="docutils literal notranslate"><span class="pre">stretch</span></code></p></td>
+<td><p>Aligns Grid tracks or wrapped Flexbox lines.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">justify-items</span></code>, <code class="docutils literal notranslate"><span class="pre">justify-self</span></code></p></td>
+<td><p>Like <code class="docutils literal notranslate"><span class="pre">align-items</span></code> and <code class="docutils literal notranslate"><span class="pre">align-self</span></code></p></td>
+<td><p>Grid inline-axis alignment.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">gap</span></code>, <code class="docutils literal notranslate"><span class="pre">row-gap</span></code>, <code class="docutils literal notranslate"><span class="pre">column-gap</span></code></p></td>
+<td><p>Lengths or percentages</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">gap</span></code> accepts one value or row and column values.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">grid-template-columns</span></code>, <code class="docutils literal notranslate"><span class="pre">grid-template-rows</span></code>, <code class="docutils literal notranslate"><span class="pre">grid-auto-columns</span></code>, <code class="docutils literal notranslate"><span class="pre">grid-auto-rows</span></code></p></td>
+<td><p>Length, percentage, <code class="docutils literal notranslate"><span class="pre">fr</span></code>, intrinsic size, <code class="docutils literal notranslate"><span class="pre">minmax()</span></code>, or <code class="docutils literal notranslate"><span class="pre">repeat(N,</span> <span class="pre">tracks)</span></code></p></td>
+<td><p>Explicit <code class="docutils literal notranslate"><span class="pre">auto</span></code> retains the PresentLib shorthand for one fraction. In <code class="docutils literal notranslate"><span class="pre">minmax()</span></code>, <code class="docutils literal notranslate"><span class="pre">auto</span></code> is intrinsic.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">grid-row</span></code>, <code class="docutils literal notranslate"><span class="pre">grid-column</span></code>, <code class="docutils literal notranslate"><span class="pre">grid-row-start</span></code>, <code class="docutils literal notranslate"><span class="pre">grid-row-end</span></code>, <code class="docutils literal notranslate"><span class="pre">grid-column-start</span></code>, <code class="docutils literal notranslate"><span class="pre">grid-column-end</span></code></p></td>
+<td><p>Numbered lines, <code class="docutils literal notranslate"><span class="pre">span</span> <span class="pre">N</span></code>, <code class="docutils literal notranslate"><span class="pre">auto</span></code></p></td>
+<td><p>Negative indices count from the end of the explicit grid.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">grid-template-areas</span></code>, <code class="docutils literal notranslate"><span class="pre">grid-area</span></code></p></td>
+<td><p>Quoted rows and area names, or numbered placement for <code class="docutils literal notranslate"><span class="pre">grid-area</span></code></p></td>
+<td><p>Areas must be rectangular.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">grid-auto-flow</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">row</span></code>, <code class="docutils literal notranslate"><span class="pre">column</span></code>, optionally <code class="docutils literal notranslate"><span class="pre">dense</span></code></p></td>
+<td><p>Controls placement of otherwise unpositioned items.</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>Grid columns and spans can also be set with HTML attributes: <code class="docutils literal notranslate"><span class="pre">&lt;grid</span> <span class="pre">columns=&quot;3&quot;&gt;</span></code> and <code class="docutils literal notranslate"><span class="pre">span=&quot;2&quot;</span></code> on a child.</p>
+<p>A Flexbox line with automatic main-axis margins and positive free space can place items one gap closer to the start for each preceding item than a browser does. Use a zero main-axis gap on lines that rely on automatic margins for edge alignment.</p>
+</section>
+<section id="box-model-and-position">
+<h3>Box model and position<a class="headerlink" href="#box-model-and-position" title="Link to this heading">#</a></h3>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Property</p></th>
+<th class="head"><p>Values</p></th>
+<th class="head"><p>Notes</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">width</span></code>, <code class="docutils literal notranslate"><span class="pre">height</span></code></p></td>
+<td><p>length, <code class="docutils literal notranslate"><span class="pre">%</span></code>, <code class="docutils literal notranslate"><span class="pre">auto</span></code></p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">min-width</span></code>, <code class="docutils literal notranslate"><span class="pre">max-width</span></code>, <code class="docutils literal notranslate"><span class="pre">min-height</span></code>, <code class="docutils literal notranslate"><span class="pre">max-height</span></code></p></td>
+<td><p>length, <code class="docutils literal notranslate"><span class="pre">%</span></code></p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">padding</span></code>, <code class="docutils literal notranslate"><span class="pre">margin</span></code></p></td>
+<td><p>1 to 4 lengths or percentages</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">margin</span></code> also accepts <code class="docutils literal notranslate"><span class="pre">auto</span></code>.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">aspect-ratio</span></code></p></td>
+<td><p>Positive ratio, such as <code class="docutils literal notranslate"><span class="pre">16</span> <span class="pre">/</span> <span class="pre">9</span></code></p></td>
+<td><p>Used during layout.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">box-sizing</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">border-box</span></code>, <code class="docutils literal notranslate"><span class="pre">content-box</span></code></p></td>
+<td><p>Applies to layout padding. PresentLib’s decorative strokes are drawn over the box edge.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">padding-top</span></code>, <code class="docutils literal notranslate"><span class="pre">padding-right</span></code>, <code class="docutils literal notranslate"><span class="pre">padding-bottom</span></code>, <code class="docutils literal notranslate"><span class="pre">padding-left</span></code></p></td>
+<td><p>Length or percentage</p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">margin-top</span></code>, <code class="docutils literal notranslate"><span class="pre">margin-right</span></code>, <code class="docutils literal notranslate"><span class="pre">margin-bottom</span></code>, <code class="docutils literal notranslate"><span class="pre">margin-left</span></code></p></td>
+<td><p>Length, percentage, or <code class="docutils literal notranslate"><span class="pre">auto</span></code></p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">position</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">static</span></code>, <code class="docutils literal notranslate"><span class="pre">relative</span></code>, <code class="docutils literal notranslate"><span class="pre">absolute</span></code></p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">top</span></code>, <code class="docutils literal notranslate"><span class="pre">right</span></code>, <code class="docutils literal notranslate"><span class="pre">bottom</span></code>, <code class="docutils literal notranslate"><span class="pre">left</span></code>, <code class="docutils literal notranslate"><span class="pre">inset</span></code></p></td>
+<td><p>Lengths or percentages</p></td>
+<td><p>Applied to relative or absolute positioning.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">z-index</span></code></p></td>
+<td><p>integer</p></td>
+<td><p>Stable-sorts sibling paint order in PPTX and SVG.</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+</section>
+<section id="visual">
+<h3>Visual<a class="headerlink" href="#visual" title="Link to this heading">#</a></h3>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Property</p></th>
+<th class="head"><p>Values</p></th>
+<th class="head"><p>Notes</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">background</span></code>, <code class="docutils literal notranslate"><span class="pre">background-color</span></code></p></td>
+<td><p>colour, <code class="docutils literal notranslate"><span class="pre">linear-gradient(...)</span></code>, <code class="docutils literal notranslate"><span class="pre">radial-gradient(...)</span></code>, <code class="docutils literal notranslate"><span class="pre">url(...)</span></code>, <code class="docutils literal notranslate"><span class="pre">none</span></code>, <code class="docutils literal notranslate"><span class="pre">transparent</span></code></p></td>
+<td><p>See below.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">background-image</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">url(&quot;file.png&quot;)</span></code>, <code class="docutils literal notranslate"><span class="pre">none</span></code></p></td>
+<td><p>Embedded as a picture fill (PPTX) and clipped <code class="docutils literal notranslate"><span class="pre">&lt;image&gt;</span></code> (SVG).</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">background-size</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">cover</span></code> (default), <code class="docutils literal notranslate"><span class="pre">contain</span></code>, <code class="docutils literal notranslate"><span class="pre">stretch</span></code></p></td>
+<td><p>Used with <code class="docutils literal notranslate"><span class="pre">background-image</span></code>.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">border</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">none</span></code>, or width, style (<code class="docutils literal notranslate"><span class="pre">solid</span></code>, <code class="docutils literal notranslate"><span class="pre">dashed</span></code>, <code class="docutils literal notranslate"><span class="pre">dotted</span></code>), and colour (<code class="docutils literal notranslate"><span class="pre">1pt</span> <span class="pre">dashed</span> <span class="pre">#E0E0E0</span></code>)</p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">border-style</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">solid</span></code>, <code class="docutils literal notranslate"><span class="pre">dashed</span></code>, <code class="docutils literal notranslate"><span class="pre">dotted</span></code></p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">border-width</span></code></p></td>
+<td><p>length</p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">border-color</span></code></p></td>
+<td><p>colour</p></td>
+<td><p>Sets the width to <code class="docutils literal notranslate"><span class="pre">1pt</span></code> if it was <code class="docutils literal notranslate"><span class="pre">0</span></code>.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">border-top</span></code>, <code class="docutils literal notranslate"><span class="pre">border-right</span></code>, <code class="docutils literal notranslate"><span class="pre">border-bottom</span></code>, <code class="docutils literal notranslate"><span class="pre">border-left</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">none</span></code>, or width/style/colour shorthand (plus <code class="docutils literal notranslate"><span class="pre">-width</span></code>, <code class="docutils literal notranslate"><span class="pre">-color</span></code>, <code class="docutils literal notranslate"><span class="pre">-style</span></code> longhands)</p></td>
+<td><p>Per-side borders render as crisp edge lines.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">border-radius</span></code>, <code class="docutils literal notranslate"><span class="pre">border-top-left-radius</span></code>, <code class="docutils literal notranslate"><span class="pre">border-top-right-radius</span></code>, <code class="docutils literal notranslate"><span class="pre">border-bottom-right-radius</span></code>, <code class="docutils literal notranslate"><span class="pre">border-bottom-left-radius</span></code></p></td>
+<td><p>Lengths and percentages; elliptical shorthand with <code class="docutils literal notranslate"><span class="pre">/</span></code></p></td>
+<td><p>Rectangular shapes, text boxes, and picture geometry can retain independent corner radii.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">box-shadow</span></code></p></td>
+<td><p>One outer shadow and optionally one <code class="docutils literal notranslate"><span class="pre">inset</span></code> shadow</p></td>
+<td><p>Each accepts offsets, optional blur and color, and zero spread. SVG uses filters and PowerPoint stores DrawingML effects.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">opacity</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">0</span></code> to <code class="docutils literal notranslate"><span class="pre">1</span></code></p></td>
+<td><p>Applied to fills and lines.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">transform</span></code>, <code class="docutils literal notranslate"><span class="pre">transform-origin</span></code></p></td>
+<td><p>2D translate, rotate, scale, and flips</p></td>
+<td><p>Translation can move a subtree. Rotation applies to supported leaf shapes and text. Scaling and flips apply to supported unlabelled shapes and pictures. Combinations that shear content are skipped.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">clip-path</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">inset()</span></code> on images</p></td>
+<td><p>Rectangular insets use the native picture crop. Rounded and arbitrary clip paths are skipped.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">object-fit</span></code>, <code class="docutils literal notranslate"><span class="pre">object-position</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">fill</span></code>, <code class="docutils literal notranslate"><span class="pre">contain</span></code>, <code class="docutils literal notranslate"><span class="pre">cover</span></code>, <code class="docutils literal notranslate"><span class="pre">none</span></code>, <code class="docutils literal notranslate"><span class="pre">scale-down</span></code>; one or two position values</p></td>
+<td><p>Uses native picture geometry and crop when the local image’s intrinsic size can be read.</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p><strong>Gradients:</strong> <code class="docutils literal notranslate"><span class="pre">linear-gradient([angle,]</span> <span class="pre">stop,</span> <span class="pre">stop,</span> <span class="pre">...)</span></code> and <code class="docutils literal notranslate"><span class="pre">radial-gradient([circle|ellipse]</span> <span class="pre">[at</span> <span class="pre">X%</span> <span class="pre">Y%,]</span> <span class="pre">stop,</span> <span class="pre">stop,</span> <span class="pre">...)</span></code>.</p>
+<ul class="simple">
+<li><p>The linear angle is <code class="docutils literal notranslate"><span class="pre">&lt;n&gt;deg</span></code>, <code class="docutils literal notranslate"><span class="pre">to</span> <span class="pre">right</span></code> (90), <code class="docutils literal notranslate"><span class="pre">to</span> <span class="pre">left</span></code> (270), <code class="docutils literal notranslate"><span class="pre">to</span> <span class="pre">bottom</span></code> (180, the default), or <code class="docutils literal notranslate"><span class="pre">to</span> <span class="pre">top</span></code> (0).</p></li>
+<li><p>A radial gradient centre is <code class="docutils literal notranslate"><span class="pre">at</span> <span class="pre">&lt;x&gt;%</span> <span class="pre">&lt;y&gt;%</span></code> (or <code class="docutils literal notranslate"><span class="pre">center</span></code>, <code class="docutils literal notranslate"><span class="pre">left</span></code>, <code class="docutils literal notranslate"><span class="pre">right</span></code>, <code class="docutils literal notranslate"><span class="pre">top</span></code>, <code class="docutils literal notranslate"><span class="pre">bottom</span></code>); the default is <code class="docutils literal notranslate"><span class="pre">50%</span> <span class="pre">50%</span></code>. It maps to <code class="docutils literal notranslate"><span class="pre">&lt;a:path</span> <span class="pre">path=&quot;circle&quot;&gt;</span></code> in PPTX and <code class="docutils literal notranslate"><span class="pre">&lt;radialGradient&gt;</span></code> in SVG.</p></li>
+<li><p>A stop is a colour with an optional <code class="docutils literal notranslate"><span class="pre">%</span></code> position. Stops without a position are spread evenly. Any number of stops (two or more) is allowed.</p></li>
+<li><p>Write colours as tokens, hex, <code class="docutils literal notranslate"><span class="pre">var()</span></code>, or <code class="docutils literal notranslate"><span class="pre">rgb()</span></code>/<code class="docutils literal notranslate"><span class="pre">rgba()</span></code>.</p></li>
+</ul>
+<div class="highlight-css notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="p">.</span><span class="nc">accent-panel</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">background</span><span class="p">:</span><span class="w"> </span><span class="nb">linear-gradient</span><span class="p">(</span><span class="mi">135</span><span class="kt">deg</span><span class="p">,</span><span class="w"> </span><span class="mh">#0F62FE</span><span class="w"> </span><span class="mi">0</span><span class="kt">%</span><span class="p">,</span><span class="w"> </span><span class="mh">#8A3FFC</span><span class="w"> </span><span class="mi">100</span><span class="kt">%</span><span class="p">);</span><span class="w"> </span><span class="p">}</span>
+</span><span data-line="2"><span class="p">.</span><span class="nc">spotlight</span><span class="w">   </span><span class="p">{</span><span class="w"> </span><span class="k">background</span><span class="p">:</span><span class="w"> </span><span class="nb">radial-gradient</span><span class="p">(</span><span class="kc">circle</span><span class="w"> </span><span class="n">at</span><span class="w"> </span><span class="mi">20</span><span class="kt">%</span><span class="w"> </span><span class="mi">25</span><span class="kt">%</span><span class="p">,</span><span class="w"> </span><span class="mh">#3b82f6</span><span class="w"> </span><span class="mi">0</span><span class="kt">%</span><span class="p">,</span><span class="w"> </span><span class="mh">#0f62fe</span><span class="w"> </span><span class="mi">55</span><span class="kt">%</span><span class="p">,</span><span class="w"> </span><span class="mh">#002d9c</span><span class="w"> </span><span class="mi">100</span><span class="kt">%</span><span class="p">);</span><span class="w"> </span><span class="p">}</span>
+</span><span data-line="3"><span class="p">.</span><span class="nc">photo</span><span class="w">       </span><span class="p">{</span><span class="w"> </span><span class="k">background-image</span><span class="p">:</span><span class="w"> </span><span class="nb">url</span><span class="p">(</span><span class="s2">"assets/sample.png"</span><span class="p">);</span><span class="w"> </span><span class="k">background-size</span><span class="p">:</span><span class="w"> </span><span class="kc">cover</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
+</span></pre></div>
+</div>
+</section>
+<section id="font-face">
+<h3><code class="docutils literal notranslate"><span class="pre">&#64;font-face</span></code><a class="headerlink" href="#font-face" title="Link to this heading">#</a></h3>
+<div class="highlight-css notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="p">@</span><span class="k">font-face</span><span class="w"> </span><span class="p">{</span>
+</span><span data-line="2"><span class="w">  </span><span class="nt">font-family</span><span class="o">:</span><span class="w"> </span><span class="s2">"Brand Sans"</span><span class="o">;</span>
+</span><span data-line="3"><span class="w">  </span><span class="nt">src</span><span class="o">:</span><span class="w"> </span><span class="nt">url</span><span class="o">(</span><span class="s2">"fonts/BrandSans-Regular.ttf"</span><span class="o">);</span>
+</span><span data-line="4"><span class="w">  </span><span class="nt">font-weight</span><span class="o">:</span><span class="w"> </span><span class="nt">normal</span><span class="o">;</span><span class="w">   </span><span class="c">/* light | normal | medium | semibold | bold */</span>
+</span><span data-line="5"><span class="w">  </span><span class="nt">font-style</span><span class="o">:</span><span class="w"> </span><span class="nt">normal</span><span class="o">;</span><span class="w">    </span><span class="c">/* normal | italic */</span>
+</span><span data-line="6"><span class="w">  </span><span class="nt">font-embed</span><span class="o">:</span><span class="w"> </span><span class="nt">auto</span><span class="o">;</span><span class="w">      </span><span class="c">/* auto (default) | none */</span>
+</span><span data-line="7"><span class="p">}</span>
+</span></pre></div>
+</div>
+<p>Local <code class="docutils literal notranslate"><span class="pre">.ttf</span></code>/<code class="docutils literal notranslate"><span class="pre">.otf</span></code> files are loaded into the layout engine so text is measured with the real glyph metrics, and are inlined as base64 in SVG previews. Unless <code class="docutils literal notranslate"><span class="pre">font-embed:</span> <span class="pre">none</span></code>, they are also embedded in the <code class="docutils literal notranslate"><span class="pre">.pptx</span></code> (<code class="docutils literal notranslate"><span class="pre">ppt/fonts/*.fntdata</span></code> + <code class="docutils literal notranslate"><span class="pre">&lt;p:embeddedFontLst&gt;</span></code>). A warning is reported when the font file is missing or its OS/2 <code class="docutils literal notranslate"><span class="pre">fsType</span></code> forbids embedding. Font files are not read in the WebAssembly build.</p>
+</section>
+<section id="typography">
+<h3>Typography<a class="headerlink" href="#typography" title="Link to this heading">#</a></h3>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Property</p></th>
+<th class="head"><p>Values</p></th>
+<th class="head"><p>Notes</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">color</span></code></p></td>
+<td><p>colour</p></td>
+<td><p>Inherited.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">font-family</span></code>, <code class="docutils literal notranslate"><span class="pre">font</span></code></p></td>
+<td><p>family name, or <code class="docutils literal notranslate"><span class="pre">heading</span></code> / <code class="docutils literal notranslate"><span class="pre">body</span></code> / <code class="docutils literal notranslate"><span class="pre">mono</span></code></p></td>
+<td><p>Only the first family in a list is used. Inherited.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">font-size</span></code></p></td>
+<td><p>length</p></td>
+<td><p>A bare number is points. Inherited.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">font-weight</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">light</span></code> (300), <code class="docutils literal notranslate"><span class="pre">normal</span></code>/<code class="docutils literal notranslate"><span class="pre">regular</span></code> (400), <code class="docutils literal notranslate"><span class="pre">medium</span></code> (500), <code class="docutils literal notranslate"><span class="pre">semibold</span></code> (600), <code class="docutils literal notranslate"><span class="pre">bold</span></code> (700, 800, 900)</p></td>
+<td><p>Inherited.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">font-style</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">italic</span></code></p></td>
+<td><p>Anything else clears italic. Inherited.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">line-height</span></code></p></td>
+<td><p>Multiplier, length, percentage, or <code class="docutils literal notranslate"><span class="pre">normal</span></code></p></td>
+<td><p>Lengths become exact point spacing. Multipliers and percentages become proportional spacing divided by 1.2, because PowerPoint’s single spacing is 1.2 times the font size, so <code class="docutils literal notranslate"><span class="pre">1.35</span></code> is written as 112.5%. Lines are never tighter than 1.05 times the font size. Inherited.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">white-space</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">normal</span></code>, <code class="docutils literal notranslate"><span class="pre">nowrap</span></code>, <code class="docutils literal notranslate"><span class="pre">pre</span></code>, <code class="docutils literal notranslate"><span class="pre">pre-wrap</span></code>, <code class="docutils literal notranslate"><span class="pre">pre-line</span></code></p></td>
+<td><p>Native text boxes retain the text and explicit line breaks. Inherited.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">text-align</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">left</span></code> (<code class="docutils literal notranslate"><span class="pre">start</span></code>), <code class="docutils literal notranslate"><span class="pre">center</span></code>, <code class="docutils literal notranslate"><span class="pre">right</span></code> (<code class="docutils literal notranslate"><span class="pre">end</span></code>), <code class="docutils literal notranslate"><span class="pre">justify</span></code></p></td>
+<td><p>Inherited.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">vertical-align</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">top</span></code>, <code class="docutils literal notranslate"><span class="pre">middle</span></code> (<code class="docutils literal notranslate"><span class="pre">center</span></code>), <code class="docutils literal notranslate"><span class="pre">bottom</span></code></p></td>
+<td><p>Position of text inside its box. Inherited.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">letter-spacing</span></code></p></td>
+<td><p>length (or <code class="docutils literal notranslate"><span class="pre">normal</span></code>)</p></td>
+<td><p>Supports negative values. Inherited.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">text-transform</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">none</span></code>, <code class="docutils literal notranslate"><span class="pre">uppercase</span></code>, <code class="docutils literal notranslate"><span class="pre">lowercase</span></code>, <code class="docutils literal notranslate"><span class="pre">capitalize</span></code></p></td>
+<td><p>Inherited.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">text-decoration</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">none</span></code>, <code class="docutils literal notranslate"><span class="pre">underline</span></code>, <code class="docutils literal notranslate"><span class="pre">line-through</span></code></p></td>
+<td><p>Inherited.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">direction</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">ltr</span></code>, <code class="docutils literal notranslate"><span class="pre">rtl</span></code></p></td>
+<td><p>Inherited. Sets <code class="docutils literal notranslate"><span class="pre">a:pPr</span> <span class="pre">rtl=&quot;1&quot;</span></code> and defaults <code class="docutils literal notranslate"><span class="pre">text-align</span></code> to <code class="docutils literal notranslate"><span class="pre">right</span></code> for <code class="docutils literal notranslate"><span class="pre">rtl</span></code>.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">list-style-type</span></code>, <code class="docutils literal notranslate"><span class="pre">list-style</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">none</span></code>, <code class="docutils literal notranslate"><span class="pre">disc</span></code>, <code class="docutils literal notranslate"><span class="pre">dash</span></code>, <code class="docutils literal notranslate"><span class="pre">decimal</span></code>, <code class="docutils literal notranslate"><span class="pre">lower-alpha</span></code>, <code class="docutils literal notranslate"><span class="pre">upper-alpha</span></code>, <code class="docutils literal notranslate"><span class="pre">lower-roman</span></code>, <code class="docutils literal notranslate"><span class="pre">upper-roman</span></code></p></td>
+<td><p>Inherited. Maps onto PowerPoint list bullets and <code class="docutils literal notranslate"><span class="pre">a:buAutoNum</span></code>.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">accent-color</span></code></p></td>
+<td><p>colour or <code class="docutils literal notranslate"><span class="pre">auto</span></code></p></td>
+<td><p>Inherited. Colors <code class="docutils literal notranslate"><span class="pre">&lt;progress&gt;</span></code> fills and checked <code class="docutils literal notranslate"><span class="pre">&lt;input</span> <span class="pre">type=&quot;checkbox&quot;&gt;</span></code> boxes (also honors <code class="docutils literal notranslate"><span class="pre">background</span></code> for track color and <code class="docutils literal notranslate"><span class="pre">border-radius</span></code>).</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">caption-side</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">top</span></code>, <code class="docutils literal notranslate"><span class="pre">bottom</span></code></p></td>
+<td><p>Inherited. Places <code class="docutils literal notranslate"><span class="pre">&lt;table&gt;&lt;caption&gt;</span></code> above or below the native table.</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+</section>
+<section id="chart-axis-gridline-properties">
+<h3>Chart axis gridline properties<a class="headerlink" href="#chart-axis-gridline-properties" title="Link to this heading">#</a></h3>
+<p>Stylesheet rules targeting <code class="docutils literal notranslate"><span class="pre">axis</span></code> (such as <code class="docutils literal notranslate"><span class="pre">chart</span> <span class="pre">axis[pos=&quot;left&quot;]</span></code>) and <code class="docutils literal notranslate"><span class="pre">:root</span></code> / <code class="docutils literal notranslate"><span class="pre">chart</span></code> custom properties style native PowerPoint chart gridlines and matching SVG lines:</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Property</p></th>
+<th class="head"><p>Values</p></th>
+<th class="head"><p>Notes</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">gridline-color</span></code></p></td>
+<td><p>colour</p></td>
+<td><p>Major gridline stroke colour (<code class="docutils literal notranslate"><span class="pre">--gridline-color</span></code> alias on <code class="docutils literal notranslate"><span class="pre">chart</span></code>).</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">gridline-width</span></code></p></td>
+<td><p>length</p></td>
+<td><p>Major gridline width in points (<code class="docutils literal notranslate"><span class="pre">--gridline-width</span></code> alias on <code class="docutils literal notranslate"><span class="pre">chart</span></code>).</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">gridline-dash</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">solid</span></code>, <code class="docutils literal notranslate"><span class="pre">dashed</span></code>, <code class="docutils literal notranslate"><span class="pre">dotted</span></code></p></td>
+<td><p>Major gridline dash preset (<code class="docutils literal notranslate"><span class="pre">--gridline-dash</span></code> alias on <code class="docutils literal notranslate"><span class="pre">chart</span></code>).</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">minor-gridline-color</span></code>, <code class="docutils literal notranslate"><span class="pre">minor-gridline-width</span></code>, <code class="docutils literal notranslate"><span class="pre">minor-gridline-dash</span></code></p></td>
+<td><p>same as major</p></td>
+<td><p>Minor gridline styling (<code class="docutils literal notranslate"><span class="pre">--minor-gridline-*</span></code> aliases on <code class="docutils literal notranslate"><span class="pre">chart</span></code>).</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+</section>
+</section>
+<section id="smartart-properties">
+<h2>SmartArt properties<a class="headerlink" href="#smartart-properties" title="Link to this heading">#</a></h2>
+<p>A container (<code class="docutils literal notranslate"><span class="pre">row</span></code>, <code class="docutils literal notranslate"><span class="pre">column</span></code>, <code class="docutils literal notranslate"><span class="pre">grid</span></code>, <code class="docutils literal notranslate"><span class="pre">box</span></code>, <code class="docutils literal notranslate"><span class="pre">stack</span></code>) or a list (<code class="docutils literal notranslate"><span class="pre">ul</span></code>, <code class="docutils literal notranslate"><span class="pre">ol</span></code>, <code class="docutils literal notranslate"><span class="pre">bullets</span></code>) becomes a SmartArt diagram when it has a <code class="docutils literal notranslate"><span class="pre">smartart</span></code> value. Its children or <code class="docutils literal notranslate"><span class="pre">&lt;li&gt;</span></code> items become the diagram items.</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Property</p></th>
+<th class="head"><p>Values</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">smartart</span></code> (aliases <code class="docutils literal notranslate"><span class="pre">smartart-layout</span></code>, <code class="docutils literal notranslate"><span class="pre">-presentlib-smartart</span></code>)</p></td>
+<td><p>A layout name (see the <a class="reference internal" href="html-reference.html#layouts"><span class="std std-ref">layout table</span></a>) or <code class="docutils literal notranslate"><span class="pre">none</span></code>.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">smartart-style</span></code> (aliases <code class="docutils literal notranslate"><span class="pre">smartart-quick-style</span></code>, <code class="docutils literal notranslate"><span class="pre">-presentlib-smartart-style</span></code>)</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">flat</span></code>, <code class="docutils literal notranslate"><span class="pre">subtle</span></code>, <code class="docutils literal notranslate"><span class="pre">elevated</span></code>, <code class="docutils literal notranslate"><span class="pre">outline</span></code>, <code class="docutils literal notranslate"><span class="pre">gradient</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">smartart-colors</span></code> (aliases <code class="docutils literal notranslate"><span class="pre">smartart-color-scheme</span></code>, <code class="docutils literal notranslate"><span class="pre">-presentlib-smartart-colors</span></code>)</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">colorful</span></code>, <code class="docutils literal notranslate"><span class="pre">monochrome</span></code>, <code class="docutils literal notranslate"><span class="pre">accent-gradient</span></code>, <code class="docutils literal notranslate"><span class="pre">dark-outline</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">gap</span></code> / <code class="docutils literal notranslate"><span class="pre">column-gap</span></code> / <code class="docutils literal notranslate"><span class="pre">row-gap</span></code></p></td>
+<td><p>Space between shapes. The column gap is used first, then the row gap.</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<div class="highlight-css notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="p">.</span><span class="nc">css-steps</span><span class="w">  </span><span class="p">{</span><span class="w"> </span><span class="n">smartart</span><span class="p">:</span><span class="w"> </span><span class="n">steps</span><span class="p">;</span><span class="w">  </span><span class="n">smartart-style</span><span class="p">:</span><span class="w"> </span><span class="k">outline</span><span class="p">;</span><span class="w"> </span><span class="k">gap</span><span class="p">:</span><span class="w"> </span><span class="mi">14</span><span class="kt">pt</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
+</span><span data-line="2"><span class="p">.</span><span class="nc">css-matrix</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">smartart</span><span class="p">:</span><span class="w"> </span><span class="n">matrix</span><span class="p">;</span><span class="w"> </span><span class="n">smartart-style</span><span class="p">:</span><span class="w"> </span><span class="n">subtle</span><span class="p">;</span><span class="w">  </span><span class="k">gap</span><span class="p">:</span><span class="w"> </span><span class="mi">10</span><span class="kt">pt</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
+</span></pre></div>
+</div>
+<div class="highlight-html notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="p">&lt;</span><span class="nt">row</span> <span class="na">class</span><span class="o">=</span><span class="s">"css-steps"</span> <span class="na">height</span><span class="o">=</span><span class="s">"125pt"</span><span class="p">&gt;</span>
+</span><span data-line="2">  <span class="p">&lt;</span><span class="nt">box</span><span class="p">&gt;&lt;</span><span class="nt">p</span><span class="p">&gt;</span>Phase 1<span class="p">&lt;/</span><span class="nt">p</span><span class="p">&gt;&lt;</span><span class="nt">p</span><span class="p">&gt;</span>Foundation<span class="p">&lt;/</span><span class="nt">p</span><span class="p">&gt;&lt;/</span><span class="nt">box</span><span class="p">&gt;</span>
+</span><span data-line="3">  <span class="p">&lt;</span><span class="nt">box</span><span class="p">&gt;&lt;</span><span class="nt">p</span><span class="p">&gt;</span>Phase 2<span class="p">&lt;/</span><span class="nt">p</span><span class="p">&gt;&lt;</span><span class="nt">p</span><span class="p">&gt;</span>Core layouts<span class="p">&lt;/</span><span class="nt">p</span><span class="p">&gt;&lt;/</span><span class="nt">box</span><span class="p">&gt;</span>
+</span><span data-line="4"><span class="p">&lt;/</span><span class="nt">row</span><span class="p">&gt;</span>
+</span></pre></div>
+</div>
+<ul class="simple">
+<li><p>Other SmartArt settings, such as <code class="docutils literal notranslate"><span class="pre">colors</span></code>, <code class="docutils literal notranslate"><span class="pre">direction</span></code>, <code class="docutils literal notranslate"><span class="pre">x-axis</span></code> and <code class="docutils literal notranslate"><span class="pre">y-axis</span></code>, come from HTML attributes on the same element (<a class="reference internal" href="html-reference.html#container-attributes"><span class="std std-ref">attribute list</span></a>).</p></li>
+<li><p>For an explicit <code class="docutils literal notranslate"><span class="pre">&lt;smartart&gt;</span></code> element, <code class="docutils literal notranslate"><span class="pre">smartart-style</span></code> and <code class="docutils literal notranslate"><span class="pre">smartart-colors</span></code> only apply while the element’s own <code class="docutils literal notranslate"><span class="pre">quick-style</span></code> or <code class="docutils literal notranslate"><span class="pre">color-scheme</span></code> is still the default (<code class="docutils literal notranslate"><span class="pre">flat</span></code> or <code class="docutils literal notranslate"><span class="pre">colorful</span></code>), including when it is not set.</p></li>
+<li><p><strong>Per-item styling.</strong> For explicit <code class="docutils literal notranslate"><span class="pre">&lt;item&gt;</span></code> elements, selectors match the item’s tag, class and id. These properties are used: <code class="docutils literal notranslate"><span class="pre">background</span></code> (fill), <code class="docutils literal notranslate"><span class="pre">color</span></code> (text), <code class="docutils literal notranslate"><span class="pre">border-color</span></code>, <code class="docutils literal notranslate"><span class="pre">border-width</span></code>, <code class="docutils literal notranslate"><span class="pre">border-radius</span></code>.</p></li>
+</ul>
+<div class="highlight-css notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="p">.</span><span class="nc">highlight</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">background</span><span class="p">:</span><span class="w"> </span><span class="mh">#6929c4</span><span class="p">;</span><span class="w"> </span><span class="k">color</span><span class="p">:</span><span class="w"> </span><span class="mh">#ffffff</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
+</span></pre></div>
+</div>
+<p>See <a class="reference external" href="https://github.com/Siddharthgolecha/presentlib/blob/24830dcaf96a198095608fac5eb073f6f5ecb8606913ac418f1d4a2f6d2c1528/examples/smartart_gallery.css"><code class="docutils literal notranslate"><span class="pre">examples/smartart_gallery.css</span></code></a>.</p>
+</section>
+<section id="object-animation">
+<h2>Object animation<a class="headerlink" href="#object-animation" title="Link to this heading">#</a></h2>
+<p>Use <code class="docutils literal notranslate"><span class="pre">animation:</span> <span class="pre">pptx-entrance-fade</span> <span class="pre">350ms</span></code> to apply a PowerPoint preset. The
+<a class="reference internal" href="animations.html"><span class="std std-doc">animation guide</span></a> covers sequencing, triggers, builds and motion paths.</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Property</p></th>
+<th class="head"><p>Purpose</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">animation</span></code></p></td>
+<td><p>PowerPoint preset, duration, delay and iteration count</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">animation-name</span></code></p></td>
+<td><p>Preset names with the <code class="docutils literal notranslate"><span class="pre">pptx-</span></code> prefix</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">animation-duration</span></code>, <code class="docutils literal notranslate"><span class="pre">animation-delay</span></code></p></td>
+<td><p>Time in milliseconds or seconds</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">animation-iteration-count</span></code></p></td>
+<td><p>Finite count or slide-end repeat</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">animation-order</span></code></p></td>
+<td><p>Slide-wide step order</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">animation-trigger</span></code></p></td>
+<td><p>Slide, object, or preceding effect trigger</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">animation-effect-direction</span></code></p></td>
+<td><p>Direction of the native preset</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">animation-effect-option</span></code></p></td>
+<td><p>A captured choice from the preset’s Effect Options menu</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">animation-build</span></code></p></td>
+<td><p>Text, chart, or SmartArt build</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">animation-after-effect</span></code></p></td>
+<td><p>Visibility after the effect</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">animation-repeat-until</span></code></p></td>
+<td><p>Repeat until next click or slide end</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">animation-path</span></code></p></td>
+<td><p>SVG path in slide CSS pixels</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+</section>
+<section id="compatibility-and-editability">
+<h2>Compatibility and editability<a class="headerlink" href="#compatibility-and-editability" title="Link to this heading">#</a></h2>
+<p>PresentLib 0.6 uses the <a class="reference external" href="https://www.w3.org/TR/css/">W3C CSS Snapshot</a> as its compatibility baseline. The property and selector tables above list the accepted values. CSS diagnostics are advisories. The existing <code class="docutils literal notranslate"><span class="pre">--strict</span></code> checks still act on layout warnings and errors.</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>CSS feature</p></th>
+<th class="head"><p>Applies to</p></th>
+<th class="head"><p>SVG preview</p></th>
+<th class="head"><p>PowerPoint and editability</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>Static selectors, <code class="docutils literal notranslate"><span class="pre">!important</span></code>, inheritance</p></td>
+<td><p>Deck elements, supported text runs and table cells</p></td>
+<td><p>Resolved styles</p></td>
+<td><p>Editable resolved formatting</p></td>
+</tr>
+<tr class="row-odd"><td><p>Custom properties, <code class="docutils literal notranslate"><span class="pre">var()</span></code>, relative lengths, CSS math</p></td>
+<td><p>Supported declarations on matching elements</p></td>
+<td><p>Resolved values</p></td>
+<td><p>Editable resolved formatting and positions</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">&#64;media</span></code> with slide dimensions or orientation</p></td>
+<td><p>Rules in the active stylesheet</p></td>
+<td><p>Resolved at export</p></td>
+<td><p>Editable objects at the authored slide size</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">&#64;font-face</span></code> with local fonts</p></td>
+<td><p>Text</p></td>
+<td><p>Embedded font when readable</p></td>
+<td><p>Editable text, with embedding subject to font permissions</p></td>
+</tr>
+<tr class="row-even"><td><p>Flexbox, <code class="docutils literal notranslate"><span class="pre">order</span></code>, Grid tracks, named areas and auto-flow</p></td>
+<td><p>Containers and layout items</p></td>
+<td><p>Resolved positions</p></td>
+<td><p>Native objects at fixed positions. Overlapping items with a CSS <code class="docutils literal notranslate"><span class="pre">order</span></code> override keep authored paint order unless <code class="docutils literal notranslate"><span class="pre">z-index</span></code> changes it.</p></td>
+</tr>
+<tr class="row-odd"><td><p>Sizing, spacing, <code class="docutils literal notranslate"><span class="pre">aspect-ratio</span></code>, <code class="docutils literal notranslate"><span class="pre">position</span></code>, and <code class="docutils literal notranslate"><span class="pre">z-index</span></code></p></td>
+<td><p>Layout boxes</p></td>
+<td><p>Resolved geometry and paint order</p></td>
+<td><p>Native positions and paint order</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">::before</span></code> / <code class="docutils literal notranslate"><span class="pre">::after</span></code> with strings or <code class="docutils literal notranslate"><span class="pre">attr()</span></code></p></td>
+<td><p>Text and layout containers</p></td>
+<td><p>Text spans or text boxes</p></td>
+<td><p>Editable runs or text boxes</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">white-space</span></code>, <code class="docutils literal notranslate"><span class="pre">line-height</span></code>, and inline typography</p></td>
+<td><p>Text runs and paragraphs</p></td>
+<td><p>Text spans and spacing</p></td>
+<td><p>Editable text and paragraph spacing. Font substitution and later edits can change wrapping.</p></td>
+</tr>
+<tr class="row-even"><td><p>Cell fills, text formatting, and structural selectors</p></td>
+<td><p>Native tables and cells</p></td>
+<td><p>Cell fills and formatted text</p></td>
+<td><p>Editable cells and retained merges</p></td>
+</tr>
+<tr class="row-odd"><td><p>Item fills, borders, and text colour</p></td>
+<td><p>Explicit SmartArt items</p></td>
+<td><p>Styled items</p></td>
+<td><p>Native SmartArt item styling</p></td>
+</tr>
+<tr class="row-even"><td><p>Solid and single gradient backgrounds, <code class="docutils literal notranslate"><span class="pre">background-image</span></code></p></td>
+<td><p>Shape and box fills</p></td>
+<td><p>SVG paint or clipped image</p></td>
+<td><p>Native fill on an editable shape</p></td>
+</tr>
+<tr class="row-odd"><td><p>Border sides and independent corner radii</p></td>
+<td><p>Boxes and supported shapes, text and picture outlines</p></td>
+<td><p>Strokes and paths</p></td>
+<td><p>Editable lines or freeform geometry</p></td>
+</tr>
+<tr class="row-even"><td><p>One outer and one inset <code class="docutils literal notranslate"><span class="pre">box-shadow</span></code> with zero spread</p></td>
+<td><p>Supported shapes and boxes</p></td>
+<td><p>SVG filters</p></td>
+<td><p>Native editable effects</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">opacity</span></code></p></td>
+<td><p>Fills and strokes</p></td>
+<td><p>Paint alpha</p></td>
+<td><p>Native paint transparency</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">object-fit</span></code>, <code class="docutils literal notranslate"><span class="pre">object-position</span></code>, rectangular <code class="docutils literal notranslate"><span class="pre">clip-path:</span> <span class="pre">inset()</span></code></p></td>
+<td><p>Pictures with known intrinsic dimensions</p></td>
+<td><p>Positioned or clipped picture</p></td>
+<td><p>Native editable picture crop</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">translate()</span></code>, supported <code class="docutils literal notranslate"><span class="pre">rotate()</span></code> / <code class="docutils literal notranslate"><span class="pre">scale()</span></code>, flips and origins</p></td>
+<td><p>Supported shapes, text, pictures and translated subtrees</p></td>
+<td><p>Transformed geometry</p></td>
+<td><p>Editable transforms. Scaling live text, general group rotation and shear are skipped.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">:has()</span></code>, <code class="docutils literal notranslate"><span class="pre">:hover</span></code>, and other browser states</p></td>
+<td><p>Selectors</p></td>
+<td><p>Skipped with an advisory</p></td>
+<td><p>Objects retain their other supported styles</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">&#64;import</span></code>, <code class="docutils literal notranslate"><span class="pre">&#64;layer</span></code>, <code class="docutils literal notranslate"><span class="pre">&#64;supports</span></code>, <code class="docutils literal notranslate"><span class="pre">&#64;container</span></code>, <code class="docutils literal notranslate"><span class="pre">&#64;keyframes</span></code></p></td>
+<td><p>Stylesheet rules</p></td>
+<td><p>Skipped with an advisory</p></td>
+<td><p>Supported rules still apply</p></td>
+</tr>
+<tr class="row-even"><td><p>Layered backgrounds, filters, blending, masks, and arbitrary clips</p></td>
+<td><p>Paint and compositing</p></td>
+<td><p>Skipped with an advisory</p></td>
+<td><p>Existing objects remain editable</p></td>
+</tr>
+<tr class="row-odd"><td><p>Browser flow, scrolling, arbitrary CSS keyframes</p></td>
+<td><p>Browser layout and runtime</p></td>
+<td><p>Unsupported</p></td>
+<td><p>Use <a class="reference internal" href="animations.html"><span class="std std-doc">PowerPoint presets</span></a> and <a class="reference internal" href="transitions.html"><span class="std std-doc">slide transitions</span></a> for presentation playback</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>PowerPoint decompilation recovers supported resolved styles and geometry. It cannot reconstruct the originating CSS cascade, variable scopes, or layout rules from the slide.</p>
+</section>
+</section>
+
+        </article><button class="back-to-top" type="button">
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+    <path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8v12z"></path>
+  </svg>
+  <span>Back to top</span>
+</button><div class="navigation flex print:hidden"><div class="navigation-prev">
+    <a href="diagram-providers.html">
+      <i class="i-lucide chevron-left"></i>
+      <div class="page-info">
+        <span>Previous</span><div class="title">Diagram providers</div></div>
+    </a>
+  </div><div class="navigation-next">
+    <a href="js-templates.html">
+      <div class="page-info">
+        <span>Next</span>
+        <div class="title">JavaScript and Templates</div>
+      </div>
+      <i class="i-lucide chevron-right"></i>
+    </a>
+  </div></div></div>
+    </div>
+  </main>
+</div>
+<footer class="sy-foot">
+  <div class="sy-foot-inner sy-container mx-auto">
+    <div class="sy-foot-reserved md:flex justify-between items-center">
+      <div class="sy-foot-copyright"><p>presentlib contributors</p>
+  
+  <p>
+    Made with
+    
+    <a href="https://www.sphinx-doc.org/">Sphinx</a> and
+    
+    <a href="https://shibuya.lepture.com">Shibuya theme</a>.
+  </p>
+</div>
+      <div class="sy-foot-socials">
+  <a href="https://github.com/Siddharthgolecha/presentlib" aria-label="GitHub">
+    <iconify-icon icon="simple-icons:github"></iconify-icon>
+  </a></div>
+    </div>
+  </div>
+</footer>
+      <script src="_static/documentation_options.js?v=5929fcd5"></script>
+      <script src="_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
+      <script src="_static/shibuya.js?v=50760d75"></script>
+      <script type="module">import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@11.12.1/dist/mermaid.esm.min.mjs";
+
+
+
+
+
+const initStyles = () => {
+    const defaultStyle = document.createElement('style');
+    defaultStyle.textContent = "pre.mermaid {\n    /* Same as .mermaid-container > pre */\n    display: block;\n    width: 100%;\n}\n\npre.mermaid > svg {\n    /* Same as .mermaid-container > pre > svg */\n    height: 500px;\n    width: 100%;\n    max-width: 100% !important;\n}";
+    document.head.appendChild(defaultStyle);
+
+    const fullscreenStyle = document.createElement('style');
+    fullscreenStyle.textContent = ".mermaid-container {\n    position: relative;\n    display: flex;\n    flex-direction: row;\n    width: 100%;\n}\n\n.mermaid-container > pre {\n    display: block;\n    width: 100%;\n}\n\n.mermaid-container > pre > svg {\n    height: 500px;\n    width: 100%;\n    max-width: 100% !important;\n}\n\n.mermaid-fullscreen-btn {\n    position: absolute;\n    width: 28px;\n    height: 28px;\n    background: rgba(255, 255, 255, 0.95);\n    border: 1px solid rgba(0, 0, 0, 0.3);\n    border-radius: 4px;\n    cursor: pointer;\n    display: flex;\n    align-items: center;\n    justify-content: center;\n    transition: all 0.2s;\n    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);\n    font-size: 14px;\n    line-height: 1;\n    padding: 0;\n    color: #333;\n}\n\n.mermaid-fullscreen-btn:hover {\n    opacity: 100% !important;\n    background: rgba(255, 255, 255, 1);\n    box-shadow: 0 3px 10px rgba(0, 0, 0, 0.3);\n    transform: scale(1.1);\n}\n\n.mermaid-fullscreen-btn.dark-theme {\n    background: rgba(50, 50, 50, 0.95);\n    border: 1px solid rgba(255, 255, 255, 0.3);\n    color: #e0e0e0;\n}\n\n.mermaid-fullscreen-btn.dark-theme:hover {\n    background: rgba(60, 60, 60, 1);\n    box-shadow: 0 3px 10px rgba(255, 255, 255, 0.2);\n}\n\n.mermaid-fullscreen-modal {\n    display: none;\n    position: fixed !important;\n    top: 0 !important;\n    left: 0 !important;\n    width: 95vw;\n    height: 100vh;\n    background: rgba(255, 255, 255, 0.98);\n    z-index: 9999;\n    padding: 20px;\n    overflow: auto;\n}\n\n.mermaid-fullscreen-modal.dark-theme {\n    background: rgba(0, 0, 0, 0.98);\n}\n\n.mermaid-fullscreen-modal.active {\n    display: flex;\n    align-items: center;\n    justify-content: center;\n}\n\n.mermaid-container-fullscreen {\n    position: relative;\n    width: 95vw;\n    height: 90vh;\n    max-width: 95vw;\n    max-height: 90vh;\n    background: white;\n    border-radius: 8px;\n    padding: 20px;\n    box-shadow: 0 10px 40px rgba(0, 0, 0, 0.3);\n    overflow: auto;\n    display: flex;\n    align-items: center;\n    justify-content: center;\n}\n\n.mermaid-container-fullscreen.dark-theme {\n    background: #1a1a1a;\n    box-shadow: 0 10px 40px rgba(0, 0, 0, 0.8);\n}\n\n.mermaid-container-fullscreen pre.mermaid {\n    width: 100%;\n    height: 100%;\n    display: flex;\n    align-items: center;\n    justify-content: center;\n}\n\n.mermaid-container-fullscreen .mermaid svg {\n    height: 100% !important;\n    width: 100% !important;\n    cursor: grab;\n}\n\n.mermaid-fullscreen-close {\n    position: fixed !important;\n    top: 20px !important;\n    right: 20px !important;\n    width: 40px;\n    height: 40px;\n    background: rgba(255, 255, 255, 0.95);\n    border: 1px solid rgba(0, 0, 0, 0.2);\n    border-radius: 50%;\n    cursor: pointer;\n    z-index: 10000;\n    display: flex;\n    align-items: center;\n    justify-content: center;\n    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);\n    transition: all 0.2s;\n    font-size: 24px;\n    line-height: 1;\n    color: #333;\n}\n\n.mermaid-fullscreen-close:hover {\n    background: white;\n    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.4);\n    transform: scale(1.1);\n}\n\n.mermaid-fullscreen-close.dark-theme {\n    background: rgba(50, 50, 50, 0.95);\n    border: 1px solid rgba(255, 255, 255, 0.2);\n    color: #e0e0e0;\n}\n\n.mermaid-fullscreen-close.dark-theme:hover {\n    background: rgba(60, 60, 60, 1);\n    box-shadow: 0 6px 16px rgba(255, 255, 255, 0.2);\n}\n\n.mermaid-fullscreen-modal .mermaid-fullscreen-btn {\n    display: none !important;\n}";
+    document.head.appendChild(fullscreenStyle);
+}
+
+// Detect if page has dark background
+const isDarkTheme = () => {
+    // We use a set of heuristics:
+    // 1. Check for common dark mode classes or attributes
+    // 2. Check computed background color brightness
+    if (document.documentElement.classList.contains('dark') ||
+        document.documentElement.getAttribute('data-theme') === 'dark' ||
+        document.body.classList.contains('dark') ||
+        document.body.getAttribute('data-theme') === 'dark') {
+        // console.log("Dark theme detected via class/attribute");
+        return true;
+    }
+    if (document.documentElement.classList.contains('light') ||
+        document.documentElement.getAttribute('data-theme') === 'light' ||
+        document.body.classList.contains('light') ||
+        document.body.getAttribute('data-theme') === 'light') {
+        // console.log("Light theme detected via class/attribute");
+        return false;
+    }
+    if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
+        // console.log("Dark theme detected via prefers-color-scheme");
+        return true;
+    }
+    const bgColor = window.getComputedStyle(document.body).backgroundColor;
+    const match = bgColor.match(/rgb\((\d+),\s*(\d+),\s*(\d+)/);
+    if (match) {
+        const r = parseInt(match[1]);
+        const g = parseInt(match[2]);
+        const b = parseInt(match[3]);
+        const brightness = (r * 299 + g * 587 + b * 114) / 1000;
+        // console.log("Background color brightness:", brightness);
+        return brightness < 128;
+    }
+    // console.log("No dark or light theme detected, defaulting to light theme");
+    return false;
+};
+
+let darkTheme = isDarkTheme();
+let modal = null;
+let modalContent = null;
+let previousScrollOffset = [window.scrollX, window.scrollY];
+let _lazyObserver = null;
+let _renderQueue = Promise.resolve();
+let closeModal = () => {};
+
+document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && modal?.classList.contains('active')) {
+        closeModal();
+    }
+});
+
+// Apply d3 zoom to each SVG. Idempotent: an SVG already wrapped is skipped,
+// so this is safe to call both for the initial batch and for diagrams that
+// render lazily once they become visible.
+const addZoomToSvgs = (svgs) => {
+    svgs.each(function() {
+        if (this.getAttribute('data-zoom-applied') === 'true') return;
+        var svg = d3.select(this);
+        svg.html("<g class='wrapper'>" + svg.html() + "</g>");
+        var inner = svg.select("g");
+        var zoom = d3.zoom().on("zoom", function(event) {
+            inner.attr("transform", event.transform);
+        });
+        svg.call(zoom);
+        this.setAttribute('data-zoom-applied', 'true');
+    });
+};
+
+const runMermaid = async (rerun) => {
+    console.log("Running mermaid diagrams, rerun =", rerun);
+    // clear all existing mermaid charts
+    let all_mermaids = document.querySelectorAll(".mermaid");
+
+    if (rerun) {
+        // Disconnect any previous lazy rendering observer
+        if (_lazyObserver) {
+            _lazyObserver.disconnect();
+            _lazyObserver = null;
+        }
+
+        all_mermaids.forEach((el) => {
+            el.removeAttribute('data-mermaid-deferred');
+            el.removeAttribute('data-mermaid-render-failed');
+            if(!el.hasAttribute("data-original-code")) {
+                // store original code
+                // console.log(`Storing original code for first run: `, el.innerHTML);
+                el.setAttribute('data-original-code', el.innerHTML);
+            }
+            if(el.getAttribute("data-processed") === "true") {
+                // remove and restore original
+                el.removeAttribute("data-processed");
+                // console.log(`Restoring original code for re-run: `, el.getAttribute('data-original-code'));
+                el.innerHTML = el.getAttribute('data-original-code');
+            } else {
+                // store original code
+                // console.log(`Storing original code for re-run: `, el.innerHTML);
+                el.setAttribute('data-original-code', el.innerHTML);
+            }
+        });
+
+        // Separate visible and hidden elements. Mermaid's layout engine measures
+        // text dimensions via the DOM, which fails for elements hidden by a parent
+        // (e.g., Reveal.js non-active slides, sphinx-design unopened tabs),
+        // producing broken SVGs. Render visible elements now, defer hidden ones.
+        const visible = [];
+        const hidden = [];
+        all_mermaids.forEach((el) => {
+            // offsetParent is null for display:none ancestors.
+            // getClientRects().length > 0 catches position:fixed elements
+            // (which also have null offsetParent but are still visible).
+            if (el.offsetParent !== null || el.getClientRects().length > 0) {
+                visible.push(el);
+            } else {
+                hidden.push(el);
+                el.setAttribute('data-mermaid-deferred', 'true');
+            }
+        });
+
+        if (visible.length > 0) {
+            try {
+                await mermaid.run({ nodes: visible });
+            } catch (e) {
+                console.error("Mermaid rendering failed:", e);
+            }
+        }
+
+        // Lazily render hidden elements when they become visible.
+        // Uses a promise chain (_renderQueue) to serialize rendering,
+        // since IntersectionObserver may report multiple entries at once
+        // and mermaid.run() is not safe to call concurrently.
+        if (hidden.length > 0) {
+            if (typeof IntersectionObserver === 'undefined') {
+                console.warn("IntersectionObserver not available; hidden mermaid diagrams will not render.");
+            } else {
+                _renderQueue = Promise.resolve();
+                _lazyObserver = new IntersectionObserver((entries) => {
+                    for (const entry of entries) {
+                        if (entry.isIntersecting && entry.target.getAttribute("data-processed") !== "true") {
+                            _lazyObserver.unobserve(entry.target);
+                            const el = entry.target;
+                            _renderQueue = _renderQueue.then(async () => {
+                                try {
+                                    await mermaid.run({ nodes: [el] });
+                                    el.removeAttribute('data-mermaid-deferred');
+                                    // Apply zoom to the now-rendered diagram, matching
+                                    // the decoration visible diagrams receive.
+                                    if (false) {
+                                        addZoomToSvgs(d3.selectAll("").select(function() {
+                                            return this.querySelector("svg");
+                                        }));
+                                    }
+                                } catch (e) {
+                                    console.error("Mermaid deferred rendering failed:", e);
+                                    el.removeAttribute('data-mermaid-deferred');
+                                    el.setAttribute('data-mermaid-render-failed', 'true');
+                                }
+                            });
+                        }
+                    }
+                });
+                hidden.forEach((el) => _lazyObserver.observe(el));
+            }
+        }
+    }
+
+    all_mermaids = document.querySelectorAll(".mermaid");
+    // Exclude deferred (hidden) and render-failed elements from completion checks
+    const mermaids_active = document.querySelectorAll(".mermaid:not([data-mermaid-deferred]):not([data-mermaid-render-failed])");
+    const mermaids_processed = document.querySelectorAll(".mermaid:not([data-mermaid-deferred]):not([data-mermaid-render-failed])[data-processed='true']");
+
+    if (false) {
+        const mermaids_to_add_zoom = 0 === -1 ? mermaids_active.length : 0;
+        if(mermaids_to_add_zoom > 0) {
+            var svgs = d3.selectAll("").select(function() {
+                return this.querySelector("svg");
+            });
+            // Wait until every active (visible) diagram has rendered. Deferred
+            // diagrams are excluded, so a fixed d3_node_count that counts a
+            // hidden diagram no longer loops forever waiting for its SVG.
+            if(mermaids_active.length !== mermaids_processed.length) {
+                setTimeout(() => runMermaid(false), 200);
+                return;
+            }
+            addZoomToSvgs(svgs);
+        }
+    } else if(mermaids_active.length !== mermaids_processed.length) {
+        // Wait for mermaid to process all diagrams
+        setTimeout(() => runMermaid(false), 200);
+        return;
+    }
+
+    // Stop here if not adding fullscreen capability
+    if (!true) return;
+
+    if (modal !== null ) {
+        // Destroy existing modal
+        modal.remove();
+        modal = null;
+        modalContent = null;
+    }
+
+    modal = document.createElement('div');
+    modal.className = 'mermaid-fullscreen-modal' + (darkTheme ? ' dark-theme' : '');
+    modal.setAttribute('role', 'dialog');
+    modal.setAttribute('aria-modal', 'true');
+    modal.setAttribute('aria-label', 'Fullscreen diagram viewer');
+    modal.innerHTML = `
+        <button class="mermaid-fullscreen-close${darkTheme ? ' dark-theme' : ''}" aria-label="Close fullscreen">✕</button>
+        <div class="mermaid-container-fullscreen${darkTheme ? ' dark-theme' : ''}"></div>
+    `;
+    document.body.appendChild(modal);
+
+    modalContent = modal.querySelector('.mermaid-container-fullscreen');
+    const closeBtn = modal.querySelector('.mermaid-fullscreen-close');
+
+    closeModal = () => {
+        modal.classList.remove('active');
+        modalContent.innerHTML = '';
+        document.body.style.overflow = ''
+        window.scrollTo({left: previousScrollOffset[0], top: previousScrollOffset[1], behavior: 'instant'});
+    };
+
+    closeBtn.addEventListener('click', closeModal);
+    modal.addEventListener('click', (e) => {
+        if (e.target === modal) closeModal();
+    });
+    document.querySelectorAll('.mermaid').forEach((mermaidDiv) => {
+        if (mermaidDiv.parentNode.classList.contains('mermaid-container') ||
+            mermaidDiv.closest('.mermaid-fullscreen-modal')) {
+            // Already processed, adjust button class if needed
+            const existingBtn = mermaidDiv.parentNode.querySelector('.mermaid-fullscreen-btn');
+            if (existingBtn) {
+                existingBtn.className = 'mermaid-fullscreen-btn' + (darkTheme ? ' dark-theme' : '');
+            }
+            return;
+        }
+
+        const container = document.createElement('div');
+        container.className = 'mermaid-container';
+        mermaidDiv.parentNode.insertBefore(container, mermaidDiv);
+        container.appendChild(mermaidDiv);
+
+        const fullscreenBtn = document.createElement('button');
+        fullscreenBtn.className = 'mermaid-fullscreen-btn' + (darkTheme ? ' dark-theme' : '');
+        fullscreenBtn.setAttribute('aria-label', 'View diagram in fullscreen');
+        fullscreenBtn.textContent = "\u26f6";
+        fullscreenBtn.style.opacity = "50%";
+
+        // Calculate dynamic position based on diagram's margin and padding
+        const diagramStyle = window.getComputedStyle(mermaidDiv);
+        const marginTop = parseFloat(diagramStyle.marginTop) || 0;
+        const marginRight = parseFloat(diagramStyle.marginRight) || 0;
+        const paddingTop = parseFloat(diagramStyle.paddingTop) || 0;
+        const paddingRight = parseFloat(diagramStyle.paddingRight) || 0;
+        fullscreenBtn.style.top = `${marginTop + paddingTop + 4}px`;
+        fullscreenBtn.style.right = `${marginRight + paddingRight + 4}px`;
+
+        fullscreenBtn.addEventListener('click', () => {
+            previousScrollOffset = [window.scrollX, window.scrollY];
+            const clone = mermaidDiv.cloneNode(true);
+            modalContent.innerHTML = '';
+            modalContent.appendChild(clone);
+
+            const svg = clone.querySelector('svg');
+            if (svg) {
+                svg.removeAttribute('width');
+                svg.removeAttribute('height');
+                svg.style.width = '100%';
+                svg.style.height = 'auto';
+                svg.style.maxWidth = '100%';
+                svg.style.display = 'block';
+
+                if (false) {
+                    setTimeout(() => {
+                        const g = svg.querySelector('g');
+                        if (g) {
+                            var svgD3 = d3.select(svg);
+                            svgD3.html("<g class='wrapper'>" + svgD3.html() + "</g>");
+                            var inner = svgD3.select("g");
+                            var zoom = d3.zoom().on("zoom", function(event) {
+                                inner.attr("transform", event.transform);
+                            });
+                            svgD3.call(zoom);
+                        }
+                    }, 100);
+                }
+            }
+
+            modal.classList.add('active');
+            document.body.style.overflow = 'hidden';
+        });
+        container.appendChild(fullscreenBtn);
+    });
+};
+
+
+
+const load = async () => {
+    initStyles();
+
+
+    await runMermaid(true);
+
+    const reRunIfThemeChanges = async () => {
+        const newDarkTheme = isDarkTheme();
+        if (newDarkTheme !== darkTheme) {
+            darkTheme = newDarkTheme;
+            console.log("Theme change detected, re-running mermaid with", darkTheme ? "dark" : "default", "theme");
+            await mermaid.initialize(
+                {...{"startOnLoad": false},
+                ...{ darkMode: darkTheme, theme: darkTheme ? "dark" : "default" },
+                }
+            );
+            await runMermaid(true);
+        }
+    };
+
+    // Update theme classes when theme changes
+    const themeObserver = new MutationObserver(reRunIfThemeChanges);
+    themeObserver.observe(document.documentElement, {
+        attributes: true,
+        attributeFilter: ['class', 'style', 'data-theme']
+    });
+    themeObserver.observe(document.body, {
+        attributes: true,
+        attributeFilter: ['class', 'style', 'data-theme']
+    });
+};
+
+
+
+
+
+console.log("Initializing mermaid with", darkTheme ? "dark" : "default", "theme");
+mermaid.initialize(
+    {...{"startOnLoad": false},
+    ...{ darkMode: darkTheme, theme: darkTheme ? "dark" : "default" },
+    }
+);
+
+window.addEventListener("load", load);
+window.runMermaid = runMermaid;</script>
+      <script src="_static/version-selector.js?v=9ce49589"></script></body>
+</html>

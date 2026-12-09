@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"enum":["Artifact","Primitive"],"fn":["decode","decode_png"],"struct":["Response"]};

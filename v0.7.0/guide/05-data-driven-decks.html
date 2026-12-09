@@ -1,0 +1,1044 @@
+<!DOCTYPE html>
+<html lang="en" data-accent-color="teal" data-content_root="../">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"><title>5. Data-driven decks - presentlib documentation</title><link rel="shortcut icon" href="../_static/favicon.svg"/><link rel="index" title="Index" href="../genindex.html" /><link rel="search" title="Search" href="../search.html" /><link rel="next" title="6. Structure and presentation behavior" href="06-structure-and-presentation.html" /><link rel="prev" title="4. Data visualization" href="04-data-visualization.html" /><script>
+    function setColorMode(t){let e=document.documentElement;e.setAttribute("data-color-mode",t);let a=window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches,s=t;"auto"===t&&(s=a?"dark":"light"),"light"===s?(e.classList.remove("dark"),e.classList.add("light")):(e.classList.remove("light"),e.classList.add("dark"))}
+    setColorMode(localStorage._theme||"auto");
+  </script><link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=e1a1ceaf" />
+    <link rel="stylesheet" type="text/css" href="../_static/shibuya.css?v=2ceb65ce" />
+    <link media="print" rel="stylesheet" type="text/css" href="../_static/print.css?v=20ff2c19" />
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --sy-f-text: "Inter", var(--sy-f-sys), var(--sy-f-cjk), sans-serif;
+  --sy-f-heading: "Inter", var(--sy-f-sys), var(--sy-f-cjk), sans-serif;
+}
+</style>
+    
+  <meta property="og:type" content="website"/><meta property="og:title" content="5. Data-driven decks"/>
+    <meta name="twitter:card" content="summary"/>
+  </head>
+<body><div class="sy-head">
+  <div class="sy-head-blur"></div>
+  <div class="sy-head-inner sy-container mx-auto">
+    <a class="sy-head-brand" href="../index.html">
+      <img class="light-logo" src="../_static/logo.svg" alt="presentlib" height="28" loading="lazy" />
+      <img class="dark-logo" src="../_static/logo-dark.svg" alt="presentlib" height="28" loading="lazy" />
+      <strong>presentlib</strong>
+    </a>
+    <div class="sy-head-nav" id="head-nav">
+      <nav class="sy-head-links"><a data-presentlib-home="true" href="../../index.html">Home</a><a data-presentlib-playground="true" href="../../playground/">Playground</a></nav>
+      <div class="sy-head-extra flex items-center print:hidden"><form class="searchbox flex items-center" action="../search.html" method="get">
+  <input type="text" name="q" placeholder="Search" />
+  <kbd>/</kbd>
+</form><div class="sy-head-socials">
+  <a href="https://github.com/Siddharthgolecha/presentlib" aria-label="GitHub">
+    <iconify-icon icon="simple-icons:github"></iconify-icon>
+  </a></div></div>
+    </div>
+    <div class="sy-head-actions flex items-center shrink-0 print:hidden"><button class="js-theme theme-switch flex items-center"
+data-aria-auto="Switch to light color mode"
+data-aria-light="Switch to dark color mode"
+data-aria-dark="Switch to auto color mode">
+<i class="i-lucide theme-icon"></i>
+</button><button class="md:hidden flex items-center js-menu" aria-label="Menu" type="button" aria-controls="head-nav" aria-expanded="false">
+        <div class="hamburger">
+          <span class="hamburger_1"></span>
+          <span class="hamburger_2"></span>
+          <span class="hamburger_3"></span>
+        </div>
+      </button>
+    </div>
+  </div>
+</div>
+<div class="sy-page sy-container flex mx-auto">
+  <aside id="lside" class="sy-lside md:w-72 md:shrink-0 print:hidden">
+    <div class="sy-lside-inner md:sticky">
+      <div class="sy-scrollbar p-6">
+        <div class="globaltoc" data-expand-depth="1"><p class="caption" role="heading" aria-level="3"><span class="caption-text">Guide</span></p>
+<ul class="current">
+<li class="toctree-l1 current"><a class="reference internal" href="index.html">User guide</a><ul class="current">
+<li class="toctree-l2"><a class="reference internal" href="01-getting-started.html">1. Getting started</a></li>
+<li class="toctree-l2"><a class="reference internal" href="02-layout-and-styling.html">2. Layout and styling</a></li>
+<li class="toctree-l2"><a class="reference internal" href="03-content.html">3. Content</a></li>
+<li class="toctree-l2"><a class="reference internal" href="04-data-visualization.html">4. Data visualization</a></li>
+<li class="toctree-l2 current"><a class="current reference internal" href="#">5. Data-driven decks</a></li>
+<li class="toctree-l2"><a class="reference internal" href="06-structure-and-presentation.html">6. Structure and presentation behavior</a></li>
+<li class="toctree-l2"><a class="reference internal" href="07-templates-and-reuse.html">7. Templates and reuse</a></li>
+<li class="toctree-l2"><a class="reference internal" href="08-integration.html">8. Integration</a></li>
+<li class="toctree-l2"><a class="reference internal" href="09-quality-and-pitfalls.html">9. Quality, accessibility and pitfalls</a></li>
+<li class="toctree-l2"><a class="reference internal" href="10-cookbook.html">10. Cookbook</a></li>
+</ul>
+</li>
+</ul>
+<p class="caption" role="heading" aria-level="3"><span class="caption-text">Using presentlib</span></p>
+<ul>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../playground.html">Playground</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../html-reference.html">HTML Reference</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../diagram-providers.html">Diagram providers</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../css-reference.html">CSS Reference</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../js-templates.html">JavaScript and Templates</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../api-reference.html">API Reference</a></li>
+</ul>
+<p class="caption" role="heading" aria-level="3"><span class="caption-text">Contributing</span></p>
+<ul>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../rust-architecture.html">presentlib Rust Architecture &amp; Distribution Guide</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../playground-architecture.html">Playground architecture</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../playground-security.html">Playground security</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../playground-fonts.html">Web Fonts and Preview Fidelity in presentlib Playground</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../playground-wasm-build.html">Building the playground WebAssembly package</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../rust-api.html">Rust API</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../extending.html">Extending presentlib</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../changelog.html">Changelog</a></li>
+</ul>
+        </div>
+      </div>
+    </div>
+  </aside>
+  <div class="lside-overlay js-menu" role="button" aria-label="Close left sidebar" aria-controls="lside" aria-expanded="false"></div>
+  <aside id="rside" class="sy-rside pb-3 w-64 shrink-0 order-last">
+    <button class="rside-close js-menu xl:hidden" aria-label="Close Table of Contents" type="button" aria-controls="rside" aria-expanded="false">
+      <i class="i-lucide close"></i>
+    </button>
+    <div class="sy-scrollbar sy-rside-inner px-6 xl:top-16 xl:sticky xl:pl-0 pt-6 pb-4"><div class="localtoc"><h3>On this page</h3><ul>
+<li><a class="reference internal" href="#when-templates-run">When templates run</a></li>
+<li><a class="reference internal" href="#loading-and-shaping-data">Loading and shaping data</a></li>
+<li><a class="reference internal" href="#expressions">Expressions</a></li>
+<li><a class="reference internal" href="#loops-and-conditions">Loops and conditions</a><ul>
+<li><a class="reference internal" href="#p-for"><code class="docutils literal notranslate"><span class="pre">p-for</span></code></a></li>
+<li><a class="reference internal" href="#p-if"><code class="docutils literal notranslate"><span class="pre">p-if</span></code></a></li>
+</ul>
+</li>
+<li><a class="reference internal" href="#generating-dynamic-slides">Generating dynamic slides</a></li>
+<li><a class="reference internal" href="#components-and-slots">Components and slots</a></li>
+<li><a class="reference internal" href="#built-in-components">Built-in components</a></li>
+<li><a class="reference internal" href="#before-and-after">Before and after</a></li>
+<li><a class="reference internal" href="#sandbox-rules-and-limits">Sandbox rules and limits</a><ul>
+<li><a class="reference internal" href="#what-is-not-available-in-the-sandbox">What is not available in the sandbox</a></li>
+</ul>
+</li>
+<li><a class="reference internal" href="#edge-cases-and-considerations">Edge cases and considerations</a></li>
+<li><a class="reference internal" href="#debugging-with-inspect">Debugging with inspect</a><ul>
+<li><a class="reference internal" href="#common-build-errors">Common build errors</a></li>
+</ul>
+</li>
+<li><a class="reference internal" href="#see-also">See also</a></li>
+</ul>
+</div><div id="ethical-ad-placement" data-ea-publisher="readthedocs"></div></div>
+  </aside>
+  <div class="rside-overlay js-menu" role="button" aria-label="Close Table of Contents" aria-controls="rside" aria-expanded="false"></div>
+  <main class="sy-main w-full max-sm:max-w-full print:pt-6">
+<div class="sy-breadcrumbs" role="navigation">
+  <div class="sy-breadcrumbs-inner flex items-center">
+    <div class="md:hidden mr-3">
+      <button class="js-menu" aria-label="Menu" type="button" aria-controls="lside" aria-expanded="false">
+        <i class="i-lucide menu"></i>
+      </button>
+    </div>
+    <ol class="flex-1" itemscope itemtype="https://schema.org/BreadcrumbList"><li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem">
+        <a itemprop="item" href="../index.html"><span itemprop="name">presentlib</span></a>
+        <span>/</span>
+        <meta itemprop="position" content="1" />
+      </li><li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem">
+        <a itemprop="item" href="index.html"><span itemprop="name">User guide</span></a>
+        <span>/</span>
+        <meta itemprop="position" content="2" />
+      </li><li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem">
+        <strong itemprop="name">5. Data-driven decks</strong>
+        <meta itemprop="position" content="3" />
+      </li></ol>
+    <div class="xl:hidden ml-1">
+      <button class="js-menu" aria-label="Show table of contents" type="button" aria-controls="rside"
+        aria-expanded="false">
+        <i class="i-lucide outdent"></i>
+      </button>
+    </div>
+  </div>
+</div><div class="flex flex-col break-words justify-between">
+      <div class="relative min-w-0 max-w-6xl px-6 pb-6 pt-8 xl:px-12">
+  <article class="yue" role="main">
+          <section id="data-driven-decks">
+<span id="5-data-driven-decks"></span><h1>5. Data-driven decks<a class="headerlink" href="#data-driven-decks" title="Link to this heading">#</a></h1>
+<p>A data-driven deck separates slide content from visual structure. You load external datasets, shape and aggregate values with standard JavaScript, and use template directives to generate, repeat, and filter elements. All evaluation happens at build time, producing clean native PowerPoint output with no runtime scripts.</p>
+<ul class="simple">
+<li><p><a class="reference internal" href="#when-templates-run">When templates run</a></p></li>
+<li><p><a class="reference internal" href="#loading-and-shaping-data">Loading and shaping data</a></p></li>
+<li><p><a class="reference internal" href="#expressions">Expressions</a></p></li>
+<li><p><a class="reference internal" href="#loops-and-conditions">Loops and conditions</a></p></li>
+<li><p><a class="reference internal" href="#generating-dynamic-slides">Generating dynamic slides</a></p></li>
+<li><p><a class="reference internal" href="#components-and-slots">Components and slots</a></p></li>
+<li><p><a class="reference internal" href="#built-in-components">Built-in components</a></p></li>
+<li><p><a class="reference internal" href="#before-and-after">Before and after</a></p></li>
+<li><p><a class="reference internal" href="#sandbox-rules-and-limits">Sandbox rules and limits</a></p></li>
+<li><p><a class="reference internal" href="#edge-cases-and-considerations">Edge cases and considerations</a></p></li>
+<li><p><a class="reference internal" href="#debugging-with-inspect">Debugging with inspect</a></p></li>
+<li><p><a class="reference internal" href="#see-also">See also</a></p></li>
+</ul>
+<p>The running example is <a class="reference external" href="https://github.com/Siddharthgolecha/presentlib/blob/v0.7.0/examples/guide/05-data-driven-decks/deck.html"><code class="docutils literal notranslate"><span class="pre">examples/guide/05-data-driven-decks/deck.html</span></code></a>, supported by <a class="reference external" href="https://github.com/Siddharthgolecha/presentlib/blob/v0.7.0/examples/guide/05-data-driven-decks/data/sales.csv"><code class="docutils literal notranslate"><span class="pre">data/sales.csv</span></code></a> and <a class="reference external" href="https://github.com/Siddharthgolecha/presentlib/blob/v0.7.0/examples/guide/05-data-driven-decks/data/meta.json"><code class="docutils literal notranslate"><span class="pre">data/meta.json</span></code></a>. It loads 12 quarterly regional records alongside report metadata, computes margins, and generates a summary slide, three regional breakdown slides, and a strategic review slide.</p>
+<section id="when-templates-run">
+<h2>When templates run<a class="headerlink" href="#when-templates-run" title="Link to this heading">#</a></h2>
+<p>Template expansion runs after <code class="docutils literal notranslate"><span class="pre">&lt;include&gt;</span></code> files are merged and before CSS styling or layout calculations begin. The compiler activates the embedded QuickJS engine only when the deck contains at least one of the following:</p>
+<ul class="simple">
+<li><p>A <code class="docutils literal notranslate"><span class="pre">&lt;script&gt;</span></code> tag</p></li>
+<li><p>A <code class="docutils literal notranslate"><span class="pre">&lt;component&gt;</span></code> definition or usage</p></li>
+<li><p>A <code class="docutils literal notranslate"><span class="pre">p-for</span></code> or <code class="docutils literal notranslate"><span class="pre">p-if</span></code> attribute</p></li>
+<li><p>A <code class="docutils literal notranslate"><span class="pre">{{</span> <span class="pre">...</span> <span class="pre">}}</span></code> template expression in text or attributes</p></li>
+</ul>
+<p>Plain static slide decks skip JavaScript initialization entirely.</p>
+<p>Template expansion is supported in the CLI and Python bindings. In WebAssembly builds (<code class="docutils literal notranslate"><span class="pre">presentlib-wasm</span></code>), <code class="docutils literal notranslate"><span class="pre">&lt;script&gt;</span></code> elements are stripped and <code class="docutils literal notranslate"><span class="pre">{{</span> <span class="pre">...</span> <span class="pre">}}</span></code> expressions remain as literal text.</p>
+<pre  class="mermaid">
+        flowchart TD
+  subgraph DataSources[External Data Files]
+    CSV[data/sales.csv]
+    JSON[data/meta.json]
+  end
+
+  subgraph ScriptStage[Script Execution &amp; Transformation]
+    Script[deck script block: loadCSV and loadJSON]
+    Aggregate[JS Aggregations: filter, map, reduce, compute margins]
+  end
+
+  subgraph TemplateStage[Build-Time Template Expansion]
+    Interpolate[Expressions: evaluate double-brace values]
+    Directives[Directives: p-for loops and p-if conditions]
+    Components[Components: expand custom tags and default slots]
+  end
+
+  subgraph RenderStage[Compile and Emit]
+    DOM[Evaluated HTML and CSS DOM]
+    Compiler[Layout Engine and OpenXML Generator]
+    Slides[Native deck.pptx and slide previews]
+  end
+
+  CSV --&gt; Script
+  JSON --&gt; Script
+  Script --&gt; Aggregate
+  Aggregate --&gt; Interpolate
+  Aggregate --&gt; Directives
+  Aggregate --&gt; Components
+  Interpolate --&gt; DOM
+  Directives --&gt; DOM
+  Components --&gt; DOM
+  DOM --&gt; Compiler
+  Compiler --&gt; Slides
+    </pre></section>
+<section id="loading-and-shaping-data">
+<h2>Loading and shaping data<a class="headerlink" href="#loading-and-shaping-data" title="Link to this heading">#</a></h2>
+<p>Place <code class="docutils literal notranslate"><span class="pre">&lt;script&gt;</span></code> tags at the deck level to load datasets, validate inputs, and compute derived variables. All <code class="docutils literal notranslate"><span class="pre">&lt;script&gt;</span></code> blocks run in document order within a single shared global scope.</p>
+<div class="highlight-html notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="p">&lt;</span><span class="nt">script</span><span class="p">&gt;</span>
+</span><span data-line="2"><span class="w">  </span><span class="k">export</span><span class="w"> </span><span class="kd">const</span><span class="w"> </span><span class="nx">meta</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">loadJSON</span><span class="p">(</span><span class="s2">"data/meta.json"</span><span class="p">);</span>
+</span><span data-line="3"><span class="w">  </span><span class="k">export</span><span class="w"> </span><span class="kd">const</span><span class="w"> </span><span class="nx">rows</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">loadCSV</span><span class="p">(</span><span class="s2">"data/sales.csv"</span><span class="p">);</span>
+</span><span data-line="4">
+</span><span data-line="5"><span class="w">  </span><span class="kd">const</span><span class="w"> </span><span class="nx">quarters</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="s2">"Q1"</span><span class="p">,</span><span class="w"> </span><span class="s2">"Q2"</span><span class="p">,</span><span class="w"> </span><span class="s2">"Q3"</span><span class="p">,</span><span class="w"> </span><span class="s2">"Q4"</span><span class="p">];</span>
+</span><span data-line="6">
+</span><span data-line="7"><span class="w">  </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">rows</span><span class="p">.</span><span class="nx">length</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="mf">0</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</span><span data-line="8"><span class="w">    </span><span class="k">throw</span><span class="w"> </span><span class="ow">new</span><span class="w"> </span><span class="ne">Error</span><span class="p">(</span><span class="s2">"Sales file has no data rows"</span><span class="p">);</span>
+</span><span data-line="9"><span class="w">  </span><span class="p">}</span>
+</span><span data-line="10">
+</span><span data-line="11"><span class="w">  </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kd">const</span><span class="w"> </span><span class="nx">row</span><span class="w"> </span><span class="k">of</span><span class="w"> </span><span class="nx">rows</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</span><span data-line="12"><span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="nx">row</span><span class="p">.</span><span class="nx">region</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="o">!</span><span class="nx">quarters</span><span class="p">.</span><span class="nx">includes</span><span class="p">(</span><span class="nx">row</span><span class="p">.</span><span class="nx">quarter</span><span class="p">)</span><span class="w"> </span><span class="o">||</span>
+</span><span data-line="13"><span class="w">        </span><span class="o">!</span><span class="nb">Number</span><span class="p">.</span><span class="nb">isFinite</span><span class="p">(</span><span class="nx">row</span><span class="p">.</span><span class="nx">revenue</span><span class="p">)</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="o">!</span><span class="nb">Number</span><span class="p">.</span><span class="nb">isFinite</span><span class="p">(</span><span class="nx">row</span><span class="p">.</span><span class="nx">cost</span><span class="p">))</span><span class="w"> </span><span class="p">{</span>
+</span><span data-line="14"><span class="w">      </span><span class="k">throw</span><span class="w"> </span><span class="ow">new</span><span class="w"> </span><span class="ne">Error</span><span class="p">(</span><span class="s2">"Each sales row requires region, quarter, numeric revenue and numeric cost"</span><span class="p">);</span>
+</span><span data-line="15"><span class="w">    </span><span class="p">}</span>
+</span><span data-line="16"><span class="w">  </span><span class="p">}</span>
+</span><span data-line="17">
+</span><span data-line="18"><span class="w">  </span><span class="k">export</span><span class="w"> </span><span class="kd">const</span><span class="w"> </span><span class="nx">regions</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[...</span><span class="ow">new</span><span class="w"> </span><span class="nb">Set</span><span class="p">(</span><span class="nx">rows</span><span class="p">.</span><span class="nx">map</span><span class="p">(</span><span class="nx">r</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nx">r</span><span class="p">.</span><span class="nx">region</span><span class="p">))];</span>
+</span><span data-line="19">
+</span><span data-line="20"><span class="w">  </span><span class="k">export</span><span class="w"> </span><span class="kd">const</span><span class="w"> </span><span class="nx">byRegion</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">regions</span><span class="p">.</span><span class="nx">map</span><span class="p">(</span><span class="nx">name</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{</span>
+</span><span data-line="21"><span class="w">    </span><span class="kd">const</span><span class="w"> </span><span class="nx">regionRows</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">quarters</span><span class="p">.</span><span class="nx">map</span><span class="p">(</span><span class="nx">quarter</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{</span>
+</span><span data-line="22"><span class="w">      </span><span class="kd">const</span><span class="w"> </span><span class="nx">match</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">rows</span><span class="p">.</span><span class="nx">filter</span><span class="p">(</span><span class="nx">r</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nx">r</span><span class="p">.</span><span class="nx">region</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="nx">name</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nx">r</span><span class="p">.</span><span class="nx">quarter</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="nx">quarter</span><span class="p">);</span>
+</span><span data-line="23"><span class="w">      </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">match</span><span class="p">.</span><span class="nx">length</span><span class="w"> </span><span class="o">!==</span><span class="w"> </span><span class="mf">1</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</span><span data-line="24"><span class="w">        </span><span class="k">throw</span><span class="w"> </span><span class="ow">new</span><span class="w"> </span><span class="ne">Error</span><span class="p">(</span><span class="sb">`Expected exactly one sales row for </span><span class="si">${</span><span class="nx">name</span><span class="si">}</span><span class="sb"> </span><span class="si">${</span><span class="nx">quarter</span><span class="si">}</span><span class="sb">`</span><span class="p">);</span>
+</span><span data-line="25"><span class="w">      </span><span class="p">}</span>
+</span><span data-line="26"><span class="w">      </span><span class="k">return</span><span class="w"> </span><span class="nx">match</span><span class="p">[</span><span class="mf">0</span><span class="p">];</span>
+</span><span data-line="27"><span class="w">    </span><span class="p">});</span>
+</span><span data-line="28">
+</span><span data-line="29"><span class="w">    </span><span class="kd">const</span><span class="w"> </span><span class="nx">totalRev</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">regionRows</span><span class="p">.</span><span class="nx">reduce</span><span class="p">((</span><span class="nx">sum</span><span class="p">,</span><span class="w"> </span><span class="nx">r</span><span class="p">)</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nx">sum</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="nx">r</span><span class="p">.</span><span class="nx">revenue</span><span class="p">,</span><span class="w"> </span><span class="mf">0</span><span class="p">);</span>
+</span><span data-line="30"><span class="w">    </span><span class="kd">const</span><span class="w"> </span><span class="nx">totalCost</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">regionRows</span><span class="p">.</span><span class="nx">reduce</span><span class="p">((</span><span class="nx">sum</span><span class="p">,</span><span class="w"> </span><span class="nx">r</span><span class="p">)</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nx">sum</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="nx">r</span><span class="p">.</span><span class="nx">cost</span><span class="p">,</span><span class="w"> </span><span class="mf">0</span><span class="p">);</span>
+</span><span data-line="31"><span class="w">    </span><span class="kd">const</span><span class="w"> </span><span class="nx">marginPct</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">Math</span><span class="p">.</span><span class="nx">round</span><span class="p">(((</span><span class="nx">totalRev</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="nx">totalCost</span><span class="p">)</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="nx">totalRev</span><span class="p">)</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="mf">100</span><span class="p">);</span>
+</span><span data-line="32">
+</span><span data-line="33"><span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="p">{</span>
+</span><span data-line="34"><span class="w">      </span><span class="nx">name</span><span class="p">,</span>
+</span><span data-line="35"><span class="w">      </span><span class="nx">color</span><span class="o">:</span><span class="w"> </span><span class="nx">regionRows</span><span class="p">[</span><span class="mf">0</span><span class="p">].</span><span class="nx">color</span><span class="p">,</span>
+</span><span data-line="36"><span class="w">      </span><span class="nx">revenue</span><span class="o">:</span><span class="w"> </span><span class="nx">totalRev</span><span class="p">.</span><span class="nx">toFixed</span><span class="p">(</span><span class="mf">1</span><span class="p">),</span>
+</span><span data-line="37"><span class="w">      </span><span class="nx">margin</span><span class="o">:</span><span class="w"> </span><span class="nx">marginPct</span><span class="p">,</span>
+</span><span data-line="38"><span class="w">      </span><span class="nx">series</span><span class="o">:</span><span class="w"> </span><span class="nx">regionRows</span><span class="p">.</span><span class="nx">map</span><span class="p">(</span><span class="nx">r</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nx">r</span><span class="p">.</span><span class="nx">revenue</span><span class="p">).</span><span class="nx">join</span><span class="p">(</span><span class="s2">", "</span><span class="p">),</span>
+</span><span data-line="39"><span class="w">    </span><span class="p">};</span>
+</span><span data-line="40"><span class="w">  </span><span class="p">});</span>
+</span><span data-line="41">
+</span><span data-line="42"><span class="w">  </span><span class="k">export</span><span class="w"> </span><span class="kd">const</span><span class="w"> </span><span class="nx">totalRevenue</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">rows</span><span class="p">.</span><span class="nx">reduce</span><span class="p">((</span><span class="nx">sum</span><span class="p">,</span><span class="w"> </span><span class="nx">r</span><span class="p">)</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nx">sum</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="nx">r</span><span class="p">.</span><span class="nx">revenue</span><span class="p">,</span><span class="w"> </span><span class="mf">0</span><span class="p">).</span><span class="nx">toFixed</span><span class="p">(</span><span class="mf">1</span><span class="p">);</span>
+</span><span data-line="43"><span class="w">  </span><span class="k">export</span><span class="w"> </span><span class="kd">const</span><span class="w"> </span><span class="nx">quarterList</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">quarters</span><span class="p">.</span><span class="nx">join</span><span class="p">(</span><span class="s2">", "</span><span class="p">);</span>
+</span><span data-line="44"><span class="p">&lt;/</span><span class="nt">script</span><span class="p">&gt;</span>
+</span></pre></div>
+</div>
+<p>Key rules for loading data:</p>
+<ul class="simple">
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">loadCSV(path)</span></code></strong> parses CSV text into an array of objects keyed by the header row. Values that parse as numbers are automatically cast to JavaScript numbers. Empty cells remain empty strings <code class="docutils literal notranslate"><span class="pre">&quot;&quot;</span></code>.</p></li>
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">loadJSON(path)</span></code></strong> parses JSON files into structured objects or arrays.</p></li>
+<li><p><strong>Paths are relative</strong> to the directory containing the main deck file, even when called from an included partial. Absolute paths and paths containing <code class="docutils literal notranslate"><span class="pre">..</span></code> are rejected by the sandbox.</p></li>
+<li><p><strong>Top-level declarations are globals.</strong> Top-level <code class="docutils literal notranslate"><span class="pre">const</span></code>, <code class="docutils literal notranslate"><span class="pre">let</span></code>, <code class="docutils literal notranslate"><span class="pre">var</span></code>, and <code class="docutils literal notranslate"><span class="pre">function</span></code> declarations become accessible across all slide expressions. A leading <code class="docutils literal notranslate"><span class="pre">export</span> </code> at the beginning of a line is stripped automatically. Put each <code class="docutils literal notranslate"><span class="pre">export</span></code> on its own line.</p></li>
+<li><p><strong>Validate before rendering.</strong> Throw descriptive JavaScript errors during data transformation to halt the build if rows are missing or malformed.</p></li>
+<li><p><strong>Pre-format complex strings.</strong> Pre-join chart categories and series arrays into comma-separated strings (<code class="docutils literal notranslate"><span class="pre">&quot;Q1,</span> <span class="pre">Q2,</span> <span class="pre">Q3,</span> <span class="pre">Q4&quot;</span></code>) in the script block, as chart attributes accept comma-separated text.</p></li>
+</ul>
+</section>
+<section id="expressions">
+<h2>Expressions<a class="headerlink" href="#expressions" title="Link to this heading">#</a></h2>
+<p>Use <code class="docutils literal notranslate"><span class="pre">{{</span> <span class="pre">expression</span> <span class="pre">}}</span></code> anywhere in element text or attribute values.</p>
+<div class="highlight-html notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="p">&lt;</span><span class="nt">h1</span><span class="p">&gt;</span>{{ meta.title }}<span class="p">&lt;/</span><span class="nt">h1</span><span class="p">&gt;</span>
+</span><span data-line="2"><span class="p">&lt;</span><span class="nt">p</span> <span class="na">class</span><span class="o">=</span><span class="s">"big"</span> <span class="na">color</span><span class="o">=</span><span class="s">"{{ r.color }}"</span><span class="p">&gt;</span>${{ r.revenue }}M<span class="p">&lt;/</span><span class="nt">p</span><span class="p">&gt;</span>
+</span><span data-line="3"><span class="p">&lt;</span><span class="nt">stat</span> <span class="na">value</span><span class="o">=</span><span class="s">"{{ regions.length }}"</span> <span class="na">label</span><span class="o">=</span><span class="s">"active regions"</span> <span class="p">/&gt;</span>
+</span></pre></div>
+</div>
+<ul class="simple">
+<li><p>Expressions evaluate in JavaScript. Results are converted to text. <code class="docutils literal notranslate"><span class="pre">null</span></code> and <code class="docutils literal notranslate"><span class="pre">undefined</span></code> become empty strings. Objects and arrays format as JSON.</p></li>
+<li><p>Literal characters around expressions are preserved. In <code class="docutils literal notranslate"><span class="pre">${{</span> <span class="pre">r.revenue</span> <span class="pre">}}M</span></code>, the leading <code class="docutils literal notranslate"><span class="pre">$</span></code> and trailing <code class="docutils literal notranslate"><span class="pre">M</span></code> remain plain text, producing <code class="docutils literal notranslate"><span class="pre">$19.8M</span></code>.</p></li>
+<li><p>Unclosed expressions like <code class="docutils literal notranslate"><span class="pre">{{</span> <span class="pre">unclosed</span></code> are left as literal text without stopping the build.</p></li>
+<li><p>Content inside <code class="docutils literal notranslate"><span class="pre">&lt;style&gt;</span></code> tags is never interpolated. To parameterize styles from data, apply values via element attributes or inline <code class="docutils literal notranslate"><span class="pre">style</span></code> properties.</p></li>
+</ul>
+</section>
+<section id="loops-and-conditions">
+<h2>Loops and conditions<a class="headerlink" href="#loops-and-conditions" title="Link to this heading">#</a></h2>
+<section id="p-for">
+<h3><code class="docutils literal notranslate"><span class="pre">p-for</span></code><a class="headerlink" href="#p-for" title="Link to this heading">#</a></h3>
+<p>The <code class="docutils literal notranslate"><span class="pre">p-for</span></code> attribute repeats its host element once per collection item.</p>
+<div class="highlight-html notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="cm">&lt;!-- Array iteration --&gt;</span>
+</span><span data-line="2"><span class="p">&lt;</span><span class="nt">region-card</span> <span class="na">p-for</span><span class="o">=</span><span class="s">"r in byRegion"</span> <span class="na">name</span><span class="o">=</span><span class="s">"{{ r.name }}"</span> <span class="na">revenue</span><span class="o">=</span><span class="s">"{{ r.revenue }}"</span> <span class="p">/&gt;</span>
+</span><span data-line="3">
+</span><span data-line="4"><span class="cm">&lt;!-- Indexed iteration --&gt;</span>
+</span><span data-line="5"><span class="p">&lt;</span><span class="nt">li</span> <span class="na">p-for</span><span class="o">=</span><span class="s">"(h, i) in meta.highlights"</span><span class="p">&gt;</span>
+</span><span data-line="6">  <span class="p">&lt;</span><span class="nt">b</span> <span class="na">color</span><span class="o">=</span><span class="s">"{{ h.good ? 'green' : 'red' }}"</span><span class="p">&gt;</span>{{ i + 1 }}. {{ h.text }}<span class="p">&lt;/</span><span class="nt">b</span><span class="p">&gt;</span>
+</span><span data-line="7"><span class="p">&lt;/</span><span class="nt">li</span><span class="p">&gt;</span>
+</span><span data-line="8">
+</span><span data-line="9"><span class="cm">&lt;!-- Numeric iteration (0 to N-1) --&gt;</span>
+</span><span data-line="10"><span class="p">&lt;</span><span class="nt">process-step</span> <span class="na">p-for</span><span class="o">=</span><span class="s">"n in 3"</span> <span class="na">title</span><span class="o">=</span><span class="s">"Step {{ n + 1 }}"</span><span class="p">&gt;</span>Phase {{ n + 1 }} execution<span class="p">&lt;/</span><span class="nt">process-step</span><span class="p">&gt;</span>
+</span></pre></div>
+</div>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Directive Form</p></th>
+<th class="head"><p>Behavior</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">p-for=&quot;item</span> <span class="pre">in</span> <span class="pre">expr&quot;</span></code></p></td>
+<td><p>Iterates over each element in an array expression.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">p-for=&quot;(item,</span> <span class="pre">i)</span> <span class="pre">in</span> <span class="pre">expr&quot;</span></code></p></td>
+<td><p>Provides both the current item and a zero-based index <code class="docutils literal notranslate"><span class="pre">i</span></code>.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">p-for=&quot;n</span> <span class="pre">in</span> <span class="pre">5&quot;</span></code></p></td>
+<td><p>Iterates numeric indices <code class="docutils literal notranslate"><span class="pre">0..4</span></code> (capped at 500 iterations).</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>If the expression evaluates to <code class="docutils literal notranslate"><span class="pre">null</span></code>, <code class="docutils literal notranslate"><span class="pre">undefined</span></code>, or an object, no elements are rendered. Invalid loop syntax raises a build error: <code class="docutils literal notranslate"><span class="pre">Invalid</span> <span class="pre">p-for</span> <span class="pre">syntax</span></code>.</p>
+</section>
+<section id="p-if">
+<h3><code class="docutils literal notranslate"><span class="pre">p-if</span></code><a class="headerlink" href="#p-if" title="Link to this heading">#</a></h3>
+<p>The <code class="docutils literal notranslate"><span class="pre">p-if</span></code> attribute conditionally includes the host element when the JavaScript expression evaluates to a truthy value.</p>
+<div class="highlight-html notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="p">&lt;</span><span class="nt">p</span> <span class="na">class</span><span class="o">=</span><span class="s">"note"</span> <span class="na">p-if</span><span class="o">=</span><span class="s">"r.margin &lt; meta.targetMargin * 100"</span><span class="p">&gt;</span>Below {{ meta.targetMargin * 100 }}% target<span class="p">&lt;/</span><span class="nt">p</span><span class="p">&gt;</span>
+</span><span data-line="2"><span class="p">&lt;</span><span class="nt">p</span> <span class="na">class</span><span class="o">=</span><span class="s">"note"</span> <span class="na">p-if</span><span class="o">=</span><span class="s">"r.margin &gt;= meta.targetMargin * 100"</span><span class="p">&gt;</span>On target<span class="p">&lt;/</span><span class="nt">p</span><span class="p">&gt;</span>
+</span></pre></div>
+</div>
+<ul class="simple">
+<li><p>When <code class="docutils literal notranslate"><span class="pre">p-for</span></code> and <code class="docutils literal notranslate"><span class="pre">p-if</span></code> appear on the same element, <code class="docutils literal notranslate"><span class="pre">p-for</span></code> executes first. The <code class="docutils literal notranslate"><span class="pre">p-if</span></code> expression can reference the loop variable.</p></li>
+<li><p>There is no <code class="docutils literal notranslate"><span class="pre">p-else</span></code> directive. Use two sibling elements with inverted <code class="docutils literal notranslate"><span class="pre">p-if</span></code> conditions.</p></li>
+</ul>
+</section>
+</section>
+<section id="generating-dynamic-slides">
+<h2>Generating dynamic slides<a class="headerlink" href="#generating-dynamic-slides" title="Link to this heading">#</a></h2>
+<p>Applying <code class="docutils literal notranslate"><span class="pre">p-for</span></code> directly to a <code class="docutils literal notranslate"><span class="pre">&lt;slide&gt;</span></code> generates one complete slide per item in the data collection:</p>
+<div class="highlight-html notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="p">&lt;</span><span class="nt">slide</span> <span class="na">p-for</span><span class="o">=</span><span class="s">"r in byRegion"</span> <span class="na">name</span><span class="o">=</span><span class="s">"{{ r.name }}"</span><span class="p">&gt;</span>
+</span><span data-line="2">  <span class="p">&lt;</span><span class="nt">p</span> <span class="na">class</span><span class="o">=</span><span class="s">"kicker"</span><span class="p">&gt;</span>Region {{ regions.indexOf(r.name) + 1 }} of {{ regions.length }}<span class="p">&lt;/</span><span class="nt">p</span><span class="p">&gt;</span>
+</span><span data-line="3">  <span class="p">&lt;</span><span class="nt">h1</span><span class="p">&gt;</span>{{ r.name }} Performance<span class="p">&lt;/</span><span class="nt">h1</span><span class="p">&gt;</span>
+</span><span data-line="4">  <span class="p">&lt;</span><span class="nt">chart</span> <span class="na">flex</span><span class="o">=</span><span class="s">"1"</span> <span class="na">kind</span><span class="o">=</span><span class="s">"column"</span> <span class="na">categories</span><span class="o">=</span><span class="s">"{{ quarterList }}"</span> <span class="na">show-values</span><span class="o">=</span><span class="s">"true"</span><span class="p">&gt;</span>
+</span><span data-line="5">    <span class="p">&lt;</span><span class="nt">series</span> <span class="na">name</span><span class="o">=</span><span class="s">"Revenue ($M)"</span> <span class="na">color</span><span class="o">=</span><span class="s">"{{ r.color }}"</span> <span class="na">values</span><span class="o">=</span><span class="s">"{{ r.series }}"</span> <span class="p">/&gt;</span>
+</span><span data-line="6">    <span class="p">&lt;</span><span class="nt">legend</span> <span class="na">visible</span><span class="o">=</span><span class="s">"false"</span> <span class="p">/&gt;</span>
+</span><span data-line="7">  <span class="p">&lt;/</span><span class="nt">chart</span><span class="p">&gt;</span>
+</span><span data-line="8"><span class="p">&lt;/</span><span class="nt">slide</span><span class="p">&gt;</span>
+</span></pre></div>
+</div>
+<p>In the running example, three regions exist in <code class="docutils literal notranslate"><span class="pre">data/sales.csv</span></code>, producing three region slides between the executive summary and the highlights slide. Adding or removing regions in the CSV automatically scales the output deck without editing HTML markup.</p>
+<p><img alt="Dynamic regional slide preview" src="../_images/dynamic-region-slide.png" />
+<em>Slide preview rendered by presentlib, showing a regional performance slide generated dynamically via p-for loop over dataset rows.</em></p>
+</section>
+<section id="components-and-slots">
+<h2>Components and slots<a class="headerlink" href="#components-and-slots" title="Link to this heading">#</a></h2>
+<p>Define reusable markup templates with <code class="docutils literal notranslate"><span class="pre">&lt;component&gt;</span></code> and invoke them as custom HTML tags.</p>
+<div class="highlight-html notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="p">&lt;</span><span class="nt">component</span> <span class="na">name</span><span class="o">=</span><span class="s">"region-card"</span><span class="p">&gt;</span>
+</span><span data-line="2">  <span class="p">&lt;</span><span class="nt">box</span> <span class="na">class</span><span class="o">=</span><span class="s">"{{ alert == 1 ? 'card-alert' : 'card' }}"</span><span class="p">&gt;</span>
+</span><span data-line="3">    <span class="p">&lt;</span><span class="nt">p</span> <span class="na">class</span><span class="o">=</span><span class="s">"note"</span><span class="p">&gt;</span>{{ name }}<span class="p">&lt;/</span><span class="nt">p</span><span class="p">&gt;</span>
+</span><span data-line="4">    <span class="p">&lt;</span><span class="nt">p</span> <span class="na">class</span><span class="o">=</span><span class="s">"big"</span> <span class="na">color</span><span class="o">=</span><span class="s">"{{ accent }}"</span><span class="p">&gt;</span>${{ revenue }}M<span class="p">&lt;/</span><span class="nt">p</span><span class="p">&gt;</span>
+</span><span data-line="5">    <span class="p">&lt;</span><span class="nt">p</span> <span class="na">class</span><span class="o">=</span><span class="s">"note"</span><span class="p">&gt;</span>{{ margin }}% margin<span class="p">&lt;/</span><span class="nt">p</span><span class="p">&gt;</span>
+</span><span data-line="6">    <span class="p">&lt;</span><span class="nt">slot</span> <span class="p">/&gt;</span>
+</span><span data-line="7">  <span class="p">&lt;/</span><span class="nt">box</span><span class="p">&gt;</span>
+</span><span data-line="8"><span class="p">&lt;/</span><span class="nt">component</span><span class="p">&gt;</span>
+</span><span data-line="9">
+</span><span data-line="10"><span class="p">&lt;</span><span class="nt">grid</span> <span class="na">columns</span><span class="o">=</span><span class="s">"3"</span> <span class="na">gap</span><span class="o">=</span><span class="s">"14pt"</span><span class="p">&gt;</span>
+</span><span data-line="11">  <span class="p">&lt;</span><span class="nt">region-card</span> <span class="na">p-for</span><span class="o">=</span><span class="s">"r in byRegion"</span>
+</span><span data-line="12">               <span class="na">name</span><span class="o">=</span><span class="s">"{{ r.name }}"</span>
+</span><span data-line="13">               <span class="na">revenue</span><span class="o">=</span><span class="s">"{{ r.revenue }}"</span>
+</span><span data-line="14">               <span class="na">margin</span><span class="o">=</span><span class="s">"{{ r.margin }}"</span>
+</span><span data-line="15">               <span class="na">accent</span><span class="o">=</span><span class="s">"{{ r.color }}"</span>
+</span><span data-line="16">               <span class="na">alert</span><span class="o">=</span><span class="s">"{{ r.margin &lt; meta.targetMargin * 100 ? 1 : 0 }}"</span><span class="p">&gt;</span>
+</span><span data-line="17">    <span class="p">&lt;</span><span class="nt">p</span> <span class="na">class</span><span class="o">=</span><span class="s">"note"</span> <span class="na">p-if</span><span class="o">=</span><span class="s">"r.margin &lt; meta.targetMargin * 100"</span><span class="p">&gt;</span>Below target<span class="p">&lt;/</span><span class="nt">p</span><span class="p">&gt;</span>
+</span><span data-line="18">    <span class="p">&lt;</span><span class="nt">p</span> <span class="na">class</span><span class="o">=</span><span class="s">"note"</span> <span class="na">p-if</span><span class="o">=</span><span class="s">"r.margin &gt;= meta.targetMargin * 100"</span><span class="p">&gt;</span>On target<span class="p">&lt;/</span><span class="nt">p</span><span class="p">&gt;</span>
+</span><span data-line="19">  <span class="p">&lt;/</span><span class="nt">region-card</span><span class="p">&gt;</span>
+</span><span data-line="20"><span class="p">&lt;/</span><span class="nt">grid</span><span class="p">&gt;</span>
+</span></pre></div>
+</div>
+<p>Component behavior and conventions:</p>
+<ul class="simple">
+<li><p><strong>Tag names:</strong> The <code class="docutils literal notranslate"><span class="pre">name</span></code> attribute is lowercased. Use hyphens for multi-word components (such as <code class="docutils literal notranslate"><span class="pre">region-card</span></code>).</p></li>
+<li><p><strong>Props:</strong> Attributes passed at the use site become props. They are exposed both as bare variables (<code class="docutils literal notranslate"><span class="pre">name</span></code>, <code class="docutils literal notranslate"><span class="pre">revenue</span></code>) and on the <code class="docutils literal notranslate"><span class="pre">props</span></code> object (<code class="docutils literal notranslate"><span class="pre">props.name</span></code>). Hyphenated attribute names map to underscores (<code class="docutils literal notranslate"><span class="pre">value-color</span></code> becomes <code class="docutils literal notranslate"><span class="pre">value_color</span></code>).</p></li>
+<li><p><strong>Numeric props:</strong> Attribute values that parse as valid numbers arrive as JavaScript numbers. Other attributes arrive as strings.</p></li>
+<li><p><strong>Slots:</strong> The <code class="docutils literal notranslate"><span class="pre">&lt;slot</span> <span class="pre">/&gt;</span></code> element is replaced by child nodes provided at the use site. Components support a single default slot.</p></li>
+<li><p><strong>Attributes not forwarded:</strong> Attributes like <code class="docutils literal notranslate"><span class="pre">class</span></code>, <code class="docutils literal notranslate"><span class="pre">id</span></code>, and <code class="docutils literal notranslate"><span class="pre">style</span></code> on a component call site are not forwarded to internal container elements automatically. Pass styling flags under explicit prop names (such as <code class="docutils literal notranslate"><span class="pre">alert</span></code> or <code class="docutils literal notranslate"><span class="pre">variant</span></code>) and map them to classes inside the component.</p></li>
+<li><p><strong>External component files:</strong> Components can be defined in separate files and imported using <code class="docutils literal notranslate"><span class="pre">&lt;link</span> <span class="pre">rel=&quot;component&quot;</span> <span class="pre">href=&quot;components.html&quot;&gt;</span></code>. Local definitions override imported ones of the same name.</p></li>
+<li><p><strong>Removal:</strong> <code class="docutils literal notranslate"><span class="pre">&lt;component&gt;</span></code> definition blocks are removed from final slide output.</p></li>
+</ul>
+<p><img alt="Executive summary slide preview" src="../_images/executive-summary.png" />
+<em>Slide preview rendered by presentlib, showing executive summary KPI cards and alert borders generated from data and components.</em></p>
+</section>
+<section id="built-in-components">
+<h2>Built-in components<a class="headerlink" href="#built-in-components" title="Link to this heading">#</a></h2>
+<p>presentlib provides four built-in components available without prior declaration:</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Component</p></th>
+<th class="head"><p>Key Props</p></th>
+<th class="head"><p>Default Slot Content</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">&lt;stat&gt;</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">value</span></code>, <code class="docutils literal notranslate"><span class="pre">label</span></code>, <code class="docutils literal notranslate"><span class="pre">detail</span></code>, <code class="docutils literal notranslate"><span class="pre">layout</span></code> (<code class="docutils literal notranslate"><span class="pre">stacked</span></code> or <code class="docutils literal notranslate"><span class="pre">inline</span></code>), <code class="docutils literal notranslate"><span class="pre">value_color</span></code>, <code class="docutils literal notranslate"><span class="pre">value_size</span></code></p></td>
+<td><p>None</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">&lt;callout&gt;</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">value</span></code>, <code class="docutils literal notranslate"><span class="pre">title</span></code>, <code class="docutils literal notranslate"><span class="pre">value_color</span></code>, <code class="docutils literal notranslate"><span class="pre">value_size</span></code>, <code class="docutils literal notranslate"><span class="pre">value_width</span></code></p></td>
+<td><p>Body description text</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">&lt;legend-item&gt;</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">color</span></code>, <code class="docutils literal notranslate"><span class="pre">marker</span></code> (<code class="docutils literal notranslate"><span class="pre">circle</span></code> or <code class="docutils literal notranslate"><span class="pre">square</span></code>), <code class="docutils literal notranslate"><span class="pre">size</span></code>, <code class="docutils literal notranslate"><span class="pre">text_color</span></code></p></td>
+<td><p>Legend label text</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">&lt;process-step&gt;</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">title</span></code>, <code class="docutils literal notranslate"><span class="pre">color</span></code>, <code class="docutils literal notranslate"><span class="pre">kind</span></code> (<code class="docutils literal notranslate"><span class="pre">chevron</span></code>)</p></td>
+<td><p>Step description text</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>Example usage:</p>
+<div class="highlight-html notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="p">&lt;</span><span class="nt">row</span> <span class="na">gap</span><span class="o">=</span><span class="s">"16pt"</span><span class="p">&gt;</span>
+</span><span data-line="2">  <span class="p">&lt;</span><span class="nt">stat</span> <span class="na">value</span><span class="o">=</span><span class="s">"$19.8M"</span> <span class="na">label</span><span class="o">=</span><span class="s">"total revenue"</span> <span class="na">value-color</span><span class="o">=</span><span class="s">"primary"</span> <span class="p">/&gt;</span>
+</span><span data-line="3">  <span class="p">&lt;</span><span class="nt">callout</span> <span class="na">value</span><span class="o">=</span><span class="s">"4.2x"</span> <span class="na">title</span><span class="o">=</span><span class="s">"Execution Speed"</span><span class="p">&gt;</span>Automated pipelines reduced cycle time.<span class="p">&lt;/</span><span class="nt">callout</span><span class="p">&gt;</span>
+</span><span data-line="4"><span class="p">&lt;/</span><span class="nt">row</span><span class="p">&gt;</span>
+</span><span data-line="5">
+</span><span data-line="6"><span class="p">&lt;</span><span class="nt">row</span> <span class="na">gap</span><span class="o">=</span><span class="s">"12pt"</span><span class="p">&gt;</span>
+</span><span data-line="7">  <span class="p">&lt;</span><span class="nt">legend-item</span> <span class="na">color</span><span class="o">=</span><span class="s">"teal"</span> <span class="na">marker</span><span class="o">=</span><span class="s">"circle"</span><span class="p">&gt;</span>Production<span class="p">&lt;/</span><span class="nt">legend-item</span><span class="p">&gt;</span>
+</span><span data-line="8">  <span class="p">&lt;</span><span class="nt">legend-item</span> <span class="na">color</span><span class="o">=</span><span class="s">"purple"</span> <span class="na">marker</span><span class="o">=</span><span class="s">"square"</span><span class="p">&gt;</span>Staging<span class="p">&lt;/</span><span class="nt">legend-item</span><span class="p">&gt;</span>
+</span><span data-line="9"><span class="p">&lt;/</span><span class="nt">row</span><span class="p">&gt;</span>
+</span><span data-line="10">
+</span><span data-line="11"><span class="p">&lt;</span><span class="nt">row</span> <span class="na">gap</span><span class="o">=</span><span class="s">"12pt"</span><span class="p">&gt;</span>
+</span><span data-line="12">  <span class="p">&lt;</span><span class="nt">process-step</span> <span class="na">title</span><span class="o">=</span><span class="s">"Extract"</span> <span class="na">color</span><span class="o">=</span><span class="s">"primary"</span><span class="p">&gt;</span>Load CSV datasets<span class="p">&lt;/</span><span class="nt">process-step</span><span class="p">&gt;</span>
+</span><span data-line="13">  <span class="p">&lt;</span><span class="nt">process-step</span> <span class="na">title</span><span class="o">=</span><span class="s">"Transform"</span> <span class="na">color</span><span class="o">=</span><span class="s">"teal"</span><span class="p">&gt;</span>Aggregate metrics<span class="p">&lt;/</span><span class="nt">process-step</span><span class="p">&gt;</span>
+</span><span data-line="14">  <span class="p">&lt;</span><span class="nt">process-step</span> <span class="na">title</span><span class="o">=</span><span class="s">"Render"</span> <span class="na">color</span><span class="o">=</span><span class="s">"purple"</span><span class="p">&gt;</span>Compile native deck<span class="p">&lt;/</span><span class="nt">process-step</span><span class="p">&gt;</span>
+</span><span data-line="15"><span class="p">&lt;/</span><span class="nt">row</span><span class="p">&gt;</span>
+</span></pre></div>
+</div>
+<p>You can override any built-in component by declaring a <code class="docutils literal notranslate"><span class="pre">&lt;component&gt;</span></code> with the same name.</p>
+</section>
+<section id="before-and-after">
+<h2>Before and after<a class="headerlink" href="#before-and-after" title="Link to this heading">#</a></h2>
+<p>Compare manually maintaining repeated card structures against using a data-driven component loop:</p>
+<div class="highlight-html notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="cm">&lt;!-- Before: Hand-duplicated card markup --&gt;</span>
+</span><span data-line="2"><span class="p">&lt;</span><span class="nt">box</span> <span class="na">class</span><span class="o">=</span><span class="s">"card"</span><span class="p">&gt;</span>
+</span><span data-line="3">  <span class="p">&lt;</span><span class="nt">p</span> <span class="na">class</span><span class="o">=</span><span class="s">"note"</span><span class="p">&gt;</span>EMEA<span class="p">&lt;/</span><span class="nt">p</span><span class="p">&gt;</span>
+</span><span data-line="4">  <span class="p">&lt;</span><span class="nt">p</span> <span class="na">class</span><span class="o">=</span><span class="s">"big"</span> <span class="na">color</span><span class="o">=</span><span class="s">"primary"</span><span class="p">&gt;</span>$19.8M<span class="p">&lt;/</span><span class="nt">p</span><span class="p">&gt;</span>
+</span><span data-line="5">  <span class="p">&lt;</span><span class="nt">p</span> <span class="na">class</span><span class="o">=</span><span class="s">"note"</span><span class="p">&gt;</span>31% margin<span class="p">&lt;/</span><span class="nt">p</span><span class="p">&gt;</span>
+</span><span data-line="6">  <span class="p">&lt;</span><span class="nt">p</span> <span class="na">class</span><span class="o">=</span><span class="s">"note"</span><span class="p">&gt;</span>On target<span class="p">&lt;/</span><span class="nt">p</span><span class="p">&gt;</span>
+</span><span data-line="7"><span class="p">&lt;/</span><span class="nt">box</span><span class="p">&gt;</span>
+</span><span data-line="8"><span class="p">&lt;</span><span class="nt">box</span> <span class="na">class</span><span class="o">=</span><span class="s">"card"</span><span class="p">&gt;</span>
+</span><span data-line="9">  <span class="p">&lt;</span><span class="nt">p</span> <span class="na">class</span><span class="o">=</span><span class="s">"note"</span><span class="p">&gt;</span>APAC<span class="p">&lt;/</span><span class="nt">p</span><span class="p">&gt;</span>
+</span><span data-line="10">  <span class="p">&lt;</span><span class="nt">p</span> <span class="na">class</span><span class="o">=</span><span class="s">"big"</span> <span class="na">color</span><span class="o">=</span><span class="s">"teal"</span><span class="p">&gt;</span>$13.3M<span class="p">&lt;/</span><span class="nt">p</span><span class="p">&gt;</span>
+</span><span data-line="11">  <span class="p">&lt;</span><span class="nt">p</span> <span class="na">class</span><span class="o">=</span><span class="s">"note"</span><span class="p">&gt;</span>31% margin<span class="p">&lt;/</span><span class="nt">p</span><span class="p">&gt;</span>
+</span><span data-line="12">  <span class="p">&lt;</span><span class="nt">p</span> <span class="na">class</span><span class="o">=</span><span class="s">"note"</span><span class="p">&gt;</span>On target<span class="p">&lt;/</span><span class="nt">p</span><span class="p">&gt;</span>
+</span><span data-line="13"><span class="p">&lt;/</span><span class="nt">box</span><span class="p">&gt;</span>
+</span><span data-line="14"><span class="p">&lt;</span><span class="nt">box</span> <span class="na">class</span><span class="o">=</span><span class="s">"card-alert"</span><span class="p">&gt;</span>
+</span><span data-line="15">  <span class="p">&lt;</span><span class="nt">p</span> <span class="na">class</span><span class="o">=</span><span class="s">"note"</span><span class="p">&gt;</span>Americas<span class="p">&lt;/</span><span class="nt">p</span><span class="p">&gt;</span>
+</span><span data-line="16">  <span class="p">&lt;</span><span class="nt">p</span> <span class="na">class</span><span class="o">=</span><span class="s">"big"</span> <span class="na">color</span><span class="o">=</span><span class="s">"purple"</span><span class="p">&gt;</span>$18.6M<span class="p">&lt;/</span><span class="nt">p</span><span class="p">&gt;</span>
+</span><span data-line="17">  <span class="p">&lt;</span><span class="nt">p</span> <span class="na">class</span><span class="o">=</span><span class="s">"note"</span><span class="p">&gt;</span>13% margin<span class="p">&lt;/</span><span class="nt">p</span><span class="p">&gt;</span>
+</span><span data-line="18">  <span class="p">&lt;</span><span class="nt">p</span> <span class="na">class</span><span class="o">=</span><span class="s">"note"</span><span class="p">&gt;</span>Below target<span class="p">&lt;/</span><span class="nt">p</span><span class="p">&gt;</span>
+</span><span data-line="19"><span class="p">&lt;/</span><span class="nt">box</span><span class="p">&gt;</span>
+</span><span data-line="20">
+</span><span data-line="21"><span class="cm">&lt;!-- After: Reusable component combined with p-for --&gt;</span>
+</span><span data-line="22"><span class="p">&lt;</span><span class="nt">region-card</span> <span class="na">p-for</span><span class="o">=</span><span class="s">"r in byRegion"</span>
+</span><span data-line="23">             <span class="na">name</span><span class="o">=</span><span class="s">"{{ r.name }}"</span>
+</span><span data-line="24">             <span class="na">revenue</span><span class="o">=</span><span class="s">"{{ r.revenue }}"</span>
+</span><span data-line="25">             <span class="na">margin</span><span class="o">=</span><span class="s">"{{ r.margin }}"</span>
+</span><span data-line="26">             <span class="na">accent</span><span class="o">=</span><span class="s">"{{ r.color }}"</span>
+</span><span data-line="27">             <span class="na">alert</span><span class="o">=</span><span class="s">"{{ r.margin &lt; meta.targetMargin * 100 ? 1 : 0 }}"</span><span class="p">&gt;</span>
+</span><span data-line="28">  <span class="p">&lt;</span><span class="nt">p</span> <span class="na">class</span><span class="o">=</span><span class="s">"note"</span> <span class="na">p-if</span><span class="o">=</span><span class="s">"r.margin &lt; meta.targetMargin * 100"</span><span class="p">&gt;</span>Below target<span class="p">&lt;/</span><span class="nt">p</span><span class="p">&gt;</span>
+</span><span data-line="29">  <span class="p">&lt;</span><span class="nt">p</span> <span class="na">class</span><span class="o">=</span><span class="s">"note"</span> <span class="na">p-if</span><span class="o">=</span><span class="s">"r.margin &gt;= meta.targetMargin * 100"</span><span class="p">&gt;</span>On target<span class="p">&lt;/</span><span class="nt">p</span><span class="p">&gt;</span>
+</span><span data-line="30"><span class="p">&lt;/</span><span class="nt">region-card</span><span class="p">&gt;</span>
+</span></pre></div>
+</div>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Dimension</p></th>
+<th class="head"><p>Manual Maintenance</p></th>
+<th class="head"><p>Data-Driven Template</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><strong>Data updates</strong></p></td>
+<td><p>Edit every number across slides by hand</p></td>
+<td><p>Replace or refresh <code class="docutils literal notranslate"><span class="pre">sales.csv</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><strong>New categories</strong></p></td>
+<td><p>Copy-paste boxes, adjust grid columns, add slides</p></td>
+<td><p>Rebuild; loops expand automatically</p></td>
+</tr>
+<tr class="row-even"><td><p><strong>Design adjustments</strong></p></td>
+<td><p>Modify styling attributes on every duplicate element</p></td>
+<td><p>Update <code class="docutils literal notranslate"><span class="pre">&lt;component</span> <span class="pre">name=&quot;region-card&quot;&gt;</span></code> once</p></td>
+</tr>
+<tr class="row-odd"><td><p><strong>Integrity</strong></p></td>
+<td><p>High risk of mismatched totals or inconsistent rounding</p></td>
+<td><p>Calculations run in script assertions</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+</section>
+<section id="sandbox-rules-and-limits">
+<h2>Sandbox rules and limits<a class="headerlink" href="#sandbox-rules-and-limits" title="Link to this heading">#</a></h2>
+<p>JavaScript execution is sandboxed to ensure fast, deterministic, and safe builds:</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Boundary</p></th>
+<th class="head"><p>Restriction</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><strong>Engine</strong></p></td>
+<td><p>QuickJS (ES2020 standard features supported)</p></td>
+</tr>
+<tr class="row-odd"><td><p><strong>Execution Timeout</strong></p></td>
+<td><p>500 ms total across all scripts and expressions</p></td>
+</tr>
+<tr class="row-even"><td><p><strong>Memory Limit</strong></p></td>
+<td><p>32 MB heap space</p></td>
+</tr>
+<tr class="row-odd"><td><p><strong>Stack Limit</strong></p></td>
+<td><p>1 MB execution stack</p></td>
+</tr>
+<tr class="row-even"><td><p><strong>File System</strong></p></td>
+<td><p>Read-only access via <code class="docutils literal notranslate"><span class="pre">loadCSV</span></code>, <code class="docutils literal notranslate"><span class="pre">loadJSON</span></code>, and <code class="docutils literal notranslate"><span class="pre">&lt;script</span> <span class="pre">src&gt;</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><strong>Path Constraints</strong></p></td>
+<td><p>Relative paths within deck tree only (no absolute paths, no <code class="docutils literal notranslate"><span class="pre">..</span></code>)</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<section id="what-is-not-available-in-the-sandbox">
+<h3>What is not available in the sandbox<a class="headerlink" href="#what-is-not-available-in-the-sandbox" title="Link to this heading">#</a></h3>
+<ul class="simple">
+<li><p><strong>No network access:</strong> <code class="docutils literal notranslate"><span class="pre">fetch</span></code>, <code class="docutils literal notranslate"><span class="pre">XMLHttpRequest</span></code>, and socket APIs are disabled.</p></li>
+<li><p><strong>No Node.js or browser globals:</strong> <code class="docutils literal notranslate"><span class="pre">window</span></code>, <code class="docutils literal notranslate"><span class="pre">document</span></code>, <code class="docutils literal notranslate"><span class="pre">process</span></code>, <code class="docutils literal notranslate"><span class="pre">require</span></code>, and <code class="docutils literal notranslate"><span class="pre">fs</span></code> do not exist.</p></li>
+<li><p><strong>No asynchronous timers:</strong> <code class="docutils literal notranslate"><span class="pre">setTimeout</span></code>, <code class="docutils literal notranslate"><span class="pre">setInterval</span></code>, and <code class="docutils literal notranslate"><span class="pre">setImmediate</span></code> are unavailable.</p></li>
+<li><p><strong>No file writes:</strong> Scripts cannot create, modify, or delete files on disk.</p></li>
+<li><p><strong>No parent directory traversal:</strong> Passing paths containing <code class="docutils literal notranslate"><span class="pre">..</span></code> or absolute paths raises a security error: <code class="docutils literal notranslate"><span class="pre">disallowed</span> <span class="pre">path</span></code>.</p></li>
+</ul>
+</section>
+</section>
+<section id="edge-cases-and-considerations">
+<h2>Edge cases and considerations<a class="headerlink" href="#edge-cases-and-considerations" title="Link to this heading">#</a></h2>
+<ul class="simple">
+<li><p><strong>Component props evaluate as strings:</strong> Passing a boolean expression like <code class="docutils literal notranslate"><span class="pre">alert=&quot;{{</span> <span class="pre">r.margin</span> <span class="pre">&lt;</span> <span class="pre">30</span> <span class="pre">}}&quot;</span></code> passes the string <code class="docutils literal notranslate"><span class="pre">&quot;true&quot;</span></code> or <code class="docutils literal notranslate"><span class="pre">&quot;false&quot;</span></code>. In JavaScript, non-empty strings are truthy, so <code class="docutils literal notranslate"><span class="pre">&quot;false&quot;</span></code> evaluates as true. Pass numbers (<code class="docutils literal notranslate"><span class="pre">alert=&quot;{{</span> <span class="pre">condition</span> <span class="pre">?</span> <span class="pre">1</span> <span class="pre">:</span> <span class="pre">0</span> <span class="pre">}}&quot;</span></code>) or compare string values explicitly (<code class="docutils literal notranslate"><span class="pre">alert</span> <span class="pre">===</span> <span class="pre">'true'</span></code>).</p></li>
+<li><p><strong>Reserved words in component props fail:</strong> Never use JavaScript reserved keywords as prop names on component use sites (<code class="docutils literal notranslate"><span class="pre">class</span></code>, <code class="docutils literal notranslate"><span class="pre">for</span></code>, <code class="docutils literal notranslate"><span class="pre">default</span></code>, <code class="docutils literal notranslate"><span class="pre">new</span></code>, <code class="docutils literal notranslate"><span class="pre">if</span></code>, <code class="docutils literal notranslate"><span class="pre">return</span></code>, <code class="docutils literal notranslate"><span class="pre">var</span></code>). Props are destructured into local scope; reserved words cause syntax errors like <code class="docutils literal notranslate"><span class="pre">Unexpected</span> <span class="pre">token</span> <span class="pre">')'</span></code> or <code class="docutils literal notranslate"><span class="pre">invalid</span> <span class="pre">destructuring</span> <span class="pre">target</span></code>. Use alternatives such as <code class="docutils literal notranslate"><span class="pre">variant</span></code>, <code class="docutils literal notranslate"><span class="pre">kind</span></code>, <code class="docutils literal notranslate"><span class="pre">accent</span></code>, or <code class="docutils literal notranslate"><span class="pre">alert</span></code>.</p></li>
+<li><p><strong>Paths resolve relative to main deck:</strong> <code class="docutils literal notranslate"><span class="pre">loadCSV</span></code> and <code class="docutils literal notranslate"><span class="pre">loadJSON</span></code> resolve relative to the main deck file directory, regardless of whether the call appears in an included sub-file.</p></li>
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">{{</span> <span class="pre">}}</span></code> in <code class="docutils literal notranslate"><span class="pre">&lt;style&gt;</span></code> blocks:</strong> Stylesheets are parsed as static CSS before template evaluation. Interpolation expressions inside <code class="docutils literal notranslate"><span class="pre">&lt;style&gt;</span></code> are not evaluated. Pass dynamic colors or sizes via element attributes or inline <code class="docutils literal notranslate"><span class="pre">style=&quot;...&quot;</span></code>.</p></li>
+<li><p><strong>Empty CSV values:</strong> Missing or empty cells in CSV rows parse as empty strings <code class="docutils literal notranslate"><span class="pre">&quot;&quot;</span></code> rather than <code class="docutils literal notranslate"><span class="pre">null</span></code> or <code class="docutils literal notranslate"><span class="pre">0</span></code>. Use <code class="docutils literal notranslate"><span class="pre">Number(r.val)</span> <span class="pre">||</span> <span class="pre">0</span></code> when performing arithmetic on optional columns.</p></li>
+<li><p><strong>Numeric loop iteration cap:</strong> Numeric loops (<code class="docutils literal notranslate"><span class="pre">p-for=&quot;n</span> <span class="pre">in</span> <span class="pre">count&quot;</span></code>) are capped at 500 iterations.</p></li>
+<li><p><strong>WebAssembly limitations:</strong> In WebAssembly environments (<code class="docutils literal notranslate"><span class="pre">presentlib-wasm</span></code>), <code class="docutils literal notranslate"><span class="pre">&lt;script&gt;</span></code> blocks are dropped and template expressions remain unexpanded. Compile data-driven decks using the CLI or Python library before distribution.</p></li>
+</ul>
+</section>
+<section id="debugging-with-inspect">
+<h2>Debugging with inspect<a class="headerlink" href="#debugging-with-inspect" title="Link to this heading">#</a></h2>
+<p>Use <code class="docutils literal notranslate"><span class="pre">presentlib</span> <span class="pre">inspect</span></code> to dump the compiled intermediate representation (DocumentIR) as JSON. This prints the expanded deck after all scripts, loops, components, and template expressions have finished:</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span data-line="1">presentlib<span class="w"> </span>inspect<span class="w"> </span>examples/guide/05-data-driven-decks/deck.html
+</span></pre></div>
+</div>
+<p>To inspect the post-layout geometry with computed bounding boxes, add <code class="docutils literal notranslate"><span class="pre">--layout</span></code>:</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span data-line="1">presentlib<span class="w"> </span>inspect<span class="w"> </span>examples/guide/05-data-driven-decks/deck.html<span class="w"> </span>--layout
+</span></pre></div>
+</div>
+<section id="common-build-errors">
+<h3>Common build errors<a class="headerlink" href="#common-build-errors" title="Link to this heading">#</a></h3>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Error Output</p></th>
+<th class="head"><p>Root Cause</p></th>
+<th class="head"><p>Fix</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">JavaScript</span> <span class="pre">error:</span> <span class="pre">&lt;name&gt;</span> <span class="pre">is</span> <span class="pre">not</span> <span class="pre">defined</span></code></p></td>
+<td><p>A variable referenced in <code class="docutils literal notranslate"><span class="pre">{{</span> <span class="pre">}}</span></code> or <code class="docutils literal notranslate"><span class="pre">&lt;script&gt;</span></code> was not declared.</p></td>
+<td><p>Ensure top-level variables are declared in <code class="docutils literal notranslate"><span class="pre">&lt;script&gt;</span></code>.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">disallowed</span> <span class="pre">path</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">loadCSV</span></code> or <code class="docutils literal notranslate"><span class="pre">loadJSON</span></code> received an absolute path or path with <code class="docutils literal notranslate"><span class="pre">..</span></code>.</p></td>
+<td><p>Place data files inside the deck folder and use relative paths.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">Script</span> <span class="pre">execution</span> <span class="pre">timed</span> <span class="pre">out</span> <span class="pre">(&gt;500ms)</span></code></p></td>
+<td><p>An infinite loop or heavy computation exceeded the sandbox time limit.</p></td>
+<td><p>Simplify calculations or pre-process data before compilation.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">Invalid</span> <span class="pre">p-for</span> <span class="pre">syntax</span></code></p></td>
+<td><p>The directive was not formatted as <code class="docutils literal notranslate"><span class="pre">item</span> <span class="pre">in</span> <span class="pre">expr</span></code> or <code class="docutils literal notranslate"><span class="pre">(item,</span> <span class="pre">i)</span> <span class="pre">in</span> <span class="pre">expr</span></code>.</p></td>
+<td><p>Correct the loop expression syntax.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">JavaScript</span> <span class="pre">error:</span> <span class="pre">Unexpected</span> <span class="pre">token</span> <span class="pre">')'</span></code></p></td>
+<td><p>A component attribute used a reserved word like <code class="docutils literal notranslate"><span class="pre">class=&quot;card&quot;</span></code>.</p></td>
+<td><p>Rename the prop to <code class="docutils literal notranslate"><span class="pre">variant=&quot;card&quot;</span></code> or <code class="docutils literal notranslate"><span class="pre">kind=&quot;card&quot;</span></code>.</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+</section>
+</section>
+<section id="see-also">
+<h2>See also<a class="headerlink" href="#see-also" title="Link to this heading">#</a></h2>
+<ul class="simple">
+<li><p><a class="reference internal" href="../js-templates.html"><span class="std std-doc">JavaScript and templates reference</span></a></p></li>
+<li><p><a class="reference internal" href="../html-reference.html"><span class="std std-doc">HTML reference: element dictionary</span></a></p></li>
+<li><p><a class="reference internal" href="../css-reference.html"><span class="std std-doc">CSS reference: variables and tokens</span></a></p></li>
+<li><p><a class="reference internal" href="../api-reference.html#command-line"><span class="std std-ref">API reference: CLI commands</span></a></p></li>
+<li><p>Previous: <a class="reference internal" href="04-data-visualization.html"><span class="std std-doc">4. Data visualization</span></a></p></li>
+<li><p>Next: <a class="reference internal" href="06-structure-and-presentation.html"><span class="std std-doc">6. Structure and presentation behavior</span></a></p></li>
+</ul>
+</section>
+</section>
+
+        </article><button class="back-to-top" type="button">
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+    <path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8v12z"></path>
+  </svg>
+  <span>Back to top</span>
+</button><div class="navigation flex print:hidden"><div class="navigation-prev">
+    <a href="04-data-visualization.html">
+      <i class="i-lucide chevron-left"></i>
+      <div class="page-info">
+        <span>Previous</span><div class="title">4. Data visualization</div></div>
+    </a>
+  </div><div class="navigation-next">
+    <a href="06-structure-and-presentation.html">
+      <div class="page-info">
+        <span>Next</span>
+        <div class="title">6. Structure and presentation behavior</div>
+      </div>
+      <i class="i-lucide chevron-right"></i>
+    </a>
+  </div></div></div>
+    </div>
+  </main>
+</div>
+<footer class="sy-foot">
+  <div class="sy-foot-inner sy-container mx-auto">
+    <div class="sy-foot-reserved md:flex justify-between items-center">
+      <div class="sy-foot-copyright"><p>presentlib contributors</p>
+  
+  <p>
+    Made with
+    
+    <a href="https://www.sphinx-doc.org/">Sphinx</a> and
+    
+    <a href="https://shibuya.lepture.com">Shibuya theme</a>.
+  </p>
+</div>
+      <div class="sy-foot-socials">
+  <a href="https://github.com/Siddharthgolecha/presentlib" aria-label="GitHub">
+    <iconify-icon icon="simple-icons:github"></iconify-icon>
+  </a></div>
+    </div>
+  </div>
+</footer>
+      <script src="../_static/documentation_options.js?v=5929fcd5"></script>
+      <script src="../_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
+      <script src="../_static/shibuya.js?v=50760d75"></script>
+      <script type="module">import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@11.12.1/dist/mermaid.esm.min.mjs";
+
+
+
+
+
+const initStyles = () => {
+    const defaultStyle = document.createElement('style');
+    defaultStyle.textContent = "pre.mermaid {\n    /* Same as .mermaid-container > pre */\n    display: block;\n    width: 100%;\n}\n\npre.mermaid > svg {\n    /* Same as .mermaid-container > pre > svg */\n    height: 500px;\n    width: 100%;\n    max-width: 100% !important;\n}";
+    document.head.appendChild(defaultStyle);
+
+    const fullscreenStyle = document.createElement('style');
+    fullscreenStyle.textContent = ".mermaid-container {\n    position: relative;\n    display: flex;\n    flex-direction: row;\n    width: 100%;\n}\n\n.mermaid-container > pre {\n    display: block;\n    width: 100%;\n}\n\n.mermaid-container > pre > svg {\n    height: 500px;\n    width: 100%;\n    max-width: 100% !important;\n}\n\n.mermaid-fullscreen-btn {\n    position: absolute;\n    width: 28px;\n    height: 28px;\n    background: rgba(255, 255, 255, 0.95);\n    border: 1px solid rgba(0, 0, 0, 0.3);\n    border-radius: 4px;\n    cursor: pointer;\n    display: flex;\n    align-items: center;\n    justify-content: center;\n    transition: all 0.2s;\n    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);\n    font-size: 14px;\n    line-height: 1;\n    padding: 0;\n    color: #333;\n}\n\n.mermaid-fullscreen-btn:hover {\n    opacity: 100% !important;\n    background: rgba(255, 255, 255, 1);\n    box-shadow: 0 3px 10px rgba(0, 0, 0, 0.3);\n    transform: scale(1.1);\n}\n\n.mermaid-fullscreen-btn.dark-theme {\n    background: rgba(50, 50, 50, 0.95);\n    border: 1px solid rgba(255, 255, 255, 0.3);\n    color: #e0e0e0;\n}\n\n.mermaid-fullscreen-btn.dark-theme:hover {\n    background: rgba(60, 60, 60, 1);\n    box-shadow: 0 3px 10px rgba(255, 255, 255, 0.2);\n}\n\n.mermaid-fullscreen-modal {\n    display: none;\n    position: fixed !important;\n    top: 0 !important;\n    left: 0 !important;\n    width: 95vw;\n    height: 100vh;\n    background: rgba(255, 255, 255, 0.98);\n    z-index: 9999;\n    padding: 20px;\n    overflow: auto;\n}\n\n.mermaid-fullscreen-modal.dark-theme {\n    background: rgba(0, 0, 0, 0.98);\n}\n\n.mermaid-fullscreen-modal.active {\n    display: flex;\n    align-items: center;\n    justify-content: center;\n}\n\n.mermaid-container-fullscreen {\n    position: relative;\n    width: 95vw;\n    height: 90vh;\n    max-width: 95vw;\n    max-height: 90vh;\n    background: white;\n    border-radius: 8px;\n    padding: 20px;\n    box-shadow: 0 10px 40px rgba(0, 0, 0, 0.3);\n    overflow: auto;\n    display: flex;\n    align-items: center;\n    justify-content: center;\n}\n\n.mermaid-container-fullscreen.dark-theme {\n    background: #1a1a1a;\n    box-shadow: 0 10px 40px rgba(0, 0, 0, 0.8);\n}\n\n.mermaid-container-fullscreen pre.mermaid {\n    width: 100%;\n    height: 100%;\n    display: flex;\n    align-items: center;\n    justify-content: center;\n}\n\n.mermaid-container-fullscreen .mermaid svg {\n    height: 100% !important;\n    width: 100% !important;\n    cursor: grab;\n}\n\n.mermaid-fullscreen-close {\n    position: fixed !important;\n    top: 20px !important;\n    right: 20px !important;\n    width: 40px;\n    height: 40px;\n    background: rgba(255, 255, 255, 0.95);\n    border: 1px solid rgba(0, 0, 0, 0.2);\n    border-radius: 50%;\n    cursor: pointer;\n    z-index: 10000;\n    display: flex;\n    align-items: center;\n    justify-content: center;\n    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);\n    transition: all 0.2s;\n    font-size: 24px;\n    line-height: 1;\n    color: #333;\n}\n\n.mermaid-fullscreen-close:hover {\n    background: white;\n    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.4);\n    transform: scale(1.1);\n}\n\n.mermaid-fullscreen-close.dark-theme {\n    background: rgba(50, 50, 50, 0.95);\n    border: 1px solid rgba(255, 255, 255, 0.2);\n    color: #e0e0e0;\n}\n\n.mermaid-fullscreen-close.dark-theme:hover {\n    background: rgba(60, 60, 60, 1);\n    box-shadow: 0 6px 16px rgba(255, 255, 255, 0.2);\n}\n\n.mermaid-fullscreen-modal .mermaid-fullscreen-btn {\n    display: none !important;\n}";
+    document.head.appendChild(fullscreenStyle);
+}
+
+// Detect if page has dark background
+const isDarkTheme = () => {
+    // We use a set of heuristics:
+    // 1. Check for common dark mode classes or attributes
+    // 2. Check computed background color brightness
+    if (document.documentElement.classList.contains('dark') ||
+        document.documentElement.getAttribute('data-theme') === 'dark' ||
+        document.body.classList.contains('dark') ||
+        document.body.getAttribute('data-theme') === 'dark') {
+        // console.log("Dark theme detected via class/attribute");
+        return true;
+    }
+    if (document.documentElement.classList.contains('light') ||
+        document.documentElement.getAttribute('data-theme') === 'light' ||
+        document.body.classList.contains('light') ||
+        document.body.getAttribute('data-theme') === 'light') {
+        // console.log("Light theme detected via class/attribute");
+        return false;
+    }
+    if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
+        // console.log("Dark theme detected via prefers-color-scheme");
+        return true;
+    }
+    const bgColor = window.getComputedStyle(document.body).backgroundColor;
+    const match = bgColor.match(/rgb\((\d+),\s*(\d+),\s*(\d+)/);
+    if (match) {
+        const r = parseInt(match[1]);
+        const g = parseInt(match[2]);
+        const b = parseInt(match[3]);
+        const brightness = (r * 299 + g * 587 + b * 114) / 1000;
+        // console.log("Background color brightness:", brightness);
+        return brightness < 128;
+    }
+    // console.log("No dark or light theme detected, defaulting to light theme");
+    return false;
+};
+
+let darkTheme = isDarkTheme();
+let modal = null;
+let modalContent = null;
+let previousScrollOffset = [window.scrollX, window.scrollY];
+let _lazyObserver = null;
+let _renderQueue = Promise.resolve();
+let closeModal = () => {};
+
+document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && modal?.classList.contains('active')) {
+        closeModal();
+    }
+});
+
+// Apply d3 zoom to each SVG. Idempotent: an SVG already wrapped is skipped,
+// so this is safe to call both for the initial batch and for diagrams that
+// render lazily once they become visible.
+const addZoomToSvgs = (svgs) => {
+    svgs.each(function() {
+        if (this.getAttribute('data-zoom-applied') === 'true') return;
+        var svg = d3.select(this);
+        svg.html("<g class='wrapper'>" + svg.html() + "</g>");
+        var inner = svg.select("g");
+        var zoom = d3.zoom().on("zoom", function(event) {
+            inner.attr("transform", event.transform);
+        });
+        svg.call(zoom);
+        this.setAttribute('data-zoom-applied', 'true');
+    });
+};
+
+const runMermaid = async (rerun) => {
+    console.log("Running mermaid diagrams, rerun =", rerun);
+    // clear all existing mermaid charts
+    let all_mermaids = document.querySelectorAll(".mermaid");
+
+    if (rerun) {
+        // Disconnect any previous lazy rendering observer
+        if (_lazyObserver) {
+            _lazyObserver.disconnect();
+            _lazyObserver = null;
+        }
+
+        all_mermaids.forEach((el) => {
+            el.removeAttribute('data-mermaid-deferred');
+            el.removeAttribute('data-mermaid-render-failed');
+            if(!el.hasAttribute("data-original-code")) {
+                // store original code
+                // console.log(`Storing original code for first run: `, el.innerHTML);
+                el.setAttribute('data-original-code', el.innerHTML);
+            }
+            if(el.getAttribute("data-processed") === "true") {
+                // remove and restore original
+                el.removeAttribute("data-processed");
+                // console.log(`Restoring original code for re-run: `, el.getAttribute('data-original-code'));
+                el.innerHTML = el.getAttribute('data-original-code');
+            } else {
+                // store original code
+                // console.log(`Storing original code for re-run: `, el.innerHTML);
+                el.setAttribute('data-original-code', el.innerHTML);
+            }
+        });
+
+        // Separate visible and hidden elements. Mermaid's layout engine measures
+        // text dimensions via the DOM, which fails for elements hidden by a parent
+        // (e.g., Reveal.js non-active slides, sphinx-design unopened tabs),
+        // producing broken SVGs. Render visible elements now, defer hidden ones.
+        const visible = [];
+        const hidden = [];
+        all_mermaids.forEach((el) => {
+            // offsetParent is null for display:none ancestors.
+            // getClientRects().length > 0 catches position:fixed elements
+            // (which also have null offsetParent but are still visible).
+            if (el.offsetParent !== null || el.getClientRects().length > 0) {
+                visible.push(el);
+            } else {
+                hidden.push(el);
+                el.setAttribute('data-mermaid-deferred', 'true');
+            }
+        });
+
+        if (visible.length > 0) {
+            try {
+                await mermaid.run({ nodes: visible });
+            } catch (e) {
+                console.error("Mermaid rendering failed:", e);
+            }
+        }
+
+        // Lazily render hidden elements when they become visible.
+        // Uses a promise chain (_renderQueue) to serialize rendering,
+        // since IntersectionObserver may report multiple entries at once
+        // and mermaid.run() is not safe to call concurrently.
+        if (hidden.length > 0) {
+            if (typeof IntersectionObserver === 'undefined') {
+                console.warn("IntersectionObserver not available; hidden mermaid diagrams will not render.");
+            } else {
+                _renderQueue = Promise.resolve();
+                _lazyObserver = new IntersectionObserver((entries) => {
+                    for (const entry of entries) {
+                        if (entry.isIntersecting && entry.target.getAttribute("data-processed") !== "true") {
+                            _lazyObserver.unobserve(entry.target);
+                            const el = entry.target;
+                            _renderQueue = _renderQueue.then(async () => {
+                                try {
+                                    await mermaid.run({ nodes: [el] });
+                                    el.removeAttribute('data-mermaid-deferred');
+                                    // Apply zoom to the now-rendered diagram, matching
+                                    // the decoration visible diagrams receive.
+                                    if (false) {
+                                        addZoomToSvgs(d3.selectAll("").select(function() {
+                                            return this.querySelector("svg");
+                                        }));
+                                    }
+                                } catch (e) {
+                                    console.error("Mermaid deferred rendering failed:", e);
+                                    el.removeAttribute('data-mermaid-deferred');
+                                    el.setAttribute('data-mermaid-render-failed', 'true');
+                                }
+                            });
+                        }
+                    }
+                });
+                hidden.forEach((el) => _lazyObserver.observe(el));
+            }
+        }
+    }
+
+    all_mermaids = document.querySelectorAll(".mermaid");
+    // Exclude deferred (hidden) and render-failed elements from completion checks
+    const mermaids_active = document.querySelectorAll(".mermaid:not([data-mermaid-deferred]):not([data-mermaid-render-failed])");
+    const mermaids_processed = document.querySelectorAll(".mermaid:not([data-mermaid-deferred]):not([data-mermaid-render-failed])[data-processed='true']");
+
+    if (false) {
+        const mermaids_to_add_zoom = 0 === -1 ? mermaids_active.length : 0;
+        if(mermaids_to_add_zoom > 0) {
+            var svgs = d3.selectAll("").select(function() {
+                return this.querySelector("svg");
+            });
+            // Wait until every active (visible) diagram has rendered. Deferred
+            // diagrams are excluded, so a fixed d3_node_count that counts a
+            // hidden diagram no longer loops forever waiting for its SVG.
+            if(mermaids_active.length !== mermaids_processed.length) {
+                setTimeout(() => runMermaid(false), 200);
+                return;
+            }
+            addZoomToSvgs(svgs);
+        }
+    } else if(mermaids_active.length !== mermaids_processed.length) {
+        // Wait for mermaid to process all diagrams
+        setTimeout(() => runMermaid(false), 200);
+        return;
+    }
+
+    // Stop here if not adding fullscreen capability
+    if (!true) return;
+
+    if (modal !== null ) {
+        // Destroy existing modal
+        modal.remove();
+        modal = null;
+        modalContent = null;
+    }
+
+    modal = document.createElement('div');
+    modal.className = 'mermaid-fullscreen-modal' + (darkTheme ? ' dark-theme' : '');
+    modal.setAttribute('role', 'dialog');
+    modal.setAttribute('aria-modal', 'true');
+    modal.setAttribute('aria-label', 'Fullscreen diagram viewer');
+    modal.innerHTML = `
+        <button class="mermaid-fullscreen-close${darkTheme ? ' dark-theme' : ''}" aria-label="Close fullscreen">✕</button>
+        <div class="mermaid-container-fullscreen${darkTheme ? ' dark-theme' : ''}"></div>
+    `;
+    document.body.appendChild(modal);
+
+    modalContent = modal.querySelector('.mermaid-container-fullscreen');
+    const closeBtn = modal.querySelector('.mermaid-fullscreen-close');
+
+    closeModal = () => {
+        modal.classList.remove('active');
+        modalContent.innerHTML = '';
+        document.body.style.overflow = ''
+        window.scrollTo({left: previousScrollOffset[0], top: previousScrollOffset[1], behavior: 'instant'});
+    };
+
+    closeBtn.addEventListener('click', closeModal);
+    modal.addEventListener('click', (e) => {
+        if (e.target === modal) closeModal();
+    });
+    document.querySelectorAll('.mermaid').forEach((mermaidDiv) => {
+        if (mermaidDiv.parentNode.classList.contains('mermaid-container') ||
+            mermaidDiv.closest('.mermaid-fullscreen-modal')) {
+            // Already processed, adjust button class if needed
+            const existingBtn = mermaidDiv.parentNode.querySelector('.mermaid-fullscreen-btn');
+            if (existingBtn) {
+                existingBtn.className = 'mermaid-fullscreen-btn' + (darkTheme ? ' dark-theme' : '');
+            }
+            return;
+        }
+
+        const container = document.createElement('div');
+        container.className = 'mermaid-container';
+        mermaidDiv.parentNode.insertBefore(container, mermaidDiv);
+        container.appendChild(mermaidDiv);
+
+        const fullscreenBtn = document.createElement('button');
+        fullscreenBtn.className = 'mermaid-fullscreen-btn' + (darkTheme ? ' dark-theme' : '');
+        fullscreenBtn.setAttribute('aria-label', 'View diagram in fullscreen');
+        fullscreenBtn.textContent = "\u26f6";
+        fullscreenBtn.style.opacity = "50%";
+
+        // Calculate dynamic position based on diagram's margin and padding
+        const diagramStyle = window.getComputedStyle(mermaidDiv);
+        const marginTop = parseFloat(diagramStyle.marginTop) || 0;
+        const marginRight = parseFloat(diagramStyle.marginRight) || 0;
+        const paddingTop = parseFloat(diagramStyle.paddingTop) || 0;
+        const paddingRight = parseFloat(diagramStyle.paddingRight) || 0;
+        fullscreenBtn.style.top = `${marginTop + paddingTop + 4}px`;
+        fullscreenBtn.style.right = `${marginRight + paddingRight + 4}px`;
+
+        fullscreenBtn.addEventListener('click', () => {
+            previousScrollOffset = [window.scrollX, window.scrollY];
+            const clone = mermaidDiv.cloneNode(true);
+            modalContent.innerHTML = '';
+            modalContent.appendChild(clone);
+
+            const svg = clone.querySelector('svg');
+            if (svg) {
+                svg.removeAttribute('width');
+                svg.removeAttribute('height');
+                svg.style.width = '100%';
+                svg.style.height = 'auto';
+                svg.style.maxWidth = '100%';
+                svg.style.display = 'block';
+
+                if (false) {
+                    setTimeout(() => {
+                        const g = svg.querySelector('g');
+                        if (g) {
+                            var svgD3 = d3.select(svg);
+                            svgD3.html("<g class='wrapper'>" + svgD3.html() + "</g>");
+                            var inner = svgD3.select("g");
+                            var zoom = d3.zoom().on("zoom", function(event) {
+                                inner.attr("transform", event.transform);
+                            });
+                            svgD3.call(zoom);
+                        }
+                    }, 100);
+                }
+            }
+
+            modal.classList.add('active');
+            document.body.style.overflow = 'hidden';
+        });
+        container.appendChild(fullscreenBtn);
+    });
+};
+
+
+
+const load = async () => {
+    initStyles();
+
+
+    await runMermaid(true);
+
+    const reRunIfThemeChanges = async () => {
+        const newDarkTheme = isDarkTheme();
+        if (newDarkTheme !== darkTheme) {
+            darkTheme = newDarkTheme;
+            console.log("Theme change detected, re-running mermaid with", darkTheme ? "dark" : "default", "theme");
+            await mermaid.initialize(
+                {...{"startOnLoad": false},
+                ...{ darkMode: darkTheme, theme: darkTheme ? "dark" : "default" },
+                }
+            );
+            await runMermaid(true);
+        }
+    };
+
+    // Update theme classes when theme changes
+    const themeObserver = new MutationObserver(reRunIfThemeChanges);
+    themeObserver.observe(document.documentElement, {
+        attributes: true,
+        attributeFilter: ['class', 'style', 'data-theme']
+    });
+    themeObserver.observe(document.body, {
+        attributes: true,
+        attributeFilter: ['class', 'style', 'data-theme']
+    });
+};
+
+
+
+
+
+console.log("Initializing mermaid with", darkTheme ? "dark" : "default", "theme");
+mermaid.initialize(
+    {...{"startOnLoad": false},
+    ...{ darkMode: darkTheme, theme: darkTheme ? "dark" : "default" },
+    }
+);
+
+window.addEventListener("load", load);
+window.runMermaid = runMermaid;</script>
+      <script src="../_static/version-selector.js?v=9ce49589"></script></body>
+</html>

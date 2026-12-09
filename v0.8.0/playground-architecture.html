@@ -1,0 +1,912 @@
+<!DOCTYPE html>
+<html lang="en" data-accent-color="teal" data-content_root="./">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"><title>Playground architecture - presentlib documentation</title><link rel="shortcut icon" href="_static/favicon.svg"/><link rel="index" title="Index" href="genindex.html" /><link rel="search" title="Search" href="search.html" /><link rel="next" title="Playground security" href="playground-security.html" /><link rel="prev" title="presentlib Rust Architecture &amp; Distribution Guide" href="rust-architecture.html" /><script>
+    function setColorMode(t){let e=document.documentElement;e.setAttribute("data-color-mode",t);let a=window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches,s=t;"auto"===t&&(s=a?"dark":"light"),"light"===s?(e.classList.remove("dark"),e.classList.add("light")):(e.classList.remove("light"),e.classList.add("dark"))}
+    setColorMode(localStorage._theme||"auto");
+  </script><link rel="stylesheet" type="text/css" href="_static/pygments.css?v=e1a1ceaf" />
+    <link rel="stylesheet" type="text/css" href="_static/shibuya.css?v=2ceb65ce" />
+    <link media="print" rel="stylesheet" type="text/css" href="_static/print.css?v=20ff2c19" />
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --sy-f-text: "Inter", var(--sy-f-sys), var(--sy-f-cjk), sans-serif;
+  --sy-f-heading: "Inter", var(--sy-f-sys), var(--sy-f-cjk), sans-serif;
+}
+</style>
+    
+  <meta property="og:type" content="website"/><meta property="og:title" content="Playground architecture"/>
+    <meta name="twitter:card" content="summary"/>
+  </head>
+<body><div class="sy-head">
+  <div class="sy-head-blur"></div>
+  <div class="sy-head-inner sy-container mx-auto">
+    <a class="sy-head-brand" href="index.html">
+      <img class="light-logo" src="_static/logo.svg" alt="presentlib" height="28" loading="lazy" />
+      <img class="dark-logo" src="_static/logo-dark.svg" alt="presentlib" height="28" loading="lazy" />
+      <strong>presentlib</strong>
+    </a>
+    <div class="sy-head-nav" id="head-nav">
+      <nav class="sy-head-links"><a data-presentlib-home="true" href="../index.html">Home</a><a data-presentlib-playground="true" href="../playground/">Playground</a></nav>
+      <div class="sy-head-extra flex items-center print:hidden"><form class="searchbox flex items-center" action="search.html" method="get">
+  <input type="text" name="q" placeholder="Search" />
+  <kbd>/</kbd>
+</form><div class="sy-head-socials">
+  <a href="https://github.com/Siddharthgolecha/presentlib" aria-label="GitHub">
+    <iconify-icon icon="simple-icons:github"></iconify-icon>
+  </a></div></div>
+    </div>
+    <div class="sy-head-actions flex items-center shrink-0 print:hidden"><button class="js-theme theme-switch flex items-center"
+data-aria-auto="Switch to light color mode"
+data-aria-light="Switch to dark color mode"
+data-aria-dark="Switch to auto color mode">
+<i class="i-lucide theme-icon"></i>
+</button><button class="md:hidden flex items-center js-menu" aria-label="Menu" type="button" aria-controls="head-nav" aria-expanded="false">
+        <div class="hamburger">
+          <span class="hamburger_1"></span>
+          <span class="hamburger_2"></span>
+          <span class="hamburger_3"></span>
+        </div>
+      </button>
+    </div>
+  </div>
+</div>
+<div class="sy-page sy-container flex mx-auto">
+  <aside id="lside" class="sy-lside md:w-72 md:shrink-0 print:hidden">
+    <div class="sy-lside-inner md:sticky">
+      <div class="sy-scrollbar p-6">
+        <div class="globaltoc" data-expand-depth="1"><p class="caption" role="heading" aria-level="3"><span class="caption-text">Guide</span></p>
+<ul>
+<li class="toctree-l1 _expand"><a class="reference internal" href="guide/index.html">User guide</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="guide/01-getting-started.html">1. Getting started</a></li>
+<li class="toctree-l2"><a class="reference internal" href="guide/02-layout-and-styling.html">2. Layout and styling</a></li>
+<li class="toctree-l2"><a class="reference internal" href="guide/03-content.html">3. Content</a></li>
+<li class="toctree-l2"><a class="reference internal" href="guide/04-data-visualization.html">4. Data visualization</a></li>
+<li class="toctree-l2"><a class="reference internal" href="guide/05-data-driven-decks.html">5. Data-driven decks</a></li>
+<li class="toctree-l2"><a class="reference internal" href="guide/06-structure-and-presentation.html">6. Structure and presentation behavior</a></li>
+<li class="toctree-l2"><a class="reference internal" href="guide/07-templates-and-reuse.html">7. Templates and reuse</a></li>
+<li class="toctree-l2"><a class="reference internal" href="guide/08-integration.html">8. Integration</a></li>
+<li class="toctree-l2"><a class="reference internal" href="guide/09-quality-and-pitfalls.html">9. Quality, accessibility and pitfalls</a></li>
+<li class="toctree-l2"><a class="reference internal" href="guide/10-cookbook.html">10. Cookbook</a></li>
+</ul>
+</li>
+</ul>
+<p class="caption" role="heading" aria-level="3"><span class="caption-text">Using presentlib</span></p>
+<ul>
+<li class="toctree-l1 _expand"><a class="reference internal" href="playground.html">Playground</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="html-reference.html">HTML Reference</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="transitions.html">Slide transitions</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="animations.html">PowerPoint object animations</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="diagram-providers.html">Diagram providers</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="css-reference.html">CSS Reference</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="js-templates.html">JavaScript and Templates</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="api-reference.html">API Reference</a></li>
+</ul>
+<p class="caption" role="heading" aria-level="3"><span class="caption-text">Contributing</span></p>
+<ul class="current">
+<li class="toctree-l1 _expand"><a class="reference internal" href="rust-architecture.html">presentlib Rust Architecture &amp; Distribution Guide</a></li>
+<li class="toctree-l1 current"><a class="current reference internal" href="#">Playground architecture</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="playground-security.html">Playground security</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="playground-fonts.html">Web Fonts and Preview Fidelity in presentlib Playground</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="playground-wasm-build.html">Building the playground WebAssembly package</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="rust-api.html">Rust API</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="extending.html">Extending presentlib</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="changelog.html">Changelog</a></li>
+</ul>
+        </div>
+      </div>
+    </div>
+  </aside>
+  <div class="lside-overlay js-menu" role="button" aria-label="Close left sidebar" aria-controls="lside" aria-expanded="false"></div>
+  <aside id="rside" class="sy-rside pb-3 w-64 shrink-0 order-last">
+    <button class="rside-close js-menu xl:hidden" aria-label="Close Table of Contents" type="button" aria-controls="rside" aria-expanded="false">
+      <i class="i-lucide close"></i>
+    </button>
+    <div class="sy-scrollbar sy-rside-inner px-6 xl:top-16 xl:sticky xl:pl-0 pt-6 pb-4"><div class="localtoc"><h3>On this page</h3><ul>
+<li><a class="reference internal" href="#layers">Layers</a></li>
+<li><a class="reference internal" href="#the-webassembly-sdk">The WebAssembly SDK</a></li>
+<li><a class="reference internal" href="#compiler-sessions">Compiler sessions</a></li>
+<li><a class="reference internal" href="#assets-and-fonts">Assets and fonts</a></li>
+<li><a class="reference internal" href="#worker-model">Worker model</a></li>
+<li><a class="reference internal" href="#security">Security</a></li>
+<li><a class="reference internal" href="#performance-measured">Performance</a></li>
+<li><a class="reference internal" href="#deployment-shape">Deployment shape</a></li>
+<li><a class="reference internal" href="#future-work">Future work</a><ul>
+<li><a class="reference internal" href="#virtual-file-system">Virtual file system</a></li>
+<li><a class="reference internal" href="#incremental-compilation">Incremental compilation</a></li>
+<li><a class="reference internal" href="#slide-geometry">Slide geometry</a></li>
+<li><a class="reference internal" href="#native-object-metadata">Native object metadata</a></li>
+<li><a class="reference internal" href="#source-and-element-correspondence">Source and element correspondence</a></li>
+<li><a class="reference internal" href="#editor-integrations">Editor integrations</a></li>
+<li><a class="reference internal" href="#scripting-plan">Scripting plan</a></li>
+</ul>
+</li>
+</ul>
+</div><div id="ethical-ad-placement" data-ea-publisher="readthedocs"></div></div>
+  </aside>
+  <div class="rside-overlay js-menu" role="button" aria-label="Close Table of Contents" aria-controls="rside" aria-expanded="false"></div>
+  <main class="sy-main w-full max-sm:max-w-full print:pt-6">
+<div class="sy-breadcrumbs" role="navigation">
+  <div class="sy-breadcrumbs-inner flex items-center">
+    <div class="md:hidden mr-3">
+      <button class="js-menu" aria-label="Menu" type="button" aria-controls="lside" aria-expanded="false">
+        <i class="i-lucide menu"></i>
+      </button>
+    </div>
+    <ol class="flex-1" itemscope itemtype="https://schema.org/BreadcrumbList"><li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem">
+        <a itemprop="item" href="index.html"><span itemprop="name">presentlib</span></a>
+        <span>/</span>
+        <meta itemprop="position" content="1" />
+      </li><li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem">
+        <strong itemprop="name">Playground architecture</strong>
+        <meta itemprop="position" content="2" />
+      </li></ol>
+    <div class="xl:hidden ml-1">
+      <button class="js-menu" aria-label="Show table of contents" type="button" aria-controls="rside"
+        aria-expanded="false">
+        <i class="i-lucide outdent"></i>
+      </button>
+    </div>
+  </div>
+</div><div class="flex flex-col break-words justify-between">
+      <div class="relative min-w-0 max-w-6xl px-6 pb-6 pt-8 xl:px-12">
+  <article class="yue" role="main">
+          <section id="playground-architecture">
+<h1>Playground architecture<a class="headerlink" href="#playground-architecture" title="Link to this heading">#</a></h1>
+<p>How the browser playground is put together, why, and where it is going. For using it, see the
+<a class="reference internal" href="playground.html"><span class="std std-doc">playground guide</span></a>. The interface between the parts is defined in
+<a class="reference external" href="https://github.com/Siddharthgolecha/presentlib/blob/v0.8.0/playground/CONTRACT.md"><code class="docutils literal notranslate"><span class="pre">playground/CONTRACT.md</span></code></a>, which is the source of truth: where this page
+says “see CONTRACT.md”, the contract has the exact types and this page may lag behind it.</p>
+<section id="layers">
+<h2>Layers<a class="headerlink" href="#layers" title="Link to this heading">#</a></h2>
+<pre  class="mermaid">
+        flowchart TB
+    UI[&quot;playground/src/ui&lt;br/&gt;editor, preview, panels, export, persistence&quot;] --&gt; SDK
+    Editor[&quot;playground/src/editor&lt;br/&gt;CodeMirror 6 + language metadata&quot;] --&gt; UI
+    Examples[&quot;playground/src/examples&lt;br/&gt;verified example projects (data)&quot;] --&gt; UI
+    SDK[&quot;playground/src/sdk&lt;br/&gt;PresentlibClient: ids, timeouts, recovery&quot;] -- postMessage --&gt; Worker
+    Worker[&quot;playground/src/worker&lt;br/&gt;owns one Compiler&quot;] --&gt; Pkg[&quot;src/wasm/pkg&lt;br/&gt;wasm-bindgen output&quot;]
+    Pkg --&gt; Wasm[&quot;crates/presentlib-wasm&lt;br/&gt;Compiler session over the real compiler&quot;]
+    Wasm --&gt; Core[&quot;parse, style, layout, svg, pptx crates&quot;]
+    </pre><div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Layer</p></th>
+<th class="head"><p>Responsibility</p></th>
+<th class="head"><p>Must not</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">crates/presentlib-wasm</span></code></p></td>
+<td><p>A <code class="docutils literal notranslate"><span class="pre">Compiler</span></code> session: JSON in, JSON or bytes out. Enforces limits and never traps on user input</p></td>
+<td><p>Know about the browser UI</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">playground/src/sdk</span></code></p></td>
+<td><p>Typed client, request ids, superseding, timeouts, recovery</p></td>
+<td><p>Touch the DOM or import UI code</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">playground/src/worker</span></code></p></td>
+<td><p>Loads the WebAssembly module, owns one <code class="docutils literal notranslate"><span class="pre">Compiler</span></code>, answers protocol messages</p></td>
+<td><p>Hold project state beyond the compiler</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">playground/src/ui</span></code></p></td>
+<td><p>Editor, preview, panels, examples, persistence, export</p></td>
+<td><p>Import <code class="docutils literal notranslate"><span class="pre">src/wasm/pkg</span></code> or talk to the worker directly: only <code class="docutils literal notranslate"><span class="pre">src/sdk</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">playground/src/examples</span></code></p></td>
+<td><p>Example projects as data</p></td>
+<td><p>Contain UI</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>This separation is deliberate. The SDK has no DOM dependency, so the same client can drive a preview
+in another web application or a Node test. The UI can be replaced without touching the compiler
+boundary.</p>
+</section>
+<section id="the-webassembly-sdk">
+<h2>The WebAssembly SDK<a class="headerlink" href="#the-webassembly-sdk" title="Link to this heading">#</a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">PresentlibClient</span></code> (see CONTRACT.md, “SDK”) is the only way the UI reaches the compiler:</p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">ready()</span></code> resolves with the build info, the bundled fonts and the initialisation time.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">compile()</span></code> returns <code class="docutils literal notranslate"><span class="pre">ok</span></code>, <code class="docutils literal notranslate"><span class="pre">stale</span></code> or <code class="docutils literal notranslate"><span class="pre">error</span></code>. A newer request supersedes an older in-flight compile,
+so typing quickly never queues work or shows an old result late.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">exportPptx()</span></code>, <code class="docutils literal notranslate"><span class="pre">addAsset()</span></code>, <code class="docutils literal notranslate"><span class="pre">addFont()</span></code> and <code class="docutils literal notranslate"><span class="pre">inspect()</span></code> map one to one onto the worker protocol.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">status</span></code> is one of <code class="docutils literal notranslate"><span class="pre">loading</span></code>, <code class="docutils literal notranslate"><span class="pre">idle</span></code>, <code class="docutils literal notranslate"><span class="pre">compiling</span></code>, <code class="docutils literal notranslate"><span class="pre">recovering</span></code>, <code class="docutils literal notranslate"><span class="pre">failed</span></code>, with events for status
+changes and crashes.</p></li>
+</ul>
+<p>The worker protocol is a small request/response set over <code class="docutils literal notranslate"><span class="pre">postMessage</span></code>. Every message carries an
+<code class="docutils literal notranslate"><span class="pre">id</span></code> that the client allocates and the worker echoes. Binary payloads (assets, fonts, the <code class="docutils literal notranslate"><span class="pre">.pptx</span></code>) are
+transferred, not copied. The exact message types are in CONTRACT.md, “Worker protocol”.</p>
+</section>
+<section id="compiler-sessions">
+<h2>Compiler sessions<a class="headerlink" href="#compiler-sessions" title="Link to this heading">#</a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">presentlib-wasm</span></code> exports a stateful <code class="docutils literal notranslate"><span class="pre">Compiler</span></code> next to the older free functions (<code class="docutils literal notranslate"><span class="pre">compile_to_svgs</span></code>,
+<code class="docutils literal notranslate"><span class="pre">compile_to_pptx</span></code>, <code class="docutils literal notranslate"><span class="pre">lint_html</span></code>), which now run on a lazily created shared compiler instead of
+trapping when no font database exists.</p>
+<p>A session holds what is expensive to rebuild or that the user registered:</p>
+<ul class="simple">
+<li><p>The in-memory font database, built once in the constructor from the bundled fonts.</p></li>
+<li><p>Binary assets (<code class="docutils literal notranslate"><span class="pre">addAsset</span></code>) and extra fonts (<code class="docutils literal notranslate"><span class="pre">addFont</span></code>), which persist across compiles.</p></li>
+</ul>
+<p>Text files are different: they travel in <strong>every</strong> compile request (<code class="docutils literal notranslate"><span class="pre">files</span></code>), so the worker keeps no
+copy of the user’s source and a restarted worker needs nothing replayed except assets and fonts.
+Entries in <code class="docutils literal notranslate"><span class="pre">files</span></code> shadow registered assets with the same project path. Compile requests are
+independent of each other, so a failed compile cannot poison the next one.</p>
+<p><code class="docutils literal notranslate"><span class="pre">compile()</span></code> never throws: it returns a response that is valid JSON with <code class="docutils literal notranslate"><span class="pre">ok</span></code>, SVGs, diagnostics, slide
+size, title, timings and the fonts used or substituted. <code class="docutils literal notranslate"><span class="pre">compilePptx()</span></code> throws a JSON array of
+diagnostics on failure. Diagnostic codes are stable kebab-case identifiers (see CONTRACT.md).</p>
+</section>
+<section id="assets-and-fonts">
+<h2>Assets and fonts<a class="headerlink" href="#assets-and-fonts" title="Link to this heading">#</a></h2>
+<p><strong>Fonts are bundled and embedded in the WebAssembly binary.</strong> There is no network fetch and no operating
+system font database, so a family name resolves to the same face on every machine, and layout and SVG
+generation share one font system. The substitution table (Liberation, Carlito, Caladea) is in
+<a class="reference internal" href="playground.html#browser-preview-versus-powerpoint"><span class="std std-ref">the user guide</span></a> and in CONTRACT.md, “Fonts”.</p>
+<p>In the page, <code class="docutils literal notranslate"><span class="pre">scripts/build-web-fonts.py</span></code> converts the same font files to WOFF2 and generates
+<code class="docutils literal notranslate"><span class="pre">&#64;font-face</span></code> rules with relative URLs, so inline SVG text is drawn with the face layout measured.
+The compiler writes the SVG <code class="docutils literal notranslate"><span class="pre">font-family</span></code> as a stack that starts with the bundled family layout used.</p>
+<p><strong>User assets</strong> (images, fonts) are sent to the worker as transferable buffers and registered with the
+compiler. The SDK keeps its own copy so it can replay them into a new worker after a crash. Limits are
+enforced in Rust (see the user guide).</p>
+<p><strong>Build outputs.</strong> <code class="docutils literal notranslate"><span class="pre">scripts/build-wasm.sh</span></code> writes <code class="docutils literal notranslate"><span class="pre">playground/src/wasm/pkg/</span></code> (the <code class="docutils literal notranslate"><span class="pre">wasm-bindgen</span></code>
+<code class="docutils literal notranslate"><span class="pre">--target</span> <span class="pre">web</span></code> output, optimised with <code class="docutils literal notranslate"><span class="pre">wasm-opt</span></code>) and <code class="docutils literal notranslate"><span class="pre">playground/public/build-info.json</span></code>
+(<code class="docutils literal notranslate"><span class="pre">version</span></code>, <code class="docutils literal notranslate"><span class="pre">commit</span></code>, <code class="docutils literal notranslate"><span class="pre">dirty</span></code>, <code class="docutils literal notranslate"><span class="pre">builtAt</span></code>, <code class="docutils literal notranslate"><span class="pre">wasmBytes</span></code>, <code class="docutils literal notranslate"><span class="pre">wasmGzipBytes</span></code>). Vite then produces
+<code class="docutils literal notranslate"><span class="pre">playground/dist/</span></code> with <code class="docutils literal notranslate"><span class="pre">base:</span> <span class="pre">&quot;./&quot;</span></code>, so every URL is relative and the same build works at
+<code class="docutils literal notranslate"><span class="pre">/presentlib/playground/</span></code>, behind a local preview server and under any other path.</p>
+</section>
+<section id="worker-model">
+<h2>Worker model<a class="headerlink" href="#worker-model" title="Link to this heading">#</a></h2>
+<pre  class="mermaid">
+        sequenceDiagram
+    participant UI
+    participant SDK as PresentlibClient
+    participant W as Web Worker
+    UI-&gt;&gt;SDK: compile(request)
+    SDK-&gt;&gt;W: compile, id 7
+    UI-&gt;&gt;SDK: compile(request2), user kept typing
+    SDK--&gt;&gt;UI: stale, requestId 7
+    SDK-&gt;&gt;W: compile, id 8
+    W--&gt;&gt;SDK: compiled, id 8
+    SDK--&gt;&gt;UI: ok, response
+    Note over SDK,W: Timeout or trap: terminate the worker, start a new one,&lt;br/&gt;replay assets and fonts, return a synthetic diagnostic
+    </pre><p>Compilation runs in a dedicated worker so the editor stays responsive during a compile and a long
+compile cannot freeze the page. A worker that does not answer within the timeout (default 10 s) is
+terminated, which is the only reliable way to stop WebAssembly that is running. A trap leaves the module
+instance in an unknown state, so it is also replaced rather than reused. In both cases the client
+reports <code class="docutils literal notranslate"><span class="pre">compile-timeout</span></code> or <code class="docutils literal notranslate"><span class="pre">internal-panic</span></code>, goes through <code class="docutils literal notranslate"><span class="pre">recovering</span></code>, and returns to <code class="docutils literal notranslate"><span class="pre">idle</span></code>. If the
+module cannot be loaded at all, the status is <code class="docutils literal notranslate"><span class="pre">failed</span></code> and every call rejects until <code class="docutils literal notranslate"><span class="pre">retry()</span></code> succeeds.</p>
+</section>
+<section id="security">
+<h2>Security<a class="headerlink" href="#security" title="Link to this heading">#</a></h2>
+<p>The playground compiles untrusted text in the visitor’s own browser, so the risks are in what the
+compiler’s output can do to the page, and in what the page can be made to send elsewhere.</p>
+<ul class="simple">
+<li><p><strong>Sanitised output.</strong> Every compiler SVG passes through an allow-list sanitiser
+(<code class="docutils literal notranslate"><span class="pre">src/ui/lib/sanitize-svg.ts</span></code>) before it reaches the DOM: no <code class="docutils literal notranslate"><span class="pre">script</span></code>, <code class="docutils literal notranslate"><span class="pre">foreignObject</span></code>, event
+handler attributes, <code class="docutils literal notranslate"><span class="pre">style</span></code> with <code class="docutils literal notranslate"><span class="pre">url()</span></code> or <code class="docutils literal notranslate"><span class="pre">&#64;import</span></code>, or external <code class="docutils literal notranslate"><span class="pre">href</span></code>. Only <code class="docutils literal notranslate"><span class="pre">#fragment</span></code> and
+<code class="docutils literal notranslate"><span class="pre">data:image/(png|jpeg|webp|gif|svg+xml)</span></code> references survive.</p></li>
+<li><p><strong>Why inline SVG.</strong> An SVG in an <code class="docutils literal notranslate"><span class="pre">&lt;img&gt;</span></code> cannot use the page’s <code class="docutils literal notranslate"><span class="pre">&#64;font-face</span></code>, so the preview would
+not use the fonts layout measured. Inline SVG can, which is why the sanitiser matters.</p></li>
+<li><p><strong>Content Security Policy.</strong> The page sets a strict CSP: <code class="docutils literal notranslate"><span class="pre">default-src</span> <span class="pre">'none'</span></code>, scripts, workers,
+fonts and connections only from the page’s own origin, <code class="docutils literal notranslate"><span class="pre">img-src</span></code> limited to the origin, <code class="docutils literal notranslate"><span class="pre">data:</span></code> and
+<code class="docutils literal notranslate"><span class="pre">blob:</span></code>, no <code class="docutils literal notranslate"><span class="pre">base-uri</span></code> and no <code class="docutils literal notranslate"><span class="pre">form-action</span></code>, and <code class="docutils literal notranslate"><span class="pre">wasm-unsafe-eval</span></code> for WebAssembly. The page has no
+server to talk to.</p></li>
+<li><p><strong>No scripting engine.</strong> The WebAssembly build omits the QuickJS script engine, so deck text cannot
+execute code.</p></li>
+<li><p><strong>Resource limits.</strong> Source size, slide count, asset sizes and layout nodes are limited in Rust, and
+the worker timeout bounds the time. A hostile deck can cost the visitor a few seconds in a throwaway
+worker, not the tab.</p></li>
+<li><p><strong>Privacy.</strong> There is no analytics or upload path. Sharing is a URL fragment the user copies, with a
+size cap that is enforced again after decompression.</p></li>
+</ul>
+<p>The full threat model and the tests that back it are in <a class="reference internal" href="playground-security.html"><span class="std std-doc">Playground security</span></a>;
+this page only summarises the design.</p>
+</section>
+<section id="performance-measured">
+<span id="performance"></span><h2>Performance<a class="headerlink" href="#performance-measured" title="Link to this heading">#</a></h2>
+<p>Measured with <code class="docutils literal notranslate"><span class="pre">playground/bench/bench.mjs</span></code> in Node against the real release WebAssembly package.
+Environment: Apple M1 Pro (10 cores, 32 GiB), macOS (darwin 27.2.0 arm64), Node v25.9.0, rustc 1.97.1,
+wasm-opt 134, wasm-bindgen 0.2.130, commit <code class="docutils literal notranslate"><span class="pre">f845188</span></code>, 30 warm iterations, machine otherwise idle.
+Raw output: <code class="docutils literal notranslate"><span class="pre">playground/bench/results.json</span></code>. Numbers from other machines and from browsers will
+differ; browser timings add worker start-up and <code class="docutils literal notranslate"><span class="pre">postMessage</span></code> copies, and are not included here.</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Area</p></th>
+<th class="head"><p>Measured</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>Module size</p></td>
+<td><p>6,265 KiB raw, 2,943 KiB gzip -9, 2,123 KiB brotli -11 (fonts are 2,844 KiB of the raw size)</p></td>
+</tr>
+<tr class="row-odd"><td><p>App JavaScript</p></td>
+<td><p>1,105 KiB raw, 251 KiB gzip (mostly CodeMirror and the PPTX inspector/zip code)</p></td>
+</tr>
+<tr class="row-even"><td><p>Preview fonts (lazy, per face)</p></td>
+<td><p>20 WOFF2 files, 1,047 KiB in total</p></td>
+</tr>
+<tr class="row-odd"><td><p>Initialisation (instantiate + first <code class="docutils literal notranslate"><span class="pre">Compiler</span></code>, fonts included)</p></td>
+<td><p>about 9 ms</p></td>
+</tr>
+<tr class="row-even"><td><p>Cold compile of an example</p></td>
+<td><p>1 to 38 ms (the chart deck is the slowest at 38 ms, everything else is under 17 ms)</p></td>
+</tr>
+<tr class="row-odd"><td><p>Warm compile to SVG</p></td>
+<td><p>1.0 to 15.7 ms per example; the 3-slide welcome deck takes 8.4 ms</p></td>
+</tr>
+<tr class="row-even"><td><p>Warm compile to PPTX</p></td>
+<td><p>1.4 to 41 ms; the research deck is the outlier</p></td>
+</tr>
+<tr class="row-odd"><td><p>Multi-slide scaling</p></td>
+<td><p>about 0.95 ms per slide, linear (100 slides: 93 ms)</p></td>
+</tr>
+<tr class="row-even"><td><p>Memory over 300 compiles</p></td>
+<td><p>WebAssembly linear memory flat at 9.94 MiB</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>Reading these numbers: compilation is not the bottleneck. Download and instantiating the module
+dominate the first preview, and the 350 ms edit debounce dominates the later ones. The remedies, in
+order, if that changes: a smaller module (font subsetting or a lazily fetched font pack), fewer
+re-layouts per keystroke (debounce, supersede), then incremental compilation (see below).</p>
+</section>
+<section id="deployment-shape">
+<h2>Deployment shape<a class="headerlink" href="#deployment-shape" title="Link to this heading">#</a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">gh-pages</span></code> holds the docs versions and the playground side by side:</p>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span><span data-line="1">/                     landing page (generated)
+</span><span data-line="2">/versions.json        manifest of docs versions (+ "playground": "playground/" once published)
+</span><span data-line="3">/dev/  /v0.4.0/ ...   documentation, one directory per version
+</span><span data-line="4">/playground/          the playground (dev build of main)
+</span></pre></div>
+</div>
+<p>Two publishers share that branch. <code class="docutils literal notranslate"><span class="pre">scripts/publish-docs.sh</span></code> replaces only <code class="docutils literal notranslate"><span class="pre">&lt;version&gt;/</span></code> and
+<code class="docutils literal notranslate"><span class="pre">scripts/publish-playground.sh</span></code> replaces only <code class="docutils literal notranslate"><span class="pre">playground/</span></code>. Both use <code class="docutils literal notranslate"><span class="pre">scripts/publish-lib.sh</span></code>:
+clone the current <code class="docutils literal notranslate"><span class="pre">gh-pages</span></code>, change only their own path, regenerate the landing page, manifest and
+Sphinx header links with <code class="docutils literal notranslate"><span class="pre">scripts/update-versions.py</span></code>, amend the single commit and push with
+<code class="docutils literal notranslate"><span class="pre">--force-with-lease</span></code>. A lost race is retried from the new remote state, so each publisher re-applies its
+own change on top of the other’s. <code class="docutils literal notranslate"><span class="pre">update-versions.py</span></code> never treats <code class="docutils literal notranslate"><span class="pre">playground/</span></code> as a docs version and
+never writes inside it; it only reads <code class="docutils literal notranslate"><span class="pre">playground/index.html</span></code> to decide whether to render the links.</p>
+</section>
+<hr class="docutils" />
+<section id="future-work">
+<h2>Future work<a class="headerlink" href="#future-work" title="Link to this heading">#</a></h2>
+<p>Everything below is a plan. None of it exists yet, and the order is not a commitment.</p>
+<section id="virtual-file-system">
+<h3>Virtual file system<a class="headerlink" href="#virtual-file-system" title="Link to this heading">#</a></h3>
+<p>Today a project is a flat map of text files plus registered binary assets, passed or registered by
+path. A virtual file system would give the compiler a real, in-memory directory tree with a base
+directory, so <code class="docutils literal notranslate"><span class="pre">&lt;include&gt;</span></code>, <code class="docutils literal notranslate"><span class="pre">&lt;slide</span> <span class="pre">src&gt;</span></code>, <code class="docutils literal notranslate"><span class="pre">&lt;link</span> <span class="pre">href&gt;</span></code>, templates and <code class="docutils literal notranslate"><span class="pre">&#64;font-face</span></code> could resolve
+like they do for the CLI. It needs a file-access abstraction in the Rust core (the core currently reads
+the host file system directly), a path-normalisation and escape-prevention policy, and a way to
+sync the tree between the UI, the SDK and the worker. This is the prerequisite for most of the items
+below.</p>
+</section>
+<section id="incremental-compilation">
+<h3>Incremental compilation<a class="headerlink" href="#incremental-compilation" title="Link to this heading">#</a></h3>
+<p>Every edit recompiles the whole deck. Options, from cheapest to most ambitious: cache per-slide
+results keyed by a hash of the slide’s source and the CSS that applies to it; reuse the font database
+(already done); then make the layout engine incremental. Per-slide caching only pays off if slides
+are independent, which needs a dependency analysis for shared CSS, counters and cross-slide
+references. The first step is to measure (see Performance targets) which stage dominates before
+building anything.</p>
+</section>
+<section id="slide-geometry">
+<h3>Slide geometry<a class="headerlink" href="#slide-geometry" title="Link to this heading">#</a></h3>
+<p><code class="docutils literal notranslate"><span class="pre">inspect()</span></code> is already reserved in the contract and returns per-node geometry in slide points. The
+plan is to use it for selection overlays, snapping hints, overflow explanations and accessible
+descriptions of the preview. Open question: geometry from the layout engine versus geometry of the
+rendered SVG, which can differ for text.</p>
+</section>
+<section id="native-object-metadata">
+<h3>Native object metadata<a class="headerlink" href="#native-object-metadata" title="Link to this heading">#</a></h3>
+<p>The compiler maps content to native PowerPoint objects (charts, tables, shapes, equations). The
+preview is an SVG approximation. Exposing which nodes become which native object, and what the
+fallbacks are, would let the UI show “this becomes a native chart” and warn where PowerPoint output
+will differ from the preview. This needs a stable, versioned metadata schema from the compiler, not
+screen scraping of the SVG.</p>
+</section>
+<section id="source-and-element-correspondence">
+<h3>Source and element correspondence<a class="headerlink" href="#source-and-element-correspondence" title="Link to this heading">#</a></h3>
+<p>Click an element in the preview and jump to its source, and the reverse. The pieces exist in the
+contract: diagnostics carry file, line, column, slide and node id, and <code class="docutils literal notranslate"><span class="pre">inspect()</span></code> returns <code class="docutils literal notranslate"><span class="pre">line</span></code>,
+<code class="docutils literal notranslate"><span class="pre">column</span></code> and geometry per node. Missing are stable node ids across recompiles (so a selection
+survives an edit) and a mapping for elements produced by components or loops, which have no single
+source position.</p>
+</section>
+<section id="editor-integrations">
+<h3>Editor integrations<a class="headerlink" href="#editor-integrations" title="Link to this heading">#</a></h3>
+<p>Beyond CodeMirror in the page, the language metadata that drives completion is generated from compiler
+sources and could serve other editors. Candidates: a Language Server (diagnostics, completion, hover)
+reusing <code class="docutils literal notranslate"><span class="pre">lint_html</span></code> and the metadata, a VS Code extension with the same preview, and embedding the
+SDK in other web applications (its API has no DOM dependency for this reason). Each should reuse the
+generated metadata rather than fork it.</p>
+</section>
+<section id="scripting-plan">
+<h3>Scripting plan<a class="headerlink" href="#scripting-plan" title="Link to this heading">#</a></h3>
+<p>Scripts and templates (<code class="docutils literal notranslate"><span class="pre">&lt;script&gt;</span></code>, <code class="docutils literal notranslate"><span class="pre">&lt;component&gt;</span></code>, <code class="docutils literal notranslate"><span class="pre">p-for</span></code>, <code class="docutils literal notranslate"><span class="pre">p-if</span></code>, <code class="docutils literal notranslate"><span class="pre">{{</span> <span class="pre">}}</span></code>) are the biggest missing
+feature of the playground. Today they run in <code class="docutils literal notranslate"><span class="pre">presentlib-script</span></code>, which embeds QuickJS through the
+<code class="docutils literal notranslate"><span class="pre">rquickjs</span></code> crate (a binding to a C library), and the WebAssembly build turns the feature off. There
+are two realistic ways to bring scripting to the browser. Both need a decision about data files, which
+depends on the virtual file system above.</p>
+<p><strong>Option A: pre-expansion in a sandboxed worker.</strong> Keep the compiler as it is. Before compiling, a
+separate worker runs the deck’s scripts in a JavaScript engine and produces the expanded, script-free
+HTML that the existing WebAssembly compiler already accepts. The engine could be the browser’s own
+JavaScript (in a worker with no DOM, a strict CSP and no network) or QuickJS compiled to WebAssembly
+and run inside that worker.</p>
+<p><strong>Option B: a WebAssembly-friendly engine inside the compiler.</strong> Replace or supplement <code class="docutils literal notranslate"><span class="pre">rquickjs</span></code>
+with a pure-Rust engine such as <a class="reference external" href="https://boajs.dev/">boa</a>, which targets <code class="docutils literal notranslate"><span class="pre">wasm32-unknown-unknown</span></code>,
+so <code class="docutils literal notranslate"><span class="pre">presentlib-script</span></code> can run inside the same module as everything else. (Whether the current boa
+release meets the project’s needs, size and compatibility would be verified in a prototype; this page
+does not claim it.)</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Criterion</p></th>
+<th class="head"><p>A: sandboxed worker, pre-expansion</p></th>
+<th class="head"><p>B: pure-Rust engine in the module (e.g. boa)</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>Behaviour parity with CLI and Python</p></td>
+<td><p><strong>Risk.</strong> The CLI runs QuickJS; a different engine can differ in edge cases. QuickJS-in-WebAssembly in the worker keeps parity; the browser’s native engine does not</p></td>
+<td><p><strong>Risk.</strong> A different engine than the CLI, with its own conformance gaps, unless the CLI moves to it too</p></td>
+</tr>
+<tr class="row-odd"><td><p>Security isolation</p></td>
+<td><p>Strong. A separate worker with no DOM and no network and its own timeout; the script can never touch compiler memory. A runaway script is killed by terminating that worker</p></td>
+<td><p>Weaker. Scripts run in the compiler’s own memory and worker; a runaway script blocks the compile and is stopped only by terminating the whole worker</p></td>
+</tr>
+<tr class="row-even"><td><p>Resource control</p></td>
+<td><p>Timeout and memory limits per script run, independent of the compile</p></td>
+<td><p>Needs the engine to support limits and interruption; engines differ</p></td>
+</tr>
+<tr class="row-odd"><td><p>Module size and load time</p></td>
+<td><p>The compiler module is unchanged. An extra engine is loaded only when a deck uses scripts, which can be lazy</p></td>
+<td><p>The engine ships inside the module for everyone, which increases download and compile time for decks that never use scripts</p></td>
+</tr>
+<tr class="row-even"><td><p>Performance</p></td>
+<td><p>An extra hop and a second serialisation of the expanded DOM. Native browser JS would be fastest; QuickJS-in-WebAssembly is slower than native QuickJS</p></td>
+<td><p>One module, no hop. A pure-Rust interpreter is typically slower than QuickJS</p></td>
+</tr>
+<tr class="row-odd"><td><p>Diagnostics and source mapping</p></td>
+<td><p>Errors come from outside the compiler and must be mapped back to the source. Expansion hides which template produced which node, unless the expander records origins</p></td>
+<td><p>Errors originate in the same process and can carry source positions end to end</p></td>
+</tr>
+<tr class="row-even"><td><p>Engineering effort</p></td>
+<td><p>A new worker, a new protocol message, an expansion contract. The Rust core stays untouched except for exposing the expander’s pure part</p></td>
+<td><p>Port <code class="docutils literal notranslate"><span class="pre">presentlib-script</span></code>’s standard library and host functions to a new engine API; keep it building for native targets too</p></td>
+</tr>
+<tr class="row-odd"><td><p>Maintenance</p></td>
+<td><p>Two ways of running scripts (native QuickJS and the worker) must be kept equivalent</p></td>
+<td><p>One engine if the CLI adopts it; otherwise two engines with the same problem</p></td>
+</tr>
+<tr class="row-even"><td><p>Data files</p></td>
+<td><p>Needs the virtual file system either way</p></td>
+<td><p>Same</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p><strong>Recommendation, as a plan and not a decision:</strong> start with Option A using QuickJS compiled to
+WebAssembly, because it keeps parity with the engine the CLI already ships, isolates untrusted scripts
+from the compiler, and does not make everyone pay for scripting. Choose Option B only if a prototype
+shows that parity and size are acceptable, or if the project decides to adopt the pure-Rust engine for
+all targets. Either way, scripts stay a build-time feature: the exported <code class="docutils literal notranslate"><span class="pre">.pptx</span></code> never contains
+JavaScript, and the page’s Content Security Policy should not be loosened for the main page; only an
+isolated script worker would need <code class="docutils literal notranslate"><span class="pre">wasm-unsafe-eval</span></code> for its engine.</p>
+</section>
+</section>
+</section>
+
+        </article><button class="back-to-top" type="button">
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+    <path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8v12z"></path>
+  </svg>
+  <span>Back to top</span>
+</button><div class="navigation flex print:hidden"><div class="navigation-prev">
+    <a href="rust-architecture.html">
+      <i class="i-lucide chevron-left"></i>
+      <div class="page-info">
+        <span>Previous</span><div class="title">presentlib Rust Architecture &amp; Distribution Guide</div></div>
+    </a>
+  </div><div class="navigation-next">
+    <a href="playground-security.html">
+      <div class="page-info">
+        <span>Next</span>
+        <div class="title">Playground security</div>
+      </div>
+      <i class="i-lucide chevron-right"></i>
+    </a>
+  </div></div></div>
+    </div>
+  </main>
+</div>
+<footer class="sy-foot">
+  <div class="sy-foot-inner sy-container mx-auto">
+    <div class="sy-foot-reserved md:flex justify-between items-center">
+      <div class="sy-foot-copyright"><p>presentlib contributors</p>
+  
+  <p>
+    Made with
+    
+    <a href="https://www.sphinx-doc.org/">Sphinx</a> and
+    
+    <a href="https://shibuya.lepture.com">Shibuya theme</a>.
+  </p>
+</div>
+      <div class="sy-foot-socials">
+  <a href="https://github.com/Siddharthgolecha/presentlib" aria-label="GitHub">
+    <iconify-icon icon="simple-icons:github"></iconify-icon>
+  </a></div>
+    </div>
+  </div>
+</footer>
+      <script src="_static/documentation_options.js?v=5929fcd5"></script>
+      <script src="_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
+      <script src="_static/shibuya.js?v=50760d75"></script>
+      <script type="module">import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@11.12.1/dist/mermaid.esm.min.mjs";
+
+
+
+
+
+const initStyles = () => {
+    const defaultStyle = document.createElement('style');
+    defaultStyle.textContent = "pre.mermaid {\n    /* Same as .mermaid-container > pre */\n    display: block;\n    width: 100%;\n}\n\npre.mermaid > svg {\n    /* Same as .mermaid-container > pre > svg */\n    height: 500px;\n    width: 100%;\n    max-width: 100% !important;\n}";
+    document.head.appendChild(defaultStyle);
+
+    const fullscreenStyle = document.createElement('style');
+    fullscreenStyle.textContent = ".mermaid-container {\n    position: relative;\n    display: flex;\n    flex-direction: row;\n    width: 100%;\n}\n\n.mermaid-container > pre {\n    display: block;\n    width: 100%;\n}\n\n.mermaid-container > pre > svg {\n    height: 500px;\n    width: 100%;\n    max-width: 100% !important;\n}\n\n.mermaid-fullscreen-btn {\n    position: absolute;\n    width: 28px;\n    height: 28px;\n    background: rgba(255, 255, 255, 0.95);\n    border: 1px solid rgba(0, 0, 0, 0.3);\n    border-radius: 4px;\n    cursor: pointer;\n    display: flex;\n    align-items: center;\n    justify-content: center;\n    transition: all 0.2s;\n    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);\n    font-size: 14px;\n    line-height: 1;\n    padding: 0;\n    color: #333;\n}\n\n.mermaid-fullscreen-btn:hover {\n    opacity: 100% !important;\n    background: rgba(255, 255, 255, 1);\n    box-shadow: 0 3px 10px rgba(0, 0, 0, 0.3);\n    transform: scale(1.1);\n}\n\n.mermaid-fullscreen-btn.dark-theme {\n    background: rgba(50, 50, 50, 0.95);\n    border: 1px solid rgba(255, 255, 255, 0.3);\n    color: #e0e0e0;\n}\n\n.mermaid-fullscreen-btn.dark-theme:hover {\n    background: rgba(60, 60, 60, 1);\n    box-shadow: 0 3px 10px rgba(255, 255, 255, 0.2);\n}\n\n.mermaid-fullscreen-modal {\n    display: none;\n    position: fixed !important;\n    top: 0 !important;\n    left: 0 !important;\n    width: 95vw;\n    height: 100vh;\n    background: rgba(255, 255, 255, 0.98);\n    z-index: 9999;\n    padding: 20px;\n    overflow: auto;\n}\n\n.mermaid-fullscreen-modal.dark-theme {\n    background: rgba(0, 0, 0, 0.98);\n}\n\n.mermaid-fullscreen-modal.active {\n    display: flex;\n    align-items: center;\n    justify-content: center;\n}\n\n.mermaid-container-fullscreen {\n    position: relative;\n    width: 95vw;\n    height: 90vh;\n    max-width: 95vw;\n    max-height: 90vh;\n    background: white;\n    border-radius: 8px;\n    padding: 20px;\n    box-shadow: 0 10px 40px rgba(0, 0, 0, 0.3);\n    overflow: auto;\n    display: flex;\n    align-items: center;\n    justify-content: center;\n}\n\n.mermaid-container-fullscreen.dark-theme {\n    background: #1a1a1a;\n    box-shadow: 0 10px 40px rgba(0, 0, 0, 0.8);\n}\n\n.mermaid-container-fullscreen pre.mermaid {\n    width: 100%;\n    height: 100%;\n    display: flex;\n    align-items: center;\n    justify-content: center;\n}\n\n.mermaid-container-fullscreen .mermaid svg {\n    height: 100% !important;\n    width: 100% !important;\n    cursor: grab;\n}\n\n.mermaid-fullscreen-close {\n    position: fixed !important;\n    top: 20px !important;\n    right: 20px !important;\n    width: 40px;\n    height: 40px;\n    background: rgba(255, 255, 255, 0.95);\n    border: 1px solid rgba(0, 0, 0, 0.2);\n    border-radius: 50%;\n    cursor: pointer;\n    z-index: 10000;\n    display: flex;\n    align-items: center;\n    justify-content: center;\n    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);\n    transition: all 0.2s;\n    font-size: 24px;\n    line-height: 1;\n    color: #333;\n}\n\n.mermaid-fullscreen-close:hover {\n    background: white;\n    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.4);\n    transform: scale(1.1);\n}\n\n.mermaid-fullscreen-close.dark-theme {\n    background: rgba(50, 50, 50, 0.95);\n    border: 1px solid rgba(255, 255, 255, 0.2);\n    color: #e0e0e0;\n}\n\n.mermaid-fullscreen-close.dark-theme:hover {\n    background: rgba(60, 60, 60, 1);\n    box-shadow: 0 6px 16px rgba(255, 255, 255, 0.2);\n}\n\n.mermaid-fullscreen-modal .mermaid-fullscreen-btn {\n    display: none !important;\n}";
+    document.head.appendChild(fullscreenStyle);
+}
+
+// Detect if page has dark background
+const isDarkTheme = () => {
+    // We use a set of heuristics:
+    // 1. Check for common dark mode classes or attributes
+    // 2. Check computed background color brightness
+    if (document.documentElement.classList.contains('dark') ||
+        document.documentElement.getAttribute('data-theme') === 'dark' ||
+        document.body.classList.contains('dark') ||
+        document.body.getAttribute('data-theme') === 'dark') {
+        // console.log("Dark theme detected via class/attribute");
+        return true;
+    }
+    if (document.documentElement.classList.contains('light') ||
+        document.documentElement.getAttribute('data-theme') === 'light' ||
+        document.body.classList.contains('light') ||
+        document.body.getAttribute('data-theme') === 'light') {
+        // console.log("Light theme detected via class/attribute");
+        return false;
+    }
+    if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
+        // console.log("Dark theme detected via prefers-color-scheme");
+        return true;
+    }
+    const bgColor = window.getComputedStyle(document.body).backgroundColor;
+    const match = bgColor.match(/rgb\((\d+),\s*(\d+),\s*(\d+)/);
+    if (match) {
+        const r = parseInt(match[1]);
+        const g = parseInt(match[2]);
+        const b = parseInt(match[3]);
+        const brightness = (r * 299 + g * 587 + b * 114) / 1000;
+        // console.log("Background color brightness:", brightness);
+        return brightness < 128;
+    }
+    // console.log("No dark or light theme detected, defaulting to light theme");
+    return false;
+};
+
+let darkTheme = isDarkTheme();
+let modal = null;
+let modalContent = null;
+let previousScrollOffset = [window.scrollX, window.scrollY];
+let _lazyObserver = null;
+let _renderQueue = Promise.resolve();
+let closeModal = () => {};
+
+document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && modal?.classList.contains('active')) {
+        closeModal();
+    }
+});
+
+// Apply d3 zoom to each SVG. Idempotent: an SVG already wrapped is skipped,
+// so this is safe to call both for the initial batch and for diagrams that
+// render lazily once they become visible.
+const addZoomToSvgs = (svgs) => {
+    svgs.each(function() {
+        if (this.getAttribute('data-zoom-applied') === 'true') return;
+        var svg = d3.select(this);
+        svg.html("<g class='wrapper'>" + svg.html() + "</g>");
+        var inner = svg.select("g");
+        var zoom = d3.zoom().on("zoom", function(event) {
+            inner.attr("transform", event.transform);
+        });
+        svg.call(zoom);
+        this.setAttribute('data-zoom-applied', 'true');
+    });
+};
+
+const runMermaid = async (rerun) => {
+    console.log("Running mermaid diagrams, rerun =", rerun);
+    // clear all existing mermaid charts
+    let all_mermaids = document.querySelectorAll(".mermaid");
+
+    if (rerun) {
+        // Disconnect any previous lazy rendering observer
+        if (_lazyObserver) {
+            _lazyObserver.disconnect();
+            _lazyObserver = null;
+        }
+
+        all_mermaids.forEach((el) => {
+            el.removeAttribute('data-mermaid-deferred');
+            el.removeAttribute('data-mermaid-render-failed');
+            if(!el.hasAttribute("data-original-code")) {
+                // store original code
+                // console.log(`Storing original code for first run: `, el.innerHTML);
+                el.setAttribute('data-original-code', el.innerHTML);
+            }
+            if(el.getAttribute("data-processed") === "true") {
+                // remove and restore original
+                el.removeAttribute("data-processed");
+                // console.log(`Restoring original code for re-run: `, el.getAttribute('data-original-code'));
+                el.innerHTML = el.getAttribute('data-original-code');
+            } else {
+                // store original code
+                // console.log(`Storing original code for re-run: `, el.innerHTML);
+                el.setAttribute('data-original-code', el.innerHTML);
+            }
+        });
+
+        // Separate visible and hidden elements. Mermaid's layout engine measures
+        // text dimensions via the DOM, which fails for elements hidden by a parent
+        // (e.g., Reveal.js non-active slides, sphinx-design unopened tabs),
+        // producing broken SVGs. Render visible elements now, defer hidden ones.
+        const visible = [];
+        const hidden = [];
+        all_mermaids.forEach((el) => {
+            // offsetParent is null for display:none ancestors.
+            // getClientRects().length > 0 catches position:fixed elements
+            // (which also have null offsetParent but are still visible).
+            if (el.offsetParent !== null || el.getClientRects().length > 0) {
+                visible.push(el);
+            } else {
+                hidden.push(el);
+                el.setAttribute('data-mermaid-deferred', 'true');
+            }
+        });
+
+        if (visible.length > 0) {
+            try {
+                await mermaid.run({ nodes: visible });
+            } catch (e) {
+                console.error("Mermaid rendering failed:", e);
+            }
+        }
+
+        // Lazily render hidden elements when they become visible.
+        // Uses a promise chain (_renderQueue) to serialize rendering,
+        // since IntersectionObserver may report multiple entries at once
+        // and mermaid.run() is not safe to call concurrently.
+        if (hidden.length > 0) {
+            if (typeof IntersectionObserver === 'undefined') {
+                console.warn("IntersectionObserver not available; hidden mermaid diagrams will not render.");
+            } else {
+                _renderQueue = Promise.resolve();
+                _lazyObserver = new IntersectionObserver((entries) => {
+                    for (const entry of entries) {
+                        if (entry.isIntersecting && entry.target.getAttribute("data-processed") !== "true") {
+                            _lazyObserver.unobserve(entry.target);
+                            const el = entry.target;
+                            _renderQueue = _renderQueue.then(async () => {
+                                try {
+                                    await mermaid.run({ nodes: [el] });
+                                    el.removeAttribute('data-mermaid-deferred');
+                                    // Apply zoom to the now-rendered diagram, matching
+                                    // the decoration visible diagrams receive.
+                                    if (false) {
+                                        addZoomToSvgs(d3.selectAll("").select(function() {
+                                            return this.querySelector("svg");
+                                        }));
+                                    }
+                                } catch (e) {
+                                    console.error("Mermaid deferred rendering failed:", e);
+                                    el.removeAttribute('data-mermaid-deferred');
+                                    el.setAttribute('data-mermaid-render-failed', 'true');
+                                }
+                            });
+                        }
+                    }
+                });
+                hidden.forEach((el) => _lazyObserver.observe(el));
+            }
+        }
+    }
+
+    all_mermaids = document.querySelectorAll(".mermaid");
+    // Exclude deferred (hidden) and render-failed elements from completion checks
+    const mermaids_active = document.querySelectorAll(".mermaid:not([data-mermaid-deferred]):not([data-mermaid-render-failed])");
+    const mermaids_processed = document.querySelectorAll(".mermaid:not([data-mermaid-deferred]):not([data-mermaid-render-failed])[data-processed='true']");
+
+    if (false) {
+        const mermaids_to_add_zoom = 0 === -1 ? mermaids_active.length : 0;
+        if(mermaids_to_add_zoom > 0) {
+            var svgs = d3.selectAll("").select(function() {
+                return this.querySelector("svg");
+            });
+            // Wait until every active (visible) diagram has rendered. Deferred
+            // diagrams are excluded, so a fixed d3_node_count that counts a
+            // hidden diagram no longer loops forever waiting for its SVG.
+            if(mermaids_active.length !== mermaids_processed.length) {
+                setTimeout(() => runMermaid(false), 200);
+                return;
+            }
+            addZoomToSvgs(svgs);
+        }
+    } else if(mermaids_active.length !== mermaids_processed.length) {
+        // Wait for mermaid to process all diagrams
+        setTimeout(() => runMermaid(false), 200);
+        return;
+    }
+
+    // Stop here if not adding fullscreen capability
+    if (!true) return;
+
+    if (modal !== null ) {
+        // Destroy existing modal
+        modal.remove();
+        modal = null;
+        modalContent = null;
+    }
+
+    modal = document.createElement('div');
+    modal.className = 'mermaid-fullscreen-modal' + (darkTheme ? ' dark-theme' : '');
+    modal.setAttribute('role', 'dialog');
+    modal.setAttribute('aria-modal', 'true');
+    modal.setAttribute('aria-label', 'Fullscreen diagram viewer');
+    modal.innerHTML = `
+        <button class="mermaid-fullscreen-close${darkTheme ? ' dark-theme' : ''}" aria-label="Close fullscreen">✕</button>
+        <div class="mermaid-container-fullscreen${darkTheme ? ' dark-theme' : ''}"></div>
+    `;
+    document.body.appendChild(modal);
+
+    modalContent = modal.querySelector('.mermaid-container-fullscreen');
+    const closeBtn = modal.querySelector('.mermaid-fullscreen-close');
+
+    closeModal = () => {
+        modal.classList.remove('active');
+        modalContent.innerHTML = '';
+        document.body.style.overflow = ''
+        window.scrollTo({left: previousScrollOffset[0], top: previousScrollOffset[1], behavior: 'instant'});
+    };
+
+    closeBtn.addEventListener('click', closeModal);
+    modal.addEventListener('click', (e) => {
+        if (e.target === modal) closeModal();
+    });
+    document.querySelectorAll('.mermaid').forEach((mermaidDiv) => {
+        if (mermaidDiv.parentNode.classList.contains('mermaid-container') ||
+            mermaidDiv.closest('.mermaid-fullscreen-modal')) {
+            // Already processed, adjust button class if needed
+            const existingBtn = mermaidDiv.parentNode.querySelector('.mermaid-fullscreen-btn');
+            if (existingBtn) {
+                existingBtn.className = 'mermaid-fullscreen-btn' + (darkTheme ? ' dark-theme' : '');
+            }
+            return;
+        }
+
+        const container = document.createElement('div');
+        container.className = 'mermaid-container';
+        mermaidDiv.parentNode.insertBefore(container, mermaidDiv);
+        container.appendChild(mermaidDiv);
+
+        const fullscreenBtn = document.createElement('button');
+        fullscreenBtn.className = 'mermaid-fullscreen-btn' + (darkTheme ? ' dark-theme' : '');
+        fullscreenBtn.setAttribute('aria-label', 'View diagram in fullscreen');
+        fullscreenBtn.textContent = "\u26f6";
+        fullscreenBtn.style.opacity = "50%";
+
+        // Calculate dynamic position based on diagram's margin and padding
+        const diagramStyle = window.getComputedStyle(mermaidDiv);
+        const marginTop = parseFloat(diagramStyle.marginTop) || 0;
+        const marginRight = parseFloat(diagramStyle.marginRight) || 0;
+        const paddingTop = parseFloat(diagramStyle.paddingTop) || 0;
+        const paddingRight = parseFloat(diagramStyle.paddingRight) || 0;
+        fullscreenBtn.style.top = `${marginTop + paddingTop + 4}px`;
+        fullscreenBtn.style.right = `${marginRight + paddingRight + 4}px`;
+
+        fullscreenBtn.addEventListener('click', () => {
+            previousScrollOffset = [window.scrollX, window.scrollY];
+            const clone = mermaidDiv.cloneNode(true);
+            modalContent.innerHTML = '';
+            modalContent.appendChild(clone);
+
+            const svg = clone.querySelector('svg');
+            if (svg) {
+                svg.removeAttribute('width');
+                svg.removeAttribute('height');
+                svg.style.width = '100%';
+                svg.style.height = 'auto';
+                svg.style.maxWidth = '100%';
+                svg.style.display = 'block';
+
+                if (false) {
+                    setTimeout(() => {
+                        const g = svg.querySelector('g');
+                        if (g) {
+                            var svgD3 = d3.select(svg);
+                            svgD3.html("<g class='wrapper'>" + svgD3.html() + "</g>");
+                            var inner = svgD3.select("g");
+                            var zoom = d3.zoom().on("zoom", function(event) {
+                                inner.attr("transform", event.transform);
+                            });
+                            svgD3.call(zoom);
+                        }
+                    }, 100);
+                }
+            }
+
+            modal.classList.add('active');
+            document.body.style.overflow = 'hidden';
+        });
+        container.appendChild(fullscreenBtn);
+    });
+};
+
+
+
+const load = async () => {
+    initStyles();
+
+
+    await runMermaid(true);
+
+    const reRunIfThemeChanges = async () => {
+        const newDarkTheme = isDarkTheme();
+        if (newDarkTheme !== darkTheme) {
+            darkTheme = newDarkTheme;
+            console.log("Theme change detected, re-running mermaid with", darkTheme ? "dark" : "default", "theme");
+            await mermaid.initialize(
+                {...{"startOnLoad": false},
+                ...{ darkMode: darkTheme, theme: darkTheme ? "dark" : "default" },
+                }
+            );
+            await runMermaid(true);
+        }
+    };
+
+    // Update theme classes when theme changes
+    const themeObserver = new MutationObserver(reRunIfThemeChanges);
+    themeObserver.observe(document.documentElement, {
+        attributes: true,
+        attributeFilter: ['class', 'style', 'data-theme']
+    });
+    themeObserver.observe(document.body, {
+        attributes: true,
+        attributeFilter: ['class', 'style', 'data-theme']
+    });
+};
+
+
+
+
+
+console.log("Initializing mermaid with", darkTheme ? "dark" : "default", "theme");
+mermaid.initialize(
+    {...{"startOnLoad": false},
+    ...{ darkMode: darkTheme, theme: darkTheme ? "dark" : "default" },
+    }
+);
+
+window.addEventListener("load", load);
+window.runMermaid = runMermaid;</script>
+      <script src="_static/version-selector.js?v=9ce49589"></script></body>
+</html>

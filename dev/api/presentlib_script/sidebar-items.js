@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"constant":["STDLIB_HTML"],"enum":["ScriptError"],"fn":["expand_dom","expand_dom_with_extensions","expand_dom_with_stdlib","needs_expansion","register_review_extensions"],"struct":["ExtensionContext","ExtensionRegistry"]};

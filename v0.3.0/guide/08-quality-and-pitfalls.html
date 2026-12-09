@@ -1,0 +1,473 @@
+<!DOCTYPE html>
+<html lang="en" data-accent-color="teal" data-content_root="../">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"><title>8. Quality and pitfalls - presentlib documentation</title><link rel="shortcut icon" href="../_static/favicon.svg"/><link rel="index" title="Index" href="../genindex.html" /><link rel="search" title="Search" href="../search.html" /><link rel="next" title="9. Cookbook" href="09-cookbook.html" /><link rel="prev" title="7. Integration" href="07-integration.html" /><script>
+    function setColorMode(t){let e=document.documentElement;e.setAttribute("data-color-mode",t);let a=window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches,s=t;"auto"===t&&(s=a?"dark":"light"),"light"===s?(e.classList.remove("dark"),e.classList.add("light")):(e.classList.remove("light"),e.classList.add("dark"))}
+    setColorMode(localStorage._theme||"auto");
+  </script><link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=e1a1ceaf" />
+    <link rel="stylesheet" type="text/css" href="../_static/shibuya.css?v=2ceb65ce" />
+    <link media="print" rel="stylesheet" type="text/css" href="../_static/print.css?v=20ff2c19" />
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --sy-f-text: "Inter", var(--sy-f-sys), var(--sy-f-cjk), sans-serif;
+  --sy-f-heading: "Inter", var(--sy-f-sys), var(--sy-f-cjk), sans-serif;
+}
+</style>
+    
+  <meta property="og:type" content="website"/><meta property="og:title" content="8. Quality and pitfalls"/>
+    <meta name="twitter:card" content="summary"/>
+  </head>
+<body><div class="sy-head">
+  <div class="sy-head-blur"></div>
+  <div class="sy-head-inner sy-container mx-auto">
+    <a class="sy-head-brand" href="../index.html">
+      <img class="light-logo" src="../_static/logo.svg" alt="presentlib documentation" height="28" loading="lazy" />
+      <img class="dark-logo" src="../_static/logo-dark.svg" alt="presentlib documentation" height="28" loading="lazy" />
+      <strong>presentlib documentation</strong>
+    </a>
+    <div class="sy-head-nav" id="head-nav">
+      <nav class="sy-head-links"><a data-presentlib-home="true" href="../../index.html">Home</a><a data-presentlib-playground="true" href="../../playground/">Playground</a></nav>
+      <div class="sy-head-extra flex items-center print:hidden"><form class="searchbox flex items-center" action="../search.html" method="get">
+  <input type="text" name="q" placeholder="Search" />
+  <kbd>/</kbd>
+</form><div class="sy-head-socials">
+  <a href="https://github.com/Siddharthgolecha/presentlib" aria-label="GitHub">
+    <iconify-icon icon="simple-icons:github"></iconify-icon>
+  </a></div></div>
+    </div>
+    <div class="sy-head-actions flex items-center shrink-0 print:hidden"><button class="js-theme theme-switch flex items-center"
+data-aria-auto="Switch to light color mode"
+data-aria-light="Switch to dark color mode"
+data-aria-dark="Switch to auto color mode">
+<i class="i-lucide theme-icon"></i>
+</button><button class="md:hidden flex items-center js-menu" aria-label="Menu" type="button" aria-controls="head-nav" aria-expanded="false">
+        <div class="hamburger">
+          <span class="hamburger_1"></span>
+          <span class="hamburger_2"></span>
+          <span class="hamburger_3"></span>
+        </div>
+      </button>
+    </div>
+  </div>
+</div>
+<div class="sy-page sy-container flex mx-auto">
+  <aside id="lside" class="sy-lside md:w-72 md:shrink-0 print:hidden">
+    <div class="sy-lside-inner md:sticky">
+      <div class="sy-scrollbar p-6">
+        <div class="globaltoc" data-expand-depth="1"><p class="caption" role="heading" aria-level="3"><span class="caption-text">Guide</span></p>
+<ul class="current">
+<li class="toctree-l1 current"><a class="reference internal" href="index.html">User guide</a><ul class="current">
+<li class="toctree-l2"><a class="reference internal" href="01-getting-started.html">1. Getting started</a></li>
+<li class="toctree-l2"><a class="reference internal" href="02-layout-and-styling.html">2. Layout and styling</a></li>
+<li class="toctree-l2"><a class="reference internal" href="03-text-media-shapes.html">3. Text, media and shapes</a></li>
+<li class="toctree-l2"><a class="reference internal" href="04-data-visualization.html">4. Data visualization</a></li>
+<li class="toctree-l2"><a class="reference internal" href="05-data-driven-decks.html">5. Data-driven decks</a></li>
+<li class="toctree-l2"><a class="reference internal" href="06-structure-and-polish.html">6. Structure and polish</a></li>
+<li class="toctree-l2"><a class="reference internal" href="07-integration.html">7. Integration</a></li>
+<li class="toctree-l2 current"><a class="current reference internal" href="#">8. Quality and pitfalls</a></li>
+<li class="toctree-l2"><a class="reference internal" href="09-cookbook.html">9. Cookbook</a></li>
+</ul>
+</li>
+</ul>
+<p class="caption" role="heading" aria-level="3"><span class="caption-text">Using presentlib</span></p>
+<ul>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../html-reference.html">HTML Reference</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../diagram-providers.html">Diagram providers</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../css-reference.html">CSS Reference</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../js-templates.html">JavaScript and Templates</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../api-reference.html">API Reference</a></li>
+</ul>
+<p class="caption" role="heading" aria-level="3"><span class="caption-text">Contributing</span></p>
+<ul>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../rust-architecture.html">presentlib Rust Architecture &amp; Distribution Guide</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../rust-api.html">Rust API</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../extending.html">Extending presentlib</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../changelog.html">Changelog</a></li>
+</ul>
+        </div>
+      </div>
+    </div>
+  </aside>
+  <div class="lside-overlay js-menu" role="button" aria-label="Close left sidebar" aria-controls="lside" aria-expanded="false"></div>
+  <aside id="rside" class="sy-rside pb-3 w-64 shrink-0 order-last">
+    <button class="rside-close js-menu xl:hidden" aria-label="Close Table of Contents" type="button" aria-controls="rside" aria-expanded="false">
+      <i class="i-lucide close"></i>
+    </button>
+    <div class="sy-scrollbar sy-rside-inner px-6 xl:top-16 xl:sticky xl:pl-0 pt-6 pb-4"><div class="localtoc"><h3>On this page</h3><ul>
+<li><a class="reference internal" href="#the-checking-tools">The checking tools</a></li>
+<li><a class="reference internal" href="#lint-and-strict-mode">Lint and strict mode</a></li>
+<li><a class="reference internal" href="#looking-at-the-layout">Looking at the layout</a></li>
+<li><a class="reference internal" href="#rendering-with-libreoffice">Rendering with LibreOffice</a></li>
+<li><a class="reference internal" href="#controlling-text-fit">Controlling text fit</a></li>
+<li><a class="reference internal" href="#a-broken-deck-and-its-fix">A broken deck and its fix</a></li>
+<li><a class="reference internal" href="#silent-failures">Silent failures</a><ul>
+<li><a class="reference internal" href="#a-gap-in-lint">A gap in lint</a></li>
+</ul>
+</li>
+<li><a class="reference internal" href="#a-ci-check">A CI check</a></li>
+<li><a class="reference internal" href="#edge-cases">Edge cases</a></li>
+<li><a class="reference internal" href="#see-also">See also</a></li>
+</ul>
+</div><div id="ethical-ad-placement" data-ea-publisher="readthedocs"></div></div>
+  </aside>
+  <div class="rside-overlay js-menu" role="button" aria-label="Close Table of Contents" aria-controls="rside" aria-expanded="false"></div>
+  <main class="sy-main w-full max-sm:max-w-full print:pt-6">
+<div class="sy-breadcrumbs" role="navigation">
+  <div class="sy-breadcrumbs-inner flex items-center">
+    <div class="md:hidden mr-3">
+      <button class="js-menu" aria-label="Menu" type="button" aria-controls="lside" aria-expanded="false">
+        <i class="i-lucide menu"></i>
+      </button>
+    </div>
+    <ol class="flex-1" itemscope itemtype="https://schema.org/BreadcrumbList"><li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem">
+        <a itemprop="item" href="../index.html"><span itemprop="name">presentlib documentation</span></a>
+        <span>/</span>
+        <meta itemprop="position" content="1" />
+      </li><li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem">
+        <a itemprop="item" href="index.html"><span itemprop="name">User guide</span></a>
+        <span>/</span>
+        <meta itemprop="position" content="2" />
+      </li><li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem">
+        <strong itemprop="name">8. Quality and pitfalls</strong>
+        <meta itemprop="position" content="3" />
+      </li></ol>
+    <div class="xl:hidden ml-1">
+      <button class="js-menu" aria-label="Show table of contents" type="button" aria-controls="rside"
+        aria-expanded="false">
+        <i class="i-lucide outdent"></i>
+      </button>
+    </div>
+  </div>
+</div><div class="flex flex-col break-words justify-between">
+      <div class="relative min-w-0 max-w-6xl px-6 pb-6 pt-8 xl:px-12">
+  <article class="yue" role="main">
+          <section id="quality-and-pitfalls">
+<span id="8-quality-and-pitfalls"></span><h1>8. Quality and pitfalls<a class="headerlink" href="#quality-and-pitfalls" title="Link to this heading">#</a></h1>
+<p>presentlib accepts almost any input, so a deck can build cleanly and still look wrong. This chapter covers the tools that catch problems before an audience does, then the mistakes that tools cannot catch.</p>
+<ul class="simple">
+<li><p><a class="reference internal" href="#the-checking-tools">The checking tools</a></p></li>
+<li><p><a class="reference internal" href="#lint-and-strict-mode">Lint and strict mode</a></p></li>
+<li><p><a class="reference internal" href="#looking-at-the-layout">Looking at the layout</a></p></li>
+<li><p><a class="reference internal" href="#rendering-with-libreoffice">Rendering with LibreOffice</a></p></li>
+<li><p><a class="reference internal" href="#controlling-text-fit">Controlling text fit</a></p></li>
+<li><p><a class="reference internal" href="#a-broken-deck-and-its-fix">A broken deck and its fix</a></p></li>
+<li><p><a class="reference internal" href="#silent-failures">Silent failures</a></p></li>
+<li><p><a class="reference internal" href="#a-ci-check">A CI check</a></p></li>
+<li><p><a class="reference internal" href="#edge-cases">Edge cases</a></p></li>
+<li><p><a class="reference internal" href="#see-also">See also</a></p></li>
+</ul>
+<p>The examples are <a class="reference external" href="https://github.com/Siddharthgolecha/presentlib/blob/v0.3.0/examples/guide/08-pitfalls-broken.html"><code class="docutils literal notranslate"><span class="pre">examples/guide/08-pitfalls-broken.html</span></code></a> and <a class="reference external" href="https://github.com/Siddharthgolecha/presentlib/blob/v0.3.0/examples/guide/08-pitfalls-fixed.html"><code class="docutils literal notranslate"><span class="pre">examples/guide/08-pitfalls-fixed.html</span></code></a>. The first is intentionally broken. Do not copy it.</p>
+<section id="the-checking-tools">
+<h2>The checking tools<a class="headerlink" href="#the-checking-tools" title="Link to this heading">#</a></h2>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Tool</p></th>
+<th class="head"><p>Answers</p></th>
+<th class="head"><p>Needs</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">presentlib</span> <span class="pre">lint</span></code></p></td>
+<td><p>Does text overflow, or does anything fall off the slide?</p></td>
+<td><p>Nothing</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">presentlib</span> <span class="pre">build</span> <span class="pre">--svg</span> <span class="pre">DIR</span></code></p></td>
+<td><p>What does it look like?</p></td>
+<td><p>Nothing</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">--show-boxes</span></code></p></td>
+<td><p>Where did each element end up?</p></td>
+<td><p>Nothing</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">presentlib</span> <span class="pre">inspect</span> <span class="pre">--layout</span></code></p></td>
+<td><p>What exact numbers did layout produce?</p></td>
+<td><p>Nothing</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">presentlib</span> <span class="pre">verify</span></code></p></td>
+<td><p>What does a second renderer make of the <code class="docutils literal notranslate"><span class="pre">.pptx</span></code>?</p></td>
+<td><p>LibreOffice</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>Use them in that order. The first four run in milliseconds.</p>
+</section>
+<section id="lint-and-strict-mode">
+<h2>Lint and strict mode<a class="headerlink" href="#lint-and-strict-mode" title="Link to this heading">#</a></h2>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span data-line="1">presentlib<span class="w"> </span>lint<span class="w"> </span>deck.html<span class="w">            </span><span class="c1"># report warnings, exit 0</span>
+</span><span data-line="2">presentlib<span class="w"> </span>lint<span class="w"> </span>deck.html<span class="w"> </span>--strict<span class="w">   </span><span class="c1"># report warnings, exit 1 if there are any</span>
+</span><span data-line="3">presentlib<span class="w"> </span>build<span class="w"> </span>deck.html<span class="w"> </span>--strict<span class="w">  </span><span class="c1"># same check, and write nothing on failure</span>
+</span></pre></div>
+</div>
+<p>On the broken example:</p>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span><span data-line="1">warning [slide 1 (20:5)]: &lt;p&gt; text overflows box vertically (needs 38.8pt, has 16.0pt)
+</span><span data-line="2">warning [slide 2 (26:5)]: &lt;box&gt; extends outside slide bounds (44.0, 77.0, 1200.0x80.0 vs 960x540)
+</span><span data-line="3">warning [slide 2 (26:52)]: &lt;p&gt; extends outside slide bounds (56.0, 89.0, 1176.0x20.0 vs 960x540)
+</span><span data-line="4">warning [slide 4 (42:3)]: &lt;slide&gt; references unknown layout 'Title Slide'
+</span></pre></div>
+</div>
+<p>Each warning names the slide and the <code class="docutils literal notranslate"><span class="pre">line:column</span></code> in the source. The numbers say how far off you are: the first one needs 38.8 pt and has 16.0 pt.</p>
+<p>On the fixed example:</p>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span><span data-line="1">ok: no layout warnings (3 slides)
+</span></pre></div>
+</div>
+<p>Without <code class="docutils literal notranslate"><span class="pre">--strict</span></code>, warnings never change the exit code. Parse and script errors always do. With <code class="docutils literal notranslate"><span class="pre">--strict</span></code>, <code class="docutils literal notranslate"><span class="pre">build</span></code> exits 1 and writes no <code class="docutils literal notranslate"><span class="pre">.pptx</span></code>, so a CI job cannot publish a deck that has warnings.</p>
+</section>
+<section id="looking-at-the-layout">
+<h2>Looking at the layout<a class="headerlink" href="#looking-at-the-layout" title="Link to this heading">#</a></h2>
+<p>Render SVG previews with dashed boxes around every element:</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span data-line="1">presentlib<span class="w"> </span>build<span class="w"> </span>deck.html<span class="w"> </span>-o<span class="w"> </span>deck.pptx<span class="w"> </span>--svg<span class="w"> </span>preview/<span class="w"> </span>--show-boxes
+</span></pre></div>
+</div>
+<p>The boxes show where the layout engine placed things, which is usually enough to see why two cards differ in height or why a footer is not at the bottom.</p>
+<p>When you need numbers, dump the resolved layout tree as JSON:</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span data-line="1">presentlib<span class="w"> </span>inspect<span class="w"> </span>deck.html<span class="w"> </span>--layout<span class="w"> </span>&gt;<span class="w"> </span>layout.json<span class="w">   </span><span class="c1"># positions and sizes after layout</span>
+</span><span data-line="2">presentlib<span class="w"> </span>inspect<span class="w"> </span>deck.html<span class="w"> </span>&gt;<span class="w"> </span>ir.json<span class="w">                </span><span class="c1"># the parsed deck, before layout</span>
+</span></pre></div>
+</div>
+<p>The output is long, so write it to a file and search it. Laid-out nodes carry <code class="docutils literal notranslate"><span class="pre">x</span></code>, <code class="docutils literal notranslate"><span class="pre">y</span></code> and <code class="docutils literal notranslate"><span class="pre">width</span></code> in points, so a script can assert that an element sits where you expect.</p>
+</section>
+<section id="rendering-with-libreoffice">
+<h2>Rendering with LibreOffice<a class="headerlink" href="#rendering-with-libreoffice" title="Link to this heading">#</a></h2>
+<p>The SVG preview is presentlib’s own rendering. PowerPoint draws from the <code class="docutils literal notranslate"><span class="pre">.pptx</span></code>, so <code class="docutils literal notranslate"><span class="pre">verify</span></code> checks that file with a different renderer:</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span data-line="1">presentlib<span class="w"> </span>verify<span class="w"> </span>deck.html<span class="w"> </span>-o<span class="w"> </span>verify/
+</span><span data-line="2"><span class="c1"># writes verify/deck.pptx and verify/deck.pdf</span>
+</span></pre></div>
+</div>
+<p>It needs LibreOffice. Differences between the SVG and the PDF are worth a look. For example, chart axis steps and legend wrapping in the SVG preview are approximations of what PowerPoint and LibreOffice draw.</p>
+</section>
+<section id="controlling-text-fit">
+<h2>Controlling text fit<a class="headerlink" href="#controlling-text-fit" title="Link to this heading">#</a></h2>
+<p>Lint reports a text element whose own box is too small. Two attributes change how text behaves in a box:</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Attribute</p></th>
+<th class="head"><p>Effect</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">autofit</span></code> (bare or <code class="docutils literal notranslate"><span class="pre">true</span></code>)</p></td>
+<td><p>Shrinks the font so the text fits the box</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">wrap=&quot;false&quot;</span></code></p></td>
+<td><p>Turns off line wrapping</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>Adding <code class="docutils literal notranslate"><span class="pre">autofit</span></code> to the overflowing paragraph from the broken example makes lint report nothing. That is the intended trade: the text gets smaller instead of overflowing. Check the result on screen, because a long paragraph in a small box becomes hard to read.</p>
+</section>
+<section id="a-broken-deck-and-its-fix">
+<h2>A broken deck and its fix<a class="headerlink" href="#a-broken-deck-and-its-fix" title="Link to this heading">#</a></h2>
+<p>The broken deck packs six problems into four slides. The fixed deck is the same content, corrected.</p>
+<p><strong>1. A text element that is too short.</strong></p>
+<div class="highlight-html notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="cm">&lt;!-- broken --&gt;</span>
+</span><span data-line="2"><span class="p">&lt;</span><span class="nt">p</span> <span class="na">class</span><span class="o">=</span><span class="s">"card"</span> <span class="na">height</span><span class="o">=</span><span class="s">"40pt"</span><span class="p">&gt;</span>A long paragraph…<span class="p">&lt;/</span><span class="nt">p</span><span class="p">&gt;</span>
+</span><span data-line="3">
+</span><span data-line="4"><span class="cm">&lt;!-- fixed: no fixed height, so the element grows to fit --&gt;</span>
+</span><span data-line="5"><span class="p">&lt;</span><span class="nt">p</span> <span class="na">class</span><span class="o">=</span><span class="s">"card"</span><span class="p">&gt;</span>A long paragraph…<span class="p">&lt;/</span><span class="nt">p</span><span class="p">&gt;</span>
+</span></pre></div>
+</div>
+<p>Remove the fixed height, or use <code class="docutils literal notranslate"><span class="pre">autofit</span></code> when the box size is a design requirement.</p>
+<p><strong>2. A child larger than the slide.</strong></p>
+<div class="highlight-html notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="cm">&lt;!-- broken: the slide is 960 pt wide --&gt;</span>
+</span><span data-line="2"><span class="p">&lt;</span><span class="nt">box</span> <span class="na">class</span><span class="o">=</span><span class="s">"card"</span> <span class="na">width</span><span class="o">=</span><span class="s">"1200pt"</span> <span class="na">height</span><span class="o">=</span><span class="s">"80pt"</span><span class="p">&gt;</span>…<span class="p">&lt;/</span><span class="nt">box</span><span class="p">&gt;</span>
+</span><span data-line="3">
+</span><span data-line="4"><span class="cm">&lt;!-- fixed --&gt;</span>
+</span><span data-line="5"><span class="p">&lt;</span><span class="nt">box</span> <span class="na">class</span><span class="o">=</span><span class="s">"card"</span> <span class="na">width</span><span class="o">=</span><span class="s">"800pt"</span> <span class="na">height</span><span class="o">=</span><span class="s">"80pt"</span><span class="p">&gt;</span>…<span class="p">&lt;/</span><span class="nt">box</span><span class="p">&gt;</span>
+</span></pre></div>
+</div>
+<p>Lint reports both the box and its text.</p>
+<p><strong>3. A CSS selector that never matches.</strong></p>
+<div class="highlight-css notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="c">/* broken: "col" is the markup name */</span>
+</span><span data-line="2"><span class="nt">col</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">background</span><span class="p">:</span><span class="w"> </span><span class="n">surface</span><span class="p">;</span><span class="w"> </span><span class="k">padding</span><span class="p">:</span><span class="w"> </span><span class="mi">12</span><span class="kt">pt</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
+</span><span data-line="3">
+</span><span data-line="4"><span class="c">/* fixed: CSS uses the internal name */</span>
+</span><span data-line="5"><span class="nt">column</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">gap</span><span class="p">:</span><span class="w"> </span><span class="mi">8</span><span class="kt">pt</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
+</span></pre></div>
+</div>
+<p>CSS selectors match the internal element name. <code class="docutils literal notranslate"><span class="pre">col</span></code> is <code class="docutils literal notranslate"><span class="pre">column</span></code>, <code class="docutils literal notranslate"><span class="pre">img</span></code> is <code class="docutils literal notranslate"><span class="pre">image</span></code> and <code class="docutils literal notranslate"><span class="pre">hr</span></code> is <code class="docutils literal notranslate"><span class="pre">divider</span></code>.</p>
+<p><strong>4. <code class="docutils literal notranslate"><span class="pre">calc()</span></code>.</strong></p>
+<div class="highlight-css notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="c">/* broken: the declaration is dropped */</span>
+</span><span data-line="2"><span class="p">.</span><span class="nc">wide</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">width</span><span class="p">:</span><span class="w"> </span><span class="nb">calc</span><span class="p">(</span><span class="mi">100</span><span class="kt">%</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="mi">40</span><span class="kt">pt</span><span class="p">);</span><span class="w"> </span><span class="p">}</span>
+</span><span data-line="3">
+</span><span data-line="4"><span class="c">/* fixed */</span>
+</span><span data-line="5"><span class="p">.</span><span class="nc">wide</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">width</span><span class="p">:</span><span class="w"> </span><span class="mi">800</span><span class="kt">pt</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
+</span></pre></div>
+</div>
+<p>There is no <code class="docutils literal notranslate"><span class="pre">calc()</span></code>, <code class="docutils literal notranslate"><span class="pre">em</span></code>, <code class="docutils literal notranslate"><span class="pre">rem</span></code>, <code class="docutils literal notranslate"><span class="pre">vh</span></code> or <code class="docutils literal notranslate"><span class="pre">vw</span></code>. Use an absolute length, or let <code class="docutils literal notranslate"><span class="pre">flex=&quot;1&quot;</span></code> share the space.</p>
+<p><strong>5. <code class="docutils literal notranslate"><span class="pre">align</span></code> used for text.</strong></p>
+<div class="highlight-html notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="p">&lt;</span><span class="nt">h1</span> <span class="na">align</span><span class="o">=</span><span class="s">"center"</span><span class="p">&gt;</span>Centred?<span class="p">&lt;/</span><span class="nt">h1</span><span class="p">&gt;</span>          <span class="cm">&lt;!-- broken: positions children, text is unchanged --&gt;</span>
+</span><span data-line="2"><span class="p">&lt;</span><span class="nt">p</span> <span class="na">text-align</span><span class="o">=</span><span class="s">"center"</span><span class="p">&gt;</span>Centred text<span class="p">&lt;/</span><span class="nt">p</span><span class="p">&gt;</span>   <span class="cm">&lt;!-- fixed --&gt;</span>
+</span></pre></div>
+</div>
+<p><code class="docutils literal notranslate"><span class="pre">align</span></code> is <code class="docutils literal notranslate"><span class="pre">align-items</span></code>: it places children across the container. In the fixed deck the card’s text is centred only after the change to <code class="docutils literal notranslate"><span class="pre">text-align</span></code>.</p>
+<p><strong>6. An unknown layout.</strong></p>
+<div class="highlight-html notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="p">&lt;</span><span class="nt">slide</span> <span class="na">layout</span><span class="o">=</span><span class="s">"Title Slide"</span><span class="p">&gt;</span>    <span class="cm">&lt;!-- warns: unknown layout --&gt;</span>
+</span></pre></div>
+</div>
+<p>A layout name must match a layout the deck or template defines. This is one of the few mistakes lint does report.</p>
+<p>The fixed deck also moves <code class="docutils literal notranslate"><span class="pre">theme</span></code> and <code class="docutils literal notranslate"><span class="pre">size</span></code> to the <code class="docutils literal notranslate"><span class="pre">&lt;deck&gt;</span></code> element, drops the <code class="docutils literal notranslate"><span class="pre">&lt;style&gt;</span></code> block from inside the slide, removes <code class="docutils literal notranslate"><span class="pre">quick-style=&quot;fancy&quot;</span></code>, and replaces <code class="docutils literal notranslate"><span class="pre">**bold**</span></code> with <code class="docutils literal notranslate"><span class="pre">&lt;b&gt;bold&lt;/b&gt;</span></code>. None of those triggered a warning in the broken deck.</p>
+</section>
+<section id="silent-failures">
+<h2>Silent failures<a class="headerlink" href="#silent-failures" title="Link to this heading">#</a></h2>
+<p>Lint covers geometry. It does not check that your markup or CSS was understood. These all build with no warning:</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>You write</p></th>
+<th class="head"><p>What happens</p></th>
+<th class="head"><p>Do this instead</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">&lt;style&gt;</span></code> or <code class="docutils literal notranslate"><span class="pre">&lt;script&gt;</span></code> inside a <code class="docutils literal notranslate"><span class="pre">&lt;slide&gt;</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">&lt;style&gt;</span></code> ignored, <code class="docutils literal notranslate"><span class="pre">&lt;script&gt;</span></code> produces no output</p></td>
+<td><p>Put both at deck level</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">size</span></code> or <code class="docutils literal notranslate"><span class="pre">theme</span></code> on <code class="docutils literal notranslate"><span class="pre">&lt;slide&gt;</span></code></p></td>
+<td><p>Ignored</p></td>
+<td><p>Put them on <code class="docutils literal notranslate"><span class="pre">&lt;deck&gt;</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">align=&quot;center&quot;</span></code> to centre text</p></td>
+<td><p>Centres children across the container</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">text-align=&quot;center&quot;</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p>CSS selector <code class="docutils literal notranslate"><span class="pre">col</span></code>, <code class="docutils literal notranslate"><span class="pre">img</span></code>, <code class="docutils literal notranslate"><span class="pre">hr</span></code></p></td>
+<td><p>Never matches</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">column</span></code>, <code class="docutils literal notranslate"><span class="pre">image</span></code>, <code class="docutils literal notranslate"><span class="pre">divider</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">**bold**</span></code> or <code class="docutils literal notranslate"><span class="pre">{color:text}</span></code></p></td>
+<td><p>Printed literally</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">&lt;b&gt;</span></code> and <code class="docutils literal notranslate"><span class="pre">color</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">quick-style=&quot;fancy&quot;</span></code></p></td>
+<td><p>Ignored</p></td>
+<td><p>A listed value</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">&lt;legend&gt;</span></code>, <code class="docutils literal notranslate"><span class="pre">&lt;donut&gt;</span></code> outside a chart</p></td>
+<td><p>Generic container</p></td>
+<td><p>Use inside <code class="docutils literal notranslate"><span class="pre">&lt;chart&gt;</span></code> only</p></td>
+</tr>
+<tr class="row-odd"><td><p>An unsupported tag such as <code class="docutils literal notranslate"><span class="pre">&lt;header&gt;</span></code> or <code class="docutils literal notranslate"><span class="pre">&lt;h4&gt;</span></code> inside a slide</p></td>
+<td><p>Treated as a generic container</p></td>
+<td><p>A supported element</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">calc()</span></code>, <code class="docutils literal notranslate"><span class="pre">&#64;media</span></code>, <code class="docutils literal notranslate"><span class="pre">&#64;import</span></code>, <code class="docutils literal notranslate"><span class="pre">&#64;keyframes</span></code>, <code class="docutils literal notranslate"><span class="pre">em</span></code>, <code class="docutils literal notranslate"><span class="pre">rem</span></code>, <code class="docutils literal notranslate"><span class="pre">vh</span></code>, <code class="docutils literal notranslate"><span class="pre">vw</span></code></p></td>
+<td><p>Dropped</p></td>
+<td><p>Fixed units, attributes, <code class="docutils literal notranslate"><span class="pre">flex</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p>Attribute selectors, <code class="docutils literal notranslate"><span class="pre">+</span></code> and <code class="docutils literal notranslate"><span class="pre">~</span></code> combinators, pseudo-elements, <code class="docutils literal notranslate"><span class="pre">:hover</span></code>, <code class="docutils literal notranslate"><span class="pre">:not()</span></code></p></td>
+<td><p>Not applied</p></td>
+<td><p>Classes</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">outline</span></code>, <code class="docutils literal notranslate"><span class="pre">filter</span></code>, <code class="docutils literal notranslate"><span class="pre">white-space</span></code></p></td>
+<td><p>Not applied</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">border</span></code>, <code class="docutils literal notranslate"><span class="pre">wrap=&quot;false&quot;</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p>A supported property with an invalid value</p></td>
+<td><p>Skipped, the previous value stays</p></td>
+<td><p>Check the value in the CSS reference</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>A passing lint is necessary, not sufficient. Look at a render.</p>
+<section id="a-gap-in-lint">
+<h3>A gap in lint<a class="headerlink" href="#a-gap-in-lint" title="Link to this heading">#</a></h3>
+<p>Lint only flags a text element whose own box is too small. In testing, a long <code class="docutils literal notranslate"><span class="pre">&lt;p&gt;</span></code> inside a fixed-height <code class="docutils literal notranslate"><span class="pre">&lt;box&gt;</span></code> produced no warning, while the same <code class="docutils literal notranslate"><span class="pre">&lt;p&gt;</span></code> carrying its own <code class="docutils literal notranslate"><span class="pre">height</span></code> did. Put the fixed height on the text element when you want lint to check it, and look at the render for any container with a fixed size.</p>
+</section>
+</section>
+<section id="a-ci-check">
+<h2>A CI check<a class="headerlink" href="#a-ci-check" title="Link to this heading">#</a></h2>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="ch">#!/usr/bin/env bash</span>
+</span><span data-line="2"><span class="nb">set</span><span class="w"> </span>-euo<span class="w"> </span>pipefail
+</span><span data-line="3">
+</span><span data-line="4">presentlib<span class="w"> </span>lint<span class="w"> </span>deck.html<span class="w"> </span>--strict<span class="w">               </span><span class="c1"># fail on layout warnings</span>
+</span><span data-line="5">presentlib<span class="w"> </span>build<span class="w"> </span>deck.html<span class="w"> </span>-o<span class="w"> </span>deck.pptx<span class="w"> </span>--strict
+</span></pre></div>
+</div>
+<p><code class="docutils literal notranslate"><span class="pre">build</span> <span class="pre">--strict</span></code> runs the same check and writes nothing on failure, so the lint step mostly gives a faster, clearer message. Add <code class="docutils literal notranslate"><span class="pre">verify</span></code> when the runner has LibreOffice and you want a PDF to review:</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span data-line="1">presentlib<span class="w"> </span>verify<span class="w"> </span>deck.html<span class="w"> </span>-o<span class="w"> </span>artifacts/
+</span></pre></div>
+</div>
+<p>Exit codes are <code class="docutils literal notranslate"><span class="pre">0</span></code> on success and <code class="docutils literal notranslate"><span class="pre">1</span></code> on any error, or when <code class="docutils literal notranslate"><span class="pre">--strict</span></code> finds a warning. Errors print as <code class="docutils literal notranslate"><span class="pre">error:</span> <span class="pre">&lt;message&gt;</span></code>.</p>
+</section>
+<section id="edge-cases">
+<h2>Edge cases<a class="headerlink" href="#edge-cases" title="Link to this heading">#</a></h2>
+<ul class="simple">
+<li><p><strong>Lint cannot see everything.</strong> It covers text overflow, elements outside the slide, SmartArt text that does not fit, and unknown layout names. Everything in the <a class="reference internal" href="#silent-failures">silent failures</a> table passes.</p></li>
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">--strict</span></code> writes nothing.</strong> On a warning, <code class="docutils literal notranslate"><span class="pre">build</span> <span class="pre">--strict</span></code> exits 1 and produces no <code class="docutils literal notranslate"><span class="pre">.pptx</span></code>.</p></li>
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">autofit</span></code> hides overflow from lint.</strong> That is by design, but it also means a too-small box stays quiet. Review autofit text on screen.</p></li>
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">wrap=&quot;false&quot;</span></code></strong> gives no warning when the line runs past the slide edge. Check it in the render.</p></li>
+<li><p><strong>Large <code class="docutils literal notranslate"><span class="pre">inspect</span></code> output.</strong> Redirect to a file. Piping into <code class="docutils literal notranslate"><span class="pre">head</span></code> can make the CLI print a harmless broken-pipe error.</p></li>
+<li><p><strong>A broken fixture.</strong> Keep a deliberately broken deck, like the one in this chapter, as a test input and assert that lint still reports it. That confirms your CI check works.</p></li>
+</ul>
+</section>
+<section id="see-also">
+<h2>See also<a class="headerlink" href="#see-also" title="Link to this heading">#</a></h2>
+<ul class="simple">
+<li><p><a class="reference internal" href="../api-reference.html"><span class="std std-doc">API reference: CLI</span></a>: every flag and the exit codes</p></li>
+<li><p><a class="reference internal" href="../html-reference.html#common-mistakes"><span class="std std-ref">HTML reference: common mistakes</span></a></p></li>
+<li><p><a class="reference internal" href="../css-reference.html#not-supported"><span class="std std-ref">CSS reference: not supported</span></a></p></li>
+<li><p>Previous: <a class="reference internal" href="07-integration.html"><span class="std std-doc">7. Integration</span></a></p></li>
+<li><p>Next: <a class="reference internal" href="09-cookbook.html"><span class="std std-doc">9. Cookbook</span></a></p></li>
+</ul>
+</section>
+</section>
+
+        </article><button class="back-to-top" type="button">
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+    <path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8v12z"></path>
+  </svg>
+  <span>Back to top</span>
+</button><div class="navigation flex print:hidden"><div class="navigation-prev">
+    <a href="07-integration.html">
+      <i class="i-lucide chevron-left"></i>
+      <div class="page-info">
+        <span>Previous</span><div class="title">7. Integration</div></div>
+    </a>
+  </div><div class="navigation-next">
+    <a href="09-cookbook.html">
+      <div class="page-info">
+        <span>Next</span>
+        <div class="title">9. Cookbook</div>
+      </div>
+      <i class="i-lucide chevron-right"></i>
+    </a>
+  </div></div></div>
+    </div>
+  </main>
+</div>
+<footer class="sy-foot">
+  <div class="sy-foot-inner sy-container mx-auto">
+    <div class="sy-foot-reserved md:flex justify-between items-center">
+      <div class="sy-foot-copyright"><p>presentlib contributors</p>
+  
+  <p>
+    Made with
+    
+    <a href="https://www.sphinx-doc.org/">Sphinx</a> and
+    
+    <a href="https://shibuya.lepture.com">Shibuya theme</a>.
+  </p>
+</div>
+      <div class="sy-foot-socials">
+  <a href="https://github.com/Siddharthgolecha/presentlib" aria-label="GitHub">
+    <iconify-icon icon="simple-icons:github"></iconify-icon>
+  </a></div>
+    </div>
+  </div>
+</footer>
+      <script src="../_static/documentation_options.js?v=5929fcd5"></script>
+      <script src="../_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
+      <script src="../_static/shibuya.js?v=50760d75"></script>
+      <script src="../_static/version-selector.js?v=31aba2d1"></script></body>
+</html>

@@ -1,0 +1,351 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><meta name="generator" content="rustdoc"><meta name="description" content="Source of the Rust file `crates/presentlib-ir/src/icons.rs`."><title>icons.rs - source</title><script>if(window.location.protocol!=="file:")document.head.insertAdjacentHTML("beforeend","SourceSerif4-Regular-6b053e98.ttf.woff2,FiraSans-Italic-81dc35de.woff2,FiraSans-Regular-0fe48ade.woff2,FiraSans-MediumItalic-ccf7e434.woff2,FiraSans-Medium-e1aa3f0a.woff2,SourceCodePro-Regular-8badfe75.ttf.woff2,SourceCodePro-Semibold-aa29a496.ttf.woff2".split(",").map(f=>`<link rel="preload" as="font" type="font/woff2"href="../../static.files/${f}">`).join(""))</script><link rel="stylesheet" href="../../static.files/normalize-9960930a.css"><link rel="stylesheet" href="../../static.files/rustdoc-203241e4.css"><meta name="rustdoc-vars" data-root-path="../../" data-static-root-path="../../static.files/" data-current-crate="presentlib_ir" data-themes="" data-resource-suffix="" data-rustdoc-version="1.100.1 (20ddd0171 2026-11-25)" data-channel="1.100.1" data-search-js="search-b167f383.js" data-stringdex-js="stringdex-b5109af9.js" data-settings-js="settings-170eb4bf.js" ><script src="../../static.files/storage-41dd4d93.js"></script><script defer src="../../static.files/src-script-813739b1.js"></script><script defer src="../../src-files.js"></script><script defer src="../../static.files/main-1814ead3.js"></script><noscript><link rel="stylesheet" href="../../static.files/noscript-9f56287d.css"></noscript><link rel="alternate icon" type="image/png" href="../../static.files/favicon-32x32-eab170b8.png"><link rel="icon" type="image/svg+xml" href="../../static.files/favicon-044be391.svg"></head><body class="rustdoc src"><a class="skip-main-content" href="#main-content">Skip to main content</a><!--[if lte IE 11]><div class="warning">This old browser is unsupported and will most likely display funky things.</div><![endif]--><nav class="sidebar"><div class="src-sidebar-title"><h2>Files</h2></div></nav><div class="sidebar-resizer" title="Drag to resize sidebar"></div><main><section id="main-content" class="content" tabindex="-1"><div class="main-heading"><h1><div class="sub-heading">presentlib_ir/</div>icons.rs</h1><rustdoc-toolbar></rustdoc-toolbar></div><div class="example-wrap digits-3"><pre class="rust"><code><a href=#1 id=1 data-nosnippet>1</a><span class="doccomment">//! Curated MIT-licensed Lucide icon registry (`&lt;icon name="..." /&gt;`).
+<a href=#2 id=2 data-nosnippet>2</a>
+<a href=#3 id=3 data-nosnippet>3</a>/// Look up the inner SVG geometry (`24x24` viewBox) for a Lucide icon name.
+<a href=#4 id=4 data-nosnippet>4</a>/// Accepts kebab-case, snake_case, or mixed case (e.g. `"arrow-right"`, `"arrow_right"`).
+<a href=#5 id=5 data-nosnippet>5</a></span><span class="kw">pub fn </span>icon_svg_inner(name: <span class="kw-2">&amp;</span>str) -&gt; <span class="prelude-ty">Option</span>&lt;<span class="kw-2">&amp;</span><span class="lifetime">'static </span>str&gt; {
+<a href=#6 id=6 data-nosnippet>6</a>    <span class="kw">let </span>key = name.trim().to_ascii_lowercase().replace(<span class="string">'_'</span>, <span class="string">"-"</span>);
+<a href=#7 id=7 data-nosnippet>7</a>    ICONS.iter().find(|(k, <span class="kw">_</span>)| <span class="kw-2">*</span>k == key).map(|(<span class="kw">_</span>, svg)| <span class="kw-2">*</span>svg)
+<a href=#8 id=8 data-nosnippet>8</a>}
+<a href=#9 id=9 data-nosnippet>9</a>
+<a href=#10 id=10 data-nosnippet>10</a><span class="doccomment">/// Render a standalone `&lt;svg&gt;` document for `name`, colored with `stroke_hex` (`#RRGGBB`).
+<a href=#11 id=11 data-nosnippet>11</a></span><span class="kw">pub fn </span>render_icon_svg(
+<a href=#12 id=12 data-nosnippet>12</a>    name: <span class="kw-2">&amp;</span>str,
+<a href=#13 id=13 data-nosnippet>13</a>    stroke_hex: <span class="kw-2">&amp;</span>str,
+<a href=#14 id=14 data-nosnippet>14</a>    stroke_width: f32,
+<a href=#15 id=15 data-nosnippet>15</a>    size_pt: f32,
+<a href=#16 id=16 data-nosnippet>16</a>) -&gt; <span class="prelude-ty">Option</span>&lt;String&gt; {
+<a href=#17 id=17 data-nosnippet>17</a>    <span class="kw">let </span>inner = icon_svg_inner(name)<span class="question-mark">?</span>;
+<a href=#18 id=18 data-nosnippet>18</a>    <span class="kw">let </span>sw = stroke_width.clamp(<span class="number">0.5</span>, <span class="number">4.0</span>);
+<a href=#19 id=19 data-nosnippet>19</a>    <span class="kw">let </span>sz = size_pt.max(<span class="number">1.0</span>);
+<a href=#20 id=20 data-nosnippet>20</a>    <span class="prelude-val">Some</span>(<span class="macro">format!</span>(
+<a href=#21 id=21 data-nosnippet>21</a>        <span class="string">"&lt;svg xmlns=\"http://www.w3.org/2000/svg\" width=\"{sz:.2}\" height=\"{sz:.2}\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"{stroke_hex}\" stroke-width=\"{sw:.2}\" stroke-linecap=\"round\" stroke-linejoin=\"round\"&gt;{inner}&lt;/svg&gt;"
+<a href=#22 id=22 data-nosnippet>22</a>    </span>))
+<a href=#23 id=23 data-nosnippet>23</a>}
+<a href=#24 id=24 data-nosnippet>24</a>
+<a href=#25 id=25 data-nosnippet>25</a><span class="kw">const </span>ICONS: <span class="kw-2">&amp;</span>[(<span class="kw-2">&amp;</span>str, <span class="kw-2">&amp;</span>str)] = <span class="kw-2">&amp;</span>[
+<a href=#26 id=26 data-nosnippet>26</a>    (<span class="string">"activity"</span>, <span class="string">r#"&lt;path d="M22 12h-4l-3 9L9 3l-3 9H2"/&gt;"#</span>),
+<a href=#27 id=27 data-nosnippet>27</a>    (
+<a href=#28 id=28 data-nosnippet>28</a>        <span class="string">"alert-circle"</span>,
+<a href=#29 id=29 data-nosnippet>29</a>        <span class="string">r#"&lt;circle cx="12" cy="12" r="10"/&gt;&lt;line x1="12" y1="8" x2="12" y2="12"/&gt;&lt;line x1="12" y1="16" x2="12.01" y2="16"/&gt;"#</span>,
+<a href=#30 id=30 data-nosnippet>30</a>    ),
+<a href=#31 id=31 data-nosnippet>31</a>    (
+<a href=#32 id=32 data-nosnippet>32</a>        <span class="string">"alert-triangle"</span>,
+<a href=#33 id=33 data-nosnippet>33</a>        <span class="string">r#"&lt;path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/&gt;&lt;line x1="12" y1="9" x2="12" y2="13"/&gt;&lt;line x1="12" y1="17" x2="12.01" y2="17"/&gt;"#</span>,
+<a href=#34 id=34 data-nosnippet>34</a>    ),
+<a href=#35 id=35 data-nosnippet>35</a>    (
+<a href=#36 id=36 data-nosnippet>36</a>        <span class="string">"arrow-down"</span>,
+<a href=#37 id=37 data-nosnippet>37</a>        <span class="string">r#"&lt;line x1="12" y1="5" x2="12" y2="19"/&gt;&lt;polyline points="19 12 12 19 5 12"/&gt;"#</span>,
+<a href=#38 id=38 data-nosnippet>38</a>    ),
+<a href=#39 id=39 data-nosnippet>39</a>    (
+<a href=#40 id=40 data-nosnippet>40</a>        <span class="string">"arrow-left"</span>,
+<a href=#41 id=41 data-nosnippet>41</a>        <span class="string">r#"&lt;line x1="19" y1="12" x2="5" y2="12"/&gt;&lt;polyline points="12 19 5 12 12 5"/&gt;"#</span>,
+<a href=#42 id=42 data-nosnippet>42</a>    ),
+<a href=#43 id=43 data-nosnippet>43</a>    (
+<a href=#44 id=44 data-nosnippet>44</a>        <span class="string">"arrow-right"</span>,
+<a href=#45 id=45 data-nosnippet>45</a>        <span class="string">r#"&lt;line x1="5" y1="12" x2="19" y2="12"/&gt;&lt;polyline points="12 5 19 12 12 19"/&gt;"#</span>,
+<a href=#46 id=46 data-nosnippet>46</a>    ),
+<a href=#47 id=47 data-nosnippet>47</a>    (
+<a href=#48 id=48 data-nosnippet>48</a>        <span class="string">"arrow-up"</span>,
+<a href=#49 id=49 data-nosnippet>49</a>        <span class="string">r#"&lt;line x1="12" y1="19" x2="12" y2="5"/&gt;&lt;polyline points="5 12 12 5 19 12"/&gt;"#</span>,
+<a href=#50 id=50 data-nosnippet>50</a>    ),
+<a href=#51 id=51 data-nosnippet>51</a>    (
+<a href=#52 id=52 data-nosnippet>52</a>        <span class="string">"award"</span>,
+<a href=#53 id=53 data-nosnippet>53</a>        <span class="string">r#"&lt;circle cx="12" cy="8" r="6"/&gt;&lt;path d="M15.477 12.89 17 22l-5-3-5 3 1.523-9.11"/&gt;"#</span>,
+<a href=#54 id=54 data-nosnippet>54</a>    ),
+<a href=#55 id=55 data-nosnippet>55</a>    (
+<a href=#56 id=56 data-nosnippet>56</a>        <span class="string">"bar-chart-2"</span>,
+<a href=#57 id=57 data-nosnippet>57</a>        <span class="string">r#"&lt;line x1="18" y1="20" x2="18" y2="10"/&gt;&lt;line x1="12" y1="20" x2="12" y2="4"/&gt;&lt;line x1="6" y1="20" x2="6" y2="14"/&gt;"#</span>,
+<a href=#58 id=58 data-nosnippet>58</a>    ),
+<a href=#59 id=59 data-nosnippet>59</a>    (
+<a href=#60 id=60 data-nosnippet>60</a>        <span class="string">"bell"</span>,
+<a href=#61 id=61 data-nosnippet>61</a>        <span class="string">r#"&lt;path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/&gt;&lt;path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/&gt;"#</span>,
+<a href=#62 id=62 data-nosnippet>62</a>    ),
+<a href=#63 id=63 data-nosnippet>63</a>    (
+<a href=#64 id=64 data-nosnippet>64</a>        <span class="string">"book-open"</span>,
+<a href=#65 id=65 data-nosnippet>65</a>        <span class="string">r#"&lt;path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/&gt;&lt;path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/&gt;"#</span>,
+<a href=#66 id=66 data-nosnippet>66</a>    ),
+<a href=#67 id=67 data-nosnippet>67</a>    (
+<a href=#68 id=68 data-nosnippet>68</a>        <span class="string">"bookmark"</span>,
+<a href=#69 id=69 data-nosnippet>69</a>        <span class="string">r#"&lt;path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z"/&gt;"#</span>,
+<a href=#70 id=70 data-nosnippet>70</a>    ),
+<a href=#71 id=71 data-nosnippet>71</a>    (
+<a href=#72 id=72 data-nosnippet>72</a>        <span class="string">"box"</span>,
+<a href=#73 id=73 data-nosnippet>73</a>        <span class="string">r#"&lt;path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/&gt;&lt;polyline points="3.29 7 12 12 20.71 7"/&gt;&lt;line x1="12" y1="22" x2="12" y2="12"/&gt;"#</span>,
+<a href=#74 id=74 data-nosnippet>74</a>    ),
+<a href=#75 id=75 data-nosnippet>75</a>    (
+<a href=#76 id=76 data-nosnippet>76</a>        <span class="string">"briefcase"</span>,
+<a href=#77 id=77 data-nosnippet>77</a>        <span class="string">r#"&lt;rect x="2" y="7" width="20" height="14" rx="2" ry="2"/&gt;&lt;path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/&gt;"#</span>,
+<a href=#78 id=78 data-nosnippet>78</a>    ),
+<a href=#79 id=79 data-nosnippet>79</a>    (
+<a href=#80 id=80 data-nosnippet>80</a>        <span class="string">"building"</span>,
+<a href=#81 id=81 data-nosnippet>81</a>        <span class="string">r#"&lt;rect x="4" y="2" width="16" height="20" rx="2" ry="2"/&gt;&lt;line x1="9" y1="22" x2="9" y2="2"/&gt;&lt;line x1="15" y1="22" x2="15" y2="2"/&gt;"#</span>,
+<a href=#82 id=82 data-nosnippet>82</a>    ),
+<a href=#83 id=83 data-nosnippet>83</a>    (
+<a href=#84 id=84 data-nosnippet>84</a>        <span class="string">"calendar"</span>,
+<a href=#85 id=85 data-nosnippet>85</a>        <span class="string">r#"&lt;rect x="3" y="4" width="18" height="18" rx="2" ry="2"/&gt;&lt;line x1="16" y1="2" x2="16" y2="6"/&gt;&lt;line x1="8" y1="2" x2="8" y2="6"/&gt;&lt;line x1="3" y1="10" x2="21" y2="10"/&gt;"#</span>,
+<a href=#86 id=86 data-nosnippet>86</a>    ),
+<a href=#87 id=87 data-nosnippet>87</a>    (<span class="string">"check"</span>, <span class="string">r#"&lt;polyline points="20 6 9 17 4 12"/&gt;"#</span>),
+<a href=#88 id=88 data-nosnippet>88</a>    (
+<a href=#89 id=89 data-nosnippet>89</a>        <span class="string">"check-circle"</span>,
+<a href=#90 id=90 data-nosnippet>90</a>        <span class="string">r#"&lt;path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/&gt;&lt;polyline points="22 4 12 14.01 9 11.01"/&gt;"#</span>,
+<a href=#91 id=91 data-nosnippet>91</a>    ),
+<a href=#92 id=92 data-nosnippet>92</a>    (<span class="string">"chevron-down"</span>, <span class="string">r#"&lt;polyline points="6 9 12 15 18 9"/&gt;"#</span>),
+<a href=#93 id=93 data-nosnippet>93</a>    (<span class="string">"chevron-left"</span>, <span class="string">r#"&lt;polyline points="15 18 9 12 15 6"/&gt;"#</span>),
+<a href=#94 id=94 data-nosnippet>94</a>    (<span class="string">"chevron-right"</span>, <span class="string">r#"&lt;polyline points="9 18 15 12 9 6"/&gt;"#</span>),
+<a href=#95 id=95 data-nosnippet>95</a>    (<span class="string">"chevron-up"</span>, <span class="string">r#"&lt;polyline points="18 15 12 9 6 15"/&gt;"#</span>),
+<a href=#96 id=96 data-nosnippet>96</a>    (
+<a href=#97 id=97 data-nosnippet>97</a>        <span class="string">"clock"</span>,
+<a href=#98 id=98 data-nosnippet>98</a>        <span class="string">r#"&lt;circle cx="12" cy="12" r="10"/&gt;&lt;polyline points="12 6 12 12 16 14"/&gt;"#</span>,
+<a href=#99 id=99 data-nosnippet>99</a>    ),
+<a href=#100 id=100 data-nosnippet>100</a>    (
+<a href=#101 id=101 data-nosnippet>101</a>        <span class="string">"cloud"</span>,
+<a href=#102 id=102 data-nosnippet>102</a>        <span class="string">r#"&lt;path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/&gt;"#</span>,
+<a href=#103 id=103 data-nosnippet>103</a>    ),
+<a href=#104 id=104 data-nosnippet>104</a>    (
+<a href=#105 id=105 data-nosnippet>105</a>        <span class="string">"code"</span>,
+<a href=#106 id=106 data-nosnippet>106</a>        <span class="string">r#"&lt;polyline points="16 18 22 12 16 6"/&gt;&lt;polyline points="8 6 2 12 8 18"/&gt;"#</span>,
+<a href=#107 id=107 data-nosnippet>107</a>    ),
+<a href=#108 id=108 data-nosnippet>108</a>    (
+<a href=#109 id=109 data-nosnippet>109</a>        <span class="string">"compass"</span>,
+<a href=#110 id=110 data-nosnippet>110</a>        <span class="string">r#"&lt;circle cx="12" cy="12" r="10"/&gt;&lt;polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/&gt;"#</span>,
+<a href=#111 id=111 data-nosnippet>111</a>    ),
+<a href=#112 id=112 data-nosnippet>112</a>    (
+<a href=#113 id=113 data-nosnippet>113</a>        <span class="string">"cpu"</span>,
+<a href=#114 id=114 data-nosnippet>114</a>        <span class="string">r#"&lt;rect x="4" y="4" width="16" height="16" rx="2"/&gt;&lt;rect x="9" y="9" width="6" height="6"/&gt;&lt;line x1="9" y1="1" x2="9" y2="4"/&gt;&lt;line x1="15" y1="1" x2="15" y2="4"/&gt;&lt;line x1="9" y1="20" x2="9" y2="23"/&gt;&lt;line x1="15" y1="20" x2="15" y2="23"/&gt;&lt;line x1="20" y1="9" x2="23" y2="9"/&gt;&lt;line x1="20" y1="14" x2="23" y2="14"/&gt;&lt;line x1="1" y1="9" x2="4" y2="9"/&gt;&lt;line x1="1" y1="14" x2="4" y2="14"/&gt;"#</span>,
+<a href=#115 id=115 data-nosnippet>115</a>    ),
+<a href=#116 id=116 data-nosnippet>116</a>    (
+<a href=#117 id=117 data-nosnippet>117</a>        <span class="string">"credit-card"</span>,
+<a href=#118 id=118 data-nosnippet>118</a>        <span class="string">r#"&lt;rect x="1" y="4" width="22" height="16" rx="2" ry="2"/&gt;&lt;line x1="1" y1="10" x2="23" y2="10"/&gt;"#</span>,
+<a href=#119 id=119 data-nosnippet>119</a>    ),
+<a href=#120 id=120 data-nosnippet>120</a>    (
+<a href=#121 id=121 data-nosnippet>121</a>        <span class="string">"database"</span>,
+<a href=#122 id=122 data-nosnippet>122</a>        <span class="string">r#"&lt;ellipse cx="12" cy="5" rx="9" ry="3"/&gt;&lt;path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/&gt;&lt;path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/&gt;"#</span>,
+<a href=#123 id=123 data-nosnippet>123</a>    ),
+<a href=#124 id=124 data-nosnippet>124</a>    (
+<a href=#125 id=125 data-nosnippet>125</a>        <span class="string">"dollar-sign"</span>,
+<a href=#126 id=126 data-nosnippet>126</a>        <span class="string">r#"&lt;line x1="12" y1="1" x2="12" y2="23"/&gt;&lt;path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/&gt;"#</span>,
+<a href=#127 id=127 data-nosnippet>127</a>    ),
+<a href=#128 id=128 data-nosnippet>128</a>    (
+<a href=#129 id=129 data-nosnippet>129</a>        <span class="string">"download"</span>,
+<a href=#130 id=130 data-nosnippet>130</a>        <span class="string">r#"&lt;path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/&gt;&lt;polyline points="7 10 12 15 17 10"/&gt;&lt;line x1="12" y1="15" x2="12" y2="3"/&gt;"#</span>,
+<a href=#131 id=131 data-nosnippet>131</a>    ),
+<a href=#132 id=132 data-nosnippet>132</a>    (
+<a href=#133 id=133 data-nosnippet>133</a>        <span class="string">"edit"</span>,
+<a href=#134 id=134 data-nosnippet>134</a>        <span class="string">r#"&lt;path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/&gt;&lt;path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/&gt;"#</span>,
+<a href=#135 id=135 data-nosnippet>135</a>    ),
+<a href=#136 id=136 data-nosnippet>136</a>    (
+<a href=#137 id=137 data-nosnippet>137</a>        <span class="string">"external-link"</span>,
+<a href=#138 id=138 data-nosnippet>138</a>        <span class="string">r#"&lt;path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/&gt;&lt;polyline points="15 3 21 3 21 9"/&gt;&lt;line x1="10" y1="14" x2="21" y2="3"/&gt;"#</span>,
+<a href=#139 id=139 data-nosnippet>139</a>    ),
+<a href=#140 id=140 data-nosnippet>140</a>    (
+<a href=#141 id=141 data-nosnippet>141</a>        <span class="string">"eye"</span>,
+<a href=#142 id=142 data-nosnippet>142</a>        <span class="string">r#"&lt;path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/&gt;&lt;circle cx="12" cy="12" r="3"/&gt;"#</span>,
+<a href=#143 id=143 data-nosnippet>143</a>    ),
+<a href=#144 id=144 data-nosnippet>144</a>    (
+<a href=#145 id=145 data-nosnippet>145</a>        <span class="string">"file-text"</span>,
+<a href=#146 id=146 data-nosnippet>146</a>        <span class="string">r#"&lt;path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/&gt;&lt;polyline points="14 2 14 8 20 8"/&gt;&lt;line x1="16" y1="13" x2="8" y2="13"/&gt;&lt;line x1="16" y1="17" x2="8" y2="17"/&gt;&lt;line x1="10" y1="9" x2="8" y2="9"/&gt;"#</span>,
+<a href=#147 id=147 data-nosnippet>147</a>    ),
+<a href=#148 id=148 data-nosnippet>148</a>    (
+<a href=#149 id=149 data-nosnippet>149</a>        <span class="string">"filter"</span>,
+<a href=#150 id=150 data-nosnippet>150</a>        <span class="string">r#"&lt;polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/&gt;"#</span>,
+<a href=#151 id=151 data-nosnippet>151</a>    ),
+<a href=#152 id=152 data-nosnippet>152</a>    (
+<a href=#153 id=153 data-nosnippet>153</a>        <span class="string">"flag"</span>,
+<a href=#154 id=154 data-nosnippet>154</a>        <span class="string">r#"&lt;path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/&gt;&lt;line x1="4" y1="22" x2="4" y2="15"/&gt;"#</span>,
+<a href=#155 id=155 data-nosnippet>155</a>    ),
+<a href=#156 id=156 data-nosnippet>156</a>    (
+<a href=#157 id=157 data-nosnippet>157</a>        <span class="string">"flame"</span>,
+<a href=#158 id=158 data-nosnippet>158</a>        <span class="string">r#"&lt;path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"/&gt;"#</span>,
+<a href=#159 id=159 data-nosnippet>159</a>    ),
+<a href=#160 id=160 data-nosnippet>160</a>    (
+<a href=#161 id=161 data-nosnippet>161</a>        <span class="string">"folder"</span>,
+<a href=#162 id=162 data-nosnippet>162</a>        <span class="string">r#"&lt;path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/&gt;"#</span>,
+<a href=#163 id=163 data-nosnippet>163</a>    ),
+<a href=#164 id=164 data-nosnippet>164</a>    (
+<a href=#165 id=165 data-nosnippet>165</a>        <span class="string">"git-branch"</span>,
+<a href=#166 id=166 data-nosnippet>166</a>        <span class="string">r#"&lt;line x1="6" y1="3" x2="6" y2="15"/&gt;&lt;circle cx="18" cy="6" r="3"/&gt;&lt;circle cx="6" cy="18" r="3"/&gt;&lt;path d="M18 9a9 9 0 0 1-9 9"/&gt;"#</span>,
+<a href=#167 id=167 data-nosnippet>167</a>    ),
+<a href=#168 id=168 data-nosnippet>168</a>    (
+<a href=#169 id=169 data-nosnippet>169</a>        <span class="string">"globe"</span>,
+<a href=#170 id=170 data-nosnippet>170</a>        <span class="string">r#"&lt;circle cx="12" cy="12" r="10"/&gt;&lt;line x1="2" y1="12" x2="22" y2="12"/&gt;&lt;path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/&gt;"#</span>,
+<a href=#171 id=171 data-nosnippet>171</a>    ),
+<a href=#172 id=172 data-nosnippet>172</a>    (
+<a href=#173 id=173 data-nosnippet>173</a>        <span class="string">"heart"</span>,
+<a href=#174 id=174 data-nosnippet>174</a>        <span class="string">r#"&lt;path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/&gt;"#</span>,
+<a href=#175 id=175 data-nosnippet>175</a>    ),
+<a href=#176 id=176 data-nosnippet>176</a>    (
+<a href=#177 id=177 data-nosnippet>177</a>        <span class="string">"help-circle"</span>,
+<a href=#178 id=178 data-nosnippet>178</a>        <span class="string">r#"&lt;circle cx="12" cy="12" r="10"/&gt;&lt;path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/&gt;&lt;line x1="12" y1="17" x2="12.01" y2="17"/&gt;"#</span>,
+<a href=#179 id=179 data-nosnippet>179</a>    ),
+<a href=#180 id=180 data-nosnippet>180</a>    (
+<a href=#181 id=181 data-nosnippet>181</a>        <span class="string">"home"</span>,
+<a href=#182 id=182 data-nosnippet>182</a>        <span class="string">r#"&lt;path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/&gt;&lt;polyline points="9 22 9 12 15 12 15 22"/&gt;"#</span>,
+<a href=#183 id=183 data-nosnippet>183</a>    ),
+<a href=#184 id=184 data-nosnippet>184</a>    (
+<a href=#185 id=185 data-nosnippet>185</a>        <span class="string">"image"</span>,
+<a href=#186 id=186 data-nosnippet>186</a>        <span class="string">r#"&lt;rect x="3" y="3" width="18" height="18" rx="2" ry="2"/&gt;&lt;circle cx="8.5" cy="8.5" r="1.5"/&gt;&lt;polyline points="21 15 16 10 5 21"/&gt;"#</span>,
+<a href=#187 id=187 data-nosnippet>187</a>    ),
+<a href=#188 id=188 data-nosnippet>188</a>    (
+<a href=#189 id=189 data-nosnippet>189</a>        <span class="string">"info"</span>,
+<a href=#190 id=190 data-nosnippet>190</a>        <span class="string">r#"&lt;circle cx="12" cy="12" r="10"/&gt;&lt;line x1="12" y1="16" x2="12" y2="12"/&gt;&lt;line x1="12" y1="8" x2="12.01" y2="8"/&gt;"#</span>,
+<a href=#191 id=191 data-nosnippet>191</a>    ),
+<a href=#192 id=192 data-nosnippet>192</a>    (
+<a href=#193 id=193 data-nosnippet>193</a>        <span class="string">"key"</span>,
+<a href=#194 id=194 data-nosnippet>194</a>        <span class="string">r#"&lt;circle cx="7.5" cy="15.5" r="5.5"/&gt;&lt;path d="m21 2-9.6 9.6"/&gt;&lt;path d="m15.5 7.5 3 3L22 7l-3-3"/&gt;"#</span>,
+<a href=#195 id=195 data-nosnippet>195</a>    ),
+<a href=#196 id=196 data-nosnippet>196</a>    (
+<a href=#197 id=197 data-nosnippet>197</a>        <span class="string">"layers"</span>,
+<a href=#198 id=198 data-nosnippet>198</a>        <span class="string">r#"&lt;polygon points="12 2 2 7 12 12 22 7 12 2"/&gt;&lt;polyline points="2 17 12 22 22 17"/&gt;&lt;polyline points="2 12 12 17 22 12"/&gt;"#</span>,
+<a href=#199 id=199 data-nosnippet>199</a>    ),
+<a href=#200 id=200 data-nosnippet>200</a>    (
+<a href=#201 id=201 data-nosnippet>201</a>        <span class="string">"lightbulb"</span>,
+<a href=#202 id=202 data-nosnippet>202</a>        <span class="string">r#"&lt;path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"/&gt;&lt;path d="M9 18h6"/&gt;&lt;path d="M10 22h4"/&gt;"#</span>,
+<a href=#203 id=203 data-nosnippet>203</a>    ),
+<a href=#204 id=204 data-nosnippet>204</a>    (
+<a href=#205 id=205 data-nosnippet>205</a>        <span class="string">"link"</span>,
+<a href=#206 id=206 data-nosnippet>206</a>        <span class="string">r#"&lt;path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/&gt;&lt;path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/&gt;"#</span>,
+<a href=#207 id=207 data-nosnippet>207</a>    ),
+<a href=#208 id=208 data-nosnippet>208</a>    (
+<a href=#209 id=209 data-nosnippet>209</a>        <span class="string">"lock"</span>,
+<a href=#210 id=210 data-nosnippet>210</a>        <span class="string">r#"&lt;rect x="3" y="11" width="18" height="11" rx="2" ry="2"/&gt;&lt;path d="M7 11V7a5 5 0 0 1 10 0v4"/&gt;"#</span>,
+<a href=#211 id=211 data-nosnippet>211</a>    ),
+<a href=#212 id=212 data-nosnippet>212</a>    (
+<a href=#213 id=213 data-nosnippet>213</a>        <span class="string">"mail"</span>,
+<a href=#214 id=214 data-nosnippet>214</a>        <span class="string">r#"&lt;rect x="2" y="4" width="20" height="16" rx="2"/&gt;&lt;path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/&gt;"#</span>,
+<a href=#215 id=215 data-nosnippet>215</a>    ),
+<a href=#216 id=216 data-nosnippet>216</a>    (
+<a href=#217 id=217 data-nosnippet>217</a>        <span class="string">"map-pin"</span>,
+<a href=#218 id=218 data-nosnippet>218</a>        <span class="string">r#"&lt;path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/&gt;&lt;circle cx="12" cy="10" r="3"/&gt;"#</span>,
+<a href=#219 id=219 data-nosnippet>219</a>    ),
+<a href=#220 id=220 data-nosnippet>220</a>    (
+<a href=#221 id=221 data-nosnippet>221</a>        <span class="string">"message-square"</span>,
+<a href=#222 id=222 data-nosnippet>222</a>        <span class="string">r#"&lt;path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/&gt;"#</span>,
+<a href=#223 id=223 data-nosnippet>223</a>    ),
+<a href=#224 id=224 data-nosnippet>224</a>    (<span class="string">"minus"</span>, <span class="string">r#"&lt;line x1="5" y1="12" x2="19" y2="12"/&gt;"#</span>),
+<a href=#225 id=225 data-nosnippet>225</a>    (
+<a href=#226 id=226 data-nosnippet>226</a>        <span class="string">"music"</span>,
+<a href=#227 id=227 data-nosnippet>227</a>        <span class="string">r#"&lt;path d="M9 18V5l12-2v13"/&gt;&lt;circle cx="6" cy="18" r="3"/&gt;&lt;circle cx="18" cy="16" r="3"/&gt;"#</span>,
+<a href=#228 id=228 data-nosnippet>228</a>    ),
+<a href=#229 id=229 data-nosnippet>229</a>    (
+<a href=#230 id=230 data-nosnippet>230</a>        <span class="string">"package"</span>,
+<a href=#231 id=231 data-nosnippet>231</a>        <span class="string">r#"&lt;line x1="16.5" y1="9.4" x2="7.5" y2="4.21"/&gt;&lt;path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/&gt;&lt;polyline points="3.27 6.96 12 12.01 20.73 6.96"/&gt;&lt;line x1="12" y1="22.08" x2="12" y2="12"/&gt;"#</span>,
+<a href=#232 id=232 data-nosnippet>232</a>    ),
+<a href=#233 id=233 data-nosnippet>233</a>    (
+<a href=#234 id=234 data-nosnippet>234</a>        <span class="string">"pause"</span>,
+<a href=#235 id=235 data-nosnippet>235</a>        <span class="string">r#"&lt;rect x="6" y="4" width="4" height="16"/&gt;&lt;rect x="14" y="4" width="4" height="16"/&gt;"#</span>,
+<a href=#236 id=236 data-nosnippet>236</a>    ),
+<a href=#237 id=237 data-nosnippet>237</a>    (
+<a href=#238 id=238 data-nosnippet>238</a>        <span class="string">"pie-chart"</span>,
+<a href=#239 id=239 data-nosnippet>239</a>        <span class="string">r#"&lt;path d="M21.21 15.89A10 10 0 1 1 8 2.83"/&gt;&lt;path d="M22 12A10 10 0 0 0 12 2v10z"/&gt;"#</span>,
+<a href=#240 id=240 data-nosnippet>240</a>    ),
+<a href=#241 id=241 data-nosnippet>241</a>    (<span class="string">"play"</span>, <span class="string">r#"&lt;polygon points="5 3 19 12 5 21 5 3"/&gt;"#</span>),
+<a href=#242 id=242 data-nosnippet>242</a>    (
+<a href=#243 id=243 data-nosnippet>243</a>        <span class="string">"plus"</span>,
+<a href=#244 id=244 data-nosnippet>244</a>        <span class="string">r#"&lt;line x1="12" y1="5" x2="12" y2="19"/&gt;&lt;line x1="5" y1="12" x2="19" y2="12"/&gt;"#</span>,
+<a href=#245 id=245 data-nosnippet>245</a>    ),
+<a href=#246 id=246 data-nosnippet>246</a>    (
+<a href=#247 id=247 data-nosnippet>247</a>        <span class="string">"rocket"</span>,
+<a href=#248 id=248 data-nosnippet>248</a>        <span class="string">r#"&lt;path d="M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09z"/&gt;&lt;path d="m12 15-3-3a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.35 22.35 0 0 1-4 2z"/&gt;&lt;path d="M9 12H4s.55-3.03 2-4c1.62-1.08 5 0 5 0"/&gt;&lt;path d="M12 15v5s3.03-.55 4-2c1.08-1.62 0-5 0-5"/&gt;"#</span>,
+<a href=#249 id=249 data-nosnippet>249</a>    ),
+<a href=#250 id=250 data-nosnippet>250</a>    (
+<a href=#251 id=251 data-nosnippet>251</a>        <span class="string">"search"</span>,
+<a href=#252 id=252 data-nosnippet>252</a>        <span class="string">r#"&lt;circle cx="11" cy="11" r="8"/&gt;&lt;line x1="21" y1="21" x2="16.65" y2="16.65"/&gt;"#</span>,
+<a href=#253 id=253 data-nosnippet>253</a>    ),
+<a href=#254 id=254 data-nosnippet>254</a>    (
+<a href=#255 id=255 data-nosnippet>255</a>        <span class="string">"server"</span>,
+<a href=#256 id=256 data-nosnippet>256</a>        <span class="string">r#"&lt;rect x="2" y="2" width="20" height="8" rx="2" ry="2"/&gt;&lt;rect x="2" y="14" width="20" height="8" rx="2" ry="2"/&gt;&lt;line x1="6" y1="6" x2="6.01" y2="6"/&gt;&lt;line x1="6" y1="18" x2="6.01" y2="18"/&gt;"#</span>,
+<a href=#257 id=257 data-nosnippet>257</a>    ),
+<a href=#258 id=258 data-nosnippet>258</a>    (
+<a href=#259 id=259 data-nosnippet>259</a>        <span class="string">"settings"</span>,
+<a href=#260 id=260 data-nosnippet>260</a>        <span class="string">r#"&lt;circle cx="12" cy="12" r="3"/&gt;&lt;path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/&gt;"#</span>,
+<a href=#261 id=261 data-nosnippet>261</a>    ),
+<a href=#262 id=262 data-nosnippet>262</a>    (
+<a href=#263 id=263 data-nosnippet>263</a>        <span class="string">"share-2"</span>,
+<a href=#264 id=264 data-nosnippet>264</a>        <span class="string">r#"&lt;circle cx="18" cy="5" r="3"/&gt;&lt;circle cx="6" cy="12" r="3"/&gt;&lt;circle cx="18" cy="19" r="3"/&gt;&lt;line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/&gt;&lt;line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/&gt;"#</span>,
+<a href=#265 id=265 data-nosnippet>265</a>    ),
+<a href=#266 id=266 data-nosnippet>266</a>    (
+<a href=#267 id=267 data-nosnippet>267</a>        <span class="string">"shield"</span>,
+<a href=#268 id=268 data-nosnippet>268</a>        <span class="string">r#"&lt;path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/&gt;"#</span>,
+<a href=#269 id=269 data-nosnippet>269</a>    ),
+<a href=#270 id=270 data-nosnippet>270</a>    (
+<a href=#271 id=271 data-nosnippet>271</a>        <span class="string">"shield-check"</span>,
+<a href=#272 id=272 data-nosnippet>272</a>        <span class="string">r#"&lt;path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/&gt;&lt;polyline points="9 12 11 14 15 10"/&gt;"#</span>,
+<a href=#273 id=273 data-nosnippet>273</a>    ),
+<a href=#274 id=274 data-nosnippet>274</a>    (
+<a href=#275 id=275 data-nosnippet>275</a>        <span class="string">"shopping-cart"</span>,
+<a href=#276 id=276 data-nosnippet>276</a>        <span class="string">r#"&lt;circle cx="9" cy="21" r="1"/&gt;&lt;circle cx="20" cy="21" r="1"/&gt;&lt;path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/&gt;"#</span>,
+<a href=#277 id=277 data-nosnippet>277</a>    ),
+<a href=#278 id=278 data-nosnippet>278</a>    (
+<a href=#279 id=279 data-nosnippet>279</a>        <span class="string">"sliders"</span>,
+<a href=#280 id=280 data-nosnippet>280</a>        <span class="string">r#"&lt;line x1="4" y1="21" x2="4" y2="14"/&gt;&lt;line x1="4" y1="10" x2="4" y2="3"/&gt;&lt;line x1="12" y1="21" x2="12" y2="12"/&gt;&lt;line x1="12" y1="8" x2="12" y2="3"/&gt;&lt;line x1="20" y1="21" x2="20" y2="16"/&gt;&lt;line x1="20" y1="12" x2="20" y2="3"/&gt;&lt;line x1="1" y1="14" x2="7" y2="14"/&gt;&lt;line x1="9" y1="8" x2="15" y2="8"/&gt;&lt;line x1="17" y1="16" x2="23" y2="16"/&gt;"#</span>,
+<a href=#281 id=281 data-nosnippet>281</a>    ),
+<a href=#282 id=282 data-nosnippet>282</a>    (
+<a href=#283 id=283 data-nosnippet>283</a>        <span class="string">"sparkles"</span>,
+<a href=#284 id=284 data-nosnippet>284</a>        <span class="string">r#"&lt;path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z"/&gt;"#</span>,
+<a href=#285 id=285 data-nosnippet>285</a>    ),
+<a href=#286 id=286 data-nosnippet>286</a>    (
+<a href=#287 id=287 data-nosnippet>287</a>        <span class="string">"star"</span>,
+<a href=#288 id=288 data-nosnippet>288</a>        <span class="string">r#"&lt;polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/&gt;"#</span>,
+<a href=#289 id=289 data-nosnippet>289</a>    ),
+<a href=#290 id=290 data-nosnippet>290</a>    (
+<a href=#291 id=291 data-nosnippet>291</a>        <span class="string">"target"</span>,
+<a href=#292 id=292 data-nosnippet>292</a>        <span class="string">r#"&lt;circle cx="12" cy="12" r="10"/&gt;&lt;circle cx="12" cy="12" r="6"/&gt;&lt;circle cx="12" cy="12" r="2"/&gt;"#</span>,
+<a href=#293 id=293 data-nosnippet>293</a>    ),
+<a href=#294 id=294 data-nosnippet>294</a>    (
+<a href=#295 id=295 data-nosnippet>295</a>        <span class="string">"terminal"</span>,
+<a href=#296 id=296 data-nosnippet>296</a>        <span class="string">r#"&lt;polyline points="4 17 10 11 4 5"/&gt;&lt;line x1="12" y1="19" x2="20" y2="19"/&gt;"#</span>,
+<a href=#297 id=297 data-nosnippet>297</a>    ),
+<a href=#298 id=298 data-nosnippet>298</a>    (
+<a href=#299 id=299 data-nosnippet>299</a>        <span class="string">"trash-2"</span>,
+<a href=#300 id=300 data-nosnippet>300</a>        <span class="string">r#"&lt;polyline points="3 6 5 6 21 6"/&gt;&lt;path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/&gt;&lt;line x1="10" y1="11" x2="10" y2="17"/&gt;&lt;line x1="14" y1="11" x2="14" y2="17"/&gt;"#</span>,
+<a href=#301 id=301 data-nosnippet>301</a>    ),
+<a href=#302 id=302 data-nosnippet>302</a>    (
+<a href=#303 id=303 data-nosnippet>303</a>        <span class="string">"trending-down"</span>,
+<a href=#304 id=304 data-nosnippet>304</a>        <span class="string">r#"&lt;polyline points="23 18 13.5 8.5 8.5 13.5 1 6"/&gt;&lt;polyline points="17 18 23 18 23 12"/&gt;"#</span>,
+<a href=#305 id=305 data-nosnippet>305</a>    ),
+<a href=#306 id=306 data-nosnippet>306</a>    (
+<a href=#307 id=307 data-nosnippet>307</a>        <span class="string">"trending-up"</span>,
+<a href=#308 id=308 data-nosnippet>308</a>        <span class="string">r#"&lt;polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/&gt;&lt;polyline points="17 6 23 6 23 12"/&gt;"#</span>,
+<a href=#309 id=309 data-nosnippet>309</a>    ),
+<a href=#310 id=310 data-nosnippet>310</a>    (
+<a href=#311 id=311 data-nosnippet>311</a>        <span class="string">"truck"</span>,
+<a href=#312 id=312 data-nosnippet>312</a>        <span class="string">r#"&lt;rect x="1" y="3" width="15" height="13"/&gt;&lt;polygon points="16 8 20 8 23 11 23 16 16 16 16 8"/&gt;&lt;circle cx="5.5" cy="18.5" r="2.5"/&gt;&lt;circle cx="18.5" cy="18.5" r="2.5"/&gt;"#</span>,
+<a href=#313 id=313 data-nosnippet>313</a>    ),
+<a href=#314 id=314 data-nosnippet>314</a>    (
+<a href=#315 id=315 data-nosnippet>315</a>        <span class="string">"unlock"</span>,
+<a href=#316 id=316 data-nosnippet>316</a>        <span class="string">r#"&lt;rect x="3" y="11" width="18" height="11" rx="2" ry="2"/&gt;&lt;path d="M7 11V7a5 5 0 0 1 9.9-1"/&gt;"#</span>,
+<a href=#317 id=317 data-nosnippet>317</a>    ),
+<a href=#318 id=318 data-nosnippet>318</a>    (
+<a href=#319 id=319 data-nosnippet>319</a>        <span class="string">"upload"</span>,
+<a href=#320 id=320 data-nosnippet>320</a>        <span class="string">r#"&lt;path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/&gt;&lt;polyline points="17 8 12 3 7 8"/&gt;&lt;line x1="12" y1="3" x2="12" y2="15"/&gt;"#</span>,
+<a href=#321 id=321 data-nosnippet>321</a>    ),
+<a href=#322 id=322 data-nosnippet>322</a>    (
+<a href=#323 id=323 data-nosnippet>323</a>        <span class="string">"user"</span>,
+<a href=#324 id=324 data-nosnippet>324</a>        <span class="string">r#"&lt;path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/&gt;&lt;circle cx="12" cy="7" r="4"/&gt;"#</span>,
+<a href=#325 id=325 data-nosnippet>325</a>    ),
+<a href=#326 id=326 data-nosnippet>326</a>    (
+<a href=#327 id=327 data-nosnippet>327</a>        <span class="string">"users"</span>,
+<a href=#328 id=328 data-nosnippet>328</a>        <span class="string">r#"&lt;path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/&gt;&lt;circle cx="9" cy="7" r="4"/&gt;&lt;path d="M23 21v-2a4 4 0 0 0-3-3.87"/&gt;&lt;path d="M16 3.13a4 4 0 0 1 0 7.75"/&gt;"#</span>,
+<a href=#329 id=329 data-nosnippet>329</a>    ),
+<a href=#330 id=330 data-nosnippet>330</a>    (
+<a href=#331 id=331 data-nosnippet>331</a>        <span class="string">"video"</span>,
+<a href=#332 id=332 data-nosnippet>332</a>        <span class="string">r#"&lt;polygon points="23 7 16 12 23 17 23 7"/&gt;&lt;rect x="1" y="5" width="15" height="14" rx="2" ry="2"/&gt;"#</span>,
+<a href=#333 id=333 data-nosnippet>333</a>    ),
+<a href=#334 id=334 data-nosnippet>334</a>    (
+<a href=#335 id=335 data-nosnippet>335</a>        <span class="string">"volume-2"</span>,
+<a href=#336 id=336 data-nosnippet>336</a>        <span class="string">r#"&lt;polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/&gt;&lt;path d="M15.54 8.46a5 5 0 0 1 0 7.07"/&gt;&lt;path d="M19.07 4.93a10 10 0 0 1 0 14.14"/&gt;"#</span>,
+<a href=#337 id=337 data-nosnippet>337</a>    ),
+<a href=#338 id=338 data-nosnippet>338</a>    (
+<a href=#339 id=339 data-nosnippet>339</a>        <span class="string">"x"</span>,
+<a href=#340 id=340 data-nosnippet>340</a>        <span class="string">r#"&lt;line x1="18" y1="6" x2="6" y2="18"/&gt;&lt;line x1="6" y1="6" x2="18" y2="18"/&gt;"#</span>,
+<a href=#341 id=341 data-nosnippet>341</a>    ),
+<a href=#342 id=342 data-nosnippet>342</a>    (
+<a href=#343 id=343 data-nosnippet>343</a>        <span class="string">"x-circle"</span>,
+<a href=#344 id=344 data-nosnippet>344</a>        <span class="string">r#"&lt;circle cx="12" cy="12" r="10"/&gt;&lt;line x1="15" y1="9" x2="9" y2="15"/&gt;&lt;line x1="9" y1="9" x2="15" y2="15"/&gt;"#</span>,
+<a href=#345 id=345 data-nosnippet>345</a>    ),
+<a href=#346 id=346 data-nosnippet>346</a>    (
+<a href=#347 id=347 data-nosnippet>347</a>        <span class="string">"zap"</span>,
+<a href=#348 id=348 data-nosnippet>348</a>        <span class="string">r#"&lt;polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/&gt;"#</span>,
+<a href=#349 id=349 data-nosnippet>349</a>    ),
+<a href=#350 id=350 data-nosnippet>350</a>];
+</code></pre></div></section></main></body></html>

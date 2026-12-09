@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"enum":["Commands","Profile"],"fn":["main","run"],"mod":["commands","diagrams","pipeline"],"struct":["Cli"]};

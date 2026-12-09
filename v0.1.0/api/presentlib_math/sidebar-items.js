@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"fn":["latex_to_inline_svg_tspans","latex_to_inline_unicode","latex_to_omml_display","latex_to_omml_inline","measure_math","render_math_svg"],"mod":["omml","parser","svg"]};

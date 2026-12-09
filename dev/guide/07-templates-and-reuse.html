@@ -1,0 +1,1126 @@
+<!DOCTYPE html>
+<html lang="en" data-accent-color="teal" data-content_root="../">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"><title>7. Templates and reuse - presentlib documentation</title><link rel="shortcut icon" href="../_static/favicon.svg"/><link rel="index" title="Index" href="../genindex.html" /><link rel="search" title="Search" href="../search.html" /><link rel="next" title="8. Integration" href="08-integration.html" /><link rel="prev" title="6. Structure and presentation behavior" href="06-structure-and-presentation.html" /><script>
+    function setColorMode(t){let e=document.documentElement;e.setAttribute("data-color-mode",t);let a=window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches,s=t;"auto"===t&&(s=a?"dark":"light"),"light"===s?(e.classList.remove("dark"),e.classList.add("light")):(e.classList.remove("light"),e.classList.add("dark"))}
+    setColorMode(localStorage._theme||"auto");
+  </script><link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=e1a1ceaf" />
+    <link rel="stylesheet" type="text/css" href="../_static/shibuya.css?v=2ceb65ce" />
+    <link media="print" rel="stylesheet" type="text/css" href="../_static/print.css?v=20ff2c19" />
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --sy-f-text: "Inter", var(--sy-f-sys), var(--sy-f-cjk), sans-serif;
+  --sy-f-heading: "Inter", var(--sy-f-sys), var(--sy-f-cjk), sans-serif;
+}
+</style>
+    
+  <meta property="og:type" content="website"/><meta property="og:title" content="7. Templates and reuse"/>
+    <meta name="twitter:card" content="summary"/>
+  </head>
+<body><div class="sy-head">
+  <div class="sy-head-blur"></div>
+  <div class="sy-head-inner sy-container mx-auto">
+    <a class="sy-head-brand" href="../index.html">
+      <img class="light-logo" src="../_static/logo.svg" alt="presentlib" height="28" loading="lazy" />
+      <img class="dark-logo" src="../_static/logo-dark.svg" alt="presentlib" height="28" loading="lazy" />
+      <strong>presentlib</strong>
+    </a>
+    <div class="sy-head-nav" id="head-nav">
+      <nav class="sy-head-links"><a data-presentlib-home="true" href="../../index.html">Home</a><a data-presentlib-playground="true" href="../../playground/">Playground</a></nav>
+      <div class="sy-head-extra flex items-center print:hidden"><form class="searchbox flex items-center" action="../search.html" method="get">
+  <input type="text" name="q" placeholder="Search" />
+  <kbd>/</kbd>
+</form><div class="sy-head-socials">
+  <a href="https://github.com/Siddharthgolecha/presentlib" aria-label="GitHub">
+    <iconify-icon icon="simple-icons:github"></iconify-icon>
+  </a></div></div>
+    </div>
+    <div class="sy-head-actions flex items-center shrink-0 print:hidden"><button class="js-theme theme-switch flex items-center"
+data-aria-auto="Switch to light color mode"
+data-aria-light="Switch to dark color mode"
+data-aria-dark="Switch to auto color mode">
+<i class="i-lucide theme-icon"></i>
+</button><button class="md:hidden flex items-center js-menu" aria-label="Menu" type="button" aria-controls="head-nav" aria-expanded="false">
+        <div class="hamburger">
+          <span class="hamburger_1"></span>
+          <span class="hamburger_2"></span>
+          <span class="hamburger_3"></span>
+        </div>
+      </button>
+    </div>
+  </div>
+</div>
+<div class="sy-page sy-container flex mx-auto">
+  <aside id="lside" class="sy-lside md:w-72 md:shrink-0 print:hidden">
+    <div class="sy-lside-inner md:sticky">
+      <div class="sy-scrollbar p-6">
+        <div class="globaltoc" data-expand-depth="1"><p class="caption" role="heading" aria-level="3"><span class="caption-text">Guide</span></p>
+<ul class="current">
+<li class="toctree-l1 current"><a class="reference internal" href="index.html">User guide</a><ul class="current">
+<li class="toctree-l2"><a class="reference internal" href="01-getting-started.html">1. Getting started</a></li>
+<li class="toctree-l2"><a class="reference internal" href="02-layout-and-styling.html">2. Layout and styling</a></li>
+<li class="toctree-l2"><a class="reference internal" href="03-content.html">3. Content</a></li>
+<li class="toctree-l2"><a class="reference internal" href="04-data-visualization.html">4. Data visualization</a></li>
+<li class="toctree-l2"><a class="reference internal" href="05-data-driven-decks.html">5. Data-driven decks</a></li>
+<li class="toctree-l2"><a class="reference internal" href="06-structure-and-presentation.html">6. Structure and presentation behavior</a></li>
+<li class="toctree-l2 current"><a class="current reference internal" href="#">7. Templates and reuse</a></li>
+<li class="toctree-l2"><a class="reference internal" href="08-integration.html">8. Integration</a></li>
+<li class="toctree-l2"><a class="reference internal" href="09-quality-and-pitfalls.html">9. Quality, accessibility and pitfalls</a></li>
+<li class="toctree-l2"><a class="reference internal" href="10-cookbook.html">10. Cookbook</a></li>
+</ul>
+</li>
+</ul>
+<p class="caption" role="heading" aria-level="3"><span class="caption-text">Using presentlib</span></p>
+<ul>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../playground.html">Playground</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../html-reference.html">HTML Reference</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../transitions.html">Slide transitions</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../animations.html">PowerPoint object animations</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../diagram-providers.html">Diagram providers</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../css-reference.html">CSS Reference</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../js-templates.html">JavaScript and Templates</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../api-reference.html">API Reference</a></li>
+</ul>
+<p class="caption" role="heading" aria-level="3"><span class="caption-text">Contributing</span></p>
+<ul>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../rust-architecture.html">presentlib Rust Architecture &amp; Distribution Guide</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../playground-architecture.html">Playground architecture</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../playground-security.html">Playground security</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../playground-fonts.html">Web Fonts and Preview Fidelity in presentlib Playground</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../playground-wasm-build.html">Building the playground WebAssembly package</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../rust-api.html">Rust API</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../extending.html">Extending presentlib</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../changelog.html">Changelog</a></li>
+</ul>
+        </div>
+      </div>
+    </div>
+  </aside>
+  <div class="lside-overlay js-menu" role="button" aria-label="Close left sidebar" aria-controls="lside" aria-expanded="false"></div>
+  <aside id="rside" class="sy-rside pb-3 w-64 shrink-0 order-last">
+    <button class="rside-close js-menu xl:hidden" aria-label="Close Table of Contents" type="button" aria-controls="rside" aria-expanded="false">
+      <i class="i-lucide close"></i>
+    </button>
+    <div class="sy-scrollbar sy-rside-inner px-6 xl:top-16 xl:sticky xl:pl-0 pt-6 pb-4"><div class="localtoc"><h3>On this page</h3><ul>
+<li><a class="reference internal" href="#corporate-templates">Corporate templates</a><ul>
+<li><a class="reference internal" href="#attaching-a-template">Attaching a template</a></li>
+<li><a class="reference internal" href="#what-is-inherited">What is inherited</a></li>
+<li><a class="reference internal" href="#selecting-template-layouts">Selecting template layouts</a></li>
+</ul>
+</li>
+<li><a class="reference internal" href="#placeholders">Placeholders</a><ul>
+<li><a class="reference internal" href="#placeholder-types-and-binding">Placeholder types and binding</a></li>
+<li><a class="reference internal" href="#inspecting-template-structure">Inspecting template structure</a></li>
+</ul>
+</li>
+<li><a class="reference internal" href="#reusable-html-layouts">Reusable HTML layouts</a><ul>
+<li><a class="reference internal" href="#defining-layouts-with-slot">Defining layouts with <code class="docutils literal notranslate"><span class="pre">&lt;slot</span> <span class="pre">/&gt;</span></code></a></li>
+<li><a class="reference internal" href="#before-and-after-manual-repetition-vs-layout">Before and after: manual repetition vs <code class="docutils literal notranslate"><span class="pre">&lt;layout&gt;</span></code></a><ul>
+<li><a class="reference internal" href="#before-repeating-chrome-across-slides">Before: repeating chrome across slides</a></li>
+<li><a class="reference internal" href="#after-single-layout-definition">After: single <code class="docutils literal notranslate"><span class="pre">&lt;layout&gt;</span></code> definition</a></li>
+</ul>
+</li>
+<li><a class="reference internal" href="#template-and-layout-exclusivity">Template and layout exclusivity</a></li>
+</ul>
+</li>
+<li><a class="reference internal" href="#slide-reuse">Slide reuse</a><ul>
+<li><a class="reference internal" href="#importing-an-approved-slide">Importing an approved slide</a></li>
+<li><a class="reference internal" href="#requirements-for-reused-slides">Requirements for reused slides</a></li>
+</ul>
+</li>
+<li><a class="reference internal" href="#decompiling-powerpoint-presentations">Decompiling PowerPoint presentations</a><ul>
+<li><a class="reference internal" href="#decompile-command-and-options">Decompile command and options</a></li>
+<li><a class="reference internal" href="#real-decompile-workflow-and-output">Real decompile workflow and output</a></li>
+<li><a class="reference internal" href="#round-trip-rounding-limits">Round-trip rounding limits</a></li>
+</ul>
+</li>
+<li><a class="reference internal" href="#complete-example-template-generation-consumption-and-reuse">Complete example: template generation, consumption, and reuse</a><ul>
+<li><a class="reference internal" href="#template-source-deck">1. Template source deck</a></li>
+<li><a class="reference internal" href="#consuming-deck-with-slide-reuse">2. Consuming deck with slide reuse</a></li>
+<li><a class="reference internal" href="#automated-build-script">3. Automated build script</a></li>
+</ul>
+</li>
+<li><a class="reference internal" href="#edge-cases-and-considerations">Edge cases and considerations</a></li>
+<li><a class="reference internal" href="#see-also">See also</a></li>
+</ul>
+</div><div id="ethical-ad-placement" data-ea-publisher="readthedocs"></div></div>
+  </aside>
+  <div class="rside-overlay js-menu" role="button" aria-label="Close Table of Contents" aria-controls="rside" aria-expanded="false"></div>
+  <main class="sy-main w-full max-sm:max-w-full print:pt-6">
+<div class="sy-breadcrumbs" role="navigation">
+  <div class="sy-breadcrumbs-inner flex items-center">
+    <div class="md:hidden mr-3">
+      <button class="js-menu" aria-label="Menu" type="button" aria-controls="lside" aria-expanded="false">
+        <i class="i-lucide menu"></i>
+      </button>
+    </div>
+    <ol class="flex-1" itemscope itemtype="https://schema.org/BreadcrumbList"><li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem">
+        <a itemprop="item" href="../index.html"><span itemprop="name">presentlib</span></a>
+        <span>/</span>
+        <meta itemprop="position" content="1" />
+      </li><li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem">
+        <a itemprop="item" href="index.html"><span itemprop="name">User guide</span></a>
+        <span>/</span>
+        <meta itemprop="position" content="2" />
+      </li><li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem">
+        <strong itemprop="name">7. Templates and reuse</strong>
+        <meta itemprop="position" content="3" />
+      </li></ol>
+    <div class="xl:hidden ml-1">
+      <button class="js-menu" aria-label="Show table of contents" type="button" aria-controls="rside"
+        aria-expanded="false">
+        <i class="i-lucide outdent"></i>
+      </button>
+    </div>
+  </div>
+</div><div class="flex flex-col break-words justify-between">
+      <div class="relative min-w-0 max-w-6xl px-6 pb-6 pt-8 xl:px-12">
+  <article class="yue" role="main">
+          <section id="templates-and-reuse">
+<span id="7-templates-and-reuse"></span><h1>7. Templates and reuse<a class="headerlink" href="#templates-and-reuse" title="Link to this heading">#</a></h1>
+<p>This chapter covers how to build upon existing presentation assets. You can inherit themes, slide masters, and layouts from corporate PowerPoint <code class="docutils literal notranslate"><span class="pre">.pptx</span></code> or <code class="docutils literal notranslate"><span class="pre">.potx</span></code> files, bind elements to template placeholders, encapsulate reusable slide chrome with <code class="docutils literal notranslate"><span class="pre">&lt;layout&gt;</span></code> and <code class="docutils literal notranslate"><span class="pre">&lt;slot</span> <span class="pre">/&gt;</span></code>, reuse approved slides directly from external decks, and decompile existing presentations back into editable HTML and CSS.</p>
+<ul class="simple">
+<li><p><a class="reference internal" href="#corporate-templates">Corporate templates</a></p></li>
+<li><p><a class="reference internal" href="#placeholders">Placeholders</a></p></li>
+<li><p><a class="reference internal" href="#reusable-html-layouts">Reusable HTML layouts</a></p></li>
+<li><p><a class="reference internal" href="#slide-reuse">Slide reuse</a></p></li>
+<li><p><a class="reference internal" href="#decompiling-powerpoint-presentations">Decompiling PowerPoint presentations</a></p></li>
+<li><p><a class="reference internal" href="#edge-cases-and-considerations">Edge cases and considerations</a></p></li>
+<li><p><a class="reference internal" href="#see-also">See also</a></p></li>
+</ul>
+<p>The diagram shows how a template reaches the slides. The template supplies a theme and layouts, each layout has placeholders (slots), and a slide picks a layout and binds its elements to those placeholders.</p>
+<pre  class="mermaid">
+        flowchart LR
+  T[Template .pptx or .potx] --&gt; Th[Theme colors and fonts]
+  T --&gt; M[Slide masters]
+  M --&gt; L1[Layout: Title Slide]
+  M --&gt; L2[Layout: Content]
+  L1 --&gt; P1[title and subTitle placeholders]
+  L2 --&gt; P2[title and body placeholders]
+  P1 --&gt; S1[Slide with layout Title Slide]
+  P2 --&gt; S2[Slide with layout Content]
+  Th --&gt; S1
+  Th --&gt; S2
+    </pre><p>The layout names in the diagram are examples. A real template has its own layout names, which a slide selects with <code class="docutils literal notranslate"><span class="pre">layout=&quot;...&quot;</span></code>.</p>
+<section id="corporate-templates">
+<h2>Corporate templates<a class="headerlink" href="#corporate-templates" title="Link to this heading">#</a></h2>
+<p>When building presentations for an organization, you often need to adhere to an existing corporate identity: exact color palettes, approved typography, logo placements, and predefined master layouts. Rather than recreating these styles manually in CSS, presentlib can ingest an existing <code class="docutils literal notranslate"><span class="pre">.pptx</span></code> or <code class="docutils literal notranslate"><span class="pre">.potx</span></code> template.</p>
+<section id="attaching-a-template">
+<h3>Attaching a template<a class="headerlink" href="#attaching-a-template" title="Link to this heading">#</a></h3>
+<p>Attach a template using the <code class="docutils literal notranslate"><span class="pre">template</span></code> attribute on <code class="docutils literal notranslate"><span class="pre">&lt;deck&gt;</span></code>, or via the <code class="docutils literal notranslate"><span class="pre">--template</span></code> flag on the command line:</p>
+<div class="highlight-html notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="cp">&lt;!doctype html&gt;</span>
+</span><span data-line="2"><span class="p">&lt;</span><span class="nt">deck</span> <span class="na">title</span><span class="o">=</span><span class="s">"Regional Q3 Executive Briefing"</span> <span class="na">template</span><span class="o">=</span><span class="s">"corporate-template.pptx"</span><span class="p">&gt;</span>
+</span><span data-line="3">  <span class="p">&lt;</span><span class="nt">slide</span> <span class="na">layout</span><span class="o">=</span><span class="s">"Blank"</span> <span class="na">padding</span><span class="o">=</span><span class="s">"60pt 80pt"</span><span class="p">&gt;</span>
+</span><span data-line="4">    <span class="p">&lt;</span><span class="nt">h1</span><span class="p">&gt;</span>Regional Q3 Briefing<span class="p">&lt;/</span><span class="nt">h1</span><span class="p">&gt;</span>
+</span><span data-line="5">    <span class="p">&lt;</span><span class="nt">p</span><span class="p">&gt;</span>EMEA Performance and Governance Update<span class="p">&lt;/</span><span class="nt">p</span><span class="p">&gt;</span>
+</span><span data-line="6">  <span class="p">&lt;/</span><span class="nt">slide</span><span class="p">&gt;</span>
+</span><span data-line="7"><span class="p">&lt;/</span><span class="nt">deck</span><span class="p">&gt;</span>
+</span></pre></div>
+</div>
+<p>You can also pass the template at build time:</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span data-line="1">presentlib<span class="w"> </span>build<span class="w"> </span>deck.html<span class="w"> </span>--template<span class="w"> </span>corporate-template.pptx<span class="w"> </span>-o<span class="w"> </span>output.pptx<span class="w"> </span>--strict
+</span></pre></div>
+</div>
+<p>The <code class="docutils literal notranslate"><span class="pre">--template</span></code> command-line argument takes precedence over the <code class="docutils literal notranslate"><span class="pre">template</span></code> attribute in the HTML source.</p>
+</section>
+<section id="what-is-inherited">
+<h3>What is inherited<a class="headerlink" href="#what-is-inherited" title="Link to this heading">#</a></h3>
+<p>When a template is loaded, presentlib extracts and applies the following visual and structural systems:</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Asset</p></th>
+<th class="head"><p>Inherited behavior</p></th>
+<th class="head"><p>Override mechanism</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><strong>Theme colors</strong></p></td>
+<td><p>Extracted from <code class="docutils literal notranslate"><span class="pre">ppt/theme/theme1.xml</span></code> and mapped to color tokens (<code class="docutils literal notranslate"><span class="pre">--primary</span></code>, <code class="docutils literal notranslate"><span class="pre">--muted</span></code>, <code class="docutils literal notranslate"><span class="pre">--surface</span></code>, etc.).</p></td>
+<td><p>Setting <code class="docutils literal notranslate"><span class="pre">theme=&quot;...&quot;</span></code> on <code class="docutils literal notranslate"><span class="pre">&lt;deck&gt;</span></code> overrides template colors.</p></td>
+</tr>
+<tr class="row-odd"><td><p><strong>Fonts</strong></p></td>
+<td><p>Extracted from the template’s theme major (heading) and minor (body) font declarations.</p></td>
+<td><p>CSS font declarations (such as <code class="docutils literal notranslate"><span class="pre">font-family</span></code> or <code class="docutils literal notranslate"><span class="pre">&#64;font-face</span></code>).</p></td>
+</tr>
+<tr class="row-even"><td><p><strong>Slide masters and layouts</strong></p></td>
+<td><p>Slide masters, layout shapes, logos, and background graphics are copied into the output package.</p></td>
+<td><p>Selecting specific layouts via <code class="docutils literal notranslate"><span class="pre">&lt;slide</span> <span class="pre">layout=&quot;...&quot;&gt;</span></code>.</p></td>
+</tr>
+<tr class="row-odd"><td><p><strong>Media assets</strong></p></td>
+<td><p>Embedded images, vectors, and branding artwork referenced by masters are preserved.</p></td>
+<td><p>Retained automatically.</p></td>
+</tr>
+<tr class="row-even"><td><p><strong>Slide size</strong></p></td>
+<td><p>The template’s slide width and height (typically 16:9 or 4:3) become the deck’s default dimensions.</p></td>
+<td><p>Setting <code class="docutils literal notranslate"><span class="pre">size=&quot;WxH&quot;</span></code> on <code class="docutils literal notranslate"><span class="pre">&lt;deck&gt;</span></code> overrides template size.</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+</section>
+<section id="selecting-template-layouts">
+<h3>Selecting template layouts<a class="headerlink" href="#selecting-template-layouts" title="Link to this heading">#</a></h3>
+<p>To use a layout from the corporate template, specify its name in the <code class="docutils literal notranslate"><span class="pre">layout</span></code> attribute on <code class="docutils literal notranslate"><span class="pre">&lt;slide&gt;</span></code>:</p>
+<div class="highlight-html notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="p">&lt;</span><span class="nt">slide</span> <span class="na">name</span><span class="o">=</span><span class="s">"Executive Title"</span> <span class="na">layout</span><span class="o">=</span><span class="s">"Title Slide"</span> <span class="na">padding</span><span class="o">=</span><span class="s">"60pt 80pt"</span> <span class="na">justify</span><span class="o">=</span><span class="s">"center"</span> <span class="na">gap</span><span class="o">=</span><span class="s">"18pt"</span><span class="p">&gt;</span>
+</span><span data-line="2">  <span class="p">&lt;</span><span class="nt">h1</span> <span class="na">placeholder</span><span class="o">=</span><span class="s">"title"</span><span class="p">&gt;</span>Regional Q3 Briefing<span class="p">&lt;/</span><span class="nt">h1</span><span class="p">&gt;</span>
+</span><span data-line="3">  <span class="p">&lt;</span><span class="nt">p</span> <span class="na">placeholder</span><span class="o">=</span><span class="s">"subTitle"</span><span class="p">&gt;</span>EMEA Performance and Governance Update<span class="p">&lt;/</span><span class="nt">p</span><span class="p">&gt;</span>
+</span><span data-line="4"><span class="p">&lt;/</span><span class="nt">slide</span><span class="p">&gt;</span>
+</span></pre></div>
+</div>
+<p>Use a layout name from your template. This example assumes the template has a <code class="docutils literal notranslate"><span class="pre">Title</span> <span class="pre">Slide</span></code> layout with title and subtitle placeholders.</p>
+<p>Layout lookup is case-insensitive. presentlib resolves layout names using these rules:</p>
+<ol class="arabic simple">
+<li><p>Exact match against the layout’s internal name (defined in <code class="docutils literal notranslate"><span class="pre">p:cSld</span> <span class="pre">name=&quot;...&quot;</span></code>).</p></li>
+<li><p>Match against the layout part file stem (for example, <code class="docutils literal notranslate"><span class="pre">slideLayout1</span></code> matching <code class="docutils literal notranslate"><span class="pre">ppt/slideLayouts/slideLayout1.xml</span></code>).</p></li>
+<li><p>If no layout is specified on the slide, presentlib looks for a layout named <code class="docutils literal notranslate"><span class="pre">Title</span> <span class="pre">and</span> <span class="pre">Content</span></code>.</p></li>
+<li><p>If <code class="docutils literal notranslate"><span class="pre">Title</span> <span class="pre">and</span> <span class="pre">Content</span></code> is not found, presentlib uses the first layout in the template.</p></li>
+</ol>
+<p>If a slide names a layout that does not exist in the template, lint and build emit a warning and fall back to the default template layout.</p>
+</section>
+</section>
+<section id="placeholders">
+<h2>Placeholders<a class="headerlink" href="#placeholders" title="Link to this heading">#</a></h2>
+<p>Corporate templates define layout placeholders—designated bounding boxes for titles, subtitles, body copy, tables, and images. Binding elements to placeholders positions them within the template’s native geometry and marks them as native PowerPoint placeholders.</p>
+<section id="placeholder-types-and-binding">
+<h3>Placeholder types and binding<a class="headerlink" href="#placeholder-types-and-binding" title="Link to this heading">#</a></h3>
+<p>Add a <code class="docutils literal notranslate"><span class="pre">placeholder</span></code> attribute to a compatible HTML element. The slide must select a PowerPoint layout that defines the named placeholder.</p>
+<div class="highlight-html notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="p">&lt;</span><span class="nt">slide</span> <span class="na">layout</span><span class="o">=</span><span class="s">"Title and Content"</span> <span class="na">padding</span><span class="o">=</span><span class="s">"48pt 60pt"</span> <span class="na">gap</span><span class="o">=</span><span class="s">"20pt"</span><span class="p">&gt;</span>
+</span><span data-line="2">  <span class="p">&lt;</span><span class="nt">h1</span> <span class="na">placeholder</span><span class="o">=</span><span class="s">"title"</span><span class="p">&gt;</span>EMEA Performance Summary<span class="p">&lt;/</span><span class="nt">h1</span><span class="p">&gt;</span>
+</span><span data-line="3">  <span class="p">&lt;</span><span class="nt">box</span> <span class="na">placeholder</span><span class="o">=</span><span class="s">"body"</span> <span class="na">flex</span><span class="o">=</span><span class="s">"1"</span><span class="p">&gt;</span>
+</span><span data-line="4">    <span class="p">&lt;</span><span class="nt">p</span><span class="p">&gt;</span>Revenue expanded by 28.4% across enterprise accounts.<span class="p">&lt;/</span><span class="nt">p</span><span class="p">&gt;</span>
+</span><span data-line="5">  <span class="p">&lt;/</span><span class="nt">box</span><span class="p">&gt;</span>
+</span><span data-line="6"><span class="p">&lt;/</span><span class="nt">slide</span><span class="p">&gt;</span>
+</span></pre></div>
+</div>
+<p>presentlib supports the standard placeholder types and alias fallbacks:</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Placeholder attribute</p></th>
+<th class="head"><p>Target placeholder type</p></th>
+<th class="head"><p>Fallback / Aliases</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">placeholder=&quot;title&quot;</span></code></p></td>
+<td><p>Primary slide title (<code class="docutils literal notranslate"><span class="pre">title</span></code>)</p></td>
+<td><p>Falls back to centered title (<code class="docutils literal notranslate"><span class="pre">ctrTitle</span></code>).</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">placeholder=&quot;subTitle&quot;</span></code></p></td>
+<td><p>Subtitle (<code class="docutils literal notranslate"><span class="pre">subTitle</span></code>)</p></td>
+<td><p>Falls back to body (<code class="docutils literal notranslate"><span class="pre">body</span></code>) on title layouts.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">placeholder=&quot;body&quot;</span></code></p></td>
+<td><p>Body text container (<code class="docutils literal notranslate"><span class="pre">body</span></code>)</p></td>
+<td><p>Falls back to object (<code class="docutils literal notranslate"><span class="pre">obj</span></code>) or placeholder with <code class="docutils literal notranslate"><span class="pre">idx=&quot;1&quot;</span></code>.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">placeholder=&quot;pic&quot;</span></code></p></td>
+<td><p>Picture placeholder (<code class="docutils literal notranslate"><span class="pre">pic</span></code>)</p></td>
+<td><p>Binds an <code class="docutils literal notranslate"><span class="pre">&lt;img&gt;</span></code> or <code class="docutils literal notranslate"><span class="pre">&lt;box&gt;</span></code> to the picture area.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">placeholder=&quot;tbl&quot;</span></code></p></td>
+<td><p>Table placeholder (<code class="docutils literal notranslate"><span class="pre">tbl</span></code>)</p></td>
+<td><p>Binds a <code class="docutils literal notranslate"><span class="pre">&lt;table&gt;</span></code> to the designated table area.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">placeholder=&quot;idx:N&quot;</span></code></p></td>
+<td><p>Explicit index (e.g. <code class="docutils literal notranslate"><span class="pre">idx:1</span></code>, <code class="docutils literal notranslate"><span class="pre">idx:2</span></code>, or <code class="docutils literal notranslate"><span class="pre">1</span></code>)</p></td>
+<td><p>Matches <code class="docutils literal notranslate"><span class="pre">&lt;p:ph</span> <span class="pre">idx=&quot;N&quot;</span> <span class="pre">/&gt;</span></code> exactly.</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>Elements without a <code class="docutils literal notranslate"><span class="pre">placeholder</span></code> attribute participate in normal Flexbox or Grid layout around the placed elements.</p>
+</section>
+<section id="inspecting-template-structure">
+<h3>Inspecting template structure<a class="headerlink" href="#inspecting-template-structure" title="Link to this heading">#</a></h3>
+<p>Use <code class="docutils literal notranslate"><span class="pre">presentlib</span> <span class="pre">inspect</span></code> to examine the parsed document intermediate representation, verify template inheritance, and check resolved layout structures:</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span data-line="1">presentlib<span class="w"> </span>inspect<span class="w"> </span>deck.html
+</span></pre></div>
+</div>
+<p>To inspect how an external template applies without modifying the HTML source:</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span data-line="1">presentlib<span class="w"> </span>inspect<span class="w"> </span>deck.html<span class="w"> </span>--template<span class="w"> </span>corporate-template.pptx<span class="w"> </span>--layout
+</span></pre></div>
+</div>
+<p>The <code class="docutils literal notranslate"><span class="pre">--layout</span></code> flag dumps the resolved <code class="docutils literal notranslate"><span class="pre">LayoutTree</span></code> as JSON, showing the exact point coordinates and computed bounds for each node.</p>
+</section>
+</section>
+<section id="reusable-html-layouts">
+<h2>Reusable HTML layouts<a class="headerlink" href="#reusable-html-layouts" title="Link to this heading">#</a></h2>
+<p>When authoring decks without a corporate <code class="docutils literal notranslate"><span class="pre">.pptx</span></code> template, you can define shared slide layouts directly in HTML using <code class="docutils literal notranslate"><span class="pre">&lt;layout&gt;</span></code> and <code class="docutils literal notranslate"><span class="pre">&lt;slot</span> <span class="pre">/&gt;</span></code>. This lets you create reusable page chrome—such as headers, category banners, footers, and background panels—once at the deck level.</p>
+<section id="defining-layouts-with-slot">
+<span id="defining-layouts-with-slot-"></span><h3>Defining layouts with <code class="docutils literal notranslate"><span class="pre">&lt;slot</span> <span class="pre">/&gt;</span></code><a class="headerlink" href="#defining-layouts-with-slot" title="Link to this heading">#</a></h3>
+<p>Declare <code class="docutils literal notranslate"><span class="pre">&lt;layout</span> <span class="pre">name=&quot;...&quot;&gt;</span></code> inside <code class="docutils literal notranslate"><span class="pre">&lt;deck&gt;</span></code>. The <code class="docutils literal notranslate"><span class="pre">&lt;slot</span> <span class="pre">/&gt;</span></code> tag marks where each slide’s unique content will be injected:</p>
+<div class="highlight-html notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="cp">&lt;!doctype html&gt;</span>
+</span><span data-line="2"><span class="p">&lt;</span><span class="nt">deck</span> <span class="na">title</span><span class="o">=</span><span class="s">"Platform Architecture Review"</span> <span class="na">theme</span><span class="o">=</span><span class="s">"plex"</span> <span class="na">size</span><span class="o">=</span><span class="s">"16:9"</span><span class="p">&gt;</span>
+</span><span data-line="3">  <span class="cm">&lt;!-- Define reusable layout with chrome --&gt;</span>
+</span><span data-line="4">  <span class="p">&lt;</span><span class="nt">layout</span> <span class="na">name</span><span class="o">=</span><span class="s">"branded-content"</span><span class="p">&gt;</span>
+</span><span data-line="5">    <span class="p">&lt;</span><span class="nt">box</span> <span class="na">layout</span><span class="o">=</span><span class="s">"column"</span> <span class="na">flex</span><span class="o">=</span><span class="s">"1"</span> <span class="na">padding</span><span class="o">=</span><span class="s">"36pt 48pt"</span> <span class="na">gap</span><span class="o">=</span><span class="s">"16pt"</span><span class="p">&gt;</span>
+</span><span data-line="6">      <span class="cm">&lt;!-- Fixed Header --&gt;</span>
+</span><span data-line="7">      <span class="p">&lt;</span><span class="nt">box</span> <span class="na">layout</span><span class="o">=</span><span class="s">"row"</span> <span class="na">justify</span><span class="o">=</span><span class="s">"space-between"</span> <span class="na">align-items</span><span class="o">=</span><span class="s">"center"</span> <span class="na">border-bottom</span><span class="o">=</span><span class="s">"1pt solid #cbd5e1"</span> <span class="na">padding-bottom</span><span class="o">=</span><span class="s">"10pt"</span><span class="p">&gt;</span>
+</span><span data-line="8">        <span class="p">&lt;</span><span class="nt">p</span> <span class="na">style</span><span class="o">=</span><span class="s">"font-size: 12pt; font-weight: bold; color: var(--primary);"</span><span class="p">&gt;</span>PLATFORM ARCHITECTURE REVIEW<span class="p">&lt;/</span><span class="nt">p</span><span class="p">&gt;</span>
+</span><span data-line="9">        <span class="p">&lt;</span><span class="nt">p</span> <span class="na">style</span><span class="o">=</span><span class="s">"font-size: 11pt; color: var(--muted);"</span><span class="p">&gt;</span>Confidential<span class="p">&lt;/</span><span class="nt">p</span><span class="p">&gt;</span>
+</span><span data-line="10">      <span class="p">&lt;/</span><span class="nt">box</span><span class="p">&gt;</span>
+</span><span data-line="11">
+</span><span data-line="12">      <span class="cm">&lt;!-- Content Slot --&gt;</span>
+</span><span data-line="13">      <span class="p">&lt;</span><span class="nt">slot</span> <span class="na">flex</span><span class="o">=</span><span class="s">"1"</span> <span class="p">/&gt;</span>
+</span><span data-line="14">
+</span><span data-line="15">      <span class="cm">&lt;!-- Fixed Footer --&gt;</span>
+</span><span data-line="16">      <span class="p">&lt;</span><span class="nt">box</span> <span class="na">layout</span><span class="o">=</span><span class="s">"row"</span> <span class="na">justify</span><span class="o">=</span><span class="s">"space-between"</span> <span class="na">align-items</span><span class="o">=</span><span class="s">"center"</span> <span class="na">border-top</span><span class="o">=</span><span class="s">"1pt solid #e2e8f0"</span> <span class="na">padding-top</span><span class="o">=</span><span class="s">"8pt"</span><span class="p">&gt;</span>
+</span><span data-line="17">        <span class="p">&lt;</span><span class="nt">p</span> <span class="na">style</span><span class="o">=</span><span class="s">"font-size: 10pt; color: var(--muted);"</span><span class="p">&gt;</span>Core Infrastructure Group<span class="p">&lt;/</span><span class="nt">p</span><span class="p">&gt;</span>
+</span><span data-line="18">        <span class="p">&lt;</span><span class="nt">p</span> <span class="na">style</span><span class="o">=</span><span class="s">"font-size: 10pt; color: var(--muted);"</span><span class="p">&gt;</span>Slide <span class="p">&lt;</span><span class="nt">slide-number</span> <span class="p">/&gt;</span> / <span class="p">&lt;</span><span class="nt">slide-count</span> <span class="p">/&gt;&lt;/</span><span class="nt">p</span><span class="p">&gt;</span>
+</span><span data-line="19">      <span class="p">&lt;/</span><span class="nt">box</span><span class="p">&gt;</span>
+</span><span data-line="20">    <span class="p">&lt;/</span><span class="nt">box</span><span class="p">&gt;</span>
+</span><span data-line="21">  <span class="p">&lt;/</span><span class="nt">layout</span><span class="p">&gt;</span>
+</span><span data-line="22">
+</span><span data-line="23">  <span class="cm">&lt;!-- Slide applying the layout --&gt;</span>
+</span><span data-line="24">  <span class="p">&lt;</span><span class="nt">slide</span> <span class="na">name</span><span class="o">=</span><span class="s">"Service Mesh"</span> <span class="na">layout</span><span class="o">=</span><span class="s">"branded-content"</span> <span class="na">gap</span><span class="o">=</span><span class="s">"14pt"</span><span class="p">&gt;</span>
+</span><span data-line="25">    <span class="p">&lt;</span><span class="nt">h2</span><span class="p">&gt;</span>Service Mesh Latency<span class="p">&lt;/</span><span class="nt">h2</span><span class="p">&gt;</span>
+</span><span data-line="26">    <span class="p">&lt;</span><span class="nt">p</span><span class="p">&gt;</span>P99 latency decreased following protocol buffers migration.<span class="p">&lt;/</span><span class="nt">p</span><span class="p">&gt;</span>
+</span><span data-line="27">  <span class="p">&lt;/</span><span class="nt">slide</span><span class="p">&gt;</span>
+</span><span data-line="28"><span class="p">&lt;/</span><span class="nt">deck</span><span class="p">&gt;</span>
+</span></pre></div>
+</div>
+<p>Key rules for <code class="docutils literal notranslate"><span class="pre">&lt;layout&gt;</span></code> and <code class="docutils literal notranslate"><span class="pre">&lt;slot</span> <span class="pre">/&gt;</span></code>:</p>
+<ul class="simple">
+<li><p><strong>Slot expansion:</strong> A <code class="docutils literal notranslate"><span class="pre">&lt;slot</span> <span class="pre">/&gt;</span></code> defaults to <code class="docutils literal notranslate"><span class="pre">flex=&quot;1&quot;</span></code>, expanding to fill the container’s available space unless given an explicit <code class="docutils literal notranslate"><span class="pre">width</span></code>, <code class="docutils literal notranslate"><span class="pre">height</span></code>, or <code class="docutils literal notranslate"><span class="pre">flex</span></code> property.</p></li>
+<li><p><strong>Single active slot:</strong> Only the first <code class="docutils literal notranslate"><span class="pre">&lt;slot</span> <span class="pre">/&gt;</span></code> in a layout receives slide content. Subsequent slots are ignored.</p></li>
+<li><p><strong>Backdrop layouts:</strong> A <code class="docutils literal notranslate"><span class="pre">&lt;layout&gt;</span></code> without a <code class="docutils literal notranslate"><span class="pre">&lt;slot</span> <span class="pre">/&gt;</span></code> acts as a static background layer drawn behind the slide.</p></li>
+<li><p><strong>CSS styling:</strong> The root element of a layout is matched by the <code class="docutils literal notranslate"><span class="pre">layout</span></code> CSS selector (not <code class="docutils literal notranslate"><span class="pre">slide</span></code>). Style slot boxes using the <code class="docutils literal notranslate"><span class="pre">slot</span></code> selector.</p></li>
+</ul>
+</section>
+<section id="before-and-after-manual-repetition-vs-layout">
+<h3>Before and after: manual repetition vs <code class="docutils literal notranslate"><span class="pre">&lt;layout&gt;</span></code><a class="headerlink" href="#before-and-after-manual-repetition-vs-layout" title="Link to this heading">#</a></h3>
+<p>Consider a presentation where every slide requires an engineering header and footer.</p>
+<section id="before-repeating-chrome-across-slides">
+<h4>Before: repeating chrome across slides<a class="headerlink" href="#before-repeating-chrome-across-slides" title="Link to this heading">#</a></h4>
+<div class="highlight-html notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="cm">&lt;!-- Slide 1 --&gt;</span>
+</span><span data-line="2"><span class="p">&lt;</span><span class="nt">slide</span> <span class="na">padding</span><span class="o">=</span><span class="s">"36pt 48pt"</span><span class="p">&gt;</span>
+</span><span data-line="3">  <span class="p">&lt;</span><span class="nt">box</span> <span class="na">layout</span><span class="o">=</span><span class="s">"row"</span> <span class="na">justify</span><span class="o">=</span><span class="s">"space-between"</span> <span class="na">border-bottom</span><span class="o">=</span><span class="s">"1pt solid #cbd5e1"</span><span class="p">&gt;</span>
+</span><span data-line="4">    <span class="p">&lt;</span><span class="nt">p</span><span class="p">&gt;</span>ENGINEERING REVIEW<span class="p">&lt;/</span><span class="nt">p</span><span class="p">&gt;&lt;</span><span class="nt">p</span><span class="p">&gt;</span>Confidential<span class="p">&lt;/</span><span class="nt">p</span><span class="p">&gt;</span>
+</span><span data-line="5">  <span class="p">&lt;/</span><span class="nt">box</span><span class="p">&gt;</span>
+</span><span data-line="6">  <span class="p">&lt;</span><span class="nt">h2</span><span class="p">&gt;</span>Service Mesh Latency<span class="p">&lt;/</span><span class="nt">h2</span><span class="p">&gt;</span>
+</span><span data-line="7">  <span class="p">&lt;</span><span class="nt">p</span><span class="p">&gt;</span>P99 latency dropped by 18ms.<span class="p">&lt;/</span><span class="nt">p</span><span class="p">&gt;</span>
+</span><span data-line="8">  <span class="p">&lt;</span><span class="nt">box</span> <span class="na">layout</span><span class="o">=</span><span class="s">"row"</span> <span class="na">justify</span><span class="o">=</span><span class="s">"space-between"</span> <span class="na">border-top</span><span class="o">=</span><span class="s">"1pt solid #e2e8f0"</span><span class="p">&gt;</span>
+</span><span data-line="9">    <span class="p">&lt;</span><span class="nt">p</span><span class="p">&gt;</span>Core Infra<span class="p">&lt;/</span><span class="nt">p</span><span class="p">&gt;&lt;</span><span class="nt">p</span><span class="p">&gt;&lt;</span><span class="nt">slide-number</span> <span class="p">/&gt;</span> / <span class="p">&lt;</span><span class="nt">slide-count</span> <span class="p">/&gt;&lt;/</span><span class="nt">p</span><span class="p">&gt;</span>
+</span><span data-line="10">  <span class="p">&lt;/</span><span class="nt">box</span><span class="p">&gt;</span>
+</span><span data-line="11"><span class="p">&lt;/</span><span class="nt">slide</span><span class="p">&gt;</span>
+</span><span data-line="12">
+</span><span data-line="13"><span class="cm">&lt;!-- Slide 2 --&gt;</span>
+</span><span data-line="14"><span class="p">&lt;</span><span class="nt">slide</span> <span class="na">padding</span><span class="o">=</span><span class="s">"36pt 48pt"</span><span class="p">&gt;</span>
+</span><span data-line="15">  <span class="p">&lt;</span><span class="nt">box</span> <span class="na">layout</span><span class="o">=</span><span class="s">"row"</span> <span class="na">justify</span><span class="o">=</span><span class="s">"space-between"</span> <span class="na">border-bottom</span><span class="o">=</span><span class="s">"1pt solid #cbd5e1"</span><span class="p">&gt;</span>
+</span><span data-line="16">    <span class="p">&lt;</span><span class="nt">p</span><span class="p">&gt;</span>ENGINEERING REVIEW<span class="p">&lt;/</span><span class="nt">p</span><span class="p">&gt;&lt;</span><span class="nt">p</span><span class="p">&gt;</span>Confidential<span class="p">&lt;/</span><span class="nt">p</span><span class="p">&gt;</span>
+</span><span data-line="17">  <span class="p">&lt;/</span><span class="nt">box</span><span class="p">&gt;</span>
+</span><span data-line="18">  <span class="p">&lt;</span><span class="nt">h2</span><span class="p">&gt;</span>Cluster Utilization<span class="p">&lt;/</span><span class="nt">h2</span><span class="p">&gt;</span>
+</span><span data-line="19">  <span class="p">&lt;</span><span class="nt">p</span><span class="p">&gt;</span>Memory headroom stabilized above 35%.<span class="p">&lt;/</span><span class="nt">p</span><span class="p">&gt;</span>
+</span><span data-line="20">  <span class="p">&lt;</span><span class="nt">box</span> <span class="na">layout</span><span class="o">=</span><span class="s">"row"</span> <span class="na">justify</span><span class="o">=</span><span class="s">"space-between"</span> <span class="na">border-top</span><span class="o">=</span><span class="s">"1pt solid #e2e8f0"</span><span class="p">&gt;</span>
+</span><span data-line="21">    <span class="p">&lt;</span><span class="nt">p</span><span class="p">&gt;</span>Core Infra<span class="p">&lt;/</span><span class="nt">p</span><span class="p">&gt;&lt;</span><span class="nt">p</span><span class="p">&gt;&lt;</span><span class="nt">slide-number</span> <span class="p">/&gt;</span> / <span class="p">&lt;</span><span class="nt">slide-count</span> <span class="p">/&gt;&lt;/</span><span class="nt">p</span><span class="p">&gt;</span>
+</span><span data-line="22">  <span class="p">&lt;/</span><span class="nt">box</span><span class="p">&gt;</span>
+</span><span data-line="23"><span class="p">&lt;/</span><span class="nt">slide</span><span class="p">&gt;</span>
+</span></pre></div>
+</div>
+</section>
+<section id="after-single-layout-definition">
+<h4>After: single <code class="docutils literal notranslate"><span class="pre">&lt;layout&gt;</span></code> definition<a class="headerlink" href="#after-single-layout-definition" title="Link to this heading">#</a></h4>
+<div class="highlight-html notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="p">&lt;</span><span class="nt">layout</span> <span class="na">name</span><span class="o">=</span><span class="s">"branded-content"</span><span class="p">&gt;</span>
+</span><span data-line="2">  <span class="p">&lt;</span><span class="nt">box</span> <span class="na">layout</span><span class="o">=</span><span class="s">"column"</span> <span class="na">flex</span><span class="o">=</span><span class="s">"1"</span> <span class="na">padding</span><span class="o">=</span><span class="s">"36pt 48pt"</span> <span class="na">gap</span><span class="o">=</span><span class="s">"16pt"</span><span class="p">&gt;</span>
+</span><span data-line="3">    <span class="p">&lt;</span><span class="nt">box</span> <span class="na">layout</span><span class="o">=</span><span class="s">"row"</span> <span class="na">justify</span><span class="o">=</span><span class="s">"space-between"</span> <span class="na">border-bottom</span><span class="o">=</span><span class="s">"1pt solid #cbd5e1"</span><span class="p">&gt;</span>
+</span><span data-line="4">      <span class="p">&lt;</span><span class="nt">p</span><span class="p">&gt;</span>ENGINEERING REVIEW<span class="p">&lt;/</span><span class="nt">p</span><span class="p">&gt;&lt;</span><span class="nt">p</span><span class="p">&gt;</span>Confidential<span class="p">&lt;/</span><span class="nt">p</span><span class="p">&gt;</span>
+</span><span data-line="5">    <span class="p">&lt;/</span><span class="nt">box</span><span class="p">&gt;</span>
+</span><span data-line="6">    <span class="p">&lt;</span><span class="nt">slot</span> <span class="na">flex</span><span class="o">=</span><span class="s">"1"</span> <span class="p">/&gt;</span>
+</span><span data-line="7">    <span class="p">&lt;</span><span class="nt">box</span> <span class="na">layout</span><span class="o">=</span><span class="s">"row"</span> <span class="na">justify</span><span class="o">=</span><span class="s">"space-between"</span> <span class="na">border-top</span><span class="o">=</span><span class="s">"1pt solid #e2e8f0"</span><span class="p">&gt;</span>
+</span><span data-line="8">      <span class="p">&lt;</span><span class="nt">p</span><span class="p">&gt;</span>Core Infra<span class="p">&lt;/</span><span class="nt">p</span><span class="p">&gt;&lt;</span><span class="nt">p</span><span class="p">&gt;&lt;</span><span class="nt">slide-number</span> <span class="p">/&gt;</span> / <span class="p">&lt;</span><span class="nt">slide-count</span> <span class="p">/&gt;&lt;/</span><span class="nt">p</span><span class="p">&gt;</span>
+</span><span data-line="9">    <span class="p">&lt;/</span><span class="nt">box</span><span class="p">&gt;</span>
+</span><span data-line="10">  <span class="p">&lt;/</span><span class="nt">box</span><span class="p">&gt;</span>
+</span><span data-line="11"><span class="p">&lt;/</span><span class="nt">layout</span><span class="p">&gt;</span>
+</span><span data-line="12">
+</span><span data-line="13"><span class="p">&lt;</span><span class="nt">slide</span> <span class="na">layout</span><span class="o">=</span><span class="s">"branded-content"</span><span class="p">&gt;</span>
+</span><span data-line="14">  <span class="p">&lt;</span><span class="nt">h2</span><span class="p">&gt;</span>Service Mesh Latency<span class="p">&lt;/</span><span class="nt">h2</span><span class="p">&gt;</span>
+</span><span data-line="15">  <span class="p">&lt;</span><span class="nt">p</span><span class="p">&gt;</span>P99 latency dropped by 18ms.<span class="p">&lt;/</span><span class="nt">p</span><span class="p">&gt;</span>
+</span><span data-line="16"><span class="p">&lt;/</span><span class="nt">slide</span><span class="p">&gt;</span>
+</span><span data-line="17">
+</span><span data-line="18"><span class="p">&lt;</span><span class="nt">slide</span> <span class="na">layout</span><span class="o">=</span><span class="s">"branded-content"</span><span class="p">&gt;</span>
+</span><span data-line="19">  <span class="p">&lt;</span><span class="nt">h2</span><span class="p">&gt;</span>Cluster Utilization<span class="p">&lt;/</span><span class="nt">h2</span><span class="p">&gt;</span>
+</span><span data-line="20">  <span class="p">&lt;</span><span class="nt">p</span><span class="p">&gt;</span>Memory headroom stabilized above 35%.<span class="p">&lt;/</span><span class="nt">p</span><span class="p">&gt;</span>
+</span><span data-line="21"><span class="p">&lt;/</span><span class="nt">slide</span><span class="p">&gt;</span>
+</span></pre></div>
+</div>
+<p>Changes to header styling, border rules, or metadata placement now require editing only one <code class="docutils literal notranslate"><span class="pre">&lt;layout&gt;</span></code> block.</p>
+<p><img alt="Preview of a slide that uses a deck-level layout with a fixed header and footer around a content slot" src="../_images/layout-slide.png" /></p>
+<p><em>A slide from <code class="docutils literal notranslate"><span class="pre">layouts.html</span></code> rendered through the <code class="docutils literal notranslate"><span class="pre">branded-content</span></code> layout: the layout’s header text above, the slide’s own content in the slot, and the layout’s footer with the slide number below. This is a preview rendered by presentlib, not a PowerPoint screenshot.</em></p>
+</section>
+</section>
+<section id="template-and-layout-exclusivity">
+<h3>Template and layout exclusivity<a class="headerlink" href="#template-and-layout-exclusivity" title="Link to this heading">#</a></h3>
+<p>A deck cannot combine deck-level <code class="docutils literal notranslate"><span class="pre">&lt;layout&gt;</span></code> tags with an active corporate <code class="docutils literal notranslate"><span class="pre">.pptx</span></code> template. Corporate templates use native PowerPoint slide masters and layouts, whereas <code class="docutils literal notranslate"><span class="pre">&lt;layout&gt;</span></code> defines an internal HTML-based layout hierarchy.</p>
+<p>If a deck references an HTML <code class="docutils literal notranslate"><span class="pre">&lt;layout&gt;</span></code> while a <code class="docutils literal notranslate"><span class="pre">template</span></code> is active, the build halts with an error:</p>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span><span data-line="1">warning [slide 1 (15:3)]: HTML layout 'custom-frame' cannot be used with a corporate template
+</span><span data-line="2">error: HTML layout 'custom-frame' cannot be used with a corporate template
+</span></pre></div>
+</div>
+<p>When working with corporate templates, use the template’s native layouts (such as <code class="docutils literal notranslate"><span class="pre">layout=&quot;Blank&quot;</span></code> or <code class="docutils literal notranslate"><span class="pre">layout=&quot;Title</span> <span class="pre">Slide&quot;</span></code>) rather than defining HTML <code class="docutils literal notranslate"><span class="pre">&lt;layout&gt;</span></code> tags.</p>
+</section>
+</section>
+<section id="slide-reuse">
+<h2>Slide reuse<a class="headerlink" href="#slide-reuse" title="Link to this heading">#</a></h2>
+<p>In corporate environments, certain slides must be included verbatim from previously certified presentations—for example, legal disclaimers, compliance policies, or executive sign-offs.</p>
+<p>presentlib supports direct slide reuse via the <code class="docutils literal notranslate"><span class="pre">pptx</span></code> and <code class="docutils literal notranslate"><span class="pre">slide-number</span></code> attributes on <code class="docutils literal notranslate"><span class="pre">&lt;slide&gt;</span></code>.</p>
+<section id="importing-an-approved-slide">
+<h3>Importing an approved slide<a class="headerlink" href="#importing-an-approved-slide" title="Link to this heading">#</a></h3>
+<div class="highlight-html notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="cp">&lt;!doctype html&gt;</span>
+</span><span data-line="2"><span class="p">&lt;</span><span class="nt">deck</span> <span class="na">title</span><span class="o">=</span><span class="s">"Regional Q3 Executive Briefing"</span> <span class="na">template</span><span class="o">=</span><span class="s">"corporate-template.pptx"</span><span class="p">&gt;</span>
+</span><span data-line="3">  <span class="p">&lt;</span><span class="nt">slide</span> <span class="na">name</span><span class="o">=</span><span class="s">"Executive Title"</span> <span class="na">layout</span><span class="o">=</span><span class="s">"Blank"</span> <span class="na">padding</span><span class="o">=</span><span class="s">"60pt 80pt"</span><span class="p">&gt;</span>
+</span><span data-line="4">    <span class="p">&lt;</span><span class="nt">h1</span> <span class="na">placeholder</span><span class="o">=</span><span class="s">"title"</span><span class="p">&gt;</span>Regional Q3 Briefing<span class="p">&lt;/</span><span class="nt">h1</span><span class="p">&gt;</span>
+</span><span data-line="5">  <span class="p">&lt;/</span><span class="nt">slide</span><span class="p">&gt;</span>
+</span><span data-line="6">
+</span><span data-line="7">  <span class="cm">&lt;!-- Reused slide from certified policy presentation --&gt;</span>
+</span><span data-line="8">  <span class="p">&lt;</span><span class="nt">slide</span> <span class="na">name</span><span class="o">=</span><span class="s">"Mandatory Governance"</span>
+</span><span data-line="9">         <span class="na">pptx</span><span class="o">=</span><span class="s">"corporate-template.pptx"</span>
+</span><span data-line="10">         <span class="na">slide-number</span><span class="o">=</span><span class="s">"3"</span>
+</span><span data-line="11">         <span class="na">preview</span><span class="o">=</span><span class="s">"template-svg/slide-3.svg"</span> <span class="p">/&gt;</span>
+</span><span data-line="12"><span class="p">&lt;/</span><span class="nt">deck</span><span class="p">&gt;</span>
+</span></pre></div>
+</div>
+</section>
+<section id="requirements-for-reused-slides">
+<h3>Requirements for reused slides<a class="headerlink" href="#requirements-for-reused-slides" title="Link to this heading">#</a></h3>
+<ol class="arabic simple">
+<li><p><strong>Local <code class="docutils literal notranslate"><span class="pre">.pptx</span></code> source:</strong> The <code class="docutils literal notranslate"><span class="pre">pptx</span></code> attribute must reference a valid, accessible <code class="docutils literal notranslate"><span class="pre">.pptx</span></code> file.</p></li>
+<li><p><strong>Positive slide index:</strong> The <code class="docutils literal notranslate"><span class="pre">slide-number</span></code> attribute is 1-based and must be a positive integer matching a slide in the source deck.</p></li>
+<li><p><strong>Empty element:</strong> A reused <code class="docutils literal notranslate"><span class="pre">&lt;slide&gt;</span></code> must be empty (self-closing or containing only whitespace). Placing HTML child nodes inside a reused slide produces a parse error: <code class="docutils literal notranslate"><span class="pre">error:</span> <span class="pre">a</span> <span class="pre">reused</span> <span class="pre">slide</span> <span class="pre">must</span> <span class="pre">be</span> <span class="pre">empty</span></code>.</p></li>
+<li><p><strong>Preview asset:</strong> When exporting directly or running preview tools, the <code class="docutils literal notranslate"><span class="pre">preview</span></code> attribute must point to a readable SVG, PNG, JPEG, or WebP image representing the imported slide.</p></li>
+</ol>
+</section>
+</section>
+<section id="decompiling-powerpoint-presentations">
+<h2>Decompiling PowerPoint presentations<a class="headerlink" href="#decompiling-powerpoint-presentations" title="Link to this heading">#</a></h2>
+<p>presentlib includes a built-in decompiler that translates existing <code class="docutils literal notranslate"><span class="pre">.pptx</span></code> presentations into clean HTML, CSS, and asset files. This allows teams to migrate legacy PowerPoint decks into version-controlled presentlib projects.</p>
+<p>The decompile, edit and rebuild loop:</p>
+<pre  class="mermaid">
+        flowchart LR
+  A[Existing .pptx] --&gt;|presentlib decompile| B[deck.html and styles.css]
+  B --&gt; C[Edit HTML and CSS]
+  C --&gt;|presentlib build --strict| D[New .pptx]
+  B --&gt;|--verify-roundtrip| E[Report: text retention and position drift]
+  D --&gt; F[Review preview]
+  F --&gt; C
+    </pre><section id="decompile-command-and-options">
+<h3>Decompile command and options<a class="headerlink" href="#decompile-command-and-options" title="Link to this heading">#</a></h3>
+<p>Run <code class="docutils literal notranslate"><span class="pre">presentlib</span> <span class="pre">decompile</span></code> against any <code class="docutils literal notranslate"><span class="pre">.pptx</span></code> file:</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span data-line="1">presentlib<span class="w"> </span>decompile<span class="w"> </span>presentation.pptx<span class="w"> </span>-o<span class="w"> </span>decompiled/<span class="w"> </span>--verify-roundtrip<span class="w"> </span>--report<span class="w"> </span>report.json
+</span></pre></div>
+</div>
+<p>Available command options:</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Flag</p></th>
+<th class="head"><p>Purpose</p></th>
+<th class="head"><p>Default</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">-o,</span> <span class="pre">--output</span> <span class="pre">&lt;DIR&gt;</span></code></p></td>
+<td><p>Target project directory for decompiled files.</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">&lt;input-stem&gt;-decompiled</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">--split-slides</span></code></p></td>
+<td><p>Emits each slide as a standalone file in <code class="docutils literal notranslate"><span class="pre">slides/slide-NN.html</span></code> referenced via <code class="docutils literal notranslate"><span class="pre">&lt;include&gt;</span></code>.</p></td>
+<td><p>Single <code class="docutils literal notranslate"><span class="pre">deck.html</span></code> file</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">--exact</span></code></p></td>
+<td><p>Uses pure absolute positioning (<code class="docutils literal notranslate"><span class="pre">position:</span> <span class="pre">absolute;</span> <span class="pre">x:</span> <span class="pre">...;</span> <span class="pre">y:</span> <span class="pre">...</span></code>), skipping layout inference.</p></td>
+<td><p>Semantic flex/grid layout</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">--exact-overrides</span></code></p></td>
+<td><p>Emits semantic flex/grid HTML plus an <code class="docutils literal notranslate"><span class="pre">exact-overrides.css</span></code> layer for pixel-level positioning overrides.</p></td>
+<td><p>Off</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">--report</span> <span class="pre">&lt;PATH&gt;</span></code></p></td>
+<td><p>Writes a structured JSON fidelity and warning report.</p></td>
+<td><p>None</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">--verify-roundtrip</span></code></p></td>
+<td><p>Automatically recompiles the generated deck and verifies text retention and coordinate drift.</p></td>
+<td><p>Off</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">--strict</span></code></p></td>
+<td><p>Fails with non-zero exit code if unsupported OOXML features are encountered.</p></td>
+<td><p>Off</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+</section>
+<section id="real-decompile-workflow-and-output">
+<h3>Real decompile workflow and output<a class="headerlink" href="#real-decompile-workflow-and-output" title="Link to this heading">#</a></h3>
+<p>Running <code class="docutils literal notranslate"><span class="pre">decompile</span></code> with <code class="docutils literal notranslate"><span class="pre">--verify-roundtrip</span></code> on the generated corporate template produces the following output:</p>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span><span data-line="1">$ presentlib decompile corporate-template.pptx -o decompiled --verify-roundtrip --report decompile-report.json
+</span><span data-line="2">decompiled corporate-template.pptx -&gt; decompiled (3 slides, 960x540pt in 148.1ms)
+</span><span data-line="3">  elements: 9 text, 1 shapes, 0 images, 0 tables, 0 charts, 0 groups (0 transitions, 0 animations)
+</span><span data-line="4">  round-trip: OK (3 slides, 10576 bytes .pptx, 100.0% text retention, 0.8pt mean drift, 0 layout warnings)
+</span><span data-line="5">  wrote report: decompile-report.json
+</span><span data-line="6">
+</span><span data-line="7">Next steps:
+</span><span data-line="8">  presentlib dev decompiled/deck.html
+</span><span data-line="9">  presentlib build decompiled/deck.html
+</span></pre></div>
+</div>
+<p>The resulting <code class="docutils literal notranslate"><span class="pre">decompile-report.json</span></code> records element counts, text retention percentages, and coordinate drift:</p>
+<div class="highlight-json notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="p">{</span>
+</span><span data-line="2"><span class="w">  </span><span class="nt">"slide_count"</span><span class="p">:</span><span class="w"> </span><span class="mi">3</span><span class="p">,</span>
+</span><span data-line="3"><span class="w">  </span><span class="nt">"slide_size_pt"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="mf">960.0</span><span class="p">,</span><span class="w"> </span><span class="mf">540.0</span><span class="p">],</span>
+</span><span data-line="4"><span class="w">  </span><span class="nt">"stats"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+</span><span data-line="5"><span class="w">    </span><span class="nt">"text_boxes"</span><span class="p">:</span><span class="w"> </span><span class="mi">9</span><span class="p">,</span>
+</span><span data-line="6"><span class="w">    </span><span class="nt">"shapes"</span><span class="p">:</span><span class="w"> </span><span class="mi">1</span><span class="p">,</span>
+</span><span data-line="7"><span class="w">    </span><span class="nt">"images"</span><span class="p">:</span><span class="w"> </span><span class="mi">0</span><span class="p">,</span>
+</span><span data-line="8"><span class="w">    </span><span class="nt">"tables"</span><span class="p">:</span><span class="w"> </span><span class="mi">0</span><span class="p">,</span>
+</span><span data-line="9"><span class="w">    </span><span class="nt">"charts"</span><span class="p">:</span><span class="w"> </span><span class="mi">0</span><span class="p">,</span>
+</span><span data-line="10"><span class="w">    </span><span class="nt">"smartart"</span><span class="p">:</span><span class="w"> </span><span class="mi">0</span><span class="p">,</span>
+</span><span data-line="11"><span class="w">    </span><span class="nt">"groups"</span><span class="p">:</span><span class="w"> </span><span class="mi">0</span><span class="p">,</span>
+</span><span data-line="12"><span class="w">    </span><span class="nt">"transitions"</span><span class="p">:</span><span class="w"> </span><span class="mi">0</span><span class="p">,</span>
+</span><span data-line="13"><span class="w">    </span><span class="nt">"animations"</span><span class="p">:</span><span class="w"> </span><span class="mi">0</span>
+</span><span data-line="14"><span class="w">  </span><span class="p">},</span>
+</span><span data-line="15"><span class="w">  </span><span class="nt">"warnings"</span><span class="p">:</span><span class="w"> </span><span class="p">[],</span>
+</span><span data-line="16"><span class="w">  </span><span class="nt">"roundtrip"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+</span><span data-line="17"><span class="w">    </span><span class="nt">"compile_ok"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span>
+</span><span data-line="18"><span class="w">    </span><span class="nt">"error"</span><span class="p">:</span><span class="w"> </span><span class="kc">null</span><span class="p">,</span>
+</span><span data-line="19"><span class="w">    </span><span class="nt">"original_slides"</span><span class="p">:</span><span class="w"> </span><span class="mi">3</span><span class="p">,</span>
+</span><span data-line="20"><span class="w">    </span><span class="nt">"recompiled_slides"</span><span class="p">:</span><span class="w"> </span><span class="mi">3</span><span class="p">,</span>
+</span><span data-line="21"><span class="w">    </span><span class="nt">"recompiled_pptx_bytes"</span><span class="p">:</span><span class="w"> </span><span class="mi">10576</span><span class="p">,</span>
+</span><span data-line="22"><span class="w">    </span><span class="nt">"layout_warnings"</span><span class="p">:</span><span class="w"> </span><span class="p">[],</span>
+</span><span data-line="23"><span class="w">    </span><span class="nt">"overall_text_retention_pct"</span><span class="p">:</span><span class="w"> </span><span class="mf">100.0</span><span class="p">,</span>
+</span><span data-line="24"><span class="w">    </span><span class="nt">"overall_mean_pos_drift_pt"</span><span class="p">:</span><span class="w"> </span><span class="mf">0.76666665</span>
+</span><span data-line="25"><span class="w">  </span><span class="p">}</span>
+</span><span data-line="26"><span class="p">}</span>
+</span></pre></div>
+</div>
+</section>
+<section id="round-trip-rounding-limits">
+<h3>Round-trip rounding limits<a class="headerlink" href="#round-trip-rounding-limits" title="Link to this heading">#</a></h3>
+<p>PowerPoint stores geometry internally in English Metric Units (EMU, where <code class="docutils literal notranslate"><span class="pre">1</span> <span class="pre">pt</span> <span class="pre">=</span> <span class="pre">12,700</span> <span class="pre">EMU</span></code>) and font sizes in hundredths of a point (<code class="docutils literal notranslate"><span class="pre">pt</span> <span class="pre">*</span> <span class="pre">100</span></code>).</p>
+<p>When decompiling OOXML into floating-point CSS lengths and recompiling back into EMU coordinates, slight floating-point rounding is normal. The decompiler’s <code class="docutils literal notranslate"><span class="pre">--verify-roundtrip</span></code> check reports <code class="docutils literal notranslate"><span class="pre">mean_pos_drift_pt</span></code>, which measures average coordinate variance across recompiled nodes. Clean decks typically achieve <code class="docutils literal notranslate"><span class="pre">100.0%</span></code> text retention and sub-point mean position drift (<code class="docutils literal notranslate"><span class="pre">&lt;</span> <span class="pre">1.0pt</span></code>).</p>
+</section>
+</section>
+<section id="complete-example-template-generation-consumption-and-reuse">
+<h2>Complete example: template generation, consumption, and reuse<a class="headerlink" href="#complete-example-template-generation-consumption-and-reuse" title="Link to this heading">#</a></h2>
+<p>The companion directory <a class="reference external" href="https://github.com/Siddharthgolecha/presentlib/tree/24830dcaf96a198095608fac5eb073f6f5ecb8606913ac418f1d4a2f6d2c1528/examples/guide/07-templates-and-reuse"><code class="docutils literal notranslate"><span class="pre">07-templates-and-reuse/</span></code></a> provides a complete, executable workflow.</p>
+<p>No template <code class="docutils literal notranslate"><span class="pre">.pptx</span></code> is stored in the repository, because <code class="docutils literal notranslate"><span class="pre">.pptx</span></code> files are build output. Generate <code class="docutils literal notranslate"><span class="pre">corporate-template.pptx</span></code> first (step 1, or run <a class="reference external" href="https://github.com/Siddharthgolecha/presentlib/blob/24830dcaf96a198095608fac5eb073f6f5ecb8606913ac418f1d4a2f6d2c1528/examples/guide/07-templates-and-reuse/build.sh"><code class="docutils literal notranslate"><span class="pre">build.sh</span></code></a> in step 3). Building <code class="docutils literal notranslate"><span class="pre">deck.html</span></code> before the template exists fails, because its <code class="docutils literal notranslate"><span class="pre">template</span></code> attribute and its reused slide both point at that file.</p>
+<section id="template-source-deck">
+<span id="1-template-source-deck"></span><h3>1. Template source deck<a class="headerlink" href="#template-source-deck" title="Link to this heading">#</a></h3>
+<p>The source deck supplies the theme and the approved policy slide. Its generated <code class="docutils literal notranslate"><span class="pre">Blank</span></code> layout has no native placeholders. The source and consuming decks use their HTML layout to position content. <a class="reference external" href="https://github.com/Siddharthgolecha/presentlib/blob/24830dcaf96a198095608fac5eb073f6f5ecb8606913ac418f1d4a2f6d2c1528/examples/guide/07-templates-and-reuse/template-source.html">Template source</a></p>
+<div class="highlight-html notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="cp">&lt;!doctype html&gt;</span>
+</span><span data-line="2"><span class="p">&lt;</span><span class="nt">deck</span> <span class="na">title</span><span class="o">=</span><span class="s">"Acme Corporate Master Template"</span> <span class="na">theme</span><span class="o">=</span><span class="s">"plex"</span> <span class="na">size</span><span class="o">=</span><span class="s">"16:9"</span><span class="p">&gt;</span>
+</span><span data-line="3">  <span class="p">&lt;</span><span class="nt">slide</span> <span class="na">name</span><span class="o">=</span><span class="s">"Title"</span> <span class="na">layout</span><span class="o">=</span><span class="s">"column"</span> <span class="na">padding</span><span class="o">=</span><span class="s">"60pt 80pt"</span> <span class="na">justify</span><span class="o">=</span><span class="s">"center"</span> <span class="na">gap</span><span class="o">=</span><span class="s">"18pt"</span><span class="p">&gt;</span>
+</span><span data-line="4">    <span class="p">&lt;</span><span class="nt">h1</span> <span class="na">style</span><span class="o">=</span><span class="s">"font-size: 38pt; font-weight: bold; color: primary;"</span><span class="p">&gt;</span>Acme Corporation<span class="p">&lt;/</span><span class="nt">h1</span><span class="p">&gt;</span>
+</span><span data-line="5">    <span class="p">&lt;</span><span class="nt">p</span> <span class="na">style</span><span class="o">=</span><span class="s">"font-size: 20pt; color: muted;"</span><span class="p">&gt;</span>Global Operations and Strategy Review<span class="p">&lt;/</span><span class="nt">p</span><span class="p">&gt;</span>
+</span><span data-line="6">  <span class="p">&lt;/</span><span class="nt">slide</span><span class="p">&gt;</span>
+</span><span data-line="7">
+</span><span data-line="8">  <span class="p">&lt;</span><span class="nt">slide</span> <span class="na">name</span><span class="o">=</span><span class="s">"Standard Content"</span> <span class="na">layout</span><span class="o">=</span><span class="s">"column"</span> <span class="na">padding</span><span class="o">=</span><span class="s">"48pt 60pt"</span> <span class="na">gap</span><span class="o">=</span><span class="s">"20pt"</span><span class="p">&gt;</span>
+</span><span data-line="9">    <span class="p">&lt;</span><span class="nt">h1</span> <span class="na">style</span><span class="o">=</span><span class="s">"font-size: 28pt; font-weight: bold; color: primary;"</span><span class="p">&gt;</span>Operating Model<span class="p">&lt;/</span><span class="nt">h1</span><span class="p">&gt;</span>
+</span><span data-line="10">    <span class="p">&lt;</span><span class="nt">box</span> <span class="na">flex</span><span class="o">=</span><span class="s">"1"</span> <span class="na">layout</span><span class="o">=</span><span class="s">"column"</span> <span class="na">gap</span><span class="o">=</span><span class="s">"14pt"</span><span class="p">&gt;</span>
+</span><span data-line="11">      <span class="p">&lt;</span><span class="nt">p</span> <span class="na">style</span><span class="o">=</span><span class="s">"font-size: 16pt;"</span><span class="p">&gt;</span>Core delivery principles across distributed teams:<span class="p">&lt;/</span><span class="nt">p</span><span class="p">&gt;</span>
+</span><span data-line="12">      <span class="p">&lt;</span><span class="nt">ul</span><span class="p">&gt;</span>
+</span><span data-line="13">        <span class="p">&lt;</span><span class="nt">li</span><span class="p">&gt;</span>Standardize data interfaces and reporting schemas.<span class="p">&lt;/</span><span class="nt">li</span><span class="p">&gt;</span>
+</span><span data-line="14">        <span class="p">&lt;</span><span class="nt">li</span><span class="p">&gt;</span>Automate verification in continuous integration pipelines.<span class="p">&lt;/</span><span class="nt">li</span><span class="p">&gt;</span>
+</span><span data-line="15">        <span class="p">&lt;</span><span class="nt">li</span><span class="p">&gt;</span>Maintain consistent branding through shared slide templates.<span class="p">&lt;/</span><span class="nt">li</span><span class="p">&gt;</span>
+</span><span data-line="16">      <span class="p">&lt;/</span><span class="nt">ul</span><span class="p">&gt;</span>
+</span><span data-line="17">    <span class="p">&lt;/</span><span class="nt">box</span><span class="p">&gt;</span>
+</span><span data-line="18">  <span class="p">&lt;/</span><span class="nt">slide</span><span class="p">&gt;</span>
+</span><span data-line="19">
+</span><span data-line="20">  <span class="p">&lt;</span><span class="nt">slide</span> <span class="na">name</span><span class="o">=</span><span class="s">"Approved Policy"</span> <span class="na">layout</span><span class="o">=</span><span class="s">"column"</span> <span class="na">padding</span><span class="o">=</span><span class="s">"48pt 60pt"</span> <span class="na">gap</span><span class="o">=</span><span class="s">"20pt"</span><span class="p">&gt;</span>
+</span><span data-line="21">    <span class="p">&lt;</span><span class="nt">h1</span> <span class="na">style</span><span class="o">=</span><span class="s">"font-size: 28pt; font-weight: bold; color: primary;"</span><span class="p">&gt;</span>Data Governance Policy<span class="p">&lt;/</span><span class="nt">h1</span><span class="p">&gt;</span>
+</span><span data-line="22">    <span class="p">&lt;</span><span class="nt">box</span> <span class="na">flex</span><span class="o">=</span><span class="s">"1"</span> <span class="na">layout</span><span class="o">=</span><span class="s">"column"</span> <span class="na">gap</span><span class="o">=</span><span class="s">"12pt"</span><span class="p">&gt;</span>
+</span><span data-line="23">      <span class="p">&lt;</span><span class="nt">p</span> <span class="na">style</span><span class="o">=</span><span class="s">"font-size: 15pt; line-height: 1.5;"</span><span class="p">&gt;</span>This approved slide defines mandatory baseline requirements for all external client reporting.<span class="p">&lt;/</span><span class="nt">p</span><span class="p">&gt;</span>
+</span><span data-line="24">    <span class="p">&lt;/</span><span class="nt">box</span><span class="p">&gt;</span>
+</span><span data-line="25">    <span class="p">&lt;</span><span class="nt">notes</span><span class="p">&gt;</span>Verified by Corporate Compliance.<span class="p">&lt;/</span><span class="nt">notes</span><span class="p">&gt;</span>
+</span><span data-line="26">  <span class="p">&lt;/</span><span class="nt">slide</span><span class="p">&gt;</span>
+</span><span data-line="27"><span class="p">&lt;/</span><span class="nt">deck</span><span class="p">&gt;</span>
+</span></pre></div>
+</div>
+<p>Compile the template to <code class="docutils literal notranslate"><span class="pre">.pptx</span></code> and generate SVG previews:</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span data-line="1">presentlib<span class="w"> </span>build<span class="w"> </span>template-source.html<span class="w"> </span>--strict<span class="w"> </span>-o<span class="w"> </span>corporate-template.pptx<span class="w"> </span>--svg<span class="w"> </span>template-svg
+</span></pre></div>
+</div>
+<p><img alt="Preview of the Standard Content slide from the template source deck, with a title, an intro line, and three bullets" src="../_images/template-source-content.png" /></p>
+<p><em>The <code class="docutils literal notranslate"><span class="pre">Standard</span> <span class="pre">Content</span></code> slide of <code class="docutils literal notranslate"><span class="pre">template-source.html</span></code>, one of the three slides that become the template. This is a preview rendered by presentlib, not a PowerPoint screenshot. The consuming deck’s slides are not previewed here because they need the generated <code class="docutils literal notranslate"><span class="pre">corporate-template.pptx</span></code>, and the preview does not draw template artwork reliably (see <a class="reference internal" href="10-cookbook.html#scenario-3-branded-deck-on-a-template"><span class="std std-ref">chapter 10</span></a>).</em></p>
+</section>
+<section id="consuming-deck-with-slide-reuse">
+<span id="2-consuming-deck-with-slide-reuse"></span><h3>2. Consuming deck with slide reuse<a class="headerlink" href="#consuming-deck-with-slide-reuse" title="Link to this heading">#</a></h3>
+<p><a class="reference external" href="https://github.com/Siddharthgolecha/presentlib/blob/24830dcaf96a198095608fac5eb073f6f5ecb8606913ac418f1d4a2f6d2c1528/examples/guide/07-templates-and-reuse/deck.html"><code class="docutils literal notranslate"><span class="pre">deck.html</span></code></a> inherits the template and imports the approved policy slide:</p>
+<div class="highlight-html notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="cp">&lt;!doctype html&gt;</span>
+</span><span data-line="2"><span class="p">&lt;</span><span class="nt">deck</span> <span class="na">title</span><span class="o">=</span><span class="s">"Regional Q3 Executive Briefing"</span> <span class="na">template</span><span class="o">=</span><span class="s">"corporate-template.pptx"</span><span class="p">&gt;</span>
+</span><span data-line="3">  <span class="p">&lt;</span><span class="nt">slide</span> <span class="na">name</span><span class="o">=</span><span class="s">"Executive Title"</span> <span class="na">layout</span><span class="o">=</span><span class="s">"Blank"</span> <span class="na">padding</span><span class="o">=</span><span class="s">"60pt 80pt"</span> <span class="na">justify</span><span class="o">=</span><span class="s">"center"</span> <span class="na">gap</span><span class="o">=</span><span class="s">"18pt"</span><span class="p">&gt;</span>
+</span><span data-line="4">    <span class="p">&lt;</span><span class="nt">h1</span> <span class="na">style</span><span class="o">=</span><span class="s">"font-size: 36pt; font-weight: bold; color: primary;"</span><span class="p">&gt;</span>Regional Q3 Briefing<span class="p">&lt;/</span><span class="nt">h1</span><span class="p">&gt;</span>
+</span><span data-line="5">    <span class="p">&lt;</span><span class="nt">p</span> <span class="na">style</span><span class="o">=</span><span class="s">"font-size: 18pt; color: muted;"</span><span class="p">&gt;</span>EMEA Performance and Governance Update<span class="p">&lt;/</span><span class="nt">p</span><span class="p">&gt;</span>
+</span><span data-line="6">  <span class="p">&lt;/</span><span class="nt">slide</span><span class="p">&gt;</span>
+</span><span data-line="7">
+</span><span data-line="8">  <span class="p">&lt;</span><span class="nt">slide</span> <span class="na">name</span><span class="o">=</span><span class="s">"Regional Highlights"</span> <span class="na">layout</span><span class="o">=</span><span class="s">"Blank"</span> <span class="na">padding</span><span class="o">=</span><span class="s">"48pt 60pt"</span> <span class="na">gap</span><span class="o">=</span><span class="s">"20pt"</span><span class="p">&gt;</span>
+</span><span data-line="9">    <span class="p">&lt;</span><span class="nt">h1</span> <span class="na">style</span><span class="o">=</span><span class="s">"font-size: 28pt; font-weight: bold; color: primary;"</span><span class="p">&gt;</span>EMEA Performance Summary<span class="p">&lt;/</span><span class="nt">h1</span><span class="p">&gt;</span>
+</span><span data-line="10">    <span class="p">&lt;</span><span class="nt">grid</span> <span class="na">columns</span><span class="o">=</span><span class="s">"2"</span> <span class="na">gap</span><span class="o">=</span><span class="s">"20pt"</span> <span class="na">flex</span><span class="o">=</span><span class="s">"1"</span><span class="p">&gt;</span>
+</span><span data-line="11">      <span class="p">&lt;</span><span class="nt">box</span> <span class="na">bg</span><span class="o">=</span><span class="s">"surface"</span> <span class="na">padding</span><span class="o">=</span><span class="s">"20pt"</span> <span class="na">border</span><span class="o">=</span><span class="s">"1pt solid #cbd5e1"</span> <span class="na">border-radius</span><span class="o">=</span><span class="s">"4pt"</span> <span class="na">gap</span><span class="o">=</span><span class="s">"10pt"</span><span class="p">&gt;</span>
+</span><span data-line="12">        <span class="p">&lt;</span><span class="nt">p</span> <span class="na">style</span><span class="o">=</span><span class="s">"font-size: 13pt; font-weight: bold; color: muted;"</span><span class="p">&gt;</span>REVENUE GROWTH<span class="p">&lt;/</span><span class="nt">p</span><span class="p">&gt;</span>
+</span><span data-line="13">        <span class="p">&lt;</span><span class="nt">p</span> <span class="na">style</span><span class="o">=</span><span class="s">"font-size: 32pt; font-weight: bold; color: primary;"</span><span class="p">&gt;</span>+28.4%<span class="p">&lt;/</span><span class="nt">p</span><span class="p">&gt;</span>
+</span><span data-line="14">        <span class="p">&lt;</span><span class="nt">p</span> <span class="na">style</span><span class="o">=</span><span class="s">"font-size: 13pt; color: muted;"</span><span class="p">&gt;</span>Exceeded quarterly regional target across enterprise accounts.<span class="p">&lt;/</span><span class="nt">p</span><span class="p">&gt;</span>
+</span><span data-line="15">      <span class="p">&lt;/</span><span class="nt">box</span><span class="p">&gt;</span>
+</span><span data-line="16">      <span class="p">&lt;</span><span class="nt">box</span> <span class="na">bg</span><span class="o">=</span><span class="s">"surface"</span> <span class="na">padding</span><span class="o">=</span><span class="s">"20pt"</span> <span class="na">border</span><span class="o">=</span><span class="s">"1pt solid #cbd5e1"</span> <span class="na">border-radius</span><span class="o">=</span><span class="s">"4pt"</span> <span class="na">gap</span><span class="o">=</span><span class="s">"10pt"</span><span class="p">&gt;</span>
+</span><span data-line="17">        <span class="p">&lt;</span><span class="nt">p</span> <span class="na">style</span><span class="o">=</span><span class="s">"font-size: 13pt; font-weight: bold; color: muted;"</span><span class="p">&gt;</span>RETENTION RATE<span class="p">&lt;/</span><span class="nt">p</span><span class="p">&gt;</span>
+</span><span data-line="18">        <span class="p">&lt;</span><span class="nt">p</span> <span class="na">style</span><span class="o">=</span><span class="s">"font-size: 32pt; font-weight: bold; color: primary;"</span><span class="p">&gt;</span>99.2%<span class="p">&lt;/</span><span class="nt">p</span><span class="p">&gt;</span>
+</span><span data-line="19">        <span class="p">&lt;</span><span class="nt">p</span> <span class="na">style</span><span class="o">=</span><span class="s">"font-size: 13pt; color: muted;"</span><span class="p">&gt;</span>Net revenue retention sustained across key banking partners.<span class="p">&lt;/</span><span class="nt">p</span><span class="p">&gt;</span>
+</span><span data-line="20">      <span class="p">&lt;/</span><span class="nt">box</span><span class="p">&gt;</span>
+</span><span data-line="21">    <span class="p">&lt;/</span><span class="nt">grid</span><span class="p">&gt;</span>
+</span><span data-line="22">    <span class="p">&lt;</span><span class="nt">notes</span><span class="p">&gt;</span>Highlight EMEA expansion drivers and customer renewal metrics.<span class="p">&lt;/</span><span class="nt">notes</span><span class="p">&gt;</span>
+</span><span data-line="23">  <span class="p">&lt;/</span><span class="nt">slide</span><span class="p">&gt;</span>
+</span><span data-line="24">
+</span><span data-line="25">  <span class="p">&lt;</span><span class="nt">slide</span> <span class="na">name</span><span class="o">=</span><span class="s">"Mandatory Governance"</span> <span class="na">pptx</span><span class="o">=</span><span class="s">"corporate-template.pptx"</span> <span class="na">slide-number</span><span class="o">=</span><span class="s">"3"</span>
+</span><span data-line="26">         <span class="na">preview</span><span class="o">=</span><span class="s">"template-svg/slide-3.svg"</span> <span class="p">/&gt;</span>
+</span><span data-line="27"><span class="p">&lt;/</span><span class="nt">deck</span><span class="p">&gt;</span>
+</span></pre></div>
+</div>
+<p>Compile and validate:</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span data-line="1">presentlib<span class="w"> </span>lint<span class="w"> </span>deck.html<span class="w"> </span>--strict
+</span><span data-line="2">presentlib<span class="w"> </span>build<span class="w"> </span>deck.html<span class="w"> </span>--strict<span class="w"> </span>-o<span class="w"> </span>deck.pptx<span class="w"> </span>--svg<span class="w"> </span>deck-svg
+</span></pre></div>
+</div>
+</section>
+<section id="automated-build-script">
+<span id="3-automated-build-script"></span><h3>3. Automated build script<a class="headerlink" href="#automated-build-script" title="Link to this heading">#</a></h3>
+<p>Run <a class="reference external" href="https://github.com/Siddharthgolecha/presentlib/blob/24830dcaf96a198095608fac5eb073f6f5ecb8606913ac418f1d4a2f6d2c1528/examples/guide/07-templates-and-reuse/build.sh"><code class="docutils literal notranslate"><span class="pre">build.sh</span></code></a> to execute the complete pipeline:</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span data-line="1">./examples/guide/07-templates-and-reuse/build.sh
+</span></pre></div>
+</div>
+</section>
+</section>
+<section id="edge-cases-and-considerations">
+<h2>Edge cases and considerations<a class="headerlink" href="#edge-cases-and-considerations" title="Link to this heading">#</a></h2>
+<ul class="simple">
+<li><p><strong>Relative template paths:</strong> File paths supplied to <code class="docutils literal notranslate"><span class="pre">template=&quot;...&quot;</span></code> or <code class="docutils literal notranslate"><span class="pre">pptx=&quot;...&quot;</span></code> resolve relative to the deck HTML file.</p></li>
+<li><p><strong>Template and layout exclusivity:</strong> Never combine <code class="docutils literal notranslate"><span class="pre">&lt;layout&gt;</span></code> definitions with a <code class="docutils literal notranslate"><span class="pre">template</span></code> attribute. Use template layouts when working with <code class="docutils literal notranslate"><span class="pre">.pptx</span></code> templates.</p></li>
+<li><p><strong>Empty reused slides:</strong> A <code class="docutils literal notranslate"><span class="pre">&lt;slide</span> <span class="pre">pptx=&quot;...&quot;&gt;</span></code> tag must not contain child markup. Any child text or elements trigger a parse error.</p></li>
+<li><p><strong>Preview required for direct export:</strong> Reused slides require a valid <code class="docutils literal notranslate"><span class="pre">preview</span></code> attribute pointing to an existing image file (SVG, PNG, JPEG, WebP) when compiling with <code class="docutils literal notranslate"><span class="pre">--svg</span></code>, <code class="docutils literal notranslate"><span class="pre">--png</span></code>, <code class="docutils literal notranslate"><span class="pre">--pdf</span></code>, or running Studio.</p></li>
+<li><p><strong>WebAssembly limitations:</strong> Browser-based WebAssembly builds have no file system access and cannot load external <code class="docutils literal notranslate"><span class="pre">.pptx</span></code> templates or reused slides. WebAssembly decks should use standard HTML layouts, inline styles, or embedded CSS.</p></li>
+</ul>
+</section>
+<section id="see-also">
+<h2>See also<a class="headerlink" href="#see-also" title="Link to this heading">#</a></h2>
+<ul class="simple">
+<li><p><a class="reference internal" href="../html-reference.html#document-structure"><span class="std std-ref">HTML Reference: Document Structure and Templates</span></a></p></li>
+<li><p><a class="reference internal" href="../html-reference.html#templates"><span class="std std-ref">HTML Reference: Template and Layout Attributes</span></a></p></li>
+<li><p><a class="reference internal" href="../css-reference.html#selectors"><span class="std std-ref">CSS Reference: Layout and Slot Selectors</span></a></p></li>
+<li><p><a class="reference internal" href="../api-reference.html#command-line"><span class="std std-ref">Command line reference: build, inspect and decompile</span></a></p></li>
+<li><p><a class="reference internal" href="08-integration.html"><span class="std std-doc">Integration: Multi-file Decks and Components</span></a></p></li>
+</ul>
+</section>
+</section>
+
+        </article><button class="back-to-top" type="button">
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+    <path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8v12z"></path>
+  </svg>
+  <span>Back to top</span>
+</button><div class="navigation flex print:hidden"><div class="navigation-prev">
+    <a href="06-structure-and-presentation.html">
+      <i class="i-lucide chevron-left"></i>
+      <div class="page-info">
+        <span>Previous</span><div class="title">6. Structure and presentation behavior</div></div>
+    </a>
+  </div><div class="navigation-next">
+    <a href="08-integration.html">
+      <div class="page-info">
+        <span>Next</span>
+        <div class="title">8. Integration</div>
+      </div>
+      <i class="i-lucide chevron-right"></i>
+    </a>
+  </div></div></div>
+    </div>
+  </main>
+</div>
+<footer class="sy-foot">
+  <div class="sy-foot-inner sy-container mx-auto">
+    <div class="sy-foot-reserved md:flex justify-between items-center">
+      <div class="sy-foot-copyright"><p>presentlib contributors</p>
+  
+  <p>
+    Made with
+    
+    <a href="https://www.sphinx-doc.org/">Sphinx</a> and
+    
+    <a href="https://shibuya.lepture.com">Shibuya theme</a>.
+  </p>
+</div>
+      <div class="sy-foot-socials">
+  <a href="https://github.com/Siddharthgolecha/presentlib" aria-label="GitHub">
+    <iconify-icon icon="simple-icons:github"></iconify-icon>
+  </a></div>
+    </div>
+  </div>
+</footer>
+      <script src="../_static/documentation_options.js?v=5929fcd5"></script>
+      <script src="../_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
+      <script src="../_static/shibuya.js?v=50760d75"></script>
+      <script type="module">import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@11.12.1/dist/mermaid.esm.min.mjs";
+
+
+
+
+
+const initStyles = () => {
+    const defaultStyle = document.createElement('style');
+    defaultStyle.textContent = "pre.mermaid {\n    /* Same as .mermaid-container > pre */\n    display: block;\n    width: 100%;\n}\n\npre.mermaid > svg {\n    /* Same as .mermaid-container > pre > svg */\n    height: 500px;\n    width: 100%;\n    max-width: 100% !important;\n}";
+    document.head.appendChild(defaultStyle);
+
+    const fullscreenStyle = document.createElement('style');
+    fullscreenStyle.textContent = ".mermaid-container {\n    position: relative;\n    display: flex;\n    flex-direction: row;\n    width: 100%;\n}\n\n.mermaid-container > pre {\n    display: block;\n    width: 100%;\n}\n\n.mermaid-container > pre > svg {\n    height: 500px;\n    width: 100%;\n    max-width: 100% !important;\n}\n\n.mermaid-fullscreen-btn {\n    position: absolute;\n    width: 28px;\n    height: 28px;\n    background: rgba(255, 255, 255, 0.95);\n    border: 1px solid rgba(0, 0, 0, 0.3);\n    border-radius: 4px;\n    cursor: pointer;\n    display: flex;\n    align-items: center;\n    justify-content: center;\n    transition: all 0.2s;\n    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);\n    font-size: 14px;\n    line-height: 1;\n    padding: 0;\n    color: #333;\n}\n\n.mermaid-fullscreen-btn:hover {\n    opacity: 100% !important;\n    background: rgba(255, 255, 255, 1);\n    box-shadow: 0 3px 10px rgba(0, 0, 0, 0.3);\n    transform: scale(1.1);\n}\n\n.mermaid-fullscreen-btn.dark-theme {\n    background: rgba(50, 50, 50, 0.95);\n    border: 1px solid rgba(255, 255, 255, 0.3);\n    color: #e0e0e0;\n}\n\n.mermaid-fullscreen-btn.dark-theme:hover {\n    background: rgba(60, 60, 60, 1);\n    box-shadow: 0 3px 10px rgba(255, 255, 255, 0.2);\n}\n\n.mermaid-fullscreen-modal {\n    display: none;\n    position: fixed !important;\n    top: 0 !important;\n    left: 0 !important;\n    width: 95vw;\n    height: 100vh;\n    background: rgba(255, 255, 255, 0.98);\n    z-index: 9999;\n    padding: 20px;\n    overflow: auto;\n}\n\n.mermaid-fullscreen-modal.dark-theme {\n    background: rgba(0, 0, 0, 0.98);\n}\n\n.mermaid-fullscreen-modal.active {\n    display: flex;\n    align-items: center;\n    justify-content: center;\n}\n\n.mermaid-container-fullscreen {\n    position: relative;\n    width: 95vw;\n    height: 90vh;\n    max-width: 95vw;\n    max-height: 90vh;\n    background: white;\n    border-radius: 8px;\n    padding: 20px;\n    box-shadow: 0 10px 40px rgba(0, 0, 0, 0.3);\n    overflow: auto;\n    display: flex;\n    align-items: center;\n    justify-content: center;\n}\n\n.mermaid-container-fullscreen.dark-theme {\n    background: #1a1a1a;\n    box-shadow: 0 10px 40px rgba(0, 0, 0, 0.8);\n}\n\n.mermaid-container-fullscreen pre.mermaid {\n    width: 100%;\n    height: 100%;\n    display: flex;\n    align-items: center;\n    justify-content: center;\n}\n\n.mermaid-container-fullscreen .mermaid svg {\n    height: 100% !important;\n    width: 100% !important;\n    cursor: grab;\n}\n\n.mermaid-fullscreen-close {\n    position: fixed !important;\n    top: 20px !important;\n    right: 20px !important;\n    width: 40px;\n    height: 40px;\n    background: rgba(255, 255, 255, 0.95);\n    border: 1px solid rgba(0, 0, 0, 0.2);\n    border-radius: 50%;\n    cursor: pointer;\n    z-index: 10000;\n    display: flex;\n    align-items: center;\n    justify-content: center;\n    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);\n    transition: all 0.2s;\n    font-size: 24px;\n    line-height: 1;\n    color: #333;\n}\n\n.mermaid-fullscreen-close:hover {\n    background: white;\n    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.4);\n    transform: scale(1.1);\n}\n\n.mermaid-fullscreen-close.dark-theme {\n    background: rgba(50, 50, 50, 0.95);\n    border: 1px solid rgba(255, 255, 255, 0.2);\n    color: #e0e0e0;\n}\n\n.mermaid-fullscreen-close.dark-theme:hover {\n    background: rgba(60, 60, 60, 1);\n    box-shadow: 0 6px 16px rgba(255, 255, 255, 0.2);\n}\n\n.mermaid-fullscreen-modal .mermaid-fullscreen-btn {\n    display: none !important;\n}";
+    document.head.appendChild(fullscreenStyle);
+}
+
+// Detect if page has dark background
+const isDarkTheme = () => {
+    // We use a set of heuristics:
+    // 1. Check for common dark mode classes or attributes
+    // 2. Check computed background color brightness
+    if (document.documentElement.classList.contains('dark') ||
+        document.documentElement.getAttribute('data-theme') === 'dark' ||
+        document.body.classList.contains('dark') ||
+        document.body.getAttribute('data-theme') === 'dark') {
+        // console.log("Dark theme detected via class/attribute");
+        return true;
+    }
+    if (document.documentElement.classList.contains('light') ||
+        document.documentElement.getAttribute('data-theme') === 'light' ||
+        document.body.classList.contains('light') ||
+        document.body.getAttribute('data-theme') === 'light') {
+        // console.log("Light theme detected via class/attribute");
+        return false;
+    }
+    if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
+        // console.log("Dark theme detected via prefers-color-scheme");
+        return true;
+    }
+    const bgColor = window.getComputedStyle(document.body).backgroundColor;
+    const match = bgColor.match(/rgb\((\d+),\s*(\d+),\s*(\d+)/);
+    if (match) {
+        const r = parseInt(match[1]);
+        const g = parseInt(match[2]);
+        const b = parseInt(match[3]);
+        const brightness = (r * 299 + g * 587 + b * 114) / 1000;
+        // console.log("Background color brightness:", brightness);
+        return brightness < 128;
+    }
+    // console.log("No dark or light theme detected, defaulting to light theme");
+    return false;
+};
+
+let darkTheme = isDarkTheme();
+let modal = null;
+let modalContent = null;
+let previousScrollOffset = [window.scrollX, window.scrollY];
+let _lazyObserver = null;
+let _renderQueue = Promise.resolve();
+let closeModal = () => {};
+
+document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && modal?.classList.contains('active')) {
+        closeModal();
+    }
+});
+
+// Apply d3 zoom to each SVG. Idempotent: an SVG already wrapped is skipped,
+// so this is safe to call both for the initial batch and for diagrams that
+// render lazily once they become visible.
+const addZoomToSvgs = (svgs) => {
+    svgs.each(function() {
+        if (this.getAttribute('data-zoom-applied') === 'true') return;
+        var svg = d3.select(this);
+        svg.html("<g class='wrapper'>" + svg.html() + "</g>");
+        var inner = svg.select("g");
+        var zoom = d3.zoom().on("zoom", function(event) {
+            inner.attr("transform", event.transform);
+        });
+        svg.call(zoom);
+        this.setAttribute('data-zoom-applied', 'true');
+    });
+};
+
+const runMermaid = async (rerun) => {
+    console.log("Running mermaid diagrams, rerun =", rerun);
+    // clear all existing mermaid charts
+    let all_mermaids = document.querySelectorAll(".mermaid");
+
+    if (rerun) {
+        // Disconnect any previous lazy rendering observer
+        if (_lazyObserver) {
+            _lazyObserver.disconnect();
+            _lazyObserver = null;
+        }
+
+        all_mermaids.forEach((el) => {
+            el.removeAttribute('data-mermaid-deferred');
+            el.removeAttribute('data-mermaid-render-failed');
+            if(!el.hasAttribute("data-original-code")) {
+                // store original code
+                // console.log(`Storing original code for first run: `, el.innerHTML);
+                el.setAttribute('data-original-code', el.innerHTML);
+            }
+            if(el.getAttribute("data-processed") === "true") {
+                // remove and restore original
+                el.removeAttribute("data-processed");
+                // console.log(`Restoring original code for re-run: `, el.getAttribute('data-original-code'));
+                el.innerHTML = el.getAttribute('data-original-code');
+            } else {
+                // store original code
+                // console.log(`Storing original code for re-run: `, el.innerHTML);
+                el.setAttribute('data-original-code', el.innerHTML);
+            }
+        });
+
+        // Separate visible and hidden elements. Mermaid's layout engine measures
+        // text dimensions via the DOM, which fails for elements hidden by a parent
+        // (e.g., Reveal.js non-active slides, sphinx-design unopened tabs),
+        // producing broken SVGs. Render visible elements now, defer hidden ones.
+        const visible = [];
+        const hidden = [];
+        all_mermaids.forEach((el) => {
+            // offsetParent is null for display:none ancestors.
+            // getClientRects().length > 0 catches position:fixed elements
+            // (which also have null offsetParent but are still visible).
+            if (el.offsetParent !== null || el.getClientRects().length > 0) {
+                visible.push(el);
+            } else {
+                hidden.push(el);
+                el.setAttribute('data-mermaid-deferred', 'true');
+            }
+        });
+
+        if (visible.length > 0) {
+            try {
+                await mermaid.run({ nodes: visible });
+            } catch (e) {
+                console.error("Mermaid rendering failed:", e);
+            }
+        }
+
+        // Lazily render hidden elements when they become visible.
+        // Uses a promise chain (_renderQueue) to serialize rendering,
+        // since IntersectionObserver may report multiple entries at once
+        // and mermaid.run() is not safe to call concurrently.
+        if (hidden.length > 0) {
+            if (typeof IntersectionObserver === 'undefined') {
+                console.warn("IntersectionObserver not available; hidden mermaid diagrams will not render.");
+            } else {
+                _renderQueue = Promise.resolve();
+                _lazyObserver = new IntersectionObserver((entries) => {
+                    for (const entry of entries) {
+                        if (entry.isIntersecting && entry.target.getAttribute("data-processed") !== "true") {
+                            _lazyObserver.unobserve(entry.target);
+                            const el = entry.target;
+                            _renderQueue = _renderQueue.then(async () => {
+                                try {
+                                    await mermaid.run({ nodes: [el] });
+                                    el.removeAttribute('data-mermaid-deferred');
+                                    // Apply zoom to the now-rendered diagram, matching
+                                    // the decoration visible diagrams receive.
+                                    if (false) {
+                                        addZoomToSvgs(d3.selectAll("").select(function() {
+                                            return this.querySelector("svg");
+                                        }));
+                                    }
+                                } catch (e) {
+                                    console.error("Mermaid deferred rendering failed:", e);
+                                    el.removeAttribute('data-mermaid-deferred');
+                                    el.setAttribute('data-mermaid-render-failed', 'true');
+                                }
+                            });
+                        }
+                    }
+                });
+                hidden.forEach((el) => _lazyObserver.observe(el));
+            }
+        }
+    }
+
+    all_mermaids = document.querySelectorAll(".mermaid");
+    // Exclude deferred (hidden) and render-failed elements from completion checks
+    const mermaids_active = document.querySelectorAll(".mermaid:not([data-mermaid-deferred]):not([data-mermaid-render-failed])");
+    const mermaids_processed = document.querySelectorAll(".mermaid:not([data-mermaid-deferred]):not([data-mermaid-render-failed])[data-processed='true']");
+
+    if (false) {
+        const mermaids_to_add_zoom = 0 === -1 ? mermaids_active.length : 0;
+        if(mermaids_to_add_zoom > 0) {
+            var svgs = d3.selectAll("").select(function() {
+                return this.querySelector("svg");
+            });
+            // Wait until every active (visible) diagram has rendered. Deferred
+            // diagrams are excluded, so a fixed d3_node_count that counts a
+            // hidden diagram no longer loops forever waiting for its SVG.
+            if(mermaids_active.length !== mermaids_processed.length) {
+                setTimeout(() => runMermaid(false), 200);
+                return;
+            }
+            addZoomToSvgs(svgs);
+        }
+    } else if(mermaids_active.length !== mermaids_processed.length) {
+        // Wait for mermaid to process all diagrams
+        setTimeout(() => runMermaid(false), 200);
+        return;
+    }
+
+    // Stop here if not adding fullscreen capability
+    if (!true) return;
+
+    if (modal !== null ) {
+        // Destroy existing modal
+        modal.remove();
+        modal = null;
+        modalContent = null;
+    }
+
+    modal = document.createElement('div');
+    modal.className = 'mermaid-fullscreen-modal' + (darkTheme ? ' dark-theme' : '');
+    modal.setAttribute('role', 'dialog');
+    modal.setAttribute('aria-modal', 'true');
+    modal.setAttribute('aria-label', 'Fullscreen diagram viewer');
+    modal.innerHTML = `
+        <button class="mermaid-fullscreen-close${darkTheme ? ' dark-theme' : ''}" aria-label="Close fullscreen">✕</button>
+        <div class="mermaid-container-fullscreen${darkTheme ? ' dark-theme' : ''}"></div>
+    `;
+    document.body.appendChild(modal);
+
+    modalContent = modal.querySelector('.mermaid-container-fullscreen');
+    const closeBtn = modal.querySelector('.mermaid-fullscreen-close');
+
+    closeModal = () => {
+        modal.classList.remove('active');
+        modalContent.innerHTML = '';
+        document.body.style.overflow = ''
+        window.scrollTo({left: previousScrollOffset[0], top: previousScrollOffset[1], behavior: 'instant'});
+    };
+
+    closeBtn.addEventListener('click', closeModal);
+    modal.addEventListener('click', (e) => {
+        if (e.target === modal) closeModal();
+    });
+    document.querySelectorAll('.mermaid').forEach((mermaidDiv) => {
+        if (mermaidDiv.parentNode.classList.contains('mermaid-container') ||
+            mermaidDiv.closest('.mermaid-fullscreen-modal')) {
+            // Already processed, adjust button class if needed
+            const existingBtn = mermaidDiv.parentNode.querySelector('.mermaid-fullscreen-btn');
+            if (existingBtn) {
+                existingBtn.className = 'mermaid-fullscreen-btn' + (darkTheme ? ' dark-theme' : '');
+            }
+            return;
+        }
+
+        const container = document.createElement('div');
+        container.className = 'mermaid-container';
+        mermaidDiv.parentNode.insertBefore(container, mermaidDiv);
+        container.appendChild(mermaidDiv);
+
+        const fullscreenBtn = document.createElement('button');
+        fullscreenBtn.className = 'mermaid-fullscreen-btn' + (darkTheme ? ' dark-theme' : '');
+        fullscreenBtn.setAttribute('aria-label', 'View diagram in fullscreen');
+        fullscreenBtn.textContent = "\u26f6";
+        fullscreenBtn.style.opacity = "50%";
+
+        // Calculate dynamic position based on diagram's margin and padding
+        const diagramStyle = window.getComputedStyle(mermaidDiv);
+        const marginTop = parseFloat(diagramStyle.marginTop) || 0;
+        const marginRight = parseFloat(diagramStyle.marginRight) || 0;
+        const paddingTop = parseFloat(diagramStyle.paddingTop) || 0;
+        const paddingRight = parseFloat(diagramStyle.paddingRight) || 0;
+        fullscreenBtn.style.top = `${marginTop + paddingTop + 4}px`;
+        fullscreenBtn.style.right = `${marginRight + paddingRight + 4}px`;
+
+        fullscreenBtn.addEventListener('click', () => {
+            previousScrollOffset = [window.scrollX, window.scrollY];
+            const clone = mermaidDiv.cloneNode(true);
+            modalContent.innerHTML = '';
+            modalContent.appendChild(clone);
+
+            const svg = clone.querySelector('svg');
+            if (svg) {
+                svg.removeAttribute('width');
+                svg.removeAttribute('height');
+                svg.style.width = '100%';
+                svg.style.height = 'auto';
+                svg.style.maxWidth = '100%';
+                svg.style.display = 'block';
+
+                if (false) {
+                    setTimeout(() => {
+                        const g = svg.querySelector('g');
+                        if (g) {
+                            var svgD3 = d3.select(svg);
+                            svgD3.html("<g class='wrapper'>" + svgD3.html() + "</g>");
+                            var inner = svgD3.select("g");
+                            var zoom = d3.zoom().on("zoom", function(event) {
+                                inner.attr("transform", event.transform);
+                            });
+                            svgD3.call(zoom);
+                        }
+                    }, 100);
+                }
+            }
+
+            modal.classList.add('active');
+            document.body.style.overflow = 'hidden';
+        });
+        container.appendChild(fullscreenBtn);
+    });
+};
+
+
+
+const load = async () => {
+    initStyles();
+
+
+    await runMermaid(true);
+
+    const reRunIfThemeChanges = async () => {
+        const newDarkTheme = isDarkTheme();
+        if (newDarkTheme !== darkTheme) {
+            darkTheme = newDarkTheme;
+            console.log("Theme change detected, re-running mermaid with", darkTheme ? "dark" : "default", "theme");
+            await mermaid.initialize(
+                {...{"startOnLoad": false},
+                ...{ darkMode: darkTheme, theme: darkTheme ? "dark" : "default" },
+                }
+            );
+            await runMermaid(true);
+        }
+    };
+
+    // Update theme classes when theme changes
+    const themeObserver = new MutationObserver(reRunIfThemeChanges);
+    themeObserver.observe(document.documentElement, {
+        attributes: true,
+        attributeFilter: ['class', 'style', 'data-theme']
+    });
+    themeObserver.observe(document.body, {
+        attributes: true,
+        attributeFilter: ['class', 'style', 'data-theme']
+    });
+};
+
+
+
+
+
+console.log("Initializing mermaid with", darkTheme ? "dark" : "default", "theme");
+mermaid.initialize(
+    {...{"startOnLoad": false},
+    ...{ darkMode: darkTheme, theme: darkTheme ? "dark" : "default" },
+    }
+);
+
+window.addEventListener("load", load);
+window.runMermaid = runMermaid;</script>
+      <script src="../_static/version-selector.js?v=9ce49589"></script></body>
+</html>
