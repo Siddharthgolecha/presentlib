@@ -7,9 +7,9 @@
 //! - Full 5-part (+ optional `drawingN.xml.rels`) native OOXML package generation
 //! - Exact matching vector SVG rendering for live studio preview
 
-pub mod layout;
-pub mod ooxml;
-pub mod svg;
+mod layout;
+mod ooxml;
+mod svg;
 
 pub use layout::{
     DiagramConnector, DiagramGeom, DiagramImage, DiagramShape, MIN_FONT_SIZE_PT,
@@ -152,8 +152,6 @@ pub(crate) fn deterministic_guid(salt: u64, index: u64) -> String {
     format!("{{{p1:08X}-{p2:04X}-{p3:04X}-{p4:04X}-{p5:012X}}}")
 }
 
-pub(crate) use presentlib_ir::text::xml_escape;
-
 #[cfg(test)]
 mod tests {
     use std::collections::HashMap;
@@ -278,8 +276,7 @@ mod tests {
                 assert!(sh.font_size_pt >= MIN_FONT_SIZE_PT);
             }
 
-            let pkg =
-                build_ooxml_smartart(&spec, &layout, 640.0, 260.0, "rId7", &media_targets, &theme);
+            let pkg = build_ooxml_smartart(&spec, &layout, "rId7", &media_targets, &theme);
             assert!(pkg.data_xml.contains("<dgm:dataModel"));
             assert!(pkg.data_xml.contains("relId=\"rId7\""));
             assert!(pkg.data_xml.contains("type=\"asst\""));

@@ -43,6 +43,30 @@ pub enum MathNode {
     },
 }
 
+/// Operators that are typeset with extra space around them (relations and binary connectives).
+pub fn is_spaced_operator(op: &str) -> bool {
+    matches!(
+        op,
+        "=" | "+"
+            | "−"
+            | "<"
+            | ">"
+            | "≤"
+            | "≥"
+            | "≠"
+            | "≈"
+            | "≡"
+            | "∧"
+            | "∨"
+            | "∈"
+            | "∉"
+            | "→"
+            | "⇒"
+            | "⟶"
+            | "↦"
+    )
+}
+
 /// Parse a LaTeX math string into a `MathNode` AST.
 pub fn parse_latex(input: &str) -> MathNode {
     parse_latex_with_diagnostics(input).0
@@ -56,10 +80,13 @@ pub fn parse_latex_with_diagnostics(input: &str) -> (MathNode, Vec<String>) {
 }
 
 fn flatten_row(mut nodes: Vec<MathNode>) -> MathNode {
-    if nodes.len() == 1 {
-        nodes.pop().unwrap()
-    } else {
-        MathNode::Row(nodes)
+    match nodes.pop() {
+        Some(only) if nodes.is_empty() => only,
+        Some(last) => {
+            nodes.push(last);
+            MathNode::Row(nodes)
+        }
+        None => MathNode::Row(nodes),
     }
 }
 
@@ -134,10 +161,9 @@ impl<'a> Parser<'a> {
 
     fn starts_nary_stop(&self) -> bool {
         let r = self.rest().trim_start();
-        if r.is_empty() {
+        let Some(first) = r.chars().next() else {
             return true;
-        }
-        let first = r.chars().next().unwrap();
+        };
         if matches!(
             first,
             '=' | '<'
@@ -186,8 +212,7 @@ impl<'a> Parser<'a> {
             if let Some(after) = r.strip_prefix(kw)
                 && (!kw.starts_with('\\')
                     || kw == "\\\\"
-                    || after.is_empty()
-                    || !after.chars().next().unwrap().is_ascii_alphabetic())
+                    || !after.starts_with(|c: char| c.is_ascii_alphabetic()))
             {
                 return true;
             }
@@ -328,8 +353,11 @@ impl<'a> Parser<'a> {
         self.skip_ws();
         if self.peek() == Some('\\') {
             self.bump();
-            if self.peek().is_some_and(|c| !c.is_ascii_alphabetic()) {
-                return self.bump().unwrap().to_string();
+            if let Some(c) = self.peek()
+                && !c.is_ascii_alphabetic()
+            {
+                self.bump();
+                return c.to_string();
             }
             let cmd = self.read_command_name();
             if let Some(sym) = symbol_lookup(&cmd) {
@@ -363,6 +391,12 @@ impl<'a> Parser<'a> {
         self.src[start..self.pos].to_string()
     }
 
+    /// Parse one required argument, or an empty text node when the input ends.
+    fn parse_required_atom(&mut self) -> MathNode {
+        self.parse_atom()
+            .unwrap_or_else(|| MathNode::Text(String::new()))
+    }
+
     fn parse_command(&mut self) -> MathNode {
         self.bump(); // '\'
         if let Some(c) = self.peek()
@@ -370,174 +404,104 @@ impl<'a> Parser<'a> {
         {
             self.bump();
             return match c {
-                '{' | '}' | '|' => MathNode::Operator(c.to_string()),
                 ',' | ';' | ':' | ' ' => MathNode::Text(" ".to_string()),
                 _ => MathNode::Operator(c.to_string()),
             };
         }
 
         let cmd = self.read_command_name();
+        if let Some(op) = nary_operator(&cmd) {
+            return MathNode::Nary {
+                op: op.to_string(),
+                sub: None,
+                sup: None,
+                body: None,
+            };
+        }
         match cmd.as_str() {
             "frac" | "dfrac" | "tfrac" => {
-                let num = self
-                    .parse_atom()
-                    .unwrap_or_else(|| MathNode::Text(String::new()));
-                let den = self
-                    .parse_atom()
-                    .unwrap_or_else(|| MathNode::Text(String::new()));
+                let num = self.parse_required_atom();
+                let den = self.parse_required_atom();
                 MathNode::Frac(Box::new(num), Box::new(den))
             }
             "sqrt" => {
                 self.skip_ws();
                 if self.peek() == Some('[') {
+                    // The optional root index is not rendered.
                     while let Some(c) = self.bump() {
                         if c == ']' {
                             break;
                         }
                     }
                 }
-                let inner = self
-                    .parse_atom()
-                    .unwrap_or_else(|| MathNode::Text(String::new()));
-                MathNode::Sqrt(Box::new(inner))
+                MathNode::Sqrt(Box::new(self.parse_required_atom()))
             }
             "text" | "textrm" | "mathrm" | "operatorname" | "mathsf" | "mathtt" => {
                 MathNode::Text(self.read_braced_raw())
             }
             "mathbb" => MathNode::Text(map_blackboard_bold(&self.read_braced_raw())),
             "mathcal" => MathNode::Text(map_mathcal(&self.read_braced_raw())),
-            "mathbf" | "boldsymbol" | "bm" => {
-                let inner = self
-                    .parse_atom()
-                    .unwrap_or_else(|| MathNode::Text(String::new()));
-                MathNode::Bold(Box::new(inner))
-            }
-            "underbrace" => {
-                let expr = self
-                    .parse_atom()
-                    .unwrap_or_else(|| MathNode::Text(String::new()));
-                self.skip_ws();
-                let label = if self.peek() == Some('_') {
-                    self.bump();
-                    self.skip_ws();
-                    self.parse_atom().map(Box::new)
-                } else {
-                    None
-                };
-                MathNode::GroupChr {
-                    chr: '⏟',
-                    pos_bottom: true,
-                    expr: Box::new(expr),
-                    label,
-                }
-            }
-            "overbrace" => {
-                let expr = self
-                    .parse_atom()
-                    .unwrap_or_else(|| MathNode::Text(String::new()));
-                self.skip_ws();
-                let label = if self.peek() == Some('^') {
-                    self.bump();
-                    self.skip_ws();
-                    self.parse_atom().map(Box::new)
-                } else {
-                    None
-                };
-                MathNode::GroupChr {
-                    chr: '⏞',
-                    pos_bottom: false,
-                    expr: Box::new(expr),
-                    label,
-                }
-            }
+            "mathbf" | "boldsymbol" | "bm" => MathNode::Bold(Box::new(self.parse_required_atom())),
+            "underbrace" => self.parse_group_chr('⏟', true, '_'),
+            "overbrace" => self.parse_group_chr('⏞', false, '^'),
             "quad" => MathNode::Text("  ".to_string()),
             "qquad" => MathNode::Text("    ".to_string()),
-            "sum" => MathNode::Nary {
-                op: "∑".to_string(),
-                sub: None,
-                sup: None,
-                body: None,
-            },
-            "prod" => MathNode::Nary {
-                op: "∏".to_string(),
-                sub: None,
-                sup: None,
-                body: None,
-            },
-            "int" => MathNode::Nary {
-                op: "∫".to_string(),
-                sub: None,
-                sup: None,
-                body: None,
-            },
-            "bigvee" => MathNode::Nary {
-                op: "⋁".to_string(),
-                sub: None,
-                sup: None,
-                body: None,
-            },
-            "bigwedge" => MathNode::Nary {
-                op: "⋀".to_string(),
-                sub: None,
-                sup: None,
-                body: None,
-            },
-            "bigoplus" => MathNode::Nary {
-                op: "⨁".to_string(),
-                sub: None,
-                sup: None,
-                body: None,
-            },
-            "bigotimes" => MathNode::Nary {
-                op: "⨂".to_string(),
-                sub: None,
-                sup: None,
-                body: None,
-            },
-            "bigcup" => MathNode::Nary {
-                op: "⋃".to_string(),
-                sub: None,
-                sup: None,
-                body: None,
-            },
-            "bigcap" => MathNode::Nary {
-                op: "⋂".to_string(),
-                sub: None,
-                sup: None,
-                body: None,
-            },
-            "left" => {
-                let left = self.read_delim_token();
-                let inner = self.parse_sequence(&["\\right"]);
-                let right = if self.starts_with("\\right") {
-                    for _ in 0..6 {
-                        self.bump();
-                    }
-                    self.read_delim_token()
-                } else {
-                    String::new()
-                };
-                MathNode::Delim {
-                    left,
-                    right,
-                    inner: Box::new(flatten_row(inner)),
-                }
-            }
+            "left" => self.parse_delimited(),
             "begin" => {
                 let env = self.read_braced_raw();
                 self.parse_environment(&env)
             }
-            other => {
-                if let Some(sym) = symbol_lookup(other) {
-                    MathNode::Operator(sym.to_string())
-                } else {
-                    if !other.is_empty() && !self.unknown_commands.contains(&other.to_string()) {
-                        self.unknown_commands.push(other.to_string());
-                    }
-                    MathNode::Text(other.to_string())
-                }
-            }
+            other => self.symbol_or_unknown(other),
         }
+    }
+
+    /// `\underbrace{expr}_{label}` / `\overbrace{expr}^{label}`.
+    fn parse_group_chr(&mut self, chr: char, pos_bottom: bool, label_marker: char) -> MathNode {
+        let expr = self.parse_required_atom();
+        self.skip_ws();
+        let label = if self.peek() == Some(label_marker) {
+            self.bump();
+            self.skip_ws();
+            self.parse_atom().map(Box::new)
+        } else {
+            None
+        };
+        MathNode::GroupChr {
+            chr,
+            pos_bottom,
+            expr: Box::new(expr),
+            label,
+        }
+    }
+
+    /// `\left( ... \right)` after the `\left` keyword has been consumed.
+    fn parse_delimited(&mut self) -> MathNode {
+        const RIGHT: &str = "\\right";
+        let left = self.read_delim_token();
+        let inner = self.parse_sequence(&[RIGHT]);
+        let right = if self.starts_with(RIGHT) {
+            for _ in 0..RIGHT.len() {
+                self.bump();
+            }
+            self.read_delim_token()
+        } else {
+            String::new()
+        };
+        MathNode::Delim {
+            left,
+            right,
+            inner: Box::new(flatten_row(inner)),
+        }
+    }
+
+    fn symbol_or_unknown(&mut self, name: &str) -> MathNode {
+        if let Some(sym) = symbol_lookup(name) {
+            return MathNode::Operator(sym.to_string());
+        }
+        if !name.is_empty() && !self.unknown_commands.iter().any(|c| c == name) {
+            self.unknown_commands.push(name.to_string());
+        }
+        MathNode::Text(name.to_string())
     }
 
     fn parse_environment(&mut self, env: &str) -> MathNode {
@@ -642,6 +606,22 @@ fn map_mathcal(s: &str) -> String {
             _ => c,
         })
         .collect()
+}
+
+/// Big operators (`\sum`, `\int`, ...) that take limits and a body.
+fn nary_operator(cmd: &str) -> Option<&'static str> {
+    Some(match cmd {
+        "sum" => "∑",
+        "prod" => "∏",
+        "int" => "∫",
+        "bigvee" => "⋁",
+        "bigwedge" => "⋀",
+        "bigoplus" => "⨁",
+        "bigotimes" => "⨂",
+        "bigcup" => "⋃",
+        "bigcap" => "⋂",
+        _ => return None,
+    })
 }
 
 fn symbol_lookup(cmd: &str) -> Option<&'static str> {

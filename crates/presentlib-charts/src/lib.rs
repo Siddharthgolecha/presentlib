@@ -2,9 +2,9 @@
 //! workbooks (for native PowerPoint "Edit Data"), and matching vector SVG renderers across all
 //! 14 standard PowerPoint chart kinds.
 
-pub mod ooxml;
-pub mod svg;
-pub mod xlsx;
+mod ooxml;
+mod svg;
+mod xlsx;
 
 pub use ooxml::build_ooxml_chart;
 pub use svg::render_chart_svg;
@@ -53,8 +53,6 @@ pub(crate) fn contrasting_text(bg: Color) -> Color {
     }
 }
 
-pub(crate) use presentlib_ir::text::xml_escape;
-
 #[cfg(test)]
 mod tests {
     use std::io::Cursor;
@@ -87,6 +85,7 @@ mod tests {
                     label_color: None,
                     format: None,
                     label_points: Vec::new(),
+                    ..Default::default()
                 }],
                 ..Default::default()
             };
@@ -141,5 +140,67 @@ mod tests {
         assert!(svg_out.contains("8902"));
         assert!(svg_out.contains("Threshold"));
         assert!(svg_out.contains("stroke-dasharray=\"4,3\""));
+    }
+
+    #[test]
+    fn builds_combo_chart_with_secondary_axis_and_trendlines() {
+        use presentlib_ir::{AxisPos, ChartAxis, SeriesKind, TrendlineKind, TrendlineSpec};
+        let theme = Theme::default_theme();
+        let spec = ChartSpec {
+            kind: ChartKind::Combo,
+            categories: vec!["Q1".into(), "Q2".into(), "Q3".into(), "Q4".into()],
+            series: vec![
+                ChartSeries {
+                    name: "Revenue".into(),
+                    kind: Some(SeriesKind::Column),
+                    values: vec![100.0, 140.0, 180.0, 230.0],
+                    trendlines: vec![TrendlineSpec {
+                        kind: TrendlineKind::Linear,
+                        color: Some("navy".into()),
+                        dashed: true,
+                        label: Some("Trend".into()),
+                        display_eq: true,
+                        display_r2: true,
+                    }],
+                    ..Default::default()
+                },
+                ChartSeries {
+                    name: "Margin %".into(),
+                    kind: Some(SeriesKind::Line),
+                    secondary_axis: true,
+                    values: vec![18.0, 21.0, 24.0, 27.0],
+                    ..Default::default()
+                },
+            ],
+            axes: vec![
+                ChartAxis {
+                    pos: AxisPos::Left,
+                    title: Some("Revenue ($M)".into()),
+                    ..Default::default()
+                },
+                ChartAxis {
+                    pos: AxisPos::Right,
+                    title: Some("Margin (%)".into()),
+                    gridlines: false,
+                    ..Default::default()
+                },
+            ],
+            ..Default::default()
+        };
+        let pkg = build_ooxml_chart(&spec, 1, &theme).unwrap();
+        assert!(pkg.chart_xml.contains("<c:barChart>"));
+        assert!(pkg.chart_xml.contains("<c:lineChart>"));
+        assert!(pkg.chart_xml.contains("<c:axId val=\"1003\"/>"));
+        assert!(pkg.chart_xml.contains("<c:axPos val=\"r\"/>"));
+        assert!(pkg.chart_xml.contains("<c:trendline>"));
+        assert!(pkg.chart_xml.contains("<c:trendlineType val=\"linear\"/>"));
+        assert!(pkg.chart_xml.contains("<c:dispRSqr val=\"1\"/>"));
+        assert!(pkg.chart_xml.contains("<c:dispEq val=\"1\"/>"));
+
+        let mut svg_out = String::new();
+        render_chart_svg(&spec, 0.0, 0.0, 400.0, 220.0, &theme, &mut svg_out);
+        assert!(svg_out.contains("<rect "));
+        assert!(svg_out.contains("<polyline "));
+        assert!(svg_out.contains("stroke-dasharray=\"5,3\""));
     }
 }

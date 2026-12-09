@@ -6,4 +6,5 @@ license.workspace = true
 
 [dependencies]
 presentlib-ir.workspace = true
+presentlib-xml.workspace = true
 thiserror.workspace = true

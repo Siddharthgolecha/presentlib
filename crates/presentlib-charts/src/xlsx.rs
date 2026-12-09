@@ -6,7 +6,9 @@ use presentlib_ir::{ChartKind, ChartSpec};
 use zip::ZipWriter;
 use zip::write::SimpleFileOptions;
 
-use crate::{ChartError, xml_escape};
+use presentlib_ir::text::xml_escape;
+
+use crate::ChartError;
 
 /// Convert 0-based column index to Excel column letters (`0 -> A`, `25 -> Z`, `26 -> AA`).
 pub fn col_letter(mut col: usize) -> String {
