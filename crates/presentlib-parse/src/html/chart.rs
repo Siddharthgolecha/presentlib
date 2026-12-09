@@ -1,6 +1,7 @@
 use presentlib_ir::{
     AxisPos, AxisScale, ChartAxis, ChartKind, ChartLegend, ChartSeries, ChartSpec, DataLabels,
-    LegendPos, PlotArea, RawElement as Element, RawNode as DomNode, ReferenceLine,
+    LegendPos, PlotArea, RawElement as Element, RawNode as DomNode, ReferenceLine, SeriesKind,
+    TrendlineKind, TrendlineSpec,
 };
 
 use super::inline::collect_plain_text;
@@ -75,6 +76,7 @@ fn parse_chart_kind(el: &Element) -> ChartKind {
         Some("scatter") => ChartKind::Scatter,
         Some("bubble") => ChartKind::Bubble,
         Some("radar") => ChartKind::Radar,
+        Some("combo") => ChartKind::Combo,
         _ => ChartKind::Column,
     }
 }
@@ -170,6 +172,30 @@ fn apply_series(spec: &mut ChartSpec, ce: &Element) {
                 .collect()
         })
         .unwrap_or_default();
+    let kind = ce
+        .attrs
+        .get("kind")
+        .or_else(|| ce.attrs.get("type"))
+        .and_then(|v| match v.trim().to_ascii_lowercase().as_str() {
+            "column" | "col" | "bar" => Some(SeriesKind::Column),
+            "line" => Some(SeriesKind::Line),
+            "area" => Some(SeriesKind::Area),
+            _ => None,
+        });
+    let secondary_axis = ce.attrs.get("axis").is_some_and(|v| {
+        matches!(
+            v.trim().to_ascii_lowercase().as_str(),
+            "right" | "secondary" | "y2"
+        )
+    }) || attr_true(ce, "secondary-axis").unwrap_or(false);
+    let mut trendlines = Vec::new();
+    for child in &ce.children {
+        if let DomNode::Element(tl) = child
+            && tl.tag == "trendline"
+        {
+            trendlines.push(parse_trendline(tl));
+        }
+    }
     spec.series.push(ChartSeries {
         name: ce.attrs.get("name").cloned().unwrap_or_default(),
         color: ce.attrs.get("color").cloned(),
@@ -180,7 +206,49 @@ fn apply_series(spec: &mut ChartSpec, ce: &Element) {
         label_color: ce.attrs.get("label-color").cloned(),
         format: ce.attrs.get("format").cloned(),
         label_points,
+        kind,
+        secondary_axis,
+        trendlines,
     });
+}
+
+fn parse_trendline(tl: &Element) -> TrendlineSpec {
+    let raw_kind = tl
+        .attrs
+        .get("type")
+        .or_else(|| tl.attrs.get("kind"))
+        .map(|s| s.trim().to_ascii_lowercase());
+    let order = tl
+        .attrs
+        .get("order")
+        .and_then(|s| s.parse::<u32>().ok())
+        .unwrap_or(2)
+        .clamp(2, 6);
+    let period = tl
+        .attrs
+        .get("period")
+        .and_then(|s| s.parse::<u32>().ok())
+        .unwrap_or(2)
+        .max(2);
+    let kind = match raw_kind.as_deref() {
+        Some("exponential") | Some("exp") => TrendlineKind::Exponential,
+        Some("logarithmic") | Some("log") => TrendlineKind::Logarithmic,
+        Some("polynomial") | Some("poly") => TrendlineKind::Polynomial(order),
+        Some("power") => TrendlineKind::Power,
+        Some("moving-average")
+        | Some("moving_average")
+        | Some("moving-avg")
+        | Some("movingavg") => TrendlineKind::MovingAverage(period),
+        _ => TrendlineKind::Linear,
+    };
+    TrendlineSpec {
+        kind,
+        color: tl.attrs.get("color").cloned(),
+        dashed: attr_not_false(tl, "dashed").unwrap_or(true),
+        label: tl.attrs.get("label").cloned(),
+        display_eq: attr_true(tl, "display-eq").unwrap_or(false),
+        display_r2: attr_true(tl, "display-r2").unwrap_or(false),
+    }
 }
 
 fn parse_axis(ce: &Element) -> ChartAxis {
@@ -283,5 +351,6 @@ fn apply_values_shorthand(spec: &mut ChartSpec, el: &Element) {
         label_color: None,
         format: None,
         label_points: Vec::new(),
+        ..Default::default()
     });
 }

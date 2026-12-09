@@ -303,7 +303,10 @@ fn strip_comments(input: &str) -> String {
             }
             i = (i + 2).min(bytes.len());
         } else {
-            let ch = input[i..].chars().next().unwrap();
+            // `i` always sits on a char boundary, so a next char exists while `i < len`.
+            let Some(ch) = input[i..].chars().next() else {
+                break;
+            };
             out.push(ch);
             i += ch.len_utf8();
         }

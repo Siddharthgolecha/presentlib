@@ -6,7 +6,7 @@ mod extract;
 mod image;
 mod measure;
 mod taffy_style;
-pub mod text;
+mod text;
 
 use std::collections::HashMap;
 use std::path::Path;
@@ -77,24 +77,34 @@ pub struct LayoutDeck {
     pub diagnostics: Vec<Diagnostic>,
 }
 
+/// Optional inputs for [`layout_deck_with`].
+#[derive(Default)]
+pub struct LayoutOptions<'a> {
+    /// Directory used to resolve relative image paths when reading intrinsic image dimensions.
+    pub base_dir: Option<&'a Path>,
+    /// Reuse an existing font database (e.g. for sub-5ms incremental rebuilds); a fresh one is
+    /// created when `None`.
+    pub font_system: Option<&'a mut FontSystem>,
+}
+
 /// Resolve exact `(x, y, width, height)` in points for every node in the deck, and emit layout diagnostics.
 pub fn layout_deck(styled: &StyledDeck) -> LayoutDeck {
-    layout_deck_with_base(styled, None)
+    layout_deck_with(styled, LayoutOptions::default())
 }
 
-/// Resolve layout with a base directory for reading intrinsic image dimensions.
-pub fn layout_deck_with_base(styled: &StyledDeck, base_dir: Option<&Path>) -> LayoutDeck {
-    let mut font_system = FontSystem::new();
-    layout_deck_with_fonts_and_base(styled, &mut font_system, base_dir)
+/// Like [`layout_deck`], configured through [`LayoutOptions`].
+pub fn layout_deck_with(styled: &StyledDeck, options: LayoutOptions<'_>) -> LayoutDeck {
+    let LayoutOptions {
+        base_dir,
+        font_system,
+    } = options;
+    match font_system {
+        Some(font_system) => layout_with_fonts(styled, font_system, base_dir),
+        None => layout_with_fonts(styled, &mut FontSystem::new(), base_dir),
+    }
 }
 
-/// Like [`layout_deck`], but reuses an existing `cosmic_text::FontSystem` for sub-5ms incremental rebuilds.
-pub fn layout_deck_with_fonts(styled: &StyledDeck, font_system: &mut FontSystem) -> LayoutDeck {
-    layout_deck_with_fonts_and_base(styled, font_system, None)
-}
-
-/// Like [`layout_deck_with_fonts`], with an optional `base_dir` for intrinsic image dimension lookup.
-pub fn layout_deck_with_fonts_and_base(
+fn layout_with_fonts(
     styled: &StyledDeck,
     font_system: &mut FontSystem,
     base_dir: Option<&Path>,
@@ -168,7 +178,10 @@ impl LayoutPass<'_> {
     /// Run Taffy over one styled tree, extract absolute rects, and resolve connectors.
     fn layout_tree(&mut self, root: &StyledNode, slide_idx: usize) -> LayoutNode {
         let mut tree: TaffyTree<MeasureCtx> = TaffyTree::new();
-        let root_id = build_taffy_node(&mut tree, root, false);
+        let root_id = match build_taffy_node(&mut tree, root, false) {
+            Ok(id) => id,
+            Err(err) => return self.failed_layout(root, slide_idx, &err),
+        };
         let avail = Size {
             width: AvailableSpace::Definite(self.styled.width_pt),
             height: AvailableSpace::Definite(self.styled.height_pt),
@@ -176,7 +189,7 @@ impl LayoutPass<'_> {
         let font_system = &mut *self.font_system;
         let base_dir = self.base_dir;
         let img_cache = &mut *self.img_cache;
-        tree.compute_layout_with_measure(
+        let computed = tree.compute_layout_with_measure(
             root_id,
             avail,
             |known_dims, available_space, _node_id, ctx, _style| {
@@ -192,8 +205,10 @@ impl LayoutPass<'_> {
                     img_cache,
                 )
             },
-        )
-        .expect("taffy layout computation failed");
+        );
+        if let Err(err) = computed {
+            return self.failed_layout(root, slide_idx, &err);
+        }
 
         let mut cx = ExtractCtx {
             font_system: &mut *self.font_system,
@@ -211,6 +226,31 @@ impl LayoutPass<'_> {
         collect_id_rects(&laid, &mut id_map);
         resolve_connectors(&mut laid, &id_map, slide_idx, self.diagnostics);
         laid
+    }
+
+    /// Report a Taffy failure and fall back to an empty, zero-sized node for the slide root.
+    fn failed_layout(
+        &mut self,
+        root: &StyledNode,
+        slide_idx: usize,
+        err: &taffy::TaffyError,
+    ) -> LayoutNode {
+        self.diagnostics.push(Diagnostic {
+            level: DiagnosticLevel::Error,
+            slide: Some(slide_idx + 1),
+            node_id: root.node.id.clone(),
+            span: root.node.span,
+            message: format!("layout failed: {err}"),
+        });
+        LayoutNode {
+            rect: Rect::default(),
+            node: root.node.clone(),
+            style: root.style.clone(),
+            effective_font_size: root.style.font_size,
+            image_src_rect: None,
+            connector_points: None,
+            children: Vec::new(),
+        }
     }
 }
 

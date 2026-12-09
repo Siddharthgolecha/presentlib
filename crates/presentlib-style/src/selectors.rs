@@ -22,7 +22,9 @@ pub(crate) fn matches_complex(
         chain.push((Some(*comb), comp));
     }
 
-    let last = chain.last().unwrap().1;
+    let Some(&(last_combinator, last)) = chain.last() else {
+        return false;
+    };
     if !matches_compound(last, node, sibling_index, sibling_count) {
         return false;
     }
@@ -30,11 +32,7 @@ pub(crate) fn matches_complex(
         return true;
     }
 
-    matches_ancestors(
-        &chain[..chain.len() - 1],
-        chain.last().unwrap().0,
-        ancestors,
-    )
+    matches_ancestors(&chain[..chain.len() - 1], last_combinator, ancestors)
 }
 
 fn matches_ancestors(

@@ -166,7 +166,7 @@ pub fn parse_spacing(raw: &str) -> Result<Spacing, UnitError> {
             bottom: *b,
             left: *l,
         },
-        _ => unreachable!(),
+        _ => return Err(UnitError::InvalidSpacing(raw.to_string())),
     })
 }
 

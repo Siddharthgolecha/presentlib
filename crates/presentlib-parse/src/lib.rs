@@ -1,7 +1,7 @@
 //! HTML slide document and CSS stylesheet parser for presentlib.
 
 pub mod css;
-pub mod html;
+mod html;
 
 use std::path::Path;
 
@@ -41,4 +41,148 @@ pub fn parse_deck_file(path: &Path) -> Result<Deck, ParseError> {
         source,
     })?;
     parse_deck_str(&content, path.parent())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use presentlib_ir::NodeKind;
+
+    #[test]
+    fn parses_codeblock_pre_code_and_inline_rich_tags() {
+        let html = r##"
+        <deck title="Code & Inline">
+          <slide name="Agenda">
+            <p>Use <code>cargo test</code>, <s>old</s> <del>way</del>, <mark>new</mark>, <a href="#slide-2">next</a></p>
+            <codeblock lang="rust" title="main.rs" line-numbers highlight="1,2-3">
+              fn main() {
+                  let v: Vec<u32> = vec![1];
+                  println!("{:?}", v);
+              }
+            </codeblock>
+            <pre><code class="language-python">
+              def hi(x: int):
+                  return x < 10
+            </code></pre>
+          </slide>
+        </deck>
+        "##;
+        let deck = parse_deck_str(html, None).unwrap();
+        let children = deck.slides[0].root.children();
+        assert_eq!(children.len(), 3);
+
+        if let NodeKind::Text { paragraphs, .. } = &children[0].kind {
+            assert!(
+                paragraphs[0]
+                    .iter()
+                    .any(|s| s.code && s.text == "cargo test")
+            );
+            assert!(paragraphs[0].iter().any(|s| s.strikethrough == Some(true)));
+            assert!(
+                paragraphs[0]
+                    .iter()
+                    .any(|s| s.highlight.as_deref() == Some("mark"))
+            );
+            assert!(
+                paragraphs[0]
+                    .iter()
+                    .any(|s| s.href.as_deref() == Some("#slide-2"))
+            );
+        } else {
+            panic!("expected text node");
+        }
+
+        if let NodeKind::CodeBlock {
+            code,
+            lang,
+            line_numbers,
+            highlight_lines,
+            title,
+            ..
+        } = &children[1].kind
+        {
+            assert_eq!(lang.as_deref(), Some("rust"));
+            assert!(*line_numbers);
+            assert_eq!(highlight_lines, &[1, 2, 3]);
+            assert_eq!(title.as_deref(), Some("main.rs"));
+            assert!(code.contains("Vec<u32>"));
+            assert!(code.starts_with("fn main()"));
+        } else {
+            panic!("expected codeblock node");
+        }
+
+        if let NodeKind::CodeBlock { code, lang, .. } = &children[2].kind {
+            assert_eq!(lang.as_deref(), Some("python"));
+            assert!(code.contains("return x < 10"));
+        } else {
+            panic!("expected pre/code codeblock node");
+        }
+    }
+
+    #[test]
+    fn parses_combo_chart_secondary_axis_and_trendline() {
+        let html = r#"
+        <deck>
+          <slide>
+            <chart kind="combo" categories="Q1, Q2, Q3">
+              <series name="Rev" kind="column" values="10, 20, 30">
+                <trendline type="polynomial" order="2" display-r2 />
+              </series>
+              <series name="Margin" kind="line" axis="right" values="12, 15, 19" />
+              <axis pos="right" title="%" gridlines="false" />
+            </chart>
+          </slide>
+        </deck>
+        "#;
+        let deck = parse_deck_str(html, None).unwrap();
+        if let NodeKind::Chart(spec) = &deck.slides[0].root.children()[0].kind {
+            assert_eq!(spec.kind, presentlib_ir::ChartKind::Combo);
+            assert_eq!(spec.series.len(), 2);
+            assert_eq!(spec.series[0].kind, Some(presentlib_ir::SeriesKind::Column));
+            assert!(!spec.series[0].secondary_axis);
+            assert_eq!(spec.series[0].trendlines.len(), 1);
+            assert_eq!(
+                spec.series[0].trendlines[0].kind,
+                presentlib_ir::TrendlineKind::Polynomial(2)
+            );
+            assert!(spec.series[0].trendlines[0].display_r2);
+            assert_eq!(spec.series[1].kind, Some(presentlib_ir::SeriesKind::Line));
+            assert!(spec.series[1].secondary_axis);
+        } else {
+            panic!("expected chart node");
+        }
+    }
+
+    #[test]
+    fn parses_richer_transitions_and_animations() {
+        use presentlib_ir::{AnimationKind, AnimationTrigger, Direction, TransitionKind};
+        let html = r#"
+        <deck>
+          <slide transition="morph" transition-duration="700ms" transition-dir="right">
+            <h1 animate="fly-in" animate-dir="left" animate-trigger="with-previous" animate-delay="150ms">Hi</h1>
+            <p animate="grow" animate-trigger="after-previous" animate-order="2">Scale</p>
+            <p animate="fade-out">Bye</p>
+          </slide>
+        </deck>
+        "#;
+        let deck = parse_deck_str(html, None).unwrap();
+        let tr = deck.slides[0].transition.unwrap();
+        assert_eq!(tr.kind, TransitionKind::Morph);
+        assert_eq!(tr.duration_ms, 700);
+        assert_eq!(tr.direction, Some(Direction::Right));
+
+        let children = deck.slides[0].root.children();
+        let a0 = children[0].animate.unwrap();
+        assert_eq!(a0.kind, AnimationKind::FlyIn);
+        assert_eq!(a0.direction, Some(Direction::Left));
+        assert_eq!(a0.trigger, AnimationTrigger::WithPrevious);
+        assert_eq!(a0.delay_ms, 150);
+
+        let a1 = children[1].animate.unwrap();
+        assert_eq!(a1.kind, AnimationKind::Grow);
+        assert_eq!(a1.trigger, AnimationTrigger::AfterPrevious);
+
+        let a2 = children[2].animate.unwrap();
+        assert_eq!(a2.kind, AnimationKind::FadeOut);
+    }
 }

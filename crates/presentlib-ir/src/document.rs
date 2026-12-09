@@ -126,6 +126,49 @@ pub enum ShapeKind {
     BraceDown,
 }
 
+impl ShapeKind {
+    /// Canonical name used in presentlib HTML (`<pl-shape kind="...">`).
+    pub fn html_name(self) -> &'static str {
+        match self {
+            Self::Rect => "rect",
+            Self::Rounded => "rounded",
+            Self::Ellipse => "ellipse",
+            Self::Circle => "circle",
+            Self::Chevron => "chevron",
+            Self::Pentagon => "pentagon",
+            Self::Arrow => "arrow",
+            Self::Triangle => "triangle",
+            Self::Diamond => "diamond",
+            Self::Line => "line",
+            Self::BraceLeft => "brace-left",
+            Self::BraceRight => "brace-right",
+            Self::BraceUp => "brace-up",
+            Self::BraceDown => "brace-down",
+        }
+    }
+
+    /// Parse an HTML shape name (case-insensitive, accepts `left-brace` style aliases).
+    /// Unknown names fall back to [`ShapeKind::Rect`].
+    pub fn from_html_name(name: &str) -> Self {
+        match name.to_ascii_lowercase().as_str() {
+            "rounded" => Self::Rounded,
+            "ellipse" => Self::Ellipse,
+            "circle" => Self::Circle,
+            "chevron" => Self::Chevron,
+            "pentagon" => Self::Pentagon,
+            "arrow" => Self::Arrow,
+            "triangle" => Self::Triangle,
+            "diamond" => Self::Diamond,
+            "line" => Self::Line,
+            "brace-left" | "left-brace" => Self::BraceLeft,
+            "brace-right" | "right-brace" => Self::BraceRight,
+            "brace-up" | "up-brace" => Self::BraceUp,
+            "brace-down" | "down-brace" => Self::BraceDown,
+            _ => Self::Rect,
+        }
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ConnectorRouting {
@@ -169,13 +212,19 @@ pub enum TextField {
     SlideCount,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
 pub struct RichSpan {
     pub text: String,
     pub bold: Option<bool>,
     pub italic: Option<bool>,
     pub underline: Option<bool>,
+    #[serde(default)]
+    pub strikethrough: Option<bool>,
     pub color: Option<String>,
+    #[serde(default)]
+    pub highlight: Option<String>,
+    #[serde(default)]
+    pub code: bool,
     pub href: Option<String>,
     pub superscript: bool,
     pub subscript: bool,
@@ -189,15 +238,7 @@ impl RichSpan {
     pub fn plain(text: impl Into<String>) -> Self {
         Self {
             text: text.into(),
-            bold: None,
-            italic: None,
-            underline: None,
-            color: None,
-            href: None,
-            superscript: false,
-            subscript: false,
-            math: None,
-            field: None,
+            ..Default::default()
         }
     }
 }
@@ -322,6 +363,19 @@ pub enum NodeKind {
     Math {
         latex: String,
     },
+    CodeBlock {
+        code: String,
+        #[serde(default)]
+        lang: Option<String>,
+        #[serde(default)]
+        line_numbers: bool,
+        #[serde(default)]
+        highlight_lines: Vec<usize>,
+        #[serde(default)]
+        title: Option<String>,
+        #[serde(default)]
+        code_theme: Option<String>,
+    },
     Chart(ChartSpec),
     SmartArt(SmartArtSpec),
     Table {
@@ -335,12 +389,34 @@ pub enum NodeKind {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
+pub enum Direction {
+    Left,
+    Right,
+    Up,
+    Down,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum AnimationTrigger {
+    #[default]
+    OnClick,
+    WithPrevious,
+    AfterPrevious,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum TransitionKind {
     Fade,
     Push,
     Wipe,
     Cut,
     Zoom,
+    Morph,
+    Split,
+    Reveal,
+    Cover,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -348,6 +424,8 @@ pub struct Transition {
     pub kind: TransitionKind,
     /// Duration in milliseconds (default 500).
     pub duration_ms: u32,
+    #[serde(default)]
+    pub direction: Option<Direction>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -357,6 +435,13 @@ pub enum AnimationKind {
     Fade,
     FlyIn,
     Wipe,
+    Zoom,
+    FloatIn,
+    Split,
+    FadeOut,
+    Disappear,
+    Pulse,
+    Grow,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -364,6 +449,12 @@ pub struct Animation {
     pub kind: AnimationKind,
     pub order: Option<u32>,
     pub duration_ms: u32,
+    #[serde(default)]
+    pub trigger: AnimationTrigger,
+    #[serde(default)]
+    pub direction: Option<Direction>,
+    #[serde(default)]
+    pub delay_ms: u32,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
