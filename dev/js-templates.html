@@ -1,0 +1,493 @@
+<!DOCTYPE HTML>
+<html lang="en" class="light sidebar-visible" dir="ltr">
+    <head>
+        <!-- Book generated using mdBook -->
+        <meta charset="UTF-8">
+        <title>JavaScript and Templates - presentlib documentation</title>
+
+
+        <!-- Custom HTML head -->
+
+        <meta name="description" content="">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <meta name="theme-color" content="#ffffff">
+
+        <link rel="icon" href="favicon-de23e50b.svg">
+        <link rel="shortcut icon" href="favicon-8114d1fc.png">
+        <link rel="stylesheet" href="css/variables-8adf115d.css">
+        <link rel="stylesheet" href="css/general-e96d0476.css">
+        <link rel="stylesheet" href="css/chrome-d279d366.css">
+        <link rel="stylesheet" href="css/print-9e4910d8.css" media="print">
+
+        <!-- Fonts -->
+        <link rel="stylesheet" href="fonts/fonts-9644e21d.css">
+
+        <!-- Highlight.js Stylesheets -->
+        <link rel="stylesheet" id="mdbook-highlight-css" href="highlight-493f70e1.css">
+        <link rel="stylesheet" id="mdbook-tomorrow-night-css" href="tomorrow-night-4c0ae647.css">
+        <link rel="stylesheet" id="mdbook-ayu-highlight-css" href="ayu-highlight-3fdfc3ac.css">
+
+        <!-- Custom theme stylesheets -->
+        <link rel="stylesheet" href="book-assets/theme-8701a214.css">
+
+
+        <!-- Provide site root and default themes to javascript -->
+        <script>
+            const path_to_root = "";
+            const default_light_theme = "light";
+            const default_dark_theme = "coal";
+            window.path_to_searchindex_js = "searchindex-e781752e.js";
+        </script>
+        <!-- Start loading toc.js asap -->
+        <script src="toc-c7e3c8b2.js"></script>
+    </head>
+    <body>
+    <div id="mdbook-help-container">
+        <div id="mdbook-help-popup">
+            <h2 class="mdbook-help-title">Keyboard shortcuts</h2>
+            <div>
+                <p>Press <kbd>←</kbd> or <kbd>→</kbd> to navigate between chapters</p>
+                <p>Press <kbd>S</kbd> or <kbd>/</kbd> to search in the book</p>
+                <p>Press <kbd>?</kbd> to show this help</p>
+                <p>Press <kbd>Esc</kbd> to hide this help</p>
+            </div>
+        </div>
+    </div>
+    <div id="mdbook-body-container">
+        <!-- Work around some values being stored in localStorage wrapped in quotes -->
+        <script>
+            try {
+                let theme = localStorage.getItem('mdbook-theme');
+                let sidebar = localStorage.getItem('mdbook-sidebar');
+
+                if (theme.startsWith('"') && theme.endsWith('"')) {
+                    localStorage.setItem('mdbook-theme', theme.slice(1, theme.length - 1));
+                }
+
+                if (sidebar.startsWith('"') && sidebar.endsWith('"')) {
+                    localStorage.setItem('mdbook-sidebar', sidebar.slice(1, sidebar.length - 1));
+                }
+            } catch (e) { }
+        </script>
+
+        <!-- Set the theme before any content is loaded, prevents flash -->
+        <script>
+            const default_theme = window.matchMedia("(prefers-color-scheme: dark)").matches ? default_dark_theme : default_light_theme;
+            let theme;
+            try { theme = localStorage.getItem('mdbook-theme'); } catch(e) { }
+            if (theme === null || theme === undefined) { theme = default_theme; }
+            const html = document.documentElement;
+            html.classList.remove('light')
+            html.classList.add(theme);
+            html.classList.add("js");
+        </script>
+
+        <input type="checkbox" id="mdbook-sidebar-toggle-anchor" class="hidden">
+
+        <!-- Hide / unhide sidebar before it is displayed -->
+        <script>
+            let sidebar = null;
+            const sidebar_toggle = document.getElementById("mdbook-sidebar-toggle-anchor");
+            if (document.body.clientWidth >= 1080) {
+                try { sidebar = localStorage.getItem('mdbook-sidebar'); } catch(e) { }
+                sidebar = sidebar || 'visible';
+            } else {
+                sidebar = 'hidden';
+                sidebar_toggle.checked = false;
+            }
+            if (sidebar === 'visible') {
+                sidebar_toggle.checked = true;
+            } else {
+                html.classList.remove('sidebar-visible');
+            }
+        </script>
+
+        <nav id="mdbook-sidebar" class="sidebar" aria-label="Table of contents">
+            <!-- populated by js -->
+            <mdbook-sidebar-scrollbox class="sidebar-scrollbox"></mdbook-sidebar-scrollbox>
+            <noscript>
+                <iframe class="sidebar-iframe-outer" src="toc.html"></iframe>
+            </noscript>
+            <div id="mdbook-sidebar-resize-handle" class="sidebar-resize-handle">
+                <div class="sidebar-resize-indicator"></div>
+            </div>
+        </nav>
+
+        <div id="mdbook-page-wrapper" class="page-wrapper">
+
+            <div class="page">
+                <div id="mdbook-menu-bar-hover-placeholder"></div>
+                <div id="mdbook-menu-bar" class="menu-bar sticky">
+                    <div class="left-buttons">
+                        <label id="mdbook-sidebar-toggle" class="icon-button" for="mdbook-sidebar-toggle-anchor" title="Toggle Table of Contents" aria-label="Toggle Table of Contents" aria-controls="mdbook-sidebar">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M0 96C0 78.3 14.3 64 32 64H416c17.7 0 32 14.3 32 32s-14.3 32-32 32H32C14.3 128 0 113.7 0 96zM0 256c0-17.7 14.3-32 32-32H416c17.7 0 32 14.3 32 32s-14.3 32-32 32H32c-17.7 0-32-14.3-32-32zM448 416c0 17.7-14.3 32-32 32H32c-17.7 0-32-14.3-32-32s14.3-32 32-32H416c17.7 0 32 14.3 32 32z"/></svg></span>
+                        </label>
+                        <button id="mdbook-theme-toggle" class="icon-button" type="button" title="Change theme" aria-label="Change theme" aria-haspopup="true" aria-expanded="false" aria-controls="mdbook-theme-list">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 576 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M371.3 367.1c27.3-3.9 51.9-19.4 67.2-42.9L600.2 74.1c12.6-19.5 9.4-45.3-7.6-61.2S549.7-4.4 531.1 9.6L294.4 187.2c-24 18-38.2 46.1-38.4 76.1L371.3 367.1zm-19.6 25.4l-116-104.4C175.9 290.3 128 339.6 128 400c0 3.9 .2 7.8 .6 11.6c1.8 17.5-10.2 36.4-27.8 36.4H96c-17.7 0-32 14.3-32 32s14.3 32 32 32H240c61.9 0 112-50.1 112-112c0-2.5-.1-5-.2-7.5z"/></svg></span>
+                        </button>
+                        <ul id="mdbook-theme-list" class="theme-popup" aria-label="Themes" role="menu">
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-default_theme">Auto</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-light">Light</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-rust">Rust</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-coal">Coal</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-navy">Navy</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-ayu">Ayu</button></li>
+                        </ul>
+                        <button id="mdbook-search-toggle" class="icon-button" type="button" title="Search (`/`)" aria-label="Toggle Searchbar" aria-expanded="false" aria-keyshortcuts="/ s" aria-controls="mdbook-searchbar">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M416 208c0 45.9-14.9 88.3-40 122.7L502.6 457.4c12.5 12.5 12.5 32.8 0 45.3s-32.8 12.5-45.3 0L330.7 376c-34.4 25.2-76.8 40-122.7 40C93.1 416 0 322.9 0 208S93.1 0 208 0S416 93.1 416 208zM208 352c79.5 0 144-64.5 144-144s-64.5-144-144-144S64 128.5 64 208s64.5 144 144 144z"/></svg></span>
+                        </button>
+                    </div>
+
+                    <h1 class="menu-title">presentlib documentation</h1>
+
+                    <div class="right-buttons">
+                        <a href="print.html" title="Print this book" aria-label="Print this book">
+                            <span class=fa-svg id="print-button"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M128 0C92.7 0 64 28.7 64 64v96h64V64H354.7L384 93.3V160h64V93.3c0-17-6.7-33.3-18.7-45.3L400 18.7C388 6.7 371.7 0 354.7 0H128zM384 352v32 64H128V384 368 352H384zm64 32h32c17.7 0 32-14.3 32-32V256c0-35.3-28.7-64-64-64H64c-35.3 0-64 28.7-64 64v96c0 17.7 14.3 32 32 32H64v64c0 35.3 28.7 64 64 64H384c35.3 0 64-28.7 64-64V384zm-16-88c-13.3 0-24-10.7-24-24s10.7-24 24-24s24 10.7 24 24s-10.7 24-24 24z"/></svg></span>
+                        </a>
+
+                    </div>
+                </div>
+
+                <div id="mdbook-search-wrapper" class="hidden">
+                    <form id="mdbook-searchbar-outer" class="searchbar-outer">
+                        <div class="search-wrapper">
+                            <input type="search" id="mdbook-searchbar" name="searchbar" placeholder="Search this book ..." aria-controls="mdbook-searchresults-outer" aria-describedby="searchresults-header">
+                            <div class="spinner-wrapper">
+                                <span class=fa-svg id="fa-spin"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M304 48c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zm0 416c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zM48 304c26.5 0 48-21.5 48-48s-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48zm464-48c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zM142.9 437c18.7-18.7 18.7-49.1 0-67.9s-49.1-18.7-67.9 0s-18.7 49.1 0 67.9s49.1 18.7 67.9 0zm0-294.2c18.7-18.7 18.7-49.1 0-67.9S93.7 56.2 75 75s-18.7 49.1 0 67.9s49.1 18.7 67.9 0zM369.1 437c18.7 18.7 49.1 18.7 67.9 0s18.7-49.1 0-67.9s-49.1-18.7-67.9 0s-18.7 49.1 0 67.9z"/></svg></span>
+                            </div>
+                        </div>
+                    </form>
+                    <div id="mdbook-searchresults-outer" class="searchresults-outer hidden">
+                        <div id="mdbook-searchresults-header" class="searchresults-header"></div>
+                        <ul id="mdbook-searchresults">
+                        </ul>
+                    </div>
+                </div>
+
+                <!-- Apply ARIA attributes after the sidebar and the sidebar toggle button are added to the DOM -->
+                <script>
+                    document.getElementById('mdbook-sidebar-toggle').setAttribute('aria-expanded', sidebar === 'visible');
+                    document.getElementById('mdbook-sidebar').setAttribute('aria-hidden', sidebar !== 'visible');
+                    Array.from(document.querySelectorAll('#mdbook-sidebar a')).forEach(function(link) {
+                        link.setAttribute('tabIndex', sidebar === 'visible' ? 0 : -1);
+                    });
+                </script>
+
+                <div id="mdbook-content" class="content">
+                    <main>
+                        <h1 id="javascript-and-templates"><a class="header" href="#javascript-and-templates">JavaScript and Templates</a></h1>
+<p>presentlib embeds a sandboxed JavaScript engine (QuickJS) and a small template language. They let you load data, repeat elements, show or hide elements, and define reusable components. All of this runs <strong>at build time</strong>. The output <code>.pptx</code> contains no JavaScript.</p>
+<p>Related pages: <a href="html-reference.html">HTML Reference</a>, <a href="css-reference.html">CSS Reference</a>, <a href="api-reference.html">API Reference</a>.</p>
+<ul>
+<li><a href="#when-it-runs">When it runs</a></li>
+<li><a href="#scripts">Scripts</a></li>
+<li><a href="#loading-data">Loading data</a></li>
+<li><a href="#expressions">Expressions</a></li>
+<li><a href="#loops-and-conditions">Loops and conditions</a></li>
+<li><a href="#components">Components</a></li>
+<li><a href="#built-in-components">Built-in components</a></li>
+<li><a href="#sandbox">Sandbox</a></li>
+<li><a href="#worked-example">Worked example</a></li>
+<li><a href="#errors">Errors</a></li>
+</ul>
+<h2 id="when-it-runs"><a class="header" href="#when-it-runs">When it runs</a></h2>
+<p>Template expansion happens after <code>&lt;include&gt;</code> files are merged and before the deck is styled. It only runs when the deck contains at least one of: a <code>&lt;script&gt;</code>, a <code>&lt;component&gt;</code>, a use of a known component, a <code>p-for</code> or <code>p-if</code> attribute, or <code>{{ ... }}</code> in text or an attribute. Plain static decks skip the JavaScript engine entirely.</p>
+<p>Expansion is available in the CLI and the Python module. <strong>It is not available in the WebAssembly build</strong> (<code>compile_to_svgs</code>, <code>compile_to_pptx</code>, <code>lint_html</code>). There, <code>&lt;script&gt;</code> is dropped, and <code>{{ ... }}</code> stays as literal text. See the <a href="api-reference.html#webassembly">API Reference</a>.</p>
+<h2 id="scripts"><a class="header" href="#scripts">Scripts</a></h2>
+<pre><code class="language-html">&lt;script&gt;
+  export const quarter = "Q4 2026";
+  export const regions = [{ name: "EMEA", value: 4.2 }, { name: "APAC", value: 2.4 }];
+&lt;/script&gt;
+
+&lt;script src="scripts/data.js"&gt;&lt;/script&gt;
+</code></pre>
+<ul>
+<li>Scripts can be inline or loaded with <code>src</code>. They run in document order, in one shared global scope. <code>&lt;script&gt;</code> can appear anywhere in the deck except inside a <code>&lt;component&gt;</code>.</li>
+<li>Every top-level <code>const</code>, <code>let</code>, <code>var</code>, and <code>function</code> is available to expressions in the template.</li>
+<li>A leading <code>export </code> at the start of a line is removed, so <code>export const x = 1</code> and <code>const x = 1</code> behave the same. Put each <code>export</code> on its own line. A second <code>export</code> later on the same line is a <code>JavaScript error: unsupported keyword: export</code>. ES <code>import</code> statements and <code>export default</code> are <strong>not</strong> supported. Put shared code in a <code>&lt;script src&gt;</code> file and use globals.</li>
+<li>The language is the QuickJS ES2020-level engine, so <code>map</code>, <code>filter</code>, <code>reduce</code>, arrow functions, destructuring, template literals and <code>??</code> all work. There is no <code>window</code>, <code>document</code>, <code>fetch</code>, <code>require</code>, timers or network.</li>
+<li><code>&lt;script&gt;</code> elements are removed from the output.</li>
+</ul>
+<h2 id="loading-data"><a class="header" href="#loading-data">Loading data</a></h2>
+<p>Two global functions are available. Paths must be <strong>relative</strong>, and are resolved from the directory of the main deck file.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Function</th><th>Returns</th></tr>
+</thead>
+<tbody>
+<tr><td><code>loadJSON("data/q4.json")</code></td><td>The parsed JSON value.</td></tr>
+<tr><td><code>loadCSV("metrics.csv")</code></td><td>An array of objects, one per row, keyed by the header row.</td></tr>
+</tbody>
+</table>
+</div>
+<p><code>loadCSV</code> details: the first non-empty line is the header. Fields can be quoted with <code>"</code> and a doubled <code>""</code> is a literal quote. Values that parse as numbers become numbers (so <code>r.revenue</code> can be summed). Empty cells stay <code>""</code>. Blank lines are skipped.</p>
+<pre><code class="language-csv">region,revenue,growth,color
+North America,4.8,34,primary
+Europe,3.1,26,purple
+</code></pre>
+<pre><code class="language-html">&lt;script&gt;
+  export const rows = loadCSV("metrics.csv");
+  export const total = rows.reduce((sum, r) =&gt; sum + r.revenue, 0).toFixed(1);
+&lt;/script&gt;
+</code></pre>
+<h2 id="expressions"><a class="header" href="#expressions">Expressions</a></h2>
+<p><code>{{ expression }}</code> can be used in any text and in any attribute value.</p>
+<pre><code class="language-html">&lt;h1&gt;{{ quarter }} Highlights&lt;/h1&gt;
+&lt;p color="{{ r.color }}" size="{{ big ? 40 : 14 }}"&gt;{{ r.region }}: ${{ r.revenue }}M&lt;/p&gt;
+</code></pre>
+<ul>
+<li>The expression is JavaScript. Its value is converted to text. <code>null</code> and <code>undefined</code> become an empty string. Objects and arrays are printed as JSON.</li>
+<li>There is no separate <code>${{ }}</code> syntax. In <code>${{ r.revenue }}M</code> the <code>$</code> is plain text, so it prints <code>$4.8M</code>.</li>
+<li>An unclosed <code>{{</code> is left as written.</li>
+<li>The contents of <code>&lt;style&gt;</code> are never interpolated. To use data in CSS, set the value in an attribute or inline <code>style</code>.</li>
+</ul>
+<h2 id="loops-and-conditions"><a class="header" href="#loops-and-conditions">Loops and conditions</a></h2>
+<h3 id="p-for"><a class="header" href="#p-for"><code>p-for</code></a></h3>
+<p>Repeats the element it is on, once per item.</p>
+<pre><code class="language-html">&lt;li p-for="item in items"&gt;{{ item }}&lt;/li&gt;
+&lt;box p-for="(row, i) in rows"&gt;{{ i + 1 }}. {{ row.region }}&lt;/box&gt;
+&lt;p p-for="n in 3"&gt;Row {{ n }}&lt;/p&gt;
+</code></pre>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Form</th><th>Meaning</th></tr>
+</thead>
+<tbody>
+<tr><td><code>item in expr</code></td><td><code>expr</code> is an array.</td></tr>
+<tr><td><code>(item, i) in expr</code></td><td>Also gives a zero-based index.</td></tr>
+<tr><td><code>n in 5</code></td><td>A number repeats <code>0..4</code> (limit 500).</td></tr>
+</tbody>
+</table>
+</div>
+<p>Any other value, such as <code>null</code> or an object, produces no output. Invalid syntax is an error: <code>Invalid p-for syntax '...' (expected 'item in expr' or '(item, i) in expr')</code>.</p>
+<h3 id="p-if"><a class="header" href="#p-if"><code>p-if</code></a></h3>
+<p>Keeps the element only when the JavaScript expression is truthy.</p>
+<pre><code class="language-html">&lt;p p-if="r.growth &gt;= 20"&gt;Fast growth&lt;/p&gt;
+</code></pre>
+<p>When both are present on one element, <code>p-for</code> runs first, so <code>p-if</code> can use the loop variable:</p>
+<pre><code class="language-html">&lt;p p-for="(it, i) in items" p-if="it.ok"&gt;{{ i }}:{{ it.name }}&lt;/p&gt;
+</code></pre>
+<p>There is no <code>else</code>. Use two <code>p-if</code> elements with opposite conditions.</p>
+<h2 id="components"><a class="header" href="#components">Components</a></h2>
+<p>A component is a reusable fragment, defined once and used as a custom tag.</p>
+<pre><code class="language-html">&lt;component name="kpi-card"&gt;
+  &lt;box class="card"&gt;
+    &lt;p class="kicker" color="{{ accent }}"&gt;{{ label }}&lt;/p&gt;
+    &lt;p class="big-num"&gt;{{ value }}&lt;/p&gt;
+    &lt;slot /&gt;
+  &lt;/box&gt;
+&lt;/component&gt;
+
+&lt;kpi-card label="Revenue" value="$4.8M" accent="primary"&gt;
+  &lt;p class="sub"&gt;+34% YoY&lt;/p&gt;
+&lt;/kpi-card&gt;
+</code></pre>
+<ul>
+<li>
+<p><code>name</code> is lowercased. Use it as the tag name. It can contain hyphens.</p>
+</li>
+<li>
+<p>Attributes on the use site become <strong>props</strong>. They are available as <code>props.label</code> and as the bare variable <code>label</code>. Hyphens in attribute names become underscores: <code>value-color="red"</code> is <code>value_color</code> and <code>props.value_color</code>.</p>
+</li>
+<li>
+<p>Attribute values that look like numbers become numbers. Others are strings. Attribute values can themselves contain <code>{{ }}</code> and are evaluated first, in the caller’s scope.</p>
+</li>
+<li>
+<p><code>&lt;slot /&gt;</code> is replaced by the children of the use site. There is one unnamed slot, and no named slots.</p>
+</li>
+<li>
+<p>Components can use <code>p-for</code>, <code>p-if</code> and other components. A use site can have <code>p-for</code> and <code>p-if</code> too.</p>
+</li>
+<li>
+<p>Attributes such as <code>class</code>, <code>id</code> and <code>style</code> on the use site are <strong>not</strong> forwarded to the output. To style a component instance, pass the value under another name and apply it inside the component: <code>&lt;kpi-card variant="hot"&gt;</code> with <code>&lt;box class="{{ variant }}"&gt;</code>.</p>
+</li>
+<li>
+<p><strong>Known bug: do not use a JavaScript reserved word as an attribute name on a component use site.</strong> This includes <code>class</code>, <code>for</code>, <code>default</code>, <code>new</code>, <code>if</code>, <code>return</code> and <code>var</code>. Every attribute is also bound as a bare variable, and the generated code destructures it, so a reserved word is a syntax error. Observed results, which change from run to run:</p>
+<ul>
+<li><code>JavaScript error: invalid destructuring target</code>, which stops the build.</li>
+<li>A build that succeeds but reads the attribute as an empty string, because the other attributes made the error not occur.</li>
+<li><code>props.class</code> does <strong>not</strong> work around it. The failure happens before the expression runs.</li>
+</ul>
+<p>Rename the attribute to something else, such as <code>variant</code>, <code>kind</code> or <code>accent</code>. <code>id</code> and <code>style</code> are not reserved words. They work as props (<code>props.id</code>, <code>props.style</code>) but are not forwarded to the output. Hyphenated names are converted to underscores and are safe (<code>value-color</code> is <code>value_color</code>). Starting a name with a digit or putting a <code>.</code> in it is also an error.</p>
+</li>
+<li>
+<p>Components can be defined in the deck, or in a separate file loaded with <code>&lt;link rel="component" href="components.html"&gt;</code>. A deck’s own definition overrides a linked one, which overrides a built-in with the same name.</p>
+</li>
+<li>
+<p>A <code>&lt;component&gt;</code> is removed from the output.</p>
+</li>
+</ul>
+<h2 id="built-in-components"><a class="header" href="#built-in-components">Built-in components</a></h2>
+<p>These ship with presentlib and can be used with no setup. Define a component with the same name to override one.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Component</th><th>Props</th><th>Slot</th></tr>
+</thead>
+<tbody>
+<tr><td><code>stat</code></td><td><code>value</code>, <code>label</code>, <code>detail</code>, <code>layout</code> (<code>inline</code> or stacked), <code>value_size</code> (40), <code>label_size</code> (13), <code>detail_size</code> (11), <code>value_color</code> (<code>text</code>), <code>label_color</code> (<code>text</code>)</td><td>none</td></tr>
+<tr><td><code>callout</code></td><td><code>value</code>, <code>title</code>, <code>value_width</code> (90), <code>value_size</code> (32), <code>value_color</code> (<code>primary</code>), <code>title_size</code> (16)</td><td>body text</td></tr>
+<tr><td><code>legend-item</code></td><td><code>color</code> (<code>primary</code>), <code>marker</code> (<code>circle</code> or square), <code>size</code> (11.5), <code>text_color</code> (<code>text</code>)</td><td>label</td></tr>
+<tr><td><code>process-step</code></td><td><code>kind</code> (<code>chevron</code>), <code>color</code> (<code>primary</code>), <code>title</code></td><td>body text</td></tr>
+</tbody>
+</table>
+</div>
+<pre><code class="language-html">&lt;row gap="24pt"&gt;
+  &lt;stat value="96%" label="satisfaction" value-color="primary" /&gt;
+  &lt;callout value="3.2x" title="Faster delivery"&gt;Median cycle time fell from 14 days to 4.3.&lt;/callout&gt;
+&lt;/row&gt;
+&lt;row&gt;&lt;legend-item color="teal" marker="circle"&gt;Active&lt;/legend-item&gt;&lt;/row&gt;
+&lt;row&gt;&lt;process-step title="Plan" color="navy"&gt;Scope the work&lt;/process-step&gt;&lt;/row&gt;
+</code></pre>
+<p>Source: <code>crates/presentlib-script/src/stdlib.html</code>.</p>
+<h2 id="sandbox"><a class="header" href="#sandbox">Sandbox</a></h2>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Limit</th><th>Value</th></tr>
+</thead>
+<tbody>
+<tr><td>Memory</td><td>32 MB</td></tr>
+<tr><td>Stack</td><td>1 MB</td></tr>
+<tr><td>Time</td><td>500 ms for the whole expansion (all scripts and expressions together)</td></tr>
+<tr><td>File access</td><td>Relative paths only, through <code>loadJSON</code>, <code>loadCSV</code> and <code>&lt;script src&gt;</code></td></tr>
+</tbody>
+</table>
+</div>
+<ul>
+<li>Absolute paths and any path containing <code>..</code> are rejected, so data files must live inside the deck’s directory tree.</li>
+<li>Data and script paths are relative to the <strong>main deck file’s directory</strong>, even when called from an included or <code>src</code> slide file. <code>&lt;include src&gt;</code>, <code>&lt;slide src&gt;</code>, <code>&lt;link href&gt;</code> are different. They are relative to the file that contains them.</li>
+<li>Scripts can read files. They cannot write files or use the network.</li>
+</ul>
+<h2 id="worked-example"><a class="header" href="#worked-example">Worked example</a></h2>
+<p>Based on <a href="https://github.com/Siddharthgolecha/presentlib/blob/896b318cb0b04d111f51ea3393b3ea5afd77c5b2c9698b7b0d685aabee34c2a6/examples/data_driven.html"><code>examples/data_driven.html</code></a> and <a href="https://github.com/Siddharthgolecha/presentlib/blob/896b318cb0b04d111f51ea3393b3ea5afd77c5b2c9698b7b0d685aabee34c2a6/examples/metrics.csv"><code>examples/metrics.csv</code></a>.</p>
+<pre><code class="language-html">&lt;!doctype html&gt;
+&lt;deck title="Q4 Data-Driven Review" theme="default" size="16:9"&gt;
+  &lt;link rel="stylesheet" href="data_driven.css" /&gt;
+
+  &lt;script&gt;
+    export const rows = loadCSV("metrics.csv");
+    export const totalRev = rows.reduce((acc, r) =&gt; acc + r.revenue, 0).toFixed(1);
+    export const regionsCsv = rows.map(r =&gt; r.region).join(", ");
+    export const revenuesCsv = rows.map(r =&gt; r.revenue).join(", ");
+  &lt;/script&gt;
+
+  &lt;component name="kpi-card"&gt;
+    &lt;box class="card"&gt;
+      &lt;p class="kicker" color="{{ accent }}"&gt;{{ label }}&lt;/p&gt;
+      &lt;p class="big-num"&gt;{{ value }}&lt;/p&gt;
+      &lt;slot /&gt;
+    &lt;/box&gt;
+  &lt;/component&gt;
+
+  &lt;slide name="Regional Highlights" transition="fade"&gt;
+    &lt;row align="center"&gt;
+      &lt;h1 class="title"&gt;Q4 Regional Performance&lt;/h1&gt;
+      &lt;spacer /&gt;
+      &lt;stat value="${{ totalRev }}M" label="total revenue" value-color="primary" /&gt;
+    &lt;/row&gt;
+
+    &lt;grid columns="3" gap="16pt" flex="1"&gt;
+      &lt;kpi-card p-for="r in rows" p-if="r.growth &gt;= 20"
+                label="{{ r.region }}" value="${{ r.revenue }}M" accent="{{ r.color }}"&gt;
+        &lt;p class="sub"&gt;+{{ r.growth }}% YoY growth&lt;/p&gt;
+      &lt;/kpi-card&gt;
+    &lt;/grid&gt;
+
+    &lt;chart flex="1" kind="column" categories="{{ regionsCsv }}" show-values="true"&gt;
+      &lt;series name="Revenue ($M)" color="primary" values="{{ revenuesCsv }}" /&gt;
+    &lt;/chart&gt;
+  &lt;/slide&gt;
+&lt;/deck&gt;
+</code></pre>
+<p>How it works:</p>
+<ol>
+<li>The script loads the CSV and computes totals once.</li>
+<li><code>p-for</code> makes one <code>kpi-card</code> per row, and <code>p-if</code> drops rows under 20% growth.</li>
+<li>Chart data is passed as comma-separated strings built in the script, because chart attributes take lists as text.</li>
+</ol>
+<h2 id="errors"><a class="header" href="#errors">Errors</a></h2>
+<p>Script and template errors stop the build with a message starting <code>error: Script error:</code>.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Message</th><th>Cause</th></tr>
+</thead>
+<tbody>
+<tr><td><code>JavaScript error: &lt;message&gt;</code></td><td>A syntax or runtime error in a script or expression, for example <code>unexpected token in expression: ')'</code>.</td></tr>
+<tr><td><code>Script execution timed out (&gt;500ms)</code></td><td>A script or loop ran past the time limit, for example <code>while (true) {}</code>.</td></tr>
+<tr><td><code>I/O error loading '&lt;path&gt;': ...</code></td><td><code>&lt;script src&gt;</code> file missing, or a disallowed path.</td></tr>
+<tr><td><code>Error converting from js 'string' into type 'path': disallowed path</code></td><td><code>loadJSON</code> or <code>loadCSV</code> was given an absolute path or a path with <code>..</code>.</td></tr>
+<tr><td><code>JavaScript error: invalid destructuring target</code></td><td>Usually a component attribute named with a reserved word such as <code>class</code> or <code>for</code>. See <a href="#components">Components</a>. Intermittent.</td></tr>
+<tr><td><code>Invalid p-for syntax '...'</code></td><td>The <code>p-for</code> value is not <code>item in expr</code> or <code>(item, i) in expr</code>.</td></tr>
+</tbody>
+</table>
+</div>
+<p>Debugging tips:</p>
+<ul>
+<li>Run <code>presentlib inspect deck.html</code> to print the expanded deck as JSON, and check the text values.</li>
+<li>A variable that is not defined causes a JavaScript error. A property that is missing on an object gives an empty string.</li>
+<li>Declarations inside a <code>&lt;script&gt;</code> that is inside a <code>&lt;component&gt;</code> are not run. Put scripts at deck level.</li>
+</ul>
+
+                    </main>
+
+                    <nav class="nav-wrapper" aria-label="Page navigation">
+                        <!-- Mobile navigation buttons -->
+                            <a rel="prev" href="css-reference.html" class="mobile-nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                                <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg></span>
+                            </a>
+
+                            <a rel="next prefetch" href="api-reference.html" class="mobile-nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                                <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M278.6 233.4c12.5 12.5 12.5 32.8 0 45.3l-160 160c-12.5 12.5-32.8 12.5-45.3 0s-12.5-32.8 0-45.3L210.7 256 73.4 118.6c-12.5-12.5-12.5-32.8 0-45.3s32.8-12.5 45.3 0l160 160z"/></svg></span>
+                            </a>
+
+                        <div style="clear: both"></div>
+                    </nav>
+                </div>
+            </div>
+
+            <nav class="nav-wide-wrapper" aria-label="Page navigation">
+                    <a rel="prev" href="css-reference.html" class="nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                        <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg></span>
+                    </a>
+
+                    <a rel="next prefetch" href="api-reference.html" class="nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                        <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M278.6 233.4c12.5 12.5 12.5 32.8 0 45.3l-160 160c-12.5 12.5-32.8 12.5-45.3 0s-12.5-32.8 0-45.3L210.7 256 73.4 118.6c-12.5-12.5-12.5-32.8 0-45.3s32.8-12.5 45.3 0l160 160z"/></svg></span>
+                    </a>
+            </nav>
+
+        </div>
+
+        <template id=fa-eye><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 576 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M288 32c-80.8 0-145.5 36.8-192.6 80.6C48.6 156 17.3 208 2.5 243.7c-3.3 7.9-3.3 16.7 0 24.6C17.3 304 48.6 356 95.4 399.4C142.5 443.2 207.2 480 288 480s145.5-36.8 192.6-80.6c46.8-43.5 78.1-95.4 93-131.1c3.3-7.9 3.3-16.7 0-24.6c-14.9-35.7-46.2-87.7-93-131.1C433.5 68.8 368.8 32 288 32zM432 256c0 79.5-64.5 144-144 144s-144-64.5-144-144s64.5-144 144-144s144 64.5 144 144zM288 192c0 35.3-28.7 64-64 64c-11.5 0-22.3-3-31.6-8.4c-.2 2.8-.4 5.5-.4 8.4c0 53 43 96 96 96s96-43 96-96s-43-96-96-96c-2.8 0-5.6 .1-8.4 .4c5.3 9.3 8.4 20.1 8.4 31.6z"/></svg></span></template>
+        <template id=fa-eye-slash><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M38.8 5.1C28.4-3.1 13.3-1.2 5.1 9.2S-1.2 34.7 9.2 42.9l592 464c10.4 8.2 25.5 6.3 33.7-4.1s6.3-25.5-4.1-33.7L525.6 386.7c39.6-40.6 66.4-86.1 79.9-118.4c3.3-7.9 3.3-16.7 0-24.6c-14.9-35.7-46.2-87.7-93-131.1C465.5 68.8 400.8 32 320 32c-68.2 0-125 26.3-169.3 60.8L38.8 5.1zM223.1 149.5C248.6 126.2 282.7 112 320 112c79.5 0 144 64.5 144 144c0 24.9-6.3 48.3-17.4 68.7L408 294.5c5.2-11.8 8-24.8 8-38.5c0-53-43-96-96-96c-2.8 0-5.6 .1-8.4 .4c5.3 9.3 8.4 20.1 8.4 31.6c0 10.2-2.4 19.8-6.6 28.3l-90.3-70.8zm223.1 298L373 389.9c-16.4 6.5-34.3 10.1-53 10.1c-79.5 0-144-64.5-144-144c0-6.9 .5-13.6 1.4-20.2L83.1 161.5C60.3 191.2 44 220.8 34.5 243.7c-3.3 7.9-3.3 16.7 0 24.6c14.9 35.7 46.2 87.7 93 131.1C174.5 443.2 239.2 480 320 480c47.8 0 89.9-12.9 126.2-32.5z"/></svg></span></template>
+        <template id=fa-copy><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M502.6 70.63l-61.25-61.25C435.4 3.371 427.2 0 418.7 0H255.1c-35.35 0-64 28.66-64 64l.0195 256C192 355.4 220.7 384 256 384h192c35.2 0 64-28.8 64-64V93.25C512 84.77 508.6 76.63 502.6 70.63zM464 320c0 8.836-7.164 16-16 16H255.1c-8.838 0-16-7.164-16-16L239.1 64.13c0-8.836 7.164-16 16-16h128L384 96c0 17.67 14.33 32 32 32h47.1V320zM272 448c0 8.836-7.164 16-16 16H63.1c-8.838 0-16-7.164-16-16L47.98 192.1c0-8.836 7.164-16 16-16H160V128H63.99c-35.35 0-64 28.65-64 64l.0098 256C.002 483.3 28.66 512 64 512h192c35.2 0 64-28.8 64-64v-32h-47.1L272 448z"/></svg></span></template>
+        <template id=fa-play><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 384 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M73 39c-14.8-9.1-33.4-9.4-48.5-.9S0 62.6 0 80V432c0 17.4 9.4 33.4 24.5 41.9s33.7 8.1 48.5-.9L361 297c14.3-8.7 23-24.2 23-41s-8.7-32.2-23-41L73 39z"/></svg></span></template>
+        <template id=fa-clock-rotate-left><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M75 75L41 41C25.9 25.9 0 36.6 0 57.9V168c0 13.3 10.7 24 24 24H134.1c21.4 0 32.1-25.9 17-41l-30.8-30.8C155 85.5 203 64 256 64c106 0 192 86 192 192s-86 192-192 192c-40.8 0-78.6-12.7-109.7-34.4c-14.5-10.1-34.4-6.6-44.6 7.9s-6.6 34.4 7.9 44.6C151.2 495 201.7 512 256 512c141.4 0 256-114.6 256-256S397.4 0 256 0C185.3 0 121.3 28.7 75 75zm181 53c-13.3 0-24 10.7-24 24V256c0 6.4 2.5 12.5 7 17l72 72c9.4 9.4 24.6 9.4 33.9 0s9.4-24.6 0-33.9l-65-65V152c0-13.3-10.7-24-24-24z"/></svg></span></template>
+
+
+
+        <script>
+            window.playground_copyable = true;
+        </script>
+
+
+        <script src="elasticlunr-ef4e11c1.min.js"></script>
+        <script src="mark-09e88c2c.min.js"></script>
+        <script src="searcher-09f2665d.js"></script>
+
+        <script src="clipboard-1626706a.min.js"></script>
+        <script src="highlight-abc7f01d.js"></script>
+        <script src="book-609e4cb8.js"></script>
+
+        <!-- Custom JS scripts -->
+        <script src="book-assets/version-selector-3b3dc4b1.js"></script>
+        <script src="book-assets/theme-c6c788b1.js"></script>
+
+
+
+    </div>
+    </body>
+</html>

@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"fn":["layout_deck","layout_deck_with_base","layout_deck_with_fonts","layout_deck_with_fonts_and_base"],"mod":["text"],"struct":["LayoutDeck","LayoutNode","LayoutSlide","LayoutTemplate","Rect"]};

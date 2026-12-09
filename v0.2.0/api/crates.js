@@ -1,0 +1,2 @@
+window.ALL_CRATES = ["presentlib","presentlib_charts","presentlib_decompile","presentlib_ir","presentlib_layout","presentlib_math","presentlib_parse","presentlib_pptx","presentlib_pptx_core","presentlib_pptx_shapes","presentlib_pptx_text","presentlib_rs","presentlib_script","presentlib_smartart","presentlib_style","presentlib_svg","presentlib_wasm","presentlib_xml"];
+//{"start":21,"fragment_lengths":[12,20,23,16,20,18,19,18,23,25,23,16,20,22,19,17,18,17]}

@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"enum":["SmartArtColorScheme","SmartArtDirection","SmartArtKind","SmartArtQuickStyle","SmartArtRole"],"struct":["SmartArtItem","SmartArtSpec"]};

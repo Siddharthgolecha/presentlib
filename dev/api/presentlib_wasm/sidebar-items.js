@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"fn":["compile_to_pptx","compile_to_svgs","lint_html"]};

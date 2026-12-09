@@ -1,0 +1,398 @@
+<!DOCTYPE HTML>
+<html lang="en" class="light sidebar-visible" dir="ltr">
+    <head>
+        <!-- Book generated using mdBook -->
+        <meta charset="UTF-8">
+        <title>Extending presentlib - presentlib documentation</title>
+
+
+        <!-- Custom HTML head -->
+
+        <meta name="description" content="">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <meta name="theme-color" content="#ffffff">
+
+        <link rel="icon" href="favicon-de23e50b.svg">
+        <link rel="shortcut icon" href="favicon-8114d1fc.png">
+        <link rel="stylesheet" href="css/variables-8adf115d.css">
+        <link rel="stylesheet" href="css/general-e96d0476.css">
+        <link rel="stylesheet" href="css/chrome-d279d366.css">
+        <link rel="stylesheet" href="css/print-9e4910d8.css" media="print">
+
+        <!-- Fonts -->
+        <link rel="stylesheet" href="fonts/fonts-9644e21d.css">
+
+        <!-- Highlight.js Stylesheets -->
+        <link rel="stylesheet" id="mdbook-highlight-css" href="highlight-493f70e1.css">
+        <link rel="stylesheet" id="mdbook-tomorrow-night-css" href="tomorrow-night-4c0ae647.css">
+        <link rel="stylesheet" id="mdbook-ayu-highlight-css" href="ayu-highlight-3fdfc3ac.css">
+
+        <!-- Custom theme stylesheets -->
+        <link rel="stylesheet" href="book-assets/theme-8701a214.css">
+
+
+        <!-- Provide site root and default themes to javascript -->
+        <script>
+            const path_to_root = "";
+            const default_light_theme = "light";
+            const default_dark_theme = "coal";
+            window.path_to_searchindex_js = "searchindex-e781752e.js";
+        </script>
+        <!-- Start loading toc.js asap -->
+        <script src="toc-c7e3c8b2.js"></script>
+    </head>
+    <body>
+    <div id="mdbook-help-container">
+        <div id="mdbook-help-popup">
+            <h2 class="mdbook-help-title">Keyboard shortcuts</h2>
+            <div>
+                <p>Press <kbd>←</kbd> or <kbd>→</kbd> to navigate between chapters</p>
+                <p>Press <kbd>S</kbd> or <kbd>/</kbd> to search in the book</p>
+                <p>Press <kbd>?</kbd> to show this help</p>
+                <p>Press <kbd>Esc</kbd> to hide this help</p>
+            </div>
+        </div>
+    </div>
+    <div id="mdbook-body-container">
+        <!-- Work around some values being stored in localStorage wrapped in quotes -->
+        <script>
+            try {
+                let theme = localStorage.getItem('mdbook-theme');
+                let sidebar = localStorage.getItem('mdbook-sidebar');
+
+                if (theme.startsWith('"') && theme.endsWith('"')) {
+                    localStorage.setItem('mdbook-theme', theme.slice(1, theme.length - 1));
+                }
+
+                if (sidebar.startsWith('"') && sidebar.endsWith('"')) {
+                    localStorage.setItem('mdbook-sidebar', sidebar.slice(1, sidebar.length - 1));
+                }
+            } catch (e) { }
+        </script>
+
+        <!-- Set the theme before any content is loaded, prevents flash -->
+        <script>
+            const default_theme = window.matchMedia("(prefers-color-scheme: dark)").matches ? default_dark_theme : default_light_theme;
+            let theme;
+            try { theme = localStorage.getItem('mdbook-theme'); } catch(e) { }
+            if (theme === null || theme === undefined) { theme = default_theme; }
+            const html = document.documentElement;
+            html.classList.remove('light')
+            html.classList.add(theme);
+            html.classList.add("js");
+        </script>
+
+        <input type="checkbox" id="mdbook-sidebar-toggle-anchor" class="hidden">
+
+        <!-- Hide / unhide sidebar before it is displayed -->
+        <script>
+            let sidebar = null;
+            const sidebar_toggle = document.getElementById("mdbook-sidebar-toggle-anchor");
+            if (document.body.clientWidth >= 1080) {
+                try { sidebar = localStorage.getItem('mdbook-sidebar'); } catch(e) { }
+                sidebar = sidebar || 'visible';
+            } else {
+                sidebar = 'hidden';
+                sidebar_toggle.checked = false;
+            }
+            if (sidebar === 'visible') {
+                sidebar_toggle.checked = true;
+            } else {
+                html.classList.remove('sidebar-visible');
+            }
+        </script>
+
+        <nav id="mdbook-sidebar" class="sidebar" aria-label="Table of contents">
+            <!-- populated by js -->
+            <mdbook-sidebar-scrollbox class="sidebar-scrollbox"></mdbook-sidebar-scrollbox>
+            <noscript>
+                <iframe class="sidebar-iframe-outer" src="toc.html"></iframe>
+            </noscript>
+            <div id="mdbook-sidebar-resize-handle" class="sidebar-resize-handle">
+                <div class="sidebar-resize-indicator"></div>
+            </div>
+        </nav>
+
+        <div id="mdbook-page-wrapper" class="page-wrapper">
+
+            <div class="page">
+                <div id="mdbook-menu-bar-hover-placeholder"></div>
+                <div id="mdbook-menu-bar" class="menu-bar sticky">
+                    <div class="left-buttons">
+                        <label id="mdbook-sidebar-toggle" class="icon-button" for="mdbook-sidebar-toggle-anchor" title="Toggle Table of Contents" aria-label="Toggle Table of Contents" aria-controls="mdbook-sidebar">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M0 96C0 78.3 14.3 64 32 64H416c17.7 0 32 14.3 32 32s-14.3 32-32 32H32C14.3 128 0 113.7 0 96zM0 256c0-17.7 14.3-32 32-32H416c17.7 0 32 14.3 32 32s-14.3 32-32 32H32c-17.7 0-32-14.3-32-32zM448 416c0 17.7-14.3 32-32 32H32c-17.7 0-32-14.3-32-32s14.3-32 32-32H416c17.7 0 32 14.3 32 32z"/></svg></span>
+                        </label>
+                        <button id="mdbook-theme-toggle" class="icon-button" type="button" title="Change theme" aria-label="Change theme" aria-haspopup="true" aria-expanded="false" aria-controls="mdbook-theme-list">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 576 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M371.3 367.1c27.3-3.9 51.9-19.4 67.2-42.9L600.2 74.1c12.6-19.5 9.4-45.3-7.6-61.2S549.7-4.4 531.1 9.6L294.4 187.2c-24 18-38.2 46.1-38.4 76.1L371.3 367.1zm-19.6 25.4l-116-104.4C175.9 290.3 128 339.6 128 400c0 3.9 .2 7.8 .6 11.6c1.8 17.5-10.2 36.4-27.8 36.4H96c-17.7 0-32 14.3-32 32s14.3 32 32 32H240c61.9 0 112-50.1 112-112c0-2.5-.1-5-.2-7.5z"/></svg></span>
+                        </button>
+                        <ul id="mdbook-theme-list" class="theme-popup" aria-label="Themes" role="menu">
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-default_theme">Auto</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-light">Light</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-rust">Rust</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-coal">Coal</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-navy">Navy</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-ayu">Ayu</button></li>
+                        </ul>
+                        <button id="mdbook-search-toggle" class="icon-button" type="button" title="Search (`/`)" aria-label="Toggle Searchbar" aria-expanded="false" aria-keyshortcuts="/ s" aria-controls="mdbook-searchbar">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M416 208c0 45.9-14.9 88.3-40 122.7L502.6 457.4c12.5 12.5 12.5 32.8 0 45.3s-32.8 12.5-45.3 0L330.7 376c-34.4 25.2-76.8 40-122.7 40C93.1 416 0 322.9 0 208S93.1 0 208 0S416 93.1 416 208zM208 352c79.5 0 144-64.5 144-144s-64.5-144-144-144S64 128.5 64 208s64.5 144 144 144z"/></svg></span>
+                        </button>
+                    </div>
+
+                    <h1 class="menu-title">presentlib documentation</h1>
+
+                    <div class="right-buttons">
+                        <a href="print.html" title="Print this book" aria-label="Print this book">
+                            <span class=fa-svg id="print-button"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M128 0C92.7 0 64 28.7 64 64v96h64V64H354.7L384 93.3V160h64V93.3c0-17-6.7-33.3-18.7-45.3L400 18.7C388 6.7 371.7 0 354.7 0H128zM384 352v32 64H128V384 368 352H384zm64 32h32c17.7 0 32-14.3 32-32V256c0-35.3-28.7-64-64-64H64c-35.3 0-64 28.7-64 64v96c0 17.7 14.3 32 32 32H64v64c0 35.3 28.7 64 64 64H384c35.3 0 64-28.7 64-64V384zm-16-88c-13.3 0-24-10.7-24-24s10.7-24 24-24s24 10.7 24 24s-10.7 24-24 24z"/></svg></span>
+                        </a>
+
+                    </div>
+                </div>
+
+                <div id="mdbook-search-wrapper" class="hidden">
+                    <form id="mdbook-searchbar-outer" class="searchbar-outer">
+                        <div class="search-wrapper">
+                            <input type="search" id="mdbook-searchbar" name="searchbar" placeholder="Search this book ..." aria-controls="mdbook-searchresults-outer" aria-describedby="searchresults-header">
+                            <div class="spinner-wrapper">
+                                <span class=fa-svg id="fa-spin"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M304 48c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zm0 416c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zM48 304c26.5 0 48-21.5 48-48s-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48zm464-48c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zM142.9 437c18.7-18.7 18.7-49.1 0-67.9s-49.1-18.7-67.9 0s-18.7 49.1 0 67.9s49.1 18.7 67.9 0zm0-294.2c18.7-18.7 18.7-49.1 0-67.9S93.7 56.2 75 75s-18.7 49.1 0 67.9s49.1 18.7 67.9 0zM369.1 437c18.7 18.7 49.1 18.7 67.9 0s18.7-49.1 0-67.9s-49.1-18.7-67.9 0s-18.7 49.1 0 67.9z"/></svg></span>
+                            </div>
+                        </div>
+                    </form>
+                    <div id="mdbook-searchresults-outer" class="searchresults-outer hidden">
+                        <div id="mdbook-searchresults-header" class="searchresults-header"></div>
+                        <ul id="mdbook-searchresults">
+                        </ul>
+                    </div>
+                </div>
+
+                <!-- Apply ARIA attributes after the sidebar and the sidebar toggle button are added to the DOM -->
+                <script>
+                    document.getElementById('mdbook-sidebar-toggle').setAttribute('aria-expanded', sidebar === 'visible');
+                    document.getElementById('mdbook-sidebar').setAttribute('aria-hidden', sidebar !== 'visible');
+                    Array.from(document.querySelectorAll('#mdbook-sidebar a')).forEach(function(link) {
+                        link.setAttribute('tabIndex', sidebar === 'visible' ? 0 : -1);
+                    });
+                </script>
+
+                <div id="mdbook-content" class="content">
+                    <main>
+                        <h1 id="extending-presentlib"><a class="header" href="#extending-presentlib">Extending presentlib</a></h1>
+<p>Contributor guide for adding an HTML tag, an HTML attribute or a CSS property. Read <a href="html-reference.html"><code>html-reference.md</code></a> and <a href="css-reference.html"><code>css-reference.md</code></a> first, since they describe the current surface.</p>
+<p>Line numbers below were checked against the working tree when this page was written. Search for the function name if a line has moved.</p>
+<h2 id="pipeline"><a class="header" href="#pipeline">Pipeline</a></h2>
+<pre><code class="language-mermaid">flowchart LR
+    A[HTML source] --&gt; B[presentlib-parse]
+    B --&gt;|Deck IR| C[presentlib-style]
+    C --&gt;|StyledDeck| D[presentlib-layout]
+    D --&gt;|LayoutDeck + diagnostics| E[presentlib-pptx]
+    D --&gt; F[presentlib-svg]
+    E -.-&gt;|decompile| G[presentlib-decompile]
+    G --&gt;|deck.html + styles.css| A
+</code></pre>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Stage</th><th>Crate</th><th>Entry point</th><th>Output</th></tr>
+</thead>
+<tbody>
+<tr><td>Parse</td><td><a href="https://github.com/Siddharthgolecha/presentlib/blob/896b318cb0b04d111f51ea3393b3ea5afd77c5b2c9698b7b0d685aabee34c2a6/crates/presentlib-parse/src/html/mod.rs"><code>presentlib-parse</code></a></td><td><a href="https://github.com/Siddharthgolecha/presentlib/blob/896b318cb0b04d111f51ea3393b3ea5afd77c5b2c9698b7b0d685aabee34c2a6/crates/presentlib-parse/src/html/mod.rs#L23"><code>parse_deck</code></a></td><td><code>Deck</code> of <code>Node</code>s (<code>presentlib-ir</code>)</td></tr>
+<tr><td>Script expansion</td><td><a href="https://github.com/Siddharthgolecha/presentlib/blob/896b318cb0b04d111f51ea3393b3ea5afd77c5b2c9698b7b0d685aabee34c2a6/crates/presentlib-script/src/lib.rs"><code>presentlib-script</code></a></td><td><code>expand_dom_with_stdlib</code>, called from <code>parse_deck</code></td><td>Expanded raw DOM. Only with the <code>script</code> feature (on by default; off for WASM).</td></tr>
+<tr><td>Style</td><td><a href="https://github.com/Siddharthgolecha/presentlib/blob/896b318cb0b04d111f51ea3393b3ea5afd77c5b2c9698b7b0d685aabee34c2a6/crates/presentlib-style/src/lib.rs"><code>presentlib-style</code></a></td><td><a href="https://github.com/Siddharthgolecha/presentlib/blob/896b318cb0b04d111f51ea3393b3ea5afd77c5b2c9698b7b0d685aabee34c2a6/crates/presentlib-style/src/lib.rs#L370"><code>style_deck</code></a></td><td><code>StyledDeck</code>: each node plus a <code>ComputedStyle</code></td></tr>
+<tr><td>Layout</td><td><a href="https://github.com/Siddharthgolecha/presentlib/blob/896b318cb0b04d111f51ea3393b3ea5afd77c5b2c9698b7b0d685aabee34c2a6/crates/presentlib-layout/src/lib.rs"><code>presentlib-layout</code></a></td><td><a href="https://github.com/Siddharthgolecha/presentlib/blob/896b318cb0b04d111f51ea3393b3ea5afd77c5b2c9698b7b0d685aabee34c2a6/crates/presentlib-layout/src/lib.rs#L91"><code>layout_deck</code></a></td><td><code>LayoutDeck</code>: rectangles plus <code>Diagnostic</code>s</td></tr>
+<tr><td>PPTX</td><td><a href="https://github.com/Siddharthgolecha/presentlib/blob/896b318cb0b04d111f51ea3393b3ea5afd77c5b2c9698b7b0d685aabee34c2a6/crates/presentlib-pptx/src/lib.rs"><code>presentlib-pptx</code></a></td><td><a href="https://github.com/Siddharthgolecha/presentlib/blob/896b318cb0b04d111f51ea3393b3ea5afd77c5b2c9698b7b0d685aabee34c2a6/crates/presentlib-pptx/src/lib.rs#L52"><code>render_pptx_bytes</code></a></td><td><code>.pptx</code> bytes</td></tr>
+<tr><td>SVG</td><td><a href="https://github.com/Siddharthgolecha/presentlib/blob/896b318cb0b04d111f51ea3393b3ea5afd77c5b2c9698b7b0d685aabee34c2a6/crates/presentlib-svg/src/lib.rs"><code>presentlib-svg</code></a></td><td><a href="https://github.com/Siddharthgolecha/presentlib/blob/896b318cb0b04d111f51ea3393b3ea5afd77c5b2c9698b7b0d685aabee34c2a6/crates/presentlib-svg/src/lib.rs#L33"><code>render_deck_svgs</code></a></td><td>One SVG string per slide</td></tr>
+<tr><td>Decompile</td><td><a href="https://github.com/Siddharthgolecha/presentlib/blob/896b318cb0b04d111f51ea3393b3ea5afd77c5b2c9698b7b0d685aabee34c2a6/crates/presentlib-decompile/src/lib.rs"><code>presentlib-decompile</code></a></td><td><a href="https://github.com/Siddharthgolecha/presentlib/blob/896b318cb0b04d111f51ea3393b3ea5afd77c5b2c9698b7b0d685aabee34c2a6/crates/presentlib-decompile/src/lib.rs#L117"><code>decompile_pptx_bytes</code></a></td><td><code>deck.html</code>, <code>styles.css</code>, assets</td></tr>
+</tbody>
+</table>
+</div>
+<p>Shared types live in <a href="https://github.com/Siddharthgolecha/presentlib/blob/896b318cb0b04d111f51ea3393b3ea5afd77c5b2c9698b7b0d685aabee34c2a6/crates/presentlib-ir/src/lib.rs"><code>presentlib-ir</code></a>: <code>Node</code> and <code>NodeKind</code> (<a href="https://github.com/Siddharthgolecha/presentlib/blob/896b318cb0b04d111f51ea3393b3ea5afd77c5b2c9698b7b0d685aabee34c2a6/crates/presentlib-ir/src/document.rs#L304"><code>document.rs</code></a>), <code>Diagnostic</code>, units, themes, SmartArt types and the raw DOM (<code>RawNode</code>, <code>RawElement</code>).</p>
+<p>Helper crates: <code>presentlib-charts</code>, <code>presentlib-math</code> and <code>presentlib-smartart</code> are called by layout and the renderers.</p>
+<h3 id="cascade-order"><a class="header" href="#cascade-order">Cascade order</a></h3>
+<p><a href="https://github.com/Siddharthgolecha/presentlib/blob/896b318cb0b04d111f51ea3393b3ea5afd77c5b2c9698b7b0d685aabee34c2a6/crates/presentlib-style/src/cascade.rs#L116"><code>style_node</code></a> builds each node’s style in this order. Later steps override earlier ones.</p>
+<ol>
+<li>Inherit typography from the parent (<a href="https://github.com/Siddharthgolecha/presentlib/blob/896b318cb0b04d111f51ea3393b3ea5afd77c5b2c9698b7b0d685aabee34c2a6/crates/presentlib-style/src/lib.rs#L279"><code>inherit_from</code></a>). Everything else resets to defaults.</li>
+<li>Defaults for the node kind (<a href="https://github.com/Siddharthgolecha/presentlib/blob/896b318cb0b04d111f51ea3393b3ea5afd77c5b2c9698b7b0d685aabee34c2a6/crates/presentlib-style/src/declarations.rs#L14"><code>apply_kind_defaults</code></a>).</li>
+<li>Matching stylesheet rules that are not <code>!important</code>, sorted by specificity, then sheet order, then rule order.</li>
+<li>HTML presentational attributes (<a href="https://github.com/Siddharthgolecha/presentlib/blob/896b318cb0b04d111f51ea3393b3ea5afd77c5b2c9698b7b0d685aabee34c2a6/crates/presentlib-style/src/declarations.rs#L72"><code>apply_html_attrs</code></a>).</li>
+<li>Inline <code>style="..."</code> declarations that are not <code>!important</code>.</li>
+<li><code>!important</code> stylesheet declarations, then <code>!important</code> inline declarations.</li>
+</ol>
+<p>Every declaration, whatever its source, ends in <a href="https://github.com/Siddharthgolecha/presentlib/blob/896b318cb0b04d111f51ea3393b3ea5afd77c5b2c9698b7b0d685aabee34c2a6/crates/presentlib-style/src/declarations.rs#L123"><code>apply_declaration</code></a>.</p>
+<h2 id="add-an-html-tag"><a class="header" href="#add-an-html-tag">Add an HTML tag</a></h2>
+<h3 id="alias-for-an-existing-kind"><a class="header" href="#alias-for-an-existing-kind">Alias for an existing kind</a></h3>
+<p>If the new tag should behave like an existing one, add its name to the matching arm of <a href="https://github.com/Siddharthgolecha/presentlib/blob/896b318cb0b04d111f51ea3393b3ea5afd77c5b2c9698b7b0d685aabee34c2a6/crates/presentlib-parse/src/html/lower.rs#L42"><code>lower_node</code></a>. Example: <code>"box" | "div" | "card" | "section" | "group"</code> all produce <code>NodeKind::Box</code>.</p>
+<p>CSS selectors match the <code>tag</code> string passed to <code>build_ir_node</code>, not the HTML tag. Some arms normalise it: <code>col</code> and <code>column</code> both become <code>"column"</code>, <code>img</code> becomes <code>"image"</code>, <code>hr</code> becomes <code>"divider"</code>. Alias arms such as <code>box</code>/<code>div</code>/<code>card</code> keep the written tag name. Choose deliberately, because it decides which CSS selectors match.</p>
+<p>Unknown tags already fall back to <code>Box</code> (the last arm of <code>lower_node</code>), so a new container-like tag works without any change. It is only worth adding to the match if it needs defaults or documentation.</p>
+<h3 id="new-kind-of-element"><a class="header" href="#new-kind-of-element">New kind of element</a></h3>
+<p>Touch these places in order. The compiler flags most missing <code>NodeKind</code> arms, but not all of them (see the wildcard arms below).</p>
+<ol>
+<li><strong>Void tags.</strong> If the element has no closing tag, add it to <a href="https://github.com/Siddharthgolecha/presentlib/blob/896b318cb0b04d111f51ea3393b3ea5afd77c5b2c9698b7b0d685aabee34c2a6/crates/presentlib-parse/src/html/tokenizer.rs#L7"><code>VOID_TAGS</code></a>. <code>&lt;style&gt;</code>, <code>&lt;script&gt;</code>, <code>&lt;math&gt;</code>, <code>&lt;m&gt;</code> and <code>&lt;codeblock&gt;</code> are read as raw text, in the tag-parsing code near <a href="https://github.com/Siddharthgolecha/presentlib/blob/896b318cb0b04d111f51ea3393b3ea5afd77c5b2c9698b7b0d685aabee34c2a6/crates/presentlib-parse/src/html/tokenizer.rs#L199">line 199</a>. Change that list only if your tag holds text that must not be parsed as HTML.</li>
+<li><strong>IR.</strong> Add a variant to <a href="https://github.com/Siddharthgolecha/presentlib/blob/896b318cb0b04d111f51ea3393b3ea5afd77c5b2c9698b7b0d685aabee34c2a6/crates/presentlib-ir/src/document.rs#L304"><code>NodeKind</code></a>. Put any new enum or struct next to it, or in a new module re-exported from <a href="https://github.com/Siddharthgolecha/presentlib/blob/896b318cb0b04d111f51ea3393b3ea5afd77c5b2c9698b7b0d685aabee34c2a6/crates/presentlib-ir/src/lib.rs"><code>presentlib-ir/src/lib.rs</code></a>. If the variant has children, also add it to <code>Node::children</code> and <code>children_mut</code> (<a href="https://github.com/Siddharthgolecha/presentlib/blob/896b318cb0b04d111f51ea3393b3ea5afd77c5b2c9698b7b0d685aabee34c2a6/crates/presentlib-ir/src/document.rs#L501"><code>document.rs</code></a>).</li>
+<li><strong>Parser.</strong> Add an arm to <code>lower_node</code>. Read attributes from <code>el.attrs</code> (names are lower-cased by the tokenizer). Finish with <code>build_ir_node(el, tag, kind)</code> (<a href="https://github.com/Siddharthgolecha/presentlib/blob/896b318cb0b04d111f51ea3393b3ea5afd77c5b2c9698b7b0d685aabee34c2a6/crates/presentlib-parse/src/html/lower.rs#L442">line 442</a>). It copies <code>id</code>, <code>class</code>, <code>style</code>, <code>animate*</code> and <code>group</code>, and keeps every other attribute in <code>node.attrs</code>.</li>
+<li><strong>Style defaults.</strong> If the element needs a default <code>display</code>, size or colour, add an arm to <code>apply_kind_defaults</code>. It ends in <code>_ =&gt; {}</code>, so the compiler will not tell you if you skip it.</li>
+<li><strong>Layout.</strong> Add the new kind to <code>measure_leaf</code> in <a href="https://github.com/Siddharthgolecha/presentlib/blob/896b318cb0b04d111f51ea3393b3ea5afd77c5b2c9698b7b0d685aabee34c2a6/crates/presentlib-layout/src/measure.rs#L61"><code>presentlib-layout</code></a> so it gets an intrinsic size. Leaf nodes are measured there. Containers get their children from the style tree in <code>build_taffy_node</code> (<a href="https://github.com/Siddharthgolecha/presentlib/blob/896b318cb0b04d111f51ea3393b3ea5afd77c5b2c9698b7b0d685aabee34c2a6/crates/presentlib-layout/src/taffy_style.rs#L9">line 9</a>).</li>
+<li><strong>SVG.</strong> Add an arm to the node match in <a href="https://github.com/Siddharthgolecha/presentlib/blob/896b318cb0b04d111f51ea3393b3ea5afd77c5b2c9698b7b0d685aabee34c2a6/crates/presentlib-svg/src/node.rs#L38"><code>presentlib-svg</code></a>. Nodes with <code>display: none</code> are skipped before this match (<a href="https://github.com/Siddharthgolecha/presentlib/blob/896b318cb0b04d111f51ea3393b3ea5afd77c5b2c9698b7b0d685aabee34c2a6/crates/presentlib-svg/src/node.rs#L33">line 33</a>).</li>
+<li><strong>PPTX.</strong> Add an arm to the node match in <a href="https://github.com/Siddharthgolecha/presentlib/blob/896b318cb0b04d111f51ea3393b3ea5afd77c5b2c9698b7b0d685aabee34c2a6/crates/presentlib-pptx-shapes/src/lib.rs#L30"><code>presentlib-pptx-shapes</code></a>.</li>
+<li><strong>Decompile.</strong> <code>verify.rs</code> has an exhaustive <code>NodeKind</code> match (<a href="https://github.com/Siddharthgolecha/presentlib/blob/896b318cb0b04d111f51ea3393b3ea5afd77c5b2c9698b7b0d685aabee34c2a6/crates/presentlib-decompile/src/verify.rs#L177">line 177</a>) that collects words for round-trip checks. Add your kind there. To make PPTX files containing the element decompile back to HTML, also add a variant to <code>ElementPayload</code> (<a href="https://github.com/Siddharthgolecha/presentlib/blob/896b318cb0b04d111f51ea3393b3ea5afd77c5b2c9698b7b0d685aabee34c2a6/crates/presentlib-decompile/src/slide.rs#L50"><code>slide.rs</code></a>), detect it in the slide reader, and emit it under <a href="https://github.com/Siddharthgolecha/presentlib/blob/896b318cb0b04d111f51ea3393b3ea5afd77c5b2c9698b7b0d685aabee34c2a6/crates/presentlib-decompile/src/emit/node.rs"><code>emit/</code></a>. This step is optional. Skipping it means the element does not survive <code>presentlib decompile</code>.</li>
+<li><strong>Tests and docs.</strong> See <a href="#tests">Tests</a> and the <a href="#checklist">checklist</a>.</li>
+</ol>
+<h3 id="new-attribute-on-an-existing-tag"><a class="header" href="#new-attribute-on-an-existing-tag">New attribute on an existing tag</a></h3>
+<ul>
+<li><strong>Affects only that element’s data.</strong> Read it in that tag’s <code>lower_node</code> arm and store it in the <code>NodeKind</code> variant, as <code>table</code> does with <code>zebra</code> and <code>col-widths</code>. Then consume it in layout, SVG, PPTX and, if the data round-trips, decompile.</li>
+<li><strong>Is a presentational shortcut for a CSS property</strong> (like <code>gap</code> or <code>bg</code>). Add a case to <a href="https://github.com/Siddharthgolecha/presentlib/blob/896b318cb0b04d111f51ea3393b3ea5afd77c5b2c9698b7b0d685aabee34c2a6/crates/presentlib-style/src/declarations.rs#L72"><code>apply_html_attrs</code></a> that calls <code>apply_declaration</code> with the CSS name. No parser change is needed, because every attribute that <code>build_ir_node</code> does not strip reaches <code>node.attrs</code>. <code>apply_html_attrs</code> matches attribute names only, so the same name works on every element.</li>
+</ul>
+<h2 id="add-a-css-property"><a class="header" href="#add-a-css-property">Add a CSS property</a></h2>
+<p>The CSS parser keeps any <code>name: value</code> pair, so it needs no change. <a href="https://github.com/Siddharthgolecha/presentlib/blob/896b318cb0b04d111f51ea3393b3ea5afd77c5b2c9698b7b0d685aabee34c2a6/crates/presentlib-style/src/declarations.rs#L123"><code>apply_declaration</code></a> tries one handler per property group (<code>apply_layout_declaration</code>, <code>apply_box_model_declaration</code>, <code>apply_decoration_declaration</code>, <code>apply_text_declaration</code>, <code>apply_smartart_declaration</code>). Each returns <code>true</code> when it owns the name. A property that no handler claims is dropped silently. Follow these steps.</p>
+<ol>
+<li><strong>Field.</strong> Add it to <a href="https://github.com/Siddharthgolecha/presentlib/blob/896b318cb0b04d111f51ea3393b3ea5afd77c5b2c9698b7b0d685aabee34c2a6/crates/presentlib-style/src/lib.rs#L132"><code>ComputedStyle</code></a>.</li>
+<li><strong>Both constructors.</strong> Initialise it in <code>root_default</code> (<a href="https://github.com/Siddharthgolecha/presentlib/blob/896b318cb0b04d111f51ea3393b3ea5afd77c5b2c9698b7b0d685aabee34c2a6/crates/presentlib-style/src/lib.rs#L222">line 222</a>) and <code>inherit_from</code> (<a href="https://github.com/Siddharthgolecha/presentlib/blob/896b318cb0b04d111f51ea3393b3ea5afd77c5b2c9698b7b0d685aabee34c2a6/crates/presentlib-style/src/lib.rs#L279">line 279</a>). The struct has no <code>Default</code>, so the compiler enforces this. In <code>inherit_from</code>:
+<ul>
+<li>For a non-inherited property, use the same default as <code>root_default</code>.</li>
+<li>For an inherited property, copy it from <code>parent</code>. Today only the typography group (<code>color</code>, <code>font-*</code>, <code>line-height</code>, <code>text-align</code>, <code>vertical-align</code>, <code>letter-spacing</code>, <code>text-transform</code>, <code>text-decoration</code>) inherits.</li>
+</ul>
+</li>
+<li><strong>Parsing.</strong> Add an arm to the handler for the property’s group, or chain a new group handler in <code>apply_declaration</code>. Use <code>parse_pt</code>, <code>parse_length</code>, the colour helpers or <code>parse_align</code> and similar, so units and theme tokens work like they do for other properties. Leave the field unchanged when the value does not parse, which matches the existing arms.</li>
+<li><strong>Shorthand or alias.</strong> The existing arms accept vendor-style aliases, for example <code>smartart-style</code>, <code>-presentlib-smartart-style</code> and <code>smartart-quick-style</code> (<a href="https://github.com/Siddharthgolecha/presentlib/blob/896b318cb0b04d111f51ea3393b3ea5afd77c5b2c9698b7b0d685aabee34c2a6/crates/presentlib-style/src/declarations.rs#L572">line 572</a>). Add aliases only when they help authors.</li>
+<li><strong>HTML attribute alias.</strong> Optional. See <code>apply_html_attrs</code> above.</li>
+<li><strong>Consumers.</strong> A property has no effect until something reads it:
+<ul>
+<li><strong>Layout:</strong> <code>to_taffy_style</code> in <a href="https://github.com/Siddharthgolecha/presentlib/blob/896b318cb0b04d111f51ea3393b3ea5afd77c5b2c9698b7b0d685aabee34c2a6/crates/presentlib-layout/src/taffy_style.rs#L48"><code>presentlib-layout</code></a> maps box-model and flex properties to Taffy.</li>
+<li><strong>PPTX:</strong> fills, borders, shadow and rotation are written in <a href="https://github.com/Siddharthgolecha/presentlib/blob/896b318cb0b04d111f51ea3393b3ea5afd77c5b2c9698b7b0d685aabee34c2a6/crates/presentlib-pptx-core/src/drawingml.rs#L24"><code>presentlib-pptx-core</code></a> (<code>xfrm_xml</code> handles rotation, <code>effect_xml</code> handles box shadow at <a href="https://github.com/Siddharthgolecha/presentlib/blob/896b318cb0b04d111f51ea3393b3ea5afd77c5b2c9698b7b0d685aabee34c2a6/crates/presentlib-pptx-core/src/drawingml.rs#L135">line 135</a>).</li>
+<li><strong>SVG:</strong> <a href="https://github.com/Siddharthgolecha/presentlib/blob/896b318cb0b04d111f51ea3393b3ea5afd77c5b2c9698b7b0d685aabee34c2a6/crates/presentlib-svg/src/node.rs#L33"><code>presentlib-svg</code></a> (for example <code>display</code> and <code>opacity</code>).</li>
+<li><strong>Decompile:</strong> if the property can be read back from a PPTX, emit it in <code>format_element_style_css</code> (<a href="https://github.com/Siddharthgolecha/presentlib/blob/896b318cb0b04d111f51ea3393b3ea5afd77c5b2c9698b7b0d685aabee34c2a6/crates/presentlib-decompile/src/emit/css.rs#L91"><code>emit/css.rs</code></a>).</li>
+</ul>
+</li>
+<li><strong>Docs and tests.</strong> See below.</li>
+</ol>
+<blockquote>
+<p><strong>Warning:</strong> A property has no effect until a consumer reads it. If you add a field but only some renderers use it, document it as partly supported. <code>z-index</code> is a complete example: it is parsed into <code>ComputedStyle.z_index</code>, and the PPTX and SVG renderers both sort siblings by it.</p>
+</blockquote>
+<h3 id="selectors-and-pseudo-classes"><a class="header" href="#selectors-and-pseudo-classes">Selectors and pseudo-classes</a></h3>
+<p>Selector parsing is in <a href="https://github.com/Siddharthgolecha/presentlib/blob/896b318cb0b04d111f51ea3393b3ea5afd77c5b2c9698b7b0d685aabee34c2a6/crates/presentlib-parse/src/css.rs"><code>presentlib-parse/src/css.rs</code></a>. Matching is in <code>matches_compound</code> (<a href="https://github.com/Siddharthgolecha/presentlib/blob/896b318cb0b04d111f51ea3393b3ea5afd77c5b2c9698b7b0d685aabee34c2a6/crates/presentlib-style/src/selectors.rs#L82"><code>style/selectors.rs</code></a>). To add a pseudo-class, add a variant to <code>PseudoClass</code> (<a href="https://github.com/Siddharthgolecha/presentlib/blob/896b318cb0b04d111f51ea3393b3ea5afd77c5b2c9698b7b0d685aabee34c2a6/crates/presentlib-ir/src/css.rs#L29"><code>ir/css.rs</code></a>), parse it in <code>css.rs</code>, and add a match arm. Today <code>:root</code>, <code>:first-child</code>, <code>:last-child</code> and <code>:nth-child(n)</code> exist. <code>:root</code> inside a compound selector never matches an element, and is used only to collect custom properties.</p>
+<h2 id="worked-example-smartart"><a class="header" href="#worked-example-smartart">Worked example: SmartArt</a></h2>
+<p>SmartArt touched every stage, so it is a good template. Look at the files below in this order.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Stage</th><th>Where</th><th>What it does</th></tr>
+</thead>
+<tbody>
+<tr><td>IR types</td><td><a href="https://github.com/Siddharthgolecha/presentlib/blob/896b318cb0b04d111f51ea3393b3ea5afd77c5b2c9698b7b0d685aabee34c2a6/crates/presentlib-ir/src/smartart.rs"><code>ir/smartart.rs</code></a></td><td><code>SmartArtKind</code> (with <code>parse</code> and <code>from_ooxml_uri</code>), <code>SmartArtDirection</code>, <code>SmartArtQuickStyle</code>, <code>SmartArtColorScheme</code>, <code>SmartArtRole</code>, <code>SmartArtItem</code>, <code>SmartArtSpec</code></td></tr>
+<tr><td>IR node</td><td><a href="https://github.com/Siddharthgolecha/presentlib/blob/896b318cb0b04d111f51ea3393b3ea5afd77c5b2c9698b7b0d685aabee34c2a6/crates/presentlib-ir/src/document.rs#L380"><code>ir/document.rs</code></a></td><td><code>NodeKind::SmartArt(SmartArtSpec)</code></td></tr>
+<tr><td>Parse</td><td><a href="https://github.com/Siddharthgolecha/presentlib/blob/896b318cb0b04d111f51ea3393b3ea5afd77c5b2c9698b7b0d685aabee34c2a6/crates/presentlib-parse/src/html/lower.rs#L66"><code>parse/html/lower.rs</code></a>, <a href="https://github.com/Siddharthgolecha/presentlib/blob/896b318cb0b04d111f51ea3393b3ea5afd77c5b2c9698b7b0d685aabee34c2a6/crates/presentlib-parse/src/html/smartart.rs"><code>parse/html/smartart.rs</code></a></td><td><code>&lt;smartart&gt;</code> element, plus the <code>smartart="..."</code> attribute on any element; <code>parse_smartart_spec</code> reads the attributes</td></tr>
+<tr><td>Style</td><td><a href="https://github.com/Siddharthgolecha/presentlib/blob/896b318cb0b04d111f51ea3393b3ea5afd77c5b2c9698b7b0d685aabee34c2a6/crates/presentlib-style/src/cascade.rs#L155"><code>style/cascade.rs</code></a>, <a href="https://github.com/Siddharthgolecha/presentlib/blob/896b318cb0b04d111f51ea3393b3ea5afd77c5b2c9698b7b0d685aabee34c2a6/crates/presentlib-style/src/smartart.rs"><code>style/smartart.rs</code></a></td><td>Three <code>ComputedStyle</code> fields (<code>smartart</code>, <code>smartart_style</code>, <code>smartart_colors</code>) with aliases at <a href="https://github.com/Siddharthgolecha/presentlib/blob/896b318cb0b04d111f51ea3393b3ea5afd77c5b2c9698b7b0d685aabee34c2a6/crates/presentlib-style/src/declarations.rs#L572"><code>declarations.rs:572</code></a>; lowers <code>smartart: &lt;kind&gt;</code> rules into a <code>SmartArtSpec</code></td></tr>
+<tr><td>Layout</td><td><a href="https://github.com/Siddharthgolecha/presentlib/blob/896b318cb0b04d111f51ea3393b3ea5afd77c5b2c9698b7b0d685aabee34c2a6/crates/presentlib-layout/src/measure.rs#L183"><code>layout/measure.rs</code></a>, <a href="https://github.com/Siddharthgolecha/presentlib/blob/896b318cb0b04d111f51ea3393b3ea5afd77c5b2c9698b7b0d685aabee34c2a6/crates/presentlib-layout/src/extract.rs#L175"><code>layout/extract.rs</code></a></td><td>Intrinsic size from <code>default_height_pt</code>, and lint diagnostics from <code>presentlib_smartart::compute_layout</code></td></tr>
+<tr><td>Engine</td><td><a href="https://github.com/Siddharthgolecha/presentlib/blob/896b318cb0b04d111f51ea3393b3ea5afd77c5b2c9698b7b0d685aabee34c2a6/crates/presentlib-smartart/src/lib.rs"><code>presentlib-smartart</code></a></td><td>Shared geometry (<code>layout/</code>), native OOXML parts (<code>ooxml/</code>), and SVG preview (<code>svg.rs</code>)</td></tr>
+<tr><td>PPTX</td><td><a href="https://github.com/Siddharthgolecha/presentlib/blob/896b318cb0b04d111f51ea3393b3ea5afd77c5b2c9698b7b0d685aabee34c2a6/crates/presentlib-pptx-shapes/src/lib.rs#L103"><code>pptx-shapes/lib.rs</code></a>, <a href="https://github.com/Siddharthgolecha/presentlib/blob/896b318cb0b04d111f51ea3393b3ea5afd77c5b2c9698b7b0d685aabee34c2a6/crates/presentlib-pptx-shapes/src/smartart.rs"><code>pptx-shapes/smartart.rs</code></a></td><td>Builds the diagram parts and embeds the graphic frame</td></tr>
+<tr><td>SVG</td><td><a href="https://github.com/Siddharthgolecha/presentlib/blob/896b318cb0b04d111f51ea3393b3ea5afd77c5b2c9698b7b0d685aabee34c2a6/crates/presentlib-svg/src/node.rs#L233"><code>svg/node.rs</code></a></td><td><code>render_smartart_svg</code></td></tr>
+<tr><td>Decompile</td><td><a href="https://github.com/Siddharthgolecha/presentlib/blob/896b318cb0b04d111f51ea3393b3ea5afd77c5b2c9698b7b0d685aabee34c2a6/crates/presentlib-decompile/src/smartart.rs"><code>decompile/smartart.rs</code></a>, <a href="https://github.com/Siddharthgolecha/presentlib/blob/896b318cb0b04d111f51ea3393b3ea5afd77c5b2c9698b7b0d685aabee34c2a6/crates/presentlib-decompile/src/slide.rs#L727"><code>slide.rs</code></a>, <a href="https://github.com/Siddharthgolecha/presentlib/blob/896b318cb0b04d111f51ea3393b3ea5afd77c5b2c9698b7b0d685aabee34c2a6/crates/presentlib-decompile/src/emit/smartart.rs#L11"><code>emit/smartart.rs</code></a>, <a href="https://github.com/Siddharthgolecha/presentlib/blob/896b318cb0b04d111f51ea3393b3ea5afd77c5b2c9698b7b0d685aabee34c2a6/crates/presentlib-decompile/src/verify.rs#L241"><code>verify.rs</code></a></td><td>Reads <code>dataN.xml</code> back into a spec, emits <code>&lt;smartart&gt;</code>, and counts words for verification</td></tr>
+<tr><td>Tests</td><td><a href="https://github.com/Siddharthgolecha/presentlib/blob/896b318cb0b04d111f51ea3393b3ea5afd77c5b2c9698b7b0d685aabee34c2a6/crates/presentlib-pptx/src/lib.rs#L139"><code>pptx/lib.rs</code></a>, <a href="https://github.com/Siddharthgolecha/presentlib/blob/896b318cb0b04d111f51ea3393b3ea5afd77c5b2c9698b7b0d685aabee34c2a6/crates/presentlib-decompile/src/lib.rs#L222"><code>decompile/lib.rs</code></a>, <a href="https://github.com/Siddharthgolecha/presentlib/blob/896b318cb0b04d111f51ea3393b3ea5afd77c5b2c9698b7b0d685aabee34c2a6/crates/presentlib-smartart/src/lib.rs#L156"><code>smartart/lib.rs</code></a></td><td>Tag, attribute and CSS forms emit native parts; round trip; lint</td></tr>
+<tr><td>Docs</td><td><a href="html-reference.html#smartart"><code>html-reference.md</code></a>, <a href="css-reference.html#smartart-properties"><code>css-reference.md</code></a>, <a href="https://github.com/Siddharthgolecha/presentlib/blob/896b318cb0b04d111f51ea3393b3ea5afd77c5b2c9698b7b0d685aabee34c2a6/examples/smartart_gallery.html"><code>examples/smartart_gallery.html</code></a></td><td></td></tr>
+</tbody>
+</table>
+</div>
+<h2 id="diagnostics"><a class="header" href="#diagnostics">Diagnostics</a></h2>
+<p><code>presentlib lint</code> and <code>build --strict</code> fail on any <a href="https://github.com/Siddharthgolecha/presentlib/blob/896b318cb0b04d111f51ea3393b3ea5afd77c5b2c9698b7b0d685aabee34c2a6/crates/presentlib-ir/src/document.rs#L23"><code>Diagnostic</code></a>: <code>{ level: Warning | Error, slide, node_id, span, message }</code>. Only the layout crate creates them, in <a href="https://github.com/Siddharthgolecha/presentlib/blob/896b318cb0b04d111f51ea3393b3ea5afd77c5b2c9698b7b0d685aabee34c2a6/crates/presentlib-layout/src/extract.rs#L49"><code>extract_layout_node</code></a>. It currently reports:</p>
+<ul>
+<li>an element outside the slide bounds (1pt tolerance);</li>
+<li>text overflowing its box vertically (2.5pt tolerance, skipped when <code>autofit</code> is set);</li>
+<li>SmartArt layout problems, forwarded from <code>presentlib_smartart::compute_layout</code>.</li>
+</ul>
+<p>To add a check, push a <code>Diagnostic</code> in <code>extract_layout_node</code> using <code>slide_idx + 1</code>, <code>styled.node.id</code> and <code>styled.node.span</code>, so the CLI can point at the element. The CLI prints diagnostics with <code>print_diagnostics</code> (<a href="https://github.com/Siddharthgolecha/presentlib/blob/896b318cb0b04d111f51ea3393b3ea5afd77c5b2c9698b7b0d685aabee34c2a6/crates/presentlib-cli/src/pipeline.rs#L36"><code>pipeline.rs</code></a>). With <code>--strict</code>, any diagnostic, warning or error, gives exit code 1.</p>
+<p>The parser has no diagnostics channel. A problem it can only see while parsing (for example an unknown attribute value) is silently defaulted, as the many <code>_ =&gt;</code> arms in <code>lower_node</code> show. To report such a problem, carry it through the IR to layout.</p>
+<h2 id="tests"><a class="header" href="#tests">Tests</a></h2>
+<p>Rust tests are inline <code>#[cfg(test)]</code> modules, plus golden/pipeline integration tests in <code>presentlib-cli/tests/golden.rs</code>.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Crate</th><th>Where to add a test</th></tr>
+</thead>
+<tbody>
+<tr><td><code>presentlib-parse</code></td><td><code>html/mod.rs</code> and <code>css.rs</code> test modules. Parse a snippet and assert on the <code>Deck</code>.</td></tr>
+<tr><td><code>presentlib-style</code></td><td><code>style/lib.rs</code> test module. Style a parsed deck and assert on <code>ComputedStyle</code>.</td></tr>
+<tr><td><code>presentlib-layout</code></td><td><code>layout/lib.rs</code> test module, including diagnostics.</td></tr>
+<tr><td><code>presentlib-pptx</code></td><td><code>pptx/lib.rs</code> test module. Render a snippet and check the XML parts.</td></tr>
+<tr><td><code>presentlib-cli</code></td><td><code>commands/dev.rs</code> unit tests and <code>tests/golden.rs</code> pipeline, determinism, and golden manifest tests.</td></tr>
+<tr><td><code>presentlib-svg</code>, <code>presentlib-decompile</code>, <code>presentlib-smartart</code>, <code>presentlib-script</code>, <code>presentlib-charts</code>, <code>presentlib-math</code>, <code>presentlib-ir</code></td><td>Their own <code>lib.rs</code> or module test blocks.</td></tr>
+</tbody>
+</table>
+</div>
+<p>Run:</p>
+<pre><code class="language-bash">cargo test --workspace                          # everything
+cargo test -p presentlib-pptx smartart          # one crate, filtered by name
+cargo test -p presentlib-parse --no-default-features   # parser without the script feature, as WASM builds it
+cargo check -p presentlib-wasm                  # WASM crate still compiles
+</code></pre>
+<p>If you add script behaviour, check that the parse crate still builds without the <code>script</code> feature, because the WASM crate depends on it that way (see <a href="api-reference.html"><code>api-reference.md</code></a>).</p>
+<h2 id="checklist"><a class="header" href="#checklist">Checklist</a></h2>
+<ul>
+<li><input disabled="" type="checkbox"> Parse: tag or attribute handled in <a href="https://github.com/Siddharthgolecha/presentlib/tree/896b318cb0b04d111f51ea3393b3ea5afd77c5b2c9698b7b0d685aabee34c2a6/crates/presentlib-parse/src/html"><code>html/</code></a>. New void or raw-text tags added to the lists.</li>
+<li><input disabled="" type="checkbox"> IR: new <code>NodeKind</code> variant or field, and <code>children</code>/<code>children_mut</code> updated if it has children.</li>
+<li><input disabled="" type="checkbox"> Style: <code>apply_kind_defaults</code>, <code>apply_html_attrs</code> and <code>apply_declaration</code> as needed. <code>ComputedStyle</code> field set in both constructors.</li>
+<li><input disabled="" type="checkbox"> Layout: measure arm for a new kind, and <code>to_taffy_style</code> for a layout property.</li>
+<li><input disabled="" type="checkbox"> SVG and PPTX: both renderers handle it, or the gap is documented.</li>
+<li><input disabled="" type="checkbox"> Decompile: <code>verify.rs</code> arm, and reader and emitter if the feature should round-trip.</li>
+<li><input disabled="" type="checkbox"> Diagnostics: a lint if misuse would otherwise be silent.</li>
+<li><input disabled="" type="checkbox"> Tests: at least one in the crate that owns the change, plus one end-to-end test in <code>presentlib-pptx</code> if the output changes.</li>
+<li><input disabled="" type="checkbox"> <code>cargo test --workspace</code> and <code>cargo check -p presentlib-wasm</code> pass.</li>
+<li><input disabled="" type="checkbox"> Docs: update <a href="html-reference.html"><code>html-reference.md</code></a> or <a href="css-reference.html"><code>css-reference.md</code></a>, <a href="llms.txt"><code>llms.txt</code></a> and, for new CLI or API surface, <a href="api-reference.html"><code>api-reference.md</code></a>. Add an example to <a href="https://github.com/Siddharthgolecha/presentlib/tree/896b318cb0b04d111f51ea3393b3ea5afd77c5b2c9698b7b0d685aabee34c2a6/examples"><code>examples/</code></a> if the feature is user-visible.</li>
+</ul>
+
+                    </main>
+
+                    <nav class="nav-wrapper" aria-label="Page navigation">
+                        <!-- Mobile navigation buttons -->
+                            <a rel="prev" href="rust-api.html" class="mobile-nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                                <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg></span>
+                            </a>
+
+                            <a rel="next prefetch" href="changelog.html" class="mobile-nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                                <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M278.6 233.4c12.5 12.5 12.5 32.8 0 45.3l-160 160c-12.5 12.5-32.8 12.5-45.3 0s-12.5-32.8 0-45.3L210.7 256 73.4 118.6c-12.5-12.5-12.5-32.8 0-45.3s32.8-12.5 45.3 0l160 160z"/></svg></span>
+                            </a>
+
+                        <div style="clear: both"></div>
+                    </nav>
+                </div>
+            </div>
+
+            <nav class="nav-wide-wrapper" aria-label="Page navigation">
+                    <a rel="prev" href="rust-api.html" class="nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                        <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg></span>
+                    </a>
+
+                    <a rel="next prefetch" href="changelog.html" class="nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                        <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M278.6 233.4c12.5 12.5 12.5 32.8 0 45.3l-160 160c-12.5 12.5-32.8 12.5-45.3 0s-12.5-32.8 0-45.3L210.7 256 73.4 118.6c-12.5-12.5-12.5-32.8 0-45.3s32.8-12.5 45.3 0l160 160z"/></svg></span>
+                    </a>
+            </nav>
+
+        </div>
+
+        <template id=fa-eye><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 576 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M288 32c-80.8 0-145.5 36.8-192.6 80.6C48.6 156 17.3 208 2.5 243.7c-3.3 7.9-3.3 16.7 0 24.6C17.3 304 48.6 356 95.4 399.4C142.5 443.2 207.2 480 288 480s145.5-36.8 192.6-80.6c46.8-43.5 78.1-95.4 93-131.1c3.3-7.9 3.3-16.7 0-24.6c-14.9-35.7-46.2-87.7-93-131.1C433.5 68.8 368.8 32 288 32zM432 256c0 79.5-64.5 144-144 144s-144-64.5-144-144s64.5-144 144-144s144 64.5 144 144zM288 192c0 35.3-28.7 64-64 64c-11.5 0-22.3-3-31.6-8.4c-.2 2.8-.4 5.5-.4 8.4c0 53 43 96 96 96s96-43 96-96s-43-96-96-96c-2.8 0-5.6 .1-8.4 .4c5.3 9.3 8.4 20.1 8.4 31.6z"/></svg></span></template>
+        <template id=fa-eye-slash><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M38.8 5.1C28.4-3.1 13.3-1.2 5.1 9.2S-1.2 34.7 9.2 42.9l592 464c10.4 8.2 25.5 6.3 33.7-4.1s6.3-25.5-4.1-33.7L525.6 386.7c39.6-40.6 66.4-86.1 79.9-118.4c3.3-7.9 3.3-16.7 0-24.6c-14.9-35.7-46.2-87.7-93-131.1C465.5 68.8 400.8 32 320 32c-68.2 0-125 26.3-169.3 60.8L38.8 5.1zM223.1 149.5C248.6 126.2 282.7 112 320 112c79.5 0 144 64.5 144 144c0 24.9-6.3 48.3-17.4 68.7L408 294.5c5.2-11.8 8-24.8 8-38.5c0-53-43-96-96-96c-2.8 0-5.6 .1-8.4 .4c5.3 9.3 8.4 20.1 8.4 31.6c0 10.2-2.4 19.8-6.6 28.3l-90.3-70.8zm223.1 298L373 389.9c-16.4 6.5-34.3 10.1-53 10.1c-79.5 0-144-64.5-144-144c0-6.9 .5-13.6 1.4-20.2L83.1 161.5C60.3 191.2 44 220.8 34.5 243.7c-3.3 7.9-3.3 16.7 0 24.6c14.9 35.7 46.2 87.7 93 131.1C174.5 443.2 239.2 480 320 480c47.8 0 89.9-12.9 126.2-32.5z"/></svg></span></template>
+        <template id=fa-copy><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M502.6 70.63l-61.25-61.25C435.4 3.371 427.2 0 418.7 0H255.1c-35.35 0-64 28.66-64 64l.0195 256C192 355.4 220.7 384 256 384h192c35.2 0 64-28.8 64-64V93.25C512 84.77 508.6 76.63 502.6 70.63zM464 320c0 8.836-7.164 16-16 16H255.1c-8.838 0-16-7.164-16-16L239.1 64.13c0-8.836 7.164-16 16-16h128L384 96c0 17.67 14.33 32 32 32h47.1V320zM272 448c0 8.836-7.164 16-16 16H63.1c-8.838 0-16-7.164-16-16L47.98 192.1c0-8.836 7.164-16 16-16H160V128H63.99c-35.35 0-64 28.65-64 64l.0098 256C.002 483.3 28.66 512 64 512h192c35.2 0 64-28.8 64-64v-32h-47.1L272 448z"/></svg></span></template>
+        <template id=fa-play><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 384 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M73 39c-14.8-9.1-33.4-9.4-48.5-.9S0 62.6 0 80V432c0 17.4 9.4 33.4 24.5 41.9s33.7 8.1 48.5-.9L361 297c14.3-8.7 23-24.2 23-41s-8.7-32.2-23-41L73 39z"/></svg></span></template>
+        <template id=fa-clock-rotate-left><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M75 75L41 41C25.9 25.9 0 36.6 0 57.9V168c0 13.3 10.7 24 24 24H134.1c21.4 0 32.1-25.9 17-41l-30.8-30.8C155 85.5 203 64 256 64c106 0 192 86 192 192s-86 192-192 192c-40.8 0-78.6-12.7-109.7-34.4c-14.5-10.1-34.4-6.6-44.6 7.9s-6.6 34.4 7.9 44.6C151.2 495 201.7 512 256 512c141.4 0 256-114.6 256-256S397.4 0 256 0C185.3 0 121.3 28.7 75 75zm181 53c-13.3 0-24 10.7-24 24V256c0 6.4 2.5 12.5 7 17l72 72c9.4 9.4 24.6 9.4 33.9 0s9.4-24.6 0-33.9l-65-65V152c0-13.3-10.7-24-24-24z"/></svg></span></template>
+
+
+
+        <script>
+            window.playground_copyable = true;
+        </script>
+
+
+        <script src="elasticlunr-ef4e11c1.min.js"></script>
+        <script src="mark-09e88c2c.min.js"></script>
+        <script src="searcher-09f2665d.js"></script>
+
+        <script src="clipboard-1626706a.min.js"></script>
+        <script src="highlight-abc7f01d.js"></script>
+        <script src="book-609e4cb8.js"></script>
+
+        <!-- Custom JS scripts -->
+        <script src="book-assets/version-selector-3b3dc4b1.js"></script>
+        <script src="book-assets/theme-c6c788b1.js"></script>
+
+
+
+    </div>
+    </body>
+</html>

@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"enum":["PptxError"],"fn":["render_pptx_bytes","write_pptx_file"]};

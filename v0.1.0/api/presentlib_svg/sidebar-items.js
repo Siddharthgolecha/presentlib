@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"fn":["render_deck_svgs","render_deck_svgs_with_fonts","render_slide_svg"],"struct":["SvgOptions"]};

@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"enum":["TokenKind"],"fn":["highlight_code"],"struct":["CodePalette","CodeToken"]};

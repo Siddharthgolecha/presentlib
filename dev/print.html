@@ -1,0 +1,1961 @@
+<!DOCTYPE HTML>
+<html lang="en" class="light sidebar-visible" dir="ltr">
+    <head>
+        <!-- Book generated using mdBook -->
+        <meta charset="UTF-8">
+        <title>presentlib documentation</title>
+        <meta name="robots" content="noindex">
+
+
+        <!-- Custom HTML head -->
+
+        <meta name="description" content="">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <meta name="theme-color" content="#ffffff">
+
+        <link rel="icon" href="favicon-de23e50b.svg">
+        <link rel="shortcut icon" href="favicon-8114d1fc.png">
+        <link rel="stylesheet" href="css/variables-8adf115d.css">
+        <link rel="stylesheet" href="css/general-e96d0476.css">
+        <link rel="stylesheet" href="css/chrome-d279d366.css">
+        <link rel="stylesheet" href="css/print-9e4910d8.css" media="print">
+
+        <!-- Fonts -->
+        <link rel="stylesheet" href="fonts/fonts-9644e21d.css">
+
+        <!-- Highlight.js Stylesheets -->
+        <link rel="stylesheet" id="mdbook-highlight-css" href="highlight-493f70e1.css">
+        <link rel="stylesheet" id="mdbook-tomorrow-night-css" href="tomorrow-night-4c0ae647.css">
+        <link rel="stylesheet" id="mdbook-ayu-highlight-css" href="ayu-highlight-3fdfc3ac.css">
+
+        <!-- Custom theme stylesheets -->
+        <link rel="stylesheet" href="book-assets/theme-8701a214.css">
+
+
+        <!-- Provide site root and default themes to javascript -->
+        <script>
+            const path_to_root = "";
+            const default_light_theme = "light";
+            const default_dark_theme = "coal";
+            window.path_to_searchindex_js = "searchindex-e781752e.js";
+        </script>
+        <!-- Start loading toc.js asap -->
+        <script src="toc-c7e3c8b2.js"></script>
+    </head>
+    <body>
+    <div id="mdbook-help-container">
+        <div id="mdbook-help-popup">
+            <h2 class="mdbook-help-title">Keyboard shortcuts</h2>
+            <div>
+                <p>Press <kbd>←</kbd> or <kbd>→</kbd> to navigate between chapters</p>
+                <p>Press <kbd>S</kbd> or <kbd>/</kbd> to search in the book</p>
+                <p>Press <kbd>?</kbd> to show this help</p>
+                <p>Press <kbd>Esc</kbd> to hide this help</p>
+            </div>
+        </div>
+    </div>
+    <div id="mdbook-body-container">
+        <!-- Work around some values being stored in localStorage wrapped in quotes -->
+        <script>
+            try {
+                let theme = localStorage.getItem('mdbook-theme');
+                let sidebar = localStorage.getItem('mdbook-sidebar');
+
+                if (theme.startsWith('"') && theme.endsWith('"')) {
+                    localStorage.setItem('mdbook-theme', theme.slice(1, theme.length - 1));
+                }
+
+                if (sidebar.startsWith('"') && sidebar.endsWith('"')) {
+                    localStorage.setItem('mdbook-sidebar', sidebar.slice(1, sidebar.length - 1));
+                }
+            } catch (e) { }
+        </script>
+
+        <!-- Set the theme before any content is loaded, prevents flash -->
+        <script>
+            const default_theme = window.matchMedia("(prefers-color-scheme: dark)").matches ? default_dark_theme : default_light_theme;
+            let theme;
+            try { theme = localStorage.getItem('mdbook-theme'); } catch(e) { }
+            if (theme === null || theme === undefined) { theme = default_theme; }
+            const html = document.documentElement;
+            html.classList.remove('light')
+            html.classList.add(theme);
+            html.classList.add("js");
+        </script>
+
+        <input type="checkbox" id="mdbook-sidebar-toggle-anchor" class="hidden">
+
+        <!-- Hide / unhide sidebar before it is displayed -->
+        <script>
+            let sidebar = null;
+            const sidebar_toggle = document.getElementById("mdbook-sidebar-toggle-anchor");
+            if (document.body.clientWidth >= 1080) {
+                try { sidebar = localStorage.getItem('mdbook-sidebar'); } catch(e) { }
+                sidebar = sidebar || 'visible';
+            } else {
+                sidebar = 'hidden';
+                sidebar_toggle.checked = false;
+            }
+            if (sidebar === 'visible') {
+                sidebar_toggle.checked = true;
+            } else {
+                html.classList.remove('sidebar-visible');
+            }
+        </script>
+
+        <nav id="mdbook-sidebar" class="sidebar" aria-label="Table of contents">
+            <!-- populated by js -->
+            <mdbook-sidebar-scrollbox class="sidebar-scrollbox"></mdbook-sidebar-scrollbox>
+            <noscript>
+                <iframe class="sidebar-iframe-outer" src="toc.html"></iframe>
+            </noscript>
+            <div id="mdbook-sidebar-resize-handle" class="sidebar-resize-handle">
+                <div class="sidebar-resize-indicator"></div>
+            </div>
+        </nav>
+
+        <div id="mdbook-page-wrapper" class="page-wrapper">
+
+            <div class="page">
+                <div id="mdbook-menu-bar-hover-placeholder"></div>
+                <div id="mdbook-menu-bar" class="menu-bar sticky">
+                    <div class="left-buttons">
+                        <label id="mdbook-sidebar-toggle" class="icon-button" for="mdbook-sidebar-toggle-anchor" title="Toggle Table of Contents" aria-label="Toggle Table of Contents" aria-controls="mdbook-sidebar">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M0 96C0 78.3 14.3 64 32 64H416c17.7 0 32 14.3 32 32s-14.3 32-32 32H32C14.3 128 0 113.7 0 96zM0 256c0-17.7 14.3-32 32-32H416c17.7 0 32 14.3 32 32s-14.3 32-32 32H32c-17.7 0-32-14.3-32-32zM448 416c0 17.7-14.3 32-32 32H32c-17.7 0-32-14.3-32-32s14.3-32 32-32H416c17.7 0 32 14.3 32 32z"/></svg></span>
+                        </label>
+                        <button id="mdbook-theme-toggle" class="icon-button" type="button" title="Change theme" aria-label="Change theme" aria-haspopup="true" aria-expanded="false" aria-controls="mdbook-theme-list">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 576 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M371.3 367.1c27.3-3.9 51.9-19.4 67.2-42.9L600.2 74.1c12.6-19.5 9.4-45.3-7.6-61.2S549.7-4.4 531.1 9.6L294.4 187.2c-24 18-38.2 46.1-38.4 76.1L371.3 367.1zm-19.6 25.4l-116-104.4C175.9 290.3 128 339.6 128 400c0 3.9 .2 7.8 .6 11.6c1.8 17.5-10.2 36.4-27.8 36.4H96c-17.7 0-32 14.3-32 32s14.3 32 32 32H240c61.9 0 112-50.1 112-112c0-2.5-.1-5-.2-7.5z"/></svg></span>
+                        </button>
+                        <ul id="mdbook-theme-list" class="theme-popup" aria-label="Themes" role="menu">
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-default_theme">Auto</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-light">Light</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-rust">Rust</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-coal">Coal</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-navy">Navy</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-ayu">Ayu</button></li>
+                        </ul>
+                        <button id="mdbook-search-toggle" class="icon-button" type="button" title="Search (`/`)" aria-label="Toggle Searchbar" aria-expanded="false" aria-keyshortcuts="/ s" aria-controls="mdbook-searchbar">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M416 208c0 45.9-14.9 88.3-40 122.7L502.6 457.4c12.5 12.5 12.5 32.8 0 45.3s-32.8 12.5-45.3 0L330.7 376c-34.4 25.2-76.8 40-122.7 40C93.1 416 0 322.9 0 208S93.1 0 208 0S416 93.1 416 208zM208 352c79.5 0 144-64.5 144-144s-64.5-144-144-144S64 128.5 64 208s64.5 144 144 144z"/></svg></span>
+                        </button>
+                    </div>
+
+                    <h1 class="menu-title">presentlib documentation</h1>
+
+                    <div class="right-buttons">
+                        <a href="print.html" title="Print this book" aria-label="Print this book">
+                            <span class=fa-svg id="print-button"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M128 0C92.7 0 64 28.7 64 64v96h64V64H354.7L384 93.3V160h64V93.3c0-17-6.7-33.3-18.7-45.3L400 18.7C388 6.7 371.7 0 354.7 0H128zM384 352v32 64H128V384 368 352H384zm64 32h32c17.7 0 32-14.3 32-32V256c0-35.3-28.7-64-64-64H64c-35.3 0-64 28.7-64 64v96c0 17.7 14.3 32 32 32H64v64c0 35.3 28.7 64 64 64H384c35.3 0 64-28.7 64-64V384zm-16-88c-13.3 0-24-10.7-24-24s10.7-24 24-24s24 10.7 24 24s-10.7 24-24 24z"/></svg></span>
+                        </a>
+
+                    </div>
+                </div>
+
+                <div id="mdbook-search-wrapper" class="hidden">
+                    <form id="mdbook-searchbar-outer" class="searchbar-outer">
+                        <div class="search-wrapper">
+                            <input type="search" id="mdbook-searchbar" name="searchbar" placeholder="Search this book ..." aria-controls="mdbook-searchresults-outer" aria-describedby="searchresults-header">
+                            <div class="spinner-wrapper">
+                                <span class=fa-svg id="fa-spin"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M304 48c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zm0 416c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zM48 304c26.5 0 48-21.5 48-48s-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48zm464-48c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zM142.9 437c18.7-18.7 18.7-49.1 0-67.9s-49.1-18.7-67.9 0s-18.7 49.1 0 67.9s49.1 18.7 67.9 0zm0-294.2c18.7-18.7 18.7-49.1 0-67.9S93.7 56.2 75 75s-18.7 49.1 0 67.9s49.1 18.7 67.9 0zM369.1 437c18.7 18.7 49.1 18.7 67.9 0s18.7-49.1 0-67.9s-49.1-18.7-67.9 0s-18.7 49.1 0 67.9z"/></svg></span>
+                            </div>
+                        </div>
+                    </form>
+                    <div id="mdbook-searchresults-outer" class="searchresults-outer hidden">
+                        <div id="mdbook-searchresults-header" class="searchresults-header"></div>
+                        <ul id="mdbook-searchresults">
+                        </ul>
+                    </div>
+                </div>
+
+                <!-- Apply ARIA attributes after the sidebar and the sidebar toggle button are added to the DOM -->
+                <script>
+                    document.getElementById('mdbook-sidebar-toggle').setAttribute('aria-expanded', sidebar === 'visible');
+                    document.getElementById('mdbook-sidebar').setAttribute('aria-hidden', sidebar !== 'visible');
+                    Array.from(document.querySelectorAll('#mdbook-sidebar a')).forEach(function(link) {
+                        link.setAttribute('tabIndex', sidebar === 'visible' ? 0 : -1);
+                    });
+                </script>
+
+                <div id="mdbook-content" class="content">
+                    <main>
+                        <h1 id="presentlib-documentation"><a class="header" href="#presentlib-documentation">presentlib documentation</a></h1>
+<p>presentlib compiles HTML + CSS + JS decks to native <code>.pptx</code>. Pick the path that matches what you are doing.</p>
+<h2 id="which-page-do-i-read"><a class="header" href="#which-page-do-i-read">Which page do I read?</a></h2>
+<h3 id="i-am-an-llm-generating-a-deck"><a class="header" href="#i-am-an-llm-generating-a-deck">I am an LLM generating a deck</a></h3>
+<ol>
+<li>Read <a href="llms.txt"><code>llms.txt</code></a>. It is a compact cheat sheet with a verified example.</li>
+<li>Look up details in the <a href="#html-reference">HTML</a> and <a href="#css-reference">CSS</a> references when a value is unclear.</li>
+<li>Validate with <code>presentlib lint deck.html --strict</code> and fix every warning.</li>
+</ol>
+<h3 id="i-am-writing-a-deck-by-hand"><a class="header" href="#i-am-writing-a-deck-by-hand">I am writing a deck by hand</a></h3>
+<ol>
+<li><a href="#api-reference"><code>api-reference.md</code></a>: install, <code>init</code>, <code>dev</code>, <code>build</code>.</li>
+<li><a href="#html-reference"><code>html-reference.md</code></a>: elements, attributes, charts, tables, SmartArt.</li>
+<li><a href="#css-reference"><code>css-reference.md</code></a>: what CSS is supported and how it maps to PowerPoint.</li>
+<li><a href="#javascript-and-templates"><code>js-templates.md</code></a>: load CSV or JSON, loop, and build components. Needs the CLI or Python. It does not run in the WebAssembly build.</li>
+</ol>
+<h3 id="i-am-changing-the-compiler"><a class="header" href="#i-am-changing-the-compiler">I am changing the compiler</a></h3>
+<ol>
+<li><a href="#presentlib-rust-architecture--distribution-guide"><code>rust-architecture.md</code></a>: the crates and how they ship.</li>
+<li><a href="#extending-presentlib"><code>extending.md</code></a>: add an HTML tag, attribute or CSS property, with SmartArt as a worked example, plus tests and a checklist.</li>
+<li><a href="#api-reference"><code>api-reference.md</code></a>: CLI, Python and WASM signatures.</li>
+</ol>
+<h2 id="pages"><a class="header" href="#pages">Pages</a></h2>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Page</th><th>Contents</th></tr>
+</thead>
+<tbody>
+<tr><td><a href="#html-reference"><code>html-reference.md</code></a></td><td>Document structure, elements, attributes, tables, charts, SmartArt, common mistakes</td></tr>
+<tr><td><a href="#css-reference"><code>css-reference.md</code></a></td><td>Selectors, cascade, units, colours and theme tokens, properties, SmartArt properties, unsupported features</td></tr>
+<tr><td><a href="#javascript-and-templates"><code>js-templates.md</code></a></td><td>Scripts, <code>loadCSV</code>/<code>loadJSON</code>, <code>{{ }}</code>, <code>p-for</code>, <code>p-if</code>, components, sandbox limits, errors</td></tr>
+<tr><td><a href="#api-reference"><code>api-reference.md</code></a></td><td>CLI commands and flags, Python <code>presentlib_rs</code>, WASM exports, diagnostics</td></tr>
+<tr><td><a href="#extending-presentlib"><code>extending.md</code></a></td><td>Pipeline map, steps to add tags and properties, diagnostics, tests, checklist</td></tr>
+<tr><td><a href="#presentlib-rust-architecture--distribution-guide"><code>rust-architecture.md</code></a></td><td>Crate list and distribution targets</td></tr>
+<tr><td><a href="#rust-api"><code>rust-api.md</code></a></td><td>Links to the generated <code>cargo doc</code> reference for every crate (published site only)</td></tr>
+<tr><td><a href="llms.txt"><code>llms.txt</code></a></td><td>Condensed prompt for LLMs</td></tr>
+</tbody>
+</table>
+</div>
+<h2 id="conventions"><a class="header" href="#conventions">Conventions</a></h2>
+<ul>
+<li>Examples in these pages were run through <code>presentlib lint</code> and <code>build</code>. Examples live in <a href="https://github.com/Siddharthgolecha/presentlib/tree/896b318cb0b04d111f51ea3393b3ea5afd77c5b2c9698b7b0d685aabee34c2a6/examples"><code>../examples/</code></a>.</li>
+<li>Anything the compiler ignores without a warning is called out in the “Common mistakes” and “Not supported” sections. Run <code>presentlib lint --strict</code> and <code>presentlib inspect</code> to confirm what was parsed.</li>
+<li>Where code and docs disagree, the Rust source in <a href="https://github.com/Siddharthgolecha/presentlib/tree/896b318cb0b04d111f51ea3393b3ea5afd77c5b2c9698b7b0d685aabee34c2a6/crates"><code>../crates/</code></a> is correct. Please fix the docs.</li>
+</ul>
+<div style="break-before: page; page-break-before: always;"></div>
+<h1 id="html-reference"><a class="header" href="#html-reference">HTML Reference</a></h1>
+<p>presentlib reads a slide-oriented HTML dialect and compiles it to native <code>.pptx</code>. This page lists every element and attribute the parser (<code>crates/presentlib-parse/src/html/</code>) understands. For styling see <a href="#css-reference">CSS Reference</a>. For data, loops and components see <a href="#javascript-and-templates">JS and Templates</a>.</p>
+<ul>
+<li><a href="#parsing-rules">Parsing rules</a></li>
+<li><a href="#document-structure">Document structure</a></li>
+<li><a href="#composing-files">Composing files</a></li>
+<li><a href="#attributes-on-every-element">Attributes on every element</a></li>
+<li><a href="#element-index">Element index</a></li>
+<li><a href="#text-and-inline-markup">Text and inline markup</a></li>
+<li><a href="#lists">Lists</a></li>
+<li><a href="#shapes-images-dividers-math">Shapes, images, dividers, math</a></li>
+<li><a href="#tables">Tables</a></li>
+<li><a href="#charts">Charts</a></li>
+<li><a href="#smartart">SmartArt</a></li>
+<li><a href="#common-mistakes">Common mistakes</a></li>
+</ul>
+<h2 id="parsing-rules"><a class="header" href="#parsing-rules">Parsing rules</a></h2>
+<ul>
+<li>The parser is lenient. Tag and attribute names are case-insensitive. Values can use <code>"</code>, <code>'</code>, or no quotes. A bare attribute has the value <code>""</code> (for example <code>zebra</code> or <code>autofit</code>).</li>
+<li>Void elements never need a closing tag: <code>img image hr divider br link meta spacer slot include slide-number slide-count connector ref-line trendline</code>. Any tag can self-close with <code>/&gt;</code>.</li>
+<li>The content of <code>&lt;style&gt;</code>, <code>&lt;script&gt;</code>, <code>&lt;math&gt;</code>, <code>&lt;m&gt;</code>, <code>&lt;codeblock&gt;</code>, and <code>&lt;pre&gt;</code> (or <code>&lt;pre&gt;&lt;code&gt;</code>) is raw text and is not parsed as HTML.</li>
+<li>HTML comments and <code>&lt;!doctype&gt;</code> are ignored.</li>
+<li>Only these entities are decoded: <code>&amp;amp; &amp;lt; &amp;gt; &amp;quot; &amp;#39; &amp;apos; &amp;nbsp; &amp;mdash; &amp;ndash; &amp;ge; &amp;le;</code>. Write other characters directly.</li>
+<li>A <code>&lt;</code> that is not followed by a tag name is a parse error that reports the line and column.</li>
+</ul>
+<h2 id="document-structure"><a class="header" href="#document-structure">Document structure</a></h2>
+<pre><code class="language-html">&lt;!doctype html&gt;
+&lt;deck title="Quarterly Review" theme="default" size="16:9"&gt;
+  &lt;link rel="stylesheet" href="theme.css" /&gt;
+  &lt;style&gt; .note { color: muted; } &lt;/style&gt;
+
+  &lt;header&gt; ... &lt;/header&gt;   &lt;!-- added to the top of every slide --&gt;
+  &lt;footer&gt; ... &lt;/footer&gt;   &lt;!-- added to the bottom of every slide --&gt;
+
+  &lt;slide name="Intro" notes="Speaker notes" transition="fade"&gt;
+    ...
+  &lt;/slide&gt;
+&lt;/deck&gt;
+</code></pre>
+<p><code>&lt;deck&gt;</code> is optional and can sit inside <code>&lt;html&gt;</code>/<code>&lt;body&gt;</code>. Without it, top-level <code>&lt;slide&gt;</code>, <code>&lt;style&gt;</code> and <code>&lt;link&gt;</code> elements are used directly.</p>
+<h3 id="deck"><a class="header" href="#deck"><code>&lt;deck&gt;</code></a></h3>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Attribute</th><th>Values</th><th>Default</th></tr>
+</thead>
+<tbody>
+<tr><td><code>title</code></td><td>text. Falls back to <code>&lt;title&gt;</code> in <code>&lt;head&gt;</code>.</td><td>none</td></tr>
+<tr><td><code>theme</code></td><td><code>default</code>, <code>plex</code>, <code>dark</code>. Unknown names use <code>default</code>.</td><td><code>default</code></td></tr>
+<tr><td><code>size</code></td><td><code>16:9</code> (960x540 pt), <code>4:3</code> (720x540 pt), or <code>WxH</code> in points such as <code>1280x720</code>. Invalid values use 16:9.</td><td><code>16:9</code></td></tr>
+</tbody>
+</table>
+</div>
+<h3 id="slide"><a class="header" href="#slide"><code>&lt;slide&gt;</code></a></h3>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Attribute</th><th>Meaning</th></tr>
+</thead>
+<tbody>
+<tr><td><code>name</code></td><td>Slide name.</td></tr>
+<tr><td><code>notes</code></td><td>Speaker notes. A <code>&lt;notes&gt;</code> child overrides it.</td></tr>
+<tr><td><code>layout</code></td><td><code>column</code> (default), <code>row</code>, <code>grid</code>, <code>stack</code>.</td></tr>
+<tr><td><code>columns</code></td><td>Grid track definition when <code>layout="grid"</code>. See <a href="#layout-containers"><code>&lt;grid&gt;</code></a>.</td></tr>
+<tr><td><code>transition</code></td><td><code>fade</code>, <code>push</code>, <code>wipe</code>, <code>cut</code>, <code>zoom</code>, <code>morph</code>, <code>split</code>, <code>reveal</code>, <code>cover</code>, <code>none</code>. Set <code>transition</code> on <code>&lt;deck&gt;</code> for a deck-wide default.</td></tr>
+<tr><td><code>transition-dir</code></td><td><code>left</code>, <code>right</code>, <code>up</code>, <code>down</code> (for directional transitions such as <code>push</code>, <code>wipe</code>, <code>cover</code>, <code>reveal</code>).</td></tr>
+<tr><td><code>transition-duration</code></td><td>Milliseconds, an optional <code>ms</code> suffix is allowed. Default <code>500</code>.</td></tr>
+<tr><td><code>layout</code></td><td>Container mode (<code>column</code>, <code>row</code>, <code>grid</code>, <code>stack</code>) or the name of a <code>&lt;layout name="..."&gt;</code> template defined on <code>&lt;deck&gt;</code>.</td></tr>
+<tr><td><code>no-header</code>, <code>no-footer</code>, <code>no-master</code></td><td>Skip the deck <code>&lt;header&gt;</code>, <code>&lt;footer&gt;</code>, or both.</td></tr>
+<tr><td><code>src</code></td><td>Load the slide body from a file. See <a href="#composing-files">Composing files</a>.</td></tr>
+</tbody>
+</table>
+</div>
+<p>A slide is a node, so it also accepts the <a href="#attributes-on-every-element">attributes on every element</a>, such as <code>class</code>, <code>padding</code> and <code>gap</code>. Slides default to a column layout of the full slide size.</p>
+<p><code>&lt;notes&gt;Text&lt;/notes&gt;</code> inside a slide sets the speaker notes.</p>
+<p><code>&lt;layout name="section"&gt;</code> on <code>&lt;deck&gt;</code> defines a reusable slide layout (<code>&lt;slot /&gt;</code> marks where slide content sits) referenced via <code>&lt;slide layout="section"&gt;</code>.</p>
+<h3 id="style-and-link"><a class="header" href="#style-and-link"><code>&lt;style&gt;</code> and <code>&lt;link&gt;</code></a></h3>
+<ul>
+<li><code>&lt;style&gt;</code> and <code>&lt;link rel="stylesheet" href="x.css"&gt;</code> are collected at the deck level, in document order. A <code>&lt;style&gt;</code> placed inside a <code>&lt;slide&gt;</code> is ignored.</li>
+<li>Stylesheets passed with the CLI <code>--css</code> flag are applied after those in the file.</li>
+<li>A <code>&lt;link&gt;</code> with no <code>rel</code> is treated as a stylesheet.</li>
+</ul>
+<h2 id="composing-files"><a class="header" href="#composing-files">Composing files</a></h2>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Syntax</th><th>Effect</th></tr>
+</thead>
+<tbody>
+<tr><td><code>&lt;include src="partials/footer.html" /&gt;</code></td><td>Replaced by the parsed file. Nesting is limited to 16 levels.</td></tr>
+<tr><td><code>&lt;slide src="slides/02.html" name="X" transition="fade" /&gt;</code></td><td>Loads the file as the slide body. If the file contains its own <code>&lt;slide&gt;</code>, the attributes of the referencing tag are merged in without overriding.</td></tr>
+<tr><td><code>&lt;link rel="component" href="components.html" /&gt;</code></td><td>Loads <code>&lt;component&gt;</code> definitions (see <a href="#javascript-and-templates">JS and Templates</a>).</td></tr>
+<tr><td><code>&lt;script src="scripts/data.js"&gt;&lt;/script&gt;</code></td><td>Loads a script (see <a href="#javascript-and-templates">JS and Templates</a>).</td></tr>
+</tbody>
+</table>
+</div>
+<p>Paths are relative to the file that contains the reference, except script and data-file paths, which are relative to the main deck (see <a href="#sandbox">JS and Templates</a>). Includes are resolved before scripts and templates run. Example: <a href="https://github.com/Siddharthgolecha/presentlib/blob/896b318cb0b04d111f51ea3393b3ea5afd77c5b2c9698b7b0d685aabee34c2a6/examples/multifile/deck.html"><code>examples/multifile/</code></a>.</p>
+<h2 id="attributes-on-every-element"><a class="header" href="#attributes-on-every-element">Attributes on every element</a></h2>
+<p>These work on any element that becomes a slide node.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Attribute</th><th>Purpose</th></tr>
+</thead>
+<tbody>
+<tr><td><code>id</code>, <code>class</code></td><td>Targets for CSS selectors. <code>class</code> accepts several space-separated names.</td></tr>
+<tr><td><code>style</code></td><td>Inline CSS declarations.</td></tr>
+<tr><td><code>group</code></td><td>Emit the element’s children as one PowerPoint group. <code>group="false"</code> turns it off. The <code>&lt;group&gt;</code> tag does the same.</td></tr>
+<tr><td><code>animate</code></td><td><code>appear</code>, <code>fade</code>, <code>fly-in</code> (<code>fly_in</code>, <code>fly</code>), <code>wipe</code>, <code>zoom</code>, <code>float-in</code>, <code>split</code>, <code>fade-out</code>, <code>disappear</code>, <code>pulse</code>, <code>grow</code>.</td></tr>
+<tr><td><code>animate-trigger</code></td><td><code>on-click</code> (default), <code>with-previous</code>, <code>after-previous</code> (aliases <code>click</code>, <code>with</code>, <code>after</code>).</td></tr>
+<tr><td><code>animate-delay</code></td><td>Delay in milliseconds (optional <code>ms</code> suffix). Default <code>0</code>.</td></tr>
+<tr><td><code>animate-dir</code></td><td><code>left</code>, <code>right</code>, <code>up</code>, <code>down</code> (for <code>fly-in</code> and <code>wipe</code>).</td></tr>
+<tr><td><code>animate-order</code></td><td>Integer playback order.</td></tr>
+<tr><td><code>animate-duration</code></td><td>Milliseconds. Default <code>400</code>.</td></tr>
+</tbody>
+</table>
+</div>
+<p>Presentational attributes are shortcuts for CSS properties. They override stylesheet rules and are overridden by inline <code>style</code>.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Attribute</th><th>CSS property</th></tr>
+</thead>
+<tbody>
+<tr><td><code>width</code>, <code>height</code>, <code>flex</code>, <code>gap</code>, <code>padding</code>, <code>margin</code>, <code>opacity</code>, <code>border</code></td><td>same name</td></tr>
+<tr><td><code>row-gap</code>, <code>column-gap</code> (also with <code>_</code>)</td><td>same name</td></tr>
+<tr><td><code>align</code></td><td><code>align-items</code> (cross axis, not text alignment)</td></tr>
+<tr><td><code>justify</code></td><td><code>justify-content</code></td></tr>
+<tr><td><code>align-self</code></td><td><code>align-self</code></td></tr>
+<tr><td><code>bg</code>, <code>fill</code></td><td><code>background</code></td></tr>
+<tr><td><code>color</code></td><td><code>color</code></td></tr>
+<tr><td><code>size</code></td><td><code>font-size</code></td></tr>
+<tr><td><code>weight</code></td><td><code>font-weight</code></td></tr>
+<tr><td><code>font</code></td><td><code>font-family</code></td></tr>
+<tr><td><code>text-align</code></td><td><code>text-align</code></td></tr>
+<tr><td><code>valign</code></td><td><code>vertical-align</code></td></tr>
+<tr><td><code>radius</code></td><td><code>border-radius</code></td></tr>
+<tr><td><code>line</code></td><td><code>border-color</code></td></tr>
+<tr><td><code>line-width</code></td><td><code>border-width</code></td></tr>
+<tr><td><code>span</code></td><td>Number of grid columns the element spans (minimum 1).</td></tr>
+<tr><td><code>x</code>, <code>y</code></td><td>Absolute position (<code>left</code>, <code>top</code>). Setting either switches the element to <code>position: absolute</code>.</td></tr>
+</tbody>
+</table>
+</div>
+<p>Only the attributes in this table work. Other CSS property names, such as <code>min-width</code>, <code>box-shadow</code>, <code>display</code> or <code>transform</code>, are ignored when written as attributes. Set them in a stylesheet or in <code>style="..."</code>. The long CSS names <code>background</code>, <code>font-size</code>, <code>font-weight</code>, <code>font-family</code>, <code>border-radius</code>, <code>border-color</code>, <code>border-width</code>, <code>align-items</code>, <code>justify-content</code>, <code>vertical-align</code>, <code>left</code> and <code>top</code> are also accepted as attributes. Values can use theme colour tokens and <code>var(--name)</code>.</p>
+<h2 id="element-index"><a class="header" href="#element-index">Element index</a></h2>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Element</th><th>Becomes</th><th>Details</th></tr>
+</thead>
+<tbody>
+<tr><td><code>row</code></td><td>Horizontal flex container</td><td><a href="#layout-containers">Layout containers</a></td></tr>
+<tr><td><code>col</code>, <code>column</code></td><td>Vertical flex container</td><td><a href="#layout-containers">Layout containers</a></td></tr>
+<tr><td><code>grid</code></td><td>Grid container</td><td><a href="#layout-containers">Layout containers</a></td></tr>
+<tr><td><code>stack</code></td><td>Overlapping layers</td><td><a href="#layout-containers">Layout containers</a></td></tr>
+<tr><td><code>box</code>, <code>div</code>, <code>card</code>, <code>section</code>, <code>group</code></td><td>Generic container</td><td><a href="#layout-containers">Layout containers</a></td></tr>
+<tr><td><code>h1</code> <code>h2</code> <code>h3</code> <code>p</code> <code>text</code> <code>span</code> <code>subtitle</code> <code>caption</code></td><td>Text</td><td><a href="#text-and-inline-markup">Text</a></td></tr>
+<tr><td><code>ul</code>, <code>ol</code>, <code>bullets</code></td><td>List</td><td><a href="#lists">Lists</a></td></tr>
+<tr><td><code>shape</code></td><td>Native shape</td><td><a href="#shapes-images-dividers-math">Shapes</a></td></tr>
+<tr><td><code>img</code>, <code>image</code></td><td>Picture</td><td><a href="#shapes-images-dividers-math">Shapes</a></td></tr>
+<tr><td><code>hr</code>, <code>divider</code></td><td>Rule</td><td><a href="#shapes-images-dividers-math">Shapes</a></td></tr>
+<tr><td><code>connector</code></td><td>Native connector line/arrow</td><td><a href="#shapes-images-dividers-math">Shapes</a></td></tr>
+<tr><td><code>spacer</code></td><td>Flexible gap</td><td><a href="#shapes-images-dividers-math">Shapes</a></td></tr>
+<tr><td><code>math</code></td><td>LaTeX equation</td><td><a href="#shapes-images-dividers-math">Shapes</a></td></tr>
+<tr><td><code>codeblock</code>, <code>pre</code></td><td>Syntax-highlighted code block</td><td><a href="#code-blocks">Code blocks</a></td></tr>
+<tr><td><code>table</code></td><td>Native table</td><td><a href="#tables">Tables</a></td></tr>
+<tr><td><code>chart</code></td><td>Native chart</td><td><a href="#charts">Charts</a></td></tr>
+<tr><td><code>smartart</code></td><td>Native SmartArt</td><td><a href="#smartart">SmartArt</a></td></tr>
+<tr><td>any other tag</td><td>Generic container</td><td>See <a href="#common-mistakes">Common mistakes</a></td></tr>
+</tbody>
+</table>
+</div>
+<p>Text placed directly inside a container, outside any element, becomes a body-style text node.</p>
+<h3 id="layout-containers"><a class="header" href="#layout-containers">Layout containers</a></h3>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Element</th><th>Default behaviour</th><th>Notes</th></tr>
+</thead>
+<tbody>
+<tr><td><code>&lt;row&gt;</code></td><td>Children laid out left to right.</td><td>Use <code>gap</code>, <code>align</code>, <code>justify</code>.</td></tr>
+<tr><td><code>&lt;col&gt;</code> / <code>&lt;column&gt;</code></td><td>Children laid out top to bottom.</td><td>CSS selects it as <code>column</code>.</td></tr>
+<tr><td><code>&lt;grid columns="..."&gt;</code></td><td>Children fill a grid.</td><td><code>columns</code> is an integer (<code>3</code> = three equal columns) or a list of weights separated by spaces or commas (<code>"1 2 1"</code>, <code>"2fr 1fr"</code>). The default is two equal columns. <code>gap</code> sets spacing. Children can use <code>span</code>.</td></tr>
+<tr><td><code>&lt;stack&gt;</code></td><td>Children overlap, later ones on top.</td><td>Use for badges, overlays and centred text on a chart.</td></tr>
+<tr><td><code>&lt;box&gt;</code>, <code>&lt;div&gt;</code>, <code>&lt;card&gt;</code>, <code>&lt;section&gt;</code>, <code>&lt;group&gt;</code></td><td>A column container.</td><td><code>&lt;group&gt;</code> also groups its children in PowerPoint.</td></tr>
+</tbody>
+</table>
+</div>
+<p>Typical attributes: <code>flex="1"</code> (grow), <code>gap="16pt"</code>, <code>align="center"</code>, <code>justify="space-between"</code>, <code>padding="20pt"</code>. Accepted values for <code>align</code> are <code>start center end stretch baseline</code>, and for <code>justify</code> are <code>start center end space-between space-around space-evenly</code>.</p>
+<p>CSS selectors match the internal element name. <code>col</code> is <code>column</code>, <code>img</code> is <code>image</code>, <code>hr</code> is <code>divider</code>, and <code>box</code>, <code>div</code>, <code>card</code>, <code>section</code> keep their own names.</p>
+<h2 id="text-and-inline-markup"><a class="header" href="#text-and-inline-markup">Text and inline markup</a></h2>
+<p>Elements: <code>h1 h2 h3 p text span subtitle caption</code>.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Attribute</th><th>Meaning</th></tr>
+</thead>
+<tbody>
+<tr><td><code>text-style</code> (alias <code>variant</code>)</td><td>Theme text style. Default is the tag name for <code>h1 h2 h3 subtitle caption</code>, otherwise <code>body</code>.</td></tr>
+<tr><td><code>wrap</code></td><td><code>false</code> disables line wrapping. Default is wrapping.</td></tr>
+<tr><td><code>autofit</code></td><td>Bare or <code>true</code>: shrink the font to fit the box.</td></tr>
+</tbody>
+</table>
+</div>
+<p>Theme text styles:</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Name</th><th>Size (pt)</th><th>Weight</th></tr>
+</thead>
+<tbody>
+<tr><td><code>display</code></td><td>44</td><td>bold</td></tr>
+<tr><td><code>title</code></td><td>34</td><td>bold</td></tr>
+<tr><td><code>h1</code></td><td>28</td><td>bold</td></tr>
+<tr><td><code>h2</code></td><td>20</td><td>semibold</td></tr>
+<tr><td><code>h3</code></td><td>16</td><td>semibold</td></tr>
+<tr><td><code>subtitle</code></td><td>18</td><td>regular (muted)</td></tr>
+<tr><td><code>lead</code></td><td>16</td><td>regular</td></tr>
+<tr><td><code>body</code></td><td>14</td><td>regular</td></tr>
+<tr><td><code>small</code></td><td>12</td><td>regular (muted)</td></tr>
+<tr><td><code>caption</code></td><td>10.5</td><td>regular (muted)</td></tr>
+<tr><td><code>label</code></td><td>11</td><td>semibold (muted)</td></tr>
+<tr><td><code>stat</code></td><td>40</td><td>bold</td></tr>
+<tr><td><code>stat_label</code></td><td>13</td><td>regular (muted)</td></tr>
+</tbody>
+</table>
+</div>
+<p>Inline elements work inside any text-like element:</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Markup</th><th>Result</th></tr>
+</thead>
+<tbody>
+<tr><td><code>&lt;b&gt;</code>, <code>&lt;strong&gt;</code></td><td>Bold</td></tr>
+<tr><td><code>&lt;i&gt;</code>, <code>&lt;em&gt;</code></td><td>Italic</td></tr>
+<tr><td><code>&lt;u&gt;</code></td><td>Underline</td></tr>
+<tr><td><code>&lt;s&gt;</code>, <code>&lt;del&gt;</code></td><td>Strikethrough</td></tr>
+<tr><td><code>&lt;code&gt;</code></td><td>Inline monospace with subtle background tint</td></tr>
+<tr><td><code>&lt;mark&gt;</code></td><td>Highlighted text (<code>bg="..."</code> or <code>style="background: ..."</code> to set color)</td></tr>
+<tr><td><code>&lt;sup&gt;</code>, <code>&lt;sub&gt;</code></td><td>Superscript, subscript</td></tr>
+<tr><td><code>&lt;a href="url"&gt;</code></td><td>External hyperlink or internal slide jump (<code>#slide-3</code> or <code>#Slide Name</code>)</td></tr>
+<tr><td><code>&lt;br /&gt;</code></td><td>New paragraph</td></tr>
+<tr><td><code>&lt;m&gt;x^2&lt;/m&gt;</code></td><td>Inline LaTeX</td></tr>
+<tr><td><code>&lt;slide-number /&gt;</code>, <code>&lt;slide-count /&gt;</code></td><td>Live slide number, total slides</td></tr>
+<tr><td><code>color="primary"</code> or <code>style="color: #0F62FE"</code> on any inline element</td><td>Coloured run</td></tr>
+</tbody>
+</table>
+</div>
+<p>Whitespace is collapsed.</p>
+<pre><code class="language-html">&lt;p size="14"&gt;Revenue grew &lt;b color="green"&gt;+18%&lt;/b&gt; in Q4&lt;sup&gt;1&lt;/sup&gt;.
+  &lt;a href="https://example.com/report"&gt;Read the report&lt;/a&gt;&lt;/p&gt;
+</code></pre>
+<h2 id="lists"><a class="header" href="#lists">Lists</a></h2>
+<p><code>&lt;ul&gt;</code>, <code>&lt;ol&gt;</code> and <code>&lt;bullets&gt;</code> contain <code>&lt;li&gt;</code> items. A <code>&lt;ul&gt;</code> or <code>&lt;ol&gt;</code> inside an <code>&lt;li&gt;</code> becomes a nested level.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Attribute</th><th>Values</th><th>Default</th></tr>
+</thead>
+<tbody>
+<tr><td><code>marker</code></td><td><code>bullet</code>, <code>number</code> (<code>numbered</code>), <code>dash</code>, <code>none</code></td><td><code>number</code> for <code>&lt;ol&gt;</code>, otherwise <code>bullet</code></td></tr>
+<tr><td><code>indent</code></td><td>length</td><td><code>16pt</code></td></tr>
+<tr><td><code>item-gap</code> (alias <code>gap</code>)</td><td>length</td><td><code>6pt</code></td></tr>
+</tbody>
+</table>
+</div>
+<pre><code class="language-html">&lt;ul marker="dash" item-gap="4pt"&gt;
+  &lt;li&gt;&lt;b&gt;Parse&lt;/b&gt; HTML and CSS&lt;/li&gt;
+  &lt;li&gt;Layout
+    &lt;ul&gt;&lt;li&gt;Flexbox&lt;/li&gt;&lt;li&gt;Grid&lt;/li&gt;&lt;/ul&gt;
+  &lt;/li&gt;
+&lt;/ul&gt;
+</code></pre>
+<h2 id="shapes-images-dividers-math"><a class="header" href="#shapes-images-dividers-math">Shapes, images, dividers, math</a></h2>
+<h3 id="shape"><a class="header" href="#shape"><code>&lt;shape&gt;</code></a></h3>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Attribute</th><th>Values</th></tr>
+</thead>
+<tbody>
+<tr><td><code>kind</code> (alias <code>shape</code>)</td><td><code>rect</code> (default), <code>rounded</code>, <code>ellipse</code>, <code>circle</code>, <code>chevron</code>, <code>pentagon</code>, <code>arrow</code>, <code>triangle</code>, <code>diamond</code>, <code>line</code>, <code>brace-left</code>, <code>brace-right</code>, <code>brace-up</code>, <code>brace-down</code></td></tr>
+</tbody>
+</table>
+</div>
+<p>Children are the shape’s label and use <a href="#text-and-inline-markup">inline markup</a>. Style with <code>bg</code>, <code>color</code>, <code>line</code>, <code>radius</code>, <code>text-align</code>, <code>valign</code>, <code>width</code>, <code>height</code>.</p>
+<pre><code class="language-html">&lt;shape kind="chevron" bg="primary" color="white" text-align="center" valign="middle" width="140pt" height="48pt"&gt;Plan&lt;/shape&gt;
+</code></pre>
+<h3 id="img--image"><a class="header" href="#img--image"><code>&lt;img&gt;</code> / <code>&lt;image&gt;</code></a></h3>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Attribute</th><th>Values</th><th>Default</th></tr>
+</thead>
+<tbody>
+<tr><td><code>src</code></td><td>path relative to the deck</td><td>empty</td></tr>
+<tr><td><code>fit</code></td><td><code>contain</code>, <code>cover</code>, <code>stretch</code></td><td><code>contain</code></td></tr>
+<tr><td><code>crop</code></td><td><code>top, right, bottom, left</code> percentages/fractions</td><td>none</td></tr>
+</tbody>
+</table>
+</div>
+<h3 id="connector-"><a class="header" href="#connector-"><code>&lt;connector /&gt;</code></a></h3>
+<p>Connects two elements by <code>id</code> (<code>from="#a" to="#b"</code>) or explicit coordinates (<code>x1</code>, <code>y1</code>, <code>x2</code>, <code>y2</code>):</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Attribute</th><th>Values</th><th>Default</th></tr>
+</thead>
+<tbody>
+<tr><td><code>from</code>, <code>to</code></td><td>Element IDs (optional leading <code>#</code>)</td><td>none</td></tr>
+<tr><td><code>from-anchor</code>, <code>to-anchor</code></td><td><code>top</code>, <code>right</code>, <code>bottom</code>, <code>left</code>, <code>center</code></td><td>auto</td></tr>
+<tr><td><code>routing</code></td><td><code>straight</code>, <code>elbow</code> (<code>bent</code>), <code>curved</code></td><td><code>straight</code></td></tr>
+<tr><td><code>arrow</code></td><td><code>end</code>, <code>start</code>, <code>both</code>, <code>none</code></td><td><code>end</code></td></tr>
+<tr><td><code>dashed</code></td><td>bare or <code>true</code></td><td>off</td></tr>
+<tr><td><code>label</code></td><td>midpoint text label</td><td>none</td></tr>
+</tbody>
+</table>
+</div>
+<h3 id="hr--divider"><a class="header" href="#hr--divider"><code>&lt;hr&gt;</code> / <code>&lt;divider&gt;</code></a></h3>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Attribute</th><th>Values</th><th>Default</th></tr>
+</thead>
+<tbody>
+<tr><td><code>orientation="vertical"</code> or bare <code>vertical</code></td><td>vertical rule</td><td>horizontal</td></tr>
+<tr><td><code>thickness</code></td><td>length</td><td><code>1pt</code></td></tr>
+</tbody>
+</table>
+</div>
+<p>Colour comes from <code>border-color</code>, which defaults to the theme <code>border</code> colour.</p>
+<h3 id="spacer-"><a class="header" href="#spacer-"><code>&lt;spacer /&gt;</code></a></h3>
+<p>Grows to fill free space (<code>flex-grow: 1</code>). Give it <code>width</code> or <code>height</code> for a fixed gap.</p>
+<h3 id="math"><a class="header" href="#math"><code>&lt;math&gt;</code></a></h3>
+<p>Block LaTeX. The element text is the formula.</p>
+<pre><code class="language-html">&lt;math&gt;E = mc^2&lt;/math&gt;
+</code></pre>
+<h2 id="code-blocks"><a class="header" href="#code-blocks">Code blocks</a></h2>
+<p><code>&lt;codeblock&gt;</code> and <code>&lt;pre&gt;&lt;code class="language-..."&gt;</code> render syntax-highlighted code as editable PowerPoint shapes and matching SVGs using a zero-dependency built-in tokenizer (<code>rust</code>, <code>python</code>, <code>javascript</code>, <code>typescript</code>, <code>html</code>, <code>css</code>, <code>json</code>, <code>bash</code>, <code>sql</code>, <code>yaml</code>, <code>toml</code>, <code>go</code>, <code>c</code>, <code>cpp</code>, <code>java</code>).</p>
+<pre><code class="language-html">&lt;codeblock lang="rust" title="src/main.rs" line-numbers highlight="2,4-5"&gt;
+  fn main() {
+      println!("Hello, presentlib!");
+  }
+&lt;/codeblock&gt;
+</code></pre>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Attribute</th><th>Values</th><th>Default</th></tr>
+</thead>
+<tbody>
+<tr><td><code>lang</code> (alias <code>language</code>, or <code>class="language-..."</code> on <code>&lt;code&gt;</code>)</td><td>language name</td><td>plain</td></tr>
+<tr><td><code>title</code></td><td>optional header bar label (e.g., filename)</td><td>none</td></tr>
+<tr><td><code>line-numbers</code></td><td>bare or <code>true</code></td><td>off</td></tr>
+<tr><td><code>highlight</code> (alias <code>highlight-lines</code>)</td><td>1-based lines/ranges, e.g. <code>"2,4-6"</code></td><td>none</td></tr>
+<tr><td><code>theme</code> (alias <code>code-theme</code>)</td><td><code>light</code>, <code>dark</code></td><td>auto from deck theme</td></tr>
+</tbody>
+</table>
+</div>
+<h2 id="tables"><a class="header" href="#tables">Tables</a></h2>
+<pre><code class="language-html">&lt;table borders="horizontal" header-fill="surface" zebra col-widths="2, 1, 1"&gt;
+  &lt;thead&gt;&lt;tr&gt;&lt;th&gt;Region&lt;/th&gt;&lt;th align="right"&gt;Revenue&lt;/th&gt;&lt;th align="right"&gt;Growth&lt;/th&gt;&lt;/tr&gt;&lt;/thead&gt;
+  &lt;tbody&gt;
+    &lt;tr&gt;&lt;td&gt;EMEA&lt;/td&gt;&lt;td align="right"&gt;$4.2M&lt;/td&gt;&lt;td align="right"&gt;+12%&lt;/td&gt;&lt;/tr&gt;
+  &lt;/tbody&gt;
+&lt;/table&gt;
+</code></pre>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Attribute</th><th>Values</th><th>Default</th></tr>
+</thead>
+<tbody>
+<tr><td><code>borders</code></td><td><code>all</code>, <code>none</code>. Any other value, including <code>horizontal</code>, gives horizontal rules.</td><td>horizontal</td></tr>
+<tr><td><code>header-fill</code></td><td>colour or theme token</td><td>none</td></tr>
+<tr><td><code>zebra</code></td><td>bare or <code>true</code></td><td>off</td></tr>
+<tr><td><code>col-widths</code></td><td>comma-separated numbers</td><td>equal</td></tr>
+</tbody>
+</table>
+</div>
+<p>Rows live in <code>tr</code> (optionally inside <code>thead</code>, <code>tbody</code>, <code>tfoot</code>). Cells are <code>th</code> (header) or <code>td</code>. Cells support <code>colspan</code>, <code>rowspan</code>, <code>bg</code> (fill), <code>color</code> (text color), <code>border-color</code>, and <code>align</code> (<code>left</code>, <code>center</code>, <code>right</code>). Cell content is inline markup in a single paragraph.</p>
+<h2 id="charts"><a class="header" href="#charts">Charts</a></h2>
+<pre><code class="language-html">&lt;chart kind="column" categories="Q1, Q2, Q3, Q4" show-values="true" flex="1"&gt;
+  &lt;series name="Revenue" color="primary" values="12, 18, 24, 31" /&gt;
+  &lt;series name="Cost" color="neutral" values="8, 10, 13, 15" /&gt;
+  &lt;legend pos="bottom" /&gt;
+&lt;/chart&gt;
+</code></pre>
+<h3 id="chart-attributes"><a class="header" href="#chart-attributes"><code>&lt;chart&gt;</code> attributes</a></h3>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Attribute</th><th>Values</th><th>Default</th></tr>
+</thead>
+<tbody>
+<tr><td><code>kind</code> (alias <code>chart-type</code>)</td><td><code>column</code>, <code>bar</code>, <code>stacked_column</code>, <code>stacked_bar</code>, <code>stacked_column_100</code>, <code>stacked_bar_100</code>, <code>line</code>, <code>area</code>, <code>stacked_area</code>, <code>pie</code>, <code>doughnut</code> (<code>donut</code>), <code>scatter</code>, <code>bubble</code>, <code>radar</code>, <code>combo</code>. Hyphens work in place of underscores. Unknown values give <code>column</code>.</td><td><code>column</code></td></tr>
+<tr><td><code>title</code></td><td>text</td><td>none</td></tr>
+<tr><td><code>categories</code> (alias <code>labels</code>)</td><td>comma-separated list</td><td>none</td></tr>
+<tr><td><code>colors</code></td><td>comma-separated colours or tokens, used per series or per slice</td><td>theme palette</td></tr>
+<tr><td><code>values</code></td><td>comma-separated numbers. Shorthand for one series when there are no <code>&lt;series&gt;</code> children, used with <code>name</code>.</td><td>none</td></tr>
+<tr><td><code>show-legend</code></td><td><code>false</code> hides the legend</td><td>shown</td></tr>
+<tr><td><code>show-values</code></td><td>bare or <code>true</code> shows data labels</td><td>off</td></tr>
+<tr><td><code>show-percent</code></td><td>bare or <code>true</code> shows percentages on labels</td><td>off</td></tr>
+<tr><td><code>label-color</code></td><td>colour for data labels</td><td>auto</td></tr>
+<tr><td><code>format</code></td><td>number format for data labels</td><td>none</td></tr>
+<tr><td><code>hole</code></td><td>doughnut hole size, 10 to 90, optional <code>%</code></td><td><code>65</code></td></tr>
+<tr><td><code>gap-width</code></td><td>bar and column gap, integer</td><td><code>80</code></td></tr>
+<tr><td><code>first-angle</code></td><td>pie and doughnut start angle in degrees</td><td><code>0</code></td></tr>
+</tbody>
+</table>
+</div>
+<h3 id="child-elements"><a class="header" href="#child-elements">Child elements</a></h3>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Element</th><th>Attributes</th></tr>
+</thead>
+<tbody>
+<tr><td><code>&lt;categories&gt;</code></td><td>Text content: comma-separated labels.</td></tr>
+<tr><td><code>&lt;series&gt;</code></td><td><code>name</code>, <code>color</code>, <code>values</code>, <code>kind</code> (<code>column</code>, <code>line</code>, <code>area</code> for <code>combo</code> charts), <code>axis</code> (<code>right</code> / <code>secondary</code>), <code>x</code> (alias <code>x-values</code>, for <code>scatter</code> and <code>bubble</code>), <code>sizes</code> (for <code>bubble</code>), <code>show-values</code> (<code>false</code> hides), <code>label-points</code> (0-based indices), <code>label-color</code>, <code>format</code>. <code>labels</code> and <code>colors</code> fill the chart-level lists if those are empty. Accepts <code>&lt;trendline&gt;</code> children.</td></tr>
+<tr><td><code>&lt;trendline&gt;</code></td><td>Child of <code>&lt;series&gt;</code>: <code>type</code> (<code>linear</code>, <code>exponential</code>, <code>logarithmic</code>, <code>polynomial</code>, <code>power</code>, <code>moving-average</code>), <code>order</code> (polynomial degree 2–6), <code>period</code> (moving average window), <code>color</code>, <code>dashed</code> (<code>true</code> default), <code>label</code>, <code>display-eq</code>, <code>display-r2</code>.</td></tr>
+<tr><td><code>&lt;axis&gt;</code></td><td><code>pos</code> (<code>left</code> default, <code>bottom</code> or <code>x</code>, <code>top</code>, <code>right</code>), <code>title</code>, <code>visible</code>, <code>gridlines</code>, <code>min</code>, <code>max</code>, <code>scale</code> (<code>linear</code>, <code>log</code>), <code>log-base</code>.</td></tr>
+<tr><td><code>&lt;ref-line&gt;</code></td><td><code>axis</code> (<code>left</code>, <code>bottom</code>), <code>value</code>, <code>label</code>, <code>color</code>, <code>dashed</code> (<code>true</code> default).</td></tr>
+<tr><td><code>&lt;legend&gt;</code></td><td><code>visible</code>, <code>pos</code> (<code>bottom</code> default, <code>top</code>, <code>left</code>, <code>right</code>).</td></tr>
+<tr><td><code>&lt;datalabels&gt;</code> (alias <code>&lt;data-labels&gt;</code>)</td><td><code>visible</code>, <code>color</code>, <code>show-percent</code>, <code>format</code>.</td></tr>
+<tr><td><code>&lt;plot-area&gt;</code></td><td><code>x</code>, <code>y</code>, <code>w</code>, <code>h</code> as fractions of the chart (defaults <code>0.08 0.08 0.84 0.82</code>).</td></tr>
+</tbody>
+</table>
+</div>
+<p>Charts are native OOXML charts. The examples <a href="https://github.com/Siddharthgolecha/presentlib/blob/896b318cb0b04d111f51ea3393b3ea5afd77c5b2c9698b7b0d685aabee34c2a6/examples/charts_gallery.html"><code>examples/charts_gallery.html</code></a> and <a href="https://github.com/Siddharthgolecha/presentlib/blob/896b318cb0b04d111f51ea3393b3ea5afd77c5b2c9698b7b0d685aabee34c2a6/examples/data_driven.html"><code>examples/data_driven.html</code></a> show more variants.</p>
+<h2 id="smartart"><a class="header" href="#smartart">SmartArt</a></h2>
+<p>SmartArt produces native, editable PowerPoint SmartArt diagrams. There are three ways to author one. The same layouts, styles and items apply to all three.</p>
+<h3 id="1-explicit-element"><a class="header" href="#1-explicit-element">1. Explicit element</a></h3>
+<pre><code class="language-html">&lt;smartart type="chevron" quick-style="gradient" color-scheme="colorful" height="105pt"&gt;
+  &lt;item title="1. Discover"&gt;Research &lt;b&gt;users&lt;/b&gt; &amp;amp; constraints&lt;/item&gt;
+  &lt;item title="2. Build"&gt;Shared Rust layout engine&lt;/item&gt;
+  &lt;item title="3. Ship"&gt;Native PPTX and SVG&lt;/item&gt;
+&lt;/smartart&gt;
+</code></pre>
+<h3 id="2-smartart-attribute-on-a-list"><a class="header" href="#2-smartart-attribute-on-a-list">2. <code>smartart</code> attribute on a list</a></h3>
+<pre><code class="language-html">&lt;ul smartart="arrow-process" quick-style="subtle" colors="navy, primary, purple, teal" height="105pt"&gt;
+  &lt;li&gt;&lt;b&gt;Parse&lt;/b&gt; HTML and CSS&lt;/li&gt;
+  &lt;li&gt;&lt;b&gt;Layout&lt;/b&gt; Taffy and autofit&lt;/li&gt;
+&lt;/ul&gt;
+</code></pre>
+<h3 id="3-css-driven"><a class="header" href="#3-css-driven">3. CSS-driven</a></h3>
+<p>Put <code>smartart: &lt;layout&gt;;</code> on a container, list, or group of boxes in CSS. The children become the items. See the <a href="#smartart-properties">CSS Reference</a>.</p>
+<pre><code class="language-html">&lt;row class="css-steps" height="125pt"&gt;
+  &lt;box&gt;&lt;p&gt;Phase 1&lt;/p&gt;&lt;p&gt;Foundation&lt;/p&gt;&lt;/box&gt;
+  &lt;box&gt;&lt;p&gt;Phase 2&lt;/p&gt;&lt;p&gt;Core layouts&lt;/p&gt;&lt;/box&gt;
+&lt;/row&gt;
+</code></pre>
+<pre><code class="language-css">.css-steps { smartart: steps; smartart-style: outline; gap: 14pt; }
+</code></pre>
+<h3 id="container-attributes"><a class="header" href="#container-attributes">Container attributes</a></h3>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Attribute</th><th>Values</th><th>Default</th></tr>
+</thead>
+<tbody>
+<tr><td><code>type</code> (aliases <code>kind</code>, <code>layout</code>)</td><td>A layout name from the table below. Used on <code>&lt;smartart&gt;</code> only.</td><td><code>chevron</code></td></tr>
+<tr><td><code>quick-style</code> (alias <code>preset</code>)</td><td><code>flat</code>, <code>subtle</code>, <code>elevated</code>, <code>outline</code>, <code>gradient</code></td><td><code>flat</code></td></tr>
+<tr><td><code>color-scheme</code> (alias <code>scheme</code>)</td><td><code>colorful</code>, <code>monochrome</code>, <code>accent-gradient</code>, <code>dark-outline</code></td><td><code>colorful</code></td></tr>
+<tr><td><code>colors</code></td><td>Comma-separated theme tokens or hex colours, used to colour items in turn</td><td><code>primary, purple, teal, navy, orange, red, neutral</code></td></tr>
+<tr><td><code>direction</code> (alias <code>dir</code>)</td><td><code>ltr</code>, <code>rtl</code></td><td><code>ltr</code></td></tr>
+<tr><td><code>gap</code></td><td>Space between shapes</td><td>layout default</td></tr>
+<tr><td><code>x-axis</code> (alias <code>top-label</code>), <code>y-axis</code> (alias <code>left-label</code>)</td><td>Axis labels, used by <code>titled-matrix</code></td><td>none</td></tr>
+<tr><td><code>height</code></td><td>Diagram height. When <code>auto</code>, the layout’s default height is used.</td><td><code>auto</code></td></tr>
+</tbody>
+</table>
+</div>
+<p>Aliases accepted for the style and colour values:</p>
+<ul>
+<li><strong>Quick style:</strong> <code>flat</code> (<code>simple</code>, <code>default</code>), <code>subtle</code> (<code>subtle-effect</code>, <code>soft</code>), <code>elevated</code> (<code>moderate</code>, <code>moderate-effect</code>, <code>shadow</code>, <code>card</code>), <code>outline</code> (<code>outlined</code>, <code>wireframe</code>), <code>gradient</code> (<code>polished</code>, <code>intense</code>).</li>
+<li><strong>Colour scheme:</strong> <code>colorful</code> (<code>multi</code>, <code>default</code>), <code>monochrome</code> (<code>mono</code>, <code>tint</code>, <code>shades</code>), <code>accent-gradient</code> (<code>gradient</code>, <code>blend</code>, <code>ramp</code>), <code>dark-outline</code> (<code>outline</code>, <code>light</code>).</li>
+</ul>
+<p>An unrecognised <code>quick-style</code> or <code>color-scheme</code> is ignored and the default is used. No warning is printed.</p>
+<h3 id="item-attributes"><a class="header" href="#item-attributes">Item attributes</a></h3>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Attribute</th><th>Meaning</th></tr>
+</thead>
+<tbody>
+<tr><td><code>title</code> (alias <code>label</code>)</td><td>Item heading. If absent, an <code>h1</code> to <code>h6</code> child is used, otherwise the first paragraph of the item.</td></tr>
+<tr><td><code>role</code></td><td><code>node</code> (default) or <code>assistant</code> (alias <code>asst</code>). A bare <code>assistant</code> attribute also works. An assistant is a side branch in <code>org-chart</code>.</td></tr>
+<tr><td><code>img</code> (aliases <code>image</code>, <code>src</code>)</td><td>Image path. A child <code>&lt;img src&gt;</code> also works. Used by the picture layouts.</td></tr>
+<tr><td><code>href</code></td><td>Hyperlink for the item.</td></tr>
+<tr><td><code>class</code>, <code>style</code></td><td>Per-item styling, for example <code>.highlight { background: #6929c4; color: #fff; }</code>.</td></tr>
+</tbody>
+</table>
+</div>
+<p>Nested <code>&lt;item&gt;</code> (or <code>&lt;li&gt;</code>) elements are child items. The rest of an item’s content, after the title, is the body text and supports <a href="#text-and-inline-markup">inline markup</a>.</p>
+<h3 id="layouts"><a class="header" href="#layouts">Layouts</a></h3>
+<p>Each layout has a canonical name plus aliases. Names are case-insensitive and <code>_</code> is treated as <code>-</code>.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Family</th><th>Layout</th><th>Aliases</th><th>Default height (pt)</th></tr>
+</thead>
+<tbody>
+<tr><td>Process</td><td><code>chevron</code></td><td><code>chevron-process</code>, <code>basic-chevron</code>, <code>basic-chevron-process</code></td><td>145</td></tr>
+<tr><td>Process</td><td><code>arrow-process</code></td><td><code>process</code>, <code>basic-process</code>, <code>flow</code></td><td>145</td></tr>
+<tr><td>Process</td><td><code>steps</code></td><td><code>stepped-process</code>, <code>step-process</code></td><td>145</td></tr>
+<tr><td>Process</td><td><code>timeline</code></td><td><code>basic-timeline</code>, <code>circle-timeline</code></td><td>185</td></tr>
+<tr><td>List</td><td><code>horizontal-list</code></td><td><code>h-list</code>, <code>horizontal-bullet-list</code></td><td>200</td></tr>
+<tr><td>List</td><td><code>vertical-list</code></td><td><code>v-list</code>, <code>list</code>, <code>vertical-box-list</code></td><td>240</td></tr>
+<tr><td>List</td><td><code>accent-list</code></td><td><code>vertical-accent-list</code>, <code>accent</code></td><td>240</td></tr>
+<tr><td>Hierarchy</td><td><code>org-chart</code></td><td><code>orgchart</code>, <code>org</code>, <code>hierarchy</code>, <code>tree</code></td><td>260</td></tr>
+<tr><td>Hierarchy</td><td><code>horizontal-hierarchy</code></td><td><code>h-hierarchy</code>, <code>horizontal-org-chart</code></td><td>260</td></tr>
+<tr><td>Cycle</td><td><code>cycle</code></td><td><code>basic-cycle</code>, <code>ring</code>, <code>loop</code></td><td>270</td></tr>
+<tr><td>Cycle</td><td><code>radial</code></td><td><code>radial-cycle</code>, <code>hub</code>, <code>hub-and-spoke</code></td><td>270</td></tr>
+<tr><td>Matrix</td><td><code>matrix</code></td><td><code>basic-matrix</code>, <code>quadrant</code>, <code>grid-matrix</code>, <code>2x2</code></td><td>250</td></tr>
+<tr><td>Matrix</td><td><code>titled-matrix</code></td><td><code>axis-matrix</code>, <code>quadrant-matrix</code></td><td>250</td></tr>
+<tr><td>Pyramid</td><td><code>pyramid</code></td><td><code>basic-pyramid</code></td><td>250</td></tr>
+<tr><td>Pyramid</td><td><code>inverted-pyramid</code></td><td><code>reverse-pyramid</code></td><td>250</td></tr>
+<tr><td>Pyramid</td><td><code>funnel</code></td><td><code>basic-funnel</code></td><td>250</td></tr>
+<tr><td>Relationship</td><td><code>venn</code></td><td><code>basic-venn</code>, <code>overlap</code></td><td>250</td></tr>
+<tr><td>Relationship</td><td><code>converging</code></td><td><code>converging-arrows</code>, <code>relationship</code></td><td>250</td></tr>
+<tr><td>Relationship</td><td><code>target</code></td><td><code>basic-target</code>, <code>concentric</code>, <code>bullseye</code></td><td>270</td></tr>
+<tr><td>Relationship</td><td><code>equation</code></td><td><code>basic-equation</code>, <code>formula</code></td><td>145</td></tr>
+<tr><td>Picture</td><td><code>picture-strips</code></td><td><code>picture-strip</code>, <code>photo-strips</code></td><td>240</td></tr>
+<tr><td>Picture</td><td><code>captioned-pictures</code></td><td><code>picture-grid</code>, <code>photo-cards</code>, <code>pictures</code></td><td>200</td></tr>
+<tr><td>Picture</td><td><code>picture-accent</code></td><td><code>picture-accent-list</code>, <code>avatar-list</code></td><td>240</td></tr>
+</tbody>
+</table>
+</div>
+<p>Notes:</p>
+<ul>
+<li><code>org-chart</code> uses nested items for reports and <code>role="assistant"</code> for assistants.</li>
+<li><code>radial</code> puts the root item in the centre and its children around it.</li>
+<li><code>titled-matrix</code> shows <code>x-axis</code> and <code>y-axis</code> labels.</li>
+<li>Picture layouts draw each item’s image. An item without an image is drawn as an empty tile.</li>
+<li><code>presentlib lint</code> reports SmartArt text that does not fit.</li>
+</ul>
+<p>The complete working gallery is <a href="https://github.com/Siddharthgolecha/presentlib/blob/896b318cb0b04d111f51ea3393b3ea5afd77c5b2c9698b7b0d685aabee34c2a6/examples/smartart_gallery.html"><code>examples/smartart_gallery.html</code></a> with <a href="https://github.com/Siddharthgolecha/presentlib/blob/896b318cb0b04d111f51ea3393b3ea5afd77c5b2c9698b7b0d685aabee34c2a6/examples/smartart_gallery.css"><code>smartart_gallery.css</code></a>.</p>
+<h2 id="common-mistakes"><a class="header" href="#common-mistakes">Common mistakes</a></h2>
+<p>The parser accepts almost anything, so mistakes often produce a slide that builds but looks wrong.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Mistake</th><th>What happens</th><th>Fix</th></tr>
+</thead>
+<tbody>
+<tr><td>Misspelt or unsupported tag such as <code>&lt;header&gt;</code> or <code>&lt;h4&gt;</code> inside a slide</td><td>Treated as a generic container, not an error</td><td>Use a supported element from the <a href="#element-index">index</a></td></tr>
+<tr><td><code>&lt;style&gt;</code> or <code>&lt;script&gt;</code> inside a <code>&lt;slide&gt;</code></td><td><code>&lt;style&gt;</code> is ignored there. <code>&lt;script&gt;</code> is not output.</td><td>Put <code>&lt;style&gt;</code> and <code>&lt;script&gt;</code> at deck level</td></tr>
+<tr><td><code>size</code> or <code>theme</code> on <code>&lt;slide&gt;</code></td><td>Ignored</td><td>Put them on <code>&lt;deck&gt;</code></td></tr>
+<tr><td><code>align="center"</code> expecting centred text</td><td>Aligns children across the container</td><td>Use <code>text-align="center"</code> for text</td></tr>
+<tr><td>CSS selector <code>col { }</code> or <code>img { }</code></td><td>Never matches</td><td>Use <code>column</code>, <code>image</code>, <code>divider</code></td></tr>
+<tr><td><code>borders="horizontal"</code> on a table</td><td>Works because it is the fallback</td><td>Use <code>all</code> or <code>none</code> for other styles</td></tr>
+<tr><td><code>**bold**</code>, <code>{color:text}</code></td><td>Printed literally</td><td>Use <code>&lt;b&gt;</code> and <code>color</code></td></tr>
+<tr><td><code>quick-style="fancy"</code></td><td>Ignored silently</td><td>Use a listed value</td></tr>
+<tr><td><code>&lt;legend&gt;</code>, <code>&lt;donut&gt;</code>, <code>&lt;stacked_bars&gt;</code> outside a chart</td><td>Generic container</td><td><code>&lt;legend&gt;</code> is only valid inside <code>&lt;chart&gt;</code>. For a legend entry use the <code>legend-item</code> component.</td></tr>
+</tbody>
+</table>
+</div>
+<p>Run <code>presentlib lint deck.html --strict</code> to catch text overflow and elements outside the slide. See the <a href="#api-reference">API Reference</a>.</p>
+<div style="break-before: page; page-break-before: always;"></div>
+<h1 id="css-reference"><a class="header" href="#css-reference">CSS Reference</a></h1>
+<p>presentlib supports a <strong>subset</strong> of CSS that maps onto PowerPoint. This page lists what is applied (<code>crates/presentlib-parse/src/css.rs</code>, <code>crates/presentlib-style/src/lib.rs</code>). Anything not listed here is parsed and silently ignored, with no error or warning. For the elements you can style, see the <a href="#html-reference">HTML Reference</a>.</p>
+<ul>
+<li><a href="#where-styles-come-from">Where styles come from</a></li>
+<li><a href="#selectors">Selectors</a></li>
+<li><a href="#cascade-and-inheritance">Cascade and inheritance</a></li>
+<li><a href="#units">Units</a></li>
+<li><a href="#colours-and-theme-tokens">Colours and theme tokens</a></li>
+<li><a href="#custom-properties-and-var">Custom properties and var()</a></li>
+<li><a href="#properties">Properties</a></li>
+<li><a href="#smartart-properties">SmartArt properties</a></li>
+<li><a href="#not-supported">Not supported</a></li>
+</ul>
+<h2 id="where-styles-come-from"><a class="header" href="#where-styles-come-from">Where styles come from</a></h2>
+<ol>
+<li><code>&lt;style&gt;</code> blocks and <code>&lt;link rel="stylesheet"&gt;</code> in the deck, in document order.</li>
+<li>Files passed with the CLI <code>--css</code> flag (applied after the deck’s own sheets).</li>
+<li>HTML presentational attributes such as <code>gap="16pt"</code> and <code>bg="surface"</code> (<a href="#attributes-on-every-element">list</a>).</li>
+<li>Inline <code>style="..."</code>.</li>
+</ol>
+<pre><code class="language-html">&lt;link rel="stylesheet" href="theme.css" /&gt;
+&lt;p style="color: var(--accent); font-size: 18pt"&gt;Hello&lt;/p&gt;
+</code></pre>
+<h2 id="selectors"><a class="header" href="#selectors">Selectors</a></h2>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Selector</th><th>Example</th><th>Notes</th></tr>
+</thead>
+<tbody>
+<tr><td>Tag</td><td><code>slide</code>, <code>h1</code>, <code>column</code></td><td>Matches the internal element name. See below.</td></tr>
+<tr><td>Universal</td><td><code>*</code></td><td>Counts as no tag for specificity.</td></tr>
+<tr><td>Class</td><td><code>.card</code></td><td>Several allowed: <code>.card.wide</code>.</td></tr>
+<tr><td>ID</td><td><code>#title</code></td><td></td></tr>
+<tr><td>Pseudo-classes</td><td><code>:first-child</code>, <code>:last-child</code>, <code>:nth-child(3)</code></td><td><code>nth-child</code> takes a number only (counts from 1).</td></tr>
+<tr><td>Descendant</td><td><code>slide .card p</code></td><td></td></tr>
+<tr><td>Child</td><td><code>row &gt; .card</code></td><td></td></tr>
+<tr><td>List</td><td><code>h1, h2</code></td><td></td></tr>
+<tr><td><code>:root</code></td><td><code>:root { --accent: #0F62FE; }</code></td><td>Only its <code>--custom</code> properties are used. Other declarations in a <code>:root</code> rule are discarded.</td></tr>
+</tbody>
+</table>
+</div>
+<p><strong>Tags are matched against the internal name, not the source tag:</strong></p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Source tag</th><th>Selector</th></tr>
+</thead>
+<tbody>
+<tr><td><code>col</code>, <code>column</code></td><td><code>column</code></td></tr>
+<tr><td><code>img</code>, <code>image</code></td><td><code>image</code></td></tr>
+<tr><td><code>hr</code>, <code>divider</code></td><td><code>divider</code></td></tr>
+<tr><td><code>box</code>, <code>div</code>, <code>card</code>, <code>section</code>, <code>group</code></td><td>the same name</td></tr>
+<tr><td><code>h1 h2 h3 p text span subtitle caption ul ol bullets row grid stack shape spacer math chart table smartart</code></td><td>the same name</td></tr>
+<tr><td>the deck’s slides</td><td><code>slide</code></td></tr>
+</tbody>
+</table>
+</div>
+<p>Unsupported selector features are not errors. Other pseudo-classes (<code>:hover</code>, <code>:not()</code>) are dropped and the rest of the selector still matches. Attribute selectors (<code>[x]</code>), <code>+</code> and <code>~</code> combinators and pseudo-elements are not supported.</p>
+<p>At-rules (<code>@import</code>, <code>@media</code>, <code>@font-face</code>, <code>@charset</code> and so on) are skipped together with their blocks. <code>@import</code> is not followed. Use multiple <code>&lt;link&gt;</code> tags.</p>
+<h2 id="cascade-and-inheritance"><a class="header" href="#cascade-and-inheritance">Cascade and inheritance</a></h2>
+<p>Declarations are applied in this order, and later steps win:</p>
+<ol>
+<li>Built-in defaults for the element kind (for example, rows are horizontal flex containers and <code>spacer</code> has <code>flex-grow: 1</code>).</li>
+<li>Stylesheet rules without <code>!important</code>, ordered by specificity, then stylesheet order, then rule order.</li>
+<li>HTML presentational attributes.</li>
+<li>Inline <code>style</code>.</li>
+<li>Stylesheet rules with <code>!important</code>.</li>
+<li>Inline declarations with <code>!important</code>.</li>
+</ol>
+<p>Specificity is <code>(ids, classes plus pseudo-classes, tags)</code> summed over the whole selector and compared in that order.</p>
+<p><strong>Inherited properties:</strong> <code>color</code>, <code>font-family</code>, <code>font-size</code>, <code>font-weight</code>, <code>font-style</code>, <code>line-height</code>, <code>text-align</code>, <code>vertical-align</code>. Every other property starts from its default on each element and is not inherited.</p>
+<p>The slide root takes the theme background, and its width and height are fixed to the deck size.</p>
+<h2 id="units"><a class="header" href="#units">Units</a></h2>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Unit</th><th>Meaning</th></tr>
+</thead>
+<tbody>
+<tr><td><code>pt</code></td><td>Point. The native unit. 1 pt = 1/72 in.</td></tr>
+<tr><td><code>in</code></td><td>Inches.</td></tr>
+<tr><td><code>cm</code>, <code>mm</code></td><td>Centimetres, millimetres.</td></tr>
+<tr><td><code>px</code></td><td>0.75 pt (CSS reference pixel, 96 px = 1 in).</td></tr>
+<tr><td><code>%</code></td><td>Percentage. Only for <code>width</code>, <code>height</code>, <code>min-*</code>, <code>max-*</code>, <code>top</code>, <code>right</code>, <code>bottom</code>, <code>left</code>.</td></tr>
+<tr><td>(none)</td><td>A bare number is points.</td></tr>
+<tr><td><code>auto</code></td><td>Automatic size.</td></tr>
+</tbody>
+</table>
+</div>
+<p>A 16:9 slide is 960 x 540 pt. There is no <code>em</code>, <code>rem</code>, <code>vh</code>, <code>vw</code> or <code>calc()</code>. The <code>fr</code> unit is accepted only in the <code>columns</code> attribute of <code>&lt;grid&gt;</code> and <code>&lt;slide layout="grid"&gt;</code>, not in CSS.</p>
+<h2 id="colours-and-theme-tokens"><a class="header" href="#colours-and-theme-tokens">Colours and theme tokens</a></h2>
+<p>A colour value can be:</p>
+<ul>
+<li>A theme token: <code>primary</code>, <code>primary_light</code>, <code>purple</code>, <code>navy</code>, <code>teal</code>, <code>green</code>, <code>red</code>, <code>orange</code>, <code>neutral</code>, <code>text</code>, <code>muted</code>, <code>subtle</code>, <code>border</code>, <code>surface</code>, <code>background</code> (alias <code>bg</code>). Hyphens and underscores are interchangeable (<code>primary-light</code>).</li>
+<li>A hex colour: <code>#rgb</code>, <code>#rrggbb</code>, <code>#rrggbbaa</code>.</li>
+<li><code>rgb(r, g, b)</code> or <code>rgba(r, g, b, a)</code> with <code>r g b</code> 0-255 and <code>a</code> 0-1.</li>
+<li><code>white</code>, <code>black</code>, <code>gray</code> (<code>grey</code>), <code>transparent</code>, <code>none</code>.</li>
+<li><code>var(--name)</code>.</li>
+</ul>
+<p>Token values depend on the deck theme (<code>&lt;deck theme="default | plex | dark"&gt;</code>):</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Token</th><th><code>default</code> / <code>plex</code></th><th><code>dark</code></th></tr>
+</thead>
+<tbody>
+<tr><td><code>background</code></td><td><code>#FFFFFF</code></td><td><code>#161616</code></td></tr>
+<tr><td><code>surface</code></td><td><code>#F4F4F4</code></td><td><code>#262626</code></td></tr>
+<tr><td><code>text</code></td><td><code>#161616</code></td><td><code>#F4F4F4</code></td></tr>
+<tr><td><code>muted</code></td><td><code>#525252</code></td><td><code>#C6C6C6</code></td></tr>
+<tr><td><code>subtle</code></td><td><code>#8D8D8D</code></td><td><code>#8D8D8D</code></td></tr>
+<tr><td><code>border</code></td><td><code>#E0E0E0</code></td><td><code>#393939</code></td></tr>
+<tr><td><code>primary</code></td><td><code>#0F62FE</code></td><td><code>#4589FF</code></td></tr>
+<tr><td><code>primary_light</code></td><td><code>#70A1FF</code></td><td><code>#A6C8FF</code></td></tr>
+<tr><td><code>purple</code></td><td><code>#A56EFF</code></td><td><code>#A56EFF</code></td></tr>
+<tr><td><code>navy</code></td><td><code>#002D5C</code></td><td><code>#0043CE</code></td></tr>
+<tr><td><code>teal</code></td><td><code>#009D9A</code></td><td><code>#08BDBA</code></td></tr>
+<tr><td><code>green</code></td><td><code>#198038</code></td><td><code>#42BE65</code></td></tr>
+<tr><td><code>red</code></td><td><code>#FA4D56</code></td><td><code>#FA4D56</code></td></tr>
+<tr><td><code>orange</code></td><td><code>#FF832B</code></td><td><code>#FF832B</code></td></tr>
+<tr><td><code>neutral</code></td><td><code>#DCDCDC</code></td><td><code>#8D8D8D</code></td></tr>
+</tbody>
+</table>
+</div>
+<p>Fonts: <code>default</code> and <code>dark</code> use Helvetica Neue, <code>plex</code> uses IBM Plex Sans, and monospace is Menlo. In <code>font-family</code>, the words <code>heading</code>, <code>body</code> and <code>mono</code> refer to the theme fonts.</p>
+<h2 id="custom-properties-and-var"><a class="header" href="#custom-properties-and-var">Custom properties and var()</a></h2>
+<p>Declare variables in a <code>:root</code> rule:</p>
+<pre><code class="language-css">:root {
+  --accent: #0F62FE;
+  --font-heading: "IBM Plex Sans";
+  --color-brand-mint: #00CC88;
+}
+</code></pre>
+<ul>
+<li><code>var(--accent)</code> and <code>var(--accent, #000)</code> (with fallback) work in stylesheet values, inline styles and attribute values. The fallback ends at the first <code>)</code>, so a fallback that itself contains parentheses (for example <code>rgb(...)</code>) is not supported.</li>
+<li>Only <code>:root</code> variables exist. Variables declared on other selectors are not read.</li>
+<li><strong>Theme overrides.</strong> Variables also reshape the theme:
+<ul>
+<li>Fonts: <code>--font-heading</code> (or <code>--heading-font</code>), <code>--font-body</code> (<code>--body-font</code>, <code>--font-sans</code>), <code>--font-mono</code> (<code>--mono-font</code>).</li>
+<li>Colours: any <code>--name</code> or <code>--color-name</code> whose value is a valid colour becomes a theme token <code>name</code>. After <code>--accent: #0F62FE</code>, you can write <code>color="accent"</code> in HTML. <code>--primary: #FF5500</code> replaces the <code>primary</code> token. <code>--bg</code> or <code>--background</code> also sets the slide background.</li>
+<li>Text styles are rebuilt with the new fonts and colours.</li>
+</ul>
+</li>
+</ul>
+<h2 id="properties"><a class="header" href="#properties">Properties</a></h2>
+<h3 id="layout"><a class="header" href="#layout">Layout</a></h3>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Property</th><th>Values</th><th>Notes</th></tr>
+</thead>
+<tbody>
+<tr><td><code>display</code></td><td><code>flex</code>, <code>grid</code>, <code>stack</code>, <code>block</code>, <code>none</code></td><td><code>none</code> hides the element in layout, SVG and PPTX output.</td></tr>
+<tr><td><code>flex-direction</code></td><td><code>row</code>, <code>column</code></td><td></td></tr>
+<tr><td><code>flex-wrap</code></td><td><code>wrap</code></td><td>Any other value means no wrap.</td></tr>
+<tr><td><code>flex</code></td><td>number</td><td>The first number sets <code>flex-grow</code>. Other values in the shorthand are ignored.</td></tr>
+<tr><td><code>flex-grow</code>, <code>flex-shrink</code></td><td>number</td><td></td></tr>
+<tr><td><code>align-items</code></td><td><code>start</code> (<code>flex-start</code>), <code>center</code>, <code>end</code> (<code>flex-end</code>), <code>stretch</code>, <code>baseline</code></td><td>Cross axis.</td></tr>
+<tr><td><code>align-self</code></td><td>same as <code>align-items</code></td><td></td></tr>
+<tr><td><code>justify-content</code></td><td><code>start</code> (<code>flex-start</code>), <code>center</code>, <code>end</code> (<code>flex-end</code>), <code>space-between</code>, <code>space-around</code>, <code>space-evenly</code></td><td>Main axis.</td></tr>
+<tr><td><code>gap</code></td><td>one length, or two (<code>row column</code>)</td><td>Absolute lengths only (no <code>%</code>).</td></tr>
+<tr><td><code>row-gap</code>, <code>column-gap</code></td><td>length</td><td></td></tr>
+<tr><td><code>grid-template-columns</code></td><td>track weights (<code>1fr 2fr 1fr</code>, <code>repeat(3, 1fr)</code>)</td><td>Applied when <code>display: grid</code>.</td></tr>
+<tr><td><code>grid-column</code></td><td><code>span N</code></td><td>Minimum 1.</td></tr>
+</tbody>
+</table>
+</div>
+<p>Grid columns and spans can also be set with HTML attributes: <code>&lt;grid columns="3"&gt;</code> and <code>span="2"</code> on a child.</p>
+<h3 id="box-model-and-position"><a class="header" href="#box-model-and-position">Box model and position</a></h3>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Property</th><th>Values</th><th>Notes</th></tr>
+</thead>
+<tbody>
+<tr><td><code>width</code>, <code>height</code></td><td>length, <code>%</code>, <code>auto</code></td><td></td></tr>
+<tr><td><code>min-width</code>, <code>max-width</code>, <code>min-height</code>, <code>max-height</code></td><td>length, <code>%</code></td><td></td></tr>
+<tr><td><code>padding</code>, <code>margin</code></td><td>1 to 4 lengths (CSS shorthand order)</td><td>Absolute lengths only.</td></tr>
+<tr><td><code>padding-top</code>, <code>padding-right</code>, <code>padding-bottom</code>, <code>padding-left</code></td><td>length</td><td></td></tr>
+<tr><td><code>margin-top</code>, <code>margin-right</code>, <code>margin-bottom</code>, <code>margin-left</code></td><td>length</td><td></td></tr>
+<tr><td><code>position</code></td><td><code>relative</code>, <code>absolute</code></td><td></td></tr>
+<tr><td><code>top</code>, <code>right</code>, <code>bottom</code>, <code>left</code></td><td>length, <code>%</code></td><td>Used with <code>position: absolute</code>.</td></tr>
+<tr><td><code>z-index</code></td><td>integer</td><td>Stable-sorts sibling paint order in PPTX and SVG.</td></tr>
+</tbody>
+</table>
+</div>
+<h3 id="visual"><a class="header" href="#visual">Visual</a></h3>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Property</th><th>Values</th><th>Notes</th></tr>
+</thead>
+<tbody>
+<tr><td><code>background</code>, <code>background-color</code></td><td>colour, <code>linear-gradient(...)</code>, <code>none</code>, <code>transparent</code></td><td>See below.</td></tr>
+<tr><td><code>border</code></td><td><code>none</code>, or width, style (<code>solid</code>, <code>dashed</code>, <code>dotted</code>), and colour (<code>1pt dashed #E0E0E0</code>)</td><td></td></tr>
+<tr><td><code>border-style</code></td><td><code>solid</code>, <code>dashed</code>, <code>dotted</code></td><td></td></tr>
+<tr><td><code>border-width</code></td><td>length</td><td></td></tr>
+<tr><td><code>border-color</code></td><td>colour</td><td>Sets the width to <code>1pt</code> if it was <code>0</code>.</td></tr>
+<tr><td><code>border-top</code>, <code>border-right</code>, <code>border-bottom</code>, <code>border-left</code></td><td><code>none</code>, or width/style/colour shorthand (plus <code>-width</code>, <code>-color</code>, <code>-style</code> longhands)</td><td>Per-side borders render as crisp edge lines.</td></tr>
+<tr><td><code>border-radius</code></td><td>length</td><td>One value only.</td></tr>
+<tr><td><code>box-shadow</code></td><td><code>none</code>, or <code>x y [blur] [colour]</code></td><td>Blur defaults to <code>8pt</code> and colour to <code>rgba(0,0,0,0.15)</code>. Spread and <code>inset</code> are not supported.</td></tr>
+<tr><td><code>opacity</code></td><td><code>0</code> to <code>1</code></td><td>Applied to fills and lines.</td></tr>
+<tr><td><code>transform</code></td><td><code>rotate(&lt;n&gt;deg)</code></td><td>The only supported transform.</td></tr>
+</tbody>
+</table>
+</div>
+<p><strong>Gradients:</strong> <code>linear-gradient([angle,] stop, stop, ...)</code>.</p>
+<ul>
+<li>The angle is <code>&lt;n&gt;deg</code>, <code>to right</code> (90), <code>to bottom</code> (180, the default), or <code>to top</code> (0).</li>
+<li>A stop is a colour with an optional <code>%</code> position. Stops without a position are spread evenly.</li>
+<li>There must be at least two stops. Write colours as tokens, hex, or <code>var()</code>. <code>rgb()</code> and <code>rgba()</code> inside a gradient are not supported.</li>
+</ul>
+<pre><code class="language-css">.accent-panel { background: linear-gradient(135deg, #0F62FE 0%, #8A3FFC 100%); }
+</code></pre>
+<h3 id="typography"><a class="header" href="#typography">Typography</a></h3>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Property</th><th>Values</th><th>Notes</th></tr>
+</thead>
+<tbody>
+<tr><td><code>color</code></td><td>colour</td><td>Inherited.</td></tr>
+<tr><td><code>font-family</code>, <code>font</code></td><td>family name, or <code>heading</code> / <code>body</code> / <code>mono</code></td><td>Only the first family in a list is used. Inherited.</td></tr>
+<tr><td><code>font-size</code></td><td>length</td><td>A bare number is points. Inherited.</td></tr>
+<tr><td><code>font-weight</code></td><td><code>light</code> (300), <code>normal</code>/<code>regular</code> (400), <code>medium</code> (500), <code>semibold</code> (600), <code>bold</code> (700, 800, 900)</td><td>Inherited.</td></tr>
+<tr><td><code>font-style</code></td><td><code>italic</code></td><td>Anything else clears italic. Inherited.</td></tr>
+<tr><td><code>line-height</code></td><td>number (a multiplier such as <code>1.35</code>)</td><td>Lengths are not accepted. Inherited.</td></tr>
+<tr><td><code>text-align</code></td><td><code>left</code> (<code>start</code>), <code>center</code>, <code>right</code> (<code>end</code>), <code>justify</code></td><td>Inherited.</td></tr>
+<tr><td><code>vertical-align</code></td><td><code>top</code>, <code>middle</code> (<code>center</code>), <code>bottom</code></td><td>Position of text inside its box. Inherited.</td></tr>
+<tr><td><code>letter-spacing</code></td><td>length (or <code>normal</code>)</td><td>Supports negative values. Inherited.</td></tr>
+<tr><td><code>text-transform</code></td><td><code>none</code>, <code>uppercase</code>, <code>lowercase</code>, <code>capitalize</code></td><td>Inherited.</td></tr>
+<tr><td><code>text-decoration</code></td><td><code>none</code>, <code>underline</code>, <code>line-through</code></td><td>Inherited.</td></tr>
+</tbody>
+</table>
+</div>
+<h2 id="smartart-properties"><a class="header" href="#smartart-properties">SmartArt properties</a></h2>
+<p>A container (<code>row</code>, <code>column</code>, <code>grid</code>, <code>box</code>, <code>stack</code>) or a list (<code>ul</code>, <code>ol</code>, <code>bullets</code>) becomes a SmartArt diagram when it has a <code>smartart</code> value. Its children or <code>&lt;li&gt;</code> items become the diagram items.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Property</th><th>Values</th></tr>
+</thead>
+<tbody>
+<tr><td><code>smartart</code> (aliases <code>smartart-layout</code>, <code>-presentlib-smartart</code>)</td><td>A layout name (see the <a href="#layouts">layout table</a>) or <code>none</code>.</td></tr>
+<tr><td><code>smartart-style</code> (aliases <code>smartart-quick-style</code>, <code>-presentlib-smartart-style</code>)</td><td><code>flat</code>, <code>subtle</code>, <code>elevated</code>, <code>outline</code>, <code>gradient</code></td></tr>
+<tr><td><code>smartart-colors</code> (aliases <code>smartart-color-scheme</code>, <code>-presentlib-smartart-colors</code>)</td><td><code>colorful</code>, <code>monochrome</code>, <code>accent-gradient</code>, <code>dark-outline</code></td></tr>
+<tr><td><code>gap</code> / <code>column-gap</code> / <code>row-gap</code></td><td>Space between shapes. The column gap is used first, then the row gap.</td></tr>
+</tbody>
+</table>
+</div>
+<pre><code class="language-css">.css-steps  { smartart: steps;  smartart-style: outline; gap: 14pt; }
+.css-matrix { smartart: matrix; smartart-style: subtle;  gap: 10pt; }
+</code></pre>
+<pre><code class="language-html">&lt;row class="css-steps" height="125pt"&gt;
+  &lt;box&gt;&lt;p&gt;Phase 1&lt;/p&gt;&lt;p&gt;Foundation&lt;/p&gt;&lt;/box&gt;
+  &lt;box&gt;&lt;p&gt;Phase 2&lt;/p&gt;&lt;p&gt;Core layouts&lt;/p&gt;&lt;/box&gt;
+&lt;/row&gt;
+</code></pre>
+<ul>
+<li>Other SmartArt settings, such as <code>colors</code>, <code>direction</code>, <code>x-axis</code> and <code>y-axis</code>, come from HTML attributes on the same element (<a href="#container-attributes">attribute list</a>).</li>
+<li>For an explicit <code>&lt;smartart&gt;</code> element, <code>smartart-style</code> and <code>smartart-colors</code> only apply while the element’s own <code>quick-style</code> or <code>color-scheme</code> is still the default (<code>flat</code> or <code>colorful</code>), including when it is not set.</li>
+<li><strong>Per-item styling.</strong> For explicit <code>&lt;item&gt;</code> elements, selectors match the item’s tag, class and id. These properties are used: <code>background</code> (fill), <code>color</code> (text), <code>border-color</code>, <code>border-width</code>, <code>border-radius</code>.</li>
+</ul>
+<pre><code class="language-css">.highlight { background: #6929c4; color: #ffffff; }
+</code></pre>
+<p>See <a href="https://github.com/Siddharthgolecha/presentlib/blob/896b318cb0b04d111f51ea3393b3ea5afd77c5b2c9698b7b0d685aabee34c2a6/examples/smartart_gallery.css"><code>examples/smartart_gallery.css</code></a>.</p>
+<h2 id="not-supported"><a class="header" href="#not-supported">Not supported</a></h2>
+<p>These are not applied. They are ignored without a warning:</p>
+<ul>
+<li><code>@media</code>, <code>@import</code>, <code>@font-face</code>, <code>@keyframes</code>, <code>calc()</code>, <code>em</code>/<code>rem</code>/<code>vh</code>/<code>vw</code></li>
+<li>Attribute selectors, <code>+</code> and <code>~</code> combinators, pseudo-elements, <code>:hover</code> and <code>:not()</code></li>
+<li>Cascading custom properties (only <code>:root</code> variables)</li>
+<li><code>outline</code></li>
+<li><code>white-space</code> (use the <code>wrap</code> attribute)</li>
+<li><code>font-weight</code> values other than those listed, <code>font-family</code> fallbacks</li>
+<li><code>transform</code> functions other than <code>rotate</code>, <code>filter</code>, <code>background-image</code>, <code>radial-gradient</code></li>
+</ul>
+<p>A property that is supported can still have an invalid value. Invalid values are skipped and the previous value stays in force.</p>
+<div style="break-before: page; page-break-before: always;"></div>
+<h1 id="javascript-and-templates"><a class="header" href="#javascript-and-templates">JavaScript and Templates</a></h1>
+<p>presentlib embeds a sandboxed JavaScript engine (QuickJS) and a small template language. They let you load data, repeat elements, show or hide elements, and define reusable components. All of this runs <strong>at build time</strong>. The output <code>.pptx</code> contains no JavaScript.</p>
+<p>Related pages: <a href="#html-reference">HTML Reference</a>, <a href="#css-reference">CSS Reference</a>, <a href="#api-reference">API Reference</a>.</p>
+<ul>
+<li><a href="#when-it-runs">When it runs</a></li>
+<li><a href="#scripts">Scripts</a></li>
+<li><a href="#loading-data">Loading data</a></li>
+<li><a href="#expressions">Expressions</a></li>
+<li><a href="#loops-and-conditions">Loops and conditions</a></li>
+<li><a href="#components">Components</a></li>
+<li><a href="#built-in-components">Built-in components</a></li>
+<li><a href="#sandbox">Sandbox</a></li>
+<li><a href="#worked-example">Worked example</a></li>
+<li><a href="#errors">Errors</a></li>
+</ul>
+<h2 id="when-it-runs"><a class="header" href="#when-it-runs">When it runs</a></h2>
+<p>Template expansion happens after <code>&lt;include&gt;</code> files are merged and before the deck is styled. It only runs when the deck contains at least one of: a <code>&lt;script&gt;</code>, a <code>&lt;component&gt;</code>, a use of a known component, a <code>p-for</code> or <code>p-if</code> attribute, or <code>{{ ... }}</code> in text or an attribute. Plain static decks skip the JavaScript engine entirely.</p>
+<p>Expansion is available in the CLI and the Python module. <strong>It is not available in the WebAssembly build</strong> (<code>compile_to_svgs</code>, <code>compile_to_pptx</code>, <code>lint_html</code>). There, <code>&lt;script&gt;</code> is dropped, and <code>{{ ... }}</code> stays as literal text. See the <a href="#webassembly">API Reference</a>.</p>
+<h2 id="scripts"><a class="header" href="#scripts">Scripts</a></h2>
+<pre><code class="language-html">&lt;script&gt;
+  export const quarter = "Q4 2026";
+  export const regions = [{ name: "EMEA", value: 4.2 }, { name: "APAC", value: 2.4 }];
+&lt;/script&gt;
+
+&lt;script src="scripts/data.js"&gt;&lt;/script&gt;
+</code></pre>
+<ul>
+<li>Scripts can be inline or loaded with <code>src</code>. They run in document order, in one shared global scope. <code>&lt;script&gt;</code> can appear anywhere in the deck except inside a <code>&lt;component&gt;</code>.</li>
+<li>Every top-level <code>const</code>, <code>let</code>, <code>var</code>, and <code>function</code> is available to expressions in the template.</li>
+<li>A leading <code>export </code> at the start of a line is removed, so <code>export const x = 1</code> and <code>const x = 1</code> behave the same. Put each <code>export</code> on its own line. A second <code>export</code> later on the same line is a <code>JavaScript error: unsupported keyword: export</code>. ES <code>import</code> statements and <code>export default</code> are <strong>not</strong> supported. Put shared code in a <code>&lt;script src&gt;</code> file and use globals.</li>
+<li>The language is the QuickJS ES2020-level engine, so <code>map</code>, <code>filter</code>, <code>reduce</code>, arrow functions, destructuring, template literals and <code>??</code> all work. There is no <code>window</code>, <code>document</code>, <code>fetch</code>, <code>require</code>, timers or network.</li>
+<li><code>&lt;script&gt;</code> elements are removed from the output.</li>
+</ul>
+<h2 id="loading-data"><a class="header" href="#loading-data">Loading data</a></h2>
+<p>Two global functions are available. Paths must be <strong>relative</strong>, and are resolved from the directory of the main deck file.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Function</th><th>Returns</th></tr>
+</thead>
+<tbody>
+<tr><td><code>loadJSON("data/q4.json")</code></td><td>The parsed JSON value.</td></tr>
+<tr><td><code>loadCSV("metrics.csv")</code></td><td>An array of objects, one per row, keyed by the header row.</td></tr>
+</tbody>
+</table>
+</div>
+<p><code>loadCSV</code> details: the first non-empty line is the header. Fields can be quoted with <code>"</code> and a doubled <code>""</code> is a literal quote. Values that parse as numbers become numbers (so <code>r.revenue</code> can be summed). Empty cells stay <code>""</code>. Blank lines are skipped.</p>
+<pre><code class="language-csv">region,revenue,growth,color
+North America,4.8,34,primary
+Europe,3.1,26,purple
+</code></pre>
+<pre><code class="language-html">&lt;script&gt;
+  export const rows = loadCSV("metrics.csv");
+  export const total = rows.reduce((sum, r) =&gt; sum + r.revenue, 0).toFixed(1);
+&lt;/script&gt;
+</code></pre>
+<h2 id="expressions"><a class="header" href="#expressions">Expressions</a></h2>
+<p><code>{{ expression }}</code> can be used in any text and in any attribute value.</p>
+<pre><code class="language-html">&lt;h1&gt;{{ quarter }} Highlights&lt;/h1&gt;
+&lt;p color="{{ r.color }}" size="{{ big ? 40 : 14 }}"&gt;{{ r.region }}: ${{ r.revenue }}M&lt;/p&gt;
+</code></pre>
+<ul>
+<li>The expression is JavaScript. Its value is converted to text. <code>null</code> and <code>undefined</code> become an empty string. Objects and arrays are printed as JSON.</li>
+<li>There is no separate <code>${{ }}</code> syntax. In <code>${{ r.revenue }}M</code> the <code>$</code> is plain text, so it prints <code>$4.8M</code>.</li>
+<li>An unclosed <code>{{</code> is left as written.</li>
+<li>The contents of <code>&lt;style&gt;</code> are never interpolated. To use data in CSS, set the value in an attribute or inline <code>style</code>.</li>
+</ul>
+<h2 id="loops-and-conditions"><a class="header" href="#loops-and-conditions">Loops and conditions</a></h2>
+<h3 id="p-for"><a class="header" href="#p-for"><code>p-for</code></a></h3>
+<p>Repeats the element it is on, once per item.</p>
+<pre><code class="language-html">&lt;li p-for="item in items"&gt;{{ item }}&lt;/li&gt;
+&lt;box p-for="(row, i) in rows"&gt;{{ i + 1 }}. {{ row.region }}&lt;/box&gt;
+&lt;p p-for="n in 3"&gt;Row {{ n }}&lt;/p&gt;
+</code></pre>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Form</th><th>Meaning</th></tr>
+</thead>
+<tbody>
+<tr><td><code>item in expr</code></td><td><code>expr</code> is an array.</td></tr>
+<tr><td><code>(item, i) in expr</code></td><td>Also gives a zero-based index.</td></tr>
+<tr><td><code>n in 5</code></td><td>A number repeats <code>0..4</code> (limit 500).</td></tr>
+</tbody>
+</table>
+</div>
+<p>Any other value, such as <code>null</code> or an object, produces no output. Invalid syntax is an error: <code>Invalid p-for syntax '...' (expected 'item in expr' or '(item, i) in expr')</code>.</p>
+<h3 id="p-if"><a class="header" href="#p-if"><code>p-if</code></a></h3>
+<p>Keeps the element only when the JavaScript expression is truthy.</p>
+<pre><code class="language-html">&lt;p p-if="r.growth &gt;= 20"&gt;Fast growth&lt;/p&gt;
+</code></pre>
+<p>When both are present on one element, <code>p-for</code> runs first, so <code>p-if</code> can use the loop variable:</p>
+<pre><code class="language-html">&lt;p p-for="(it, i) in items" p-if="it.ok"&gt;{{ i }}:{{ it.name }}&lt;/p&gt;
+</code></pre>
+<p>There is no <code>else</code>. Use two <code>p-if</code> elements with opposite conditions.</p>
+<h2 id="components"><a class="header" href="#components">Components</a></h2>
+<p>A component is a reusable fragment, defined once and used as a custom tag.</p>
+<pre><code class="language-html">&lt;component name="kpi-card"&gt;
+  &lt;box class="card"&gt;
+    &lt;p class="kicker" color="{{ accent }}"&gt;{{ label }}&lt;/p&gt;
+    &lt;p class="big-num"&gt;{{ value }}&lt;/p&gt;
+    &lt;slot /&gt;
+  &lt;/box&gt;
+&lt;/component&gt;
+
+&lt;kpi-card label="Revenue" value="$4.8M" accent="primary"&gt;
+  &lt;p class="sub"&gt;+34% YoY&lt;/p&gt;
+&lt;/kpi-card&gt;
+</code></pre>
+<ul>
+<li>
+<p><code>name</code> is lowercased. Use it as the tag name. It can contain hyphens.</p>
+</li>
+<li>
+<p>Attributes on the use site become <strong>props</strong>. They are available as <code>props.label</code> and as the bare variable <code>label</code>. Hyphens in attribute names become underscores: <code>value-color="red"</code> is <code>value_color</code> and <code>props.value_color</code>.</p>
+</li>
+<li>
+<p>Attribute values that look like numbers become numbers. Others are strings. Attribute values can themselves contain <code>{{ }}</code> and are evaluated first, in the caller’s scope.</p>
+</li>
+<li>
+<p><code>&lt;slot /&gt;</code> is replaced by the children of the use site. There is one unnamed slot, and no named slots.</p>
+</li>
+<li>
+<p>Components can use <code>p-for</code>, <code>p-if</code> and other components. A use site can have <code>p-for</code> and <code>p-if</code> too.</p>
+</li>
+<li>
+<p>Attributes such as <code>class</code>, <code>id</code> and <code>style</code> on the use site are <strong>not</strong> forwarded to the output. To style a component instance, pass the value under another name and apply it inside the component: <code>&lt;kpi-card variant="hot"&gt;</code> with <code>&lt;box class="{{ variant }}"&gt;</code>.</p>
+</li>
+<li>
+<p><strong>Known bug: do not use a JavaScript reserved word as an attribute name on a component use site.</strong> This includes <code>class</code>, <code>for</code>, <code>default</code>, <code>new</code>, <code>if</code>, <code>return</code> and <code>var</code>. Every attribute is also bound as a bare variable, and the generated code destructures it, so a reserved word is a syntax error. Observed results, which change from run to run:</p>
+<ul>
+<li><code>JavaScript error: invalid destructuring target</code>, which stops the build.</li>
+<li>A build that succeeds but reads the attribute as an empty string, because the other attributes made the error not occur.</li>
+<li><code>props.class</code> does <strong>not</strong> work around it. The failure happens before the expression runs.</li>
+</ul>
+<p>Rename the attribute to something else, such as <code>variant</code>, <code>kind</code> or <code>accent</code>. <code>id</code> and <code>style</code> are not reserved words. They work as props (<code>props.id</code>, <code>props.style</code>) but are not forwarded to the output. Hyphenated names are converted to underscores and are safe (<code>value-color</code> is <code>value_color</code>). Starting a name with a digit or putting a <code>.</code> in it is also an error.</p>
+</li>
+<li>
+<p>Components can be defined in the deck, or in a separate file loaded with <code>&lt;link rel="component" href="components.html"&gt;</code>. A deck’s own definition overrides a linked one, which overrides a built-in with the same name.</p>
+</li>
+<li>
+<p>A <code>&lt;component&gt;</code> is removed from the output.</p>
+</li>
+</ul>
+<h2 id="built-in-components"><a class="header" href="#built-in-components">Built-in components</a></h2>
+<p>These ship with presentlib and can be used with no setup. Define a component with the same name to override one.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Component</th><th>Props</th><th>Slot</th></tr>
+</thead>
+<tbody>
+<tr><td><code>stat</code></td><td><code>value</code>, <code>label</code>, <code>detail</code>, <code>layout</code> (<code>inline</code> or stacked), <code>value_size</code> (40), <code>label_size</code> (13), <code>detail_size</code> (11), <code>value_color</code> (<code>text</code>), <code>label_color</code> (<code>text</code>)</td><td>none</td></tr>
+<tr><td><code>callout</code></td><td><code>value</code>, <code>title</code>, <code>value_width</code> (90), <code>value_size</code> (32), <code>value_color</code> (<code>primary</code>), <code>title_size</code> (16)</td><td>body text</td></tr>
+<tr><td><code>legend-item</code></td><td><code>color</code> (<code>primary</code>), <code>marker</code> (<code>circle</code> or square), <code>size</code> (11.5), <code>text_color</code> (<code>text</code>)</td><td>label</td></tr>
+<tr><td><code>process-step</code></td><td><code>kind</code> (<code>chevron</code>), <code>color</code> (<code>primary</code>), <code>title</code></td><td>body text</td></tr>
+</tbody>
+</table>
+</div>
+<pre><code class="language-html">&lt;row gap="24pt"&gt;
+  &lt;stat value="96%" label="satisfaction" value-color="primary" /&gt;
+  &lt;callout value="3.2x" title="Faster delivery"&gt;Median cycle time fell from 14 days to 4.3.&lt;/callout&gt;
+&lt;/row&gt;
+&lt;row&gt;&lt;legend-item color="teal" marker="circle"&gt;Active&lt;/legend-item&gt;&lt;/row&gt;
+&lt;row&gt;&lt;process-step title="Plan" color="navy"&gt;Scope the work&lt;/process-step&gt;&lt;/row&gt;
+</code></pre>
+<p>Source: <code>crates/presentlib-script/src/stdlib.html</code>.</p>
+<h2 id="sandbox"><a class="header" href="#sandbox">Sandbox</a></h2>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Limit</th><th>Value</th></tr>
+</thead>
+<tbody>
+<tr><td>Memory</td><td>32 MB</td></tr>
+<tr><td>Stack</td><td>1 MB</td></tr>
+<tr><td>Time</td><td>500 ms for the whole expansion (all scripts and expressions together)</td></tr>
+<tr><td>File access</td><td>Relative paths only, through <code>loadJSON</code>, <code>loadCSV</code> and <code>&lt;script src&gt;</code></td></tr>
+</tbody>
+</table>
+</div>
+<ul>
+<li>Absolute paths and any path containing <code>..</code> are rejected, so data files must live inside the deck’s directory tree.</li>
+<li>Data and script paths are relative to the <strong>main deck file’s directory</strong>, even when called from an included or <code>src</code> slide file. <code>&lt;include src&gt;</code>, <code>&lt;slide src&gt;</code>, <code>&lt;link href&gt;</code> are different. They are relative to the file that contains them.</li>
+<li>Scripts can read files. They cannot write files or use the network.</li>
+</ul>
+<h2 id="worked-example"><a class="header" href="#worked-example">Worked example</a></h2>
+<p>Based on <a href="https://github.com/Siddharthgolecha/presentlib/blob/896b318cb0b04d111f51ea3393b3ea5afd77c5b2c9698b7b0d685aabee34c2a6/examples/data_driven.html"><code>examples/data_driven.html</code></a> and <a href="https://github.com/Siddharthgolecha/presentlib/blob/896b318cb0b04d111f51ea3393b3ea5afd77c5b2c9698b7b0d685aabee34c2a6/examples/metrics.csv"><code>examples/metrics.csv</code></a>.</p>
+<pre><code class="language-html">&lt;!doctype html&gt;
+&lt;deck title="Q4 Data-Driven Review" theme="default" size="16:9"&gt;
+  &lt;link rel="stylesheet" href="data_driven.css" /&gt;
+
+  &lt;script&gt;
+    export const rows = loadCSV("metrics.csv");
+    export const totalRev = rows.reduce((acc, r) =&gt; acc + r.revenue, 0).toFixed(1);
+    export const regionsCsv = rows.map(r =&gt; r.region).join(", ");
+    export const revenuesCsv = rows.map(r =&gt; r.revenue).join(", ");
+  &lt;/script&gt;
+
+  &lt;component name="kpi-card"&gt;
+    &lt;box class="card"&gt;
+      &lt;p class="kicker" color="{{ accent }}"&gt;{{ label }}&lt;/p&gt;
+      &lt;p class="big-num"&gt;{{ value }}&lt;/p&gt;
+      &lt;slot /&gt;
+    &lt;/box&gt;
+  &lt;/component&gt;
+
+  &lt;slide name="Regional Highlights" transition="fade"&gt;
+    &lt;row align="center"&gt;
+      &lt;h1 class="title"&gt;Q4 Regional Performance&lt;/h1&gt;
+      &lt;spacer /&gt;
+      &lt;stat value="${{ totalRev }}M" label="total revenue" value-color="primary" /&gt;
+    &lt;/row&gt;
+
+    &lt;grid columns="3" gap="16pt" flex="1"&gt;
+      &lt;kpi-card p-for="r in rows" p-if="r.growth &gt;= 20"
+                label="{{ r.region }}" value="${{ r.revenue }}M" accent="{{ r.color }}"&gt;
+        &lt;p class="sub"&gt;+{{ r.growth }}% YoY growth&lt;/p&gt;
+      &lt;/kpi-card&gt;
+    &lt;/grid&gt;
+
+    &lt;chart flex="1" kind="column" categories="{{ regionsCsv }}" show-values="true"&gt;
+      &lt;series name="Revenue ($M)" color="primary" values="{{ revenuesCsv }}" /&gt;
+    &lt;/chart&gt;
+  &lt;/slide&gt;
+&lt;/deck&gt;
+</code></pre>
+<p>How it works:</p>
+<ol>
+<li>The script loads the CSV and computes totals once.</li>
+<li><code>p-for</code> makes one <code>kpi-card</code> per row, and <code>p-if</code> drops rows under 20% growth.</li>
+<li>Chart data is passed as comma-separated strings built in the script, because chart attributes take lists as text.</li>
+</ol>
+<h2 id="errors"><a class="header" href="#errors">Errors</a></h2>
+<p>Script and template errors stop the build with a message starting <code>error: Script error:</code>.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Message</th><th>Cause</th></tr>
+</thead>
+<tbody>
+<tr><td><code>JavaScript error: &lt;message&gt;</code></td><td>A syntax or runtime error in a script or expression, for example <code>unexpected token in expression: ')'</code>.</td></tr>
+<tr><td><code>Script execution timed out (&gt;500ms)</code></td><td>A script or loop ran past the time limit, for example <code>while (true) {}</code>.</td></tr>
+<tr><td><code>I/O error loading '&lt;path&gt;': ...</code></td><td><code>&lt;script src&gt;</code> file missing, or a disallowed path.</td></tr>
+<tr><td><code>Error converting from js 'string' into type 'path': disallowed path</code></td><td><code>loadJSON</code> or <code>loadCSV</code> was given an absolute path or a path with <code>..</code>.</td></tr>
+<tr><td><code>JavaScript error: invalid destructuring target</code></td><td>Usually a component attribute named with a reserved word such as <code>class</code> or <code>for</code>. See <a href="#components">Components</a>. Intermittent.</td></tr>
+<tr><td><code>Invalid p-for syntax '...'</code></td><td>The <code>p-for</code> value is not <code>item in expr</code> or <code>(item, i) in expr</code>.</td></tr>
+</tbody>
+</table>
+</div>
+<p>Debugging tips:</p>
+<ul>
+<li>Run <code>presentlib inspect deck.html</code> to print the expanded deck as JSON, and check the text values.</li>
+<li>A variable that is not defined causes a JavaScript error. A property that is missing on an object gives an empty string.</li>
+<li>Declarations inside a <code>&lt;script&gt;</code> that is inside a <code>&lt;component&gt;</code> are not run. Put scripts at deck level.</li>
+</ul>
+<div style="break-before: page; page-break-before: always;"></div>
+<h1 id="api-reference"><a class="header" href="#api-reference">API Reference</a></h1>
+<p>Three ways to run presentlib: the command line, Python, and WebAssembly. All three compile the same HTML, CSS and JS decks. See the <a href="#html-reference">HTML Reference</a> for the input language.</p>
+<ul>
+<li><a href="#command-line">Command line</a></li>
+<li><a href="#python">Python</a></li>
+<li><a href="#webassembly">WebAssembly</a></li>
+<li><a href="#diagnostics">Diagnostics</a></li>
+</ul>
+<h2 id="command-line"><a class="header" href="#command-line">Command line</a></h2>
+<p>The Rust binary is named <code>presentlib</code>. Build it with <code>cargo build --release -p presentlib-cli</code>. The binary is <code>target/release/presentlib</code>.</p>
+<pre><code class="language-bash">presentlib init my-deck                      # scaffold deck.html + theme.css
+presentlib dev my-deck/deck.html             # live preview studio
+presentlib build my-deck/deck.html --strict  # write my-deck/deck.pptx
+</code></pre>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Command</th><th>Purpose</th></tr>
+</thead>
+<tbody>
+<tr><td><code>init</code></td><td>Create a starter project</td></tr>
+<tr><td><code>dev</code></td><td>Live-reloading SVG preview</td></tr>
+<tr><td><code>build</code></td><td>Compile to <code>.pptx</code>, optionally SVG</td></tr>
+<tr><td><code>lint</code></td><td>Check layout without writing output</td></tr>
+<tr><td><code>inspect</code></td><td>Dump the parsed or laid-out deck as JSON</td></tr>
+<tr><td><code>verify</code></td><td>Build, then render a PDF with LibreOffice</td></tr>
+<tr><td><code>decompile</code></td><td>Convert a <code>.pptx</code> back into HTML, CSS and JS</td></tr>
+</tbody>
+</table>
+</div>
+<p>All commands take their input as the first argument. <code>--help</code> on any command prints its flags.</p>
+<h3 id="init-dir"><a class="header" href="#init-dir"><code>init [DIR]</code></a></h3>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Argument</th><th>Default</th></tr>
+</thead>
+<tbody>
+<tr><td><code>DIR</code></td><td><code>.</code> (current directory)</td></tr>
+</tbody>
+</table>
+</div>
+<p>Creates <code>theme.css</code> and <code>deck.html</code> in <code>DIR</code>. Existing files are not overwritten.</p>
+<h3 id="dev-input"><a class="header" href="#dev-input"><code>dev &lt;INPUT&gt;</code></a></h3>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Flag</th><th>Default</th><th>Meaning</th></tr>
+</thead>
+<tbody>
+<tr><td><code>--css FILE</code></td><td>none</td><td>Extra stylesheet. Repeatable.</td></tr>
+<tr><td><code>-p</code>, <code>--port N</code></td><td><code>3030</code></td><td>Port to listen on</td></tr>
+<tr><td><code>--host ADDR</code></td><td><code>127.0.0.1</code></td><td>Address to bind</td></tr>
+</tbody>
+</table>
+</div>
+<p>Starts the Studio at <code>http://127.0.0.1:3030</code>. It watches the deck’s directory (recursively) for changes to <code>.html</code>, <code>.htm</code>, <code>.css</code>, <code>.pcss</code>, <code>.js</code>, <code>.json</code> and <code>.csv</code> files, then rebuilds and refreshes the preview over a WebSocket. A rebuild error is printed and shown in the Studio. The Studio can download the <code>.pptx</code> (<code>/api/download.pptx</code>).</p>
+<h3 id="build-input"><a class="header" href="#build-input"><code>build &lt;INPUT&gt;</code></a></h3>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Flag</th><th>Default</th><th>Meaning</th></tr>
+</thead>
+<tbody>
+<tr><td><code>-o</code>, <code>--output FILE</code></td><td><code>&lt;INPUT&gt;</code> with <code>.pptx</code> extension</td><td>Output path</td></tr>
+<tr><td><code>--css FILE</code></td><td>none</td><td>Extra stylesheet. Repeatable.</td></tr>
+<tr><td><code>--svg DIR</code></td><td>none</td><td>Also write <code>slide-1.svg</code>, <code>slide-2.svg</code>, and so on</td></tr>
+<tr><td><code>--show-boxes</code></td><td>off</td><td>Draw dashed layout boxes in the SVG files</td></tr>
+<tr><td><code>--strict</code></td><td>off</td><td>Exit with a failure and write nothing if there are any warnings</td></tr>
+</tbody>
+</table>
+</div>
+<p>Layout warnings are printed to stderr. On success it prints <code>wrote &lt;file&gt; (N slides in X ms)</code>.</p>
+<h3 id="lint-input"><a class="header" href="#lint-input"><code>lint &lt;INPUT&gt;</code></a></h3>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Flag</th><th>Meaning</th></tr>
+</thead>
+<tbody>
+<tr><td><code>--css FILE</code></td><td>Extra stylesheet. Repeatable.</td></tr>
+<tr><td><code>--strict</code></td><td>Exit with a failure if any warning is found</td></tr>
+</tbody>
+</table>
+</div>
+<p>Prints <code>ok: no layout warnings (N slides)</code> when clean. Without <code>--strict</code>, warnings do not change the exit code. Parse and script errors always fail.</p>
+<h3 id="inspect-input"><a class="header" href="#inspect-input"><code>inspect &lt;INPUT&gt;</code></a></h3>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Flag</th><th>Meaning</th></tr>
+</thead>
+<tbody>
+<tr><td><code>--layout</code></td><td>Print the laid-out tree with exact positions, instead of the parsed deck</td></tr>
+</tbody>
+</table>
+</div>
+<p>Prints JSON to stdout. Use it to see what the parser and template engine produced.</p>
+<h3 id="verify-input"><a class="header" href="#verify-input"><code>verify &lt;INPUT&gt;</code></a></h3>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Flag</th><th>Default</th><th>Meaning</th></tr>
+</thead>
+<tbody>
+<tr><td><code>-o</code>, <code>--output DIR</code></td><td><code>verify/</code> next to the input</td><td>Output directory</td></tr>
+</tbody>
+</table>
+</div>
+<p>Writes the <code>.pptx</code> and runs <code>soffice --headless --convert-to pdf</code> to render it. It needs LibreOffice (<code>brew install --cask libreoffice</code>). It fails with a message if <code>soffice</code> is not on <code>PATH</code>.</p>
+<h3 id="decompile-inputpptx"><a class="header" href="#decompile-inputpptx"><code>decompile &lt;INPUT.pptx&gt;</code></a></h3>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Flag</th><th>Default</th><th>Meaning</th></tr>
+</thead>
+<tbody>
+<tr><td><code>-o</code>, <code>--output DIR</code></td><td><code>&lt;name&gt;-decompiled</code> next to the input</td><td>Output directory</td></tr>
+<tr><td><code>--split-slides</code></td><td>off</td><td>Write one file per slide under <code>slides/slide-NN.html</code></td></tr>
+<tr><td><code>--exact</code></td><td>off</td><td>Use absolute positions for every element and skip layout inference</td></tr>
+<tr><td><code>--exact-overrides</code></td><td>off</td><td>Infer rows, columns and grids, and also write <code>exact-overrides.css</code> to pin positions</td></tr>
+<tr><td><code>--report FILE</code></td><td>none</td><td>Write a JSON report with statistics and warnings</td></tr>
+<tr><td><code>--verify-roundtrip</code></td><td>off</td><td>Recompile the result and report text retention and position drift</td></tr>
+<tr><td><code>--strict</code></td><td>off</td><td>Fail if any unsupported OOXML warning is reported</td></tr>
+</tbody>
+</table>
+</div>
+<p>The default mode is a hybrid that infers rows, columns, grids and boxes and keeps overlapping elements absolute. <code>--exact</code> and <code>--exact-overrides</code> choose the other modes, and <code>--exact</code> wins if both are given.</p>
+<p>Output: <code>deck.html</code>, <code>styles.css</code>, <code>assets/</code>, and, depending on the flags, <code>exact-overrides.css</code>, <code>data.js</code> and <code>slides/</code>. The command prints the element counts and any warnings. It also prints next-step commands for <code>dev</code> and <code>build</code>.</p>
+<h3 id="exit-codes"><a class="header" href="#exit-codes">Exit codes</a></h3>
+<p><code>0</code> on success. <code>1</code> on any error, or when <code>--strict</code> finds warnings. Errors print as <code>error: &lt;message&gt;</code>.</p>
+<h2 id="python"><a class="header" href="#python">Python</a></h2>
+<p>The Rust extension module is <code>presentlib_rs</code>. Build a wheel with:</p>
+<pre><code class="language-bash">cd crates/presentlib-py
+uvx maturin build --release
+</code></pre>
+<p>All functions raise <code>ValueError</code> on parse, script, or build errors. Scripts and templates are supported.</p>
+<pre><code class="language-python">import presentlib_rs
+
+html = open("deck.html").read()
+
+warnings = presentlib_rs.build_file("deck.html", "deck.pptx", strict=True)
+data     = presentlib_rs.build_str(html, base_dir=".")       # bytes
+svgs     = presentlib_rs.render_svgs(html, base_dir=".")     # list[str]
+problems = presentlib_rs.lint_file("deck.html")              # list[str]
+</code></pre>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Function</th><th>Returns</th><th>Description</th></tr>
+</thead>
+<tbody>
+<tr><td><code>build_file(input_path: str, output_path: str, strict: bool = False)</code></td><td><code>list[str]</code></td><td>Compile a file to a <code>.pptx</code> file. Returns the warnings.</td></tr>
+<tr><td><code>build_str(html: str, base_dir: str | None = None, strict: bool = False)</code></td><td><code>bytes</code></td><td>Compile a string to <code>.pptx</code> bytes in memory.</td></tr>
+<tr><td><code>render_svgs(html: str, base_dir: str | None = None, show_boxes: bool = False)</code></td><td><code>list[str]</code></td><td>One SVG string per slide.</td></tr>
+<tr><td><code>lint_file(input_path: str)</code></td><td><code>list[str]</code></td><td>Layout warnings for a file.</td></tr>
+</tbody>
+</table>
+</div>
+<ul>
+<li><code>base_dir</code> is the directory used to resolve <code>&lt;link&gt;</code>, <code>&lt;include&gt;</code>, images, data files and scripts. Without it, relative paths resolve from the current working directory.</li>
+<li>With <code>strict=True</code>, any warning raises <code>ValueError("strict layout check failed:\n...")</code> and no output is produced.</li>
+<li>Warnings are strings like <code>[slide 2] &lt;p&gt; text overflows box vertically (needs 40.0pt, has 28.0pt)</code>.</li>
+<li>The CLI <code>--css</code> option has no Python equivalent. Put the CSS in the deck with <code>&lt;style&gt;</code> or <code>&lt;link&gt;</code>.</li>
+</ul>
+<h2 id="webassembly"><a class="header" href="#webassembly">WebAssembly</a></h2>
+<p>Build for bundlers with:</p>
+<pre><code class="language-bash">cd crates/presentlib-wasm
+wasm-pack build --target bundler --release
+</code></pre>
+<pre><code class="language-js">import init, { compile_to_svgs, compile_to_pptx, lint_html } from "./pkg/presentlib_wasm.js";
+
+await init(); // not needed with the bundler target
+const svgs = JSON.parse(compile_to_svgs(html, false));  // string[]
+const pptx = compile_to_pptx(html);                     // Uint8Array
+const diagnostics = JSON.parse(lint_html(html));        // Diagnostic[]
+</code></pre>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Function</th><th>Returns</th><th>Description</th></tr>
+</thead>
+<tbody>
+<tr><td><code>compile_to_svgs(html: string, show_boxes: boolean)</code></td><td><code>string</code></td><td>A JSON array of SVG strings, one per slide.</td></tr>
+<tr><td><code>compile_to_pptx(html: string)</code></td><td><code>Uint8Array</code></td><td>The <code>.pptx</code> file bytes.</td></tr>
+<tr><td><code>lint_html(html: string)</code></td><td><code>string</code></td><td>A JSON array of <a href="#diagnostics">diagnostics</a>.</td></tr>
+</tbody>
+</table>
+</div>
+<p>Errors are thrown as a string message.</p>
+<p>Limits of the WebAssembly build:</p>
+<ul>
+<li><strong>No script engine.</strong> <code>&lt;script&gt;</code>, <code>&lt;component&gt;</code>, <code>p-for</code>, <code>p-if</code> and <code>{{ }}</code> are not processed. Pre-expand the deck first if you need them.</li>
+<li><strong>No file access.</strong> Only the single HTML string is available and no base directory is set. A reference to a file (<code>&lt;include src&gt;</code>, <code>&lt;slide src&gt;</code>, <code>&lt;link href&gt;</code>) is read from the file system, which a browser build does not have, so expect an I/O error. Put CSS in a <code>&lt;style&gt;</code> block and avoid file references. Image paths cannot be resolved either.</li>
+</ul>
+<h2 id="diagnostics"><a class="header" href="#diagnostics">Diagnostics</a></h2>
+<p><code>lint</code>, <code>build</code> (CLI) and <code>lint_html</code> (WebAssembly) report layout problems.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Message</th><th>Meaning</th></tr>
+</thead>
+<tbody>
+<tr><td><code>&lt;tag&gt; extends outside slide bounds (x, y, WxH vs SWxSH)</code></td><td>The element goes past the slide edge by more than 1 pt.</td></tr>
+<tr><td><code>&lt;tag&gt; text overflows box vertically (needs Npt, has Mpt)</code></td><td>Text is taller than its box by more than 2.5 pt. Elements with <code>autofit</code> shrink the text instead.</td></tr>
+<tr><td>SmartArt messages</td><td>SmartArt text or shapes do not fit.</td></tr>
+</tbody>
+</table>
+</div>
+<p>JSON form (WebAssembly):</p>
+<pre><code class="language-json">{ "level": "warning", "slide": 2, "node_id": null, "span": { "line": 14, "col": 7 }, "message": "..." }
+</code></pre>
+<p><code>level</code> is <code>warning</code> or <code>error</code>. <code>slide</code> is 1-based. <code>span</code> is the source position of the element (the line and column are where the tag starts in the file).</p>
+<p>The CLI prints diagnostics as <code>warning [slide 2 (14:7)]: &lt;message&gt;</code> to stderr.</p>
+<div style="break-before: page; page-break-before: always;"></div>
+<h1 id="presentlib-rust-architecture--distribution-guide"><a class="header" href="#presentlib-rust-architecture--distribution-guide">presentlib Rust Architecture &amp; Distribution Guide</a></h1>
+<p><code>presentlib</code> compiles standard <strong>HTML + CSS + JS</strong> slide decks directly to <strong>native, editable <code>.pptx</code> (OOXML)</strong> and fast <strong>exact-layout SVGs</strong> from a single Rust workspace.</p>
+<h2 id="workspace-crates"><a class="header" href="#workspace-crates">Workspace Crates</a></h2>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th style="text-align: left">Crate</th><th style="text-align: left">Purpose</th></tr>
+</thead>
+<tbody>
+<tr><td style="text-align: left"><code>presentlib-ir</code></td><td style="text-align: left">Typed <code>Deck</code>/<code>Slide</code>/<code>Node</code> IR, raw DOM, units (<code>pt</code>/<code>in</code>/<code>cm</code>/<code>px</code>/<code>%</code>), themes, CSS AST, transitions/animations</td></tr>
+<tr><td style="text-align: left"><code>presentlib-charts</code></td><td style="text-align: left">14 chart kinds + combo charts, secondary Y-axis &amp; trendlines: native <code>c:chartSpace</code> XML, embedded <code>.xlsx</code> workbook (PowerPoint “Edit Data”), and matching SVG</td></tr>
+<tr><td style="text-align: left"><code>presentlib-math</code></td><td style="text-align: left">LaTeX compiler: native OMML, SVG, inline Unicode, and equation measuring</td></tr>
+<tr><td style="text-align: left"><code>presentlib-smartart</code></td><td style="text-align: left">23 SmartArt layouts: geometry and autofit engine, native OOXML diagram parts, SVG preview</td></tr>
+<tr><td style="text-align: left"><code>presentlib-script</code></td><td style="text-align: left">Sandboxed QuickJS (<code>rquickjs</code>, 32 MB / 500 ms cap), <code>loadJSON</code>/<code>loadCSV</code>, <code>p-for</code>, <code>p-if</code>, <code>{{ expr }}</code>, <code>&lt;component&gt;</code> + <code>&lt;slot /&gt;</code></td></tr>
+<tr><td style="text-align: left"><code>presentlib-parse</code></td><td style="text-align: left">HTML slide parser + CSS parser (optional <code>script</code> feature for WASM compatibility)</td></tr>
+<tr><td style="text-align: left"><code>presentlib-style</code></td><td style="text-align: left">CSS specificity cascade, <code>:root</code> <code>var(...)</code> expansion, theme tokens, typography inheritance</td></tr>
+<tr><td style="text-align: left"><code>presentlib-layout</code></td><td style="text-align: left"><code>taffy</code> Flexbox/Grid + <code>cosmic-text</code> glyph shaping, <code>autofit</code>, overflow &amp; bounds linting</td></tr>
+<tr><td style="text-align: left"><code>presentlib-xml</code></td><td style="text-align: left">Small <code>quick-xml</code>-backed element builder (<code>El</code>) shared by every OOXML writer; escaping lives here</td></tr>
+<tr><td style="text-align: left"><code>presentlib-pptx-core</code></td><td style="text-align: left"><code>SlideEmitter</code> state plus shared DrawingML and package-part helpers</td></tr>
+<tr><td style="text-align: left"><code>presentlib-pptx-text</code></td><td style="text-align: left">Text bodies, runs, math runs and paragraph properties</td></tr>
+<tr><td style="text-align: left"><code>presentlib-pptx-shapes</code></td><td style="text-align: left">Node emitters: shapes, tables, charts, SmartArt and embedded media</td></tr>
+<tr><td style="text-align: left"><code>presentlib-pptx</code></td><td style="text-align: left">Facade: <code>render_pptx_bytes</code>, slide assembly, package zip, transitions and animations</td></tr>
+<tr><td style="text-align: left"><code>presentlib-svg</code></td><td style="text-align: left">Exact-layout vector SVG renderer with optional bounding-box inspector overlays</td></tr>
+<tr><td style="text-align: left"><code>presentlib-decompile</code></td><td style="text-align: left">Reads a <code>.pptx</code> back into <code>deck.html</code>, <code>styles.css</code> and assets, with optional round-trip verification</td></tr>
+<tr><td style="text-align: left"><code>presentlib-cli</code></td><td style="text-align: left">Single binary: <code>dev</code>, <code>build</code>, <code>lint</code>, <code>inspect</code>, <code>init</code>, <code>verify</code>, <code>decompile</code></td></tr>
+<tr><td style="text-align: left"><code>presentlib-py</code></td><td style="text-align: left">PyO3 + <code>maturin</code> Python bindings (<code>presentlib_rs</code>) for <code>pip</code> / <code>uvx</code></td></tr>
+<tr><td style="text-align: left"><code>presentlib-wasm</code></td><td style="text-align: left"><code>wasm-bindgen</code> bindings for browser playgrounds and <code>npx</code></td></tr>
+</tbody>
+</table>
+</div>
+<h2 id="module-layout"><a class="header" href="#module-layout">Module Layout</a></h2>
+<p>Large crates are split into focused modules; the public API of each crate is re-exported from <code>lib.rs</code>.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th style="text-align: left">Crate</th><th style="text-align: left">Modules</th></tr>
+</thead>
+<tbody>
+<tr><td style="text-align: left"><code>presentlib-ir</code></td><td style="text-align: left"><code>text.rs</code> (shared text/XML escaping and run helpers), <code>highlight.rs</code> (zero-dep syntax tokenizer &amp; palettes), <code>units.rs</code> (incl. <code>EMU_PER_PT</code>), <code>theme.rs</code> (incl. <code>Color::DEFAULT_*</code>), <code>chart.rs</code>, <code>smartart.rs</code>, <code>document.rs</code>, <code>dom.rs</code>, <code>css.rs</code></td></tr>
+<tr><td style="text-align: left"><code>presentlib-parse</code></td><td style="text-align: left"><code>css.rs</code>; <code>html/</code> (<code>mod.rs</code> → <code>parse_deck</code>; <code>tokenizer</code>, <code>deck</code>, <code>includes</code>, <code>lower</code>, <code>inline</code>, <code>table</code>, <code>chart</code>, <code>smartart</code>, <code>util</code>)</td></tr>
+<tr><td style="text-align: left"><code>presentlib-style</code></td><td style="text-align: left"><code>cascade.rs</code> (<code>StyleCtx</code>, <code>cascade</code>), <code>declarations.rs</code> (per-property-group handlers), <code>selectors.rs</code>, <code>values.rs</code>, <code>smartart.rs</code></td></tr>
+<tr><td style="text-align: left"><code>presentlib-layout</code></td><td style="text-align: left"><code>taffy_style.rs</code>, <code>extract.rs</code>, <code>measure.rs</code>, <code>text.rs</code> (private; <code>TextConstraints</code>), <code>image.rs</code>, <code>connectors.rs</code>, <code>diagnostics.rs</code>. Entry points: <code>layout_deck</code> and <code>layout_deck_with(styled, LayoutOptions { base_dir, font_system })</code></td></tr>
+<tr><td style="text-align: left"><code>presentlib-smartart</code></td><td style="text-align: left"><code>layout/</code> (<code>mod.rs</code>, <code>types</code>, <code>builder</code>, <code>text_fit</code>, one file per layout family), <code>ooxml/</code> (<code>mod</code>, <code>data</code>, <code>definitions</code>, <code>drawing</code>), <code>svg.rs</code>. <code>layout</code>, <code>ooxml</code> and <code>svg</code> are private modules</td></tr>
+<tr><td style="text-align: left"><code>presentlib-pptx-core</code></td><td style="text-align: left"><code>lib.rs</code> (<code>SlideEmitter</code>), <code>drawingml</code>, <code>parts</code></td></tr>
+<tr><td style="text-align: left"><code>presentlib-pptx-text</code></td><td style="text-align: left"><code>lib.rs</code> (<code>build_run_xml</code>, <code>build_tx_body</code>, <code>RunStyle</code>)</td></tr>
+<tr><td style="text-align: left"><code>presentlib-pptx-shapes</code></td><td style="text-align: left"><code>lib.rs</code> (<code>emit_node</code>), <code>shapes</code>, <code>codeblock</code>, <code>table</code>, <code>embedded</code>, <code>charts</code>, <code>smartart</code></td></tr>
+<tr><td style="text-align: left"><code>presentlib-pptx</code></td><td style="text-align: left"><code>slide</code> (<code>emit_tree</code>), <code>package</code>, <code>animations</code>, <code>ooxml</code></td></tr>
+<tr><td style="text-align: left"><code>presentlib-math</code></td><td style="text-align: left"><code>parser</code>, <code>omml</code>, <code>svg/</code> (<code>measure</code>, <code>render</code>, <code>inline</code>). Modules are private; use the functions re-exported from <code>lib.rs</code></td></tr>
+<tr><td style="text-align: left"><code>presentlib-svg</code></td><td style="text-align: left"><code>renderer</code>, <code>node</code>, <code>shapes</code>, <code>text</code>, <code>paint</code>, <code>connector</code>, <code>composites</code>, <code>escape</code></td></tr>
+<tr><td style="text-align: left"><code>presentlib-decompile</code></td><td style="text-align: left"><code>package</code>, <code>theme</code>, <code>slide</code> (<code>SlideScope</code>), <code>text</code>, <code>table</code>, <code>chart</code>, <code>smartart</code>, <code>animations</code>, <code>layout_infer</code>, <code>emit/</code> (<code>EmitCtx</code>; <code>node</code>, <code>leaf</code>, <code>rich_text</code>, <code>table</code>, <code>chart</code>, <code>smartart</code>, <code>css</code>, <code>styles</code>, <code>format</code>, <code>deck</code>), <code>verify</code>, <code>xml_util</code></td></tr>
+<tr><td style="text-align: left"><code>presentlib-xml</code></td><td style="text-align: left"><code>lib.rs</code> only: the <code>El</code> element builder</td></tr>
+<tr><td style="text-align: left"><code>presentlib-cli</code></td><td style="text-align: left"><code>main.rs</code> (argument parsing and dispatch), <code>pipeline.rs</code> (shared parse → style → layout steps and <code>print_diagnostics</code>), <code>commands/</code> (one module per command: <code>init</code>, <code>dev</code>, <code>build</code>, <code>lint</code>, <code>inspect</code>, <code>verify</code>, <code>decompile</code>)</td></tr>
+</tbody>
+</table>
+</div>
+<h2 id="cli-usage"><a class="header" href="#cli-usage">CLI Usage</a></h2>
+<pre><code class="language-bash"># Scaffold a starter deck
+presentlib init my-deck
+
+# Live hot-reload SVG Studio (with bounding-box inspector &amp; .pptx export)
+presentlib dev my-deck/deck.html
+
+# Compile to native editable .pptx with strict overflow checking
+presentlib build my-deck/deck.html -o deck.pptx --strict
+
+# Lint without writing output
+presentlib lint my-deck/deck.html --strict
+
+# Print the parsed deck as JSON (add --layout for resolved boxes)
+presentlib inspect my-deck/deck.html
+
+# Render ground-truth PDF via LibreOffice (optional)
+presentlib verify my-deck/deck.html
+
+# Convert an existing .pptx back to editable HTML + CSS
+presentlib decompile deck.pptx -o my-deck-out
+</code></pre>
+<p>All flags and the Python and WASM APIs are in <a href="#api-reference"><code>api-reference.md</code></a>. To change the compiler, see <a href="#extending-presentlib"><code>extending.md</code></a>.</p>
+<h2 id="distribution-targets"><a class="header" href="#distribution-targets">Distribution Targets</a></h2>
+<h3 id="1-native-single-binary-cargo--homebrew--github-releases"><a class="header" href="#1-native-single-binary-cargo--homebrew--github-releases">1. Native Single Binary (Cargo / Homebrew / GitHub Releases)</a></h3>
+<pre><code class="language-bash">cargo build --release -p presentlib-cli
+# Binary at: target/release/presentlib
+</code></pre>
+<p>Update <code>packaging/homebrew/presentlib.rb</code> with release tarball SHA256 hashes to publish via a Homebrew tap.</p>
+<h3 id="2-python-wheel-pip--uvx-via-maturin"><a class="header" href="#2-python-wheel-pip--uvx-via-maturin">2. Python Wheel (<code>pip</code> / <code>uvx</code> via Maturin)</a></h3>
+<pre><code class="language-bash">cd crates/presentlib-py
+uvx maturin build --release
+</code></pre>
+<h3 id="3-webassembly-npx--browser-via-wasm-pack"><a class="header" href="#3-webassembly-npx--browser-via-wasm-pack">3. WebAssembly (<code>npx</code> / Browser via wasm-pack)</a></h3>
+<pre><code class="language-bash">cd crates/presentlib-wasm
+wasm-pack build --target bundler --release
+</code></pre>
+<div style="break-before: page; page-break-before: always;"></div>
+<h1 id="rust-api"><a class="header" href="#rust-api">Rust API</a></h1>
+<p>The generated Rust API reference (<code>cargo doc</code>) for every workspace crate is published next to this book. Each link below opens the rustdoc page for that crate. For what each crate does and how they connect, see <a href="#presentlib-rust-architecture--distribution-guide">Rust Architecture</a> and <a href="#extending-presentlib">Extending presentlib</a>.</p>
+<p>Browse all crates at <a href="api/presentlib_ir/index.html"><code>api/</code></a> using the sidebar, or search with the box at the top of any rustdoc page.</p>
+<h2 id="compiler-pipeline"><a class="header" href="#compiler-pipeline">Compiler pipeline</a></h2>
+<p>A deck flows through these crates in order.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th style="text-align: left">Stage</th><th style="text-align: left">Crate</th><th style="text-align: left">Rustdoc</th><th style="text-align: left">Key entry point</th></tr>
+</thead>
+<tbody>
+<tr><td style="text-align: left">Script expansion</td><td style="text-align: left"><code>presentlib-script</code></td><td style="text-align: left"><a href="api/presentlib_script/index.html"><code>presentlib_script</code></a></td><td style="text-align: left"><code>expand_dom_with_stdlib</code></td></tr>
+<tr><td style="text-align: left">Parse</td><td style="text-align: left"><code>presentlib-parse</code></td><td style="text-align: left"><a href="api/presentlib_parse/index.html"><code>presentlib_parse</code></a></td><td style="text-align: left"><code>parse_deck</code></td></tr>
+<tr><td style="text-align: left">Style</td><td style="text-align: left"><code>presentlib-style</code></td><td style="text-align: left"><a href="api/presentlib_style/index.html"><code>presentlib_style</code></a></td><td style="text-align: left"><code>style_deck</code></td></tr>
+<tr><td style="text-align: left">Layout</td><td style="text-align: left"><code>presentlib-layout</code></td><td style="text-align: left"><a href="api/presentlib_layout/index.html"><code>presentlib_layout</code></a></td><td style="text-align: left"><code>layout_deck</code></td></tr>
+<tr><td style="text-align: left">PPTX output</td><td style="text-align: left"><code>presentlib-pptx</code></td><td style="text-align: left"><a href="api/presentlib_pptx/index.html"><code>presentlib_pptx</code></a></td><td style="text-align: left"><code>render_pptx_bytes</code></td></tr>
+<tr><td style="text-align: left">SVG output</td><td style="text-align: left"><code>presentlib-svg</code></td><td style="text-align: left"><a href="api/presentlib_svg/index.html"><code>presentlib_svg</code></a></td><td style="text-align: left"><code>render_deck_svgs</code></td></tr>
+<tr><td style="text-align: left">Decompile</td><td style="text-align: left"><code>presentlib-decompile</code></td><td style="text-align: left"><a href="api/presentlib_decompile/index.html"><code>presentlib_decompile</code></a></td><td style="text-align: left"><code>decompile_pptx_bytes</code></td></tr>
+</tbody>
+</table>
+</div>
+<h2 id="shared-types-and-engines"><a class="header" href="#shared-types-and-engines">Shared types and engines</a></h2>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th style="text-align: left">Crate</th><th style="text-align: left">Rustdoc</th><th style="text-align: left">Purpose</th></tr>
+</thead>
+<tbody>
+<tr><td style="text-align: left"><code>presentlib-ir</code></td><td style="text-align: left"><a href="api/presentlib_ir/index.html"><code>presentlib_ir</code></a></td><td style="text-align: left"><code>Deck</code>, <code>Slide</code> and <code>Node</code> IR, raw DOM, units, themes, CSS AST, <code>Diagnostic</code></td></tr>
+<tr><td style="text-align: left"><code>presentlib-charts</code></td><td style="text-align: left"><a href="api/presentlib_charts/index.html"><code>presentlib_charts</code></a></td><td style="text-align: left">14 chart kinds: native chart XML, embedded workbook, SVG</td></tr>
+<tr><td style="text-align: left"><code>presentlib-math</code></td><td style="text-align: left"><a href="api/presentlib_math/index.html"><code>presentlib_math</code></a></td><td style="text-align: left">LaTeX to OMML, SVG and Unicode</td></tr>
+<tr><td style="text-align: left"><code>presentlib-smartart</code></td><td style="text-align: left"><a href="api/presentlib_smartart/index.html"><code>presentlib_smartart</code></a></td><td style="text-align: left">23 SmartArt layouts: geometry, OOXML parts, SVG preview</td></tr>
+</tbody>
+</table>
+</div>
+<h2 id="front-ends-and-bindings"><a class="header" href="#front-ends-and-bindings">Front ends and bindings</a></h2>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th style="text-align: left">Crate</th><th style="text-align: left">Rustdoc</th><th style="text-align: left">Purpose</th></tr>
+</thead>
+<tbody>
+<tr><td style="text-align: left"><code>presentlib-cli</code></td><td style="text-align: left"><a href="api/presentlib/index.html"><code>presentlib</code></a></td><td style="text-align: left">The <code>presentlib</code> command line binary. See the <a href="#api-reference">API Reference</a> for flags.</td></tr>
+<tr><td style="text-align: left"><code>presentlib-py</code></td><td style="text-align: left"><a href="api/presentlib_rs/index.html"><code>presentlib_rs</code></a></td><td style="text-align: left">PyO3 Python bindings, library name <code>presentlib_rs</code></td></tr>
+<tr><td style="text-align: left"><code>presentlib-wasm</code></td><td style="text-align: left"><a href="api/presentlib_wasm/index.html"><code>presentlib_wasm</code></a></td><td style="text-align: left"><code>wasm-bindgen</code> bindings for browsers</td></tr>
+</tbody>
+</table>
+</div>
+<h2 id="building-the-reference-locally"><a class="header" href="#building-the-reference-locally">Building the reference locally</a></h2>
+<pre><code class="language-bash">cargo doc --workspace --no-deps --open
+</code></pre>
+<p>Rustdoc output goes to <code>target/doc/</code>. In the published site it is copied to <code>api/</code> inside each version of the book, so the links above only resolve there.</p>
+<div style="break-before: page; page-break-before: always;"></div>
+<h1 id="extending-presentlib"><a class="header" href="#extending-presentlib">Extending presentlib</a></h1>
+<p>Contributor guide for adding an HTML tag, an HTML attribute or a CSS property. Read <a href="#html-reference"><code>html-reference.md</code></a> and <a href="#css-reference"><code>css-reference.md</code></a> first, since they describe the current surface.</p>
+<p>Line numbers below were checked against the working tree when this page was written. Search for the function name if a line has moved.</p>
+<h2 id="pipeline"><a class="header" href="#pipeline">Pipeline</a></h2>
+<pre><code class="language-mermaid">flowchart LR
+    A[HTML source] --&gt; B[presentlib-parse]
+    B --&gt;|Deck IR| C[presentlib-style]
+    C --&gt;|StyledDeck| D[presentlib-layout]
+    D --&gt;|LayoutDeck + diagnostics| E[presentlib-pptx]
+    D --&gt; F[presentlib-svg]
+    E -.-&gt;|decompile| G[presentlib-decompile]
+    G --&gt;|deck.html + styles.css| A
+</code></pre>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Stage</th><th>Crate</th><th>Entry point</th><th>Output</th></tr>
+</thead>
+<tbody>
+<tr><td>Parse</td><td><a href="https://github.com/Siddharthgolecha/presentlib/blob/896b318cb0b04d111f51ea3393b3ea5afd77c5b2c9698b7b0d685aabee34c2a6/crates/presentlib-parse/src/html/mod.rs"><code>presentlib-parse</code></a></td><td><a href="https://github.com/Siddharthgolecha/presentlib/blob/896b318cb0b04d111f51ea3393b3ea5afd77c5b2c9698b7b0d685aabee34c2a6/crates/presentlib-parse/src/html/mod.rs#L23"><code>parse_deck</code></a></td><td><code>Deck</code> of <code>Node</code>s (<code>presentlib-ir</code>)</td></tr>
+<tr><td>Script expansion</td><td><a href="https://github.com/Siddharthgolecha/presentlib/blob/896b318cb0b04d111f51ea3393b3ea5afd77c5b2c9698b7b0d685aabee34c2a6/crates/presentlib-script/src/lib.rs"><code>presentlib-script</code></a></td><td><code>expand_dom_with_stdlib</code>, called from <code>parse_deck</code></td><td>Expanded raw DOM. Only with the <code>script</code> feature (on by default; off for WASM).</td></tr>
+<tr><td>Style</td><td><a href="https://github.com/Siddharthgolecha/presentlib/blob/896b318cb0b04d111f51ea3393b3ea5afd77c5b2c9698b7b0d685aabee34c2a6/crates/presentlib-style/src/lib.rs"><code>presentlib-style</code></a></td><td><a href="https://github.com/Siddharthgolecha/presentlib/blob/896b318cb0b04d111f51ea3393b3ea5afd77c5b2c9698b7b0d685aabee34c2a6/crates/presentlib-style/src/lib.rs#L370"><code>style_deck</code></a></td><td><code>StyledDeck</code>: each node plus a <code>ComputedStyle</code></td></tr>
+<tr><td>Layout</td><td><a href="https://github.com/Siddharthgolecha/presentlib/blob/896b318cb0b04d111f51ea3393b3ea5afd77c5b2c9698b7b0d685aabee34c2a6/crates/presentlib-layout/src/lib.rs"><code>presentlib-layout</code></a></td><td><a href="https://github.com/Siddharthgolecha/presentlib/blob/896b318cb0b04d111f51ea3393b3ea5afd77c5b2c9698b7b0d685aabee34c2a6/crates/presentlib-layout/src/lib.rs#L91"><code>layout_deck</code></a></td><td><code>LayoutDeck</code>: rectangles plus <code>Diagnostic</code>s</td></tr>
+<tr><td>PPTX</td><td><a href="https://github.com/Siddharthgolecha/presentlib/blob/896b318cb0b04d111f51ea3393b3ea5afd77c5b2c9698b7b0d685aabee34c2a6/crates/presentlib-pptx/src/lib.rs"><code>presentlib-pptx</code></a></td><td><a href="https://github.com/Siddharthgolecha/presentlib/blob/896b318cb0b04d111f51ea3393b3ea5afd77c5b2c9698b7b0d685aabee34c2a6/crates/presentlib-pptx/src/lib.rs#L52"><code>render_pptx_bytes</code></a></td><td><code>.pptx</code> bytes</td></tr>
+<tr><td>SVG</td><td><a href="https://github.com/Siddharthgolecha/presentlib/blob/896b318cb0b04d111f51ea3393b3ea5afd77c5b2c9698b7b0d685aabee34c2a6/crates/presentlib-svg/src/lib.rs"><code>presentlib-svg</code></a></td><td><a href="https://github.com/Siddharthgolecha/presentlib/blob/896b318cb0b04d111f51ea3393b3ea5afd77c5b2c9698b7b0d685aabee34c2a6/crates/presentlib-svg/src/lib.rs#L33"><code>render_deck_svgs</code></a></td><td>One SVG string per slide</td></tr>
+<tr><td>Decompile</td><td><a href="https://github.com/Siddharthgolecha/presentlib/blob/896b318cb0b04d111f51ea3393b3ea5afd77c5b2c9698b7b0d685aabee34c2a6/crates/presentlib-decompile/src/lib.rs"><code>presentlib-decompile</code></a></td><td><a href="https://github.com/Siddharthgolecha/presentlib/blob/896b318cb0b04d111f51ea3393b3ea5afd77c5b2c9698b7b0d685aabee34c2a6/crates/presentlib-decompile/src/lib.rs#L117"><code>decompile_pptx_bytes</code></a></td><td><code>deck.html</code>, <code>styles.css</code>, assets</td></tr>
+</tbody>
+</table>
+</div>
+<p>Shared types live in <a href="https://github.com/Siddharthgolecha/presentlib/blob/896b318cb0b04d111f51ea3393b3ea5afd77c5b2c9698b7b0d685aabee34c2a6/crates/presentlib-ir/src/lib.rs"><code>presentlib-ir</code></a>: <code>Node</code> and <code>NodeKind</code> (<a href="https://github.com/Siddharthgolecha/presentlib/blob/896b318cb0b04d111f51ea3393b3ea5afd77c5b2c9698b7b0d685aabee34c2a6/crates/presentlib-ir/src/document.rs#L304"><code>document.rs</code></a>), <code>Diagnostic</code>, units, themes, SmartArt types and the raw DOM (<code>RawNode</code>, <code>RawElement</code>).</p>
+<p>Helper crates: <code>presentlib-charts</code>, <code>presentlib-math</code> and <code>presentlib-smartart</code> are called by layout and the renderers.</p>
+<h3 id="cascade-order"><a class="header" href="#cascade-order">Cascade order</a></h3>
+<p><a href="https://github.com/Siddharthgolecha/presentlib/blob/896b318cb0b04d111f51ea3393b3ea5afd77c5b2c9698b7b0d685aabee34c2a6/crates/presentlib-style/src/cascade.rs#L116"><code>style_node</code></a> builds each node’s style in this order. Later steps override earlier ones.</p>
+<ol>
+<li>Inherit typography from the parent (<a href="https://github.com/Siddharthgolecha/presentlib/blob/896b318cb0b04d111f51ea3393b3ea5afd77c5b2c9698b7b0d685aabee34c2a6/crates/presentlib-style/src/lib.rs#L279"><code>inherit_from</code></a>). Everything else resets to defaults.</li>
+<li>Defaults for the node kind (<a href="https://github.com/Siddharthgolecha/presentlib/blob/896b318cb0b04d111f51ea3393b3ea5afd77c5b2c9698b7b0d685aabee34c2a6/crates/presentlib-style/src/declarations.rs#L14"><code>apply_kind_defaults</code></a>).</li>
+<li>Matching stylesheet rules that are not <code>!important</code>, sorted by specificity, then sheet order, then rule order.</li>
+<li>HTML presentational attributes (<a href="https://github.com/Siddharthgolecha/presentlib/blob/896b318cb0b04d111f51ea3393b3ea5afd77c5b2c9698b7b0d685aabee34c2a6/crates/presentlib-style/src/declarations.rs#L72"><code>apply_html_attrs</code></a>).</li>
+<li>Inline <code>style="..."</code> declarations that are not <code>!important</code>.</li>
+<li><code>!important</code> stylesheet declarations, then <code>!important</code> inline declarations.</li>
+</ol>
+<p>Every declaration, whatever its source, ends in <a href="https://github.com/Siddharthgolecha/presentlib/blob/896b318cb0b04d111f51ea3393b3ea5afd77c5b2c9698b7b0d685aabee34c2a6/crates/presentlib-style/src/declarations.rs#L123"><code>apply_declaration</code></a>.</p>
+<h2 id="add-an-html-tag"><a class="header" href="#add-an-html-tag">Add an HTML tag</a></h2>
+<h3 id="alias-for-an-existing-kind"><a class="header" href="#alias-for-an-existing-kind">Alias for an existing kind</a></h3>
+<p>If the new tag should behave like an existing one, add its name to the matching arm of <a href="https://github.com/Siddharthgolecha/presentlib/blob/896b318cb0b04d111f51ea3393b3ea5afd77c5b2c9698b7b0d685aabee34c2a6/crates/presentlib-parse/src/html/lower.rs#L42"><code>lower_node</code></a>. Example: <code>"box" | "div" | "card" | "section" | "group"</code> all produce <code>NodeKind::Box</code>.</p>
+<p>CSS selectors match the <code>tag</code> string passed to <code>build_ir_node</code>, not the HTML tag. Some arms normalise it: <code>col</code> and <code>column</code> both become <code>"column"</code>, <code>img</code> becomes <code>"image"</code>, <code>hr</code> becomes <code>"divider"</code>. Alias arms such as <code>box</code>/<code>div</code>/<code>card</code> keep the written tag name. Choose deliberately, because it decides which CSS selectors match.</p>
+<p>Unknown tags already fall back to <code>Box</code> (the last arm of <code>lower_node</code>), so a new container-like tag works without any change. It is only worth adding to the match if it needs defaults or documentation.</p>
+<h3 id="new-kind-of-element"><a class="header" href="#new-kind-of-element">New kind of element</a></h3>
+<p>Touch these places in order. The compiler flags most missing <code>NodeKind</code> arms, but not all of them (see the wildcard arms below).</p>
+<ol>
+<li><strong>Void tags.</strong> If the element has no closing tag, add it to <a href="https://github.com/Siddharthgolecha/presentlib/blob/896b318cb0b04d111f51ea3393b3ea5afd77c5b2c9698b7b0d685aabee34c2a6/crates/presentlib-parse/src/html/tokenizer.rs#L7"><code>VOID_TAGS</code></a>. <code>&lt;style&gt;</code>, <code>&lt;script&gt;</code>, <code>&lt;math&gt;</code>, <code>&lt;m&gt;</code> and <code>&lt;codeblock&gt;</code> are read as raw text, in the tag-parsing code near <a href="https://github.com/Siddharthgolecha/presentlib/blob/896b318cb0b04d111f51ea3393b3ea5afd77c5b2c9698b7b0d685aabee34c2a6/crates/presentlib-parse/src/html/tokenizer.rs#L199">line 199</a>. Change that list only if your tag holds text that must not be parsed as HTML.</li>
+<li><strong>IR.</strong> Add a variant to <a href="https://github.com/Siddharthgolecha/presentlib/blob/896b318cb0b04d111f51ea3393b3ea5afd77c5b2c9698b7b0d685aabee34c2a6/crates/presentlib-ir/src/document.rs#L304"><code>NodeKind</code></a>. Put any new enum or struct next to it, or in a new module re-exported from <a href="https://github.com/Siddharthgolecha/presentlib/blob/896b318cb0b04d111f51ea3393b3ea5afd77c5b2c9698b7b0d685aabee34c2a6/crates/presentlib-ir/src/lib.rs"><code>presentlib-ir/src/lib.rs</code></a>. If the variant has children, also add it to <code>Node::children</code> and <code>children_mut</code> (<a href="https://github.com/Siddharthgolecha/presentlib/blob/896b318cb0b04d111f51ea3393b3ea5afd77c5b2c9698b7b0d685aabee34c2a6/crates/presentlib-ir/src/document.rs#L501"><code>document.rs</code></a>).</li>
+<li><strong>Parser.</strong> Add an arm to <code>lower_node</code>. Read attributes from <code>el.attrs</code> (names are lower-cased by the tokenizer). Finish with <code>build_ir_node(el, tag, kind)</code> (<a href="https://github.com/Siddharthgolecha/presentlib/blob/896b318cb0b04d111f51ea3393b3ea5afd77c5b2c9698b7b0d685aabee34c2a6/crates/presentlib-parse/src/html/lower.rs#L442">line 442</a>). It copies <code>id</code>, <code>class</code>, <code>style</code>, <code>animate*</code> and <code>group</code>, and keeps every other attribute in <code>node.attrs</code>.</li>
+<li><strong>Style defaults.</strong> If the element needs a default <code>display</code>, size or colour, add an arm to <code>apply_kind_defaults</code>. It ends in <code>_ =&gt; {}</code>, so the compiler will not tell you if you skip it.</li>
+<li><strong>Layout.</strong> Add the new kind to <code>measure_leaf</code> in <a href="https://github.com/Siddharthgolecha/presentlib/blob/896b318cb0b04d111f51ea3393b3ea5afd77c5b2c9698b7b0d685aabee34c2a6/crates/presentlib-layout/src/measure.rs#L61"><code>presentlib-layout</code></a> so it gets an intrinsic size. Leaf nodes are measured there. Containers get their children from the style tree in <code>build_taffy_node</code> (<a href="https://github.com/Siddharthgolecha/presentlib/blob/896b318cb0b04d111f51ea3393b3ea5afd77c5b2c9698b7b0d685aabee34c2a6/crates/presentlib-layout/src/taffy_style.rs#L9">line 9</a>).</li>
+<li><strong>SVG.</strong> Add an arm to the node match in <a href="https://github.com/Siddharthgolecha/presentlib/blob/896b318cb0b04d111f51ea3393b3ea5afd77c5b2c9698b7b0d685aabee34c2a6/crates/presentlib-svg/src/node.rs#L38"><code>presentlib-svg</code></a>. Nodes with <code>display: none</code> are skipped before this match (<a href="https://github.com/Siddharthgolecha/presentlib/blob/896b318cb0b04d111f51ea3393b3ea5afd77c5b2c9698b7b0d685aabee34c2a6/crates/presentlib-svg/src/node.rs#L33">line 33</a>).</li>
+<li><strong>PPTX.</strong> Add an arm to the node match in <a href="https://github.com/Siddharthgolecha/presentlib/blob/896b318cb0b04d111f51ea3393b3ea5afd77c5b2c9698b7b0d685aabee34c2a6/crates/presentlib-pptx-shapes/src/lib.rs#L30"><code>presentlib-pptx-shapes</code></a>.</li>
+<li><strong>Decompile.</strong> <code>verify.rs</code> has an exhaustive <code>NodeKind</code> match (<a href="https://github.com/Siddharthgolecha/presentlib/blob/896b318cb0b04d111f51ea3393b3ea5afd77c5b2c9698b7b0d685aabee34c2a6/crates/presentlib-decompile/src/verify.rs#L177">line 177</a>) that collects words for round-trip checks. Add your kind there. To make PPTX files containing the element decompile back to HTML, also add a variant to <code>ElementPayload</code> (<a href="https://github.com/Siddharthgolecha/presentlib/blob/896b318cb0b04d111f51ea3393b3ea5afd77c5b2c9698b7b0d685aabee34c2a6/crates/presentlib-decompile/src/slide.rs#L50"><code>slide.rs</code></a>), detect it in the slide reader, and emit it under <a href="https://github.com/Siddharthgolecha/presentlib/blob/896b318cb0b04d111f51ea3393b3ea5afd77c5b2c9698b7b0d685aabee34c2a6/crates/presentlib-decompile/src/emit/node.rs"><code>emit/</code></a>. This step is optional. Skipping it means the element does not survive <code>presentlib decompile</code>.</li>
+<li><strong>Tests and docs.</strong> See <a href="#tests">Tests</a> and the <a href="#checklist">checklist</a>.</li>
+</ol>
+<h3 id="new-attribute-on-an-existing-tag"><a class="header" href="#new-attribute-on-an-existing-tag">New attribute on an existing tag</a></h3>
+<ul>
+<li><strong>Affects only that element’s data.</strong> Read it in that tag’s <code>lower_node</code> arm and store it in the <code>NodeKind</code> variant, as <code>table</code> does with <code>zebra</code> and <code>col-widths</code>. Then consume it in layout, SVG, PPTX and, if the data round-trips, decompile.</li>
+<li><strong>Is a presentational shortcut for a CSS property</strong> (like <code>gap</code> or <code>bg</code>). Add a case to <a href="https://github.com/Siddharthgolecha/presentlib/blob/896b318cb0b04d111f51ea3393b3ea5afd77c5b2c9698b7b0d685aabee34c2a6/crates/presentlib-style/src/declarations.rs#L72"><code>apply_html_attrs</code></a> that calls <code>apply_declaration</code> with the CSS name. No parser change is needed, because every attribute that <code>build_ir_node</code> does not strip reaches <code>node.attrs</code>. <code>apply_html_attrs</code> matches attribute names only, so the same name works on every element.</li>
+</ul>
+<h2 id="add-a-css-property"><a class="header" href="#add-a-css-property">Add a CSS property</a></h2>
+<p>The CSS parser keeps any <code>name: value</code> pair, so it needs no change. <a href="https://github.com/Siddharthgolecha/presentlib/blob/896b318cb0b04d111f51ea3393b3ea5afd77c5b2c9698b7b0d685aabee34c2a6/crates/presentlib-style/src/declarations.rs#L123"><code>apply_declaration</code></a> tries one handler per property group (<code>apply_layout_declaration</code>, <code>apply_box_model_declaration</code>, <code>apply_decoration_declaration</code>, <code>apply_text_declaration</code>, <code>apply_smartart_declaration</code>). Each returns <code>true</code> when it owns the name. A property that no handler claims is dropped silently. Follow these steps.</p>
+<ol>
+<li><strong>Field.</strong> Add it to <a href="https://github.com/Siddharthgolecha/presentlib/blob/896b318cb0b04d111f51ea3393b3ea5afd77c5b2c9698b7b0d685aabee34c2a6/crates/presentlib-style/src/lib.rs#L132"><code>ComputedStyle</code></a>.</li>
+<li><strong>Both constructors.</strong> Initialise it in <code>root_default</code> (<a href="https://github.com/Siddharthgolecha/presentlib/blob/896b318cb0b04d111f51ea3393b3ea5afd77c5b2c9698b7b0d685aabee34c2a6/crates/presentlib-style/src/lib.rs#L222">line 222</a>) and <code>inherit_from</code> (<a href="https://github.com/Siddharthgolecha/presentlib/blob/896b318cb0b04d111f51ea3393b3ea5afd77c5b2c9698b7b0d685aabee34c2a6/crates/presentlib-style/src/lib.rs#L279">line 279</a>). The struct has no <code>Default</code>, so the compiler enforces this. In <code>inherit_from</code>:
+<ul>
+<li>For a non-inherited property, use the same default as <code>root_default</code>.</li>
+<li>For an inherited property, copy it from <code>parent</code>. Today only the typography group (<code>color</code>, <code>font-*</code>, <code>line-height</code>, <code>text-align</code>, <code>vertical-align</code>, <code>letter-spacing</code>, <code>text-transform</code>, <code>text-decoration</code>) inherits.</li>
+</ul>
+</li>
+<li><strong>Parsing.</strong> Add an arm to the handler for the property’s group, or chain a new group handler in <code>apply_declaration</code>. Use <code>parse_pt</code>, <code>parse_length</code>, the colour helpers or <code>parse_align</code> and similar, so units and theme tokens work like they do for other properties. Leave the field unchanged when the value does not parse, which matches the existing arms.</li>
+<li><strong>Shorthand or alias.</strong> The existing arms accept vendor-style aliases, for example <code>smartart-style</code>, <code>-presentlib-smartart-style</code> and <code>smartart-quick-style</code> (<a href="https://github.com/Siddharthgolecha/presentlib/blob/896b318cb0b04d111f51ea3393b3ea5afd77c5b2c9698b7b0d685aabee34c2a6/crates/presentlib-style/src/declarations.rs#L572">line 572</a>). Add aliases only when they help authors.</li>
+<li><strong>HTML attribute alias.</strong> Optional. See <code>apply_html_attrs</code> above.</li>
+<li><strong>Consumers.</strong> A property has no effect until something reads it:
+<ul>
+<li><strong>Layout:</strong> <code>to_taffy_style</code> in <a href="https://github.com/Siddharthgolecha/presentlib/blob/896b318cb0b04d111f51ea3393b3ea5afd77c5b2c9698b7b0d685aabee34c2a6/crates/presentlib-layout/src/taffy_style.rs#L48"><code>presentlib-layout</code></a> maps box-model and flex properties to Taffy.</li>
+<li><strong>PPTX:</strong> fills, borders, shadow and rotation are written in <a href="https://github.com/Siddharthgolecha/presentlib/blob/896b318cb0b04d111f51ea3393b3ea5afd77c5b2c9698b7b0d685aabee34c2a6/crates/presentlib-pptx-core/src/drawingml.rs#L24"><code>presentlib-pptx-core</code></a> (<code>xfrm_xml</code> handles rotation, <code>effect_xml</code> handles box shadow at <a href="https://github.com/Siddharthgolecha/presentlib/blob/896b318cb0b04d111f51ea3393b3ea5afd77c5b2c9698b7b0d685aabee34c2a6/crates/presentlib-pptx-core/src/drawingml.rs#L135">line 135</a>).</li>
+<li><strong>SVG:</strong> <a href="https://github.com/Siddharthgolecha/presentlib/blob/896b318cb0b04d111f51ea3393b3ea5afd77c5b2c9698b7b0d685aabee34c2a6/crates/presentlib-svg/src/node.rs#L33"><code>presentlib-svg</code></a> (for example <code>display</code> and <code>opacity</code>).</li>
+<li><strong>Decompile:</strong> if the property can be read back from a PPTX, emit it in <code>format_element_style_css</code> (<a href="https://github.com/Siddharthgolecha/presentlib/blob/896b318cb0b04d111f51ea3393b3ea5afd77c5b2c9698b7b0d685aabee34c2a6/crates/presentlib-decompile/src/emit/css.rs#L91"><code>emit/css.rs</code></a>).</li>
+</ul>
+</li>
+<li><strong>Docs and tests.</strong> See below.</li>
+</ol>
+<blockquote>
+<p><strong>Warning:</strong> A property has no effect until a consumer reads it. If you add a field but only some renderers use it, document it as partly supported. <code>z-index</code> is a complete example: it is parsed into <code>ComputedStyle.z_index</code>, and the PPTX and SVG renderers both sort siblings by it.</p>
+</blockquote>
+<h3 id="selectors-and-pseudo-classes"><a class="header" href="#selectors-and-pseudo-classes">Selectors and pseudo-classes</a></h3>
+<p>Selector parsing is in <a href="https://github.com/Siddharthgolecha/presentlib/blob/896b318cb0b04d111f51ea3393b3ea5afd77c5b2c9698b7b0d685aabee34c2a6/crates/presentlib-parse/src/css.rs"><code>presentlib-parse/src/css.rs</code></a>. Matching is in <code>matches_compound</code> (<a href="https://github.com/Siddharthgolecha/presentlib/blob/896b318cb0b04d111f51ea3393b3ea5afd77c5b2c9698b7b0d685aabee34c2a6/crates/presentlib-style/src/selectors.rs#L82"><code>style/selectors.rs</code></a>). To add a pseudo-class, add a variant to <code>PseudoClass</code> (<a href="https://github.com/Siddharthgolecha/presentlib/blob/896b318cb0b04d111f51ea3393b3ea5afd77c5b2c9698b7b0d685aabee34c2a6/crates/presentlib-ir/src/css.rs#L29"><code>ir/css.rs</code></a>), parse it in <code>css.rs</code>, and add a match arm. Today <code>:root</code>, <code>:first-child</code>, <code>:last-child</code> and <code>:nth-child(n)</code> exist. <code>:root</code> inside a compound selector never matches an element, and is used only to collect custom properties.</p>
+<h2 id="worked-example-smartart"><a class="header" href="#worked-example-smartart">Worked example: SmartArt</a></h2>
+<p>SmartArt touched every stage, so it is a good template. Look at the files below in this order.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Stage</th><th>Where</th><th>What it does</th></tr>
+</thead>
+<tbody>
+<tr><td>IR types</td><td><a href="https://github.com/Siddharthgolecha/presentlib/blob/896b318cb0b04d111f51ea3393b3ea5afd77c5b2c9698b7b0d685aabee34c2a6/crates/presentlib-ir/src/smartart.rs"><code>ir/smartart.rs</code></a></td><td><code>SmartArtKind</code> (with <code>parse</code> and <code>from_ooxml_uri</code>), <code>SmartArtDirection</code>, <code>SmartArtQuickStyle</code>, <code>SmartArtColorScheme</code>, <code>SmartArtRole</code>, <code>SmartArtItem</code>, <code>SmartArtSpec</code></td></tr>
+<tr><td>IR node</td><td><a href="https://github.com/Siddharthgolecha/presentlib/blob/896b318cb0b04d111f51ea3393b3ea5afd77c5b2c9698b7b0d685aabee34c2a6/crates/presentlib-ir/src/document.rs#L380"><code>ir/document.rs</code></a></td><td><code>NodeKind::SmartArt(SmartArtSpec)</code></td></tr>
+<tr><td>Parse</td><td><a href="https://github.com/Siddharthgolecha/presentlib/blob/896b318cb0b04d111f51ea3393b3ea5afd77c5b2c9698b7b0d685aabee34c2a6/crates/presentlib-parse/src/html/lower.rs#L66"><code>parse/html/lower.rs</code></a>, <a href="https://github.com/Siddharthgolecha/presentlib/blob/896b318cb0b04d111f51ea3393b3ea5afd77c5b2c9698b7b0d685aabee34c2a6/crates/presentlib-parse/src/html/smartart.rs"><code>parse/html/smartart.rs</code></a></td><td><code>&lt;smartart&gt;</code> element, plus the <code>smartart="..."</code> attribute on any element; <code>parse_smartart_spec</code> reads the attributes</td></tr>
+<tr><td>Style</td><td><a href="https://github.com/Siddharthgolecha/presentlib/blob/896b318cb0b04d111f51ea3393b3ea5afd77c5b2c9698b7b0d685aabee34c2a6/crates/presentlib-style/src/cascade.rs#L155"><code>style/cascade.rs</code></a>, <a href="https://github.com/Siddharthgolecha/presentlib/blob/896b318cb0b04d111f51ea3393b3ea5afd77c5b2c9698b7b0d685aabee34c2a6/crates/presentlib-style/src/smartart.rs"><code>style/smartart.rs</code></a></td><td>Three <code>ComputedStyle</code> fields (<code>smartart</code>, <code>smartart_style</code>, <code>smartart_colors</code>) with aliases at <a href="https://github.com/Siddharthgolecha/presentlib/blob/896b318cb0b04d111f51ea3393b3ea5afd77c5b2c9698b7b0d685aabee34c2a6/crates/presentlib-style/src/declarations.rs#L572"><code>declarations.rs:572</code></a>; lowers <code>smartart: &lt;kind&gt;</code> rules into a <code>SmartArtSpec</code></td></tr>
+<tr><td>Layout</td><td><a href="https://github.com/Siddharthgolecha/presentlib/blob/896b318cb0b04d111f51ea3393b3ea5afd77c5b2c9698b7b0d685aabee34c2a6/crates/presentlib-layout/src/measure.rs#L183"><code>layout/measure.rs</code></a>, <a href="https://github.com/Siddharthgolecha/presentlib/blob/896b318cb0b04d111f51ea3393b3ea5afd77c5b2c9698b7b0d685aabee34c2a6/crates/presentlib-layout/src/extract.rs#L175"><code>layout/extract.rs</code></a></td><td>Intrinsic size from <code>default_height_pt</code>, and lint diagnostics from <code>presentlib_smartart::compute_layout</code></td></tr>
+<tr><td>Engine</td><td><a href="https://github.com/Siddharthgolecha/presentlib/blob/896b318cb0b04d111f51ea3393b3ea5afd77c5b2c9698b7b0d685aabee34c2a6/crates/presentlib-smartart/src/lib.rs"><code>presentlib-smartart</code></a></td><td>Shared geometry (<code>layout/</code>), native OOXML parts (<code>ooxml/</code>), and SVG preview (<code>svg.rs</code>)</td></tr>
+<tr><td>PPTX</td><td><a href="https://github.com/Siddharthgolecha/presentlib/blob/896b318cb0b04d111f51ea3393b3ea5afd77c5b2c9698b7b0d685aabee34c2a6/crates/presentlib-pptx-shapes/src/lib.rs#L103"><code>pptx-shapes/lib.rs</code></a>, <a href="https://github.com/Siddharthgolecha/presentlib/blob/896b318cb0b04d111f51ea3393b3ea5afd77c5b2c9698b7b0d685aabee34c2a6/crates/presentlib-pptx-shapes/src/smartart.rs"><code>pptx-shapes/smartart.rs</code></a></td><td>Builds the diagram parts and embeds the graphic frame</td></tr>
+<tr><td>SVG</td><td><a href="https://github.com/Siddharthgolecha/presentlib/blob/896b318cb0b04d111f51ea3393b3ea5afd77c5b2c9698b7b0d685aabee34c2a6/crates/presentlib-svg/src/node.rs#L233"><code>svg/node.rs</code></a></td><td><code>render_smartart_svg</code></td></tr>
+<tr><td>Decompile</td><td><a href="https://github.com/Siddharthgolecha/presentlib/blob/896b318cb0b04d111f51ea3393b3ea5afd77c5b2c9698b7b0d685aabee34c2a6/crates/presentlib-decompile/src/smartart.rs"><code>decompile/smartart.rs</code></a>, <a href="https://github.com/Siddharthgolecha/presentlib/blob/896b318cb0b04d111f51ea3393b3ea5afd77c5b2c9698b7b0d685aabee34c2a6/crates/presentlib-decompile/src/slide.rs#L727"><code>slide.rs</code></a>, <a href="https://github.com/Siddharthgolecha/presentlib/blob/896b318cb0b04d111f51ea3393b3ea5afd77c5b2c9698b7b0d685aabee34c2a6/crates/presentlib-decompile/src/emit/smartart.rs#L11"><code>emit/smartart.rs</code></a>, <a href="https://github.com/Siddharthgolecha/presentlib/blob/896b318cb0b04d111f51ea3393b3ea5afd77c5b2c9698b7b0d685aabee34c2a6/crates/presentlib-decompile/src/verify.rs#L241"><code>verify.rs</code></a></td><td>Reads <code>dataN.xml</code> back into a spec, emits <code>&lt;smartart&gt;</code>, and counts words for verification</td></tr>
+<tr><td>Tests</td><td><a href="https://github.com/Siddharthgolecha/presentlib/blob/896b318cb0b04d111f51ea3393b3ea5afd77c5b2c9698b7b0d685aabee34c2a6/crates/presentlib-pptx/src/lib.rs#L139"><code>pptx/lib.rs</code></a>, <a href="https://github.com/Siddharthgolecha/presentlib/blob/896b318cb0b04d111f51ea3393b3ea5afd77c5b2c9698b7b0d685aabee34c2a6/crates/presentlib-decompile/src/lib.rs#L222"><code>decompile/lib.rs</code></a>, <a href="https://github.com/Siddharthgolecha/presentlib/blob/896b318cb0b04d111f51ea3393b3ea5afd77c5b2c9698b7b0d685aabee34c2a6/crates/presentlib-smartart/src/lib.rs#L156"><code>smartart/lib.rs</code></a></td><td>Tag, attribute and CSS forms emit native parts; round trip; lint</td></tr>
+<tr><td>Docs</td><td><a href="#smartart"><code>html-reference.md</code></a>, <a href="#smartart-properties"><code>css-reference.md</code></a>, <a href="https://github.com/Siddharthgolecha/presentlib/blob/896b318cb0b04d111f51ea3393b3ea5afd77c5b2c9698b7b0d685aabee34c2a6/examples/smartart_gallery.html"><code>examples/smartart_gallery.html</code></a></td><td></td></tr>
+</tbody>
+</table>
+</div>
+<h2 id="diagnostics-1"><a class="header" href="#diagnostics-1">Diagnostics</a></h2>
+<p><code>presentlib lint</code> and <code>build --strict</code> fail on any <a href="https://github.com/Siddharthgolecha/presentlib/blob/896b318cb0b04d111f51ea3393b3ea5afd77c5b2c9698b7b0d685aabee34c2a6/crates/presentlib-ir/src/document.rs#L23"><code>Diagnostic</code></a>: <code>{ level: Warning | Error, slide, node_id, span, message }</code>. Only the layout crate creates them, in <a href="https://github.com/Siddharthgolecha/presentlib/blob/896b318cb0b04d111f51ea3393b3ea5afd77c5b2c9698b7b0d685aabee34c2a6/crates/presentlib-layout/src/extract.rs#L49"><code>extract_layout_node</code></a>. It currently reports:</p>
+<ul>
+<li>an element outside the slide bounds (1pt tolerance);</li>
+<li>text overflowing its box vertically (2.5pt tolerance, skipped when <code>autofit</code> is set);</li>
+<li>SmartArt layout problems, forwarded from <code>presentlib_smartart::compute_layout</code>.</li>
+</ul>
+<p>To add a check, push a <code>Diagnostic</code> in <code>extract_layout_node</code> using <code>slide_idx + 1</code>, <code>styled.node.id</code> and <code>styled.node.span</code>, so the CLI can point at the element. The CLI prints diagnostics with <code>print_diagnostics</code> (<a href="https://github.com/Siddharthgolecha/presentlib/blob/896b318cb0b04d111f51ea3393b3ea5afd77c5b2c9698b7b0d685aabee34c2a6/crates/presentlib-cli/src/pipeline.rs#L36"><code>pipeline.rs</code></a>). With <code>--strict</code>, any diagnostic, warning or error, gives exit code 1.</p>
+<p>The parser has no diagnostics channel. A problem it can only see while parsing (for example an unknown attribute value) is silently defaulted, as the many <code>_ =&gt;</code> arms in <code>lower_node</code> show. To report such a problem, carry it through the IR to layout.</p>
+<h2 id="tests"><a class="header" href="#tests">Tests</a></h2>
+<p>Rust tests are inline <code>#[cfg(test)]</code> modules, plus golden/pipeline integration tests in <code>presentlib-cli/tests/golden.rs</code>.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Crate</th><th>Where to add a test</th></tr>
+</thead>
+<tbody>
+<tr><td><code>presentlib-parse</code></td><td><code>html/mod.rs</code> and <code>css.rs</code> test modules. Parse a snippet and assert on the <code>Deck</code>.</td></tr>
+<tr><td><code>presentlib-style</code></td><td><code>style/lib.rs</code> test module. Style a parsed deck and assert on <code>ComputedStyle</code>.</td></tr>
+<tr><td><code>presentlib-layout</code></td><td><code>layout/lib.rs</code> test module, including diagnostics.</td></tr>
+<tr><td><code>presentlib-pptx</code></td><td><code>pptx/lib.rs</code> test module. Render a snippet and check the XML parts.</td></tr>
+<tr><td><code>presentlib-cli</code></td><td><code>commands/dev.rs</code> unit tests and <code>tests/golden.rs</code> pipeline, determinism, and golden manifest tests.</td></tr>
+<tr><td><code>presentlib-svg</code>, <code>presentlib-decompile</code>, <code>presentlib-smartart</code>, <code>presentlib-script</code>, <code>presentlib-charts</code>, <code>presentlib-math</code>, <code>presentlib-ir</code></td><td>Their own <code>lib.rs</code> or module test blocks.</td></tr>
+</tbody>
+</table>
+</div>
+<p>Run:</p>
+<pre><code class="language-bash">cargo test --workspace                          # everything
+cargo test -p presentlib-pptx smartart          # one crate, filtered by name
+cargo test -p presentlib-parse --no-default-features   # parser without the script feature, as WASM builds it
+cargo check -p presentlib-wasm                  # WASM crate still compiles
+</code></pre>
+<p>If you add script behaviour, check that the parse crate still builds without the <code>script</code> feature, because the WASM crate depends on it that way (see <a href="#api-reference"><code>api-reference.md</code></a>).</p>
+<h2 id="checklist"><a class="header" href="#checklist">Checklist</a></h2>
+<ul>
+<li><input disabled="" type="checkbox"> Parse: tag or attribute handled in <a href="https://github.com/Siddharthgolecha/presentlib/tree/896b318cb0b04d111f51ea3393b3ea5afd77c5b2c9698b7b0d685aabee34c2a6/crates/presentlib-parse/src/html"><code>html/</code></a>. New void or raw-text tags added to the lists.</li>
+<li><input disabled="" type="checkbox"> IR: new <code>NodeKind</code> variant or field, and <code>children</code>/<code>children_mut</code> updated if it has children.</li>
+<li><input disabled="" type="checkbox"> Style: <code>apply_kind_defaults</code>, <code>apply_html_attrs</code> and <code>apply_declaration</code> as needed. <code>ComputedStyle</code> field set in both constructors.</li>
+<li><input disabled="" type="checkbox"> Layout: measure arm for a new kind, and <code>to_taffy_style</code> for a layout property.</li>
+<li><input disabled="" type="checkbox"> SVG and PPTX: both renderers handle it, or the gap is documented.</li>
+<li><input disabled="" type="checkbox"> Decompile: <code>verify.rs</code> arm, and reader and emitter if the feature should round-trip.</li>
+<li><input disabled="" type="checkbox"> Diagnostics: a lint if misuse would otherwise be silent.</li>
+<li><input disabled="" type="checkbox"> Tests: at least one in the crate that owns the change, plus one end-to-end test in <code>presentlib-pptx</code> if the output changes.</li>
+<li><input disabled="" type="checkbox"> <code>cargo test --workspace</code> and <code>cargo check -p presentlib-wasm</code> pass.</li>
+<li><input disabled="" type="checkbox"> Docs: update <a href="#html-reference"><code>html-reference.md</code></a> or <a href="#css-reference"><code>css-reference.md</code></a>, <a href="llms.txt"><code>llms.txt</code></a> and, for new CLI or API surface, <a href="#api-reference"><code>api-reference.md</code></a>. Add an example to <a href="https://github.com/Siddharthgolecha/presentlib/tree/896b318cb0b04d111f51ea3393b3ea5afd77c5b2c9698b7b0d685aabee34c2a6/examples"><code>examples/</code></a> if the feature is user-visible.</li>
+</ul>
+<div style="break-before: page; page-break-before: always;"></div>
+<h1 id="changelog"><a class="header" href="#changelog">Changelog</a></h1>
+<p>All notable changes to <strong>presentlib</strong> are documented in this file.</p>
+<p>The format is based on <a href="https://keepachangelog.com/en/1.1.0/">Keep a Changelog</a>,
+and this project adheres to <a href="https://semver.org/spec/v2.0.0.html">Semantic Versioning</a>.</p>
+<h2 id="unreleased"><a class="header" href="#unreleased"><a href="https://github.com/siddharthgolecha/presentlib/compare/v0.2.0...HEAD">Unreleased</a></a></h2>
+<h3 id="changed"><a class="header" href="#changed">Changed</a></h3>
+<ul>
+<li>Refreshed <code>docs/extending.md</code> source links and descriptions (<code>apply_declaration</code> property-group handlers, <code>z-index</code> now consumed by PPTX and SVG, inherited typography properties) and added <code>presentlib-xml</code> and <code>presentlib-cli</code> to the module layout in <code>docs/rust-architecture.md</code>.</li>
+</ul>
+<h2 id="020---2026-12-09"><a class="header" href="#020---2026-12-09"><a href="https://github.com/siddharthgolecha/presentlib/compare/v0.1.0...v0.2.0">0.2.0</a> - 2026-12-09</a></h2>
+<h3 id="breaking-changes"><a class="header" href="#breaking-changes">Breaking Changes</a></h3>
+<ul>
+<li><strong><code>presentlib-ir</code></strong>: Added <code>strikethrough</code>, <code>highlight</code>, and <code>code</code> fields to <code>RichSpan</code>, <code>NodeKind::CodeBlock</code>, <code>direction</code> to <code>Transition</code>, <code>trigger</code> / <code>direction</code> / <code>delay_ms</code> to <code>Animation</code>, and <code>kind</code> / <code>secondary_axis</code> / <code>trendlines</code> to <code>ChartSeries</code> (all new fields use <code>#[serde(default)]</code> for JSON backwards compatibility).</li>
+<li><strong><code>presentlib-style</code></strong>: Extended <code>ComputedStyle</code> with <code>border_style</code>, <code>border_sides</code>, <code>grid_template_columns</code>, <code>letter_spacing</code>, <code>text_transform</code>, and <code>text_decoration</code>. Callers inspecting borders should use <code>ComputedStyle::resolved_borders()</code>.</li>
+<li><strong><code>presentlib-pptx</code> / internal crates</strong>: Split monolithic <code>presentlib-pptx</code> internals into <code>presentlib-pptx-core</code>, <code>presentlib-pptx-text</code>, <code>presentlib-pptx-shapes</code>, and <code>presentlib-xml</code> (keeping <code>presentlib-pptx</code> as the public facade). <code>SlideEmitter::new</code> and <code>RunStyle</code> now carry <code>slide_targets</code> and typography transform/spacing fields.</li>
+</ul>
+<h3 id="added"><a class="header" href="#added">Added</a></h3>
+<ul>
+<li><strong>Syntax-highlighted code blocks</strong>: Added <code>&lt;codeblock lang="..." title="..." line-numbers highlight="2,4-6" theme="light|dark"&gt;</code> and <code>&lt;pre&gt;&lt;code class="language-..."&gt;</code> backed by a zero-dependency, WASM-safe tokenizer (<code>presentlib-ir::highlight</code>) supporting Rust, Python, JavaScript/TypeScript, HTML/XML, CSS, JSON, Bash, SQL, YAML/TOML, and Go/C/C++/Java, rendered as editable PowerPoint shapes and matching SVGs.</li>
+<li><strong>Inline rich-text tags</strong>: Added <code>&lt;code&gt;</code> (monospace font with subtle tint), <code>&lt;s&gt;</code> / <code>&lt;del&gt;</code> (strikethrough), and <code>&lt;mark&gt;</code> (highlight color via <code>bg</code> or inline <code>style="background: ..."</code>).</li>
+<li><strong>Internal slide links</strong>: <code>&lt;a href="#slide-N"&gt;</code> and <code>&lt;a href="#SlideName"&gt;</code> now emit native PowerPoint slide-jump actions (<code>ppaction://hlinksldjump</code>) and internal slide relationships, plus matching SVG links.</li>
+<li><strong>CSS &amp; layout polish</strong>:
+<ul>
+<li>Wired <code>z-index</code> paint ordering across slides and containers in both PPTX and SVG.</li>
+<li>Added <code>border-style</code> (<code>solid</code>, <code>dashed</code>, <code>dotted</code>), <code>border</code> style keywords, and per-side borders (<code>border-top</code>, <code>border-right</code>, <code>border-bottom</code>, <code>border-left</code> plus <code>-width</code>, <code>-color</code>, <code>-style</code>).</li>
+<li>Added <code>margin-top</code>, <code>margin-right</code>, <code>margin-bottom</code>, and <code>margin-left</code> longhands.</li>
+<li>Added <code>letter-spacing</code>, <code>text-transform</code> (<code>uppercase</code>, <code>lowercase</code>, <code>capitalize</code>, <code>none</code>), and <code>text-decoration</code> (<code>underline</code>, <code>line-through</code>, <code>none</code>).</li>
+<li>Added CSS Grid stylesheet properties <code>grid-template-columns</code> (including <code>repeat(N, 1fr)</code>) and <code>grid-column: span N</code>.</li>
+</ul>
+</li>
+<li><strong>Combo charts, secondary Y-axis &amp; trendlines</strong>:
+<ul>
+<li>Added <code>&lt;chart kind="combo"&gt;</code> and per-series <code>kind="column|line|area"</code> and <code>axis="right"</code> across OOXML <code>&lt;c:plotArea&gt;</code> and SVG.</li>
+<li>Added <code>&lt;trendline type="linear|exponential|logarithmic|polynomial|power|moving-average" order period color dashed label display-eq display-r2 /&gt;</code> with native OOXML <code>&lt;c:trendline&gt;</code> and SVG regression curves.</li>
+</ul>
+</li>
+<li><strong>Richer animations &amp; transitions</strong>:
+<ul>
+<li>Added <code>morph</code> (<code>&lt;mc:AlternateContent&gt;</code> with <code>p159:morph</code> and <code>fade</code> fallback), <code>split</code>, <code>reveal</code>, <code>cover</code> transitions, and <code>transition-dir="left|right|up|down"</code>.</li>
+<li>Added <code>zoom</code>, <code>float-in</code>, <code>split</code>, exit (<code>fade-out</code>, <code>disappear</code>), and emphasis (<code>pulse</code>, <code>grow</code>) animations, plus <code>animate-trigger="on-click|with-previous|after-previous"</code>, <code>animate-delay</code>, and <code>animate-dir</code>.</li>
+</ul>
+</li>
+<li><strong>Decompiler parity</strong>: Best-effort round-trip parsing and HTML/CSS emission in <code>presentlib-decompile</code> for strikethrough, highlights, <code>letter-spacing</code>, internal slide links, dashed/dotted borders, combo charts/secondary axes/trendlines, and new transitions/animations/triggers.</li>
+<li><strong>Changelog &amp; examples</strong>: Added <code>CHANGELOG.md</code>, mdBook changelog integration, <code>scripts/extract-release-notes.py</code> for GitHub Releases, and <code>examples/v02_features.html</code>.</li>
+</ul>
+<h3 id="changed-1"><a class="header" href="#changed-1">Changed</a></h3>
+<ul>
+<li>Modularized the Rust workspace with <code>presentlib-xml</code> (typed <code>quick-xml</code> writer), <code>presentlib-pptx-{core,text,shapes}</code>, <code>presentlib-decompile/src/emit/</code>, and <code>presentlib-cli/src/commands/</code>.</li>
+<li>Upgraded the mdBook documentation theme (<code>book-assets/</code>) with custom light/dark tokens, logo/favicon branding, callouts, and branded version redirect page.</li>
+<li>Updated <code>docs/html-reference.md</code>, <code>docs/css-reference.md</code>, <code>docs/rust-architecture.md</code>, and <code>docs/llms.txt</code> for v0.2.0 features and previously undocumented v0.1.0 primitives (<code>&lt;connector&gt;</code>, <code>&lt;layout&gt;</code>, <code>colspan</code>/<code>rowspan</code>, <code>crop</code>, log scale, <code>&lt;ref-line&gt;</code>).</li>
+</ul>
+<h2 id="010---2026-12-09"><a class="header" href="#010---2026-12-09"><a href="https://github.com/siddharthgolecha/presentlib/releases/tag/v0.1.0">0.1.0</a> - 2026-12-09</a></h2>
+<h3 id="added-1"><a class="header" href="#added-1">Added</a></h3>
+<ul>
+<li>Initial Rust compiler workspace (<code>presentlib-ir</code>, <code>presentlib-parse</code>, <code>presentlib-style</code>, <code>presentlib-layout</code>, <code>presentlib-charts</code>, <code>presentlib-math</code>, <code>presentlib-smartart</code>, <code>presentlib-script</code>, <code>presentlib-pptx</code>, <code>presentlib-svg</code>, <code>presentlib-decompile</code>, <code>presentlib-cli</code>, <code>presentlib-py</code>, <code>presentlib-wasm</code>).</li>
+<li>HTML + CSS + sandboxed QuickJS (<code>&lt;script&gt;</code>, <code>loadCSV</code>, <code>loadJSON</code>, <code>{{ }}</code>, <code>p-for</code>, <code>p-if</code>, <code>&lt;component&gt;</code>, <code>&lt;slot /&gt;</code>) compiler producing native <code>.pptx</code> files and exact-layout SVGs via Taffy Flexbox/Grid and <code>cosmic-text</code>.</li>
+<li>14 native OOXML chart types with embedded <code>.xlsx</code> workbooks, logarithmic axes, reference lines, and selective data labels.</li>
+<li>23 native SmartArt diagram layouts with OOXML diagram parts and SVG rendering.</li>
+<li>LaTeX-to-OMML and SVG math compiler (<code>&lt;math&gt;</code> and inline <code>&lt;m&gt;</code>).</li>
+<li><code>&lt;connector&gt;</code>, <code>&lt;layout&gt;</code>, merged table cells (<code>colspan</code>/<code>rowspan</code>), image <code>crop</code>, <code>dev</code> live-reloading Studio, <code>decompile</code> <code>.pptx</code> reverse-compiler, <code>lint</code>, <code>inspect</code>, and <code>verify</code> CLI commands, plus Python (<code>presentlib_rs</code>) and WebAssembly bindings.</li>
+<li>Versioned mdBook + <code>cargo doc</code> documentation workflow.</li>
+</ul>
+
+                    </main>
+
+                    <nav class="nav-wrapper" aria-label="Page navigation">
+                        <!-- Mobile navigation buttons -->
+
+
+                        <div style="clear: both"></div>
+                    </nav>
+                </div>
+            </div>
+
+            <nav class="nav-wide-wrapper" aria-label="Page navigation">
+
+            </nav>
+
+        </div>
+
+        <template id=fa-eye><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 576 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M288 32c-80.8 0-145.5 36.8-192.6 80.6C48.6 156 17.3 208 2.5 243.7c-3.3 7.9-3.3 16.7 0 24.6C17.3 304 48.6 356 95.4 399.4C142.5 443.2 207.2 480 288 480s145.5-36.8 192.6-80.6c46.8-43.5 78.1-95.4 93-131.1c3.3-7.9 3.3-16.7 0-24.6c-14.9-35.7-46.2-87.7-93-131.1C433.5 68.8 368.8 32 288 32zM432 256c0 79.5-64.5 144-144 144s-144-64.5-144-144s64.5-144 144-144s144 64.5 144 144zM288 192c0 35.3-28.7 64-64 64c-11.5 0-22.3-3-31.6-8.4c-.2 2.8-.4 5.5-.4 8.4c0 53 43 96 96 96s96-43 96-96s-43-96-96-96c-2.8 0-5.6 .1-8.4 .4c5.3 9.3 8.4 20.1 8.4 31.6z"/></svg></span></template>
+        <template id=fa-eye-slash><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M38.8 5.1C28.4-3.1 13.3-1.2 5.1 9.2S-1.2 34.7 9.2 42.9l592 464c10.4 8.2 25.5 6.3 33.7-4.1s6.3-25.5-4.1-33.7L525.6 386.7c39.6-40.6 66.4-86.1 79.9-118.4c3.3-7.9 3.3-16.7 0-24.6c-14.9-35.7-46.2-87.7-93-131.1C465.5 68.8 400.8 32 320 32c-68.2 0-125 26.3-169.3 60.8L38.8 5.1zM223.1 149.5C248.6 126.2 282.7 112 320 112c79.5 0 144 64.5 144 144c0 24.9-6.3 48.3-17.4 68.7L408 294.5c5.2-11.8 8-24.8 8-38.5c0-53-43-96-96-96c-2.8 0-5.6 .1-8.4 .4c5.3 9.3 8.4 20.1 8.4 31.6c0 10.2-2.4 19.8-6.6 28.3l-90.3-70.8zm223.1 298L373 389.9c-16.4 6.5-34.3 10.1-53 10.1c-79.5 0-144-64.5-144-144c0-6.9 .5-13.6 1.4-20.2L83.1 161.5C60.3 191.2 44 220.8 34.5 243.7c-3.3 7.9-3.3 16.7 0 24.6c14.9 35.7 46.2 87.7 93 131.1C174.5 443.2 239.2 480 320 480c47.8 0 89.9-12.9 126.2-32.5z"/></svg></span></template>
+        <template id=fa-copy><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M502.6 70.63l-61.25-61.25C435.4 3.371 427.2 0 418.7 0H255.1c-35.35 0-64 28.66-64 64l.0195 256C192 355.4 220.7 384 256 384h192c35.2 0 64-28.8 64-64V93.25C512 84.77 508.6 76.63 502.6 70.63zM464 320c0 8.836-7.164 16-16 16H255.1c-8.838 0-16-7.164-16-16L239.1 64.13c0-8.836 7.164-16 16-16h128L384 96c0 17.67 14.33 32 32 32h47.1V320zM272 448c0 8.836-7.164 16-16 16H63.1c-8.838 0-16-7.164-16-16L47.98 192.1c0-8.836 7.164-16 16-16H160V128H63.99c-35.35 0-64 28.65-64 64l.0098 256C.002 483.3 28.66 512 64 512h192c35.2 0 64-28.8 64-64v-32h-47.1L272 448z"/></svg></span></template>
+        <template id=fa-play><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 384 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M73 39c-14.8-9.1-33.4-9.4-48.5-.9S0 62.6 0 80V432c0 17.4 9.4 33.4 24.5 41.9s33.7 8.1 48.5-.9L361 297c14.3-8.7 23-24.2 23-41s-8.7-32.2-23-41L73 39z"/></svg></span></template>
+        <template id=fa-clock-rotate-left><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M75 75L41 41C25.9 25.9 0 36.6 0 57.9V168c0 13.3 10.7 24 24 24H134.1c21.4 0 32.1-25.9 17-41l-30.8-30.8C155 85.5 203 64 256 64c106 0 192 86 192 192s-86 192-192 192c-40.8 0-78.6-12.7-109.7-34.4c-14.5-10.1-34.4-6.6-44.6 7.9s-6.6 34.4 7.9 44.6C151.2 495 201.7 512 256 512c141.4 0 256-114.6 256-256S397.4 0 256 0C185.3 0 121.3 28.7 75 75zm181 53c-13.3 0-24 10.7-24 24V256c0 6.4 2.5 12.5 7 17l72 72c9.4 9.4 24.6 9.4 33.9 0s9.4-24.6 0-33.9l-65-65V152c0-13.3-10.7-24-24-24z"/></svg></span></template>
+
+
+
+        <script>
+            window.playground_copyable = true;
+        </script>
+
+
+        <script src="elasticlunr-ef4e11c1.min.js"></script>
+        <script src="mark-09e88c2c.min.js"></script>
+        <script src="searcher-09f2665d.js"></script>
+
+        <script src="clipboard-1626706a.min.js"></script>
+        <script src="highlight-abc7f01d.js"></script>
+        <script src="book-609e4cb8.js"></script>
+
+        <!-- Custom JS scripts -->
+        <script src="book-assets/version-selector-3b3dc4b1.js"></script>
+        <script src="book-assets/theme-c6c788b1.js"></script>
+
+        <script>
+        window.addEventListener('load', function() {
+            window.setTimeout(window.print, 100);
+        });
+        </script>
+
+
+    </div>
+    </body>
+</html>

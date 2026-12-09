@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"constant":["EMU_PER_PT"],"enum":["Length","UnitError"],"fn":["parse_length","parse_pt","parse_spacing","pt_to_emu","pt_to_hundredths"],"struct":["Spacing"]};

@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"constant":["GROUP_CLOSE_XML","MIN_FRAME_EXTENT_PT","RECT_GEOM"],"fn":["background_xml","color_xml","effect_xml","fill_or_none","fill_xml","graphic_frame_xml","group_open_xml","line_xml","no_fill_xml","node_name","prst_dash_el","prst_geom_xml","solid_line_xml","sp_xml","styled_line_xml","xfrm_xml"],"struct":["Insets"]};

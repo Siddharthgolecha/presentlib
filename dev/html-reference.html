@@ -1,0 +1,797 @@
+<!DOCTYPE HTML>
+<html lang="en" class="light sidebar-visible" dir="ltr">
+    <head>
+        <!-- Book generated using mdBook -->
+        <meta charset="UTF-8">
+        <title>HTML Reference - presentlib documentation</title>
+
+
+        <!-- Custom HTML head -->
+
+        <meta name="description" content="">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <meta name="theme-color" content="#ffffff">
+
+        <link rel="icon" href="favicon-de23e50b.svg">
+        <link rel="shortcut icon" href="favicon-8114d1fc.png">
+        <link rel="stylesheet" href="css/variables-8adf115d.css">
+        <link rel="stylesheet" href="css/general-e96d0476.css">
+        <link rel="stylesheet" href="css/chrome-d279d366.css">
+        <link rel="stylesheet" href="css/print-9e4910d8.css" media="print">
+
+        <!-- Fonts -->
+        <link rel="stylesheet" href="fonts/fonts-9644e21d.css">
+
+        <!-- Highlight.js Stylesheets -->
+        <link rel="stylesheet" id="mdbook-highlight-css" href="highlight-493f70e1.css">
+        <link rel="stylesheet" id="mdbook-tomorrow-night-css" href="tomorrow-night-4c0ae647.css">
+        <link rel="stylesheet" id="mdbook-ayu-highlight-css" href="ayu-highlight-3fdfc3ac.css">
+
+        <!-- Custom theme stylesheets -->
+        <link rel="stylesheet" href="book-assets/theme-8701a214.css">
+
+
+        <!-- Provide site root and default themes to javascript -->
+        <script>
+            const path_to_root = "";
+            const default_light_theme = "light";
+            const default_dark_theme = "coal";
+            window.path_to_searchindex_js = "searchindex-e781752e.js";
+        </script>
+        <!-- Start loading toc.js asap -->
+        <script src="toc-c7e3c8b2.js"></script>
+    </head>
+    <body>
+    <div id="mdbook-help-container">
+        <div id="mdbook-help-popup">
+            <h2 class="mdbook-help-title">Keyboard shortcuts</h2>
+            <div>
+                <p>Press <kbd>←</kbd> or <kbd>→</kbd> to navigate between chapters</p>
+                <p>Press <kbd>S</kbd> or <kbd>/</kbd> to search in the book</p>
+                <p>Press <kbd>?</kbd> to show this help</p>
+                <p>Press <kbd>Esc</kbd> to hide this help</p>
+            </div>
+        </div>
+    </div>
+    <div id="mdbook-body-container">
+        <!-- Work around some values being stored in localStorage wrapped in quotes -->
+        <script>
+            try {
+                let theme = localStorage.getItem('mdbook-theme');
+                let sidebar = localStorage.getItem('mdbook-sidebar');
+
+                if (theme.startsWith('"') && theme.endsWith('"')) {
+                    localStorage.setItem('mdbook-theme', theme.slice(1, theme.length - 1));
+                }
+
+                if (sidebar.startsWith('"') && sidebar.endsWith('"')) {
+                    localStorage.setItem('mdbook-sidebar', sidebar.slice(1, sidebar.length - 1));
+                }
+            } catch (e) { }
+        </script>
+
+        <!-- Set the theme before any content is loaded, prevents flash -->
+        <script>
+            const default_theme = window.matchMedia("(prefers-color-scheme: dark)").matches ? default_dark_theme : default_light_theme;
+            let theme;
+            try { theme = localStorage.getItem('mdbook-theme'); } catch(e) { }
+            if (theme === null || theme === undefined) { theme = default_theme; }
+            const html = document.documentElement;
+            html.classList.remove('light')
+            html.classList.add(theme);
+            html.classList.add("js");
+        </script>
+
+        <input type="checkbox" id="mdbook-sidebar-toggle-anchor" class="hidden">
+
+        <!-- Hide / unhide sidebar before it is displayed -->
+        <script>
+            let sidebar = null;
+            const sidebar_toggle = document.getElementById("mdbook-sidebar-toggle-anchor");
+            if (document.body.clientWidth >= 1080) {
+                try { sidebar = localStorage.getItem('mdbook-sidebar'); } catch(e) { }
+                sidebar = sidebar || 'visible';
+            } else {
+                sidebar = 'hidden';
+                sidebar_toggle.checked = false;
+            }
+            if (sidebar === 'visible') {
+                sidebar_toggle.checked = true;
+            } else {
+                html.classList.remove('sidebar-visible');
+            }
+        </script>
+
+        <nav id="mdbook-sidebar" class="sidebar" aria-label="Table of contents">
+            <!-- populated by js -->
+            <mdbook-sidebar-scrollbox class="sidebar-scrollbox"></mdbook-sidebar-scrollbox>
+            <noscript>
+                <iframe class="sidebar-iframe-outer" src="toc.html"></iframe>
+            </noscript>
+            <div id="mdbook-sidebar-resize-handle" class="sidebar-resize-handle">
+                <div class="sidebar-resize-indicator"></div>
+            </div>
+        </nav>
+
+        <div id="mdbook-page-wrapper" class="page-wrapper">
+
+            <div class="page">
+                <div id="mdbook-menu-bar-hover-placeholder"></div>
+                <div id="mdbook-menu-bar" class="menu-bar sticky">
+                    <div class="left-buttons">
+                        <label id="mdbook-sidebar-toggle" class="icon-button" for="mdbook-sidebar-toggle-anchor" title="Toggle Table of Contents" aria-label="Toggle Table of Contents" aria-controls="mdbook-sidebar">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M0 96C0 78.3 14.3 64 32 64H416c17.7 0 32 14.3 32 32s-14.3 32-32 32H32C14.3 128 0 113.7 0 96zM0 256c0-17.7 14.3-32 32-32H416c17.7 0 32 14.3 32 32s-14.3 32-32 32H32c-17.7 0-32-14.3-32-32zM448 416c0 17.7-14.3 32-32 32H32c-17.7 0-32-14.3-32-32s14.3-32 32-32H416c17.7 0 32 14.3 32 32z"/></svg></span>
+                        </label>
+                        <button id="mdbook-theme-toggle" class="icon-button" type="button" title="Change theme" aria-label="Change theme" aria-haspopup="true" aria-expanded="false" aria-controls="mdbook-theme-list">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 576 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M371.3 367.1c27.3-3.9 51.9-19.4 67.2-42.9L600.2 74.1c12.6-19.5 9.4-45.3-7.6-61.2S549.7-4.4 531.1 9.6L294.4 187.2c-24 18-38.2 46.1-38.4 76.1L371.3 367.1zm-19.6 25.4l-116-104.4C175.9 290.3 128 339.6 128 400c0 3.9 .2 7.8 .6 11.6c1.8 17.5-10.2 36.4-27.8 36.4H96c-17.7 0-32 14.3-32 32s14.3 32 32 32H240c61.9 0 112-50.1 112-112c0-2.5-.1-5-.2-7.5z"/></svg></span>
+                        </button>
+                        <ul id="mdbook-theme-list" class="theme-popup" aria-label="Themes" role="menu">
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-default_theme">Auto</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-light">Light</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-rust">Rust</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-coal">Coal</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-navy">Navy</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-ayu">Ayu</button></li>
+                        </ul>
+                        <button id="mdbook-search-toggle" class="icon-button" type="button" title="Search (`/`)" aria-label="Toggle Searchbar" aria-expanded="false" aria-keyshortcuts="/ s" aria-controls="mdbook-searchbar">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M416 208c0 45.9-14.9 88.3-40 122.7L502.6 457.4c12.5 12.5 12.5 32.8 0 45.3s-32.8 12.5-45.3 0L330.7 376c-34.4 25.2-76.8 40-122.7 40C93.1 416 0 322.9 0 208S93.1 0 208 0S416 93.1 416 208zM208 352c79.5 0 144-64.5 144-144s-64.5-144-144-144S64 128.5 64 208s64.5 144 144 144z"/></svg></span>
+                        </button>
+                    </div>
+
+                    <h1 class="menu-title">presentlib documentation</h1>
+
+                    <div class="right-buttons">
+                        <a href="print.html" title="Print this book" aria-label="Print this book">
+                            <span class=fa-svg id="print-button"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M128 0C92.7 0 64 28.7 64 64v96h64V64H354.7L384 93.3V160h64V93.3c0-17-6.7-33.3-18.7-45.3L400 18.7C388 6.7 371.7 0 354.7 0H128zM384 352v32 64H128V384 368 352H384zm64 32h32c17.7 0 32-14.3 32-32V256c0-35.3-28.7-64-64-64H64c-35.3 0-64 28.7-64 64v96c0 17.7 14.3 32 32 32H64v64c0 35.3 28.7 64 64 64H384c35.3 0 64-28.7 64-64V384zm-16-88c-13.3 0-24-10.7-24-24s10.7-24 24-24s24 10.7 24 24s-10.7 24-24 24z"/></svg></span>
+                        </a>
+
+                    </div>
+                </div>
+
+                <div id="mdbook-search-wrapper" class="hidden">
+                    <form id="mdbook-searchbar-outer" class="searchbar-outer">
+                        <div class="search-wrapper">
+                            <input type="search" id="mdbook-searchbar" name="searchbar" placeholder="Search this book ..." aria-controls="mdbook-searchresults-outer" aria-describedby="searchresults-header">
+                            <div class="spinner-wrapper">
+                                <span class=fa-svg id="fa-spin"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M304 48c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zm0 416c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zM48 304c26.5 0 48-21.5 48-48s-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48zm464-48c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zM142.9 437c18.7-18.7 18.7-49.1 0-67.9s-49.1-18.7-67.9 0s-18.7 49.1 0 67.9s49.1 18.7 67.9 0zm0-294.2c18.7-18.7 18.7-49.1 0-67.9S93.7 56.2 75 75s-18.7 49.1 0 67.9s49.1 18.7 67.9 0zM369.1 437c18.7 18.7 49.1 18.7 67.9 0s18.7-49.1 0-67.9s-49.1-18.7-67.9 0s-18.7 49.1 0 67.9z"/></svg></span>
+                            </div>
+                        </div>
+                    </form>
+                    <div id="mdbook-searchresults-outer" class="searchresults-outer hidden">
+                        <div id="mdbook-searchresults-header" class="searchresults-header"></div>
+                        <ul id="mdbook-searchresults">
+                        </ul>
+                    </div>
+                </div>
+
+                <!-- Apply ARIA attributes after the sidebar and the sidebar toggle button are added to the DOM -->
+                <script>
+                    document.getElementById('mdbook-sidebar-toggle').setAttribute('aria-expanded', sidebar === 'visible');
+                    document.getElementById('mdbook-sidebar').setAttribute('aria-hidden', sidebar !== 'visible');
+                    Array.from(document.querySelectorAll('#mdbook-sidebar a')).forEach(function(link) {
+                        link.setAttribute('tabIndex', sidebar === 'visible' ? 0 : -1);
+                    });
+                </script>
+
+                <div id="mdbook-content" class="content">
+                    <main>
+                        <h1 id="html-reference"><a class="header" href="#html-reference">HTML Reference</a></h1>
+<p>presentlib reads a slide-oriented HTML dialect and compiles it to native <code>.pptx</code>. This page lists every element and attribute the parser (<code>crates/presentlib-parse/src/html/</code>) understands. For styling see <a href="css-reference.html">CSS Reference</a>. For data, loops and components see <a href="js-templates.html">JS and Templates</a>.</p>
+<ul>
+<li><a href="#parsing-rules">Parsing rules</a></li>
+<li><a href="#document-structure">Document structure</a></li>
+<li><a href="#composing-files">Composing files</a></li>
+<li><a href="#attributes-on-every-element">Attributes on every element</a></li>
+<li><a href="#element-index">Element index</a></li>
+<li><a href="#text-and-inline-markup">Text and inline markup</a></li>
+<li><a href="#lists">Lists</a></li>
+<li><a href="#shapes-images-dividers-math">Shapes, images, dividers, math</a></li>
+<li><a href="#tables">Tables</a></li>
+<li><a href="#charts">Charts</a></li>
+<li><a href="#smartart">SmartArt</a></li>
+<li><a href="#common-mistakes">Common mistakes</a></li>
+</ul>
+<h2 id="parsing-rules"><a class="header" href="#parsing-rules">Parsing rules</a></h2>
+<ul>
+<li>The parser is lenient. Tag and attribute names are case-insensitive. Values can use <code>"</code>, <code>'</code>, or no quotes. A bare attribute has the value <code>""</code> (for example <code>zebra</code> or <code>autofit</code>).</li>
+<li>Void elements never need a closing tag: <code>img image hr divider br link meta spacer slot include slide-number slide-count connector ref-line trendline</code>. Any tag can self-close with <code>/&gt;</code>.</li>
+<li>The content of <code>&lt;style&gt;</code>, <code>&lt;script&gt;</code>, <code>&lt;math&gt;</code>, <code>&lt;m&gt;</code>, <code>&lt;codeblock&gt;</code>, and <code>&lt;pre&gt;</code> (or <code>&lt;pre&gt;&lt;code&gt;</code>) is raw text and is not parsed as HTML.</li>
+<li>HTML comments and <code>&lt;!doctype&gt;</code> are ignored.</li>
+<li>Only these entities are decoded: <code>&amp;amp; &amp;lt; &amp;gt; &amp;quot; &amp;#39; &amp;apos; &amp;nbsp; &amp;mdash; &amp;ndash; &amp;ge; &amp;le;</code>. Write other characters directly.</li>
+<li>A <code>&lt;</code> that is not followed by a tag name is a parse error that reports the line and column.</li>
+</ul>
+<h2 id="document-structure"><a class="header" href="#document-structure">Document structure</a></h2>
+<pre><code class="language-html">&lt;!doctype html&gt;
+&lt;deck title="Quarterly Review" theme="default" size="16:9"&gt;
+  &lt;link rel="stylesheet" href="theme.css" /&gt;
+  &lt;style&gt; .note { color: muted; } &lt;/style&gt;
+
+  &lt;header&gt; ... &lt;/header&gt;   &lt;!-- added to the top of every slide --&gt;
+  &lt;footer&gt; ... &lt;/footer&gt;   &lt;!-- added to the bottom of every slide --&gt;
+
+  &lt;slide name="Intro" notes="Speaker notes" transition="fade"&gt;
+    ...
+  &lt;/slide&gt;
+&lt;/deck&gt;
+</code></pre>
+<p><code>&lt;deck&gt;</code> is optional and can sit inside <code>&lt;html&gt;</code>/<code>&lt;body&gt;</code>. Without it, top-level <code>&lt;slide&gt;</code>, <code>&lt;style&gt;</code> and <code>&lt;link&gt;</code> elements are used directly.</p>
+<h3 id="deck"><a class="header" href="#deck"><code>&lt;deck&gt;</code></a></h3>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Attribute</th><th>Values</th><th>Default</th></tr>
+</thead>
+<tbody>
+<tr><td><code>title</code></td><td>text. Falls back to <code>&lt;title&gt;</code> in <code>&lt;head&gt;</code>.</td><td>none</td></tr>
+<tr><td><code>theme</code></td><td><code>default</code>, <code>plex</code>, <code>dark</code>. Unknown names use <code>default</code>.</td><td><code>default</code></td></tr>
+<tr><td><code>size</code></td><td><code>16:9</code> (960x540 pt), <code>4:3</code> (720x540 pt), or <code>WxH</code> in points such as <code>1280x720</code>. Invalid values use 16:9.</td><td><code>16:9</code></td></tr>
+</tbody>
+</table>
+</div>
+<h3 id="slide"><a class="header" href="#slide"><code>&lt;slide&gt;</code></a></h3>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Attribute</th><th>Meaning</th></tr>
+</thead>
+<tbody>
+<tr><td><code>name</code></td><td>Slide name.</td></tr>
+<tr><td><code>notes</code></td><td>Speaker notes. A <code>&lt;notes&gt;</code> child overrides it.</td></tr>
+<tr><td><code>layout</code></td><td><code>column</code> (default), <code>row</code>, <code>grid</code>, <code>stack</code>.</td></tr>
+<tr><td><code>columns</code></td><td>Grid track definition when <code>layout="grid"</code>. See <a href="#layout-containers"><code>&lt;grid&gt;</code></a>.</td></tr>
+<tr><td><code>transition</code></td><td><code>fade</code>, <code>push</code>, <code>wipe</code>, <code>cut</code>, <code>zoom</code>, <code>morph</code>, <code>split</code>, <code>reveal</code>, <code>cover</code>, <code>none</code>. Set <code>transition</code> on <code>&lt;deck&gt;</code> for a deck-wide default.</td></tr>
+<tr><td><code>transition-dir</code></td><td><code>left</code>, <code>right</code>, <code>up</code>, <code>down</code> (for directional transitions such as <code>push</code>, <code>wipe</code>, <code>cover</code>, <code>reveal</code>).</td></tr>
+<tr><td><code>transition-duration</code></td><td>Milliseconds, an optional <code>ms</code> suffix is allowed. Default <code>500</code>.</td></tr>
+<tr><td><code>layout</code></td><td>Container mode (<code>column</code>, <code>row</code>, <code>grid</code>, <code>stack</code>) or the name of a <code>&lt;layout name="..."&gt;</code> template defined on <code>&lt;deck&gt;</code>.</td></tr>
+<tr><td><code>no-header</code>, <code>no-footer</code>, <code>no-master</code></td><td>Skip the deck <code>&lt;header&gt;</code>, <code>&lt;footer&gt;</code>, or both.</td></tr>
+<tr><td><code>src</code></td><td>Load the slide body from a file. See <a href="#composing-files">Composing files</a>.</td></tr>
+</tbody>
+</table>
+</div>
+<p>A slide is a node, so it also accepts the <a href="#attributes-on-every-element">attributes on every element</a>, such as <code>class</code>, <code>padding</code> and <code>gap</code>. Slides default to a column layout of the full slide size.</p>
+<p><code>&lt;notes&gt;Text&lt;/notes&gt;</code> inside a slide sets the speaker notes.</p>
+<p><code>&lt;layout name="section"&gt;</code> on <code>&lt;deck&gt;</code> defines a reusable slide layout (<code>&lt;slot /&gt;</code> marks where slide content sits) referenced via <code>&lt;slide layout="section"&gt;</code>.</p>
+<h3 id="style-and-link"><a class="header" href="#style-and-link"><code>&lt;style&gt;</code> and <code>&lt;link&gt;</code></a></h3>
+<ul>
+<li><code>&lt;style&gt;</code> and <code>&lt;link rel="stylesheet" href="x.css"&gt;</code> are collected at the deck level, in document order. A <code>&lt;style&gt;</code> placed inside a <code>&lt;slide&gt;</code> is ignored.</li>
+<li>Stylesheets passed with the CLI <code>--css</code> flag are applied after those in the file.</li>
+<li>A <code>&lt;link&gt;</code> with no <code>rel</code> is treated as a stylesheet.</li>
+</ul>
+<h2 id="composing-files"><a class="header" href="#composing-files">Composing files</a></h2>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Syntax</th><th>Effect</th></tr>
+</thead>
+<tbody>
+<tr><td><code>&lt;include src="partials/footer.html" /&gt;</code></td><td>Replaced by the parsed file. Nesting is limited to 16 levels.</td></tr>
+<tr><td><code>&lt;slide src="slides/02.html" name="X" transition="fade" /&gt;</code></td><td>Loads the file as the slide body. If the file contains its own <code>&lt;slide&gt;</code>, the attributes of the referencing tag are merged in without overriding.</td></tr>
+<tr><td><code>&lt;link rel="component" href="components.html" /&gt;</code></td><td>Loads <code>&lt;component&gt;</code> definitions (see <a href="js-templates.html">JS and Templates</a>).</td></tr>
+<tr><td><code>&lt;script src="scripts/data.js"&gt;&lt;/script&gt;</code></td><td>Loads a script (see <a href="js-templates.html">JS and Templates</a>).</td></tr>
+</tbody>
+</table>
+</div>
+<p>Paths are relative to the file that contains the reference, except script and data-file paths, which are relative to the main deck (see <a href="js-templates.html#sandbox">JS and Templates</a>). Includes are resolved before scripts and templates run. Example: <a href="https://github.com/Siddharthgolecha/presentlib/blob/896b318cb0b04d111f51ea3393b3ea5afd77c5b2c9698b7b0d685aabee34c2a6/examples/multifile/deck.html"><code>examples/multifile/</code></a>.</p>
+<h2 id="attributes-on-every-element"><a class="header" href="#attributes-on-every-element">Attributes on every element</a></h2>
+<p>These work on any element that becomes a slide node.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Attribute</th><th>Purpose</th></tr>
+</thead>
+<tbody>
+<tr><td><code>id</code>, <code>class</code></td><td>Targets for CSS selectors. <code>class</code> accepts several space-separated names.</td></tr>
+<tr><td><code>style</code></td><td>Inline CSS declarations.</td></tr>
+<tr><td><code>group</code></td><td>Emit the element’s children as one PowerPoint group. <code>group="false"</code> turns it off. The <code>&lt;group&gt;</code> tag does the same.</td></tr>
+<tr><td><code>animate</code></td><td><code>appear</code>, <code>fade</code>, <code>fly-in</code> (<code>fly_in</code>, <code>fly</code>), <code>wipe</code>, <code>zoom</code>, <code>float-in</code>, <code>split</code>, <code>fade-out</code>, <code>disappear</code>, <code>pulse</code>, <code>grow</code>.</td></tr>
+<tr><td><code>animate-trigger</code></td><td><code>on-click</code> (default), <code>with-previous</code>, <code>after-previous</code> (aliases <code>click</code>, <code>with</code>, <code>after</code>).</td></tr>
+<tr><td><code>animate-delay</code></td><td>Delay in milliseconds (optional <code>ms</code> suffix). Default <code>0</code>.</td></tr>
+<tr><td><code>animate-dir</code></td><td><code>left</code>, <code>right</code>, <code>up</code>, <code>down</code> (for <code>fly-in</code> and <code>wipe</code>).</td></tr>
+<tr><td><code>animate-order</code></td><td>Integer playback order.</td></tr>
+<tr><td><code>animate-duration</code></td><td>Milliseconds. Default <code>400</code>.</td></tr>
+</tbody>
+</table>
+</div>
+<p>Presentational attributes are shortcuts for CSS properties. They override stylesheet rules and are overridden by inline <code>style</code>.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Attribute</th><th>CSS property</th></tr>
+</thead>
+<tbody>
+<tr><td><code>width</code>, <code>height</code>, <code>flex</code>, <code>gap</code>, <code>padding</code>, <code>margin</code>, <code>opacity</code>, <code>border</code></td><td>same name</td></tr>
+<tr><td><code>row-gap</code>, <code>column-gap</code> (also with <code>_</code>)</td><td>same name</td></tr>
+<tr><td><code>align</code></td><td><code>align-items</code> (cross axis, not text alignment)</td></tr>
+<tr><td><code>justify</code></td><td><code>justify-content</code></td></tr>
+<tr><td><code>align-self</code></td><td><code>align-self</code></td></tr>
+<tr><td><code>bg</code>, <code>fill</code></td><td><code>background</code></td></tr>
+<tr><td><code>color</code></td><td><code>color</code></td></tr>
+<tr><td><code>size</code></td><td><code>font-size</code></td></tr>
+<tr><td><code>weight</code></td><td><code>font-weight</code></td></tr>
+<tr><td><code>font</code></td><td><code>font-family</code></td></tr>
+<tr><td><code>text-align</code></td><td><code>text-align</code></td></tr>
+<tr><td><code>valign</code></td><td><code>vertical-align</code></td></tr>
+<tr><td><code>radius</code></td><td><code>border-radius</code></td></tr>
+<tr><td><code>line</code></td><td><code>border-color</code></td></tr>
+<tr><td><code>line-width</code></td><td><code>border-width</code></td></tr>
+<tr><td><code>span</code></td><td>Number of grid columns the element spans (minimum 1).</td></tr>
+<tr><td><code>x</code>, <code>y</code></td><td>Absolute position (<code>left</code>, <code>top</code>). Setting either switches the element to <code>position: absolute</code>.</td></tr>
+</tbody>
+</table>
+</div>
+<p>Only the attributes in this table work. Other CSS property names, such as <code>min-width</code>, <code>box-shadow</code>, <code>display</code> or <code>transform</code>, are ignored when written as attributes. Set them in a stylesheet or in <code>style="..."</code>. The long CSS names <code>background</code>, <code>font-size</code>, <code>font-weight</code>, <code>font-family</code>, <code>border-radius</code>, <code>border-color</code>, <code>border-width</code>, <code>align-items</code>, <code>justify-content</code>, <code>vertical-align</code>, <code>left</code> and <code>top</code> are also accepted as attributes. Values can use theme colour tokens and <code>var(--name)</code>.</p>
+<h2 id="element-index"><a class="header" href="#element-index">Element index</a></h2>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Element</th><th>Becomes</th><th>Details</th></tr>
+</thead>
+<tbody>
+<tr><td><code>row</code></td><td>Horizontal flex container</td><td><a href="#layout-containers">Layout containers</a></td></tr>
+<tr><td><code>col</code>, <code>column</code></td><td>Vertical flex container</td><td><a href="#layout-containers">Layout containers</a></td></tr>
+<tr><td><code>grid</code></td><td>Grid container</td><td><a href="#layout-containers">Layout containers</a></td></tr>
+<tr><td><code>stack</code></td><td>Overlapping layers</td><td><a href="#layout-containers">Layout containers</a></td></tr>
+<tr><td><code>box</code>, <code>div</code>, <code>card</code>, <code>section</code>, <code>group</code></td><td>Generic container</td><td><a href="#layout-containers">Layout containers</a></td></tr>
+<tr><td><code>h1</code> <code>h2</code> <code>h3</code> <code>p</code> <code>text</code> <code>span</code> <code>subtitle</code> <code>caption</code></td><td>Text</td><td><a href="#text-and-inline-markup">Text</a></td></tr>
+<tr><td><code>ul</code>, <code>ol</code>, <code>bullets</code></td><td>List</td><td><a href="#lists">Lists</a></td></tr>
+<tr><td><code>shape</code></td><td>Native shape</td><td><a href="#shapes-images-dividers-math">Shapes</a></td></tr>
+<tr><td><code>img</code>, <code>image</code></td><td>Picture</td><td><a href="#shapes-images-dividers-math">Shapes</a></td></tr>
+<tr><td><code>hr</code>, <code>divider</code></td><td>Rule</td><td><a href="#shapes-images-dividers-math">Shapes</a></td></tr>
+<tr><td><code>connector</code></td><td>Native connector line/arrow</td><td><a href="#shapes-images-dividers-math">Shapes</a></td></tr>
+<tr><td><code>spacer</code></td><td>Flexible gap</td><td><a href="#shapes-images-dividers-math">Shapes</a></td></tr>
+<tr><td><code>math</code></td><td>LaTeX equation</td><td><a href="#shapes-images-dividers-math">Shapes</a></td></tr>
+<tr><td><code>codeblock</code>, <code>pre</code></td><td>Syntax-highlighted code block</td><td><a href="#code-blocks">Code blocks</a></td></tr>
+<tr><td><code>table</code></td><td>Native table</td><td><a href="#tables">Tables</a></td></tr>
+<tr><td><code>chart</code></td><td>Native chart</td><td><a href="#charts">Charts</a></td></tr>
+<tr><td><code>smartart</code></td><td>Native SmartArt</td><td><a href="#smartart">SmartArt</a></td></tr>
+<tr><td>any other tag</td><td>Generic container</td><td>See <a href="#common-mistakes">Common mistakes</a></td></tr>
+</tbody>
+</table>
+</div>
+<p>Text placed directly inside a container, outside any element, becomes a body-style text node.</p>
+<h3 id="layout-containers"><a class="header" href="#layout-containers">Layout containers</a></h3>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Element</th><th>Default behaviour</th><th>Notes</th></tr>
+</thead>
+<tbody>
+<tr><td><code>&lt;row&gt;</code></td><td>Children laid out left to right.</td><td>Use <code>gap</code>, <code>align</code>, <code>justify</code>.</td></tr>
+<tr><td><code>&lt;col&gt;</code> / <code>&lt;column&gt;</code></td><td>Children laid out top to bottom.</td><td>CSS selects it as <code>column</code>.</td></tr>
+<tr><td><code>&lt;grid columns="..."&gt;</code></td><td>Children fill a grid.</td><td><code>columns</code> is an integer (<code>3</code> = three equal columns) or a list of weights separated by spaces or commas (<code>"1 2 1"</code>, <code>"2fr 1fr"</code>). The default is two equal columns. <code>gap</code> sets spacing. Children can use <code>span</code>.</td></tr>
+<tr><td><code>&lt;stack&gt;</code></td><td>Children overlap, later ones on top.</td><td>Use for badges, overlays and centred text on a chart.</td></tr>
+<tr><td><code>&lt;box&gt;</code>, <code>&lt;div&gt;</code>, <code>&lt;card&gt;</code>, <code>&lt;section&gt;</code>, <code>&lt;group&gt;</code></td><td>A column container.</td><td><code>&lt;group&gt;</code> also groups its children in PowerPoint.</td></tr>
+</tbody>
+</table>
+</div>
+<p>Typical attributes: <code>flex="1"</code> (grow), <code>gap="16pt"</code>, <code>align="center"</code>, <code>justify="space-between"</code>, <code>padding="20pt"</code>. Accepted values for <code>align</code> are <code>start center end stretch baseline</code>, and for <code>justify</code> are <code>start center end space-between space-around space-evenly</code>.</p>
+<p>CSS selectors match the internal element name. <code>col</code> is <code>column</code>, <code>img</code> is <code>image</code>, <code>hr</code> is <code>divider</code>, and <code>box</code>, <code>div</code>, <code>card</code>, <code>section</code> keep their own names.</p>
+<h2 id="text-and-inline-markup"><a class="header" href="#text-and-inline-markup">Text and inline markup</a></h2>
+<p>Elements: <code>h1 h2 h3 p text span subtitle caption</code>.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Attribute</th><th>Meaning</th></tr>
+</thead>
+<tbody>
+<tr><td><code>text-style</code> (alias <code>variant</code>)</td><td>Theme text style. Default is the tag name for <code>h1 h2 h3 subtitle caption</code>, otherwise <code>body</code>.</td></tr>
+<tr><td><code>wrap</code></td><td><code>false</code> disables line wrapping. Default is wrapping.</td></tr>
+<tr><td><code>autofit</code></td><td>Bare or <code>true</code>: shrink the font to fit the box.</td></tr>
+</tbody>
+</table>
+</div>
+<p>Theme text styles:</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Name</th><th>Size (pt)</th><th>Weight</th></tr>
+</thead>
+<tbody>
+<tr><td><code>display</code></td><td>44</td><td>bold</td></tr>
+<tr><td><code>title</code></td><td>34</td><td>bold</td></tr>
+<tr><td><code>h1</code></td><td>28</td><td>bold</td></tr>
+<tr><td><code>h2</code></td><td>20</td><td>semibold</td></tr>
+<tr><td><code>h3</code></td><td>16</td><td>semibold</td></tr>
+<tr><td><code>subtitle</code></td><td>18</td><td>regular (muted)</td></tr>
+<tr><td><code>lead</code></td><td>16</td><td>regular</td></tr>
+<tr><td><code>body</code></td><td>14</td><td>regular</td></tr>
+<tr><td><code>small</code></td><td>12</td><td>regular (muted)</td></tr>
+<tr><td><code>caption</code></td><td>10.5</td><td>regular (muted)</td></tr>
+<tr><td><code>label</code></td><td>11</td><td>semibold (muted)</td></tr>
+<tr><td><code>stat</code></td><td>40</td><td>bold</td></tr>
+<tr><td><code>stat_label</code></td><td>13</td><td>regular (muted)</td></tr>
+</tbody>
+</table>
+</div>
+<p>Inline elements work inside any text-like element:</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Markup</th><th>Result</th></tr>
+</thead>
+<tbody>
+<tr><td><code>&lt;b&gt;</code>, <code>&lt;strong&gt;</code></td><td>Bold</td></tr>
+<tr><td><code>&lt;i&gt;</code>, <code>&lt;em&gt;</code></td><td>Italic</td></tr>
+<tr><td><code>&lt;u&gt;</code></td><td>Underline</td></tr>
+<tr><td><code>&lt;s&gt;</code>, <code>&lt;del&gt;</code></td><td>Strikethrough</td></tr>
+<tr><td><code>&lt;code&gt;</code></td><td>Inline monospace with subtle background tint</td></tr>
+<tr><td><code>&lt;mark&gt;</code></td><td>Highlighted text (<code>bg="..."</code> or <code>style="background: ..."</code> to set color)</td></tr>
+<tr><td><code>&lt;sup&gt;</code>, <code>&lt;sub&gt;</code></td><td>Superscript, subscript</td></tr>
+<tr><td><code>&lt;a href="url"&gt;</code></td><td>External hyperlink or internal slide jump (<code>#slide-3</code> or <code>#Slide Name</code>)</td></tr>
+<tr><td><code>&lt;br /&gt;</code></td><td>New paragraph</td></tr>
+<tr><td><code>&lt;m&gt;x^2&lt;/m&gt;</code></td><td>Inline LaTeX</td></tr>
+<tr><td><code>&lt;slide-number /&gt;</code>, <code>&lt;slide-count /&gt;</code></td><td>Live slide number, total slides</td></tr>
+<tr><td><code>color="primary"</code> or <code>style="color: #0F62FE"</code> on any inline element</td><td>Coloured run</td></tr>
+</tbody>
+</table>
+</div>
+<p>Whitespace is collapsed.</p>
+<pre><code class="language-html">&lt;p size="14"&gt;Revenue grew &lt;b color="green"&gt;+18%&lt;/b&gt; in Q4&lt;sup&gt;1&lt;/sup&gt;.
+  &lt;a href="https://example.com/report"&gt;Read the report&lt;/a&gt;&lt;/p&gt;
+</code></pre>
+<h2 id="lists"><a class="header" href="#lists">Lists</a></h2>
+<p><code>&lt;ul&gt;</code>, <code>&lt;ol&gt;</code> and <code>&lt;bullets&gt;</code> contain <code>&lt;li&gt;</code> items. A <code>&lt;ul&gt;</code> or <code>&lt;ol&gt;</code> inside an <code>&lt;li&gt;</code> becomes a nested level.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Attribute</th><th>Values</th><th>Default</th></tr>
+</thead>
+<tbody>
+<tr><td><code>marker</code></td><td><code>bullet</code>, <code>number</code> (<code>numbered</code>), <code>dash</code>, <code>none</code></td><td><code>number</code> for <code>&lt;ol&gt;</code>, otherwise <code>bullet</code></td></tr>
+<tr><td><code>indent</code></td><td>length</td><td><code>16pt</code></td></tr>
+<tr><td><code>item-gap</code> (alias <code>gap</code>)</td><td>length</td><td><code>6pt</code></td></tr>
+</tbody>
+</table>
+</div>
+<pre><code class="language-html">&lt;ul marker="dash" item-gap="4pt"&gt;
+  &lt;li&gt;&lt;b&gt;Parse&lt;/b&gt; HTML and CSS&lt;/li&gt;
+  &lt;li&gt;Layout
+    &lt;ul&gt;&lt;li&gt;Flexbox&lt;/li&gt;&lt;li&gt;Grid&lt;/li&gt;&lt;/ul&gt;
+  &lt;/li&gt;
+&lt;/ul&gt;
+</code></pre>
+<h2 id="shapes-images-dividers-math"><a class="header" href="#shapes-images-dividers-math">Shapes, images, dividers, math</a></h2>
+<h3 id="shape"><a class="header" href="#shape"><code>&lt;shape&gt;</code></a></h3>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Attribute</th><th>Values</th></tr>
+</thead>
+<tbody>
+<tr><td><code>kind</code> (alias <code>shape</code>)</td><td><code>rect</code> (default), <code>rounded</code>, <code>ellipse</code>, <code>circle</code>, <code>chevron</code>, <code>pentagon</code>, <code>arrow</code>, <code>triangle</code>, <code>diamond</code>, <code>line</code>, <code>brace-left</code>, <code>brace-right</code>, <code>brace-up</code>, <code>brace-down</code></td></tr>
+</tbody>
+</table>
+</div>
+<p>Children are the shape’s label and use <a href="#text-and-inline-markup">inline markup</a>. Style with <code>bg</code>, <code>color</code>, <code>line</code>, <code>radius</code>, <code>text-align</code>, <code>valign</code>, <code>width</code>, <code>height</code>.</p>
+<pre><code class="language-html">&lt;shape kind="chevron" bg="primary" color="white" text-align="center" valign="middle" width="140pt" height="48pt"&gt;Plan&lt;/shape&gt;
+</code></pre>
+<h3 id="img--image"><a class="header" href="#img--image"><code>&lt;img&gt;</code> / <code>&lt;image&gt;</code></a></h3>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Attribute</th><th>Values</th><th>Default</th></tr>
+</thead>
+<tbody>
+<tr><td><code>src</code></td><td>path relative to the deck</td><td>empty</td></tr>
+<tr><td><code>fit</code></td><td><code>contain</code>, <code>cover</code>, <code>stretch</code></td><td><code>contain</code></td></tr>
+<tr><td><code>crop</code></td><td><code>top, right, bottom, left</code> percentages/fractions</td><td>none</td></tr>
+</tbody>
+</table>
+</div>
+<h3 id="connector-"><a class="header" href="#connector-"><code>&lt;connector /&gt;</code></a></h3>
+<p>Connects two elements by <code>id</code> (<code>from="#a" to="#b"</code>) or explicit coordinates (<code>x1</code>, <code>y1</code>, <code>x2</code>, <code>y2</code>):</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Attribute</th><th>Values</th><th>Default</th></tr>
+</thead>
+<tbody>
+<tr><td><code>from</code>, <code>to</code></td><td>Element IDs (optional leading <code>#</code>)</td><td>none</td></tr>
+<tr><td><code>from-anchor</code>, <code>to-anchor</code></td><td><code>top</code>, <code>right</code>, <code>bottom</code>, <code>left</code>, <code>center</code></td><td>auto</td></tr>
+<tr><td><code>routing</code></td><td><code>straight</code>, <code>elbow</code> (<code>bent</code>), <code>curved</code></td><td><code>straight</code></td></tr>
+<tr><td><code>arrow</code></td><td><code>end</code>, <code>start</code>, <code>both</code>, <code>none</code></td><td><code>end</code></td></tr>
+<tr><td><code>dashed</code></td><td>bare or <code>true</code></td><td>off</td></tr>
+<tr><td><code>label</code></td><td>midpoint text label</td><td>none</td></tr>
+</tbody>
+</table>
+</div>
+<h3 id="hr--divider"><a class="header" href="#hr--divider"><code>&lt;hr&gt;</code> / <code>&lt;divider&gt;</code></a></h3>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Attribute</th><th>Values</th><th>Default</th></tr>
+</thead>
+<tbody>
+<tr><td><code>orientation="vertical"</code> or bare <code>vertical</code></td><td>vertical rule</td><td>horizontal</td></tr>
+<tr><td><code>thickness</code></td><td>length</td><td><code>1pt</code></td></tr>
+</tbody>
+</table>
+</div>
+<p>Colour comes from <code>border-color</code>, which defaults to the theme <code>border</code> colour.</p>
+<h3 id="spacer-"><a class="header" href="#spacer-"><code>&lt;spacer /&gt;</code></a></h3>
+<p>Grows to fill free space (<code>flex-grow: 1</code>). Give it <code>width</code> or <code>height</code> for a fixed gap.</p>
+<h3 id="math"><a class="header" href="#math"><code>&lt;math&gt;</code></a></h3>
+<p>Block LaTeX. The element text is the formula.</p>
+<pre><code class="language-html">&lt;math&gt;E = mc^2&lt;/math&gt;
+</code></pre>
+<h2 id="code-blocks"><a class="header" href="#code-blocks">Code blocks</a></h2>
+<p><code>&lt;codeblock&gt;</code> and <code>&lt;pre&gt;&lt;code class="language-..."&gt;</code> render syntax-highlighted code as editable PowerPoint shapes and matching SVGs using a zero-dependency built-in tokenizer (<code>rust</code>, <code>python</code>, <code>javascript</code>, <code>typescript</code>, <code>html</code>, <code>css</code>, <code>json</code>, <code>bash</code>, <code>sql</code>, <code>yaml</code>, <code>toml</code>, <code>go</code>, <code>c</code>, <code>cpp</code>, <code>java</code>).</p>
+<pre><code class="language-html">&lt;codeblock lang="rust" title="src/main.rs" line-numbers highlight="2,4-5"&gt;
+  fn main() {
+      println!("Hello, presentlib!");
+  }
+&lt;/codeblock&gt;
+</code></pre>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Attribute</th><th>Values</th><th>Default</th></tr>
+</thead>
+<tbody>
+<tr><td><code>lang</code> (alias <code>language</code>, or <code>class="language-..."</code> on <code>&lt;code&gt;</code>)</td><td>language name</td><td>plain</td></tr>
+<tr><td><code>title</code></td><td>optional header bar label (e.g., filename)</td><td>none</td></tr>
+<tr><td><code>line-numbers</code></td><td>bare or <code>true</code></td><td>off</td></tr>
+<tr><td><code>highlight</code> (alias <code>highlight-lines</code>)</td><td>1-based lines/ranges, e.g. <code>"2,4-6"</code></td><td>none</td></tr>
+<tr><td><code>theme</code> (alias <code>code-theme</code>)</td><td><code>light</code>, <code>dark</code></td><td>auto from deck theme</td></tr>
+</tbody>
+</table>
+</div>
+<h2 id="tables"><a class="header" href="#tables">Tables</a></h2>
+<pre><code class="language-html">&lt;table borders="horizontal" header-fill="surface" zebra col-widths="2, 1, 1"&gt;
+  &lt;thead&gt;&lt;tr&gt;&lt;th&gt;Region&lt;/th&gt;&lt;th align="right"&gt;Revenue&lt;/th&gt;&lt;th align="right"&gt;Growth&lt;/th&gt;&lt;/tr&gt;&lt;/thead&gt;
+  &lt;tbody&gt;
+    &lt;tr&gt;&lt;td&gt;EMEA&lt;/td&gt;&lt;td align="right"&gt;$4.2M&lt;/td&gt;&lt;td align="right"&gt;+12%&lt;/td&gt;&lt;/tr&gt;
+  &lt;/tbody&gt;
+&lt;/table&gt;
+</code></pre>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Attribute</th><th>Values</th><th>Default</th></tr>
+</thead>
+<tbody>
+<tr><td><code>borders</code></td><td><code>all</code>, <code>none</code>. Any other value, including <code>horizontal</code>, gives horizontal rules.</td><td>horizontal</td></tr>
+<tr><td><code>header-fill</code></td><td>colour or theme token</td><td>none</td></tr>
+<tr><td><code>zebra</code></td><td>bare or <code>true</code></td><td>off</td></tr>
+<tr><td><code>col-widths</code></td><td>comma-separated numbers</td><td>equal</td></tr>
+</tbody>
+</table>
+</div>
+<p>Rows live in <code>tr</code> (optionally inside <code>thead</code>, <code>tbody</code>, <code>tfoot</code>). Cells are <code>th</code> (header) or <code>td</code>. Cells support <code>colspan</code>, <code>rowspan</code>, <code>bg</code> (fill), <code>color</code> (text color), <code>border-color</code>, and <code>align</code> (<code>left</code>, <code>center</code>, <code>right</code>). Cell content is inline markup in a single paragraph.</p>
+<h2 id="charts"><a class="header" href="#charts">Charts</a></h2>
+<pre><code class="language-html">&lt;chart kind="column" categories="Q1, Q2, Q3, Q4" show-values="true" flex="1"&gt;
+  &lt;series name="Revenue" color="primary" values="12, 18, 24, 31" /&gt;
+  &lt;series name="Cost" color="neutral" values="8, 10, 13, 15" /&gt;
+  &lt;legend pos="bottom" /&gt;
+&lt;/chart&gt;
+</code></pre>
+<h3 id="chart-attributes"><a class="header" href="#chart-attributes"><code>&lt;chart&gt;</code> attributes</a></h3>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Attribute</th><th>Values</th><th>Default</th></tr>
+</thead>
+<tbody>
+<tr><td><code>kind</code> (alias <code>chart-type</code>)</td><td><code>column</code>, <code>bar</code>, <code>stacked_column</code>, <code>stacked_bar</code>, <code>stacked_column_100</code>, <code>stacked_bar_100</code>, <code>line</code>, <code>area</code>, <code>stacked_area</code>, <code>pie</code>, <code>doughnut</code> (<code>donut</code>), <code>scatter</code>, <code>bubble</code>, <code>radar</code>, <code>combo</code>. Hyphens work in place of underscores. Unknown values give <code>column</code>.</td><td><code>column</code></td></tr>
+<tr><td><code>title</code></td><td>text</td><td>none</td></tr>
+<tr><td><code>categories</code> (alias <code>labels</code>)</td><td>comma-separated list</td><td>none</td></tr>
+<tr><td><code>colors</code></td><td>comma-separated colours or tokens, used per series or per slice</td><td>theme palette</td></tr>
+<tr><td><code>values</code></td><td>comma-separated numbers. Shorthand for one series when there are no <code>&lt;series&gt;</code> children, used with <code>name</code>.</td><td>none</td></tr>
+<tr><td><code>show-legend</code></td><td><code>false</code> hides the legend</td><td>shown</td></tr>
+<tr><td><code>show-values</code></td><td>bare or <code>true</code> shows data labels</td><td>off</td></tr>
+<tr><td><code>show-percent</code></td><td>bare or <code>true</code> shows percentages on labels</td><td>off</td></tr>
+<tr><td><code>label-color</code></td><td>colour for data labels</td><td>auto</td></tr>
+<tr><td><code>format</code></td><td>number format for data labels</td><td>none</td></tr>
+<tr><td><code>hole</code></td><td>doughnut hole size, 10 to 90, optional <code>%</code></td><td><code>65</code></td></tr>
+<tr><td><code>gap-width</code></td><td>bar and column gap, integer</td><td><code>80</code></td></tr>
+<tr><td><code>first-angle</code></td><td>pie and doughnut start angle in degrees</td><td><code>0</code></td></tr>
+</tbody>
+</table>
+</div>
+<h3 id="child-elements"><a class="header" href="#child-elements">Child elements</a></h3>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Element</th><th>Attributes</th></tr>
+</thead>
+<tbody>
+<tr><td><code>&lt;categories&gt;</code></td><td>Text content: comma-separated labels.</td></tr>
+<tr><td><code>&lt;series&gt;</code></td><td><code>name</code>, <code>color</code>, <code>values</code>, <code>kind</code> (<code>column</code>, <code>line</code>, <code>area</code> for <code>combo</code> charts), <code>axis</code> (<code>right</code> / <code>secondary</code>), <code>x</code> (alias <code>x-values</code>, for <code>scatter</code> and <code>bubble</code>), <code>sizes</code> (for <code>bubble</code>), <code>show-values</code> (<code>false</code> hides), <code>label-points</code> (0-based indices), <code>label-color</code>, <code>format</code>. <code>labels</code> and <code>colors</code> fill the chart-level lists if those are empty. Accepts <code>&lt;trendline&gt;</code> children.</td></tr>
+<tr><td><code>&lt;trendline&gt;</code></td><td>Child of <code>&lt;series&gt;</code>: <code>type</code> (<code>linear</code>, <code>exponential</code>, <code>logarithmic</code>, <code>polynomial</code>, <code>power</code>, <code>moving-average</code>), <code>order</code> (polynomial degree 2–6), <code>period</code> (moving average window), <code>color</code>, <code>dashed</code> (<code>true</code> default), <code>label</code>, <code>display-eq</code>, <code>display-r2</code>.</td></tr>
+<tr><td><code>&lt;axis&gt;</code></td><td><code>pos</code> (<code>left</code> default, <code>bottom</code> or <code>x</code>, <code>top</code>, <code>right</code>), <code>title</code>, <code>visible</code>, <code>gridlines</code>, <code>min</code>, <code>max</code>, <code>scale</code> (<code>linear</code>, <code>log</code>), <code>log-base</code>.</td></tr>
+<tr><td><code>&lt;ref-line&gt;</code></td><td><code>axis</code> (<code>left</code>, <code>bottom</code>), <code>value</code>, <code>label</code>, <code>color</code>, <code>dashed</code> (<code>true</code> default).</td></tr>
+<tr><td><code>&lt;legend&gt;</code></td><td><code>visible</code>, <code>pos</code> (<code>bottom</code> default, <code>top</code>, <code>left</code>, <code>right</code>).</td></tr>
+<tr><td><code>&lt;datalabels&gt;</code> (alias <code>&lt;data-labels&gt;</code>)</td><td><code>visible</code>, <code>color</code>, <code>show-percent</code>, <code>format</code>.</td></tr>
+<tr><td><code>&lt;plot-area&gt;</code></td><td><code>x</code>, <code>y</code>, <code>w</code>, <code>h</code> as fractions of the chart (defaults <code>0.08 0.08 0.84 0.82</code>).</td></tr>
+</tbody>
+</table>
+</div>
+<p>Charts are native OOXML charts. The examples <a href="https://github.com/Siddharthgolecha/presentlib/blob/896b318cb0b04d111f51ea3393b3ea5afd77c5b2c9698b7b0d685aabee34c2a6/examples/charts_gallery.html"><code>examples/charts_gallery.html</code></a> and <a href="https://github.com/Siddharthgolecha/presentlib/blob/896b318cb0b04d111f51ea3393b3ea5afd77c5b2c9698b7b0d685aabee34c2a6/examples/data_driven.html"><code>examples/data_driven.html</code></a> show more variants.</p>
+<h2 id="smartart"><a class="header" href="#smartart">SmartArt</a></h2>
+<p>SmartArt produces native, editable PowerPoint SmartArt diagrams. There are three ways to author one. The same layouts, styles and items apply to all three.</p>
+<h3 id="1-explicit-element"><a class="header" href="#1-explicit-element">1. Explicit element</a></h3>
+<pre><code class="language-html">&lt;smartart type="chevron" quick-style="gradient" color-scheme="colorful" height="105pt"&gt;
+  &lt;item title="1. Discover"&gt;Research &lt;b&gt;users&lt;/b&gt; &amp;amp; constraints&lt;/item&gt;
+  &lt;item title="2. Build"&gt;Shared Rust layout engine&lt;/item&gt;
+  &lt;item title="3. Ship"&gt;Native PPTX and SVG&lt;/item&gt;
+&lt;/smartart&gt;
+</code></pre>
+<h3 id="2-smartart-attribute-on-a-list"><a class="header" href="#2-smartart-attribute-on-a-list">2. <code>smartart</code> attribute on a list</a></h3>
+<pre><code class="language-html">&lt;ul smartart="arrow-process" quick-style="subtle" colors="navy, primary, purple, teal" height="105pt"&gt;
+  &lt;li&gt;&lt;b&gt;Parse&lt;/b&gt; HTML and CSS&lt;/li&gt;
+  &lt;li&gt;&lt;b&gt;Layout&lt;/b&gt; Taffy and autofit&lt;/li&gt;
+&lt;/ul&gt;
+</code></pre>
+<h3 id="3-css-driven"><a class="header" href="#3-css-driven">3. CSS-driven</a></h3>
+<p>Put <code>smartart: &lt;layout&gt;;</code> on a container, list, or group of boxes in CSS. The children become the items. See the <a href="css-reference.html#smartart-properties">CSS Reference</a>.</p>
+<pre><code class="language-html">&lt;row class="css-steps" height="125pt"&gt;
+  &lt;box&gt;&lt;p&gt;Phase 1&lt;/p&gt;&lt;p&gt;Foundation&lt;/p&gt;&lt;/box&gt;
+  &lt;box&gt;&lt;p&gt;Phase 2&lt;/p&gt;&lt;p&gt;Core layouts&lt;/p&gt;&lt;/box&gt;
+&lt;/row&gt;
+</code></pre>
+<pre><code class="language-css">.css-steps { smartart: steps; smartart-style: outline; gap: 14pt; }
+</code></pre>
+<h3 id="container-attributes"><a class="header" href="#container-attributes">Container attributes</a></h3>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Attribute</th><th>Values</th><th>Default</th></tr>
+</thead>
+<tbody>
+<tr><td><code>type</code> (aliases <code>kind</code>, <code>layout</code>)</td><td>A layout name from the table below. Used on <code>&lt;smartart&gt;</code> only.</td><td><code>chevron</code></td></tr>
+<tr><td><code>quick-style</code> (alias <code>preset</code>)</td><td><code>flat</code>, <code>subtle</code>, <code>elevated</code>, <code>outline</code>, <code>gradient</code></td><td><code>flat</code></td></tr>
+<tr><td><code>color-scheme</code> (alias <code>scheme</code>)</td><td><code>colorful</code>, <code>monochrome</code>, <code>accent-gradient</code>, <code>dark-outline</code></td><td><code>colorful</code></td></tr>
+<tr><td><code>colors</code></td><td>Comma-separated theme tokens or hex colours, used to colour items in turn</td><td><code>primary, purple, teal, navy, orange, red, neutral</code></td></tr>
+<tr><td><code>direction</code> (alias <code>dir</code>)</td><td><code>ltr</code>, <code>rtl</code></td><td><code>ltr</code></td></tr>
+<tr><td><code>gap</code></td><td>Space between shapes</td><td>layout default</td></tr>
+<tr><td><code>x-axis</code> (alias <code>top-label</code>), <code>y-axis</code> (alias <code>left-label</code>)</td><td>Axis labels, used by <code>titled-matrix</code></td><td>none</td></tr>
+<tr><td><code>height</code></td><td>Diagram height. When <code>auto</code>, the layout’s default height is used.</td><td><code>auto</code></td></tr>
+</tbody>
+</table>
+</div>
+<p>Aliases accepted for the style and colour values:</p>
+<ul>
+<li><strong>Quick style:</strong> <code>flat</code> (<code>simple</code>, <code>default</code>), <code>subtle</code> (<code>subtle-effect</code>, <code>soft</code>), <code>elevated</code> (<code>moderate</code>, <code>moderate-effect</code>, <code>shadow</code>, <code>card</code>), <code>outline</code> (<code>outlined</code>, <code>wireframe</code>), <code>gradient</code> (<code>polished</code>, <code>intense</code>).</li>
+<li><strong>Colour scheme:</strong> <code>colorful</code> (<code>multi</code>, <code>default</code>), <code>monochrome</code> (<code>mono</code>, <code>tint</code>, <code>shades</code>), <code>accent-gradient</code> (<code>gradient</code>, <code>blend</code>, <code>ramp</code>), <code>dark-outline</code> (<code>outline</code>, <code>light</code>).</li>
+</ul>
+<p>An unrecognised <code>quick-style</code> or <code>color-scheme</code> is ignored and the default is used. No warning is printed.</p>
+<h3 id="item-attributes"><a class="header" href="#item-attributes">Item attributes</a></h3>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Attribute</th><th>Meaning</th></tr>
+</thead>
+<tbody>
+<tr><td><code>title</code> (alias <code>label</code>)</td><td>Item heading. If absent, an <code>h1</code> to <code>h6</code> child is used, otherwise the first paragraph of the item.</td></tr>
+<tr><td><code>role</code></td><td><code>node</code> (default) or <code>assistant</code> (alias <code>asst</code>). A bare <code>assistant</code> attribute also works. An assistant is a side branch in <code>org-chart</code>.</td></tr>
+<tr><td><code>img</code> (aliases <code>image</code>, <code>src</code>)</td><td>Image path. A child <code>&lt;img src&gt;</code> also works. Used by the picture layouts.</td></tr>
+<tr><td><code>href</code></td><td>Hyperlink for the item.</td></tr>
+<tr><td><code>class</code>, <code>style</code></td><td>Per-item styling, for example <code>.highlight { background: #6929c4; color: #fff; }</code>.</td></tr>
+</tbody>
+</table>
+</div>
+<p>Nested <code>&lt;item&gt;</code> (or <code>&lt;li&gt;</code>) elements are child items. The rest of an item’s content, after the title, is the body text and supports <a href="#text-and-inline-markup">inline markup</a>.</p>
+<h3 id="layouts"><a class="header" href="#layouts">Layouts</a></h3>
+<p>Each layout has a canonical name plus aliases. Names are case-insensitive and <code>_</code> is treated as <code>-</code>.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Family</th><th>Layout</th><th>Aliases</th><th>Default height (pt)</th></tr>
+</thead>
+<tbody>
+<tr><td>Process</td><td><code>chevron</code></td><td><code>chevron-process</code>, <code>basic-chevron</code>, <code>basic-chevron-process</code></td><td>145</td></tr>
+<tr><td>Process</td><td><code>arrow-process</code></td><td><code>process</code>, <code>basic-process</code>, <code>flow</code></td><td>145</td></tr>
+<tr><td>Process</td><td><code>steps</code></td><td><code>stepped-process</code>, <code>step-process</code></td><td>145</td></tr>
+<tr><td>Process</td><td><code>timeline</code></td><td><code>basic-timeline</code>, <code>circle-timeline</code></td><td>185</td></tr>
+<tr><td>List</td><td><code>horizontal-list</code></td><td><code>h-list</code>, <code>horizontal-bullet-list</code></td><td>200</td></tr>
+<tr><td>List</td><td><code>vertical-list</code></td><td><code>v-list</code>, <code>list</code>, <code>vertical-box-list</code></td><td>240</td></tr>
+<tr><td>List</td><td><code>accent-list</code></td><td><code>vertical-accent-list</code>, <code>accent</code></td><td>240</td></tr>
+<tr><td>Hierarchy</td><td><code>org-chart</code></td><td><code>orgchart</code>, <code>org</code>, <code>hierarchy</code>, <code>tree</code></td><td>260</td></tr>
+<tr><td>Hierarchy</td><td><code>horizontal-hierarchy</code></td><td><code>h-hierarchy</code>, <code>horizontal-org-chart</code></td><td>260</td></tr>
+<tr><td>Cycle</td><td><code>cycle</code></td><td><code>basic-cycle</code>, <code>ring</code>, <code>loop</code></td><td>270</td></tr>
+<tr><td>Cycle</td><td><code>radial</code></td><td><code>radial-cycle</code>, <code>hub</code>, <code>hub-and-spoke</code></td><td>270</td></tr>
+<tr><td>Matrix</td><td><code>matrix</code></td><td><code>basic-matrix</code>, <code>quadrant</code>, <code>grid-matrix</code>, <code>2x2</code></td><td>250</td></tr>
+<tr><td>Matrix</td><td><code>titled-matrix</code></td><td><code>axis-matrix</code>, <code>quadrant-matrix</code></td><td>250</td></tr>
+<tr><td>Pyramid</td><td><code>pyramid</code></td><td><code>basic-pyramid</code></td><td>250</td></tr>
+<tr><td>Pyramid</td><td><code>inverted-pyramid</code></td><td><code>reverse-pyramid</code></td><td>250</td></tr>
+<tr><td>Pyramid</td><td><code>funnel</code></td><td><code>basic-funnel</code></td><td>250</td></tr>
+<tr><td>Relationship</td><td><code>venn</code></td><td><code>basic-venn</code>, <code>overlap</code></td><td>250</td></tr>
+<tr><td>Relationship</td><td><code>converging</code></td><td><code>converging-arrows</code>, <code>relationship</code></td><td>250</td></tr>
+<tr><td>Relationship</td><td><code>target</code></td><td><code>basic-target</code>, <code>concentric</code>, <code>bullseye</code></td><td>270</td></tr>
+<tr><td>Relationship</td><td><code>equation</code></td><td><code>basic-equation</code>, <code>formula</code></td><td>145</td></tr>
+<tr><td>Picture</td><td><code>picture-strips</code></td><td><code>picture-strip</code>, <code>photo-strips</code></td><td>240</td></tr>
+<tr><td>Picture</td><td><code>captioned-pictures</code></td><td><code>picture-grid</code>, <code>photo-cards</code>, <code>pictures</code></td><td>200</td></tr>
+<tr><td>Picture</td><td><code>picture-accent</code></td><td><code>picture-accent-list</code>, <code>avatar-list</code></td><td>240</td></tr>
+</tbody>
+</table>
+</div>
+<p>Notes:</p>
+<ul>
+<li><code>org-chart</code> uses nested items for reports and <code>role="assistant"</code> for assistants.</li>
+<li><code>radial</code> puts the root item in the centre and its children around it.</li>
+<li><code>titled-matrix</code> shows <code>x-axis</code> and <code>y-axis</code> labels.</li>
+<li>Picture layouts draw each item’s image. An item without an image is drawn as an empty tile.</li>
+<li><code>presentlib lint</code> reports SmartArt text that does not fit.</li>
+</ul>
+<p>The complete working gallery is <a href="https://github.com/Siddharthgolecha/presentlib/blob/896b318cb0b04d111f51ea3393b3ea5afd77c5b2c9698b7b0d685aabee34c2a6/examples/smartart_gallery.html"><code>examples/smartart_gallery.html</code></a> with <a href="https://github.com/Siddharthgolecha/presentlib/blob/896b318cb0b04d111f51ea3393b3ea5afd77c5b2c9698b7b0d685aabee34c2a6/examples/smartart_gallery.css"><code>smartart_gallery.css</code></a>.</p>
+<h2 id="common-mistakes"><a class="header" href="#common-mistakes">Common mistakes</a></h2>
+<p>The parser accepts almost anything, so mistakes often produce a slide that builds but looks wrong.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Mistake</th><th>What happens</th><th>Fix</th></tr>
+</thead>
+<tbody>
+<tr><td>Misspelt or unsupported tag such as <code>&lt;header&gt;</code> or <code>&lt;h4&gt;</code> inside a slide</td><td>Treated as a generic container, not an error</td><td>Use a supported element from the <a href="#element-index">index</a></td></tr>
+<tr><td><code>&lt;style&gt;</code> or <code>&lt;script&gt;</code> inside a <code>&lt;slide&gt;</code></td><td><code>&lt;style&gt;</code> is ignored there. <code>&lt;script&gt;</code> is not output.</td><td>Put <code>&lt;style&gt;</code> and <code>&lt;script&gt;</code> at deck level</td></tr>
+<tr><td><code>size</code> or <code>theme</code> on <code>&lt;slide&gt;</code></td><td>Ignored</td><td>Put them on <code>&lt;deck&gt;</code></td></tr>
+<tr><td><code>align="center"</code> expecting centred text</td><td>Aligns children across the container</td><td>Use <code>text-align="center"</code> for text</td></tr>
+<tr><td>CSS selector <code>col { }</code> or <code>img { }</code></td><td>Never matches</td><td>Use <code>column</code>, <code>image</code>, <code>divider</code></td></tr>
+<tr><td><code>borders="horizontal"</code> on a table</td><td>Works because it is the fallback</td><td>Use <code>all</code> or <code>none</code> for other styles</td></tr>
+<tr><td><code>**bold**</code>, <code>{color:text}</code></td><td>Printed literally</td><td>Use <code>&lt;b&gt;</code> and <code>color</code></td></tr>
+<tr><td><code>quick-style="fancy"</code></td><td>Ignored silently</td><td>Use a listed value</td></tr>
+<tr><td><code>&lt;legend&gt;</code>, <code>&lt;donut&gt;</code>, <code>&lt;stacked_bars&gt;</code> outside a chart</td><td>Generic container</td><td><code>&lt;legend&gt;</code> is only valid inside <code>&lt;chart&gt;</code>. For a legend entry use the <code>legend-item</code> component.</td></tr>
+</tbody>
+</table>
+</div>
+<p>Run <code>presentlib lint deck.html --strict</code> to catch text overflow and elements outside the slide. See the <a href="api-reference.html">API Reference</a>.</p>
+
+                    </main>
+
+                    <nav class="nav-wrapper" aria-label="Page navigation">
+                        <!-- Mobile navigation buttons -->
+                            <a rel="prev" href="index.html" class="mobile-nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                                <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg></span>
+                            </a>
+
+                            <a rel="next prefetch" href="css-reference.html" class="mobile-nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                                <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M278.6 233.4c12.5 12.5 12.5 32.8 0 45.3l-160 160c-12.5 12.5-32.8 12.5-45.3 0s-12.5-32.8 0-45.3L210.7 256 73.4 118.6c-12.5-12.5-12.5-32.8 0-45.3s32.8-12.5 45.3 0l160 160z"/></svg></span>
+                            </a>
+
+                        <div style="clear: both"></div>
+                    </nav>
+                </div>
+            </div>
+
+            <nav class="nav-wide-wrapper" aria-label="Page navigation">
+                    <a rel="prev" href="index.html" class="nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                        <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg></span>
+                    </a>
+
+                    <a rel="next prefetch" href="css-reference.html" class="nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                        <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M278.6 233.4c12.5 12.5 12.5 32.8 0 45.3l-160 160c-12.5 12.5-32.8 12.5-45.3 0s-12.5-32.8 0-45.3L210.7 256 73.4 118.6c-12.5-12.5-12.5-32.8 0-45.3s32.8-12.5 45.3 0l160 160z"/></svg></span>
+                    </a>
+            </nav>
+
+        </div>
+
+        <template id=fa-eye><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 576 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M288 32c-80.8 0-145.5 36.8-192.6 80.6C48.6 156 17.3 208 2.5 243.7c-3.3 7.9-3.3 16.7 0 24.6C17.3 304 48.6 356 95.4 399.4C142.5 443.2 207.2 480 288 480s145.5-36.8 192.6-80.6c46.8-43.5 78.1-95.4 93-131.1c3.3-7.9 3.3-16.7 0-24.6c-14.9-35.7-46.2-87.7-93-131.1C433.5 68.8 368.8 32 288 32zM432 256c0 79.5-64.5 144-144 144s-144-64.5-144-144s64.5-144 144-144s144 64.5 144 144zM288 192c0 35.3-28.7 64-64 64c-11.5 0-22.3-3-31.6-8.4c-.2 2.8-.4 5.5-.4 8.4c0 53 43 96 96 96s96-43 96-96s-43-96-96-96c-2.8 0-5.6 .1-8.4 .4c5.3 9.3 8.4 20.1 8.4 31.6z"/></svg></span></template>
+        <template id=fa-eye-slash><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M38.8 5.1C28.4-3.1 13.3-1.2 5.1 9.2S-1.2 34.7 9.2 42.9l592 464c10.4 8.2 25.5 6.3 33.7-4.1s6.3-25.5-4.1-33.7L525.6 386.7c39.6-40.6 66.4-86.1 79.9-118.4c3.3-7.9 3.3-16.7 0-24.6c-14.9-35.7-46.2-87.7-93-131.1C465.5 68.8 400.8 32 320 32c-68.2 0-125 26.3-169.3 60.8L38.8 5.1zM223.1 149.5C248.6 126.2 282.7 112 320 112c79.5 0 144 64.5 144 144c0 24.9-6.3 48.3-17.4 68.7L408 294.5c5.2-11.8 8-24.8 8-38.5c0-53-43-96-96-96c-2.8 0-5.6 .1-8.4 .4c5.3 9.3 8.4 20.1 8.4 31.6c0 10.2-2.4 19.8-6.6 28.3l-90.3-70.8zm223.1 298L373 389.9c-16.4 6.5-34.3 10.1-53 10.1c-79.5 0-144-64.5-144-144c0-6.9 .5-13.6 1.4-20.2L83.1 161.5C60.3 191.2 44 220.8 34.5 243.7c-3.3 7.9-3.3 16.7 0 24.6c14.9 35.7 46.2 87.7 93 131.1C174.5 443.2 239.2 480 320 480c47.8 0 89.9-12.9 126.2-32.5z"/></svg></span></template>
+        <template id=fa-copy><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M502.6 70.63l-61.25-61.25C435.4 3.371 427.2 0 418.7 0H255.1c-35.35 0-64 28.66-64 64l.0195 256C192 355.4 220.7 384 256 384h192c35.2 0 64-28.8 64-64V93.25C512 84.77 508.6 76.63 502.6 70.63zM464 320c0 8.836-7.164 16-16 16H255.1c-8.838 0-16-7.164-16-16L239.1 64.13c0-8.836 7.164-16 16-16h128L384 96c0 17.67 14.33 32 32 32h47.1V320zM272 448c0 8.836-7.164 16-16 16H63.1c-8.838 0-16-7.164-16-16L47.98 192.1c0-8.836 7.164-16 16-16H160V128H63.99c-35.35 0-64 28.65-64 64l.0098 256C.002 483.3 28.66 512 64 512h192c35.2 0 64-28.8 64-64v-32h-47.1L272 448z"/></svg></span></template>
+        <template id=fa-play><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 384 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M73 39c-14.8-9.1-33.4-9.4-48.5-.9S0 62.6 0 80V432c0 17.4 9.4 33.4 24.5 41.9s33.7 8.1 48.5-.9L361 297c14.3-8.7 23-24.2 23-41s-8.7-32.2-23-41L73 39z"/></svg></span></template>
+        <template id=fa-clock-rotate-left><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M75 75L41 41C25.9 25.9 0 36.6 0 57.9V168c0 13.3 10.7 24 24 24H134.1c21.4 0 32.1-25.9 17-41l-30.8-30.8C155 85.5 203 64 256 64c106 0 192 86 192 192s-86 192-192 192c-40.8 0-78.6-12.7-109.7-34.4c-14.5-10.1-34.4-6.6-44.6 7.9s-6.6 34.4 7.9 44.6C151.2 495 201.7 512 256 512c141.4 0 256-114.6 256-256S397.4 0 256 0C185.3 0 121.3 28.7 75 75zm181 53c-13.3 0-24 10.7-24 24V256c0 6.4 2.5 12.5 7 17l72 72c9.4 9.4 24.6 9.4 33.9 0s9.4-24.6 0-33.9l-65-65V152c0-13.3-10.7-24-24-24z"/></svg></span></template>
+
+
+
+        <script>
+            window.playground_copyable = true;
+        </script>
+
+
+        <script src="elasticlunr-ef4e11c1.min.js"></script>
+        <script src="mark-09e88c2c.min.js"></script>
+        <script src="searcher-09f2665d.js"></script>
+
+        <script src="clipboard-1626706a.min.js"></script>
+        <script src="highlight-abc7f01d.js"></script>
+        <script src="book-609e4cb8.js"></script>
+
+        <!-- Custom JS scripts -->
+        <script src="book-assets/version-selector-3b3dc4b1.js"></script>
+        <script src="book-assets/theme-c6c788b1.js"></script>
+
+
+
+    </div>
+    </body>
+</html>

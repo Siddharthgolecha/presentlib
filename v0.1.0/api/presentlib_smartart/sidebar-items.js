@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"mod":["layout","ooxml","svg"],"struct":["SmartArtPackage"]};
