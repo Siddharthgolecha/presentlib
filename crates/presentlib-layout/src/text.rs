@@ -1,4 +1,5 @@
 use cosmic_text::{Attrs, Buffer, Family, FontSystem, Metrics, Shaping, Style, Weight, Wrap};
+use presentlib_ir::text::flatten_bullets;
 use presentlib_ir::{BulletItem, BulletMarker, RichSpan};
 use presentlib_style::ComputedStyle;
 
@@ -107,14 +108,7 @@ pub fn measure_bullets(
     for (idx, (depth, spans)) in flat.iter().enumerate() {
         let left_indent = marker_pad + (*depth as f32) * indent_pt;
         let avail = max_width_pt.map(|w| (w - left_indent).max(20.0));
-        let (w, h) = measure_paragraphs(
-            font_system,
-            &[spans.to_vec()],
-            style,
-            None,
-            avail,
-            true,
-        );
+        let (w, h) = measure_paragraphs(font_system, &[spans.to_vec()], style, None, avail, true);
         total_w = total_w.max(w + left_indent);
         total_h += h;
         if idx + 1 < flat.len() {
@@ -122,15 +116,6 @@ pub fn measure_bullets(
         }
     }
     (total_w, total_h)
-}
-
-fn flatten_bullets<'a>(items: &'a [BulletItem], depth: usize, out: &mut Vec<(usize, &'a [RichSpan])>) {
-    for item in items {
-        out.push((depth, &item.spans));
-        if !item.children.is_empty() {
-            flatten_bullets(&item.children, depth + 1, out);
-        }
-    }
 }
 
 /// Binary-search a smaller font size so text fits within `(max_width, max_height)`.
@@ -150,8 +135,14 @@ pub fn autofit_font_size(
     let mut hi = style.font_size;
     for _ in 0..10 {
         let mid = (lo + hi) * 0.5;
-        let (_, mh) =
-            measure_paragraphs(font_system, paragraphs, style, Some(mid), Some(max_width), wrap);
+        let (_, mh) = measure_paragraphs(
+            font_system,
+            paragraphs,
+            style,
+            Some(mid),
+            Some(max_width),
+            wrap,
+        );
         if mh <= max_height {
             lo = mid;
         } else {

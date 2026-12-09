@@ -1,0 +1,211 @@
+//! Leaf-node intrinsic size measurement for Taffy.
+
+use cosmic_text::FontSystem;
+use presentlib_ir::{Node, NodeKind};
+use presentlib_style::ComputedStyle;
+use taffy::prelude::*;
+
+use crate::image::{ImageDimsCache, cropped_pixel_size, probe_image_dims};
+use crate::text;
+
+/// Intrinsic size of a divider along its non-thickness axis.
+const DIVIDER_LENGTH_PT: f32 = 20.0;
+/// Fallback label-less shape size.
+const SHAPE_DEFAULT_SIZE_PT: (f32, f32) = (60.0, 40.0);
+/// Image pixels to points (96 dpi to 72 dpi).
+const IMAGE_PX_TO_PT: f32 = 0.75;
+/// Fallback size when an image's intrinsic dimensions cannot be read.
+const IMAGE_FALLBACK_SIZE_PT: (f32, f32) = (160.0, 100.0);
+const CHART_DEFAULT_SIZE_PT: (f32, f32) = (320.0, 200.0);
+const SMARTART_DEFAULT_WIDTH_PT: f32 = 560.0;
+const TABLE_DEFAULT_WIDTH_PT: f32 = 480.0;
+const TABLE_ROW_LINE_HEIGHT_RATIO: f32 = 1.45;
+const TABLE_ROW_PADDING_PT: f32 = 10.0;
+
+#[derive(Clone)]
+pub(crate) struct MeasureCtx {
+    pub(crate) node: Node,
+    pub(crate) style: ComputedStyle,
+}
+
+/// Sizing inputs shared by every leaf kind.
+struct LeafInputs {
+    known: Size<Option<f32>>,
+    max_content_w: Option<f32>,
+    pad_h: f32,
+    pad_v: f32,
+}
+
+impl LeafInputs {
+    /// Size of padded `content`, honouring any dimension Taffy already knows.
+    fn padded(&self, (content_w, content_h): (f32, f32)) -> Size<f32> {
+        Size {
+            width: self.known.width.unwrap_or(content_w + self.pad_h),
+            height: self.known.height.unwrap_or(content_h + self.pad_v),
+        }
+    }
+
+    /// Size of unpadded `intrinsic` content, honouring any dimension Taffy already knows.
+    fn unpadded(&self, (w, h): (f32, f32)) -> Size<f32> {
+        Size {
+            width: self.known.width.unwrap_or(w),
+            height: self.known.height.unwrap_or(h),
+        }
+    }
+}
+
+pub(crate) fn measure_leaf(
+    font_system: &mut FontSystem,
+    ctx: &MeasureCtx,
+    known_dims: Size<Option<f32>>,
+    available_space: Size<AvailableSpace>,
+    base_dir: Option<&std::path::Path>,
+    img_cache: &mut ImageDimsCache,
+) -> Size<f32> {
+    let pad_h = ctx.style.padding.horizontal();
+    let pad_v = ctx.style.padding.vertical();
+    let max_content_w = known_dims
+        .width
+        .or(match available_space.width {
+            AvailableSpace::Definite(w) => Some(w),
+            _ => None,
+        })
+        .map(|w| (w - pad_h).max(1.0));
+    let inputs = LeafInputs {
+        known: known_dims,
+        max_content_w,
+        pad_h,
+        pad_v,
+    };
+
+    match &ctx.node.kind {
+        NodeKind::Text {
+            paragraphs, wrap, ..
+        } => {
+            let content = text::measure_paragraphs(
+                font_system,
+                paragraphs,
+                &ctx.style,
+                None,
+                max_content_w,
+                *wrap,
+            );
+            inputs.padded(content)
+        }
+        NodeKind::Bullets {
+            items,
+            marker,
+            indent_pt,
+            item_gap_pt,
+        } => {
+            let content = text::measure_bullets(
+                font_system,
+                items,
+                *marker,
+                *indent_pt,
+                *item_gap_pt,
+                &ctx.style,
+                max_content_w,
+            );
+            inputs.padded(content)
+        }
+        NodeKind::Divider {
+            vertical,
+            thickness_pt,
+        } => {
+            if *vertical {
+                inputs.unpadded((*thickness_pt, DIVIDER_LENGTH_PT))
+            } else {
+                inputs.unpadded((DIVIDER_LENGTH_PT, *thickness_pt))
+            }
+        }
+        NodeKind::Shape { label, .. } => {
+            let content = match label {
+                Some(paras) => text::measure_paragraphs(
+                    font_system,
+                    paras,
+                    &ctx.style,
+                    None,
+                    max_content_w,
+                    true,
+                ),
+                None => SHAPE_DEFAULT_SIZE_PT,
+            };
+            inputs.padded(content)
+        }
+        NodeKind::Image { src, crop, .. } => {
+            measure_image(&inputs, src, *crop, base_dir, img_cache)
+        }
+        NodeKind::Math { latex } => {
+            inputs.padded(presentlib_math::measure_math(latex, ctx.style.font_size))
+        }
+        NodeKind::Chart(_) => inputs.unpadded((
+            max_content_w.unwrap_or(CHART_DEFAULT_SIZE_PT.0),
+            CHART_DEFAULT_SIZE_PT.1,
+        )),
+        NodeKind::SmartArt(spec) => Size {
+            width: known_dims
+                .width
+                .unwrap_or(max_content_w.unwrap_or(SMARTART_DEFAULT_WIDTH_PT)),
+            height: known_dims
+                .height
+                .unwrap_or_else(|| spec.kind.default_height_pt()),
+        },
+        NodeKind::Table { rows, .. } => {
+            let row_h = ctx.style.font_size * TABLE_ROW_LINE_HEIGHT_RATIO + TABLE_ROW_PADDING_PT;
+            let h = (rows.len().max(1) as f32) * row_h;
+            Size {
+                width: known_dims
+                    .width
+                    .unwrap_or(max_content_w.unwrap_or(TABLE_DEFAULT_WIDTH_PT) + pad_h),
+                height: known_dims.height.unwrap_or(h + pad_v),
+            }
+        }
+        _ => inputs.unpadded((0.0, 0.0)),
+    }
+}
+
+fn measure_image(
+    inputs: &LeafInputs,
+    src: &str,
+    crop: Option<[f32; 4]>,
+    base_dir: Option<&std::path::Path>,
+    img_cache: &mut ImageDimsCache,
+) -> Size<f32> {
+    let (nat_w, nat_h) = match probe_image_dims(src, base_dir, img_cache) {
+        Some((iw, ih)) if iw > 0 && ih > 0 => {
+            let (cw, ch) = cropped_pixel_size(iw, ih, crop.unwrap_or([0.0, 0.0, 0.0, 0.0]));
+            (cw * IMAGE_PX_TO_PT, ch * IMAGE_PX_TO_PT)
+        }
+        _ => IMAGE_FALLBACK_SIZE_PT,
+    };
+    match (inputs.known.width, inputs.known.height) {
+        (Some(w), Some(h)) => Size {
+            width: w,
+            height: h,
+        },
+        (Some(w), None) => Size {
+            width: w,
+            height: w * (nat_h / nat_w),
+        },
+        (None, Some(h)) => Size {
+            width: h * (nat_w / nat_h),
+            height: h,
+        },
+        (None, None) => {
+            let max_w = inputs.max_content_w.unwrap_or(nat_w);
+            if nat_w > max_w && nat_w > 0.0 {
+                let scale = max_w / nat_w;
+                Size {
+                    width: nat_w * scale,
+                    height: nat_h * scale,
+                }
+            } else {
+                Size {
+                    width: nat_w,
+                    height: nat_h,
+                }
+            }
+        }
+    }
+}
