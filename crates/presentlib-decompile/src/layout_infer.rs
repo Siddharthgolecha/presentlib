@@ -8,6 +8,20 @@ use presentlib_layout::Rect;
 use crate::LayoutMode;
 use crate::slide::{ElementPayload, ElementStyle, ParsedElement, ParsedSlide};
 
+/// Elements closer than this (pt) along an axis still belong to the same row/column band.
+const BAND_GAP_TOLERANCE_PT: f32 = 3.0;
+/// Gap (pt) assumed inside a reconstructed group or fallback column.
+const GROUP_GAP_PT: f32 = 4.0;
+const FALLBACK_COLUMN_GAP_PT: f32 = 8.0;
+/// Gap (pt) assumed for a grid whose first row has no measurable gaps.
+const DEFAULT_GRID_GAP_PT: f32 = 12.0;
+/// Slack (pt) when deciding that a rectangle encloses another element.
+const ENCLOSE_TOLERANCE_PT: f32 = 4.0;
+/// Overlap ratio above which an element is treated as an overlay rather than flow content.
+const OVERLAY_OVERLAP_RATIO: f32 = 0.15;
+/// Recursion limit for nested row/column clustering.
+const MAX_CLUSTER_DEPTH: usize = 6;
+
 #[derive(Debug, Clone)]
 pub enum InferredKind {
     Row {
@@ -200,7 +214,7 @@ fn absorb_cards(elements: &[ParsedElement]) -> Vec<InferredNode> {
                     grouped: true,
                     style: el.style.clone(),
                     padding_pt: (0.0, 0.0, 0.0, 0.0),
-                    gap_pt: 4.0,
+                    gap_pt: GROUP_GAP_PT,
                     children: kids,
                 },
             });
@@ -226,7 +240,7 @@ fn absorb_cards(elements: &[ParsedElement]) -> Vec<InferredNode> {
                 if consumed[j] {
                     continue;
                 }
-                if encloses(el.rect, elements[j].rect, 4.0) {
+                if encloses(el.rect, elements[j].rect, ENCLOSE_TOLERANCE_PT) {
                     inside_indices.push(j);
                 }
             }
@@ -297,7 +311,7 @@ fn separate_overlaps(nodes: Vec<InferredNode>) -> (Vec<InferredNode>, Vec<Inferr
     for node in nodes {
         let overlaps_existing = flow
             .iter()
-            .any(|other| overlap_ratio(other.slide_rect, node.slide_rect) > 0.15);
+            .any(|other| overlap_ratio(other.slide_rect, node.slide_rect) > OVERLAY_OVERLAP_RATIO);
         if overlaps_existing {
             overlay.push(node);
         } else {
@@ -309,17 +323,19 @@ fn separate_overlaps(nodes: Vec<InferredNode>) -> (Vec<InferredNode>, Vec<Inferr
 }
 
 fn cluster_nodes(mut nodes: Vec<InferredNode>, depth: usize) -> InferredNode {
-    if nodes.len() == 1 {
-        return nodes.pop().unwrap();
+    if nodes.len() == 1
+        && let Some(only) = nodes.pop()
+    {
+        return only;
     }
     let bounds = union_rects(nodes.iter().map(|n| n.slide_rect)).unwrap_or_default();
-    if depth > 6 {
+    if depth > MAX_CLUSTER_DEPTH {
         return InferredNode {
             slide_rect: bounds,
             rel_rect: bounds,
             is_absolute: false,
             kind: InferredKind::Col {
-                gap_pt: 8.0,
+                gap_pt: FALLBACK_COLUMN_GAP_PT,
                 children: nodes,
             },
         };
@@ -425,12 +441,15 @@ fn partition_by_y(nodes: &[InferredNode]) -> Vec<Vec<usize>> {
 
     for idx in order {
         let r = nodes[idx].slide_rect;
-        if groups.is_empty() || r.y >= cur_end - 3.0 {
-            groups.push(vec![idx]);
-            cur_end = r.y + r.height;
-        } else {
-            groups.last_mut().unwrap().push(idx);
-            cur_end = cur_end.max(r.y + r.height);
+        match groups.last_mut() {
+            Some(group) if r.y < cur_end - BAND_GAP_TOLERANCE_PT => {
+                group.push(idx);
+                cur_end = cur_end.max(r.y + r.height);
+            }
+            _ => {
+                groups.push(vec![idx]);
+                cur_end = r.y + r.height;
+            }
         }
     }
     groups
@@ -445,12 +464,15 @@ fn partition_by_x(nodes: &[InferredNode]) -> Vec<Vec<usize>> {
 
     for idx in order {
         let r = nodes[idx].slide_rect;
-        if groups.is_empty() || r.x >= cur_end - 3.0 {
-            groups.push(vec![idx]);
-            cur_end = r.x + r.width;
-        } else {
-            groups.last_mut().unwrap().push(idx);
-            cur_end = cur_end.max(r.x + r.width);
+        match groups.last_mut() {
+            Some(group) if r.x < cur_end - BAND_GAP_TOLERANCE_PT => {
+                group.push(idx);
+                cur_end = cur_end.max(r.x + r.width);
+            }
+            _ => {
+                groups.push(vec![idx]);
+                cur_end = r.x + r.width;
+            }
         }
     }
     groups
@@ -490,7 +512,7 @@ fn detect_uniform_grid(nodes: &[InferredNode], bands: &[Vec<usize>]) -> Option<(
         }
     }
     let avg_gap = if gaps.is_empty() {
-        12.0
+        DEFAULT_GRID_GAP_PT
     } else {
         gaps.iter().sum::<f32>() / gaps.len() as f32
     };

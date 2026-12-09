@@ -10,19 +10,21 @@ use presentlib_style::Background;
 
 use crate::animations::{parse_animations, parse_transition};
 use crate::chart::parse_chart_space;
-use crate::package::{EMU_PER_PT, PptxPackage, Relationship, resolve_rel_target};
+use crate::package::{PptxPackage, Relationship, resolve_rel_target};
 use crate::smartart::parse_smartart_data;
 use crate::table::{ParsedTable, parse_table};
 use crate::text::{ParsedTextBody, parse_text_body};
 use crate::theme::{LayoutInheritance, PptxTheme, load_slide_inheritance, parse_xfrm_rect};
 use crate::xml_util::XmlNode;
 use crate::{DecompileWarning, ElementStats, ExtractedAsset};
+use presentlib_ir::units::EMU_PER_PT;
 
 #[derive(Debug, Clone)]
 pub struct ElementStyle {
     pub background: Option<Background>,
     pub border_width_pt: f32,
     pub border_color: Option<Color>,
+    pub border_style: &'static str,
     pub border_radius_pt: f32,
     pub box_shadow: Option<Shadow>,
     pub opacity: f32,
@@ -35,6 +37,7 @@ impl Default for ElementStyle {
             background: None,
             border_width_pt: 0.0,
             border_color: None,
+            border_style: "solid",
             border_radius_pt: 0.0,
             box_shadow: None,
             opacity: 1.0,
@@ -359,6 +362,49 @@ fn parse_sp_tree_children(
     }
 }
 
+/// Shape rectangle from its own `a:xfrm`, else from the matching layout/master placeholder.
+fn resolve_sp_rect(
+    sp: &XmlNode,
+    sp_pr: Option<&XmlNode>,
+    inheritance: &LayoutInheritance,
+) -> Option<Rect> {
+    sp_pr
+        .and_then(|p| p.child("xfrm"))
+        .and_then(parse_xfrm_rect)
+        .or_else(|| {
+            let ph = sp
+                .child("nvSpPr")
+                .and_then(|n| n.child("nvPr"))
+                .and_then(|n| n.child("ph"))?;
+            let ph_type = ph.attr("type").unwrap_or("").to_string();
+            let ph_idx = ph.attr("idx").unwrap_or("").to_string();
+            inheritance
+                .placeholders
+                .get(&(ph_type.clone(), ph_idx))
+                .or_else(|| inheritance.placeholders.get(&(ph_type, String::new())))
+                .and_then(|info| info.rect)
+        })
+}
+
+/// Use the theme fill referenced by `p:style/a:fillRef` when `spPr` has no explicit fill.
+fn apply_style_ref_fill(
+    style: &mut ElementStyle,
+    sp: &XmlNode,
+    sp_pr: Option<&XmlNode>,
+    theme: &PptxTheme,
+    clr_ovr: Option<&HashMap<String, String>>,
+) {
+    if style.background.is_none()
+        && sp_pr.is_none_or(|p| p.child("noFill").is_none())
+        && let Some(p_style) = sp.child("style")
+        && let Some(fill_ref) = p_style.child("fillRef")
+        && fill_ref.attr_i64("idx").unwrap_or(0) > 0
+        && let Some(c) = theme.resolve_color_with_map(fill_ref, clr_ovr)
+    {
+        style.background = Some(Background::Solid(c));
+    }
+}
+
 fn parse_sp(
     sp: &XmlNode,
     scope: &SlideScope<'_>,
@@ -371,27 +417,8 @@ fn parse_sp(
     let cnvpr = sp.child("nvSpPr").and_then(|n| n.child("cNvPr"));
     let (spid, name) = SlideScope::identity(cnvpr);
 
-    let ph = sp
-        .child("nvSpPr")
-        .and_then(|n| n.child("nvPr"))
-        .and_then(|n| n.child("ph"));
-
     let sp_pr = sp.child("spPr");
-    let raw_rect = sp_pr
-        .and_then(|p| p.child("xfrm"))
-        .and_then(parse_xfrm_rect)
-        .or_else(|| {
-            // Inherit placeholder geometry from layout/master
-            let ph = ph?;
-            let ph_type = ph.attr("type").unwrap_or("").to_string();
-            let ph_idx = ph.attr("idx").unwrap_or("").to_string();
-            inheritance
-                .placeholders
-                .get(&(ph_type.clone(), ph_idx))
-                .or_else(|| inheritance.placeholders.get(&(ph_type, String::new())))
-                .and_then(|info| info.rect)
-        })?;
-
+    let raw_rect = resolve_sp_rect(sp, sp_pr, inheritance)?;
     let rect = xform.apply_rect(raw_rect);
     if rect.width <= 0.1 && rect.height <= 0.1 {
         return None;
@@ -399,17 +426,7 @@ fn parse_sp(
 
     let clr_ovr = inheritance.clr_map_override.as_ref();
     let mut style = parse_shape_style(sp_pr, ctx.theme, clr_ovr);
-
-    // Check style reference (`p:style/a:fillRef` & `a:lnRef`) if spPr had no explicit fill
-    if style.background.is_none()
-        && sp_pr.is_none_or(|p| p.child("noFill").is_none())
-        && let Some(p_style) = sp.child("style")
-        && let Some(fill_ref) = p_style.child("fillRef")
-        && fill_ref.attr_i64("idx").unwrap_or(0) > 0
-        && let Some(c) = ctx.theme.resolve_color_with_map(fill_ref, clr_ovr)
-    {
-        style.background = Some(Background::Solid(c));
-    }
+    apply_style_ref_fill(&mut style, sp, sp_pr, ctx.theme, clr_ovr);
 
     let is_tx_box = sp
         .child("nvSpPr")
@@ -788,6 +805,11 @@ fn parse_shape_style(
             .attr_i64("w")
             .map(|w| (w as f32 / EMU_PER_PT).max(0.5))
             .unwrap_or(1.0);
+        style.border_style = match ln.child("prstDash").and_then(|d| d.attr("val")) {
+            Some("dash") | Some("lgDash") | Some("dashDot") => "dashed",
+            Some("sysDot") | Some("dot") => "dotted",
+            _ => "solid",
+        };
     }
 
     if let Some(eff) = sp_pr.child("effectLst")

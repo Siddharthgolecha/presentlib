@@ -6,8 +6,9 @@ use presentlib_ir::{Color, Gradient, GradientStop};
 use presentlib_layout::Rect;
 use presentlib_style::Background;
 
-use crate::package::{EMU_PER_PT, PptxPackage, resolve_rel_target};
+use crate::package::{PptxPackage, resolve_rel_target};
 use crate::xml_util::XmlNode;
+use presentlib_ir::units::EMU_PER_PT;
 
 #[derive(Debug, Clone)]
 pub struct PptxTheme {

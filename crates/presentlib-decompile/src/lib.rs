@@ -384,4 +384,49 @@ mod tests {
         assert!(proj.files.deck_html.contains("CEO"));
         assert!(proj.files.deck_html.contains("CTO"));
     }
+
+    #[test]
+    fn test_roundtrip_v02_features() {
+        let src = r##"<!doctype html>
+<deck title="v0.2 Roundtrip" size="16:9">
+  <style>
+    .dashed { border: 1.5pt dashed #333333; padding: 10pt; }
+    .spaced { letter-spacing: 1.5pt; }
+  </style>
+  <slide name="Overview" transition="morph" padding="24pt" gap="12pt">
+    <p class="spaced" animate="fade"><s>Old</s> <mark>New</mark> <a href="#slide-2">Next</a></p>
+    <p class="dashed" animate="fly-in" animate-dir="right" animate-trigger="with-previous" animate-delay="150ms">Animated text</p>
+    <chart kind="combo" categories="Q1, Q2, Q3" height="220pt">
+      <series name="Rev" kind="column" values="10, 25, 40">
+        <trendline type="linear" display-r2 />
+      </series>
+      <series name="Pct" kind="line" axis="right" values="5, 12, 18" />
+    </chart>
+  </slide>
+  <slide name="Details" padding="24pt">
+    <p>Second slide</p>
+  </slide>
+</deck>"##;
+
+        let deck = parse_deck_str(src, None).unwrap();
+        let styled = style_deck(&deck);
+        let laid = layout_deck(&styled);
+        let pptx = render_pptx_bytes(&laid, None).unwrap();
+
+        let proj = decompile_pptx_bytes(&pptx, &DecompileOptions::default()).unwrap();
+        assert!(proj.files.deck_html.contains("transition=\"morph\""));
+        assert!(proj.files.deck_html.contains("<s>Old</s>"));
+        assert!(proj.files.deck_html.contains("<mark bg="));
+        assert!(proj.files.deck_html.contains("href=\"#slide-2\""));
+        assert!(proj.files.deck_html.contains("<chart kind=\"combo\""));
+        assert!(proj.files.deck_html.contains("axis=\"right\""));
+        assert!(proj.files.deck_html.contains("<trendline type=\"linear\""));
+        assert!(proj.files.styles_css.contains("dashed"));
+        assert!(proj.files.styles_css.contains("letter-spacing: 1.5pt"));
+        assert!(
+            proj.files
+                .deck_html
+                .contains("animate-trigger=\"with-previous\"")
+        );
+    }
 }

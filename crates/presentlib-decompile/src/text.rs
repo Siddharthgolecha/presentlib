@@ -4,9 +4,10 @@ use std::collections::HashMap;
 
 use presentlib_ir::{BulletItem, BulletMarker, Color, HAlign, RichSpan, VAlign, Weight};
 
-use crate::package::{EMU_PER_PT, Relationship};
+use crate::package::Relationship;
 use crate::theme::PptxTheme;
 use crate::xml_util::XmlNode;
+use presentlib_ir::units::EMU_PER_PT;
 
 #[derive(Debug, Clone)]
 pub struct ParsedTextBody {
@@ -22,6 +23,7 @@ pub struct ParsedTextBody {
     pub text_align: Option<HAlign>,
     pub vertical_align: Option<VAlign>,
     pub line_height: Option<f32>,
+    pub letter_spacing_pt: Option<f32>,
     pub padding_pt: (f32, f32, f32, f32), // top, right, bottom, left
     pub wrap: bool,
     pub autofit: bool,
@@ -54,241 +56,316 @@ impl ParsedTextBody {
     }
 }
 
+/// Line-spacing multiplier bounds accepted from `<a:spcPct>`.
+const MIN_LINE_HEIGHT: f32 = 0.8;
+const MAX_LINE_HEIGHT: f32 = 3.0;
+/// `<a:spcPct val>` and `sz` use 1/100,000 and 1/100 units respectively.
+const SPC_PCT_UNITS: f32 = 100_000.0;
+const FONT_SIZE_UNITS_PER_PT: f32 = 100.0;
+
+/// Text-body level properties from `<a:bodyPr>`.
+struct BodyProps {
+    vertical_align: Option<VAlign>,
+    /// top, right, bottom, left
+    padding_pt: (f32, f32, f32, f32),
+    wrap: bool,
+    autofit: bool,
+}
+
+impl BodyProps {
+    fn parse(tx_body: &XmlNode) -> Self {
+        let mut props = Self {
+            vertical_align: None,
+            padding_pt: (0.0, 0.0, 0.0, 0.0),
+            wrap: true,
+            autofit: false,
+        };
+        let Some(body_pr) = tx_body.child("bodyPr") else {
+            return props;
+        };
+        props.vertical_align = body_pr.attr("anchor").and_then(|anchor| match anchor {
+            "t" => Some(VAlign::Top),
+            "ctr" => Some(VAlign::Middle),
+            "b" => Some(VAlign::Bottom),
+            _ => None,
+        });
+        props.wrap = !body_pr
+            .attr("wrap")
+            .is_some_and(|w| w.eq_ignore_ascii_case("none"));
+        props.autofit = body_pr.child("normAutofit").is_some();
+        let inset = |name: &str| {
+            body_pr
+                .attr_i64(name)
+                .map(|v| v as f32 / EMU_PER_PT)
+                .unwrap_or(0.0)
+        };
+        props.padding_pt = (inset("tIns"), inset("rIns"), inset("bIns"), inset("lIns"));
+        props
+    }
+}
+
+/// Typography taken from the first run that specifies it; later runs only record differences.
+#[derive(Default)]
+struct DominantStyle {
+    font_family: Option<String>,
+    font_size_pt: Option<f32>,
+    bold: Option<bool>,
+    italic: bool,
+    color: Option<Color>,
+    align: Option<HAlign>,
+    line_height: Option<f32>,
+    letter_spacing_pt: Option<f32>,
+}
+
+/// Paragraph-level properties from `<a:pPr>`.
+struct ParagraphProps {
+    bullet: Option<BulletMarker>,
+    level: usize,
+}
+
+impl ParagraphProps {
+    /// Parse `<a:pPr>`, recording first-seen alignment and line height into `dominant`.
+    fn parse(ppr: Option<&XmlNode>, dominant: &mut DominantStyle) -> Self {
+        let mut props = Self {
+            bullet: None,
+            level: 0,
+        };
+        let Some(ppr) = ppr else {
+            return props;
+        };
+        if dominant.align.is_none() {
+            dominant.align = ppr.attr("algn").and_then(parse_alignment);
+        }
+        if dominant.line_height.is_none() {
+            dominant.line_height = ppr
+                .child("lnSpc")
+                .and_then(|ln_spc| ln_spc.child("spcPct"))
+                .and_then(|spc_pct| spc_pct.attr_f32("val"))
+                .map(|val| (val / SPC_PCT_UNITS).clamp(MIN_LINE_HEIGHT, MAX_LINE_HEIGHT));
+        }
+        if let Some(lvl) = ppr.attr_i64("lvl") {
+            props.level = lvl.max(0) as usize;
+        }
+        props.bullet = parse_bullet_marker(ppr);
+        props
+    }
+}
+
+fn parse_alignment(algn: &str) -> Option<HAlign> {
+    match algn {
+        "ctr" => Some(HAlign::Center),
+        "r" => Some(HAlign::Right),
+        "just" => Some(HAlign::Justify),
+        "l" => Some(HAlign::Left),
+        _ => None,
+    }
+}
+
+fn parse_bullet_marker(ppr: &XmlNode) -> Option<BulletMarker> {
+    if ppr.child("buNone").is_some() {
+        return None;
+    }
+    if let Some(bu_char) = ppr.child("buChar") {
+        let ch = bu_char.attr("char").unwrap_or("•");
+        return Some(if matches!(ch, "-" | "–" | "—") {
+            BulletMarker::Dash
+        } else {
+            BulletMarker::Bullet
+        });
+    }
+    ppr.child("buAutoNum").map(|_| BulletMarker::Number)
+}
+
+/// Inputs shared by every run of a text body.
+struct RunContext<'a> {
+    theme: &'a PptxTheme,
+    clr_map_ovr: Option<&'a HashMap<String, String>>,
+    rels: &'a HashMap<String, Relationship>,
+}
+
+fn is_xml_true(value: &str) -> bool {
+    value == "1" || value.eq_ignore_ascii_case("true")
+}
+
+/// Parse an `<a:r>` run. Returns `None` for empty runs.
+///
+/// `is_first_run` is true only for the very first run of the whole body; it decides whether
+/// italic becomes the body default rather than a per-span override.
+fn parse_run(
+    run: &XmlNode,
+    def_rpr: Option<&XmlNode>,
+    is_first_run: bool,
+    dominant: &mut DominantStyle,
+    cx: &RunContext<'_>,
+) -> Option<RichSpan> {
+    let text = run.child("t").map(|t| t.text_content()).unwrap_or_default();
+    if text.is_empty() {
+        return None;
+    }
+
+    let mut span = RichSpan::plain(text);
+    let Some(rpr) = run.child("rPr").or(def_rpr) else {
+        return Some(span);
+    };
+
+    if let Some(b) = rpr.attr("b") {
+        let is_bold = is_xml_true(b);
+        let first = *dominant.bold.get_or_insert(is_bold);
+        if is_bold != first {
+            span.bold = Some(is_bold);
+        }
+    }
+    if let Some(i) = rpr.attr("i") {
+        let is_italic = is_xml_true(i);
+        if !dominant.italic && is_first_run {
+            dominant.italic = is_italic;
+        }
+        if is_italic != dominant.italic {
+            span.italic = Some(is_italic);
+        }
+    }
+    if rpr.attr("u").is_some_and(|u| u != "none") {
+        span.underline = Some(true);
+    }
+    if rpr.attr("strike").is_some_and(|s| s != "noStrike") {
+        span.strikethrough = Some(true);
+    }
+    if dominant.letter_spacing_pt.is_none()
+        && let Some(spc) = rpr.attr_f32("spc")
+        && spc.abs() > 0.5
+    {
+        dominant.letter_spacing_pt = Some(spc / FONT_SIZE_UNITS_PER_PT);
+    }
+    if let Some(hl) = rpr
+        .child("highlight")
+        .and_then(|h| cx.theme.resolve_color_with_map(h, cx.clr_map_ovr))
+    {
+        span.highlight = Some(hl.to_css());
+    }
+    if dominant.font_size_pt.is_none() {
+        dominant.font_size_pt = rpr.attr_f32("sz").map(|sz| sz / FONT_SIZE_UNITS_PER_PT);
+    }
+    if dominant.font_family.is_none() {
+        dominant.font_family = explicit_typeface(rpr);
+    }
+    if let Some(color) = rpr
+        .child("solidFill")
+        .and_then(|solid| cx.theme.resolve_color_with_map(solid, cx.clr_map_ovr))
+    {
+        if dominant.color.is_none() {
+            dominant.color = Some(color);
+        } else if dominant.color != Some(color) {
+            span.color = Some(color.to_css());
+        }
+    }
+    match rpr.attr_i64("baseline") {
+        Some(bl) if bl > 0 => span.superscript = true,
+        Some(bl) if bl < 0 => span.subscript = true,
+        _ => {}
+    }
+    span.href = resolve_hyperlink(rpr, cx.rels);
+    Some(span)
+}
+
+/// The `<a:latin typeface>` name, ignoring theme references such as `+mn-lt`.
+fn explicit_typeface(rpr: &XmlNode) -> Option<String> {
+    let tf = rpr.child("latin")?.attr("typeface")?;
+    (!tf.is_empty() && !tf.starts_with('+')).then(|| tf.to_string())
+}
+
+fn resolve_hyperlink(rpr: &XmlNode, rels: &HashMap<String, Relationship>) -> Option<String> {
+    let hlink = rpr.child("hlinkClick")?;
+    let rid = hlink.attr("r:id").or_else(|| hlink.attr("id"))?;
+    let rel = rels.get(rid)?;
+    if rel.external {
+        return Some(rel.target.clone());
+    }
+    if hlink
+        .attr("action")
+        .is_some_and(|a| a.contains("hlinksldjump"))
+        || rel.rel_type.ends_with("/slide")
+    {
+        let file = rel.target.rsplit('/').next().unwrap_or(&rel.target);
+        if let Some(num) = file
+            .strip_prefix("slide")
+            .and_then(|s| s.strip_suffix(".xml"))
+            .and_then(|s| s.parse::<usize>().ok())
+        {
+            return Some(format!("#slide-{num}"));
+        }
+    }
+    None
+}
+
+/// Parse the runs, fields and line breaks of one `<a:p>`.
+fn parse_paragraph_spans(
+    p: &XmlNode,
+    is_first_paragraph: bool,
+    dominant: &mut DominantStyle,
+    cx: &RunContext<'_>,
+) -> Vec<RichSpan> {
+    let def_rpr = p.child("pPr").and_then(|ppr| ppr.child("defRPr"));
+    let mut spans: Vec<RichSpan> = Vec::new();
+    for child in p.children_elements() {
+        match child.local_name.as_str() {
+            "r" => {
+                let is_first_run = is_first_paragraph && spans.is_empty();
+                spans.extend(parse_run(child, def_rpr, is_first_run, dominant, cx));
+            }
+            // Slide number or date field
+            "fld" => {
+                let text = child
+                    .child("t")
+                    .map(|t| t.text_content())
+                    .unwrap_or_default();
+                if !text.is_empty() {
+                    spans.push(RichSpan::plain(text));
+                }
+            }
+            "br" => spans.push(RichSpan::plain("\n")),
+            _ => {}
+        }
+    }
+    spans
+}
+
+fn is_blank(paragraph: &[RichSpan]) -> bool {
+    paragraph.iter().all(|s| s.text.trim().is_empty())
+}
+
 pub fn parse_text_body(
     tx_body: &XmlNode,
     theme: &PptxTheme,
     clr_map_ovr: Option<&HashMap<String, String>>,
     rels: &HashMap<String, Relationship>,
 ) -> ParsedTextBody {
-    let mut vertical_align = None;
-    let mut padding_pt = (0.0, 0.0, 0.0, 0.0);
-    let mut wrap = true;
-    let mut autofit = false;
-
-    if let Some(body_pr) = tx_body.child("bodyPr") {
-        if let Some(anchor) = body_pr.attr("anchor") {
-            vertical_align = match anchor {
-                "t" => Some(VAlign::Top),
-                "ctr" => Some(VAlign::Middle),
-                "b" => Some(VAlign::Bottom),
-                _ => None,
-            };
-        }
-        if body_pr
-            .attr("wrap")
-            .is_some_and(|w| w.eq_ignore_ascii_case("none"))
-        {
-            wrap = false;
-        }
-        if body_pr.child("normAutofit").is_some() {
-            autofit = true;
-        }
-        let l = body_pr
-            .attr_i64("lIns")
-            .map(|v| v as f32 / EMU_PER_PT)
-            .unwrap_or(0.0);
-        let t = body_pr
-            .attr_i64("tIns")
-            .map(|v| v as f32 / EMU_PER_PT)
-            .unwrap_or(0.0);
-        let r = body_pr
-            .attr_i64("rIns")
-            .map(|v| v as f32 / EMU_PER_PT)
-            .unwrap_or(0.0);
-        let b = body_pr
-            .attr_i64("bIns")
-            .map(|v| v as f32 / EMU_PER_PT)
-            .unwrap_or(0.0);
-        padding_pt = (t, r, b, l);
-    }
-
+    let body = BodyProps::parse(tx_body);
+    let cx = RunContext {
+        theme,
+        clr_map_ovr,
+        rels,
+    };
+    let mut dominant = DominantStyle::default();
     let mut paragraphs: Vec<Vec<RichSpan>> = Vec::new();
     let mut raw_bullets: Vec<(usize, BulletMarker, Vec<RichSpan>)> = Vec::new();
-    let mut first_align: Option<HAlign> = None;
-    let mut first_line_height: Option<f32> = None;
-
-    // Track dominant run style across the text body
-    let mut first_font_family: Option<String> = None;
-    let mut first_font_size: Option<f32> = None;
-    let mut first_bold: Option<bool> = None;
-    let mut first_italic = false;
-    let mut first_color: Option<Color> = None;
 
     for p in tx_body.children_named("p") {
-        let ppr = p.child("pPr");
-        let mut p_bullet: Option<BulletMarker> = None;
-        let mut p_lvl: usize = 0;
-
-        if let Some(ppr) = ppr {
-            if first_align.is_none()
-                && let Some(algn) = ppr.attr("algn")
-            {
-                first_align = match algn {
-                    "ctr" => Some(HAlign::Center),
-                    "r" => Some(HAlign::Right),
-                    "just" => Some(HAlign::Justify),
-                    "l" => Some(HAlign::Left),
-                    _ => None,
-                };
-            }
-            if first_line_height.is_none()
-                && let Some(ln_spc) = ppr.child("lnSpc")
-                && let Some(spc_pct) = ln_spc.child("spcPct")
-                && let Some(val) = spc_pct.attr_f32("val")
-            {
-                first_line_height = Some((val / 100_000.0).clamp(0.8, 3.0));
-            }
-            if let Some(lvl) = ppr.attr_i64("lvl") {
-                p_lvl = lvl.max(0) as usize;
-            }
-            if ppr.child("buNone").is_none() {
-                if let Some(bu_char) = ppr.child("buChar") {
-                    let ch = bu_char.attr("char").unwrap_or("•");
-                    p_bullet = Some(if ch == "-" || ch == "–" || ch == "—" {
-                        BulletMarker::Dash
-                    } else {
-                        BulletMarker::Bullet
-                    });
-                } else if ppr.child("buAutoNum").is_some() {
-                    p_bullet = Some(BulletMarker::Number);
-                }
-            }
-        }
-
-        let def_rpr = ppr.and_then(|ppr| ppr.child("defRPr"));
-        let mut spans: Vec<RichSpan> = Vec::new();
-
-        for child in p.children_elements() {
-            match child.local_name.as_str() {
-                "r" => {
-                    let rpr = child.child("rPr").or(def_rpr);
-                    let text = child
-                        .child("t")
-                        .map(|t| t.text_content())
-                        .unwrap_or_default();
-                    if text.is_empty() {
-                        continue;
-                    }
-
-                    let mut bold = None;
-                    let mut italic = None;
-                    let mut underline = None;
-                    let mut span_color = None;
-                    let mut href = None;
-                    let mut superscript = false;
-                    let mut subscript = false;
-
-                    if let Some(rpr) = rpr {
-                        if let Some(b) = rpr.attr("b") {
-                            let is_b = b == "1" || b.eq_ignore_ascii_case("true");
-                            if first_bold.is_none() {
-                                first_bold = Some(is_b);
-                            }
-                            if Some(is_b) != first_bold {
-                                bold = Some(is_b);
-                            }
-                        }
-                        if let Some(i) = rpr.attr("i") {
-                            let is_i = i == "1" || i.eq_ignore_ascii_case("true");
-                            if !first_italic && spans.is_empty() && paragraphs.is_empty() {
-                                first_italic = is_i;
-                            }
-                            if is_i != first_italic {
-                                italic = Some(is_i);
-                            }
-                        }
-                        if let Some(u) = rpr.attr("u")
-                            && u != "none"
-                        {
-                            underline = Some(true);
-                        }
-                        if first_font_size.is_none()
-                            && let Some(sz) = rpr.attr_f32("sz")
-                        {
-                            first_font_size = Some(sz / 100.0);
-                        }
-                        if first_font_family.is_none()
-                            && let Some(latin) = rpr.child("latin")
-                            && let Some(tf) = latin.attr("typeface")
-                            && !tf.is_empty()
-                            && !tf.starts_with('+')
-                        {
-                            first_font_family = Some(tf.to_string());
-                        }
-                        if let Some(solid) = rpr.child("solidFill")
-                            && let Some(c) = theme.resolve_color_with_map(solid, clr_map_ovr)
-                        {
-                            if first_color.is_none() {
-                                first_color = Some(c);
-                            } else if first_color != Some(c) {
-                                span_color = Some(c.to_css());
-                            }
-                        }
-                        if let Some(bl) = rpr.attr_i64("baseline") {
-                            if bl > 0 {
-                                superscript = true;
-                            } else if bl < 0 {
-                                subscript = true;
-                            }
-                        }
-                        if let Some(hlink) = rpr.child("hlinkClick")
-                            && let Some(rid) = hlink.attr("r:id").or_else(|| hlink.attr("id"))
-                            && let Some(rel) = rels.get(rid)
-                            && rel.external
-                        {
-                            href = Some(rel.target.clone());
-                        }
-                    }
-
-                    spans.push(RichSpan {
-                        bold,
-                        italic,
-                        underline,
-                        color: span_color,
-                        href,
-                        superscript,
-                        subscript,
-                        ..RichSpan::plain(text)
-                    });
-                }
-                "fld" => {
-                    // Slide number or date field
-                    let text = child
-                        .child("t")
-                        .map(|t| t.text_content())
-                        .unwrap_or_default();
-                    if !text.is_empty() {
-                        spans.push(RichSpan::plain(text));
-                    }
-                }
-                "br" => {
-                    spans.push(RichSpan::plain("\n"));
-                }
-                _ => {}
-            }
-        }
-
-        if let Some(marker) = p_bullet
+        let props = ParagraphProps::parse(p.child("pPr"), &mut dominant);
+        let spans = parse_paragraph_spans(p, paragraphs.is_empty(), &mut dominant, &cx);
+        if let Some(marker) = props.bullet
             && !spans.is_empty()
         {
-            raw_bullets.push((p_lvl, marker, spans.clone()));
+            raw_bullets.push((props.level, marker, spans.clone()));
         }
         paragraphs.push(spans);
     }
 
-    // Remove trailing empty paragraphs that PowerPoint adds for cursor placement
-    while paragraphs.len() > 1
-        && paragraphs
-            .last()
-            .is_some_and(|p| p.iter().all(|s| s.text.trim().is_empty()))
-    {
+    // PowerPoint adds trailing empty paragraphs for cursor placement.
+    while paragraphs.len() > 1 && paragraphs.last().is_some_and(|p| is_blank(p)) {
         paragraphs.pop();
     }
 
-    let non_empty_para_count = paragraphs
-        .iter()
-        .filter(|p| p.iter().any(|s| !s.text.trim().is_empty()))
-        .count();
+    let non_empty_para_count = paragraphs.iter().filter(|p| !is_blank(p)).count();
     let is_bullets =
         !raw_bullets.is_empty() && raw_bullets.len() * 2 >= non_empty_para_count.max(1);
     let bullet_marker = raw_bullets
@@ -301,24 +378,25 @@ pub fn parse_text_body(
         Vec::new()
     };
 
-    let font_weight = first_bold.map(|b| if b { Weight::Bold } else { Weight::Regular });
-
     ParsedTextBody {
         paragraphs,
         is_bullets,
         bullet_marker,
         bullet_items,
-        font_family: first_font_family,
-        font_size_pt: first_font_size,
-        font_weight,
-        italic: first_italic,
-        color: first_color,
-        text_align: first_align,
-        vertical_align,
-        line_height: first_line_height,
-        padding_pt,
-        wrap,
-        autofit,
+        font_family: dominant.font_family,
+        font_size_pt: dominant.font_size_pt,
+        font_weight: dominant
+            .bold
+            .map(|b| if b { Weight::Bold } else { Weight::Regular }),
+        italic: dominant.italic,
+        color: dominant.color,
+        text_align: dominant.align,
+        vertical_align: body.vertical_align,
+        line_height: dominant.line_height,
+        letter_spacing_pt: dominant.letter_spacing_pt,
+        padding_pt: body.padding_pt,
+        wrap: body.wrap,
+        autofit: body.autofit,
     }
 }
 

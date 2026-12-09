@@ -10,6 +10,23 @@ use presentlib_style::Background;
 use crate::theme::PptxTheme;
 use crate::xml_util::XmlNode;
 
+/// A semantic (`node` / `asst`) point of the data model, before tree assembly.
+struct RawPt {
+    title: Vec<RichSpan>,
+    body: Vec<Vec<RichSpan>>,
+    role: SmartArtRole,
+    fill: Option<Color>,
+}
+
+/// Parent id -> child ids ordered by `srcOrd`.
+type ChildrenMap = HashMap<String, Vec<String>>;
+
+/// Semantic points keyed by model id, plus their document order.
+struct SemanticPoints {
+    by_id: HashMap<String, RawPt>,
+    order: Vec<String>,
+}
+
 /// Parse a `ppt/diagrams/dataN.xml` (`<dgm:dataModel>`) into a `SmartArtSpec`.
 pub fn parse_smartart_data(
     root: &XmlNode,
@@ -17,150 +34,25 @@ pub fn parse_smartart_data(
     clr_map_ovr: Option<&HashMap<String, String>>,
 ) -> Option<SmartArtSpec> {
     let pt_lst = root.child("ptLst")?;
-
-    let mut doc_id: Option<String> = None;
-    let mut kind = SmartArtKind::VerticalList;
-
-    struct RawPt {
-        title: Vec<RichSpan>,
-        body: Vec<Vec<RichSpan>>,
-        role: SmartArtRole,
-        fill: Option<Color>,
-    }
-
-    let mut semantic_pts: HashMap<String, RawPt> = HashMap::new();
-    let mut semantic_order: Vec<String> = Vec::new();
-
-    for pt in pt_lst.children_named("pt") {
-        let Some(model_id) = pt.attr("modelId") else {
-            continue;
-        };
-        let pt_type = pt.attr("type").unwrap_or("node");
-        match pt_type {
-            "doc" => {
-                doc_id = Some(model_id.to_string());
-                if let Some(pr_set) = pt.child("prSet")
-                    && let Some(lo_uri) = pr_set.attr("loTypeId")
-                    && let Some(k) = SmartArtKind::from_ooxml_uri(lo_uri)
-                {
-                    kind = k;
-                }
-            }
-            "node" | "asst" => {
-                let mut paras = extract_dgm_paragraphs(pt);
-                paras.retain(|p| p.iter().any(|s| !s.text.trim().is_empty()));
-                let (title, body) = if paras.is_empty() {
-                    (Vec::new(), Vec::new())
-                } else {
-                    let first = paras.remove(0);
-                    (first, paras)
-                };
-                let fill = pt
-                    .child("spPr")
-                    .and_then(|sp| theme.resolve_fill(sp, clr_map_ovr))
-                    .and_then(|bg| match bg {
-                        Background::Solid(c) => Some(c),
-                        Background::Gradient(g) => g.stops.first().map(|s| s.color),
-                    });
-
-                let role = if pt_type == "asst" {
-                    SmartArtRole::Assistant
-                } else {
-                    SmartArtRole::Node
-                };
-                semantic_pts.insert(
-                    model_id.to_string(),
-                    RawPt {
-                        title,
-                        body,
-                        role,
-                        fill,
-                    },
-                );
-                semantic_order.push(model_id.to_string());
-            }
-            _ => {}
-        }
-    }
-
-    // Build parent -> ordered children adjacency from `<dgm:cxn>` (`type` absent or `"parOf"`).
-    let mut children_map: HashMap<String, Vec<(usize, String)>> = HashMap::new();
-    if let Some(cxn_lst) = root.child("cxnLst") {
-        for cxn in cxn_lst.children_named("cxn") {
-            let cxn_type = cxn.attr("type").unwrap_or("parOf");
-            if cxn_type != "parOf" {
-                continue;
-            }
-            if let (Some(src), Some(dest)) = (cxn.attr("srcId"), cxn.attr("destId"))
-                && semantic_pts.contains_key(dest)
-            {
-                let ord = cxn
-                    .attr("srcOrd")
-                    .and_then(|s| s.parse::<usize>().ok())
-                    .unwrap_or(usize::MAX);
-                children_map
-                    .entry(src.to_string())
-                    .or_default()
-                    .push((ord, dest.to_string()));
-            }
-        }
-    }
-
-    for list in children_map.values_mut() {
-        list.sort_by_key(|(ord, _)| *ord);
-    }
-
-    fn build_item(
-        id: &str,
-        semantic_pts: &HashMap<String, RawPt>,
-        children_map: &HashMap<String, Vec<(usize, String)>>,
-        visited: &mut HashSet<String>,
-    ) -> Option<SmartArtItem> {
-        if !visited.insert(id.to_string()) {
-            return None;
-        }
-        let raw = semantic_pts.get(id)?;
-        let mut children = Vec::new();
-        if let Some(ch_list) = children_map.get(id) {
-            for (_, cid) in ch_list {
-                if let Some(sub) = build_item(cid, semantic_pts, children_map, visited) {
-                    children.push(sub);
-                }
-            }
-        }
-        let item = SmartArtItem {
-            title: raw.title.clone(),
-            body: raw.body.clone(),
-            children,
-            role: raw.role,
-            fill: raw.fill,
-            ..Default::default()
-        };
-        if item.is_empty() { None } else { Some(item) }
-    }
+    let (doc_id, kind) = find_doc_point(pt_lst);
+    let points = collect_semantic_points(pt_lst, theme, clr_map_ovr);
+    let children_map = build_children_map(root, &points);
 
     let mut visited = HashSet::new();
     let mut items = Vec::new();
-
-    if let Some(ref root_id) = doc_id
-        && let Some(top_ids) = children_map.get(root_id)
-    {
-        for (_, cid) in top_ids {
-            if let Some(item) = build_item(cid, &semantic_pts, &children_map, &mut visited) {
-                items.push(item);
-            }
-        }
+    if let Some(top_ids) = doc_id.as_ref().and_then(|id| children_map.get(id)) {
+        push_items(top_ids, &points, &children_map, &mut visited, &mut items);
     }
-
-    // Fallback: if no `doc` parOf edges matched, emit remaining non-empty semantic nodes flat
+    // Fallback: if no `doc` parOf edges matched, emit remaining non-empty semantic nodes flat.
     if items.is_empty() {
-        for id in &semantic_order {
-            if let Some(item) = build_item(id, &semantic_pts, &children_map, &mut visited) {
-                items.push(item);
-            }
-        }
+        push_items(
+            &points.order,
+            &points,
+            &children_map,
+            &mut visited,
+            &mut items,
+        );
     }
-
     if items.is_empty() {
         return None;
     }
@@ -171,6 +63,145 @@ pub fn parse_smartart_data(
         items,
         ..Default::default()
     })
+}
+
+/// The `doc` point's id and the SmartArt kind declared by its layout URI.
+fn find_doc_point(pt_lst: &XmlNode) -> (Option<String>, SmartArtKind) {
+    let mut doc_id = None;
+    let mut kind = SmartArtKind::VerticalList;
+    for pt in pt_lst.children_named("pt") {
+        let Some(model_id) = pt.attr("modelId") else {
+            continue;
+        };
+        if pt.attr("type") != Some("doc") {
+            continue;
+        }
+        doc_id = Some(model_id.to_string());
+        if let Some(k) = pt
+            .child("prSet")
+            .and_then(|pr_set| pr_set.attr("loTypeId"))
+            .and_then(SmartArtKind::from_ooxml_uri)
+        {
+            kind = k;
+        }
+    }
+    (doc_id, kind)
+}
+
+fn collect_semantic_points(
+    pt_lst: &XmlNode,
+    theme: &PptxTheme,
+    clr_map_ovr: Option<&HashMap<String, String>>,
+) -> SemanticPoints {
+    let mut points = SemanticPoints {
+        by_id: HashMap::new(),
+        order: Vec::new(),
+    };
+    for pt in pt_lst.children_named("pt") {
+        let Some(model_id) = pt.attr("modelId") else {
+            continue;
+        };
+        let role = match pt.attr("type").unwrap_or("node") {
+            "node" => SmartArtRole::Node,
+            "asst" => SmartArtRole::Assistant,
+            _ => continue,
+        };
+        let mut paras = extract_dgm_paragraphs(pt);
+        paras.retain(|p| p.iter().any(|s| !s.text.trim().is_empty()));
+        let (title, body) = if paras.is_empty() {
+            (Vec::new(), Vec::new())
+        } else {
+            let first = paras.remove(0);
+            (first, paras)
+        };
+        let fill = pt
+            .child("spPr")
+            .and_then(|sp| theme.resolve_fill(sp, clr_map_ovr))
+            .and_then(|bg| match bg {
+                Background::Solid(c) => Some(c),
+                Background::Gradient(g) => g.stops.first().map(|s| s.color),
+            });
+        points.by_id.insert(
+            model_id.to_string(),
+            RawPt {
+                title,
+                body,
+                role,
+                fill,
+            },
+        );
+        points.order.push(model_id.to_string());
+    }
+    points
+}
+
+/// Build parent -> ordered children adjacency from `<dgm:cxn>` (`type` absent or `"parOf"`).
+fn build_children_map(root: &XmlNode, points: &SemanticPoints) -> ChildrenMap {
+    let mut ordered: HashMap<String, Vec<(usize, String)>> = HashMap::new();
+    if let Some(cxn_lst) = root.child("cxnLst") {
+        for cxn in cxn_lst.children_named("cxn") {
+            if cxn.attr("type").unwrap_or("parOf") != "parOf" {
+                continue;
+            }
+            if let (Some(src), Some(dest)) = (cxn.attr("srcId"), cxn.attr("destId"))
+                && points.by_id.contains_key(dest)
+            {
+                let ord = cxn
+                    .attr("srcOrd")
+                    .and_then(|s| s.parse::<usize>().ok())
+                    .unwrap_or(usize::MAX);
+                ordered
+                    .entry(src.to_string())
+                    .or_default()
+                    .push((ord, dest.to_string()));
+            }
+        }
+    }
+    ordered
+        .into_iter()
+        .map(|(parent, mut list)| {
+            list.sort_by_key(|(ord, _)| *ord);
+            (parent, list.into_iter().map(|(_, id)| id).collect())
+        })
+        .collect()
+}
+
+fn push_items(
+    ids: &[String],
+    points: &SemanticPoints,
+    children_map: &ChildrenMap,
+    visited: &mut HashSet<String>,
+    items: &mut Vec<SmartArtItem>,
+) {
+    items.extend(
+        ids.iter()
+            .filter_map(|id| build_item(id, points, children_map, visited)),
+    );
+}
+
+fn build_item(
+    id: &str,
+    points: &SemanticPoints,
+    children_map: &ChildrenMap,
+    visited: &mut HashSet<String>,
+) -> Option<SmartArtItem> {
+    if !visited.insert(id.to_string()) {
+        return None;
+    }
+    let raw = points.by_id.get(id)?;
+    let mut children = Vec::new();
+    if let Some(child_ids) = children_map.get(id) {
+        push_items(child_ids, points, children_map, visited, &mut children);
+    }
+    let item = SmartArtItem {
+        title: raw.title.clone(),
+        body: raw.body.clone(),
+        children,
+        role: raw.role,
+        fill: raw.fill,
+        ..Default::default()
+    };
+    if item.is_empty() { None } else { Some(item) }
 }
 
 fn extract_dgm_paragraphs(pt: &XmlNode) -> Vec<Vec<RichSpan>> {

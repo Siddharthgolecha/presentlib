@@ -4,10 +4,44 @@ use std::collections::HashMap;
 
 use presentlib_ir::{
     AxisPos, ChartAxis, ChartKind, ChartLegend, ChartSeries, ChartSpec, DataLabels, LegendPos,
+    SeriesKind, TrendlineKind, TrendlineSpec,
 };
 
 use crate::theme::PptxTheme;
 use crate::xml_util::XmlNode;
+
+/// Rendering-relevant `<c:*>` boolean: `1` or `true` (any case).
+fn is_truthy(value: &str) -> bool {
+    value == "1" || value.eq_ignore_ascii_case("true")
+}
+
+fn flag_is_set(parent: &XmlNode, tag: &str) -> bool {
+    parent
+        .child(tag)
+        .and_then(|n| n.attr("val"))
+        .is_some_and(is_truthy)
+}
+
+fn trimmed_title(node: &XmlNode) -> Option<String> {
+    node.child("title")
+        .map(|t| t.text_content().trim().to_string())
+        .filter(|s| !s.is_empty())
+}
+
+fn solid_fill_css(
+    holder: &XmlNode,
+    theme: &PptxTheme,
+    clr_map_ovr: Option<&HashMap<String, String>>,
+) -> Option<String> {
+    holder
+        .child("spPr")
+        .and_then(|sp| {
+            sp.child("solidFill")
+                .or_else(|| sp.child("ln").and_then(|ln| ln.child("solidFill")))
+        })
+        .and_then(|sf| theme.resolve_color_with_map(sf, clr_map_ovr))
+        .map(|c| c.to_css())
+}
 
 pub fn parse_chart_space(
     root: &XmlNode,
@@ -16,22 +50,61 @@ pub fn parse_chart_space(
 ) -> Option<ChartSpec> {
     let chart = root.child("chart")?;
     let plot_area = chart.child("plotArea")?;
+    let plots = collect_plot_elements(plot_area);
+    let (first_kind, first_el) = *plots.first()?;
 
-    let title = chart
-        .child("title")
-        .map(|t| t.text_content().trim().to_string())
-        .filter(|s| !s.is_empty());
+    let right_ax_ids: Vec<&str> = plot_area
+        .children_named("valAx")
+        .filter(|ax| ax.child("axPos").and_then(|p| p.attr("val")) == Some("r"))
+        .filter_map(|ax| ax.child("axId").and_then(|id| id.attr("val")))
+        .collect();
 
-    // Find chart plot element
-    let (kind, chart_el) = detect_chart_kind(plot_area)?;
+    let is_combo = plots.len() > 1
+        || plots.iter().any(|(_, el)| {
+            el.children_named("axId")
+                .any(|id| id.attr("val").is_some_and(|v| right_ax_ids.contains(&v)))
+        });
 
     let mut spec = ChartSpec {
-        kind,
-        title,
+        kind: if is_combo {
+            ChartKind::Combo
+        } else {
+            first_kind
+        },
+        title: trimmed_title(chart),
         ..Default::default()
     };
+    apply_plot_options(&mut spec, first_el);
+    let mut ordered_series: Vec<(usize, ChartSeries)> = Vec::new();
+    for (plot_kind, chart_el) in &plots {
+        let ser_kind = is_combo.then_some(match plot_kind {
+            ChartKind::Line => SeriesKind::Line,
+            ChartKind::Area | ChartKind::StackedArea => SeriesKind::Area,
+            _ => SeriesKind::Column,
+        });
+        let secondary = chart_el
+            .children_named("axId")
+            .any(|id| id.attr("val").is_some_and(|v| right_ax_ids.contains(&v)));
+        for ser in chart_el.children_named("ser") {
+            let order = ser
+                .child("order")
+                .or_else(|| ser.child("idx"))
+                .and_then(|n| n.attr_i64("val"))
+                .unwrap_or(ordered_series.len() as i64)
+                .max(0) as usize;
+            let s = build_series(&mut spec, ser, ser_kind, secondary, theme, clr_map_ovr);
+            ordered_series.push((order, s));
+        }
+    }
+    ordered_series.sort_by_key(|(ord, _)| *ord);
+    spec.series = ordered_series.into_iter().map(|(_, s)| s).collect();
+    spec.legend = parse_legend(chart);
+    parse_axes(&mut spec, plot_area);
+    Some(spec)
+}
 
-    // Hole size for doughnut
+/// Doughnut hole, bar gap, first pie slice angle and chart-level data labels.
+fn apply_plot_options(spec: &mut ChartSpec, chart_el: &XmlNode) {
     if let Some(hole) = chart_el.child("holeSize").and_then(|h| h.attr_i64("val")) {
         spec.hole_pct = (hole as u32).clamp(10, 90);
     }
@@ -44,107 +117,132 @@ pub fn parse_chart_space(
     {
         spec.first_angle = (ang.rem_euclid(360)) as u32;
     }
-
-    // Data labels at chart level
     if let Some(dlbls) = chart_el.child("dLbls") {
-        let show_val = dlbls
-            .child("showVal")
-            .and_then(|n| n.attr("val"))
-            .is_some_and(|v| v == "1" || v.eq_ignore_ascii_case("true"));
-        let show_pct = dlbls
-            .child("showPercent")
-            .and_then(|n| n.attr("val"))
-            .is_some_and(|v| v == "1" || v.eq_ignore_ascii_case("true"));
-        let format = dlbls
-            .child("numFmt")
-            .and_then(|n| n.attr("formatCode"))
-            .map(String::from);
+        let show_pct = flag_is_set(dlbls, "showPercent");
         spec.data_labels = DataLabels {
-            visible: show_val || show_pct,
+            visible: flag_is_set(dlbls, "showVal") || show_pct,
             color: None,
             show_percent: show_pct,
-            format,
+            format: dlbls
+                .child("numFmt")
+                .and_then(|n| n.attr("formatCode"))
+                .map(String::from),
         };
     }
+}
 
-    // Series
-    for ser in chart_el.children_named("ser") {
-        let name = ser
+fn parse_trendlines(
+    ser: &XmlNode,
+    theme: &PptxTheme,
+    clr_map_ovr: Option<&HashMap<String, String>>,
+) -> Vec<TrendlineSpec> {
+    ser.children_named("trendline")
+        .map(|tl| {
+            let order = tl
+                .child("order")
+                .and_then(|n| n.attr_i64("val"))
+                .unwrap_or(2)
+                .clamp(2, 6) as u32;
+            let period = tl
+                .child("period")
+                .and_then(|n| n.attr_i64("val"))
+                .unwrap_or(2)
+                .max(2) as u32;
+            let kind = match tl.child("trendlineType").and_then(|n| n.attr("val")) {
+                Some("exp") => TrendlineKind::Exponential,
+                Some("log") => TrendlineKind::Logarithmic,
+                Some("poly") => TrendlineKind::Polynomial(order),
+                Some("power") => TrendlineKind::Power,
+                Some("movingAvg") => TrendlineKind::MovingAverage(period),
+                _ => TrendlineKind::Linear,
+            };
+            let ln = tl.child("spPr").and_then(|sp| sp.child("ln"));
+            let color = ln
+                .and_then(|l| l.child("solidFill"))
+                .and_then(|sf| theme.resolve_color_with_map(sf, clr_map_ovr))
+                .map(|c| c.to_css());
+            let dashed = ln.is_none_or(|l| l.child("prstDash").is_some());
+            TrendlineSpec {
+                kind,
+                color,
+                dashed,
+                label: tl
+                    .child("name")
+                    .map(|n| n.text_content().trim().to_string())
+                    .filter(|s| !s.is_empty()),
+                display_eq: flag_is_set(tl, "dispEq"),
+                display_r2: flag_is_set(tl, "dispRSqr"),
+            }
+        })
+        .collect()
+}
+
+fn build_series(
+    spec: &mut ChartSpec,
+    ser: &XmlNode,
+    kind: Option<SeriesKind>,
+    secondary_axis: bool,
+    theme: &PptxTheme,
+    clr_map_ovr: Option<&HashMap<String, String>>,
+) -> ChartSeries {
+    if spec.categories.is_empty()
+        && let Some(cat) = ser.child("cat")
+    {
+        spec.categories = extract_str_cache(cat);
+    }
+    // Per-point colors for pie/doughnut come from the first series that has any.
+    if spec.colors.is_empty() {
+        let point_colors: Vec<String> = ser
+            .children_named("dPt")
+            .filter_map(|dpt| solid_fill_css(dpt, theme, clr_map_ovr))
+            .collect();
+        if !point_colors.is_empty() {
+            spec.colors = point_colors;
+        }
+    }
+    let numbers = |tag: &str| ser.child(tag).map(extract_num_cache).unwrap_or_default();
+    ChartSeries {
+        name: ser
             .child("tx")
             .and_then(extract_tx_name)
-            .unwrap_or_default();
-
-        if spec.categories.is_empty()
-            && let Some(cat) = ser.child("cat")
-        {
-            spec.categories = extract_str_cache(cat);
-        }
-
-        let values = ser
+            .unwrap_or_default(),
+        color: solid_fill_css(ser, theme, clr_map_ovr),
+        values: ser
             .child("val")
             .or_else(|| ser.child("yVal"))
             .map(extract_num_cache)
-            .unwrap_or_default();
-
-        let x_values = ser.child("xVal").map(extract_num_cache).unwrap_or_default();
-
-        let sizes = ser
-            .child("bubbleSize")
-            .map(extract_num_cache)
-            .unwrap_or_default();
-
-        let color = ser
-            .child("spPr")
-            .and_then(|sp| sp.child("solidFill"))
-            .and_then(|sf| theme.resolve_color_with_map(sf, clr_map_ovr))
-            .map(|c| c.to_css());
-
-        // Per-point colors for pie/doughnut
-        if spec.colors.is_empty() {
-            let dpts: Vec<String> = ser
-                .children_named("dPt")
-                .filter_map(|dpt| {
-                    dpt.child("spPr")
-                        .and_then(|sp| sp.child("solidFill"))
-                        .and_then(|sf| theme.resolve_color_with_map(sf, clr_map_ovr))
-                        .map(|c| c.to_css())
-                })
-                .collect();
-            if !dpts.is_empty() {
-                spec.colors = dpts;
-            }
-        }
-
-        spec.series.push(ChartSeries {
-            name,
-            color,
-            values,
-            x_values,
-            sizes,
-            show_values: None,
-            label_color: None,
-            format: None,
-            label_points: Vec::new(),
-        });
+            .unwrap_or_default(),
+        x_values: numbers("xVal"),
+        sizes: numbers("bubbleSize"),
+        show_values: None,
+        label_color: None,
+        format: None,
+        label_points: Vec::new(),
+        kind,
+        secondary_axis,
+        trendlines: parse_trendlines(ser, theme, clr_map_ovr),
     }
+}
 
-    // Legend
-    if let Some(leg) = chart.child("legend") {
-        let pos = match leg.child("legendPos").and_then(|p| p.attr("val")) {
-            Some("t") => LegendPos::Top,
-            Some("l") => LegendPos::Left,
-            Some("r") => LegendPos::Right,
-            _ => LegendPos::Bottom,
-        };
-        spec.legend = ChartLegend { visible: true, pos };
-    } else {
-        spec.legend = ChartLegend {
+fn parse_legend(chart: &XmlNode) -> ChartLegend {
+    match chart.child("legend") {
+        Some(leg) => {
+            let pos = match leg.child("legendPos").and_then(|p| p.attr("val")) {
+                Some("t") => LegendPos::Top,
+                Some("l") => LegendPos::Left,
+                Some("r") => LegendPos::Right,
+                _ => LegendPos::Bottom,
+            };
+            ChartLegend { visible: true, pos }
+        }
+        None => ChartLegend {
             visible: false,
             pos: LegendPos::Bottom,
-        };
+        },
     }
+}
 
-    // Axes
+fn parse_axes(spec: &mut ChartSpec, plot_area: &XmlNode) {
     for ax_tag in ["catAx", "valAx", "dateAx"] {
         for ax in plot_area.children_named(ax_tag) {
             let pos = match ax.child("axPos").and_then(|p| p.attr("val")) {
@@ -153,40 +251,26 @@ pub fn parse_chart_space(
                 Some("r") => AxisPos::Right,
                 _ => AxisPos::Left,
             };
-            let visible = !ax
-                .child("delete")
-                .and_then(|d| d.attr("val"))
-                .is_some_and(|v| v == "1" || v.eq_ignore_ascii_case("true"));
-            let gridlines = ax.child("majorGridlines").is_some();
-            let title = ax
-                .child("title")
-                .map(|t| t.text_content().trim().to_string())
-                .filter(|s| !s.is_empty());
-            let min = ax
-                .child("scaling")
-                .and_then(|s| s.child("min"))
-                .and_then(|m| m.attr_f32("val"));
-            let max = ax
-                .child("scaling")
-                .and_then(|s| s.child("max"))
-                .and_then(|m| m.attr_f32("val"));
-
+            let scaling_bound = |tag: &str| {
+                ax.child("scaling")
+                    .and_then(|s| s.child(tag))
+                    .and_then(|m| m.attr_f32("val"))
+            };
             spec.axes.push(ChartAxis {
                 pos,
-                title,
-                visible,
-                gridlines,
-                min,
-                max,
+                title: trimmed_title(ax),
+                visible: !flag_is_set(ax, "delete"),
+                gridlines: ax.child("majorGridlines").is_some(),
+                min: scaling_bound("min"),
+                max: scaling_bound("max"),
                 ..Default::default()
             });
         }
     }
-
-    Some(spec)
 }
 
-fn detect_chart_kind(plot_area: &XmlNode) -> Option<(ChartKind, &XmlNode)> {
+fn collect_plot_elements(plot_area: &XmlNode) -> Vec<(ChartKind, &XmlNode)> {
+    let mut plots = Vec::new();
     for child in plot_area.children_elements() {
         let grouping = child.child("grouping").and_then(|g| g.attr("val"));
         match child.local_name.as_str() {
@@ -203,26 +287,26 @@ fn detect_chart_kind(plot_area: &XmlNode) -> Option<(ChartKind, &XmlNode)> {
                     (false, Some("percentStacked")) => ChartKind::StackedColumn100,
                     (false, _) => ChartKind::Column,
                 };
-                return Some((kind, child));
+                plots.push((kind, child));
             }
-            "lineChart" | "line3DChart" => return Some((ChartKind::Line, child)),
+            "lineChart" | "line3DChart" => plots.push((ChartKind::Line, child)),
             "areaChart" | "area3DChart" => {
                 let kind = if matches!(grouping, Some("stacked") | Some("percentStacked")) {
                     ChartKind::StackedArea
                 } else {
                     ChartKind::Area
                 };
-                return Some((kind, child));
+                plots.push((kind, child));
             }
-            "pieChart" | "pie3DChart" => return Some((ChartKind::Pie, child)),
-            "doughnutChart" => return Some((ChartKind::Doughnut, child)),
-            "scatterChart" => return Some((ChartKind::Scatter, child)),
-            "bubbleChart" => return Some((ChartKind::Bubble, child)),
-            "radarChart" => return Some((ChartKind::Radar, child)),
+            "pieChart" | "pie3DChart" => plots.push((ChartKind::Pie, child)),
+            "doughnutChart" => plots.push((ChartKind::Doughnut, child)),
+            "scatterChart" => plots.push((ChartKind::Scatter, child)),
+            "bubbleChart" => plots.push((ChartKind::Bubble, child)),
+            "radarChart" => plots.push((ChartKind::Radar, child)),
             _ => {}
         }
     }
-    None
+    plots
 }
 
 fn extract_tx_name(tx: &XmlNode) -> Option<String> {

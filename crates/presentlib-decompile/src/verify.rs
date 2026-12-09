@@ -242,6 +242,10 @@ fn collect_layout_leaves(node: &LayoutNode, rects: &mut Vec<Rect>, words: &mut V
             rects.push(node.rect);
             collect_smartart_words(&spec.items, words);
         }
+        NodeKind::CodeBlock { code, .. } => {
+            rects.push(node.rect);
+            push_words(code, words);
+        }
         NodeKind::Image { .. }
         | NodeKind::Divider { .. }
         | NodeKind::Math { .. }
