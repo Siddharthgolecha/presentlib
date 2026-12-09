@@ -22,7 +22,7 @@ use std::fmt::Write as _;
 use std::io::{Cursor, Read};
 use std::path::{Path, PathBuf};
 
-use presentlib_layout::layout_deck_with_base;
+use presentlib_layout::{LayoutOptions, layout_deck_with};
 use presentlib_parse::parse_deck_file;
 use presentlib_pptx::render_pptx_bytes;
 use presentlib_style::style_deck;
@@ -30,6 +30,7 @@ use presentlib_svg::{SvgOptions, render_deck_svgs};
 
 const EXAMPLE_DECKS: &[&str] = &[
     "hello.html",
+    "v02_features.html",
     "charts_gallery.html",
     "smartart_gallery.html",
     "data_driven.html",
@@ -86,7 +87,13 @@ fn render_deck_manifest(deck_name: &str) -> String {
     };
     let styled = style_deck(&deck);
     let base_dir = path.parent();
-    let laid = layout_deck_with_base(&styled, base_dir);
+    let laid = layout_deck_with(
+        &styled,
+        LayoutOptions {
+            base_dir,
+            ..Default::default()
+        },
+    );
 
     let mut out = String::new();
     let diagnostics = format!("{:?}", laid.diagnostics);
@@ -168,7 +175,13 @@ fn example_decks_compile_without_errors() {
             parse_deck_file(&path).unwrap_or_else(|e| panic!("failed to parse {deck_name}: {e}"));
         let styled = style_deck(&deck);
         let base_dir = path.parent();
-        let laid = layout_deck_with_base(&styled, base_dir);
+        let laid = layout_deck_with(
+            &styled,
+            LayoutOptions {
+                base_dir,
+                ..Default::default()
+            },
+        );
 
         let svgs = render_deck_svgs(
             &laid,

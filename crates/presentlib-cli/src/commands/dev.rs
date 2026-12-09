@@ -1,6 +1,6 @@
 use std::net::SocketAddr;
 use std::path::{Component, Path, PathBuf};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
 use axum::Router;
@@ -12,7 +12,7 @@ use axum::routing::get;
 use cosmic_text::FontSystem;
 use notify::{EventKind, RecommendedWatcher, RecursiveMode, Watcher};
 use presentlib_ir::Diagnostic;
-use presentlib_layout::layout_deck_with_fonts_and_base;
+use presentlib_layout::{LayoutOptions, layout_deck_with};
 use presentlib_parse::parse_deck_file;
 use presentlib_pptx::render_pptx_bytes;
 use presentlib_style::style_deck;
@@ -20,7 +20,7 @@ use presentlib_svg::{SvgOptions, render_deck_svgs_with_fonts};
 use serde::Serialize;
 use tokio::sync::{RwLock, broadcast};
 
-const STUDIO_HTML: &str = include_str!("studio.html");
+const STUDIO_HTML: &str = include_str!("../studio.html");
 
 #[derive(Debug, Clone, Serialize)]
 pub struct SlidePayload {
@@ -50,16 +50,27 @@ struct AppState {
     tx: broadcast::Sender<String>,
 }
 
-pub fn run_dev_server(
+#[derive(clap::Args)]
+pub(crate) struct DevArgs {
+    /// Path to the input .html deck file
     input: PathBuf,
-    extra_css: Vec<PathBuf>,
-    host: String,
+    /// Extra .css / .pcss stylesheet file(s) to apply (repeatable)
+    #[arg(long)]
+    css: Vec<PathBuf>,
+    /// Port to bind the studio server on
+    #[arg(short, long, default_value_t = 3030)]
     port: u16,
-) -> Result<(), Box<dyn std::error::Error>> {
+    /// Host address to bind
+    #[arg(long, default_value = "127.0.0.1")]
+    host: String,
+}
+
+pub(crate) fn run(args: DevArgs) -> crate::pipeline::CliResult<std::process::ExitCode> {
     let rt = tokio::runtime::Builder::new_multi_thread()
         .enable_all()
         .build()?;
-    rt.block_on(serve(input, extra_css, host, port))
+    rt.block_on(serve(args.input, args.css, args.host, args.port))?;
+    Ok(std::process::ExitCode::SUCCESS)
 }
 
 async fn serve(
@@ -180,14 +191,23 @@ async fn serve(
 async fn compile_once(state: &Arc<AppState>) -> StudioState {
     let t0 = Instant::now();
     let result: Result<_, String> = {
-        let mut fonts = state.font_system.lock().expect("font_system lock");
+        let mut fonts = state
+            .font_system
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
         parse_deck_file(&state.input)
             .map_err(|e| e.to_string())
             .and_then(|mut deck| {
-                crate::append_extra_css(&mut deck, &state.extra_css).map_err(|e| e.to_string())?;
+                crate::pipeline::append_extra_css(&mut deck, &state.extra_css)
+                    .map_err(|e| e.to_string())?;
                 let styled = style_deck(&deck);
-                let laid =
-                    layout_deck_with_fonts_and_base(&styled, &mut fonts, state.input.parent());
+                let laid = layout_deck_with(
+                    &styled,
+                    LayoutOptions {
+                        base_dir: state.input.parent(),
+                        font_system: Some(&mut fonts),
+                    },
+                );
                 let base_dir = state.input.parent().map(PathBuf::from);
                 let svgs = render_deck_svgs_with_fonts(
                     &laid,
@@ -270,14 +290,23 @@ async fn state_handler(State(state): State<Arc<AppState>>) -> Response {
 
 async fn download_pptx_handler(State(state): State<Arc<AppState>>) -> Response {
     let bytes = {
-        let mut fonts = state.font_system.lock().expect("font_system lock");
+        let mut fonts = state
+            .font_system
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
         parse_deck_file(&state.input)
             .map_err(|e| e.to_string())
             .and_then(|mut deck| {
-                crate::append_extra_css(&mut deck, &state.extra_css).map_err(|e| e.to_string())?;
+                crate::pipeline::append_extra_css(&mut deck, &state.extra_css)
+                    .map_err(|e| e.to_string())?;
                 let styled = style_deck(&deck);
-                let laid =
-                    layout_deck_with_fonts_and_base(&styled, &mut fonts, state.input.parent());
+                let laid = layout_deck_with(
+                    &styled,
+                    LayoutOptions {
+                        base_dir: state.input.parent(),
+                        font_system: Some(&mut fonts),
+                    },
+                );
                 render_pptx_bytes(&laid, state.input.parent()).map_err(|e| e.to_string())
             })
     };
