@@ -1,0 +1,326 @@
+use std::collections::HashMap;
+
+use presentlib_ir::{RawElement as Element, RawNode as DomNode, SourceSpan};
+
+use crate::ParseError;
+
+pub(super) const VOID_TAGS: &[&str] = &[
+    "img",
+    "image",
+    "hr",
+    "divider",
+    "br",
+    "link",
+    "meta",
+    "spacer",
+    "slot",
+    "include",
+    "slide-number",
+    "slide-count",
+    "connector",
+    "ref-line",
+];
+
+// ---------------------------------------------------------------------------
+// Lenient HTML/Slide Tokenizer & Recursive-Descent Parser
+// ---------------------------------------------------------------------------
+
+pub(super) struct HtmlParser<'a> {
+    src: &'a str,
+    pos: usize,
+    line: usize,
+    col: usize,
+}
+
+impl<'a> HtmlParser<'a> {
+    pub(super) fn new(src: &'a str) -> Self {
+        Self {
+            src,
+            pos: 0,
+            line: 1,
+            col: 1,
+        }
+    }
+
+    fn rest(&self) -> &'a str {
+        &self.src[self.pos..]
+    }
+
+    fn is_eof(&self) -> bool {
+        self.pos >= self.src.len()
+    }
+
+    fn peek(&self) -> Option<char> {
+        self.rest().chars().next()
+    }
+
+    fn bump(&mut self) -> Option<char> {
+        let ch = self.peek()?;
+        self.pos += ch.len_utf8();
+        if ch == '\n' {
+            self.line += 1;
+            self.col = 1;
+        } else {
+            self.col += 1;
+        }
+        Some(ch)
+    }
+
+    fn starts_with(&self, s: &str) -> bool {
+        self.rest().starts_with(s)
+    }
+
+    fn starts_with_ignore_ascii_case(&self, s: &str) -> bool {
+        self.rest()
+            .get(..s.len())
+            .is_some_and(|prefix| prefix.eq_ignore_ascii_case(s))
+    }
+
+    fn skip_ws(&mut self) {
+        while let Some(c) = self.peek() {
+            if c.is_whitespace() {
+                self.bump();
+            } else {
+                break;
+            }
+        }
+    }
+
+    pub(super) fn parse_nodes(
+        &mut self,
+        stop_tag: Option<&str>,
+    ) -> Result<Vec<DomNode>, ParseError> {
+        let mut nodes = Vec::new();
+        while !self.is_eof() {
+            if self.starts_with("<!--") {
+                self.skip_comment();
+                continue;
+            }
+            if self.starts_with_ignore_ascii_case("<!doctype") {
+                self.skip_until('>');
+                continue;
+            }
+            if self.starts_with("</") {
+                let save_pos = self.pos;
+                let save_line = self.line;
+                let save_col = self.col;
+                self.bump(); // <
+                self.bump(); // /
+                self.skip_ws();
+                let close_name = self.read_ident().to_ascii_lowercase();
+                self.skip_until('>');
+                if stop_tag.is_some_and(|t| t == close_name) {
+                    return Ok(nodes);
+                }
+                // Unmatched closing tag: if we have a stop_tag, restore so parent can match, else ignore
+                if stop_tag.is_some() {
+                    self.pos = save_pos;
+                    self.line = save_line;
+                    self.col = save_col;
+                    return Ok(nodes);
+                }
+                continue;
+            }
+            if self.starts_with("<") {
+                let el = self.parse_element()?;
+                nodes.push(DomNode::Element(el));
+            } else {
+                let text = self.read_text();
+                if !text.is_empty() {
+                    nodes.push(DomNode::Text(decode_entities(&text)));
+                }
+            }
+        }
+        Ok(nodes)
+    }
+
+    fn parse_element(&mut self) -> Result<Element, ParseError> {
+        let span = SourceSpan {
+            line: self.line,
+            col: self.col,
+        };
+        self.bump(); // '<'
+        let tag = self.read_ident().to_ascii_lowercase();
+        if tag.is_empty() {
+            return Err(ParseError::Html {
+                line: span.line,
+                col: span.col,
+                message: "expected tag name after '<'".to_string(),
+            });
+        }
+
+        let mut attrs = HashMap::new();
+        let mut self_closing = false;
+
+        loop {
+            self.skip_ws();
+            if self.is_eof() {
+                break;
+            }
+            if self.starts_with("/>") {
+                self.bump();
+                self.bump();
+                self_closing = true;
+                break;
+            }
+            if self.starts_with(">") {
+                self.bump();
+                break;
+            }
+            let name = self.read_attr_name().to_ascii_lowercase();
+            if name.is_empty() {
+                self.bump();
+                continue;
+            }
+            self.skip_ws();
+            let value = if self.starts_with("=") {
+                self.bump();
+                self.skip_ws();
+                decode_entities(&self.read_attr_value())
+            } else {
+                String::new()
+            };
+            attrs.insert(name, value);
+        }
+
+        if self_closing || VOID_TAGS.contains(&tag.as_str()) {
+            return Ok(Element {
+                tag,
+                attrs,
+                children: Vec::new(),
+                span,
+            });
+        }
+
+        // Raw-text elements (<style>, <script>, <math>, <m>)
+        if tag == "style" || tag == "script" || tag == "math" || tag == "m" {
+            let raw = self.read_raw_until_close(&tag);
+            return Ok(Element {
+                tag,
+                attrs,
+                children: vec![DomNode::Text(raw)],
+                span,
+            });
+        }
+
+        let children = self.parse_nodes(Some(&tag))?;
+        Ok(Element {
+            tag,
+            attrs,
+            children,
+            span,
+        })
+    }
+
+    fn read_raw_until_close(&mut self, tag: &str) -> String {
+        let start = self.pos;
+        let close_needle = format!("</{}", tag);
+        while !self.is_eof() {
+            if self.starts_with_ignore_ascii_case(&close_needle) {
+                let end = self.pos;
+                self.skip_until('>');
+                return self.src[start..end].to_string();
+            }
+            self.bump();
+        }
+        self.src[start..].to_string()
+    }
+
+    fn read_ident(&mut self) -> String {
+        let start = self.pos;
+        while let Some(c) = self.peek() {
+            if c.is_ascii_alphanumeric() || c == '-' || c == '_' || c == ':' {
+                self.bump();
+            } else {
+                break;
+            }
+        }
+        self.src[start..self.pos].to_string()
+    }
+
+    fn read_attr_name(&mut self) -> String {
+        let start = self.pos;
+        while let Some(c) = self.peek() {
+            if !c.is_whitespace() && c != '=' && c != '>' && c != '/' {
+                self.bump();
+            } else {
+                break;
+            }
+        }
+        self.src[start..self.pos].to_string()
+    }
+
+    fn read_attr_value(&mut self) -> String {
+        if let Some(quote @ ('"' | '\'')) = self.peek() {
+            self.bump();
+            let start = self.pos;
+            while let Some(c) = self.peek() {
+                if c == quote {
+                    let end = self.pos;
+                    self.bump();
+                    return self.src[start..end].to_string();
+                }
+                self.bump();
+            }
+            self.src[start..self.pos].to_string()
+        } else {
+            let start = self.pos;
+            while let Some(c) = self.peek() {
+                if !c.is_whitespace() && c != '>' && c != '/' {
+                    self.bump();
+                } else {
+                    break;
+                }
+            }
+            self.src[start..self.pos].to_string()
+        }
+    }
+
+    fn read_text(&mut self) -> String {
+        let start = self.pos;
+        while let Some(c) = self.peek() {
+            if c == '<' {
+                break;
+            }
+            self.bump();
+        }
+        self.src[start..self.pos].to_string()
+    }
+
+    fn skip_comment(&mut self) {
+        for _ in 0..4 {
+            self.bump();
+        }
+        while !self.is_eof() {
+            if self.starts_with("-->") {
+                for _ in 0..3 {
+                    self.bump();
+                }
+                return;
+            }
+            self.bump();
+        }
+    }
+
+    fn skip_until(&mut self, target: char) {
+        while let Some(c) = self.bump() {
+            if c == target {
+                return;
+            }
+        }
+    }
+}
+
+pub(super) fn decode_entities(s: &str) -> String {
+    s.replace("&amp;", "&")
+        .replace("&lt;", "<")
+        .replace("&gt;", ">")
+        .replace("&quot;", "\"")
+        .replace("&#39;", "'")
+        .replace("&apos;", "'")
+        .replace("&nbsp;", " ")
+        .replace("&mdash;", "—")
+        .replace("&ndash;", "–")
+        .replace("&ge;", "≥")
+        .replace("&le;", "≤")
+}

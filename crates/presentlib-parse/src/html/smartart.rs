@@ -1,0 +1,213 @@
+use presentlib_ir::{
+    RawElement as Element, RawNode as DomNode, RichSpan, SmartArtColorScheme, SmartArtDirection,
+    SmartArtItem, SmartArtKind, SmartArtQuickStyle, SmartArtRole, SmartArtSpec,
+};
+
+use crate::css::parse_declarations;
+
+use super::inline::extract_rich_paragraphs;
+
+pub(super) fn parse_smartart_spec(
+    el: &Element,
+    override_kind: Option<SmartArtKind>,
+) -> SmartArtSpec {
+    let kind = override_kind
+        .or_else(|| {
+            el.attrs
+                .get("type")
+                .or_else(|| el.attrs.get("kind"))
+                .or_else(|| el.attrs.get("layout"))
+                .and_then(|s| SmartArtKind::parse(s))
+        })
+        .unwrap_or(SmartArtKind::Chevron);
+
+    let direction = el
+        .attrs
+        .get("direction")
+        .or_else(|| el.attrs.get("dir"))
+        .map(|s| SmartArtDirection::parse(s))
+        .unwrap_or_default();
+
+    let quick_style = el
+        .attrs
+        .get("quick-style")
+        .or_else(|| el.attrs.get("preset"))
+        .and_then(|s| SmartArtQuickStyle::parse(s))
+        .unwrap_or_default();
+
+    let color_scheme = el
+        .attrs
+        .get("color-scheme")
+        .or_else(|| el.attrs.get("scheme"))
+        .and_then(|s| SmartArtColorScheme::parse(s))
+        .unwrap_or_default();
+
+    let colors = el
+        .attrs
+        .get("colors")
+        .map(|s| {
+            s.split(',')
+                .map(|t| t.trim().to_string())
+                .filter(|t| !t.is_empty())
+                .collect()
+        })
+        .unwrap_or_default();
+
+    let gap_pt = el
+        .attrs
+        .get("gap")
+        .and_then(|s| presentlib_ir::units::parse_pt(s).ok());
+
+    let x_axis = el
+        .attrs
+        .get("x-axis")
+        .or_else(|| el.attrs.get("top-label"))
+        .cloned();
+    let y_axis = el
+        .attrs
+        .get("y-axis")
+        .or_else(|| el.attrs.get("left-label"))
+        .cloned();
+
+    let items = extract_smartart_items(&el.children);
+
+    SmartArtSpec {
+        kind,
+        direction,
+        quick_style,
+        color_scheme,
+        colors,
+        gap_pt,
+        x_axis,
+        y_axis,
+        items,
+    }
+}
+
+pub(super) fn extract_smartart_items(nodes: &[DomNode]) -> Vec<SmartArtItem> {
+    let mut items = Vec::new();
+    for node in nodes {
+        let DomNode::Element(el) = node else {
+            continue;
+        };
+        match el.tag.as_str() {
+            "ul" | "ol" | "bullets" => {
+                items.extend(extract_smartart_items(&el.children));
+            }
+            "style" | "script" | "notes" => {}
+            _ => {
+                let item = parse_smartart_item(el);
+                if !item.is_empty() {
+                    items.push(item);
+                }
+            }
+        }
+    }
+    items
+}
+
+pub(super) fn parse_smartart_item(el: &Element) -> SmartArtItem {
+    let classes: Vec<String> = el
+        .attrs
+        .get("class")
+        .map(|c| c.split_whitespace().map(String::from).collect())
+        .unwrap_or_default();
+    let inline_style = el
+        .attrs
+        .get("style")
+        .map(|s| parse_declarations(s))
+        .unwrap_or_default();
+
+    let mut title: Vec<RichSpan> = el
+        .attrs
+        .get("title")
+        .or_else(|| el.attrs.get("label"))
+        .filter(|s| !s.trim().is_empty())
+        .map(|s| vec![RichSpan::plain(s.trim())])
+        .unwrap_or_default();
+
+    let role = if el.attrs.contains_key("assistant") {
+        SmartArtRole::Assistant
+    } else if let Some(r) = el.attrs.get("role") {
+        SmartArtRole::parse(r)
+    } else {
+        SmartArtRole::Node
+    };
+
+    let mut image = el
+        .attrs
+        .get("img")
+        .or_else(|| el.attrs.get("image"))
+        .or_else(|| el.attrs.get("src"))
+        .filter(|s| !s.trim().is_empty())
+        .cloned();
+
+    let href = el
+        .attrs
+        .get("href")
+        .filter(|s| !s.trim().is_empty())
+        .cloned();
+
+    let mut body_nodes: Vec<DomNode> = Vec::new();
+    let mut children: Vec<SmartArtItem> = Vec::new();
+
+    for ch in &el.children {
+        match ch {
+            DomNode::Element(cel) if cel.tag == "img" || cel.tag == "image" => {
+                if image.is_none()
+                    && let Some(src) = cel.attrs.get("src")
+                    && !src.trim().is_empty()
+                {
+                    image = Some(src.clone());
+                }
+            }
+            DomNode::Element(cel) if cel.tag == "item" || cel.tag == "li" => {
+                let sub = parse_smartart_item(cel);
+                if !sub.is_empty() {
+                    children.push(sub);
+                }
+            }
+            DomNode::Element(cel) if matches!(cel.tag.as_str(), "ul" | "ol" | "bullets") => {
+                children.extend(extract_smartart_items(&cel.children));
+            }
+            DomNode::Element(cel)
+                if title.is_empty()
+                    && matches!(
+                        cel.tag.as_str(),
+                        "h1" | "h2" | "h3" | "h4" | "h5" | "h6" | "title" | "header"
+                    ) =>
+            {
+                let paras = extract_rich_paragraphs(&cel.children);
+                if let Some(first) = paras.into_iter().next() {
+                    title = first;
+                }
+            }
+            other => body_nodes.push(other.clone()),
+        }
+    }
+
+    let mut body = extract_rich_paragraphs(&body_nodes);
+    body.retain(|p| p.iter().any(|s| !s.text.trim().is_empty()));
+
+    if title.is_empty() && !body.is_empty() {
+        title = body.remove(0);
+    }
+
+    SmartArtItem {
+        title,
+        body,
+        children,
+        role,
+        image,
+        href,
+        fill: None,
+        text_color: None,
+        border_color: None,
+        border_width: None,
+        border_radius: None,
+        tag: el.tag.clone(),
+        classes,
+        inline_style,
+        attrs: el.attrs.clone(),
+    }
+}

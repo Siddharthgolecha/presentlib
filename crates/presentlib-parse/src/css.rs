@@ -81,7 +81,9 @@ pub fn parse_stylesheet(input: &str) -> Stylesheet {
         if selectors.iter().any(|s| s.is_root()) {
             for decl in &declarations {
                 if decl.name.starts_with("--") {
-                    sheet.root_vars.insert(decl.name.clone(), decl.value.clone());
+                    sheet
+                        .root_vars
+                        .insert(decl.name.clone(), decl.value.clone());
                 }
             }
         }

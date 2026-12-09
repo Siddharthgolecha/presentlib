@@ -1,0 +1,287 @@
+use presentlib_ir::{
+    AxisPos, AxisScale, ChartAxis, ChartKind, ChartLegend, ChartSeries, ChartSpec, DataLabels,
+    LegendPos, PlotArea, RawElement as Element, RawNode as DomNode, ReferenceLine,
+};
+
+use super::inline::collect_plain_text;
+use super::util::{parse_f32_list, parse_str_list};
+
+const DEFAULT_DOUGHNUT_HOLE_PCT: u32 = 65;
+const DOUGHNUT_HOLE_PCT_RANGE: (u32, u32) = (10, 90);
+const DEFAULT_GAP_WIDTH: u32 = 80;
+const DEFAULT_PLOT_AREA: PlotArea = PlotArea {
+    x: 0.08,
+    y: 0.08,
+    w: 0.84,
+    h: 0.82,
+};
+
+/// Attribute that defaults to true and is only false when explicitly `"false"`.
+fn attr_not_false(el: &Element, key: &str) -> Option<bool> {
+    el.attrs.get(key).map(|v| !v.eq_ignore_ascii_case("false"))
+}
+
+/// Attribute that defaults to false and is true when present-and-empty or `"true"`.
+fn attr_true(el: &Element, key: &str) -> Option<bool> {
+    el.attrs
+        .get(key)
+        .map(|v| v.is_empty() || v.eq_ignore_ascii_case("true"))
+}
+
+fn attr_f32(el: &Element, key: &str) -> Option<f32> {
+    el.attrs.get(key).and_then(|v| v.parse::<f32>().ok())
+}
+
+fn attr_str<'a>(el: &'a Element, key: &str) -> &'a str {
+    el.attrs.get(key).map(|s| s.as_str()).unwrap_or("")
+}
+
+fn attr_lowercase(el: &Element, key: &str) -> Option<String> {
+    el.attrs.get(key).map(|s| s.to_ascii_lowercase())
+}
+
+pub(super) fn parse_chart_spec(el: &Element) -> ChartSpec {
+    let mut spec = parse_chart_attributes(el);
+
+    for child in &el.children {
+        let DomNode::Element(ce) = child else {
+            continue;
+        };
+        apply_chart_child(&mut spec, ce);
+    }
+
+    apply_values_shorthand(&mut spec, el);
+    spec
+}
+
+fn parse_chart_kind(el: &Element) -> ChartKind {
+    match el
+        .attrs
+        .get("kind")
+        .or_else(|| el.attrs.get("chart-type"))
+        .map(|s| s.to_ascii_lowercase())
+        .as_deref()
+    {
+        Some("bar") => ChartKind::Bar,
+        Some("stacked_bar") | Some("stacked-bar") => ChartKind::StackedBar,
+        Some("stacked_column") | Some("stacked-column") => ChartKind::StackedColumn,
+        Some("stacked_bar_100") | Some("stacked-bar-100") => ChartKind::StackedBar100,
+        Some("stacked_column_100") | Some("stacked-column-100") => ChartKind::StackedColumn100,
+        Some("line") => ChartKind::Line,
+        Some("area") => ChartKind::Area,
+        Some("stacked_area") | Some("stacked-area") => ChartKind::StackedArea,
+        Some("pie") => ChartKind::Pie,
+        Some("doughnut") | Some("donut") => ChartKind::Doughnut,
+        Some("scatter") => ChartKind::Scatter,
+        Some("bubble") => ChartKind::Bubble,
+        Some("radar") => ChartKind::Radar,
+        _ => ChartKind::Column,
+    }
+}
+
+/// Parse everything that is expressed as attributes on the `<chart>` element itself.
+fn parse_chart_attributes(el: &Element) -> ChartSpec {
+    let categories_raw = el
+        .attrs
+        .get("categories")
+        .or_else(|| el.attrs.get("labels"))
+        .map(|s| s.as_str())
+        .unwrap_or("");
+    let (hole_min, hole_max) = DOUGHNUT_HOLE_PCT_RANGE;
+    ChartSpec {
+        kind: parse_chart_kind(el),
+        title: el.attrs.get("title").cloned(),
+        categories: parse_str_list(categories_raw),
+        colors: parse_str_list(attr_str(el, "colors")),
+        hole_pct: el
+            .attrs
+            .get("hole")
+            .and_then(|s| s.trim_end_matches('%').parse::<u32>().ok())
+            .unwrap_or(DEFAULT_DOUGHNUT_HOLE_PCT)
+            .clamp(hole_min, hole_max),
+        gap_width: el
+            .attrs
+            .get("gap-width")
+            .and_then(|s| s.parse::<u32>().ok())
+            .unwrap_or(DEFAULT_GAP_WIDTH),
+        first_angle: el
+            .attrs
+            .get("first-angle")
+            .and_then(|s| s.parse::<u32>().ok())
+            .unwrap_or(0),
+        legend: ChartLegend {
+            visible: attr_not_false(el, "show-legend").unwrap_or(true),
+            pos: LegendPos::Bottom,
+        },
+        data_labels: DataLabels {
+            visible: attr_true(el, "show-values").unwrap_or(false),
+            color: el.attrs.get("label-color").cloned(),
+            show_percent: attr_true(el, "show-percent").unwrap_or(false),
+            format: el.attrs.get("format").cloned(),
+        },
+        ..Default::default()
+    }
+}
+
+fn apply_chart_child(spec: &mut ChartSpec, ce: &Element) {
+    match ce.tag.as_str() {
+        "categories" => {
+            let raw = collect_plain_text(&ce.children);
+            spec.categories = parse_str_list(&raw);
+        }
+        "series" => apply_series(spec, ce),
+        "axis" => spec.axes.push(parse_axis(ce)),
+        "ref-line" | "reference-line" => {
+            if let Some(line) = parse_reference_line(ce) {
+                spec.ref_lines.push(line);
+            }
+        }
+        "legend" => apply_legend(spec, ce),
+        "datalabels" | "data-labels" => apply_data_labels(spec, ce),
+        "plot-area" | "plot_area" => spec.plot_area = Some(parse_plot_area(ce)),
+        _ => {}
+    }
+}
+
+fn apply_series(spec: &mut ChartSpec, ce: &Element) {
+    let x_values = parse_f32_list(
+        ce.attrs
+            .get("x")
+            .or_else(|| ce.attrs.get("x-values"))
+            .map(|s| s.as_str())
+            .unwrap_or(""),
+    );
+    if let Some(c) = ce.attrs.get("colors")
+        && spec.colors.is_empty()
+    {
+        spec.colors = parse_str_list(c);
+    }
+    if let Some(l) = ce.attrs.get("labels")
+        && spec.categories.is_empty()
+    {
+        spec.categories = parse_str_list(l);
+    }
+    let label_points: Vec<usize> = ce
+        .attrs
+        .get("label-points")
+        .map(|s| {
+            s.split(',')
+                .filter_map(|p| p.trim().parse::<usize>().ok())
+                .collect()
+        })
+        .unwrap_or_default();
+    spec.series.push(ChartSeries {
+        name: ce.attrs.get("name").cloned().unwrap_or_default(),
+        color: ce.attrs.get("color").cloned(),
+        values: parse_f32_list(attr_str(ce, "values")),
+        x_values,
+        sizes: parse_f32_list(attr_str(ce, "sizes")),
+        show_values: attr_not_false(ce, "show-values"),
+        label_color: ce.attrs.get("label-color").cloned(),
+        format: ce.attrs.get("format").cloned(),
+        label_points,
+    });
+}
+
+fn parse_axis(ce: &Element) -> ChartAxis {
+    let pos = match attr_lowercase(ce, "pos").as_deref() {
+        Some("bottom") | Some("x") => AxisPos::Bottom,
+        Some("top") => AxisPos::Top,
+        Some("right") => AxisPos::Right,
+        _ => AxisPos::Left,
+    };
+    let scale = match attr_lowercase(ce, "scale").as_deref() {
+        Some("log") | Some("logarithmic") => AxisScale::Log,
+        _ => AxisScale::Linear,
+    };
+    ChartAxis {
+        pos,
+        title: ce.attrs.get("title").cloned(),
+        visible: attr_not_false(ce, "visible").unwrap_or(true),
+        gridlines: attr_not_false(ce, "gridlines").unwrap_or(true),
+        min: attr_f32(ce, "min"),
+        max: attr_f32(ce, "max"),
+        scale,
+        log_base: attr_f32(ce, "log-base"),
+    }
+}
+
+fn parse_reference_line(ce: &Element) -> Option<ReferenceLine> {
+    let axis = match ce
+        .attrs
+        .get("axis")
+        .or_else(|| ce.attrs.get("pos"))
+        .map(|s| s.to_ascii_lowercase())
+        .as_deref()
+    {
+        Some("bottom") | Some("x") => AxisPos::Bottom,
+        _ => AxisPos::Left,
+    };
+    let value = attr_f32(ce, "value")?;
+    Some(ReferenceLine {
+        axis,
+        value,
+        label: ce.attrs.get("label").cloned(),
+        color: ce.attrs.get("color").cloned(),
+        dashed: attr_not_false(ce, "dashed").unwrap_or(true),
+    })
+}
+
+fn apply_legend(spec: &mut ChartSpec, ce: &Element) {
+    spec.legend.visible = attr_not_false(ce, "visible").unwrap_or(true);
+    if let Some(p) = ce.attrs.get("pos") {
+        spec.legend.pos = match p.to_ascii_lowercase().as_str() {
+            "top" => LegendPos::Top,
+            "left" => LegendPos::Left,
+            "right" => LegendPos::Right,
+            _ => LegendPos::Bottom,
+        };
+    }
+}
+
+fn apply_data_labels(spec: &mut ChartSpec, ce: &Element) {
+    spec.data_labels.visible = attr_not_false(ce, "visible").unwrap_or(true);
+    if let Some(c) = ce.attrs.get("color") {
+        spec.data_labels.color = Some(c.clone());
+    }
+    if let Some(p) = ce.attrs.get("show-percent") {
+        spec.data_labels.show_percent = p.is_empty() || p.eq_ignore_ascii_case("true");
+    }
+    if let Some(f) = ce.attrs.get("format") {
+        spec.data_labels.format = Some(f.clone());
+    }
+}
+
+fn parse_plot_area(ce: &Element) -> PlotArea {
+    PlotArea {
+        x: attr_f32(ce, "x").unwrap_or(DEFAULT_PLOT_AREA.x),
+        y: attr_f32(ce, "y").unwrap_or(DEFAULT_PLOT_AREA.y),
+        w: attr_f32(ce, "w").unwrap_or(DEFAULT_PLOT_AREA.w),
+        h: attr_f32(ce, "h").unwrap_or(DEFAULT_PLOT_AREA.h),
+    }
+}
+
+/// Shorthand: `<chart kind="doughnut" values="14, 10, 1" colors="primary, purple, navy" />`
+fn apply_values_shorthand(spec: &mut ChartSpec, el: &Element) {
+    if !spec.series.is_empty() {
+        return;
+    }
+    let Some(vals_raw) = el.attrs.get("values") else {
+        return;
+    };
+    let values = parse_f32_list(vals_raw);
+    if values.is_empty() {
+        return;
+    }
+    spec.series.push(ChartSeries {
+        name: el.attrs.get("name").cloned().unwrap_or_default(),
+        color: None,
+        values,
+        x_values: Vec::new(),
+        sizes: Vec::new(),
+        show_values: None,
+        label_color: None,
+        format: None,
+        label_points: Vec::new(),
+    });
+}

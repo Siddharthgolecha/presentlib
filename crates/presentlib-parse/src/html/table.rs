@@ -1,0 +1,506 @@
+use presentlib_ir::{HAlign, RawElement as Element, RawNode as DomNode, RichSpan, TableCell};
+
+use crate::css::parse_declarations;
+
+use super::inline::extract_rich_paragraphs;
+use super::util::parse_f32_list;
+
+#[derive(Clone)]
+pub(super) struct RawCell {
+    spans: Vec<RichSpan>,
+    header: bool,
+    align: Option<HAlign>,
+    colspan: usize,
+    rowspan: usize,
+    fill: Option<String>,
+    text_color: Option<String>,
+    border_color: Option<String>,
+    nested: Option<FlatTable>,
+    covered_h: bool,
+    covered_v: bool,
+}
+
+impl RawCell {
+    /// Empty filler cell for grid positions no source cell occupies.
+    fn empty() -> Self {
+        Self {
+            spans: Vec::new(),
+            header: false,
+            align: None,
+            colspan: 1,
+            rowspan: 1,
+            fill: None,
+            text_color: None,
+            border_color: None,
+            nested: None,
+            covered_h: false,
+            covered_v: false,
+        }
+    }
+
+    /// Placeholder for a grid position covered by `self`'s col/row span.
+    fn covered_placeholder(&self, covered_h: bool, covered_v: bool) -> Self {
+        Self {
+            spans: Vec::new(),
+            header: self.header,
+            align: self.align,
+            colspan: 1,
+            rowspan: 1,
+            fill: self.fill.clone(),
+            text_color: self.text_color.clone(),
+            border_color: self.border_color.clone(),
+            nested: None,
+            covered_h,
+            covered_v,
+        }
+    }
+
+    /// Style-only cell for a nested-table cell, inheriting unset styles from its `parent`.
+    fn inherit_from_parent(&self, parent: &RawCell) -> Self {
+        Self {
+            spans: Vec::new(),
+            header: self.header || parent.header,
+            align: self.align.or(parent.align),
+            colspan: 1,
+            rowspan: 1,
+            fill: self.fill.clone().or_else(|| parent.fill.clone()),
+            text_color: self
+                .text_color
+                .clone()
+                .or_else(|| parent.text_color.clone()),
+            border_color: self
+                .border_color
+                .clone()
+                .or_else(|| parent.border_color.clone()),
+            nested: None,
+            covered_h: false,
+            covered_v: false,
+        }
+    }
+
+    fn is_covered(&self) -> bool {
+        self.covered_h || self.covered_v
+    }
+}
+
+#[derive(Clone)]
+pub(super) struct FlatTable {
+    grid: Vec<Vec<RawCell>>,
+    col_widths: Vec<f32>,
+}
+
+impl FlatTable {
+    fn row_count(&self) -> usize {
+        self.grid.len().max(1)
+    }
+
+    fn col_count(&self) -> usize {
+        self.grid.first().map(|row| row.len()).unwrap_or(1).max(1)
+    }
+}
+
+pub(super) fn gcd(mut a: usize, mut b: usize) -> usize {
+    while b != 0 {
+        let t = a % b;
+        a = b;
+        b = t;
+    }
+    a.max(1)
+}
+
+pub(super) fn lcm(a: usize, b: usize) -> usize {
+    (a / gcd(a, b)) * b
+}
+
+pub(super) fn parse_raw_table(el: &Element) -> FlatTable {
+    let col_widths = el
+        .attrs
+        .get("col-widths")
+        .map(|s| parse_f32_list(s))
+        .unwrap_or_default();
+    let mut raw_rows: Vec<Vec<RawCell>> = Vec::new();
+    collect_raw_table_rows(&el.children, &mut raw_rows);
+
+    let (grid, max_cols) = place_cells_in_grid(raw_rows);
+    let n_cols = max_cols.max(1);
+    let norm_grid = normalize_grid(grid, n_cols);
+    let base_widths = if col_widths.len() == n_cols {
+        col_widths
+    } else {
+        vec![1.0; n_cols]
+    };
+
+    if norm_grid.iter().flatten().all(|c| c.nested.is_none()) {
+        return FlatTable {
+            grid: norm_grid,
+            col_widths: base_widths,
+        };
+    }
+    expand_nested_tables(norm_grid, base_widths)
+}
+
+/// Lay out cells on a grid, honouring colspan/rowspan. Returns the grid and widest column count.
+fn place_cells_in_grid(raw_rows: Vec<Vec<RawCell>>) -> (Vec<Vec<Option<RawCell>>>, usize) {
+    let mut grid: Vec<Vec<Option<RawCell>>> = Vec::new();
+    let mut max_cols = 0usize;
+    for (r_idx, r_cells) in raw_rows.into_iter().enumerate() {
+        if grid.len() <= r_idx {
+            grid.resize_with(r_idx + 1, Vec::new);
+        }
+        let mut c_idx = 0usize;
+        for cell in r_cells {
+            while grid[r_idx].get(c_idx).is_some_and(|s| s.is_some()) {
+                c_idx += 1;
+            }
+            let cs = cell.colspan.max(1);
+            let rs = cell.rowspan.max(1);
+            max_cols = max_cols.max(c_idx + cs);
+            for dr in 0..rs {
+                let rr = r_idx + dr;
+                if grid.len() <= rr {
+                    grid.resize_with(rr + 1, Vec::new);
+                }
+                if grid[rr].len() < c_idx + cs {
+                    grid[rr].resize(c_idx + cs, None);
+                }
+                for dc in 0..cs {
+                    grid[rr][c_idx + dc] = Some(if dr == 0 && dc == 0 {
+                        cell.clone()
+                    } else {
+                        cell.covered_placeholder(dc > 0, dr > 0)
+                    });
+                }
+            }
+            c_idx += cs;
+        }
+    }
+    (grid, max_cols)
+}
+
+/// Pad every row to `n_cols`, filling holes with empty cells.
+fn normalize_grid(grid: Vec<Vec<Option<RawCell>>>, n_cols: usize) -> Vec<Vec<RawCell>> {
+    grid.into_iter()
+        .map(|row| {
+            (0..n_cols)
+                .map(|c| {
+                    row.get(c)
+                        .and_then(|x| x.clone())
+                        .unwrap_or_else(RawCell::empty)
+                })
+                .collect()
+        })
+        .collect()
+}
+
+/// Row/column subdivision factors and offsets needed to inline nested tables into one grid.
+struct ExpansionPlan {
+    row_mult: Vec<usize>,
+    col_mult: Vec<usize>,
+    row_off: Vec<usize>,
+    col_off: Vec<usize>,
+    total_r: usize,
+    total_c: usize,
+}
+
+impl ExpansionPlan {
+    fn new(grid: &[Vec<RawCell>], n_cols: usize) -> Self {
+        let n_rows = grid.len();
+        let mut col_mult = vec![1usize; n_cols];
+        let mut row_mult = vec![1usize; n_rows];
+        for (r, row) in grid.iter().enumerate() {
+            for (c, cell) in row.iter().enumerate() {
+                if let Some(sub) = &cell.nested {
+                    if cell.colspan == 1 {
+                        col_mult[c] = lcm(col_mult[c], sub.col_count());
+                    }
+                    if cell.rowspan == 1 {
+                        row_mult[r] = lcm(row_mult[r], sub.row_count());
+                    }
+                }
+            }
+        }
+        let row_off = prefix_offsets(&row_mult);
+        let col_off = prefix_offsets(&col_mult);
+        Self {
+            total_r: row_mult.iter().sum(),
+            total_c: col_mult.iter().sum(),
+            row_mult,
+            col_mult,
+            row_off,
+            col_off,
+        }
+    }
+}
+
+fn prefix_offsets(mults: &[usize]) -> Vec<usize> {
+    let mut acc = 0usize;
+    mults
+        .iter()
+        .map(|&m| {
+            let start = acc;
+            acc += m;
+            start
+        })
+        .collect()
+}
+
+fn expand_nested_tables(norm_grid: Vec<Vec<RawCell>>, base_widths: Vec<f32>) -> FlatTable {
+    let n_rows = norm_grid.len();
+    let n_cols = base_widths.len();
+    let plan = ExpansionPlan::new(&norm_grid, n_cols);
+    let exp_widths = expanded_col_widths(&norm_grid, &base_widths, &plan.col_mult);
+
+    let mut exp_grid: Vec<Vec<Option<RawCell>>> = vec![vec![None; plan.total_c]; plan.total_r];
+    for (r, row) in norm_grid.iter().enumerate() {
+        for (c, cell) in row.iter().enumerate() {
+            if cell.is_covered() {
+                continue;
+            }
+            let span_r: usize = (r..(r + cell.rowspan).min(n_rows))
+                .map(|rr| plan.row_mult[rr])
+                .sum();
+            let span_c: usize = (c..(c + cell.colspan).min(n_cols))
+                .map(|cc| plan.col_mult[cc])
+                .sum();
+            let origin = (plan.row_off[r], plan.col_off[c]);
+            match &cell.nested {
+                Some(sub) => {
+                    place_nested_cells(&mut exp_grid, &plan, origin, (span_r, span_c), cell, sub)
+                }
+                None => place_spanned_cell(&mut exp_grid, &plan, origin, (span_r, span_c), cell),
+            }
+        }
+    }
+
+    let final_grid = exp_grid
+        .into_iter()
+        .map(|row| {
+            row.into_iter()
+                .map(|c| c.unwrap_or_else(RawCell::empty))
+                .collect()
+        })
+        .collect();
+
+    FlatTable {
+        grid: final_grid,
+        col_widths: exp_widths,
+    }
+}
+
+/// Column widths after subdividing each column `col_mult[c]` times.
+fn expanded_col_widths(grid: &[Vec<RawCell>], base_widths: &[f32], col_mult: &[usize]) -> Vec<f32> {
+    let mut exp_widths = Vec::with_capacity(col_mult.iter().sum());
+    for (c, &w) in base_widths.iter().enumerate() {
+        let m = col_mult[c];
+        let nested_sub = grid
+            .iter()
+            .filter_map(|row| row[c].nested.as_ref())
+            .find(|sub| sub.col_widths.len() == m);
+        if let Some(sub) = nested_sub {
+            let sw_sum: f32 = sub.col_widths.iter().sum::<f32>().max(0.001);
+            for &sw in &sub.col_widths {
+                exp_widths.push(w * (sw / sw_sum));
+            }
+        } else {
+            for _ in 0..m {
+                exp_widths.push(w / m as f32);
+            }
+        }
+    }
+    exp_widths
+}
+
+/// Inline a nested table's cells into the expanded grid at `origin`.
+fn place_nested_cells(
+    exp_grid: &mut [Vec<Option<RawCell>>],
+    plan: &ExpansionPlan,
+    (r0, c0): (usize, usize),
+    (span_r, span_c): (usize, usize),
+    parent: &RawCell,
+    sub: &FlatTable,
+) {
+    let r_scale = (span_r / sub.row_count()).max(1);
+    let c_scale = (span_c / sub.col_count()).max(1);
+    for (sr, srow) in sub.grid.iter().enumerate() {
+        for (sc, scell) in srow.iter().enumerate() {
+            if scell.is_covered() {
+                continue;
+            }
+            let rr0 = r0 + sr * r_scale;
+            let cc0 = c0 + sc * c_scale;
+            let cs = scell.colspan * c_scale;
+            let rs = scell.rowspan * r_scale;
+            let styled = scell.inherit_from_parent(parent);
+            for dr in 0..rs {
+                for dc in 0..cs {
+                    let tr = rr0 + dr;
+                    let tc = cc0 + dc;
+                    if tr < plan.total_r && tc < plan.total_c {
+                        exp_grid[tr][tc] = Some(if dr == 0 && dc == 0 {
+                            RawCell {
+                                spans: scell.spans.clone(),
+                                colspan: cs,
+                                rowspan: rs,
+                                ..styled.clone()
+                            }
+                        } else {
+                            RawCell {
+                                covered_h: dc > 0,
+                                covered_v: dr > 0,
+                                ..styled.clone()
+                            }
+                        });
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// Place a plain (non-nested) cell, stretched to cover its subdivided span.
+fn place_spanned_cell(
+    exp_grid: &mut [Vec<Option<RawCell>>],
+    plan: &ExpansionPlan,
+    (r0, c0): (usize, usize),
+    (span_r, span_c): (usize, usize),
+    cell: &RawCell,
+) {
+    for dr in 0..span_r {
+        for dc in 0..span_c {
+            let tr = r0 + dr;
+            let tc = c0 + dc;
+            if tr < plan.total_r && tc < plan.total_c {
+                exp_grid[tr][tc] = Some(if dr == 0 && dc == 0 {
+                    RawCell {
+                        colspan: span_c,
+                        rowspan: span_r,
+                        ..cell.clone()
+                    }
+                } else {
+                    cell.covered_placeholder(dc > 0, dr > 0)
+                });
+            }
+        }
+    }
+}
+
+pub(super) fn parse_and_flatten_table(el: &Element) -> (Vec<Vec<TableCell>>, Vec<f32>) {
+    let flat = parse_raw_table(el);
+    let rows = flat
+        .grid
+        .into_iter()
+        .map(|row| {
+            row.into_iter()
+                .map(|c| TableCell {
+                    spans: c.spans,
+                    header: c.header,
+                    align: c.align,
+                    colspan: c.colspan,
+                    rowspan: c.rowspan,
+                    fill: c.fill,
+                    text_color: c.text_color,
+                    border_color: c.border_color,
+                    merged_h: c.covered_h,
+                    merged_v: c.covered_v,
+                })
+                .collect()
+        })
+        .collect();
+    (rows, flat.col_widths)
+}
+
+pub(super) fn collect_raw_table_rows(nodes: &[DomNode], out: &mut Vec<Vec<RawCell>>) {
+    for node in nodes {
+        if let DomNode::Element(el) = node {
+            match el.tag.as_str() {
+                "thead" | "tbody" | "tfoot" => collect_raw_table_rows(&el.children, out),
+                "tr" => {
+                    let mut row = Vec::new();
+                    for cell_node in &el.children {
+                        if let DomNode::Element(ce) = cell_node
+                            && (ce.tag == "th" || ce.tag == "td")
+                        {
+                            let header = ce.tag == "th";
+                            let align = ce.attrs.get("align").and_then(|a| {
+                                match a.to_ascii_lowercase().as_str() {
+                                    "center" => Some(HAlign::Center),
+                                    "right" => Some(HAlign::Right),
+                                    "left" => Some(HAlign::Left),
+                                    _ => None,
+                                }
+                            });
+                            let colspan = ce
+                                .attrs
+                                .get("colspan")
+                                .and_then(|v| v.parse::<usize>().ok())
+                                .unwrap_or(1)
+                                .max(1);
+                            let rowspan = ce
+                                .attrs
+                                .get("rowspan")
+                                .and_then(|v| v.parse::<usize>().ok())
+                                .unwrap_or(1)
+                                .max(1);
+                            let mut fill = ce
+                                .attrs
+                                .get("bg")
+                                .or_else(|| ce.attrs.get("background"))
+                                .cloned();
+                            let mut text_color = ce.attrs.get("color").cloned();
+                            let mut border_color = ce.attrs.get("border-color").cloned();
+                            if let Some(style) = ce.attrs.get("style") {
+                                for decl in parse_declarations(style) {
+                                    match decl.name.to_ascii_lowercase().as_str() {
+                                        "background" | "background-color" | "bg" => {
+                                            fill = Some(decl.value);
+                                        }
+                                        "color" => text_color = Some(decl.value),
+                                        "border-color" => border_color = Some(decl.value),
+                                        _ => {}
+                                    }
+                                }
+                            }
+                            let nested_el = ce.children.iter().find_map(|ch| {
+                                if let DomNode::Element(ne) = ch
+                                    && ne.tag == "table"
+                                {
+                                    Some(ne)
+                                } else {
+                                    None
+                                }
+                            });
+                            let (spans, nested) = if let Some(ne) = nested_el {
+                                (Vec::new(), Some(parse_raw_table(ne)))
+                            } else {
+                                (
+                                    extract_rich_paragraphs(&ce.children)
+                                        .into_iter()
+                                        .flatten()
+                                        .collect(),
+                                    None,
+                                )
+                            };
+                            row.push(RawCell {
+                                spans,
+                                header,
+                                align,
+                                colspan,
+                                rowspan,
+                                fill,
+                                text_color,
+                                border_color,
+                                nested,
+                                covered_h: false,
+                                covered_v: false,
+                            });
+                        }
+                    }
+                    if !row.is_empty() {
+                        out.push(row);
+                    }
+                }
+                _ => {}
+            }
+        }
+    }
+}
