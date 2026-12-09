@@ -1,0 +1,9 @@
+[book]
+title = "presentlib documentation"
+src = "docs"
+
+[build]
+build-dir = "book"
+
+[output.html]
+additional-js = ["book-assets/version-selector.js"]

@@ -1,32 +1,159 @@
-# presentlib LLM Slide Generation Guide
+# presentlib: LLM guide (HTML + CSS + JS)
 
-You are generating a `presentlib` slide specification (YAML or JSON). Run `presentlib schema` for the exact JSON Schema.
+presentlib compiles slide-oriented HTML + CSS (+ optional build-time JS) to native, editable .pptx.
+Write a `deck.html`, check it with `presentlib lint deck.html --strict`, then run `presentlib build deck.html`.
 
-## Design Rules (Avoiding the "AI Look")
-1. **Flat & grid-based**: Never add drop shadows, 3D effects, or gradients. Use clean white (`default`, `plex`) or charcoal (`dark`) backgrounds.
-2. **Typography-led hierarchy**: Use flush-left titles (`style: title` or `display`), generous margins (`22pt+`), and clear size contrast between headlines, labels, and captions.
-3. **Restrained colour**: Use ONE primary accent (`primary`, `#0F62FE`) for key callouts and up to 4–6 semantic data colours (`primary_light`, `purple`, `navy`, `teal`, `red`, `neutral`).
-4. **Let data do the work**: Prefer `stat`, `stacked_bars` (with `label_position: above` and row `total`), `donut`, `callout_list`, `table`, and `chart` over generic bulleted walls of text.
-5. **No overflow**: Keep text concise, use `flex: 1` on main content rows/columns, and validate with `presentlib lint spec.yaml --strict`.
+Full references (read when this sheet is not enough):
+- docs/html-reference.md  elements, attributes, charts, SmartArt
+- docs/css-reference.md   selectors, properties, units, theme tokens
+- docs/js-templates.md    <script>, {{ }}, p-for, p-if, <component>
+- docs/api-reference.md   CLI, Python, WASM
 
-## Minimal Example
-```yaml
-presentlib: "0.3"
-theme: default
-size: "16:9"
-slides:
-  - layout: column
-    padding: 24
-    gap: 14
-    children:
-      - type: row
-        align: center
-        children:
-          - {type: text, text: "Quarterly Results", style: title}
-          - {type: spacer}
-          - {type: stat, value: "96%", label: "satisfaction", value_color: primary}
-      - type: callout
-        value: "3.2x"
-        title: "Faster delivery"
-        text: "Median cycle time dropped from 14 days to 4.3 days."
+## Workflow
+1. Write deck.html (+ optional .css, .csv, .js next to it).
+2. `presentlib lint deck.html --strict`. Exit 1 on any warning: element outside the slide, text overflow, SmartArt that does not fit.
+3. Fix warnings, repeat. Then `presentlib build deck.html [-o out.pptx] [--svg dir]`. `--svg dir` writes slide-N.svg previews.
+4. `presentlib inspect deck.html` prints the parsed deck as JSON (after template expansion). Add `--layout` for resolved boxes.
+
+## Skeleton
+```html
+<!doctype html>
+<deck title="Title" theme="default" size="16:9">   <!-- theme: default|plex|dark. size: 16:9|4:3|WxH pt -->
+  <link rel="stylesheet" href="theme.css" />
+  <style> :root { --accent: #0F62FE; } slide { padding: 32pt; gap: 16pt; } </style>
+  <header>...</header> <footer>...</footer>        <!-- optional, repeated on every slide -->
+  <slide name="Intro" notes="Speaker notes" transition="fade"> ... </slide>
+</deck>
 ```
+size and theme go on <deck>, not <slide>. <style>/<script> go at deck level, not inside <slide>.
+Multi-file: `<include src="x.html" />`, `<slide src="slides/02.html" name="X" />`, `<link rel="component" href="c.html" />`.
+
+## Elements
+Containers: row (horizontal), col/column (vertical), grid columns="3"|"1 2 1", stack (overlap), box/div/card/section, group (PowerPoint group).
+Text: h1 h2 h3 p text span subtitle caption. Attrs: text-style, wrap="false", autofit.
+Inline (inside text): b strong i em u sup sub, a href, br, m (inline LaTeX), slide-number, slide-count. Colour: color="primary" on an inline element.
+Lists: ul ol bullets > li (nest ul in li). Attrs: marker=bullet|number|dash|none, indent, item-gap.
+shape kind=rect|rounded|ellipse|circle|chevron|pentagon|arrow|triangle|diamond|line (children are the label).
+img src= fit=contain|cover|stretch. hr/divider thickness= orientation=vertical. spacer. math (LaTeX text).
+table borders=all|none (default horizontal rules) header-fill= zebra col-widths="2,1,1" > thead/tbody > tr > th|td (align=left|center|right).
+chart kind=column|bar|stacked_column|stacked_bar|stacked_column_100|stacked_bar_100|line|area|stacked_area|pie|doughnut|scatter|bubble|radar
+  attrs: title categories="a, b" colors="..." values="..." show-values show-percent show-legend="false" format hole gap-width first-angle
+  children: <series name color values x sizes> <axis pos title min max gridlines> <legend pos=bottom|top|left|right> <datalabels> <plot-area x y w h>
+smartart (see below). Any other tag becomes a generic container (no error).
+Every element: id class style, animate=appear|fade|fly-in|wipe animate-order animate-duration, group.
+
+## Attributes that are CSS shortcuts
+width height flex gap row-gap column-gap padding margin opacity border (same name)
+align=align-items (cross axis, NOT text) justify=justify-content bg|fill=background color size=font-size weight=font-weight
+font=font-family text-align valign=vertical-align radius=border-radius line=border-color line-width=border-width
+span=grid column span, x y=absolute position. Precedence: stylesheet < attribute < inline style < !important.
+Only these attributes work. Other properties (min-width, box-shadow, display, transform, ...) must go in CSS or style="...".
+
+## CSS
+Selectors: tag, *, .class, #id, descendant, a > b, lists, :first-child :last-child :nth-child(n), :root (variables only).
+Selectors use internal tag names: col -> column, img -> image, hr -> divider.
+Units: pt (native), px (0.75pt), in, cm, mm, %, bare number = pt. No em/rem/vh/calc(). fr only in grid `columns`.
+Colours: theme tokens (primary primary_light purple navy teal green red orange neutral text muted subtle border surface background),
+  #hex, rgb()/rgba(), white black gray transparent, var(--x). `:root { --brand: #f50 }` makes the token `brand` usable everywhere.
+Layout: display(flex|grid|stack|block|none) flex-direction flex-wrap flex flex-grow flex-shrink align-items align-self justify-content gap row-gap column-gap
+Box: width height min-/max-width/height padding(+ -top/-right/-bottom/-left) margin position(relative|absolute) top right bottom left
+Visual: background (colour or linear-gradient(...)) border (width colour) border-width border-color border-radius box-shadow(x y blur colour) opacity transform: rotate(Ndeg)
+Text (inherited): color font-family font-size font-weight(light normal medium semibold bold) font-style(italic) line-height(number) text-align vertical-align
+Parsed but no effect: z-index. Not supported: @media, @import, calc, em/rem, attribute selectors, margin-top etc., text-decoration, letter-spacing, grid-template-*.
+Unknown properties, pseudo-classes and values are ignored silently. Check with lint and inspect.
+
+## Templates and JS (build time only; not available in WASM/playground)
+```html
+<script>
+  export const rows = loadCSV("data.csv");        // `export` must start its line
+  export const total = rows.reduce((s, r) => s + r.v, 0);
+</script>
+<p>{{ total }}</p>                         <!-- any JS expression, in text and in attribute values -->
+<li p-for="r in rows">{{ r.name }}</li>    <!-- also (r, i) in rows, and n in 5 -->
+<p p-if="r.v > 3">big</p>                  <!-- p-for runs first when both are present; no else -->
+<component name="kpi"><box><p>{{ label }}</p><slot /></box></component>
+<kpi label="Revenue">children go in slot</kpi>
+```
+- loadCSV(path) -> array of objects (numbers parsed). loadJSON(path). Paths are relative to the main deck, no `..`, no absolute paths.
+- `$` before `{{ }}` is a literal character: `${{ x }}M` prints `$3M`. There is no other interpolation syntax.
+- Component attrs become props: `label` and `props.label`. Hyphens become underscores (`value-color` -> `value_color`).
+- BUG: never use a JS reserved word as an attribute on a component use site (class, for, default, new, if, return, var). It fails randomly with
+  `invalid destructuring target` or reads as empty. Use another name: `<kpi variant="hot">` and `<box class="{{ variant }}">` inside.
+- class/id/style on a component use site are not forwarded to the output.
+- Built-in components: stat(value label detail layout value_color value_size label_size), callout(value title; slot=body),
+  legend-item(color marker; slot=label), process-step(kind color title; slot=body).
+- Limits: 500 ms total, 32 MB. `<script>` inside a <component> is not run. Inline **bold** / {color:text} markup does not exist in HTML. Use <b> and color=.
+
+## SmartArt (native, editable diagrams)
+Three forms, same options:
+```html
+<smartart type="chevron" quick-style="gradient" color-scheme="colorful" height="105pt">
+  <item title="1. Discover">Body text with <b>markup</b></item>
+</smartart>
+<ul smartart="arrow-process" quick-style="subtle" colors="navy, primary, purple" height="105pt"><li>One</li><li>Two</li></ul>
+<row class="steps" height="120pt"><box><p>A</p></box><box><p>B</p></box></row>     <!-- .steps { smartart: steps; smartart-style: outline; gap: 14pt } -->
+```
+Layouts (23): chevron arrow-process steps timeline | horizontal-list vertical-list accent-list | org-chart horizontal-hierarchy | cycle radial |
+  matrix titled-matrix | pyramid inverted-pyramid funnel | venn converging target equation | picture-strips captioned-pictures picture-accent.
+quick-style: flat subtle elevated outline gradient. color-scheme: colorful monochrome accent-gradient dark-outline. direction=ltr|rtl.
+Item: title, role=assistant (org-chart side branch), img= (picture layouts), href, nested <item>. titled-matrix: x-axis, y-axis.
+CSS: smartart, smartart-style, smartart-colors. Invalid values are ignored silently.
+
+## Pitfalls
+- `align="center"` centres children across the container, not text. Use text-align="center".
+- Unknown tags (e.g. <header> inside a slide, <h4>, <legend> outside a chart) are generic containers, not errors.
+- Selectors `col {}` or `img {}` never match; write `column`, `image`.
+- Give charts, SmartArt and tables a height or flex="1"; otherwise defaults apply (chart 200pt).
+- Text that does not fit is a lint warning, not an error. Shorten the text, enlarge the box, or add autofit.
+- Chart and SmartArt data from JS must be passed as comma-separated strings: `values="{{ rows.map(r => r.v).join(', ') }}"`.
+- No `z-index`: later siblings paint on top.
+
+## Design guidance (a preference, not enforced by the compiler)
+- Keep layouts flat and grid-based. Gradients and shadows are supported, but sparing use looks cleaner.
+- Let type size and weight carry hierarchy: flush-left titles, generous margins (24pt+), clear contrast between headline, body and caption.
+- Use one primary accent plus a few semantic data colours (primary_light, purple, navy, teal, red, neutral).
+- Prefer data elements (stat, callout, chart, table, SmartArt) over walls of bullets.
+- Keep text short and use `flex="1"` on the main content so nothing overflows.
+
+## Minimal verified example
+```html
+<!doctype html>
+<deck title="Quarterly Results" theme="default" size="16:9">
+  <style>
+    :root { --accent: #0F62FE; }
+    slide { padding: 32pt; gap: 16pt; }
+    .card { background: surface; padding: 16pt; border-radius: 6pt; }
+  </style>
+  <script>
+    export const rows = [
+      { region: "EMEA", revenue: 4.2, growth: 12 },
+      { region: "APAC", revenue: 2.4, growth: 31 },
+      { region: "AMER", revenue: 4.8, growth: 34 }
+    ];
+    export const total = rows.reduce((s, r) => s + r.revenue, 0).toFixed(1);
+  </script>
+  <slide name="Results" transition="fade">
+    <row align="center">
+      <h1>Quarterly Results</h1>
+      <spacer />
+      <stat value="${{ total }}M" label="total revenue" value-color="accent" />
+    </row>
+    <row gap="16pt" flex="1">
+      <chart flex="1" kind="column" categories="{{ rows.map(r => r.region).join(', ') }}" show-values="true">
+        <series name="Revenue ($M)" color="accent" values="{{ rows.map(r => r.revenue).join(', ') }}" />
+      </chart>
+      <col flex="1" gap="8pt">
+        <box class="card" p-for="r in rows" p-if="r.growth >= 20">
+          <p><b color="accent">{{ r.region }}</b> +{{ r.growth }}% YoY</p>
+        </box>
+      </col>
+    </row>
+    <ul smartart="arrow-process" quick-style="subtle" height="90pt">
+      <li><b>Plan</b> scope</li>
+      <li><b>Build</b> ship</li>
+      <li><b>Measure</b> learn</li>
+    </ul>
+  </slide>
+</deck>
+```
+More examples: examples/hello.html, examples/data_driven.html, examples/charts_gallery.html, examples/smartart_gallery.html, examples/multifile/.

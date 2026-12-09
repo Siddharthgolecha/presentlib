@@ -1,0 +1,459 @@
+# HTML Reference
+
+presentlib reads a slide-oriented HTML dialect and compiles it to native `.pptx`. This page lists every element and attribute the parser (`crates/presentlib-parse/src/html.rs`) understands. For styling see [CSS Reference](css-reference.md). For data, loops and components see [JS and Templates](js-templates.md).
+
+- [Parsing rules](#parsing-rules)
+- [Document structure](#document-structure)
+- [Composing files](#composing-files)
+- [Attributes on every element](#attributes-on-every-element)
+- [Element index](#element-index)
+- [Text and inline markup](#text-and-inline-markup)
+- [Lists](#lists)
+- [Shapes, images, dividers, math](#shapes-images-dividers-math)
+- [Tables](#tables)
+- [Charts](#charts)
+- [SmartArt](#smartart)
+- [Common mistakes](#common-mistakes)
+
+## Parsing rules
+
+- The parser is lenient. Tag and attribute names are case-insensitive. Values can use `"`, `'`, or no quotes. A bare attribute has the value `""` (for example `zebra` or `autofit`).
+- Void elements never need a closing tag: `img image hr divider br link meta spacer slot include slide-number slide-count`. Any tag can self-close with `/>`.
+- The content of `<style>`, `<script>`, `<math>` and `<m>` is raw text and is not parsed as HTML.
+- HTML comments and `<!doctype>` are ignored.
+- Only these entities are decoded: `&amp; &lt; &gt; &quot; &#39; &apos; &nbsp; &mdash; &ndash; &ge; &le;`. Write other characters directly.
+- A `<` that is not followed by a tag name is a parse error that reports the line and column.
+
+## Document structure
+
+```html
+<!doctype html>
+<deck title="Quarterly Review" theme="default" size="16:9">
+  <link rel="stylesheet" href="theme.css" />
+  <style> .note { color: muted; } </style>
+
+  <header> ... </header>   <!-- added to the top of every slide -->
+  <footer> ... </footer>   <!-- added to the bottom of every slide -->
+
+  <slide name="Intro" notes="Speaker notes" transition="fade">
+    ...
+  </slide>
+</deck>
+```
+
+`<deck>` is optional and can sit inside `<html>`/`<body>`. Without it, top-level `<slide>`, `<style>` and `<link>` elements are used directly.
+
+### `<deck>`
+
+| Attribute | Values | Default |
+|---|---|---|
+| `title` | text. Falls back to `<title>` in `<head>`. | none |
+| `theme` | `default`, `plex`, `dark`. Unknown names use `default`. | `default` |
+| `size` | `16:9` (960x540 pt), `4:3` (720x540 pt), or `WxH` in points such as `1280x720`. Invalid values use 16:9. | `16:9` |
+
+### `<slide>`
+
+| Attribute | Meaning |
+|---|---|
+| `name` | Slide name. |
+| `notes` | Speaker notes. A `<notes>` child overrides it. |
+| `layout` | `column` (default), `row`, `grid`, `stack`. |
+| `columns` | Grid track definition when `layout="grid"`. See [`<grid>`](#layout-containers). |
+| `transition` | `fade`, `push`, `wipe`, `cut`, `zoom`. Other values are ignored. |
+| `transition-duration` | Milliseconds, an optional `ms` suffix is allowed. Default `500`. |
+| `no-header`, `no-footer`, `no-master` | Skip the deck `<header>`, `<footer>`, or both. |
+| `src` | Load the slide body from a file. See [Composing files](#composing-files). |
+
+A slide is a node, so it also accepts the [attributes on every element](#attributes-on-every-element), such as `class`, `padding` and `gap`. Slides default to a column layout of the full slide size.
+
+`<notes>Text</notes>` inside a slide sets the speaker notes.
+
+### `<style>` and `<link>`
+
+- `<style>` and `<link rel="stylesheet" href="x.css">` are collected at the deck level, in document order. A `<style>` placed inside a `<slide>` is ignored.
+- Stylesheets passed with the CLI `--css` flag are applied after those in the file.
+- A `<link>` with no `rel` is treated as a stylesheet.
+
+## Composing files
+
+| Syntax | Effect |
+|---|---|
+| `<include src="partials/footer.html" />` | Replaced by the parsed file. Nesting is limited to 16 levels. |
+| `<slide src="slides/02.html" name="X" transition="fade" />` | Loads the file as the slide body. If the file contains its own `<slide>`, the attributes of the referencing tag are merged in without overriding. |
+| `<link rel="component" href="components.html" />` | Loads `<component>` definitions (see [JS and Templates](js-templates.md)). |
+| `<script src="scripts/data.js"></script>` | Loads a script (see [JS and Templates](js-templates.md)). |
+
+Paths are relative to the file that contains the reference, except script and data-file paths, which are relative to the main deck (see [JS and Templates](js-templates.md#sandbox)). Includes are resolved before scripts and templates run. Example: [`examples/multifile/`](../examples/multifile/deck.html).
+
+## Attributes on every element
+
+These work on any element that becomes a slide node.
+
+| Attribute | Purpose |
+|---|---|
+| `id`, `class` | Targets for CSS selectors. `class` accepts several space-separated names. |
+| `style` | Inline CSS declarations. |
+| `group` | Emit the element's children as one PowerPoint group. `group="false"` turns it off. The `<group>` tag does the same. |
+| `animate` | `appear`, `fade`, `fly-in` (also `fly_in`, `fly`), `wipe`. |
+| `animate-order` | Integer playback order. |
+| `animate-duration` | Milliseconds. Default `400`. |
+
+Presentational attributes are shortcuts for CSS properties. They override stylesheet rules and are overridden by inline `style`.
+
+| Attribute | CSS property |
+|---|---|
+| `width`, `height`, `flex`, `gap`, `padding`, `margin`, `opacity`, `border` | same name |
+| `row-gap`, `column-gap` (also with `_`) | same name |
+| `align` | `align-items` (cross axis, not text alignment) |
+| `justify` | `justify-content` |
+| `align-self` | `align-self` |
+| `bg`, `fill` | `background` |
+| `color` | `color` |
+| `size` | `font-size` |
+| `weight` | `font-weight` |
+| `font` | `font-family` |
+| `text-align` | `text-align` |
+| `valign` | `vertical-align` |
+| `radius` | `border-radius` |
+| `line` | `border-color` |
+| `line-width` | `border-width` |
+| `span` | Number of grid columns the element spans (minimum 1). |
+| `x`, `y` | Absolute position (`left`, `top`). Setting either switches the element to `position: absolute`. |
+
+Only the attributes in this table work. Other CSS property names, such as `min-width`, `box-shadow`, `display` or `transform`, are ignored when written as attributes. Set them in a stylesheet or in `style="..."`. The long CSS names `background`, `font-size`, `font-weight`, `font-family`, `border-radius`, `border-color`, `border-width`, `align-items`, `justify-content`, `vertical-align`, `left` and `top` are also accepted as attributes. Values can use theme colour tokens and `var(--name)`.
+
+## Element index
+
+| Element | Becomes | Details |
+|---|---|---|
+| `row` | Horizontal flex container | [Layout containers](#layout-containers) |
+| `col`, `column` | Vertical flex container | [Layout containers](#layout-containers) |
+| `grid` | Grid container | [Layout containers](#layout-containers) |
+| `stack` | Overlapping layers | [Layout containers](#layout-containers) |
+| `box`, `div`, `card`, `section`, `group` | Generic container | [Layout containers](#layout-containers) |
+| `h1` `h2` `h3` `p` `text` `span` `subtitle` `caption` | Text | [Text](#text-and-inline-markup) |
+| `ul`, `ol`, `bullets` | List | [Lists](#lists) |
+| `shape` | Native shape | [Shapes](#shapes-images-dividers-math) |
+| `img`, `image` | Picture | [Shapes](#shapes-images-dividers-math) |
+| `hr`, `divider` | Rule | [Shapes](#shapes-images-dividers-math) |
+| `spacer` | Flexible gap | [Shapes](#shapes-images-dividers-math) |
+| `math` | LaTeX equation | [Shapes](#shapes-images-dividers-math) |
+| `table` | Native table | [Tables](#tables) |
+| `chart` | Native chart | [Charts](#charts) |
+| `smartart` | Native SmartArt | [SmartArt](#smartart) |
+| any other tag | Generic container | See [Common mistakes](#common-mistakes) |
+
+Text placed directly inside a container, outside any element, becomes a body-style text node.
+
+### Layout containers
+
+| Element | Default behaviour | Notes |
+|---|---|---|
+| `<row>` | Children laid out left to right. | Use `gap`, `align`, `justify`. |
+| `<col>` / `<column>` | Children laid out top to bottom. | CSS selects it as `column`. |
+| `<grid columns="...">` | Children fill a grid. | `columns` is an integer (`3` = three equal columns) or a list of weights separated by spaces or commas (`"1 2 1"`, `"2fr 1fr"`). The default is two equal columns. `gap` sets spacing. Children can use `span`. |
+| `<stack>` | Children overlap, later ones on top. | Use for badges, overlays and centred text on a chart. |
+| `<box>`, `<div>`, `<card>`, `<section>`, `<group>` | A column container. | `<group>` also groups its children in PowerPoint. |
+
+Typical attributes: `flex="1"` (grow), `gap="16pt"`, `align="center"`, `justify="space-between"`, `padding="20pt"`. Accepted values for `align` are `start center end stretch baseline`, and for `justify` are `start center end space-between space-around space-evenly`.
+
+CSS selectors match the internal element name. `col` is `column`, `img` is `image`, `hr` is `divider`, and `box`, `div`, `card`, `section` keep their own names.
+
+## Text and inline markup
+
+Elements: `h1 h2 h3 p text span subtitle caption`.
+
+| Attribute | Meaning |
+|---|---|
+| `text-style` (alias `variant`) | Theme text style. Default is the tag name for `h1 h2 h3 subtitle caption`, otherwise `body`. |
+| `wrap` | `false` disables line wrapping. Default is wrapping. |
+| `autofit` | Bare or `true`: shrink the font to fit the box. |
+
+Theme text styles:
+
+| Name | Size (pt) | Weight |
+|---|---|---|
+| `display` | 44 | bold |
+| `title` | 34 | bold |
+| `h1` | 28 | bold |
+| `h2` | 20 | semibold |
+| `h3` | 16 | semibold |
+| `subtitle` | 18 | regular (muted) |
+| `lead` | 16 | regular |
+| `body` | 14 | regular |
+| `small` | 12 | regular (muted) |
+| `caption` | 10.5 | regular (muted) |
+| `label` | 11 | semibold (muted) |
+| `stat` | 40 | bold |
+| `stat_label` | 13 | regular (muted) |
+
+Inline elements work inside any text-like element:
+
+| Markup | Result |
+|---|---|
+| `<b>`, `<strong>` | Bold |
+| `<i>`, `<em>` | Italic |
+| `<u>` | Underline |
+| `<sup>`, `<sub>` | Superscript, subscript |
+| `<a href="url">` | Hyperlink (underlined) |
+| `<br />` | New paragraph |
+| `<m>x^2</m>` | Inline LaTeX |
+| `<slide-number />`, `<slide-count />` | Live slide number, total slides |
+| `color="primary"` or `style="color: #0F62FE"` on any inline element | Coloured run |
+
+Whitespace is collapsed.
+
+```html
+<p size="14">Revenue grew <b color="green">+18%</b> in Q4<sup>1</sup>.
+  <a href="https://example.com/report">Read the report</a></p>
+```
+
+## Lists
+
+`<ul>`, `<ol>` and `<bullets>` contain `<li>` items. A `<ul>` or `<ol>` inside an `<li>` becomes a nested level.
+
+| Attribute | Values | Default |
+|---|---|---|
+| `marker` | `bullet`, `number` (`numbered`), `dash`, `none` | `number` for `<ol>`, otherwise `bullet` |
+| `indent` | length | `16pt` |
+| `item-gap` (alias `gap`) | length | `6pt` |
+
+```html
+<ul marker="dash" item-gap="4pt">
+  <li><b>Parse</b> HTML and CSS</li>
+  <li>Layout
+    <ul><li>Flexbox</li><li>Grid</li></ul>
+  </li>
+</ul>
+```
+
+## Shapes, images, dividers, math
+
+### `<shape>`
+
+| Attribute | Values |
+|---|---|
+| `kind` (alias `shape`) | `rect` (default), `rounded`, `ellipse`, `circle`, `chevron`, `pentagon`, `arrow`, `triangle`, `diamond`, `line` |
+
+Children are the shape's label and use [inline markup](#text-and-inline-markup). Style with `bg`, `color`, `line`, `radius`, `text-align`, `valign`, `width`, `height`.
+
+```html
+<shape kind="chevron" bg="primary" color="white" text-align="center" valign="middle" width="140pt" height="48pt">Plan</shape>
+```
+
+### `<img>` / `<image>`
+
+| Attribute | Values | Default |
+|---|---|---|
+| `src` | path relative to the deck | empty |
+| `fit` | `contain`, `cover`, `stretch` | `contain` |
+
+### `<hr>` / `<divider>`
+
+| Attribute | Values | Default |
+|---|---|---|
+| `orientation="vertical"` or bare `vertical` | vertical rule | horizontal |
+| `thickness` | length | `1pt` |
+
+Colour comes from `border-color`, which defaults to the theme `border` colour.
+
+### `<spacer />`
+
+Grows to fill free space (`flex-grow: 1`). Give it `width` or `height` for a fixed gap.
+
+### `<math>`
+
+Block LaTeX. The element text is the formula.
+
+```html
+<math>E = mc^2</math>
+```
+
+## Tables
+
+```html
+<table borders="horizontal" header-fill="surface" zebra col-widths="2, 1, 1">
+  <thead><tr><th>Region</th><th align="right">Revenue</th><th align="right">Growth</th></tr></thead>
+  <tbody>
+    <tr><td>EMEA</td><td align="right">$4.2M</td><td align="right">+12%</td></tr>
+  </tbody>
+</table>
+```
+
+| Attribute | Values | Default |
+|---|---|---|
+| `borders` | `all`, `none`. Any other value, including `horizontal`, gives horizontal rules. | horizontal |
+| `header-fill` | colour or theme token | none |
+| `zebra` | bare or `true` | off |
+| `col-widths` | comma-separated numbers | equal |
+
+Rows live in `tr` (optionally inside `thead`, `tbody`, `tfoot`). Cells are `th` (header) or `td`. A cell's `align` is `left`, `center` or `right`. Cell content is inline markup in a single paragraph.
+
+## Charts
+
+```html
+<chart kind="column" categories="Q1, Q2, Q3, Q4" show-values="true" flex="1">
+  <series name="Revenue" color="primary" values="12, 18, 24, 31" />
+  <series name="Cost" color="neutral" values="8, 10, 13, 15" />
+  <legend pos="bottom" />
+</chart>
+```
+
+### `<chart>` attributes
+
+| Attribute | Values | Default |
+|---|---|---|
+| `kind` (alias `chart-type`) | `column`, `bar`, `stacked_column`, `stacked_bar`, `stacked_column_100`, `stacked_bar_100`, `line`, `area`, `stacked_area`, `pie`, `doughnut` (`donut`), `scatter`, `bubble`, `radar`. Hyphens work in place of underscores. Unknown values give `column`. | `column` |
+| `title` | text | none |
+| `categories` (alias `labels`) | comma-separated list | none |
+| `colors` | comma-separated colours or tokens, used per series or per slice | theme palette |
+| `values` | comma-separated numbers. Shorthand for one series when there are no `<series>` children, used with `name`. | none |
+| `show-legend` | `false` hides the legend | shown |
+| `show-values` | bare or `true` shows data labels | off |
+| `show-percent` | bare or `true` shows percentages on labels | off |
+| `label-color` | colour for data labels | auto |
+| `format` | number format for data labels | none |
+| `hole` | doughnut hole size, 10 to 90, optional `%` | `65` |
+| `gap-width` | bar and column gap, integer | `80` |
+| `first-angle` | pie and doughnut start angle in degrees | `0` |
+
+### Child elements
+
+| Element | Attributes |
+|---|---|
+| `<categories>` | Text content: comma-separated labels. |
+| `<series>` | `name`, `color`, `values`, `x` (alias `x-values`, for `scatter` and `bubble`), `sizes` (for `bubble`), `show-values` (`false` hides), `label-color`, `format`. `labels` and `colors` fill the chart-level lists if those are empty. |
+| `<axis>` | `pos` (`left` default, `bottom` or `x`, `top`, `right`), `title`, `visible`, `gridlines`, `min`, `max`. |
+| `<legend>` | `visible`, `pos` (`bottom` default, `top`, `left`, `right`). |
+| `<datalabels>` (alias `<data-labels>`) | `visible`, `color`, `show-percent`, `format`. |
+| `<plot-area>` | `x`, `y`, `w`, `h` as fractions of the chart (defaults `0.08 0.08 0.84 0.82`). |
+
+Charts are native OOXML charts. The examples [`examples/charts_gallery.html`](../examples/charts_gallery.html) and [`examples/data_driven.html`](../examples/data_driven.html) show more variants.
+
+## SmartArt
+
+SmartArt produces native, editable PowerPoint SmartArt diagrams. There are three ways to author one. The same layouts, styles and items apply to all three.
+
+### 1. Explicit element
+
+```html
+<smartart type="chevron" quick-style="gradient" color-scheme="colorful" height="105pt">
+  <item title="1. Discover">Research <b>users</b> &amp; constraints</item>
+  <item title="2. Build">Shared Rust layout engine</item>
+  <item title="3. Ship">Native PPTX and SVG</item>
+</smartart>
+```
+
+### 2. `smartart` attribute on a list
+
+```html
+<ul smartart="arrow-process" quick-style="subtle" colors="navy, primary, purple, teal" height="105pt">
+  <li><b>Parse</b> HTML and CSS</li>
+  <li><b>Layout</b> Taffy and autofit</li>
+</ul>
+```
+
+### 3. CSS-driven
+
+Put `smartart: <layout>;` on a container, list, or group of boxes in CSS. The children become the items. See the [CSS Reference](css-reference.md#smartart-properties).
+
+```html
+<row class="css-steps" height="125pt">
+  <box><p>Phase 1</p><p>Foundation</p></box>
+  <box><p>Phase 2</p><p>Core layouts</p></box>
+</row>
+```
+
+```css
+.css-steps { smartart: steps; smartart-style: outline; gap: 14pt; }
+```
+
+### Container attributes
+
+| Attribute | Values | Default |
+|---|---|---|
+| `type` (aliases `kind`, `layout`) | A layout name from the table below. Used on `<smartart>` only. | `chevron` |
+| `quick-style` (alias `preset`) | `flat`, `subtle`, `elevated`, `outline`, `gradient` | `flat` |
+| `color-scheme` (alias `scheme`) | `colorful`, `monochrome`, `accent-gradient`, `dark-outline` | `colorful` |
+| `colors` | Comma-separated theme tokens or hex colours, used to colour items in turn | `primary, purple, teal, navy, orange, red, neutral` |
+| `direction` (alias `dir`) | `ltr`, `rtl` | `ltr` |
+| `gap` | Space between shapes | layout default |
+| `x-axis` (alias `top-label`), `y-axis` (alias `left-label`) | Axis labels, used by `titled-matrix` | none |
+| `height` | Diagram height. When `auto`, the layout's default height is used. | `auto` |
+
+Aliases accepted for the style and colour values:
+
+- **Quick style:** `flat` (`simple`, `default`), `subtle` (`subtle-effect`, `soft`), `elevated` (`moderate`, `moderate-effect`, `shadow`, `card`), `outline` (`outlined`, `wireframe`), `gradient` (`polished`, `intense`).
+- **Colour scheme:** `colorful` (`multi`, `default`), `monochrome` (`mono`, `tint`, `shades`), `accent-gradient` (`gradient`, `blend`, `ramp`), `dark-outline` (`outline`, `light`).
+
+An unrecognised `quick-style` or `color-scheme` is ignored and the default is used. No warning is printed.
+
+### Item attributes
+
+| Attribute | Meaning |
+|---|---|
+| `title` (alias `label`) | Item heading. If absent, an `h1` to `h6` child is used, otherwise the first paragraph of the item. |
+| `role` | `node` (default) or `assistant` (alias `asst`). A bare `assistant` attribute also works. An assistant is a side branch in `org-chart`. |
+| `img` (aliases `image`, `src`) | Image path. A child `<img src>` also works. Used by the picture layouts. |
+| `href` | Hyperlink for the item. |
+| `class`, `style` | Per-item styling, for example `.highlight { background: #6929c4; color: #fff; }`. |
+
+Nested `<item>` (or `<li>`) elements are child items. The rest of an item's content, after the title, is the body text and supports [inline markup](#text-and-inline-markup).
+
+### Layouts
+
+Each layout has a canonical name plus aliases. Names are case-insensitive and `_` is treated as `-`.
+
+| Family | Layout | Aliases | Default height (pt) |
+|---|---|---|---|
+| Process | `chevron` | `chevron-process`, `basic-chevron`, `basic-chevron-process` | 145 |
+| Process | `arrow-process` | `process`, `basic-process`, `flow` | 145 |
+| Process | `steps` | `stepped-process`, `step-process` | 145 |
+| Process | `timeline` | `basic-timeline`, `circle-timeline` | 185 |
+| List | `horizontal-list` | `h-list`, `horizontal-bullet-list` | 200 |
+| List | `vertical-list` | `v-list`, `list`, `vertical-box-list` | 240 |
+| List | `accent-list` | `vertical-accent-list`, `accent` | 240 |
+| Hierarchy | `org-chart` | `orgchart`, `org`, `hierarchy`, `tree` | 260 |
+| Hierarchy | `horizontal-hierarchy` | `h-hierarchy`, `horizontal-org-chart` | 260 |
+| Cycle | `cycle` | `basic-cycle`, `ring`, `loop` | 270 |
+| Cycle | `radial` | `radial-cycle`, `hub`, `hub-and-spoke` | 270 |
+| Matrix | `matrix` | `basic-matrix`, `quadrant`, `grid-matrix`, `2x2` | 250 |
+| Matrix | `titled-matrix` | `axis-matrix`, `quadrant-matrix` | 250 |
+| Pyramid | `pyramid` | `basic-pyramid` | 250 |
+| Pyramid | `inverted-pyramid` | `reverse-pyramid` | 250 |
+| Pyramid | `funnel` | `basic-funnel` | 250 |
+| Relationship | `venn` | `basic-venn`, `overlap` | 250 |
+| Relationship | `converging` | `converging-arrows`, `relationship` | 250 |
+| Relationship | `target` | `basic-target`, `concentric`, `bullseye` | 270 |
+| Relationship | `equation` | `basic-equation`, `formula` | 145 |
+| Picture | `picture-strips` | `picture-strip`, `photo-strips` | 240 |
+| Picture | `captioned-pictures` | `picture-grid`, `photo-cards`, `pictures` | 200 |
+| Picture | `picture-accent` | `picture-accent-list`, `avatar-list` | 240 |
+
+Notes:
+
+- `org-chart` uses nested items for reports and `role="assistant"` for assistants.
+- `radial` puts the root item in the centre and its children around it.
+- `titled-matrix` shows `x-axis` and `y-axis` labels.
+- Picture layouts draw each item's image. An item without an image is drawn as an empty tile.
+- `presentlib lint` reports SmartArt text that does not fit.
+
+The complete working gallery is [`examples/smartart_gallery.html`](../examples/smartart_gallery.html) with [`smartart_gallery.css`](../examples/smartart_gallery.css).
+
+## Common mistakes
+
+The parser accepts almost anything, so mistakes often produce a slide that builds but looks wrong.
+
+| Mistake | What happens | Fix |
+|---|---|---|
+| Misspelt or unsupported tag such as `<header>` or `<h4>` inside a slide | Treated as a generic container, not an error | Use a supported element from the [index](#element-index) |
+| `<style>` or `<script>` inside a `<slide>` | `<style>` is ignored there. `<script>` is not output. | Put `<style>` and `<script>` at deck level |
+| `size` or `theme` on `<slide>` | Ignored | Put them on `<deck>` |
+| `align="center"` expecting centred text | Aligns children across the container | Use `text-align="center"` for text |
+| CSS selector `col { }` or `img { }` | Never matches | Use `column`, `image`, `divider` |
+| `borders="horizontal"` on a table | Works because it is the fallback | Use `all` or `none` for other styles |
+| `**bold**`, `{color:text}` | Printed literally | Use `<b>` and `color` |
+| `quick-style="fancy"` | Ignored silently | Use a listed value |
+| `<legend>`, `<donut>`, `<stacked_bars>` outside a chart | Generic container | `<legend>` is only valid inside `<chart>`. For a legend entry use the `legend-item` component. |
+
+Run `presentlib lint deck.html --strict` to catch text overflow and elements outside the slide. See the [API Reference](api-reference.md).
