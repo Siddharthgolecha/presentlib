@@ -45,8 +45,9 @@ The documentation is published at <https://siddharthgolecha.github.io/presentlib
 | [Extending presentlib](docs/extending.md) | Adding a tag, attribute or CSS property |
 | [Architecture](docs/rust-architecture.md) | Crates and distribution |
 | [LLM cheat sheet](docs/llms.txt) | Compact prompt for generating decks |
+| [Changelog](CHANGELOG.md) | Release notes for every version |
 
-Examples are in [`examples/`](examples): [`hello.html`](examples/hello.html), [`data_driven.html`](examples/data_driven.html), [`charts_gallery.html`](examples/charts_gallery.html), [`smartart_gallery.html`](examples/smartart_gallery.html) and [`multifile/`](examples/multifile/deck.html).
+Examples are in [`examples/`](examples): [`hello.html`](examples/hello.html), [`v02_features.html`](examples/v02_features.html), [`data_driven.html`](examples/data_driven.html), [`charts_gallery.html`](examples/charts_gallery.html), [`smartart_gallery.html`](examples/smartart_gallery.html) and [`multifile/`](examples/multifile/deck.html).
 
 ## Development
 

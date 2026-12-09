@@ -6,4 +6,10 @@ src = "docs"
 build-dir = "book"
 
 [output.html]
-additional-js = ["book-assets/version-selector.js"]
+default-theme = "light"
+preferred-dark-theme = "coal"
+additional-css = ["book-assets/theme.css"]
+additional-js = [
+    "book-assets/version-selector.js",
+    "book-assets/theme.js",
+]
