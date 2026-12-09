@@ -66,9 +66,17 @@ pub struct PackageParts {
     pub media: Vec<MediaItem>,
     pub charts: Vec<ChartPart>,
     pub diagrams: Vec<DiagramPart>,
+    pub media_offset: usize,
 }
 
 impl PackageParts {
+    pub fn with_media_offset(media_offset: usize) -> Self {
+        Self {
+            media_offset,
+            ..Default::default()
+        }
+    }
+
     /// Read a local image and register it as `ppt/media/imageN.ext`.
     /// Returns the slide-relative relationship target, or `None` if the file is unreadable.
     pub fn embed_media(&mut self, base_dir: Option<&Path>, src: &str) -> Option<String> {
@@ -82,7 +90,7 @@ impl PackageParts {
             .and_then(|e| e.to_str())
             .unwrap_or("png")
             .to_ascii_lowercase();
-        let idx = self.media.len() + 1;
+        let idx = self.media_offset + self.media.len() + 1;
         let target = format!("../media/image{idx}.{ext}");
         self.media.push(MediaItem {
             zip_path: format!("ppt/media/image{idx}.{ext}"),
@@ -90,6 +98,46 @@ impl PackageParts {
             bytes,
         });
         Some(target)
+    }
+
+    /// Register raw in-memory bytes as `ppt/media/imageN.ext` and return the slide-relative target.
+    pub fn embed_media_bytes(&mut self, ext: &str, bytes: Vec<u8>) -> String {
+        let idx = self.media_offset + self.media.len() + 1;
+        let clean_ext = ext.trim_start_matches('.').to_ascii_lowercase();
+        let target = format!("../media/image{idx}.{clean_ext}");
+        self.media.push(MediaItem {
+            zip_path: format!("ppt/media/image{idx}.{clean_ext}"),
+            ext: clean_ext,
+            bytes,
+        });
+        target
+    }
+
+    /// Read a local video/audio file and register it as `ppt/media/{prefix}N.ext`.
+    pub fn embed_named_media(
+        &mut self,
+        base_dir: Option<&Path>,
+        src: &str,
+        prefix: &str,
+    ) -> Option<(String, String)> {
+        let path = match base_dir {
+            Some(dir) => dir.join(src),
+            None => PathBuf::from(src),
+        };
+        let bytes = std::fs::read(&path).ok()?;
+        let ext = path
+            .extension()
+            .and_then(|e| e.to_str())
+            .unwrap_or("bin")
+            .to_ascii_lowercase();
+        let idx = self.media_offset + self.media.len() + 1;
+        let target = format!("../media/{prefix}{idx}.{ext}");
+        self.media.push(MediaItem {
+            zip_path: format!("ppt/media/{prefix}{idx}.{ext}"),
+            ext: ext.clone(),
+            bytes,
+        });
+        Some((target, ext))
     }
 }
 

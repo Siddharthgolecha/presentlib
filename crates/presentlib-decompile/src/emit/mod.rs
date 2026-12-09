@@ -42,6 +42,8 @@ use crate::layout_infer::InferredSlide;
 use crate::theme::PptxTheme;
 use crate::{DecompileOptions, LayoutMode};
 
+use presentlib_ir::{DeckMetadata, SlideSection};
+
 use self::styles::StyleCollector;
 
 pub struct EmittedFiles {
@@ -79,8 +81,11 @@ impl EmitCtx<'_> {
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 pub fn emit_project(
     title: Option<&str>,
+    metadata: &DeckMetadata,
+    sections: &[SlideSection],
     slide_w: f32,
     slide_h: f32,
     theme: &PptxTheme,
@@ -111,6 +116,8 @@ pub fn emit_project(
 
     let (deck_html, slide_files) = deck::build_deck_html(
         title,
+        metadata,
+        sections,
         format::format_slide_size(slide_w, slide_h),
         exact_overrides_css.is_some(),
         data_js.is_some(),

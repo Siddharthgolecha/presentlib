@@ -120,6 +120,8 @@ pub fn decompile_pptx_bytes(
 ) -> Result<DecompiledProject, DecompileError> {
     let mut pkg = PptxPackage::open(bytes)?;
     let title = pkg.read_title();
+    let metadata = pkg.read_metadata();
+    let sections = pkg.read_sections();
     let (slide_w, slide_h, slide_paths) = pkg.read_presentation_info()?;
     let theme = PptxTheme::load_from_package(&mut pkg);
 
@@ -151,6 +153,8 @@ pub fn decompile_pptx_bytes(
 
     let files = emit_project(
         title.as_deref(),
+        &metadata,
+        &sections,
         slide_w,
         slide_h,
         &theme,
@@ -428,5 +432,86 @@ mod tests {
                 .deck_html
                 .contains("animate-trigger=\"with-previous\"")
         );
+    }
+
+    #[test]
+    fn test_roundtrip_sections_notes_and_metadata() {
+        let src = r##"<!doctype html>
+<deck title="Meta Deck" author="Bob" company="Widgets Inc" subject="Roadmap" size="16:9">
+  <section name="Part A">
+    <slide name="S1" padding="24pt">
+      <h1>First</h1>
+      <notes>
+        <p>Intro <b>bold</b> note</p>
+        <ul><li>Bullet A</li></ul>
+      </notes>
+    </slide>
+  </section>
+  <section name="Part B">
+    <slide name="S2" padding="24pt">
+      <h1>Second</h1>
+    </slide>
+  </section>
+</deck>"##;
+        let deck = parse_deck_str(src, None).unwrap();
+        let styled = style_deck(&deck);
+        let laid = layout_deck(&styled);
+        let pptx = render_pptx_bytes(&laid, None).unwrap();
+
+        let proj = decompile_pptx_bytes(&pptx, &DecompileOptions::default()).unwrap();
+        assert!(proj.files.deck_html.contains("author=\"Bob\""));
+        assert!(proj.files.deck_html.contains("company=\"Widgets Inc\""));
+        assert!(proj.files.deck_html.contains("subject=\"Roadmap\""));
+        assert!(proj.files.deck_html.contains("<section name=\"Part A\">"));
+        assert!(proj.files.deck_html.contains("<section name=\"Part B\">"));
+        assert!(proj.files.deck_html.contains("<b>bold</b>"));
+        assert!(proj.files.deck_html.contains("<li>Bullet A</li>"));
+    }
+
+    #[test]
+    fn test_roundtrip_visuals_svg_gradients_rounded_img_and_media() {
+        let dir = std::env::temp_dir().join(format!("presentlib-v021-dec-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let tiny_png = [
+            0x89u8, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x00, 0x00, 0x0D, 0x49, 0x48,
+            0x44, 0x52, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01, 0x08, 0x06, 0x00, 0x00,
+            0x00, 0x1F, 0x15, 0xC4, 0x89, 0x00, 0x00, 0x00, 0x0A, 0x49, 0x44, 0x41, 0x54, 0x78,
+            0x9C, 0x63, 0x00, 0x01, 0x00, 0x00, 0x05, 0x00, 0x01, 0x0D, 0x0A, 0x2D, 0xB4, 0x00,
+            0x00, 0x00, 0x00, 0x49, 0x45, 0x4E, 0x44, 0xAE, 0x42, 0x60, 0x82,
+        ];
+        std::fs::write(dir.join("p.png"), tiny_png).unwrap();
+        std::fs::write(dir.join("v.mp4"), b"fake-video").unwrap();
+
+        let src = r##"<!doctype html>
+<deck title="Visuals RT" size="16:9">
+  <style>
+    .rad { background: radial-gradient(circle at 50% 50%, #ff0000 0%, #0000ff 100%); }
+    .rnd { border-radius: 12pt; }
+  </style>
+  <slide padding="24pt" gap="12pt">
+    <box class="rad" width="120pt" height="60pt"><p>R</p></box>
+    <img class="rnd" src="p.png" width="80pt" height="60pt" />
+    <icon name="rocket" width="32pt" height="32pt" />
+    <video src="v.mp4" width="160pt" height="90pt" />
+  </slide>
+</deck>"##;
+
+        let deck = parse_deck_str(src, Some(&dir)).unwrap();
+        let styled = style_deck(&deck);
+        let laid = presentlib_layout::layout_deck_with(
+            &styled,
+            presentlib_layout::LayoutOptions {
+                base_dir: Some(&dir),
+                ..Default::default()
+            },
+        );
+        let pptx = render_pptx_bytes(&laid, Some(&dir)).unwrap();
+        let proj = decompile_pptx_bytes(&pptx, &DecompileOptions::default()).unwrap();
+        assert!(proj.files.styles_css.contains("radial-gradient("));
+        assert!(proj.files.styles_css.contains("border-radius: 12pt"));
+        assert!(proj.files.deck_html.contains("<video "));
+        assert!(proj.assets.iter().any(|a| a.rel_path.ends_with(".svg")));
+
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

@@ -2,17 +2,18 @@
 
 use std::collections::HashMap;
 
-use presentlib_ir::{ChartSpec, SmartArtSpec};
+use presentlib_ir::{ChartSpec, MediaKind, SmartArtSpec};
 use presentlib_layout::LayoutNode;
 
-use presentlib_pptx_core::SlideEmitter;
+use presentlib_pptx_core::{MediaTiming, SlideEmitter};
 use presentlib_pptx_core::parts::{
     ChartPart, DiagramPart, add_rel, diagram_drawing_rel_type, office_rel_type,
 };
 
 use crate::charts::chart_graphic_frame_xml;
-use crate::shapes::emit_picture;
+use crate::shapes::{emit_media_picture, emit_picture, emit_svg_picture};
 use crate::smartart::{DiagramRelIds, smartart_graphic_frame_xml};
+use crate::svg_png::{generate_media_poster_png, rasterize_svg_fallback_png};
 
 /// Corner radius (pt) SmartArt shapes use when the node does not set one.
 const SMARTART_DEFAULT_RADIUS_PT: f32 = 6.0;
@@ -53,12 +54,105 @@ pub fn emit_image(em: &mut SlideEmitter<'_>, ln: &LayoutNode, src: &str) {
     if src.is_empty() {
         return;
     }
+    if src.to_ascii_lowercase().ends_with(".svg") {
+        let path = match em.base_dir {
+            Some(dir) => dir.join(src),
+            None => std::path::PathBuf::from(src),
+        };
+        if let Ok(raw_svg) = std::fs::read_to_string(&path) {
+            emit_svg(em, ln, &raw_svg);
+            return;
+        }
+    }
     let Some(target) = em.parts.embed_media(em.base_dir, src) else {
         return;
     };
     let rid = add_rel(&mut em.rels, office_rel_type("image"), target, false);
     let id = em.alloc_id();
     emit_picture(em, id, ln, &rid);
+}
+
+/// Embed an inline `<svg>` as native `asvg:svgBlip` plus a pure-Rust rasterized PNG fallback.
+pub fn emit_svg(em: &mut SlideEmitter<'_>, ln: &LayoutNode, raw_svg: &str) {
+    let png_bytes = rasterize_svg_fallback_png(raw_svg, ln.rect.width, ln.rect.height);
+    let png_target = em.parts.embed_media_bytes("png", png_bytes);
+    let svg_target = em
+        .parts
+        .embed_media_bytes("svg", raw_svg.as_bytes().to_vec());
+    let png_rid = add_rel(&mut em.rels, office_rel_type("image"), png_target, false);
+    let svg_rid = add_rel(&mut em.rels, office_rel_type("image"), svg_target, false);
+    let id = em.alloc_id();
+    emit_svg_picture(em, id, ln, &png_rid, &svg_rid);
+}
+
+/// Render a built-in `<icon>` into SVG and emit it as native `asvg:svgBlip` + PNG fallback.
+pub fn emit_icon(em: &mut SlideEmitter<'_>, ln: &LayoutNode, name: &str, stroke_width: f32) {
+    let size = ln.rect.width.min(ln.rect.height).max(12.0);
+    let hex = format!("#{}", ln.style.color.to_ooxml_hex());
+    let Some(svg) = presentlib_ir::icons::render_icon_svg(name, &hex, stroke_width, size) else {
+        return;
+    };
+    emit_svg(em, ln, &svg);
+}
+
+/// Embed a `<video>` or `<audio>` file with poster frame and PowerPoint media relationships.
+#[allow(clippy::too_many_arguments)]
+pub fn emit_media(
+    em: &mut SlideEmitter<'_>,
+    ln: &LayoutNode,
+    kind: MediaKind,
+    src: &str,
+    poster: Option<&str>,
+    autoplay: bool,
+    loop_playback: bool,
+    muted: bool,
+) {
+    if src.is_empty() {
+        return;
+    }
+    let Some((media_target, _ext)) = em.parts.embed_named_media(em.base_dir, src, "media") else {
+        return;
+    };
+    let is_video = kind == MediaKind::Video;
+    let poster_target = poster
+        .and_then(|p| em.parts.embed_media(em.base_dir, p))
+        .unwrap_or_else(|| {
+            let bytes = generate_media_poster_png(is_video, ln.rect.width, ln.rect.height);
+            em.parts.embed_media_bytes("png", bytes)
+        });
+    let poster_rid = add_rel(&mut em.rels, office_rel_type("image"), poster_target, false);
+    let rel_kind = if is_video { "video" } else { "audio" };
+    let media_link_rid = add_rel(
+        &mut em.rels,
+        office_rel_type(rel_kind),
+        media_target.clone(),
+        false,
+    );
+    let media_embed_rid = add_rel(
+        &mut em.rels,
+        "http://schemas.microsoft.com/office/2007/relationships/media".to_string(),
+        media_target,
+        false,
+    );
+    let id = em.alloc_id();
+    emit_media_picture(
+        em,
+        id,
+        ln,
+        &poster_rid,
+        &media_link_rid,
+        &media_embed_rid,
+        is_video,
+    );
+    if autoplay || loop_playback {
+        em.media_timing.push(MediaTiming {
+            spid: id,
+            is_video,
+            autoplay,
+            loop_playback,
+            muted,
+        });
+    }
 }
 
 /// Build a native chart part (with embedded workbook) and emit its graphic frame.

@@ -1,5 +1,6 @@
 use presentlib_ir::{
-    Combinator, ComplexSelector, CompoundSelector, Declaration, PseudoClass, StyleRule, Stylesheet,
+    Combinator, ComplexSelector, CompoundSelector, Declaration, FontFaceRule, PseudoClass,
+    StyleRule, Stylesheet, Weight,
 };
 
 /// Parse a CSS stylesheet string into a `Stylesheet` AST.
@@ -19,12 +20,15 @@ pub fn parse_stylesheet(input: &str) -> Stylesheet {
             break;
         }
 
-        // Skip @-rules for now (e.g. @charset, @import) cleanly
+        // Parse @font-face { ... } and skip other @-rules (e.g. @charset, @import)
         if bytes[i] == b'@' {
+            let at_start = i;
             while i < bytes.len() && bytes[i] != b';' && bytes[i] != b'{' {
                 i += 1;
             }
+            let at_prelude = cleaned[at_start..i].trim();
             if i < bytes.len() && bytes[i] == b'{' {
+                let block_start = i + 1;
                 let mut depth = 1usize;
                 i += 1;
                 while i < bytes.len() && depth > 0 {
@@ -32,8 +36,20 @@ pub fn parse_stylesheet(input: &str) -> Stylesheet {
                         depth += 1;
                     } else if bytes[i] == b'}' {
                         depth -= 1;
+                        if depth == 0 {
+                            break;
+                        }
                     }
                     i += 1;
+                }
+                let block = &cleaned[block_start..i];
+                if i < bytes.len() && bytes[i] == b'}' {
+                    i += 1;
+                }
+                if at_prelude.eq_ignore_ascii_case("@font-face")
+                    && let Some(ff) = parse_font_face(block)
+                {
+                    sheet.font_faces.push(ff);
                 }
             } else if i < bytes.len() {
                 i += 1;
@@ -101,6 +117,60 @@ pub fn parse_stylesheet(input: &str) -> Stylesheet {
     }
 
     sheet
+}
+
+fn parse_font_face(block: &str) -> Option<FontFaceRule> {
+    let decls = parse_declarations(block);
+    let mut family: Option<String> = None;
+    let mut src: Option<String> = None;
+    let mut weight: Option<Weight> = None;
+    let mut italic = false;
+    let mut embed = true;
+
+    for d in decls {
+        match d.name.as_str() {
+            "font-family" => {
+                let clean = d.value.trim().trim_matches('"').trim_matches('\'').trim();
+                if !clean.is_empty() {
+                    family = Some(clean.to_string());
+                }
+            }
+            "src" => {
+                if let Some(u) = extract_css_url(&d.value) {
+                    src = Some(u);
+                }
+            }
+            "font-weight" => weight = Weight::parse(&d.value),
+            "font-style" => {
+                let lower = d.value.trim().to_ascii_lowercase();
+                italic = lower == "italic" || lower == "oblique";
+            }
+            "font-embed" => {
+                embed = !d.value.trim().eq_ignore_ascii_case("none");
+            }
+            _ => {}
+        }
+    }
+    Some(FontFaceRule {
+        family: family?,
+        src: src?,
+        weight,
+        italic,
+        embed,
+    })
+}
+
+pub fn extract_css_url(raw: &str) -> Option<String> {
+    let lower = raw.to_ascii_lowercase();
+    let idx = lower.find("url(")?;
+    let rest = &raw[idx + 4..];
+    let end = rest.find(')')?;
+    let inner = rest[..end].trim().trim_matches('"').trim_matches('\'').trim();
+    if inner.is_empty() {
+        None
+    } else {
+        Some(inner.to_string())
+    }
 }
 
 /// Parse semicolon-separated CSS declarations (also used for inline `style="..."`).
@@ -369,5 +439,32 @@ mod tests {
         assert_eq!(rule.selectors[0].rest[1].0, Combinator::Descendant);
         assert_eq!(rule.declarations.len(), 2);
         assert!(rule.declarations[1].important);
+    }
+
+    #[test]
+    fn parses_font_face_rules() {
+        let css = r#"
+            @font-face {
+                font-family: "Brand Sans";
+                src: url("fonts/BrandSans-Bold.ttf") format("truetype");
+                font-weight: bold;
+                font-style: italic;
+            }
+            @font-face {
+                font-family: 'Local Only';
+                src: url('fonts/Local.otf');
+                font-embed: none;
+            }
+        "#;
+        let sheet = parse_stylesheet(css);
+        assert_eq!(sheet.font_faces.len(), 2);
+        assert_eq!(sheet.font_faces[0].family, "Brand Sans");
+        assert_eq!(sheet.font_faces[0].src, "fonts/BrandSans-Bold.ttf");
+        assert_eq!(sheet.font_faces[0].weight, Some(Weight::Bold));
+        assert!(sheet.font_faces[0].italic);
+        assert!(sheet.font_faces[0].embed);
+
+        assert_eq!(sheet.font_faces[1].family, "Local Only");
+        assert!(!sheet.font_faces[1].embed);
     }
 }

@@ -45,6 +45,7 @@ pub struct StudioState {
 struct AppState {
     input: PathBuf,
     extra_css: Vec<PathBuf>,
+    template: Option<PathBuf>,
     font_system: Mutex<FontSystem>,
     latest: RwLock<StudioState>,
     tx: broadcast::Sender<String>,
@@ -57,6 +58,9 @@ pub(crate) struct DevArgs {
     /// Extra .css / .pcss stylesheet file(s) to apply (repeatable)
     #[arg(long)]
     css: Vec<PathBuf>,
+    /// Optional corporate .pptx or .potx template to inherit theme, masters, and layouts from
+    #[arg(long)]
+    template: Option<PathBuf>,
     /// Port to bind the studio server on
     #[arg(short, long, default_value_t = 3030)]
     port: u16,
@@ -69,13 +73,20 @@ pub(crate) fn run(args: DevArgs) -> crate::pipeline::CliResult<std::process::Exi
     let rt = tokio::runtime::Builder::new_multi_thread()
         .enable_all()
         .build()?;
-    rt.block_on(serve(args.input, args.css, args.host, args.port))?;
+    rt.block_on(serve(
+        args.input,
+        args.css,
+        args.template,
+        args.host,
+        args.port,
+    ))?;
     Ok(std::process::ExitCode::SUCCESS)
 }
 
 async fn serve(
     input: PathBuf,
     extra_css: Vec<PathBuf>,
+    template: Option<PathBuf>,
     host: String,
     port: u16,
 ) -> Result<(), Box<dyn std::error::Error>> {
@@ -85,6 +96,7 @@ async fn serve(
     let state = Arc::new(AppState {
         input: input.clone(),
         extra_css,
+        template,
         font_system: Mutex::new(font_system),
         latest: RwLock::new(StudioState {
             title: None,
@@ -200,6 +212,8 @@ async fn compile_once(state: &Arc<AppState>) -> StudioState {
             .and_then(|mut deck| {
                 crate::pipeline::append_extra_css(&mut deck, &state.extra_css)
                     .map_err(|e| e.to_string())?;
+                crate::pipeline::apply_template_override(&mut deck, state.template.as_deref())
+                    .map_err(|e| e.to_string())?;
                 let styled = style_deck(&deck);
                 let laid = layout_deck_with(
                     &styled,
@@ -298,6 +312,8 @@ async fn download_pptx_handler(State(state): State<Arc<AppState>>) -> Response {
             .map_err(|e| e.to_string())
             .and_then(|mut deck| {
                 crate::pipeline::append_extra_css(&mut deck, &state.extra_css)
+                    .map_err(|e| e.to_string())?;
+                crate::pipeline::apply_template_override(&mut deck, state.template.as_deref())
                     .map_err(|e| e.to_string())?;
                 let styled = style_deck(&deck);
                 let laid = layout_deck_with(
@@ -433,6 +449,7 @@ mod tests {
         let state = Arc::new(AppState {
             input: dir.join("deck.html"),
             extra_css: Vec::new(),
+            template: None,
             font_system: Mutex::new(FontSystem::new()),
             latest: RwLock::new(StudioState {
                 title: None,

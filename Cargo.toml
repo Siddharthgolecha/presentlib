@@ -6,6 +6,7 @@ members = [
     "crates/presentlib-charts",
     "crates/presentlib-smartart",
     "crates/presentlib-math",
+    "crates/presentlib-diagram",
     "crates/presentlib-script",
     "crates/presentlib-parse",
     "crates/presentlib-style",
@@ -33,6 +34,7 @@ presentlib-xml = { path = "crates/presentlib-xml" }
 presentlib-charts = { path = "crates/presentlib-charts" }
 presentlib-smartart = { path = "crates/presentlib-smartart" }
 presentlib-math = { path = "crates/presentlib-math" }
+presentlib-diagram = { path = "crates/presentlib-diagram" }
 presentlib-script = { path = "crates/presentlib-script" }
 presentlib-parse = { path = "crates/presentlib-parse" }
 presentlib-style = { path = "crates/presentlib-style" }

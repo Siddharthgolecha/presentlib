@@ -3,16 +3,17 @@
 use std::collections::HashMap;
 use std::path::Path;
 
-use presentlib_ir::Theme;
+use presentlib_ir::{Animation, NoteBlock, RichSpan, Theme};
 use presentlib_layout::{LayoutNode, LayoutSlide};
 
-use presentlib_ir::Animation;
-use presentlib_pptx_core::SlideEmitter;
-use presentlib_pptx_core::drawingml::background_xml;
+use presentlib_pptx_core::{MediaTiming, SlideEmitter};
+use presentlib_pptx_core::drawingml::{background_xml, blip_fill_xml};
 use presentlib_pptx_core::parts::{
-    PackageParts, SlideCtx, SlideRel, office_rel_type, relationships_xml,
+    PackageParts, SlideCtx, SlideRel, add_rel, office_rel_type, relationships_xml,
 };
 use presentlib_pptx_shapes::emit_node;
+use presentlib_pptx_text::build_notes_tx_body;
+use presentlib_xml::El;
 
 use crate::animations;
 use crate::ooxml;
@@ -23,11 +24,17 @@ pub(crate) struct RenderedPart {
     pub rels_xml: String,
 }
 
+pub(crate) struct RenderedSlide {
+    pub part: RenderedPart,
+    pub notes: Option<RenderedPart>,
+}
+
 /// Result of emitting a slide's shape tree.
 struct EmittedTree {
     sp_tree: String,
     rels: Vec<SlideRel>,
     animated: Vec<(u32, Animation)>,
+    media_timing: Vec<MediaTiming>,
 }
 
 /// Emit every child and hand back the accumulated shape tree and relationships.
@@ -41,6 +48,7 @@ fn emit_tree(mut em: SlideEmitter<'_>, children: &[LayoutNode]) -> EmittedTree {
         sp_tree: em.out,
         rels: em.rels,
         animated: em.animated,
+        media_timing: em.media_timing,
     }
 }
 
@@ -82,38 +90,86 @@ pub(crate) fn render_layout(
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 pub(crate) fn render_slide(
     slide: &LayoutSlide,
     slide_count: usize,
-    layout_num: usize,
+    layout_rel_target: &str,
     theme: &Theme,
     base_dir: Option<&Path>,
     parts: &mut PackageParts,
     slide_targets: &HashMap<String, usize>,
-) -> RenderedPart {
+) -> RenderedSlide {
+    let slide_num = slide.index + 1;
     let sctx = SlideCtx {
-        slide_num: slide.index + 1,
+        slide_num,
         slide_count,
     };
-    let layout_rel = first_rel(
-        "slideLayout",
-        format!("../slideLayouts/slideLayout{layout_num}.xml"),
-    );
-    let tree = emit_tree(
+    let layout_rel = first_rel("slideLayout", layout_rel_target.to_string());
+    let mut tree = emit_tree(
         SlideEmitter::new(sctx, theme, base_dir, parts, slide_targets, layout_rel),
         &slide.root.children,
     );
 
+    let note_blocks: Option<Vec<NoteBlock>> = slide.rich_notes.clone().or_else(|| {
+        slide.notes.as_ref().map(|n| {
+            n.lines()
+                .filter(|l| !l.trim().is_empty())
+                .map(|l| {
+                    NoteBlock::Paragraph(vec![RichSpan {
+                        text: l.to_string(),
+                        ..Default::default()
+                    }])
+                })
+                .collect()
+        })
+    });
+
+    let rendered_notes = note_blocks.filter(|b| !b.is_empty()).map(|blocks| {
+        add_rel(
+            &mut tree.rels,
+            office_rel_type("notesSlide"),
+            format!("../notesSlides/notesSlide{slide_num}.xml"),
+            false,
+        );
+        let mut notes_rels = vec![first_rel("slide", format!("../slides/slide{slide_num}.xml"))];
+        let tx_body = build_notes_tx_body(&blocks, theme, &mut notes_rels);
+        RenderedPart {
+            xml: ooxml::notes_slide_xml(&tx_body),
+            rels_xml: relationships_xml(&notes_rels),
+        }
+    });
+
+    let bg_xml = if let Some(bg_img) = slide
+        .root
+        .style
+        .background_image
+        .as_ref()
+        .filter(|b| !b.src.is_empty())
+        && let Some(target) = parts.embed_media(base_dir, &bg_img.src)
+    {
+        let rid = add_rel(&mut tree.rels, office_rel_type("image"), target, false);
+        let bg_pr = El::new("p:bgPr")
+            .raw(blip_fill_xml(&rid, bg_img.fit, 1.0))
+            .child(El::new("a:effectLst"));
+        format!("    {}\n", El::new("p:bg").child(bg_pr))
+    } else {
+        background_xml(&slide.root.style)
+    };
+
     let xml = ooxml::slide_document_xml(
         slide.name.as_deref(),
-        &background_xml(&slide.root.style),
+        &bg_xml,
         &tree.sp_tree,
         &animations::transition_xml(slide.transition),
-        &animations::timing_xml(&tree.animated),
+        &animations::timing_xml(&tree.animated, &tree.media_timing),
     );
 
-    RenderedPart {
-        xml,
-        rels_xml: relationships_xml(&tree.rels),
+    RenderedSlide {
+        part: RenderedPart {
+            xml,
+            rels_xml: relationships_xml(&tree.rels),
+        },
+        notes: rendered_notes,
     }
 }

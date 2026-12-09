@@ -1,6 +1,6 @@
 use presentlib_ir::{
     Animation, AnimationKind, AnimationTrigger, ArrowHead, BulletItem, BulletMarker,
-    ConnectorRouting, Direction, ImageFit, Node, NodeKind, RawElement as Element,
+    ConnectorRouting, Direction, ImageFit, MediaKind, Node, NodeKind, RawElement as Element,
     RawNode as DomNode, RichSpan, ShapeKind, SmartArtKind, TableBorder,
 };
 
@@ -118,6 +118,14 @@ fn lower_element(el: &Element) -> Result<Option<Node>, ParseError> {
             Ok(Some(build_ir_node(el, "math", NodeKind::Math { latex })))
         }
         "codeblock" | "pre" => Ok(Some(lower_codeblock(el))),
+        "diagram" => {
+            let source = decode_entities(&collect_raw_text(&el.children));
+            Ok(Some(build_ir_node(el, "diagram", NodeKind::Diagram { source })))
+        }
+        "svg" => Ok(Some(lower_svg(el))),
+        "icon" => Ok(Some(lower_icon(el))),
+        "video" => Ok(Some(lower_media(el, MediaKind::Video))),
+        "audio" => Ok(Some(lower_media(el, MediaKind::Audio))),
         "chart" => {
             let spec = parse_chart_spec(el);
             Ok(Some(build_ir_node(el, "chart", NodeKind::Chart(spec))))
@@ -230,6 +238,86 @@ fn lower_image(el: &Element) -> Node {
     };
     let crop = el.attrs.get("crop").and_then(|s| parse_crop_rect(s));
     build_ir_node(el, "image", NodeKind::Image { src, fit, crop })
+}
+
+fn lower_svg(el: &Element) -> Node {
+    let inner = collect_raw_text(&el.children);
+    let view_box = el.attrs.get("viewbox").and_then(|vb| {
+        let nums: Vec<f32> = vb
+            .split(|c: char| c.is_ascii_whitespace() || c == ',')
+            .filter(|s| !s.is_empty())
+            .filter_map(|s| s.parse::<f32>().ok())
+            .collect();
+        (nums.len() == 4).then(|| [nums[0], nums[1], nums[2], nums[3]])
+    });
+    let mut open = String::from("<svg");
+    if !el.attrs.contains_key("xmlns") {
+        open.push_str(r#" xmlns="http://www.w3.org/2000/svg""#);
+    }
+    let mut keys: Vec<&String> = el.attrs.keys().collect();
+    keys.sort();
+    for k in keys {
+        if matches!(
+            k.as_str(),
+            "class" | "id" | "style" | "flex" | "x" | "y" | "margin" | "padding" | "placeholder"
+        ) {
+            continue;
+        }
+        let attr_name = match k.as_str() {
+            "viewbox" => "viewBox",
+            "preserveaspectratio" => "preserveAspectRatio",
+            other => other,
+        };
+        let v = &el.attrs[k];
+        let esc = v
+            .replace('&', "&amp;")
+            .replace('"', "&quot;")
+            .replace('<', "&lt;")
+            .replace('>', "&gt;");
+        open.push_str(&format!(" {attr_name}=\"{esc}\""));
+    }
+    open.push('>');
+    let raw_svg = format!("{open}{inner}</svg>");
+    build_ir_node(el, "svg", NodeKind::Svg { raw_svg, view_box })
+}
+
+fn lower_icon(el: &Element) -> Node {
+    let name = el
+        .attrs
+        .get("name")
+        .cloned()
+        .unwrap_or_else(|| "circle".to_string());
+    let stroke_width = el
+        .attrs
+        .get("stroke-width")
+        .or_else(|| el.attrs.get("stroke_width"))
+        .and_then(|s| s.trim().parse::<f32>().ok())
+        .unwrap_or(2.0);
+    build_ir_node(el, "icon", NodeKind::Icon { name, stroke_width })
+}
+
+fn lower_media(el: &Element, kind: MediaKind) -> Node {
+    let src = el.attrs.get("src").cloned().unwrap_or_default();
+    let poster = el.attrs.get("poster").cloned();
+    let autoplay = attr_flag(el, "autoplay");
+    let loop_playback = attr_flag(el, "loop");
+    let muted = attr_flag(el, "muted");
+    let tag = match kind {
+        MediaKind::Video => "video",
+        MediaKind::Audio => "audio",
+    };
+    build_ir_node(
+        el,
+        tag,
+        NodeKind::Media {
+            kind,
+            src,
+            poster,
+            autoplay,
+            loop_playback,
+            muted,
+        },
+    )
 }
 
 fn lower_connector(el: &Element) -> Node {
@@ -521,11 +609,18 @@ pub(super) fn build_ir_node(el: &Element, tag: &str, kind: NodeKind) -> Node {
         .get("group")
         .is_some_and(|v| v.is_empty() || !v.eq_ignore_ascii_case("false"));
 
+    let placeholder = el
+        .attrs
+        .get("placeholder")
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty());
+
     let mut attrs = el.attrs.clone();
     attrs.remove("id");
     attrs.remove("class");
     attrs.remove("style");
     attrs.remove("group");
+    attrs.remove("placeholder");
     attrs.remove("animate");
     attrs.remove("animate-order");
     attrs.remove("animate-duration");
@@ -545,6 +640,7 @@ pub(super) fn build_ir_node(el: &Element, tag: &str, kind: NodeKind) -> Node {
         inline_style,
         attrs,
         grouped,
+        placeholder,
         animate,
         span: Some(el.span),
         kind,

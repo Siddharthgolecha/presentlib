@@ -42,6 +42,7 @@ Creates `theme.css` and `deck.html` in `DIR`. Existing files are not overwritten
 | Flag | Default | Meaning |
 |---|---|---|
 | `--css FILE` | none | Extra stylesheet. Repeatable. |
+| `--template FILE` | none | Corporate `.pptx`/`.potx` to inherit theme, masters and layouts from. Overrides `<deck template>`. |
 | `-p`, `--port N` | `3030` | Port to listen on |
 | `--host ADDR` | `127.0.0.1` | Address to bind |
 
@@ -53,6 +54,7 @@ Starts the Studio at `http://127.0.0.1:3030`. It watches the deck's directory (r
 |---|---|---|
 | `-o`, `--output FILE` | `<INPUT>` with `.pptx` extension | Output path |
 | `--css FILE` | none | Extra stylesheet. Repeatable. |
+| `--template FILE` | none | Corporate `.pptx`/`.potx` template (see [Templates](html-reference.md#templates)) |
 | `--svg DIR` | none | Also write `slide-1.svg`, `slide-2.svg`, and so on |
 | `--show-boxes` | off | Draw dashed layout boxes in the SVG files |
 | `--strict` | off | Exit with a failure and write nothing if there are any warnings |
@@ -64,6 +66,7 @@ Layout warnings are printed to stderr. On success it prints `wrote <file> (N sli
 | Flag | Meaning |
 |---|---|
 | `--css FILE` | Extra stylesheet. Repeatable. |
+| `--template FILE` | Corporate `.pptx`/`.potx` template. |
 | `--strict` | Exit with a failure if any warning is found |
 
 Prints `ok: no layout warnings (N slides)` when clean. Without `--strict`, warnings do not change the exit code. Parse and script errors always fail.
@@ -73,6 +76,7 @@ Prints `ok: no layout warnings (N slides)` when clean. Without `--strict`, warni
 | Flag | Meaning |
 |---|---|
 | `--layout` | Print the laid-out tree with exact positions, instead of the parsed deck |
+| `--template FILE` | Corporate `.pptx`/`.potx` template. |
 
 Prints JSON to stdout. Use it to see what the parser and template engine produced.
 
@@ -167,7 +171,7 @@ Errors are thrown as a string message.
 Limits of the WebAssembly build:
 
 - **No script engine.** `<script>`, `<component>`, `p-for`, `p-if` and `{{ }}` are not processed. Pre-expand the deck first if you need them.
-- **No file access.** Only the single HTML string is available and no base directory is set. A reference to a file (`<include src>`, `<slide src>`, `<link href>`) is read from the file system, which a browser build does not have, so expect an I/O error. Put CSS in a `<style>` block and avoid file references. Image paths cannot be resolved either.
+- **No file access.** Only the single HTML string is available and no base directory is set. A reference to a file (`<include src>`, `<slide src>`, `<link href>`) is read from the file system, which a browser build does not have, so expect an I/O error. Put CSS in a `<style>` block and avoid file references. Image paths cannot be resolved either. The same applies to `@font-face` files, `<deck template>`, `<video>`/`<audio>` and `<img src>`; `<icon>`, inline `<svg>` and `<diagram>` work because they need no files.
 
 ## Diagnostics
 

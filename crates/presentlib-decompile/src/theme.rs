@@ -2,7 +2,7 @@
 
 use std::collections::HashMap;
 
-use presentlib_ir::{Color, Gradient, GradientStop};
+use presentlib_ir::{Color, Gradient, GradientKind, GradientStop};
 use presentlib_layout::Rect;
 use presentlib_style::Background;
 
@@ -207,12 +207,34 @@ impl PptxTheme {
                 }
             }
             if !stops.is_empty() {
+                if let Some(path) = grad.child("path")
+                    && path.attr("path").is_some_and(|p| p == "circle")
+                {
+                    let ftr = path.child("fillToRect");
+                    let cx = ftr
+                        .and_then(|f| f.attr_f32("l"))
+                        .map(|v| (v / 100_000.0).clamp(0.0, 1.0))
+                        .unwrap_or(0.5);
+                    let cy = ftr
+                        .and_then(|f| f.attr_f32("t"))
+                        .map(|v| (v / 100_000.0).clamp(0.0, 1.0))
+                        .unwrap_or(0.5);
+                    return Some(Background::Gradient(Gradient {
+                        kind: GradientKind::Radial { cx, cy },
+                        angle: 0.0,
+                        stops,
+                    }));
+                }
                 let angle = grad
                     .child("lin")
                     .and_then(|l| l.attr_f32("ang"))
-                    .map(|a| a / 60_000.0)
+                    .map(|a| (a / 60_000.0 + 90.0).rem_euclid(360.0))
                     .unwrap_or(180.0);
-                return Some(Background::Gradient(Gradient { angle, stops }));
+                return Some(Background::Gradient(Gradient {
+                    kind: GradientKind::Linear,
+                    angle,
+                    stops,
+                }));
             }
         }
         None

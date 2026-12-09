@@ -10,9 +10,11 @@ use presentlib_xml::El;
 
 use presentlib_pptx_core::SlideEmitter;
 use presentlib_pptx_core::drawingml::{
-    Insets, RECT_GEOM, color_xml, effect_xml, fill_or_none, line_xml, no_fill_xml, node_name,
-    prst_geom_xml, solid_line_xml, sp_xml, styled_line_xml, xfrm_xml,
+    Insets, RECT_GEOM, blip_fill_xml, color_xml, effect_xml, fill_or_none, line_xml, no_fill_xml,
+    node_name, nv_pr_with_placeholder, prst_geom_xml, solid_line_xml, sp_xml,
+    sp_xml_with_placeholder, styled_line_xml, xfrm_xml,
 };
+use presentlib_pptx_core::parts::{add_rel, office_rel_type};
 use presentlib_pptx_text::{body_pr, build_run_xml, build_tx_body, line_spacing};
 
 /// Rotation (in 60000ths of a degree) that turns a right brace into an up-pointing brace.
@@ -175,6 +177,16 @@ fn arrow_end(tag: &'static str, visible: bool) -> El {
 }
 
 pub fn emit_box_shape(em: &mut SlideEmitter<'_>, id: u32, ln: &LayoutNode) {
+    let bg_img_fill = ln
+        .style
+        .background_image
+        .as_ref()
+        .filter(|b| !b.src.is_empty())
+        .and_then(|bg_img| {
+            let target = em.parts.embed_media(em.base_dir, &bg_img.src)?;
+            let rid = add_rel(&mut em.rels, office_rel_type("image"), target, false);
+            Some(blip_fill_xml(&rid, bg_img.fit, ln.style.opacity))
+        });
     let sp_pr = format!(
         "{xfrm}{geom}{fill}{line}{eff}",
         xfrm = xfrm_xml(ln),
@@ -184,12 +196,18 @@ pub fn emit_box_shape(em: &mut SlideEmitter<'_>, id: u32, ln: &LayoutNode) {
             ln.rect.width,
             ln.rect.height
         ),
-        fill = fill_or_none(&ln.style),
+        fill = bg_img_fill.unwrap_or_else(|| fill_or_none(&ln.style)),
         line = line_xml(&ln.style),
         eff = effect_xml(&ln.style),
     );
-    em.out
-        .push_str(&sp_xml(id, node_name(ln, &ln.node.tag), false, &sp_pr, ""));
+    em.out.push_str(&sp_xml_with_placeholder(
+        id,
+        node_name(ln, &ln.node.tag),
+        false,
+        ln.placeholder_match.as_ref(),
+        &sp_pr,
+        "",
+    ));
     emit_side_borders(em, ln);
 }
 
@@ -253,8 +271,14 @@ pub fn emit_geom_shape(
     let body = label
         .map(|paras| build_tx_body(em, ln, paras, true))
         .unwrap_or_default();
-    em.out
-        .push_str(&sp_xml(id, node_name(ln, "shape"), false, &sp_pr, &body));
+    em.out.push_str(&sp_xml_with_placeholder(
+        id,
+        node_name(ln, "shape"),
+        false,
+        ln.placeholder_match.as_ref(),
+        &sp_pr,
+        &body,
+    ));
 }
 
 pub fn emit_text_shape(
@@ -278,10 +302,11 @@ pub fn emit_text_shape(
         line = line_xml(&ln.style),
         eff = effect_xml(&ln.style),
     );
-    em.out.push_str(&sp_xml(
+    em.out.push_str(&sp_xml_with_placeholder(
         id,
         node_name(ln, &ln.node.tag),
         true,
+        ln.placeholder_match.as_ref(),
         &sp_pr,
         &body,
     ));
@@ -326,8 +351,14 @@ pub fn emit_bullets_shape(
         fill = fill_or_none(&ln.style),
         line = line_xml(&ln.style),
     );
-    em.out
-        .push_str(&sp_xml(id, node_name(ln, "bullets"), true, &sp_pr, &body));
+    em.out.push_str(&sp_xml_with_placeholder(
+        id,
+        node_name(ln, "bullets"),
+        true,
+        ln.placeholder_match.as_ref(),
+        &sp_pr,
+        &body,
+    ));
     emit_side_borders(em, ln);
 }
 
@@ -358,6 +389,19 @@ fn bullets_tx_body(em: &mut SlideEmitter<'_>, ln: &LayoutNode, list: &BulletList
     tx_body.to_xml()
 }
 
+fn picture_geom_xml(ln: &LayoutNode) -> String {
+    let r = ln.style.border_radius;
+    if r <= 0.0 {
+        return RECT_GEOM.to_string();
+    }
+    let min_side = ln.rect.width.min(ln.rect.height).max(1.0);
+    if r >= min_side * 0.49 {
+        prst_geom_xml("ellipse", 0.0, ln.rect.width, ln.rect.height)
+    } else {
+        prst_geom_xml("roundRect", r, ln.rect.width, ln.rect.height)
+    }
+}
+
 pub fn emit_picture(em: &mut SlideEmitter<'_>, id: u32, ln: &LayoutNode, rid: &str) {
     let nv_pic_pr = El::new("p:nvPicPr")
         .child(
@@ -366,12 +410,100 @@ pub fn emit_picture(em: &mut SlideEmitter<'_>, id: u32, ln: &LayoutNode, rid: &s
                 .attr("name", node_name(ln, "image")),
         )
         .child(El::new("p:cNvPicPr").child(El::new("a:picLocks").attr("noChangeAspect", 1)))
-        .child(El::new("p:nvPr"));
+        .child(nv_pr_with_placeholder(ln.placeholder_match.as_ref()));
     let blip_fill = El::new("p:blipFill")
         .child(El::new("a:blip").attr("r:embed", rid))
         .child_opt(picture_src_rect(ln))
         .child(El::new("a:stretch").child(El::new("a:fillRect")));
-    let sp_pr = El::new("p:spPr").raw(xfrm_xml(ln)).raw(RECT_GEOM);
+    let sp_pr = El::new("p:spPr").raw(xfrm_xml(ln)).raw(picture_geom_xml(ln));
+    let pic = El::new("p:pic")
+        .child(nv_pic_pr)
+        .child(blip_fill)
+        .child(sp_pr);
+    em.out.push_str(&pic.to_xml());
+}
+
+pub fn emit_svg_picture(
+    em: &mut SlideEmitter<'_>,
+    id: u32,
+    ln: &LayoutNode,
+    png_rid: &str,
+    svg_rid: &str,
+) {
+    let nv_pic_pr = El::new("p:nvPicPr")
+        .child(
+            El::new("p:cNvPr")
+                .attr("id", id)
+                .attr("name", node_name(ln, "svg")),
+        )
+        .child(El::new("p:cNvPicPr").child(El::new("a:picLocks").attr("noChangeAspect", 1)))
+        .child(nv_pr_with_placeholder(ln.placeholder_match.as_ref()));
+    let blip = El::new("a:blip").attr("r:embed", png_rid).child(
+        El::new("a:extLst").child(
+            El::new("a:ext")
+                .attr("uri", "{96DAC541-7B7A-43D3-8B79-37D633B846F1}")
+                .child(
+                    El::new("asvg:svgBlip")
+                        .attr(
+                            "xmlns:asvg",
+                            "http://schemas.microsoft.com/office/drawing/2016/SVG/main",
+                        )
+                        .attr("r:embed", svg_rid),
+                ),
+        ),
+    );
+    let blip_fill = El::new("p:blipFill")
+        .child(blip)
+        .child_opt(picture_src_rect(ln))
+        .child(El::new("a:stretch").child(El::new("a:fillRect")));
+    let sp_pr = El::new("p:spPr").raw(xfrm_xml(ln)).raw(picture_geom_xml(ln));
+    let pic = El::new("p:pic")
+        .child(nv_pic_pr)
+        .child(blip_fill)
+        .child(sp_pr);
+    em.out.push_str(&pic.to_xml());
+}
+
+#[allow(clippy::too_many_arguments)]
+pub fn emit_media_picture(
+    em: &mut SlideEmitter<'_>,
+    id: u32,
+    ln: &LayoutNode,
+    poster_rid: &str,
+    media_link_rid: &str,
+    media_embed_rid: &str,
+    is_video: bool,
+) {
+    let media_tag = if is_video { "a:videoFile" } else { "a:audioFile" };
+    let default_name = if is_video { "video" } else { "audio" };
+    let nv_pr = El::new("p:nvPr")
+        .child(El::new(media_tag).attr("r:link", media_link_rid))
+        .child(
+            El::new("p:extLst").child(
+                El::new("p:ext")
+                    .attr("uri", "{DAA4B4D4-6D71-4841-9C94-3DE7FCFB9230}")
+                    .child(
+                        El::new("p14:media")
+                            .attr(
+                                "xmlns:p14",
+                                "http://schemas.microsoft.com/office/powerpoint/2010/main",
+                            )
+                            .attr("r:embed", media_embed_rid),
+                    ),
+            ),
+        );
+    let nv_pic_pr = El::new("p:nvPicPr")
+        .child(
+            El::new("p:cNvPr")
+                .attr("id", id)
+                .attr("name", node_name(ln, default_name)),
+        )
+        .child(El::new("p:cNvPicPr").child(El::new("a:picLocks").attr("noChangeAspect", 1)))
+        .child(nv_pr);
+    let blip_fill = El::new("p:blipFill")
+        .child(El::new("a:blip").attr("r:embed", poster_rid))
+        .child(El::new("a:stretch").child(El::new("a:fillRect")));
+    let sp_pr = El::new("p:spPr").raw(xfrm_xml(ln)).raw(picture_geom_xml(ln));
     let pic = El::new("p:pic")
         .child(nv_pic_pr)
         .child(blip_fill)

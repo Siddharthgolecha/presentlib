@@ -12,13 +12,17 @@ use crate::pipeline::CliResult;
 pub(crate) struct InspectArgs {
     /// Path to the input .html deck file
     input: PathBuf,
+    /// Optional corporate .pptx or .potx template to inherit theme, masters, and layouts from
+    #[arg(long)]
+    template: Option<PathBuf>,
     /// Dump the resolved LayoutTree instead of the pre-layout DocumentIR
     #[arg(long)]
     layout: bool,
 }
 
 pub(crate) fn run(args: InspectArgs) -> CliResult<ExitCode> {
-    let deck = parse_deck_file(&args.input)?;
+    let mut deck = parse_deck_file(&args.input)?;
+    crate::pipeline::apply_template_override(&mut deck, args.template.as_deref())?;
     if args.layout {
         let styled = style_deck(&deck);
         let laid = layout_deck_with(

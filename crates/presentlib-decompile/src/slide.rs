@@ -3,7 +3,8 @@
 use std::collections::HashMap;
 
 use presentlib_ir::{
-    Animation, ChartSpec, Color, ImageFit, Shadow, ShapeKind, SmartArtSpec, Transition,
+    Animation, ChartSpec, Color, ImageFit, MediaKind, NoteBlock, Shadow, ShapeKind, SmartArtSpec,
+    Transition,
 };
 use presentlib_layout::Rect;
 use presentlib_style::Background;
@@ -13,7 +14,7 @@ use crate::chart::parse_chart_space;
 use crate::package::{PptxPackage, Relationship, resolve_rel_target};
 use crate::smartart::parse_smartart_data;
 use crate::table::{ParsedTable, parse_table};
-use crate::text::{ParsedTextBody, parse_text_body};
+use crate::text::{ParsedTextBody, parse_notes_blocks, parse_text_body};
 use crate::theme::{LayoutInheritance, PptxTheme, load_slide_inheritance, parse_xfrm_rect};
 use crate::xml_util::XmlNode;
 use crate::{DecompileWarning, ElementStats, ExtractedAsset};
@@ -57,6 +58,11 @@ pub enum ElementPayload {
         asset_rel_path: String,
         fit: ImageFit,
     },
+    Media {
+        kind: MediaKind,
+        asset_rel_path: String,
+        poster_rel_path: Option<String>,
+    },
     Divider {
         vertical: bool,
         thickness_pt: f32,
@@ -84,6 +90,7 @@ pub struct ParsedSlide {
     pub index: usize,
     pub name: Option<String>,
     pub notes: Option<String>,
+    pub rich_notes: Option<Vec<NoteBlock>>,
     pub background: Option<Background>,
     pub transition: Option<Transition>,
     pub elements: Vec<ParsedElement>,
@@ -272,7 +279,7 @@ pub fn parse_slide(
     let animations = parse_animations(&slide_xml);
 
     // Speaker notes
-    let notes = extract_notes(ctx.pkg, slide_path, &rels);
+    let (notes, rich_notes) = extract_notes(ctx.pkg, slide_path, &rels, ctx.theme);
 
     let mut elements = Vec::new();
     if let Some(sp_tree) = csld.child("spTree") {
@@ -296,6 +303,7 @@ pub fn parse_slide(
         index: slide_index,
         name,
         notes,
+        rich_notes,
         background,
         transition,
         elements,
@@ -306,14 +314,24 @@ fn extract_notes(
     pkg: &mut PptxPackage<'_>,
     slide_path: &str,
     rels: &HashMap<String, Relationship>,
-) -> Option<String> {
-    let notes_path = rels
+    theme: &PptxTheme,
+) -> (Option<String>, Option<Vec<NoteBlock>>) {
+    let Some(notes_path) = rels
         .values()
         .find(|r| r.rel_type.ends_with("/notesSlide"))
-        .map(|r| resolve_rel_target(slide_path, &r.target))?;
-    let notes_xml = pkg.read_xml(&notes_path).ok()??;
-    let sp_tree = notes_xml.child("cSld")?.child("spTree")?;
+        .map(|r| resolve_rel_target(slide_path, &r.target))
+    else {
+        return (None, None);
+    };
+    let notes_rels = pkg.read_rels_for(&notes_path);
+    let Ok(Some(notes_xml)) = pkg.read_xml(&notes_path) else {
+        return (None, None);
+    };
+    let Some(sp_tree) = notes_xml.child("cSld").and_then(|c| c.child("spTree")) else {
+        return (None, None);
+    };
     let mut chunks = Vec::new();
+    let mut blocks = Vec::new();
     for sp in sp_tree.children_named("sp") {
         let is_body = sp
             .child("nvSpPr")
@@ -326,13 +344,20 @@ fn extract_notes(
             if !text.is_empty() {
                 chunks.push(text);
             }
+            blocks.extend(parse_notes_blocks(tx, theme, &notes_rels));
         }
     }
-    if chunks.is_empty() {
+    let plain = if chunks.is_empty() {
         None
     } else {
         Some(chunks.join("\n"))
-    }
+    };
+    let rich = if blocks.is_empty() {
+        None
+    } else {
+        Some(blocks)
+    };
+    (plain, rich)
 }
 
 fn parse_sp_tree_children(
@@ -551,22 +576,21 @@ fn parse_pic(
         inheritance,
         ..
     } = *scope;
-    let cnvpr = pic.child("nvPicPr").and_then(|n| n.child("cNvPr"));
+    let nv_pic_pr = pic.child("nvPicPr");
+    let cnvpr = nv_pic_pr.and_then(|n| n.child("cNvPr"));
     let (spid, name) = SlideScope::identity(cnvpr);
 
     let sp_pr = pic.child("spPr")?;
     let raw_rect = sp_pr.child("xfrm").and_then(parse_xfrm_rect)?;
     let rect = xform.apply_rect(raw_rect);
 
-    let blip_fill = pic.child("blipFill")?;
-    let blip = blip_fill.child("blip")?;
-    let rid = blip.attr("r:embed").or_else(|| blip.attr("embed"))?;
-    let rel = rels.get(rid)?;
-    let media_zip_path = resolve_rel_target(slide_path, &rel.target);
-
-    let asset_rel_path = if let Some(existing) = ctx.asset_map.get(&media_zip_path) {
-        existing.clone()
-    } else if let Some(bytes) = ctx.pkg.read_bytes(&media_zip_path) {
+    let extract_asset = |rid: &str, ctx: &mut ParseContext<'_, '_>| -> Option<String> {
+        let rel = rels.get(rid)?;
+        let media_zip_path = resolve_rel_target(slide_path, &rel.target);
+        if let Some(existing) = ctx.asset_map.get(&media_zip_path) {
+            return Some(existing.clone());
+        }
+        let bytes = ctx.pkg.read_bytes(&media_zip_path)?;
         let ext = media_zip_path
             .rsplit_once('.')
             .map(|(_, e)| e.to_ascii_lowercase())
@@ -578,15 +602,76 @@ fn parse_pic(
             bytes,
         });
         ctx.asset_map.insert(media_zip_path, rel_path.clone());
-        rel_path
-    } else {
-        scope.warn(
-            ctx,
-            name.clone(),
-            "p:pic",
-            format!("Missing media part `{media_zip_path}` referenced by `{rid}`"),
-        );
-        return None;
+        Some(rel_path)
+    };
+
+    // Check for video/audio media node in <p:nvPr>
+    if let Some(nv_pr) = nv_pic_pr.and_then(|n| n.child("nvPr")) {
+        let media_kind = if nv_pr.child("videoFile").is_some() {
+            Some(MediaKind::Video)
+        } else if nv_pr.child("audioFile").is_some() {
+            Some(MediaKind::Audio)
+        } else {
+            None
+        };
+        if let Some(kind) = media_kind {
+            let media_rid = nv_pr
+                .find_descendant("media")
+                .and_then(|m| m.attr("r:embed").or_else(|| m.attr("embed")))
+                .or_else(|| {
+                    nv_pr
+                        .child("videoFile")
+                        .or_else(|| nv_pr.child("audioFile"))
+                        .and_then(|f| f.attr("r:link").or_else(|| f.attr("link")))
+                });
+            if let Some(mrid) = media_rid
+                && let Some(asset_rel_path) = extract_asset(mrid, ctx)
+            {
+                let poster_rel_path = pic
+                    .child("blipFill")
+                    .and_then(|bf| bf.child("blip"))
+                    .and_then(|b| b.attr("r:embed").or_else(|| b.attr("embed")))
+                    .and_then(|prid| extract_asset(prid, ctx));
+                let style = parse_shape_style(
+                    Some(sp_pr),
+                    ctx.theme,
+                    inheritance.clr_map_override.as_ref(),
+                );
+                let animate = scope.animation_for(spid, ctx);
+                return Some(ParsedElement {
+                    spid,
+                    name,
+                    rect,
+                    style,
+                    animate,
+                    payload: ElementPayload::Media {
+                        kind,
+                        asset_rel_path,
+                        poster_rel_path,
+                    },
+                });
+            }
+        }
+    }
+
+    let blip_fill = pic.child("blipFill")?;
+    let blip = blip_fill.child("blip")?;
+    // Prefer asvg:svgBlip when present so SVG vectors round-trip cleanly instead of PNG fallback.
+    let svg_rid = blip
+        .find_descendant("svgBlip")
+        .and_then(|s| s.attr("r:embed").or_else(|| s.attr("embed")));
+    let rid = svg_rid.or_else(|| blip.attr("r:embed").or_else(|| blip.attr("embed")))?;
+    let asset_rel_path = match extract_asset(rid, ctx) {
+        Some(p) => p,
+        None => {
+            scope.warn(
+                ctx,
+                name.clone(),
+                "p:pic",
+                format!("Missing media part referenced by `{rid}`"),
+            );
+            return None;
+        }
     };
 
     let fit = if blip_fill
@@ -598,11 +683,15 @@ fn parse_pic(
         ImageFit::Contain
     };
 
-    let style = parse_shape_style(
+    let mut style = parse_shape_style(
         Some(sp_pr),
         ctx.theme,
         inheritance.clr_map_override.as_ref(),
     );
+    let (pic_shape, _) = detect_shape_kind(Some(sp_pr), &mut style, rect);
+    if matches!(pic_shape, ShapeKind::Circle | ShapeKind::Ellipse) {
+        style.border_radius_pt = rect.width.min(rect.height) * 0.5;
+    }
     let animate = scope.animation_for(spid, ctx);
     ctx.stats.images += 1;
 

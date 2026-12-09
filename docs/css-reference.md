@@ -173,7 +173,9 @@ Grid columns and spans can also be set with HTML attributes: `<grid columns="3">
 
 | Property | Values | Notes |
 |---|---|---|
-| `background`, `background-color` | colour, `linear-gradient(...)`, `none`, `transparent` | See below. |
+| `background`, `background-color` | colour, `linear-gradient(...)`, `radial-gradient(...)`, `url(...)`, `none`, `transparent` | See below. |
+| `background-image` | `url("file.png")`, `none` | Embedded as a picture fill (PPTX) and clipped `<image>` (SVG). |
+| `background-size` | `cover` (default), `contain`, `stretch` | Used with `background-image`. |
 | `border` | `none`, or width, style (`solid`, `dashed`, `dotted`), and colour (`1pt dashed #E0E0E0`) | |
 | `border-style` | `solid`, `dashed`, `dotted` | |
 | `border-width` | length | |
@@ -184,15 +186,32 @@ Grid columns and spans can also be set with HTML attributes: `<grid columns="3">
 | `opacity` | `0` to `1` | Applied to fills and lines. |
 | `transform` | `rotate(<n>deg)` | The only supported transform. |
 
-**Gradients:** `linear-gradient([angle,] stop, stop, ...)`.
+**Gradients:** `linear-gradient([angle,] stop, stop, ...)` and `radial-gradient([circle|ellipse] [at X% Y%,] stop, stop, ...)`.
 
-- The angle is `<n>deg`, `to right` (90), `to bottom` (180, the default), or `to top` (0).
-- A stop is a colour with an optional `%` position. Stops without a position are spread evenly.
-- There must be at least two stops. Write colours as tokens, hex, or `var()`. `rgb()` and `rgba()` inside a gradient are not supported.
+- The linear angle is `<n>deg`, `to right` (90), `to left` (270), `to bottom` (180, the default), or `to top` (0).
+- A radial gradient centre is `at <x>% <y>%` (or `center`, `left`, `right`, `top`, `bottom`); the default is `50% 50%`. It maps to `<a:path path="circle">` in PPTX and `<radialGradient>` in SVG.
+- A stop is a colour with an optional `%` position. Stops without a position are spread evenly. Any number of stops (two or more) is allowed.
+- Write colours as tokens, hex, `var()`, or `rgb()`/`rgba()`.
 
 ```css
 .accent-panel { background: linear-gradient(135deg, #0F62FE 0%, #8A3FFC 100%); }
+.spotlight   { background: radial-gradient(circle at 20% 25%, #3b82f6 0%, #0f62fe 55%, #002d9c 100%); }
+.photo       { background-image: url("assets/sample.png"); background-size: cover; }
 ```
+
+### `@font-face`
+
+```css
+@font-face {
+  font-family: "Brand Sans";
+  src: url("fonts/BrandSans-Regular.ttf");
+  font-weight: normal;   /* light | normal | medium | semibold | bold */
+  font-style: normal;    /* normal | italic */
+  font-embed: auto;      /* auto (default) | none */
+}
+```
+
+Local `.ttf`/`.otf` files are loaded into the layout engine so text is measured with the real glyph metrics, and are inlined as base64 in SVG previews. Unless `font-embed: none`, they are also embedded in the `.pptx` (`ppt/fonts/*.fntdata` + `<p:embeddedFontLst>`). A warning is reported when the font file is missing or its OS/2 `fsType` forbids embedding. Font files are not read in the WebAssembly build.
 
 ### Typography
 
@@ -247,12 +266,12 @@ See [`examples/smartart_gallery.css`](../examples/smartart_gallery.css).
 
 These are not applied. They are ignored without a warning:
 
-- `@media`, `@import`, `@font-face`, `@keyframes`, `calc()`, `em`/`rem`/`vh`/`vw`
+- `@media`, `@import`, `@keyframes`, `calc()`, `em`/`rem`/`vh`/`vw`
 - Attribute selectors, `+` and `~` combinators, pseudo-elements, `:hover` and `:not()`
 - Cascading custom properties (only `:root` variables)
 - `outline`
 - `white-space` (use the `wrap` attribute)
 - `font-weight` values other than those listed, `font-family` fallbacks
-- `transform` functions other than `rotate`, `filter`, `background-image`, `radial-gradient`
+- `transform` functions other than `rotate`, `filter`, `repeating-*-gradient`, `conic-gradient`, `background-repeat`/`-position`
 
 A property that is supported can still have an invalid value. Invalid values are skipped and the previous value stays in force.

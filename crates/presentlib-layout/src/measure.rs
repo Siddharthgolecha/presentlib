@@ -1,7 +1,7 @@
 //! Leaf-node intrinsic size measurement for Taffy.
 
 use cosmic_text::FontSystem;
-use presentlib_ir::{Node, NodeKind};
+use presentlib_ir::{MediaKind, Node, NodeKind};
 use presentlib_style::ComputedStyle;
 use taffy::prelude::*;
 
@@ -140,6 +140,36 @@ pub(crate) fn measure_leaf(
         NodeKind::Image { src, crop, .. } => {
             measure_image(&inputs, src, *crop, base_dir, img_cache)
         }
+        NodeKind::Svg { view_box, .. } => {
+            let nat = match view_box {
+                Some([_, _, w, h]) if *w > 0.0 && *h > 0.0 => (*w, *h),
+                _ => (120.0, 120.0),
+            };
+            match (inputs.known.width, inputs.known.height) {
+                (Some(w), Some(h)) => Size { width: w, height: h },
+                (Some(w), None) => Size {
+                    width: w,
+                    height: w * (nat.1 / nat.0),
+                },
+                (None, Some(h)) => Size {
+                    width: h * (nat.0 / nat.1),
+                    height: h,
+                },
+                (None, None) => Size {
+                    width: nat.0,
+                    height: nat.1,
+                },
+            }
+        }
+        NodeKind::Icon { .. } => inputs.unpadded((24.0, 24.0)),
+        NodeKind::Diagram { .. } => inputs.unpadded((
+            max_content_w.unwrap_or(560.0),
+            240.0,
+        )),
+        NodeKind::Media { kind, .. } => match kind {
+            MediaKind::Video => inputs.unpadded((320.0, 180.0)),
+            MediaKind::Audio => inputs.unpadded((260.0, 56.0)),
+        },
         NodeKind::Math { latex } => {
             inputs.padded(presentlib_math::measure_math(latex, ctx.style.font_size))
         }

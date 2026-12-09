@@ -1,9 +1,10 @@
 //! Static OOXML package parts for a valid, minimal PowerPoint (.pptx) archive.
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
 use presentlib_ir::units::pt_to_emu;
-use presentlib_ir::{Color, Theme};
+use presentlib_ir::{Color, DeckMetadata, SlideSection, TemplatePackage, Theme};
+use presentlib_layout::LoadedFont;
 use presentlib_xml::El;
 
 const NS_A: &str = "http://schemas.openxmlformats.org/drawingml/2006/main";
@@ -23,8 +24,6 @@ const REL_BASE: &str = "http://schemas.openxmlformats.org/officeDocument/2006/re
 const CT_PRESENTATIONML: &str = "application/vnd.openxmlformats-officedocument.presentationml";
 const CT_DRAWINGML: &str = "application/vnd.openxmlformats-officedocument.drawingml";
 
-/// First relationship id after master (1), presProps (2), viewProps (3) and tableStyles (4).
-const FIRST_SLIDE_RID: usize = 5;
 /// First slide id PowerPoint accepts is 256.
 const FIRST_SLIDE_ID: usize = 256;
 /// Layout ids share the slide-master id space and start above `2^31`.
@@ -58,16 +57,27 @@ fn image_content_type(ext: &str) -> &'static str {
         "gif" => "image/gif",
         "webp" => "image/webp",
         "svg" => "image/svg+xml",
+        "mp4" => "video/mp4",
+        "webm" => "video/webm",
+        "mov" => "video/quicktime",
+        "mp3" => "audio/mpeg",
+        "wav" => "audio/wav",
+        "m4a" => "audio/mp4",
+        "ogg" => "audio/ogg",
         _ => "application/octet-stream",
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 pub fn content_types_xml(
     slide_count: usize,
     layout_count: usize,
     chart_count: usize,
     diagram_count: usize,
+    note_slide_nums: &[usize],
     image_exts: &[String],
+    has_fonts: bool,
+    template: Option<&TemplatePackage>,
 ) -> String {
     let mut types = El::new("Types")
         .attr("xmlns", NS_CONTENT_TYPES)
@@ -81,13 +91,34 @@ pub fn content_types_xml(
             "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
         ));
 
-    let mut seen = HashSet::new();
+    let mut seen_defaults: HashSet<String> =
+        ["rels", "xml", "xlsx"].iter().map(|s| s.to_string()).collect();
+    if has_fonts && seen_defaults.insert("fntdata".to_string()) {
+        types = types.child(default_content_type("fntdata", "application/x-fontdata"));
+    }
     for ext in image_exts {
         let lower = ext.to_ascii_lowercase();
-        if seen.insert(lower.clone()) {
+        if seen_defaults.insert(lower.clone()) {
             types = types.child(default_content_type(&lower, image_content_type(&lower)));
         }
     }
+    if let Some(tpl) = template {
+        for (ext, ct) in &tpl.extra_default_types {
+            let lower = ext.to_ascii_lowercase();
+            if seen_defaults.insert(lower.clone()) {
+                types = types.child(default_content_type(&lower, ct));
+            }
+        }
+    }
+
+    let mut seen_overrides: HashSet<String> = HashSet::new();
+    let mut push_override = |types: El, part: String, ct: String| -> El {
+        if seen_overrides.insert(part.clone()) {
+            types.child(override_content_type(part, ct))
+        } else {
+            types
+        }
+    };
 
     let fixed_parts = [
         (
@@ -103,18 +134,6 @@ pub fn content_types_xml(
             format!("{CT_PRESENTATIONML}.viewProps+xml"),
         ),
         (
-            "/ppt/tableStyles.xml",
-            format!("{CT_PRESENTATIONML}.tableStyles+xml"),
-        ),
-        (
-            "/ppt/slideMasters/slideMaster1.xml",
-            format!("{CT_PRESENTATIONML}.slideMaster+xml"),
-        ),
-        (
-            "/ppt/theme/theme1.xml",
-            "application/vnd.openxmlformats-officedocument.theme+xml".to_string(),
-        ),
-        (
             "/docProps/core.xml",
             "application/vnd.openxmlformats-package.core-properties+xml".to_string(),
         ),
@@ -124,26 +143,56 @@ pub fn content_types_xml(
         ),
     ];
     for (part, ct) in fixed_parts {
-        types = types.child(override_content_type(part.to_string(), ct));
+        types = push_override(types, part.to_string(), ct);
     }
-
-    for i in 1..=layout_count.max(1) {
-        types = types.child(override_content_type(
-            format!("/ppt/slideLayouts/slideLayout{i}.xml"),
-            format!("{CT_PRESENTATIONML}.slideLayout+xml"),
-        ));
+    if let Some(tpl) = template {
+        for (part, ct) in &tpl.extra_override_types {
+            types = push_override(types, part.clone(), ct.clone());
+        }
+    } else {
+        types = push_override(
+            types,
+            "/ppt/tableStyles.xml".to_string(),
+            format!("{CT_PRESENTATIONML}.tableStyles+xml"),
+        );
+        types = push_override(
+            types,
+            "/ppt/slideMasters/slideMaster1.xml".to_string(),
+            format!("{CT_PRESENTATIONML}.slideMaster+xml"),
+        );
+        types = push_override(
+            types,
+            "/ppt/theme/theme1.xml".to_string(),
+            "application/vnd.openxmlformats-officedocument.theme+xml".to_string(),
+        );
+        for i in 1..=layout_count.max(1) {
+            types = push_override(
+                types,
+                format!("/ppt/slideLayouts/slideLayout{i}.xml"),
+                format!("{CT_PRESENTATIONML}.slideLayout+xml"),
+            );
+        }
     }
     for i in 1..=slide_count {
-        types = types.child(override_content_type(
+        types = push_override(
+            types,
             format!("/ppt/slides/slide{i}.xml"),
             format!("{CT_PRESENTATIONML}.slide+xml"),
-        ));
+        );
+    }
+    for &n in note_slide_nums {
+        types = push_override(
+            types,
+            format!("/ppt/notesSlides/notesSlide{n}.xml"),
+            format!("{CT_PRESENTATIONML}.notesSlide+xml"),
+        );
     }
     for i in 1..=chart_count {
-        types = types.child(override_content_type(
+        types = push_override(
+            types,
             format!("/ppt/charts/chart{i}.xml"),
             format!("{CT_DRAWINGML}.chart+xml"),
-        ));
+        );
     }
     for i in 1..=diagram_count {
         let diagram_parts = [
@@ -157,10 +206,7 @@ pub fn content_types_xml(
             ),
         ];
         for (name, ct) in diagram_parts {
-            types = types.child(override_content_type(
-                format!("/ppt/diagrams/{name}{i}.xml"),
-                ct,
-            ));
+            types = push_override(types, format!("/ppt/diagrams/{name}{i}.xml"), ct);
         }
     }
     types.to_document()
@@ -201,40 +247,142 @@ pub fn root_rels_xml() -> String {
     ])
 }
 
-pub fn core_props_xml(title: &str) -> String {
-    El::new("cp:coreProperties")
+pub fn core_props_xml(title: &str, metadata: &DeckMetadata) -> String {
+    let creator = metadata.author.as_deref().unwrap_or("presentlib");
+    let mut el = El::new("cp:coreProperties")
         .attr("xmlns:cp", NS_CORE_PROPS)
         .attr("xmlns:dc", NS_DC)
         .attr("xmlns:dcterms", NS_DCTERMS)
         .attr("xmlns:xsi", NS_XSI)
         .child(El::new("dc:title").text(title))
-        .child(El::new("dc:creator").text("presentlib"))
-        .to_document()
+        .child(El::new("dc:creator").text(creator));
+    if let Some(subj) = &metadata.subject {
+        el = el.child(El::new("dc:subject").text(subj));
+    }
+    if let Some(desc) = &metadata.description {
+        el = el.child(El::new("dc:description").text(desc));
+    }
+    if let Some(kw) = &metadata.keywords {
+        el = el.child(El::new("cp:keywords").text(kw));
+    }
+    el.to_document()
 }
 
-pub fn app_props_xml(slide_count: usize) -> String {
-    El::new("Properties")
+pub fn app_props_xml(slide_count: usize, metadata: &DeckMetadata) -> String {
+    let mut el = El::new("Properties")
         .attr("xmlns", NS_EXTENDED_PROPS)
         .child(El::new("Application").text("presentlib"))
-        .child(El::new("Slides").text(slide_count.to_string()))
-        .to_document()
+        .child(El::new("Slides").text(slide_count.to_string()));
+    if let Some(company) = &metadata.company {
+        el = el.child(El::new("Company").text(company));
+    }
+    el.to_document()
 }
 
-pub fn presentation_xml(slide_count: usize, width_pt: f32, height_pt: f32) -> String {
-    let slide_ids = (1..=slide_count).map(|i| {
-        El::new("p:sldId")
-            .attr("id", FIRST_SLIDE_ID - 1 + i)
-            .attr("r:id", format!("rId{}", FIRST_SLIDE_RID - 1 + i))
-    });
-    root_with_office_namespaces("p:presentation")
+pub fn presentation_bundle_xml(
+    slide_count: usize,
+    width_pt: f32,
+    height_pt: f32,
+    sections: &[SlideSection],
+    embeddable_fonts: &[&LoadedFont],
+    template: Option<&TemplatePackage>,
+) -> (String, String) {
+    let mut next_rid = 1usize;
+    let mut alloc_rid = || -> String {
+        let r = format!("rId{next_rid}");
+        next_rid += 1;
+        r
+    };
+    let mut rels: Vec<El> = Vec::new();
+
+    // 1. Slide masters
+    let master_targets: Vec<String> = match template {
+        Some(tpl) if !tpl.master_paths.is_empty() => tpl
+            .master_paths
+            .iter()
+            .map(|p| p.strip_prefix("ppt/").unwrap_or(p).to_string())
+            .collect(),
+        _ => vec!["slideMasters/slideMaster1.xml".to_string()],
+    };
+    let mut master_ids = Vec::new();
+    for (idx, target) in master_targets.iter().enumerate() {
+        let rid = alloc_rid();
+        rels.push(relationship(
+            &rid,
+            format!("{REL_BASE}/slideMaster"),
+            target.clone(),
+        ));
+        master_ids.push(
+            El::new("p:sldMasterId")
+                .attr("id", FIRST_LAYOUT_ID + idx as u64)
+                .attr("r:id", rid),
+        );
+    }
+
+    // 2. Fixed presentation property parts
+    for (kind, target) in [
+        ("presProps", "presProps.xml"),
+        ("viewProps", "viewProps.xml"),
+        ("tableStyles", "tableStyles.xml"),
+    ] {
+        let rid = alloc_rid();
+        rels.push(relationship(
+            rid,
+            format!("{REL_BASE}/{kind}"),
+            target.to_string(),
+        ));
+    }
+
+    // 3. Embedded fonts grouped by family
+    let mut font_families: Vec<(String, [Option<String>; 4])> = Vec::new();
+    let mut family_idx: HashMap<String, usize> = HashMap::new();
+    for (i, font) in embeddable_fonts.iter().enumerate() {
+        let rid = alloc_rid();
+        rels.push(relationship(
+            &rid,
+            format!("{REL_BASE}/font"),
+            format!("fonts/font{}.fntdata", i + 1),
+        ));
+        let key = font.family.to_ascii_lowercase();
+        let entry_idx = match family_idx.get(&key) {
+            Some(&idx) => idx,
+            None => {
+                let idx = font_families.len();
+                family_idx.insert(key, idx);
+                font_families.push((font.family.clone(), [None, None, None, None]));
+                idx
+            }
+        };
+        let slot = match (font.weight.is_bold(), font.italic) {
+            (false, false) => 0,
+            (true, false) => 1,
+            (false, true) => 2,
+            (true, true) => 3,
+        };
+        if font_families[entry_idx].1[slot].is_none() {
+            font_families[entry_idx].1[slot] = Some(rid);
+        }
+    }
+
+    // 4. Slides
+    let mut slide_ids = Vec::with_capacity(slide_count);
+    for i in 1..=slide_count {
+        let rid = alloc_rid();
+        rels.push(relationship(
+            &rid,
+            format!("{REL_BASE}/slide"),
+            format!("slides/slide{i}.xml"),
+        ));
+        slide_ids.push(
+            El::new("p:sldId")
+                .attr("id", FIRST_SLIDE_ID - 1 + i)
+                .attr("r:id", rid),
+        );
+    }
+
+    let mut pres = root_with_office_namespaces("p:presentation")
         .attr("saveSubsetFonts", 1)
-        .child(
-            El::new("p:sldMasterIdLst").child(
-                El::new("p:sldMasterId")
-                    .attr("id", FIRST_LAYOUT_ID)
-                    .attr("r:id", "rId1"),
-            ),
-        )
+        .child(El::new("p:sldMasterIdLst").children(master_ids))
         .child(El::new("p:sldIdLst").children(slide_ids))
         .child(
             El::new("p:sldSz")
@@ -245,36 +393,54 @@ pub fn presentation_xml(slide_count: usize, width_pt: f32, height_pt: f32) -> St
             El::new("p:notesSz")
                 .attr("cx", NOTES_SIZE_EMU.0)
                 .attr("cy", NOTES_SIZE_EMU.1),
-        )
-        .to_document()
-}
+        );
 
-pub fn presentation_rels_xml(slide_count: usize) -> String {
-    let fixed = [
-        ("slideMaster", "slideMasters/slideMaster1.xml"),
-        ("presProps", "presProps.xml"),
-        ("viewProps", "viewProps.xml"),
-        ("tableStyles", "tableStyles.xml"),
-    ];
-    let mut rels: Vec<El> = fixed
-        .iter()
-        .enumerate()
-        .map(|(i, (kind, target))| {
-            relationship(
-                format!("rId{}", i + 1),
-                format!("{REL_BASE}/{kind}"),
-                (*target).to_string(),
-            )
-        })
-        .collect();
-    rels.extend((1..=slide_count).map(|i| {
-        relationship(
-            format!("rId{}", FIRST_SLIDE_RID - 1 + i),
-            format!("{REL_BASE}/slide"),
-            format!("slides/slide{i}.xml"),
-        )
-    }));
-    relationships_document(rels)
+    if !font_families.is_empty() {
+        let mut font_lst = El::new("p:embeddedFontLst");
+        for (family, slots) in font_families {
+            let mut ef = El::new("p:embeddedFont").child(El::new("p:font").attr("typeface", family));
+            let tags = ["p:regular", "p:bold", "p:italic", "p:boldItalic"];
+            for (tag, rid_opt) in tags.into_iter().zip(slots) {
+                if let Some(rid) = rid_opt {
+                    ef = ef.child(El::new(tag).attr("r:id", rid));
+                }
+            }
+            font_lst = font_lst.child(ef);
+        }
+        pres = pres.child(font_lst);
+    }
+
+    if !sections.is_empty() {
+        let mut sec_lst = El::new("p14:sectionLst").attr(
+            "xmlns:p14",
+            "http://schemas.microsoft.com/office/powerpoint/2010/main",
+        );
+        for (i, sec) in sections.iter().enumerate() {
+            let guid = format!("{{00000001-0000-4000-8000-{:012X}}}", i + 1);
+            let mut sld_id_lst = El::new("p14:sldIdLst");
+            for offset in 0..sec.slide_count {
+                let sld_idx = sec.start_slide + offset;
+                if sld_idx < slide_count {
+                    sld_id_lst = sld_id_lst
+                        .child(El::new("p14:sldId").attr("id", FIRST_SLIDE_ID + sld_idx));
+                }
+            }
+            sec_lst = sec_lst.child(
+                El::new("p14:section")
+                    .attr("name", &sec.name)
+                    .attr("id", guid)
+                    .child(sld_id_lst),
+            );
+        }
+        pres = pres.child(
+            El::new("p:extLst").child(
+                El::new("p:ext")
+                    .attr("uri", "{521415D9-36F7-43E2-AB2F-B90AF26B5E84}")
+                    .child(sec_lst),
+            ),
+        );
+    }
+    (pres.to_document(), relationships_document(rels))
 }
 
 pub fn pres_props_xml() -> String {
@@ -473,6 +639,76 @@ pub fn slide_layout_rels_xml() -> String {
         format!("{REL_BASE}/slideMaster"),
         "../slideMasters/slideMaster1.xml".into(),
     )])
+}
+
+/// Complete `<p:notes>` document for one slide's speaker notes.
+pub fn notes_slide_xml(tx_body_xml: &str) -> String {
+    root_with_office_namespaces("p:notes")
+        .child(
+            El::new("p:cSld").child(
+                El::new("p:spTree")
+                    .child(
+                        El::new("p:nvGrpSpPr")
+                            .child(El::new("p:cNvPr").attr("id", 1).attr("name", ""))
+                            .child(El::new("p:cNvGrpSpPr"))
+                            .child(El::new("p:nvPr")),
+                    )
+                    .child(
+                        El::new("p:grpSpPr").child(
+                            El::new("a:xfrm")
+                                .child(El::new("a:off").attr("x", 0).attr("y", 0))
+                                .child(El::new("a:ext").attr("cx", 0).attr("cy", 0))
+                                .child(El::new("a:chOff").attr("x", 0).attr("y", 0))
+                                .child(El::new("a:chExt").attr("cx", 0).attr("cy", 0)),
+                        ),
+                    )
+                    .child(
+                        El::new("p:sp")
+                            .child(
+                                El::new("p:nvSpPr")
+                                    .child(
+                                        El::new("p:cNvPr")
+                                            .attr("id", 2)
+                                            .attr("name", "Slide Image Placeholder 1"),
+                                    )
+                                    .child(
+                                        El::new("p:cNvSpPr").child(
+                                            El::new("a:spLocks")
+                                                .attr("noGrp", 1)
+                                                .attr("noRot", 1)
+                                                .attr("noChangeAspect", 1),
+                                        ),
+                                    )
+                                    .child(El::new("p:nvPr").child(El::new("p:ph").attr("type", "sldImg"))),
+                            )
+                            .child(El::new("p:spPr")),
+                    )
+                    .child(
+                        El::new("p:sp")
+                            .child(
+                                El::new("p:nvSpPr")
+                                    .child(
+                                        El::new("p:cNvPr")
+                                            .attr("id", 3)
+                                            .attr("name", "Notes Placeholder 2"),
+                                    )
+                                    .child(
+                                        El::new("p:cNvSpPr")
+                                            .child(El::new("a:spLocks").attr("noGrp", 1)),
+                                    )
+                                    .child(
+                                        El::new("p:nvPr").child(
+                                            El::new("p:ph").attr("type", "body").attr("idx", 1),
+                                        ),
+                                    ),
+                            )
+                            .child(El::new("p:spPr"))
+                            .raw(tx_body_xml),
+                    ),
+            ),
+        )
+        .child(El::new("p:clrMapOvr").child(El::new("a:masterClrMapping")))
+        .to_document()
 }
 
 /// Complete `<p:sld>` document for one slide.

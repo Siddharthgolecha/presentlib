@@ -10,6 +10,8 @@ presentlib reads a slide-oriented HTML dialect and compiles it to native `.pptx`
 - [Text and inline markup](#text-and-inline-markup)
 - [Lists](#lists)
 - [Shapes, images, dividers, math](#shapes-images-dividers-math)
+- [Vector graphics, icons and media](#vector-graphics-icons-and-media)
+- [Diagrams](#diagrams)
 - [Tables](#tables)
 - [Charts](#charts)
 - [SmartArt](#smartart)
@@ -18,8 +20,8 @@ presentlib reads a slide-oriented HTML dialect and compiles it to native `.pptx`
 ## Parsing rules
 
 - The parser is lenient. Tag and attribute names are case-insensitive. Values can use `"`, `'`, or no quotes. A bare attribute has the value `""` (for example `zebra` or `autofit`).
-- Void elements never need a closing tag: `img image hr divider br link meta spacer slot include slide-number slide-count connector ref-line trendline`. Any tag can self-close with `/>`.
-- The content of `<style>`, `<script>`, `<math>`, `<m>`, `<codeblock>`, and `<pre>` (or `<pre><code>`) is raw text and is not parsed as HTML.
+- Void elements never need a closing tag: `img image hr divider br link meta spacer slot include slide-number slide-count connector ref-line trendline icon`. Any tag can self-close with `/>`.
+- The content of `<style>`, `<script>`, `<math>`, `<m>`, `<codeblock>`, `<svg>`, `<diagram>`, and `<pre>` (or `<pre><code>`) is raw text and is not parsed as HTML.
 - HTML comments and `<!doctype>` are ignored.
 - Only these entities are decoded: `&amp; &lt; &gt; &quot; &#39; &apos; &nbsp; &mdash; &ndash; &ge; &le;`. Write other characters directly.
 - A `<` that is not followed by a tag name is a parse error that reports the line and column.
@@ -49,7 +51,9 @@ presentlib reads a slide-oriented HTML dialect and compiles it to native `.pptx`
 |---|---|---|
 | `title` | text. Falls back to `<title>` in `<head>`. | none |
 | `theme` | `default`, `plex`, `dark`. Unknown names use `default`. | `default` |
-| `size` | `16:9` (960x540 pt), `4:3` (720x540 pt), or `WxH` in points such as `1280x720`. Invalid values use 16:9. | `16:9` |
+| `size` | `16:9` (960x540 pt), `4:3` (720x540 pt), or `WxH` in points such as `1280x720`. Invalid values use 16:9. With `template`, the template's slide size is used unless `size` is set. | `16:9` |
+| `author`, `subject`, `company`, `description`, `keywords` | Document properties written to `docProps/core.xml` and `docProps/app.xml`. | none |
+| `template` | Path to a corporate `.pptx` or `.potx`. Its theme colours and fonts become the deck theme (unless `theme` is set), and its slide masters, layouts and media are copied into the output. See [Templates](#templates). | none |
 
 ### `<slide>`
 
@@ -68,7 +72,33 @@ presentlib reads a slide-oriented HTML dialect and compiles it to native `.pptx`
 
 A slide is a node, so it also accepts the [attributes on every element](#attributes-on-every-element), such as `class`, `padding` and `gap`. Slides default to a column layout of the full slide size.
 
-`<notes>Text</notes>` inside a slide sets the speaker notes.
+`<notes>Text</notes>` inside a slide sets the speaker notes. `<notes>` also accepts rich content: `<p>`, `<ul>`/`<ol>`/`<li>`, and the inline tags `b i u s code mark a`. These become formatted paragraphs and bullet lists in the PowerPoint notes pane.
+
+### `<section>`
+
+Wrap slides in `<section name="Part 1">...</section>` directly inside `<deck>` to create native PowerPoint sections (shown in the slide sorter and sidebar). Slides outside any section are left ungrouped. Sections do not affect layout.
+
+```html
+<deck title="Review" author="A. Author" company="Acme">
+  <section name="Overview">
+    <slide name="Intro"> ... </slide>
+  </section>
+  <section name="Details">
+    <slide name="Deep dive"> ... </slide>
+  </section>
+</deck>
+```
+
+### Templates
+
+`<deck template="brand.pptx">` (or the CLI `--template FILE` flag on `build`, `lint`, `dev` and `inspect`) inherits a corporate template:
+
+- Theme colours (`dk1`, `lt1`, `accent1..6`) and heading/body fonts become the presentlib theme.
+- The template's masters, layouts, theme and media are copied unchanged into the output.
+- `<slide layout="Title Slide">` selects a template layout by name (case-insensitive).
+- `placeholder="title"`, `subTitle`, `body`, `pic`, `tbl`, or `idx:N` on any element places it at that layout placeholder's position and size and marks it as a native PowerPoint placeholder. Other elements lay out normally.
+
+Templates are read from disk, so they are not available in the WebAssembly build.
 
 `<layout name="section">` on `<deck>` defines a reusable slide layout (`<slot />` marks where slide content sits) referenced via `<slide layout="section">`.
 
@@ -144,6 +174,10 @@ Only the attributes in this table work. Other CSS property names, such as `min-w
 | `img`, `image` | Picture | [Shapes](#shapes-images-dividers-math) |
 | `hr`, `divider` | Rule | [Shapes](#shapes-images-dividers-math) |
 | `connector` | Native connector line/arrow | [Shapes](#shapes-images-dividers-math) |
+| `svg` | Inline vector graphic (native `asvg:svgBlip`) | [Vector graphics](#vector-graphics-icons-and-media) |
+| `icon` | Built-in Lucide icon | [Vector graphics](#vector-graphics-icons-and-media) |
+| `video`, `audio` | Embedded media with poster | [Vector graphics](#vector-graphics-icons-and-media) |
+| `diagram` | Mermaid flowchart / sequence diagram as native shapes | [Diagrams](#diagrams) |
 | `spacer` | Flexible gap | [Shapes](#shapes-images-dividers-math) |
 | `math` | LaTeX equation | [Shapes](#shapes-images-dividers-math) |
 | `codeblock`, `pre` | Syntax-highlighted code block | [Code blocks](#code-blocks) |
@@ -260,6 +294,76 @@ Children are the shape's label and use [inline markup](#text-and-inline-markup).
 | `src` | path relative to the deck | empty |
 | `fit` | `contain`, `cover`, `stretch` | `contain` |
 | `crop` | `top, right, bottom, left` percentages/fractions | none |
+
+A `src` ending in `.svg` is embedded as a native vector (see [Vector graphics](#vector-graphics-icons-and-media)). CSS `border-radius` clips the picture to a rounded rectangle, or to an ellipse/circle when the radius is at least half the shorter side (`border-radius: 999pt` makes a circular avatar).
+
+## Vector graphics, icons and media
+
+### `<svg>`
+
+Inline SVG markup. The content is kept verbatim (case-sensitive `viewBox` is preserved). Give it `width`/`height`; otherwise its `viewBox` aspect ratio is used (default 120x120 pt).
+
+```html
+<svg width="48pt" height="48pt" viewBox="0 0 24 24">
+  <circle cx="12" cy="12" r="10" fill="#0F62FE" />
+</svg>
+```
+
+In the `.pptx` the SVG is stored as `ppt/media/*.svg` and referenced through `asvg:svgBlip` (PowerPoint 2019 / Microsoft 365 render it as a crisp vector), together with a small PNG fallback for older viewers. The fallback is drawn by a built-in rasterizer that supports `rect`, `circle`, `ellipse`, `line`, `polyline`, `polygon` and `path` (`M L H V C Q Z`); anything else is simply absent from the fallback only. Gradients, text and filters inside SVG are not rasterized.
+
+### `<icon />`
+
+| Attribute | Meaning | Default |
+|---|---|---|
+| `name` | Lucide icon name, e.g. `rocket`, `check-circle`, `bar-chart-2`. `_` and `-` are interchangeable. | none |
+| `stroke-width` | Line weight | `2` |
+| `color` | Stroke colour (theme token or hex), inherited from text colour | text colour |
+| `width`, `height` | Size | `24pt` |
+
+About 80 icons are built in (arrows, chevrons, status, charts, files, people, devices, commerce). An unknown name renders nothing. Icons are MIT-licensed [Lucide](https://lucide.dev) glyphs.
+
+### `<video>` and `<audio>`
+
+| Attribute | Meaning |
+|---|---|
+| `src` | Media file (`mp4`, `webm`, `mov`, `mp3`, `wav`, `m4a`, `ogg`) relative to the deck |
+| `poster` | Image shown before playback. A dark play-button card is generated when absent. |
+| `autoplay` | Start automatically when the slide appears |
+| `loop` | Repeat playback |
+| `muted` | Mute audio |
+
+The file is embedded in the `.pptx`, so the output can be large. Default size is 320x180 pt (video) and 260x56 pt (audio). The SVG preview shows the poster with a play button.
+
+## Diagrams
+
+`<diagram>` compiles a Mermaid subset into native, editable PowerPoint shapes and connectors (the same shapes appear in the SVG preview). The content is raw text, so `-->` is safe to write. The element fills its parent width and is 240 pt tall unless you set `height`/`flex`.
+
+```html
+<diagram height="220pt">
+  flowchart LR
+    A[Client] -->|HTTPS| B{Gateway}
+    B -->|ok| C[(Postgres)]
+    B -.->|retry| A
+    style C fill:#0F62FE,color:#FFFFFF
+</diagram>
+```
+
+**Flowcharts** (`flowchart` or `graph`, directions `TD TB BT LR RL`):
+
+| Syntax | Meaning |
+|---|---|
+| `A[text]` `A(text)` `A([text])` `A{text}` `A[(text)]` `A((text))` | Rectangle, rounded, pill, diamond, cylinder, circle |
+| `-->` `---` `-.->` `==>` `<-->` | Arrow, line, dashed arrow, thick arrow, double arrow |
+| `-->|label|`, `-- label -->` | Edge label |
+| `A --> B --> C`, `A & B --> C` | Chained edges, fan-in/out |
+| `subgraph Title` ... `end` | Titled group box |
+| `style id fill:#hex,stroke:#hex,color:#hex`, `classDef`, `class`, `:::name` | Per-node colours |
+
+Layout is automatic (layered, cycles are routed back). Everything is scaled to fit the element, so very large graphs get small text.
+
+**Sequence diagrams** (`sequenceDiagram`): `participant A as Name`, `actor`, messages `->>` (solid), `-->>` (dashed), `->`, `-->`, self-messages, `+`/`-` activation markers (`A->>+B: hi`, `B-->>-A: ok`), and `Note right of A: text`, `Note left of A: text`, `Note over A,B: text`.
+
+Not supported: other Mermaid diagram types, `loop`/`alt`/`opt` blocks, click handlers and theming directives. A syntax problem reports a lint warning and renders an empty box.
 
 ### `<connector />`
 

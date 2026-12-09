@@ -3,6 +3,7 @@
 use presentlib_ir::{
     Animation, AnimationKind, AnimationTrigger, Direction, Transition, TransitionKind,
 };
+use presentlib_pptx_core::MediaTiming;
 use presentlib_xml::El;
 
 /// Transition durations (ms) at or below / above which PowerPoint's `fast` / `slow` speeds apply.
@@ -245,9 +246,9 @@ fn navigation_cond(tag: &'static str, evt: &str) -> El {
     )
 }
 
-/// Emit native OOXML `<p:timing>` sequence for `(spid, Animation)` entries.
-pub fn timing_xml(animated_shapes: &[(u32, Animation)]) -> String {
-    if animated_shapes.is_empty() {
+/// Emit native OOXML `<p:timing>` sequence for `(spid, Animation)` and `<video>`/`<audio>` entries.
+pub fn timing_xml(animated_shapes: &[(u32, Animation)], media: &[MediaTiming]) -> String {
+    if animated_shapes.is_empty() && media.is_empty() {
         return String::new();
     }
     let mut items: Vec<(usize, u32, Animation)> = animated_shapes
@@ -267,7 +268,39 @@ pub fn timing_xml(animated_shapes: &[(u32, Animation)]) -> String {
     }
 
     let mut ids = IdGen(FIRST_SHAPE_TIMING_ID);
-    let clicks: Vec<El> = groups.iter().map(|g| click_group_el(g, &mut ids)).collect();
+    let mut clicks: Vec<El> = groups.iter().map(|g| click_group_el(g, &mut ids)).collect();
+
+    if !media.is_empty() {
+        let mut auto_nodes: Vec<El> = Vec::new();
+        for m in media {
+            let media_tag = if m.is_video { "p:video" } else { "p:audio" };
+            let mut ctn_el = ctn(ids.next()).attr("fill", "hold");
+            if m.loop_playback {
+                ctn_el = ctn_el.attr("repeatCount", "indefinite");
+            }
+            if m.autoplay {
+                ctn_el = ctn_el.attr("nodeType", "afterEffect");
+            }
+            let delay = if m.autoplay { "0" } else { "indefinite" };
+            ctn_el = ctn_el.child(cond_list("p:stCondLst", delay));
+            let c_media = El::new("p:cMediaNode")
+                .attr_opt("mute", m.muted.then_some(1))
+                .child(ctn_el)
+                .child(target_shape(m.spid));
+            auto_nodes.push(El::new(media_tag).child(c_media));
+        }
+        if !auto_nodes.is_empty() {
+            let inner = ctn(ids.next())
+                .attr("fill", "hold")
+                .child(cond_list("p:stCondLst", "0"))
+                .child(El::new("p:childTnLst").children(auto_nodes));
+            let outer = ctn(ids.next())
+                .attr("fill", "hold")
+                .child(cond_list("p:stCondLst", "0"))
+                .child(El::new("p:childTnLst").child(El::new("p:par").child(inner)));
+            clicks.push(El::new("p:par").child(outer));
+        }
+    }
 
     let main_seq = ctn(2)
         .attr("dur", "indefinite")

@@ -1,0 +1,42 @@
+:root {
+  --accent: #0F62FE;
+}
+
+slide {
+  padding: 28pt 32pt;
+  gap: 12pt;
+}
+
+.kicker {
+  font-size: 10pt;
+  font-weight: bold;
+  text-transform: uppercase;
+  letter-spacing: 1.2pt;
+  color: var(--accent);
+}
+
+.hero-radial {
+  padding: 18pt;
+  gap: 12pt;
+  border-radius: 10pt;
+  background: radial-gradient(circle at 20% 25%, #3b82f6 0%, #0f62fe 55%, #002d9c 100%);
+}
+
+.card {
+  background: surface;
+  padding: 14pt;
+  border-radius: 8pt;
+  border: 1pt solid border;
+}
+
+.avatar {
+  border-radius: 999pt;
+}
+
+.bg-card {
+  padding: 14pt;
+  gap: 6pt;
+  border-radius: 8pt;
+  background-image: url("assets/sample.png");
+  background-size: cover;
+}

@@ -1,8 +1,8 @@
 //! DrawingML fragment builders shared by every shape emitter.
 
-use presentlib_ir::Color;
+use presentlib_ir::{Color, GradientKind, ImageFit};
 use presentlib_ir::units::pt_to_emu;
-use presentlib_layout::{LayoutNode, Rect};
+use presentlib_layout::{LayoutNode, PlaceholderMatch, Rect};
 use presentlib_style::{Background, BorderStyle, ComputedStyle};
 use presentlib_xml::El;
 
@@ -53,20 +53,57 @@ pub fn fill_xml(bg: &Background, opacity: f32) -> String {
     match bg {
         Background::Solid(c) => El::new("a:solidFill").child(color_el(*c, opacity)).to_xml(),
         Background::Gradient(g) => {
-            // CSS 0deg = bottom-to-top (270 in OOXML), 90deg = left-to-right (0 in OOXML), 180deg = top-to-bottom (90 in OOXML)
-            let ooxml_deg = (g.angle - 90.0).rem_euclid(360.0);
-            let ang = (ooxml_deg * ANGLE_UNITS_PER_DEG).round() as i32;
             let stops = g.stops.iter().map(|stop| {
                 El::new("a:gs")
                     .attr("pos", (stop.pos * PCT_UNITS).round() as i32)
                     .child(color_el(stop.color, opacity))
             });
-            El::new("a:gradFill")
-                .child(El::new("a:gsLst").children(stops))
-                .child(El::new("a:lin").attr("ang", ang).attr("scaled", 1))
-                .to_xml()
+            let mut gf = El::new("a:gradFill").child(El::new("a:gsLst").children(stops));
+            gf = match g.kind {
+                GradientKind::Linear => {
+                    // CSS 0deg = bottom-to-top (270 in OOXML), 90deg = left-to-right (0 in OOXML), 180deg = top-to-bottom (90 in OOXML)
+                    let ooxml_deg = (g.angle - 90.0).rem_euclid(360.0);
+                    let ang = (ooxml_deg * ANGLE_UNITS_PER_DEG).round() as i32;
+                    gf.child(El::new("a:lin").attr("ang", ang).attr("scaled", 1))
+                }
+                GradientKind::Radial { cx, cy } => {
+                    let l = (cx.clamp(0.0, 1.0) * PCT_UNITS).round() as i32;
+                    let t = (cy.clamp(0.0, 1.0) * PCT_UNITS).round() as i32;
+                    let r = ((1.0 - cx).clamp(0.0, 1.0) * PCT_UNITS).round() as i32;
+                    let b = ((1.0 - cy).clamp(0.0, 1.0) * PCT_UNITS).round() as i32;
+                    gf.child(
+                        El::new("a:path").attr("path", "circle").child(
+                            El::new("a:fillToRect")
+                                .attr("l", l)
+                                .attr("t", t)
+                                .attr("r", r)
+                                .attr("b", b),
+                        ),
+                    )
+                }
+            };
+            gf.to_xml()
         }
     }
+}
+
+/// `<a:blipFill>` for CSS `background-image`.
+pub fn blip_fill_xml(rid: &str, fit: ImageFit, opacity: f32) -> String {
+    let mut blip = El::new("a:blip").attr("r:embed", rid);
+    if (opacity - 1.0).abs() >= OPAQUE_EPSILON {
+        let amt = (opacity.clamp(0.0, 1.0) * PCT_UNITS).round() as i32;
+        blip = blip.child(El::new("a:alphaModFix").attr("amt", amt));
+    }
+    let fill_mode = match fit {
+        ImageFit::Stretch | ImageFit::Cover => El::new("a:stretch").child(El::new("a:fillRect")),
+        ImageFit::Contain => El::new("a:stretch").child(El::new("a:fillRect")),
+    };
+    El::new("a:blipFill")
+        .attr("dpi", 0)
+        .attr("rotWithShape", 1)
+        .child(blip)
+        .child(fill_mode)
+        .to_xml()
 }
 
 /// The node's background fill, or `<a:noFill/>` when it has none.
@@ -214,8 +251,31 @@ pub fn graphic_frame_xml(
         .to_xml()
 }
 
+/// `<p:nvPr>`, optionally containing `<p:ph type="..." idx="..."/>` for corporate template placeholders.
+pub fn nv_pr_with_placeholder(placeholder: Option<&PlaceholderMatch>) -> El {
+    let Some(ph) = placeholder else {
+        return El::new("p:nvPr");
+    };
+    let ph_el = El::new("p:ph")
+        .attr_opt("type", ph.ph_type.as_deref())
+        .attr_opt("idx", ph.ph_idx.as_deref());
+    El::new("p:nvPr").child(ph_el)
+}
+
 /// A complete `<p:sp>` element. `body` is a pre-rendered `<p:txBody>` (or empty).
 pub fn sp_xml(id: u32, name: &str, text_box: bool, sp_pr: &str, body: &str) -> String {
+    sp_xml_with_placeholder(id, name, text_box, None, sp_pr, body)
+}
+
+/// Like [`sp_xml`], emitting `<p:ph .../>` inside `<p:nvPr>` when `placeholder` is `Some`.
+pub fn sp_xml_with_placeholder(
+    id: u32,
+    name: &str,
+    text_box: bool,
+    placeholder: Option<&PlaceholderMatch>,
+    sp_pr: &str,
+    body: &str,
+) -> String {
     let mut c_nv_sp_pr = El::new("p:cNvSpPr");
     if text_box {
         c_nv_sp_pr = c_nv_sp_pr.attr("txBox", 1);
@@ -225,7 +285,7 @@ pub fn sp_xml(id: u32, name: &str, text_box: bool, sp_pr: &str, body: &str) -> S
             El::new("p:nvSpPr")
                 .child(El::new("p:cNvPr").attr("id", id).attr("name", name))
                 .child(c_nv_sp_pr)
-                .child(El::new("p:nvPr")),
+                .child(nv_pr_with_placeholder(placeholder)),
         )
         .child(El::new("p:spPr").raw(sp_pr))
         .raw(body)

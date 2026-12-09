@@ -14,7 +14,7 @@ use presentlib_layout::LayoutDeck;
 use thiserror::Error;
 
 use crate::package::{PackageContents, write_package};
-use crate::slide::{RenderedPart, render_layout, render_slide};
+use crate::slide::{RenderedPart, RenderedSlide, render_layout, render_slide};
 use presentlib_pptx_core::parts::{PackageParts, build_slide_targets};
 
 const DEFAULT_TITLE: &str = "presentlib Deck";
@@ -50,38 +50,60 @@ pub fn write_pptx_file(
 
 /// Render a `LayoutDeck` into in-memory `.pptx` ZIP bytes.
 pub fn render_pptx_bytes(deck: &LayoutDeck, base_dir: Option<&Path>) -> Result<Vec<u8>, PptxError> {
-    let mut parts = PackageParts::default();
+    let media_offset = deck
+        .template_pkg
+        .as_deref()
+        .map_or(0, |t| t.max_media_index);
+    let mut parts = PackageParts::with_media_offset(media_offset);
     let slide_count = deck.slides.len();
     let slide_targets = build_slide_targets(&deck.slides);
 
     let mut layout_num_by_name: HashMap<&str, usize> = HashMap::new();
     let mut layouts: Vec<RenderedPart> = Vec::with_capacity(deck.layouts.len());
-    for (idx, template) in deck.layouts.iter().enumerate() {
-        layout_num_by_name.insert(&template.name, FIRST_CUSTOM_LAYOUT_NUM + idx);
-        layouts.push(render_layout(
-            &template.name,
-            &template.root,
-            slide_count,
-            &deck.theme,
-            base_dir,
-            &mut parts,
-            &slide_targets,
-        ));
+    if deck.template_pkg.is_none() {
+        for (idx, template) in deck.layouts.iter().enumerate() {
+            layout_num_by_name.insert(&template.name, FIRST_CUSTOM_LAYOUT_NUM + idx);
+            layouts.push(render_layout(
+                &template.name,
+                &template.root,
+                slide_count,
+                &deck.theme,
+                base_dir,
+                &mut parts,
+                &slide_targets,
+            ));
+        }
     }
 
-    let slides: Vec<RenderedPart> = deck
+    let slides: Vec<RenderedSlide> = deck
         .slides
         .iter()
         .map(|slide| {
-            let layout_num = slide
-                .layout
-                .as_deref()
-                .and_then(|name| layout_num_by_name.get(name).copied())
-                .unwrap_or(BLANK_LAYOUT_NUM);
+            let layout_target = if let Some(tpl) = deck.template_pkg.as_deref() {
+                let matched = slide
+                    .layout
+                    .as_deref()
+                    .and_then(|name| tpl.find_layout(name))
+                    .or_else(|| tpl.layouts.first());
+                match matched {
+                    Some(l) => format!(
+                        "../{}",
+                        l.zip_path.strip_prefix("ppt/").unwrap_or(&l.zip_path)
+                    ),
+                    None => format!("../slideLayouts/slideLayout{BLANK_LAYOUT_NUM}.xml"),
+                }
+            } else {
+                let layout_num = slide
+                    .layout
+                    .as_deref()
+                    .and_then(|name| layout_num_by_name.get(name).copied())
+                    .unwrap_or(BLANK_LAYOUT_NUM);
+                format!("../slideLayouts/slideLayout{layout_num}.xml")
+            };
             render_slide(
                 slide,
                 slide_count,
-                layout_num,
+                &layout_target,
                 &deck.theme,
                 base_dir,
                 &mut parts,
@@ -92,6 +114,10 @@ pub fn render_pptx_bytes(deck: &LayoutDeck, base_dir: Option<&Path>) -> Result<V
 
     write_package(&PackageContents {
         title: deck.title.as_deref().unwrap_or(DEFAULT_TITLE),
+        metadata: &deck.metadata,
+        sections: &deck.sections,
+        loaded_fonts: &deck.loaded_fonts,
+        template: deck.template_pkg.as_deref(),
         theme: &deck.theme,
         width_pt: deck.width_pt,
         height_pt: deck.height_pt,
@@ -494,5 +520,396 @@ mod tests {
             .read_to_string(&mut s2)
             .unwrap();
         assert!(s2.contains("<p:cover dir=\"u\"/>"));
+    }
+
+    #[test]
+    fn emits_sections_rich_notes_and_metadata() {
+        let html = r#"
+        <deck title="Enterprise Deck" author="Alice" subject="Q4 Plan" company="Acme Corp" description="Quarterly review" keywords="q4,finance">
+          <section name="Overview">
+            <slide name="Intro" padding="24pt">
+              <h1>Welcome</h1>
+              <notes>
+                <p>Remember to <b>emphasize</b> <a href="https://example.com">key metrics</a>.</p>
+                <ul>
+                  <li>Point <i>one</i></li>
+                  <li>Point two</li>
+                </ul>
+              </notes>
+            </slide>
+          </section>
+          <section name="Details">
+            <slide name="Deep Dive" padding="24pt">
+              <h1>Details</h1>
+            </slide>
+          </section>
+        </deck>
+        "#;
+        let deck = parse_deck_str(html, None).unwrap();
+        assert_eq!(deck.sections.len(), 2);
+        let styled = style_deck(&deck);
+        let laid = layout_deck(&styled);
+        let bytes = render_pptx_bytes(&laid, None).unwrap();
+        let mut archive = zip::ZipArchive::new(Cursor::new(bytes)).unwrap();
+
+        let mut core = String::new();
+        archive.by_name("docProps/core.xml").unwrap().read_to_string(&mut core).unwrap();
+        assert!(core.contains("<dc:creator>Alice</dc:creator>"));
+        assert!(core.contains("<dc:subject>Q4 Plan</dc:subject>"));
+        assert!(core.contains("<dc:description>Quarterly review</dc:description>"));
+        assert!(core.contains("<cp:keywords>q4,finance</cp:keywords>"));
+
+        let mut app = String::new();
+        archive.by_name("docProps/app.xml").unwrap().read_to_string(&mut app).unwrap();
+        assert!(app.contains("<Company>Acme Corp</Company>"));
+
+        let mut pres = String::new();
+        archive.by_name("ppt/presentation.xml").unwrap().read_to_string(&mut pres).unwrap();
+        assert!(pres.contains("<p14:sectionLst"));
+        assert!(pres.contains("name=\"Overview\""));
+        assert!(pres.contains("name=\"Details\""));
+
+        let mut notes1 = String::new();
+        archive.by_name("ppt/notesSlides/notesSlide1.xml").unwrap().read_to_string(&mut notes1).unwrap();
+        assert!(notes1.contains("emphasize"));
+        assert!(notes1.contains("b=\"1\""));
+        assert!(notes1.contains("<a:buChar char=\"•\"/>"));
+        assert!(notes1.contains("<a:hlinkClick"));
+
+        let mut ct = String::new();
+        archive.by_name("[Content_Types].xml").unwrap().read_to_string(&mut ct).unwrap();
+        assert!(ct.contains("/ppt/notesSlides/notesSlide1.xml"));
+    }
+
+    #[test]
+    fn embeds_custom_fonts_and_respects_font_embed_none() {
+        let html = r#"
+        <deck title="Font Embed">
+          <slide padding="24pt"><h1>Custom</h1></slide>
+        </deck>
+        "#;
+        let deck = parse_deck_str(html, None).unwrap();
+        let styled = style_deck(&deck);
+        let mut laid = layout_deck(&styled);
+        laid.loaded_fonts.push(presentlib_layout::LoadedFont {
+            family: "Brand Sans".to_string(),
+            weight: presentlib_ir::Weight::Regular,
+            italic: false,
+            embed: true,
+            ext: "ttf".to_string(),
+            bytes: vec![0, 1, 0, 0, 0, 0],
+        });
+        laid.loaded_fonts.push(presentlib_layout::LoadedFont {
+            family: "Preview Only".to_string(),
+            weight: presentlib_ir::Weight::Bold,
+            italic: false,
+            embed: false,
+            ext: "otf".to_string(),
+            bytes: vec![b'O', b'T', b'T', b'O'],
+        });
+
+        let bytes = render_pptx_bytes(&laid, None).unwrap();
+        let mut archive = zip::ZipArchive::new(Cursor::new(bytes)).unwrap();
+
+        let mut pres = String::new();
+        archive
+            .by_name("ppt/presentation.xml")
+            .unwrap()
+            .read_to_string(&mut pres)
+            .unwrap();
+        assert!(pres.contains("<p:embeddedFontLst>"));
+        assert!(pres.contains("typeface=\"Brand Sans\""));
+        assert!(!pres.contains("Preview Only"));
+
+        assert!(archive.by_name("ppt/fonts/font1.fntdata").is_ok());
+        assert!(archive.by_name("ppt/fonts/font2.fntdata").is_err());
+
+        let mut ct = String::new();
+        archive
+            .by_name("[Content_Types].xml")
+            .unwrap()
+            .read_to_string(&mut ct)
+            .unwrap();
+        assert!(ct.contains("Extension=\"fntdata\""));
+        assert!(ct.contains("application/x-fontdata"));
+    }
+
+    #[test]
+    fn inherits_corporate_template_theme_layouts_and_placeholders() {
+        use std::io::Write;
+        // Build a minimal template .pptx with custom accent1 (#123456) and a "Title Slide" layout
+        // containing a title placeholder at (72pt, 36pt, 576pt x 72pt).
+        let buf = Vec::new();
+        let mut zw = zip::ZipWriter::new(Cursor::new(buf));
+        let opts = zip::write::SimpleFileOptions::default();
+        let add = |zw: &mut zip::ZipWriter<Cursor<Vec<u8>>>, path: &str, body: &str| {
+            zw.start_file(path, opts).unwrap();
+            zw.write_all(body.as_bytes()).unwrap();
+        };
+        add(
+            &mut zw,
+            "[Content_Types].xml",
+            r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+            <Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
+              <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
+              <Default Extension="xml" ContentType="application/xml"/>
+              <Override PartName="/ppt/presentation.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.presentation.main+xml"/>
+              <Override PartName="/ppt/slideMasters/slideMaster1.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slideMaster+xml"/>
+              <Override PartName="/ppt/slideLayouts/slideLayout1.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slideLayout+xml"/>
+              <Override PartName="/ppt/theme/theme1.xml" ContentType="application/vnd.openxmlformats-officedocument.theme+xml"/>
+            </Types>"#,
+        );
+        add(
+            &mut zw,
+            "ppt/presentation.xml",
+            r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+            <p:presentation xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
+              <p:sldMasterIdLst><p:sldMasterId id="2147483648" r:id="rId1"/></p:sldMasterIdLst>
+              <p:sldSz cx="12192000" cy="6858000"/>
+            </p:presentation>"#,
+        );
+        add(
+            &mut zw,
+            "ppt/_rels/presentation.xml.rels",
+            r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+            <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+              <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideMaster" Target="slideMasters/slideMaster1.xml"/>
+            </Relationships>"#,
+        );
+        add(
+            &mut zw,
+            "ppt/theme/theme1.xml",
+            r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+            <a:theme xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" name="Corp">
+              <a:themeElements>
+                <a:clrScheme name="Corp">
+                  <a:dk1><a:srgbClr val="111111"/></a:dk1>
+                  <a:lt1><a:srgbClr val="FAFAFA"/></a:lt1>
+                  <a:dk2><a:srgbClr val="444444"/></a:dk2>
+                  <a:lt2><a:srgbClr val="EEEEEE"/></a:lt2>
+                  <a:accent1><a:srgbClr val="123456"/></a:accent1>
+                  <a:accent2><a:srgbClr val="654321"/></a:accent2>
+                  <a:accent3><a:srgbClr val="008888"/></a:accent3>
+                  <a:accent4><a:srgbClr val="001144"/></a:accent4>
+                  <a:accent5><a:srgbClr val="CC0000"/></a:accent5>
+                  <a:accent6><a:srgbClr val="FF8800"/></a:accent6>
+                  <a:hlink><a:srgbClr val="123456"/></a:hlink>
+                  <a:folHlink><a:srgbClr val="654321"/></a:folHlink>
+                </a:clrScheme>
+                <a:fontScheme name="Corp">
+                  <a:majorFont><a:latin typeface="Georgia"/></a:majorFont>
+                  <a:minorFont><a:latin typeface="Verdana"/></a:minorFont>
+                </a:fontScheme>
+                <a:fmtScheme name="Corp"/>
+              </a:themeElements>
+            </a:theme>"#,
+        );
+        add(
+            &mut zw,
+            "ppt/slideMasters/slideMaster1.xml",
+            r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+            <p:sldMaster xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main">
+              <p:cSld><p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr/></p:spTree></p:cSld>
+              <p:sldLayoutIdLst><p:sldLayoutId id="2147483649" r:id="rId1"/></p:sldLayoutIdLst>
+            </p:sldMaster>"#,
+        );
+        add(
+            &mut zw,
+            "ppt/slideMasters/_rels/slideMaster1.xml.rels",
+            r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+            <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+              <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideLayout" Target="../slideLayouts/slideLayout1.xml"/>
+              <Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/theme" Target="../theme/theme1.xml"/>
+            </Relationships>"#,
+        );
+        add(
+            &mut zw,
+            "ppt/slideLayouts/slideLayout1.xml",
+            r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+            <p:sldLayout xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main">
+              <p:cSld name="Title Slide">
+                <p:spTree>
+                  <p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr>
+                  <p:grpSpPr/>
+                  <p:sp>
+                    <p:nvSpPr><p:cNvPr id="2" name="Title 1"/><p:cNvSpPr/><p:nvPr><p:ph type="title"/></p:nvPr></p:nvSpPr>
+                    <p:spPr><a:xfrm><a:off x="914400" y="457200"/><a:ext cx="7315200" cy="914400"/></a:xfrm></p:spPr>
+                  </p:sp>
+                </p:spTree>
+              </p:cSld>
+            </p:sldLayout>"#,
+        );
+        add(
+            &mut zw,
+            "ppt/slideLayouts/_rels/slideLayout1.xml.rels",
+            r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+            <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+              <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideMaster" Target="../slideMasters/slideMaster1.xml"/>
+            </Relationships>"#,
+        );
+        let tpl_bytes = zw.finish().unwrap().into_inner();
+        let tpl_pkg = std::sync::Arc::new(presentlib_ir::TemplatePackage::from_bytes(&tpl_bytes).unwrap());
+
+        let html = r#"
+        <deck title="Corp Deck">
+          <slide layout="Title Slide" padding="24pt">
+            <h1 placeholder="title">Q4 Results</h1>
+            <p>Freeform note</p>
+          </slide>
+        </deck>
+        "#;
+        let mut deck = parse_deck_str(html, None).unwrap();
+        deck.template_pkg = Some(tpl_pkg);
+        let styled = style_deck(&deck);
+        assert_eq!(styled.theme.heading_font, "Georgia");
+        assert_eq!(
+            styled.theme.resolve_color("primary"),
+            Some(presentlib_ir::Color::rgb(0x12, 0x34, 0x56))
+        );
+        let laid = layout_deck(&styled);
+        assert!(laid.diagnostics.is_empty(), "diagnostics: {:?}", laid.diagnostics);
+
+        let out_bytes = render_pptx_bytes(&laid, None).unwrap();
+        let mut archive = zip::ZipArchive::new(Cursor::new(out_bytes)).unwrap();
+        let mut s1 = String::new();
+        archive
+            .by_name("ppt/slides/slide1.xml")
+            .unwrap()
+            .read_to_string(&mut s1)
+            .unwrap();
+        assert!(s1.contains("<p:ph type=\"title\"/>"));
+        assert!(s1.contains("x=\"914400\" y=\"457200\""));
+        assert!(s1.contains("cx=\"7315200\" cy=\"914400\""));
+
+        let mut theme_xml = String::new();
+        archive
+            .by_name("ppt/theme/theme1.xml")
+            .unwrap()
+            .read_to_string(&mut theme_xml)
+            .unwrap();
+        assert!(theme_xml.contains("123456"));
+    }
+
+    #[test]
+    fn emits_svg_icons_rounded_images_gradients_bg_image_and_media() {
+        let dir = std::env::temp_dir().join(format!("presentlib-v021-vis-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let tiny_png = [
+            0x89u8, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x00, 0x00, 0x0D, 0x49, 0x48,
+            0x44, 0x52, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01, 0x08, 0x06, 0x00, 0x00,
+            0x00, 0x1F, 0x15, 0xC4, 0x89, 0x00, 0x00, 0x00, 0x0A, 0x49, 0x44, 0x41, 0x54, 0x78,
+            0x9C, 0x63, 0x00, 0x01, 0x00, 0x00, 0x05, 0x00, 0x01, 0x0D, 0x0A, 0x2D, 0xB4, 0x00,
+            0x00, 0x00, 0x00, 0x49, 0x45, 0x4E, 0x44, 0xAE, 0x42, 0x60, 0x82,
+        ];
+        std::fs::write(dir.join("photo.png"), tiny_png).unwrap();
+        std::fs::write(dir.join("demo.mp4"), b"fake-mp4-data").unwrap();
+        std::fs::write(
+            dir.join("mark.svg"),
+            r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="#0F62FE"/></svg>"##,
+        )
+        .unwrap();
+
+        let html = r##"
+        <deck title="Visuals">
+          <style>
+            .rad { background: radial-gradient(circle at 25% 30%, #FF0000 0%, #00FF00 50%, #0000FF 100%); }
+            .bgimg { background-image: url("photo.png"); background-size: cover; }
+            .rounded { border-radius: 12pt; }
+            .circle { border-radius: 999pt; }
+          </style>
+          <slide padding="24pt" gap="12pt">
+            <row gap="12pt">
+              <box class="rad" width="120pt" height="60pt"><p>Radial</p></box>
+              <box class="bgimg" width="120pt" height="60pt"><p>BG</p></box>
+              <img class="rounded" src="photo.png" width="80pt" height="60pt" />
+              <img class="circle" src="photo.png" width="60pt" height="60pt" />
+            </row>
+            <row gap="12pt">
+              <svg width="48pt" height="48pt" viewBox="0 0 24 24">
+                <rect x="2" y="2" width="20" height="20" fill="#0F62FE"/>
+              </svg>
+              <icon name="rocket" color="primary" width="32pt" height="32pt" />
+              <img src="mark.svg" width="32pt" height="32pt" />
+              <video src="demo.mp4" autoplay loop muted width="160pt" height="90pt" />
+            </row>
+          </slide>
+        </deck>
+        "##;
+        let deck = parse_deck_str(html, Some(&dir)).unwrap();
+        let styled = style_deck(&deck);
+        let laid = presentlib_layout::layout_deck_with(
+            &styled,
+            presentlib_layout::LayoutOptions {
+                base_dir: Some(&dir),
+                ..Default::default()
+            },
+        );
+        let bytes = render_pptx_bytes(&laid, Some(&dir)).unwrap();
+        let mut archive = zip::ZipArchive::new(Cursor::new(bytes)).unwrap();
+
+        let mut s1 = String::new();
+        archive
+            .by_name("ppt/slides/slide1.xml")
+            .unwrap()
+            .read_to_string(&mut s1)
+            .unwrap();
+        assert!(s1.contains("<a:path path=\"circle\">"));
+        assert!(s1.contains("<a:gs pos=\"50000\">"));
+        assert!(s1.contains("prst=\"roundRect\""));
+        assert!(s1.contains("prst=\"ellipse\""));
+        assert!(s1.contains("<asvg:svgBlip"));
+        assert!(s1.contains("<a:videoFile"));
+        assert!(s1.contains("<p14:media"));
+        assert!(s1.contains("<p:video>"));
+
+        let mut ct = String::new();
+        archive
+            .by_name("[Content_Types].xml")
+            .unwrap()
+            .read_to_string(&mut ct)
+            .unwrap();
+        assert!(ct.contains("image/svg+xml"));
+        assert!(ct.contains("video/mp4"));
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn emits_mermaid_diagrams_as_native_shapes_and_connectors() {
+        let html = r#"
+        <deck title="Diagrams">
+          <slide padding="24pt" gap="12pt">
+            <diagram height="220pt">
+              flowchart LR
+                A[Client] -->|HTTPS| B{API Gateway}
+                B -->|OK| C[(Postgres)]
+            </diagram>
+            <diagram height="200pt">
+              sequenceDiagram
+                participant U as User
+                participant A as Auth
+                U->>A: Login
+                A-->>U: Token
+            </diagram>
+          </slide>
+        </deck>
+        "#;
+        let deck = parse_deck_str(html, None).unwrap();
+        let styled = style_deck(&deck);
+        let laid = layout_deck(&styled);
+        assert!(laid.diagnostics.is_empty(), "diagnostics: {:?}", laid.diagnostics);
+        let bytes = render_pptx_bytes(&laid, None).unwrap();
+        let mut archive = zip::ZipArchive::new(Cursor::new(bytes)).unwrap();
+        let mut s1 = String::new();
+        archive
+            .by_name("ppt/slides/slide1.xml")
+            .unwrap()
+            .read_to_string(&mut s1)
+            .unwrap();
+        assert!(s1.contains("<p:sp>"));
+        assert!(s1.contains("<p:cxnSp>"));
+        assert!(s1.contains("API Gateway"));
+        assert!(s1.contains("HTTPS"));
+        assert!(s1.contains("Token"));
     }
 }

@@ -24,6 +24,8 @@ pub enum ParseError {
     },
     #[error("CSS parse error: {0}")]
     Css(String),
+    #[error("Template error: {0}")]
+    Template(#[from] presentlib_ir::TemplateError),
     #[cfg(feature = "script")]
     #[error("Script error: {0}")]
     Script(#[from] presentlib_script::ScriptError),

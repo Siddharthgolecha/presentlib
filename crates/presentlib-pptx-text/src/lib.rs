@@ -3,7 +3,7 @@
 use std::collections::HashMap;
 
 use presentlib_ir::units::pt_to_hundredths;
-use presentlib_ir::{Color, HAlign, RichSpan, TextField, Theme, VAlign};
+use presentlib_ir::{Color, HAlign, NoteBlock, RichSpan, TextField, Theme, VAlign};
 use presentlib_layout::LayoutNode;
 
 use presentlib_xml::El;
@@ -335,4 +335,69 @@ pub fn build_tx_body(
 /// `<a:lnSpc><a:spcPct val="…"/></a:lnSpc>`
 pub fn line_spacing(pct: i32) -> El {
     El::new("a:lnSpc").child(El::new("a:spcPct").attr("val", pct))
+}
+
+/// Build `<a:txBody>` for a slide's speaker notes placeholder from rich note blocks.
+pub fn build_notes_tx_body(
+    blocks: &[NoteBlock],
+    theme: &Theme,
+    rels: &mut Vec<SlideRel>,
+) -> String {
+    let style = RunStyle {
+        font_size_pt: 12.0,
+        bold: false,
+        italic: false,
+        color: Color::BLACK,
+        opacity: 1.0,
+        font_family: &theme.body_font,
+        letter_spacing_pt: 0.0,
+        text_transform: TextTransform::None,
+        text_decoration: TextDecoration::None,
+        slide: None,
+        slide_targets: None,
+    };
+    let mut tx_body = El::new("p:txBody")
+        .child(El::new("a:bodyPr"))
+        .child(El::new("a:lstStyle"));
+
+    if blocks.is_empty() {
+        tx_body = tx_body.child(El::new("a:p").child(El::new("a:endParaRPr").attr("lang", "en-US")));
+        return tx_body.to_xml();
+    }
+
+    for block in blocks {
+        match block {
+            NoteBlock::Paragraph(spans) => {
+                let runs: String = spans
+                    .iter()
+                    .map(|sp| build_rich_run_xml(sp, &style, theme, rels))
+                    .collect();
+                tx_body = tx_body.child(
+                    El::new("a:p")
+                        .child(El::new("a:pPr").attr("algn", "l"))
+                        .raw(runs),
+                );
+            }
+            NoteBlock::List { ordered, items } => {
+                for item_spans in items {
+                    let bullet = if *ordered {
+                        El::new("a:buAutoNum").attr("type", "arabicPeriod")
+                    } else {
+                        El::new("a:buChar").attr("char", "•")
+                    };
+                    let ppr = El::new("a:pPr")
+                        .attr("algn", "l")
+                        .attr("marL", 228_600)
+                        .attr("indent", -228_600)
+                        .child(bullet);
+                    let runs: String = item_spans
+                        .iter()
+                        .map(|sp| build_rich_run_xml(sp, &style, theme, rels))
+                        .collect();
+                    tx_body = tx_body.child(El::new("a:p").child(ppr).raw(runs));
+                }
+            }
+        }
+    }
+    tx_body.to_xml()
 }

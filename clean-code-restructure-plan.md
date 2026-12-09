@@ -1,0 +1,151 @@
+# Clean-Code Restructure Plan
+
+## Overview
+
+**Goal:** Improve code quality across the `presentlib` Rust workspace (19 crates) using the clean-code principles (SRP, small functions, DRY, intention-revealing structure) and reorganize module and crate boundaries where they are wrong.
+
+**Scope (confirmed with user):** Targeted restructuring plus structural moves.
+- Split oversized files and break up the longest functions.
+- Consolidate duplicated helpers, but only where output stays byte-identical.
+- Move shared helpers into `presentlib-ir` (already the shared base crate) and move chart math out of the SVG renderer.
+- Not in scope: introducing typed enums for string matching across the board, adding `nom`/`pest`, and public API redesign. Public APIs and crate names stay the same unless a sub-task says otherwise.
+
+**Ground rules for every sub-task**
+- Behavior-preserving only. No output changes. Golden tests (`crates/presentlib-cli/tests/golden.rs`) and roundtrip tests (`crates/presentlib-decompile`) must pass unchanged.
+- Each sub-task ends with `cargo fmt --all -- --check`, `cargo clippy --workspace --all-targets --locked -- -D warnings`, and `cargo test --workspace --locked`, matching `.github/workflows/ci.yml`.
+- One sub-task per commit, so changes stay reviewable and revertable.
+- Move code first, then clean it. Never mix a move and a logic change in the same commit.
+
+**Prerequisite (user action):** The working tree has many uncommitted changes. The user will commit or stash them and create a new branch (suggested name `refactor/clean-code`) before sub-task 0 begins.
+
+## Verified findings that shape the plan
+
+| Finding | Evidence |
+|---|---|
+| `charts/src/svg.rs` is 1205 lines and mixes rendering with math | `render_*` fns at lines 55–788. `map_axis_ratio` (923), `fmt_num` (993), `ols_line` (1001), `solve_poly` (1019) and `trendline_points` (1056) are pure helpers. `render_combo` spans 520–720. |
+| `decompile/src/slide.rs` is about 979 lines and handles every shape kind | `parse_sp` (433), `parse_grp_sp` (536), `parse_pic` (567, about 140 lines), `parse_cxn_sp` (711), `parse_graphic_frame` (752, about 117 lines), `parse_shape_style` (869), `detect_shape_kind` (933), plus a group-transform type (lines 114–200). |
+| `style/src/declarations.rs` has one very long function | `apply_decoration_declaration` runs from line 311 to 534 (about 220 lines). Other `apply_*_declaration` functions are already grouped by concern. |
+| Escape helpers are NOT identical | `ir::text::xml_escape` emits `&apos;`. `svg::escape::svg_escape` emits `&#39;` (its doc comment says this keeps output byte-identical). `decompile::emit::format::html_text_escape` also neutralizes `{{`. `html_attr_escape` omits `'`. |
+| Number formatters are NOT identical | `decompile fmt_f` rounds to 0.1 with tolerance 1e-4. `charts fmt_num` uses tolerance 0.01. `decompile css fmt_extent` is a third variant. |
+| CI already enforces `fmt` and `clippy -D warnings` | `.github/workflows/ci.yml` |
+| `presentlib-charts` depends only on `ir`, `xml`, `zip` and `thiserror` | `crates/presentlib-charts/Cargo.toml` |
+
+---
+
+## Sub-Tasks
+
+### Sub-Task 0 — Baseline and branch
+- **Intent:** Establish a known-green starting point so later regressions are attributable.
+- **Expected Outcomes:** The branch exists. build, test, clippy and fmt results are recorded. Any pre-existing failures are noted and not attributed to the refactor.
+- **Todo List:**
+  1. Confirm with the user that the working tree is committed or stashed and the new branch is checked out.
+  2. Run `cargo build --workspace`, `cargo test --workspace --locked`, `cargo clippy --workspace --all-targets --locked -- -D warnings`, and `cargo fmt --all -- --check`.
+  3. Record the results (pass or fail, test counts) at the bottom of this file under "Progress Notes".
+  4. If the baseline is red, stop and ask the user how to proceed.
+- **Relevant Context:** `.github/workflows/ci.yml`, `crates/presentlib-cli/tests/golden.rs`.
+- **Status:** `[ ] pending`
+
+### Sub-Task 1 — Extract chart math out of the SVG renderer
+- **Intent:** Separate pure numeric logic from drawing code (SRP). This is the structural move the user called out.
+- **Expected Outcomes:** A new module `crates/presentlib-charts/src/math.rs` (or `trendline.rs` plus `axis.rs`) holds `ols_line`, `solve_poly`, `trendline_points` and `map_axis_ratio`. The module has its own unit tests. `svg.rs` only calls into it.
+- **Todo List:**
+  1. Read `svg.rs` lines 923–1100 and confirm what each helper depends on (types from `presentlib_ir`).
+  2. Move the four functions to the new module with `pub(crate)` visibility and update `use` paths.
+  3. Add focused unit tests for `ols_line`, `solve_poly` and `trendline_points` (known inputs, e.g. a perfect line and an exact quadratic).
+  4. Decide whether `fmt_num` stays local to the renderer (default: yes, since its tolerance differs from `fmt_f`).
+  5. Run the validation commands.
+- **Relevant Context:** `crates/presentlib-charts/src/svg.rs` (lines 923–1056), `crates/presentlib-charts/src/lib.rs`.
+- **Status:** `[ ] pending`
+
+### Sub-Task 2 — Split `charts/svg.rs` per chart kind
+- **Intent:** Replace one 1200-line file with a small module tree where each file has one reason to change.
+- **Expected Outcomes:** `svg.rs` becomes `svg/mod.rs` (only `render_chart_svg` dispatch and shared helpers) plus one file per renderer family (e.g. `radial.rs`, `columns.rs`, `bars.rs`, `line_area.rs`, `combo.rs`, `xy.rs`, `radar.rs`, and a shared `axis_labels`/`legend` file if there is repeated drawing code). No file is over about 300 lines.
+- **Todo List:**
+  1. Map shared helpers used by more than one renderer (grid and axis drawing, legend, palette) and put them in a `common.rs`.
+  2. Move each `render_*` function into its own file, with no logic edits.
+  3. Keep `render_chart_svg` as the only public entry point. Public re-exports in `lib.rs` stay unchanged.
+  4. Run the validation commands, then commit the move.
+- **Relevant Context:** `crates/presentlib-charts/src/svg.rs` (`render_chart_svg` at line 15, 7 parameters), `crates/presentlib-charts/src/lib.rs`.
+- **Status:** `[ ] pending`
+
+### Sub-Task 3 — Reduce parameter lists and break up `render_combo` and other long chart functions
+- **Intent:** Apply "small functions" and "few arguments". Chart renderers repeat the same `(spec, x, y, width, height, theme, out)` group.
+- **Expected Outcomes:** A small `ChartFrame` (or similar) struct carries `x, y, width, height` and the theme. Each renderer takes it plus its spec. `render_combo` (about 200 lines) and `render_columns` (about 140 lines) are decomposed into named steps (for example draw grid, draw series, draw trendlines, draw labels). No function over about 60 lines.
+- **Todo List:**
+  1. Introduce the parameter struct in `svg/common.rs` and update all renderers mechanically.
+  2. Extract named helper functions from `render_combo`, `render_columns`, `render_radar` and `render_horizontal_bars`. Do one function per commit-sized step.
+  3. Confirm chart output in the golden tests is unchanged.
+- **Relevant Context:** Files created in Sub-Task 2.
+- **Status:** `[ ] pending`
+
+### Sub-Task 4 — Split `decompile/slide.rs` by shape kind
+- **Intent:** One module per OOXML shape kind instead of a 979-line file.
+- **Expected Outcomes:** `slide.rs` becomes `slide/mod.rs`. It keeps `parse_slide`, `parse_sp_tree_children`, notes extraction and the dispatch. New files hold the shape parsers, for example `slide/transform.rs` (group transform type and rect composition), `slide/sp.rs`, `slide/pic.rs`, `slide/connector.rs`, `slide/graphic_frame.rs` (table, chart and SmartArt branches), `slide/style.rs` (`parse_shape_style`, `apply_style_ref_fill`, `detect_shape_kind`).
+- **Todo List:**
+  1. Read lines 1–240 to see the shared context type and its helper methods (`identity`, `animation_for`, `warn`).
+  2. Move code file by file, keeping `pub` visibility the same (`parse_slide` is the only public item).
+  3. Split `parse_graphic_frame` (about 117 lines) into one function per frame kind (table, chart, SmartArt) and a thin dispatcher.
+  4. Split `parse_pic` (about 140 lines) into image-source resolution, crop and effects parsing, and node construction.
+  5. Run the validation commands, paying attention to the decompile roundtrip tests.
+- **Relevant Context:** `crates/presentlib-decompile/src/slide.rs`, `crates/presentlib-decompile/src/table.rs`, `crates/presentlib-decompile/src/animations.rs`, `crates/presentlib-decompile/src/lib.rs`.
+- **Status:** `[ ] pending`
+
+### Sub-Task 5 — Break up `style/declarations.rs`
+- **Intent:** Break up the 220-line `apply_decoration_declaration` and give each declaration family its own file.
+- **Expected Outcomes:** `declarations.rs` becomes a `declarations/` module with `mod.rs` (dispatcher `apply_declaration`, kind defaults, HTML attrs), `layout.rs`, `box_model.rs`, `decoration.rs`, `text.rs`, `smartart.rs`, and `border.rs` (border and side-shorthand helpers) and `grid.rs` (grid template and span parsing). `apply_decoration_declaration` is split into per-property-group functions (background, border, shadow, gradient, opacity, and so on), each under about 60 lines.
+- **Todo List:**
+  1. Read lines 311–534 and group the match arms by property family.
+  2. Move the existing `apply_*_declaration` functions to their own files with no logic edits.
+  3. Split `apply_decoration_declaration` into smaller functions that each return `bool` like their siblings.
+  4. Run the validation commands.
+- **Relevant Context:** `crates/presentlib-style/src/declarations.rs` (lines 127–238 dispatcher, 311–534 decoration, 630–720 helpers), `crates/presentlib-style/src/values.rs`, `crates/presentlib-style/src/lib.rs`.
+- **Status:** `[ ] pending`
+
+### Sub-Task 6 — Consolidate shared helpers into `presentlib-ir` (only where output is identical)
+- **Intent:** Remove real duplication (DRY) without changing output bytes. Escape and number formatters look similar but differ, so this must be done carefully.
+- **Expected Outcomes:** Helpers that are provably identical live once in `ir`. Helpers that intentionally differ stay separate but are named for their difference and are documented. No output changes.
+- **Todo List:**
+  1. Inventory every escape and number-format helper: `ir::text::xml_escape`, `svg::escape::svg_escape`, `decompile::emit::format::{html_text_escape, html_attr_escape, css_escape, fmt_f, join_floats}`, `decompile::emit::css::fmt_extent`, `charts::svg::fmt_num`, and any copies in `smartart`, `math`, `diagram` and `pptx-*` (the survey only sampled some crates, so search for more with `grep`).
+  2. For each pair, decide with a test: do they produce identical output for the relevant inputs? If yes, merge. If not, keep both and rename or document the difference (for example `svg_escape` versus `xml_escape`).
+  3. Candidate to merge: `svg_escape` could be built on a shared single-pass escape with a configurable apostrophe entity, so its allocation pattern matches `xml_escape` (which is single-pass, while `svg_escape` chains five `replace` calls).
+  4. Move shared base64 encoding out of `svg::escape` if another crate has its own copy (verify first).
+  5. Add unit tests in `ir` for every shared helper.
+  6. Run the validation commands.
+- **Relevant Context:** `crates/presentlib-ir/src/text.rs`, `crates/presentlib-svg/src/escape.rs`, `crates/presentlib-decompile/src/emit/format.rs`, `crates/presentlib-decompile/src/emit/css.rs`, `crates/presentlib-charts/src/svg.rs`.
+- **Status:** `[ ] pending`
+
+### Sub-Task 7 — Break up remaining long functions in parse and layout
+- **Intent:** Apply "do one thing" to the remaining hotspots the survey flagged. Each is smaller in scope than the earlier tasks.
+- **Expected Outcomes:** The functions below are decomposed into named steps, each under about 60 lines, with no behavior change.
+  - `presentlib-parse::css::parse_stylesheet` and `parse_compound_selector` (`crates/presentlib-parse/src/css.rs`)
+  - `presentlib-layout::text::measure_paragraphs`, and extract the autofit logic into its own module (`crates/presentlib-layout/src/text.rs`)
+  - `presentlib-decompile::text::parse_text_body` (`crates/presentlib-decompile/src/text.rs`)
+  - `presentlib-pptx-shapes::shapes::emit_bullet_list` (`crates/presentlib-pptx-shapes/src/shapes.rs`)
+- **Todo List:**
+  1. Re-measure each function's length before touching it (the survey's numbers were estimates).
+  2. Skip any function that is actually under about 60 lines or already clear.
+  3. Extract helpers one function at a time, running the tests after each.
+  4. Replace boolean flag arguments such as `is_first_run` in `decompile` with a small enum or by splitting the function, only if the flag is confirmed to exist.
+- **Relevant Context:** Files listed above.
+- **Status:** `[ ] pending`
+
+### Sub-Task 8 — Lint config and documentation
+- **Intent:** Lock in the improvements and keep docs accurate.
+- **Expected Outcomes:** `docs/rust-architecture.md` reflects the new module layout. Optionally, a `[workspace.lints]` section is added to the root `Cargo.toml` (for example `clippy::too_many_arguments`, `clippy::cognitive_complexity`) if it passes cleanly. No `clippy.toml` or `rustfmt.toml` is added unless it enforces something the team wants.
+- **Todo List:**
+  1. Update `docs/rust-architecture.md` for the new module trees from Sub-Tasks 1–5.
+  2. Propose lint settings to the user before adding them, because stricter lints may fail on code outside this refactor.
+  3. Run the full validation one last time and record the results.
+- **Relevant Context:** `docs/rust-architecture.md`, `Cargo.toml`, `.github/workflows/ci.yml`.
+- **Status:** `[ ] pending`
+
+---
+
+## Open items / explicitly out of scope
+- Color-parsing consolidation across `style`, `charts`, `decompile` and `pptx-shapes`: not scheduled. The survey reported duplication, but I haven't verified that those functions have the same semantics. Revisit after Sub-Task 6 and only if the user wants it.
+- Replacing string matching with typed enums (CSS property names, OOXML tags): out of scope for this pass.
+- `nom`/`pest` for CSS and HTML parsing: out of scope.
+- Test gaps in `presentlib-math`, `presentlib-xml`, `presentlib-script`, `presentlib-wasm` and `presentlib-py`: not part of this plan. New tests are added only for the code that is moved or extracted.
+
+## Progress Notes
+_(Updated by the implementer after each sub-task: baseline results, decisions made, and context for the next sub-task.)_

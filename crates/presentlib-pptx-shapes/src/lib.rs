@@ -8,6 +8,7 @@ mod codeblock;
 mod embedded;
 mod shapes;
 mod smartart;
+mod svg_png;
 mod table;
 
 use presentlib_ir::units::pt_to_emu;
@@ -32,7 +33,8 @@ pub fn emit_node(em: &mut SlideEmitter<'_>, ln: &LayoutNode) {
         | NodeKind::Column { .. }
         | NodeKind::Grid { .. }
         | NodeKind::Stack { .. }
-        | NodeKind::Box { .. } => emit_container(em, ln),
+        | NodeKind::Box { .. }
+        | NodeKind::Diagram { .. } => emit_container(em, ln),
         NodeKind::Text {
             paragraphs, wrap, ..
         } => {
@@ -60,6 +62,29 @@ pub fn emit_node(em: &mut SlideEmitter<'_>, ln: &LayoutNode) {
         }
         NodeKind::Divider { .. } => emit_divider(em, ln),
         NodeKind::Image { src, .. } => embedded::emit_image(em, ln, src),
+        NodeKind::Svg { raw_svg, .. } => embedded::emit_svg(em, ln, raw_svg),
+        NodeKind::Icon { name, stroke_width } => {
+            embedded::emit_icon(em, ln, name, *stroke_width);
+        }
+        NodeKind::Media {
+            kind,
+            src,
+            poster,
+            autoplay,
+            loop_playback,
+            muted,
+        } => {
+            embedded::emit_media(
+                em,
+                ln,
+                *kind,
+                src,
+                poster.as_deref(),
+                *autoplay,
+                *loop_playback,
+                *muted,
+            );
+        }
         NodeKind::Connector {
             routing,
             arrow,
@@ -170,5 +195,11 @@ fn emit_divider(em: &mut SlideEmitter<'_>, ln: &LayoutNode) {
 }
 
 fn has_visible_box(ln: &LayoutNode) -> bool {
-    ln.style.background.is_some() || ln.style.resolved_borders().has_any()
+    ln.style.background.is_some()
+        || ln
+            .style
+            .background_image
+            .as_ref()
+            .is_some_and(|b| !b.src.is_empty())
+        || ln.style.resolved_borders().has_any()
 }

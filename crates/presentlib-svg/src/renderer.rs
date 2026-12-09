@@ -1,10 +1,11 @@
 //! Per-slide SVG rendering state and slide assembly.
 
 use cosmic_text::FontSystem;
-use presentlib_ir::Theme;
-use presentlib_layout::{LayoutNode, LayoutSlide, LayoutTemplate};
+use presentlib_ir::{ImageFit, Theme};
+use presentlib_layout::{LayoutNode, LayoutSlide, LayoutTemplate, LoadedFont};
 
 use crate::SvgOptions;
+use crate::escape::{base64_encode, svg_escape};
 use crate::paint::svg_fill;
 
 /// Slide position within the deck, used by slide-number and slide-count text fields.
@@ -55,11 +56,13 @@ impl<'a> SvgRenderer<'a> {
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 pub(crate) fn render_slide(
     slide: &LayoutSlide,
     slide_count: usize,
     layout_tpl: Option<&LayoutTemplate>,
     theme: &Theme,
+    loaded_fonts: &[LoadedFont],
     font_system: &mut FontSystem,
     opts: &SvgOptions,
 ) -> String {
@@ -68,6 +71,30 @@ pub(crate) fn render_slide(
         slide_count,
     };
     let mut r = SvgRenderer::new(sctx, theme, font_system, opts);
+
+    if !loaded_fonts.is_empty() {
+        r.defs.push_str("    <style>\n");
+        for f in loaded_fonts {
+            let mime = if f.ext == "otf" {
+                "font/otf"
+            } else {
+                "font/ttf"
+            };
+            let format = if f.ext == "otf" {
+                "opentype"
+            } else {
+                "truetype"
+            };
+            let style = if f.italic { "italic" } else { "normal" };
+            let b64 = base64_encode(&f.bytes);
+            r.defs.push_str(&format!(
+                "      @font-face {{ font-family: '{}'; src: url('data:{mime};base64,{b64}') format('{format}'); font-weight: {}; font-style: {style}; }}\n",
+                svg_escape(&f.family),
+                f.weight.numeric(),
+            ));
+        }
+        r.defs.push_str("    </style>\n");
+    }
 
     // Slide background (layout template background first if slide has none, else slide background)
     let bg_opt = layout_tpl
@@ -78,6 +105,25 @@ pub(crate) fn render_slide(
         r.out.push_str(&format!(
             "  <rect x=\"0\" y=\"0\" width=\"{}\" height=\"{}\" fill=\"{}\"/>\n",
             slide.width_pt, slide.height_pt, fill
+        ));
+    }
+    if let Some(bg_img) = slide
+        .root
+        .style
+        .background_image
+        .as_ref()
+        .filter(|b| !b.src.is_empty())
+    {
+        let par = match bg_img.fit {
+            ImageFit::Stretch => "none",
+            ImageFit::Cover => "xMidYMid slice",
+            ImageFit::Contain => "xMidYMid meet",
+        };
+        r.out.push_str(&format!(
+            "  <image x=\"0\" y=\"0\" width=\"{}\" height=\"{}\" href=\"{}\" preserveAspectRatio=\"{par}\"/>\n",
+            slide.width_pt,
+            slide.height_pt,
+            svg_escape(&bg_img.src)
         ));
     }
 

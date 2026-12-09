@@ -1075,12 +1075,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "presentlib-diagram"
+version = "0.2.0"
+dependencies = [
+ "presentlib-ir",
+ "thiserror",
+]
+
+[[package]]
 name = "presentlib-ir"
 version = "0.2.0"
 dependencies = [
+ "quick-xml",
  "serde",
  "serde_json",
  "thiserror",
+ "zip",
 ]
 
 [[package]]
@@ -1089,6 +1099,7 @@ version = "0.2.0"
 dependencies = [
  "cosmic-text",
  "image",
+ "presentlib-diagram",
  "presentlib-ir",
  "presentlib-math",
  "presentlib-parse",
@@ -1144,6 +1155,7 @@ dependencies = [
 name = "presentlib-pptx-shapes"
 version = "0.2.0"
 dependencies = [
+ "image",
  "presentlib-charts",
  "presentlib-ir",
  "presentlib-layout",
@@ -1153,6 +1165,7 @@ dependencies = [
  "presentlib-smartart",
  "presentlib-style",
  "presentlib-xml",
+ "quick-xml",
 ]
 
 [[package]]

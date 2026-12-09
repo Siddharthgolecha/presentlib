@@ -2,7 +2,7 @@
 
 use std::fmt::Write;
 
-use presentlib_ir::{BulletMarker, ImageFit, ShapeKind};
+use presentlib_ir::{BulletMarker, ImageFit, MediaKind, ShapeKind};
 
 use super::EmitCtx;
 use super::chart::{emit_chart, format_chart_data_js};
@@ -65,6 +65,19 @@ pub(super) fn emit_leaf(
             asset_rel_path,
             fit,
         } => emit_image_leaf(el, asset_rel_path, *fit, &mut parts, cx, out),
+        ElementPayload::Media {
+            kind,
+            asset_rel_path,
+            poster_rel_path,
+        } => emit_media_leaf(
+            el,
+            *kind,
+            asset_rel_path,
+            poster_rel_path.as_deref(),
+            &mut parts,
+            cx,
+            out,
+        ),
         ElementPayload::Divider {
             vertical,
             thickness_pt,
@@ -180,6 +193,33 @@ fn emit_image_leaf(
     putln!(
         out,
         "{pad}<img src=\"{}\" fit=\"{fit_str}\"{}{} />",
+        html_attr_escape(asset_rel_path),
+        parts.class_attr(),
+        parts.anim_attrs
+    );
+}
+
+fn emit_media_leaf(
+    el: &ParsedElement,
+    kind: MediaKind,
+    asset_rel_path: &str,
+    poster_rel_path: Option<&str>,
+    parts: &mut LeafParts,
+    cx: &mut EmitCtx<'_>,
+    out: &mut String,
+) {
+    let pad = parts.pad();
+    let tag = match kind {
+        MediaKind::Video => "video",
+        MediaKind::Audio => "audio",
+    };
+    parts.prepend_interned(cx, tag, format_element_style_css(&el.style));
+    let poster_attr = poster_rel_path
+        .map(|p| format!(" poster=\"{}\"", html_attr_escape(p)))
+        .unwrap_or_default();
+    putln!(
+        out,
+        "{pad}<{tag} src=\"{}\"{poster_attr}{}{} />",
         html_attr_escape(asset_rel_path),
         parts.class_attr(),
         parts.anim_attrs

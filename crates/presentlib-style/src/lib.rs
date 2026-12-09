@@ -7,14 +7,22 @@ mod smartart;
 mod values;
 
 use std::collections::HashMap;
+use std::sync::Arc;
 
 use presentlib_ir::{
-    Align, Color, Deck, Gradient, HAlign, Justify, Length, Node, Shadow, Spacing, Theme,
-    Transition, VAlign, Weight,
+    Align, Color, Deck, DeckMetadata, FontFaceRule, Gradient, HAlign, ImageFit, Justify, Length,
+    Node, NoteBlock, Shadow, SlideSection, Spacing, TemplatePackage, Theme, Transition, VAlign,
+    Weight,
 };
 use serde::{Deserialize, Serialize};
 
 use cascade::{SiblingPos, StyleCtx, style_node};
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct BackgroundImage {
+    pub src: String,
+    pub fit: ImageFit,
+}
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -163,6 +171,8 @@ pub struct ComputedStyle {
 
     // Visual
     pub background: Option<Background>,
+    #[serde(default)]
+    pub background_image: Option<BackgroundImage>,
     pub border_width: f32,
     pub border_color: Option<Color>,
     #[serde(default)]
@@ -249,6 +259,7 @@ impl ComputedStyle {
             left: None,
             z_index: 0,
             background: None,
+            background_image: None,
             border_width: 0.0,
             border_color: None,
             border_style: BorderStyle::Solid,
@@ -305,6 +316,7 @@ impl ComputedStyle {
             left: None,
             z_index: 0,
             background: None,
+            background_image: None,
             border_width: 0.0,
             border_color: None,
             border_style: BorderStyle::Solid,
@@ -349,6 +361,8 @@ pub struct StyledLayout {
 pub struct StyledSlide {
     pub name: Option<String>,
     pub notes: Option<String>,
+    #[serde(default)]
+    pub rich_notes: Option<Vec<NoteBlock>>,
     pub transition: Option<Transition>,
     #[serde(default)]
     pub layout: Option<String>,
@@ -358,6 +372,14 @@ pub struct StyledSlide {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct StyledDeck {
     pub title: Option<String>,
+    #[serde(default)]
+    pub metadata: DeckMetadata,
+    #[serde(default)]
+    pub sections: Vec<SlideSection>,
+    #[serde(default)]
+    pub font_faces: Vec<FontFaceRule>,
+    #[serde(skip)]
+    pub template_pkg: Option<Arc<TemplatePackage>>,
     pub theme: Theme,
     pub width_pt: f32,
     pub height_pt: f32,
@@ -369,11 +391,18 @@ pub struct StyledDeck {
 /// Resolve CSS stylesheets, theme tokens, inline styles, and HTML attributes across an entire deck.
 pub fn style_deck(deck: &Deck) -> StyledDeck {
     let mut theme = Theme::by_name(&deck.theme);
+    if !deck.theme_explicit
+        && let Some(tpl) = &deck.template_pkg
+    {
+        tpl.apply_to_theme(&mut theme);
+    }
     let mut vars: HashMap<String, String> = HashMap::new();
+    let mut font_faces: Vec<FontFaceRule> = Vec::new();
     for sheet in &deck.stylesheets {
         for (k, v) in &sheet.root_vars {
             vars.insert(k.clone(), v.clone());
         }
+        font_faces.extend(sheet.font_faces.iter().cloned());
     }
     // Let CSS `:root` variables override theme fonts & palette colors everywhere
     theme.apply_css_vars(&vars);
@@ -397,13 +426,17 @@ pub fn style_deck(deck: &Deck) -> StyledDeck {
         .iter()
         .map(|s| {
             let mut root = style_root(&s.root);
-            // Slide root defaults to theme background & full slide dimensions
-            if root.style.background.is_none() {
+            // Slide root defaults to theme background unless a corporate template supplies the master chrome.
+            if root.style.background.is_none() && deck.template_pkg.is_none() {
                 root.style.background = Some(Background::Solid(theme.background));
+            }
+            if let Some(tpl) = &deck.template_pkg {
+                apply_template_placeholders(&mut root, s.layout.as_deref(), tpl);
             }
             StyledSlide {
                 name: s.name.clone(),
                 notes: s.notes.clone(),
+                rich_notes: s.rich_notes.clone(),
                 transition: s.transition,
                 layout: s.layout.clone(),
                 root,
@@ -422,11 +455,42 @@ pub fn style_deck(deck: &Deck) -> StyledDeck {
 
     StyledDeck {
         title: deck.title.clone(),
+        metadata: deck.metadata.clone(),
+        sections: deck.sections.clone(),
+        font_faces,
+        template_pkg: deck.template_pkg.clone(),
         theme,
         width_pt: deck.size.width_pt,
         height_pt: deck.size.height_pt,
         layouts,
         slides,
+    }
+}
+
+fn apply_template_placeholders(
+    node: &mut StyledNode,
+    layout_name: Option<&str>,
+    tpl: &TemplatePackage,
+) {
+    if let Some(spec) = node.node.placeholder.as_deref()
+        && let Some(ph) = tpl.find_placeholder(layout_name, spec)
+    {
+        node.style.position = Position::Absolute;
+        if node.style.left.is_none() {
+            node.style.left = Some(Length::Pt(ph.x_pt));
+        }
+        if node.style.top.is_none() {
+            node.style.top = Some(Length::Pt(ph.y_pt));
+        }
+        if node.style.width == Length::Auto {
+            node.style.width = Length::Pt(ph.width_pt);
+        }
+        if node.style.height == Length::Auto {
+            node.style.height = Length::Pt(ph.height_pt);
+        }
+    }
+    for child in &mut node.children {
+        apply_template_placeholders(child, layout_name, tpl);
     }
 }
 
@@ -486,6 +550,7 @@ mod tests {
         let slide = Slide {
             name: None,
             notes: None,
+            rich_notes: None,
             transition: None,
             layout: None,
             root: Node::new("slide", NodeKind::Column { children: vec![h1] }),
@@ -522,6 +587,7 @@ mod tests {
             slides: vec![Slide {
                 name: None,
                 notes: None,
+                rich_notes: None,
                 transition: None,
                 layout: None,
                 root: Node::new("slide", NodeKind::Column { children: vec![] }),
@@ -687,6 +753,7 @@ mod tests {
             slides: vec![Slide {
                 name: None,
                 notes: None,
+                rich_notes: None,
                 transition: None,
                 layout: None,
                 root: Node::new(

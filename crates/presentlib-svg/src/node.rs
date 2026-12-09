@@ -1,6 +1,6 @@
 //! `NodeKind` dispatch for SVG rendering.
 
-use presentlib_ir::{Color, ImageFit, NodeKind};
+use presentlib_ir::{Color, ImageFit, MediaKind, NodeKind};
 use presentlib_layout::LayoutNode;
 use presentlib_style::Display;
 
@@ -40,7 +40,8 @@ impl SvgRenderer<'_> {
             | NodeKind::Column { .. }
             | NodeKind::Grid { .. }
             | NodeKind::Stack { .. }
-            | NodeKind::Box { .. } => self.emit_container(ln, &opacity),
+            | NodeKind::Box { .. }
+            | NodeKind::Diagram { .. } => self.emit_container(ln, &opacity),
             NodeKind::Text {
                 paragraphs, wrap, ..
             } => {
@@ -70,6 +71,17 @@ impl SvgRenderer<'_> {
             }
             NodeKind::Divider { .. } => self.emit_divider(ln),
             NodeKind::Image { src, fit, .. } => self.emit_image(ln, src, *fit),
+            NodeKind::Svg { raw_svg, view_box } => {
+                self.emit_inline_svg(ln, raw_svg, *view_box, &opacity);
+            }
+            NodeKind::Icon { name, stroke_width } => {
+                self.emit_icon(ln, name, *stroke_width, &opacity);
+            }
+            NodeKind::Media {
+                kind, src, poster, ..
+            } => {
+                self.emit_media(ln, *kind, src, poster.as_deref(), &opacity);
+            }
             NodeKind::Connector {
                 routing,
                 arrow,
@@ -182,9 +194,14 @@ impl SvgRenderer<'_> {
         ));
     }
 
-    /// Cropped images are drawn oversized and clipped to the node rectangle.
+    /// Cropped or rounded images use an SVG `<clipPath>`.
     fn emit_image(&mut self, ln: &LayoutNode, src: &str, fit: ImageFit) {
         let r = ln.rect;
+        let rx = if ln.style.border_radius > 0.0 {
+            ln.style.border_radius.min(r.width.min(r.height) * 0.5)
+        } else {
+            0.0
+        };
         if let Some([t, cr, b, l]) = ln.image_src_rect {
             self.def_counter += 1;
             let cid = format!("img-clip-{}", self.def_counter);
@@ -195,12 +212,28 @@ impl SvgRenderer<'_> {
             let ix = r.x - l * full_w;
             let iy = r.y - t * full_h;
             self.defs.push_str(&format!(
-                "    <clipPath id=\"{cid}\"><rect x=\"{:.2}\" y=\"{:.2}\" width=\"{:.2}\" height=\"{:.2}\"/></clipPath>\n",
+                "    <clipPath id=\"{cid}\"><rect x=\"{:.2}\" y=\"{:.2}\" width=\"{:.2}\" height=\"{:.2}\" rx=\"{rx:.2}\"/></clipPath>\n",
                 r.x, r.y, r.width, r.height
             ));
             self.out.push_str(&format!(
                 "  <image x=\"{ix:.2}\" y=\"{iy:.2}\" width=\"{full_w:.2}\" height=\"{full_h:.2}\" href=\"{}\" preserveAspectRatio=\"none\" clip-path=\"url(#{cid})\"/>\n",
                 svg_escape(src)
+            ));
+        } else if rx > 0.0 {
+            self.def_counter += 1;
+            let cid = format!("img-clip-{}", self.def_counter);
+            self.defs.push_str(&format!(
+                "    <clipPath id=\"{cid}\"><rect x=\"{:.2}\" y=\"{:.2}\" width=\"{:.2}\" height=\"{:.2}\" rx=\"{rx:.2}\"/></clipPath>\n",
+                r.x, r.y, r.width, r.height
+            ));
+            self.out.push_str(&format!(
+                "  <image x=\"{:.2}\" y=\"{:.2}\" width=\"{:.2}\" height=\"{:.2}\" href=\"{}\" preserveAspectRatio=\"{}\" clip-path=\"url(#{cid})\"/>\n",
+                r.x,
+                r.y,
+                r.width,
+                r.height,
+                svg_escape(src),
+                image_preserve_aspect_ratio(fit)
             ));
         } else {
             self.out.push_str(&format!(
@@ -211,6 +244,92 @@ impl SvgRenderer<'_> {
                 r.height,
                 svg_escape(src),
                 image_preserve_aspect_ratio(fit)
+            ));
+        }
+    }
+
+    fn emit_inline_svg(
+        &mut self,
+        ln: &LayoutNode,
+        raw_svg: &str,
+        view_box: Option<[f32; 4]>,
+        opacity: &str,
+    ) {
+        let r = ln.rect;
+        let inner = raw_svg
+            .find('>')
+            .and_then(|start| raw_svg.rfind("</svg>").map(|end| &raw_svg[start + 1..end]))
+            .unwrap_or(raw_svg);
+        let vb = view_box
+            .map(|[x, y, w, h]| format!("{x} {y} {w} {h}"))
+            .unwrap_or_else(|| format!("0 0 {:.2} {:.2}", r.width.max(1.0), r.height.max(1.0)));
+        self.out.push_str(&format!(
+            "  <svg x=\"{:.2}\" y=\"{:.2}\" width=\"{:.2}\" height=\"{:.2}\" viewBox=\"{vb}\"{opacity}>{inner}</svg>\n",
+            r.x, r.y, r.width, r.height
+        ));
+    }
+
+    fn emit_icon(&mut self, ln: &LayoutNode, name: &str, stroke_width: f32, opacity: &str) {
+        let Some(inner) = presentlib_ir::icons::icon_svg_inner(name) else {
+            return;
+        };
+        let r = ln.rect;
+        self.out.push_str(&format!(
+            "  <svg x=\"{:.2}\" y=\"{:.2}\" width=\"{:.2}\" height=\"{:.2}\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"{}\" stroke-width=\"{stroke_width:.2}\" stroke-linecap=\"round\" stroke-linejoin=\"round\"{opacity}>{inner}</svg>\n",
+            r.x,
+            r.y,
+            r.width,
+            r.height,
+            ln.style.color.to_css()
+        ));
+    }
+
+    fn emit_media(
+        &mut self,
+        ln: &LayoutNode,
+        kind: MediaKind,
+        src: &str,
+        poster: Option<&str>,
+        opacity: &str,
+    ) {
+        let r = ln.rect;
+        if let Some(p) = poster {
+            self.out.push_str(&format!(
+                "  <image x=\"{:.2}\" y=\"{:.2}\" width=\"{:.2}\" height=\"{:.2}\" href=\"{}\" preserveAspectRatio=\"xMidYMid slice\"{opacity}/>\n",
+                r.x, r.y, r.width, r.height, svg_escape(p)
+            ));
+        } else {
+            let fill = match kind {
+                MediaKind::Video => "#18202e",
+                MediaKind::Audio => "#202938",
+            };
+            self.out.push_str(&format!(
+                "  <rect x=\"{:.2}\" y=\"{:.2}\" width=\"{:.2}\" height=\"{:.2}\" rx=\"6\" fill=\"{fill}\"{opacity}/>\n",
+                r.x, r.y, r.width, r.height
+            ));
+        }
+        let cx = r.x + r.width * 0.5;
+        let cy = r.y + r.height * 0.5;
+        let rad = (r.width.min(r.height) * 0.16).clamp(10.0, 24.0);
+        self.out.push_str(&format!(
+            "  <circle cx=\"{cx:.2}\" cy=\"{cy:.2}\" r=\"{rad:.2}\" fill=\"rgba(255,255,255,0.22)\"/>\n"
+        ));
+        self.out.push_str(&format!(
+            "  <polygon points=\"{:.2},{:.2} {:.2},{:.2} {:.2},{:.2}\" fill=\"#ffffff\"/>\n",
+            cx - rad * 0.25,
+            cy - rad * 0.4,
+            cx + rad * 0.45,
+            cy,
+            cx - rad * 0.25,
+            cy + rad * 0.4,
+        ));
+        let label = src.rsplit('/').next().unwrap_or(src);
+        if !label.is_empty() && r.height >= 40.0 {
+            self.out.push_str(&format!(
+                "  <text x=\"{:.2}\" y=\"{:.2}\" fill=\"#d0d7e2\" font-family=\"sans-serif\" font-size=\"9\" text-anchor=\"middle\">{}</text>\n",
+                cx,
+                r.y + r.height - 8.0,
+                svg_escape(label)
             ));
         }
     }

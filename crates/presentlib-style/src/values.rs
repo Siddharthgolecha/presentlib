@@ -3,7 +3,9 @@
 use std::collections::HashMap;
 
 use presentlib_ir::units::parse_pt;
-use presentlib_ir::{Align, Color, Gradient, GradientStop, Justify, Shadow, Theme};
+use presentlib_ir::{
+    Align, Color, Gradient, GradientKind, GradientStop, Justify, Shadow, Theme,
+};
 
 /// Default blur radius (pt) when a `box-shadow` omits it.
 const DEFAULT_SHADOW_BLUR_PT: f32 = 8.0;
@@ -33,52 +35,192 @@ pub(crate) fn parse_justify(v: &str) -> Option<Justify> {
     }
 }
 
+pub(crate) fn parse_gradient(v: &str, theme: &Theme) -> Option<Gradient> {
+    let trimmed = v.trim();
+    if let Some(g) = parse_linear_gradient(trimmed, theme) {
+        return Some(g);
+    }
+    parse_radial_gradient(trimmed, theme)
+}
+
 pub(crate) fn parse_linear_gradient(v: &str, theme: &Theme) -> Option<Gradient> {
     let lower = v.trim();
     let inner = lower
         .strip_prefix("linear-gradient(")
         .and_then(|s| s.strip_suffix(')'))?;
-    let parts: Vec<&str> = inner.split(',').map(|p| p.trim()).collect();
+    let parts = split_top_level_commas(inner);
     if parts.len() < 2 {
         return None;
     }
     let mut angle = 180.0f32;
     let mut start_idx = 0;
-    if let Some(deg_str) = parts[0].strip_suffix("deg")
+    let p0 = parts[0].to_ascii_lowercase();
+    if let Some(deg_str) = p0.strip_suffix("deg")
         && let Ok(deg) = deg_str.trim().parse::<f32>()
     {
         angle = deg;
         start_idx = 1;
-    } else if parts[0].eq_ignore_ascii_case("to right") {
+    } else if p0 == "to right" {
         angle = 90.0;
         start_idx = 1;
-    } else if parts[0].eq_ignore_ascii_case("to bottom") {
+    } else if p0 == "to left" {
+        angle = 270.0;
+        start_idx = 1;
+    } else if p0 == "to bottom" {
         angle = 180.0;
         start_idx = 1;
-    } else if parts[0].eq_ignore_ascii_case("to top") {
+    } else if p0 == "to top" {
         angle = 0.0;
         start_idx = 1;
     }
 
-    let color_parts = &parts[start_idx..];
+    let stops = parse_gradient_stops(&parts[start_idx..], theme)?;
+    Some(Gradient {
+        kind: GradientKind::Linear,
+        angle,
+        stops,
+    })
+}
+
+pub(crate) fn parse_radial_gradient(v: &str, theme: &Theme) -> Option<Gradient> {
+    let trimmed = v.trim();
+    let inner = trimmed
+        .strip_prefix("radial-gradient(")
+        .and_then(|s| s.strip_suffix(')'))?;
+    let parts = split_top_level_commas(inner);
+    if parts.len() < 2 {
+        return None;
+    }
+    let mut start_idx = 0;
+    let mut cx = 0.5f32;
+    let mut cy = 0.5f32;
+
+    // First arg may be shape / position descriptor (e.g. "circle", "circle at 30% 40%", "at center")
+    let p0_lower = parts[0].to_ascii_lowercase();
+    if p0_lower.starts_with("circle")
+        || p0_lower.starts_with("ellipse")
+        || p0_lower.starts_with("at ")
+        || p0_lower.contains(" at ")
+    {
+        if let Some((_, pos_str)) = p0_lower.split_once("at ") {
+            let coords: Vec<&str> = pos_str.split_whitespace().collect();
+            if let Some(x) = coords.first().and_then(|s| parse_pos_coord(s, true)) {
+                cx = x;
+            }
+            if let Some(y) = coords.get(1).and_then(|s| parse_pos_coord(s, false)) {
+                cy = y;
+            }
+        }
+        start_idx = 1;
+    }
+
+    let stops = parse_gradient_stops(&parts[start_idx..], theme)?;
+    Some(Gradient {
+        kind: GradientKind::Radial { cx, cy },
+        angle: 0.0,
+        stops,
+    })
+}
+
+fn parse_pos_coord(tok: &str, horizontal: bool) -> Option<f32> {
+    match tok {
+        "center" => Some(0.5),
+        "left" if horizontal => Some(0.0),
+        "right" if horizontal => Some(1.0),
+        "top" if !horizontal => Some(0.0),
+        "bottom" if !horizontal => Some(1.0),
+        other => other
+            .strip_suffix('%')
+            .and_then(|n| n.parse::<f32>().ok())
+            .map(|p| (p / 100.0).clamp(0.0, 1.0)),
+    }
+}
+
+fn parse_gradient_stops(color_parts: &[&str], theme: &Theme) -> Option<Vec<GradientStop>> {
     if color_parts.len() < 2 {
         return None;
     }
-    let mut stops = Vec::new();
+    let mut stops = Vec::with_capacity(color_parts.len());
     let last = (color_parts.len() - 1) as f32;
     for (idx, part) in color_parts.iter().enumerate() {
-        let mut toks = part.split_whitespace();
-        let color_tok = toks.next()?;
-        let color = theme.resolve_color(color_tok)?;
+        let mut toks = split_top_level_ws(part);
+        if toks.is_empty() {
+            return None;
+        }
+        let color = theme.resolve_color(toks.remove(0))?;
         let pos = toks
-            .next()
+            .first()
             .and_then(|p| p.strip_suffix('%'))
             .and_then(|n| n.parse::<f32>().ok())
             .map(|p| (p / 100.0).clamp(0.0, 1.0))
             .unwrap_or_else(|| idx as f32 / last);
         stops.push(GradientStop { color, pos });
     }
-    Some(Gradient { angle, stops })
+    Some(stops)
+}
+
+pub(crate) fn parse_css_url(v: &str) -> Option<String> {
+    let trimmed = v.trim();
+    let lower = trimmed.to_ascii_lowercase();
+    let idx = lower.find("url(")?;
+    let rest = &trimmed[idx + 4..];
+    let end = rest.find(')')?;
+    let inner = rest[..end].trim().trim_matches('"').trim_matches('\'').trim();
+    if inner.is_empty() {
+        None
+    } else {
+        Some(inner.to_string())
+    }
+}
+
+fn split_top_level_commas(input: &str) -> Vec<&str> {
+    let mut out = Vec::new();
+    let mut start = 0;
+    let mut depth = 0usize;
+    for (idx, ch) in input.char_indices() {
+        match ch {
+            '(' => depth += 1,
+            ')' => depth = depth.saturating_sub(1),
+            ',' if depth == 0 => {
+                out.push(input[start..idx].trim());
+                start = idx + 1;
+            }
+            _ => {}
+        }
+    }
+    out.push(input[start..].trim());
+    out
+}
+
+fn split_top_level_ws(input: &str) -> Vec<&str> {
+    let mut out = Vec::new();
+    let mut start: Option<usize> = None;
+    let mut depth = 0usize;
+    for (idx, ch) in input.char_indices() {
+        match ch {
+            '(' => {
+                if start.is_none() {
+                    start = Some(idx);
+                }
+                depth += 1;
+            }
+            ')' => depth = depth.saturating_sub(1),
+            c if c.is_whitespace() && depth == 0 => {
+                if let Some(s) = start.take() {
+                    out.push(&input[s..idx]);
+                }
+            }
+            _ => {
+                if start.is_none() {
+                    start = Some(idx);
+                }
+            }
+        }
+    }
+    if let Some(s) = start {
+        out.push(&input[s..]);
+    }
+    out
 }
 
 pub(crate) fn parse_shadow(v: &str, theme: &Theme) -> Option<Shadow> {

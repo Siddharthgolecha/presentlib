@@ -10,9 +10,13 @@ mod text;
 
 use std::collections::HashMap;
 use std::path::Path;
+use std::sync::Arc;
 
 use cosmic_text::FontSystem;
-use presentlib_ir::{Diagnostic, DiagnosticLevel, Node, Theme, Transition};
+use presentlib_ir::{
+    DeckMetadata, Diagnostic, DiagnosticLevel, FontFaceRule, Node, NoteBlock, SlideSection,
+    TemplatePackage, Theme, Transition, Weight,
+};
 use presentlib_style::{ComputedStyle, StyledDeck, StyledNode};
 use serde::{Deserialize, Serialize};
 use taffy::prelude::*;
@@ -31,6 +35,22 @@ pub struct Rect {
     pub height: f32,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PlaceholderMatch {
+    pub ph_type: Option<String>,
+    pub ph_idx: Option<String>,
+}
+
+#[derive(Debug, Clone)]
+pub struct LoadedFont {
+    pub family: String,
+    pub weight: Weight,
+    pub italic: bool,
+    pub embed: bool,
+    pub ext: String,
+    pub bytes: Vec<u8>,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct LayoutNode {
     pub rect: Rect,
@@ -43,6 +63,8 @@ pub struct LayoutNode {
     /// Resolved `(x1, y1, x2, y2)` endpoints in points for `NodeKind::Connector`.
     #[serde(default)]
     pub connector_points: Option<(f32, f32, f32, f32)>,
+    #[serde(default)]
+    pub placeholder_match: Option<PlaceholderMatch>,
     pub children: Vec<LayoutNode>,
 }
 
@@ -57,6 +79,8 @@ pub struct LayoutSlide {
     pub index: usize,
     pub name: Option<String>,
     pub notes: Option<String>,
+    #[serde(default)]
+    pub rich_notes: Option<Vec<NoteBlock>>,
     pub transition: Option<Transition>,
     #[serde(default)]
     pub layout: Option<String>,
@@ -68,6 +92,14 @@ pub struct LayoutSlide {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct LayoutDeck {
     pub title: Option<String>,
+    #[serde(default)]
+    pub metadata: DeckMetadata,
+    #[serde(default)]
+    pub sections: Vec<SlideSection>,
+    #[serde(skip)]
+    pub loaded_fonts: Vec<LoadedFont>,
+    #[serde(skip)]
+    pub template_pkg: Option<Arc<TemplatePackage>>,
     pub theme: Theme,
     pub width_pt: f32,
     pub height_pt: f32,
@@ -110,6 +142,7 @@ fn layout_with_fonts(
     base_dir: Option<&Path>,
 ) -> LayoutDeck {
     let mut diagnostics = Vec::new();
+    let loaded_fonts = load_font_faces(&styled.font_faces, font_system, base_dir, &mut diagnostics);
     let mut img_cache = ImageDimsCache::new();
     let mut pass = LayoutPass {
         styled,
@@ -124,28 +157,34 @@ fn layout_with_fonts(
         .iter()
         .map(|lo| LayoutTemplate {
             name: lo.name.clone(),
-            root: pass.layout_tree(&lo.root, 0),
+            root: pass.layout_tree(&lo.root, 0, None),
         })
         .collect::<Vec<_>>();
 
     let mut slides = Vec::with_capacity(styled.slides.len());
     for (slide_idx, s) in styled.slides.iter().enumerate() {
-        if let Some(ref lname) = s.layout
-            && !layouts.iter().any(|l| l.name == *lname)
-        {
-            pass.diagnostics.push(Diagnostic {
-                level: DiagnosticLevel::Warning,
-                slide: Some(slide_idx + 1),
-                node_id: s.root.node.id.clone(),
-                span: s.root.node.span,
-                message: format!("<slide> references unknown layout '{lname}'"),
-            });
+        if let Some(ref lname) = s.layout {
+            let matches_html_layout = layouts.iter().any(|l| l.name == *lname);
+            let matches_tpl_layout = styled
+                .template_pkg
+                .as_ref()
+                .is_some_and(|tpl| tpl.find_layout(lname).is_some());
+            if !matches_html_layout && !matches_tpl_layout {
+                pass.diagnostics.push(Diagnostic {
+                    level: DiagnosticLevel::Warning,
+                    slide: Some(slide_idx + 1),
+                    node_id: s.root.node.id.clone(),
+                    span: s.root.node.span,
+                    message: format!("<slide> references unknown layout '{lname}'"),
+                });
+            }
         }
-        let root = pass.layout_tree(&s.root, slide_idx);
+        let root = pass.layout_tree(&s.root, slide_idx, s.layout.as_deref());
         slides.push(LayoutSlide {
             index: slide_idx,
             name: s.name.clone(),
             notes: s.notes.clone(),
+            rich_notes: s.rich_notes.clone(),
             transition: s.transition,
             layout: s.layout.clone(),
             width_pt: styled.width_pt,
@@ -156,6 +195,10 @@ fn layout_with_fonts(
 
     LayoutDeck {
         title: styled.title.clone(),
+        metadata: styled.metadata.clone(),
+        sections: styled.sections.clone(),
+        loaded_fonts,
+        template_pkg: styled.template_pkg.clone(),
         theme: styled.theme.clone(),
         width_pt: styled.width_pt,
         height_pt: styled.height_pt,
@@ -163,6 +206,105 @@ fn layout_with_fonts(
         slides,
         diagnostics,
     }
+}
+
+fn load_font_faces(
+    rules: &[FontFaceRule],
+    font_system: &mut FontSystem,
+    #[allow(unused_variables)] base_dir: Option<&Path>,
+    diagnostics: &mut Vec<Diagnostic>,
+) -> Vec<LoadedFont> {
+    let mut loaded = Vec::new();
+    #[cfg(not(target_arch = "wasm32"))]
+    for rule in rules {
+        let path = match base_dir {
+            Some(dir) => dir.join(&rule.src),
+            None => Path::new(&rule.src).to_path_buf(),
+        };
+        let bytes = match std::fs::read(&path) {
+            Ok(b) => b,
+            Err(err) => {
+                diagnostics.push(Diagnostic {
+                    level: DiagnosticLevel::Warning,
+                    slide: None,
+                    node_id: None,
+                    span: None,
+                    message: format!("@font-face '{}' failed to read '{}': {err}", rule.family, rule.src),
+                });
+                continue;
+            }
+        };
+        if rule.embed
+            && let Some(fs_type) = read_ttf_os2_fstype(&bytes)
+            && (fs_type & 0x0002) != 0
+        {
+            diagnostics.push(Diagnostic {
+                level: DiagnosticLevel::Warning,
+                slide: None,
+                node_id: None,
+                span: None,
+                message: format!(
+                    "@font-face '{}' ({}) has restricted embedding permissions (OS/2 fsType=0x{fs_type:04x}); PowerPoint may reject embedding",
+                    rule.family, rule.src
+                ),
+            });
+        }
+        font_system.db_mut().load_font_data(bytes.clone());
+        let ext = path
+            .extension()
+            .and_then(|e| e.to_str())
+            .unwrap_or("ttf")
+            .to_ascii_lowercase();
+        let weight = rule.weight.unwrap_or(Weight::Regular);
+        if !loaded.iter().any(|f: &LoadedFont| {
+            f.family.eq_ignore_ascii_case(&rule.family)
+                && f.weight == weight
+                && f.italic == rule.italic
+        }) {
+            loaded.push(LoadedFont {
+                family: rule.family.clone(),
+                weight,
+                italic: rule.italic,
+                embed: rule.embed,
+                ext,
+                bytes,
+            });
+        }
+    }
+    #[cfg(target_arch = "wasm32")]
+    let _ = (rules, font_system, diagnostics);
+    loaded
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn read_ttf_os2_fstype(bytes: &[u8]) -> Option<u16> {
+    if bytes.len() < 12 {
+        return None;
+    }
+    let num_tables = u16::from_be_bytes([bytes[4], bytes[5]]) as usize;
+    let mut off = 12usize;
+    for _ in 0..num_tables {
+        if off + 16 > bytes.len() {
+            break;
+        }
+        if &bytes[off..off + 4] == b"OS/2" {
+            let table_offset = u32::from_be_bytes([
+                bytes[off + 8],
+                bytes[off + 9],
+                bytes[off + 10],
+                bytes[off + 11],
+            ]) as usize;
+            // fsType is at offset 8 inside the OS/2 table
+            if table_offset + 10 <= bytes.len() {
+                return Some(u16::from_be_bytes([
+                    bytes[table_offset + 8],
+                    bytes[table_offset + 9],
+                ]));
+            }
+        }
+        off += 16;
+    }
+    None
 }
 
 /// Shared state for laying out every slide and template of one deck.
@@ -176,7 +318,12 @@ struct LayoutPass<'a> {
 
 impl LayoutPass<'_> {
     /// Run Taffy over one styled tree, extract absolute rects, and resolve connectors.
-    fn layout_tree(&mut self, root: &StyledNode, slide_idx: usize) -> LayoutNode {
+    fn layout_tree(
+        &mut self,
+        root: &StyledNode,
+        slide_idx: usize,
+        slide_layout: Option<&str>,
+    ) -> LayoutNode {
         let mut tree: TaffyTree<MeasureCtx> = TaffyTree::new();
         let root_id = match build_taffy_node(&mut tree, root, false) {
             Ok(id) => id,
@@ -216,6 +363,8 @@ impl LayoutPass<'_> {
             slide_w: self.styled.width_pt,
             slide_h: self.styled.height_pt,
             theme: &self.styled.theme,
+            template_pkg: self.styled.template_pkg.as_deref(),
+            slide_layout,
             base_dir: self.base_dir,
             img_cache: &mut *self.img_cache,
             diagnostics: &mut *self.diagnostics,
@@ -249,6 +398,7 @@ impl LayoutPass<'_> {
             effective_font_size: root.style.font_size,
             image_src_rect: None,
             connector_points: None,
+            placeholder_match: None,
             children: Vec::new(),
         }
     }

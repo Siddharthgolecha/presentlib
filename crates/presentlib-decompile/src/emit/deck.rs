@@ -8,11 +8,16 @@ use super::format::{html_attr_escape, html_text_escape};
 use super::node::emit_node;
 use crate::DecompileOptions;
 use crate::layout_infer::InferredSlide;
-use presentlib_ir::{Direction, Transition, TransitionKind};
+use presentlib_ir::{
+    DeckMetadata, Direction, NoteBlock, RichSpan, SlideSection, Transition, TransitionKind,
+};
 
 /// Build `deck.html` plus, when `split_slides` is set, the per-slide `(rel_path, html)` files.
+#[allow(clippy::too_many_arguments)]
 pub(super) fn build_deck_html(
     title: Option<&str>,
+    metadata: &DeckMetadata,
+    sections: &[SlideSection],
     size_attr: String,
     has_overrides_css: bool,
     has_data_js: bool,
@@ -21,15 +26,26 @@ pub(super) fn build_deck_html(
 ) -> (String, Vec<(String, String)>) {
     let mut deck_html = String::new();
     putln!(deck_html, "<!doctype html>");
+    put!(deck_html, "<deck");
     if let Some(t) = title {
-        putln!(
-            deck_html,
-            "<deck title=\"{}\" size=\"{size_attr}\">",
-            html_attr_escape(t)
-        );
-    } else {
-        putln!(deck_html, "<deck size=\"{size_attr}\">");
+        put!(deck_html, " title=\"{}\"", html_attr_escape(t));
     }
+    if let Some(v) = &metadata.author {
+        put!(deck_html, " author=\"{}\"", html_attr_escape(v));
+    }
+    if let Some(v) = &metadata.subject {
+        put!(deck_html, " subject=\"{}\"", html_attr_escape(v));
+    }
+    if let Some(v) = &metadata.company {
+        put!(deck_html, " company=\"{}\"", html_attr_escape(v));
+    }
+    if let Some(v) = &metadata.description {
+        put!(deck_html, " description=\"{}\"", html_attr_escape(v));
+    }
+    if let Some(v) = &metadata.keywords {
+        put!(deck_html, " keywords=\"{}\"", html_attr_escape(v));
+    }
+    putln!(deck_html, " size=\"{size_attr}\">");
     putln!(
         deck_html,
         "  <link rel=\"stylesheet\" href=\"styles.css\" />"
@@ -46,32 +62,61 @@ pub(super) fn build_deck_html(
     putln!(deck_html);
 
     let mut slide_files = Vec::new();
-    if opts.split_slides {
-        for (num, html) in slide_blocks {
+    let emit_slide_entry = |deck_html: &mut String,
+                            slide_files: &mut Vec<(String, String)>,
+                            num: usize,
+                            html: String,
+                            indent: usize| {
+        let pad = "  ".repeat(indent);
+        if opts.split_slides {
             let rel = format!("slides/slide-{num:02}.html");
-            putln!(deck_html, "  <include src=\"{rel}\" />");
+            putln!(deck_html, "{pad}<include src=\"{rel}\" />");
             slide_files.push((rel, html));
+        } else {
+            for line in html.lines() {
+                if line.is_empty() {
+                    deck_html.push('\n');
+                } else {
+                    putln!(deck_html, "{pad}{line}");
+                }
+            }
+            deck_html.push('\n');
+        }
+    };
+
+    if sections.is_empty() {
+        for (num, html) in slide_blocks {
+            emit_slide_entry(&mut deck_html, &mut slide_files, num, html, 1);
         }
     } else {
-        for (_, html) in slide_blocks {
-            push_indented(&mut deck_html, &html);
-            deck_html.push('\n');
+        let mut active_sec: Option<usize> = None;
+        for (idx, (num, html)) in slide_blocks.into_iter().enumerate() {
+            let sec_idx = sections
+                .iter()
+                .position(|s| idx >= s.start_slide && idx < s.start_slide + s.slide_count);
+            if sec_idx != active_sec {
+                if active_sec.is_some() {
+                    putln!(deck_html, "  </section>\n");
+                }
+                if let Some(si) = sec_idx {
+                    putln!(
+                        deck_html,
+                        "  <section name=\"{}\">",
+                        html_attr_escape(&sections[si].name)
+                    );
+                }
+                active_sec = sec_idx;
+            }
+            let indent = if active_sec.is_some() { 2 } else { 1 };
+            emit_slide_entry(&mut deck_html, &mut slide_files, num, html, indent);
+        }
+        if active_sec.is_some() {
+            putln!(deck_html, "  </section>");
         }
     }
 
     putln!(deck_html, "</deck>");
     (deck_html, slide_files)
-}
-
-/// Append `html` indented by one level, leaving blank lines blank.
-fn push_indented(out: &mut String, html: &str) {
-    for line in html.lines() {
-        if line.is_empty() {
-            out.push('\n');
-        } else {
-            putln!(out, "  {line}");
-        }
-    }
 }
 
 pub(super) fn emit_slide(
@@ -92,7 +137,43 @@ pub(super) fn emit_slide(
     }
     putln!(out, ">");
 
-    if let Some(notes) = &inf.slide.notes {
+    if let Some(blocks) = &inf.slide.rich_notes
+        && !blocks.is_empty()
+    {
+        let is_simple_plain = blocks.len() == 1
+            && matches!(&blocks[0], NoteBlock::Paragraph(spans) if !has_span_formatting(spans));
+        if is_simple_plain {
+            if let Some(notes) = &inf.slide.notes {
+                putln!(out, "  <notes>{}</notes>", html_text_escape(notes));
+            }
+        } else {
+            putln!(out, "  <notes>");
+            for block in blocks {
+                match block {
+                    NoteBlock::Paragraph(spans) => {
+                        putln!(
+                            out,
+                            "    <p>{}</p>",
+                            super::rich_text::format_rich_spans(spans)
+                        );
+                    }
+                    NoteBlock::List { ordered, items } => {
+                        let tag = if *ordered { "ol" } else { "ul" };
+                        putln!(out, "    <{tag}>");
+                        for item in items {
+                            putln!(
+                                out,
+                                "      <li>{}</li>",
+                                super::rich_text::format_rich_spans(item)
+                            );
+                        }
+                        putln!(out, "    </{tag}>");
+                    }
+                }
+            }
+            putln!(out, "  </notes>");
+        }
+    } else if let Some(notes) = &inf.slide.notes {
         putln!(out, "  <notes>{}</notes>", html_text_escape(notes));
     }
 
@@ -113,6 +194,22 @@ fn register_slide_layout(inf: &InferredSlide, slide_cls: &str, cx: &mut EmitCtx<
     if !decls.trim().is_empty() {
         cx.sc.add_layout_rule(slide_cls, &decls);
     }
+}
+
+fn has_span_formatting(spans: &[RichSpan]) -> bool {
+    spans.iter().any(|s| {
+        s.bold == Some(true)
+            || s.italic == Some(true)
+            || s.underline == Some(true)
+            || s.strikethrough == Some(true)
+            || s.code
+            || s.highlight.is_some()
+            || s.color.is_some()
+            || s.href.is_some()
+            || s.superscript
+            || s.subscript
+            || s.text == "\n"
+    })
 }
 
 fn format_transition_attrs(tr: Transition) -> String {

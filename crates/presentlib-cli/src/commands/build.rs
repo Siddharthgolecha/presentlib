@@ -19,6 +19,9 @@ pub(crate) struct BuildArgs {
     /// Extra .css / .pcss stylesheet file(s) to apply (repeatable)
     #[arg(long)]
     css: Vec<PathBuf>,
+    /// Optional corporate .pptx or .potx template to inherit theme, masters, and layouts from
+    #[arg(long)]
+    template: Option<PathBuf>,
     /// Optional directory to write per-slide SVG previews
     #[arg(long)]
     svg: Option<PathBuf>,
@@ -32,7 +35,7 @@ pub(crate) struct BuildArgs {
 
 pub(crate) fn run(args: BuildArgs) -> CliResult<ExitCode> {
     let started = Instant::now();
-    let laid = compile_layout(&args.input, &args.css)?;
+    let laid = compile_layout(&args.input, &args.css, args.template.as_deref())?;
 
     print_diagnostics(&laid.diagnostics);
     if args.strict && !laid.diagnostics.is_empty() {

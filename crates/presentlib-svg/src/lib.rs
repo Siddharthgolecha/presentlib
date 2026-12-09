@@ -49,7 +49,15 @@ pub fn render_deck_svgs_with_fonts(
                 .layout
                 .as_deref()
                 .and_then(|name| deck.layouts.iter().find(|l| l.name == name));
-            render_slide(slide, total, tpl, &deck.theme, font_system, &opts)
+            render_slide(
+                slide,
+                total,
+                tpl,
+                &deck.theme,
+                &deck.loaded_fonts,
+                font_system,
+                &opts,
+            )
         })
         .collect()
 }
@@ -61,7 +69,7 @@ pub fn render_slide_svg(
     font_system: &mut FontSystem,
     opts: SvgOptions,
 ) -> String {
-    render_slide(slide, slide.index + 1, None, theme, font_system, &opts)
+    render_slide(slide, slide.index + 1, None, theme, &[], font_system, &opts)
 }
 
 /// SmartArt styling derived from a layout node's computed style.
@@ -188,5 +196,55 @@ mod tests {
         assert!(svg.contains("stroke-dasharray=\"6 4\""));
         assert!(svg.contains("NOTICE"));
         assert!(svg.contains("letter-spacing=\"1.50\""));
+    }
+
+    #[test]
+    fn renders_svg_icons_radial_gradients_clipped_images_and_media() {
+        let html = r##"
+        <deck title="Visuals SVG">
+          <style>
+            .rad { background: radial-gradient(circle at 30% 40%, #ff0000 0%, #00ff00 50%, #0000ff 100%); }
+            .rnd { border-radius: 12pt; }
+          </style>
+          <slide padding="24pt" gap="12pt">
+            <box class="rad" width="100pt" height="60pt"><p>Grad</p></box>
+            <img class="rnd" src="sample.png" width="80pt" height="60pt" />
+            <svg width="40pt" height="40pt" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8" fill="#0F62FE"/></svg>
+            <icon name="rocket" color="primary" width="24pt" height="24pt" />
+            <video src="clip.mp4" width="160pt" height="90pt" />
+          </slide>
+        </deck>
+        "##;
+        let deck = parse_deck_str(html, None).unwrap();
+        let styled = style_deck(&deck);
+        let laid = layout_deck(&styled);
+        let svgs = render_deck_svgs(&laid, SvgOptions::default());
+        let svg = &svgs[0];
+        assert!(svg.contains("<radialGradient"));
+        assert!(svg.contains("<clipPath"));
+        assert!(svg.contains("<circle cx=\"12\" cy=\"12\""));
+        assert!(svg.contains("clip.mp4"));
+    }
+
+    #[test]
+    fn renders_mermaid_diagram_svg() {
+        let html = r#"
+        <deck title="Diagram SVG">
+          <slide padding="24pt">
+            <diagram height="220pt">
+              flowchart TD
+                A[Start] --> B{Check}
+                B -->|Yes| C[Ship]
+            </diagram>
+          </slide>
+        </deck>
+        "#;
+        let deck = parse_deck_str(html, None).unwrap();
+        let styled = style_deck(&deck);
+        let laid = layout_deck(&styled);
+        let svgs = render_deck_svgs(&laid, SvgOptions::default());
+        assert!(svgs[0].contains("Start"));
+        assert!(svgs[0].contains("Check"));
+        assert!(svgs[0].contains("Yes"));
     }
 }

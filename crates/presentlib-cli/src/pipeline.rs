@@ -1,8 +1,9 @@
 //! Shared compile pipeline steps used by several commands.
 
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
-use presentlib_ir::{Deck, Diagnostic};
+use presentlib_ir::{Deck, Diagnostic, SlideSize, TemplatePackage};
 use presentlib_layout::{LayoutDeck, LayoutOptions, layout_deck_with};
 use presentlib_parse::parse_deck_file;
 use presentlib_style::style_deck;
@@ -19,10 +20,34 @@ pub(crate) fn append_extra_css(deck: &mut Deck, css_files: &[PathBuf]) -> CliRes
     Ok(())
 }
 
-/// Parse `input`, apply `extra_css`, then style and lay out the deck.
-pub(crate) fn compile_layout(input: &Path, extra_css: &[PathBuf]) -> CliResult<LayoutDeck> {
+/// Apply a CLI `--template <.pptx|.potx>` override onto `deck` when provided.
+pub(crate) fn apply_template_override(
+    deck: &mut Deck,
+    template: Option<&Path>,
+) -> CliResult<()> {
+    if let Some(tpl_path) = template {
+        let pkg = TemplatePackage::load(tpl_path)?;
+        if !deck.size_explicit {
+            deck.size = SlideSize {
+                width_pt: pkg.width_pt,
+                height_pt: pkg.height_pt,
+            };
+        }
+        deck.template = Some(tpl_path.display().to_string());
+        deck.template_pkg = Some(Arc::new(pkg));
+    }
+    Ok(())
+}
+
+/// Parse `input`, apply `extra_css` and optional `template`, then style and lay out the deck.
+pub(crate) fn compile_layout(
+    input: &Path,
+    extra_css: &[PathBuf],
+    template: Option<&Path>,
+) -> CliResult<LayoutDeck> {
     let mut deck = parse_deck_file(input)?;
     append_extra_css(&mut deck, extra_css)?;
+    apply_template_override(&mut deck, template)?;
     let styled = style_deck(&deck);
     Ok(layout_deck_with(
         &styled,

@@ -166,7 +166,9 @@ fn collect_parsed_leaves(els: &[ParsedElement], rects: &mut Vec<Rect>, words: &m
                 rects.push(el.rect);
                 collect_smartart_words(&spec.items, words);
             }
-            ElementPayload::Image { .. } | ElementPayload::Divider { .. } => {
+            ElementPayload::Image { .. }
+            | ElementPayload::Media { .. }
+            | ElementPayload::Divider { .. } => {
                 rects.push(el.rect);
             }
         }
@@ -178,7 +180,8 @@ fn collect_layout_leaves(node: &LayoutNode, rects: &mut Vec<Rect>, words: &mut V
         NodeKind::Row { .. }
         | NodeKind::Column { .. }
         | NodeKind::Grid { .. }
-        | NodeKind::Stack { .. } => {
+        | NodeKind::Stack { .. }
+        | NodeKind::Diagram { .. } => {
             for c in &node.children {
                 collect_layout_leaves(c, rects, words);
             }
@@ -247,6 +250,9 @@ fn collect_layout_leaves(node: &LayoutNode, rects: &mut Vec<Rect>, words: &mut V
             push_words(code, words);
         }
         NodeKind::Image { .. }
+        | NodeKind::Svg { .. }
+        | NodeKind::Icon { .. }
+        | NodeKind::Media { .. }
         | NodeKind::Divider { .. }
         | NodeKind::Math { .. }
         | NodeKind::Connector { .. } => {

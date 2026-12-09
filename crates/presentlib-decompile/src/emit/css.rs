@@ -82,7 +82,18 @@ pub(super) fn format_background(bg: &Background) -> String {
                 .map(|s| format!("{} {:.0}%", s.color.to_css(), s.pos * 100.0))
                 .collect::<Vec<_>>()
                 .join(", ");
-            format!("linear-gradient({}deg, {stops})", fmt_f(g.angle))
+            match g.kind {
+                presentlib_ir::GradientKind::Linear => {
+                    format!("linear-gradient({}deg, {stops})", fmt_f(g.angle))
+                }
+                presentlib_ir::GradientKind::Radial { cx, cy } => {
+                    format!(
+                        "radial-gradient(circle at {:.0}% {:.0}%, {stops})",
+                        cx * 100.0,
+                        cy * 100.0
+                    )
+                }
+            }
         }
     }
 }

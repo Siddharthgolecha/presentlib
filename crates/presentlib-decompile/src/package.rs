@@ -4,6 +4,7 @@ use std::collections::HashMap;
 use std::io::{Cursor, Read};
 
 use presentlib_ir::units::EMU_PER_PT;
+use presentlib_ir::{DeckMetadata, SlideSection};
 use zip::ZipArchive;
 
 use crate::DecompileError;
@@ -84,6 +85,76 @@ impl<'a> PptxPackage<'a> {
         } else {
             Some(trimmed.to_string())
         }
+    }
+
+    pub fn read_metadata(&mut self) -> DeckMetadata {
+        let mut meta = DeckMetadata::default();
+        if let Ok(Some(core)) = self.read_xml("docProps/core.xml") {
+            let get = |tag: &str| {
+                core.find_descendant(tag)
+                    .map(|n| n.text_content().trim().to_string())
+                    .filter(|s| !s.is_empty())
+            };
+            if let Some(c) = get("creator").filter(|c| c != "presentlib") {
+                meta.author = Some(c);
+            }
+            meta.subject = get("subject");
+            meta.description = get("description");
+            meta.keywords = get("keywords");
+        }
+        if let Ok(Some(app)) = self.read_xml("docProps/app.xml")
+            && let Some(comp) = app
+                .find_descendant("Company")
+                .map(|n| n.text_content().trim().to_string())
+                .filter(|s| !s.is_empty())
+        {
+            meta.company = Some(comp);
+        }
+        meta
+    }
+
+    pub fn read_sections(&mut self) -> Vec<SlideSection> {
+        let Ok(Some(pres)) = self.read_xml("ppt/presentation.xml") else {
+            return Vec::new();
+        };
+        let mut id_to_idx: HashMap<String, usize> = HashMap::new();
+        if let Some(sld_id_lst) = pres.child("sldIdLst") {
+            for (idx, sld_id) in sld_id_lst.children_named("sldId").enumerate() {
+                if let Some(id) = sld_id.attr("id") {
+                    id_to_idx.insert(id.to_string(), idx);
+                }
+            }
+        }
+        let Some(sec_lst) = pres.find_descendant("sectionLst") else {
+            return Vec::new();
+        };
+        let mut sections = Vec::new();
+        for sec in sec_lst.children_named("section") {
+            let name = sec
+                .attr("name")
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+                .unwrap_or("Section")
+                .to_string();
+            let mut indices = Vec::new();
+            if let Some(lst) = sec.child("sldIdLst") {
+                for sld_id in lst.children_named("sldId") {
+                    if let Some(id) = sld_id.attr("id")
+                        && let Some(&idx) = id_to_idx.get(id)
+                    {
+                        indices.push(idx);
+                    }
+                }
+            }
+            if let (Some(&min_idx), Some(&max_idx)) = (indices.iter().min(), indices.iter().max()) {
+                sections.push(SlideSection {
+                    name,
+                    start_slide: min_idx,
+                    slide_count: max_idx - min_idx + 1,
+                });
+            }
+        }
+        sections
     }
 
     /// Returns `(slide_width_pt, slide_height_pt, ordered_slide_paths)`.

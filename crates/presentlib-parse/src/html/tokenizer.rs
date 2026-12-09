@@ -20,6 +20,7 @@ pub(super) const VOID_TAGS: &[&str] = &[
     "connector",
     "ref-line",
     "trendline",
+    "icon",
 ];
 
 // ---------------------------------------------------------------------------
@@ -193,10 +194,10 @@ impl<'a> HtmlParser<'a> {
             });
         }
 
-        // Raw-text elements (<style>, <script>, <math>, <m>, <codeblock>)
+        // Raw-text elements (<style>, <script>, <math>, <m>, <codeblock>, <svg>, <diagram>)
         if matches!(
             tag.as_str(),
-            "style" | "script" | "math" | "m" | "codeblock"
+            "style" | "script" | "math" | "m" | "codeblock" | "svg" | "diagram"
         ) {
             let raw = self.read_raw_until_close(&tag);
             return Ok(Element {

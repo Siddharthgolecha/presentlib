@@ -1,6 +1,7 @@
 use std::path::Path;
+use std::sync::Arc;
 
-use presentlib_ir::{Deck, Node, RawNode as DomNode, SlideSize};
+use presentlib_ir::{Deck, Node, RawNode as DomNode, SlideSize, TemplatePackage};
 
 use crate::ParseError;
 
@@ -43,10 +44,38 @@ pub fn parse_deck(source: &str, base_dir: Option<&Path>) -> Result<Deck, ParseEr
         }
         if let Some(theme) = el.attrs.get("theme") {
             deck.theme = theme.clone();
+            deck.theme_explicit = true;
         }
         if let Some(size) = el.attrs.get("size") {
             deck.size = SlideSize::parse(size);
+            deck.size_explicit = true;
         }
+        if let Some(tpl) = el.attrs.get("template") {
+            let trimmed = tpl.trim();
+            if !trimmed.is_empty() {
+                deck.template = Some(trimmed.to_string());
+                #[cfg(not(target_arch = "wasm32"))]
+                {
+                    let tpl_path = match base_dir {
+                        Some(dir) => dir.join(trimmed),
+                        None => Path::new(trimmed).to_path_buf(),
+                    };
+                    let pkg = TemplatePackage::load(&tpl_path)?;
+                    if !deck.size_explicit {
+                        deck.size = SlideSize {
+                            width_pt: pkg.width_pt,
+                            height_pt: pkg.height_pt,
+                        };
+                    }
+                    deck.template_pkg = Some(Arc::new(pkg));
+                }
+            }
+        }
+        deck.metadata.author = el.attrs.get("author").cloned();
+        deck.metadata.subject = el.attrs.get("subject").cloned();
+        deck.metadata.company = el.attrs.get("company").cloned();
+        deck.metadata.description = el.attrs.get("description").cloned();
+        deck.metadata.keywords = el.attrs.get("keywords").cloned();
         deck.default_transition = parse_transition_attr(el);
     }
     let elements_to_scan: &[DomNode] = match deck_el {

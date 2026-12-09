@@ -256,7 +256,32 @@ impl Theme {
             }
         }
 
-        // 3. Rebuild standard text styles with the updated fonts & text/muted/primary colors
+        self.rebuild_text_styles();
+    }
+
+    /// Apply colors and fonts extracted from a `.pptx`/`.potx` template theme.
+    pub fn apply_template_theme(
+        &mut self,
+        colors: &HashMap<String, Color>,
+        heading_font: Option<&str>,
+        body_font: Option<&str>,
+    ) {
+        if let Some(h) = heading_font.filter(|s| !s.is_empty()) {
+            self.heading_font = h.to_string();
+        }
+        if let Some(b) = body_font.filter(|s| !s.is_empty()) {
+            self.body_font = b.to_string();
+        }
+        for (k, &v) in colors {
+            self.colors.insert(k.clone(), v);
+            if k == "background" || k == "bg" {
+                self.background = v;
+            }
+        }
+        self.rebuild_text_styles();
+    }
+
+    fn rebuild_text_styles(&mut self) {
         let text = self
             .colors
             .get("text")

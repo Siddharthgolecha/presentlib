@@ -1,0 +1,102 @@
+<!doctype html>
+<deck
+  title="presentlib v0.2.1 Feature Showcase"
+  author="Siddharth Golecha"
+  subject="Enterprise & Visuals Release"
+  company="presentlib"
+  keywords="presentlib,v0.2.1,mermaid,svg,sections"
+  theme="default"
+  size="16:9">
+  <link rel="stylesheet" href="v021_features.css" />
+
+  <footer>
+    <row align="center">
+      <caption color="muted">presentlib v0.2.1 Showcase</caption>
+      <spacer />
+      <caption color="muted">Slide <slide-number /> / <slide-count /></caption>
+    </row>
+  </footer>
+
+  <section name="Visuals &amp; Vector Icons">
+    <slide name="Overview" transition="fade">
+      <p class="kicker">Release 0.2.1</p>
+      <h1>Visuals &amp; Enterprise Readiness</h1>
+      <p color="muted">Slide sections, rich speaker notes, native SVG/icons, radial gradients, rounded images, and Mermaid diagrams.</p>
+
+      <row gap="16pt" flex="1">
+        <box class="hero-radial" flex="1">
+          <row align="center" gap="10pt">
+            <icon name="rocket" color="white" width="24pt" height="24pt" />
+            <h2 color="white">Native SVG &amp; Icons</h2>
+          </row>
+          <p color="white">Built-in Lucide <code>&lt;icon&gt;</code>, inline <code>&lt;svg&gt;</code>, and <code>&lt;img src="*.svg"&gt;</code> emit native OOXML <code>asvg:svgBlip</code> vectors with PNG fallbacks.</p>
+          <row gap="12pt" align="center">
+            <img src="assets/badge.svg" width="36pt" height="36pt" />
+            <svg width="36pt" height="36pt" viewBox="0 0 24 24">
+              <circle cx="12" cy="12" r="10" fill="#ffffff" />
+              <polygon points="10,8 16,12 10,16" fill="#0F62FE" />
+            </svg>
+          </row>
+        </box>
+
+        <col flex="1" gap="12pt">
+          <box class="card">
+            <row align="center" gap="12pt">
+              <img class="avatar" src="assets/sample.png" fit="cover" width="56pt" height="56pt" />
+              <col flex="1" gap="4pt">
+                <h3>Clipped &amp; Rounded Images</h3>
+                <p size="11" color="muted">Apply <code>border-radius</code> directly to <code>&lt;img&gt;</code> for pills, cards, and circular avatars.</p>
+              </col>
+            </row>
+          </box>
+          <box class="bg-card" flex="1">
+            <h3 color="white">CSS Background Images</h3>
+            <p size="11" color="white">Supports <code>background-image: url(...)</code> and <code>background-size: cover|contain</code>.</p>
+          </box>
+        </col>
+      </row>
+
+      <notes>
+        <p>Welcome to the <b>presentlib v0.2.1</b> overview slide.</p>
+        <ul>
+          <li>Highlight native <code>asvg:svgBlip</code> vector rendering in PowerPoint.</li>
+          <li>Note that slide sections now appear natively in PowerPoint's sidebar.</li>
+        </ul>
+      </notes>
+    </slide>
+  </section>
+
+  <section name="Diagrams">
+    <slide name="Mermaid Flowchart" transition="morph">
+      <p class="kicker">Pure-Rust Diagramming</p>
+      <h2>Mermaid Flowchart to Editable PowerPoint Shapes</h2>
+      <diagram flex="1">
+        flowchart LR
+          A[HTML + CSS] --> B{Parser}
+          B -->|Elements| C(Taffy Layout)
+          B -->|Mermaid| D(Diagram Engine)
+          C --> E[(PPTX + SVG)]
+          D --> E
+          style E fill:#0F62FE,color:#FFFFFF
+      </diagram>
+      <notes>
+        <p>Every node and arrow in this diagram compiles to native PowerPoint shapes and connectors.</p>
+      </notes>
+    </slide>
+
+    <slide name="Sequence Diagram" transition="reveal" transition-dir="right">
+      <p class="kicker">Pure-Rust Diagramming</p>
+      <h2>Mermaid Sequence Diagram</h2>
+      <diagram flex="1">
+        sequenceDiagram
+          participant A as Author
+          participant P as presentlib
+          participant O as PowerPoint
+          A->>+P: Write deck.html + template.pptx
+          Note right of P: Layout + OOXML
+          P-->>-A: Native .pptx + SVG
+          A->>O: Open &amp; edit shapes
+      </diagram>
+    </slide>
+  </section>
+</deck>

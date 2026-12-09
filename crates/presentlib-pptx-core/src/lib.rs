@@ -6,6 +6,7 @@
 
 pub mod drawingml;
 pub mod parts;
+pub mod template;
 
 use std::collections::HashMap;
 use std::path::Path;
@@ -17,6 +18,15 @@ use crate::parts::{PackageParts, SlideCtx, SlideRel};
 /// Shape ids start at 2 because id 1 is the slide's root group.
 const FIRST_SHAPE_ID: u32 = 2;
 
+#[derive(Debug, Clone, Copy)]
+pub struct MediaTiming {
+    pub spid: u32,
+    pub is_video: bool,
+    pub autoplay: bool,
+    pub loop_playback: bool,
+    pub muted: bool,
+}
+
 /// Mutable state threaded through the emission of one slide (or slide layout).
 pub struct SlideEmitter<'a> {
     pub sctx: SlideCtx,
@@ -27,6 +37,7 @@ pub struct SlideEmitter<'a> {
     pub rels: Vec<SlideRel>,
     pub next_id: u32,
     pub animated: Vec<(u32, Animation)>,
+    pub media_timing: Vec<MediaTiming>,
     pub out: String,
 }
 
@@ -48,6 +59,7 @@ impl<'a> SlideEmitter<'a> {
             rels: vec![first_rel],
             next_id: FIRST_SHAPE_ID,
             animated: Vec::new(),
+            media_timing: Vec::new(),
             out: String::new(),
         }
     }

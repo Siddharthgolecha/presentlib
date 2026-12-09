@@ -2,7 +2,9 @@
 
 use std::collections::HashMap;
 
-use presentlib_ir::{BulletItem, BulletMarker, Color, HAlign, RichSpan, VAlign, Weight};
+use presentlib_ir::{
+    BulletItem, BulletMarker, Color, HAlign, NoteBlock, RichSpan, VAlign, Weight,
+};
 
 use crate::package::Relationship;
 use crate::theme::PptxTheme;
@@ -295,6 +297,67 @@ fn resolve_hyperlink(rpr: &XmlNode, rels: &HashMap<String, Relationship>) -> Opt
         }
     }
     None
+}
+
+/// Parse a notes placeholder's `<p:txBody>` into structured [`NoteBlock`]s (paragraphs & lists).
+pub fn parse_notes_blocks(
+    tx_body: &XmlNode,
+    theme: &PptxTheme,
+    rels: &HashMap<String, Relationship>,
+) -> Vec<NoteBlock> {
+    let cx = RunContext {
+        theme,
+        clr_map_ovr: None,
+        rels,
+    };
+    let mut blocks: Vec<NoteBlock> = Vec::new();
+    for p in tx_body.children_named("p") {
+        let ppr = p.child("pPr");
+        let bullet = ppr.and_then(parse_bullet_marker);
+        let def_rpr = ppr.and_then(|pr| pr.child("defRPr"));
+        let mut spans: Vec<RichSpan> = Vec::new();
+        for child in p.children_elements() {
+            match child.local_name.as_str() {
+                "r" => {
+                    let mut dummy = DominantStyle::default();
+                    if let Some(mut sp) = parse_run(child, def_rpr, false, &mut dummy, &cx) {
+                        if dummy.bold == Some(true) {
+                            sp.bold = Some(true);
+                        }
+                        if dummy.italic {
+                            sp.italic = Some(true);
+                        }
+                        spans.push(sp);
+                    }
+                }
+                "br" => spans.push(RichSpan::plain("\n")),
+                _ => {}
+            }
+        }
+        if spans.iter().all(|s| s.text.trim().is_empty()) {
+            continue;
+        }
+        match bullet {
+            Some(marker) => {
+                let ordered = marker == BulletMarker::Number;
+                if let Some(NoteBlock::List {
+                    ordered: prev_ord,
+                    items,
+                }) = blocks.last_mut()
+                    && *prev_ord == ordered
+                {
+                    items.push(spans);
+                } else {
+                    blocks.push(NoteBlock::List {
+                        ordered,
+                        items: vec![spans],
+                    });
+                }
+            }
+            None => blocks.push(NoteBlock::Paragraph(spans)),
+        }
+    }
+    blocks
 }
 
 /// Parse the runs, fields and line breaks of one `<a:p>`.

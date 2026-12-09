@@ -5,19 +5,26 @@ use std::io::{Cursor, Write};
 use zip::ZipWriter;
 use zip::write::SimpleFileOptions;
 
+use presentlib_ir::{DeckMetadata, SlideSection, TemplatePackage};
+use presentlib_layout::LoadedFont;
+
 use crate::PptxError;
 use crate::ooxml;
-use crate::slide::RenderedPart;
+use crate::slide::{RenderedPart, RenderedSlide};
 use presentlib_pptx_core::parts::PackageParts;
 
 /// Everything that goes into the archive, already rendered.
 pub(crate) struct PackageContents<'a> {
     pub title: &'a str,
+    pub metadata: &'a DeckMetadata,
+    pub sections: &'a [SlideSection],
+    pub loaded_fonts: &'a [LoadedFont],
+    pub template: Option<&'a TemplatePackage>,
     pub theme: &'a presentlib_ir::Theme,
     pub width_pt: f32,
     pub height_pt: f32,
     pub layouts: &'a [RenderedPart],
-    pub slides: &'a [RenderedPart],
+    pub slides: &'a [RenderedSlide],
     pub parts: &'a PackageParts,
 }
 
@@ -65,6 +72,17 @@ fn write_package_skeleton(
 ) -> Result<(), PptxError> {
     let slide_count = c.slides.len();
     let layout_count = 1 + c.layouts.len();
+    let note_slide_nums: Vec<usize> = c
+        .slides
+        .iter()
+        .enumerate()
+        .filter_map(|(i, s)| s.notes.as_ref().map(|_| i + 1))
+        .collect();
+    let embeddable_fonts: Vec<&LoadedFont> = c
+        .loaded_fonts
+        .iter()
+        .filter(|f| f.embed && matches!(f.ext.as_str(), "ttf" | "otf"))
+        .collect();
     let image_exts: Vec<String> = c.parts.media.iter().map(|m| m.ext.clone()).collect();
 
     pkg.add_str(
@@ -74,32 +92,58 @@ fn write_package_skeleton(
             layout_count,
             c.parts.charts.len(),
             c.parts.diagrams.len(),
+            &note_slide_nums,
             &image_exts,
+            !embeddable_fonts.is_empty(),
+            c.template,
         ),
     )?;
     pkg.add_str("_rels/.rels", &ooxml::root_rels_xml())?;
-    pkg.add_str("docProps/core.xml", &ooxml::core_props_xml(c.title))?;
-    pkg.add_str("docProps/app.xml", &ooxml::app_props_xml(slide_count))?;
+    pkg.add_str("docProps/core.xml", &ooxml::core_props_xml(c.title, c.metadata))?;
     pkg.add_str(
-        "ppt/presentation.xml",
-        &ooxml::presentation_xml(slide_count, c.width_pt, c.height_pt),
+        "docProps/app.xml",
+        &ooxml::app_props_xml(slide_count, c.metadata),
     )?;
-    pkg.add_str(
-        "ppt/_rels/presentation.xml.rels",
-        &ooxml::presentation_rels_xml(slide_count),
-    )?;
+    let (pres_xml, pres_rels_xml) = ooxml::presentation_bundle_xml(
+        slide_count,
+        c.width_pt,
+        c.height_pt,
+        c.sections,
+        &embeddable_fonts,
+        c.template,
+    );
+    pkg.add_str("ppt/presentation.xml", &pres_xml)?;
+    pkg.add_str("ppt/_rels/presentation.xml.rels", &pres_rels_xml)?;
     pkg.add_str("ppt/presProps.xml", &ooxml::pres_props_xml())?;
     pkg.add_str("ppt/viewProps.xml", &ooxml::view_props_xml())?;
-    pkg.add_str("ppt/tableStyles.xml", &ooxml::table_styles_xml())?;
-    pkg.add_str("ppt/theme/theme1.xml", &ooxml::theme_xml(c.theme))?;
-    pkg.add_str(
-        "ppt/slideMasters/slideMaster1.xml",
-        &ooxml::slide_master_xml_with_layouts(layout_count),
-    )?;
-    pkg.add_str(
-        "ppt/slideMasters/_rels/slideMaster1.xml.rels",
-        &ooxml::slide_master_rels_xml_with_layouts(layout_count),
-    )?;
+
+    for (i, font) in embeddable_fonts.iter().enumerate() {
+        pkg.add_bytes(&format!("ppt/fonts/font{}.fntdata", i + 1), &font.bytes)?;
+    }
+
+    if let Some(tpl) = c.template {
+        let mut has_table_styles = false;
+        for entry in &tpl.preserved_entries {
+            if entry.zip_path == "ppt/tableStyles.xml" {
+                has_table_styles = true;
+            }
+            pkg.add_bytes(&entry.zip_path, &entry.bytes)?;
+        }
+        if !has_table_styles {
+            pkg.add_str("ppt/tableStyles.xml", &ooxml::table_styles_xml())?;
+        }
+    } else {
+        pkg.add_str("ppt/tableStyles.xml", &ooxml::table_styles_xml())?;
+        pkg.add_str("ppt/theme/theme1.xml", &ooxml::theme_xml(c.theme))?;
+        pkg.add_str(
+            "ppt/slideMasters/slideMaster1.xml",
+            &ooxml::slide_master_xml_with_layouts(layout_count),
+        )?;
+        pkg.add_str(
+            "ppt/slideMasters/_rels/slideMaster1.xml.rels",
+            &ooxml::slide_master_rels_xml_with_layouts(layout_count),
+        )?;
+    }
     Ok(())
 }
 
@@ -107,29 +151,38 @@ fn write_layouts_and_slides(
     pkg: &mut PackageWriter,
     c: &PackageContents<'_>,
 ) -> Result<(), PptxError> {
-    pkg.add_str(
-        "ppt/slideLayouts/slideLayout1.xml",
-        &ooxml::slide_layout_xml(),
-    )?;
-    pkg.add_str(
-        "ppt/slideLayouts/_rels/slideLayout1.xml.rels",
-        &ooxml::slide_layout_rels_xml(),
-    )?;
-    for (idx, layout) in c.layouts.iter().enumerate() {
-        let n = idx + 2;
-        pkg.add_str(&format!("ppt/slideLayouts/slideLayout{n}.xml"), &layout.xml)?;
+    if c.template.is_none() {
         pkg.add_str(
-            &format!("ppt/slideLayouts/_rels/slideLayout{n}.xml.rels"),
-            &layout.rels_xml,
+            "ppt/slideLayouts/slideLayout1.xml",
+            &ooxml::slide_layout_xml(),
         )?;
+        pkg.add_str(
+            "ppt/slideLayouts/_rels/slideLayout1.xml.rels",
+            &ooxml::slide_layout_rels_xml(),
+        )?;
+        for (idx, layout) in c.layouts.iter().enumerate() {
+            let n = idx + 2;
+            pkg.add_str(&format!("ppt/slideLayouts/slideLayout{n}.xml"), &layout.xml)?;
+            pkg.add_str(
+                &format!("ppt/slideLayouts/_rels/slideLayout{n}.xml.rels"),
+                &layout.rels_xml,
+            )?;
+        }
     }
     for (idx, slide) in c.slides.iter().enumerate() {
         let n = idx + 1;
-        pkg.add_str(&format!("ppt/slides/slide{n}.xml"), &slide.xml)?;
+        pkg.add_str(&format!("ppt/slides/slide{n}.xml"), &slide.part.xml)?;
         pkg.add_str(
             &format!("ppt/slides/_rels/slide{n}.xml.rels"),
-            &slide.rels_xml,
+            &slide.part.rels_xml,
         )?;
+        if let Some(notes) = &slide.notes {
+            pkg.add_str(&format!("ppt/notesSlides/notesSlide{n}.xml"), &notes.xml)?;
+            pkg.add_str(
+                &format!("ppt/notesSlides/_rels/notesSlide{n}.xml.rels"),
+                &notes.rels_xml,
+            )?;
+        }
     }
     Ok(())
 }

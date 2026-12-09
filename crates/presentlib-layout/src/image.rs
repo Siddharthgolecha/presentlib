@@ -33,7 +33,8 @@ pub(crate) fn probe_image_dims(
     #[cfg(not(target_arch = "wasm32"))]
     let dims = image::image_dimensions(&path)
         .ok()
-        .or_else(|| read_gif_dimensions(&path));
+        .or_else(|| read_gif_dimensions(&path))
+        .or_else(|| read_svg_dimensions(&path));
     #[cfg(target_arch = "wasm32")]
     let dims = None;
     cache.insert(path, dims);
@@ -54,6 +55,33 @@ fn read_gif_dimensions(path: &Path) -> Option<(u32, u32)> {
         }
     }
     None
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn read_svg_dimensions(path: &Path) -> Option<(u32, u32)> {
+    if !path
+        .extension()
+        .and_then(|e| e.to_str())
+        .is_some_and(|e| e.eq_ignore_ascii_case("svg"))
+    {
+        return None;
+    }
+    let text = std::fs::read_to_string(path).ok()?;
+    let lower = text.to_ascii_lowercase();
+    let vb_idx = lower.find("viewbox=")?;
+    let rest = &text[vb_idx + 8..].trim_start();
+    let quote = rest.chars().next()?;
+    let inner = rest.get(1..)?.split(quote).next()?;
+    let nums: Vec<f32> = inner
+        .split(|c: char| c.is_ascii_whitespace() || c == ',')
+        .filter(|s| !s.is_empty())
+        .filter_map(|s| s.parse::<f32>().ok())
+        .collect();
+    if nums.len() == 4 && nums[2] > 0.0 && nums[3] > 0.0 {
+        Some((nums[2].round().max(1.0) as u32, nums[3].round().max(1.0) as u32))
+    } else {
+        None
+    }
 }
 
 /// Pixel size of an `iw`x`ih` image after applying `[top, right, bottom, left]` crop fractions.

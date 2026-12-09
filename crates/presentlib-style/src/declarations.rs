@@ -3,9 +3,13 @@
 use std::collections::HashMap;
 
 use presentlib_ir::units::{parse_length, parse_pt, parse_spacing};
-use presentlib_ir::{Align, HAlign, Length, Node, NodeKind, Spacing, Theme, VAlign, Weight};
+use presentlib_ir::{
+    Align, HAlign, ImageFit, Length, Node, NodeKind, Spacing, Theme, VAlign, Weight,
+};
 
-use crate::values::{expand_vars, parse_align, parse_justify, parse_linear_gradient, parse_shadow};
+use crate::values::{
+    expand_vars, parse_align, parse_css_url, parse_gradient, parse_justify, parse_shadow,
+};
 use crate::{
     Background, BorderSide, BorderSides, BorderStyle, ComputedStyle, Display, FlexDirection,
     Position, TextDecoration, TextTransform,
@@ -314,10 +318,47 @@ fn apply_decoration_declaration(
         "background" | "background-color" => {
             if v.eq_ignore_ascii_case("none") || v.eq_ignore_ascii_case("transparent") {
                 style.background = None;
-            } else if let Some(grad) = parse_linear_gradient(v, theme) {
+                if name == "background" {
+                    style.background_image = None;
+                }
+            } else if let Some(src) = parse_css_url(v) {
+                let fit = style
+                    .background_image
+                    .as_ref()
+                    .map(|b| b.fit)
+                    .unwrap_or(ImageFit::Cover);
+                style.background_image = Some(crate::BackgroundImage { src, fit });
+            } else if let Some(grad) = parse_gradient(v, theme) {
                 style.background = Some(Background::Gradient(grad));
             } else if let Some(c) = theme.resolve_color(v) {
                 style.background = Some(Background::Solid(c));
+            }
+        }
+        "background-image" => {
+            if v.eq_ignore_ascii_case("none") {
+                style.background_image = None;
+            } else if let Some(src) = parse_css_url(v) {
+                let fit = style
+                    .background_image
+                    .as_ref()
+                    .map(|b| b.fit)
+                    .unwrap_or(ImageFit::Cover);
+                style.background_image = Some(crate::BackgroundImage { src, fit });
+            }
+        }
+        "background-size" => {
+            let fit = match v.to_ascii_lowercase().as_str() {
+                "contain" => ImageFit::Contain,
+                "stretch" | "100% 100%" => ImageFit::Stretch,
+                _ => ImageFit::Cover,
+            };
+            if let Some(bg_img) = &mut style.background_image {
+                bg_img.fit = fit;
+            } else {
+                style.background_image = Some(crate::BackgroundImage {
+                    src: String::new(),
+                    fit,
+                });
             }
         }
         "border" => {

@@ -1,9 +1,11 @@
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
+use std::sync::Arc;
 
 use crate::chart::ChartSpec;
 use crate::css::{Declaration, Stylesheet};
 use crate::smartart::SmartArtSpec;
+use crate::template::TemplatePackage;
 use crate::units::Length;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
@@ -299,6 +301,17 @@ impl Default for TableCell {
     }
 }
 
+fn default_stroke_width() -> f32 {
+    2.0
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum MediaKind {
+    Video,
+    Audio,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum NodeKind {
@@ -385,6 +398,31 @@ pub enum NodeKind {
         header_fill: Option<String>,
         zebra: bool,
     },
+    Svg {
+        raw_svg: String,
+        #[serde(default)]
+        view_box: Option<[f32; 4]>,
+    },
+    Icon {
+        name: String,
+        #[serde(default = "default_stroke_width")]
+        stroke_width: f32,
+    },
+    Media {
+        kind: MediaKind,
+        src: String,
+        #[serde(default)]
+        poster: Option<String>,
+        #[serde(default)]
+        autoplay: bool,
+        #[serde(default)]
+        loop_playback: bool,
+        #[serde(default)]
+        muted: bool,
+    },
+    Diagram {
+        source: String,
+    },
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -467,6 +505,9 @@ pub struct Node {
     pub attrs: HashMap<String, String>,
     /// When true, emits a native PowerPoint `<p:grpSp>` group wrapping this container's children.
     pub grouped: bool,
+    /// Optional template placeholder binding (`title`, `ctrTitle`, `subTitle`, `body`, `pic`, `tbl`, `idx:N`).
+    #[serde(default)]
+    pub placeholder: Option<String>,
     pub animate: Option<Animation>,
     pub span: Option<SourceSpan>,
     pub kind: NodeKind,
@@ -481,6 +522,7 @@ impl Node {
             inline_style: Vec::new(),
             attrs: HashMap::new(),
             grouped: false,
+            placeholder: None,
             animate: None,
             span: None,
             kind,
@@ -516,6 +558,47 @@ impl Node {
     }
 }
 
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DeckMetadata {
+    #[serde(default)]
+    pub author: Option<String>,
+    #[serde(default)]
+    pub subject: Option<String>,
+    #[serde(default)]
+    pub company: Option<String>,
+    #[serde(default)]
+    pub description: Option<String>,
+    #[serde(default)]
+    pub keywords: Option<String>,
+}
+
+impl DeckMetadata {
+    pub fn is_empty(&self) -> bool {
+        self.author.is_none()
+            && self.subject.is_none()
+            && self.company.is_none()
+            && self.description.is_none()
+            && self.keywords.is_none()
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SlideSection {
+    pub name: String,
+    pub start_slide: usize,
+    pub slide_count: usize,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum NoteBlock {
+    Paragraph(Vec<RichSpan>),
+    List {
+        ordered: bool,
+        items: Vec<Vec<RichSpan>>,
+    },
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct SlideLayoutDef {
     pub name: String,
@@ -526,17 +609,31 @@ pub struct SlideLayoutDef {
 pub struct Slide {
     pub name: Option<String>,
     pub notes: Option<String>,
+    #[serde(default)]
+    pub rich_notes: Option<Vec<NoteBlock>>,
     pub transition: Option<Transition>,
     #[serde(default)]
     pub layout: Option<String>,
     pub root: Node,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Deck {
     pub title: Option<String>,
     pub theme: String,
+    #[serde(default)]
+    pub theme_explicit: bool,
     pub size: SlideSize,
+    #[serde(default)]
+    pub size_explicit: bool,
+    #[serde(default)]
+    pub template: Option<String>,
+    #[serde(skip)]
+    pub template_pkg: Option<Arc<TemplatePackage>>,
+    #[serde(default)]
+    pub metadata: DeckMetadata,
+    #[serde(default)]
+    pub sections: Vec<SlideSection>,
     pub stylesheets: Vec<Stylesheet>,
     #[serde(default)]
     pub layouts: Vec<SlideLayoutDef>,
@@ -545,12 +642,35 @@ pub struct Deck {
     pub slides: Vec<Slide>,
 }
 
+impl PartialEq for Deck {
+    fn eq(&self, other: &Self) -> bool {
+        self.title == other.title
+            && self.theme == other.theme
+            && self.theme_explicit == other.theme_explicit
+            && self.size == other.size
+            && self.size_explicit == other.size_explicit
+            && self.template == other.template
+            && self.metadata == other.metadata
+            && self.sections == other.sections
+            && self.stylesheets == other.stylesheets
+            && self.layouts == other.layouts
+            && self.default_transition == other.default_transition
+            && self.slides == other.slides
+    }
+}
+
 impl Default for Deck {
     fn default() -> Self {
         Self {
             title: None,
             theme: "default".to_string(),
+            theme_explicit: false,
             size: SlideSize::default(),
+            size_explicit: false,
+            template: None,
+            template_pkg: None,
+            metadata: DeckMetadata::default(),
+            sections: Vec::new(),
             stylesheets: Vec::new(),
             layouts: Vec::new(),
             default_transition: None,

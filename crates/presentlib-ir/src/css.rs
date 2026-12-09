@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 
-use crate::theme::Color;
+use crate::theme::{Color, Weight};
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct GradientStop {
@@ -9,8 +9,21 @@ pub struct GradientStop {
     pub pos: f32,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum GradientKind {
+    #[default]
+    Linear,
+    Radial {
+        cx: f32,
+        cy: f32,
+    },
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Gradient {
+    #[serde(default)]
+    pub kind: GradientKind,
     /// CSS angle in degrees (0 = to top, 90 = to right, 180 = to bottom).
     pub angle: f32,
     pub stops: Vec<GradientStop>,
@@ -102,8 +115,26 @@ pub struct StyleRule {
     pub order: usize,
 }
 
+fn default_true() -> bool {
+    true
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct FontFaceRule {
+    pub family: String,
+    pub src: String,
+    #[serde(default)]
+    pub weight: Option<Weight>,
+    #[serde(default)]
+    pub italic: bool,
+    #[serde(default = "default_true")]
+    pub embed: bool,
+}
+
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct Stylesheet {
     pub root_vars: HashMap<String, String>,
     pub rules: Vec<StyleRule>,
+    #[serde(default)]
+    pub font_faces: Vec<FontFaceRule>,
 }

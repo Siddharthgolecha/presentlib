@@ -5,7 +5,9 @@ pub mod css;
 pub mod document;
 pub mod dom;
 pub mod highlight;
+pub mod icons;
 pub mod smartart;
+pub mod template;
 pub mod text;
 pub mod theme;
 pub mod units;
@@ -16,14 +18,18 @@ pub use chart::{
 };
 
 pub use css::{
-    Combinator, ComplexSelector, CompoundSelector, Declaration, Gradient, GradientStop,
-    PseudoClass, Shadow, StyleRule, Stylesheet,
+    Combinator, ComplexSelector, CompoundSelector, Declaration, FontFaceRule, Gradient,
+    GradientKind, GradientStop, PseudoClass, Shadow, StyleRule, Stylesheet,
+};
+pub use template::{
+    TemplateError, TemplatePackage, TemplatePlaceholder, TemplateSlideLayout, TemplateZipEntry,
 };
 pub use document::{
     Align, Animation, AnimationKind, AnimationTrigger, ArrowHead, BulletItem, BulletMarker,
-    ConnectorRouting, Deck, Diagnostic, DiagnosticLevel, Direction, HAlign, ImageFit, Justify,
-    Node, NodeKind, RichSpan, ShapeKind, Slide, SlideLayoutDef, SlideSize, SourceSpan, TableBorder,
-    TableCell, TextField, Transition, TransitionKind, VAlign,
+    ConnectorRouting, Deck, DeckMetadata, Diagnostic, DiagnosticLevel, Direction, HAlign, ImageFit,
+    Justify, MediaKind, Node, NodeKind, NoteBlock, RichSpan, ShapeKind, Slide, SlideLayoutDef,
+    SlideSection, SlideSize, SourceSpan, TableBorder, TableCell, TextField, Transition,
+    TransitionKind, VAlign,
 };
 pub use dom::{RawElement, RawNode};
 pub use smartart::{
