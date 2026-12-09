@@ -2,6 +2,7 @@
 //! workbooks (for native PowerPoint "Edit Data"), and matching vector SVG renderers across all
 //! 14 standard PowerPoint chart kinds.
 
+mod math;
 mod ooxml;
 mod svg;
 mod xlsx;
