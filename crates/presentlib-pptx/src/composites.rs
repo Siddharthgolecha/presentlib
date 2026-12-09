@@ -1,30 +1,36 @@
 //! Native OOXML `<a:tbl>` table emitter.
 
-use presentlib_ir::units::{pt_to_emu, pt_to_hundredths};
-use presentlib_ir::{Color, HAlign, TableBorder, TableCell, Theme};
+use presentlib_ir::units::pt_to_emu;
+use presentlib_ir::{Color, HAlign, TableBorder, TableCell};
 use presentlib_layout::LayoutNode;
 
-use crate::ooxml::xml_escape;
+use crate::emitter::SlideEmitter;
+use crate::text::{RunStyle, build_rich_run_xml};
 
-#[allow(clippy::too_many_arguments)]
-pub fn emit_table(
-    next_id: &mut u32,
-    ln: &LayoutNode,
-    rows: &[Vec<TableCell>],
-    col_widths: &[f32],
-    borders: TableBorder,
-    header_fill: Option<&str>,
-    zebra: bool,
-    theme: &Theme,
-    out: &mut String,
-) {
+/// A table node's content and presentation.
+pub(crate) struct TableParams<'a> {
+    pub rows: &'a [Vec<TableCell>],
+    pub col_widths: &'a [f32],
+    pub borders: TableBorder,
+    pub header_fill: Option<&'a str>,
+    pub zebra: bool,
+}
+
+pub(crate) fn emit_table(em: &mut SlideEmitter<'_>, ln: &LayoutNode, params: &TableParams<'_>) {
+    let TableParams {
+        rows,
+        col_widths,
+        borders,
+        header_fill,
+        zebra,
+    } = *params;
     if rows.is_empty() {
         return;
     }
+    let theme = em.theme;
     let cols = rows.iter().map(|r| r.len()).max().unwrap_or(1);
     let r = ln.rect;
-    let id = *next_id;
-    *next_id += 1;
+    let id = em.alloc_id();
 
     let x = pt_to_emu(r.x);
     let y = pt_to_emu(r.y);
@@ -46,7 +52,7 @@ pub fn emit_table(
     let row_h = (cy / rows.len() as i64).max(pt_to_emu(20.0));
     let border_clr = theme
         .resolve_color("border")
-        .unwrap_or(Color::rgb(224, 224, 224))
+        .unwrap_or(Color::DEFAULT_BORDER)
         .to_ooxml_hex();
     let hdr_bg = header_fill
         .and_then(|c| theme.resolve_color(c))
@@ -55,61 +61,103 @@ pub fn emit_table(
     let zebra_bg = theme
         .resolve_color("surface")
         .unwrap_or(Color::rgb(248, 248, 248));
-    let fs = pt_to_hundredths(ln.style.font_size.min(13.0));
+    let cell_fs = ln.style.font_size.min(13.0);
 
     let mut rows_xml = String::new();
     for (r_idx, row) in rows.iter().enumerate() {
         rows_xml.push_str(&format!("            <a:tr h=\"{row_h}\">\n"));
         for c_idx in 0..cols {
             let cell = row.get(c_idx);
+            let merged_h = cell.is_some_and(|c| c.merged_h);
+            let merged_v = cell.is_some_and(|c| c.merged_v);
+            let colspan = cell.map(|c| c.colspan.max(1)).unwrap_or(1);
+            let rowspan = cell.map(|c| c.rowspan.max(1)).unwrap_or(1);
+            let mut tc_attrs = String::new();
+            if colspan > 1 && !merged_h && !merged_v {
+                tc_attrs.push_str(&format!(" gridSpan=\"{colspan}\""));
+            }
+            if rowspan > 1 && !merged_h && !merged_v {
+                tc_attrs.push_str(&format!(" rowSpan=\"{rowspan}\""));
+            }
+            if merged_h {
+                tc_attrs.push_str(" hMerge=\"1\"");
+            }
+            if merged_v {
+                tc_attrs.push_str(" vMerge=\"1\"");
+            }
+
             let is_hdr = cell.is_some_and(|c| c.header);
             let algn = match cell.and_then(|c| c.align) {
                 Some(HAlign::Center) => "ctr",
                 Some(HAlign::Right) => "r",
                 _ => "l",
             };
+            let cell_default_clr = cell
+                .and_then(|c| c.text_color.as_deref())
+                .and_then(|t| theme.resolve_color(t))
+                .unwrap_or(ln.style.color);
+
             let mut runs = String::new();
-            if let Some(c) = cell {
+            if !merged_h
+                && !merged_v
+                && let Some(c) = cell
+            {
+                let run_style = RunStyle {
+                    font_size_pt: cell_fs,
+                    bold: is_hdr,
+                    italic: ln.style.italic,
+                    color: cell_default_clr,
+                    opacity: ln.style.opacity,
+                    font_family: &ln.style.font_family,
+                    slide: None,
+                };
                 for sp in &c.spans {
-                    let b = if sp.bold.unwrap_or(is_hdr) { "1" } else { "0" };
-                    let i = if sp.italic.unwrap_or(false) { "1" } else { "0" };
-                    let clr = sp
-                        .color
-                        .as_deref()
-                        .and_then(|t| theme.resolve_color(t))
-                        .unwrap_or(ln.style.color);
-                    runs.push_str(&format!(
-                        "<a:r><a:rPr lang=\"en-US\" sz=\"{fs}\" b=\"{b}\" i=\"{i}\" dirty=\"0\"><a:solidFill><a:srgbClr val=\"{}\"/></a:solidFill><a:latin typeface=\"{}\"/></a:rPr><a:t>{}</a:t></a:r>",
-                        clr.to_ooxml_hex(),
-                        xml_escape(&ln.style.font_family),
-                        xml_escape(&sp.text)
-                    ));
+                    runs.push_str(&build_rich_run_xml(sp, &run_style, theme, &mut em.rels));
                 }
             }
-            let fill = if is_hdr {
-                format!("<a:solidFill><a:srgbClr val=\"{}\"/></a:solidFill>", hdr_bg.to_ooxml_hex())
+            let fill = if let Some(fc) = cell
+                .and_then(|c| c.fill.as_deref())
+                .and_then(|t| theme.resolve_color(t))
+            {
+                format!(
+                    "<a:solidFill><a:srgbClr val=\"{}\"/></a:solidFill>",
+                    fc.to_ooxml_hex()
+                )
+            } else if is_hdr {
+                format!(
+                    "<a:solidFill><a:srgbClr val=\"{}\"/></a:solidFill>",
+                    hdr_bg.to_ooxml_hex()
+                )
             } else if zebra && r_idx % 2 == 1 {
-                format!("<a:solidFill><a:srgbClr val=\"{}\"/></a:solidFill>", zebra_bg.to_ooxml_hex())
+                format!(
+                    "<a:solidFill><a:srgbClr val=\"{}\"/></a:solidFill>",
+                    zebra_bg.to_ooxml_hex()
+                )
             } else {
                 "<a:noFill/>".to_string()
             };
+            let cell_border_hex = cell
+                .and_then(|c| c.border_color.as_deref())
+                .and_then(|t| theme.resolve_color(t))
+                .map(|c| c.to_ooxml_hex())
+                .unwrap_or_else(|| border_clr.clone());
             let ln_xml = match borders {
                 TableBorder::All => format!(
-                    "<a:lnL w=\"6350\"><a:solidFill><a:srgbClr val=\"{border_clr}\"/></a:solidFill></a:lnL><a:lnR w=\"6350\"><a:solidFill><a:srgbClr val=\"{border_clr}\"/></a:solidFill></a:lnR><a:lnT w=\"6350\"><a:solidFill><a:srgbClr val=\"{border_clr}\"/></a:solidFill></a:lnT><a:lnB w=\"6350\"><a:solidFill><a:srgbClr val=\"{border_clr}\"/></a:solidFill></a:lnB>"
+                    "<a:lnL w=\"6350\"><a:solidFill><a:srgbClr val=\"{cell_border_hex}\"/></a:solidFill></a:lnL><a:lnR w=\"6350\"><a:solidFill><a:srgbClr val=\"{cell_border_hex}\"/></a:solidFill></a:lnR><a:lnT w=\"6350\"><a:solidFill><a:srgbClr val=\"{cell_border_hex}\"/></a:solidFill></a:lnT><a:lnB w=\"6350\"><a:solidFill><a:srgbClr val=\"{cell_border_hex}\"/></a:solidFill></a:lnB>"
                 ),
                 TableBorder::Horizontal => format!(
-                    "<a:lnB w=\"6350\"><a:solidFill><a:srgbClr val=\"{border_clr}\"/></a:solidFill></a:lnB>"
+                    "<a:lnB w=\"6350\"><a:solidFill><a:srgbClr val=\"{cell_border_hex}\"/></a:solidFill></a:lnB>"
                 ),
                 TableBorder::None => String::new(),
             };
             rows_xml.push_str(&format!(
-                "              <a:tc><a:txBody><a:bodyPr/><a:lstStyle/><a:p><a:pPr algn=\"{algn}\"/>{runs}</a:p></a:txBody><a:tcPr marL=\"76200\" marR=\"76200\" marT=\"38100\" marB=\"38100\" anchor=\"ctr\">{ln_xml}{fill}</a:tcPr></a:tc>\n"
+                "              <a:tc{tc_attrs}><a:txBody><a:bodyPr/><a:lstStyle/><a:p><a:pPr algn=\"{algn}\"/>{runs}</a:p></a:txBody><a:tcPr marL=\"76200\" marR=\"76200\" marT=\"38100\" marB=\"38100\" anchor=\"ctr\">{ln_xml}{fill}</a:tcPr></a:tc>\n"
             ));
         }
         rows_xml.push_str("            </a:tr>\n");
     }
 
-    out.push_str(&format!(
+    em.out.push_str(&format!(
         r#"      <p:graphicFrame>
         <p:nvGraphicFramePr><p:cNvPr id="{id}" name="table"/><p:cNvGraphicFramePr><a:graphicFrameLocks noGrp="1"/></p:cNvGraphicFramePr><p:nvPr/></p:nvGraphicFramePr>
         <p:xfrm><a:off x="{x}" y="{y}"/><a:ext cx="{cx}" cy="{cy}"/></p:xfrm>

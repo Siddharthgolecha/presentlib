@@ -1,0 +1,171 @@
+//! ZIP package assembly for the `.pptx` archive.
+
+use std::io::{Cursor, Write};
+
+use zip::ZipWriter;
+use zip::write::SimpleFileOptions;
+
+use crate::PptxError;
+use crate::ooxml;
+use crate::parts::PackageParts;
+use crate::slide::RenderedPart;
+
+/// Everything that goes into the archive, already rendered.
+pub(crate) struct PackageContents<'a> {
+    pub title: &'a str,
+    pub theme: &'a presentlib_ir::Theme,
+    pub width_pt: f32,
+    pub height_pt: f32,
+    pub layouts: &'a [RenderedPart],
+    pub slides: &'a [RenderedPart],
+    pub parts: &'a PackageParts,
+}
+
+struct PackageWriter {
+    zip: ZipWriter<Cursor<Vec<u8>>>,
+    opts: SimpleFileOptions,
+}
+
+impl PackageWriter {
+    fn new() -> Self {
+        Self {
+            zip: ZipWriter::new(Cursor::new(Vec::new())),
+            opts: SimpleFileOptions::default().compression_method(zip::CompressionMethod::Deflated),
+        }
+    }
+
+    fn add_str(&mut self, path: &str, content: &str) -> Result<(), PptxError> {
+        self.add_bytes(path, content.as_bytes())
+    }
+
+    fn add_bytes(&mut self, path: &str, content: &[u8]) -> Result<(), PptxError> {
+        self.zip.start_file(path, self.opts)?;
+        self.zip.write_all(content)?;
+        Ok(())
+    }
+
+    fn finish(self) -> Result<Vec<u8>, PptxError> {
+        Ok(self.zip.finish()?.into_inner())
+    }
+}
+
+pub(crate) fn write_package(contents: &PackageContents<'_>) -> Result<Vec<u8>, PptxError> {
+    let mut pkg = PackageWriter::new();
+    write_package_skeleton(&mut pkg, contents)?;
+    write_layouts_and_slides(&mut pkg, contents)?;
+    write_charts_and_diagrams(&mut pkg, contents.parts)?;
+    write_binary_parts(&mut pkg, contents.parts)?;
+    pkg.finish()
+}
+
+/// Content types, document properties, presentation, theme and master.
+fn write_package_skeleton(
+    pkg: &mut PackageWriter,
+    c: &PackageContents<'_>,
+) -> Result<(), PptxError> {
+    let slide_count = c.slides.len();
+    let layout_count = 1 + c.layouts.len();
+    let image_exts: Vec<String> = c.parts.media.iter().map(|m| m.ext.clone()).collect();
+
+    pkg.add_str(
+        "[Content_Types].xml",
+        &ooxml::content_types_xml(
+            slide_count,
+            layout_count,
+            c.parts.charts.len(),
+            c.parts.diagrams.len(),
+            &image_exts,
+        ),
+    )?;
+    pkg.add_str("_rels/.rels", ooxml::root_rels_xml())?;
+    pkg.add_str("docProps/core.xml", &ooxml::core_props_xml(c.title))?;
+    pkg.add_str("docProps/app.xml", &ooxml::app_props_xml(slide_count))?;
+    pkg.add_str(
+        "ppt/presentation.xml",
+        &ooxml::presentation_xml(slide_count, c.width_pt, c.height_pt),
+    )?;
+    pkg.add_str(
+        "ppt/_rels/presentation.xml.rels",
+        &ooxml::presentation_rels_xml(slide_count),
+    )?;
+    pkg.add_str("ppt/presProps.xml", ooxml::pres_props_xml())?;
+    pkg.add_str("ppt/viewProps.xml", ooxml::view_props_xml())?;
+    pkg.add_str("ppt/tableStyles.xml", ooxml::table_styles_xml())?;
+    pkg.add_str("ppt/theme/theme1.xml", &ooxml::theme_xml(c.theme))?;
+    pkg.add_str(
+        "ppt/slideMasters/slideMaster1.xml",
+        &ooxml::slide_master_xml_with_layouts(layout_count),
+    )?;
+    pkg.add_str(
+        "ppt/slideMasters/_rels/slideMaster1.xml.rels",
+        &ooxml::slide_master_rels_xml_with_layouts(layout_count),
+    )?;
+    Ok(())
+}
+
+fn write_layouts_and_slides(
+    pkg: &mut PackageWriter,
+    c: &PackageContents<'_>,
+) -> Result<(), PptxError> {
+    pkg.add_str(
+        "ppt/slideLayouts/slideLayout1.xml",
+        ooxml::slide_layout_xml(),
+    )?;
+    pkg.add_str(
+        "ppt/slideLayouts/_rels/slideLayout1.xml.rels",
+        ooxml::slide_layout_rels_xml(),
+    )?;
+    for (idx, layout) in c.layouts.iter().enumerate() {
+        let n = idx + 2;
+        pkg.add_str(&format!("ppt/slideLayouts/slideLayout{n}.xml"), &layout.xml)?;
+        pkg.add_str(
+            &format!("ppt/slideLayouts/_rels/slideLayout{n}.xml.rels"),
+            &layout.rels_xml,
+        )?;
+    }
+    for (idx, slide) in c.slides.iter().enumerate() {
+        let n = idx + 1;
+        pkg.add_str(&format!("ppt/slides/slide{n}.xml"), &slide.xml)?;
+        pkg.add_str(
+            &format!("ppt/slides/_rels/slide{n}.xml.rels"),
+            &slide.rels_xml,
+        )?;
+    }
+    Ok(())
+}
+
+fn write_charts_and_diagrams(
+    pkg: &mut PackageWriter,
+    parts: &PackageParts,
+) -> Result<(), PptxError> {
+    for chart in &parts.charts {
+        pkg.add_str(&chart.zip_path, &chart.xml)?;
+        pkg.add_str(&chart.rels_zip_path, &chart.rels_xml)?;
+    }
+    for d in &parts.diagrams {
+        let n = d.index;
+        pkg.add_str(&format!("ppt/diagrams/data{n}.xml"), &d.data_xml)?;
+        pkg.add_str(&format!("ppt/diagrams/layout{n}.xml"), &d.layout_xml)?;
+        pkg.add_str(&format!("ppt/diagrams/colors{n}.xml"), &d.colors_xml)?;
+        pkg.add_str(
+            &format!("ppt/diagrams/quickStyle{n}.xml"),
+            &d.quick_style_xml,
+        )?;
+        pkg.add_str(&format!("ppt/diagrams/drawing{n}.xml"), &d.drawing_xml)?;
+        if let Some(rels) = &d.drawing_rels_xml {
+            pkg.add_str(&format!("ppt/diagrams/_rels/drawing{n}.xml.rels"), rels)?;
+        }
+    }
+    Ok(())
+}
+
+/// Embedded chart workbooks and images.
+fn write_binary_parts(pkg: &mut PackageWriter, parts: &PackageParts) -> Result<(), PptxError> {
+    for chart in &parts.charts {
+        pkg.add_bytes(&chart.xlsx_zip_path, &chart.xlsx_bytes)?;
+    }
+    for m in &parts.media {
+        pkg.add_bytes(&m.zip_path, &m.bytes)?;
+    }
+    Ok(())
+}

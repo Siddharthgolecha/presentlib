@@ -1,0 +1,133 @@
+//! Package parts and slide relationships accumulated while emitting slides.
+
+use std::path::{Path, PathBuf};
+
+use presentlib_ir::text::xml_escape;
+
+const OFFICE_REL_BASE: &str = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
+const DIAGRAM_DRAWING_REL: &str =
+    "http://schemas.microsoft.com/office/2007/relationships/diagramDrawing";
+
+/// Relationship type URI for a standard Office relationship such as `image` or `chart`.
+pub(crate) fn office_rel_type(name: &str) -> String {
+    format!("{}/{}", OFFICE_REL_BASE, name)
+}
+
+/// Relationship type URI for the Microsoft diagram-drawing part.
+pub(crate) fn diagram_drawing_rel_type() -> String {
+    DIAGRAM_DRAWING_REL.to_string()
+}
+
+pub(crate) struct MediaItem {
+    pub zip_path: String,
+    pub ext: String,
+    pub bytes: Vec<u8>,
+}
+
+pub(crate) struct ChartPart {
+    pub zip_path: String,
+    pub rels_zip_path: String,
+    pub xlsx_zip_path: String,
+    pub xml: String,
+    pub rels_xml: String,
+    pub xlsx_bytes: Vec<u8>,
+}
+
+pub(crate) struct DiagramPart {
+    pub index: usize,
+    pub data_xml: String,
+    pub layout_xml: String,
+    pub colors_xml: String,
+    pub quick_style_xml: String,
+    pub drawing_xml: String,
+    pub drawing_rels_xml: Option<String>,
+}
+
+pub(crate) struct SlideRel {
+    pub rid: String,
+    pub rel_type: String,
+    pub target: String,
+    pub external: bool,
+}
+
+/// Slide position within the deck, used by slide-number and slide-count text fields.
+#[derive(Clone, Copy)]
+pub(crate) struct SlideCtx {
+    pub slide_num: usize,
+    pub slide_count: usize,
+}
+
+/// Parts shared by every slide of the package (media, charts, diagrams).
+#[derive(Default)]
+pub(crate) struct PackageParts {
+    pub media: Vec<MediaItem>,
+    pub charts: Vec<ChartPart>,
+    pub diagrams: Vec<DiagramPart>,
+}
+
+impl PackageParts {
+    /// Read a local image and register it as `ppt/media/imageN.ext`.
+    /// Returns the slide-relative relationship target, or `None` if the file is unreadable.
+    pub fn embed_media(&mut self, base_dir: Option<&Path>, src: &str) -> Option<String> {
+        let path = match base_dir {
+            Some(dir) => dir.join(src),
+            None => PathBuf::from(src),
+        };
+        let bytes = std::fs::read(&path).ok()?;
+        let ext = path
+            .extension()
+            .and_then(|e| e.to_str())
+            .unwrap_or("png")
+            .to_ascii_lowercase();
+        let idx = self.media.len() + 1;
+        let target = format!("../media/image{idx}.{ext}");
+        self.media.push(MediaItem {
+            zip_path: format!("ppt/media/image{idx}.{ext}"),
+            ext,
+            bytes,
+        });
+        Some(target)
+    }
+}
+
+/// Append a relationship with the next free `rIdN` and return that id.
+pub(crate) fn add_rel(
+    rels: &mut Vec<SlideRel>,
+    rel_type: String,
+    target: String,
+    external: bool,
+) -> String {
+    let rid = format!("rId{}", rels.len() + 1);
+    rels.push(SlideRel {
+        rid: rid.clone(),
+        rel_type,
+        target,
+        external,
+    });
+    rid
+}
+
+/// Serialize relationships as a `.rels` part.
+pub(crate) fn relationships_xml(rels: &[SlideRel]) -> String {
+    let mut xml = String::from(
+        r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+"#,
+    );
+    for rel in rels {
+        let mode = if rel.external {
+            " TargetMode=\"External\""
+        } else {
+            ""
+        };
+        xml.push_str(&format!(
+            "  <Relationship Id=\"{}\" Type=\"{}\" Target=\"{}\"{}/>\n",
+            rel.rid,
+            rel.rel_type,
+            xml_escape(&rel.target),
+            mode
+        ));
+    }
+    xml.push_str("</Relationships>\n");
+    xml
+}

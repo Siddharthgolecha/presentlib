@@ -3,22 +3,15 @@
 use presentlib_ir::units::pt_to_emu;
 use presentlib_ir::{Color, Theme};
 
-pub fn xml_escape(s: &str) -> String {
-    let mut out = String::with_capacity(s.len());
-    for ch in s.chars() {
-        match ch {
-            '&' => out.push_str("&amp;"),
-            '<' => out.push_str("&lt;"),
-            '>' => out.push_str("&gt;"),
-            '"' => out.push_str("&quot;"),
-            '\'' => out.push_str("&apos;"),
-            _ => out.push(ch),
-        }
-    }
-    out
-}
+pub use presentlib_ir::text::xml_escape;
 
-pub fn content_types_xml(slide_count: usize, chart_count: usize, image_exts: &[String]) -> String {
+pub fn content_types_xml(
+    slide_count: usize,
+    layout_count: usize,
+    chart_count: usize,
+    diagram_count: usize,
+    image_exts: &[String],
+) -> String {
     let mut s = String::from(
         r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
@@ -51,12 +44,16 @@ pub fn content_types_xml(slide_count: usize, chart_count: usize, image_exts: &[S
   <Override PartName="/ppt/viewProps.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.viewProps+xml"/>
   <Override PartName="/ppt/tableStyles.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.tableStyles+xml"/>
   <Override PartName="/ppt/slideMasters/slideMaster1.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slideMaster+xml"/>
-  <Override PartName="/ppt/slideLayouts/slideLayout1.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slideLayout+xml"/>
   <Override PartName="/ppt/theme/theme1.xml" ContentType="application/vnd.openxmlformats-officedocument.theme+xml"/>
   <Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/>
   <Override PartName="/docProps/app.xml" ContentType="application/vnd.openxmlformats-officedocument.extended-properties+xml"/>
 "#,
     );
+    for i in 1..=layout_count.max(1) {
+        s.push_str(&format!(
+            "  <Override PartName=\"/ppt/slideLayouts/slideLayout{i}.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.presentationml.slideLayout+xml\"/>\n"
+        ));
+    }
     for i in 1..=slide_count {
         s.push_str(&format!(
             "  <Override PartName=\"/ppt/slides/slide{}.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.presentationml.slide+xml\"/>\n",
@@ -67,6 +64,15 @@ pub fn content_types_xml(slide_count: usize, chart_count: usize, image_exts: &[S
         s.push_str(&format!(
             "  <Override PartName=\"/ppt/charts/chart{}.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.drawingml.chart+xml\"/>\n",
             i
+        ));
+    }
+    for i in 1..=diagram_count {
+        s.push_str(&format!(
+            "  <Override PartName=\"/ppt/diagrams/data{i}.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.drawingml.diagramData+xml\"/>\n\
+  <Override PartName=\"/ppt/diagrams/layout{i}.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.drawingml.diagramLayout+xml\"/>\n\
+  <Override PartName=\"/ppt/diagrams/quickStyle{i}.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.drawingml.diagramStyle+xml\"/>\n\
+  <Override PartName=\"/ppt/diagrams/colors{i}.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.drawingml.diagramColors+xml\"/>\n\
+  <Override PartName=\"/ppt/diagrams/drawing{i}.xml\" ContentType=\"application/vnd.ms-office.drawingml.diagramDrawing+xml\"/>\n"
         ));
     }
     s.push_str("</Types>\n");
@@ -179,10 +185,7 @@ pub fn table_styles_xml() -> &'static str {
 
 pub fn theme_xml(theme: &Theme) -> String {
     let hex = |key: &str, fallback: Color| -> String {
-        theme
-            .resolve_color(key)
-            .unwrap_or(fallback)
-            .to_ooxml_hex()
+        theme.resolve_color(key).unwrap_or(fallback).to_ooxml_hex()
     };
     format!(
         r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
@@ -239,11 +242,11 @@ pub fn theme_xml(theme: &Theme) -> String {
   </a:themeElements>
 </a:theme>
 "#,
-        dk1 = hex("text", Color::rgb(22, 22, 22)),
+        dk1 = hex("text", Color::DEFAULT_TEXT),
         lt1 = hex("background", Color::WHITE),
-        dk2 = hex("muted", Color::rgb(82, 82, 82)),
+        dk2 = hex("muted", Color::DEFAULT_MUTED),
         lt2 = hex("surface", Color::rgb(244, 244, 244)),
-        a1 = hex("primary", Color::rgb(15, 98, 254)),
+        a1 = hex("primary", Color::DEFAULT_PRIMARY),
         a2 = hex("purple", Color::rgb(165, 110, 255)),
         a3 = hex("teal", Color::rgb(0, 157, 154)),
         a4 = hex("navy", Color::rgb(0, 45, 92)),
@@ -254,8 +257,16 @@ pub fn theme_xml(theme: &Theme) -> String {
     )
 }
 
-pub fn slide_master_xml() -> &'static str {
-    r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+pub fn slide_master_xml_with_layouts(layout_count: usize) -> String {
+    let mut ids = String::new();
+    for i in 1..=layout_count.max(1) {
+        let lid = 2_147_483_648u64 + i as u64;
+        ids.push_str(&format!(
+            "    <p:sldLayoutId id=\"{lid}\" r:id=\"rId{i}\"/>\n"
+        ));
+    }
+    format!(
+        r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <p:sldMaster xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main">
   <p:cSld>
     <p:spTree>
@@ -276,19 +287,55 @@ pub fn slide_master_xml() -> &'static str {
   </p:cSld>
   <p:clrMap bg1="lt1" tx1="dk1" bg2="lt2" tx2="dk2" accent1="accent1" accent2="accent2" accent3="accent3" accent4="accent4" accent5="accent5" accent6="accent6" hlink="hlink" folHlink="folHlink"/>
   <p:sldLayoutIdLst>
-    <p:sldLayoutId id="2147483649" r:id="rId1"/>
-  </p:sldLayoutIdLst>
+{ids}  </p:sldLayoutIdLst>
 </p:sldMaster>
 "#
+    )
 }
 
-pub fn slide_master_rels_xml() -> &'static str {
-    r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+pub fn slide_master_rels_xml_with_layouts(layout_count: usize) -> String {
+    let count = layout_count.max(1);
+    let mut rels = String::new();
+    for i in 1..=count {
+        rels.push_str(&format!(
+            "  <Relationship Id=\"rId{i}\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideLayout\" Target=\"../slideLayouts/slideLayout{i}.xml\"/>\n"
+        ));
+    }
+    let theme_rid = count + 1;
+    format!(
+        r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
-  <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideLayout" Target="../slideLayouts/slideLayout1.xml"/>
-  <Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/theme" Target="../theme/theme1.xml"/>
+{rels}  <Relationship Id="rId{theme_rid}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/theme" Target="../theme/theme1.xml"/>
 </Relationships>
 "#
+    )
+}
+
+pub fn custom_slide_layout_xml(name: &str, bg_xml: &str, shapes_xml: &str) -> String {
+    format!(
+        r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<p:sldLayout xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main" type="cust" preserve="1">
+  <p:cSld name="{}">
+{bg_xml}    <p:spTree>
+      <p:nvGrpSpPr>
+        <p:cNvPr id="1" name=""/>
+        <p:cNvGrpSpPr/>
+        <p:nvPr/>
+      </p:nvGrpSpPr>
+      <p:grpSpPr>
+        <a:xfrm>
+          <a:off x="0" y="0"/>
+          <a:ext cx="0" cy="0"/>
+          <a:chOff x="0" y="0"/>
+          <a:chExt cx="0" cy="0"/>
+        </a:xfrm>
+      </p:grpSpPr>
+{shapes_xml}    </p:spTree>
+  </p:cSld>
+</p:sldLayout>
+"#,
+        xml_escape(name)
+    )
 }
 
 pub fn slide_layout_xml() -> &'static str {
