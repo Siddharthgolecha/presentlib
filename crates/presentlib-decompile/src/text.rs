@@ -42,12 +42,7 @@ impl ParsedTextBody {
             return self
                 .bullet_items
                 .iter()
-                .map(|b| {
-                    b.spans
-                        .iter()
-                        .map(|s| s.text.as_str())
-                        .collect::<String>()
-                })
+                .map(|b| b.spans.iter().map(|s| s.text.as_str()).collect::<String>())
                 .collect::<Vec<_>>()
                 .join("\n");
         }
@@ -273,10 +268,10 @@ pub fn parse_text_body(
             }
         }
 
-        if let Some(marker) = p_bullet {
-            if !spans.is_empty() {
-                raw_bullets.push((p_lvl, marker, spans.clone()));
-            }
+        if let Some(marker) = p_bullet
+            && !spans.is_empty()
+        {
+            raw_bullets.push((p_lvl, marker, spans.clone()));
         }
         paragraphs.push(spans);
     }
@@ -294,7 +289,8 @@ pub fn parse_text_body(
         .iter()
         .filter(|p| p.iter().any(|s| !s.text.trim().is_empty()))
         .count();
-    let is_bullets = !raw_bullets.is_empty() && raw_bullets.len() * 2 >= non_empty_para_count.max(1);
+    let is_bullets =
+        !raw_bullets.is_empty() && raw_bullets.len() * 2 >= non_empty_para_count.max(1);
     let bullet_marker = raw_bullets
         .first()
         .map(|(_, m, _)| *m)

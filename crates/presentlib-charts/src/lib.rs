@@ -29,7 +29,9 @@ pub struct ChartPackage {
     pub xlsx_bytes: Vec<u8>,
 }
 
-const PALETTE: &[&str] = &["primary", "purple", "teal", "navy", "orange", "red", "neutral"];
+const PALETTE: &[&str] = &[
+    "primary", "purple", "teal", "navy", "orange", "red", "neutral",
+];
 
 pub(crate) fn resolve_palette(theme: &Theme, token: Option<&str>, idx: usize) -> Color {
     if let Some(t) = token
@@ -39,7 +41,7 @@ pub(crate) fn resolve_palette(theme: &Theme, token: Option<&str>, idx: usize) ->
     }
     theme
         .resolve_color(PALETTE[idx % PALETTE.len()])
-        .unwrap_or(Color::rgb(15, 98, 254))
+        .unwrap_or(Color::DEFAULT_PRIMARY)
 }
 
 pub(crate) fn contrasting_text(bg: Color) -> Color {
@@ -47,24 +49,11 @@ pub(crate) fn contrasting_text(bg: Color) -> Color {
     if lum < 185.0 {
         Color::WHITE
     } else {
-        Color::rgb(22, 22, 22)
+        Color::DEFAULT_TEXT
     }
 }
 
-pub(crate) fn xml_escape(s: &str) -> String {
-    let mut out = String::with_capacity(s.len());
-    for ch in s.chars() {
-        match ch {
-            '&' => out.push_str("&amp;"),
-            '<' => out.push_str("&lt;"),
-            '>' => out.push_str("&gt;"),
-            '"' => out.push_str("&quot;"),
-            '\'' => out.push_str("&apos;"),
-            _ => out.push(ch),
-        }
-    }
-    out
-}
+pub(crate) use presentlib_ir::text::xml_escape;
 
 #[cfg(test)]
 mod tests {
@@ -97,6 +86,7 @@ mod tests {
                     show_values: Some(true),
                     label_color: None,
                     format: None,
+                    label_points: Vec::new(),
                 }],
                 ..Default::default()
             };
@@ -111,5 +101,45 @@ mod tests {
             render_chart_svg(&spec, 0.0, 0.0, 300.0, 200.0, &theme, &mut svg_out);
             assert!(!svg_out.is_empty());
         }
+    }
+
+    #[test]
+    fn builds_log_scale_selective_labels_and_reference_line() {
+        use presentlib_ir::{AxisPos, AxisScale, ChartAxis, ReferenceLine};
+        let theme = Theme::default_theme();
+        let spec = ChartSpec {
+            kind: ChartKind::Line,
+            categories: vec!["0".into(), "1".into(), "2".into(), "3".into()],
+            series: vec![ChartSeries {
+                name: "Paths".into(),
+                values: vec![1.0, 20.0, 400.0, 8902.0],
+                label_points: vec![0, 3],
+                ..Default::default()
+            }],
+            axes: vec![ChartAxis {
+                pos: AxisPos::Left,
+                scale: AxisScale::Log,
+                log_base: Some(10.0),
+                ..Default::default()
+            }],
+            ref_lines: vec![ReferenceLine {
+                axis: AxisPos::Left,
+                value: 100.0,
+                label: Some("Threshold".into()),
+                color: Some("muted".into()),
+                dashed: true,
+            }],
+            ..Default::default()
+        };
+        let pkg = build_ooxml_chart(&spec, 1, &theme).unwrap();
+        assert!(pkg.chart_xml.contains("<c:logBase val=\"10\"/>"));
+        assert!(pkg.chart_xml.contains("<c:dLbl><c:idx val=\"3\"/>"));
+        assert!(pkg.chart_xml.contains("<a:prstDash val=\"dash\"/>"));
+
+        let mut svg_out = String::new();
+        render_chart_svg(&spec, 0.0, 0.0, 300.0, 200.0, &theme, &mut svg_out);
+        assert!(svg_out.contains("8902"));
+        assert!(svg_out.contains("Threshold"));
+        assert!(svg_out.contains("stroke-dasharray=\"4,3\""));
     }
 }

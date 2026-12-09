@@ -7,7 +7,7 @@ use std::time::Instant;
 use clap::{Parser, Subcommand};
 use presentlib_decompile::{DecompileOptions, LayoutMode, decompile_pptx_file};
 use presentlib_ir::Diagnostic;
-use presentlib_layout::layout_deck;
+use presentlib_layout::layout_deck_with_base;
 use presentlib_parse::parse_deck_file;
 use presentlib_pptx::write_pptx_file;
 use presentlib_style::style_deck;
@@ -97,7 +97,7 @@ enum Commands {
     Decompile {
         /// Path to the input .pptx file
         input: PathBuf,
-        /// Output project directory (defaults to <input-stem>-decompiled)
+        /// Output project directory (defaults to `<input-stem>-decompiled`)
         #[arg(short, long)]
         output: Option<PathBuf>,
         /// Emit each slide into its own file under slides/slide-NN.html
@@ -155,7 +155,7 @@ fn run(cli: Cli) -> Result<ExitCode, Box<dyn std::error::Error>> {
             let mut deck = parse_deck_file(&input)?;
             append_extra_css(&mut deck, &css)?;
             let styled = style_deck(&deck);
-            let laid = layout_deck(&styled);
+            let laid = layout_deck_with_base(&styled, input.parent());
 
             print_diagnostics(&laid.diagnostics);
             if strict && !laid.diagnostics.is_empty() {
@@ -173,7 +173,14 @@ fn run(cli: Cli) -> Result<ExitCode, Box<dyn std::error::Error>> {
             );
 
             if let Some(svg_dir) = svg {
-                write_svgs(&laid, &svg_dir, SvgOptions { show_boxes })?;
+                write_svgs(
+                    &laid,
+                    &svg_dir,
+                    SvgOptions {
+                        show_boxes,
+                        base_dir: input.parent().map(PathBuf::from),
+                    },
+                )?;
             }
             Ok(ExitCode::SUCCESS)
         }
@@ -181,7 +188,7 @@ fn run(cli: Cli) -> Result<ExitCode, Box<dyn std::error::Error>> {
             let mut deck = parse_deck_file(&input)?;
             append_extra_css(&mut deck, &css)?;
             let styled = style_deck(&deck);
-            let laid = layout_deck(&styled);
+            let laid = layout_deck_with_base(&styled, input.parent());
             print_diagnostics(&laid.diagnostics);
             if laid.diagnostics.is_empty() {
                 println!("ok: no layout warnings ({} slides)", laid.slides.len());
@@ -196,7 +203,7 @@ fn run(cli: Cli) -> Result<ExitCode, Box<dyn std::error::Error>> {
             let deck = parse_deck_file(&input)?;
             if layout {
                 let styled = style_deck(&deck);
-                let laid = layout_deck(&styled);
+                let laid = layout_deck_with_base(&styled, input.parent());
                 println!("{}", serde_json::to_string_pretty(&laid)?);
             } else {
                 println!("{}", serde_json::to_string_pretty(&deck)?);
@@ -223,10 +230,7 @@ fn run(cli: Cli) -> Result<ExitCode, Box<dyn std::error::Error>> {
         } => {
             let t0 = Instant::now();
             let out_dir = output.unwrap_or_else(|| {
-                let stem = input
-                    .file_stem()
-                    .and_then(|s| s.to_str())
-                    .unwrap_or("deck");
+                let stem = input.file_stem().and_then(|s| s.to_str()).unwrap_or("deck");
                 input
                     .parent()
                     .unwrap_or_else(|| Path::new("."))
@@ -345,7 +349,11 @@ fn init_project(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
         )?;
         println!("created {}", html_path.display());
     }
-    println!("\nNext steps:\n  presentlib dev {}\n  presentlib build {} --strict", html_path.display(), html_path.display());
+    println!(
+        "\nNext steps:\n  presentlib dev {}\n  presentlib build {} --strict",
+        html_path.display(),
+        html_path.display()
+    );
     Ok(())
 }
 
@@ -353,14 +361,17 @@ fn verify_with_libreoffice(
     input: &Path,
     out_dir: Option<&Path>,
 ) -> Result<(), Box<dyn std::error::Error>> {
-    let dir = out_dir
-        .map(|p| p.to_path_buf())
-        .unwrap_or_else(|| input.parent().unwrap_or_else(|| Path::new(".")).join("verify"));
+    let dir = out_dir.map(|p| p.to_path_buf()).unwrap_or_else(|| {
+        input
+            .parent()
+            .unwrap_or_else(|| Path::new("."))
+            .join("verify")
+    });
     std::fs::create_dir_all(&dir)?;
 
     let deck = parse_deck_file(input)?;
     let styled = style_deck(&deck);
-    let laid = layout_deck(&styled);
+    let laid = layout_deck_with_base(&styled, input.parent());
     print_diagnostics(&laid.diagnostics);
 
     let stem = input.file_stem().and_then(|s| s.to_str()).unwrap_or("deck");

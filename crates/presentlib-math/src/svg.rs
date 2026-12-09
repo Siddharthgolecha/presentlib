@@ -50,7 +50,23 @@ pub fn measure_node(node: &MathNode, fs: f32) -> MathBox {
         MathNode::Operator(s) => {
             let pad = matches!(
                 s.as_str(),
-                "=" | "+" | "−" | "<" | ">" | "≤" | "≥" | "≠" | "≈" | "≡" | "∧" | "∨" | "∈" | "→" | "⇒"
+                "=" | "+"
+                    | "−"
+                    | "<"
+                    | ">"
+                    | "≤"
+                    | "≥"
+                    | "≠"
+                    | "≈"
+                    | "≡"
+                    | "∧"
+                    | "∨"
+                    | "∈"
+                    | "∉"
+                    | "→"
+                    | "⇒"
+                    | "⟶"
+                    | "↦"
             );
             let extra = if pad { fs * 0.5 } else { 0.5 };
             MathBox {
@@ -105,14 +121,43 @@ pub fn measure_node(node: &MathNode, fs: f32) -> MathBox {
                 descent: bb.descent.max(fs * 0.25 + sb.descent),
             }
         }
-        MathNode::Nary { sub, sup, .. } => {
+        MathNode::Nary { sub, sup, body, .. } => {
             let op_w = fs * 1.1;
-            let sw = sub.as_deref().map(|n| measure_node(n, fs * 0.65).width).unwrap_or(0.0);
-            let uw = sup.as_deref().map(|n| measure_node(n, fs * 0.65).width).unwrap_or(0.0);
+            let sw = sub
+                .as_deref()
+                .map(|n| measure_node(n, fs * 0.65).width)
+                .unwrap_or(0.0);
+            let uw = sup
+                .as_deref()
+                .map(|n| measure_node(n, fs * 0.65).width)
+                .unwrap_or(0.0);
+            let core_w = op_w.max(sw).max(uw) + 4.0;
+            let bb = body.as_deref().map(|n| measure_node(n, fs));
+            let body_w = bb.map(|b| b.width + fs * 0.15).unwrap_or(0.0);
+            let asc = (fs * 0.95 + if sup.is_some() { fs * 0.55 } else { 0.0 })
+                .max(bb.map(|b| b.ascent).unwrap_or(0.0));
+            let desc = (fs * 0.45 + if sub.is_some() { fs * 0.55 } else { 0.0 })
+                .max(bb.map(|b| b.descent).unwrap_or(0.0));
             MathBox {
-                width: op_w.max(sw).max(uw) + 4.0,
-                ascent: fs * 0.95 + if sup.is_some() { fs * 0.55 } else { 0.0 },
-                descent: fs * 0.45 + if sub.is_some() { fs * 0.55 } else { 0.0 },
+                width: core_w + body_w,
+                ascent: asc,
+                descent: desc,
+            }
+        }
+        MathNode::GroupChr {
+            pos_bottom,
+            expr,
+            label,
+            ..
+        } => {
+            let eb = measure_node(expr, fs);
+            let lb = label.as_deref().map(|l| measure_node(l, fs * 0.72));
+            let w = eb.width.max(lb.map(|b| b.width).unwrap_or(0.0)) + 4.0;
+            let extra = fs * 0.45 + lb.map(|b| b.height() + 2.0).unwrap_or(0.0);
+            MathBox {
+                width: w,
+                ascent: eb.ascent + if *pos_bottom { 0.0 } else { extra },
+                descent: eb.descent + if *pos_bottom { extra } else { 0.0 },
             }
         }
         MathNode::Delim { inner, .. } => {
@@ -153,6 +198,25 @@ pub fn measure_node(node: &MathNode, fs: f32) -> MathBox {
                 descent: (half - fs * 0.25).max(fs * 0.25),
             }
         }
+        MathNode::Aligned(rows) => {
+            let mut max_w = 0.0f32;
+            let mut total_h = 0.0f32;
+            for (idx, row) in rows.iter().enumerate() {
+                let rw: f32 = row.iter().map(|c| measure_node(c, fs).width).sum();
+                let rh = row
+                    .iter()
+                    .map(|c| measure_node(c, fs).height())
+                    .fold(fs, f32::max);
+                max_w = max_w.max(rw);
+                total_h += rh + if idx + 1 < rows.len() { fs * 0.35 } else { 0.0 };
+            }
+            let half = total_h * 0.5;
+            MathBox {
+                width: max_w + 4.0,
+                ascent: half + fs * 0.25,
+                descent: (half - fs * 0.25).max(fs * 0.25),
+            }
+        }
         MathNode::Matrix { rows, .. } => {
             let cols = rows.iter().map(|r| r.len()).max().unwrap_or(1);
             let mut col_w = vec![0.0f32; cols];
@@ -164,7 +228,12 @@ pub fn measure_node(node: &MathNode, fs: f32) -> MathBox {
                     col_w[c_idx] = col_w[c_idx].max(b.width);
                     rh = rh.max(b.height());
                 }
-                total_h += rh + if r_idx + 1 < rows.len() { fs * 0.35 } else { 0.0 };
+                total_h += rh
+                    + if r_idx + 1 < rows.len() {
+                        fs * 0.35
+                    } else {
+                        0.0
+                    };
             }
             let total_w: f32 =
                 col_w.iter().sum::<f32>() + (cols.saturating_sub(1) as f32) * fs * 0.9 + fs * 1.0;
@@ -231,7 +300,23 @@ fn emit_svg(
         MathNode::Operator(s) => {
             let pad = matches!(
                 s.as_str(),
-                "=" | "+" | "−" | "<" | ">" | "≤" | "≥" | "≠" | "≈" | "≡" | "∧" | "∨" | "∈" | "→" | "⇒"
+                "=" | "+"
+                    | "−"
+                    | "<"
+                    | ">"
+                    | "≤"
+                    | "≥"
+                    | "≠"
+                    | "≈"
+                    | "≡"
+                    | "∧"
+                    | "∨"
+                    | "∈"
+                    | "∉"
+                    | "→"
+                    | "⇒"
+                    | "⟶"
+                    | "↦"
             );
             let ox = if pad { x + fs * 0.25 } else { x };
             out.push_str(&format!(
@@ -278,22 +363,63 @@ fn emit_svg(
         MathNode::Sup(base, sup) => {
             let bb = measure_node(base, fs);
             emit_svg(base, x, baseline_y, fs, clr, bold, out);
-            emit_svg(sup, x + bb.width + 0.5, baseline_y - fs * 0.42, fs * 0.7, clr, bold, out);
+            emit_svg(
+                sup,
+                x + bb.width + 0.5,
+                baseline_y - fs * 0.42,
+                fs * 0.7,
+                clr,
+                bold,
+                out,
+            );
         }
         MathNode::Sub(base, sub) => {
             let bb = measure_node(base, fs);
             emit_svg(base, x, baseline_y, fs, clr, bold, out);
-            emit_svg(sub, x + bb.width + 0.5, baseline_y + fs * 0.25, fs * 0.7, clr, bold, out);
+            emit_svg(
+                sub,
+                x + bb.width + 0.5,
+                baseline_y + fs * 0.25,
+                fs * 0.7,
+                clr,
+                bold,
+                out,
+            );
         }
         MathNode::SubSup { base, sub, sup } => {
             let bb = measure_node(base, fs);
             emit_svg(base, x, baseline_y, fs, clr, bold, out);
-            emit_svg(sup, x + bb.width + 0.5, baseline_y - fs * 0.42, fs * 0.7, clr, bold, out);
-            emit_svg(sub, x + bb.width + 0.5, baseline_y + fs * 0.25, fs * 0.7, clr, bold, out);
+            emit_svg(
+                sup,
+                x + bb.width + 0.5,
+                baseline_y - fs * 0.42,
+                fs * 0.7,
+                clr,
+                bold,
+                out,
+            );
+            emit_svg(
+                sub,
+                x + bb.width + 0.5,
+                baseline_y + fs * 0.25,
+                fs * 0.7,
+                clr,
+                bold,
+                out,
+            );
         }
-        MathNode::Nary { op, sub, sup } => {
-            let b = measure_node(node, fs);
-            let cx = x + b.width * 0.5;
+        MathNode::Nary { op, sub, sup, body } => {
+            let op_w = fs * 1.1;
+            let sw = sub
+                .as_deref()
+                .map(|n| measure_node(n, fs * 0.65).width)
+                .unwrap_or(0.0);
+            let uw = sup
+                .as_deref()
+                .map(|n| measure_node(n, fs * 0.65).width)
+                .unwrap_or(0.0);
+            let core_w = op_w.max(sw).max(uw) + 4.0;
+            let cx = x + core_w * 0.5;
             out.push_str(&format!(
                 "  <text x=\"{cx:.2}\" y=\"{:.2}\" text-anchor=\"middle\" font-family=\"{font}\" font-size=\"{:.2}\" fill=\"{clr}\">{}</text>\n",
                 baseline_y + fs * 0.12,
@@ -302,11 +428,91 @@ fn emit_svg(
             ));
             if let Some(u) = sup {
                 let ub = measure_node(u, fs * 0.65);
-                emit_svg(u, cx - ub.width * 0.5, baseline_y - fs * 0.95, fs * 0.65, clr, bold, out);
+                emit_svg(
+                    u,
+                    cx - ub.width * 0.5,
+                    baseline_y - fs * 0.95,
+                    fs * 0.65,
+                    clr,
+                    bold,
+                    out,
+                );
             }
             if let Some(l) = sub {
                 let lb = measure_node(l, fs * 0.65);
-                emit_svg(l, cx - lb.width * 0.5, baseline_y + fs * 0.78, fs * 0.65, clr, bold, out);
+                emit_svg(
+                    l,
+                    cx - lb.width * 0.5,
+                    baseline_y + fs * 0.78,
+                    fs * 0.65,
+                    clr,
+                    bold,
+                    out,
+                );
+            }
+            if let Some(bd) = body {
+                emit_svg(bd, x + core_w + fs * 0.15, baseline_y, fs, clr, bold, out);
+            }
+        }
+        MathNode::GroupChr {
+            pos_bottom,
+            expr,
+            label,
+            ..
+        } => {
+            let b = measure_node(node, fs);
+            let eb = measure_node(expr, fs);
+            let ex = x + (b.width - eb.width) * 0.5;
+            emit_svg(expr, ex, baseline_y, fs, clr, bold, out);
+            let brace_x1 = x + 2.0;
+            let brace_x2 = x + b.width - 2.0;
+            let brace_mx = (brace_x1 + brace_x2) * 0.5;
+            if *pos_bottom {
+                let by = baseline_y + eb.descent + 1.5;
+                let tip_y = by + fs * 0.35;
+                out.push_str(&format!(
+                    "  <path d=\"M {brace_x1:.2} {by:.2} Q {brace_x1:.2} {tip_y:.2} {:.2} {tip_y:.2} L {:.2} {tip_y:.2} Q {brace_mx:.2} {tip_y:.2} {brace_mx:.2} {:.2} Q {brace_mx:.2} {tip_y:.2} {:.2} {tip_y:.2} L {:.2} {tip_y:.2} Q {brace_x2:.2} {tip_y:.2} {brace_x2:.2} {by:.2}\" fill=\"none\" stroke=\"{clr}\" stroke-width=\"0.9\"/>\n",
+                    brace_x1 + 4.0,
+                    brace_mx - 4.0,
+                    tip_y + 2.5,
+                    brace_mx + 4.0,
+                    brace_x2 - 4.0
+                ));
+                if let Some(lbl) = label {
+                    let lb = measure_node(lbl, fs * 0.72);
+                    emit_svg(
+                        lbl,
+                        brace_mx - lb.width * 0.5,
+                        tip_y + lb.ascent + 3.0,
+                        fs * 0.72,
+                        clr,
+                        bold,
+                        out,
+                    );
+                }
+            } else {
+                let by = baseline_y - eb.ascent - 1.5;
+                let tip_y = by - fs * 0.35;
+                out.push_str(&format!(
+                    "  <path d=\"M {brace_x1:.2} {by:.2} Q {brace_x1:.2} {tip_y:.2} {:.2} {tip_y:.2} L {:.2} {tip_y:.2} Q {brace_mx:.2} {tip_y:.2} {brace_mx:.2} {:.2} Q {brace_mx:.2} {tip_y:.2} {:.2} {tip_y:.2} L {:.2} {tip_y:.2} Q {brace_x2:.2} {tip_y:.2} {brace_x2:.2} {by:.2}\" fill=\"none\" stroke=\"{clr}\" stroke-width=\"0.9\"/>\n",
+                    brace_x1 + 4.0,
+                    brace_mx - 4.0,
+                    tip_y - 2.5,
+                    brace_mx + 4.0,
+                    brace_x2 - 4.0
+                ));
+                if let Some(lbl) = label {
+                    let lb = measure_node(lbl, fs * 0.72);
+                    emit_svg(
+                        lbl,
+                        brace_mx - lb.width * 0.5,
+                        tip_y - lb.descent - 3.0,
+                        fs * 0.72,
+                        clr,
+                        bold,
+                        out,
+                    );
+                }
             }
         }
         MathNode::Delim { left, right, inner } => {
@@ -353,7 +559,6 @@ fn emit_svg(
             let bot_y = top_y + total_h;
             let mid_y = (top_y + bot_y) * 0.5;
             let bx = x + fs * 0.5;
-            // Crisp vector curly brace `{`
             out.push_str(&format!(
                 "  <path d=\"M {bx:.2} {top_y:.2} Q {:.2} {top_y:.2} {:.2} {:.2} L {:.2} {:.2} Q {:.2} {mid_y:.2} {:.2} {mid_y:.2} Q {:.2} {mid_y:.2} {:.2} {:.2} L {:.2} {:.2} Q {:.2} {bot_y:.2} {bx:.2} {bot_y:.2}\" fill=\"none\" stroke=\"{clr}\" stroke-width=\"1.2\"/>\n",
                 bx - 4.0, bx - 4.0, top_y + 6.0,
@@ -376,6 +581,32 @@ fn emit_svg(
                 cur_y += rh + fs * 0.35;
             }
         }
+        MathNode::Aligned(rows) => {
+            let mut row_h = Vec::new();
+            let mut total_h = 0.0f32;
+            for (idx, row) in rows.iter().enumerate() {
+                let rh = row
+                    .iter()
+                    .map(|c| measure_node(c, fs).height())
+                    .fold(fs, f32::max);
+                let asc = row
+                    .iter()
+                    .map(|c| measure_node(c, fs).ascent)
+                    .fold(fs * 0.75, f32::max);
+                row_h.push((rh, asc));
+                total_h += rh + if idx + 1 < rows.len() { fs * 0.35 } else { 0.0 };
+            }
+            let mut cur_y = baseline_y - fs * 0.25 - total_h * 0.5;
+            for (row, (rh, asc)) in rows.iter().zip(row_h) {
+                let mut cx = x + 2.0;
+                for cell in row {
+                    let cb = measure_node(cell, fs);
+                    emit_svg(cell, cx, cur_y + asc, fs, clr, bold, out);
+                    cx += cb.width;
+                }
+                cur_y += rh + fs * 0.35;
+            }
+        }
         MathNode::Matrix { left, right, rows } => {
             let cols = rows.iter().map(|r| r.len()).max().unwrap_or(1);
             let mut col_w = vec![0.0f32; cols];
@@ -389,11 +620,17 @@ fn emit_svg(
                     rh = rh.max(b.height());
                 }
                 row_h.push(rh);
-                total_h += rh + if r_idx + 1 < rows.len() { fs * 0.35 } else { 0.0 };
+                total_h += rh
+                    + if r_idx + 1 < rows.len() {
+                        fs * 0.35
+                    } else {
+                        0.0
+                    };
             }
             let top_y = baseline_y - fs * 0.25 - total_h * 0.5;
             let bot_y = top_y + total_h;
-            let inner_w: f32 = col_w.iter().sum::<f32>() + (cols.saturating_sub(1) as f32) * fs * 0.9;
+            let inner_w: f32 =
+                col_w.iter().sum::<f32>() + (cols.saturating_sub(1) as f32) * fs * 0.9;
             if !left.is_empty() {
                 out.push_str(&format!(
                     "  <line x1=\"{:.2}\" y1=\"{top_y:.2}\" x2=\"{:.2}\" y2=\"{bot_y:.2}\" stroke=\"{clr}\" stroke-width=\"1.2\"/>\n",
@@ -421,7 +658,7 @@ fn emit_svg(
     }
 }
 
-/// Convert a `MathNode` into a readable Unicode inline string (for inline `<m>` inside SVG `<tspan>`).
+/// Convert a `MathNode` into a readable Unicode inline string (for measurement / plain text).
 pub fn to_unicode_inline(node: &MathNode) -> String {
     match node {
         MathNode::Row(items) => items.iter().map(to_unicode_inline).collect(),
@@ -429,7 +666,23 @@ pub fn to_unicode_inline(node: &MathNode) -> String {
         MathNode::Operator(s) => {
             let pad = matches!(
                 s.as_str(),
-                "=" | "+" | "−" | "<" | ">" | "≤" | "≥" | "≠" | "≈" | "≡" | "∧" | "∨" | "∈" | "→" | "⇒"
+                "=" | "+"
+                    | "−"
+                    | "<"
+                    | ">"
+                    | "≤"
+                    | "≥"
+                    | "≠"
+                    | "≈"
+                    | "≡"
+                    | "∧"
+                    | "∨"
+                    | "∈"
+                    | "∉"
+                    | "→"
+                    | "⇒"
+                    | "⟶"
+                    | "↦"
             );
             if pad { format!(" {s} ") } else { s.clone() }
         }
@@ -444,7 +697,26 @@ pub fn to_unicode_inline(node: &MathNode) -> String {
             to_unicode_inline(sub),
             to_unicode_inline(sup)
         ),
-        MathNode::Nary { op, .. } => op.clone(),
+        MathNode::Nary { op, sub, sup, body } => {
+            let mut out = op.clone();
+            if let Some(sb) = sub {
+                out.push('_');
+                out.push_str(&to_unicode_inline(sb));
+            }
+            if let Some(sp) = sup {
+                out.push('^');
+                out.push_str(&to_unicode_inline(sp));
+            }
+            if let Some(bd) = body {
+                out.push(' ');
+                out.push_str(&to_unicode_inline(bd));
+            }
+            out
+        }
+        MathNode::GroupChr { expr, label, .. } => match label {
+            Some(l) => format!("{} [{}]", to_unicode_inline(expr), to_unicode_inline(l)),
+            None => to_unicode_inline(expr),
+        },
         MathNode::Delim { left, right, inner } => {
             format!("{left}{}{right}", to_unicode_inline(inner))
         }
@@ -456,10 +728,20 @@ pub fn to_unicode_inline(node: &MathNode) -> String {
             })
             .collect::<Vec<_>>()
             .join("; "),
+        MathNode::Aligned(rows) => rows
+            .iter()
+            .map(|r| r.iter().map(to_unicode_inline).collect::<String>())
+            .collect::<Vec<_>>()
+            .join("; "),
         MathNode::Matrix { left, right, rows } => {
             let body = rows
                 .iter()
-                .map(|r| r.iter().map(to_unicode_inline).collect::<Vec<_>>().join(", "))
+                .map(|r| {
+                    r.iter()
+                        .map(to_unicode_inline)
+                        .collect::<Vec<_>>()
+                        .join(", ")
+                })
                 .collect::<Vec<_>>()
                 .join("; ");
             format!("{left}{body}{right}")
@@ -467,3 +749,131 @@ pub fn to_unicode_inline(node: &MathNode) -> String {
     }
 }
 
+/// Convert a `MathNode` into SVG `<tspan>` markup with real superscript/subscript shifts.
+pub fn to_inline_svg_tspans(node: &MathNode, fs: f32) -> String {
+    let mut out = String::new();
+    emit_inline_tspans(node, fs, 0, &mut out);
+    out
+}
+
+fn emit_inline_tspans(node: &MathNode, fs: f32, shift: i8, out: &mut String) {
+    let sub_sz = fs * 0.72;
+    match node {
+        MathNode::Row(items) => {
+            for item in items {
+                emit_inline_tspans(item, fs, shift, out);
+            }
+        }
+        MathNode::Ident(s) => {
+            if shift == 0 {
+                out.push_str(&format!(
+                    "<tspan font-style=\"italic\">{}</tspan>",
+                    xml_escape(s)
+                ));
+            } else {
+                let bs = if shift > 0 { "super" } else { "sub" };
+                out.push_str(&format!(
+                    "<tspan font-style=\"italic\" baseline-shift=\"{bs}\" font-size=\"{sub_sz:.2}\">{}</tspan>",
+                    xml_escape(s)
+                ));
+            }
+        }
+        MathNode::Number(s) | MathNode::Text(s) => {
+            if shift == 0 {
+                out.push_str(&xml_escape(s));
+            } else {
+                let bs = if shift > 0 { "super" } else { "sub" };
+                out.push_str(&format!(
+                    "<tspan baseline-shift=\"{bs}\" font-size=\"{sub_sz:.2}\">{}</tspan>",
+                    xml_escape(s)
+                ));
+            }
+        }
+        MathNode::Operator(s) => {
+            let pad = matches!(
+                s.as_str(),
+                "=" | "+"
+                    | "−"
+                    | "<"
+                    | ">"
+                    | "≤"
+                    | "≥"
+                    | "≠"
+                    | "≈"
+                    | "≡"
+                    | "∧"
+                    | "∨"
+                    | "∈"
+                    | "∉"
+                    | "→"
+                    | "⇒"
+                    | "⟶"
+                    | "↦"
+            );
+            let txt = if pad && shift == 0 {
+                format!(" {s} ")
+            } else {
+                s.clone()
+            };
+            if shift == 0 {
+                out.push_str(&xml_escape(&txt));
+            } else {
+                let bs = if shift > 0 { "super" } else { "sub" };
+                out.push_str(&format!(
+                    "<tspan baseline-shift=\"{bs}\" font-size=\"{sub_sz:.2}\">{}</tspan>",
+                    xml_escape(&txt)
+                ));
+            }
+        }
+        MathNode::Bold(inner) => {
+            out.push_str("<tspan font-weight=\"700\">");
+            emit_inline_tspans(inner, fs, shift, out);
+            out.push_str("</tspan>");
+        }
+        MathNode::Frac(n, d) => {
+            emit_inline_tspans(n, fs, shift, out);
+            out.push('/');
+            emit_inline_tspans(d, fs, shift, out);
+        }
+        MathNode::Sqrt(r) => {
+            out.push_str("√(");
+            emit_inline_tspans(r, fs, shift, out);
+            out.push(')');
+        }
+        MathNode::Sup(b, s) => {
+            emit_inline_tspans(b, fs, shift, out);
+            emit_inline_tspans(s, fs, 1, out);
+        }
+        MathNode::Sub(b, s) => {
+            emit_inline_tspans(b, fs, shift, out);
+            emit_inline_tspans(s, fs, -1, out);
+        }
+        MathNode::SubSup { base, sub, sup } => {
+            emit_inline_tspans(base, fs, shift, out);
+            emit_inline_tspans(sub, fs, -1, out);
+            emit_inline_tspans(sup, fs, 1, out);
+        }
+        MathNode::Nary { op, sub, sup, body } => {
+            out.push_str(&xml_escape(op));
+            if let Some(sb) = sub {
+                emit_inline_tspans(sb, fs, -1, out);
+            }
+            if let Some(sp) = sup {
+                emit_inline_tspans(sp, fs, 1, out);
+            }
+            if let Some(bd) = body {
+                out.push(' ');
+                emit_inline_tspans(bd, fs, shift, out);
+            }
+        }
+        MathNode::GroupChr { expr, .. } => emit_inline_tspans(expr, fs, shift, out),
+        MathNode::Delim { left, right, inner } => {
+            out.push_str(&xml_escape(left));
+            emit_inline_tspans(inner, fs, shift, out);
+            out.push_str(&xml_escape(right));
+        }
+        MathNode::Cases(_) | MathNode::Aligned(_) | MathNode::Matrix { .. } => {
+            out.push_str(&xml_escape(&to_unicode_inline(node)));
+        }
+    }
+}

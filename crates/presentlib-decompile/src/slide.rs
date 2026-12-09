@@ -3,7 +3,7 @@
 use std::collections::HashMap;
 
 use presentlib_ir::{
-    Animation, ChartSpec, Color, ImageFit, Shadow, ShapeKind, Transition,
+    Animation, ChartSpec, Color, ImageFit, Shadow, ShapeKind, SmartArtSpec, Transition,
 };
 use presentlib_layout::Rect;
 use presentlib_style::Background;
@@ -11,6 +11,7 @@ use presentlib_style::Background;
 use crate::animations::{parse_animations, parse_transition};
 use crate::chart::parse_chart_space;
 use crate::package::{EMU_PER_PT, PptxPackage, Relationship, resolve_rel_target};
+use crate::smartart::parse_smartart_data;
 use crate::table::{ParsedTable, parse_table};
 use crate::text::{ParsedTextBody, parse_text_body};
 use crate::theme::{LayoutInheritance, PptxTheme, load_slide_inheritance, parse_xfrm_rect};
@@ -59,6 +60,7 @@ pub enum ElementPayload {
     },
     Table(ParsedTable),
     Chart(ChartSpec),
+    SmartArt(SmartArtSpec),
     Group {
         children: Vec<ParsedElement>,
     },
@@ -179,6 +181,52 @@ pub struct ParseContext<'a, 'b> {
     pub warnings: &'a mut Vec<DecompileWarning>,
 }
 
+/// Read-only inputs shared by every element parser of a single slide.
+struct SlideScope<'s> {
+    slide_index: usize,
+    slide_path: &'s str,
+    rels: &'s HashMap<String, Relationship>,
+    inheritance: &'s LayoutInheritance,
+    animations: &'s HashMap<u32, Animation>,
+}
+
+impl SlideScope<'_> {
+    /// Read `(spid, name)` from a `cNvPr` element.
+    fn identity(cnvpr: Option<&XmlNode>) -> (Option<u32>, Option<String>) {
+        let spid = cnvpr.and_then(|c| c.attr_i64("id")).map(|v| v as u32);
+        let name = cnvpr.and_then(|c| c.attr("name")).map(String::from);
+        (spid, name)
+    }
+
+    /// Look up the animation for `spid`, counting it in `ctx.stats`.
+    fn animation_for(
+        &self,
+        spid: Option<u32>,
+        ctx: &mut ParseContext<'_, '_>,
+    ) -> Option<Animation> {
+        let animate = spid.and_then(|id| self.animations.get(&id).copied());
+        if animate.is_some() {
+            ctx.stats.animations += 1;
+        }
+        animate
+    }
+
+    fn warn(
+        &self,
+        ctx: &mut ParseContext<'_, '_>,
+        element: Option<String>,
+        ooxml_tag: &str,
+        message: String,
+    ) {
+        ctx.warnings.push(DecompileWarning {
+            slide: Some(self.slide_index + 1),
+            element,
+            ooxml_tag: ooxml_tag.into(),
+            message,
+        });
+    }
+}
+
 pub fn parse_slide(
     slide_index: usize,
     slide_path: &str,
@@ -225,13 +273,16 @@ pub fn parse_slide(
 
     let mut elements = Vec::new();
     if let Some(sp_tree) = csld.child("spTree") {
-        parse_sp_tree_children(
-            sp_tree,
+        let scope = SlideScope {
             slide_index,
             slide_path,
-            &rels,
-            &inheritance,
-            &animations,
+            rels: &rels,
+            inheritance: &inheritance,
+            animations: &animations,
+        };
+        parse_sp_tree_children(
+            sp_tree,
+            &scope,
             GroupTransform::identity(),
             ctx,
             &mut elements,
@@ -267,9 +318,7 @@ fn extract_notes(
             .and_then(|n| n.child("ph"))
             .and_then(|ph| ph.attr("type"))
             .is_some_and(|t| t == "body");
-        if is_body
-            && let Some(tx) = sp.child("txBody")
-        {
+        if is_body && let Some(tx) = sp.child("txBody") {
             let text = tx.text_content().trim().to_string();
             if !text.is_empty() {
                 chunks.push(text);
@@ -283,125 +332,44 @@ fn extract_notes(
     }
 }
 
-#[allow(clippy::too_many_arguments)]
 fn parse_sp_tree_children(
     container: &XmlNode,
-    slide_index: usize,
-    slide_path: &str,
-    rels: &HashMap<String, Relationship>,
-    inheritance: &LayoutInheritance,
-    animations: &HashMap<u32, Animation>,
+    scope: &SlideScope<'_>,
     xform: GroupTransform,
     ctx: &mut ParseContext<'_, '_>,
     out: &mut Vec<ParsedElement>,
 ) {
     for child in container.children_elements() {
-        match child.local_name.as_str() {
-            "sp" => {
-                if let Some(el) = parse_sp(
-                    child,
-                    slide_index,
-                    rels,
-                    inheritance,
-                    animations,
-                    xform,
-                    ctx,
-                ) {
-                    out.push(el);
-                }
-            }
-            "grpSp" => {
-                if let Some(el) = parse_grp_sp(
-                    child,
-                    slide_index,
-                    slide_path,
-                    rels,
-                    inheritance,
-                    animations,
-                    xform,
-                    ctx,
-                ) {
-                    out.push(el);
-                }
-            }
-            "pic" => {
-                if let Some(el) = parse_pic(
-                    child,
-                    slide_index,
-                    slide_path,
-                    rels,
-                    inheritance,
-                    animations,
-                    xform,
-                    ctx,
-                ) {
-                    out.push(el);
-                }
-            }
-            "cxnSp" => {
-                if let Some(el) = parse_cxn_sp(child, inheritance, animations, xform, ctx) {
-                    out.push(el);
-                }
-            }
-            "graphicFrame" => {
-                if let Some(el) = parse_graphic_frame(
-                    child,
-                    slide_index,
-                    slide_path,
-                    rels,
-                    inheritance,
-                    animations,
-                    xform,
-                    ctx,
-                ) {
-                    out.push(el);
-                }
-            }
+        let parsed = match child.local_name.as_str() {
+            "sp" => parse_sp(child, scope, xform, ctx),
+            "grpSp" => parse_grp_sp(child, scope, xform, ctx),
+            "pic" => parse_pic(child, scope, xform, ctx),
+            "cxnSp" => parse_cxn_sp(child, scope, xform, ctx),
+            "graphicFrame" => parse_graphic_frame(child, scope, xform, ctx),
             "AlternateContent" => {
                 // Prefer <mc:Fallback> for widest OOXML compatibility, else <mc:Choice>
-                if let Some(fb) = child.child("Fallback") {
-                    parse_sp_tree_children(
-                        fb,
-                        slide_index,
-                        slide_path,
-                        rels,
-                        inheritance,
-                        animations,
-                        xform,
-                        ctx,
-                        out,
-                    );
-                } else if let Some(choice) = child.child("Choice") {
-                    parse_sp_tree_children(
-                        choice,
-                        slide_index,
-                        slide_path,
-                        rels,
-                        inheritance,
-                        animations,
-                        xform,
-                        ctx,
-                        out,
-                    );
+                if let Some(branch) = child.child("Fallback").or_else(|| child.child("Choice")) {
+                    parse_sp_tree_children(branch, scope, xform, ctx, out);
                 }
+                None
             }
-            _ => {}
-        }
+            _ => None,
+        };
+        out.extend(parsed);
     }
 }
 
 fn parse_sp(
     sp: &XmlNode,
-    slide_index: usize,
-    rels: &HashMap<String, Relationship>,
-    inheritance: &LayoutInheritance,
-    animations: &HashMap<u32, Animation>,
+    scope: &SlideScope<'_>,
     xform: GroupTransform,
     ctx: &mut ParseContext<'_, '_>,
 ) -> Option<ParsedElement> {
+    let SlideScope {
+        rels, inheritance, ..
+    } = *scope;
     let cnvpr = sp.child("nvSpPr").and_then(|n| n.child("cNvPr"));
-    let spid = cnvpr.and_then(|c| c.attr_i64("id")).map(|v| v as u32);
-    let name = cnvpr.and_then(|c| c.attr("name")).map(String::from);
+    let (spid, name) = SlideScope::identity(cnvpr);
 
     let ph = sp
         .child("nvSpPr")
@@ -451,12 +419,12 @@ fn parse_sp(
 
     let (shape_kind, is_custom_geom) = detect_shape_kind(sp_pr, &mut style, rect);
     if is_custom_geom {
-        ctx.warnings.push(DecompileWarning {
-            slide: Some(slide_index + 1),
-            element: name.clone(),
-            ooxml_tag: "a:custGeom".into(),
-            message: "Custom vector path (<a:custGeom>) approximated as bounding rectangle".into(),
-        });
+        scope.warn(
+            ctx,
+            name.clone(),
+            "a:custGeom",
+            "Custom vector path (<a:custGeom>) approximated as bounding rectangle".into(),
+        );
     }
 
     let parsed_tx = sp
@@ -464,10 +432,7 @@ fn parse_sp(
         .map(|tb| parse_text_body(tb, ctx.theme, clr_ovr, rels))
         .filter(|tb| !tb.is_empty());
 
-    let animate = spid.and_then(|id| animations.get(&id).copied());
-    if animate.is_some() {
-        ctx.stats.animations += 1;
-    }
+    let animate = scope.animation_for(spid, ctx);
 
     let has_visual_box = style.background.is_some() || style.border_width_pt > 0.0;
 
@@ -526,44 +491,25 @@ fn parse_sp(
     })
 }
 
-#[allow(clippy::too_many_arguments)]
 fn parse_grp_sp(
     grp: &XmlNode,
-    slide_index: usize,
-    slide_path: &str,
-    rels: &HashMap<String, Relationship>,
-    inheritance: &LayoutInheritance,
-    animations: &HashMap<u32, Animation>,
+    scope: &SlideScope<'_>,
     xform: GroupTransform,
     ctx: &mut ParseContext<'_, '_>,
 ) -> Option<ParsedElement> {
     let cnvpr = grp.child("nvGrpSpPr").and_then(|n| n.child("cNvPr"));
-    let spid = cnvpr.and_then(|c| c.attr_i64("id")).map(|v| v as u32);
-    let name = cnvpr.and_then(|c| c.attr("name")).map(String::from);
+    let (spid, name) = SlideScope::identity(cnvpr);
 
     let grp_xfrm = grp.child("grpSpPr").and_then(|p| p.child("xfrm"))?;
     let (rect, child_xform) = xform.compose(grp_xfrm)?;
 
     let mut children = Vec::new();
-    parse_sp_tree_children(
-        grp,
-        slide_index,
-        slide_path,
-        rels,
-        inheritance,
-        animations,
-        child_xform,
-        ctx,
-        &mut children,
-    );
+    parse_sp_tree_children(grp, scope, child_xform, ctx, &mut children);
     if children.is_empty() {
         return None;
     }
 
-    let animate = spid.and_then(|id| animations.get(&id).copied());
-    if animate.is_some() {
-        ctx.stats.animations += 1;
-    }
+    let animate = scope.animation_for(spid, ctx);
     ctx.stats.groups += 1;
 
     Some(ParsedElement {
@@ -576,20 +522,20 @@ fn parse_grp_sp(
     })
 }
 
-#[allow(clippy::too_many_arguments)]
 fn parse_pic(
     pic: &XmlNode,
-    slide_index: usize,
-    slide_path: &str,
-    rels: &HashMap<String, Relationship>,
-    inheritance: &LayoutInheritance,
-    animations: &HashMap<u32, Animation>,
+    scope: &SlideScope<'_>,
     xform: GroupTransform,
     ctx: &mut ParseContext<'_, '_>,
 ) -> Option<ParsedElement> {
+    let SlideScope {
+        slide_path,
+        rels,
+        inheritance,
+        ..
+    } = *scope;
     let cnvpr = pic.child("nvPicPr").and_then(|n| n.child("cNvPr"));
-    let spid = cnvpr.and_then(|c| c.attr_i64("id")).map(|v| v as u32);
-    let name = cnvpr.and_then(|c| c.attr("name")).map(String::from);
+    let (spid, name) = SlideScope::identity(cnvpr);
 
     let sp_pr = pic.child("spPr")?;
     let raw_rect = sp_pr.child("xfrm").and_then(parse_xfrm_rect)?;
@@ -617,12 +563,12 @@ fn parse_pic(
         ctx.asset_map.insert(media_zip_path, rel_path.clone());
         rel_path
     } else {
-        ctx.warnings.push(DecompileWarning {
-            slide: Some(slide_index + 1),
-            element: name.clone(),
-            ooxml_tag: "p:pic".into(),
-            message: format!("Missing media part `{media_zip_path}` referenced by `{rid}`"),
-        });
+        scope.warn(
+            ctx,
+            name.clone(),
+            "p:pic",
+            format!("Missing media part `{media_zip_path}` referenced by `{rid}`"),
+        );
         return None;
     };
 
@@ -635,11 +581,12 @@ fn parse_pic(
         ImageFit::Contain
     };
 
-    let style = parse_shape_style(Some(sp_pr), ctx.theme, inheritance.clr_map_override.as_ref());
-    let animate = spid.and_then(|id| animations.get(&id).copied());
-    if animate.is_some() {
-        ctx.stats.animations += 1;
-    }
+    let style = parse_shape_style(
+        Some(sp_pr),
+        ctx.theme,
+        inheritance.clr_map_override.as_ref(),
+    );
+    let animate = scope.animation_for(spid, ctx);
     ctx.stats.images += 1;
 
     Some(ParsedElement {
@@ -657,30 +604,30 @@ fn parse_pic(
 
 fn parse_cxn_sp(
     cxn: &XmlNode,
-    inheritance: &LayoutInheritance,
-    animations: &HashMap<u32, Animation>,
+    scope: &SlideScope<'_>,
     xform: GroupTransform,
     ctx: &mut ParseContext<'_, '_>,
 ) -> Option<ParsedElement> {
+    let inheritance = scope.inheritance;
     let cnvpr = cxn.child("nvCxnSpPr").and_then(|n| n.child("cNvPr"));
-    let spid = cnvpr.and_then(|c| c.attr_i64("id")).map(|v| v as u32);
-    let name = cnvpr.and_then(|c| c.attr("name")).map(String::from);
+    let (spid, name) = SlideScope::identity(cnvpr);
 
     let sp_pr = cxn.child("spPr")?;
     let raw_rect = sp_pr.child("xfrm").and_then(parse_xfrm_rect)?;
     let rect = xform.apply_rect(raw_rect);
 
-    let style = parse_shape_style(Some(sp_pr), ctx.theme, inheritance.clr_map_override.as_ref());
+    let style = parse_shape_style(
+        Some(sp_pr),
+        ctx.theme,
+        inheritance.clr_map_override.as_ref(),
+    );
     let vertical = rect.height > rect.width * 2.0;
     let thickness_pt = if style.border_width_pt > 0.0 {
         style.border_width_pt
     } else {
         1.0
     };
-    let animate = spid.and_then(|id| animations.get(&id).copied());
-    if animate.is_some() {
-        ctx.stats.animations += 1;
-    }
+    let animate = scope.animation_for(spid, ctx);
     ctx.stats.shapes += 1;
 
     Some(ParsedElement {
@@ -696,29 +643,26 @@ fn parse_cxn_sp(
     })
 }
 
-#[allow(clippy::too_many_arguments)]
 fn parse_graphic_frame(
     gf: &XmlNode,
-    slide_index: usize,
-    slide_path: &str,
-    rels: &HashMap<String, Relationship>,
-    inheritance: &LayoutInheritance,
-    animations: &HashMap<u32, Animation>,
+    scope: &SlideScope<'_>,
     xform: GroupTransform,
     ctx: &mut ParseContext<'_, '_>,
 ) -> Option<ParsedElement> {
+    let SlideScope {
+        slide_path,
+        rels,
+        inheritance,
+        ..
+    } = *scope;
     let cnvpr = gf.child("nvGraphicFramePr").and_then(|n| n.child("cNvPr"));
-    let spid = cnvpr.and_then(|c| c.attr_i64("id")).map(|v| v as u32);
-    let name = cnvpr.and_then(|c| c.attr("name")).map(String::from);
+    let (spid, name) = SlideScope::identity(cnvpr);
 
     let raw_rect = gf.child("xfrm").and_then(parse_xfrm_rect)?;
     let rect = xform.apply_rect(raw_rect);
 
     let gdata = gf.child("graphic")?.child("graphicData")?;
-    let animate = spid.and_then(|id| animations.get(&id).copied());
-    if animate.is_some() {
-        ctx.stats.animations += 1;
-    }
+    let animate = scope.animation_for(spid, ctx);
 
     // 1. Native table
     if let Some(tbl) = gdata.child("tbl") {
@@ -754,23 +698,51 @@ fn parse_graphic_frame(
                 payload: ElementPayload::Chart(spec),
             });
         }
-        ctx.warnings.push(DecompileWarning {
-            slide: Some(slide_index + 1),
-            element: name.clone(),
-            ooxml_tag: "c:chart".into(),
-            message: format!("Could not parse chart part `{chart_path}`; omitted"),
-        });
+        scope.warn(
+            ctx,
+            name.clone(),
+            "c:chart",
+            format!("Could not parse chart part `{chart_path}`; omitted"),
+        );
         return None;
     }
 
-    // 3. SmartArt / OLE / other graphicData
+    // 3. Native SmartArt (`<dgm:relIds r:dm="..."/>`)
+    if let Some(rel_ids) = gdata.child("relIds")
+        && let Some(dm_rid) = rel_ids.attr("r:dm").or_else(|| rel_ids.attr("dm"))
+        && let Some(rel) = rels.get(dm_rid)
+    {
+        let data_path = resolve_rel_target(slide_path, &rel.target);
+        if let Ok(Some(data_xml)) = ctx.pkg.read_xml(&data_path)
+            && let Some(spec) =
+                parse_smartart_data(&data_xml, ctx.theme, inheritance.clr_map_override.as_ref())
+        {
+            ctx.stats.smartart += 1;
+            return Some(ParsedElement {
+                spid,
+                name,
+                rect,
+                style: ElementStyle::default(),
+                animate,
+                payload: ElementPayload::SmartArt(spec),
+            });
+        }
+        scope.warn(
+            ctx,
+            name.clone(),
+            "dgm:relIds",
+            format!("Could not parse SmartArt part `{data_path}`; emitted placeholder box"),
+        );
+    }
+
+    // 4. OLE / other graphicData
     let uri = gdata.attr("uri").unwrap_or("unknown");
-    ctx.warnings.push(DecompileWarning {
-        slide: Some(slide_index + 1),
-        element: name.clone(),
-        ooxml_tag: "p:graphicFrame".into(),
-        message: format!("Unsupported graphicFrame ({uri}); emitted placeholder box"),
-    });
+    scope.warn(
+        ctx,
+        name.clone(),
+        "p:graphicFrame",
+        format!("Unsupported graphicFrame ({uri}); emitted placeholder box"),
+    );
     Some(ParsedElement {
         spid,
         name,

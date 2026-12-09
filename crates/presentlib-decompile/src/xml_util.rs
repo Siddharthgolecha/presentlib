@@ -94,7 +94,9 @@ impl XmlNode {
 }
 
 pub fn strip_ns(name: &str) -> &str {
-    name.rsplit_once(':').map(|(_, local)| local).unwrap_or(name)
+    name.rsplit_once(':')
+        .map(|(_, local)| local)
+        .unwrap_or(name)
 }
 
 pub fn parse_xml(xml: &str) -> Result<XmlNode, String> {

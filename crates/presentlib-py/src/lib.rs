@@ -67,7 +67,13 @@ fn render_svgs(html: &str, base_dir: Option<&str>, show_boxes: bool) -> PyResult
     let deck = parse_deck_str(html, base).map_err(|e| PyValueError::new_err(e.to_string()))?;
     let styled = style_deck(&deck);
     let laid = layout_deck(&styled);
-    Ok(render_deck_svgs(&laid, SvgOptions { show_boxes }))
+    Ok(render_deck_svgs(
+        &laid,
+        SvgOptions {
+            show_boxes,
+            ..Default::default()
+        },
+    ))
 }
 
 /// Lint an `.html` slide deck and return any overflow or out-of-bounds warnings.

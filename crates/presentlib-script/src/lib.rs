@@ -88,7 +88,11 @@ pub fn needs_expansion(nodes: &[RawNode], known_components: &[&str]) -> bool {
                 if el.attrs.contains_key("p-for") || el.attrs.contains_key("p-if") {
                     return true;
                 }
-                if el.attrs.values().any(|v| v.contains("{{") && v.contains("}}")) {
+                if el
+                    .attrs
+                    .values()
+                    .any(|v| v.contains("{{") && v.contains("}}"))
+                {
                     return true;
                 }
                 if needs_expansion(&el.children, known_components) {
@@ -148,14 +152,17 @@ pub fn expand_dom_with_stdlib(
     // Register prelude + deck-scoped read-only file helper
     context.with(|ctx| -> Result<(), ScriptError> {
         let base_for_fn = base_owned.clone();
-        let read_fn = Function::new(ctx.clone(), move |rel: String| -> rquickjs::Result<String> {
-            let path = resolve_safe_path(&rel, base_for_fn.as_deref()).map_err(|_| {
-                rquickjs::Error::new_from_js_message("string", "path", "disallowed path")
-            })?;
-            std::fs::read_to_string(&path).map_err(|_| {
-                rquickjs::Error::new_from_js_message("string", "file", "failed to read file")
-            })
-        })
+        let read_fn = Function::new(
+            ctx.clone(),
+            move |rel: String| -> rquickjs::Result<String> {
+                let path = resolve_safe_path(&rel, base_for_fn.as_deref()).map_err(|_| {
+                    rquickjs::Error::new_from_js_message("string", "path", "disallowed path")
+                })?;
+                std::fs::read_to_string(&path).map_err(|_| {
+                    rquickjs::Error::new_from_js_message("string", "file", "failed to read file")
+                })
+            },
+        )
         .map_err(|e| ScriptError::Js(e.to_string()))?;
 
         ctx.globals()
@@ -182,9 +189,8 @@ pub fn expand_dom_with_stdlib(
 
     // Pass 2: recursively expand p-for, p-if, <component>, and {{ expr }}
     let empty_scope = HashMap::new();
-    let expanded = context.with(|ctx| {
-        expand_nodes(nodes, &ctx, &timed_out, &components, &empty_scope, None)
-    })?;
+    let expanded = context
+        .with(|ctx| expand_nodes(nodes, &ctx, &timed_out, &components, &empty_scope, None))?;
 
     Ok(expanded)
 }
@@ -198,7 +204,10 @@ fn resolve_safe_path(rel: &str, base_dir: Option<&Path>) -> Result<PathBuf, Scri
         });
     }
     for comp in p.components() {
-        if matches!(comp, Component::ParentDir | Component::RootDir | Component::Prefix(_)) {
+        if matches!(
+            comp,
+            Component::ParentDir | Component::RootDir | Component::Prefix(_)
+        ) {
             return Err(ScriptError::Io {
                 path: rel.to_string(),
                 message: "parent directory traversal ('..') is not allowed in sandboxed scripts"
@@ -377,8 +386,14 @@ fn expand_nodes(
                         comp_scope.insert(prop_key, jval);
                     }
                     comp_scope.insert("props".to_string(), Value::Object(props_map));
-                    let expanded_slot =
-                        expand_nodes(&el.children, ctx, timed_out, components, scope, slot_children)?;
+                    let expanded_slot = expand_nodes(
+                        &el.children,
+                        ctx,
+                        timed_out,
+                        components,
+                        scope,
+                        slot_children,
+                    )?;
                     let expanded_comp = expand_nodes(
                         &comp_def.children,
                         ctx,
@@ -392,8 +407,14 @@ fn expand_nodes(
                 }
 
                 // 5. Standard element: recursively expand children
-                let children =
-                    expand_nodes(&el.children, ctx, timed_out, components, scope, slot_children)?;
+                let children = expand_nodes(
+                    &el.children,
+                    ctx,
+                    timed_out,
+                    components,
+                    scope,
+                    slot_children,
+                )?;
                 out.push(RawNode::Element(RawElement {
                     tag: el.tag.clone(),
                     attrs,
@@ -581,7 +602,11 @@ mod tests {
 
     #[test]
     fn enforces_infinite_loop_timeout() {
-        let dom = vec![el("script", &[], vec![RawNode::Text("while (true) {}".into())])];
+        let dom = vec![el(
+            "script",
+            &[],
+            vec![RawNode::Text("while (true) {}".into())],
+        )];
         let err = expand_dom(&dom, None).unwrap_err();
         assert!(matches!(err, ScriptError::Timeout), "got: {err:?}");
     }

@@ -31,7 +31,7 @@ pub enum InferredKind {
         gap_pt: f32,
         children: Vec<InferredNode>,
     },
-    Leaf(ParsedElement),
+    Leaf(Box<ParsedElement>),
 }
 
 #[derive(Debug, Clone)]
@@ -54,7 +54,12 @@ pub struct InferredSlide {
     pub overlay_children: Vec<InferredNode>,
 }
 
-pub fn reconstruct_slide(slide: ParsedSlide, mode: LayoutMode, slide_w: f32, slide_h: f32) -> InferredSlide {
+pub fn reconstruct_slide(
+    slide: ParsedSlide,
+    mode: LayoutMode,
+    slide_w: f32,
+    slide_h: f32,
+) -> InferredSlide {
     if mode == LayoutMode::Exact || slide.elements.is_empty() {
         let overlay_children = slide
             .elements
@@ -78,16 +83,17 @@ pub fn reconstruct_slide(slide: ParsedSlide, mode: LayoutMode, slide_w: f32, sli
     let (flow_items, overlay_items) = separate_overlaps(absorbed);
 
     // Compute slide content bounds for padding
-    let (pad_t, pad_r, pad_b, pad_l) = if let Some(b) = union_rects(flow_items.iter().map(|n| n.slide_rect)) {
-        (
-            b.y.max(0.0),
-            (slide_w - (b.x + b.width)).max(0.0),
-            (slide_h - (b.y + b.height)).max(0.0),
-            b.x.max(0.0),
-        )
-    } else {
-        (0.0, 0.0, 0.0, 0.0)
-    };
+    let (pad_t, pad_r, pad_b, pad_l) =
+        if let Some(b) = union_rects(flow_items.iter().map(|n| n.slide_rect)) {
+            (
+                b.y.max(0.0),
+                (slide_w - (b.x + b.width)).max(0.0),
+                (slide_h - (b.y + b.height)).max(0.0),
+                b.x.max(0.0),
+            )
+        } else {
+            (0.0, 0.0, 0.0, 0.0)
+        };
 
     // Pass 3: Recursively cluster flow items into <grid>/<col>/<row>
     let (flow_children, root_gap) = if flow_items.is_empty() {
@@ -154,7 +160,7 @@ fn build_exact_node(el: ParsedElement, parent_x: f32, parent_y: f32) -> Inferred
             slide_rect,
             rel_rect,
             is_absolute: true,
-            kind: InferredKind::Leaf(el),
+            kind: InferredKind::Leaf(Box::new(el)),
         },
     }
 }
@@ -232,12 +238,14 @@ fn absorb_cards(elements: &[ParsedElement]) -> Vec<InferredNode> {
                     inside_els.push(elements[j].clone());
                 }
                 let inner_nodes = absorb_cards(&inside_els);
-                let inner_bounds = union_rects(inner_nodes.iter().map(|c| c.slide_rect))
-                    .unwrap_or(el.rect);
+                let inner_bounds =
+                    union_rects(inner_nodes.iter().map(|c| c.slide_rect)).unwrap_or(el.rect);
                 let pad_t = (inner_bounds.y - el.rect.y).max(0.0);
                 let pad_l = (inner_bounds.x - el.rect.x).max(0.0);
-                let pad_r = ((el.rect.x + el.rect.width) - (inner_bounds.x + inner_bounds.width)).max(0.0);
-                let pad_b = ((el.rect.y + el.rect.height) - (inner_bounds.y + inner_bounds.height)).max(0.0);
+                let pad_r =
+                    ((el.rect.x + el.rect.width) - (inner_bounds.x + inner_bounds.width)).max(0.0);
+                let pad_b = ((el.rect.y + el.rect.height) - (inner_bounds.y + inner_bounds.height))
+                    .max(0.0);
 
                 let (flow, ov) = separate_overlaps(inner_nodes);
                 let (mut kids, gap) = if !flow.is_empty() {
@@ -275,7 +283,7 @@ fn absorb_cards(elements: &[ParsedElement]) -> Vec<InferredNode> {
             slide_rect: el.rect,
             rel_rect: el.rect,
             is_absolute: false,
-            kind: InferredKind::Leaf(el.clone()),
+            kind: InferredKind::Leaf(Box::new(el.clone())),
         });
     }
 

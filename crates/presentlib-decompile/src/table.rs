@@ -88,18 +88,18 @@ pub fn parse_table(
                 if tc_pr
                     .child("lnL")
                     .is_some_and(|l| l.child("noFill").is_none() && l.child("solidFill").is_some())
-                    || tc_pr
-                        .child("lnR")
-                        .is_some_and(|l| l.child("noFill").is_none() && l.child("solidFill").is_some())
+                    || tc_pr.child("lnR").is_some_and(|l| {
+                        l.child("noFill").is_none() && l.child("solidFill").is_some()
+                    })
                 {
                     has_vertical_borders = true;
                 }
                 if tc_pr
                     .child("lnT")
                     .is_some_and(|l| l.child("noFill").is_none() && l.child("solidFill").is_some())
-                    || tc_pr
-                        .child("lnB")
-                        .is_some_and(|l| l.child("noFill").is_none() && l.child("solidFill").is_some())
+                    || tc_pr.child("lnB").is_some_and(|l| {
+                        l.child("noFill").is_none() && l.child("solidFill").is_some()
+                    })
                 {
                     has_horizontal_borders = true;
                 }
@@ -109,6 +109,7 @@ pub fn parse_table(
                 spans,
                 header: r_idx == 0 && (first_row_header || header_fill.is_some()),
                 align: parsed_tx.and_then(|tx| tx.text_align),
+                ..Default::default()
             });
         }
         row_fills.push(row_fill);

@@ -2,7 +2,7 @@
 
 use std::f32::consts::PI;
 
-use presentlib_ir::{ChartKind, ChartSpec, Color, Theme};
+use presentlib_ir::{AxisPos, AxisScale, ChartAxis, ChartKind, ChartSpec, Color, Theme};
 
 use crate::{contrasting_text, resolve_palette, xml_escape};
 
@@ -17,7 +17,9 @@ pub fn render_chart_svg(
     out: &mut String,
 ) {
     match spec.kind {
-        ChartKind::Pie | ChartKind::Doughnut => render_radial(spec, x, y, width, height, theme, out),
+        ChartKind::Pie | ChartKind::Doughnut => {
+            render_radial(spec, x, y, width, height, theme, out)
+        }
         ChartKind::Scatter | ChartKind::Bubble => render_xy(spec, x, y, width, height, theme, out),
         ChartKind::Radar => render_radar(spec, x, y, width, height, theme, out),
         ChartKind::Bar | ChartKind::StackedBar | ChartKind::StackedBar100 => {
@@ -115,10 +117,13 @@ fn render_columns(
     out: &mut String,
 ) {
     let (px, py, pw, ph) = plot_rect(spec, x, y, width, height);
-    let cats = spec
-        .categories
-        .len()
-        .max(spec.series.iter().map(|s| s.values.len()).max().unwrap_or(1));
+    let cats = spec.categories.len().max(
+        spec.series
+            .iter()
+            .map(|s| s.values.len())
+            .max()
+            .unwrap_or(1),
+    );
     let stacked = matches!(
         spec.kind,
         ChartKind::StackedColumn | ChartKind::StackedColumn100
@@ -147,7 +152,7 @@ fn render_columns(
 
     draw_grid_and_baseline(px, py, pw, ph, theme, out);
     let group_w = pw / cats as f32;
-    let muted = theme.resolve_color("muted").unwrap_or(Color::rgb(82, 82, 82));
+    let muted = theme.resolve_color("muted").unwrap_or(Color::DEFAULT_MUTED);
 
     for c_idx in 0..cats {
         let cat = spec.categories.get(c_idx).map(|s| s.as_str()).unwrap_or("");
@@ -217,6 +222,18 @@ fn render_columns(
             ));
         }
     }
+    draw_ref_lines_svg(
+        spec,
+        PlotArea {
+            x: px,
+            y: py,
+            w: pw,
+            h: ph,
+        },
+        max_val,
+        theme,
+        out,
+    );
 }
 
 fn render_horizontal_bars(
@@ -228,10 +245,13 @@ fn render_horizontal_bars(
     theme: &Theme,
     out: &mut String,
 ) {
-    let cats = spec
-        .categories
-        .len()
-        .max(spec.series.iter().map(|s| s.values.len()).max().unwrap_or(1));
+    let cats = spec.categories.len().max(
+        spec.series
+            .iter()
+            .map(|s| s.values.len())
+            .max()
+            .unwrap_or(1),
+    );
     let lbl_w = if spec.categories.is_empty() {
         8.0
     } else {
@@ -265,7 +285,7 @@ fn render_horizontal_bars(
     };
 
     let row_slot = ph / cats as f32;
-    let text_clr = theme.resolve_color("text").unwrap_or(Color::rgb(22, 22, 22));
+    let text_clr = theme.resolve_color("text").unwrap_or(Color::DEFAULT_TEXT);
 
     for c_idx in 0..cats {
         let ry = py + c_idx as f32 * row_slot;
@@ -349,10 +369,14 @@ fn render_line_area(
     out: &mut String,
 ) {
     let (px, py, pw, ph) = plot_rect(spec, x, y, width, height);
-    let cats = spec
-        .categories
-        .len()
-        .max(spec.series.iter().map(|s| s.values.len()).max().unwrap_or(1));
+    let cats = spec.categories.len().max(
+        spec.series
+            .iter()
+            .map(|s| s.values.len())
+            .max()
+            .unwrap_or(1),
+    );
+    let y_ax = spec.axes.iter().find(|a| a.pos == AxisPos::Left);
     let max_val = spec
         .series
         .iter()
@@ -372,7 +396,7 @@ fn render_line_area(
         let mut pts = String::new();
         for (i, &v) in s.values.iter().enumerate() {
             let cx = px + ((i as f32 + 0.5) / cats as f32) * pw;
-            let cy = py + ph - (v / max_val) * ph;
+            let cy = py + ph - map_axis_ratio(v, max_val, y_ax) * ph;
             pts.push_str(&format!("{cx:.2},{cy:.2} "));
         }
         if matches!(spec.kind, ChartKind::Area | ChartKind::StackedArea) && !s.values.is_empty() {
@@ -389,17 +413,40 @@ fn render_line_area(
             "  <polyline points=\"{pts}\" fill=\"none\" stroke=\"{}\" stroke-width=\"2.2\"/>\n",
             clr.to_css()
         ));
+        let show_all = s.show_values.unwrap_or(spec.data_labels.visible);
+        let text_clr = theme.resolve_color("text").unwrap_or(Color::DEFAULT_TEXT);
         for (i, &v) in s.values.iter().enumerate() {
             let cx = px + ((i as f32 + 0.5) / cats as f32) * pw;
-            let cy = py + ph - (v / max_val) * ph;
+            let cy = py + ph - map_axis_ratio(v, max_val, y_ax) * ph;
             out.push_str(&format!(
                 "  <circle cx=\"{cx:.2}\" cy=\"{cy:.2}\" r=\"3\" fill=\"{}\"/>\n",
                 clr.to_css()
             ));
+            if show_all || s.label_points.contains(&i) {
+                out.push_str(&format!(
+                    "  <text x=\"{cx:.2}\" y=\"{:.2}\" text-anchor=\"middle\" font-family=\"{}\" font-size=\"8.5\" fill=\"{}\">{}</text>\n",
+                    (cy - 6.0).max(py + 8.0),
+                    xml_escape(&theme.body_font),
+                    text_clr.to_css(),
+                    fmt_num(v)
+                ));
+            }
         }
     }
+    draw_ref_lines_svg(
+        spec,
+        PlotArea {
+            x: px,
+            y: py,
+            w: pw,
+            h: ph,
+        },
+        max_val,
+        theme,
+        out,
+    );
 
-    let muted = theme.resolve_color("muted").unwrap_or(Color::rgb(82, 82, 82));
+    let muted = theme.resolve_color("muted").unwrap_or(Color::DEFAULT_MUTED);
     for (i, cat) in spec.categories.iter().enumerate() {
         let cx = px + ((i as f32 + 0.5) / cats as f32) * pw;
         out.push_str(&format!(
@@ -491,13 +538,21 @@ fn render_radar(
     let n = spec
         .categories
         .len()
-        .max(spec.series.iter().map(|s| s.values.len()).max().unwrap_or(3))
+        .max(
+            spec.series
+                .iter()
+                .map(|s| s.values.len())
+                .max()
+                .unwrap_or(3),
+        )
         .max(3);
     let cx = x + width * 0.5;
     let cy = y + height * 0.5;
     let radius = (width.min(height) * 0.38).max(20.0);
-    let border = theme.resolve_color("border").unwrap_or(Color::rgb(224, 224, 224));
-    let muted = theme.resolve_color("muted").unwrap_or(Color::rgb(82, 82, 82));
+    let border = theme
+        .resolve_color("border")
+        .unwrap_or(Color::DEFAULT_BORDER);
+    let muted = theme.resolve_color("muted").unwrap_or(Color::DEFAULT_MUTED);
 
     // Concentric web rings
     for ring in 1..=4 {
@@ -505,7 +560,11 @@ fn render_radar(
         let mut pts = String::new();
         for i in 0..n {
             let ang = -PI / 2.0 + (i as f32 / n as f32) * 2.0 * PI;
-            pts.push_str(&format!("{:.2},{:.2} ", cx + r * ang.cos(), cy + r * ang.sin()));
+            pts.push_str(&format!(
+                "{:.2},{:.2} ",
+                cx + r * ang.cos(),
+                cy + r * ang.sin()
+            ));
         }
         out.push_str(&format!(
             "  <polygon points=\"{pts}\" fill=\"none\" stroke=\"{}\" stroke-width=\"0.75\"/>\n",
@@ -554,7 +613,11 @@ fn render_radar(
             let v = s.values.get(i).copied().unwrap_or(0.0).max(0.0);
             let r = (v / max_val) * radius;
             let ang = -PI / 2.0 + (i as f32 / n as f32) * 2.0 * PI;
-            pts.push_str(&format!("{:.2},{:.2} ", cx + r * ang.cos(), cy + r * ang.sin()));
+            pts.push_str(&format!(
+                "{:.2},{:.2} ",
+                cx + r * ang.cos(),
+                cy + r * ang.sin()
+            ));
         }
         out.push_str(&format!(
             "  <polygon points=\"{pts}\" fill=\"{}\" fill-opacity=\"0.22\" stroke=\"{}\" stroke-width=\"2\"/>\n",
@@ -578,7 +641,9 @@ fn plot_rect(_spec: &ChartSpec, x: f32, y: f32, width: f32, height: f32) -> (f32
 }
 
 fn draw_grid_and_baseline(px: f32, py: f32, pw: f32, ph: f32, theme: &Theme, out: &mut String) {
-    let border = theme.resolve_color("border").unwrap_or(Color::rgb(224, 224, 224));
+    let border = theme
+        .resolve_color("border")
+        .unwrap_or(Color::DEFAULT_BORDER);
     for step in 1..=3 {
         let gy = py + ph * (step as f32 / 4.0);
         out.push_str(&format!(
@@ -594,6 +659,76 @@ fn draw_grid_and_baseline(px: f32, py: f32, pw: f32, ph: f32, theme: &Theme, out
         py + ph,
         border.to_css()
     ));
+}
+
+fn map_axis_ratio(v: f32, max_val: f32, axis: Option<&ChartAxis>) -> f32 {
+    if let Some(ax) = axis
+        && ax.scale == AxisScale::Log
+    {
+        let base = ax.log_base.unwrap_or(10.0).max(1.01);
+        let min_v = ax.min.unwrap_or(1.0).max(1e-4);
+        let max_v = ax.max.unwrap_or(max_val).max(min_v * base);
+        let lv = v.max(min_v).log(base);
+        let lmin = min_v.log(base);
+        let lmax = max_v.log(base);
+        return ((lv - lmin) / (lmax - lmin).max(1e-4)).clamp(0.0, 1.0);
+    }
+    (v / max_val.max(1e-4)).clamp(0.0, 1.0)
+}
+
+/// Plot rectangle (x, y, width, height) in SVG user units.
+struct PlotArea {
+    x: f32,
+    y: f32,
+    w: f32,
+    h: f32,
+}
+
+fn draw_ref_lines_svg(
+    spec: &ChartSpec,
+    plot: PlotArea,
+    max_val: f32,
+    theme: &Theme,
+    out: &mut String,
+) {
+    let PlotArea {
+        x: px,
+        y: py,
+        w: pw,
+        h: ph,
+    } = plot;
+    let y_ax = spec.axes.iter().find(|a| a.pos == AxisPos::Left);
+    for rl in &spec.ref_lines {
+        if rl.axis != AxisPos::Left {
+            continue;
+        }
+        let ry = py + ph - map_axis_ratio(rl.value, max_val, y_ax) * ph;
+        let clr = rl
+            .color
+            .as_deref()
+            .and_then(|c| theme.resolve_color(c))
+            .unwrap_or(Color::DEFAULT_MUTED);
+        let dash = if rl.dashed {
+            " stroke-dasharray=\"4,3\""
+        } else {
+            ""
+        };
+        out.push_str(&format!(
+            "  <line x1=\"{px:.2}\" y1=\"{ry:.2}\" x2=\"{:.2}\" y2=\"{ry:.2}\" stroke=\"{}\" stroke-width=\"1.2\"{dash}/>\n",
+            px + pw,
+            clr.to_css()
+        ));
+        if let Some(lbl) = &rl.label {
+            out.push_str(&format!(
+                "  <text x=\"{:.2}\" y=\"{:.2}\" text-anchor=\"end\" font-family=\"{}\" font-size=\"8.5\" fill=\"{}\">{}</text>\n",
+                px + pw - 2.0,
+                (ry - 3.0).max(py + 8.0),
+                xml_escape(&theme.body_font),
+                clr.to_css(),
+                xml_escape(lbl)
+            ));
+        }
+    }
 }
 
 fn fmt_num(v: f32) -> String {

@@ -13,7 +13,13 @@ pub fn compile_to_svgs(html: &str, show_boxes: bool) -> Result<String, JsValue> 
     let deck = parse_deck_str(html, None).map_err(|e| JsValue::from_str(&e.to_string()))?;
     let styled = style_deck(&deck);
     let laid = layout_deck(&styled);
-    let svgs = render_deck_svgs(&laid, SvgOptions { show_boxes });
+    let svgs = render_deck_svgs(
+        &laid,
+        SvgOptions {
+            show_boxes,
+            ..Default::default()
+        },
+    );
     serde_json::to_string(&svgs).map_err(|e| JsValue::from_str(&e.to_string()))
 }
 

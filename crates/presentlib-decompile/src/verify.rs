@@ -162,6 +162,10 @@ fn collect_parsed_leaves(els: &[ParsedElement], rects: &mut Vec<Rect>, words: &m
                     push_words(t, words);
                 }
             }
+            ElementPayload::SmartArt(spec) => {
+                rects.push(el.rect);
+                collect_smartart_words(&spec.items, words);
+            }
             ElementPayload::Image { .. } | ElementPayload::Divider { .. } => {
                 rects.push(el.rect);
             }
@@ -234,10 +238,31 @@ fn collect_layout_leaves(node: &LayoutNode, rects: &mut Vec<Rect>, words: &mut V
                 push_words(t, words);
             }
         }
-        NodeKind::Image { .. } | NodeKind::Divider { .. } | NodeKind::Math { .. } => {
+        NodeKind::SmartArt(spec) => {
+            rects.push(node.rect);
+            collect_smartart_words(&spec.items, words);
+        }
+        NodeKind::Image { .. }
+        | NodeKind::Divider { .. }
+        | NodeKind::Math { .. }
+        | NodeKind::Connector { .. } => {
             rects.push(node.rect);
         }
         NodeKind::Spacer => {}
+    }
+}
+
+fn collect_smartart_words(items: &[presentlib_ir::SmartArtItem], out: &mut Vec<String>) {
+    for item in items {
+        for s in &item.title {
+            push_words(&s.text, out);
+        }
+        for p in &item.body {
+            for s in p {
+                push_words(&s.text, out);
+            }
+        }
+        collect_smartart_words(&item.children, out);
     }
 }
 
@@ -255,7 +280,10 @@ fn compute_text_retention(orig: &[String], recomp: &[String]) -> f32 {
         return 100.0;
     }
     let recomp_set: HashSet<&str> = recomp.iter().map(|s| s.as_str()).collect();
-    let matched = orig.iter().filter(|w| recomp_set.contains(w.as_str())).count();
+    let matched = orig
+        .iter()
+        .filter(|w| recomp_set.contains(w.as_str()))
+        .count();
     (matched as f32 / orig.len() as f32) * 100.0
 }
 

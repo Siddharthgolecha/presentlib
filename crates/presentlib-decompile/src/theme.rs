@@ -24,13 +24,13 @@ impl Default for PptxTheme {
         colors.insert("lt1".into(), Color::rgb(255, 255, 255));
         colors.insert("dk2".into(), Color::rgb(68, 84, 106));
         colors.insert("lt2".into(), Color::rgb(231, 230, 230));
-        colors.insert("accent1".into(), Color::rgb(15, 98, 254));
+        colors.insert("accent1".into(), Color::DEFAULT_PRIMARY);
         colors.insert("accent2".into(), Color::rgb(105, 41, 196));
         colors.insert("accent3".into(), Color::rgb(17, 146, 232));
         colors.insert("accent4".into(), Color::rgb(0, 157, 154));
         colors.insert("accent5".into(), Color::rgb(159, 24, 83));
         colors.insert("accent6".into(), Color::rgb(250, 77, 86));
-        colors.insert("hlink".into(), Color::rgb(15, 98, 254));
+        colors.insert("hlink".into(), Color::DEFAULT_PRIMARY);
         colors.insert("folHlink".into(), Color::rgb(105, 41, 196));
 
         let mut clr_map = HashMap::new();
@@ -136,14 +136,12 @@ impl PptxTheme {
         ) {
             container
         } else {
-            container
-                .children_elements()
-                .find(|c| {
-                    matches!(
-                        c.local_name.as_str(),
-                        "srgbClr" | "schemeClr" | "sysClr" | "prstClr"
-                    )
-                })?
+            container.children_elements().find(|c| {
+                matches!(
+                    c.local_name.as_str(),
+                    "srgbClr" | "schemeClr" | "sysClr" | "prstClr"
+                )
+            })?
         };
 
         let mut base = match color_el.local_name.as_str() {
@@ -266,11 +264,7 @@ pub fn load_slide_inheritance(
     info
 }
 
-fn extract_bg_and_placeholders(
-    root: &XmlNode,
-    theme: &PptxTheme,
-    info: &mut LayoutInheritance,
-) {
+fn extract_bg_and_placeholders(root: &XmlNode, theme: &PptxTheme, info: &mut LayoutInheritance) {
     let Some(csld) = root.child("cSld") else {
         return;
     };

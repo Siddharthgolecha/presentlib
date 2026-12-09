@@ -7,6 +7,7 @@ mod emit;
 mod layout_infer;
 mod package;
 mod slide;
+mod smartart;
 mod table;
 mod text;
 mod theme;
@@ -76,6 +77,7 @@ pub struct ElementStats {
     pub images: usize,
     pub tables: usize,
     pub charts: usize,
+    pub smartart: usize,
     pub groups: usize,
     pub transitions: usize,
     pub animations: usize,
@@ -343,5 +345,43 @@ mod tests {
         assert!(proj.files.data_js.is_some());
         assert!(proj.files.deck_html.contains("<chart"));
         assert!(proj.files.deck_html.contains("<table"));
+    }
+
+    #[test]
+    fn test_roundtrip_smartart() {
+        let src = r##"<!doctype html>
+<deck title="SmartArt Deck" size="16:9">
+  <slide name="Flow" padding="24pt" gap="12pt">
+    <h1>Architecture</h1>
+    <smartart type="chevron" height="120pt">
+      <item title="Ingest">Parse HTML &amp; CSS</item>
+      <item title="Layout">Compute geometry</item>
+      <item title="Export">Emit OOXML</item>
+    </smartart>
+    <smartart type="org-chart" height="220pt">
+      <item title="CEO">
+        <item title="CTO" />
+        <item title="CPO" />
+      </item>
+    </smartart>
+  </slide>
+</deck>"##;
+
+        let deck = parse_deck_str(src, None).unwrap();
+        let styled = style_deck(&deck);
+        let laid = layout_deck(&styled);
+        let pptx = render_pptx_bytes(&laid, None).unwrap();
+
+        let proj = decompile_pptx_bytes(&pptx, &DecompileOptions::default()).unwrap();
+        assert_eq!(proj.report.stats.smartart, 2);
+        assert!(proj.files.deck_html.contains("<smartart type=\"chevron\""));
+        assert!(
+            proj.files
+                .deck_html
+                .contains("<smartart type=\"org-chart\"")
+        );
+        assert!(proj.files.deck_html.contains("Ingest"));
+        assert!(proj.files.deck_html.contains("CEO"));
+        assert!(proj.files.deck_html.contains("CTO"));
     }
 }

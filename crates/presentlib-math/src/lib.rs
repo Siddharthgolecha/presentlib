@@ -4,7 +4,7 @@ pub mod omml;
 pub mod parser;
 pub mod svg;
 
-pub use parser::{MathNode, parse_latex};
+pub use parser::{MathNode, parse_latex, parse_latex_with_diagnostics};
 
 /// Measure a display LaTeX math expression in points `(width_pt, height_pt)`.
 pub fn measure_math(latex: &str, font_size_pt: f32) -> (f32, f32) {
@@ -41,10 +41,16 @@ pub fn render_math_svg(
     svg::render_svg_box(&ast, x, y, width, height, font_size_pt, color_css, out);
 }
 
-/// Convert an inline LaTeX expression to a readable Unicode representation for SVG `<tspan>`.
+/// Convert an inline LaTeX expression to a readable Unicode representation for measurement/plain text.
 pub fn latex_to_inline_unicode(latex: &str) -> String {
     let ast = parse_latex(latex);
     svg::to_unicode_inline(&ast)
+}
+
+/// Convert an inline LaTeX expression to SVG `<tspan>` markup with real superscript/subscript shifts.
+pub fn latex_to_inline_svg_tspans(latex: &str, font_size_pt: f32) -> String {
+    let ast = parse_latex(latex);
+    svg::to_inline_svg_tspans(&ast, font_size_pt)
 }
 
 pub(crate) fn xml_escape(s: &str) -> String {
@@ -76,7 +82,16 @@ mod tests {
         assert!(omml.contains("otherwise"));
 
         let mut svg_out = String::new();
-        render_math_svg(cases_tex, 0.0, 0.0, 300.0, 60.0, 13.0, "#000000", &mut svg_out);
+        render_math_svg(
+            cases_tex,
+            0.0,
+            0.0,
+            300.0,
+            60.0,
+            13.0,
+            "#000000",
+            &mut svg_out,
+        );
         assert!(svg_out.contains("<path"));
         assert!(svg_out.contains("otherwise"));
 
@@ -85,6 +100,57 @@ mod tests {
         assert!(inline.contains("&lt;"));
         assert!(inline.contains("∧"));
         assert!(inline.contains("Φ"));
+        assert!(inline.contains("baseline=\"-25000\""));
+    }
+
+    #[test]
+    fn compiles_new_macros_nary_body_and_diagnostics() {
+        let sum_omml = latex_to_omml_display(r"\sum_{i=0}^{15} x_{p,i} = 1", 12.0, "000000");
+        assert!(sum_omml.contains("<m:nary>"));
+        assert!(!sum_omml.contains("<m:e/>"));
+        assert!(sum_omml.contains("x"));
+
+        let ub = latex_to_omml_display(
+            r"\underbrace{\text{Mate}(s_a)}_{\text{mate now}}",
+            11.0,
+            "000000",
+        );
+        assert!(ub.contains("<m:groupChr>"));
+        assert!(ub.contains("<m:limLow>"));
+
+        let al = latex_to_omml_display(
+            r"\begin{aligned} a &= b \\ c &= d \end{aligned}",
+            11.0,
+            "000000",
+        );
+        assert!(al.contains("<m:eqArr>"));
+
+        let syms = latex_to_inline_unicode(
+            r"\lceil \log_2 n \rceil \notin \mathbb{Z} \land \mathcal{A} \otimes \emptyset \mapsto \oplus",
+        );
+        assert!(syms.contains('⌈'));
+        assert!(syms.contains('⌉'));
+        assert!(syms.contains('∉'));
+        assert!(syms.contains('ℤ'));
+        assert!(syms.contains('𝒜'));
+        assert!(syms.contains('⊗'));
+        assert!(syms.contains('∅'));
+        assert!(syms.contains('↦'));
+        assert!(syms.contains('⊕'));
+
+        let (_, unknowns) = parse_latex_with_diagnostics(r"x + \totallyUnknownMacro y");
+        assert_eq!(unknowns, vec!["totallyUnknownMacro".to_string()]);
+
+        let sum_no_sup = latex_to_omml_display(r"\sum_{i=0} x_i", 11.0, "000000");
+        assert!(sum_no_sup.contains("<m:supHide m:val=\"on\"/>"));
+        assert!(!sum_no_sup.contains("<m:subHide m:val=\"on\"/>"));
+
+        let sum_no_sub = latex_to_omml_display(r"\sum^{n} x_i", 11.0, "000000");
+        assert!(sum_no_sub.contains("<m:subHide m:val=\"on\"/>"));
+        assert!(!sum_no_sub.contains("<m:supHide m:val=\"on\"/>"));
+
+        let wedge_omml = latex_to_omml_display(r"\bigwedge_{b \in B} P(b)", 11.0, "000000");
+        assert!(wedge_omml.contains("<m:limLow>"));
+        assert!(wedge_omml.contains("⋀"));
     }
 }
-

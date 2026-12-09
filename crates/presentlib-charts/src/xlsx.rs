@@ -3,8 +3,8 @@
 use std::io::{Cursor, Write};
 
 use presentlib_ir::{ChartKind, ChartSpec};
-use zip::write::SimpleFileOptions;
 use zip::ZipWriter;
+use zip::write::SimpleFileOptions;
 
 use crate::{ChartError, xml_escape};
 
@@ -28,7 +28,8 @@ pub fn build_chart_xlsx(spec: &ChartSpec) -> Result<Vec<u8>, ChartError> {
     let mut cursor = Cursor::new(Vec::new());
     {
         let mut zip = ZipWriter::new(&mut cursor);
-        let opts = SimpleFileOptions::default().compression_method(zip::CompressionMethod::Deflated);
+        let opts =
+            SimpleFileOptions::default().compression_method(zip::CompressionMethod::Deflated);
 
         let mut add = |path: &str, content: &str| -> Result<(), ChartError> {
             zip.start_file(path, opts)?;
@@ -154,10 +155,13 @@ fn build_sheet1_xml(spec: &ChartSpec) -> String {
         r1.push_str("</row>\n");
         rows_xml.push_str(&r1);
 
-        let max_rows = spec
-            .categories
-            .len()
-            .max(spec.series.iter().map(|s| s.values.len()).max().unwrap_or(0));
+        let max_rows = spec.categories.len().max(
+            spec.series
+                .iter()
+                .map(|s| s.values.len())
+                .max()
+                .unwrap_or(0),
+        );
         for i in 0..max_rows {
             let row_num = i + 2;
             let mut r = format!("    <row r=\"{row_num}\">");

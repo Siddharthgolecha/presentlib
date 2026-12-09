@@ -32,16 +32,10 @@ pub fn parse_chart_space(
     };
 
     // Hole size for doughnut
-    if let Some(hole) = chart_el
-        .child("holeSize")
-        .and_then(|h| h.attr_i64("val"))
-    {
+    if let Some(hole) = chart_el.child("holeSize").and_then(|h| h.attr_i64("val")) {
         spec.hole_pct = (hole as u32).clamp(10, 90);
     }
-    if let Some(gap) = chart_el
-        .child("gapWidth")
-        .and_then(|g| g.attr_i64("val"))
-    {
+    if let Some(gap) = chart_el.child("gapWidth").and_then(|g| g.attr_i64("val")) {
         spec.gap_width = gap.max(0) as u32;
     }
     if let Some(ang) = chart_el
@@ -92,10 +86,7 @@ pub fn parse_chart_space(
             .map(extract_num_cache)
             .unwrap_or_default();
 
-        let x_values = ser
-            .child("xVal")
-            .map(extract_num_cache)
-            .unwrap_or_default();
+        let x_values = ser.child("xVal").map(extract_num_cache).unwrap_or_default();
 
         let sizes = ser
             .child("bubbleSize")
@@ -133,6 +124,7 @@ pub fn parse_chart_space(
             show_values: None,
             label_color: None,
             format: None,
+            label_points: Vec::new(),
         });
     }
 
@@ -186,6 +178,7 @@ pub fn parse_chart_space(
                 gridlines,
                 min,
                 max,
+                ..Default::default()
             });
         }
     }

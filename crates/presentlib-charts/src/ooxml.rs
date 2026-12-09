@@ -1,7 +1,9 @@
 //! Unified OOXML `<c:chartSpace>` generator supporting all 14 standard PowerPoint chart kinds
 //! with embedded `.xlsx` workbook references so PowerPoint's "Edit Data" works natively.
 
-use presentlib_ir::{AxisPos, ChartAxis, ChartKind, ChartSeries, ChartSpec, Color, LegendPos, Theme};
+use presentlib_ir::{
+    AxisPos, AxisScale, ChartAxis, ChartKind, ChartSeries, ChartSpec, Color, LegendPos, Theme,
+};
 
 use crate::xlsx::{build_chart_xlsx, col_letter};
 use crate::{ChartError, ChartPackage, resolve_palette, xml_escape};
@@ -133,6 +135,7 @@ fn dlbls_xml(
     show_pct: bool,
     color: Option<Color>,
     fmt: Option<&str>,
+    label_points: &[usize],
 ) -> String {
     let tx_pr = color
         .map(|c| {
@@ -143,8 +146,25 @@ fn dlbls_xml(
         })
         .unwrap_or_default();
     let num_fmt = fmt
-        .map(|f| format!("<c:numFmt formatCode=\"{}\" sourceLinked=\"0\"/>", xml_escape(f)))
+        .map(|f| {
+            format!(
+                "<c:numFmt formatCode=\"{}\" sourceLinked=\"0\"/>",
+                xml_escape(f)
+            )
+        })
         .unwrap_or_default();
+    if !label_points.is_empty() {
+        let mut pts_xml = String::new();
+        for &idx in label_points {
+            pts_xml.push_str(&format!(
+                "<c:dLbl><c:idx val=\"{idx}\"/>{num_fmt}{tx_pr}<c:showLegendKey val=\"0\"/><c:showVal val=\"1\"/><c:showCatName val=\"0\"/><c:showSerName val=\"0\"/><c:showPercent val=\"{}\"/></c:dLbl>",
+                if show_pct { "1" } else { "0" }
+            ));
+        }
+        return format!(
+            "<c:dLbls>{pts_xml}{num_fmt}{tx_pr}<c:showLegendKey val=\"0\"/><c:showVal val=\"0\"/><c:showCatName val=\"0\"/><c:showSerName val=\"0\"/><c:showPercent val=\"0\"/></c:dLbls>"
+        );
+    }
     format!(
         "<c:dLbls>{num_fmt}{tx_pr}<c:showLegendKey val=\"0\"/><c:showVal val=\"{}\"/><c:showCatName val=\"0\"/><c:showSerName val=\"0\"/><c:showPercent val=\"{}\"/></c:dLbls>",
         if show_val { "1" } else { "0" },
@@ -176,7 +196,9 @@ fn num_ref_xml(tag: &str, col_idx: usize, values: &[f32]) -> String {
     let end_row = values.len() + 1;
     let mut pts = String::new();
     for (i, &v) in values.iter().enumerate() {
-        pts.push_str(&format!("            <c:pt idx=\"{i}\"><c:v>{v}</c:v></c:pt>\n"));
+        pts.push_str(&format!(
+            "            <c:pt idx=\"{i}\"><c:v>{v}</c:v></c:pt>\n"
+        ));
     }
     format!(
         "          <{tag}><c:numRef><c:f>Sheet1!${col}$2:${col}${end_row}</c:f><c:numCache><c:formatCode>General</c:formatCode><c:ptCount val=\"{}\"/>\n{pts}          </c:numCache></c:numRef></{tag}>",
@@ -192,11 +214,7 @@ fn series_tx_ref(col_idx: usize, name: &str) -> String {
     )
 }
 
-fn build_category_series_xml(
-    spec: &ChartSpec,
-    theme: &Theme,
-    is_line: bool,
-) -> String {
+fn build_category_series_xml(spec: &ChartSpec, theme: &Theme, is_line: bool) -> String {
     let mut out = String::new();
     for (s_idx, s) in spec.series.iter().enumerate() {
         let color = resolve_palette(
@@ -224,7 +242,13 @@ fn build_category_series_xml(
             .or(spec.data_labels.color.as_deref())
             .and_then(|c| theme.resolve_color(c));
         let fmt = s.format.as_deref().or(spec.data_labels.format.as_deref());
-        let dlbls = dlbls_xml(show_val, spec.data_labels.show_percent, lbl_clr, fmt);
+        let dlbls = dlbls_xml(
+            show_val,
+            spec.data_labels.show_percent,
+            lbl_clr,
+            fmt,
+            &s.label_points,
+        );
         let col_idx = s_idx + 1;
         let name = if s.name.is_empty() {
             format!("Series {}", s_idx + 1)
@@ -241,7 +265,7 @@ fn build_category_series_xml(
     out
 }
 
-fn find_axis<'a>(axes: &'a [ChartAxis], pos: AxisPos) -> Option<&'a ChartAxis> {
+fn find_axis(axes: &[ChartAxis], pos: AxisPos) -> Option<&ChartAxis> {
     axes.iter().find(|a| a.pos == pos)
 }
 
@@ -254,8 +278,16 @@ fn axes_xml(spec: &ChartSpec, horizontal_bars: bool) -> String {
     let cat_ax = find_axis(&spec.axes, cat_pos);
     let val_ax = find_axis(&spec.axes, val_pos);
 
-    let cat_del = if cat_ax.is_some_and(|a| !a.visible) { "1" } else { "0" };
-    let val_del = if val_ax.is_some_and(|a| !a.visible) { "1" } else { "0" };
+    let cat_del = if cat_ax.is_some_and(|a| !a.visible) {
+        "1"
+    } else {
+        "0"
+    };
+    let val_del = if val_ax.is_some_and(|a| !a.visible) {
+        "1"
+    } else {
+        "0"
+    };
     let val_grid = if val_ax.is_none_or(|a| a.gridlines) {
         "<c:majorGridlines/>"
     } else {
@@ -273,8 +305,12 @@ fn axes_xml(spec: &ChartSpec, horizontal_bars: bool) -> String {
         AxisPos::Top => "t",
         AxisPos::Right => "r",
     };
+    let log_tag = val_ax
+        .filter(|a| a.scale == AxisScale::Log)
+        .map(|a| format!("<c:logBase val=\"{}\"/>", a.log_base.unwrap_or(10.0)))
+        .unwrap_or_default();
     let val_scaling = format!(
-        "<c:scaling><c:orientation val=\"minMax\"/>{}{}</c:scaling>",
+        "<c:scaling>{log_tag}<c:orientation val=\"minMax\"/>{}{}</c:scaling>",
         val_ax
             .and_then(|a| a.max)
             .map(|m| format!("<c:max val=\"{m}\"/>"))
@@ -326,8 +362,9 @@ fn build_bar_plot(spec: &ChartSpec, theme: &Theme) -> String {
         ""
     };
     let ser = build_category_series_xml(spec, theme, false);
+    let ref_overlay = build_ref_lines_overlay_xml(spec, theme);
     format!(
-        "      <c:barChart>\n        <c:barDir val=\"{dir}\"/>\n        <c:grouping val=\"{grouping}\"/>\n        <c:varyColors val=\"0\"/>\n{ser}        <c:gapWidth val=\"{}\"/>\n{overlap}        <c:axId val=\"1001\"/>\n        <c:axId val=\"1002\"/>\n      </c:barChart>\n{}",
+        "      <c:barChart>\n        <c:barDir val=\"{dir}\"/>\n        <c:grouping val=\"{grouping}\"/>\n        <c:varyColors val=\"0\"/>\n{ser}        <c:gapWidth val=\"{}\"/>\n{overlap}        <c:axId val=\"1001\"/>\n        <c:axId val=\"1002\"/>\n      </c:barChart>\n{ref_overlay}{}",
         spec.gap_width.min(500),
         axes_xml(spec, horizontal)
     )
@@ -335,8 +372,9 @@ fn build_bar_plot(spec: &ChartSpec, theme: &Theme) -> String {
 
 fn build_line_plot(spec: &ChartSpec, theme: &Theme) -> String {
     let ser = build_category_series_xml(spec, theme, true);
+    let ref_overlay = build_ref_lines_overlay_xml(spec, theme);
     format!(
-        "      <c:lineChart>\n        <c:grouping val=\"standard\"/>\n        <c:varyColors val=\"0\"/>\n{ser}        <c:axId val=\"1001\"/>\n        <c:axId val=\"1002\"/>\n      </c:lineChart>\n{}",
+        "      <c:lineChart>\n        <c:grouping val=\"standard\"/>\n        <c:varyColors val=\"0\"/>\n{ser}        <c:axId val=\"1001\"/>\n        <c:axId val=\"1002\"/>\n      </c:lineChart>\n{ref_overlay}{}",
         axes_xml(spec, false)
     )
 }
@@ -348,9 +386,61 @@ fn build_area_plot(spec: &ChartSpec, theme: &Theme) -> String {
         "standard"
     };
     let ser = build_category_series_xml(spec, theme, false);
+    let ref_overlay = build_ref_lines_overlay_xml(spec, theme);
     format!(
-        "      <c:areaChart>\n        <c:grouping val=\"{grouping}\"/>\n        <c:varyColors val=\"0\"/>\n{ser}        <c:axId val=\"1001\"/>\n        <c:axId val=\"1002\"/>\n      </c:areaChart>\n{}",
+        "      <c:areaChart>\n        <c:grouping val=\"{grouping}\"/>\n        <c:varyColors val=\"0\"/>\n{ser}        <c:axId val=\"1001\"/>\n        <c:axId val=\"1002\"/>\n      </c:areaChart>\n{ref_overlay}{}",
         axes_xml(spec, false)
+    )
+}
+
+fn build_ref_lines_overlay_xml(spec: &ChartSpec, theme: &Theme) -> String {
+    if spec.ref_lines.is_empty() {
+        return String::new();
+    }
+    let n_cats = spec.categories.len().max(
+        spec.series
+            .iter()
+            .map(|s| s.values.len())
+            .max()
+            .unwrap_or(1),
+    );
+    let base_idx = spec.series.len();
+    let mut sers = String::new();
+    for (r_idx, rl) in spec.ref_lines.iter().enumerate() {
+        let idx = base_idx + r_idx;
+        let clr = rl
+            .color
+            .as_deref()
+            .and_then(|c| theme.resolve_color(c))
+            .unwrap_or(Color::DEFAULT_MUTED);
+        let dash = if rl.dashed {
+            "<a:prstDash val=\"dash\"/>"
+        } else {
+            ""
+        };
+        let title = rl.label.as_deref().unwrap_or("Reference");
+        let mut cat_pts = String::new();
+        let mut val_pts = String::new();
+        for i in 0..n_cats {
+            let lbl = spec
+                .categories
+                .get(i)
+                .cloned()
+                .unwrap_or_else(|| format!("Item {}", i + 1));
+            cat_pts.push_str(&format!(
+                "<c:pt idx=\"{i}\"><c:v>{}</c:v></c:pt>",
+                xml_escape(&lbl)
+            ));
+            val_pts.push_str(&format!("<c:pt idx=\"{i}\"><c:v>{}</c:v></c:pt>", rl.value));
+        }
+        sers.push_str(&format!(
+            "        <c:ser>\n          <c:idx val=\"{idx}\"/>\n          <c:order val=\"{idx}\"/>\n          <c:tx><c:v>{}</c:v></c:tx>\n          <c:spPr><a:ln w=\"19050\"><a:solidFill><a:srgbClr val=\"{}\"/></a:solidFill>{dash}</a:ln></c:spPr>\n          <c:marker><c:symbol val=\"none\"/></c:marker>\n          <c:cat><c:strLit><c:ptCount val=\"{n_cats}\"/>{cat_pts}</c:strLit></c:cat>\n          <c:val><c:numLit><c:formatCode>General</c:formatCode><c:ptCount val=\"{n_cats}\"/>{val_pts}</c:numLit></c:val>\n        </c:ser>\n",
+            xml_escape(title),
+            clr.to_ooxml_hex()
+        ));
+    }
+    format!(
+        "      <c:lineChart>\n        <c:grouping val=\"standard\"/>\n        <c:varyColors val=\"0\"/>\n{sers}        <c:axId val=\"1001\"/>\n        <c:axId val=\"1002\"/>\n      </c:lineChart>\n"
     )
 }
 
@@ -386,6 +476,7 @@ fn build_radial_plot(spec: &ChartSpec, theme: &Theme) -> String {
         spec.data_labels.show_percent,
         lbl_clr,
         spec.data_labels.format.as_deref(),
+        s.map(|sr| sr.label_points.as_slice()).unwrap_or(&[]),
     );
     let (tag, extra) = if spec.kind == ChartKind::Doughnut {
         (
@@ -399,7 +490,10 @@ fn build_radial_plot(spec: &ChartSpec, theme: &Theme) -> String {
     } else {
         (
             "c:pieChart",
-            format!("        <c:firstSliceAng val=\"{}\"/>\n", spec.first_angle % 360),
+            format!(
+                "        <c:firstSliceAng val=\"{}\"/>\n",
+                spec.first_angle % 360
+            ),
         )
     };
     format!(
@@ -412,20 +506,36 @@ fn build_radial_plot(spec: &ChartSpec, theme: &Theme) -> String {
 fn xy_axes_xml(spec: &ChartSpec) -> String {
     let x_ax = find_axis(&spec.axes, AxisPos::Bottom);
     let y_ax = find_axis(&spec.axes, AxisPos::Left);
-    let x_del = if x_ax.is_some_and(|a| !a.visible) { "1" } else { "0" };
-    let y_del = if y_ax.is_some_and(|a| !a.visible) { "1" } else { "0" };
+    let x_del = if x_ax.is_some_and(|a| !a.visible) {
+        "1"
+    } else {
+        "0"
+    };
+    let y_del = if y_ax.is_some_and(|a| !a.visible) {
+        "1"
+    } else {
+        "0"
+    };
     let y_grid = if y_ax.is_none_or(|a| a.gridlines) {
         "<c:majorGridlines/>"
     } else {
         ""
     };
+    let x_log = x_ax
+        .filter(|a| a.scale == AxisScale::Log)
+        .map(|a| format!("<c:logBase val=\"{}\"/>", a.log_base.unwrap_or(10.0)))
+        .unwrap_or_default();
+    let y_log = y_ax
+        .filter(|a| a.scale == AxisScale::Log)
+        .map(|a| format!("<c:logBase val=\"{}\"/>", a.log_base.unwrap_or(10.0)))
+        .unwrap_or_default();
     format!(
         r#"      <c:valAx>
-        <c:axId val="1001"/><c:scaling><c:orientation val="minMax"/></c:scaling><c:delete val="{x_del}"/><c:axPos val="b"/>
+        <c:axId val="1001"/><c:scaling>{x_log}<c:orientation val="minMax"/></c:scaling><c:delete val="{x_del}"/><c:axPos val="b"/>
         <c:tickLblPos val="nextTo"/><c:crossAx val="1002"/><c:crosses val="autoZero"/>
       </c:valAx>
       <c:valAx>
-        <c:axId val="1002"/><c:scaling><c:orientation val="minMax"/></c:scaling><c:delete val="{y_del}"/><c:axPos val="l"/>{y_grid}
+        <c:axId val="1002"/><c:scaling>{y_log}<c:orientation val="minMax"/></c:scaling><c:delete val="{y_del}"/><c:axPos val="l"/>{y_grid}
         <c:tickLblPos val="nextTo"/><c:crossAx val="1001"/><c:crosses val="autoZero"/>
       </c:valAx>"#
     )

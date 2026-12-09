@@ -8,7 +8,7 @@ use zip::ZipArchive;
 use crate::DecompileError;
 use crate::xml_util::{XmlNode, parse_xml};
 
-pub const EMU_PER_PT: f32 = 12_700.0;
+pub use presentlib_ir::units::EMU_PER_PT;
 
 #[derive(Debug, Clone)]
 pub struct Relationship {

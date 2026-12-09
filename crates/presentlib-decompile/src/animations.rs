@@ -13,14 +13,16 @@ pub fn parse_transition(slide_root: &XmlNode) -> Option<Transition> {
         Some("slow") => 900,
         _ => 500,
     };
-    let kind = tr.children_elements().find_map(|c| match c.local_name.as_str() {
-        "fade" => Some(TransitionKind::Fade),
-        "push" => Some(TransitionKind::Push),
-        "wipe" => Some(TransitionKind::Wipe),
-        "cut" => Some(TransitionKind::Cut),
-        "zoom" => Some(TransitionKind::Zoom),
-        _ => None,
-    })?;
+    let kind = tr
+        .children_elements()
+        .find_map(|c| match c.local_name.as_str() {
+            "fade" => Some(TransitionKind::Fade),
+            "push" => Some(TransitionKind::Push),
+            "wipe" => Some(TransitionKind::Wipe),
+            "cut" => Some(TransitionKind::Cut),
+            "zoom" => Some(TransitionKind::Zoom),
+            _ => None,
+        })?;
     Some(Transition { kind, duration_ms })
 }
 

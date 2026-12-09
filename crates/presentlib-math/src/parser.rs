@@ -21,6 +21,13 @@ pub enum MathNode {
         op: String,
         sub: Option<Box<MathNode>>,
         sup: Option<Box<MathNode>>,
+        body: Option<Box<MathNode>>,
+    },
+    GroupChr {
+        chr: char,
+        pos_bottom: bool,
+        expr: Box<MathNode>,
+        label: Option<Box<MathNode>>,
     },
     Delim {
         left: String,
@@ -28,6 +35,7 @@ pub enum MathNode {
         inner: Box<MathNode>,
     },
     Cases(Vec<(MathNode, Option<MathNode>)>),
+    Aligned(Vec<Vec<MathNode>>),
     Matrix {
         left: String,
         right: String,
@@ -37,9 +45,14 @@ pub enum MathNode {
 
 /// Parse a LaTeX math string into a `MathNode` AST.
 pub fn parse_latex(input: &str) -> MathNode {
+    parse_latex_with_diagnostics(input).0
+}
+
+/// Parse a LaTeX math string and also return any unrecognized `\command` names.
+pub fn parse_latex_with_diagnostics(input: &str) -> (MathNode, Vec<String>) {
     let mut p = Parser::new(input);
     let nodes = p.parse_sequence(&[]);
-    flatten_row(nodes)
+    (flatten_row(nodes), p.unknown_commands)
 }
 
 fn flatten_row(mut nodes: Vec<MathNode>) -> MathNode {
@@ -53,11 +66,16 @@ fn flatten_row(mut nodes: Vec<MathNode>) -> MathNode {
 struct Parser<'a> {
     src: &'a str,
     pos: usize,
+    unknown_commands: Vec<String>,
 }
 
 impl<'a> Parser<'a> {
     fn new(src: &'a str) -> Self {
-        Self { src, pos: 0 }
+        Self {
+            src,
+            pos: 0,
+            unknown_commands: Vec::new(),
+        }
     }
 
     fn rest(&self) -> &'a str {
@@ -108,11 +126,73 @@ impl<'a> Parser<'a> {
             if let Some(atom) = self.parse_scripted_atom() {
                 out.push(atom);
             } else {
-                // Consume unexpected char safely to guarantee forward progress
                 self.bump();
             }
         }
         out
+    }
+
+    fn starts_nary_stop(&self) -> bool {
+        let r = self.rest().trim_start();
+        if r.is_empty() {
+            return true;
+        }
+        let first = r.chars().next().unwrap();
+        if matches!(
+            first,
+            '=' | '<'
+                | '>'
+                | '+'
+                | '-'
+                | ','
+                | ';'
+                | ')'
+                | ']'
+                | '}'
+                | '&'
+                | '∧'
+                | '∨'
+                | '≤'
+                | '≥'
+                | '≠'
+        ) {
+            return true;
+        }
+        for kw in [
+            "\\\\",
+            "\\right",
+            "\\end",
+            "\\le",
+            "\\leq",
+            "\\ge",
+            "\\geq",
+            "\\ne",
+            "\\neq",
+            "\\approx",
+            "\\equiv",
+            "\\land",
+            "\\wedge",
+            "\\lor",
+            "\\vee",
+            "\\to",
+            "\\rightarrow",
+            "\\Rightarrow",
+            "\\implies",
+            "\\iff",
+            "\\Leftrightarrow",
+            "\\in",
+            "\\notin",
+        ] {
+            if let Some(after) = r.strip_prefix(kw)
+                && (!kw.starts_with('\\')
+                    || kw == "\\\\"
+                    || after.is_empty()
+                    || !after.chars().next().unwrap().is_ascii_alphabetic())
+            {
+                return true;
+            }
+        }
+        false
     }
 
     fn parse_scripted_atom(&mut self) -> Option<MathNode> {
@@ -135,12 +215,26 @@ impl<'a> Parser<'a> {
             }
         }
 
-        // Attach sub/sup directly onto Nary operators (\sum, \prod, \int)
+        // Attach sub/sup and trailing operand term onto Nary operators (\sum, \prod, \int, \bigvee, \bigwedge)
         if let MathNode::Nary { op, .. } = base {
+            let mut body_items = Vec::new();
+            while !self.starts_nary_stop() {
+                if let Some(next) = self.parse_scripted_atom() {
+                    body_items.push(next);
+                } else {
+                    break;
+                }
+            }
+            let body = if body_items.is_empty() {
+                None
+            } else {
+                Some(Box::new(flatten_row(body_items)))
+            };
             return Some(MathNode::Nary {
                 op,
                 sub: sub.map(Box::new),
                 sup: sup.map(Box::new),
+                body,
             });
         }
 
@@ -238,7 +332,13 @@ impl<'a> Parser<'a> {
                 return self.bump().unwrap().to_string();
             }
             let cmd = self.read_command_name();
-            return symbol_lookup(&cmd).unwrap_or(&cmd).to_string();
+            if let Some(sym) = symbol_lookup(&cmd) {
+                return sym.to_string();
+            }
+            if !self.unknown_commands.contains(&cmd) {
+                self.unknown_commands.push(cmd.clone());
+            }
+            return cmd;
         }
         if let Some(c) = self.bump() {
             if c == '.' {
@@ -279,12 +379,15 @@ impl<'a> Parser<'a> {
         let cmd = self.read_command_name();
         match cmd.as_str() {
             "frac" | "dfrac" | "tfrac" => {
-                let num = self.parse_atom().unwrap_or_else(|| MathNode::Text(String::new()));
-                let den = self.parse_atom().unwrap_or_else(|| MathNode::Text(String::new()));
+                let num = self
+                    .parse_atom()
+                    .unwrap_or_else(|| MathNode::Text(String::new()));
+                let den = self
+                    .parse_atom()
+                    .unwrap_or_else(|| MathNode::Text(String::new()));
                 MathNode::Frac(Box::new(num), Box::new(den))
             }
             "sqrt" => {
-                // Skip optional [n] root index if present
                 self.skip_ws();
                 if self.peek() == Some('[') {
                     while let Some(c) = self.bump() {
@@ -293,15 +396,59 @@ impl<'a> Parser<'a> {
                         }
                     }
                 }
-                let inner = self.parse_atom().unwrap_or_else(|| MathNode::Text(String::new()));
+                let inner = self
+                    .parse_atom()
+                    .unwrap_or_else(|| MathNode::Text(String::new()));
                 MathNode::Sqrt(Box::new(inner))
             }
-            "text" | "textrm" | "mathrm" | "operatorname" => {
+            "text" | "textrm" | "mathrm" | "operatorname" | "mathsf" | "mathtt" => {
                 MathNode::Text(self.read_braced_raw())
             }
+            "mathbb" => MathNode::Text(map_blackboard_bold(&self.read_braced_raw())),
+            "mathcal" => MathNode::Text(map_mathcal(&self.read_braced_raw())),
             "mathbf" | "boldsymbol" | "bm" => {
-                let inner = self.parse_atom().unwrap_or_else(|| MathNode::Text(String::new()));
+                let inner = self
+                    .parse_atom()
+                    .unwrap_or_else(|| MathNode::Text(String::new()));
                 MathNode::Bold(Box::new(inner))
+            }
+            "underbrace" => {
+                let expr = self
+                    .parse_atom()
+                    .unwrap_or_else(|| MathNode::Text(String::new()));
+                self.skip_ws();
+                let label = if self.peek() == Some('_') {
+                    self.bump();
+                    self.skip_ws();
+                    self.parse_atom().map(Box::new)
+                } else {
+                    None
+                };
+                MathNode::GroupChr {
+                    chr: '⏟',
+                    pos_bottom: true,
+                    expr: Box::new(expr),
+                    label,
+                }
+            }
+            "overbrace" => {
+                let expr = self
+                    .parse_atom()
+                    .unwrap_or_else(|| MathNode::Text(String::new()));
+                self.skip_ws();
+                let label = if self.peek() == Some('^') {
+                    self.bump();
+                    self.skip_ws();
+                    self.parse_atom().map(Box::new)
+                } else {
+                    None
+                };
+                MathNode::GroupChr {
+                    chr: '⏞',
+                    pos_bottom: false,
+                    expr: Box::new(expr),
+                    label,
+                }
             }
             "quad" => MathNode::Text("  ".to_string()),
             "qquad" => MathNode::Text("    ".to_string()),
@@ -309,16 +456,55 @@ impl<'a> Parser<'a> {
                 op: "∑".to_string(),
                 sub: None,
                 sup: None,
+                body: None,
             },
             "prod" => MathNode::Nary {
                 op: "∏".to_string(),
                 sub: None,
                 sup: None,
+                body: None,
             },
             "int" => MathNode::Nary {
                 op: "∫".to_string(),
                 sub: None,
                 sup: None,
+                body: None,
+            },
+            "bigvee" => MathNode::Nary {
+                op: "⋁".to_string(),
+                sub: None,
+                sup: None,
+                body: None,
+            },
+            "bigwedge" => MathNode::Nary {
+                op: "⋀".to_string(),
+                sub: None,
+                sup: None,
+                body: None,
+            },
+            "bigoplus" => MathNode::Nary {
+                op: "⨁".to_string(),
+                sub: None,
+                sup: None,
+                body: None,
+            },
+            "bigotimes" => MathNode::Nary {
+                op: "⨂".to_string(),
+                sub: None,
+                sup: None,
+                body: None,
+            },
+            "bigcup" => MathNode::Nary {
+                op: "⋃".to_string(),
+                sub: None,
+                sup: None,
+                body: None,
+            },
+            "bigcap" => MathNode::Nary {
+                op: "⋂".to_string(),
+                sub: None,
+                sup: None,
+                body: None,
             },
             "left" => {
                 let left = self.read_delim_token();
@@ -345,6 +531,9 @@ impl<'a> Parser<'a> {
                 if let Some(sym) = symbol_lookup(other) {
                     MathNode::Operator(sym.to_string())
                 } else {
+                    if !other.is_empty() && !self.unknown_commands.contains(&other.to_string()) {
+                        self.unknown_commands.push(other.to_string());
+                    }
                     MathNode::Text(other.to_string())
                 }
             }
@@ -386,12 +575,17 @@ impl<'a> Parser<'a> {
                     .filter(|r| !r.is_empty())
                     .map(|mut r| {
                         let first = r.remove(0);
-                        let cond = if !r.is_empty() { Some(r.remove(0)) } else { None };
+                        let cond = if !r.is_empty() {
+                            Some(r.remove(0))
+                        } else {
+                            None
+                        };
                         (first, cond)
                     })
                     .collect();
                 MathNode::Cases(pairs)
             }
+            "aligned" | "align" | "align*" => MathNode::Aligned(rows),
             "pmatrix" => MathNode::Matrix {
                 left: "(".into(),
                 right: ")".into(),
@@ -414,6 +608,40 @@ impl<'a> Parser<'a> {
             },
         }
     }
+}
+
+fn map_blackboard_bold(s: &str) -> String {
+    s.chars()
+        .map(|c| match c {
+            'N' => 'ℕ',
+            'Z' => 'ℤ',
+            'R' => 'ℝ',
+            'C' => 'ℂ',
+            'Q' => 'ℚ',
+            'F' => '𝔽',
+            'P' => 'ℙ',
+            'E' => '𝔼',
+            'H' => 'ℍ',
+            _ => c,
+        })
+        .collect()
+}
+
+fn map_mathcal(s: &str) -> String {
+    s.chars()
+        .map(|c| match c {
+            'B' => 'ℬ',
+            'E' => 'ℰ',
+            'F' => 'ℱ',
+            'H' => 'ℋ',
+            'I' => 'ℐ',
+            'L' => 'ℒ',
+            'M' => 'ℳ',
+            'R' => 'ℛ',
+            'A'..='Z' => char::from_u32(0x1D49C + (c as u32 - 'A' as u32)).unwrap_or(c),
+            _ => c,
+        })
+        .collect()
 }
 
 fn symbol_lookup(cmd: &str) -> Option<&'static str> {
@@ -465,20 +693,35 @@ fn symbol_lookup(cmd: &str) -> Option<&'static str> {
         "pm" => "±",
         "mp" => "∓",
         "div" => "÷",
+        "oplus" => "⊕",
+        "otimes" => "⊗",
+        "circ" => "∘",
+        "star" => "⋆",
+        "dagger" => "†",
         "land" | "wedge" => "∧",
         "lor" | "vee" => "∨",
         "neg" | "lnot" => "¬",
         "in" => "∈",
         "notin" => "∉",
+        "emptyset" | "varnothing" => "∅",
         "subset" => "⊂",
         "subseteq" => "⊆",
+        "subsetneq" => "⊊",
+        "supset" => "⊃",
+        "supseteq" => "⊇",
         "cup" => "∪",
         "cap" => "∩",
+        "setminus" => "∖",
         "forall" => "∀",
         "exists" => "∃",
+        "therefore" => "∴",
+        "because" => "∵",
         "to" | "rightarrow" => "→",
         "leftarrow" => "←",
         "leftrightarrow" => "↔",
+        "longrightarrow" => "⟶",
+        "longleftarrow" => "⟵",
+        "mapsto" => "↦",
         "Rightarrow" | "implies" => "⇒",
         "iff" | "Leftrightarrow" => "⇔",
         "infty" => "∞",
@@ -488,6 +731,11 @@ fn symbol_lookup(cmd: &str) -> Option<&'static str> {
         "cdots" => "⋯",
         "langle" => "⟨",
         "rangle" => "⟩",
+        "lceil" => "⌈",
+        "rceil" => "⌉",
+        "lfloor" => "⌊",
+        "rfloor" => "⌋",
+        "mid" => "∣",
         "log" => "log",
         "ln" => "ln",
         "sin" => "sin",
@@ -501,4 +749,3 @@ fn symbol_lookup(cmd: &str) -> Option<&'static str> {
         _ => return None,
     })
 }
-
