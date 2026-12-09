@@ -170,9 +170,12 @@ pub fn parse_spacing(raw: &str) -> Result<Spacing, UnitError> {
     })
 }
 
+/// OOXML English Metric Units per point.
+pub const EMU_PER_PT: f32 = 12_700.0;
+
 /// Convert points to OOXML EMUs (`1 pt = 12700 EMU`).
 pub fn pt_to_emu(pt: f32) -> i64 {
-    (pt as f64 * 12700.0).round() as i64
+    (pt as f64 * EMU_PER_PT as f64).round() as i64
 }
 
 /// Convert points to OOXML hundredths of a point (`1 pt = 100`).
@@ -197,10 +200,7 @@ mod tests {
     #[test]
     fn parses_spacing_shorthands() {
         assert_eq!(parse_spacing("10pt").unwrap(), Spacing::all(10.0));
-        assert_eq!(
-            parse_spacing("14pt 22pt").unwrap(),
-            Spacing::xy(14.0, 22.0)
-        );
+        assert_eq!(parse_spacing("14pt 22pt").unwrap(), Spacing::xy(14.0, 22.0));
         assert_eq!(
             parse_spacing("1 2 3 4").unwrap(),
             Spacing {

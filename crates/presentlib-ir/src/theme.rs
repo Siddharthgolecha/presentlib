@@ -23,6 +23,15 @@ impl Color {
     pub const BLACK: Self = Self::rgb(0, 0, 0);
     pub const TRANSPARENT: Self = Self::rgba(0, 0, 0, 0.0);
 
+    /// Light-theme `text` colour; fallback when a theme defines no `text` token.
+    pub const DEFAULT_TEXT: Self = Self::rgb(22, 22, 22);
+    /// Light-theme `muted` colour; fallback when a theme defines no `muted` token.
+    pub const DEFAULT_MUTED: Self = Self::rgb(82, 82, 82);
+    /// Light-theme `border` colour; fallback when a theme defines no `border` token.
+    pub const DEFAULT_BORDER: Self = Self::rgb(224, 224, 224);
+    /// Light-theme `primary` colour; fallback when a theme defines no `primary` token.
+    pub const DEFAULT_PRIMARY: Self = Self::rgb(15, 98, 254);
+
     pub fn from_hex(raw: &str) -> Option<Self> {
         let s = raw.trim().strip_prefix('#')?;
         match s.len() {
@@ -133,10 +142,7 @@ impl Theme {
     pub fn resolve_color(&self, raw: &str) -> Option<Color> {
         let mut s = raw.trim();
         // Support var(--token) directly in attributes like color="var(--accent)" or colors="var(--primary), ..."
-        if let Some(inner) = s
-            .strip_prefix("var(")
-            .and_then(|v| v.strip_suffix(')'))
-        {
+        if let Some(inner) = s.strip_prefix("var(").and_then(|v| v.strip_suffix(')')) {
             let var_name = inner.split(',').next().unwrap_or("").trim();
             let fallback = inner.split_once(',').map(|(_, fb)| fb.trim());
             let key = var_name
@@ -144,7 +150,11 @@ impl Theme {
                 .or_else(|| var_name.strip_prefix("--"))
                 .unwrap_or(var_name)
                 .to_ascii_lowercase();
-            if let Some(c) = self.colors.get(&key).or_else(|| self.colors.get(&key.replace('-', "_"))) {
+            if let Some(c) = self
+                .colors
+                .get(&key)
+                .or_else(|| self.colors.get(&key.replace('-', "_")))
+            {
                 return Some(*c);
             }
             if let Some(fb) = fallback {
@@ -197,7 +207,11 @@ impl Theme {
             "heading" => self.heading_font.clone(),
             "body" => self.body_font.clone(),
             "mono" | "monospace" => self.mono_font.clone(),
-            _ => token.trim().trim_matches('"').trim_matches('\'').to_string(),
+            _ => token
+                .trim()
+                .trim_matches('"')
+                .trim_matches('\'')
+                .to_string(),
         }
     }
 
@@ -243,16 +257,23 @@ impl Theme {
         }
 
         // 3. Rebuild standard text styles with the updated fonts & text/muted/primary colors
-        let text = self.colors.get("text").copied().unwrap_or(Color::rgb(22, 22, 22));
-        let muted = self.colors.get("muted").copied().unwrap_or(Color::rgb(82, 82, 82));
-        let primary = self.colors.get("primary").copied().unwrap_or(Color::rgb(15, 98, 254));
-        self.text_styles = Self::standard_text_styles(
-            &self.heading_font,
-            &self.body_font,
-            text,
-            muted,
-            primary,
-        );
+        let text = self
+            .colors
+            .get("text")
+            .copied()
+            .unwrap_or(Color::DEFAULT_TEXT);
+        let muted = self
+            .colors
+            .get("muted")
+            .copied()
+            .unwrap_or(Color::DEFAULT_MUTED);
+        let primary = self
+            .colors
+            .get("primary")
+            .copied()
+            .unwrap_or(Color::DEFAULT_PRIMARY);
+        self.text_styles =
+            Self::standard_text_styles(&self.heading_font, &self.body_font, text, muted, primary);
     }
 
     pub fn default_theme() -> Self {
@@ -266,12 +287,12 @@ impl Theme {
     fn build_light(name: &str, heading: &str, body: &str) -> Self {
         let mut colors = HashMap::new();
         let bg = Color::WHITE;
-        let text = Color::rgb(22, 22, 22);
-        let muted = Color::rgb(82, 82, 82);
+        let text = Color::DEFAULT_TEXT;
+        let muted = Color::DEFAULT_MUTED;
         let subtle = Color::rgb(141, 141, 141);
-        let border = Color::rgb(224, 224, 224);
+        let border = Color::DEFAULT_BORDER;
         let surface = Color::rgb(244, 244, 244);
-        let primary = Color::rgb(15, 98, 254);
+        let primary = Color::DEFAULT_PRIMARY;
 
         colors.insert("background".into(), bg);
         colors.insert("bg".into(), bg);

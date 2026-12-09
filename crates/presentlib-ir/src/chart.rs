@@ -28,6 +28,14 @@ pub enum AxisPos {
     Right,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum AxisScale {
+    #[default]
+    Linear,
+    Log,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ChartAxis {
     pub pos: AxisPos,
@@ -36,6 +44,9 @@ pub struct ChartAxis {
     pub gridlines: bool,
     pub min: Option<f32>,
     pub max: Option<f32>,
+    #[serde(default)]
+    pub scale: AxisScale,
+    pub log_base: Option<f32>,
 }
 
 impl Default for ChartAxis {
@@ -47,8 +58,24 @@ impl Default for ChartAxis {
             gridlines: true,
             min: None,
             max: None,
+            scale: AxisScale::Linear,
+            log_base: None,
         }
     }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ReferenceLine {
+    pub axis: AxisPos,
+    pub value: f32,
+    pub label: Option<String>,
+    pub color: Option<String>,
+    #[serde(default = "default_true")]
+    pub dashed: bool,
+}
+
+fn default_true() -> bool {
+    true
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -75,23 +102,12 @@ impl Default for ChartLegend {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
 pub struct DataLabels {
     pub visible: bool,
     pub color: Option<String>,
     pub show_percent: bool,
     pub format: Option<String>,
-}
-
-impl Default for DataLabels {
-    fn default() -> Self {
-        Self {
-            visible: false,
-            color: None,
-            show_percent: false,
-            format: None,
-        }
-    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
@@ -102,7 +118,7 @@ pub struct PlotArea {
     pub h: f32,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct ChartSeries {
     pub name: String,
     pub color: Option<String>,
@@ -116,6 +132,9 @@ pub struct ChartSeries {
     pub show_values: Option<bool>,
     pub label_color: Option<String>,
     pub format: Option<String>,
+    /// Optional 0-based point indices to selectively show data labels for.
+    #[serde(default)]
+    pub label_points: Vec<usize>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -136,6 +155,8 @@ pub struct ChartSpec {
     pub legend: ChartLegend,
     pub data_labels: DataLabels,
     pub plot_area: Option<PlotArea>,
+    #[serde(default)]
+    pub ref_lines: Vec<ReferenceLine>,
 }
 
 impl Default for ChartSpec {
@@ -153,6 +174,7 @@ impl Default for ChartSpec {
             legend: ChartLegend::default(),
             data_labels: DataLabels::default(),
             plot_area: None,
+            ref_lines: Vec::new(),
         }
     }
 }

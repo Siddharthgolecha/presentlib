@@ -3,6 +3,7 @@ use std::collections::HashMap;
 
 use crate::chart::ChartSpec;
 use crate::css::{Declaration, Stylesheet};
+use crate::smartart::SmartArtSpec;
 use crate::units::Length;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
@@ -119,6 +120,29 @@ pub enum ShapeKind {
     Triangle,
     Diamond,
     Line,
+    BraceLeft,
+    BraceRight,
+    BraceUp,
+    BraceDown,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ConnectorRouting {
+    #[default]
+    Straight,
+    Elbow,
+    Curved,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ArrowHead {
+    None,
+    #[default]
+    End,
+    Start,
+    Both,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -192,11 +216,46 @@ pub enum TableBorder {
     None,
 }
 
+fn default_span_one() -> usize {
+    1
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct TableCell {
     pub spans: Vec<RichSpan>,
     pub header: bool,
     pub align: Option<HAlign>,
+    #[serde(default = "default_span_one")]
+    pub colspan: usize,
+    #[serde(default = "default_span_one")]
+    pub rowspan: usize,
+    #[serde(default)]
+    pub fill: Option<String>,
+    #[serde(default)]
+    pub text_color: Option<String>,
+    #[serde(default)]
+    pub border_color: Option<String>,
+    #[serde(default)]
+    pub merged_h: bool,
+    #[serde(default)]
+    pub merged_v: bool,
+}
+
+impl Default for TableCell {
+    fn default() -> Self {
+        Self {
+            spans: Vec::new(),
+            header: false,
+            align: None,
+            colspan: 1,
+            rowspan: 1,
+            fill: None,
+            text_color: None,
+            border_color: None,
+            merged_h: false,
+            merged_v: false,
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -238,6 +297,22 @@ pub enum NodeKind {
     Image {
         src: String,
         fit: ImageFit,
+        #[serde(default)]
+        crop: Option<[f32; 4]>,
+    },
+    Connector {
+        from: Option<String>,
+        to: Option<String>,
+        from_anchor: Option<String>,
+        to_anchor: Option<String>,
+        x1: Option<f32>,
+        y1: Option<f32>,
+        x2: Option<f32>,
+        y2: Option<f32>,
+        routing: ConnectorRouting,
+        arrow: ArrowHead,
+        dashed: bool,
+        label: Option<String>,
     },
     Divider {
         vertical: bool,
@@ -248,6 +323,7 @@ pub enum NodeKind {
         latex: String,
     },
     Chart(ChartSpec),
+    SmartArt(SmartArtSpec),
     Table {
         rows: Vec<Vec<TableCell>>,
         col_widths: Vec<f32>,
@@ -350,10 +426,18 @@ impl Node {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct SlideLayoutDef {
+    pub name: String,
+    pub root: Node,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Slide {
     pub name: Option<String>,
     pub notes: Option<String>,
     pub transition: Option<Transition>,
+    #[serde(default)]
+    pub layout: Option<String>,
     pub root: Node,
 }
 
@@ -363,6 +447,10 @@ pub struct Deck {
     pub theme: String,
     pub size: SlideSize,
     pub stylesheets: Vec<Stylesheet>,
+    #[serde(default)]
+    pub layouts: Vec<SlideLayoutDef>,
+    #[serde(default)]
+    pub default_transition: Option<Transition>,
     pub slides: Vec<Slide>,
 }
 
@@ -373,6 +461,8 @@ impl Default for Deck {
             theme: "default".to_string(),
             size: SlideSize::default(),
             stylesheets: Vec::new(),
+            layouts: Vec::new(),
+            default_transition: None,
             slides: Vec::new(),
         }
     }
