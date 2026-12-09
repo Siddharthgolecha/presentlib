@@ -1029,16 +1029,17 @@ dependencies = [
 
 [[package]]
 name = "presentlib-charts"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "presentlib-ir",
+ "presentlib-xml",
  "thiserror",
  "zip",
 ]
 
 [[package]]
 name = "presentlib-cli"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "axum",
  "clap",
@@ -1059,7 +1060,7 @@ dependencies = [
 
 [[package]]
 name = "presentlib-decompile"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "presentlib-ir",
  "presentlib-layout",
@@ -1075,7 +1076,7 @@ dependencies = [
 
 [[package]]
 name = "presentlib-ir"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -1084,7 +1085,7 @@ dependencies = [
 
 [[package]]
 name = "presentlib-layout"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "cosmic-text",
  "image",
@@ -1099,11 +1100,14 @@ dependencies = [
 
 [[package]]
 name = "presentlib-math"
-version = "0.1.0"
+version = "0.2.0"
+dependencies = [
+ "presentlib-ir",
+]
 
 [[package]]
 name = "presentlib-parse"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "presentlib-ir",
  "presentlib-script",
@@ -1112,24 +1116,60 @@ dependencies = [
 
 [[package]]
 name = "presentlib-pptx"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
- "image",
- "presentlib-charts",
  "presentlib-ir",
  "presentlib-layout",
- "presentlib-math",
  "presentlib-parse",
- "presentlib-smartart",
+ "presentlib-pptx-core",
+ "presentlib-pptx-shapes",
+ "presentlib-pptx-text",
  "presentlib-style",
- "quick-xml",
+ "presentlib-xml",
  "thiserror",
  "zip",
 ]
 
 [[package]]
+name = "presentlib-pptx-core"
+version = "0.2.0"
+dependencies = [
+ "presentlib-ir",
+ "presentlib-layout",
+ "presentlib-style",
+ "presentlib-xml",
+]
+
+[[package]]
+name = "presentlib-pptx-shapes"
+version = "0.2.0"
+dependencies = [
+ "presentlib-charts",
+ "presentlib-ir",
+ "presentlib-layout",
+ "presentlib-math",
+ "presentlib-pptx-core",
+ "presentlib-pptx-text",
+ "presentlib-smartart",
+ "presentlib-style",
+ "presentlib-xml",
+]
+
+[[package]]
+name = "presentlib-pptx-text"
+version = "0.2.0"
+dependencies = [
+ "presentlib-ir",
+ "presentlib-layout",
+ "presentlib-math",
+ "presentlib-pptx-core",
+ "presentlib-style",
+ "presentlib-xml",
+]
+
+[[package]]
 name = "presentlib-py"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "presentlib-ir",
  "presentlib-layout",
@@ -1142,7 +1182,7 @@ dependencies = [
 
 [[package]]
 name = "presentlib-script"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "presentlib-ir",
  "rquickjs",
@@ -1153,15 +1193,16 @@ dependencies = [
 
 [[package]]
 name = "presentlib-smartart"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "presentlib-ir",
+ "presentlib-xml",
  "thiserror",
 ]
 
 [[package]]
 name = "presentlib-style"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "presentlib-ir",
  "serde",
@@ -1169,7 +1210,7 @@ dependencies = [
 
 [[package]]
 name = "presentlib-svg"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "cosmic-text",
  "presentlib-charts",
@@ -1183,7 +1224,7 @@ dependencies = [
 
 [[package]]
 name = "presentlib-wasm"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "presentlib-ir",
  "presentlib-layout",
@@ -1193,6 +1234,13 @@ dependencies = [
  "presentlib-svg",
  "serde_json",
  "wasm-bindgen",
+]
+
+[[package]]
+name = "presentlib-xml"
+version = "0.2.0"
+dependencies = [
+ "quick-xml",
 ]
 
 [[package]]
