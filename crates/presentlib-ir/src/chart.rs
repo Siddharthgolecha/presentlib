@@ -17,6 +17,41 @@ pub enum ChartKind {
     Scatter,
     Bubble,
     Radar,
+    Combo,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SeriesKind {
+    Column,
+    Line,
+    Area,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum TrendlineKind {
+    Linear,
+    Exponential,
+    Logarithmic,
+    Polynomial(u32),
+    Power,
+    MovingAverage(u32),
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct TrendlineSpec {
+    pub kind: TrendlineKind,
+    #[serde(default)]
+    pub color: Option<String>,
+    #[serde(default = "default_true")]
+    pub dashed: bool,
+    #[serde(default)]
+    pub label: Option<String>,
+    #[serde(default)]
+    pub display_eq: bool,
+    #[serde(default)]
+    pub display_r2: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -135,6 +170,15 @@ pub struct ChartSeries {
     /// Optional 0-based point indices to selectively show data labels for.
     #[serde(default)]
     pub label_points: Vec<usize>,
+    /// Optional per-series visualization kind (used in combo charts).
+    #[serde(default)]
+    pub kind: Option<SeriesKind>,
+    /// Plot this series against the secondary right-hand Y-axis.
+    #[serde(default)]
+    pub secondary_axis: bool,
+    /// Optional trendlines attached to this series.
+    #[serde(default)]
+    pub trendlines: Vec<TrendlineSpec>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

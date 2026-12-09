@@ -6,14 +6,13 @@ license.workspace = true
 
 [dependencies]
 presentlib-ir.workspace = true
-presentlib-charts.workspace = true
-presentlib-smartart.workspace = true
-presentlib-math.workspace = true
-presentlib-style.workspace = true
+presentlib-xml.workspace = true
 presentlib-layout.workspace = true
-quick-xml.workspace = true
+presentlib-style.workspace = true
+presentlib-pptx-core.workspace = true
+presentlib-pptx-shapes.workspace = true
+presentlib-pptx-text.workspace = true
 zip.workspace = true
-image.workspace = true
 thiserror.workspace = true
 
 [dev-dependencies]

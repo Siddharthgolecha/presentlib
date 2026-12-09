@@ -10,7 +10,7 @@ use presentlib_ir::{Color, HAlign, RichSpan, SmartArtSpec, Theme, VAlign};
 use crate::layout::{
     DiagramConnector, DiagramGeom, DiagramImage, DiagramShape, SmartArtLayoutResult,
 };
-use crate::xml_escape;
+use presentlib_ir::text::xml_escape;
 
 /// Render a laid-out SmartArt graphic into SVG elements positioned at `(x, y)`.
 #[allow(clippy::too_many_arguments)]
@@ -179,37 +179,113 @@ fn encode_base64(input: &[u8]) -> String {
     out
 }
 
+/// Head width of home-plate/chevron tips, as a fraction of the shape width (capped by height).
+const POINTER_TIP_WIDTH_RATIO: f32 = 0.14;
+const POINTER_TIP_HEIGHT_CAP: f32 = 0.45;
+/// Maximum trapezoid inset as a fraction of the shape width.
+const MAX_TRAPEZOID_INSET_RATIO: f32 = 0.45;
+const ARROW_SHAFT_HEIGHT_RATIO: f32 = 0.46;
+const ARROW_HEAD_WIDTH_RATIO: f32 = 0.35;
+const ARROW_HEAD_HEIGHT_CAP: f32 = 0.7;
+
+/// Register a vertical linear gradient in `<defs>` and return its `url(#id)` paint.
+fn gradient_paint(c1: Color, c2: Color, defs: &mut String, def_counter: &mut usize) -> String {
+    *def_counter += 1;
+    let gid = format!("sa-grad-{}", *def_counter);
+    defs.push_str(&format!(
+        "    <linearGradient id=\"{gid}\" x1=\"0%\" y1=\"0%\" x2=\"0%\" y2=\"100%\"><stop offset=\"0%\" stop-color=\"{}\"/><stop offset=\"100%\" stop-color=\"{}\"/></linearGradient>\n",
+        c1.to_css(),
+        c2.to_css()
+    ));
+    format!("url(#{gid})")
+}
+
+/// Register a drop-shadow filter in `<defs>` and return its ` filter="..."` attribute.
+fn shadow_filter_attr(
+    (dx, dy, blur): (f32, f32, f32),
+    defs: &mut String,
+    def_counter: &mut usize,
+) -> String {
+    *def_counter += 1;
+    let fid = format!("sa-shdw-{}", *def_counter);
+    let std_dev = (blur * 0.5).max(0.5);
+    defs.push_str(&format!(
+        "    <filter id=\"{fid}\" x=\"-20%\" y=\"-20%\" width=\"140%\" height=\"140%\"><feDropShadow dx=\"{dx:.1}\" dy=\"{dy:.1}\" stdDeviation=\"{std_dev:.1}\" flood-color=\"#000000\" flood-opacity=\"0.18\"/></filter>\n"
+    ));
+    format!(" filter=\"url(#{fid})\"")
+}
+
+/// Polygon vertices for the non-rect geometries; `None` for rect/ellipse primitives.
+fn polygon_vertices(geom: DiagramGeom, x: f32, y: f32, w: f32, h: f32) -> Option<Vec<(f32, f32)>> {
+    let tip = (w * POINTER_TIP_WIDTH_RATIO).min(h * POINTER_TIP_HEIGHT_CAP);
+    Some(match geom {
+        DiagramGeom::Rect | DiagramGeom::RoundRect { .. } | DiagramGeom::Ellipse => return None,
+        DiagramGeom::HomePlate => vec![
+            (x, y),
+            (x + w - tip, y),
+            (x + w, y + h * 0.5),
+            (x + w - tip, y + h),
+            (x, y + h),
+        ],
+        DiagramGeom::Chevron => vec![
+            (x, y),
+            (x + w - tip, y),
+            (x + w, y + h * 0.5),
+            (x + w - tip, y + h),
+            (x, y + h),
+            (x + tip, y + h * 0.5),
+        ],
+        DiagramGeom::Triangle => vec![(x + w * 0.5, y), (x + w, y + h), (x, y + h)],
+        DiagramGeom::InvertedTriangle => vec![(x, y), (x + w, y), (x + w * 0.5, y + h)],
+        DiagramGeom::Trapezoid { top_inset_ratio } => {
+            let inset = w * top_inset_ratio.clamp(0.0, MAX_TRAPEZOID_INSET_RATIO);
+            vec![
+                (x + inset, y),
+                (x + w - inset, y),
+                (x + w, y + h),
+                (x, y + h),
+            ]
+        }
+        DiagramGeom::InvertedTrapezoid { bottom_inset_ratio } => {
+            let inset = w * bottom_inset_ratio.clamp(0.0, MAX_TRAPEZOID_INSET_RATIO);
+            vec![
+                (x, y),
+                (x + w, y),
+                (x + w - inset, y + h),
+                (x + inset, y + h),
+            ]
+        }
+        DiagramGeom::RightArrow => {
+            let shaft_h = h * ARROW_SHAFT_HEIGHT_RATIO;
+            let sy = y + (h - shaft_h) * 0.5;
+            let head_w = (w * ARROW_HEAD_WIDTH_RATIO).min(h * ARROW_HEAD_HEIGHT_CAP);
+            vec![
+                (x, sy),
+                (x + w - head_w, sy),
+                (x + w - head_w, y),
+                (x + w, y + h * 0.5),
+                (x + w - head_w, y + h),
+                (x + w - head_w, sy + shaft_h),
+                (x, sy + shaft_h),
+            ]
+        }
+    })
+}
+
 fn render_shape_geom_svg(
     sh: &DiagramShape,
     defs: &mut String,
     def_counter: &mut usize,
     out: &mut String,
 ) {
-    let fill = if let Some((c1, c2)) = sh.fill_gradient {
-        *def_counter += 1;
-        let gid = format!("sa-grad-{}", *def_counter);
-        defs.push_str(&format!(
-            "    <linearGradient id=\"{gid}\" x1=\"0%\" y1=\"0%\" x2=\"0%\" y2=\"100%\"><stop offset=\"0%\" stop-color=\"{}\"/><stop offset=\"100%\" stop-color=\"{}\"/></linearGradient>\n",
-            c1.to_css(),
-            c2.to_css()
-        ));
-        format!("url(#{gid})")
-    } else {
-        sh.fill.to_css()
+    let fill = match sh.fill_gradient {
+        Some((c1, c2)) => gradient_paint(c1, c2, defs, def_counter),
+        None => sh.fill.to_css(),
     };
-
-    let filter_attr = if let Some((dx, dy, blur)) = sh.shadow {
-        *def_counter += 1;
-        let fid = format!("sa-shdw-{}", *def_counter);
-        let std_dev = (blur * 0.5).max(0.5);
-        defs.push_str(&format!(
-            "    <filter id=\"{fid}\" x=\"-20%\" y=\"-20%\" width=\"140%\" height=\"140%\"><feDropShadow dx=\"{dx:.1}\" dy=\"{dy:.1}\" stdDeviation=\"{std_dev:.1}\" flood-color=\"#000000\" flood-opacity=\"0.18\"/></filter>\n"
-        ));
-        format!(" filter=\"url(#{fid})\"")
-    } else {
-        String::new()
-    };
-
+    let filter_attr = sh
+        .shadow
+        .map(|shadow| shadow_filter_attr(shadow, defs, def_counter))
+        .unwrap_or_default();
     let fill_op = if sh.fill_opacity < 0.999 {
         format!(" fill-opacity=\"{:.2}\"", sh.fill_opacity)
     } else {
@@ -219,135 +295,40 @@ fn render_shape_geom_svg(
         Some((sc, sw)) => format!(" stroke=\"{}\" stroke-width=\"{sw:.2}\"", sc.to_css()),
         None => " stroke=\"none\"".to_string(),
     };
+    let paint = format!("fill=\"{fill}\"{fill_op}{stroke_attr}{filter_attr}");
 
     if let Some(ref href) = sh.href {
         out.push_str(&format!("    <a href=\"{}\">\n", xml_escape(href)));
     }
 
     let (x, y, w, h) = (sh.x, sh.y, sh.w, sh.h);
-    match sh.geom {
-        DiagramGeom::Rect => {
-            out.push_str(&format!(
-                "    <rect x=\"{x:.2}\" y=\"{y:.2}\" width=\"{w:.2}\" height=\"{h:.2}\" fill=\"{fill}\"{fill_op}{stroke_attr}{filter_attr}/>\n"
-            ));
-        }
-        DiagramGeom::RoundRect { radius_pt } => {
-            let r = radius_pt.min(w * 0.5).min(h * 0.5);
-            out.push_str(&format!(
-                "    <rect x=\"{x:.2}\" y=\"{y:.2}\" width=\"{w:.2}\" height=\"{h:.2}\" rx=\"{r:.2}\" ry=\"{r:.2}\" fill=\"{fill}\"{fill_op}{stroke_attr}{filter_attr}/>\n"
-            ));
-        }
-        DiagramGeom::Ellipse => {
-            let cx = x + w * 0.5;
-            let cy = y + h * 0.5;
-            out.push_str(&format!(
-                "    <ellipse cx=\"{cx:.2}\" cy=\"{cy:.2}\" rx=\"{:.2}\" ry=\"{:.2}\" fill=\"{fill}\"{fill_op}{stroke_attr}{filter_attr}/>\n",
-                w * 0.5,
-                h * 0.5
-            ));
-        }
-        DiagramGeom::HomePlate => {
-            let tip = (w * 0.14).min(h * 0.45);
-            let pts = format!(
-                "{x:.2},{y:.2} {:.2},{y:.2} {:.2},{:.2} {:.2},{:.2} {x:.2},{:.2}",
-                x + w - tip,
-                x + w,
-                y + h * 0.5,
-                x + w - tip,
-                y + h,
-                y + h
-            );
-            out.push_str(&format!(
-                "    <polygon points=\"{pts}\" fill=\"{fill}\"{fill_op}{stroke_attr}{filter_attr}/>\n"
-            ));
-        }
-        DiagramGeom::Chevron => {
-            let tip = (w * 0.14).min(h * 0.45);
-            let pts = format!(
-                "{x:.2},{y:.2} {:.2},{y:.2} {:.2},{:.2} {:.2},{:.2} {x:.2},{:.2} {:.2},{:.2}",
-                x + w - tip,
-                x + w,
-                y + h * 0.5,
-                x + w - tip,
-                y + h,
-                y + h,
-                x + tip,
-                y + h * 0.5
-            );
-            out.push_str(&format!(
-                "    <polygon points=\"{pts}\" fill=\"{fill}\"{fill_op}{stroke_attr}{filter_attr}/>\n"
-            ));
-        }
-        DiagramGeom::Triangle => {
-            let pts = format!(
-                "{:.2},{y:.2} {:.2},{:.2} {x:.2},{:.2}",
-                x + w * 0.5,
-                x + w,
-                y + h,
-                y + h
-            );
-            out.push_str(&format!(
-                "    <polygon points=\"{pts}\" fill=\"{fill}\"{fill_op}{stroke_attr}{filter_attr}/>\n"
-            ));
-        }
-        DiagramGeom::InvertedTriangle => {
-            let pts = format!(
-                "{x:.2},{y:.2} {:.2},{y:.2} {:.2},{:.2}",
-                x + w,
-                x + w * 0.5,
-                y + h
-            );
-            out.push_str(&format!(
-                "    <polygon points=\"{pts}\" fill=\"{fill}\"{fill_op}{stroke_attr}{filter_attr}/>\n"
-            ));
-        }
-        DiagramGeom::Trapezoid { top_inset_ratio } => {
-            let inset = w * top_inset_ratio.clamp(0.0, 0.45);
-            let pts = format!(
-                "{:.2},{y:.2} {:.2},{y:.2} {:.2},{:.2} {x:.2},{:.2}",
-                x + inset,
-                x + w - inset,
-                x + w,
-                y + h,
-                y + h
-            );
-            out.push_str(&format!(
-                "    <polygon points=\"{pts}\" fill=\"{fill}\"{fill_op}{stroke_attr}{filter_attr}/>\n"
-            ));
-        }
-        DiagramGeom::InvertedTrapezoid { bottom_inset_ratio } => {
-            let inset = w * bottom_inset_ratio.clamp(0.0, 0.45);
-            let pts = format!(
-                "{x:.2},{y:.2} {:.2},{y:.2} {:.2},{:.2} {:.2},{:.2}",
-                x + w,
-                x + w - inset,
-                y + h,
-                x + inset,
-                y + h
-            );
-            out.push_str(&format!(
-                "    <polygon points=\"{pts}\" fill=\"{fill}\"{fill_op}{stroke_attr}{filter_attr}/>\n"
-            ));
-        }
-        DiagramGeom::RightArrow => {
-            let shaft_h = h * 0.46;
-            let sy = y + (h - shaft_h) * 0.5;
-            let head_w = (w * 0.35).min(h * 0.7);
-            let pts = format!(
-                "{x:.2},{sy:.2} {:.2},{sy:.2} {:.2},{y:.2} {:.2},{:.2} {:.2},{:.2} {:.2},{:.2} {x:.2},{:.2}",
-                x + w - head_w,
-                x + w - head_w,
-                x + w,
-                y + h * 0.5,
-                x + w - head_w,
-                y + h,
-                x + w - head_w,
-                sy + shaft_h,
-                sy + shaft_h
-            );
-            out.push_str(&format!(
-                "    <polygon points=\"{pts}\" fill=\"{fill}\"{fill_op}{stroke_attr}{filter_attr}/>\n"
-            ));
+    if let Some(vertices) = polygon_vertices(sh.geom, x, y, w, h) {
+        let pts = vertices
+            .iter()
+            .map(|(px, py)| format!("{px:.2},{py:.2}"))
+            .collect::<Vec<_>>()
+            .join(" ");
+        out.push_str(&format!("    <polygon points=\"{pts}\" {paint}/>\n"));
+    } else {
+        match sh.geom {
+            DiagramGeom::RoundRect { radius_pt } => {
+                let r = radius_pt.min(w * 0.5).min(h * 0.5);
+                out.push_str(&format!(
+                    "    <rect x=\"{x:.2}\" y=\"{y:.2}\" width=\"{w:.2}\" height=\"{h:.2}\" rx=\"{r:.2}\" ry=\"{r:.2}\" {paint}/>\n"
+                ));
+            }
+            DiagramGeom::Ellipse => {
+                let cx = x + w * 0.5;
+                let cy = y + h * 0.5;
+                out.push_str(&format!(
+                    "    <ellipse cx=\"{cx:.2}\" cy=\"{cy:.2}\" rx=\"{:.2}\" ry=\"{:.2}\" {paint}/>\n",
+                    w * 0.5,
+                    h * 0.5
+                ));
+            }
+            _ => out.push_str(&format!(
+                "    <rect x=\"{x:.2}\" y=\"{y:.2}\" width=\"{w:.2}\" height=\"{h:.2}\" {paint}/>\n"
+            )),
         }
     }
 

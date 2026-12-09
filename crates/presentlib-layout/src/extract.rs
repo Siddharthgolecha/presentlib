@@ -8,6 +8,7 @@ use taffy::prelude::*;
 use crate::diagnostics::collect_math_diagnostics;
 use crate::image::{ImageDimsCache, resolve_image_src_rect};
 use crate::measure::MeasureCtx;
+use crate::text::TextConstraints;
 use crate::{LayoutNode, Rect, text};
 
 /// Tolerance (pt) when comparing a node's rect against the slide canvas.
@@ -52,7 +53,17 @@ pub(crate) fn extract_layout_node(
     origin: (f32, f32),
     cx: &mut ExtractCtx<'_>,
 ) -> LayoutNode {
-    let layout = tree.layout(node_id).expect("read taffy layout");
+    let layout = match tree.layout(node_id) {
+        Ok(layout) => *layout,
+        Err(err) => {
+            cx.diagnostic(
+                styled,
+                DiagnosticLevel::Error,
+                format!("layout of <{}> is unavailable: {err}", styled.node.tag),
+            );
+            Layout::new()
+        }
+    };
     let rect = Rect {
         x: origin.0 + layout.location.x,
         y: origin.1 + layout.location.y,
@@ -143,9 +154,11 @@ fn check_text_fit(cx: &mut ExtractCtx<'_>, styled: &StyledNode, rect: Rect) -> f
             cx.font_system,
             paragraphs,
             &styled.style,
-            None,
-            Some(inner_w),
-            *wrap,
+            TextConstraints {
+                font_size_override: None,
+                max_width_pt: Some(inner_w),
+                wrap: *wrap,
+            },
         );
         if req_h > inner_h + TEXT_OVERFLOW_TOLERANCE_PT {
             let message = format!(

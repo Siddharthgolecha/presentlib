@@ -19,6 +19,7 @@ pub(super) const VOID_TAGS: &[&str] = &[
     "slide-count",
     "connector",
     "ref-line",
+    "trendline",
 ];
 
 // ---------------------------------------------------------------------------
@@ -192,13 +193,27 @@ impl<'a> HtmlParser<'a> {
             });
         }
 
-        // Raw-text elements (<style>, <script>, <math>, <m>)
-        if tag == "style" || tag == "script" || tag == "math" || tag == "m" {
+        // Raw-text elements (<style>, <script>, <math>, <m>, <codeblock>)
+        if matches!(
+            tag.as_str(),
+            "style" | "script" | "math" | "m" | "codeblock"
+        ) {
             let raw = self.read_raw_until_close(&tag);
             return Ok(Element {
                 tag,
                 attrs,
                 children: vec![DomNode::Text(raw)],
+                span,
+            });
+        }
+
+        // <pre> optionally wrapping a raw-text <code> element
+        if tag == "pre" {
+            let children = self.parse_pre_children()?;
+            return Ok(Element {
+                tag,
+                attrs,
+                children,
                 span,
             });
         }
@@ -210,6 +225,78 @@ impl<'a> HtmlParser<'a> {
             children,
             span,
         })
+    }
+
+    fn parse_pre_children(&mut self) -> Result<Vec<DomNode>, ParseError> {
+        let save_pos = self.pos;
+        let save_line = self.line;
+        let save_col = self.col;
+        self.skip_ws();
+        let is_code_open = self.starts_with_ignore_ascii_case("<code")
+            && self.rest()[5..]
+                .chars()
+                .next()
+                .is_some_and(|c| c.is_whitespace() || c == '>' || c == '/');
+        if is_code_open {
+            let code_span = SourceSpan {
+                line: self.line,
+                col: self.col,
+            };
+            self.bump(); // '<'
+            let code_tag = self.read_ident().to_ascii_lowercase();
+            let mut code_attrs = HashMap::new();
+            let mut self_closing = false;
+            loop {
+                self.skip_ws();
+                if self.is_eof() {
+                    break;
+                }
+                if self.starts_with("/>") {
+                    self.bump();
+                    self.bump();
+                    self_closing = true;
+                    break;
+                }
+                if self.starts_with(">") {
+                    self.bump();
+                    break;
+                }
+                let name = self.read_attr_name().to_ascii_lowercase();
+                if name.is_empty() {
+                    self.bump();
+                    continue;
+                }
+                self.skip_ws();
+                let value = if self.starts_with("=") {
+                    self.bump();
+                    self.skip_ws();
+                    decode_entities(&self.read_attr_value())
+                } else {
+                    String::new()
+                };
+                code_attrs.insert(name, value);
+            }
+            let raw = if self_closing {
+                String::new()
+            } else {
+                self.read_raw_until_close(&code_tag)
+            };
+            self.skip_ws();
+            if self.starts_with_ignore_ascii_case("</pre") {
+                self.skip_until('>');
+            }
+            return Ok(vec![DomNode::Element(Element {
+                tag: code_tag,
+                attrs: code_attrs,
+                children: vec![DomNode::Text(raw)],
+                span: code_span,
+            })]);
+        }
+        self.pos = save_pos;
+        self.line = save_line;
+        self.col = save_col;
+        let raw = self.read_raw_until_close("pre");
+        Ok(vec![DomNode::Text(raw)])
     }
 
     fn read_raw_until_close(&mut self, tag: &str) -> String {

@@ -3,12 +3,11 @@
 use std::collections::HashMap;
 use std::io::{Cursor, Read};
 
+use presentlib_ir::units::EMU_PER_PT;
 use zip::ZipArchive;
 
 use crate::DecompileError;
 use crate::xml_util::{XmlNode, parse_xml};
-
-pub use presentlib_ir::units::EMU_PER_PT;
 
 #[derive(Debug, Clone)]
 pub struct Relationship {

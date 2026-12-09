@@ -1,0 +1,89 @@
+<!doctype html>
+<deck title="presentlib v0.2.0 Feature Showcase" theme="default" size="16:9">
+  <link rel="stylesheet" href="v02_features.css" />
+
+  <footer>
+    <row align="center">
+      <caption color="muted">presentlib v0.2.0 Showcase</caption>
+      <spacer />
+      <caption color="muted">Slide <slide-number /> / <slide-count /></caption>
+    </row>
+  </footer>
+
+  <slide name="Agenda" transition="fade">
+    <p class="kicker">Release 0.2.0</p>
+    <h1>What's New in presentlib</h1>
+    <p color="muted">Jump directly to any section using native internal slide links:</p>
+
+    <div class="css-grid" flex="1">
+      <box class="callout-bar span-2" animate="fade" animate-order="1">
+        <h3>Sections</h3>
+        <ul item-gap="8pt">
+          <li><a href="#Code Blocks">Syntax-Highlighted Code Blocks</a> (<code>&lt;codeblock&gt;</code> &amp; <code>&lt;pre&gt;&lt;code&gt;</code>)</li>
+          <li><a href="#slide-3">CSS &amp; Layout Polish</a> — <code>z-index</code>, per-side &amp; dashed borders, CSS Grid</li>
+          <li><a href="#Combo Charts">Combo Charts &amp; Trendlines</a> — dual Y-axes &amp; regression fits</li>
+        </ul>
+      </box>
+      <box class="dashed-box" animate="fly-in" animate-dir="right" animate-trigger="with-previous" animate-delay="120ms" animate-order="2">
+        <h3>Inline Rich Text</h3>
+        <p>Support for <s>deprecated</s> <del>APIs</del>, <mark>highlighted callouts</mark>, and inline <code>cargo test</code> snippets.</p>
+        <p class="strike-note">CSS text-decoration: line-through</p>
+      </box>
+    </div>
+  </slide>
+
+  <slide name="Code Blocks" transition="morph" transition-duration="600ms">
+    <p class="kicker">Authoring</p>
+    <h2>Syntax-Highlighted Code Blocks</h2>
+    <row gap="16pt" flex="1">
+      <codeblock flex="1" lang="rust" title="src/main.rs" line-numbers highlight="2,4">
+        fn greet(users: &[&str]) -> usize {
+            for user in users {
+                println!("Hello, {user}!");
+            }
+            users.len()
+        }
+      </codeblock>
+      <pre flex="1" theme="dark" title="pipeline.py" line-numbers><code class="language-python">
+        @dataclass
+        def compile_deck(path: str) -> bytes:
+            # Zero external dependencies
+            return presentlib_rs.build_str(path)
+      </code></pre>
+    </row>
+  </slide>
+
+  <slide name="CSS Polish" transition="cover" transition-dir="left">
+    <p class="kicker">Styling &amp; Layout</p>
+    <h2>z-index Stacking, Per-Side Borders &amp; CSS Grid</h2>
+    <row gap="16pt" align="start">
+      <box class="callout-bar" flex="1">
+        <h3>Accent Border Callout</h3>
+        <p>Built with <code>border-left: 4pt solid primary</code> and <code>margin-top</code>.</p>
+      </box>
+      <box class="dashed-box" flex="1">
+        <h3>Dashed Outline Card</h3>
+        <p>Styled via <code>border: 1.5pt dashed purple</code>.</p>
+      </box>
+    </row>
+    <stack class="stack-card">
+      <box class="layer-front"><p weight="bold" color="primary">z-index: 5 (Front)</p><p size="11">Renders on top even though written first in HTML.</p></box>
+      <box class="layer-back"><p weight="bold">z-index: 1 (Back)</p><p size="11">Behind the front card.</p></box>
+    </stack>
+    <p size="11"><a href="#Agenda">Back to Agenda</a></p>
+  </slide>
+
+  <slide name="Combo Charts" transition="reveal" transition-dir="right">
+    <p class="kicker">Data Visualization</p>
+    <h2>Combo Chart, Secondary Y-Axis &amp; Trendline</h2>
+    <chart flex="1" kind="combo" categories="Q1, Q2, Q3, Q4" show-values="false">
+      <series name="Revenue ($M)" kind="column" color="primary" values="42, 58, 74, 96">
+        <trendline type="linear" color="navy" display-r2 />
+      </series>
+      <series name="Gross Margin (%)" kind="line" axis="right" color="teal" values="51, 54, 59, 63" />
+      <axis pos="left" title="Revenue ($M)" />
+      <axis pos="right" title="Margin (%)" gridlines="false" />
+      <legend pos="bottom" />
+    </chart>
+  </slide>
+</deck>

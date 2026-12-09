@@ -1,29 +1,251 @@
-//! Native OOXML `<p:transition>` and `<p:timing>` (build animations) emitters.
+//! Native OOXML `<p:transition>` and `<p:timing>` (entrance, exit, emphasis, triggers) emitters.
 
-use presentlib_ir::{Animation, AnimationKind, Transition, TransitionKind};
+use presentlib_ir::{
+    Animation, AnimationKind, AnimationTrigger, Direction, Transition, TransitionKind,
+};
+use presentlib_xml::El;
+
+/// Transition durations (ms) at or below / above which PowerPoint's `fast` / `slow` speeds apply.
+const FAST_TRANSITION_MAX_MS: u32 = 300;
+const SLOW_TRANSITION_MIN_MS: u32 = 800;
+/// Shortest effect duration (ms).
+const MIN_EFFECT_DURATION_MS: u32 = 100;
+/// Timing node ids 1 and 2 are the root and main sequence; per-shape ids start at 3.
+const FIRST_SHAPE_TIMING_ID: u32 = 3;
+
+const NS_MC: &str = "http://schemas.openxmlformats.org/markup-compatibility/2006";
+const NS_P159: &str = "http://schemas.microsoft.com/office/powerpoint/2015/09/main";
+
+fn dir_code(dir: Option<Direction>) -> &'static str {
+    match dir.unwrap_or(Direction::Left) {
+        Direction::Left => "l",
+        Direction::Right => "r",
+        Direction::Up => "u",
+        Direction::Down => "d",
+    }
+}
 
 pub fn transition_xml(tr: Option<Transition>) -> String {
     let Some(t) = tr else {
         return String::new();
     };
-    let spd = if t.duration_ms <= 300 {
+    let spd = if t.duration_ms <= FAST_TRANSITION_MAX_MS {
         "fast"
-    } else if t.duration_ms >= 800 {
+    } else if t.duration_ms >= SLOW_TRANSITION_MIN_MS {
         "slow"
     } else {
         "med"
     };
+    if t.kind == TransitionKind::Morph {
+        let morph = El::new("p:transition")
+            .attr("spd", spd)
+            .child(El::new("p159:morph").attr("option", "byObject"));
+        let fallback = El::new("p:transition")
+            .attr("spd", spd)
+            .child(El::new("p:fade"));
+        let alt = El::new("mc:AlternateContent")
+            .attr("xmlns:mc", NS_MC)
+            .child(
+                El::new("mc:Choice")
+                    .attr("Requires", "p159")
+                    .attr("xmlns:p159", NS_P159)
+                    .child(morph),
+            )
+            .child(El::new("mc:Fallback").child(fallback));
+        return format!("  {}\n", alt);
+    }
+    let dir = dir_code(t.direction);
     let elem = match t.kind {
-        TransitionKind::Fade => "<p:fade/>",
-        TransitionKind::Push => "<p:push dir=\"l\"/>",
-        TransitionKind::Wipe => "<p:wipe dir=\"l\"/>",
-        TransitionKind::Cut => "<p:cut/>",
-        TransitionKind::Zoom => "<p:zoom dir=\"in\"/>",
+        TransitionKind::Fade => El::new("p:fade"),
+        TransitionKind::Push => El::new("p:push").attr("dir", dir),
+        TransitionKind::Wipe => El::new("p:wipe").attr("dir", dir),
+        TransitionKind::Cut => El::new("p:cut"),
+        TransitionKind::Zoom => El::new("p:zoom").attr("dir", "in"),
+        TransitionKind::Split => El::new("p:split"),
+        TransitionKind::Reveal => El::new("p:pull").attr("dir", dir),
+        TransitionKind::Cover => El::new("p:cover").attr("dir", dir),
+        TransitionKind::Morph => unreachable!(),
     };
-    format!("  <p:transition spd=\"{spd}\">{elem}</p:transition>\n")
+    format!(
+        "  {}\n",
+        El::new("p:transition").attr("spd", spd).child(elem)
+    )
 }
 
-/// Emit native OOXML `<p:timing>` click-sequence entrance animations for `(spid, Animation)` entries.
+/// `<p:cond delay="…"/>` list wrapper such as `<p:stCondLst>`.
+fn cond_list(tag: &'static str, delay: &str) -> El {
+    El::new(tag).child(El::new("p:cond").attr("delay", delay))
+}
+
+/// `<p:cTn id="…" …>` with the given extra attributes.
+fn ctn(id: u32) -> El {
+    El::new("p:cTn").attr("id", id)
+}
+
+fn target_shape(spid: u32) -> El {
+    El::new("p:tgtEl").child(El::new("p:spTgt").attr("spid", spid))
+}
+
+struct IdGen(u32);
+
+impl IdGen {
+    fn next(&mut self) -> u32 {
+        let id = self.0;
+        self.0 += 1;
+        id
+    }
+}
+
+fn fly_filter(dir: Option<Direction>) -> &'static str {
+    match dir.unwrap_or(Direction::Down) {
+        Direction::Left => "slide(fromLeft)",
+        Direction::Right => "slide(fromRight)",
+        Direction::Up => "slide(fromTop)",
+        Direction::Down => "slide(fromBottom)",
+    }
+}
+
+fn wipe_filter(dir: Option<Direction>) -> &'static str {
+    match dir.unwrap_or(Direction::Left) {
+        Direction::Left => "wipe(left)",
+        Direction::Right => "wipe(right)",
+        Direction::Up => "wipe(up)",
+        Direction::Down => "wipe(down)",
+    }
+}
+
+/// `(presetClass, presetID, optional animEffect filter, is_in, is_scale)`.
+fn effect_spec(anim: Animation) -> (&'static str, u32, Option<&'static str>, bool, bool) {
+    match anim.kind {
+        AnimationKind::Appear => ("entr", 1, None, true, false),
+        AnimationKind::Fade => ("entr", 10, Some("fade"), true, false),
+        AnimationKind::FlyIn => ("entr", 2, Some(fly_filter(anim.direction)), true, false),
+        AnimationKind::Wipe => ("entr", 22, Some(wipe_filter(anim.direction)), true, false),
+        AnimationKind::Zoom => ("entr", 23, Some("zoom(in)"), true, false),
+        AnimationKind::FloatIn => ("entr", 42, Some("slide(fromBottom)"), true, false),
+        AnimationKind::Split => ("entr", 16, Some("split(in)"), true, false),
+        AnimationKind::Disappear => ("exit", 1, None, false, false),
+        AnimationKind::FadeOut => ("exit", 10, Some("fade"), false, false),
+        AnimationKind::Pulse => ("emph", 26, Some("fade"), true, false),
+        AnimationKind::Grow => ("emph", 6, None, true, true),
+    }
+}
+
+fn set_visibility(spid: u32, id: u32, visible: bool, delay: &str) -> El {
+    El::new("p:set")
+        .child(
+            El::new("p:cBhvr")
+                .child(
+                    ctn(id)
+                        .attr("dur", 1)
+                        .attr("fill", "hold")
+                        .child(cond_list("p:stCondLst", delay)),
+                )
+                .child(target_shape(spid))
+                .child(
+                    El::new("p:attrNameLst").child(El::new("p:attrName").text("style.visibility")),
+                ),
+        )
+        .child(
+            El::new("p:to")
+                .child(El::new("p:strVal").attr("val", if visible { "visible" } else { "hidden" })),
+        )
+}
+
+fn build_effect_par(spid: u32, anim: Animation, is_first_in_click: bool, ids: &mut IdGen) -> El {
+    let effect_id = ids.next();
+    let (preset_class, preset_id, filter, is_in, is_scale) = effect_spec(anim);
+    let dur = anim.duration_ms.max(MIN_EFFECT_DURATION_MS);
+    let node_type = if is_first_in_click {
+        "clickEffect"
+    } else {
+        match anim.trigger {
+            AnimationTrigger::OnClick => "clickEffect",
+            AnimationTrigger::WithPrevious => "withEffect",
+            AnimationTrigger::AfterPrevious => "afterEffect",
+        }
+    };
+
+    let mut children = Vec::new();
+    match preset_class {
+        "entr" => {
+            children.push(set_visibility(spid, ids.next(), true, "0"));
+        }
+        "exit" => {
+            let hide_delay = if filter.is_some() {
+                dur.to_string()
+            } else {
+                "0".to_string()
+            };
+            children.push(set_visibility(spid, ids.next(), false, &hide_delay));
+        }
+        _ => {}
+    }
+    if let Some(f) = filter {
+        children.push(
+            El::new("p:animEffect")
+                .attr("transition", if is_in { "in" } else { "out" })
+                .attr("filter", f)
+                .child(
+                    El::new("p:cBhvr")
+                        .child(ctn(ids.next()).attr("dur", dur))
+                        .child(target_shape(spid)),
+                ),
+        );
+    }
+    if is_scale {
+        children.push(
+            El::new("p:animScale")
+                .child(
+                    El::new("p:cBhvr")
+                        .child(ctn(ids.next()).attr("dur", dur))
+                        .child(target_shape(spid)),
+                )
+                .child(El::new("p:by").attr("x", 120_000).attr("y", 120_000)),
+        );
+    }
+
+    let delay_str = anim.delay_ms.to_string();
+    let effect = ctn(effect_id)
+        .attr("presetID", preset_id)
+        .attr("presetClass", preset_class)
+        .attr("presetSubtype", 0)
+        .attr("fill", "hold")
+        .attr("nodeType", node_type)
+        .child(cond_list("p:stCondLst", &delay_str))
+        .child(El::new("p:childTnLst").children(children));
+    El::new("p:par").child(effect)
+}
+
+fn click_group_el(group: &[(u32, Animation)], ids: &mut IdGen) -> El {
+    let outer_id = ids.next();
+    let inner_id = ids.next();
+    let effect_pars: Vec<El> = group
+        .iter()
+        .enumerate()
+        .map(|(i, &(spid, anim))| build_effect_par(spid, anim, i == 0, ids))
+        .collect();
+    let inner = ctn(inner_id)
+        .attr("fill", "hold")
+        .child(cond_list("p:stCondLst", "0"))
+        .child(El::new("p:childTnLst").children(effect_pars));
+    let outer = ctn(outer_id)
+        .attr("fill", "hold")
+        .child(cond_list("p:stCondLst", "indefinite"))
+        .child(El::new("p:childTnLst").child(El::new("p:par").child(inner)));
+    El::new("p:par").child(outer)
+}
+
+fn navigation_cond(tag: &'static str, evt: &str) -> El {
+    El::new(tag).child(
+        El::new("p:cond")
+            .attr("evt", evt)
+            .attr("delay", "0")
+            .child(El::new("p:tgtEl").child(El::new("p:sldTgt"))),
+    )
+}
+
+/// Emit native OOXML `<p:timing>` sequence for `(spid, Animation)` entries.
 pub fn timing_xml(animated_shapes: &[(u32, Animation)]) -> String {
     if animated_shapes.is_empty() {
         return String::new();
@@ -35,86 +257,33 @@ pub fn timing_xml(animated_shapes: &[(u32, Animation)]) -> String {
         .collect();
     items.sort_by_key(|(idx, _, anim)| (anim.order.unwrap_or(u32::MAX), *idx));
 
-    let mut next_tn_id = 3u32;
-    let mut click_pars = String::new();
-
+    let mut groups: Vec<Vec<(u32, Animation)>> = Vec::new();
     for (_, spid, anim) in items {
-        let p1 = next_tn_id;
-        let p2 = next_tn_id + 1;
-        let p3 = next_tn_id + 2;
-        let p4 = next_tn_id + 3;
-        let p5 = next_tn_id + 4;
-        next_tn_id += 5;
-
-        let (preset_id, filter) = match anim.kind {
-            AnimationKind::Appear => (1, None),
-            AnimationKind::Fade => (10, Some("fade")),
-            AnimationKind::FlyIn => (2, Some("slide(fromBottom)")),
-            AnimationKind::Wipe => (22, Some("wipe(left)")),
-        };
-        let dur = anim.duration_ms.max(100);
-        let effect_xml = if let Some(f) = filter {
-            format!(
-                "<p:animEffect transition=\"in\" filter=\"{f}\"><p:cBhvr><p:cTn id=\"{p5}\" dur=\"{dur}\"/><p:tgtEl><p:spTgt spid=\"{spid}\"/></p:tgtEl></p:cBhvr></p:animEffect>"
-            )
-        } else {
-            String::new()
-        };
-
-        click_pars.push_str(&format!(
-            r#"              <p:par>
-                <p:cTn id="{p1}" fill="hold">
-                  <p:stCondLst><p:cond delay="indefinite"/></p:stCondLst>
-                  <p:childTnLst>
-                    <p:par>
-                      <p:cTn id="{p2}" fill="hold">
-                        <p:stCondLst><p:cond delay="0"/></p:stCondLst>
-                        <p:childTnLst>
-                          <p:par>
-                            <p:cTn id="{p3}" presetID="{preset_id}" presetClass="entr" presetSubtype="0" fill="hold" nodeType="clickEffect">
-                              <p:stCondLst><p:cond delay="0"/></p:stCondLst>
-                              <p:childTnLst>
-                                <p:set>
-                                  <p:cBhvr>
-                                    <p:cTn id="{p4}" dur="1" fill="hold"><p:stCondLst><p:cond delay="0"/></p:stCondLst></p:cTn>
-                                    <p:tgtEl><p:spTgt spid="{spid}"/></p:tgtEl>
-                                    <p:attrNameLst><p:attrName>style.visibility</p:attrName></p:attrNameLst>
-                                  </p:cBhvr>
-                                  <p:to><p:strVal val="visible"/></p:to>
-                                </p:set>
-                                {effect_xml}
-                              </p:childTnLst>
-                            </p:cTn>
-                          </p:par>
-                        </p:childTnLst>
-                      </p:cTn>
-                    </p:par>
-                  </p:childTnLst>
-                </p:cTn>
-              </p:par>
-"#
-        ));
+        if anim.trigger == AnimationTrigger::OnClick || groups.is_empty() {
+            groups.push(vec![(spid, anim)]);
+        } else if let Some(last) = groups.last_mut() {
+            last.push((spid, anim));
+        }
     }
 
-    format!(
-        r#"  <p:timing>
-    <p:tnLst>
-      <p:par>
-        <p:cTn id="1" dur="indefinite" restart="never" nodeType="tmRoot">
-          <p:childTnLst>
-            <p:seq concurrent="1" nextAc="seek">
-              <p:cTn id="2" dur="indefinite" nodeType="mainSeq">
-                <p:childTnLst>
-{click_pars}                </p:childTnLst>
-              </p:cTn>
-              <p:prevCondLst><p:cond evt="onPrev" delay="0"><p:tgtEl><p:sldTgt/></p:tgtEl></p:cond></p:prevCondLst>
-              <p:nextCondLst><p:cond evt="onNext" delay="0"><p:tgtEl><p:sldTgt/></p:tgtEl></p:cond></p:nextCondLst>
-            </p:seq>
-          </p:childTnLst>
-        </p:cTn>
-      </p:par>
-    </p:tnLst>
-  </p:timing>
-"#
-    )
+    let mut ids = IdGen(FIRST_SHAPE_TIMING_ID);
+    let clicks: Vec<El> = groups.iter().map(|g| click_group_el(g, &mut ids)).collect();
+
+    let main_seq = ctn(2)
+        .attr("dur", "indefinite")
+        .attr("nodeType", "mainSeq")
+        .child(El::new("p:childTnLst").children(clicks));
+    let seq = El::new("p:seq")
+        .attr("concurrent", 1)
+        .attr("nextAc", "seek")
+        .child(main_seq)
+        .child(navigation_cond("p:prevCondLst", "onPrev"))
+        .child(navigation_cond("p:nextCondLst", "onNext"));
+    let root = ctn(1)
+        .attr("dur", "indefinite")
+        .attr("restart", "never")
+        .attr("nodeType", "tmRoot")
+        .child(El::new("p:childTnLst").child(seq));
+    let timing = El::new("p:timing").child(El::new("p:tnLst").child(El::new("p:par").child(root)));
+    format!("  {timing}\n")
 }

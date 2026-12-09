@@ -1,0 +1,161 @@
+//! CSS declaration-block builders for slide elements.
+
+use std::fmt::Write;
+
+use presentlib_layout::Rect;
+use presentlib_style::Background;
+
+use super::format::{css_escape, css_font_weight, fmt_f, halign_name, valign_name};
+use crate::slide::ElementStyle;
+use crate::text::ParsedTextBody;
+
+/// Minimum padding or gap (pt) worth emitting as a CSS declaration.
+pub(super) const MIN_EMITTED_SPACING_PT: f32 = 0.5;
+
+/// Border radius (pt) below which no `border-radius` is emitted.
+const MIN_BORDER_RADIUS_PT: f32 = 0.2;
+/// Opacity deviation from 1.0 below which no `opacity` is emitted.
+const OPACITY_EPSILON: f32 = 0.01;
+/// Rotation (degrees) below which no `transform` is emitted.
+const MIN_ROTATION_DEG: f32 = 0.1;
+/// Smallest width/height (pt) emitted for an absolutely positioned box.
+const MIN_BOX_EXTENT_PT: f32 = 1.0;
+
+/// Append a `padding:` declaration when any side exceeds [`MIN_EMITTED_SPACING_PT`].
+pub(super) fn push_padding_decl(decls: &mut String, (pt, pr, pb, pl): (f32, f32, f32, f32)) {
+    let worth_emitting = [pt, pr, pb, pl]
+        .iter()
+        .any(|side| *side > MIN_EMITTED_SPACING_PT);
+    if worth_emitting {
+        putln!(
+            decls,
+            "  padding: {}pt {}pt {}pt {}pt;",
+            fmt_f(pt),
+            fmt_f(pr),
+            fmt_f(pb),
+            fmt_f(pl)
+        );
+    }
+}
+
+/// Append a `gap:` declaration when `gap_pt` exceeds [`MIN_EMITTED_SPACING_PT`].
+pub(super) fn push_gap_decl(decls: &mut String, gap_pt: f32) {
+    if gap_pt > MIN_EMITTED_SPACING_PT {
+        putln!(decls, "  gap: {}pt;", fmt_f(gap_pt));
+    }
+}
+
+/// ` gap="Npt"` attribute for `row`/`col`/`grid`, or empty when the gap is negligible.
+pub(super) fn gap_attr(gap_pt: f32) -> String {
+    if gap_pt > MIN_EMITTED_SPACING_PT {
+        format!(" gap=\"{}pt\"", fmt_f(gap_pt))
+    } else {
+        String::new()
+    }
+}
+
+/// Append `position: absolute` plus the rect's offsets and size.
+pub(super) fn append_abs_rect(out: &mut String, r: Rect) {
+    putln!(out, "  position: absolute;");
+    putln!(out, "  left: {}pt;", fmt_f(r.x));
+    putln!(out, "  top: {}pt;", fmt_f(r.y));
+    putln!(out, "  width: {}pt;", fmt_f(r.width.max(MIN_BOX_EXTENT_PT)));
+    putln!(
+        out,
+        "  height: {}pt;",
+        fmt_f(r.height.max(MIN_BOX_EXTENT_PT))
+    );
+}
+
+/// Width/height as an extent never smaller than [`MIN_BOX_EXTENT_PT`], formatted for CSS.
+pub(super) fn fmt_extent(v: f32) -> String {
+    fmt_f(v.max(MIN_BOX_EXTENT_PT))
+}
+
+pub(super) fn format_background(bg: &Background) -> String {
+    match bg {
+        Background::Solid(c) => c.to_css(),
+        Background::Gradient(g) => {
+            let stops = g
+                .stops
+                .iter()
+                .map(|s| format!("{} {:.0}%", s.color.to_css(), s.pos * 100.0))
+                .collect::<Vec<_>>()
+                .join(", ");
+            format!("linear-gradient({}deg, {stops})", fmt_f(g.angle))
+        }
+    }
+}
+
+/// Visual (non-typographic) declarations of an element: fill, border, shadow, opacity, rotation.
+pub(super) fn format_element_style_css(s: &ElementStyle) -> String {
+    let mut out = String::new();
+    if let Some(bg) = &s.background {
+        putln!(out, "  background: {};", format_background(bg));
+    }
+    if s.border_width_pt > 0.0
+        && let Some(bc) = s.border_color
+    {
+        putln!(
+            out,
+            "  border: {}pt {} {};",
+            fmt_f(s.border_width_pt),
+            s.border_style,
+            bc.to_css()
+        );
+    }
+    if s.border_radius_pt > MIN_BORDER_RADIUS_PT {
+        putln!(out, "  border-radius: {}pt;", fmt_f(s.border_radius_pt));
+    }
+    if let Some(sh) = &s.box_shadow {
+        putln!(
+            out,
+            "  box-shadow: {}pt {}pt {}pt {};",
+            fmt_f(sh.x),
+            fmt_f(sh.y),
+            fmt_f(sh.blur),
+            sh.color.to_css()
+        );
+    }
+    if (s.opacity - 1.0).abs() > OPACITY_EPSILON {
+        putln!(out, "  opacity: {:.2};", s.opacity);
+    }
+    if s.rotate_deg.abs() > MIN_ROTATION_DEG {
+        putln!(out, "  transform: rotate({}deg);", fmt_f(s.rotate_deg));
+    }
+    out
+}
+
+/// Typographic declarations of a text body: font, color, alignment, spacing, padding.
+pub(super) fn format_text_style_css(tx: &ParsedTextBody) -> String {
+    let mut out = String::new();
+    if let Some(ff) = &tx.font_family {
+        putln!(out, "  font-family: \"{}\";", css_escape(ff));
+    }
+    if let Some(sz) = tx.font_size_pt {
+        putln!(out, "  font-size: {}pt;", fmt_f(sz));
+    }
+    if let Some(w) = tx.font_weight {
+        putln!(out, "  font-weight: {};", css_font_weight(w));
+    }
+    if tx.italic {
+        putln!(out, "  font-style: italic;");
+    }
+    if let Some(c) = tx.color {
+        putln!(out, "  color: {};", c.to_css());
+    }
+    if let Some(a) = tx.text_align {
+        putln!(out, "  text-align: {};", halign_name(a));
+    }
+    if let Some(va) = tx.vertical_align {
+        putln!(out, "  vertical-align: {};", valign_name(va));
+    }
+    if let Some(lh) = tx.line_height {
+        putln!(out, "  line-height: {:.2};", lh);
+    }
+    if let Some(ls) = tx.letter_spacing_pt {
+        putln!(out, "  letter-spacing: {}pt;", fmt_f(ls));
+    }
+    push_padding_decl(&mut out, tx.padding_pt);
+    out
+}

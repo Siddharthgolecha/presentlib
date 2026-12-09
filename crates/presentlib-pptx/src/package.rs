@@ -7,8 +7,8 @@ use zip::write::SimpleFileOptions;
 
 use crate::PptxError;
 use crate::ooxml;
-use crate::parts::PackageParts;
 use crate::slide::RenderedPart;
+use presentlib_pptx_core::parts::PackageParts;
 
 /// Everything that goes into the archive, already rendered.
 pub(crate) struct PackageContents<'a> {
@@ -77,7 +77,7 @@ fn write_package_skeleton(
             &image_exts,
         ),
     )?;
-    pkg.add_str("_rels/.rels", ooxml::root_rels_xml())?;
+    pkg.add_str("_rels/.rels", &ooxml::root_rels_xml())?;
     pkg.add_str("docProps/core.xml", &ooxml::core_props_xml(c.title))?;
     pkg.add_str("docProps/app.xml", &ooxml::app_props_xml(slide_count))?;
     pkg.add_str(
@@ -88,9 +88,9 @@ fn write_package_skeleton(
         "ppt/_rels/presentation.xml.rels",
         &ooxml::presentation_rels_xml(slide_count),
     )?;
-    pkg.add_str("ppt/presProps.xml", ooxml::pres_props_xml())?;
-    pkg.add_str("ppt/viewProps.xml", ooxml::view_props_xml())?;
-    pkg.add_str("ppt/tableStyles.xml", ooxml::table_styles_xml())?;
+    pkg.add_str("ppt/presProps.xml", &ooxml::pres_props_xml())?;
+    pkg.add_str("ppt/viewProps.xml", &ooxml::view_props_xml())?;
+    pkg.add_str("ppt/tableStyles.xml", &ooxml::table_styles_xml())?;
     pkg.add_str("ppt/theme/theme1.xml", &ooxml::theme_xml(c.theme))?;
     pkg.add_str(
         "ppt/slideMasters/slideMaster1.xml",
@@ -109,11 +109,11 @@ fn write_layouts_and_slides(
 ) -> Result<(), PptxError> {
     pkg.add_str(
         "ppt/slideLayouts/slideLayout1.xml",
-        ooxml::slide_layout_xml(),
+        &ooxml::slide_layout_xml(),
     )?;
     pkg.add_str(
         "ppt/slideLayouts/_rels/slideLayout1.xml.rels",
-        ooxml::slide_layout_rels_xml(),
+        &ooxml::slide_layout_rels_xml(),
     )?;
     for (idx, layout) in c.layouts.iter().enumerate() {
         let n = idx + 2;

@@ -1,7 +1,7 @@
 //! Native PowerPoint Office Math Markup Language (OMML `<a14:m><m:oMath>`) emitter.
 
-use crate::parser::MathNode;
-use crate::xml_escape;
+use crate::parser::{MathNode, is_spaced_operator};
+use presentlib_ir::text::xml_escape;
 
 /// Emit a display-mode OMML `<a14:m><m:oMathPara><m:oMath>...</m:oMath></m:oMathPara></a14:m>` block.
 pub fn to_omml_display(node: &MathNode, font_size_pt: f32, color_hex: &str) -> String {
@@ -73,26 +73,7 @@ fn emit_fallback_runs(
             emit_fallback_run(s, fs, clr, baseline, false, bold, out)
         }
         MathNode::Operator(s) => {
-            let pad = matches!(
-                s.as_str(),
-                "=" | "+"
-                    | "−"
-                    | "<"
-                    | ">"
-                    | "≤"
-                    | "≥"
-                    | "≠"
-                    | "≈"
-                    | "≡"
-                    | "∧"
-                    | "∨"
-                    | "∈"
-                    | "∉"
-                    | "→"
-                    | "⇒"
-                    | "⟶"
-                    | "↦"
-            );
+            let pad = is_spaced_operator(s);
             let txt = if pad && baseline == 0 {
                 format!(" {s} ")
             } else {
@@ -173,26 +154,7 @@ fn emit_node(node: &MathNode, fs: f32, clr: &str, bold: bool) -> String {
         MathNode::Ident(s) => emit_run(s, fs, clr, false, bold),
         MathNode::Number(s) => emit_run(s, fs, clr, true, bold),
         MathNode::Operator(s) => {
-            let pad = matches!(
-                s.as_str(),
-                "=" | "+"
-                    | "−"
-                    | "<"
-                    | ">"
-                    | "≤"
-                    | "≥"
-                    | "≠"
-                    | "≈"
-                    | "≡"
-                    | "∧"
-                    | "∨"
-                    | "∈"
-                    | "∉"
-                    | "→"
-                    | "⇒"
-                    | "⟶"
-                    | "↦"
-            );
+            let pad = is_spaced_operator(s);
             let txt = if pad { format!(" {s} ") } else { s.clone() };
             emit_run(&txt, fs, clr, true, bold)
         }
@@ -210,110 +172,33 @@ fn emit_node(node: &MathNode, fs: f32, clr: &str, bold: bool) -> String {
         MathNode::Sup(base, sup) => format!(
             "<m:sSup><m:e>{}</m:e><m:sup>{}</m:sup></m:sSup>",
             emit_node(base, fs, clr, bold),
-            emit_node(sup, fs * 0.75, clr, bold)
+            emit_node(sup, fs * SCRIPT_SIZE_RATIO, clr, bold)
         ),
         MathNode::Sub(base, sub) => format!(
             "<m:sSub><m:e>{}</m:e><m:sub>{}</m:sub></m:sSub>",
             emit_node(base, fs, clr, bold),
-            emit_node(sub, fs * 0.75, clr, bold)
+            emit_node(sub, fs * SCRIPT_SIZE_RATIO, clr, bold)
         ),
         MathNode::SubSup { base, sub, sup } => format!(
             "<m:sSubSup><m:e>{}</m:e><m:sub>{}</m:sub><m:sup>{}</m:sup></m:sSubSup>",
             emit_node(base, fs, clr, bold),
-            emit_node(sub, fs * 0.75, clr, bold),
-            emit_node(sup, fs * 0.75, clr, bold)
+            emit_node(sub, fs * SCRIPT_SIZE_RATIO, clr, bold),
+            emit_node(sup, fs * SCRIPT_SIZE_RATIO, clr, bold)
         ),
-        MathNode::Nary { op, sub, sup, body } => {
-            let sub_xml = sub
-                .as_deref()
-                .map(|n| emit_node(n, fs * 0.75, clr, bold))
-                .unwrap_or_default();
-            let sup_xml = sup
-                .as_deref()
-                .map(|n| emit_node(n, fs * 0.75, clr, bold))
-                .unwrap_or_default();
-            if matches!(op.as_str(), "∑" | "∏" | "∐" | "∫" | "∬" | "∭" | "∮") {
-                let sub_hide = if sub.is_none() {
-                    "<m:subHide m:val=\"on\"/>"
-                } else {
-                    ""
-                };
-                let sup_hide = if sup.is_none() {
-                    "<m:supHide m:val=\"on\"/>"
-                } else {
-                    ""
-                };
-                let body_xml = body
-                    .as_deref()
-                    .map(|n| emit_node(n, fs, clr, bold))
-                    .unwrap_or_else(|| emit_run("\u{200B}", fs, clr, true, bold));
-                format!(
-                    "<m:nary><m:naryPr><m:chr m:val=\"{}\"/><m:limLoc m:val=\"undOvr\"/>{sub_hide}{sup_hide}</m:naryPr><m:sub>{sub_xml}</m:sub><m:sup>{sup_xml}</m:sup><m:e>{body_xml}</m:e></m:nary>",
-                    xml_escape(op)
-                )
-            } else {
-                // Extended big operators (⋁, ⋀, ⋃, ⋂, ⨁, ⨂) fail LibreOffice's <m:nary> whitelist;
-                // emit stacked limits via <m:limLow>/<m:limUpp> for cross-renderer compatibility.
-                let mut base = emit_run(op, fs * 1.45, clr, true, bold);
-                if sub.is_some() {
-                    base =
-                        format!("<m:limLow><m:e>{base}</m:e><m:lim>{sub_xml}</m:lim></m:limLow>");
-                }
-                if sup.is_some() {
-                    base =
-                        format!("<m:limUpp><m:e>{base}</m:e><m:lim>{sup_xml}</m:lim></m:limUpp>");
-                }
-                let body_xml = body
-                    .as_deref()
-                    .map(|n| emit_node(n, fs, clr, bold))
-                    .unwrap_or_default();
-                format!("{base}{body_xml}")
-            }
-        }
+        MathNode::Nary { op, sub, sup, body } => emit_nary(op, sub, sup, body, fs, clr, bold),
         MathNode::GroupChr {
             chr,
             pos_bottom,
             expr,
             label,
-        } => {
-            let pos_val = if *pos_bottom { "bot" } else { "top" };
-            let gc = format!(
-                "<m:groupChr><m:groupChrPr><m:chr m:val=\"{chr}\"/><m:pos m:val=\"{pos_val}\"/></m:groupChrPr><m:e>{}</m:e></m:groupChr>",
-                emit_node(expr, fs, clr, bold)
-            );
-            if let Some(lbl) = label {
-                let lim = emit_node(lbl, fs * 0.75, clr, bold);
-                if *pos_bottom {
-                    format!("<m:limLow><m:e>{gc}</m:e><m:lim>{lim}</m:lim></m:limLow>")
-                } else {
-                    format!("<m:limUpp><m:e>{gc}</m:e><m:lim>{lim}</m:lim></m:limUpp>")
-                }
-            } else {
-                gc
-            }
-        }
+        } => emit_group_chr(*chr, *pos_bottom, expr, label.as_deref(), fs, clr, bold),
         MathNode::Delim { left, right, inner } => format!(
             "<m:d><m:dPr><m:begChr m:val=\"{}\"/><m:endChr m:val=\"{}\"/></m:dPr><m:e>{}</m:e></m:d>",
             xml_escape(left),
             xml_escape(right),
             emit_node(inner, fs, clr, bold)
         ),
-        MathNode::Cases(rows) => {
-            let mut mrs = String::new();
-            for (expr, cond) in rows {
-                let e_xml = emit_node(expr, fs, clr, bold);
-                let c_xml = cond
-                    .as_ref()
-                    .map(|c| emit_node(c, fs, clr, bold))
-                    .unwrap_or_default();
-                mrs.push_str(&format!(
-                    "<m:mr><m:e>{e_xml}</m:e><m:e>{c_xml}</m:e></m:mr>"
-                ));
-            }
-            format!(
-                "<m:d><m:dPr><m:begChr m:val=\"{{\"/><m:endChr m:val=\"\"/></m:dPr><m:e><m:m><m:mPr><m:mcs><m:mc><m:mcPr><m:count m:val=\"2\"/><m:mcJc m:val=\"left\"/></m:mcPr></m:mc></m:mcs></m:mPr>{mrs}</m:m></m:e></m:d>"
-            )
-        }
+        MathNode::Cases(rows) => emit_cases(rows, fs, clr, bold),
         MathNode::Aligned(rows) => {
             let mut es = String::new();
             for row in rows {
@@ -325,28 +210,135 @@ fn emit_node(node: &MathNode, fs: f32, clr: &str, bold: bool) -> String {
             }
             format!("<m:eqArr>{es}</m:eqArr>")
         }
-        MathNode::Matrix { left, right, rows } => {
-            let cols = rows.iter().map(|r| r.len()).max().unwrap_or(1);
-            let mut mrs = String::new();
-            for row in rows {
-                mrs.push_str("<m:mr>");
-                for cell in row {
-                    mrs.push_str(&format!("<m:e>{}</m:e>", emit_node(cell, fs, clr, bold)));
-                }
-                mrs.push_str("</m:mr>");
-            }
-            let mat = format!(
-                "<m:m><m:mPr><m:mcs><m:mc><m:mcPr><m:count m:val=\"{cols}\"/><m:mcJc m:val=\"center\"/></m:mcPr></m:mc></m:mcs></m:mPr>{mrs}</m:m>"
-            );
-            if left.is_empty() && right.is_empty() {
-                mat
-            } else {
-                format!(
-                    "<m:d><m:dPr><m:begChr m:val=\"{}\"/><m:endChr m:val=\"{}\"/></m:dPr><m:e>{mat}</m:e></m:d>",
-                    xml_escape(left),
-                    xml_escape(right)
-                )
-            }
-        }
+        MathNode::Matrix { left, right, rows } => emit_matrix(left, right, rows, fs, clr, bold),
     }
+}
+
+/// Script content (limits, exponents) is drawn at this fraction of the base size.
+const SCRIPT_SIZE_RATIO: f32 = 0.75;
+/// Extended big operators emitted as plain runs are enlarged by this factor.
+const EXTENDED_NARY_SCALE: f32 = 1.45;
+
+fn emit_nary(
+    op: &str,
+    sub: &Option<Box<MathNode>>,
+    sup: &Option<Box<MathNode>>,
+    body: &Option<Box<MathNode>>,
+    fs: f32,
+    clr: &str,
+    bold: bool,
+) -> String {
+    let script_xml = |n: &Option<Box<MathNode>>| {
+        n.as_deref()
+            .map(|n| emit_node(n, fs * SCRIPT_SIZE_RATIO, clr, bold))
+            .unwrap_or_default()
+    };
+    let sub_xml = script_xml(sub);
+    let sup_xml = script_xml(sup);
+    if matches!(op, "∑" | "∏" | "∐" | "∫" | "∬" | "∭" | "∮") {
+        let sub_hide = if sub.is_none() {
+            "<m:subHide m:val=\"on\"/>"
+        } else {
+            ""
+        };
+        let sup_hide = if sup.is_none() {
+            "<m:supHide m:val=\"on\"/>"
+        } else {
+            ""
+        };
+        let body_xml = body
+            .as_deref()
+            .map(|n| emit_node(n, fs, clr, bold))
+            .unwrap_or_else(|| emit_run("\u{200B}", fs, clr, true, bold));
+        return format!(
+            "<m:nary><m:naryPr><m:chr m:val=\"{}\"/><m:limLoc m:val=\"undOvr\"/>{sub_hide}{sup_hide}</m:naryPr><m:sub>{sub_xml}</m:sub><m:sup>{sup_xml}</m:sup><m:e>{body_xml}</m:e></m:nary>",
+            xml_escape(op)
+        );
+    }
+    // Extended big operators (⋁, ⋀, ⋃, ⋂, ⨁, ⨂) fail LibreOffice's <m:nary> whitelist;
+    // emit stacked limits via <m:limLow>/<m:limUpp> for cross-renderer compatibility.
+    let mut base = emit_run(op, fs * EXTENDED_NARY_SCALE, clr, true, bold);
+    if sub.is_some() {
+        base = format!("<m:limLow><m:e>{base}</m:e><m:lim>{sub_xml}</m:lim></m:limLow>");
+    }
+    if sup.is_some() {
+        base = format!("<m:limUpp><m:e>{base}</m:e><m:lim>{sup_xml}</m:lim></m:limUpp>");
+    }
+    let body_xml = body
+        .as_deref()
+        .map(|n| emit_node(n, fs, clr, bold))
+        .unwrap_or_default();
+    format!("{base}{body_xml}")
+}
+
+fn emit_group_chr(
+    chr: char,
+    pos_bottom: bool,
+    expr: &MathNode,
+    label: Option<&MathNode>,
+    fs: f32,
+    clr: &str,
+    bold: bool,
+) -> String {
+    let pos_val = if pos_bottom { "bot" } else { "top" };
+    let gc = format!(
+        "<m:groupChr><m:groupChrPr><m:chr m:val=\"{chr}\"/><m:pos m:val=\"{pos_val}\"/></m:groupChrPr><m:e>{}</m:e></m:groupChr>",
+        emit_node(expr, fs, clr, bold)
+    );
+    let Some(lbl) = label else {
+        return gc;
+    };
+    let lim = emit_node(lbl, fs * SCRIPT_SIZE_RATIO, clr, bold);
+    if pos_bottom {
+        format!("<m:limLow><m:e>{gc}</m:e><m:lim>{lim}</m:lim></m:limLow>")
+    } else {
+        format!("<m:limUpp><m:e>{gc}</m:e><m:lim>{lim}</m:lim></m:limUpp>")
+    }
+}
+
+fn emit_cases(rows: &[(MathNode, Option<MathNode>)], fs: f32, clr: &str, bold: bool) -> String {
+    let mut mrs = String::new();
+    for (expr, cond) in rows {
+        let e_xml = emit_node(expr, fs, clr, bold);
+        let c_xml = cond
+            .as_ref()
+            .map(|c| emit_node(c, fs, clr, bold))
+            .unwrap_or_default();
+        mrs.push_str(&format!(
+            "<m:mr><m:e>{e_xml}</m:e><m:e>{c_xml}</m:e></m:mr>"
+        ));
+    }
+    format!(
+        "<m:d><m:dPr><m:begChr m:val=\"{{\"/><m:endChr m:val=\"\"/></m:dPr><m:e><m:m><m:mPr><m:mcs><m:mc><m:mcPr><m:count m:val=\"2\"/><m:mcJc m:val=\"left\"/></m:mcPr></m:mc></m:mcs></m:mPr>{mrs}</m:m></m:e></m:d>"
+    )
+}
+
+fn emit_matrix(
+    left: &str,
+    right: &str,
+    rows: &[Vec<MathNode>],
+    fs: f32,
+    clr: &str,
+    bold: bool,
+) -> String {
+    let cols = rows.iter().map(|r| r.len()).max().unwrap_or(1);
+    let mut mrs = String::new();
+    for row in rows {
+        mrs.push_str("<m:mr>");
+        for cell in row {
+            mrs.push_str(&format!("<m:e>{}</m:e>", emit_node(cell, fs, clr, bold)));
+        }
+        mrs.push_str("</m:mr>");
+    }
+    let mat = format!(
+        "<m:m><m:mPr><m:mcs><m:mc><m:mcPr><m:count m:val=\"{cols}\"/><m:mcJc m:val=\"center\"/></m:mcPr></m:mc></m:mcs></m:mPr>{mrs}</m:m>"
+    );
+    if left.is_empty() && right.is_empty() {
+        return mat;
+    }
+    format!(
+        "<m:d><m:dPr><m:begChr m:val=\"{}\"/><m:endChr m:val=\"{}\"/></m:dPr><m:e>{mat}</m:e></m:d>",
+        xml_escape(left),
+        xml_escape(right)
+    )
 }

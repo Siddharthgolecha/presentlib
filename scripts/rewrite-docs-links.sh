@@ -46,6 +46,9 @@ esac
 rm -rf "$out"
 mkdir -p "$out"
 cp -R "$docs_dir"/. "$out"/
+if [ -f "$script_dir/../CHANGELOG.md" ]; then
+  cp "$script_dir/../CHANGELOG.md" "$out/changelog.md"
+fi
 
 base="https://github.com/$slug"
 # '@' is the sed delimiter below; escape it and the replacement specials.

@@ -47,6 +47,87 @@ pub enum Position {
     Absolute,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum BorderStyle {
+    #[default]
+    Solid,
+    Dashed,
+    Dotted,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct BorderSide {
+    pub width: f32,
+    pub style: BorderStyle,
+    pub color: Color,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Default, Serialize, Deserialize)]
+pub struct BorderSides {
+    pub top: Option<BorderSide>,
+    pub right: Option<BorderSide>,
+    pub bottom: Option<BorderSide>,
+    pub left: Option<BorderSide>,
+}
+
+impl BorderSides {
+    pub fn has_any(&self) -> bool {
+        self.top.is_some() || self.right.is_some() || self.bottom.is_some() || self.left.is_some()
+    }
+
+    pub fn is_uniform(&self) -> bool {
+        self.top == self.right && self.top == self.bottom && self.top == self.left
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum TextTransform {
+    #[default]
+    None,
+    Uppercase,
+    Lowercase,
+    Capitalize,
+}
+
+impl TextTransform {
+    pub fn apply(self, s: &str) -> String {
+        match self {
+            Self::None => s.to_string(),
+            Self::Uppercase => s.to_uppercase(),
+            Self::Lowercase => s.to_lowercase(),
+            Self::Capitalize => {
+                let mut out = String::with_capacity(s.len());
+                let mut prev_ws = true;
+                for ch in s.chars() {
+                    if ch.is_whitespace() {
+                        prev_ws = true;
+                        out.push(ch);
+                    } else if prev_ws {
+                        for uc in ch.to_uppercase() {
+                            out.push(uc);
+                        }
+                        prev_ws = false;
+                    } else {
+                        out.push(ch);
+                    }
+                }
+                out
+            }
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum TextDecoration {
+    #[default]
+    None,
+    Underline,
+    LineThrough,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ComputedStyle {
     // Layout
@@ -61,6 +142,8 @@ pub struct ComputedStyle {
     pub row_gap: f32,
     pub column_gap: f32,
     pub grid_span: usize,
+    #[serde(default)]
+    pub grid_template_columns: Option<Vec<f32>>,
 
     // Box model
     pub width: Length,
@@ -82,6 +165,10 @@ pub struct ComputedStyle {
     pub background: Option<Background>,
     pub border_width: f32,
     pub border_color: Option<Color>,
+    #[serde(default)]
+    pub border_style: BorderStyle,
+    #[serde(default)]
+    pub border_sides: BorderSides,
     pub border_radius: f32,
     pub box_shadow: Option<Shadow>,
     pub opacity: f32,
@@ -102,9 +189,36 @@ pub struct ComputedStyle {
     pub line_height: f32,
     pub text_align: HAlign,
     pub vertical_align: VAlign,
+    #[serde(default)]
+    pub letter_spacing: f32,
+    #[serde(default)]
+    pub text_transform: TextTransform,
+    #[serde(default)]
+    pub text_decoration: TextDecoration,
 }
 
 impl ComputedStyle {
+    pub fn resolved_borders(&self) -> BorderSides {
+        let base = if self.border_width > 0.0
+            && let Some(color) = self.border_color
+        {
+            Some(BorderSide {
+                width: self.border_width,
+                style: self.border_style,
+                color,
+            })
+        } else {
+            None
+        };
+        let resolve_side = |ovr: Option<BorderSide>| ovr.or(base).filter(|s| s.width > 0.0);
+        BorderSides {
+            top: resolve_side(self.border_sides.top),
+            right: resolve_side(self.border_sides.right),
+            bottom: resolve_side(self.border_sides.bottom),
+            left: resolve_side(self.border_sides.left),
+        }
+    }
+
     pub fn root_default(theme: &Theme) -> Self {
         let body = theme.text_styles.get("body");
         Self {
@@ -119,6 +233,7 @@ impl ComputedStyle {
             row_gap: 0.0,
             column_gap: 0.0,
             grid_span: 1,
+            grid_template_columns: None,
             width: Length::Auto,
             height: Length::Auto,
             min_width: None,
@@ -136,6 +251,8 @@ impl ComputedStyle {
             background: None,
             border_width: 0.0,
             border_color: None,
+            border_style: BorderStyle::Solid,
+            border_sides: BorderSides::default(),
             border_radius: 0.0,
             box_shadow: None,
             opacity: 1.0,
@@ -153,6 +270,9 @@ impl ComputedStyle {
             line_height: body.map(|b| b.line_height).unwrap_or(1.35),
             text_align: HAlign::Left,
             vertical_align: VAlign::Top,
+            letter_spacing: 0.0,
+            text_transform: TextTransform::None,
+            text_decoration: TextDecoration::None,
         }
     }
 
@@ -169,6 +289,7 @@ impl ComputedStyle {
             row_gap: 0.0,
             column_gap: 0.0,
             grid_span: 1,
+            grid_template_columns: None,
             width: Length::Auto,
             height: Length::Auto,
             min_width: None,
@@ -186,6 +307,8 @@ impl ComputedStyle {
             background: None,
             border_width: 0.0,
             border_color: None,
+            border_style: BorderStyle::Solid,
+            border_sides: BorderSides::default(),
             border_radius: 0.0,
             box_shadow: None,
             opacity: 1.0,
@@ -202,6 +325,9 @@ impl ComputedStyle {
             line_height: parent.line_height,
             text_align: parent.text_align,
             vertical_align: parent.vertical_align,
+            letter_spacing: parent.letter_spacing,
+            text_transform: parent.text_transform,
+            text_decoration: parent.text_decoration,
         }
     }
 }
@@ -413,6 +539,196 @@ mod tests {
         assert_eq!(
             styled.theme.resolve_color("var(--brand-mint)"),
             Some(Color::rgb(0, 204, 136))
+        );
+    }
+
+    #[test]
+    fn resolves_v02_css_borders_margins_grid_and_typography() {
+        let html = r#"
+        <deck>
+          <style>
+            .card {
+              margin-top: 8pt;
+              margin-left: 12pt;
+              border: 1pt dashed #333333;
+              border-left: 4pt solid #0F62FE;
+              letter-spacing: 1.5pt;
+              text-transform: uppercase;
+              text-decoration: underline;
+            }
+            .grid {
+              display: grid;
+              grid-template-columns: repeat(3, 1fr);
+            }
+            .wide {
+              grid-column: span 2;
+            }
+          </style>
+          <slide>
+            <box class="card"><p>hello world</p></box>
+            <div class="grid"><box class="wide"><p>A</p></box><box><p>B</p></box></div>
+          </slide>
+        </deck>
+        "#;
+        let _ = html;
+        let mut sheet = Stylesheet::default();
+        sheet.rules.push(StyleRule {
+            selectors: vec![ComplexSelector {
+                head: CompoundSelector {
+                    classes: vec!["card".into()],
+                    ..Default::default()
+                },
+                rest: vec![],
+            }],
+            declarations: vec![
+                Declaration {
+                    name: "margin-top".into(),
+                    value: "8pt".into(),
+                    important: false,
+                },
+                Declaration {
+                    name: "margin-left".into(),
+                    value: "12pt".into(),
+                    important: false,
+                },
+                Declaration {
+                    name: "border".into(),
+                    value: "1pt dashed #333333".into(),
+                    important: false,
+                },
+                Declaration {
+                    name: "border-left".into(),
+                    value: "4pt solid #0F62FE".into(),
+                    important: false,
+                },
+                Declaration {
+                    name: "letter-spacing".into(),
+                    value: "1.5pt".into(),
+                    important: false,
+                },
+                Declaration {
+                    name: "text-transform".into(),
+                    value: "uppercase".into(),
+                    important: false,
+                },
+                Declaration {
+                    name: "text-decoration".into(),
+                    value: "underline".into(),
+                    important: false,
+                },
+            ],
+            order: 0,
+        });
+        sheet.rules.push(StyleRule {
+            selectors: vec![ComplexSelector {
+                head: CompoundSelector {
+                    classes: vec!["grid".into()],
+                    ..Default::default()
+                },
+                rest: vec![],
+            }],
+            declarations: vec![
+                Declaration {
+                    name: "display".into(),
+                    value: "grid".into(),
+                    important: false,
+                },
+                Declaration {
+                    name: "grid-template-columns".into(),
+                    value: "repeat(3, 1fr)".into(),
+                    important: false,
+                },
+            ],
+            order: 1,
+        });
+        sheet.rules.push(StyleRule {
+            selectors: vec![ComplexSelector {
+                head: CompoundSelector {
+                    classes: vec!["wide".into()],
+                    ..Default::default()
+                },
+                rest: vec![],
+            }],
+            declarations: vec![Declaration {
+                name: "grid-column".into(),
+                value: "span 2".into(),
+                important: false,
+            }],
+            order: 2,
+        });
+
+        let mut card = Node::new(
+            "box",
+            NodeKind::Box {
+                children: vec![Node::new(
+                    "p",
+                    NodeKind::Text {
+                        paragraphs: vec![vec![presentlib_ir::RichSpan::plain("hi")]],
+                        text_style: None,
+                        wrap: true,
+                        autofit: false,
+                    },
+                )],
+            },
+        );
+        card.classes.push("card".into());
+        let mut wide = Node::new("box", NodeKind::Box { children: vec![] });
+        wide.classes.push("wide".into());
+        let mut grid = Node::new(
+            "div",
+            NodeKind::Box {
+                children: vec![wide],
+            },
+        );
+        grid.classes.push("grid".into());
+
+        let deck = Deck {
+            stylesheets: vec![sheet],
+            slides: vec![Slide {
+                name: None,
+                notes: None,
+                transition: None,
+                layout: None,
+                root: Node::new(
+                    "slide",
+                    NodeKind::Column {
+                        children: vec![card, grid],
+                    },
+                ),
+            }],
+            ..Default::default()
+        };
+
+        let styled = style_deck(&deck);
+        let card_s = &styled.slides[0].root.children[0].style;
+        assert_eq!(card_s.margin.top, 8.0);
+        assert_eq!(card_s.margin.left, 12.0);
+        assert_eq!(card_s.border_style, BorderStyle::Dashed);
+        let borders = card_s.resolved_borders();
+        assert!(!borders.is_uniform());
+        assert_eq!(borders.left.unwrap().width, 4.0);
+        assert_eq!(borders.top.unwrap().style, BorderStyle::Dashed);
+        assert_eq!(card_s.letter_spacing, 1.5);
+        assert_eq!(card_s.text_transform, TextTransform::Uppercase);
+        assert_eq!(card_s.text_decoration, TextDecoration::Underline);
+        assert_eq!(
+            styled.slides[0].root.children[0].children[0]
+                .style
+                .text_transform,
+            TextTransform::Uppercase
+        );
+
+        let grid_s = &styled.slides[0].root.children[1].style;
+        assert_eq!(grid_s.display, Display::Grid);
+        assert_eq!(
+            grid_s.grid_template_columns.as_deref(),
+            Some(&[1.0, 1.0, 1.0][..])
+        );
+        assert_eq!(
+            styled.slides[0].root.children[1].children[0]
+                .style
+                .grid_span,
+            2
         );
     }
 }

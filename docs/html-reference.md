@@ -18,8 +18,8 @@ presentlib reads a slide-oriented HTML dialect and compiles it to native `.pptx`
 ## Parsing rules
 
 - The parser is lenient. Tag and attribute names are case-insensitive. Values can use `"`, `'`, or no quotes. A bare attribute has the value `""` (for example `zebra` or `autofit`).
-- Void elements never need a closing tag: `img image hr divider br link meta spacer slot include slide-number slide-count`. Any tag can self-close with `/>`.
-- The content of `<style>`, `<script>`, `<math>` and `<m>` is raw text and is not parsed as HTML.
+- Void elements never need a closing tag: `img image hr divider br link meta spacer slot include slide-number slide-count connector ref-line trendline`. Any tag can self-close with `/>`.
+- The content of `<style>`, `<script>`, `<math>`, `<m>`, `<codeblock>`, and `<pre>` (or `<pre><code>`) is raw text and is not parsed as HTML.
 - HTML comments and `<!doctype>` are ignored.
 - Only these entities are decoded: `&amp; &lt; &gt; &quot; &#39; &apos; &nbsp; &mdash; &ndash; &ge; &le;`. Write other characters directly.
 - A `<` that is not followed by a tag name is a parse error that reports the line and column.
@@ -59,14 +59,18 @@ presentlib reads a slide-oriented HTML dialect and compiles it to native `.pptx`
 | `notes` | Speaker notes. A `<notes>` child overrides it. |
 | `layout` | `column` (default), `row`, `grid`, `stack`. |
 | `columns` | Grid track definition when `layout="grid"`. See [`<grid>`](#layout-containers). |
-| `transition` | `fade`, `push`, `wipe`, `cut`, `zoom`. Other values are ignored. |
+| `transition` | `fade`, `push`, `wipe`, `cut`, `zoom`, `morph`, `split`, `reveal`, `cover`, `none`. Set `transition` on `<deck>` for a deck-wide default. |
+| `transition-dir` | `left`, `right`, `up`, `down` (for directional transitions such as `push`, `wipe`, `cover`, `reveal`). |
 | `transition-duration` | Milliseconds, an optional `ms` suffix is allowed. Default `500`. |
+| `layout` | Container mode (`column`, `row`, `grid`, `stack`) or the name of a `<layout name="...">` template defined on `<deck>`. |
 | `no-header`, `no-footer`, `no-master` | Skip the deck `<header>`, `<footer>`, or both. |
 | `src` | Load the slide body from a file. See [Composing files](#composing-files). |
 
 A slide is a node, so it also accepts the [attributes on every element](#attributes-on-every-element), such as `class`, `padding` and `gap`. Slides default to a column layout of the full slide size.
 
 `<notes>Text</notes>` inside a slide sets the speaker notes.
+
+`<layout name="section">` on `<deck>` defines a reusable slide layout (`<slot />` marks where slide content sits) referenced via `<slide layout="section">`.
 
 ### `<style>` and `<link>`
 
@@ -94,7 +98,10 @@ These work on any element that becomes a slide node.
 | `id`, `class` | Targets for CSS selectors. `class` accepts several space-separated names. |
 | `style` | Inline CSS declarations. |
 | `group` | Emit the element's children as one PowerPoint group. `group="false"` turns it off. The `<group>` tag does the same. |
-| `animate` | `appear`, `fade`, `fly-in` (also `fly_in`, `fly`), `wipe`. |
+| `animate` | `appear`, `fade`, `fly-in` (`fly_in`, `fly`), `wipe`, `zoom`, `float-in`, `split`, `fade-out`, `disappear`, `pulse`, `grow`. |
+| `animate-trigger` | `on-click` (default), `with-previous`, `after-previous` (aliases `click`, `with`, `after`). |
+| `animate-delay` | Delay in milliseconds (optional `ms` suffix). Default `0`. |
+| `animate-dir` | `left`, `right`, `up`, `down` (for `fly-in` and `wipe`). |
 | `animate-order` | Integer playback order. |
 | `animate-duration` | Milliseconds. Default `400`. |
 
@@ -136,8 +143,10 @@ Only the attributes in this table work. Other CSS property names, such as `min-w
 | `shape` | Native shape | [Shapes](#shapes-images-dividers-math) |
 | `img`, `image` | Picture | [Shapes](#shapes-images-dividers-math) |
 | `hr`, `divider` | Rule | [Shapes](#shapes-images-dividers-math) |
+| `connector` | Native connector line/arrow | [Shapes](#shapes-images-dividers-math) |
 | `spacer` | Flexible gap | [Shapes](#shapes-images-dividers-math) |
 | `math` | LaTeX equation | [Shapes](#shapes-images-dividers-math) |
+| `codeblock`, `pre` | Syntax-highlighted code block | [Code blocks](#code-blocks) |
 | `table` | Native table | [Tables](#tables) |
 | `chart` | Native chart | [Charts](#charts) |
 | `smartart` | Native SmartArt | [SmartArt](#smartart) |
@@ -194,8 +203,11 @@ Inline elements work inside any text-like element:
 | `<b>`, `<strong>` | Bold |
 | `<i>`, `<em>` | Italic |
 | `<u>` | Underline |
+| `<s>`, `<del>` | Strikethrough |
+| `<code>` | Inline monospace with subtle background tint |
+| `<mark>` | Highlighted text (`bg="..."` or `style="background: ..."` to set color) |
 | `<sup>`, `<sub>` | Superscript, subscript |
-| `<a href="url">` | Hyperlink (underlined) |
+| `<a href="url">` | External hyperlink or internal slide jump (`#slide-3` or `#Slide Name`) |
 | `<br />` | New paragraph |
 | `<m>x^2</m>` | Inline LaTeX |
 | `<slide-number />`, `<slide-count />` | Live slide number, total slides |
@@ -233,7 +245,7 @@ Whitespace is collapsed.
 
 | Attribute | Values |
 |---|---|
-| `kind` (alias `shape`) | `rect` (default), `rounded`, `ellipse`, `circle`, `chevron`, `pentagon`, `arrow`, `triangle`, `diamond`, `line` |
+| `kind` (alias `shape`) | `rect` (default), `rounded`, `ellipse`, `circle`, `chevron`, `pentagon`, `arrow`, `triangle`, `diamond`, `line`, `brace-left`, `brace-right`, `brace-up`, `brace-down` |
 
 Children are the shape's label and use [inline markup](#text-and-inline-markup). Style with `bg`, `color`, `line`, `radius`, `text-align`, `valign`, `width`, `height`.
 
@@ -247,6 +259,20 @@ Children are the shape's label and use [inline markup](#text-and-inline-markup).
 |---|---|---|
 | `src` | path relative to the deck | empty |
 | `fit` | `contain`, `cover`, `stretch` | `contain` |
+| `crop` | `top, right, bottom, left` percentages/fractions | none |
+
+### `<connector />`
+
+Connects two elements by `id` (`from="#a" to="#b"`) or explicit coordinates (`x1`, `y1`, `x2`, `y2`):
+
+| Attribute | Values | Default |
+|---|---|---|
+| `from`, `to` | Element IDs (optional leading `#`) | none |
+| `from-anchor`, `to-anchor` | `top`, `right`, `bottom`, `left`, `center` | auto |
+| `routing` | `straight`, `elbow` (`bent`), `curved` | `straight` |
+| `arrow` | `end`, `start`, `both`, `none` | `end` |
+| `dashed` | bare or `true` | off |
+| `label` | midpoint text label | none |
 
 ### `<hr>` / `<divider>`
 
@@ -269,6 +295,26 @@ Block LaTeX. The element text is the formula.
 <math>E = mc^2</math>
 ```
 
+## Code blocks
+
+`<codeblock>` and `<pre><code class="language-...">` render syntax-highlighted code as editable PowerPoint shapes and matching SVGs using a zero-dependency built-in tokenizer (`rust`, `python`, `javascript`, `typescript`, `html`, `css`, `json`, `bash`, `sql`, `yaml`, `toml`, `go`, `c`, `cpp`, `java`).
+
+```html
+<codeblock lang="rust" title="src/main.rs" line-numbers highlight="2,4-5">
+  fn main() {
+      println!("Hello, presentlib!");
+  }
+</codeblock>
+```
+
+| Attribute | Values | Default |
+|---|---|---|
+| `lang` (alias `language`, or `class="language-..."` on `<code>`) | language name | plain |
+| `title` | optional header bar label (e.g., filename) | none |
+| `line-numbers` | bare or `true` | off |
+| `highlight` (alias `highlight-lines`) | 1-based lines/ranges, e.g. `"2,4-6"` | none |
+| `theme` (alias `code-theme`) | `light`, `dark` | auto from deck theme |
+
 ## Tables
 
 ```html
@@ -287,7 +333,7 @@ Block LaTeX. The element text is the formula.
 | `zebra` | bare or `true` | off |
 | `col-widths` | comma-separated numbers | equal |
 
-Rows live in `tr` (optionally inside `thead`, `tbody`, `tfoot`). Cells are `th` (header) or `td`. A cell's `align` is `left`, `center` or `right`. Cell content is inline markup in a single paragraph.
+Rows live in `tr` (optionally inside `thead`, `tbody`, `tfoot`). Cells are `th` (header) or `td`. Cells support `colspan`, `rowspan`, `bg` (fill), `color` (text color), `border-color`, and `align` (`left`, `center`, `right`). Cell content is inline markup in a single paragraph.
 
 ## Charts
 
@@ -303,7 +349,7 @@ Rows live in `tr` (optionally inside `thead`, `tbody`, `tfoot`). Cells are `th` 
 
 | Attribute | Values | Default |
 |---|---|---|
-| `kind` (alias `chart-type`) | `column`, `bar`, `stacked_column`, `stacked_bar`, `stacked_column_100`, `stacked_bar_100`, `line`, `area`, `stacked_area`, `pie`, `doughnut` (`donut`), `scatter`, `bubble`, `radar`. Hyphens work in place of underscores. Unknown values give `column`. | `column` |
+| `kind` (alias `chart-type`) | `column`, `bar`, `stacked_column`, `stacked_bar`, `stacked_column_100`, `stacked_bar_100`, `line`, `area`, `stacked_area`, `pie`, `doughnut` (`donut`), `scatter`, `bubble`, `radar`, `combo`. Hyphens work in place of underscores. Unknown values give `column`. | `column` |
 | `title` | text | none |
 | `categories` (alias `labels`) | comma-separated list | none |
 | `colors` | comma-separated colours or tokens, used per series or per slice | theme palette |
@@ -322,8 +368,10 @@ Rows live in `tr` (optionally inside `thead`, `tbody`, `tfoot`). Cells are `th` 
 | Element | Attributes |
 |---|---|
 | `<categories>` | Text content: comma-separated labels. |
-| `<series>` | `name`, `color`, `values`, `x` (alias `x-values`, for `scatter` and `bubble`), `sizes` (for `bubble`), `show-values` (`false` hides), `label-color`, `format`. `labels` and `colors` fill the chart-level lists if those are empty. |
-| `<axis>` | `pos` (`left` default, `bottom` or `x`, `top`, `right`), `title`, `visible`, `gridlines`, `min`, `max`. |
+| `<series>` | `name`, `color`, `values`, `kind` (`column`, `line`, `area` for `combo` charts), `axis` (`right` / `secondary`), `x` (alias `x-values`, for `scatter` and `bubble`), `sizes` (for `bubble`), `show-values` (`false` hides), `label-points` (0-based indices), `label-color`, `format`. `labels` and `colors` fill the chart-level lists if those are empty. Accepts `<trendline>` children. |
+| `<trendline>` | Child of `<series>`: `type` (`linear`, `exponential`, `logarithmic`, `polynomial`, `power`, `moving-average`), `order` (polynomial degree 2–6), `period` (moving average window), `color`, `dashed` (`true` default), `label`, `display-eq`, `display-r2`. |
+| `<axis>` | `pos` (`left` default, `bottom` or `x`, `top`, `right`), `title`, `visible`, `gridlines`, `min`, `max`, `scale` (`linear`, `log`), `log-base`. |
+| `<ref-line>` | `axis` (`left`, `bottom`), `value`, `label`, `color`, `dashed` (`true` default). |
 | `<legend>` | `visible`, `pos` (`bottom` default, `top`, `left`, `right`). |
 | `<datalabels>` (alias `<data-labels>`) | `visible`, `color`, `show-percent`, `format`. |
 | `<plot-area>` | `x`, `y`, `w`, `h` as fractions of the chart (defaults `0.08 0.08 0.84 0.82`). |

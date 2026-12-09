@@ -14,3 +14,4 @@
 - [Rust Architecture](rust-architecture.md)
 - [Rust API](rust-api.md)
 - [Extending presentlib](extending.md)
+- [Changelog](changelog.md)

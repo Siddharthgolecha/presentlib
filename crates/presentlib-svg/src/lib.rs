@@ -135,4 +135,58 @@ mod tests {
         assert!(svg.to_ascii_lowercase().contains("#ff0000"));
         assert!(svg.contains("1 / 1"));
     }
+
+    #[test]
+    fn renders_codeblock_inline_tags_and_links() {
+        let html = r##"
+        <deck title="Code SVG">
+          <slide padding="24pt" gap="12pt">
+            <p><s>old</s> <mark>key</mark> <code>x</code> <a href="#slide-1">top</a></p>
+            <codeblock lang="rust" title="app.rs" line-numbers highlight="1">
+              fn hi() { let n = 1; }
+            </codeblock>
+          </slide>
+        </deck>
+        "##;
+        let deck = parse_deck_str(html, None).unwrap();
+        let styled = style_deck(&deck);
+        let laid = layout_deck(&styled);
+        let svgs = render_deck_svgs(&laid, SvgOptions::default());
+        let svg = &svgs[0];
+        assert!(svg.contains("line-through"));
+        assert!(svg.contains("<a href=\"#slide-1\">"));
+        assert!(svg.contains("app.rs"));
+        assert!(svg.contains("xml:space=\"preserve\""));
+    }
+
+    #[test]
+    fn renders_z_index_borders_and_typography_in_svg() {
+        let html = r#"
+        <deck title="CSS Polish SVG">
+          <style>
+            .front { z-index: 5; }
+            .back { z-index: 1; }
+            .callout { border-left: 4pt solid #0F62FE; }
+            .dashed { border: 1.5pt dashed #333333; }
+            .kicker { text-transform: uppercase; letter-spacing: 1.5pt; }
+          </style>
+          <slide padding="24pt" gap="12pt">
+            <p class="front">FrontText</p>
+            <p class="back">BackText</p>
+            <box class="callout"><p class="kicker">notice</p></box>
+            <box class="dashed"><p>Dash</p></box>
+          </slide>
+        </deck>
+        "#;
+        let deck = parse_deck_str(html, None).unwrap();
+        let styled = style_deck(&deck);
+        let laid = layout_deck(&styled);
+        let svgs = render_deck_svgs(&laid, SvgOptions::default());
+        let svg = &svgs[0];
+        assert!(svg.find("BackText").unwrap() < svg.find("FrontText").unwrap());
+        assert!(svg.contains("<line "));
+        assert!(svg.contains("stroke-dasharray=\"6 4\""));
+        assert!(svg.contains("NOTICE"));
+        assert!(svg.contains("letter-spacing=\"1.50\""));
+    }
 }

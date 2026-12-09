@@ -1,0 +1,128 @@
+//! Emits clean, re-compilable `presentlib` HTML (`deck.html`, optional `slides/slide-NN.html`),
+//! deduplicated `styles.css` (with `:root` theme tokens), optional `exact-overrides.css`, and
+//! optional `data.js`.
+//!
+//! Module map:
+//! - [`styles`]: class deduplication and the generated stylesheets
+//! - [`css`]: CSS declaration builders
+//! - [`deck`]: `deck.html` and per-slide wrappers
+//! - [`node`]: flow containers (`row`, `col`, `grid`, `box`)
+//! - [`leaf`], [`table`], [`chart`], [`smartart`], [`rich_text`]: leaf elements
+//! - [`format`]: escaping and small value formatters
+
+/// Append formatted text to a `String`. Writing to an in-memory `String` cannot fail.
+macro_rules! put {
+    ($dst:expr, $($arg:tt)*) => {
+        let _ = write!($dst, $($arg)*);
+    };
+}
+
+/// Append formatted text with a newline to a `String`. Writing to an in-memory `String` cannot fail.
+macro_rules! putln {
+    ($dst:expr) => {
+        $dst.push('\n');
+    };
+    ($dst:expr, $($arg:tt)*) => {
+        let _ = writeln!($dst, $($arg)*);
+    };
+}
+
+mod chart;
+mod css;
+mod deck;
+mod format;
+mod leaf;
+mod node;
+mod rich_text;
+mod smartart;
+mod styles;
+mod table;
+
+use crate::layout_infer::InferredSlide;
+use crate::theme::PptxTheme;
+use crate::{DecompileOptions, LayoutMode};
+
+use self::styles::StyleCollector;
+
+pub struct EmittedFiles {
+    pub deck_html: String,
+    pub styles_css: String,
+    pub exact_overrides_css: Option<String>,
+    pub data_js: Option<String>,
+    /// Optional per-slide files `(rel_path, html)` when `split_slides == true`.
+    pub slide_files: Vec<(String, String)>,
+}
+
+/// Mutable state shared by every emit function while rendering a project.
+struct EmitCtx<'a> {
+    opts: &'a DecompileOptions,
+    sc: &'a mut StyleCollector,
+    chart_js: &'a mut Vec<String>,
+}
+
+impl EmitCtx<'_> {
+    fn is_hybrid(&self) -> bool {
+        self.opts.layout_mode == LayoutMode::HybridWithExactOverrides
+    }
+
+    /// Register `decls` as the layout rule of `el_cls` and add the class to `classes`.
+    ///
+    /// The class is also added (without a rule) in hybrid mode, where every element needs its
+    /// class so `exact-overrides.css` can target it.
+    fn tag_layout_class(&mut self, el_cls: &str, decls: &str, classes: &mut Vec<String>) {
+        if !decls.is_empty() {
+            self.sc.add_layout_rule(el_cls, decls);
+            classes.push(el_cls.to_string());
+        } else if self.is_hybrid() {
+            classes.push(el_cls.to_string());
+        }
+    }
+}
+
+pub fn emit_project(
+    title: Option<&str>,
+    slide_w: f32,
+    slide_h: f32,
+    theme: &PptxTheme,
+    slides: &[InferredSlide],
+    opts: &DecompileOptions,
+) -> EmittedFiles {
+    let mut sc = StyleCollector::new();
+    let mut chart_js_entries: Vec<String> = Vec::new();
+    let mut slide_blocks: Vec<(usize, String)> = Vec::new();
+
+    for inf_slide in slides {
+        let slide_num = inf_slide.slide.index + 1;
+        let mut buf = String::new();
+        let mut cx = EmitCtx {
+            opts,
+            sc: &mut sc,
+            chart_js: &mut chart_js_entries,
+        };
+        deck::emit_slide(inf_slide, slide_num, &mut cx, &mut buf);
+        slide_blocks.push((slide_num, buf));
+    }
+
+    let styles_css = sc.build_styles_css(theme);
+    let exact_overrides_css = (opts.layout_mode == LayoutMode::HybridWithExactOverrides)
+        .then(|| sc.build_exact_overrides_css());
+    let data_js = (opts.extract_data_js && !chart_js_entries.is_empty())
+        .then(|| chart::build_data_js(&chart_js_entries));
+
+    let (deck_html, slide_files) = deck::build_deck_html(
+        title,
+        format::format_slide_size(slide_w, slide_h),
+        exact_overrides_css.is_some(),
+        data_js.is_some(),
+        slide_blocks,
+        opts,
+    );
+
+    EmittedFiles {
+        deck_html,
+        styles_css,
+        exact_overrides_css,
+        data_js,
+        slide_files,
+    }
+}

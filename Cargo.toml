@@ -2,6 +2,7 @@
 resolver = "2"
 members = [
     "crates/presentlib-ir",
+    "crates/presentlib-xml",
     "crates/presentlib-charts",
     "crates/presentlib-smartart",
     "crates/presentlib-math",
@@ -9,6 +10,9 @@ members = [
     "crates/presentlib-parse",
     "crates/presentlib-style",
     "crates/presentlib-layout",
+    "crates/presentlib-pptx-core",
+    "crates/presentlib-pptx-text",
+    "crates/presentlib-pptx-shapes",
     "crates/presentlib-pptx",
     "crates/presentlib-decompile",
     "crates/presentlib-svg",
@@ -18,13 +22,14 @@ members = [
 ]
 
 [workspace.package]
-version = "0.1.0"
+version = "0.2.0"
 edition = "2024"
 license = "Apache-2.0"
 authors = ["Siddharth Golecha <siddharth.golecha@ibm.com>"]
 
 [workspace.dependencies]
 presentlib-ir = { path = "crates/presentlib-ir" }
+presentlib-xml = { path = "crates/presentlib-xml" }
 presentlib-charts = { path = "crates/presentlib-charts" }
 presentlib-smartart = { path = "crates/presentlib-smartart" }
 presentlib-math = { path = "crates/presentlib-math" }
@@ -32,6 +37,9 @@ presentlib-script = { path = "crates/presentlib-script" }
 presentlib-parse = { path = "crates/presentlib-parse" }
 presentlib-style = { path = "crates/presentlib-style" }
 presentlib-layout = { path = "crates/presentlib-layout" }
+presentlib-pptx-core = { path = "crates/presentlib-pptx-core" }
+presentlib-pptx-text = { path = "crates/presentlib-pptx-text" }
+presentlib-pptx-shapes = { path = "crates/presentlib-pptx-shapes" }
 presentlib-pptx = { path = "crates/presentlib-pptx" }
 presentlib-decompile = { path = "crates/presentlib-decompile" }
 presentlib-svg = { path = "crates/presentlib-svg" }

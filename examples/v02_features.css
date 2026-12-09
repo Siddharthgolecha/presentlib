@@ -1,0 +1,80 @@
+slide {
+  padding: 28pt 36pt;
+  gap: 14pt;
+}
+
+.kicker {
+  font-size: 10pt;
+  font-weight: bold;
+  color: primary;
+  text-transform: uppercase;
+  letter-spacing: 1.4pt;
+}
+
+.card {
+  background: surface;
+  border: 1pt solid border;
+  border-radius: 6pt;
+  padding: 14pt 16pt;
+  gap: 8pt;
+}
+
+.callout-bar {
+  background: surface;
+  border-left: 4pt solid primary;
+  padding: 12pt 16pt;
+  gap: 6pt;
+}
+
+.dashed-box {
+  border: 1.5pt dashed purple;
+  border-radius: 6pt;
+  padding: 12pt 16pt;
+  gap: 6pt;
+}
+
+.css-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12pt;
+}
+
+.span-2 {
+  grid-column: span 2;
+}
+
+.strike-note {
+  text-decoration: line-through;
+  color: muted;
+}
+
+.stack-card {
+  position: relative;
+  height: 110pt;
+}
+
+.layer-back {
+  position: absolute;
+  left: 0pt;
+  top: 12pt;
+  width: 240pt;
+  height: 84pt;
+  background: surface;
+  border: 1pt dashed border;
+  border-radius: 6pt;
+  padding: 12pt;
+  z-index: 1;
+}
+
+.layer-front {
+  position: absolute;
+  left: 160pt;
+  top: 0pt;
+  width: 240pt;
+  height: 84pt;
+  background: #EDF5FF;
+  border: 1.5pt solid primary;
+  border-radius: 6pt;
+  padding: 12pt;
+  z-index: 5;
+}

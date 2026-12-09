@@ -151,8 +151,10 @@ Declare variables in a `:root` rule:
 | `justify-content` | `start` (`flex-start`), `center`, `end` (`flex-end`), `space-between`, `space-around`, `space-evenly` | Main axis. |
 | `gap` | one length, or two (`row column`) | Absolute lengths only (no `%`). |
 | `row-gap`, `column-gap` | length | |
+| `grid-template-columns` | track weights (`1fr 2fr 1fr`, `repeat(3, 1fr)`) | Applied when `display: grid`. |
+| `grid-column` | `span N` | Minimum 1. |
 
-Grid columns and spans are set with HTML attributes, not CSS: `<grid columns="3">` and `span="2"` on a child.
+Grid columns and spans can also be set with HTML attributes: `<grid columns="3">` and `span="2"` on a child.
 
 ### Box model and position
 
@@ -161,19 +163,22 @@ Grid columns and spans are set with HTML attributes, not CSS: `<grid columns="3"
 | `width`, `height` | length, `%`, `auto` | |
 | `min-width`, `max-width`, `min-height`, `max-height` | length, `%` | |
 | `padding`, `margin` | 1 to 4 lengths (CSS shorthand order) | Absolute lengths only. |
-| `padding-top`, `padding-right`, `padding-bottom`, `padding-left` | length | There are no `margin-*` longhands. Use `margin`. |
+| `padding-top`, `padding-right`, `padding-bottom`, `padding-left` | length | |
+| `margin-top`, `margin-right`, `margin-bottom`, `margin-left` | length | |
 | `position` | `relative`, `absolute` | |
 | `top`, `right`, `bottom`, `left` | length, `%` | Used with `position: absolute`. |
-| `z-index` | integer | Parsed but not currently used. Children stack in source order, so later elements are on top. |
+| `z-index` | integer | Stable-sorts sibling paint order in PPTX and SVG. |
 
 ### Visual
 
 | Property | Values | Notes |
 |---|---|---|
 | `background`, `background-color` | colour, `linear-gradient(...)`, `none`, `transparent` | See below. |
-| `border` | `none`, or a width and a colour in any order (`1pt solid #E0E0E0`) | Only the width and colour are used. Style keywords such as `solid` are ignored. |
+| `border` | `none`, or width, style (`solid`, `dashed`, `dotted`), and colour (`1pt dashed #E0E0E0`) | |
+| `border-style` | `solid`, `dashed`, `dotted` | |
 | `border-width` | length | |
 | `border-color` | colour | Sets the width to `1pt` if it was `0`. |
+| `border-top`, `border-right`, `border-bottom`, `border-left` | `none`, or width/style/colour shorthand (plus `-width`, `-color`, `-style` longhands) | Per-side borders render as crisp edge lines. |
 | `border-radius` | length | One value only. |
 | `box-shadow` | `none`, or `x y [blur] [colour]` | Blur defaults to `8pt` and colour to `rgba(0,0,0,0.15)`. Spread and `inset` are not supported. |
 | `opacity` | `0` to `1` | Applied to fills and lines. |
@@ -201,6 +206,9 @@ Grid columns and spans are set with HTML attributes, not CSS: `<grid columns="3"
 | `line-height` | number (a multiplier such as `1.35`) | Lengths are not accepted. Inherited. |
 | `text-align` | `left` (`start`), `center`, `right` (`end`), `justify` | Inherited. |
 | `vertical-align` | `top`, `middle` (`center`), `bottom` | Position of text inside its box. Inherited. |
+| `letter-spacing` | length (or `normal`) | Supports negative values. Inherited. |
+| `text-transform` | `none`, `uppercase`, `lowercase`, `capitalize` | Inherited. |
+| `text-decoration` | `none`, `underline`, `line-through` | Inherited. |
 
 ## SmartArt properties
 
@@ -242,11 +250,9 @@ These are not applied. They are ignored without a warning:
 - `@media`, `@import`, `@font-face`, `@keyframes`, `calc()`, `em`/`rem`/`vh`/`vw`
 - Attribute selectors, `+` and `~` combinators, pseudo-elements, `:hover` and `:not()`
 - Cascading custom properties (only `:root` variables)
-- `margin-top` and the other `margin-*` longhands, `border-style`, per-side borders, `outline`
-- `text-decoration`, `letter-spacing`, `text-transform`, `white-space` (use the `wrap` attribute)
+- `outline`
+- `white-space` (use the `wrap` attribute)
 - `font-weight` values other than those listed, `font-family` fallbacks
 - `transform` functions other than `rotate`, `filter`, `background-image`, `radial-gradient`
-- `z-index` ordering (parsed only)
-- Grid CSS: `grid-template-columns`, `grid-column` (use the `columns` and `span` attributes)
 
 A property that is supported can still have an invalid value. Invalid values are skipped and the previous value stays in force.

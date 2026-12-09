@@ -1,0 +1,558 @@
+//! `ppt/diagrams/drawingN.xml` (+ optional `_rels/drawingN.xml.rels`) — the pre-rendered shapes.
+
+use std::collections::HashMap;
+
+use presentlib_ir::units::{pt_to_emu, pt_to_hundredths};
+use presentlib_ir::{Color, HAlign, RichSpan, Theme, VAlign};
+use presentlib_xml::El;
+
+use super::{NS_A, NS_DGM, solid_fill, srgb};
+use crate::deterministic_guid;
+use crate::layout::{
+    DiagramConnector, DiagramGeom, DiagramImage, DiagramShape, SmartArtLayoutResult,
+};
+
+const NS_DSP: &str = "http://schemas.microsoft.com/office/drawing/2008/diagram";
+const NS_R: &str = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
+const NS_PACKAGE_RELS: &str = "http://schemas.openxmlformats.org/package/2006/relationships";
+const REL_TYPE_IMAGE: &str =
+    "http://schemas.openxmlformats.org/officeDocument/2006/relationships/image";
+const REL_TYPE_HYPERLINK: &str =
+    "http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink";
+
+/// Shape ids up to this value are reserved for the group root.
+const FIRST_SHAPE_ID: u32 = 10;
+const PICTURE_MODEL_SALT: u64 = 0x111A_6E00;
+/// Minimum extents so zero-sized shapes remain selectable.
+const MIN_EXTENT_PT: f32 = 4.0;
+const MIN_CONNECTOR_WIDTH_PT: f32 = 0.75;
+const MIN_STROKE_WIDTH_PT: f32 = 0.5;
+/// DrawingML expresses ratios in 1/100000ths.
+const RATIO_SCALE: f32 = 100_000.0;
+/// Chevron/home-plate arrow tip depth relative to the shape width and height.
+const ARROW_TIP_WIDTH_RATIO: f32 = 0.14;
+const ARROW_TIP_HEIGHT_RATIO: f32 = 0.45;
+const ARROW_ADJ_MIN: f32 = 0.05;
+const ROUND_RECT_ADJ_MAX: f32 = 0.5;
+const TRAPEZOID_ADJ_MAX: f32 = 0.45;
+/// Images with a corner radius at or below this stay square.
+const MIN_IMAGE_RADIUS_PT: f32 = 0.5;
+/// Below this opacity a fill gets an explicit alpha channel.
+const OPAQUE_THRESHOLD: f32 = 0.999;
+/// Extra text inset per point of requested text offset.
+const TEXT_OFFSET_INSET_FACTOR: f32 = 1.5;
+/// Chevron/home-plate presets already inset their text box by the tip depth.
+const ARROW_TEXT_PAD_PT: f32 = 4.0;
+const TITLE_SPACE_AFTER_HUNDREDTHS: u32 = 300;
+const SHADOW_ALPHA: u32 = 22_000;
+const SHADOW_DIRECTION: u32 = 5_400_000;
+const GRADIENT_ANGLE: u32 = 5_400_000;
+const LANG: &str = "en-US";
+
+// ---------------------------------------------------------------------------
+// Relationships
+// ---------------------------------------------------------------------------
+
+struct DrawingRel {
+    rid: String,
+    rel_type: &'static str,
+    target: String,
+    external: bool,
+}
+
+#[derive(Default)]
+struct DrawingRels {
+    rels: Vec<DrawingRel>,
+}
+
+impl DrawingRels {
+    fn alloc(&mut self, rel_type: &'static str, target: &str, external: bool) -> String {
+        let rid = format!("rId{}", self.rels.len() + 1);
+        self.rels.push(DrawingRel {
+            rid: rid.clone(),
+            rel_type,
+            target: target.to_string(),
+            external,
+        });
+        rid
+    }
+
+    fn hyperlink_click(&mut self, href: &str) -> El {
+        let rid = self.alloc(REL_TYPE_HYPERLINK, href, true);
+        El::new("a:hlinkClick").attr("r:id", rid)
+    }
+
+    fn into_xml(self) -> Option<String> {
+        if self.rels.is_empty() {
+            return None;
+        }
+        let relationships = self.rels.into_iter().map(|rel| {
+            El::new("Relationship")
+                .attr("Id", rel.rid)
+                .attr("Type", rel.rel_type)
+                .attr("Target", rel.target)
+                .attr_opt("TargetMode", rel.external.then_some("External"))
+        });
+        Some(
+            El::new("Relationships")
+                .attr("xmlns", NS_PACKAGE_RELS)
+                .children(relationships)
+                .to_document(),
+        )
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Drawing part
+// ---------------------------------------------------------------------------
+
+pub(super) fn build_drawing_xml(
+    layout: &SmartArtLayoutResult,
+    media_targets: &HashMap<String, String>,
+    theme: &Theme,
+) -> (String, Option<String>) {
+    let mut rels = DrawingRels::default();
+    let mut shapes: Vec<El> = Vec::new();
+    let mut sp_id = FIRST_SHAPE_ID;
+
+    for connector in &layout.connectors {
+        sp_id += 1;
+        shapes.extend(connector_shape(sp_id, connector));
+    }
+
+    for shape in &layout.shapes {
+        sp_id += 1;
+        shapes.push(diagram_shape(sp_id, shape, &mut rels, theme));
+        if let Some(image) = &shape.image
+            && let Some(target) = media_targets.get(&image.src)
+        {
+            sp_id += 1;
+            let rid = rels.alloc(REL_TYPE_IMAGE, target, false);
+            shapes.push(picture_shape(sp_id, image, &rid));
+        }
+    }
+
+    let group_properties = El::new("dsp:nvGrpSpPr")
+        .child(El::new("dsp:cNvPr").attr("id", 0).attr("name", ""))
+        .child(El::new("dsp:cNvGrpSpPr"));
+    let sp_tree = El::new("dsp:spTree")
+        .child(group_properties)
+        .child(El::new("dsp:grpSpPr"))
+        .children(shapes);
+    let drawing = El::new("dsp:drawing")
+        .attr("xmlns:dgm", NS_DGM)
+        .attr("xmlns:dsp", NS_DSP)
+        .attr("xmlns:a", NS_A)
+        .attr("xmlns:r", NS_R)
+        .child(sp_tree);
+
+    (drawing.to_document(), rels.into_xml())
+}
+
+fn xfrm(flip_v: bool, x: f32, y: f32, w: f32, h: f32) -> El {
+    El::new("a:xfrm")
+        .attr_opt("flipV", flip_v.then_some(1))
+        .child(
+            El::new("a:off")
+                .attr("x", pt_to_emu(x))
+                .attr("y", pt_to_emu(y)),
+        )
+        .child(
+            El::new("a:ext")
+                .attr("cx", pt_to_emu(w.max(MIN_EXTENT_PT)))
+                .attr("cy", pt_to_emu(h.max(MIN_EXTENT_PT))),
+        )
+}
+
+fn ratio_to_adj(ratio: f32, min: f32, max: f32) -> i64 {
+    (ratio.clamp(min, max) * RATIO_SCALE).round() as i64
+}
+
+/// `<a:prstGeom prst="…">` with an optional single `adj` guide.
+fn preset_geometry(prst: &'static str, adj: Option<i64>) -> El {
+    let mut av_lst = El::new("a:avLst");
+    if let Some(adj) = adj {
+        av_lst = av_lst.child(
+            El::new("a:gd")
+                .attr("name", "adj")
+                .attr("fmla", format!("val {adj}")),
+        );
+    }
+    El::new("a:prstGeom").attr("prst", prst).child(av_lst)
+}
+
+fn round_rect_geometry(radius_pt: f32, w: f32, h: f32) -> El {
+    let min_dim = w.min(h).max(1.0);
+    let adj = ratio_to_adj(radius_pt / min_dim, 0.0, ROUND_RECT_ADJ_MAX);
+    preset_geometry("roundRect", Some(adj))
+}
+
+fn arrow_tip_geometry(prst: &'static str, w: f32, h: f32) -> El {
+    let tip = (w * ARROW_TIP_WIDTH_RATIO).min(h * ARROW_TIP_HEIGHT_RATIO);
+    let min_dim = w.min(h).max(1.0);
+    let adj = ratio_to_adj(tip / min_dim, ARROW_ADJ_MIN, ROUND_RECT_ADJ_MAX);
+    preset_geometry(prst, Some(adj))
+}
+
+fn trapezoid_geometry(inset_ratio: f32) -> El {
+    let adj = ratio_to_adj(inset_ratio, 0.0, TRAPEZOID_ADJ_MAX);
+    preset_geometry("trapezoid", Some(adj))
+}
+
+fn shape_geometry(shape: &DiagramShape) -> El {
+    match shape.geom {
+        DiagramGeom::Rect => preset_geometry("rect", None),
+        DiagramGeom::RoundRect { radius_pt } => round_rect_geometry(radius_pt, shape.w, shape.h),
+        DiagramGeom::Chevron => arrow_tip_geometry("chevron", shape.w, shape.h),
+        DiagramGeom::HomePlate => arrow_tip_geometry("homePlate", shape.w, shape.h),
+        DiagramGeom::Ellipse => preset_geometry("ellipse", None),
+        DiagramGeom::Triangle | DiagramGeom::InvertedTriangle => preset_geometry("triangle", None),
+        DiagramGeom::Trapezoid { top_inset_ratio } => trapezoid_geometry(top_inset_ratio),
+        DiagramGeom::InvertedTrapezoid { bottom_inset_ratio } => {
+            trapezoid_geometry(bottom_inset_ratio)
+        }
+        DiagramGeom::RightArrow => preset_geometry("rightArrow", None),
+    }
+}
+
+fn is_flipped_vertically(geom: DiagramGeom) -> bool {
+    matches!(
+        geom,
+        DiagramGeom::InvertedTriangle | DiagramGeom::InvertedTrapezoid { .. }
+    )
+}
+
+fn shape_fill(shape: &DiagramShape) -> El {
+    if let Some((top, bottom)) = shape.fill_gradient {
+        let stops = El::new("a:gsLst")
+            .child(El::new("a:gs").attr("pos", 0).child(srgb(top)))
+            .child(
+                El::new("a:gs")
+                    .attr("pos", RATIO_SCALE as u32)
+                    .child(srgb(bottom)),
+            );
+        let direction = El::new("a:lin")
+            .attr("ang", GRADIENT_ANGLE)
+            .attr("scaled", 1);
+        return El::new("a:gradFill").child(stops).child(direction);
+    }
+    let mut color = srgb(shape.fill);
+    if shape.fill_opacity < OPAQUE_THRESHOLD {
+        let alpha = (shape.fill_opacity.clamp(0.0, 1.0) * RATIO_SCALE).round() as i64;
+        color = color.child(El::new("a:alpha").attr("val", alpha));
+    }
+    El::new("a:solidFill").child(color)
+}
+
+fn outline(stroke: Option<(Color, f32)>) -> El {
+    match stroke {
+        Some((color, width)) => El::new("a:ln")
+            .attr("w", pt_to_emu(width.max(MIN_STROKE_WIDTH_PT)))
+            .child(solid_fill(color)),
+        None => El::new("a:ln").child(El::new("a:noFill")),
+    }
+}
+
+fn shadow_effect(shadow: (f32, f32, f32)) -> El {
+    let (dx, dy, blur) = shadow;
+    let dist = pt_to_emu((dx * dx + dy * dy).sqrt().max(1.0));
+    let blur_radius = pt_to_emu(blur.max(1.0));
+    let color = El::new("a:srgbClr")
+        .attr("val", "000000")
+        .child(El::new("a:alpha").attr("val", SHADOW_ALPHA));
+    El::new("a:effectLst").child(
+        El::new("a:outerShdw")
+            .attr("blurRad", blur_radius)
+            .attr("dist", dist)
+            .attr("dir", SHADOW_DIRECTION)
+            .attr("algn", "ctr")
+            .attr("rotWithShape", 0)
+            .child(color),
+    )
+}
+
+fn vertical_anchor(align: VAlign) -> &'static str {
+    match align {
+        VAlign::Top => "t",
+        VAlign::Middle => "ctr",
+        VAlign::Bottom => "b",
+    }
+}
+
+fn paragraph_alignment(align: HAlign) -> &'static str {
+    match align {
+        HAlign::Left => "l",
+        HAlign::Center => "ctr",
+        HAlign::Right => "r",
+        HAlign::Justify => "just",
+    }
+}
+
+/// Left/right/top/bottom text insets in EMU.
+fn text_insets(shape: &DiagramShape) -> [i64; 4] {
+    let (pad_left, pad_right) = match shape.geom {
+        DiagramGeom::Chevron | DiagramGeom::HomePlate => (ARROW_TEXT_PAD_PT, ARROW_TEXT_PAD_PT),
+        _ => (shape.pad_x, shape.pad_x),
+    };
+    let inset = |pad: f32, offset: f32| {
+        pt_to_emu((pad + offset.max(0.0) * TEXT_OFFSET_INSET_FACTOR).max(0.0))
+    };
+    [
+        inset(pad_left, shape.text_offset_x),
+        inset(pad_right, -shape.text_offset_x),
+        inset(shape.pad_y, shape.text_offset_y),
+        inset(shape.pad_y, -shape.text_offset_y),
+    ]
+}
+
+fn diagram_shape(id: u32, shape: &DiagramShape, rels: &mut DrawingRels, theme: &Theme) -> El {
+    let shape_hlink = shape.href.as_deref().map(|href| rels.hyperlink_click(href));
+    let [left, right, top, bottom] = text_insets(shape);
+    let body_pr = El::new("a:bodyPr")
+        .attr("wrap", "square")
+        .attr("lIns", left)
+        .attr("rIns", right)
+        .attr("tIns", top)
+        .attr("bIns", bottom)
+        .attr("anchor", vertical_anchor(shape.v_align));
+
+    let sp_pr = El::new("dsp:spPr")
+        .child(xfrm(
+            is_flipped_vertically(shape.geom),
+            shape.x,
+            shape.y,
+            shape.w,
+            shape.h,
+        ))
+        .child(shape_geometry(shape))
+        .child(shape_fill(shape))
+        .child(outline(shape.stroke))
+        .child_opt(shape.shadow.map(shadow_effect));
+    let tx_body = El::new("dsp:txBody")
+        .child(body_pr)
+        .child(El::new("a:lstStyle"))
+        .children(shape_paragraphs(shape, rels, theme));
+
+    El::new("dsp:sp")
+        .attr("modelId", &shape.model_id)
+        .child(
+            El::new("dsp:nvSpPr")
+                .child(
+                    El::new("dsp:cNvPr")
+                        .attr("id", id)
+                        .attr("name", &shape.name)
+                        .child_opt(shape_hlink),
+                )
+                .child(El::new("dsp:cNvSpPr")),
+        )
+        .child(sp_pr)
+        .child(tx_body)
+}
+
+struct RunStyle<'a> {
+    size: i32,
+    default_bold: bool,
+    default_color: Color,
+    font_family: &'a str,
+}
+
+fn shape_paragraphs(shape: &DiagramShape, rels: &mut DrawingRels, theme: &Theme) -> Vec<El> {
+    let align = paragraph_alignment(shape.h_align);
+    let body_size = pt_to_hundredths(shape.font_size_pt);
+    let run_style = |size: i32, default_bold: bool| RunStyle {
+        size,
+        default_bold,
+        default_color: shape.text_color,
+        font_family: &shape.font_family,
+    };
+    let mut paragraphs = Vec::new();
+
+    if !shape.title.is_empty() {
+        let mut p_pr = El::new("a:pPr").attr("algn", align);
+        if !shape.body.is_empty() {
+            p_pr = p_pr.child(
+                El::new("a:spcAft")
+                    .child(El::new("a:spcPts").attr("val", TITLE_SPACE_AFTER_HUNDREDTHS)),
+            );
+        }
+        let style = run_style(pt_to_hundredths(shape.title_size_pt), true);
+        let runs: Vec<El> = shape
+            .title
+            .iter()
+            .map(|span| text_run(span, &style, rels, theme))
+            .collect();
+        paragraphs.push(El::new("a:p").child(p_pr).children(runs));
+    }
+
+    let style = run_style(body_size, false);
+    for para in &shape.body {
+        let runs: Vec<El> = para
+            .iter()
+            .map(|span| text_run(span, &style, rels, theme))
+            .collect();
+        paragraphs.push(
+            El::new("a:p")
+                .child(El::new("a:pPr").attr("algn", align))
+                .children(runs),
+        );
+    }
+
+    if paragraphs.is_empty() {
+        paragraphs.push(
+            El::new("a:p")
+                .child(El::new("a:pPr").attr("algn", align))
+                .child(
+                    El::new("a:endParaRPr")
+                        .attr("lang", LANG)
+                        .attr("sz", body_size),
+                ),
+        );
+    }
+    paragraphs
+}
+
+fn text_run(span: &RichSpan, style: &RunStyle, rels: &mut DrawingRels, theme: &Theme) -> El {
+    if span.text == "\n" {
+        return El::new("a:br").child(El::new("a:rPr").attr("lang", LANG).attr("sz", style.size));
+    }
+    let color = span
+        .color
+        .as_deref()
+        .and_then(|c| theme.resolve_color(c))
+        .unwrap_or(style.default_color);
+    let underline = span
+        .underline
+        .unwrap_or(span.href.is_some())
+        .then_some("sng");
+    let hyperlink = span.href.as_deref().map(|href| rels.hyperlink_click(href));
+    let r_pr = El::new("a:rPr")
+        .attr("lang", LANG)
+        .attr("sz", style.size)
+        .attr("b", u8::from(span.bold.unwrap_or(style.default_bold)))
+        .attr("i", u8::from(span.italic.unwrap_or(false)))
+        .attr_opt("u", underline)
+        .attr("dirty", 0)
+        .child(solid_fill(color))
+        .child(El::new("a:latin").attr("typeface", style.font_family))
+        .child_opt(hyperlink);
+    El::new("a:r")
+        .child(r_pr)
+        .child(El::new("a:t").text(span.text.as_str()))
+}
+
+fn picture_shape(id: u32, image: &DiagramImage, rid: &str) -> El {
+    let geometry = if image.circular {
+        preset_geometry("ellipse", None)
+    } else if image.radius_pt > MIN_IMAGE_RADIUS_PT {
+        round_rect_geometry(image.radius_pt, image.w, image.h)
+    } else {
+        preset_geometry("rect", None)
+    };
+    let blip_fill = El::new("a:blipFill")
+        .attr("rotWithShape", 1)
+        .child(El::new("a:blip").attr("r:embed", rid))
+        .child(El::new("a:stretch").child(El::new("a:fillRect")));
+    let sp_pr = El::new("dsp:spPr")
+        .child(xfrm(false, image.x, image.y, image.w, image.h))
+        .child(geometry)
+        .child(blip_fill)
+        .child(El::new("a:ln").child(El::new("a:noFill")));
+    El::new("dsp:sp")
+        .attr(
+            "modelId",
+            deterministic_guid(PICTURE_MODEL_SALT, u64::from(id)),
+        )
+        .child(
+            El::new("dsp:nvSpPr")
+                .child(
+                    El::new("dsp:cNvPr")
+                        .attr("id", id)
+                        .attr("name", format!("Picture {id}")),
+                )
+                .child(El::new("dsp:cNvSpPr")),
+        )
+        .child(sp_pr)
+}
+
+fn connector_shape(id: u32, connector: &DiagramConnector) -> Option<El> {
+    if connector.points.len() < 2 {
+        return None;
+    }
+    let (mut min_x, mut min_y) = (f32::INFINITY, f32::INFINITY);
+    let (mut max_x, mut max_y) = (f32::NEG_INFINITY, f32::NEG_INFINITY);
+    for &(px, py) in &connector.points {
+        min_x = min_x.min(px);
+        min_y = min_y.min(py);
+        max_x = max_x.max(px);
+        max_y = max_y.max(py);
+    }
+    let width = pt_to_emu((max_x - min_x).max(1.0));
+    let height = pt_to_emu((max_y - min_y).max(1.0));
+
+    let path_commands = connector.points.iter().enumerate().map(|(idx, &(px, py))| {
+        let point = El::new("a:pt")
+            .attr("x", pt_to_emu(px - min_x))
+            .attr("y", pt_to_emu(py - min_y));
+        let command = if idx == 0 { "a:moveTo" } else { "a:lnTo" };
+        El::new(command).child(point)
+    });
+    let path = El::new("a:path")
+        .attr("w", width)
+        .attr("h", height)
+        .attr("fill", "none")
+        .children(path_commands);
+    let custom_geometry = El::new("a:custGeom")
+        .child(El::new("a:avLst"))
+        .child(El::new("a:gdLst"))
+        .child(El::new("a:ahLst"))
+        .child(El::new("a:cxnLst"))
+        .child(
+            El::new("a:rect")
+                .attr("l", 0)
+                .attr("t", 0)
+                .attr("r", "r")
+                .attr("b", "b"),
+        )
+        .child(El::new("a:pathLst").child(path));
+
+    let tail_end = connector.arrow_end.then(|| {
+        El::new("a:tailEnd")
+            .attr("type", "triangle")
+            .attr("w", "med")
+            .attr("len", "med")
+    });
+    let line = El::new("a:ln")
+        .attr(
+            "w",
+            pt_to_emu(connector.width_pt.max(MIN_CONNECTOR_WIDTH_PT)),
+        )
+        .child(solid_fill(connector.color))
+        .child_opt(tail_end);
+
+    let transform = El::new("a:xfrm")
+        .child(
+            El::new("a:off")
+                .attr("x", pt_to_emu(min_x))
+                .attr("y", pt_to_emu(min_y)),
+        )
+        .child(El::new("a:ext").attr("cx", width).attr("cy", height));
+    let sp_pr = El::new("dsp:spPr")
+        .child(transform)
+        .child(custom_geometry)
+        .child(El::new("a:noFill"))
+        .child(line);
+    Some(
+        El::new("dsp:sp")
+            .attr("modelId", &connector.model_id)
+            .child(
+                El::new("dsp:nvSpPr")
+                    .child(
+                        El::new("dsp:cNvPr")
+                            .attr("id", id)
+                            .attr("name", "Connector"),
+                    )
+                    .child(El::new("dsp:cNvSpPr")),
+            )
+            .child(sp_pr),
+    )
+}

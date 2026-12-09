@@ -2,11 +2,44 @@
 //! with embedded `.xlsx` workbook references so PowerPoint's "Edit Data" works natively.
 
 use presentlib_ir::{
-    AxisPos, AxisScale, ChartAxis, ChartKind, ChartSeries, ChartSpec, Color, LegendPos, Theme,
+    AxisPos, AxisScale, ChartAxis, ChartKind, ChartSeries, ChartSpec, Color, LegendPos, SeriesKind,
+    Theme, TrendlineKind,
 };
+use presentlib_xml::El;
 
 use crate::xlsx::{build_chart_xlsx, col_letter};
-use crate::{ChartError, ChartPackage, resolve_palette, xml_escape};
+use crate::{ChartError, ChartPackage, resolve_palette};
+
+const NS_CHART: &str = "http://schemas.openxmlformats.org/drawingml/2006/chart";
+const NS_DRAWING: &str = "http://schemas.openxmlformats.org/drawingml/2006/main";
+const NS_REL: &str = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
+const NS_PACKAGE_REL: &str = "http://schemas.openxmlformats.org/package/2006/relationships";
+
+/// Axis ids shared by every plot and the axes that reference them.
+const CAT_AXIS_ID: u32 = 1001;
+const VAL_AXIS_ID: u32 = 1002;
+const VAL_AXIS_2_ID: u32 = 1003;
+const CAT_AXIS_2_ID: u32 = 1004;
+
+/// Line widths in EMU.
+const SERIES_LINE_EMU: u32 = 25_400;
+const REF_LINE_EMU: u32 = 19_050;
+const TRENDLINE_EMU: u32 = 19_050;
+const BUBBLE_OUTLINE_EMU: u32 = 9_525;
+/// Bubble fill opacity (75%) in 1/1000 %.
+const BUBBLE_ALPHA: u32 = 75_000;
+/// Marker size (pt) for scatter series.
+const SCATTER_MARKER_SIZE: u32 = 7;
+/// Default bubble size when a series defines none.
+const DEFAULT_BUBBLE_SIZE: f32 = 10.0;
+/// Maximum bar gap width PowerPoint accepts.
+const MAX_GAP_WIDTH: u32 = 500;
+/// Font sizes in 1/100 pt.
+const TITLE_FONT_SZ: u32 = 1400;
+const AXIS_TITLE_FONT_SZ: u32 = 1000;
+const DATA_LABEL_FONT_SZ: u32 = 1050;
+/// Pie/doughnut plot-area inset used when the legend is hidden.
+const HIDDEN_LEGEND_PLOT_INSET: (&str, &str, &str, &str) = ("0.04", "0.04", "0.92", "0.92");
 
 /// Build a complete OOXML chart package (`chart.xml`, `chart.xml.rels`, and embedded `.xlsx`).
 pub fn build_ooxml_chart(
@@ -16,13 +49,15 @@ pub fn build_ooxml_chart(
 ) -> Result<ChartPackage, ChartError> {
     let xlsx_bytes = build_chart_xlsx(spec)?;
     let chart_xml = build_chart_xml(spec, theme);
-    let chart_rels_xml = format!(
-        r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
-  <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/package" Target="../embeddings/chart{chart_idx}.xlsx"/>
-</Relationships>
-"#
-    );
+    let chart_rels_xml = El::new("Relationships")
+        .attr("xmlns", NS_PACKAGE_REL)
+        .child(
+            El::new("Relationship")
+                .attr("Id", "rId1")
+                .attr("Type", format!("{NS_REL}/package"))
+                .attr("Target", format!("../embeddings/chart{chart_idx}.xlsx")),
+        )
+        .to_document();
     Ok(ChartPackage {
         chart_xml,
         chart_rels_xml,
@@ -30,47 +65,125 @@ pub fn build_ooxml_chart(
     })
 }
 
-fn build_chart_xml(spec: &ChartSpec, theme: &Theme) -> String {
-    let layout_xml = spec
-        .plot_area
-        .map(|pa| {
-            format!(
-                r#"      <c:layout>
-        <c:manualLayout>
-          <c:layoutTarget val="inner"/>
-          <c:xMode val="edge"/>
-          <c:yMode val="edge"/>
-          <c:x val="{:.4}"/>
-          <c:y val="{:.4}"/>
-          <c:w val="{:.4}"/>
-          <c:h val="{:.4}"/>
-        </c:manualLayout>
-      </c:layout>
-"#,
-                pa.x, pa.y, pa.w, pa.h
-            )
-        })
-        .unwrap_or_else(|| {
-            if matches!(spec.kind, ChartKind::Doughnut | ChartKind::Pie) && !spec.legend.visible {
-                r#"      <c:layout>
-        <c:manualLayout>
-          <c:layoutTarget val="inner"/>
-          <c:xMode val="edge"/>
-          <c:yMode val="edge"/>
-          <c:x val="0.04"/>
-          <c:y val="0.04"/>
-          <c:w val="0.92"/>
-          <c:h val="0.92"/>
-        </c:manualLayout>
-      </c:layout>
-"#
-                .to_string()
-            } else {
-                String::new()
-            }
-        });
+// ---------------------------------------------------------------------------
+// Small element helpers
+// ---------------------------------------------------------------------------
 
-    let plot_body = match spec.kind {
+/// `<tag val="…"/>`
+fn val_el(tag: &'static str, val: impl std::fmt::Display) -> El {
+    El::new(tag).attr("val", val)
+}
+
+fn srgb(color: Color) -> El {
+    El::new("a:srgbClr").attr("val", color.to_ooxml_hex())
+}
+
+fn solid_fill(color: Color) -> El {
+    El::new("a:solidFill").child(srgb(color))
+}
+
+fn no_fill_line() -> El {
+    El::new("a:ln").child(El::new("a:noFill"))
+}
+
+fn flag(on: bool) -> u8 {
+    u8::from(on)
+}
+
+/// `<c:pt idx="i"><c:v>text</c:v></c:pt>`
+fn point(idx: usize, text: impl Into<String>) -> El {
+    El::new("c:pt")
+        .attr("idx", idx)
+        .child(El::new("c:v").text(text))
+}
+
+fn series_name(s: &ChartSeries, idx: usize) -> String {
+    if s.name.is_empty() {
+        format!("Series {}", idx + 1)
+    } else {
+        s.name.clone()
+    }
+}
+
+fn series_color(spec: &ChartSpec, theme: &Theme, s: &ChartSeries, idx: usize) -> Color {
+    resolve_palette(
+        theme,
+        s.color
+            .as_deref()
+            .or_else(|| spec.colors.get(idx).map(|c| c.as_str())),
+        idx,
+    )
+}
+
+/// Series header shared by every `<c:ser>`: `<c:idx/>` and `<c:order/>`.
+fn series_header(idx: usize) -> El {
+    El::new("c:ser")
+        .child(val_el("c:idx", idx))
+        .child(val_el("c:order", idx))
+}
+
+fn axis_ids_pair(cat_id: u32, val_id: u32) -> [El; 2] {
+    [val_el("c:axId", cat_id), val_el("c:axId", val_id)]
+}
+
+fn axis_pos_code(pos: AxisPos) -> &'static str {
+    match pos {
+        AxisPos::Left => "l",
+        AxisPos::Bottom => "b",
+        AxisPos::Top => "t",
+        AxisPos::Right => "r",
+    }
+}
+
+fn manual_layout(x: &str, y: &str, w: &str, h: &str) -> El {
+    El::new("c:layout").child(
+        El::new("c:manualLayout")
+            .child(val_el("c:layoutTarget", "inner"))
+            .child(val_el("c:xMode", "edge"))
+            .child(val_el("c:yMode", "edge"))
+            .child(val_el("c:x", x))
+            .child(val_el("c:y", y))
+            .child(val_el("c:w", w))
+            .child(val_el("c:h", h)),
+    )
+}
+
+// ---------------------------------------------------------------------------
+// Chart space
+// ---------------------------------------------------------------------------
+
+fn plot_area_layout(spec: &ChartSpec) -> Option<El> {
+    if let Some(pa) = spec.plot_area {
+        return Some(manual_layout(
+            &format!("{:.4}", pa.x),
+            &format!("{:.4}", pa.y),
+            &format!("{:.4}", pa.w),
+            &format!("{:.4}", pa.h),
+        ));
+    }
+    let is_radial = matches!(spec.kind, ChartKind::Doughnut | ChartKind::Pie);
+    (is_radial && !spec.legend.visible).then(|| {
+        let (x, y, w, h) = HIDDEN_LEGEND_PLOT_INSET;
+        manual_layout(x, y, w, h)
+    })
+}
+
+fn is_combo_chart(spec: &ChartSpec) -> bool {
+    matches!(
+        spec.kind,
+        ChartKind::Combo | ChartKind::Column | ChartKind::Line | ChartKind::Area
+    ) && (spec.kind == ChartKind::Combo
+        || spec
+            .series
+            .iter()
+            .any(|s| s.kind.is_some() || s.secondary_axis))
+}
+
+fn plot_elements(spec: &ChartSpec, theme: &Theme) -> Vec<El> {
+    if is_combo_chart(spec) {
+        return build_combo_plot(spec, theme);
+    }
+    match spec.kind {
         ChartKind::Pie | ChartKind::Doughnut => build_radial_plot(spec, theme),
         ChartKind::Scatter => build_scatter_plot(spec, theme),
         ChartKind::Bubble => build_bubble_plot(spec, theme),
@@ -82,194 +195,354 @@ fn build_chart_xml(spec: &ChartSpec, theme: &Theme) -> String {
         | ChartKind::StackedBar
         | ChartKind::StackedColumn
         | ChartKind::StackedBar100
-        | ChartKind::StackedColumn100 => build_bar_plot(spec, theme),
-    };
+        | ChartKind::StackedColumn100
+        | ChartKind::Combo => build_bar_plot(spec, theme),
+    }
+}
 
-    let title_xml = match &spec.title {
-        Some(t) if !t.is_empty() => format!(
-            r#"    <c:title>
-      <c:tx><c:rich><a:bodyPr/><a:lstStyle/><a:p><a:pPr algn="ctr"/><a:r><a:rPr lang="en-US" sz="1400" b="1"/><a:t>{}</a:t></a:r></a:p></c:rich></c:tx>
-      <c:overlay val="0"/>
-    </c:title>
-"#,
-            xml_escape(t)
-        ),
-        _ => "    <c:autoTitleDeleted val=\"1\"/>\n".to_string(),
-    };
+fn title_el(spec: &ChartSpec) -> El {
+    match &spec.title {
+        Some(t) if !t.is_empty() => {
+            let run = El::new("a:r")
+                .child(
+                    El::new("a:rPr")
+                        .attr("lang", "en-US")
+                        .attr("sz", TITLE_FONT_SZ)
+                        .attr("b", 1),
+                )
+                .child(El::new("a:t").text(t.as_str()));
+            let paragraph = El::new("a:p")
+                .child(El::new("a:pPr").attr("algn", "ctr"))
+                .child(run);
+            El::new("c:title")
+                .child(rich_text_tx(paragraph))
+                .child(val_el("c:overlay", 0))
+        }
+        _ => val_el("c:autoTitleDeleted", 1),
+    }
+}
 
+/// `<c:tx><c:rich>…</c:rich></c:tx>` around one paragraph.
+fn rich_text_tx(paragraph: El) -> El {
+    El::new("c:tx").child(
+        El::new("c:rich")
+            .child(El::new("a:bodyPr"))
+            .child(El::new("a:lstStyle"))
+            .child(paragraph),
+    )
+}
+
+fn legend_el(spec: &ChartSpec) -> Option<El> {
     let show_legend = spec.legend.visible
         && (spec.series.len() > 1
             || (matches!(spec.kind, ChartKind::Pie | ChartKind::Doughnut)
                 && !spec.categories.is_empty()));
-    let legend_xml = if show_legend {
+    show_legend.then(|| {
         let pos = match spec.legend.pos {
             LegendPos::Top => "t",
             LegendPos::Bottom => "b",
             LegendPos::Left => "l",
             LegendPos::Right => "r",
         };
-        format!("    <c:legend><c:legendPos val=\"{pos}\"/><c:overlay val=\"0\"/></c:legend>\n")
-    } else {
-        String::new()
-    };
-
-    format!(
-        r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<c:chartSpace xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
-  <c:roundedCorners val="0"/>
-  <c:chart>
-{title_xml}    <c:plotArea>
-{layout_xml}{plot_body}
-    </c:plotArea>
-{legend_xml}    <c:plotVisOnly val="1"/>
-  </c:chart>
-  <c:spPr><a:noFill/><a:ln><a:noFill/></a:ln></c:spPr>
-  <c:externalData r:id="rId1"><c:autoUpdate val="0"/></c:externalData>
-</c:chartSpace>
-"#
-    )
+        El::new("c:legend")
+            .child(val_el("c:legendPos", pos))
+            .child(val_el("c:overlay", 0))
+    })
 }
 
-fn dlbls_xml(
+fn build_chart_xml(spec: &ChartSpec, theme: &Theme) -> String {
+    let plot_area = El::new("c:plotArea")
+        .child_opt(plot_area_layout(spec))
+        .children(plot_elements(spec, theme));
+    let chart = El::new("c:chart")
+        .child(title_el(spec))
+        .child(plot_area)
+        .child_opt(legend_el(spec))
+        .child(val_el("c:plotVisOnly", 1));
+    El::new("c:chartSpace")
+        .attr("xmlns:c", NS_CHART)
+        .attr("xmlns:a", NS_DRAWING)
+        .attr("xmlns:r", NS_REL)
+        .child(val_el("c:roundedCorners", 0))
+        .child(chart)
+        .child(
+            El::new("c:spPr")
+                .child(El::new("a:noFill"))
+                .child(no_fill_line()),
+        )
+        .child(
+            El::new("c:externalData")
+                .attr("r:id", "rId1")
+                .child(val_el("c:autoUpdate", 0)),
+        )
+        .to_document()
+}
+
+// ---------------------------------------------------------------------------
+// Data labels, references, series
+// ---------------------------------------------------------------------------
+
+/// The `<c:show*>` flag group that ends every data-label block.
+fn show_flags(show_val: bool, show_pct: bool) -> [El; 5] {
+    [
+        val_el("c:showLegendKey", 0),
+        val_el("c:showVal", flag(show_val)),
+        val_el("c:showCatName", 0),
+        val_el("c:showSerName", 0),
+        val_el("c:showPercent", flag(show_pct)),
+    ]
+}
+
+fn dlbls_el(
     show_val: bool,
     show_pct: bool,
     color: Option<Color>,
     fmt: Option<&str>,
     label_points: &[usize],
-) -> String {
-    let tx_pr = color
-        .map(|c| {
-            format!(
-                "<c:txPr><a:bodyPr/><a:lstStyle/><a:p><a:pPr><a:defRPr sz=\"1050\"><a:solidFill><a:srgbClr val=\"{}\"/></a:solidFill></a:defRPr></a:pPr><a:endParaRPr lang=\"en-US\"/></a:p></c:txPr>",
-                c.to_ooxml_hex()
+) -> El {
+    let tx_pr = color.map(|c| {
+        El::new("c:txPr")
+            .child(El::new("a:bodyPr"))
+            .child(El::new("a:lstStyle"))
+            .child(
+                El::new("a:p")
+                    .child(
+                        El::new("a:pPr").child(
+                            El::new("a:defRPr")
+                                .attr("sz", DATA_LABEL_FONT_SZ)
+                                .child(solid_fill(c)),
+                        ),
+                    )
+                    .child(El::new("a:endParaRPr").attr("lang", "en-US")),
             )
-        })
-        .unwrap_or_default();
-    let num_fmt = fmt
-        .map(|f| {
-            format!(
-                "<c:numFmt formatCode=\"{}\" sourceLinked=\"0\"/>",
-                xml_escape(f)
-            )
-        })
-        .unwrap_or_default();
+    });
+    let num_fmt = fmt.map(|f| {
+        El::new("c:numFmt")
+            .attr("formatCode", f)
+            .attr("sourceLinked", 0)
+    });
+
     if !label_points.is_empty() {
-        let mut pts_xml = String::new();
-        for &idx in label_points {
-            pts_xml.push_str(&format!(
-                "<c:dLbl><c:idx val=\"{idx}\"/>{num_fmt}{tx_pr}<c:showLegendKey val=\"0\"/><c:showVal val=\"1\"/><c:showCatName val=\"0\"/><c:showSerName val=\"0\"/><c:showPercent val=\"{}\"/></c:dLbl>",
-                if show_pct { "1" } else { "0" }
-            ));
-        }
-        return format!(
-            "<c:dLbls>{pts_xml}{num_fmt}{tx_pr}<c:showLegendKey val=\"0\"/><c:showVal val=\"0\"/><c:showCatName val=\"0\"/><c:showSerName val=\"0\"/><c:showPercent val=\"0\"/></c:dLbls>"
-        );
+        let per_point = label_points.iter().map(|&idx| {
+            let [legend_key, _, cat, ser, pct] = show_flags(true, show_pct);
+            El::new("c:dLbl")
+                .child(val_el("c:idx", idx))
+                .child_opt(num_fmt.clone())
+                .child_opt(tx_pr.clone())
+                .child(legend_key)
+                .child(val_el("c:showVal", 1))
+                .child(cat)
+                .child(ser)
+                .child(pct)
+        });
+        return El::new("c:dLbls")
+            .children(per_point)
+            .child_opt(num_fmt)
+            .child_opt(tx_pr)
+            .children(show_flags(false, false));
     }
-    format!(
-        "<c:dLbls>{num_fmt}{tx_pr}<c:showLegendKey val=\"0\"/><c:showVal val=\"{}\"/><c:showCatName val=\"0\"/><c:showSerName val=\"0\"/><c:showPercent val=\"{}\"/></c:dLbls>",
-        if show_val { "1" } else { "0" },
-        if show_pct { "1" } else { "0" }
-    )
+    El::new("c:dLbls")
+        .child_opt(num_fmt)
+        .child_opt(tx_pr)
+        .children(show_flags(show_val, show_pct))
 }
 
-fn cat_ref_xml(categories: &[String], count: usize) -> String {
+fn cat_ref_el(categories: &[String], count: usize) -> El {
     let n = categories.len().max(count);
-    let end_row = n + 1;
-    let mut pts = String::new();
-    for i in 0..n {
-        let lbl = categories
+    let pts = (0..n).map(|i| {
+        let label = categories
             .get(i)
             .cloned()
             .unwrap_or_else(|| format!("Item {}", i + 1));
-        pts.push_str(&format!(
-            "            <c:pt idx=\"{i}\"><c:v>{}</c:v></c:pt>\n",
-            xml_escape(&lbl)
-        ));
-    }
-    format!(
-        "          <c:cat><c:strRef><c:f>Sheet1!$A$2:$A${end_row}</c:f><c:strCache><c:ptCount val=\"{n}\"/>\n{pts}          </c:strCache></c:strRef></c:cat>"
+        point(i, label)
+    });
+    El::new("c:cat").child(
+        El::new("c:strRef")
+            .child(El::new("c:f").text(format!("Sheet1!$A$2:$A${}", n + 1)))
+            .child(
+                El::new("c:strCache")
+                    .child(val_el("c:ptCount", n))
+                    .children(pts),
+            ),
     )
 }
 
-fn num_ref_xml(tag: &str, col_idx: usize, values: &[f32]) -> String {
+fn num_ref_el(tag: &'static str, col_idx: usize, values: &[f32]) -> El {
     let col = col_letter(col_idx);
-    let end_row = values.len() + 1;
-    let mut pts = String::new();
-    for (i, &v) in values.iter().enumerate() {
-        pts.push_str(&format!(
-            "            <c:pt idx=\"{i}\"><c:v>{v}</c:v></c:pt>\n"
-        ));
-    }
-    format!(
-        "          <{tag}><c:numRef><c:f>Sheet1!${col}$2:${col}${end_row}</c:f><c:numCache><c:formatCode>General</c:formatCode><c:ptCount val=\"{}\"/>\n{pts}          </c:numCache></c:numRef></{tag}>",
-        values.len()
+    let pts = values
+        .iter()
+        .enumerate()
+        .map(|(i, v)| point(i, v.to_string()));
+    El::new(tag).child(
+        El::new("c:numRef")
+            .child(El::new("c:f").text(format!("Sheet1!${col}$2:${col}${}", values.len() + 1)))
+            .child(
+                El::new("c:numCache")
+                    .child(El::new("c:formatCode").text("General"))
+                    .child(val_el("c:ptCount", values.len()))
+                    .children(pts),
+            ),
     )
 }
 
-fn series_tx_ref(col_idx: usize, name: &str) -> String {
+fn series_tx_ref(col_idx: usize, name: &str) -> El {
     let col = col_letter(col_idx);
-    format!(
-        "          <c:tx><c:strRef><c:f>Sheet1!${col}$1</c:f><c:strCache><c:ptCount val=\"1\"/><c:pt idx=\"0\"><c:v>{}</c:v></c:pt></c:strCache></c:strRef></c:tx>",
-        xml_escape(name)
+    El::new("c:tx").child(
+        El::new("c:strRef")
+            .child(El::new("c:f").text(format!("Sheet1!${col}$1")))
+            .child(
+                El::new("c:strCache")
+                    .child(val_el("c:ptCount", 1))
+                    .child(point(0, name)),
+            ),
     )
 }
 
-fn build_category_series_xml(spec: &ChartSpec, theme: &Theme, is_line: bool) -> String {
-    let mut out = String::new();
-    for (s_idx, s) in spec.series.iter().enumerate() {
-        let color = resolve_palette(
-            theme,
-            s.color
+fn category_series_sp_pr(color: Color, is_line: bool) -> El {
+    if is_line {
+        El::new("c:spPr").child(
+            El::new("a:ln")
+                .attr("w", SERIES_LINE_EMU)
+                .child(solid_fill(color)),
+        )
+    } else {
+        El::new("c:spPr")
+            .child(solid_fill(color))
+            .child(no_fill_line())
+    }
+}
+
+fn trendlines_els(s: &ChartSeries, series_clr: Color, theme: &Theme) -> Vec<El> {
+    s.trendlines
+        .iter()
+        .map(|tl| {
+            let color = tl
+                .color
                 .as_deref()
-                .or_else(|| spec.colors.get(s_idx).map(|c| c.as_str())),
-            s_idx,
-        );
-        let sp_pr = if is_line {
-            format!(
-                "<c:spPr><a:ln w=\"25400\"><a:solidFill><a:srgbClr val=\"{}\"/></a:solidFill></a:ln></c:spPr>",
-                color.to_ooxml_hex()
-            )
-        } else {
-            format!(
-                "<c:spPr><a:solidFill><a:srgbClr val=\"{}\"/></a:solidFill><a:ln><a:noFill/></a:ln></c:spPr>",
-                color.to_ooxml_hex()
-            )
-        };
-        let show_val = s.show_values.unwrap_or(spec.data_labels.visible);
-        let lbl_clr = s
-            .label_color
-            .as_deref()
-            .or(spec.data_labels.color.as_deref())
-            .and_then(|c| theme.resolve_color(c));
-        let fmt = s.format.as_deref().or(spec.data_labels.format.as_deref());
-        let dlbls = dlbls_xml(
-            show_val,
-            spec.data_labels.show_percent,
-            lbl_clr,
-            fmt,
-            &s.label_points,
-        );
-        let col_idx = s_idx + 1;
-        let name = if s.name.is_empty() {
-            format!("Series {}", s_idx + 1)
-        } else {
-            s.name.clone()
-        };
-        out.push_str(&format!(
-            "        <c:ser>\n          <c:idx val=\"{s_idx}\"/>\n          <c:order val=\"{s_idx}\"/>\n{}\n          {sp_pr}\n          {dlbls}\n{}\n{}\n        </c:ser>\n",
-            series_tx_ref(col_idx, &name),
-            cat_ref_xml(&spec.categories, s.values.len()),
-            num_ref_xml("c:val", col_idx, &s.values)
-        ));
-    }
-    out
+                .and_then(|c| theme.resolve_color(c))
+                .unwrap_or(series_clr);
+            let line = El::new("a:ln")
+                .attr("w", TRENDLINE_EMU)
+                .child(solid_fill(color))
+                .child_opt(tl.dashed.then(|| val_el("a:prstDash", "dash")));
+            let type_val = match tl.kind {
+                TrendlineKind::Linear => "linear",
+                TrendlineKind::Exponential => "exp",
+                TrendlineKind::Logarithmic => "log",
+                TrendlineKind::Polynomial(_) => "poly",
+                TrendlineKind::Power => "power",
+                TrendlineKind::MovingAverage(_) => "movingAvg",
+            };
+            let order_el = match tl.kind {
+                TrendlineKind::Polynomial(ord) => Some(val_el("c:order", ord.clamp(2, 6))),
+                _ => None,
+            };
+            let period_el = match tl.kind {
+                TrendlineKind::MovingAverage(p) => Some(val_el("c:period", p.max(2))),
+                _ => None,
+            };
+            El::new("c:trendline")
+                .child_opt(tl.label.as_deref().map(|lbl| El::new("c:name").text(lbl)))
+                .child(El::new("c:spPr").child(line))
+                .child(val_el("c:trendlineType", type_val))
+                .child_opt(order_el)
+                .child_opt(period_el)
+                .child(val_el("c:dispRSqr", flag(tl.display_r2)))
+                .child(val_el("c:dispEq", flag(tl.display_eq)))
+        })
+        .collect()
 }
+
+fn build_one_category_series(
+    spec: &ChartSpec,
+    theme: &Theme,
+    s_idx: usize,
+    s: &ChartSeries,
+    is_line: bool,
+) -> El {
+    let color = series_color(spec, theme, s, s_idx);
+    let lbl_clr = s
+        .label_color
+        .as_deref()
+        .or(spec.data_labels.color.as_deref())
+        .and_then(|c| theme.resolve_color(c));
+    let dlbls = dlbls_el(
+        s.show_values.unwrap_or(spec.data_labels.visible),
+        spec.data_labels.show_percent,
+        lbl_clr,
+        s.format.as_deref().or(spec.data_labels.format.as_deref()),
+        &s.label_points,
+    );
+    let col_idx = s_idx + 1;
+    series_header(s_idx)
+        .child(series_tx_ref(col_idx, &series_name(s, s_idx)))
+        .child(category_series_sp_pr(color, is_line))
+        .child(dlbls)
+        .children(trendlines_els(s, color, theme))
+        .child(cat_ref_el(&spec.categories, s.values.len()))
+        .child(num_ref_el("c:val", col_idx, &s.values))
+}
+
+fn build_category_series(spec: &ChartSpec, theme: &Theme, is_line: bool) -> Vec<El> {
+    spec.series
+        .iter()
+        .enumerate()
+        .map(|(s_idx, s)| build_one_category_series(spec, theme, s_idx, s, is_line))
+        .collect()
+}
+
+// ---------------------------------------------------------------------------
+// Axes
+// ---------------------------------------------------------------------------
 
 fn find_axis(axes: &[ChartAxis], pos: AxisPos) -> Option<&ChartAxis> {
     axes.iter().find(|a| a.pos == pos)
 }
 
-fn axes_xml(spec: &ChartSpec, horizontal_bars: bool) -> String {
+fn is_deleted(axis: Option<&ChartAxis>) -> u8 {
+    flag(axis.is_some_and(|a| !a.visible))
+}
+
+fn log_base_el(axis: Option<&ChartAxis>) -> Option<El> {
+    axis.filter(|a| a.scale == AxisScale::Log)
+        .map(|a| val_el("c:logBase", a.log_base.unwrap_or(10.0)))
+}
+
+fn axis_title_el(axis: Option<&ChartAxis>) -> Option<El> {
+    let title = axis.and_then(|a| a.title.as_deref())?;
+    let paragraph = El::new("a:p").child(
+        El::new("a:r")
+            .child(
+                El::new("a:rPr")
+                    .attr("lang", "en-US")
+                    .attr("sz", AXIS_TITLE_FONT_SZ),
+            )
+            .child(El::new("a:t").text(title)),
+    );
+    Some(
+        El::new("c:title")
+            .child(rich_text_tx(paragraph))
+            .child(val_el("c:overlay", 0)),
+    )
+}
+
+/// The tail every axis shares: label position and crossing.
+fn axis_tail(el: El, cross_ax: u32) -> El {
+    el.child(val_el("c:tickLblPos", "nextTo"))
+        .child(val_el("c:crossAx", cross_ax))
+        .child(val_el("c:crosses", "autoZero"))
+}
+
+fn orientation() -> El {
+    val_el("c:orientation", "minMax")
+}
+
+fn major_gridlines(axis: Option<&ChartAxis>) -> Option<El> {
+    axis.is_none_or(|a| a.gridlines)
+        .then(|| El::new("c:majorGridlines"))
+}
+
+fn axes_els(spec: &ChartSpec, horizontal_bars: bool) -> Vec<El> {
     let (cat_pos, val_pos) = if horizontal_bars {
         (AxisPos::Left, AxisPos::Bottom)
     } else {
@@ -278,124 +551,303 @@ fn axes_xml(spec: &ChartSpec, horizontal_bars: bool) -> String {
     let cat_ax = find_axis(&spec.axes, cat_pos);
     let val_ax = find_axis(&spec.axes, val_pos);
 
-    let cat_del = if cat_ax.is_some_and(|a| !a.visible) {
-        "1"
-    } else {
-        "0"
-    };
-    let val_del = if val_ax.is_some_and(|a| !a.visible) {
-        "1"
-    } else {
-        "0"
-    };
-    let val_grid = if val_ax.is_none_or(|a| a.gridlines) {
-        "<c:majorGridlines/>"
-    } else {
-        ""
-    };
-    let cat_pos_str = match cat_pos {
-        AxisPos::Left => "l",
-        AxisPos::Bottom => "b",
-        AxisPos::Top => "t",
-        AxisPos::Right => "r",
-    };
-    let val_pos_str = match val_pos {
-        AxisPos::Left => "l",
-        AxisPos::Bottom => "b",
-        AxisPos::Top => "t",
-        AxisPos::Right => "r",
-    };
-    let log_tag = val_ax
-        .filter(|a| a.scale == AxisScale::Log)
-        .map(|a| format!("<c:logBase val=\"{}\"/>", a.log_base.unwrap_or(10.0)))
-        .unwrap_or_default();
-    let val_scaling = format!(
-        "<c:scaling>{log_tag}<c:orientation val=\"minMax\"/>{}{}</c:scaling>",
-        val_ax
-            .and_then(|a| a.max)
-            .map(|m| format!("<c:max val=\"{m}\"/>"))
-            .unwrap_or_default(),
-        val_ax
-            .and_then(|a| a.min)
-            .map(|m| format!("<c:min val=\"{m}\"/>"))
-            .unwrap_or_default()
-    );
-    let axis_title = |ax: Option<&ChartAxis>| -> String {
-        ax.and_then(|a| a.title.as_deref())
-            .map(|t| {
-                format!(
-                    "<c:title><c:tx><c:rich><a:bodyPr/><a:lstStyle/><a:p><a:r><a:rPr lang=\"en-US\" sz=\"1000\"/><a:t>{}</a:t></a:r></a:p></c:rich></c:tx><c:overlay val=\"0\"/></c:title>",
-                    xml_escape(t)
-                )
-            })
-            .unwrap_or_default()
-    };
+    let val_scaling = El::new("c:scaling")
+        .child_opt(log_base_el(val_ax))
+        .child(orientation())
+        .child_opt(val_ax.and_then(|a| a.max).map(|m| val_el("c:max", m)))
+        .child_opt(val_ax.and_then(|a| a.min).map(|m| val_el("c:min", m)));
 
-    format!(
-        r#"      <c:catAx>
-        <c:axId val="1001"/><c:scaling><c:orientation val="minMax"/></c:scaling><c:delete val="{cat_del}"/><c:axPos val="{cat_pos_str}"/>{}
-        <c:tickLblPos val="nextTo"/><c:crossAx val="1002"/><c:crosses val="autoZero"/>
-      </c:catAx>
-      <c:valAx>
-        <c:axId val="1002"/>{val_scaling}<c:delete val="{val_del}"/><c:axPos val="{val_pos_str}"/>{val_grid}{}
-        <c:tickLblPos val="nextTo"/><c:crossAx val="1001"/><c:crosses val="autoZero"/>
-      </c:valAx>"#,
-        axis_title(cat_ax),
-        axis_title(val_ax)
-    )
+    let cat = El::new("c:catAx")
+        .child(val_el("c:axId", CAT_AXIS_ID))
+        .child(El::new("c:scaling").child(orientation()))
+        .child(val_el("c:delete", is_deleted(cat_ax)))
+        .child(val_el("c:axPos", axis_pos_code(cat_pos)))
+        .child_opt(axis_title_el(cat_ax));
+    let val = El::new("c:valAx")
+        .child(val_el("c:axId", VAL_AXIS_ID))
+        .child(val_scaling)
+        .child(val_el("c:delete", is_deleted(val_ax)))
+        .child(val_el("c:axPos", axis_pos_code(val_pos)))
+        .child_opt(major_gridlines(val_ax))
+        .child_opt(axis_title_el(val_ax));
+    vec![axis_tail(cat, VAL_AXIS_ID), axis_tail(val, CAT_AXIS_ID)]
 }
 
-fn build_bar_plot(spec: &ChartSpec, theme: &Theme) -> String {
+fn xy_axes_els(spec: &ChartSpec) -> Vec<El> {
+    let x_ax = find_axis(&spec.axes, AxisPos::Bottom);
+    let y_ax = find_axis(&spec.axes, AxisPos::Left);
+    let x = El::new("c:valAx")
+        .child(val_el("c:axId", CAT_AXIS_ID))
+        .child(
+            El::new("c:scaling")
+                .child_opt(log_base_el(x_ax))
+                .child(orientation()),
+        )
+        .child(val_el("c:delete", is_deleted(x_ax)))
+        .child(val_el("c:axPos", "b"));
+    let y = El::new("c:valAx")
+        .child(val_el("c:axId", VAL_AXIS_ID))
+        .child(
+            El::new("c:scaling")
+                .child_opt(log_base_el(y_ax))
+                .child(orientation()),
+        )
+        .child(val_el("c:delete", is_deleted(y_ax)))
+        .child(val_el("c:axPos", "l"))
+        .child_opt(major_gridlines(y_ax));
+    vec![axis_tail(x, VAL_AXIS_ID), axis_tail(y, CAT_AXIS_ID)]
+}
+
+// ---------------------------------------------------------------------------
+// Plots
+// ---------------------------------------------------------------------------
+
+/// `<c:xChart>` plot element: leading children, series, trailing children, then axis ids.
+fn plot_chart(tag: &'static str, leading: Vec<El>, series: Vec<El>, trailing: Vec<El>) -> El {
+    plot_chart_axes(tag, leading, series, trailing, CAT_AXIS_ID, VAL_AXIS_ID)
+}
+
+fn plot_chart_axes(
+    tag: &'static str,
+    leading: Vec<El>,
+    series: Vec<El>,
+    trailing: Vec<El>,
+    cat_id: u32,
+    val_id: u32,
+) -> El {
+    El::new(tag)
+        .children(leading)
+        .children(series)
+        .children(trailing)
+        .children(axis_ids_pair(cat_id, val_id))
+}
+
+fn secondary_axes_els(spec: &ChartSpec) -> Vec<El> {
+    let right_ax = find_axis(&spec.axes, AxisPos::Right);
+    let val_scaling = El::new("c:scaling")
+        .child_opt(log_base_el(right_ax))
+        .child(orientation())
+        .child_opt(right_ax.and_then(|a| a.max).map(|m| val_el("c:max", m)))
+        .child_opt(right_ax.and_then(|a| a.min).map(|m| val_el("c:min", m)));
+
+    let cat2 = El::new("c:catAx")
+        .child(val_el("c:axId", CAT_AXIS_2_ID))
+        .child(El::new("c:scaling").child(orientation()))
+        .child(val_el("c:delete", 1))
+        .child(val_el("c:axPos", "t"))
+        .child(val_el("c:tickLblPos", "none"))
+        .child(val_el("c:crossAx", VAL_AXIS_2_ID))
+        .child(val_el("c:crosses", "max"));
+
+    let mut val2 = El::new("c:valAx")
+        .child(val_el("c:axId", VAL_AXIS_2_ID))
+        .child(val_scaling)
+        .child(val_el("c:delete", is_deleted(right_ax)))
+        .child(val_el("c:axPos", "r"));
+    if right_ax.is_some_and(|a| a.gridlines) {
+        val2 = val2.child(El::new("c:majorGridlines"));
+    }
+    val2 = val2
+        .child_opt(axis_title_el(right_ax))
+        .child(val_el("c:tickLblPos", "nextTo"))
+        .child(val_el("c:crossAx", CAT_AXIS_2_ID))
+        .child(val_el("c:crosses", "max"));
+    vec![cat2, val2]
+}
+
+fn effective_series_kind(spec: &ChartSpec, s: &ChartSeries) -> SeriesKind {
+    if let Some(k) = s.kind {
+        return k;
+    }
+    match spec.kind {
+        ChartKind::Line => SeriesKind::Line,
+        ChartKind::Area => SeriesKind::Area,
+        ChartKind::Combo if s.secondary_axis => SeriesKind::Line,
+        _ => SeriesKind::Column,
+    }
+}
+
+fn build_combo_plot(spec: &ChartSpec, theme: &Theme) -> Vec<El> {
+    let mut charts = Vec::new();
+    let has_secondary = spec.series.iter().any(|s| s.secondary_axis);
+
+    for &(sk, sec) in &[
+        (SeriesKind::Column, false),
+        (SeriesKind::Area, false),
+        (SeriesKind::Line, false),
+        (SeriesKind::Column, true),
+        (SeriesKind::Area, true),
+        (SeriesKind::Line, true),
+    ] {
+        let is_line = sk == SeriesKind::Line;
+        let bucket: Vec<El> = spec
+            .series
+            .iter()
+            .enumerate()
+            .filter(|(_, s)| effective_series_kind(spec, s) == sk && s.secondary_axis == sec)
+            .map(|(s_idx, s)| build_one_category_series(spec, theme, s_idx, s, is_line))
+            .collect();
+        if bucket.is_empty() {
+            continue;
+        }
+        let (cat_id, val_id) = if sec {
+            (CAT_AXIS_2_ID, VAL_AXIS_2_ID)
+        } else {
+            (CAT_AXIS_ID, VAL_AXIS_ID)
+        };
+        let chart = match sk {
+            SeriesKind::Column => plot_chart_axes(
+                "c:barChart",
+                vec![
+                    val_el("c:barDir", "col"),
+                    val_el("c:grouping", "clustered"),
+                    val_el("c:varyColors", 0),
+                ],
+                bucket,
+                vec![val_el("c:gapWidth", spec.gap_width.min(MAX_GAP_WIDTH))],
+                cat_id,
+                val_id,
+            ),
+            SeriesKind::Area => plot_chart_axes(
+                "c:areaChart",
+                vec![val_el("c:grouping", "standard"), val_el("c:varyColors", 0)],
+                bucket,
+                Vec::new(),
+                cat_id,
+                val_id,
+            ),
+            SeriesKind::Line => plot_chart_axes(
+                "c:lineChart",
+                vec![val_el("c:grouping", "standard"), val_el("c:varyColors", 0)],
+                bucket,
+                Vec::new(),
+                cat_id,
+                val_id,
+            ),
+        };
+        charts.push(chart);
+    }
+
+    charts.extend(build_ref_lines_overlay(spec, theme));
+    charts.extend(axes_els(spec, false));
+    if has_secondary {
+        charts.extend(secondary_axes_els(spec));
+    }
+    charts
+}
+
+fn build_bar_plot(spec: &ChartSpec, theme: &Theme) -> Vec<El> {
     let horizontal = matches!(
         spec.kind,
         ChartKind::Bar | ChartKind::StackedBar | ChartKind::StackedBar100
     );
-    let dir = if horizontal { "bar" } else { "col" };
     let grouping = match spec.kind {
         ChartKind::StackedBar | ChartKind::StackedColumn => "stacked",
         ChartKind::StackedBar100 | ChartKind::StackedColumn100 => "percentStacked",
         _ => "clustered",
     };
-    let overlap = if grouping != "clustered" {
-        "        <c:overlap val=\"100\"/>\n"
-    } else {
-        ""
-    };
-    let ser = build_category_series_xml(spec, theme, false);
-    let ref_overlay = build_ref_lines_overlay_xml(spec, theme);
-    format!(
-        "      <c:barChart>\n        <c:barDir val=\"{dir}\"/>\n        <c:grouping val=\"{grouping}\"/>\n        <c:varyColors val=\"0\"/>\n{ser}        <c:gapWidth val=\"{}\"/>\n{overlap}        <c:axId val=\"1001\"/>\n        <c:axId val=\"1002\"/>\n      </c:barChart>\n{ref_overlay}{}",
-        spec.gap_width.min(500),
-        axes_xml(spec, horizontal)
-    )
+    let mut trailing = vec![val_el("c:gapWidth", spec.gap_width.min(MAX_GAP_WIDTH))];
+    if grouping != "clustered" {
+        trailing.push(val_el("c:overlap", 100));
+    }
+    let chart = plot_chart(
+        "c:barChart",
+        vec![
+            val_el("c:barDir", if horizontal { "bar" } else { "col" }),
+            val_el("c:grouping", grouping),
+            val_el("c:varyColors", 0),
+        ],
+        build_category_series(spec, theme, false),
+        trailing,
+    );
+    plot_with_overlay_and_axes(chart, spec, theme, axes_els(spec, horizontal))
 }
 
-fn build_line_plot(spec: &ChartSpec, theme: &Theme) -> String {
-    let ser = build_category_series_xml(spec, theme, true);
-    let ref_overlay = build_ref_lines_overlay_xml(spec, theme);
-    format!(
-        "      <c:lineChart>\n        <c:grouping val=\"standard\"/>\n        <c:varyColors val=\"0\"/>\n{ser}        <c:axId val=\"1001\"/>\n        <c:axId val=\"1002\"/>\n      </c:lineChart>\n{ref_overlay}{}",
-        axes_xml(spec, false)
-    )
+fn build_line_plot(spec: &ChartSpec, theme: &Theme) -> Vec<El> {
+    let chart = plot_chart(
+        "c:lineChart",
+        vec![val_el("c:grouping", "standard"), val_el("c:varyColors", 0)],
+        build_category_series(spec, theme, true),
+        Vec::new(),
+    );
+    plot_with_overlay_and_axes(chart, spec, theme, axes_els(spec, false))
 }
 
-fn build_area_plot(spec: &ChartSpec, theme: &Theme) -> String {
+fn build_area_plot(spec: &ChartSpec, theme: &Theme) -> Vec<El> {
     let grouping = if spec.kind == ChartKind::StackedArea {
         "stacked"
     } else {
         "standard"
     };
-    let ser = build_category_series_xml(spec, theme, false);
-    let ref_overlay = build_ref_lines_overlay_xml(spec, theme);
-    format!(
-        "      <c:areaChart>\n        <c:grouping val=\"{grouping}\"/>\n        <c:varyColors val=\"0\"/>\n{ser}        <c:axId val=\"1001\"/>\n        <c:axId val=\"1002\"/>\n      </c:areaChart>\n{ref_overlay}{}",
-        axes_xml(spec, false)
-    )
+    let chart = plot_chart(
+        "c:areaChart",
+        vec![val_el("c:grouping", grouping), val_el("c:varyColors", 0)],
+        build_category_series(spec, theme, false),
+        Vec::new(),
+    );
+    plot_with_overlay_and_axes(chart, spec, theme, axes_els(spec, false))
 }
 
-fn build_ref_lines_overlay_xml(spec: &ChartSpec, theme: &Theme) -> String {
+/// The main plot, then the reference-line overlay (if any), then the axes.
+fn plot_with_overlay_and_axes(
+    chart: El,
+    spec: &ChartSpec,
+    theme: &Theme,
+    axes: Vec<El>,
+) -> Vec<El> {
+    let mut out = vec![chart];
+    out.extend(build_ref_lines_overlay(spec, theme));
+    out.extend(axes);
+    out
+}
+
+fn ref_line_series(spec: &ChartSpec, theme: &Theme, r_idx: usize, n_cats: usize) -> El {
+    let rl = &spec.ref_lines[r_idx];
+    let idx = spec.series.len() + r_idx;
+    let color = rl
+        .color
+        .as_deref()
+        .and_then(|c| theme.resolve_color(c))
+        .unwrap_or(Color::DEFAULT_MUTED);
+    let cat_pts = (0..n_cats).map(|i| {
+        let label = spec
+            .categories
+            .get(i)
+            .cloned()
+            .unwrap_or_else(|| format!("Item {}", i + 1));
+        point(i, label)
+    });
+    let val_pts = (0..n_cats).map(|i| point(i, rl.value.to_string()));
+    let line = El::new("a:ln")
+        .attr("w", REF_LINE_EMU)
+        .child(solid_fill(color))
+        .child_opt(rl.dashed.then(|| val_el("a:prstDash", "dash")));
+    series_header(idx)
+        .child(
+            El::new("c:tx").child(El::new("c:v").text(rl.label.as_deref().unwrap_or("Reference"))),
+        )
+        .child(El::new("c:spPr").child(line))
+        .child(El::new("c:marker").child(val_el("c:symbol", "none")))
+        .child(
+            El::new("c:cat").child(
+                El::new("c:strLit")
+                    .child(val_el("c:ptCount", n_cats))
+                    .children(cat_pts),
+            ),
+        )
+        .child(
+            El::new("c:val").child(
+                El::new("c:numLit")
+                    .child(El::new("c:formatCode").text("General"))
+                    .child(val_el("c:ptCount", n_cats))
+                    .children(val_pts),
+            ),
+        )
+}
+
+fn build_ref_lines_overlay(spec: &ChartSpec, theme: &Theme) -> Option<El> {
     if spec.ref_lines.is_empty() {
-        return String::new();
+        return None;
     }
     let n_cats = spec.categories.len().max(
         spec.series
@@ -404,141 +856,77 @@ fn build_ref_lines_overlay_xml(spec: &ChartSpec, theme: &Theme) -> String {
             .max()
             .unwrap_or(1),
     );
-    let base_idx = spec.series.len();
-    let mut sers = String::new();
-    for (r_idx, rl) in spec.ref_lines.iter().enumerate() {
-        let idx = base_idx + r_idx;
-        let clr = rl
-            .color
-            .as_deref()
-            .and_then(|c| theme.resolve_color(c))
-            .unwrap_or(Color::DEFAULT_MUTED);
-        let dash = if rl.dashed {
-            "<a:prstDash val=\"dash\"/>"
-        } else {
-            ""
-        };
-        let title = rl.label.as_deref().unwrap_or("Reference");
-        let mut cat_pts = String::new();
-        let mut val_pts = String::new();
-        for i in 0..n_cats {
-            let lbl = spec
-                .categories
-                .get(i)
-                .cloned()
-                .unwrap_or_else(|| format!("Item {}", i + 1));
-            cat_pts.push_str(&format!(
-                "<c:pt idx=\"{i}\"><c:v>{}</c:v></c:pt>",
-                xml_escape(&lbl)
-            ));
-            val_pts.push_str(&format!("<c:pt idx=\"{i}\"><c:v>{}</c:v></c:pt>", rl.value));
-        }
-        sers.push_str(&format!(
-            "        <c:ser>\n          <c:idx val=\"{idx}\"/>\n          <c:order val=\"{idx}\"/>\n          <c:tx><c:v>{}</c:v></c:tx>\n          <c:spPr><a:ln w=\"19050\"><a:solidFill><a:srgbClr val=\"{}\"/></a:solidFill>{dash}</a:ln></c:spPr>\n          <c:marker><c:symbol val=\"none\"/></c:marker>\n          <c:cat><c:strLit><c:ptCount val=\"{n_cats}\"/>{cat_pts}</c:strLit></c:cat>\n          <c:val><c:numLit><c:formatCode>General</c:formatCode><c:ptCount val=\"{n_cats}\"/>{val_pts}</c:numLit></c:val>\n        </c:ser>\n",
-            xml_escape(title),
-            clr.to_ooxml_hex()
-        ));
-    }
-    format!(
-        "      <c:lineChart>\n        <c:grouping val=\"standard\"/>\n        <c:varyColors val=\"0\"/>\n{sers}        <c:axId val=\"1001\"/>\n        <c:axId val=\"1002\"/>\n      </c:lineChart>\n"
-    )
+    let series = (0..spec.ref_lines.len())
+        .map(|r_idx| ref_line_series(spec, theme, r_idx, n_cats))
+        .collect();
+    Some(plot_chart(
+        "c:lineChart",
+        vec![val_el("c:grouping", "standard"), val_el("c:varyColors", 0)],
+        series,
+        Vec::new(),
+    ))
 }
 
-fn build_radar_plot(spec: &ChartSpec, theme: &Theme) -> String {
-    let ser = build_category_series_xml(spec, theme, true);
-    format!(
-        "      <c:radarChart>\n        <c:radarStyle val=\"marker\"/>\n        <c:varyColors val=\"0\"/>\n{ser}        <c:axId val=\"1001\"/>\n        <c:axId val=\"1002\"/>\n      </c:radarChart>\n{}",
-        axes_xml(spec, false)
-    )
+fn build_radar_plot(spec: &ChartSpec, theme: &Theme) -> Vec<El> {
+    let chart = plot_chart(
+        "c:radarChart",
+        vec![val_el("c:radarStyle", "marker"), val_el("c:varyColors", 0)],
+        build_category_series(spec, theme, true),
+        Vec::new(),
+    );
+    let mut out = vec![chart];
+    out.extend(axes_els(spec, false));
+    out
 }
 
-fn build_radial_plot(spec: &ChartSpec, theme: &Theme) -> String {
+fn build_radial_plot(spec: &ChartSpec, theme: &Theme) -> Vec<El> {
     let s = spec.series.first();
     let values: &[f32] = s.map(|sr| sr.values.as_slice()).unwrap_or(&[]);
-    let mut dpts = String::new();
-    for (i, _) in values.iter().enumerate() {
+    let data_points = (0..values.len()).map(|i| {
         let color = resolve_palette(theme, spec.colors.get(i).map(|c| c.as_str()), i);
-        dpts.push_str(&format!(
-            "          <c:dPt><c:idx val=\"{i}\"/><c:spPr><a:solidFill><a:srgbClr val=\"{}\"/></a:solidFill><a:ln><a:noFill/></a:ln></c:spPr></c:dPt>\n",
-            color.to_ooxml_hex()
-        ));
-    }
-    let show_val = s
-        .and_then(|sr| sr.show_values)
-        .unwrap_or(spec.data_labels.visible);
+        El::new("c:dPt").child(val_el("c:idx", i)).child(
+            El::new("c:spPr")
+                .child(solid_fill(color))
+                .child(no_fill_line()),
+        )
+    });
     let lbl_clr = s
         .and_then(|sr| sr.label_color.as_deref())
         .or(spec.data_labels.color.as_deref())
         .and_then(|c| theme.resolve_color(c))
         .or(Some(Color::WHITE));
-    let dlbls = dlbls_xml(
-        show_val,
+    let dlbls = dlbls_el(
+        s.and_then(|sr| sr.show_values)
+            .unwrap_or(spec.data_labels.visible),
         spec.data_labels.show_percent,
         lbl_clr,
         spec.data_labels.format.as_deref(),
         s.map(|sr| sr.label_points.as_slice()).unwrap_or(&[]),
     );
-    let (tag, extra) = if spec.kind == ChartKind::Doughnut {
+    let ser = series_header(0)
+        .children(data_points)
+        .child(dlbls)
+        .child(cat_ref_el(&spec.categories, values.len()))
+        .child(num_ref_el("c:val", 1, values));
+
+    let first_slice = val_el("c:firstSliceAng", spec.first_angle % 360);
+    let (tag, trailing) = if spec.kind == ChartKind::Doughnut {
         (
             "c:doughnutChart",
-            format!(
-                "        <c:firstSliceAng val=\"{}\"/>\n        <c:holeSize val=\"{}\"/>\n",
-                spec.first_angle % 360,
-                spec.hole_pct.clamp(10, 90)
-            ),
+            vec![
+                first_slice,
+                val_el("c:holeSize", spec.hole_pct.clamp(10, 90)),
+            ],
         )
     } else {
-        (
-            "c:pieChart",
-            format!(
-                "        <c:firstSliceAng val=\"{}\"/>\n",
-                spec.first_angle % 360
-            ),
-        )
+        ("c:pieChart", vec![first_slice])
     };
-    format!(
-        "      <{tag}>\n        <c:varyColors val=\"1\"/>\n        <c:ser>\n          <c:idx val=\"0\"/>\n          <c:order val=\"0\"/>\n{dpts}          {dlbls}\n{}\n{}\n        </c:ser>\n{extra}      </{tag}>",
-        cat_ref_xml(&spec.categories, values.len()),
-        num_ref_xml("c:val", 1, values)
-    )
-}
-
-fn xy_axes_xml(spec: &ChartSpec) -> String {
-    let x_ax = find_axis(&spec.axes, AxisPos::Bottom);
-    let y_ax = find_axis(&spec.axes, AxisPos::Left);
-    let x_del = if x_ax.is_some_and(|a| !a.visible) {
-        "1"
-    } else {
-        "0"
-    };
-    let y_del = if y_ax.is_some_and(|a| !a.visible) {
-        "1"
-    } else {
-        "0"
-    };
-    let y_grid = if y_ax.is_none_or(|a| a.gridlines) {
-        "<c:majorGridlines/>"
-    } else {
-        ""
-    };
-    let x_log = x_ax
-        .filter(|a| a.scale == AxisScale::Log)
-        .map(|a| format!("<c:logBase val=\"{}\"/>", a.log_base.unwrap_or(10.0)))
-        .unwrap_or_default();
-    let y_log = y_ax
-        .filter(|a| a.scale == AxisScale::Log)
-        .map(|a| format!("<c:logBase val=\"{}\"/>", a.log_base.unwrap_or(10.0)))
-        .unwrap_or_default();
-    format!(
-        r#"      <c:valAx>
-        <c:axId val="1001"/><c:scaling>{x_log}<c:orientation val="minMax"/></c:scaling><c:delete val="{x_del}"/><c:axPos val="b"/>
-        <c:tickLblPos val="nextTo"/><c:crossAx val="1002"/><c:crosses val="autoZero"/>
-      </c:valAx>
-      <c:valAx>
-        <c:axId val="1002"/><c:scaling>{y_log}<c:orientation val="minMax"/></c:scaling><c:delete val="{y_del}"/><c:axPos val="l"/>{y_grid}
-        <c:tickLblPos val="nextTo"/><c:crossAx val="1001"/><c:crosses val="autoZero"/>
-      </c:valAx>"#
-    )
+    vec![
+        El::new(tag)
+            .child(val_el("c:varyColors", 1))
+            .child(ser)
+            .children(trailing),
+    ]
 }
 
 fn xy_series_x(s: &ChartSeries) -> Vec<f32> {
@@ -549,71 +937,82 @@ fn xy_series_x(s: &ChartSeries) -> Vec<f32> {
     }
 }
 
-fn build_scatter_plot(spec: &ChartSpec, theme: &Theme) -> String {
-    let mut ser_xml = String::new();
-    for (s_idx, s) in spec.series.iter().enumerate() {
-        let color = resolve_palette(
-            theme,
-            s.color
-                .as_deref()
-                .or_else(|| spec.colors.get(s_idx).map(|c| c.as_str())),
-            s_idx,
-        );
-        let xs = xy_series_x(s);
-        let base_col = s_idx * 2;
-        let name = if s.name.is_empty() {
-            format!("Series {}", s_idx + 1)
-        } else {
-            s.name.clone()
-        };
-        ser_xml.push_str(&format!(
-            "        <c:ser>\n          <c:idx val=\"{s_idx}\"/>\n          <c:order val=\"{s_idx}\"/>\n{}\n          <c:spPr><a:ln><a:noFill/></a:ln></c:spPr>\n          <c:marker><c:symbol val=\"circle\"/><c:size val=\"7\"/><c:spPr><a:solidFill><a:srgbClr val=\"{}\"/></a:solidFill><a:ln><a:noFill/></a:ln></c:spPr></c:marker>\n{}\n{}\n        </c:ser>\n",
-            series_tx_ref(base_col + 1, &name),
-            color.to_ooxml_hex(),
-            num_ref_xml("c:xVal", base_col, &xs),
-            num_ref_xml("c:yVal", base_col + 1, &s.values),
-        ));
-    }
-    format!(
-        "      <c:scatterChart>\n        <c:scatterStyle val=\"lineMarker\"/>\n        <c:varyColors val=\"0\"/>\n{ser_xml}        <c:axId val=\"1001\"/>\n        <c:axId val=\"1002\"/>\n      </c:scatterChart>\n{}",
-        xy_axes_xml(spec)
-    )
+fn build_scatter_plot(spec: &ChartSpec, theme: &Theme) -> Vec<El> {
+    let series = spec
+        .series
+        .iter()
+        .enumerate()
+        .map(|(s_idx, s)| {
+            let color = series_color(spec, theme, s, s_idx);
+            let base_col = s_idx * 2;
+            let marker = El::new("c:marker")
+                .child(val_el("c:symbol", "circle"))
+                .child(val_el("c:size", SCATTER_MARKER_SIZE))
+                .child(
+                    El::new("c:spPr")
+                        .child(solid_fill(color))
+                        .child(no_fill_line()),
+                );
+            series_header(s_idx)
+                .child(series_tx_ref(base_col + 1, &series_name(s, s_idx)))
+                .child(El::new("c:spPr").child(no_fill_line()))
+                .child(marker)
+                .child(num_ref_el("c:xVal", base_col, &xy_series_x(s)))
+                .child(num_ref_el("c:yVal", base_col + 1, &s.values))
+        })
+        .collect();
+    let chart = plot_chart(
+        "c:scatterChart",
+        vec![
+            val_el("c:scatterStyle", "lineMarker"),
+            val_el("c:varyColors", 0),
+        ],
+        series,
+        Vec::new(),
+    );
+    let mut out = vec![chart];
+    out.extend(xy_axes_els(spec));
+    out
 }
 
-fn build_bubble_plot(spec: &ChartSpec, theme: &Theme) -> String {
-    let mut ser_xml = String::new();
-    for (s_idx, s) in spec.series.iter().enumerate() {
-        let color = resolve_palette(
-            theme,
-            s.color
-                .as_deref()
-                .or_else(|| spec.colors.get(s_idx).map(|c| c.as_str())),
-            s_idx,
-        );
-        let xs = xy_series_x(s);
-        let sizes: Vec<f32> = if !s.sizes.is_empty() {
-            s.sizes.clone()
-        } else {
-            vec![10.0; s.values.len()]
-        };
-        let base_col = s_idx * 3;
-        let name = if s.name.is_empty() {
-            format!("Series {}", s_idx + 1)
-        } else {
-            s.name.clone()
-        };
-        ser_xml.push_str(&format!(
-            "        <c:ser>\n          <c:idx val=\"{s_idx}\"/>\n          <c:order val=\"{s_idx}\"/>\n{}\n          <c:spPr><a:solidFill><a:srgbClr val=\"{}\"><a:alpha val=\"75000\"/></a:srgbClr></a:solidFill><a:ln w=\"9525\"><a:solidFill><a:srgbClr val=\"{}\"/></a:solidFill></a:ln></c:spPr>\n{}\n{}\n{}\n        </c:ser>\n",
-            series_tx_ref(base_col + 1, &name),
-            color.to_ooxml_hex(),
-            color.to_ooxml_hex(),
-            num_ref_xml("c:xVal", base_col, &xs),
-            num_ref_xml("c:yVal", base_col + 1, &s.values),
-            num_ref_xml("c:bubbleSize", base_col + 2, &sizes),
-        ));
-    }
-    format!(
-        "      <c:bubbleChart>\n        <c:varyColors val=\"0\"/>\n{ser_xml}        <c:bubbleScale val=\"100\"/>\n        <c:axId val=\"1001\"/>\n        <c:axId val=\"1002\"/>\n      </c:bubbleChart>\n{}",
-        xy_axes_xml(spec)
-    )
+fn build_bubble_plot(spec: &ChartSpec, theme: &Theme) -> Vec<El> {
+    let series = spec
+        .series
+        .iter()
+        .enumerate()
+        .map(|(s_idx, s)| {
+            let color = series_color(spec, theme, s, s_idx);
+            let sizes: Vec<f32> = if !s.sizes.is_empty() {
+                s.sizes.clone()
+            } else {
+                vec![DEFAULT_BUBBLE_SIZE; s.values.len()]
+            };
+            let base_col = s_idx * 3;
+            let sp_pr = El::new("c:spPr")
+                .child(
+                    El::new("a:solidFill")
+                        .child(srgb(color).child(val_el("a:alpha", BUBBLE_ALPHA))),
+                )
+                .child(
+                    El::new("a:ln")
+                        .attr("w", BUBBLE_OUTLINE_EMU)
+                        .child(solid_fill(color)),
+                );
+            series_header(s_idx)
+                .child(series_tx_ref(base_col + 1, &series_name(s, s_idx)))
+                .child(sp_pr)
+                .child(num_ref_el("c:xVal", base_col, &xy_series_x(s)))
+                .child(num_ref_el("c:yVal", base_col + 1, &s.values))
+                .child(num_ref_el("c:bubbleSize", base_col + 2, &sizes))
+        })
+        .collect();
+    let chart = plot_chart(
+        "c:bubbleChart",
+        vec![val_el("c:varyColors", 0)],
+        series,
+        vec![val_el("c:bubbleScale", 100)],
+    );
+    let mut out = vec![chart];
+    out.extend(xy_axes_els(spec));
+    out
 }

@@ -1,7 +1,7 @@
 use presentlib_ir::{
-    Animation, AnimationKind, ArrowHead, BulletItem, BulletMarker, ConnectorRouting, ImageFit,
-    Node, NodeKind, RawElement as Element, RawNode as DomNode, RichSpan, ShapeKind, SmartArtKind,
-    TableBorder,
+    Animation, AnimationKind, AnimationTrigger, ArrowHead, BulletItem, BulletMarker,
+    ConnectorRouting, Direction, ImageFit, Node, NodeKind, RawElement as Element,
+    RawNode as DomNode, RichSpan, ShapeKind, SmartArtKind, TableBorder,
 };
 
 use crate::ParseError;
@@ -117,6 +117,7 @@ fn lower_element(el: &Element) -> Result<Option<Node>, ParseError> {
                 .to_string();
             Ok(Some(build_ir_node(el, "math", NodeKind::Math { latex })))
         }
+        "codeblock" | "pre" => Ok(Some(lower_codeblock(el))),
         "chart" => {
             let spec = parse_chart_spec(el);
             Ok(Some(build_ir_node(el, "chart", NodeKind::Chart(spec))))
@@ -206,28 +207,11 @@ fn lower_bullets(el: &Element) -> Node {
 }
 
 fn lower_shape(el: &Element) -> Node {
-    let shape = match el
+    let shape = el
         .attrs
         .get("kind")
         .or_else(|| el.attrs.get("shape"))
-        .map(|s| s.to_ascii_lowercase())
-        .as_deref()
-    {
-        Some("rounded") => ShapeKind::Rounded,
-        Some("ellipse") => ShapeKind::Ellipse,
-        Some("circle") => ShapeKind::Circle,
-        Some("chevron") => ShapeKind::Chevron,
-        Some("pentagon") => ShapeKind::Pentagon,
-        Some("arrow") => ShapeKind::Arrow,
-        Some("triangle") => ShapeKind::Triangle,
-        Some("diamond") => ShapeKind::Diamond,
-        Some("line") => ShapeKind::Line,
-        Some("brace-left") | Some("left-brace") => ShapeKind::BraceLeft,
-        Some("brace-right") | Some("right-brace") => ShapeKind::BraceRight,
-        Some("brace-up") | Some("up-brace") => ShapeKind::BraceUp,
-        Some("brace-down") | Some("down-brace") => ShapeKind::BraceDown,
-        _ => ShapeKind::Rect,
-    };
+        .map_or(ShapeKind::Rect, |name| ShapeKind::from_html_name(name));
     let paragraphs = extract_rich_paragraphs(&el.children);
     let label = if paragraphs.is_empty() || (paragraphs.len() == 1 && paragraphs[0].is_empty()) {
         None
@@ -283,6 +267,123 @@ fn lower_connector(el: &Element) -> Node {
             label: el.attrs.get("label").cloned(),
         },
     )
+}
+
+fn lower_codeblock(el: &Element) -> Node {
+    let inner_code = el.children.iter().find_map(|c| match c {
+        DomNode::Element(ce) if ce.tag == "code" => Some(ce),
+        _ => None,
+    });
+    let raw = if let Some(ce) = inner_code {
+        collect_raw_text(&ce.children)
+    } else {
+        collect_raw_text(&el.children)
+    };
+    let code = dedent_code(&decode_entities(&raw));
+    let lang = extract_code_lang(el).or_else(|| inner_code.and_then(extract_code_lang));
+    let line_numbers = attr_flag(el, "line-numbers") || attr_flag(el, "line_numbers");
+    let highlight_lines = el
+        .attrs
+        .get("highlight")
+        .or_else(|| el.attrs.get("highlight-lines"))
+        .map(|s| parse_highlight_lines(s))
+        .unwrap_or_default();
+    let title = el.attrs.get("title").cloned();
+    let code_theme = el
+        .attrs
+        .get("theme")
+        .or_else(|| el.attrs.get("code-theme"))
+        .cloned();
+
+    build_ir_node(
+        el,
+        "codeblock",
+        NodeKind::CodeBlock {
+            code,
+            lang,
+            line_numbers,
+            highlight_lines,
+            title,
+            code_theme,
+        },
+    )
+}
+
+fn extract_code_lang(el: &Element) -> Option<String> {
+    if let Some(l) = el.attrs.get("lang").or_else(|| el.attrs.get("language")) {
+        let t = l.trim();
+        if !t.is_empty() {
+            return Some(t.to_string());
+        }
+    }
+    if let Some(cls) = el.attrs.get("class") {
+        for tok in cls.split_whitespace() {
+            if let Some(rest) = tok
+                .strip_prefix("language-")
+                .or_else(|| tok.strip_prefix("lang-"))
+                && !rest.is_empty()
+            {
+                return Some(rest.to_string());
+            }
+        }
+    }
+    None
+}
+
+fn parse_highlight_lines(raw: &str) -> Vec<usize> {
+    let mut lines = Vec::new();
+    for part in raw.split(',').map(str::trim).filter(|s| !s.is_empty()) {
+        if let Some((a, b)) = part.split_once('-')
+            && let (Ok(start), Ok(end)) = (a.trim().parse::<usize>(), b.trim().parse::<usize>())
+            && start > 0
+            && end >= start
+        {
+            for n in start..=end.min(start + 500) {
+                if !lines.contains(&n) {
+                    lines.push(n);
+                }
+            }
+        } else if let Ok(n) = part.parse::<usize>()
+            && n > 0
+            && !lines.contains(&n)
+        {
+            lines.push(n);
+        }
+    }
+    lines
+}
+
+fn dedent_code(raw: &str) -> String {
+    let normalized = raw.replace("\r\n", "\n");
+    let mut lines: Vec<&str> = normalized.split('\n').collect();
+    while lines.first().is_some_and(|l| l.trim().is_empty()) {
+        lines.remove(0);
+    }
+    while lines.last().is_some_and(|l| l.trim().is_empty()) {
+        lines.pop();
+    }
+    if lines.is_empty() {
+        return String::new();
+    }
+    let min_indent = lines
+        .iter()
+        .filter(|l| !l.trim().is_empty())
+        .map(|l| l.bytes().take_while(|b| *b == b' ' || *b == b'\t').count())
+        .min()
+        .unwrap_or(0);
+    lines
+        .into_iter()
+        .map(|l| {
+            if l.len() >= min_indent && !l.trim().is_empty() {
+                &l[min_indent..]
+            } else if l.trim().is_empty() {
+                ""
+            } else {
+                l
+            }
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
 }
 
 fn lower_divider(el: &Element) -> Node {
@@ -357,6 +458,13 @@ pub(super) fn build_ir_node(el: &Element, tag: &str, kind: NodeKind) -> Node {
             "fade" => AnimationKind::Fade,
             "fly-in" | "fly_in" | "fly" => AnimationKind::FlyIn,
             "wipe" => AnimationKind::Wipe,
+            "zoom" => AnimationKind::Zoom,
+            "float-in" | "float_in" | "float" => AnimationKind::FloatIn,
+            "split" => AnimationKind::Split,
+            "fade-out" | "fade_out" => AnimationKind::FadeOut,
+            "disappear" => AnimationKind::Disappear,
+            "pulse" => AnimationKind::Pulse,
+            "grow" => AnimationKind::Grow,
             _ => return None,
         };
         let order = el
@@ -368,10 +476,43 @@ pub(super) fn build_ir_node(el: &Element, tag: &str, kind: NodeKind) -> Node {
             .get("animate-duration")
             .and_then(|d| d.trim_end_matches("ms").parse::<u32>().ok())
             .unwrap_or(DEFAULT_ANIMATION_DURATION_MS);
+        let trigger = match el
+            .attrs
+            .get("animate-trigger")
+            .map(|s| s.trim().to_ascii_lowercase())
+            .as_deref()
+        {
+            Some("with-previous") | Some("with_previous") | Some("with") => {
+                AnimationTrigger::WithPrevious
+            }
+            Some("after-previous") | Some("after_previous") | Some("after") => {
+                AnimationTrigger::AfterPrevious
+            }
+            _ => AnimationTrigger::OnClick,
+        };
+        let direction = el
+            .attrs
+            .get("animate-dir")
+            .or_else(|| el.attrs.get("animate-direction"))
+            .and_then(|d| match d.trim().to_ascii_lowercase().as_str() {
+                "left" | "l" => Some(Direction::Left),
+                "right" | "r" => Some(Direction::Right),
+                "up" | "top" | "u" => Some(Direction::Up),
+                "down" | "bottom" | "d" => Some(Direction::Down),
+                _ => None,
+            });
+        let delay_ms = el
+            .attrs
+            .get("animate-delay")
+            .and_then(|d| d.trim_end_matches("ms").parse::<u32>().ok())
+            .unwrap_or(0);
         Some(Animation {
             kind,
             order,
             duration_ms,
+            trigger,
+            direction,
+            delay_ms,
         })
     });
 
@@ -388,8 +529,14 @@ pub(super) fn build_ir_node(el: &Element, tag: &str, kind: NodeKind) -> Node {
     attrs.remove("animate");
     attrs.remove("animate-order");
     attrs.remove("animate-duration");
+    attrs.remove("animate-trigger");
+    attrs.remove("animate-delay");
+    attrs.remove("animate-dir");
+    attrs.remove("animate-direction");
     attrs.remove("transition");
     attrs.remove("transition-duration");
+    attrs.remove("transition-dir");
+    attrs.remove("transition-direction");
 
     Node {
         tag: tag.to_string(),

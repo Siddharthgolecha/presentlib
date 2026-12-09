@@ -4,10 +4,11 @@ use std::collections::HashMap;
 
 use presentlib_ir::{Color, TableBorder, TableCell};
 
-use crate::package::{EMU_PER_PT, Relationship};
+use crate::package::Relationship;
 use crate::text::parse_text_body;
 use crate::theme::PptxTheme;
 use crate::xml_util::XmlNode;
+use presentlib_ir::units::EMU_PER_PT;
 
 #[derive(Debug, Clone)]
 pub struct ParsedTable {

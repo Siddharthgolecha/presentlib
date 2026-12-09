@@ -31,12 +31,91 @@ REDIRECT = """<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>presentlib documentation</title>
 <meta http-equiv="refresh" content="0; url={target}/">
 <link rel="canonical" href="{target}/">
+<link rel="icon" type="image/svg+xml" href="{target}/book-assets/favicon.svg">
+<style>
+  :root {{
+    --bg: #0b0f17;
+    --card-bg: #0f172a;
+    --border: #1e293b;
+    --text: #f1f5f9;
+    --text-muted: #94a3b8;
+    --accent: #3b82f6;
+  }}
+  @media (prefers-color-scheme: light) {{
+    :root {{
+      --bg: #f8fafc;
+      --card-bg: #ffffff;
+      --border: #e2e8f0;
+      --text: #0f172a;
+      --text-muted: #64748b;
+      --accent: #2563eb;
+    }}
+  }}
+  body {{
+    margin: 0;
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background-color: var(--bg);
+    color: var(--text);
+  }}
+  .card {{
+    background: var(--card-bg);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 32px 40px;
+    text-align: center;
+    box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1);
+    max-width: 360px;
+  }}
+  .brand {{
+    font-size: 1.4rem;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    background: linear-gradient(135deg, #3b82f6 0%, #6366f1 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    margin-bottom: 8px;
+  }}
+  .message {{
+    font-size: 0.92rem;
+    color: var(--text-muted);
+    margin-bottom: 20px;
+  }}
+  .spinner {{
+    width: 28px;
+    height: 28px;
+    margin: 0 auto 16px auto;
+    border: 3px solid var(--border);
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+  }}
+  @keyframes spin {{
+    to {{ transform: rotate(360deg); }}
+  }}
+  a {{
+    color: var(--accent);
+    text-decoration: none;
+    font-weight: 500;
+  }}
+  a:hover {{
+    text-decoration: underline;
+  }}
+</style>
 </head>
 <body>
-<p>Redirecting to <a href="{target}/">{target}</a>.</p>
+<div class="card">
+  <div class="spinner"></div>
+  <div class="brand">presentlib</div>
+  <div class="message">Redirecting to documentation (<a href="{target}/">{target}</a>)...</div>
+</div>
 </body>
 </html>
 """

@@ -1,0 +1,9 @@
+//! One module per CLI subcommand. Each exposes an `Args` struct and a `run` function.
+
+pub(crate) mod build;
+pub(crate) mod decompile;
+pub(crate) mod dev;
+pub(crate) mod init;
+pub(crate) mod inspect;
+pub(crate) mod lint;
+pub(crate) mod verify;

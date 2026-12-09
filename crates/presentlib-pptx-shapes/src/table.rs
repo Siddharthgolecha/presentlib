@@ -1,0 +1,255 @@
+//! Native OOXML `<a:tbl>` table emitter.
+
+use std::collections::HashMap;
+
+use presentlib_ir::units::pt_to_emu;
+use presentlib_ir::{Color, HAlign, TableBorder, TableCell, Theme};
+use presentlib_layout::LayoutNode;
+use presentlib_xml::El;
+
+use presentlib_pptx_core::SlideEmitter;
+use presentlib_pptx_core::drawingml::graphic_frame_xml;
+use presentlib_pptx_core::parts::SlideRel;
+use presentlib_pptx_text::{RunStyle, build_rich_run_xml};
+
+const TABLE_URI: &str = "http://schemas.openxmlformats.org/drawingml/2006/table";
+/// Smallest table frame size (pt).
+const MIN_TABLE_WIDTH_PT: f32 = 40.0;
+const MIN_TABLE_HEIGHT_PT: f32 = 20.0;
+/// Smallest row height (pt).
+const MIN_ROW_HEIGHT_PT: f32 = 20.0;
+/// Largest cell font size (pt).
+const MAX_CELL_FONT_PT: f32 = 13.0;
+/// Cell border width in EMU (0.5pt).
+const CELL_BORDER_EMU: i64 = 6350;
+/// Cell margins in EMU.
+const CELL_MARGIN_X_EMU: i64 = 76_200;
+const CELL_MARGIN_Y_EMU: i64 = 38_100;
+const DEFAULT_HEADER_FILL: Color = Color::rgb(244, 244, 244);
+const DEFAULT_ZEBRA_FILL: Color = Color::rgb(248, 248, 248);
+
+/// A table node's content and presentation.
+pub struct TableParams<'a> {
+    pub rows: &'a [Vec<TableCell>],
+    pub col_widths: &'a [f32],
+    pub borders: TableBorder,
+    pub header_fill: Option<&'a str>,
+    pub zebra: bool,
+}
+
+/// Fills and border colour shared by every cell of one table.
+struct TablePalette {
+    border: Color,
+    header_fill: Color,
+    zebra_fill: Color,
+}
+
+impl TablePalette {
+    fn resolve(theme: &Theme, header_fill: Option<&str>) -> Self {
+        Self {
+            border: theme
+                .resolve_color("border")
+                .unwrap_or(Color::DEFAULT_BORDER),
+            header_fill: header_fill
+                .and_then(|c| theme.resolve_color(c))
+                .or_else(|| theme.resolve_color("surface"))
+                .unwrap_or(DEFAULT_HEADER_FILL),
+            zebra_fill: theme.resolve_color("surface").unwrap_or(DEFAULT_ZEBRA_FILL),
+        }
+    }
+}
+
+fn solid_fill(color: Color) -> El {
+    El::new("a:solidFill").child(El::new("a:srgbClr").attr("val", color.to_ooxml_hex()))
+}
+
+/// Column widths in EMU, proportional to `weights` (equal when the count does not match).
+fn column_widths_emu(col_widths: &[f32], cols: usize, total_emu: i64) -> Vec<i64> {
+    let weights: Vec<f32> = if col_widths.len() == cols {
+        col_widths.to_vec()
+    } else {
+        vec![1.0; cols]
+    };
+    let w_sum: f32 = weights.iter().sum::<f32>().max(0.001);
+    weights
+        .iter()
+        .map(|w| ((total_emu as f64) * (*w as f64 / w_sum as f64)).round() as i64)
+        .collect()
+}
+
+fn border_line(tag: &'static str, color: Color) -> El {
+    El::new(tag)
+        .attr("w", CELL_BORDER_EMU)
+        .child(solid_fill(color))
+}
+
+fn cell_borders(borders: TableBorder, color: Color) -> Vec<El> {
+    match borders {
+        TableBorder::All => vec![
+            border_line("a:lnL", color),
+            border_line("a:lnR", color),
+            border_line("a:lnT", color),
+            border_line("a:lnB", color),
+        ],
+        TableBorder::Horizontal => vec![border_line("a:lnB", color)],
+        TableBorder::None => Vec::new(),
+    }
+}
+
+/// Everything needed to render the cells of one table.
+struct TableRenderCtx<'a> {
+    ln: &'a LayoutNode,
+    theme: &'a Theme,
+    borders: TableBorder,
+    zebra: bool,
+    palette: TablePalette,
+    slide_targets: &'a HashMap<String, usize>,
+}
+
+impl TableRenderCtx<'_> {
+    fn cell_fill(&self, cell: Option<&TableCell>, is_header: bool, row_idx: usize) -> El {
+        let explicit = cell
+            .and_then(|c| c.fill.as_deref())
+            .and_then(|t| self.theme.resolve_color(t));
+        if let Some(color) = explicit {
+            solid_fill(color)
+        } else if is_header {
+            solid_fill(self.palette.header_fill)
+        } else if self.zebra && row_idx % 2 == 1 {
+            solid_fill(self.palette.zebra_fill)
+        } else {
+            El::new("a:noFill")
+        }
+    }
+
+    fn cell_runs(&self, cell: &TableCell, is_header: bool, rels: &mut Vec<SlideRel>) -> String {
+        let default_color = cell
+            .text_color
+            .as_deref()
+            .and_then(|t| self.theme.resolve_color(t))
+            .unwrap_or(self.ln.style.color);
+        let run_style = RunStyle {
+            font_size_pt: self.ln.style.font_size.min(MAX_CELL_FONT_PT),
+            bold: is_header,
+            italic: self.ln.style.italic,
+            color: default_color,
+            opacity: self.ln.style.opacity,
+            font_family: &self.ln.style.font_family,
+            letter_spacing_pt: self.ln.style.letter_spacing,
+            text_transform: self.ln.style.text_transform,
+            text_decoration: self.ln.style.text_decoration,
+            slide: None,
+            slide_targets: Some(self.slide_targets),
+        };
+        cell.spans
+            .iter()
+            .map(|sp| build_rich_run_xml(sp, &run_style, self.theme, rels))
+            .collect()
+    }
+
+    fn cell(&self, cell: Option<&TableCell>, row_idx: usize, rels: &mut Vec<SlideRel>) -> El {
+        let merged_h = cell.is_some_and(|c| c.merged_h);
+        let merged_v = cell.is_some_and(|c| c.merged_v);
+        let spans_visible = !merged_h && !merged_v;
+        let colspan = cell.map(|c| c.colspan.max(1)).unwrap_or(1);
+        let rowspan = cell.map(|c| c.rowspan.max(1)).unwrap_or(1);
+        let is_header = cell.is_some_and(|c| c.header);
+        let algn = match cell.and_then(|c| c.align) {
+            Some(HAlign::Center) => "ctr",
+            Some(HAlign::Right) => "r",
+            _ => "l",
+        };
+        let border_color = cell
+            .and_then(|c| c.border_color.as_deref())
+            .and_then(|t| self.theme.resolve_color(t))
+            .unwrap_or(self.palette.border);
+
+        let runs = match cell {
+            Some(c) if spans_visible => self.cell_runs(c, is_header, rels),
+            _ => String::new(),
+        };
+        let tx_body = El::new("a:txBody")
+            .child(El::new("a:bodyPr"))
+            .child(El::new("a:lstStyle"))
+            .child(
+                El::new("a:p")
+                    .child(El::new("a:pPr").attr("algn", algn))
+                    .raw(runs),
+            );
+        let tc_pr = El::new("a:tcPr")
+            .attr("marL", CELL_MARGIN_X_EMU)
+            .attr("marR", CELL_MARGIN_X_EMU)
+            .attr("marT", CELL_MARGIN_Y_EMU)
+            .attr("marB", CELL_MARGIN_Y_EMU)
+            .attr("anchor", "ctr")
+            .children(cell_borders(self.borders, border_color))
+            .child(self.cell_fill(cell, is_header, row_idx));
+
+        El::new("a:tc")
+            .attr_opt(
+                "gridSpan",
+                (colspan > 1 && spans_visible).then_some(colspan),
+            )
+            .attr_opt("rowSpan", (rowspan > 1 && spans_visible).then_some(rowspan))
+            .attr_opt("hMerge", merged_h.then_some(1))
+            .attr_opt("vMerge", merged_v.then_some(1))
+            .child(tx_body)
+            .child(tc_pr)
+    }
+}
+
+pub fn emit_table(em: &mut SlideEmitter<'_>, ln: &LayoutNode, params: &TableParams<'_>) {
+    let TableParams {
+        rows,
+        col_widths,
+        borders,
+        header_fill,
+        zebra,
+    } = *params;
+    if rows.is_empty() {
+        return;
+    }
+    let cols = rows.iter().map(|r| r.len()).max().unwrap_or(1);
+    let id = em.alloc_id();
+    let frame_cx = pt_to_emu(ln.rect.width.max(MIN_TABLE_WIDTH_PT));
+    let frame_cy = pt_to_emu(ln.rect.height.max(MIN_TABLE_HEIGHT_PT));
+    let row_h = (frame_cy / rows.len() as i64).max(pt_to_emu(MIN_ROW_HEIGHT_PT));
+
+    let ctx = TableRenderCtx {
+        ln,
+        theme: em.theme,
+        borders,
+        zebra,
+        palette: TablePalette::resolve(em.theme, header_fill),
+        slide_targets: em.slide_targets,
+    };
+
+    let grid = El::new("a:tblGrid").children(
+        column_widths_emu(col_widths, cols, frame_cx)
+            .into_iter()
+            .map(|w| El::new("a:gridCol").attr("w", w)),
+    );
+    let mut tbl = El::new("a:tbl")
+        .child(El::new("a:tblPr").attr("firstRow", 1).attr("bandRow", 0))
+        .child(grid);
+    for (row_idx, row) in rows.iter().enumerate() {
+        let cells: Vec<El> = (0..cols)
+            .map(|c_idx| ctx.cell(row.get(c_idx), row_idx, &mut em.rels))
+            .collect();
+        tbl = tbl.child(El::new("a:tr").attr("h", row_h).children(cells));
+    }
+
+    let locks = El::new("a:graphicFrameLocks").attr("noGrp", 1);
+    let graphic_data = El::new("a:graphicData").attr("uri", TABLE_URI).child(tbl);
+    // Table frames keep their own extent rules, so position them explicitly.
+    let mut rect = ln.rect;
+    rect.width = frame_cx as f32 / presentlib_ir::units::EMU_PER_PT;
+    rect.height = frame_cy as f32 / presentlib_ir::units::EMU_PER_PT;
+    em.out.push_str(&graphic_frame_xml(
+        id,
+        "table",
+        rect,
+        Some(locks),
+        graphic_data,
+    ));
+}

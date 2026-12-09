@@ -7,7 +7,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
-pub use presentlib_ir::{RawElement, RawNode};
+use presentlib_ir::{RawElement, RawNode};
 use rquickjs::{Context, Function, Runtime};
 use serde_json::{Map, Value};
 use thiserror::Error;
@@ -189,8 +189,14 @@ pub fn expand_dom_with_stdlib(
 
     // Pass 2: recursively expand p-for, p-if, <component>, and {{ expr }}
     let empty_scope = HashMap::new();
-    let expanded = context
-        .with(|ctx| expand_nodes(nodes, &ctx, &timed_out, &components, &empty_scope, None))?;
+    let expanded = context.with(|ctx| {
+        let expander = Expander {
+            ctx: &ctx,
+            timed_out: &timed_out,
+            components: &components,
+        };
+        expander.expand_nodes(nodes, &empty_scope, None)
+    })?;
 
     Ok(expanded)
 }
@@ -278,153 +284,164 @@ fn normalize_exports(src: &str) -> String {
         .join("\n")
 }
 
-fn expand_nodes(
-    nodes: &[RawNode],
-    ctx: &rquickjs::Ctx<'_>,
-    timed_out: &AtomicBool,
-    components: &HashMap<String, RawElement>,
-    scope: &HashMap<String, Value>,
-    slot_children: Option<&[RawNode]>,
-) -> Result<Vec<RawNode>, ScriptError> {
-    let mut out = Vec::new();
-    for node in nodes {
-        match node {
-            RawNode::Text(t) => {
-                let interpolated = interpolate_str(t, ctx, timed_out, scope)?;
-                out.push(RawNode::Text(interpolated));
-            }
-            RawNode::Element(el) => {
-                if el.tag == "script" || el.tag == "component" {
-                    continue;
-                }
-                if el.tag == "slot" {
-                    if let Some(slot) = slot_children {
-                        out.extend(slot.iter().cloned());
-                    } else {
-                        out.extend(expand_nodes(
-                            &el.children,
-                            ctx,
-                            timed_out,
-                            components,
-                            scope,
-                            None,
-                        )?);
-                    }
-                    continue;
-                }
-                // Preserve <style> verbatim (don't try to interpolate CSS)
-                if el.tag == "style" {
-                    out.push(RawNode::Element(el.clone()));
-                    continue;
-                }
+/// Upper bound for numeric `p-for` ranges (`p-for="i in 1000"`).
+const MAX_P_FOR_RANGE: u64 = 500;
 
-                // 1. p-for="item in items" or "(item, idx) in items"
-                if let Some(for_expr) = el.attrs.get("p-for") {
-                    let (item_var, idx_var, list_expr) = parse_p_for(for_expr)?;
-                    let list_val = eval_json(list_expr, ctx, timed_out, scope)?;
-                    let items: Vec<Value> = match list_val {
-                        Value::Array(arr) => arr,
-                        Value::Number(n) => {
-                            let count = n.as_u64().unwrap_or(0).min(500);
-                            (0..count).map(|k| Value::Number(k.into())).collect()
-                        }
-                        _ => Vec::new(),
-                    };
+/// Shared state for the recursive template expansion.
+struct Expander<'a, 'js> {
+    ctx: &'a rquickjs::Ctx<'js>,
+    timed_out: &'a AtomicBool,
+    components: &'a HashMap<String, RawElement>,
+}
 
-                    let mut cloned = el.clone();
-                    cloned.attrs.remove("p-for");
-                    for (idx, item) in items.into_iter().enumerate() {
-                        let mut child_scope = scope.clone();
-                        child_scope.insert(item_var.to_string(), item);
-                        if let Some(iv) = idx_var {
-                            child_scope.insert(iv.to_string(), Value::Number((idx as u64).into()));
-                        }
-                        let expanded_one = expand_nodes(
-                            &[RawNode::Element(cloned.clone())],
-                            ctx,
-                            timed_out,
-                            components,
-                            &child_scope,
-                            slot_children,
-                        )?;
-                        out.extend(expanded_one);
-                    }
-                    continue;
-                }
-
-                // 2. p-if="cond"
-                if let Some(if_expr) = el.attrs.get("p-if") {
-                    let cond = eval_bool(if_expr, ctx, timed_out, scope)?;
-                    if !cond {
-                        continue;
-                    }
-                }
-
-                // 3. Interpolate attributes
-                let mut attrs = HashMap::with_capacity(el.attrs.len());
-                for (k, v) in &el.attrs {
-                    if k == "p-if" || k == "p-for" {
-                        continue;
-                    }
-                    attrs.insert(k.clone(), interpolate_str(v, ctx, timed_out, scope)?);
-                }
-
-                // 4. Custom <component> expansion
-                if let Some(comp_def) = components.get(&el.tag) {
-                    let mut comp_scope = scope.clone();
-                    let mut props_map = Map::new();
-                    for (k, v) in &attrs {
-                        let jval = if let Ok(n) = v.parse::<f64>() {
-                            serde_json::Number::from_f64(n)
-                                .map(Value::Number)
-                                .unwrap_or_else(|| Value::String(v.clone()))
-                        } else {
-                            Value::String(v.clone())
-                        };
-                        let prop_key = k.replace('-', "_");
-                        props_map.insert(prop_key.clone(), jval.clone());
-                        comp_scope.insert(prop_key, jval);
-                    }
-                    comp_scope.insert("props".to_string(), Value::Object(props_map));
-                    let expanded_slot = expand_nodes(
-                        &el.children,
-                        ctx,
-                        timed_out,
-                        components,
-                        scope,
-                        slot_children,
-                    )?;
-                    let expanded_comp = expand_nodes(
-                        &comp_def.children,
-                        ctx,
-                        timed_out,
-                        components,
-                        &comp_scope,
-                        Some(&expanded_slot),
-                    )?;
-                    out.extend(expanded_comp);
-                    continue;
-                }
-
-                // 5. Standard element: recursively expand children
-                let children = expand_nodes(
-                    &el.children,
-                    ctx,
-                    timed_out,
-                    components,
-                    scope,
-                    slot_children,
-                )?;
-                out.push(RawNode::Element(RawElement {
-                    tag: el.tag.clone(),
-                    attrs,
-                    children,
-                    span: el.span,
-                }));
+impl Expander<'_, '_> {
+    fn expand_nodes(
+        &self,
+        nodes: &[RawNode],
+        scope: &HashMap<String, Value>,
+        slot_children: Option<&[RawNode]>,
+    ) -> Result<Vec<RawNode>, ScriptError> {
+        let mut out = Vec::new();
+        for node in nodes {
+            match node {
+                RawNode::Text(t) => out.push(RawNode::Text(self.interpolate(t, scope)?)),
+                RawNode::Element(el) => self.expand_element(el, scope, slot_children, &mut out)?,
             }
         }
+        Ok(out)
     }
-    Ok(out)
+
+    fn interpolate(
+        &self,
+        text: &str,
+        scope: &HashMap<String, Value>,
+    ) -> Result<String, ScriptError> {
+        interpolate_str(text, self.ctx, self.timed_out, scope)
+    }
+
+    fn expand_element(
+        &self,
+        el: &RawElement,
+        scope: &HashMap<String, Value>,
+        slot_children: Option<&[RawNode]>,
+        out: &mut Vec<RawNode>,
+    ) -> Result<(), ScriptError> {
+        match el.tag.as_str() {
+            "script" | "component" => return Ok(()),
+            "slot" => {
+                match slot_children {
+                    Some(slot) => out.extend(slot.iter().cloned()),
+                    None => out.extend(self.expand_nodes(&el.children, scope, None)?),
+                }
+                return Ok(());
+            }
+            // Preserve <style> verbatim (don't try to interpolate CSS).
+            "style" => {
+                out.push(RawNode::Element(el.clone()));
+                return Ok(());
+            }
+            _ => {}
+        }
+
+        if let Some(for_expr) = el.attrs.get("p-for") {
+            return self.expand_for(el, for_expr, scope, slot_children, out);
+        }
+        if let Some(if_expr) = el.attrs.get("p-if")
+            && !eval_bool(if_expr, self.ctx, self.timed_out, scope)?
+        {
+            return Ok(());
+        }
+
+        let attrs = self.interpolate_attrs(el, scope)?;
+        if let Some(comp_def) = self.components.get(&el.tag) {
+            out.extend(self.expand_component(comp_def, el, &attrs, scope, slot_children)?);
+            return Ok(());
+        }
+
+        let children = self.expand_nodes(&el.children, scope, slot_children)?;
+        out.push(RawNode::Element(RawElement {
+            tag: el.tag.clone(),
+            attrs,
+            children,
+            span: el.span,
+        }));
+        Ok(())
+    }
+
+    /// `p-for="item in items"` or `p-for="(item, idx) in items"`.
+    fn expand_for(
+        &self,
+        el: &RawElement,
+        for_expr: &str,
+        scope: &HashMap<String, Value>,
+        slot_children: Option<&[RawNode]>,
+        out: &mut Vec<RawNode>,
+    ) -> Result<(), ScriptError> {
+        let (item_var, idx_var, list_expr) = parse_p_for(for_expr)?;
+        let items: Vec<Value> = match eval_json(list_expr, self.ctx, self.timed_out, scope)? {
+            Value::Array(arr) => arr,
+            Value::Number(n) => {
+                let count = n.as_u64().unwrap_or(0).min(MAX_P_FOR_RANGE);
+                (0..count).map(|k| Value::Number(k.into())).collect()
+            }
+            _ => Vec::new(),
+        };
+
+        let mut template = el.clone();
+        template.attrs.remove("p-for");
+        let template = [RawNode::Element(template)];
+        for (idx, item) in items.into_iter().enumerate() {
+            let mut child_scope = scope.clone();
+            child_scope.insert(item_var.to_string(), item);
+            if let Some(iv) = idx_var {
+                child_scope.insert(iv.to_string(), Value::Number((idx as u64).into()));
+            }
+            out.extend(self.expand_nodes(&template, &child_scope, slot_children)?);
+        }
+        Ok(())
+    }
+
+    fn interpolate_attrs(
+        &self,
+        el: &RawElement,
+        scope: &HashMap<String, Value>,
+    ) -> Result<HashMap<String, String>, ScriptError> {
+        let mut attrs = HashMap::with_capacity(el.attrs.len());
+        for (k, v) in &el.attrs {
+            if k == "p-if" || k == "p-for" {
+                continue;
+            }
+            attrs.insert(k.clone(), self.interpolate(v, scope)?);
+        }
+        Ok(attrs)
+    }
+
+    /// Instantiate a user `<component>`: attributes become props, children fill `<slot>`.
+    fn expand_component(
+        &self,
+        comp_def: &RawElement,
+        el: &RawElement,
+        attrs: &HashMap<String, String>,
+        scope: &HashMap<String, Value>,
+        slot_children: Option<&[RawNode]>,
+    ) -> Result<Vec<RawNode>, ScriptError> {
+        let mut comp_scope = scope.clone();
+        let mut props_map = Map::new();
+        for (k, v) in attrs {
+            let value = v
+                .parse::<f64>()
+                .ok()
+                .and_then(serde_json::Number::from_f64)
+                .map(Value::Number)
+                .unwrap_or_else(|| Value::String(v.clone()));
+            let prop_key = k.replace('-', "_");
+            props_map.insert(prop_key.clone(), value.clone());
+            comp_scope.insert(prop_key, value);
+        }
+        comp_scope.insert("props".to_string(), Value::Object(props_map));
+        let expanded_slot = self.expand_nodes(&el.children, scope, slot_children)?;
+        self.expand_nodes(&comp_def.children, &comp_scope, Some(&expanded_slot))
+    }
 }
 
 fn parse_p_for(raw: &str) -> Result<(&str, Option<&str>, &str), ScriptError> {

@@ -6,7 +6,7 @@ use presentlib_style::ComputedStyle;
 use taffy::prelude::*;
 
 use crate::image::{ImageDimsCache, cropped_pixel_size, probe_image_dims};
-use crate::text;
+use crate::text::{self, TextConstraints};
 
 /// Intrinsic size of a divider along its non-thickness axis.
 const DIVIDER_LENGTH_PT: f32 = 20.0;
@@ -21,6 +21,10 @@ const SMARTART_DEFAULT_WIDTH_PT: f32 = 560.0;
 const TABLE_DEFAULT_WIDTH_PT: f32 = 480.0;
 const TABLE_ROW_LINE_HEIGHT_RATIO: f32 = 1.45;
 const TABLE_ROW_PADDING_PT: f32 = 10.0;
+const CODEBLOCK_TITLE_HEIGHT_PT: f32 = 24.0;
+const CODEBLOCK_LINE_NUM_GUTTER_PT: f32 = 28.0;
+const CODEBLOCK_CHAR_WIDTH_RATIO: f32 = 0.62;
+const CODEBLOCK_MIN_WIDTH_PT: f32 = 160.0;
 
 #[derive(Clone)]
 pub(crate) struct MeasureCtx {
@@ -86,9 +90,11 @@ pub(crate) fn measure_leaf(
                 font_system,
                 paragraphs,
                 &ctx.style,
-                None,
-                max_content_w,
-                *wrap,
+                TextConstraints {
+                    font_size_override: None,
+                    max_width_pt: max_content_w,
+                    wrap: *wrap,
+                },
             );
             inputs.padded(content)
         }
@@ -125,9 +131,7 @@ pub(crate) fn measure_leaf(
                     font_system,
                     paras,
                     &ctx.style,
-                    None,
-                    max_content_w,
-                    true,
+                    TextConstraints::wrapping(max_content_w),
                 ),
                 None => SHAPE_DEFAULT_SIZE_PT,
             };
@@ -138,6 +142,39 @@ pub(crate) fn measure_leaf(
         }
         NodeKind::Math { latex } => {
             inputs.padded(presentlib_math::measure_math(latex, ctx.style.font_size))
+        }
+        NodeKind::CodeBlock {
+            code,
+            line_numbers,
+            title,
+            ..
+        } => {
+            let line_count = code.split('\n').count().max(1);
+            let max_chars = code
+                .split('\n')
+                .map(|l| l.chars().count())
+                .max()
+                .unwrap_or(0);
+            let gutter = if *line_numbers {
+                CODEBLOCK_LINE_NUM_GUTTER_PT
+            } else {
+                0.0
+            };
+            let content_w = (max_chars as f32 * ctx.style.font_size * CODEBLOCK_CHAR_WIDTH_RATIO
+                + gutter)
+                .max(CODEBLOCK_MIN_WIDTH_PT);
+            let content_w = match max_content_w {
+                Some(mw) => content_w.min(mw),
+                None => content_w,
+            };
+            let title_h = if title.is_some() {
+                CODEBLOCK_TITLE_HEIGHT_PT
+            } else {
+                0.0
+            };
+            let line_h = ctx.style.font_size * ctx.style.line_height;
+            let content_h = (line_count as f32) * line_h + title_h;
+            inputs.padded((content_w, content_h))
         }
         NodeKind::Chart(_) => inputs.unpadded((
             max_content_w.unwrap_or(CHART_DEFAULT_SIZE_PT.0),

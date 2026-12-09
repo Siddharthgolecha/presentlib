@@ -1,8 +1,8 @@
 use std::path::Path;
 
 use presentlib_ir::{
-    Deck, Node, NodeKind, RawElement as Element, RawNode as DomNode, Slide, SlideLayoutDef,
-    Transition, TransitionKind,
+    Deck, Direction, Node, NodeKind, RawElement as Element, RawNode as DomNode, Slide,
+    SlideLayoutDef, Transition, TransitionKind,
 };
 
 use crate::ParseError;
@@ -124,6 +124,10 @@ pub(super) fn parse_transition_attr(el: &Element) -> Option<Transition> {
             "wipe" => TransitionKind::Wipe,
             "cut" => TransitionKind::Cut,
             "zoom" => TransitionKind::Zoom,
+            "morph" => TransitionKind::Morph,
+            "split" => TransitionKind::Split,
+            "reveal" => TransitionKind::Reveal,
+            "cover" => TransitionKind::Cover,
             _ => return None,
         };
         let duration_ms = el
@@ -131,7 +135,22 @@ pub(super) fn parse_transition_attr(el: &Element) -> Option<Transition> {
             .get("transition-duration")
             .and_then(|d| d.trim_end_matches("ms").parse::<u32>().ok())
             .unwrap_or(500);
-        Some(Transition { kind, duration_ms })
+        let direction = el
+            .attrs
+            .get("transition-dir")
+            .or_else(|| el.attrs.get("transition-direction"))
+            .and_then(|d| match d.trim().to_ascii_lowercase().as_str() {
+                "left" | "l" => Some(Direction::Left),
+                "right" | "r" => Some(Direction::Right),
+                "up" | "top" | "u" => Some(Direction::Up),
+                "down" | "bottom" | "d" => Some(Direction::Down),
+                _ => None,
+            });
+        Some(Transition {
+            kind,
+            duration_ms,
+            direction,
+        })
     })
 }
 

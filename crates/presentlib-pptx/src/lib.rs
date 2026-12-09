@@ -1,18 +1,9 @@
 //! Direct OOXML `.pptx` emitter from a resolved `LayoutDeck`.
 
 mod animations;
-mod charts;
-mod composites;
-mod drawingml;
-mod embedded;
-mod emitter;
 mod ooxml;
 mod package;
-mod parts;
-mod shapes;
 mod slide;
-mod smartart;
-mod text;
 
 use std::collections::HashMap;
 use std::fs::File;
@@ -23,8 +14,8 @@ use presentlib_layout::LayoutDeck;
 use thiserror::Error;
 
 use crate::package::{PackageContents, write_package};
-use crate::parts::PackageParts;
 use crate::slide::{RenderedPart, render_layout, render_slide};
+use presentlib_pptx_core::parts::{PackageParts, build_slide_targets};
 
 const DEFAULT_TITLE: &str = "presentlib Deck";
 /// `slideLayout1` is the built-in blank layout, so custom layouts start at 2.
@@ -61,6 +52,7 @@ pub fn write_pptx_file(
 pub fn render_pptx_bytes(deck: &LayoutDeck, base_dir: Option<&Path>) -> Result<Vec<u8>, PptxError> {
     let mut parts = PackageParts::default();
     let slide_count = deck.slides.len();
+    let slide_targets = build_slide_targets(&deck.slides);
 
     let mut layout_num_by_name: HashMap<&str, usize> = HashMap::new();
     let mut layouts: Vec<RenderedPart> = Vec::with_capacity(deck.layouts.len());
@@ -73,6 +65,7 @@ pub fn render_pptx_bytes(deck: &LayoutDeck, base_dir: Option<&Path>) -> Result<V
             &deck.theme,
             base_dir,
             &mut parts,
+            &slide_targets,
         ));
     }
 
@@ -92,6 +85,7 @@ pub fn render_pptx_bytes(deck: &LayoutDeck, base_dir: Option<&Path>) -> Result<V
                 &deck.theme,
                 base_dir,
                 &mut parts,
+                &slide_targets,
             )
         })
         .collect();
@@ -355,5 +349,150 @@ mod tests {
         assert!(s2.contains("rowSpan=\"2\""));
         assert!(s2.contains("hMerge=\"1\""));
         assert!(s2.contains("vMerge=\"1\""));
+    }
+
+    #[test]
+    fn emits_codeblocks_inline_formatting_and_internal_slide_links() {
+        let html = r##"
+        <deck title="v0.2 Authoring">
+          <slide name="TOC" padding="24pt" gap="12pt">
+            <p>Jump to <a href="#Code Slide">Code</a> or <a href="#slide-2">Slide 2</a> or <s>old</s> <mark>highlight</mark> <code>fn()</code></p>
+          </slide>
+          <slide name="Code Slide" padding="24pt" gap="12pt">
+            <codeblock lang="rust" title="lib.rs" line-numbers highlight="2">
+              fn add(a: i32, b: i32) -> i32 {
+                  a + b
+              }
+            </codeblock>
+          </slide>
+        </deck>
+        "##;
+        let deck = parse_deck_str(html, None).unwrap();
+        let styled = style_deck(&deck);
+        let laid = layout_deck(&styled);
+        let bytes = render_pptx_bytes(&laid, None).unwrap();
+        let mut archive = zip::ZipArchive::new(Cursor::new(bytes)).unwrap();
+
+        let mut s1 = String::new();
+        archive
+            .by_name("ppt/slides/slide1.xml")
+            .unwrap()
+            .read_to_string(&mut s1)
+            .unwrap();
+        assert!(s1.contains("ppaction://hlinksldjump"));
+        assert!(s1.contains("strike=\"sngStrike\""));
+        assert!(s1.contains("<a:highlight>"));
+        assert!(s1.contains("Menlo"));
+
+        let mut s1_rels = String::new();
+        archive
+            .by_name("ppt/slides/_rels/slide1.xml.rels")
+            .unwrap()
+            .read_to_string(&mut s1_rels)
+            .unwrap();
+        assert!(s1_rels.contains("Target=\"slide2.xml\""));
+        assert!(!s1_rels.contains("TargetMode=\"External\""));
+
+        let mut s2 = String::new();
+        archive
+            .by_name("ppt/slides/slide2.xml")
+            .unwrap()
+            .read_to_string(&mut s2)
+            .unwrap();
+        assert!(s2.contains("codeblock-title"));
+        assert!(s2.contains("codeblock-highlight"));
+        assert!(s2.contains("codeblock-text"));
+        assert!(s2.contains("lib.rs"));
+        assert!(s2.contains("xml:space=\"preserve\""));
+    }
+
+    #[test]
+    fn emits_z_index_order_per_side_and_dashed_borders_and_css_typography() {
+        let html = r#"
+        <deck title="CSS Polish">
+          <style>
+            .front { position: absolute; left: 20pt; top: 20pt; z-index: 10; }
+            .back { position: absolute; left: 20pt; top: 20pt; z-index: 1; }
+            .callout { border-left: 4pt solid #0F62FE; padding: 12pt; }
+            .dashed { border: 1.5pt dashed #333333; padding: 8pt; }
+            .kicker { text-transform: uppercase; letter-spacing: 1.2pt; text-decoration: underline; }
+            .css-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10pt; }
+            .span2 { grid-column: span 2; }
+          </style>
+          <slide padding="24pt" gap="12pt">
+            <box class="front"><p>Front</p></box>
+            <box class="back"><p>Back</p></box>
+            <box class="callout"><p class="kicker">section title</p></box>
+            <box class="dashed"><p>Dashed box</p></box>
+            <div class="css-grid">
+              <box class="span2"><p>Wide</p></box>
+              <box><p>Narrow</p></box>
+            </div>
+          </slide>
+        </deck>
+        "#;
+        let deck = parse_deck_str(html, None).unwrap();
+        let styled = style_deck(&deck);
+        let laid = layout_deck(&styled);
+        let bytes = render_pptx_bytes(&laid, None).unwrap();
+        let mut archive = zip::ZipArchive::new(Cursor::new(bytes)).unwrap();
+        let mut s1 = String::new();
+        archive
+            .by_name("ppt/slides/slide1.xml")
+            .unwrap()
+            .read_to_string(&mut s1)
+            .unwrap();
+        // Back (z-index: 1) must appear before Front (z-index: 10)
+        assert!(s1.find("Back").unwrap() < s1.find("Front").unwrap());
+        assert!(s1.contains("border-side"));
+        assert!(s1.contains("<a:prstDash val=\"dash\"/>"));
+        assert!(s1.contains("SECTION TITLE"));
+        assert!(s1.contains("spc=\"120\""));
+        assert!(s1.contains("u=\"sng\""));
+    }
+
+    #[test]
+    fn emits_morph_transition_and_triggered_animations() {
+        let html = r#"
+        <deck title="Animations">
+          <slide transition="morph" padding="24pt" gap="12pt">
+            <h1 animate="fly-in" animate-dir="right" animate-order="1">Title</h1>
+            <p animate="fade" animate-trigger="with-previous" animate-delay="200ms" animate-order="2">Sub</p>
+            <p animate="grow" animate-trigger="after-previous" animate-order="3">Grow</p>
+            <p animate="fade-out" animate-order="4">Exit</p>
+          </slide>
+          <slide transition="cover" transition-dir="up" padding="24pt">
+            <p>Next</p>
+          </slide>
+        </deck>
+        "#;
+        let deck = parse_deck_str(html, None).unwrap();
+        let styled = style_deck(&deck);
+        let laid = layout_deck(&styled);
+        let bytes = render_pptx_bytes(&laid, None).unwrap();
+        let mut archive = zip::ZipArchive::new(Cursor::new(bytes)).unwrap();
+
+        let mut s1 = String::new();
+        archive
+            .by_name("ppt/slides/slide1.xml")
+            .unwrap()
+            .read_to_string(&mut s1)
+            .unwrap();
+        assert!(s1.contains("<mc:AlternateContent"));
+        assert!(s1.contains("<p159:morph option=\"byObject\"/>"));
+        assert!(s1.contains("slide(fromRight)"));
+        assert!(s1.contains("nodeType=\"withEffect\""));
+        assert!(s1.contains("delay=\"200\""));
+        assert!(s1.contains("nodeType=\"afterEffect\""));
+        assert!(s1.contains("<p:animScale>"));
+        assert!(s1.contains("presetClass=\"exit\""));
+
+        let mut s2 = String::new();
+        archive
+            .by_name("ppt/slides/slide2.xml")
+            .unwrap()
+            .read_to_string(&mut s2)
+            .unwrap();
+        assert!(s2.contains("<p:cover dir=\"u\"/>"));
     }
 }

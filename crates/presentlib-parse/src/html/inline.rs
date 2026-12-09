@@ -9,7 +9,10 @@ pub(super) struct InlineCtx {
     bold: Option<bool>,
     italic: Option<bool>,
     underline: Option<bool>,
+    strikethrough: Option<bool>,
     color: Option<String>,
+    highlight: Option<String>,
+    code: bool,
     href: Option<String>,
     superscript: bool,
     subscript: bool,
@@ -33,6 +36,15 @@ pub(super) fn extract_rich_paragraphs(nodes: &[DomNode]) -> Vec<Vec<RichSpan>> {
     paragraphs
 }
 
+/// The paragraph currently being filled; starts one if none exists yet.
+fn current_paragraph(paragraphs: &mut Vec<Vec<RichSpan>>) -> &mut Vec<RichSpan> {
+    if paragraphs.is_empty() {
+        paragraphs.push(Vec::new());
+    }
+    let last = paragraphs.len() - 1;
+    &mut paragraphs[last]
+}
+
 pub(super) fn collect_inline_spans(
     node: &DomNode,
     ctx: InlineCtx,
@@ -44,17 +56,19 @@ pub(super) fn collect_inline_spans(
             if collapsed.is_empty() {
                 return;
             }
-            paragraphs.last_mut().unwrap().push(RichSpan {
+            current_paragraph(paragraphs).push(RichSpan {
                 text: collapsed,
                 bold: ctx.bold,
                 italic: ctx.italic,
                 underline: ctx.underline,
+                strikethrough: ctx.strikethrough,
                 color: ctx.color,
+                highlight: ctx.highlight,
+                code: ctx.code,
                 href: ctx.href,
                 superscript: ctx.superscript,
                 subscript: ctx.subscript,
-                math: None,
-                field: None,
+                ..Default::default()
             });
         }
         DomNode::Element(el) => {
@@ -67,17 +81,15 @@ pub(super) fn collect_inline_spans(
                     .trim()
                     .to_string();
                 if !latex.is_empty() {
-                    paragraphs.last_mut().unwrap().push(RichSpan {
+                    current_paragraph(paragraphs).push(RichSpan {
                         text: latex.clone(),
                         bold: ctx.bold,
                         italic: Some(true),
                         underline: ctx.underline,
                         color: ctx.color,
                         href: ctx.href,
-                        superscript: false,
-                        subscript: false,
                         math: Some(latex),
-                        field: None,
+                        ..Default::default()
                     });
                 }
                 return;
@@ -88,17 +100,20 @@ pub(super) fn collect_inline_spans(
                 } else {
                     TextField::SlideCount
                 };
-                paragraphs.last_mut().unwrap().push(RichSpan {
+                current_paragraph(paragraphs).push(RichSpan {
                     text: "00".to_string(),
                     bold: ctx.bold,
                     italic: ctx.italic,
                     underline: ctx.underline,
+                    strikethrough: ctx.strikethrough,
                     color: ctx.color,
+                    highlight: ctx.highlight,
+                    code: ctx.code,
                     href: ctx.href,
                     superscript: ctx.superscript,
                     subscript: ctx.subscript,
-                    math: None,
                     field: Some(field),
+                    ..Default::default()
                 });
                 return;
             }
@@ -107,6 +122,25 @@ pub(super) fn collect_inline_spans(
                 "b" | "strong" => next.bold = Some(true),
                 "i" | "em" => next.italic = Some(true),
                 "u" => next.underline = Some(true),
+                "s" | "del" => next.strikethrough = Some(true),
+                "code" => next.code = true,
+                "mark" => {
+                    let mut bg = el
+                        .attrs
+                        .get("bg")
+                        .or_else(|| el.attrs.get("background"))
+                        .cloned();
+                    if bg.is_none()
+                        && let Some(style) = el.attrs.get("style")
+                    {
+                        for decl in parse_declarations(style) {
+                            if decl.name == "background" || decl.name == "background-color" {
+                                bg = Some(decl.value);
+                            }
+                        }
+                    }
+                    next.highlight = Some(bg.unwrap_or_else(|| "mark".to_string()));
+                }
                 "sup" => next.superscript = true,
                 "sub" => next.subscript = true,
                 "a" => {

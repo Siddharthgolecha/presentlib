@@ -3,10 +3,13 @@
 use std::collections::HashMap;
 
 use presentlib_ir::units::{parse_length, parse_pt, parse_spacing};
-use presentlib_ir::{Align, HAlign, Length, Node, NodeKind, Theme, VAlign, Weight};
+use presentlib_ir::{Align, HAlign, Length, Node, NodeKind, Spacing, Theme, VAlign, Weight};
 
 use crate::values::{expand_vars, parse_align, parse_justify, parse_linear_gradient, parse_shadow};
-use crate::{Background, ComputedStyle, Display, FlexDirection, Position};
+use crate::{
+    Background, BorderSide, BorderSides, BorderStyle, ComputedStyle, Display, FlexDirection,
+    Position, TextDecoration, TextTransform,
+};
 
 pub(crate) fn apply_kind_defaults(node: &Node, style: &mut ComputedStyle, theme: &Theme) {
     match &node.kind {
@@ -54,6 +57,13 @@ pub(crate) fn apply_kind_defaults(node: &Node, style: &mut ComputedStyle, theme:
             if style.border_color.is_none() {
                 style.border_color = theme.resolve_color("border");
             }
+        }
+        NodeKind::CodeBlock { .. } => {
+            style.font_family = theme.mono_font.clone();
+            style.font_size = 11.5;
+            style.line_height = 1.4;
+            style.padding = Spacing::all(12.0);
+            style.border_radius = 6.0;
         }
         _ => {}
     }
@@ -206,6 +216,16 @@ fn apply_layout_declaration(name: &str, v: &str, style: &mut ComputedStyle) -> b
         "max-width" => style.max_width = parse_length(v).ok(),
         "min-height" => style.min_height = parse_length(v).ok(),
         "max-height" => style.max_height = parse_length(v).ok(),
+        "grid-template-columns" => {
+            if let Some(cols) = parse_grid_template_columns(v) {
+                style.grid_template_columns = Some(cols);
+            }
+        }
+        "grid-column" => {
+            if let Some(span) = parse_grid_column_span(v) {
+                style.grid_span = span;
+            }
+        }
         _ => return false,
     }
     true
@@ -242,6 +262,26 @@ fn apply_box_model_declaration(name: &str, v: &str, style: &mut ComputedStyle) -
         "margin" => {
             if let Ok(sp) = parse_spacing(v) {
                 style.margin = sp;
+            }
+        }
+        "margin-top" => {
+            if let Ok(pt) = parse_pt(v) {
+                style.margin.top = pt;
+            }
+        }
+        "margin-right" => {
+            if let Ok(pt) = parse_pt(v) {
+                style.margin.right = pt;
+            }
+        }
+        "margin-bottom" => {
+            if let Ok(pt) = parse_pt(v) {
+                style.margin.bottom = pt;
+            }
+        }
+        "margin-left" => {
+            if let Ok(pt) = parse_pt(v) {
+                style.margin.left = pt;
             }
         }
         "position" => match v.to_ascii_lowercase().as_str() {
@@ -284,14 +324,24 @@ fn apply_decoration_declaration(
             if v.eq_ignore_ascii_case("none") {
                 style.border_width = 0.0;
                 style.border_color = None;
+                style.border_style = BorderStyle::Solid;
+                style.border_sides = BorderSides::default();
             } else {
+                style.border_sides = BorderSides::default();
                 for tok in v.split_whitespace() {
-                    if let Ok(pt) = parse_pt(tok) {
+                    if let Some(bs) = parse_border_style(tok) {
+                        style.border_style = bs;
+                    } else if let Ok(pt) = parse_pt(tok) {
                         style.border_width = pt;
                     } else if let Some(c) = theme.resolve_color(tok) {
                         style.border_color = Some(c);
                     }
                 }
+            }
+        }
+        "border-style" => {
+            if let Some(bs) = parse_border_style(v) {
+                style.border_style = bs;
             }
         }
         "border-width" => {
@@ -305,6 +355,110 @@ fn apply_decoration_declaration(
                 if style.border_width == 0.0 {
                     style.border_width = 1.0;
                 }
+            }
+        }
+        "border-top" => {
+            let fb = default_side(style);
+            apply_side_shorthand(&mut style.border_sides.top, v, fb, theme);
+        }
+        "border-right" => {
+            let fb = default_side(style);
+            apply_side_shorthand(&mut style.border_sides.right, v, fb, theme);
+        }
+        "border-bottom" => {
+            let fb = default_side(style);
+            apply_side_shorthand(&mut style.border_sides.bottom, v, fb, theme);
+        }
+        "border-left" => {
+            let fb = default_side(style);
+            apply_side_shorthand(&mut style.border_sides.left, v, fb, theme);
+        }
+        "border-top-width" => {
+            if let Ok(pt) = parse_pt(v) {
+                let fb = default_side(style);
+                ensure_side(&mut style.border_sides.top, fb).width = pt;
+            }
+        }
+        "border-right-width" => {
+            if let Ok(pt) = parse_pt(v) {
+                let fb = default_side(style);
+                ensure_side(&mut style.border_sides.right, fb).width = pt;
+            }
+        }
+        "border-bottom-width" => {
+            if let Ok(pt) = parse_pt(v) {
+                let fb = default_side(style);
+                ensure_side(&mut style.border_sides.bottom, fb).width = pt;
+            }
+        }
+        "border-left-width" => {
+            if let Ok(pt) = parse_pt(v) {
+                let fb = default_side(style);
+                ensure_side(&mut style.border_sides.left, fb).width = pt;
+            }
+        }
+        "border-top-color" => {
+            if let Some(c) = theme.resolve_color(v) {
+                let fb = default_side(style);
+                let side = ensure_side(&mut style.border_sides.top, fb);
+                side.color = c;
+                if side.width == 0.0 {
+                    side.width = 1.0;
+                }
+            }
+        }
+        "border-right-color" => {
+            if let Some(c) = theme.resolve_color(v) {
+                let fb = default_side(style);
+                let side = ensure_side(&mut style.border_sides.right, fb);
+                side.color = c;
+                if side.width == 0.0 {
+                    side.width = 1.0;
+                }
+            }
+        }
+        "border-bottom-color" => {
+            if let Some(c) = theme.resolve_color(v) {
+                let fb = default_side(style);
+                let side = ensure_side(&mut style.border_sides.bottom, fb);
+                side.color = c;
+                if side.width == 0.0 {
+                    side.width = 1.0;
+                }
+            }
+        }
+        "border-left-color" => {
+            if let Some(c) = theme.resolve_color(v) {
+                let fb = default_side(style);
+                let side = ensure_side(&mut style.border_sides.left, fb);
+                side.color = c;
+                if side.width == 0.0 {
+                    side.width = 1.0;
+                }
+            }
+        }
+        "border-top-style" => {
+            if let Some(bs) = parse_border_style(v) {
+                let fb = default_side(style);
+                ensure_side(&mut style.border_sides.top, fb).style = bs;
+            }
+        }
+        "border-right-style" => {
+            if let Some(bs) = parse_border_style(v) {
+                let fb = default_side(style);
+                ensure_side(&mut style.border_sides.right, fb).style = bs;
+            }
+        }
+        "border-bottom-style" => {
+            if let Some(bs) = parse_border_style(v) {
+                let fb = default_side(style);
+                ensure_side(&mut style.border_sides.bottom, fb).style = bs;
+            }
+        }
+        "border-left-style" => {
+            if let Some(bs) = parse_border_style(v) {
+                let fb = default_side(style);
+                ensure_side(&mut style.border_sides.left, fb).style = bs;
             }
         }
         "border-radius" => {
@@ -379,6 +533,26 @@ fn apply_text_declaration(name: &str, v: &str, style: &mut ComputedStyle, theme:
             "bottom" => style.vertical_align = VAlign::Bottom,
             _ => {}
         },
+        "letter-spacing" => {
+            if v.eq_ignore_ascii_case("normal") {
+                style.letter_spacing = 0.0;
+            } else if let Ok(pt) = parse_pt(v) {
+                style.letter_spacing = pt;
+            }
+        }
+        "text-transform" => match v.to_ascii_lowercase().as_str() {
+            "none" => style.text_transform = TextTransform::None,
+            "uppercase" => style.text_transform = TextTransform::Uppercase,
+            "lowercase" => style.text_transform = TextTransform::Lowercase,
+            "capitalize" => style.text_transform = TextTransform::Capitalize,
+            _ => {}
+        },
+        "text-decoration" => match v.to_ascii_lowercase().as_str() {
+            "none" => style.text_decoration = TextDecoration::None,
+            "underline" => style.text_decoration = TextDecoration::Underline,
+            "line-through" => style.text_decoration = TextDecoration::LineThrough,
+            _ => {}
+        },
         _ => return false,
     }
     true
@@ -410,4 +584,95 @@ fn apply_smartart_declaration(name: &str, v: &str, style: &mut ComputedStyle) ->
         _ => return false,
     }
     true
+}
+
+fn parse_border_style(raw: &str) -> Option<BorderStyle> {
+    match raw.trim().to_ascii_lowercase().as_str() {
+        "solid" => Some(BorderStyle::Solid),
+        "dashed" => Some(BorderStyle::Dashed),
+        "dotted" => Some(BorderStyle::Dotted),
+        _ => None,
+    }
+}
+
+fn default_side(style: &ComputedStyle) -> BorderSide {
+    BorderSide {
+        width: style.border_width,
+        style: style.border_style,
+        color: style
+            .border_color
+            .unwrap_or(presentlib_ir::Color::DEFAULT_BORDER),
+    }
+}
+
+fn ensure_side(slot: &mut Option<BorderSide>, fallback: BorderSide) -> &mut BorderSide {
+    slot.get_or_insert(fallback)
+}
+
+fn apply_side_shorthand(
+    slot: &mut Option<BorderSide>,
+    v: &str,
+    fallback: BorderSide,
+    theme: &Theme,
+) {
+    if v.eq_ignore_ascii_case("none") {
+        *slot = Some(BorderSide {
+            width: 0.0,
+            style: BorderStyle::Solid,
+            color: presentlib_ir::Color::TRANSPARENT,
+        });
+        return;
+    }
+    let mut side = BorderSide {
+        width: 1.0,
+        style: fallback.style,
+        color: fallback.color,
+    };
+    for tok in v.split_whitespace() {
+        if let Some(bs) = parse_border_style(tok) {
+            side.style = bs;
+        } else if let Ok(pt) = parse_pt(tok) {
+            side.width = pt;
+        } else if let Some(c) = theme.resolve_color(tok) {
+            side.color = c;
+        }
+    }
+    *slot = Some(side);
+}
+
+fn parse_grid_template_columns(raw: &str) -> Option<Vec<f32>> {
+    let s = raw.trim();
+    if let Some(inner) = s.strip_prefix("repeat(").and_then(|r| r.strip_suffix(')'))
+        && let Some((count_str, _track)) = inner.split_once(',')
+        && let Ok(count) = count_str.trim().parse::<usize>()
+    {
+        return Some(vec![1.0; count.max(1)]);
+    }
+    let cols: Vec<f32> = s
+        .split_whitespace()
+        .filter_map(|tok| {
+            let trimmed = tok.trim_end_matches("fr");
+            trimmed.parse::<f32>().ok().or_else(|| {
+                if tok.eq_ignore_ascii_case("auto") {
+                    Some(1.0)
+                } else {
+                    None
+                }
+            })
+        })
+        .collect();
+    if cols.is_empty() { None } else { Some(cols) }
+}
+
+fn parse_grid_column_span(raw: &str) -> Option<usize> {
+    let lower = raw.trim().to_ascii_lowercase();
+    if let Some(idx) = lower.find("span") {
+        let rest = lower[idx + 4..].trim();
+        if let Some(num) = rest.split_whitespace().next()
+            && let Ok(n) = num.parse::<usize>()
+        {
+            return Some(n.max(1));
+        }
+    }
+    None
 }

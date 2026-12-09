@@ -7,14 +7,18 @@
 | Crate | Purpose |
 | :--- | :--- |
 | `presentlib-ir` | Typed `Deck`/`Slide`/`Node` IR, raw DOM, units (`pt`/`in`/`cm`/`px`/`%`), themes, CSS AST, transitions/animations |
-| `presentlib-charts` | 14 chart kinds: native `c:chartSpace` XML, embedded `.xlsx` workbook (PowerPoint "Edit Data"), and matching SVG |
+| `presentlib-charts` | 14 chart kinds + combo charts, secondary Y-axis & trendlines: native `c:chartSpace` XML, embedded `.xlsx` workbook (PowerPoint "Edit Data"), and matching SVG |
 | `presentlib-math` | LaTeX compiler: native OMML, SVG, inline Unicode, and equation measuring |
 | `presentlib-smartart` | 23 SmartArt layouts: geometry and autofit engine, native OOXML diagram parts, SVG preview |
 | `presentlib-script` | Sandboxed QuickJS (`rquickjs`, 32 MB / 500 ms cap), `loadJSON`/`loadCSV`, `p-for`, `p-if`, `{{ expr }}`, `<component>` + `<slot />` |
 | `presentlib-parse` | HTML slide parser + CSS parser (optional `script` feature for WASM compatibility) |
 | `presentlib-style` | CSS specificity cascade, `:root` `var(...)` expansion, theme tokens, typography inheritance |
 | `presentlib-layout` | `taffy` Flexbox/Grid + `cosmic-text` glyph shaping, `autofit`, overflow & bounds linting |
-| `presentlib-pptx` | Direct `zip` + `quick-xml` native OOXML `.pptx` emitter (shapes, tables, `c:chartSpace` charts, transitions, animations) |
+| `presentlib-xml` | Small `quick-xml`-backed element builder (`El`) shared by every OOXML writer; escaping lives here |
+| `presentlib-pptx-core` | `SlideEmitter` state plus shared DrawingML and package-part helpers |
+| `presentlib-pptx-text` | Text bodies, runs, math runs and paragraph properties |
+| `presentlib-pptx-shapes` | Node emitters: shapes, tables, charts, SmartArt and embedded media |
+| `presentlib-pptx` | Facade: `render_pptx_bytes`, slide assembly, package zip, transitions and animations |
 | `presentlib-svg` | Exact-layout vector SVG renderer with optional bounding-box inspector overlays |
 | `presentlib-decompile` | Reads a `.pptx` back into `deck.html`, `styles.css` and assets, with optional round-trip verification |
 | `presentlib-cli` | Single binary: `dev`, `build`, `lint`, `inspect`, `init`, `verify`, `decompile` |
@@ -27,14 +31,20 @@ Large crates are split into focused modules; the public API of each crate is re-
 
 | Crate | Modules |
 | :--- | :--- |
-| `presentlib-ir` | `text.rs` (shared text/XML escaping and run helpers), `units.rs` (incl. `EMU_PER_PT`), `theme.rs` (incl. `Color::DEFAULT_*`), `chart.rs`, `smartart.rs`, `document.rs`, `dom.rs`, `css.rs` |
+| `presentlib-ir` | `text.rs` (shared text/XML escaping and run helpers), `highlight.rs` (zero-dep syntax tokenizer & palettes), `units.rs` (incl. `EMU_PER_PT`), `theme.rs` (incl. `Color::DEFAULT_*`), `chart.rs`, `smartart.rs`, `document.rs`, `dom.rs`, `css.rs` |
 | `presentlib-parse` | `css.rs`; `html/` (`mod.rs` → `parse_deck`; `tokenizer`, `deck`, `includes`, `lower`, `inline`, `table`, `chart`, `smartart`, `util`) |
 | `presentlib-style` | `cascade.rs` (`StyleCtx`, `cascade`), `declarations.rs` (per-property-group handlers), `selectors.rs`, `values.rs`, `smartart.rs` |
-| `presentlib-layout` | `taffy_style.rs`, `extract.rs`, `measure.rs`, `text.rs`, `image.rs`, `connectors.rs`, `diagnostics.rs` |
-| `presentlib-smartart` | `layout/` (`mod.rs`, `types`, `builder`, `text_fit`, one file per layout family), `ooxml.rs`, `svg.rs` |
-| `presentlib-pptx` | `emitter`, `package`, `parts`, `slide`, `shapes`, `text`, `drawingml`, `charts`, `smartart`, `animations`, `embedded`, `composites`, `ooxml` |
+| `presentlib-layout` | `taffy_style.rs`, `extract.rs`, `measure.rs`, `text.rs` (private; `TextConstraints`), `image.rs`, `connectors.rs`, `diagnostics.rs`. Entry points: `layout_deck` and `layout_deck_with(styled, LayoutOptions { base_dir, font_system })` |
+| `presentlib-smartart` | `layout/` (`mod.rs`, `types`, `builder`, `text_fit`, one file per layout family), `ooxml/` (`mod`, `data`, `definitions`, `drawing`), `svg.rs`. `layout`, `ooxml` and `svg` are private modules |
+| `presentlib-pptx-core` | `lib.rs` (`SlideEmitter`), `drawingml`, `parts` |
+| `presentlib-pptx-text` | `lib.rs` (`build_run_xml`, `build_tx_body`, `RunStyle`) |
+| `presentlib-pptx-shapes` | `lib.rs` (`emit_node`), `shapes`, `codeblock`, `table`, `embedded`, `charts`, `smartart` |
+| `presentlib-pptx` | `slide` (`emit_tree`), `package`, `animations`, `ooxml` |
+| `presentlib-math` | `parser`, `omml`, `svg/` (`measure`, `render`, `inline`). Modules are private; use the functions re-exported from `lib.rs` |
 | `presentlib-svg` | `renderer`, `node`, `shapes`, `text`, `paint`, `connector`, `composites`, `escape` |
-| `presentlib-decompile` | `package`, `theme`, `slide` (`SlideScope`), `text`, `table`, `chart`, `smartart`, `animations`, `layout_infer`, `emit` (`EmitCtx`), `verify`, `xml_util` |
+| `presentlib-decompile` | `package`, `theme`, `slide` (`SlideScope`), `text`, `table`, `chart`, `smartart`, `animations`, `layout_infer`, `emit/` (`EmitCtx`; `node`, `leaf`, `rich_text`, `table`, `chart`, `smartart`, `css`, `styles`, `format`, `deck`), `verify`, `xml_util` |
+| `presentlib-xml` | `lib.rs` only: the `El` element builder |
+| `presentlib-cli` | `main.rs` (argument parsing and dispatch), `pipeline.rs` (shared parse → style → layout steps and `print_diagnostics`), `commands/` (one module per command: `init`, `dev`, `build`, `lint`, `inspect`, `verify`, `decompile`) |
 
 ## CLI Usage
 

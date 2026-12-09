@@ -31,16 +31,18 @@ Multi-file: `<include src="x.html" />`, `<slide src="slides/02.html" name="X" />
 ## Elements
 Containers: row (horizontal), col/column (vertical), grid columns="3"|"1 2 1", stack (overlap), box/div/card/section, group (PowerPoint group).
 Text: h1 h2 h3 p text span subtitle caption. Attrs: text-style, wrap="false", autofit.
-Inline (inside text): b strong i em u sup sub, a href, br, m (inline LaTeX), slide-number, slide-count. Colour: color="primary" on an inline element.
+Inline (inside text): b strong i em u s del code mark sup sub, a href (URL or `#slide-N` / `#SlideName`), br, m (inline LaTeX), slide-number, slide-count. Colour: color="primary" on an inline element.
 Lists: ul ol bullets > li (nest ul in li). Attrs: marker=bullet|number|dash|none, indent, item-gap.
-shape kind=rect|rounded|ellipse|circle|chevron|pentagon|arrow|triangle|diamond|line (children are the label).
-img src= fit=contain|cover|stretch. hr/divider thickness= orientation=vertical. spacer. math (LaTeX text).
-table borders=all|none (default horizontal rules) header-fill= zebra col-widths="2,1,1" > thead/tbody > tr > th|td (align=left|center|right).
-chart kind=column|bar|stacked_column|stacked_bar|stacked_column_100|stacked_bar_100|line|area|stacked_area|pie|doughnut|scatter|bubble|radar
+shape kind=rect|rounded|ellipse|circle|chevron|pentagon|arrow|triangle|diamond|line|brace-left|brace-right|brace-up|brace-down (children are the label).
+img src= fit=contain|cover|stretch crop=. hr/divider thickness= orientation=vertical. connector from= to= routing=straight|elbow|curved arrow=end|start|both|none dashed label=. spacer. math (LaTeX text).
+codeblock (or `<pre><code class="language-...">`): lang= title= line-numbers highlight="2,4-6" theme=light|dark.
+table borders=all|none (default horizontal rules) header-fill= zebra col-widths="2,1,1" > thead/tbody > tr > th|td (colspan= rowspan= align=left|center|right).
+chart kind=column|bar|stacked_column|stacked_bar|stacked_column_100|stacked_bar_100|line|area|stacked_area|pie|doughnut|scatter|bubble|radar|combo
   attrs: title categories="a, b" colors="..." values="..." show-values show-percent show-legend="false" format hole gap-width first-angle
-  children: <series name color values x sizes> <axis pos title min max gridlines> <legend pos=bottom|top|left|right> <datalabels> <plot-area x y w h>
+  children: <series name kind=column|line|area axis=right color values x sizes label-points> <trendline type=linear|exponential|logarithmic|polynomial|power|moving-average order period color dashed display-eq display-r2 /> <axis pos title min max gridlines scale=log log-base> <ref-line axis value label color dashed> <legend pos=bottom|top|left|right> <datalabels> <plot-area x y w h>
 smartart (see below). Any other tag becomes a generic container (no error).
-Every element: id class style, animate=appear|fade|fly-in|wipe animate-order animate-duration, group.
+Every element: id class style, animate=appear|fade|fly-in|wipe|zoom|float-in|split|fade-out|disappear|pulse|grow animate-trigger=on-click|with-previous|after-previous animate-delay= animate-dir=left|right|up|down animate-order animate-duration, group.
+Transitions on `<slide>`/`<deck>`: transition=fade|push|wipe|cut|zoom|morph|split|reveal|cover|none transition-dir=left|right|up|down transition-duration=.
 
 ## Attributes that are CSS shortcuts
 width height flex gap row-gap column-gap padding margin opacity border (same name)
@@ -55,11 +57,11 @@ Selectors use internal tag names: col -> column, img -> image, hr -> divider.
 Units: pt (native), px (0.75pt), in, cm, mm, %, bare number = pt. No em/rem/vh/calc(). fr only in grid `columns`.
 Colours: theme tokens (primary primary_light purple navy teal green red orange neutral text muted subtle border surface background),
   #hex, rgb()/rgba(), white black gray transparent, var(--x). `:root { --brand: #f50 }` makes the token `brand` usable everywhere.
-Layout: display(flex|grid|stack|block|none) flex-direction flex-wrap flex flex-grow flex-shrink align-items align-self justify-content gap row-gap column-gap
-Box: width height min-/max-width/height padding(+ -top/-right/-bottom/-left) margin position(relative|absolute) top right bottom left
-Visual: background (colour or linear-gradient(...)) border (width colour) border-width border-color border-radius box-shadow(x y blur colour) opacity transform: rotate(Ndeg)
-Text (inherited): color font-family font-size font-weight(light normal medium semibold bold) font-style(italic) line-height(number) text-align vertical-align
-Parsed but no effect: z-index. Not supported: @media, @import, calc, em/rem, attribute selectors, margin-top etc., text-decoration, letter-spacing, grid-template-*.
+Layout: display(flex|grid|stack|block|none) flex-direction flex-wrap flex flex-grow flex-shrink align-items align-self justify-content gap row-gap column-gap grid-template-columns grid-column(span N)
+Box: width height min-/max-width/height padding(+ -top/-right/-bottom/-left) margin(+ -top/-right/-bottom/-left) position(relative|absolute) top right bottom left z-index
+Visual: background (colour or linear-gradient(...)) border (width style colour) border-style(solid|dashed|dotted) border-width border-color border-top/right/bottom/left(-width/-color/-style) border-radius box-shadow(x y blur colour) opacity transform: rotate(Ndeg)
+Text (inherited): color font-family font-size font-weight(light normal medium semibold bold) font-style(italic) line-height(number) text-align vertical-align letter-spacing text-transform(uppercase|lowercase|capitalize|none) text-decoration(underline|line-through|none)
+Not supported: @media, @import, calc, em/rem, attribute selectors.
 Unknown properties, pseudo-classes and values are ignored silently. Check with lint and inspect.
 
 ## Templates and JS (build time only; not available in WASM/playground)
@@ -106,7 +108,6 @@ CSS: smartart, smartart-style, smartart-colors. Invalid values are ignored silen
 - Give charts, SmartArt and tables a height or flex="1"; otherwise defaults apply (chart 200pt).
 - Text that does not fit is a lint warning, not an error. Shorten the text, enlarge the box, or add autofit.
 - Chart and SmartArt data from JS must be passed as comma-separated strings: `values="{{ rows.map(r => r.v).join(', ') }}"`.
-- No `z-index`: later siblings paint on top.
 
 ## Design guidance (a preference, not enforced by the compiler)
 - Keep layouts flat and grid-based. Gradients and shadows are supported, but sparing use looks cleaner.

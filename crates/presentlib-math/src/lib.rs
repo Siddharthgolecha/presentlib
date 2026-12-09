@@ -1,8 +1,8 @@
 //! Pure-Rust LaTeX math compiler emitting native PowerPoint OMML (`<m:oMath>`) and vector SVG.
 
-pub mod omml;
-pub mod parser;
-pub mod svg;
+mod omml;
+mod parser;
+mod svg;
 
 pub use parser::{MathNode, parse_latex, parse_latex_with_diagnostics};
 
@@ -51,21 +51,6 @@ pub fn latex_to_inline_unicode(latex: &str) -> String {
 pub fn latex_to_inline_svg_tspans(latex: &str, font_size_pt: f32) -> String {
     let ast = parse_latex(latex);
     svg::to_inline_svg_tspans(&ast, font_size_pt)
-}
-
-pub(crate) fn xml_escape(s: &str) -> String {
-    let mut out = String::with_capacity(s.len());
-    for ch in s.chars() {
-        match ch {
-            '&' => out.push_str("&amp;"),
-            '<' => out.push_str("&lt;"),
-            '>' => out.push_str("&gt;"),
-            '"' => out.push_str("&quot;"),
-            '\'' => out.push_str("&apos;"),
-            _ => out.push(ch),
-        }
-    }
-    out
 }
 
 #[cfg(test)]

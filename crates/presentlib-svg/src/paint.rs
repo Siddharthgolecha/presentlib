@@ -1,24 +1,33 @@
 //! Fills, strokes and backing rectangles.
 
 use presentlib_layout::LayoutNode;
-use presentlib_style::{Background, ComputedStyle};
+use presentlib_style::{Background, BorderStyle, ComputedStyle};
 
 use crate::renderer::SvgRenderer;
 
 /// Whether a node paints a background or border of its own.
 pub(crate) fn has_visible_box(ln: &LayoutNode) -> bool {
-    ln.style.background.is_some()
-        || (ln.style.border_width > 0.0 && ln.style.border_color.is_some())
+    ln.style.background.is_some() || ln.style.resolved_borders().has_any()
+}
+
+pub(crate) fn dash_attr(style: BorderStyle) -> &'static str {
+    match style {
+        BorderStyle::Solid => "",
+        BorderStyle::Dashed => " stroke-dasharray=\"6 4\"",
+        BorderStyle::Dotted => " stroke-dasharray=\"2 3\"",
+    }
 }
 
 pub(crate) fn stroke_attrs(style: &ComputedStyle) -> String {
-    if style.border_width > 0.0
-        && let Some(c) = style.border_color
+    let borders = style.resolved_borders();
+    if borders.is_uniform()
+        && let Some(side) = borders.top
     {
         format!(
-            " stroke=\"{}\" stroke-width=\"{:.2}\"",
-            c.to_css(),
-            style.border_width
+            " stroke=\"{}\" stroke-width=\"{:.2}\"{}",
+            side.color.to_css(),
+            side.width,
+            dash_attr(side.style)
         )
     } else {
         String::new()
@@ -71,6 +80,43 @@ impl SvgRenderer<'_> {
             "  <rect x=\"{:.2}\" y=\"{:.2}\" width=\"{:.2}\" height=\"{:.2}\" rx=\"{:.2}\" fill=\"{fill}\"{stroke}{opacity_attr}/>\n",
             r.x, r.y, r.width, r.height, ln.style.border_radius
         ));
+        self.emit_side_borders(ln, opacity_attr);
+    }
+
+    pub(crate) fn emit_side_borders(&mut self, ln: &LayoutNode, opacity_attr: &str) {
+        let borders = ln.style.resolved_borders();
+        if borders.is_uniform() || !borders.has_any() {
+            return;
+        }
+        let r = ln.rect;
+        let edges = [
+            (borders.top, r.x, r.y, r.x + r.width, r.y),
+            (
+                borders.right,
+                r.x + r.width,
+                r.y,
+                r.x + r.width,
+                r.y + r.height,
+            ),
+            (
+                borders.bottom,
+                r.x,
+                r.y + r.height,
+                r.x + r.width,
+                r.y + r.height,
+            ),
+            (borders.left, r.x, r.y, r.x, r.y + r.height),
+        ];
+        for (side_opt, x1, y1, x2, y2) in edges {
+            if let Some(side) = side_opt {
+                self.out.push_str(&format!(
+                    "  <line x1=\"{x1:.2}\" y1=\"{y1:.2}\" x2=\"{x2:.2}\" y2=\"{y2:.2}\" stroke=\"{}\" stroke-width=\"{:.2}\"{}{opacity_attr}/>\n",
+                    side.color.to_css(),
+                    side.width,
+                    dash_attr(side.style)
+                ));
+            }
+        }
     }
 
     /// Draw the node's background/border rectangle when it has one.

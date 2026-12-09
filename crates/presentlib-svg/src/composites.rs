@@ -1,9 +1,11 @@
 //! Vector SVG renderer for the native `<table>` primitive.
 
-use presentlib_ir::{Color, HAlign, TableBorder, TableCell, Theme};
+use presentlib_ir::highlight::{CodePalette, TokenKind, highlight_code};
+use presentlib_ir::{Color, HAlign, RichSpan, TableBorder, TableCell, Theme};
 use presentlib_layout::LayoutNode;
 
 use crate::escape::svg_escape;
+use crate::paint::svg_fill;
 
 /// A table node's content and presentation.
 pub(crate) struct TableParams<'a> {
@@ -12,6 +14,32 @@ pub(crate) struct TableParams<'a> {
     pub borders: TableBorder,
     pub header_fill: Option<&'a str>,
     pub zebra: bool,
+}
+
+/// Table text is capped at this size (pt) regardless of the node font size.
+const MAX_TABLE_FONT_PT: f32 = 13.0;
+/// Horizontal padding between a cell edge and its text.
+const CELL_PAD_X_PT: f32 = 8.0;
+/// Sub/superscript size relative to the cell font size.
+const SCRIPT_FONT_RATIO: f32 = 0.72;
+const BORDER_WIDTH_PT: f32 = 0.75;
+
+/// Resolved colours and geometry shared by every cell of one table.
+struct TableStyle<'a> {
+    theme: &'a Theme,
+    border: Color,
+    header_bg: Color,
+    zebra_bg: Color,
+    zebra: bool,
+    font_size: f32,
+}
+
+/// Position of a (possibly spanning) cell in SVG space.
+struct CellBox {
+    x: f32,
+    y: f32,
+    width: f32,
+    height: f32,
 }
 
 pub(crate) fn emit_table_svg(
@@ -41,134 +69,299 @@ pub(crate) fn emit_table_svg(
     let w_sum: f32 = weights.iter().sum::<f32>().max(0.001);
     let col_px: Vec<f32> = weights.iter().map(|w| r.width * (*w / w_sum)).collect();
 
-    let border_clr = theme
-        .resolve_color("border")
-        .unwrap_or(Color::DEFAULT_BORDER);
-    let hdr_bg = header_fill
-        .and_then(|c| theme.resolve_color(c))
-        .or_else(|| theme.resolve_color("surface"))
-        .unwrap_or(Color::rgb(244, 244, 244));
-    let zebra_bg = theme
-        .resolve_color("surface")
-        .unwrap_or(Color::rgb(248, 248, 248));
-    let fs = ln.style.font_size.min(13.0);
+    let style = TableStyle {
+        theme,
+        border: theme
+            .resolve_color("border")
+            .unwrap_or(Color::DEFAULT_BORDER),
+        header_bg: header_fill
+            .and_then(|c| theme.resolve_color(c))
+            .or_else(|| theme.resolve_color("surface"))
+            .unwrap_or(Color::rgb(244, 244, 244)),
+        zebra_bg: theme
+            .resolve_color("surface")
+            .unwrap_or(Color::rgb(248, 248, 248)),
+        zebra,
+        font_size: ln.style.font_size.min(MAX_TABLE_FONT_PT),
+    };
 
     for (r_idx, row) in rows.iter().enumerate() {
         let ry = r.y + r_idx as f32 * row_h;
         let mut cx = r.x;
-        for c_idx in 0..cols {
-            let cw = col_px[c_idx];
+        for (c_idx, cw) in col_px.iter().enumerate() {
             if let Some(cell) = row.get(c_idx)
                 && !cell.merged_h
                 && !cell.merged_v
             {
                 let span_c = cell.colspan.max(1).min(cols - c_idx);
                 let span_r = cell.rowspan.max(1).min(rows.len() - r_idx);
-                let span_w: f32 = col_px[c_idx..c_idx + span_c].iter().sum();
-                let span_h = row_h * span_r as f32;
-
-                let default_bg = if cell.header {
-                    Some(hdr_bg)
-                } else if zebra && r_idx % 2 == 1 {
-                    Some(zebra_bg)
-                } else {
-                    None
+                let cell_box = CellBox {
+                    x: cx,
+                    y: ry,
+                    width: col_px[c_idx..c_idx + span_c].iter().sum(),
+                    height: row_h * span_r as f32,
                 };
-                let cell_bg = cell
-                    .fill
-                    .as_deref()
-                    .and_then(|t| theme.resolve_color(t))
-                    .or(default_bg);
-                if let Some(bg) = cell_bg {
-                    out.push_str(&format!(
-                        "  <rect x=\"{:.2}\" y=\"{:.2}\" width=\"{:.2}\" height=\"{:.2}\" fill=\"{}\"/>\n",
-                        cx, ry, span_w, span_h, bg.to_css()
-                    ));
-                }
-
-                let cell_clr = cell
-                    .text_color
-                    .as_deref()
-                    .and_then(|t| theme.resolve_color(t))
-                    .unwrap_or(ln.style.color);
-
-                let mut inner = String::new();
-                for sp in &cell.spans {
-                    if let Some(latex) = &sp.math {
-                        inner.push_str(&presentlib_math::latex_to_inline_svg_tspans(latex, fs));
-                    } else {
-                        let mut attrs = String::new();
-                        if let Some(b) = sp.bold {
-                            attrs.push_str(if b {
-                                " font-weight=\"700\""
-                            } else {
-                                " font-weight=\"400\""
-                            });
-                        }
-                        if sp.italic == Some(true) {
-                            attrs.push_str(" font-style=\"italic\"");
-                        }
-                        if sp.underline == Some(true) || sp.href.is_some() {
-                            attrs.push_str(" text-decoration=\"underline\"");
-                        }
-                        if let Some(c) = sp.color.as_deref().and_then(|t| theme.resolve_color(t)) {
-                            attrs.push_str(&format!(" fill=\"{}\"", c.to_css()));
-                        }
-                        if sp.superscript {
-                            attrs.push_str(&format!(
-                                " baseline-shift=\"super\" font-size=\"{:.2}\"",
-                                fs * 0.72
-                            ));
-                        } else if sp.subscript {
-                            attrs.push_str(&format!(
-                                " baseline-shift=\"sub\" font-size=\"{:.2}\"",
-                                fs * 0.72
-                            ));
-                        }
-                        if attrs.is_empty() {
-                            inner.push_str(&svg_escape(&sp.text));
-                        } else {
-                            inner.push_str(&format!(
-                                "<tspan{attrs}>{}</tspan>",
-                                svg_escape(&sp.text)
-                            ));
-                        }
-                    }
-                }
-                let (anchor, tx) = match cell.align {
-                    Some(HAlign::Center) => ("middle", cx + span_w * 0.5),
-                    Some(HAlign::Right) => ("end", cx + span_w - 8.0),
-                    _ => ("start", cx + 8.0),
-                };
-                out.push_str(&format!(
-                    "  <text x=\"{:.2}\" y=\"{:.2}\" text-anchor=\"{anchor}\" dominant-baseline=\"central\" font-family=\"{}\" font-size=\"{:.2}\" font-weight=\"{}\" fill=\"{}\">{inner}</text>\n",
-                    tx,
-                    ry + span_h * 0.5,
-                    svg_escape(&ln.style.font_family),
-                    fs,
-                    if cell.header { 700 } else { 400 },
-                    cell_clr.to_css(),
-                ));
-
-                let bclr = cell
-                    .border_color
-                    .as_deref()
-                    .and_then(|t| theme.resolve_color(t))
-                    .unwrap_or(border_clr);
+                emit_cell_background(cell, r_idx, &cell_box, &style, out);
+                emit_cell_text(cell, &cell_box, ln, &style, out);
                 if borders == TableBorder::All {
-                    out.push_str(&format!(
-                        "  <rect x=\"{:.2}\" y=\"{:.2}\" width=\"{:.2}\" height=\"{:.2}\" fill=\"none\" stroke=\"{}\" stroke-width=\"0.75\"/>\n",
-                        cx, ry, span_w, span_h, bclr.to_css()
-                    ));
+                    emit_cell_border(cell, &cell_box, &style, out);
                 }
             }
             cx += cw;
         }
         if borders == TableBorder::Horizontal {
             out.push_str(&format!(
-                "  <line x1=\"{:.2}\" y1=\"{:.2}\" x2=\"{:.2}\" y2=\"{:.2}\" stroke=\"{}\" stroke-width=\"0.75\"/>\n",
-                r.x, ry + row_h, r.x + r.width, ry + row_h, border_clr.to_css()
+                "  <line x1=\"{:.2}\" y1=\"{:.2}\" x2=\"{:.2}\" y2=\"{:.2}\" stroke=\"{}\" stroke-width=\"{BORDER_WIDTH_PT}\"/>\n",
+                r.x,
+                ry + row_h,
+                r.x + r.width,
+                ry + row_h,
+                style.border.to_css()
             ));
         }
+    }
+}
+
+fn emit_cell_background(
+    cell: &TableCell,
+    row_idx: usize,
+    b: &CellBox,
+    style: &TableStyle<'_>,
+    out: &mut String,
+) {
+    let default_bg = if cell.header {
+        Some(style.header_bg)
+    } else if style.zebra && row_idx % 2 == 1 {
+        Some(style.zebra_bg)
+    } else {
+        None
+    };
+    let cell_bg = cell
+        .fill
+        .as_deref()
+        .and_then(|t| style.theme.resolve_color(t))
+        .or(default_bg);
+    if let Some(bg) = cell_bg {
+        out.push_str(&format!(
+            "  <rect x=\"{:.2}\" y=\"{:.2}\" width=\"{:.2}\" height=\"{:.2}\" fill=\"{}\"/>\n",
+            b.x,
+            b.y,
+            b.width,
+            b.height,
+            bg.to_css()
+        ));
+    }
+}
+
+fn emit_cell_border(cell: &TableCell, b: &CellBox, style: &TableStyle<'_>, out: &mut String) {
+    let color = cell
+        .border_color
+        .as_deref()
+        .and_then(|t| style.theme.resolve_color(t))
+        .unwrap_or(style.border);
+    out.push_str(&format!(
+        "  <rect x=\"{:.2}\" y=\"{:.2}\" width=\"{:.2}\" height=\"{:.2}\" fill=\"none\" stroke=\"{}\" stroke-width=\"{BORDER_WIDTH_PT}\"/>\n",
+        b.x,
+        b.y,
+        b.width,
+        b.height,
+        color.to_css()
+    ));
+}
+
+fn emit_cell_text(
+    cell: &TableCell,
+    b: &CellBox,
+    ln: &LayoutNode,
+    style: &TableStyle<'_>,
+    out: &mut String,
+) {
+    let color = cell
+        .text_color
+        .as_deref()
+        .and_then(|t| style.theme.resolve_color(t))
+        .unwrap_or(ln.style.color);
+    let inner: String = cell.spans.iter().map(|sp| span_markup(sp, style)).collect();
+    let (anchor, tx) = match cell.align {
+        Some(HAlign::Center) => ("middle", b.x + b.width * 0.5),
+        Some(HAlign::Right) => ("end", b.x + b.width - CELL_PAD_X_PT),
+        _ => ("start", b.x + CELL_PAD_X_PT),
+    };
+    out.push_str(&format!(
+        "  <text x=\"{:.2}\" y=\"{:.2}\" text-anchor=\"{anchor}\" dominant-baseline=\"central\" font-family=\"{}\" font-size=\"{:.2}\" font-weight=\"{}\" fill=\"{}\">{inner}</text>\n",
+        tx,
+        b.y + b.height * 0.5,
+        svg_escape(&ln.style.font_family),
+        style.font_size,
+        if cell.header { 700 } else { 400 },
+        color.to_css(),
+    ));
+}
+
+pub(crate) struct CodeBlockParams<'a> {
+    pub code: &'a str,
+    pub lang: Option<&'a str>,
+    pub line_numbers: bool,
+    pub highlight_lines: &'a [usize],
+    pub title: Option<&'a str>,
+    pub code_theme: Option<&'a str>,
+}
+
+const CODEBLOCK_TITLE_H_PT: f32 = 24.0;
+
+pub(crate) fn emit_codeblock_svg(
+    ln: &LayoutNode,
+    params: &CodeBlockParams<'_>,
+    theme: &Theme,
+    defs: &mut String,
+    def_counter: &mut usize,
+    out: &mut String,
+) {
+    let palette = CodePalette::for_theme(theme, params.code_theme);
+    let r = ln.rect;
+    let fill = ln
+        .style
+        .background
+        .as_ref()
+        .map(|bg| svg_fill(bg, defs, def_counter))
+        .unwrap_or_else(|| palette.bg.to_css());
+    let (stroke_clr, stroke_w) = if ln.style.border_width > 0.0
+        && let Some(c) = ln.style.border_color
+    {
+        (c.to_css(), ln.style.border_width)
+    } else {
+        (palette.border.to_css(), 0.75)
+    };
+    let rx = ln.style.border_radius.max(0.0);
+    out.push_str(&format!(
+        "  <rect x=\"{:.2}\" y=\"{:.2}\" width=\"{:.2}\" height=\"{:.2}\" rx=\"{:.2}\" fill=\"{fill}\" stroke=\"{stroke_clr}\" stroke-width=\"{stroke_w:.2}\"/>\n",
+        r.x, r.y, r.width, r.height, rx
+    ));
+
+    let title_h = if let Some(title) = params.title {
+        let h = CODEBLOCK_TITLE_H_PT.min(r.height);
+        out.push_str(&format!(
+            "  <rect x=\"{:.2}\" y=\"{:.2}\" width=\"{:.2}\" height=\"{:.2}\" fill=\"{}\" stroke=\"{}\" stroke-width=\"0.75\"/>\n",
+            r.x, r.y, r.width, h, palette.title_bg.to_css(), palette.border.to_css()
+        ));
+        out.push_str(&format!(
+            "  <text x=\"{:.2}\" y=\"{:.2}\" dominant-baseline=\"central\" font-family=\"{}\" font-size=\"10.0\" font-weight=\"700\" fill=\"{}\">{}</text>\n",
+            r.x + ln.style.padding.left,
+            r.y + h * 0.5,
+            svg_escape(&ln.style.font_family),
+            palette.title_text.to_css(),
+            svg_escape(title)
+        ));
+        h
+    } else {
+        0.0
+    };
+
+    let lines = highlight_code(params.code, params.lang);
+    let line_h = ln.effective_font_size * ln.style.line_height;
+    let code_top = r.y + title_h + ln.style.padding.top;
+    let code_x = r.x + ln.style.padding.left;
+    let num_digits = lines.len().max(1).to_string().len().max(2);
+
+    for (idx, tokens) in lines.iter().enumerate() {
+        let line_no = idx + 1;
+        let line_y = code_top + (idx as f32) * line_h;
+        if params.highlight_lines.contains(&line_no) && line_y + line_h <= r.y + r.height + 1.0 {
+            out.push_str(&format!(
+                "  <rect x=\"{:.2}\" y=\"{:.2}\" width=\"{:.2}\" height=\"{:.2}\" fill=\"{}\"/>\n",
+                r.x + 2.0,
+                line_y,
+                (r.width - 4.0).max(1.0),
+                line_h,
+                palette.highlight_bg.to_css()
+            ));
+        }
+
+        let mut line_markup = String::new();
+        if params.line_numbers {
+            let num_str = format!("{:>width$}  ", line_no, width = num_digits);
+            line_markup.push_str(&format!(
+                "<tspan fill=\"{}\">{}</tspan>",
+                palette.line_num.to_css(),
+                svg_escape(&num_str)
+            ));
+        }
+        for tok in tokens {
+            let clr = palette.color_for(tok.kind).to_css();
+            let extra = match tok.kind {
+                TokenKind::Keyword => " font-weight=\"700\"",
+                TokenKind::Comment => " font-style=\"italic\"",
+                _ => "",
+            };
+            line_markup.push_str(&format!(
+                "<tspan fill=\"{clr}\"{extra}>{}</tspan>",
+                svg_escape(tok.text)
+            ));
+        }
+        let baseline_y = line_y + ln.effective_font_size * 0.85;
+        out.push_str(&format!(
+            "  <text x=\"{code_x:.2}\" y=\"{baseline_y:.2}\" xml:space=\"preserve\" font-family=\"{}\" font-size=\"{:.2}\">{line_markup}</text>\n",
+            svg_escape(&ln.style.font_family),
+            ln.effective_font_size,
+        ));
+    }
+}
+
+/// One rich-text span as SVG: inline math tspans, or escaped text with styling attributes.
+fn span_markup(sp: &RichSpan, style: &TableStyle<'_>) -> String {
+    let fs = style.font_size;
+    if let Some(latex) = &sp.math {
+        return presentlib_math::latex_to_inline_svg_tspans(latex, fs);
+    }
+    let mut attrs = String::new();
+    if let Some(b) = sp.bold {
+        attrs.push_str(if b {
+            " font-weight=\"700\""
+        } else {
+            " font-weight=\"400\""
+        });
+    }
+    if sp.italic == Some(true) {
+        attrs.push_str(" font-style=\"italic\"");
+    }
+    let has_ul = sp.underline == Some(true) || sp.href.is_some();
+    let has_strike = sp.strikethrough == Some(true);
+    match (has_ul, has_strike) {
+        (true, true) => attrs.push_str(" text-decoration=\"underline line-through\""),
+        (true, false) => attrs.push_str(" text-decoration=\"underline\""),
+        (false, true) => attrs.push_str(" text-decoration=\"line-through\""),
+        (false, false) => {}
+    }
+    if sp.code {
+        attrs.push_str(&format!(
+            " font-family=\"{}\" font-size=\"{:.2}\"",
+            svg_escape(&style.theme.mono_font),
+            (fs * 0.92).max(6.0)
+        ));
+    }
+    if let Some(c) = sp
+        .color
+        .as_deref()
+        .and_then(|t| style.theme.resolve_color(t))
+    {
+        attrs.push_str(&format!(" fill=\"{}\"", c.to_css()));
+    }
+    let shift = if sp.superscript {
+        Some("super")
+    } else if sp.subscript {
+        Some("sub")
+    } else {
+        None
+    };
+    if let Some(shift) = shift {
+        attrs.push_str(&format!(
+            " baseline-shift=\"{shift}\" font-size=\"{:.2}\"",
+            fs * SCRIPT_FONT_RATIO
+        ));
+    }
+    if attrs.is_empty() {
+        svg_escape(&sp.text)
+    } else {
+        format!("<tspan{attrs}>{}</tspan>", svg_escape(&sp.text))
     }
 }
