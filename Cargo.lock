@@ -1054,6 +1054,7 @@ dependencies = [
  "serde",
  "serde_json",
  "tokio",
+ "zip",
 ]
 
 [[package]]
@@ -1086,9 +1087,11 @@ name = "presentlib-layout"
 version = "0.1.0"
 dependencies = [
  "cosmic-text",
+ "image",
  "presentlib-ir",
  "presentlib-math",
  "presentlib-parse",
+ "presentlib-smartart",
  "presentlib-style",
  "serde",
  "taffy",
@@ -1117,6 +1120,7 @@ dependencies = [
  "presentlib-layout",
  "presentlib-math",
  "presentlib-parse",
+ "presentlib-smartart",
  "presentlib-style",
  "quick-xml",
  "thiserror",
@@ -1148,6 +1152,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "presentlib-smartart"
+version = "0.1.0"
+dependencies = [
+ "presentlib-ir",
+ "thiserror",
+]
+
+[[package]]
 name = "presentlib-style"
 version = "0.1.0"
 dependencies = [
@@ -1165,6 +1177,7 @@ dependencies = [
  "presentlib-layout",
  "presentlib-math",
  "presentlib-parse",
+ "presentlib-smartart",
  "presentlib-style",
 ]
 

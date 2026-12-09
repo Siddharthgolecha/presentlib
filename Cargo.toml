@@ -3,6 +3,7 @@ resolver = "2"
 members = [
     "crates/presentlib-ir",
     "crates/presentlib-charts",
+    "crates/presentlib-smartart",
     "crates/presentlib-math",
     "crates/presentlib-script",
     "crates/presentlib-parse",
@@ -25,6 +26,7 @@ authors = ["Siddharth Golecha <siddharth.golecha@ibm.com>"]
 [workspace.dependencies]
 presentlib-ir = { path = "crates/presentlib-ir" }
 presentlib-charts = { path = "crates/presentlib-charts" }
+presentlib-smartart = { path = "crates/presentlib-smartart" }
 presentlib-math = { path = "crates/presentlib-math" }
 presentlib-script = { path = "crates/presentlib-script" }
 presentlib-parse = { path = "crates/presentlib-parse" }
