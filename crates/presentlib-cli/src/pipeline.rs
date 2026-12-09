@@ -21,10 +21,7 @@ pub(crate) fn append_extra_css(deck: &mut Deck, css_files: &[PathBuf]) -> CliRes
 }
 
 /// Apply a CLI `--template <.pptx|.potx>` override onto `deck` when provided.
-pub(crate) fn apply_template_override(
-    deck: &mut Deck,
-    template: Option<&Path>,
-) -> CliResult<()> {
+pub(crate) fn apply_template_override(deck: &mut Deck, template: Option<&Path>) -> CliResult<()> {
     if let Some(tpl_path) = template {
         let pkg = TemplatePackage::load(tpl_path)?;
         if !deck.size_explicit {

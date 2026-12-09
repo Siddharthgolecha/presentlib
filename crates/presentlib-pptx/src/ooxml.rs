@@ -91,8 +91,10 @@ pub fn content_types_xml(
             "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
         ));
 
-    let mut seen_defaults: HashSet<String> =
-        ["rels", "xml", "xlsx"].iter().map(|s| s.to_string()).collect();
+    let mut seen_defaults: HashSet<String> = ["rels", "xml", "xlsx"]
+        .iter()
+        .map(|s| s.to_string())
+        .collect();
     if has_fonts && seen_defaults.insert("fntdata".to_string()) {
         types = types.child(default_content_type("fntdata", "application/x-fontdata"));
     }
@@ -398,7 +400,8 @@ pub fn presentation_bundle_xml(
     if !font_families.is_empty() {
         let mut font_lst = El::new("p:embeddedFontLst");
         for (family, slots) in font_families {
-            let mut ef = El::new("p:embeddedFont").child(El::new("p:font").attr("typeface", family));
+            let mut ef =
+                El::new("p:embeddedFont").child(El::new("p:font").attr("typeface", family));
             let tags = ["p:regular", "p:bold", "p:italic", "p:boldItalic"];
             for (tag, rid_opt) in tags.into_iter().zip(slots) {
                 if let Some(rid) = rid_opt {
@@ -421,8 +424,8 @@ pub fn presentation_bundle_xml(
             for offset in 0..sec.slide_count {
                 let sld_idx = sec.start_slide + offset;
                 if sld_idx < slide_count {
-                    sld_id_lst = sld_id_lst
-                        .child(El::new("p14:sldId").attr("id", FIRST_SLIDE_ID + sld_idx));
+                    sld_id_lst =
+                        sld_id_lst.child(El::new("p14:sldId").attr("id", FIRST_SLIDE_ID + sld_idx));
                 }
             }
             sec_lst = sec_lst.child(
@@ -679,7 +682,10 @@ pub fn notes_slide_xml(tx_body_xml: &str) -> String {
                                                 .attr("noChangeAspect", 1),
                                         ),
                                     )
-                                    .child(El::new("p:nvPr").child(El::new("p:ph").attr("type", "sldImg"))),
+                                    .child(
+                                        El::new("p:nvPr")
+                                            .child(El::new("p:ph").attr("type", "sldImg")),
+                                    ),
                             )
                             .child(El::new("p:spPr")),
                     )
@@ -696,11 +702,9 @@ pub fn notes_slide_xml(tx_body_xml: &str) -> String {
                                         El::new("p:cNvSpPr")
                                             .child(El::new("a:spLocks").attr("noGrp", 1)),
                                     )
-                                    .child(
-                                        El::new("p:nvPr").child(
-                                            El::new("p:ph").attr("type", "body").attr("idx", 1),
-                                        ),
-                                    ),
+                                    .child(El::new("p:nvPr").child(
+                                        El::new("p:ph").attr("type", "body").attr("idx", 1),
+                                    )),
                             )
                             .child(El::new("p:spPr"))
                             .raw(tx_body_xml),

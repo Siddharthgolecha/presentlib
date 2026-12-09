@@ -101,7 +101,7 @@ impl TemplatePackage {
         let pres_rels = all_entries
             .get("ppt/_rels/presentation.xml.rels")
             .and_then(|b| std::str::from_utf8(b).ok())
-            .map(|xml| parse_rels(xml))
+            .map(parse_rels)
             .unwrap_or_default();
 
         let mut master_paths: Vec<String> = pres_rels
@@ -109,7 +109,8 @@ impl TemplatePackage {
             .filter(|r| r.rel_type.ends_with("/slideMaster") && !r.external)
             .map(|r| resolve_rel_target("ppt/presentation.xml", &r.target))
             .collect();
-        if master_paths.is_empty() && all_entries.contains_key("ppt/slideMasters/slideMaster1.xml") {
+        if master_paths.is_empty() && all_entries.contains_key("ppt/slideMasters/slideMaster1.xml")
+        {
             master_paths.push("ppt/slideMasters/slideMaster1.xml".to_string());
         }
 
@@ -129,7 +130,10 @@ impl TemplatePackage {
         // 3. Master placeholders fallback (by ph_type / ph_idx)
         let mut master_phs: Vec<TemplatePlaceholder> = Vec::new();
         for mp in &master_paths {
-            if let Some(xml) = all_entries.get(mp).and_then(|b| std::str::from_utf8(b).ok()) {
+            if let Some(xml) = all_entries
+                .get(mp)
+                .and_then(|b| std::str::from_utf8(b).ok())
+            {
                 master_phs.extend(parse_placeholders(xml, &[]));
             }
         }
@@ -147,7 +151,10 @@ impl TemplatePackage {
         let mut layouts = Vec::new();
         for (idx, lp) in layout_paths.iter().enumerate() {
             let layout_num = extract_trailing_num(lp).unwrap_or(idx + 1);
-            let Some(xml) = all_entries.get(lp).and_then(|b| std::str::from_utf8(b).ok()) else {
+            let Some(xml) = all_entries
+                .get(lp)
+                .and_then(|b| std::str::from_utf8(b).ok())
+            else {
                 continue;
             };
             let name = parse_csld_name(xml).unwrap_or_else(|| format!("slideLayout{layout_num}"));
@@ -289,10 +296,12 @@ fn match_placeholder_in_layout<'a>(
     spec: &str,
 ) -> Option<&'a TemplatePlaceholder> {
     let trimmed = spec.trim();
-    if let Some(idx) = trimmed
-        .strip_prefix("idx:")
-        .or_else(|| trimmed.chars().all(|c| c.is_ascii_digit()).then_some(trimmed))
-    {
+    if let Some(idx) = trimmed.strip_prefix("idx:").or_else(|| {
+        trimmed
+            .chars()
+            .all(|c| c.is_ascii_digit())
+            .then_some(trimmed)
+    }) {
         return layout
             .placeholders
             .iter()
@@ -308,14 +317,16 @@ fn match_placeholder_in_layout<'a>(
     }
     // Common alias fallbacks
     match lower.as_str() {
-        "title" => layout
-            .placeholders
-            .iter()
-            .find(|p| p.ph_type.as_deref().is_some_and(|t| t.eq_ignore_ascii_case("ctrTitle"))),
-        "subtitle" => layout
-            .placeholders
-            .iter()
-            .find(|p| p.ph_type.as_deref().is_some_and(|t| t.eq_ignore_ascii_case("body"))),
+        "title" => layout.placeholders.iter().find(|p| {
+            p.ph_type
+                .as_deref()
+                .is_some_and(|t| t.eq_ignore_ascii_case("ctrTitle"))
+        }),
+        "subtitle" => layout.placeholders.iter().find(|p| {
+            p.ph_type
+                .as_deref()
+                .is_some_and(|t| t.eq_ignore_ascii_case("body"))
+        }),
         "body" => layout.placeholders.iter().find(|p| {
             p.ph_type
                 .as_deref()
@@ -509,7 +520,10 @@ fn parse_csld_name(xml: &str) -> Option<String> {
     None
 }
 
-fn parse_placeholders(xml: &str, master_fallback: &[TemplatePlaceholder]) -> Vec<TemplatePlaceholder> {
+fn parse_placeholders(
+    xml: &str,
+    master_fallback: &[TemplatePlaceholder],
+) -> Vec<TemplatePlaceholder> {
     let mut out = Vec::new();
     let mut reader = Reader::from_str(xml);
     let mut buf = Vec::new();
@@ -636,10 +650,13 @@ fn parse_placeholders(xml: &str, master_fallback: &[TemplatePlaceholder]) -> Vec
     out
 }
 
+/// `(key, content_type)` pairs from `[Content_Types].xml`.
+type ContentTypeEntries = Vec<(String, String)>;
+
 fn parse_content_types(
     xml: &str,
     kept_parts: &HashSet<String>,
-) -> (Vec<(String, String)>, Vec<(String, String)>) {
+) -> (ContentTypeEntries, ContentTypeEntries) {
     let mut defaults = Vec::new();
     let mut overrides = Vec::new();
     let mut reader = Reader::from_str(xml);

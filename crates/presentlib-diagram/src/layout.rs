@@ -78,13 +78,13 @@ pub(crate) fn layout_flowchart(
         }
     }
     for _ in 0..2 {
-        for l_idx in 1..layers.len() {
-            layers[l_idx].sort_by(|&a, &b| {
+        for layer in layers.iter_mut().skip(1) {
+            layer.sort_by(|&a, &b| {
                 let ba = barycenter(&preds[a], &pos_in_layer);
                 let bb = barycenter(&preds[b], &pos_in_layer);
                 ba.partial_cmp(&bb).unwrap_or(std::cmp::Ordering::Equal)
             });
-            for (p, &u) in layers[l_idx].iter().enumerate() {
+            for (p, &u) in layer.iter().enumerate() {
                 pos_in_layer[u] = p;
             }
         }
@@ -101,7 +101,7 @@ pub(crate) fn layout_flowchart(
             let text_w = (nd.label.chars().count() as f32 * 6.8 + 24.0).max(NODE_MIN_W);
             match nd.shape {
                 ShapeKind::Circle => {
-                    let d = text_w.max(CIRCLE_D).min(88.0);
+                    let d = text_w.clamp(CIRCLE_D, 88.0);
                     (d, d)
                 }
                 ShapeKind::Diamond => (text_w + 22.0, DIAMOND_H),
@@ -120,7 +120,11 @@ pub(crate) fn layout_flowchart(
     if horizontal {
         let layer_widths: Vec<f32> = layers
             .iter()
-            .map(|l| l.iter().map(|&u| node_sizes[u].0).fold(NODE_MIN_W, f32::max))
+            .map(|l| {
+                l.iter()
+                    .map(|&u| node_sizes[u].0)
+                    .fold(NODE_MIN_W, f32::max)
+            })
             .collect();
         let max_col_h = layers
             .iter()
@@ -134,8 +138,8 @@ pub(crate) fn layout_flowchart(
         for &li in &layer_order {
             let l = &layers[li];
             let lw = layer_widths[li];
-            let col_h: f32 =
-                l.iter().map(|&u| node_sizes[u].1).sum::<f32>() + V_GAP * (l.len().saturating_sub(1) as f32);
+            let col_h: f32 = l.iter().map(|&u| node_sizes[u].1).sum::<f32>()
+                + V_GAP * (l.len().saturating_sub(1) as f32);
             let mut y = (max_col_h - col_h) * 0.5;
             for &u in l {
                 let (w, h) = node_sizes[u];
@@ -161,8 +165,8 @@ pub(crate) fn layout_flowchart(
         for &li in &layer_order {
             let l = &layers[li];
             let lh = layer_heights[li];
-            let row_w: f32 =
-                l.iter().map(|&u| node_sizes[u].0).sum::<f32>() + H_GAP * (l.len().saturating_sub(1) as f32);
+            let row_w: f32 = l.iter().map(|&u| node_sizes[u].0).sum::<f32>()
+                + H_GAP * (l.len().saturating_sub(1) as f32);
             let mut x = (max_row_w - row_w) * 0.5;
             for &u in l {
                 let (w, h) = node_sizes[u];
@@ -218,9 +222,15 @@ pub(crate) fn layout_flowchart(
         (ox + x * scale, oy + y * scale, w * scale, h * scale)
     };
 
-    let primary = theme.resolve_color("primary").unwrap_or(Color::DEFAULT_PRIMARY);
-    let surface = theme.resolve_color("surface").unwrap_or(Color::rgb(244, 244, 244));
-    let border = theme.resolve_color("border").unwrap_or(Color::DEFAULT_BORDER);
+    let primary = theme
+        .resolve_color("primary")
+        .unwrap_or(Color::DEFAULT_PRIMARY);
+    let surface = theme
+        .resolve_color("surface")
+        .unwrap_or(Color::rgb(244, 244, 244));
+    let border = theme
+        .resolve_color("border")
+        .unwrap_or(Color::DEFAULT_BORDER);
     let text = theme.resolve_color("text").unwrap_or(Color::DEFAULT_TEXT);
     let muted = theme.resolve_color("muted").unwrap_or(Color::DEFAULT_MUTED);
     let font_size = (11.0 * scale).clamp(8.5, 13.0);
@@ -359,12 +369,7 @@ fn find_back_edges(n: usize, edges: &[crate::flowchart::FlowEdge]) -> HashSet<us
     let mut stack_map: HashMap<usize, usize> = HashMap::new();
     let _ = &mut stack_map;
 
-    fn dfs(
-        u: usize,
-        adj: &[Vec<(usize, usize)>],
-        state: &mut [u8],
-        back: &mut HashSet<usize>,
-    ) {
+    fn dfs(u: usize, adj: &[Vec<(usize, usize)>], state: &mut [u8], back: &mut HashSet<usize>) {
         state[u] = 1;
         for &(v, ei) in &adj[u] {
             if state[v] == 1 {

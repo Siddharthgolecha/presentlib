@@ -146,7 +146,10 @@ pub(crate) fn measure_leaf(
                 _ => (120.0, 120.0),
             };
             match (inputs.known.width, inputs.known.height) {
-                (Some(w), Some(h)) => Size { width: w, height: h },
+                (Some(w), Some(h)) => Size {
+                    width: w,
+                    height: h,
+                },
                 (Some(w), None) => Size {
                     width: w,
                     height: w * (nat.1 / nat.0),
@@ -162,10 +165,7 @@ pub(crate) fn measure_leaf(
             }
         }
         NodeKind::Icon { .. } => inputs.unpadded((24.0, 24.0)),
-        NodeKind::Diagram { .. } => inputs.unpadded((
-            max_content_w.unwrap_or(560.0),
-            240.0,
-        )),
+        NodeKind::Diagram { .. } => inputs.unpadded((max_content_w.unwrap_or(560.0), 240.0)),
         NodeKind::Media { kind, .. } => match kind {
             MediaKind::Video => inputs.unpadded((320.0, 180.0)),
             MediaKind::Audio => inputs.unpadded((260.0, 56.0)),

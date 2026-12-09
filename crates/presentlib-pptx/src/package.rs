@@ -99,7 +99,10 @@ fn write_package_skeleton(
         ),
     )?;
     pkg.add_str("_rels/.rels", &ooxml::root_rels_xml())?;
-    pkg.add_str("docProps/core.xml", &ooxml::core_props_xml(c.title, c.metadata))?;
+    pkg.add_str(
+        "docProps/core.xml",
+        &ooxml::core_props_xml(c.title, c.metadata),
+    )?;
     pkg.add_str(
         "docProps/app.xml",
         &ooxml::app_props_xml(slide_count, c.metadata),

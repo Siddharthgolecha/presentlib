@@ -170,7 +170,8 @@ pub(crate) fn layout_sequence(
     let margin = 14.0;
     let header_h = 34.0;
     let header_w = ((width_pt - 2.0 * margin) / p_count as f32 * 0.72).clamp(64.0, 130.0);
-    let step_space = (width_pt - 2.0 * margin - header_w) / (p_count.saturating_sub(1).max(1) as f32);
+    let step_space =
+        (width_pt - 2.0 * margin - header_w) / (p_count.saturating_sub(1).max(1) as f32);
     let centers: Vec<f32> = (0..p_count)
         .map(|i| {
             if p_count == 1 {
@@ -187,9 +188,15 @@ pub(crate) fn layout_sequence(
     let step_count = seq.steps.len().max(1);
     let row_h = ((lifeline_end_y - lifeline_start_y - 16.0) / step_count as f32).clamp(24.0, 44.0);
 
-    let primary = theme.resolve_color("primary").unwrap_or(Color::DEFAULT_PRIMARY);
-    let surface = theme.resolve_color("surface").unwrap_or(Color::rgb(244, 244, 244));
-    let border = theme.resolve_color("border").unwrap_or(Color::DEFAULT_BORDER);
+    let primary = theme
+        .resolve_color("primary")
+        .unwrap_or(Color::DEFAULT_PRIMARY);
+    let surface = theme
+        .resolve_color("surface")
+        .unwrap_or(Color::rgb(244, 244, 244));
+    let border = theme
+        .resolve_color("border")
+        .unwrap_or(Color::DEFAULT_BORDER);
     let text = theme.resolve_color("text").unwrap_or(Color::DEFAULT_TEXT);
     let muted = theme.resolve_color("muted").unwrap_or(Color::DEFAULT_MUTED);
 
@@ -257,9 +264,7 @@ pub(crate) fn layout_sequence(
                 if *activate_to {
                     act_starts.entry(*to).or_insert(y);
                 }
-                if *deactivate_from
-                    && let Some(y0) = act_starts.remove(from)
-                {
+                if *deactivate_from && let Some(y0) = act_starts.remove(from) {
                     elems.push(DiagramElement {
                         x: x1 - 4.0,
                         y: y0,
@@ -319,7 +324,12 @@ pub(crate) fn layout_sequence(
                     });
                 }
             }
-            SeqStep::Note { p1, p2, right, text: note_txt } => {
+            SeqStep::Note {
+                p1,
+                p2,
+                right,
+                text: note_txt,
+            } => {
                 let nw = 96.0f32.min(width_pt * 0.28);
                 let nh = 24.0;
                 let nx = if let Some(p2_idx) = p2 {

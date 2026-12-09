@@ -21,9 +21,6 @@ pub use css::{
     Combinator, ComplexSelector, CompoundSelector, Declaration, FontFaceRule, Gradient,
     GradientKind, GradientStop, PseudoClass, Shadow, StyleRule, Stylesheet,
 };
-pub use template::{
-    TemplateError, TemplatePackage, TemplatePlaceholder, TemplateSlideLayout, TemplateZipEntry,
-};
 pub use document::{
     Align, Animation, AnimationKind, AnimationTrigger, ArrowHead, BulletItem, BulletMarker,
     ConnectorRouting, Deck, DeckMetadata, Diagnostic, DiagnosticLevel, Direction, HAlign, ImageFit,
@@ -35,6 +32,9 @@ pub use dom::{RawElement, RawNode};
 pub use smartart::{
     SmartArtColorScheme, SmartArtDirection, SmartArtItem, SmartArtKind, SmartArtQuickStyle,
     SmartArtRole, SmartArtSpec,
+};
+pub use template::{
+    TemplateError, TemplatePackage, TemplatePlaceholder, TemplateSlideLayout, TemplateZipEntry,
 };
 pub use theme::{Color, TextStyle, Theme, Weight};
 pub use units::{Length, Spacing};

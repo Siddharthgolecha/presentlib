@@ -553,31 +553,51 @@ mod tests {
         let mut archive = zip::ZipArchive::new(Cursor::new(bytes)).unwrap();
 
         let mut core = String::new();
-        archive.by_name("docProps/core.xml").unwrap().read_to_string(&mut core).unwrap();
+        archive
+            .by_name("docProps/core.xml")
+            .unwrap()
+            .read_to_string(&mut core)
+            .unwrap();
         assert!(core.contains("<dc:creator>Alice</dc:creator>"));
         assert!(core.contains("<dc:subject>Q4 Plan</dc:subject>"));
         assert!(core.contains("<dc:description>Quarterly review</dc:description>"));
         assert!(core.contains("<cp:keywords>q4,finance</cp:keywords>"));
 
         let mut app = String::new();
-        archive.by_name("docProps/app.xml").unwrap().read_to_string(&mut app).unwrap();
+        archive
+            .by_name("docProps/app.xml")
+            .unwrap()
+            .read_to_string(&mut app)
+            .unwrap();
         assert!(app.contains("<Company>Acme Corp</Company>"));
 
         let mut pres = String::new();
-        archive.by_name("ppt/presentation.xml").unwrap().read_to_string(&mut pres).unwrap();
+        archive
+            .by_name("ppt/presentation.xml")
+            .unwrap()
+            .read_to_string(&mut pres)
+            .unwrap();
         assert!(pres.contains("<p14:sectionLst"));
         assert!(pres.contains("name=\"Overview\""));
         assert!(pres.contains("name=\"Details\""));
 
         let mut notes1 = String::new();
-        archive.by_name("ppt/notesSlides/notesSlide1.xml").unwrap().read_to_string(&mut notes1).unwrap();
+        archive
+            .by_name("ppt/notesSlides/notesSlide1.xml")
+            .unwrap()
+            .read_to_string(&mut notes1)
+            .unwrap();
         assert!(notes1.contains("emphasize"));
         assert!(notes1.contains("b=\"1\""));
         assert!(notes1.contains("<a:buChar char=\"•\"/>"));
         assert!(notes1.contains("<a:hlinkClick"));
 
         let mut ct = String::new();
-        archive.by_name("[Content_Types].xml").unwrap().read_to_string(&mut ct).unwrap();
+        archive
+            .by_name("[Content_Types].xml")
+            .unwrap()
+            .read_to_string(&mut ct)
+            .unwrap();
         assert!(ct.contains("/ppt/notesSlides/notesSlide1.xml"));
     }
 
@@ -748,7 +768,8 @@ mod tests {
             </Relationships>"#,
         );
         let tpl_bytes = zw.finish().unwrap().into_inner();
-        let tpl_pkg = std::sync::Arc::new(presentlib_ir::TemplatePackage::from_bytes(&tpl_bytes).unwrap());
+        let tpl_pkg =
+            std::sync::Arc::new(presentlib_ir::TemplatePackage::from_bytes(&tpl_bytes).unwrap());
 
         let html = r#"
         <deck title="Corp Deck">
@@ -767,7 +788,11 @@ mod tests {
             Some(presentlib_ir::Color::rgb(0x12, 0x34, 0x56))
         );
         let laid = layout_deck(&styled);
-        assert!(laid.diagnostics.is_empty(), "diagnostics: {:?}", laid.diagnostics);
+        assert!(
+            laid.diagnostics.is_empty(),
+            "diagnostics: {:?}",
+            laid.diagnostics
+        );
 
         let out_bytes = render_pptx_bytes(&laid, None).unwrap();
         let mut archive = zip::ZipArchive::new(Cursor::new(out_bytes)).unwrap();
@@ -897,7 +922,11 @@ mod tests {
         let deck = parse_deck_str(html, None).unwrap();
         let styled = style_deck(&deck);
         let laid = layout_deck(&styled);
-        assert!(laid.diagnostics.is_empty(), "diagnostics: {:?}", laid.diagnostics);
+        assert!(
+            laid.diagnostics.is_empty(),
+            "diagnostics: {:?}",
+            laid.diagnostics
+        );
         let bytes = render_pptx_bytes(&laid, None).unwrap();
         let mut archive = zip::ZipArchive::new(Cursor::new(bytes)).unwrap();
         let mut s1 = String::new();

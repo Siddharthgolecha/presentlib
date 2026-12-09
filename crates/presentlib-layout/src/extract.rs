@@ -2,8 +2,8 @@
 
 use cosmic_text::FontSystem;
 use presentlib_ir::{
-    Diagnostic, DiagnosticLevel, HAlign, Node, NodeKind, RichSpan, Spacing, TemplatePackage,
-    Theme, VAlign, Weight,
+    Diagnostic, DiagnosticLevel, HAlign, Node, NodeKind, RichSpan, Spacing, TemplatePackage, Theme,
+    VAlign, Weight,
 };
 use presentlib_style::{Background, BorderStyle, ComputedStyle, StyledNode};
 use taffy::prelude::*;
@@ -169,10 +169,9 @@ fn diagram_element_to_layout_node(
     };
 
     let (node, connector_points) = match el.kind {
-        presentlib_diagram::DiagramElementKind::Box => (
-            Node::new("box", NodeKind::Box { children: vec![] }),
-            None,
-        ),
+        presentlib_diagram::DiagramElementKind::Box => {
+            (Node::new("box", NodeKind::Box { children: vec![] }), None)
+        }
         presentlib_diagram::DiagramElementKind::Shape { shape, label, bold } => {
             if bold {
                 style.font_weight = Weight::Bold;

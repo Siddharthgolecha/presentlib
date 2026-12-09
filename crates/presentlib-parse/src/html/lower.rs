@@ -120,7 +120,11 @@ fn lower_element(el: &Element) -> Result<Option<Node>, ParseError> {
         "codeblock" | "pre" => Ok(Some(lower_codeblock(el))),
         "diagram" => {
             let source = decode_entities(&collect_raw_text(&el.children));
-            Ok(Some(build_ir_node(el, "diagram", NodeKind::Diagram { source })))
+            Ok(Some(build_ir_node(
+                el,
+                "diagram",
+                NodeKind::Diagram { source },
+            )))
         }
         "svg" => Ok(Some(lower_svg(el))),
         "icon" => Ok(Some(lower_icon(el))),

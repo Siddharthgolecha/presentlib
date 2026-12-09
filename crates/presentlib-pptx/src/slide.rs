@@ -6,11 +6,11 @@ use std::path::Path;
 use presentlib_ir::{Animation, NoteBlock, RichSpan, Theme};
 use presentlib_layout::{LayoutNode, LayoutSlide};
 
-use presentlib_pptx_core::{MediaTiming, SlideEmitter};
 use presentlib_pptx_core::drawingml::{background_xml, blip_fill_xml};
 use presentlib_pptx_core::parts::{
     PackageParts, SlideCtx, SlideRel, add_rel, office_rel_type, relationships_xml,
 };
+use presentlib_pptx_core::{MediaTiming, SlideEmitter};
 use presentlib_pptx_shapes::emit_node;
 use presentlib_pptx_text::build_notes_tx_body;
 use presentlib_xml::El;
@@ -132,7 +132,10 @@ pub(crate) fn render_slide(
             format!("../notesSlides/notesSlide{slide_num}.xml"),
             false,
         );
-        let mut notes_rels = vec![first_rel("slide", format!("../slides/slide{slide_num}.xml"))];
+        let mut notes_rels = vec![first_rel(
+            "slide",
+            format!("../slides/slide{slide_num}.xml"),
+        )];
         let tx_body = build_notes_tx_body(&blocks, theme, &mut notes_rels);
         RenderedPart {
             xml: ooxml::notes_slide_xml(&tx_body),

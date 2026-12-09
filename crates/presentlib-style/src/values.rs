@@ -3,9 +3,7 @@
 use std::collections::HashMap;
 
 use presentlib_ir::units::parse_pt;
-use presentlib_ir::{
-    Align, Color, Gradient, GradientKind, GradientStop, Justify, Shadow, Theme,
-};
+use presentlib_ir::{Align, Color, Gradient, GradientKind, GradientStop, Justify, Shadow, Theme};
 
 /// Default blur radius (pt) when a `box-shadow` omits it.
 const DEFAULT_SHADOW_BLUR_PT: f32 = 8.0;
@@ -165,7 +163,11 @@ pub(crate) fn parse_css_url(v: &str) -> Option<String> {
     let idx = lower.find("url(")?;
     let rest = &trimmed[idx + 4..];
     let end = rest.find(')')?;
-    let inner = rest[..end].trim().trim_matches('"').trim_matches('\'').trim();
+    let inner = rest[..end]
+        .trim()
+        .trim_matches('"')
+        .trim_matches('\'')
+        .trim();
     if inner.is_empty() {
         None
     } else {

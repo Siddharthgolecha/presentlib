@@ -229,7 +229,10 @@ fn load_font_faces(
                     slide: None,
                     node_id: None,
                     span: None,
-                    message: format!("@font-face '{}' failed to read '{}': {err}", rule.family, rule.src),
+                    message: format!(
+                        "@font-face '{}' failed to read '{}': {err}",
+                        rule.family, rule.src
+                    ),
                 });
                 continue;
             }

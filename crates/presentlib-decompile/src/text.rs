@@ -2,9 +2,7 @@
 
 use std::collections::HashMap;
 
-use presentlib_ir::{
-    BulletItem, BulletMarker, Color, HAlign, NoteBlock, RichSpan, VAlign, Weight,
-};
+use presentlib_ir::{BulletItem, BulletMarker, Color, HAlign, NoteBlock, RichSpan, VAlign, Weight};
 
 use crate::package::Relationship;
 use crate::theme::PptxTheme;

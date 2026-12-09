@@ -125,7 +125,11 @@ fn apply_override(dst: &mut NodeStyleOverride, src: &NodeStyleOverride) {
 
 pub(crate) fn parse_flowchart(lines: &[&str]) -> Result<FlowGraph, DiagramError> {
     let header_tokens: Vec<&str> = lines[0].split_whitespace().collect();
-    let dir = match header_tokens.get(1).map(|s| s.to_ascii_uppercase()).as_deref() {
+    let dir = match header_tokens
+        .get(1)
+        .map(|s| s.to_ascii_uppercase())
+        .as_deref()
+    {
         Some("LR") => FlowDir::LeftRight,
         Some("RL") => FlowDir::RightLeft,
         Some("BT") => FlowDir::BottomTop,
@@ -467,7 +471,11 @@ fn parse_node_shape_label(rest: &str) -> (String, ShapeKind) {
     ];
     for &(open, close, kind) in patterns {
         if let Some(inner) = rest.strip_prefix(open).and_then(|s| s.strip_suffix(close)) {
-            let clean = inner.trim().trim_matches('"').trim_matches('\'').to_string();
+            let clean = inner
+                .trim()
+                .trim_matches('"')
+                .trim_matches('\'')
+                .to_string();
             return (clean, kind);
         }
     }

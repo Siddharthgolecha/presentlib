@@ -5,10 +5,10 @@ use std::collections::HashMap;
 use presentlib_ir::{ChartSpec, MediaKind, SmartArtSpec};
 use presentlib_layout::LayoutNode;
 
-use presentlib_pptx_core::{MediaTiming, SlideEmitter};
 use presentlib_pptx_core::parts::{
     ChartPart, DiagramPart, add_rel, diagram_drawing_rel_type, office_rel_type,
 };
+use presentlib_pptx_core::{MediaTiming, SlideEmitter};
 
 use crate::charts::chart_graphic_frame_xml;
 use crate::shapes::{emit_media_picture, emit_picture, emit_svg_picture};

@@ -174,7 +174,12 @@ pub fn generate_media_poster_png(is_video: bool, width_pt: f32, height_pt: f32) 
 fn encode_png(img: &RgbaImage) -> Vec<u8> {
     let mut out = Vec::new();
     let enc = PngEncoder::new(Cursor::new(&mut out));
-    let _ = enc.write_image(img.as_raw(), img.width(), img.height(), ColorType::Rgba8.into());
+    let _ = enc.write_image(
+        img.as_raw(),
+        img.width(),
+        img.height(),
+        ColorType::Rgba8.into(),
+    );
     out
 }
 
@@ -318,8 +323,18 @@ fn fill_polygon(img: &mut RgbaImage, pts: &[(f32, f32)], c: Rgba<u8>) {
     if pts.len() < 3 {
         return;
     }
-    let min_y = pts.iter().map(|p| p.1).fold(f32::INFINITY, f32::min).floor().max(0.0) as i32;
-    let max_y = pts.iter().map(|p| p.1).fold(f32::NEG_INFINITY, f32::max).ceil().min(img.height() as f32 - 1.0) as i32;
+    let min_y = pts
+        .iter()
+        .map(|p| p.1)
+        .fold(f32::INFINITY, f32::min)
+        .floor()
+        .max(0.0) as i32;
+    let max_y = pts
+        .iter()
+        .map(|p| p.1)
+        .fold(f32::NEG_INFINITY, f32::max)
+        .ceil()
+        .min(img.height() as f32 - 1.0) as i32;
     for py in min_y..=max_y {
         let y = py as f32 + 0.5;
         let mut xs = Vec::new();
@@ -385,7 +400,11 @@ fn parse_path_subpaths(d: &str) -> Vec<(Vec<(f32, f32)>, bool)> {
                     subpaths.push((std::mem::take(&mut cur_pts), false));
                 }
                 if let (Some(x), Some(y)) = (next_num(&mut i), next_num(&mut i)) {
-                    cur = if cmd == 'm' { (cur.0 + x, cur.1 + y) } else { (x, y) };
+                    cur = if cmd == 'm' {
+                        (cur.0 + x, cur.1 + y)
+                    } else {
+                        (x, y)
+                    };
                     start = cur;
                     cur_pts.push(cur);
                     cmd = if cmd == 'm' { 'l' } else { 'L' };
@@ -395,7 +414,11 @@ fn parse_path_subpaths(d: &str) -> Vec<(Vec<(f32, f32)>, bool)> {
             }
             'L' | 'l' => {
                 if let (Some(x), Some(y)) = (next_num(&mut i), next_num(&mut i)) {
-                    cur = if cmd == 'l' { (cur.0 + x, cur.1 + y) } else { (x, y) };
+                    cur = if cmd == 'l' {
+                        (cur.0 + x, cur.1 + y)
+                    } else {
+                        (x, y)
+                    };
                     cur_pts.push(cur);
                 } else {
                     break;
@@ -424,8 +447,16 @@ fn parse_path_subpaths(d: &str) -> Vec<(Vec<(f32, f32)>, bool)> {
                     next_num(&mut i),
                     next_num(&mut i),
                 ) {
-                    let (ax, ay) = if cmd == 'q' { (cur.0 + cx, cur.1 + cy) } else { (cx, cy) };
-                    let (ex, ey) = if cmd == 'q' { (cur.0 + x, cur.1 + y) } else { (x, y) };
+                    let (ax, ay) = if cmd == 'q' {
+                        (cur.0 + cx, cur.1 + cy)
+                    } else {
+                        (cx, cy)
+                    };
+                    let (ex, ey) = if cmd == 'q' {
+                        (cur.0 + x, cur.1 + y)
+                    } else {
+                        (x, y)
+                    };
                     for s in 1..=6 {
                         let t = s as f32 / 6.0;
                         let u = 1.0 - t;
@@ -449,15 +480,33 @@ fn parse_path_subpaths(d: &str) -> Vec<(Vec<(f32, f32)>, bool)> {
                     next_num(&mut i),
                 ) {
                     let p0 = cur;
-                    let p1 = if cmd == 'c' { (p0.0 + x1, p0.1 + y1) } else { (x1, y1) };
-                    let p2 = if cmd == 'c' { (p0.0 + x2, p0.1 + y2) } else { (x2, y2) };
-                    let p3 = if cmd == 'c' { (p0.0 + x, p0.1 + y) } else { (x, y) };
+                    let p1 = if cmd == 'c' {
+                        (p0.0 + x1, p0.1 + y1)
+                    } else {
+                        (x1, y1)
+                    };
+                    let p2 = if cmd == 'c' {
+                        (p0.0 + x2, p0.1 + y2)
+                    } else {
+                        (x2, y2)
+                    };
+                    let p3 = if cmd == 'c' {
+                        (p0.0 + x, p0.1 + y)
+                    } else {
+                        (x, y)
+                    };
                     for s in 1..=6 {
                         let t = s as f32 / 6.0;
                         let u = 1.0 - t;
                         cur_pts.push((
-                            u*u*u*p0.0 + 3.0*u*u*t*p1.0 + 3.0*u*t*t*p2.0 + t*t*t*p3.0,
-                            u*u*u*p0.1 + 3.0*u*u*t*p1.1 + 3.0*u*t*t*p2.1 + t*t*t*p3.1,
+                            u * u * u * p0.0
+                                + 3.0 * u * u * t * p1.0
+                                + 3.0 * u * t * t * p2.0
+                                + t * t * t * p3.0,
+                            u * u * u * p0.1
+                                + 3.0 * u * u * t * p1.1
+                                + 3.0 * u * t * t * p2.1
+                                + t * t * t * p3.1,
                         ));
                     }
                     cur = p3;

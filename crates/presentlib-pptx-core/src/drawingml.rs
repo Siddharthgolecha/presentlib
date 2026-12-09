@@ -1,7 +1,7 @@
 //! DrawingML fragment builders shared by every shape emitter.
 
-use presentlib_ir::{Color, GradientKind, ImageFit};
 use presentlib_ir::units::pt_to_emu;
+use presentlib_ir::{Color, GradientKind, ImageFit};
 use presentlib_layout::{LayoutNode, PlaceholderMatch, Rect};
 use presentlib_style::{Background, BorderStyle, ComputedStyle};
 use presentlib_xml::El;

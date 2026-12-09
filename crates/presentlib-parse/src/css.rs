@@ -165,7 +165,11 @@ pub fn extract_css_url(raw: &str) -> Option<String> {
     let idx = lower.find("url(")?;
     let rest = &raw[idx + 4..];
     let end = rest.find(')')?;
-    let inner = rest[..end].trim().trim_matches('"').trim_matches('\'').trim();
+    let inner = rest[..end]
+        .trim()
+        .trim_matches('"')
+        .trim_matches('\'')
+        .trim();
     if inner.is_empty() {
         None
     } else {

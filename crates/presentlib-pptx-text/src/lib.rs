@@ -361,7 +361,8 @@ pub fn build_notes_tx_body(
         .child(El::new("a:lstStyle"));
 
     if blocks.is_empty() {
-        tx_body = tx_body.child(El::new("a:p").child(El::new("a:endParaRPr").attr("lang", "en-US")));
+        tx_body =
+            tx_body.child(El::new("a:p").child(El::new("a:endParaRPr").attr("lang", "en-US")));
         return tx_body.to_xml();
     }
 

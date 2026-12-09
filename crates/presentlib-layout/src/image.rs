@@ -78,7 +78,10 @@ fn read_svg_dimensions(path: &Path) -> Option<(u32, u32)> {
         .filter_map(|s| s.parse::<f32>().ok())
         .collect();
     if nums.len() == 4 && nums[2] > 0.0 && nums[3] > 0.0 {
-        Some((nums[2].round().max(1.0) as u32, nums[3].round().max(1.0) as u32))
+        Some((
+            nums[2].round().max(1.0) as u32,
+            nums[3].round().max(1.0) as u32,
+        ))
     } else {
         None
     }

@@ -415,7 +415,9 @@ pub fn emit_picture(em: &mut SlideEmitter<'_>, id: u32, ln: &LayoutNode, rid: &s
         .child(El::new("a:blip").attr("r:embed", rid))
         .child_opt(picture_src_rect(ln))
         .child(El::new("a:stretch").child(El::new("a:fillRect")));
-    let sp_pr = El::new("p:spPr").raw(xfrm_xml(ln)).raw(picture_geom_xml(ln));
+    let sp_pr = El::new("p:spPr")
+        .raw(xfrm_xml(ln))
+        .raw(picture_geom_xml(ln));
     let pic = El::new("p:pic")
         .child(nv_pic_pr)
         .child(blip_fill)
@@ -456,7 +458,9 @@ pub fn emit_svg_picture(
         .child(blip)
         .child_opt(picture_src_rect(ln))
         .child(El::new("a:stretch").child(El::new("a:fillRect")));
-    let sp_pr = El::new("p:spPr").raw(xfrm_xml(ln)).raw(picture_geom_xml(ln));
+    let sp_pr = El::new("p:spPr")
+        .raw(xfrm_xml(ln))
+        .raw(picture_geom_xml(ln));
     let pic = El::new("p:pic")
         .child(nv_pic_pr)
         .child(blip_fill)
@@ -474,7 +478,11 @@ pub fn emit_media_picture(
     media_embed_rid: &str,
     is_video: bool,
 ) {
-    let media_tag = if is_video { "a:videoFile" } else { "a:audioFile" };
+    let media_tag = if is_video {
+        "a:videoFile"
+    } else {
+        "a:audioFile"
+    };
     let default_name = if is_video { "video" } else { "audio" };
     let nv_pr = El::new("p:nvPr")
         .child(El::new(media_tag).attr("r:link", media_link_rid))
@@ -503,7 +511,9 @@ pub fn emit_media_picture(
     let blip_fill = El::new("p:blipFill")
         .child(El::new("a:blip").attr("r:embed", poster_rid))
         .child(El::new("a:stretch").child(El::new("a:fillRect")));
-    let sp_pr = El::new("p:spPr").raw(xfrm_xml(ln)).raw(picture_geom_xml(ln));
+    let sp_pr = El::new("p:spPr")
+        .raw(xfrm_xml(ln))
+        .raw(picture_geom_xml(ln));
     let pic = El::new("p:pic")
         .child(nv_pic_pr)
         .child(blip_fill)
