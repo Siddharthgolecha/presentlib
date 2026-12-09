@@ -1,0 +1,43 @@
+:root {
+  --accent-highlight: #6929c4;
+}
+
+.slide-body {
+  padding: 28pt 36pt;
+  gap: 10pt;
+}
+
+.slide-title {
+  font-size: 24pt;
+  font-weight: 700;
+  color: #161616;
+}
+
+.subtitle {
+  font-size: 12pt;
+  color: #525252;
+  margin-bottom: 4pt;
+}
+
+.section-label {
+  font-size: 13pt;
+  font-weight: 600;
+  color: #393939;
+}
+
+.highlight {
+  background: var(--accent-highlight);
+  color: #ffffff;
+}
+
+.css-steps {
+  smartart: steps;
+  smartart-style: outline;
+  gap: 14pt;
+}
+
+.css-matrix {
+  smartart: matrix;
+  smartart-style: subtle;
+  gap: 10pt;
+}

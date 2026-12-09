@@ -1,0 +1,9 @@
+[package]
+name = "presentlib-smartart"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+presentlib-ir.workspace = true
+thiserror.workspace = true

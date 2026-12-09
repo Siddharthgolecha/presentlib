@@ -1,0 +1,154 @@
+use presentlib_ir::{Color, HAlign, RichSpan, VAlign};
+
+use super::builder::{LayoutBuilder, ShapeSpec, item_body_with_children};
+use super::types::*;
+use crate::contrasting_text;
+
+pub(super) fn layout_matrix(b: &mut LayoutBuilder<'_>, w: f32, h: f32) {
+    if b.spec.items.len() > 4 {
+        b.diagnostics.push(SmartArtLint {
+            is_error: false,
+            message: format!(
+                "2x2 Matrix supports up to 4 top-level items, got {}; extra items omitted",
+                b.spec.items.len()
+            ),
+        });
+    }
+    let gap = b.gap(10.0);
+    let cell_w = (w - gap) * 0.5;
+    let cell_h = (h - gap) * 0.5;
+    let total = b.spec.items.len().min(4);
+
+    for (i, item) in b.spec.items.iter().take(4).enumerate() {
+        let col = (i % 2) as f32;
+        let row = (i / 2) as f32;
+        let x = col * (cell_w + gap);
+        let y = row * (cell_h + gap);
+        let fill = b.item_fill(item, i, total);
+        let tc = item.text_color.unwrap_or_else(|| contrasting_text(fill));
+        b.push_shape(ShapeSpec {
+            name: format!("Quadrant {}", i + 1),
+            geom: DiagramGeom::RoundRect {
+                radius_pt: b.radius(item),
+            },
+            x,
+            y,
+            w: cell_w,
+            h: cell_h,
+            fill,
+            fill_opacity: 1.0,
+            stroke: b.item_stroke(item, i, total, None),
+            title: item.title.clone(),
+            body: item_body_with_children(item),
+            text_color: tc,
+            h_align: HAlign::Center,
+            v_align: VAlign::Middle,
+        });
+        b.attach_item_extras(item, false);
+    }
+}
+
+pub(super) fn layout_titled_matrix(b: &mut LayoutBuilder<'_>, w: f32, h: f32) {
+    if b.spec.items.len() > 4 {
+        b.diagnostics.push(SmartArtLint {
+            is_error: false,
+            message: format!(
+                "Titled 2x2 Matrix supports up to 4 quadrants, got {}; extra items omitted",
+                b.spec.items.len()
+            ),
+        });
+    }
+    let gap = b.gap(8.0);
+    let y_bar_w = if b.spec.y_axis.is_some() { 54.0 } else { 0.0 };
+    let x_bar_h = if b.spec.x_axis.is_some() { 24.0 } else { 0.0 };
+    let ox = if y_bar_w > 0.0 { y_bar_w + gap } else { 0.0 };
+    let oy = if x_bar_h > 0.0 { x_bar_h + gap } else { 0.0 };
+
+    let axis_bg = b
+        .theme
+        .resolve_color("surface")
+        .unwrap_or(Color::rgb(236, 238, 242));
+    let axis_tc = b
+        .theme
+        .resolve_color("muted")
+        .unwrap_or(Color::rgb(60, 60, 60));
+
+    if let Some(ref x_lbl) = b.spec.x_axis {
+        b.push_shape(ShapeSpec {
+            name: "X Axis".to_string(),
+            geom: DiagramGeom::RoundRect { radius_pt: 4.0 },
+            x: ox,
+            y: 0.0,
+            w: (w - ox).max(40.0),
+            h: x_bar_h,
+            fill: axis_bg,
+            fill_opacity: 1.0,
+            stroke: None,
+            title: vec![RichSpan::plain(x_lbl.clone())],
+            body: Vec::new(),
+            text_color: axis_tc,
+            h_align: HAlign::Center,
+            v_align: VAlign::Middle,
+        });
+        if let Some(sh) = b.shapes.last_mut() {
+            sh.is_chrome = true;
+        }
+    }
+
+    if let Some(ref y_lbl) = b.spec.y_axis {
+        b.push_shape(ShapeSpec {
+            name: "Y Axis".to_string(),
+            geom: DiagramGeom::RoundRect { radius_pt: 4.0 },
+            x: 0.0,
+            y: oy,
+            w: y_bar_w,
+            h: (h - oy).max(40.0),
+            fill: axis_bg,
+            fill_opacity: 1.0,
+            stroke: None,
+            title: vec![RichSpan::plain(y_lbl.clone())],
+            body: Vec::new(),
+            text_color: axis_tc,
+            h_align: HAlign::Center,
+            v_align: VAlign::Middle,
+        });
+        if let Some(sh) = b.shapes.last_mut() {
+            sh.is_chrome = true;
+            sh.pad_x = 2.0;
+        }
+    }
+
+    let gw = (w - ox).max(40.0);
+    let gh = (h - oy).max(40.0);
+    let cell_w = (gw - gap) * 0.5;
+    let cell_h = (gh - gap) * 0.5;
+    let total = b.spec.items.len().min(4);
+
+    for (i, item) in b.spec.items.iter().take(4).enumerate() {
+        let col = (i % 2) as f32;
+        let row = (i / 2) as f32;
+        let x = ox + col * (cell_w + gap);
+        let y = oy + row * (cell_h + gap);
+        let fill = b.item_fill(item, i, total);
+        let tc = item.text_color.unwrap_or_else(|| contrasting_text(fill));
+        b.push_shape(ShapeSpec {
+            name: format!("Quadrant {}", i + 1),
+            geom: DiagramGeom::RoundRect {
+                radius_pt: b.radius(item),
+            },
+            x,
+            y,
+            w: cell_w,
+            h: cell_h,
+            fill,
+            fill_opacity: 1.0,
+            stroke: b.item_stroke(item, i, total, None),
+            title: item.title.clone(),
+            body: item_body_with_children(item),
+            text_color: tc,
+            h_align: HAlign::Center,
+            v_align: VAlign::Middle,
+        });
+        b.attach_item_extras(item, false);
+    }
+}

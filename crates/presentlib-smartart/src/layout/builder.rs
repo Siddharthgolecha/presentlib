@@ -1,0 +1,295 @@
+use presentlib_ir::{
+    Color, HAlign, RichSpan, SmartArtColorScheme, SmartArtItem, SmartArtSpec, Theme, VAlign,
+};
+
+use super::MIN_FONT_SIZE_PT;
+use super::text_fit::autofit_text;
+use super::types::*;
+use crate::{deterministic_guid, resolve_item_color};
+
+const CHEVRON_PAD_X_WIDTH_RATIO: f32 = 0.14;
+const CHEVRON_PAD_X_HEIGHT_RATIO: f32 = 0.45;
+const ELLIPSE_PAD_RATIO: f32 = 0.14;
+const TRIANGLE_PAD_X_RATIO: f32 = 0.24;
+const TRIANGLE_PAD_Y_RATIO: f32 = 0.26;
+const TRAPEZOID_PAD_X_INSET_FACTOR: f32 = 0.55;
+const TRAPEZOID_PAD_X_BASE_FACTOR: f32 = 0.06;
+
+const INLINE_IMAGE_HEIGHT_RATIO: f32 = 0.64;
+const INLINE_IMAGE_MIN_SIZE_PT: f32 = 18.0;
+const INLINE_IMAGE_MAX_SIZE_PT: f32 = 44.0;
+const INLINE_IMAGE_MAX_WIDTH_RATIO: f32 = 0.30;
+
+/// Geometry, paint, and text of one diagram shape, as passed to [`LayoutBuilder::push_shape`].
+pub(super) struct ShapeSpec {
+    pub(super) name: String,
+    pub(super) geom: DiagramGeom,
+    pub(super) x: f32,
+    pub(super) y: f32,
+    pub(super) w: f32,
+    pub(super) h: f32,
+    pub(super) fill: Color,
+    pub(super) fill_opacity: f32,
+    pub(super) stroke: Option<(Color, f32)>,
+    pub(super) title: Vec<RichSpan>,
+    pub(super) body: Vec<Vec<RichSpan>>,
+    pub(super) text_color: Color,
+    pub(super) h_align: HAlign,
+    pub(super) v_align: VAlign,
+}
+
+pub(super) struct LayoutBuilder<'a> {
+    pub(super) spec: &'a SmartArtSpec,
+    pub(super) style: &'a SmartArtStyleCtx,
+    pub(super) theme: &'a Theme,
+    pub(super) salt: u64,
+    pub(super) next_id: u64,
+    pub(super) shapes: Vec<DiagramShape>,
+    pub(super) connectors: Vec<DiagramConnector>,
+    pub(super) diagnostics: Vec<SmartArtLint>,
+}
+
+impl<'a> LayoutBuilder<'a> {
+    pub(super) fn new(
+        spec: &'a SmartArtSpec,
+        style: &'a SmartArtStyleCtx,
+        theme: &'a Theme,
+    ) -> Self {
+        let mut salt = 0x51A7_A170u64 ^ (spec.kind as u64).wrapping_mul(0x9E37_79B9);
+        for item in &spec.items {
+            for b in item.plain_title().bytes() {
+                salt = salt.wrapping_mul(31).wrapping_add(b as u64);
+            }
+        }
+        Self {
+            spec,
+            style,
+            theme,
+            salt,
+            next_id: 100,
+            shapes: Vec::new(),
+            connectors: Vec::new(),
+            diagnostics: Vec::new(),
+        }
+    }
+
+    pub(super) fn alloc_guid(&mut self) -> String {
+        self.next_id += 1;
+        deterministic_guid(self.salt, self.next_id)
+    }
+
+    pub(super) fn gap(&self, default_pt: f32) -> f32 {
+        self.spec
+            .gap_pt
+            .or(self.style.gap_pt)
+            .unwrap_or(default_pt)
+            .max(0.0)
+    }
+
+    pub(super) fn radius(&self, item: &SmartArtItem) -> f32 {
+        item.border_radius.unwrap_or(self.style.border_radius_pt)
+    }
+
+    pub(super) fn item_fill(&self, item: &SmartArtItem, idx: usize, total: usize) -> Color {
+        resolve_item_color(
+            self.theme,
+            self.spec.color_scheme,
+            item.fill,
+            &self.spec.colors,
+            idx,
+            total,
+        )
+    }
+
+    pub(super) fn item_stroke(
+        &self,
+        item: &SmartArtItem,
+        idx: usize,
+        total: usize,
+        default: Option<(Color, f32)>,
+    ) -> Option<(Color, f32)> {
+        if let Some(c) = item.border_color {
+            Some((c, item.border_width.unwrap_or(1.0)))
+        } else if self.spec.color_scheme == SmartArtColorScheme::DarkOutline {
+            let base = resolve_item_color(
+                self.theme,
+                SmartArtColorScheme::Colorful,
+                item.fill,
+                &self.spec.colors,
+                idx,
+                total,
+            );
+            Some((base, 1.75))
+        } else {
+            default
+        }
+    }
+
+    pub(super) fn push_shape(&mut self, spec: ShapeSpec) {
+        let ShapeSpec {
+            name,
+            geom,
+            x,
+            y,
+            w,
+            h,
+            fill,
+            fill_opacity,
+            stroke,
+            title,
+            body,
+            text_color,
+            h_align,
+            v_align,
+        } = spec;
+        let w = w.max(8.0);
+        let h = h.max(8.0);
+        let (pad_x, pad_y) = match geom {
+            DiagramGeom::Chevron | DiagramGeom::HomePlate => (
+                (w * CHEVRON_PAD_X_WIDTH_RATIO).min(h * CHEVRON_PAD_X_HEIGHT_RATIO) + 4.0,
+                6.0,
+            ),
+            DiagramGeom::Ellipse => (w * ELLIPSE_PAD_RATIO, h * ELLIPSE_PAD_RATIO),
+            DiagramGeom::Triangle | DiagramGeom::InvertedTriangle => {
+                (w * TRIANGLE_PAD_X_RATIO, h * TRIANGLE_PAD_Y_RATIO)
+            }
+            DiagramGeom::Trapezoid { top_inset_ratio } => (
+                w * (top_inset_ratio * TRAPEZOID_PAD_X_INSET_FACTOR + TRAPEZOID_PAD_X_BASE_FACTOR),
+                4.0,
+            ),
+            DiagramGeom::InvertedTrapezoid { bottom_inset_ratio } => (
+                w * (bottom_inset_ratio * TRAPEZOID_PAD_X_INSET_FACTOR
+                    + TRAPEZOID_PAD_X_BASE_FACTOR),
+                4.0,
+            ),
+            _ => (10.0, 6.0),
+        };
+
+        let base_fs = self.style.font_size_pt.clamp(MIN_FONT_SIZE_PT, 22.0);
+        let has_body = !body.is_empty();
+        let base_title = if has_body {
+            (base_fs * 1.1).min(24.0)
+        } else {
+            base_fs
+        };
+
+        let (title_size_pt, font_size_pt, overflowed) = autofit_text(
+            &title,
+            &body,
+            w - 2.0 * pad_x,
+            h - 2.0 * pad_y,
+            base_title,
+            base_fs,
+        );
+
+        if overflowed {
+            let label: String = title.iter().map(|s| s.text.as_str()).collect();
+            self.diagnostics.push(SmartArtLint {
+                is_error: false,
+                message: format!(
+                    "SmartArt ({}) item '{}' overflows its node box ({:.0}x{:.0}pt) even at {}pt autofit floor",
+                    self.spec.kind.as_str(),
+                    if label.is_empty() {
+                        name.as_str()
+                    } else {
+                        label.as_str()
+                    },
+                    w,
+                    h,
+                    MIN_FONT_SIZE_PT
+                ),
+            });
+        }
+
+        let model_id = self.alloc_guid();
+        self.shapes.push(DiagramShape {
+            model_id,
+            semantic_id: None,
+            name,
+            geom,
+            x,
+            y,
+            w,
+            h,
+            fill,
+            fill_opacity,
+            fill_gradient: None,
+            stroke,
+            shadow: None,
+            title,
+            body,
+            text_color,
+            font_family: self.style.font_family.clone(),
+            title_size_pt,
+            font_size_pt,
+            h_align,
+            v_align,
+            pad_x,
+            pad_y,
+            text_offset_x: 0.0,
+            text_offset_y: 0.0,
+            image: None,
+            href: None,
+            is_chrome: false,
+        });
+    }
+
+    /// Attach an optional item `href` and inline avatar/thumbnail `img` to the most recently pushed shape.
+    pub(super) fn attach_item_extras(&mut self, item: &SmartArtItem, circular_avatar: bool) {
+        let Some(sh) = self.shapes.last_mut() else {
+            return;
+        };
+        sh.href = item.href.clone();
+        if let Some(ref src) = item.image
+            && !src.trim().is_empty()
+            && sh.image.is_none()
+        {
+            let size = (sh.h * INLINE_IMAGE_HEIGHT_RATIO)
+                .clamp(INLINE_IMAGE_MIN_SIZE_PT, INLINE_IMAGE_MAX_SIZE_PT)
+                .min(sh.w * INLINE_IMAGE_MAX_WIDTH_RATIO);
+            let ix = sh.x + 8.0;
+            let iy = sh.y + (sh.h - size) * 0.5;
+            sh.image = Some(DiagramImage {
+                src: src.clone(),
+                x: ix,
+                y: iy,
+                w: size,
+                h: size,
+                circular: circular_avatar,
+                radius_pt: if circular_avatar { size * 0.5 } else { 4.0 },
+            });
+            // Shift text right of avatar
+            sh.text_offset_x += (size + 6.0) * 0.5;
+        }
+    }
+
+    pub(super) fn push_connector(
+        &mut self,
+        points: Vec<(f32, f32)>,
+        color: Color,
+        width_pt: f32,
+        arrow_end: bool,
+    ) {
+        if points.len() < 2 {
+            return;
+        }
+        let model_id = self.alloc_guid();
+        self.connectors.push(DiagramConnector {
+            model_id,
+            points,
+            color,
+            width_pt,
+            arrow_end,
+        });
+    }
+}
+
+pub(super) fn item_body_with_children(item: &SmartArtItem) -> Vec<Vec<RichSpan>> {
+    let mut paras = item.body.clone();
+    for ch in &item.children {
+        let mut line = vec![RichSpan::plain("• ")];
+        line.extend(ch.title.clone());
+        paras.push(line);
+    }
+    paras
+}
