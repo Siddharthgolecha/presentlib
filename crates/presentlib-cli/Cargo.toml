@@ -23,3 +23,6 @@ cosmic-text.workspace = true
 axum.workspace = true
 tokio.workspace = true
 notify.workspace = true
+
+[dev-dependencies]
+zip.workspace = true
