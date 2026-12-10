@@ -104,10 +104,10 @@ Permanent tests would make every refactor above safer. Highest value:
 
 - `charts::fmt_num`, `decompile::fmt_f` and `fmt_extent` look similar but have different tolerance/clamping. They are intentionally **not** merged. Do not merge them without a snapshot that proves identical output.
 - HTML/CSS escapes in `decompile::emit::format` differ from `ir::text::xml_escape`. Also intentional.
-- Colour parsing exists in several crates. Nobody has verified whether the implementations are equivalent. Investigate first; merge only where output is identical.
-- `decompile::slide::sp::parse_sp` is 102 lines; split if desired.
-- Existing `#[allow(clippy::too_many_arguments)]` on 15 functions (`pptx::ooxml::content_types_xml`, `pptx::slide`, `pptx-shapes::{shapes,embedded}`, `smartart::svg`, `svg::renderer`, `decompile::emit::{mod,deck}`, `math::{lib, svg::render x6}`). List them with `grep -rn "allow(clippy::too_many_arguments)" crates`. Replace each with a parameter struct, one function at a time. This is a good "next" task after Phase A because the compiler guides every call site.
-- `crates/presentlib-layout/src/lib.rs:214` has `#[allow(unused_variables)] base_dir`. Check whether the parameter can be removed.
+- [x] **Colour parsing investigation (done)**: investigated across `ir`, `decompile`, `pptx-shapes`. Implementations serve different formats (CSS `#` 3/6/8 hex vs OOXML raw 6 hex vs SVG UI palettes vs OOXML preset names) and intentionally differ. Kept separate.
+- `decompile::slide::sp::parse_sp` is 82 lines; split if desired.
+- [x] **Replace `#[allow(clippy::too_many_arguments)]` on 15 functions (done)**: all 15 functions refactored to parameter structs / `DrawCursor` across `pptx`, `pptx-shapes`, `smartart`, `svg`, `decompile`, `math`. `grep -rn "allow(clippy::too_many_arguments)" crates` returns 0.
+- [x] **`crates/presentlib-layout/src/lib.rs` `base_dir` (done)**: removed `#[allow(unused_variables)]`, handled unused case for wasm32 in discard tuple.
 - `unwrap()` on a `Result` is used 169 times (mostly tests). Not linted; leave unless asked.
 - The `unreachable_pub` (124 hits), `missing_debug_implementations` (12) and `let_underscore_drop` (14) lints were measured and **not** enabled because the volume would need its own PR.
 
