@@ -555,138 +555,148 @@ fn parse_csld_name(xml: &str) -> Option<String> {
     None
 }
 
-#[expect(
-    clippy::too_many_lines,
-    reason = "TODO(clean-code): split placeholder parsing by element kind"
-)]
+/// An `(i64, i64)` attribute pair converted from EMU to points.
+fn emu_pair_pt(e: &BytesStart<'_>, a: &str, b: &str) -> Option<(f32, f32)> {
+    let first = attr_val(e, a).and_then(|v| v.parse::<i64>().ok())?;
+    let second = attr_val(e, b).and_then(|v| v.parse::<i64>().ok())?;
+    Some((first as f32 / EMU_PER_PT, second as f32 / EMU_PER_PT))
+}
+
+/// Streaming state for [`parse_placeholders`]: tracks the current top-level `<p:sp>`.
+struct PlaceholderScanner<'a> {
+    master_fallback: &'a [TemplatePlaceholder],
+    out: Vec<TemplatePlaceholder>,
+    sp_depth: usize,
+    has_ph: bool,
+    ph_type: Option<String>,
+    ph_idx: Option<String>,
+    in_sp_pr: bool,
+    xfrm: Option<(f32, f32, f32, f32)>,
+    off: Option<(f32, f32)>,
+    ext: Option<(f32, f32)>,
+}
+
+impl<'a> PlaceholderScanner<'a> {
+    fn new(master_fallback: &'a [TemplatePlaceholder]) -> Self {
+        Self {
+            master_fallback,
+            out: Vec::new(),
+            sp_depth: 0,
+            has_ph: false,
+            ph_type: None,
+            ph_idx: None,
+            in_sp_pr: false,
+            xfrm: None,
+            off: None,
+            ext: None,
+        }
+    }
+
+    fn on_start(&mut self, e: &BytesStart<'_>) {
+        match local_name(e.name().as_ref()).as_str() {
+            "sp" => self.enter_sp(),
+            "spPr" if self.sp_depth == 1 => self.in_sp_pr = true,
+            _ => self.on_leaf(e),
+        }
+    }
+
+    /// Elements that behave the same whether written `<x ..>` or `<x .. />`.
+    fn on_leaf(&mut self, e: &BytesStart<'_>) {
+        match local_name(e.name().as_ref()).as_str() {
+            "ph" if self.sp_depth == 1 => {
+                self.has_ph = true;
+                self.ph_type = attr_val(e, "type");
+                self.ph_idx = attr_val(e, "idx");
+            }
+            "off" if self.in_sp_pr => {
+                if let Some(pair) = emu_pair_pt(e, "x", "y") {
+                    self.off = Some(pair);
+                }
+            }
+            "ext" if self.in_sp_pr => {
+                if let Some(pair) = emu_pair_pt(e, "cx", "cy") {
+                    self.ext = Some(pair);
+                }
+            }
+            _ => {}
+        }
+    }
+
+    fn on_end(&mut self, name: &str) {
+        match name {
+            "xfrm" if self.in_sp_pr => {
+                if let (Some((x, y)), Some((w, h))) = (self.off, self.ext) {
+                    self.xfrm = Some((x, y, w, h));
+                }
+            }
+            "spPr" if self.sp_depth == 1 => self.in_sp_pr = false,
+            "sp" if self.sp_depth > 0 => self.leave_sp(),
+            _ => {}
+        }
+    }
+
+    fn enter_sp(&mut self) {
+        if self.sp_depth == 0 {
+            self.has_ph = false;
+            self.ph_type = None;
+            self.ph_idx = None;
+            self.in_sp_pr = false;
+            self.xfrm = None;
+            self.off = None;
+            self.ext = None;
+        }
+        self.sp_depth += 1;
+    }
+
+    fn leave_sp(&mut self) {
+        self.sp_depth -= 1;
+        if self.sp_depth != 0 || !self.has_ph {
+            return;
+        }
+        if let Some((x_pt, y_pt, width_pt, height_pt)) = self.resolve_geometry() {
+            self.out.push(TemplatePlaceholder {
+                ph_type: self.ph_type.take(),
+                ph_idx: self.ph_idx.take(),
+                x_pt,
+                y_pt,
+                width_pt,
+                height_pt,
+            });
+        }
+    }
+
+    /// Own geometry, else that of the first master placeholder with a matching type or idx.
+    fn resolve_geometry(&self) -> Option<(f32, f32, f32, f32)> {
+        self.xfrm.or_else(|| {
+            self.master_fallback
+                .iter()
+                .find(|m| {
+                    (self.ph_type.is_some() && m.ph_type == self.ph_type)
+                        || (self.ph_idx.is_some() && m.ph_idx == self.ph_idx)
+                })
+                .map(|m| (m.x_pt, m.y_pt, m.width_pt, m.height_pt))
+        })
+    }
+}
+
 fn parse_placeholders(
     xml: &str,
     master_fallback: &[TemplatePlaceholder],
 ) -> Vec<TemplatePlaceholder> {
-    let mut out = Vec::new();
+    let mut scanner = PlaceholderScanner::new(master_fallback);
     let mut reader = Reader::from_str(xml);
     let mut buf = Vec::new();
-
-    let mut sp_depth = 0usize;
-    let mut has_ph = false;
-    let mut ph_type: Option<String> = None;
-    let mut ph_idx: Option<String> = None;
-    let mut in_sp_pr = false;
-    let mut xfrm: Option<(f32, f32, f32, f32)> = None;
-    let mut off: Option<(f32, f32)> = None;
-    let mut ext: Option<(f32, f32)> = None;
-
     loop {
         match reader.read_event_into(&mut buf) {
-            Ok(Event::Start(e)) => {
-                let name = local_name(e.name().as_ref());
-                match name.as_str() {
-                    "sp" => {
-                        if sp_depth == 0 {
-                            has_ph = false;
-                            ph_type = None;
-                            ph_idx = None;
-                            in_sp_pr = false;
-                            xfrm = None;
-                            off = None;
-                            ext = None;
-                        }
-                        sp_depth += 1;
-                    }
-                    "ph" if sp_depth == 1 => {
-                        has_ph = true;
-                        ph_type = attr_val(&e, "type");
-                        ph_idx = attr_val(&e, "idx");
-                    }
-                    "spPr" if sp_depth == 1 => in_sp_pr = true,
-                    "off" if in_sp_pr => {
-                        if let (Some(x), Some(y)) = (
-                            attr_val(&e, "x").and_then(|v| v.parse::<i64>().ok()),
-                            attr_val(&e, "y").and_then(|v| v.parse::<i64>().ok()),
-                        ) {
-                            off = Some((x as f32 / EMU_PER_PT, y as f32 / EMU_PER_PT));
-                        }
-                    }
-                    "ext" if in_sp_pr => {
-                        if let (Some(w), Some(h)) = (
-                            attr_val(&e, "cx").and_then(|v| v.parse::<i64>().ok()),
-                            attr_val(&e, "cy").and_then(|v| v.parse::<i64>().ok()),
-                        ) {
-                            ext = Some((w as f32 / EMU_PER_PT, h as f32 / EMU_PER_PT));
-                        }
-                    }
-                    _ => {}
-                }
-            }
-            Ok(Event::Empty(e)) => {
-                let name = local_name(e.name().as_ref());
-                match name.as_str() {
-                    "ph" if sp_depth == 1 => {
-                        has_ph = true;
-                        ph_type = attr_val(&e, "type");
-                        ph_idx = attr_val(&e, "idx");
-                    }
-                    "off" if in_sp_pr => {
-                        if let (Some(x), Some(y)) = (
-                            attr_val(&e, "x").and_then(|v| v.parse::<i64>().ok()),
-                            attr_val(&e, "y").and_then(|v| v.parse::<i64>().ok()),
-                        ) {
-                            off = Some((x as f32 / EMU_PER_PT, y as f32 / EMU_PER_PT));
-                        }
-                    }
-                    "ext" if in_sp_pr => {
-                        if let (Some(w), Some(h)) = (
-                            attr_val(&e, "cx").and_then(|v| v.parse::<i64>().ok()),
-                            attr_val(&e, "cy").and_then(|v| v.parse::<i64>().ok()),
-                        ) {
-                            ext = Some((w as f32 / EMU_PER_PT, h as f32 / EMU_PER_PT));
-                        }
-                    }
-                    _ => {}
-                }
-            }
-            Ok(Event::End(e)) => {
-                let name = local_name(e.name().as_ref());
-                match name.as_str() {
-                    "xfrm" if in_sp_pr => {
-                        if let (Some((x, y)), Some((w, h))) = (off, ext) {
-                            xfrm = Some((x, y, w, h));
-                        }
-                    }
-                    "spPr" if sp_depth == 1 => in_sp_pr = false,
-                    "sp" if sp_depth > 0 => {
-                        sp_depth -= 1;
-                        if sp_depth == 0 && has_ph {
-                            let resolved = xfrm.or_else(|| {
-                                master_fallback
-                                    .iter()
-                                    .find(|m| {
-                                        (ph_type.is_some() && m.ph_type == ph_type)
-                                            || (ph_idx.is_some() && m.ph_idx == ph_idx)
-                                    })
-                                    .map(|m| (m.x_pt, m.y_pt, m.width_pt, m.height_pt))
-                            });
-                            if let Some((x_pt, y_pt, width_pt, height_pt)) = resolved {
-                                out.push(TemplatePlaceholder {
-                                    ph_type: ph_type.take(),
-                                    ph_idx: ph_idx.take(),
-                                    x_pt,
-                                    y_pt,
-                                    width_pt,
-                                    height_pt,
-                                });
-                            }
-                        }
-                    }
-                    _ => {}
-                }
-            }
+            Ok(Event::Start(e)) => scanner.on_start(&e),
+            Ok(Event::Empty(e)) => scanner.on_leaf(&e),
+            Ok(Event::End(e)) => scanner.on_end(&local_name(e.name().as_ref())),
             Ok(Event::Eof) | Err(_) => break,
             _ => {}
         }
         buf.clear();
     }
-    out
+    scanner.out
 }
 
 /// `(key, content_type)` pairs from `[Content_Types].xml`.
