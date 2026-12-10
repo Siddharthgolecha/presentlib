@@ -372,13 +372,15 @@ impl SvgRenderer<'_> {
         let r = ln.rect;
         let pad = &ln.style.padding;
         presentlib_math::render_math_svg(
-            latex,
-            r.x + pad.left,
-            r.y + pad.top,
-            (r.width - pad.horizontal()).max(1.0),
-            (r.height - pad.vertical()).max(1.0),
-            ln.effective_font_size,
-            &ln.style.color.to_css(),
+            &presentlib_math::MathSvgParams {
+                latex,
+                x: r.x + pad.left,
+                y: r.y + pad.top,
+                width: (r.width - pad.horizontal()).max(1.0),
+                height: (r.height - pad.vertical()).max(1.0),
+                font_size_pt: ln.effective_font_size,
+                color_css: &ln.style.color.to_css(),
+            },
             &mut self.out,
         );
     }

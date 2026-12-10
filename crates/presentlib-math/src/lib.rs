@@ -25,20 +25,31 @@ pub fn latex_to_omml_inline(latex: &str, font_size_pt: f32, color_hex: &str) -> 
     omml::to_omml_inline(&ast, font_size_pt, color_hex)
 }
 
+/// Parameters for rendering a LaTeX math expression into vector SVG.
+#[derive(Debug, Clone, Copy)]
+pub struct MathSvgParams<'a> {
+    pub latex: &'a str,
+    pub x: f32,
+    pub y: f32,
+    pub width: f32,
+    pub height: f32,
+    pub font_size_pt: f32,
+    pub color_css: &'a str,
+}
+
 /// Render a LaTeX math expression centered inside `(x, y, width, height)` as vector SVG.
-#[allow(clippy::too_many_arguments)]
-pub fn render_math_svg(
-    latex: &str,
-    x: f32,
-    y: f32,
-    width: f32,
-    height: f32,
-    font_size_pt: f32,
-    color_css: &str,
-    out: &mut String,
-) {
-    let ast = parse_latex(latex);
-    svg::render_svg_box(&ast, x, y, width, height, font_size_pt, color_css, out);
+pub fn render_math_svg(params: &MathSvgParams<'_>, out: &mut String) {
+    let ast = parse_latex(params.latex);
+    svg::render_svg_box(
+        &ast,
+        params.x,
+        params.y,
+        params.width,
+        params.height,
+        params.font_size_pt,
+        params.color_css,
+        out,
+    );
 }
 
 /// Convert an inline LaTeX expression to a readable Unicode representation for measurement/plain text.
@@ -68,13 +79,15 @@ mod tests {
 
         let mut svg_out = String::new();
         render_math_svg(
-            cases_tex,
-            0.0,
-            0.0,
-            300.0,
-            60.0,
-            13.0,
-            "#000000",
+            &MathSvgParams {
+                latex: cases_tex,
+                x: 0.0,
+                y: 0.0,
+                width: 300.0,
+                height: 60.0,
+                font_size_pt: 13.0,
+                color_css: "#000000",
+            },
             &mut svg_out,
         );
         assert!(svg_out.contains("<path"));
