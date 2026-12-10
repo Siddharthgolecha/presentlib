@@ -1,9 +1,10 @@
 use presentlib_ir::{ImageFit, MediaKind, ShapeKind};
+use presentlib_layout::Rect;
 
 use super::scope::{ParseContext, SlideScope};
 use super::style::{detect_shape_kind, parse_shape_style};
 use super::transform::GroupTransform;
-use super::types::{ElementPayload, ParsedElement};
+use super::types::{ElementPayload, ElementStyle, ParsedElement};
 use crate::ExtractedAsset;
 use crate::package::resolve_rel_target;
 use crate::theme::parse_xfrm_rect;
@@ -15,12 +16,6 @@ pub(super) fn parse_pic(
     xform: GroupTransform,
     ctx: &mut ParseContext<'_, '_>,
 ) -> Option<ParsedElement> {
-    let SlideScope {
-        slide_path,
-        rels,
-        inheritance,
-        ..
-    } = *scope;
     let nv_pic_pr = pic.child("nvPicPr");
     let cnvpr = nv_pic_pr.and_then(|n| n.child("cNvPr"));
     let (spid, name) = SlideScope::identity(cnvpr);
@@ -28,115 +23,38 @@ pub(super) fn parse_pic(
     let sp_pr = pic.child("spPr")?;
     let raw_rect = sp_pr.child("xfrm").and_then(parse_xfrm_rect)?;
     let rect = xform.apply_rect(raw_rect);
+    let clr_ovr = scope.inheritance.clr_map_override.as_ref();
 
-    let extract_asset = |rid: &str, ctx: &mut ParseContext<'_, '_>| -> Option<String> {
-        let rel = rels.get(rid)?;
-        let media_zip_path = resolve_rel_target(slide_path, &rel.target);
-        if let Some(existing) = ctx.asset_map.get(&media_zip_path) {
-            return Some(existing.clone());
-        }
-        let bytes = ctx.pkg.read_bytes(&media_zip_path)?;
-        let ext = media_zip_path
-            .rsplit_once('.')
-            .map(|(_, e)| e.to_ascii_lowercase())
-            .unwrap_or_else(|| "png".into());
-        let idx = ctx.assets.len() + 1;
-        let rel_path = format!("assets/image-{idx:02}.{ext}");
-        ctx.assets.push(ExtractedAsset {
-            rel_path: rel_path.clone(),
-            bytes,
+    let media = nv_pic_pr
+        .and_then(|n| n.child("nvPr"))
+        .and_then(|nv_pr| parse_media_payload(pic, nv_pr, scope, ctx));
+    if let Some(payload) = media {
+        let style = parse_shape_style(Some(sp_pr), ctx.theme, clr_ovr);
+        let animate = scope.animation_for(spid, ctx);
+        return Some(ParsedElement {
+            spid,
+            name,
+            rect,
+            style,
+            animate,
+            payload,
         });
-        ctx.asset_map.insert(media_zip_path, rel_path.clone());
-        Some(rel_path)
-    };
-
-    // Check for video/audio media node in <p:nvPr>
-    if let Some(nv_pr) = nv_pic_pr.and_then(|n| n.child("nvPr")) {
-        let media_kind = if nv_pr.child("videoFile").is_some() {
-            Some(MediaKind::Video)
-        } else if nv_pr.child("audioFile").is_some() {
-            Some(MediaKind::Audio)
-        } else {
-            None
-        };
-        if let Some(kind) = media_kind {
-            let media_rid = nv_pr
-                .find_descendant("media")
-                .and_then(|m| m.attr("r:embed").or_else(|| m.attr("embed")))
-                .or_else(|| {
-                    nv_pr
-                        .child("videoFile")
-                        .or_else(|| nv_pr.child("audioFile"))
-                        .and_then(|f| f.attr("r:link").or_else(|| f.attr("link")))
-                });
-            if let Some(mrid) = media_rid
-                && let Some(asset_rel_path) = extract_asset(mrid, ctx)
-            {
-                let poster_rel_path = pic
-                    .child("blipFill")
-                    .and_then(|bf| bf.child("blip"))
-                    .and_then(|b| b.attr("r:embed").or_else(|| b.attr("embed")))
-                    .and_then(|prid| extract_asset(prid, ctx));
-                let style = parse_shape_style(
-                    Some(sp_pr),
-                    ctx.theme,
-                    inheritance.clr_map_override.as_ref(),
-                );
-                let animate = scope.animation_for(spid, ctx);
-                return Some(ParsedElement {
-                    spid,
-                    name,
-                    rect,
-                    style,
-                    animate,
-                    payload: ElementPayload::Media {
-                        kind,
-                        asset_rel_path,
-                        poster_rel_path,
-                    },
-                });
-            }
-        }
     }
 
     let blip_fill = pic.child("blipFill")?;
     let blip = blip_fill.child("blip")?;
-    // Prefer asvg:svgBlip when present so SVG vectors round-trip cleanly instead of PNG fallback.
-    let svg_rid = blip
-        .find_descendant("svgBlip")
-        .and_then(|s| s.attr("r:embed").or_else(|| s.attr("embed")));
-    let rid = svg_rid.or_else(|| blip.attr("r:embed").or_else(|| blip.attr("embed")))?;
-    let asset_rel_path = match extract_asset(rid, ctx) {
-        Some(p) => p,
-        None => {
-            scope.warn(
-                ctx,
-                name.clone(),
-                "p:pic",
-                format!("Missing media part referenced by `{rid}`"),
-            );
-            return None;
-        }
+    let rid = image_rel_id(blip)?;
+    let Some(asset_rel_path) = extract_asset(rid, scope, ctx) else {
+        scope.warn(
+            ctx,
+            name.clone(),
+            "p:pic",
+            format!("Missing media part referenced by `{rid}`"),
+        );
+        return None;
     };
 
-    let fit = if blip_fill
-        .child("srcRect")
-        .is_some_and(|sr| !sr.attrs.is_empty())
-    {
-        ImageFit::Cover
-    } else {
-        ImageFit::Contain
-    };
-
-    let mut style = parse_shape_style(
-        Some(sp_pr),
-        ctx.theme,
-        inheritance.clr_map_override.as_ref(),
-    );
-    let (pic_shape, _) = detect_shape_kind(Some(sp_pr), &mut style, rect);
-    if matches!(pic_shape, ShapeKind::Circle | ShapeKind::Ellipse) {
-        style.border_radius_pt = rect.width.min(rect.height) * 0.5;
-    }
+    let style = parse_image_style(sp_pr, rect, clr_ovr, ctx);
     let animate = scope.animation_for(spid, ctx);
     ctx.stats.images += 1;
 
@@ -148,7 +66,109 @@ pub(super) fn parse_pic(
         animate,
         payload: ElementPayload::Image {
             asset_rel_path,
-            fit,
+            fit: image_fit(blip_fill),
         },
     })
+}
+
+/// Copy the media part behind relationship `rid` into the extracted assets (once per part) and
+/// return its relative output path.
+fn extract_asset(
+    rid: &str,
+    scope: &SlideScope<'_>,
+    ctx: &mut ParseContext<'_, '_>,
+) -> Option<String> {
+    let rel = scope.rels.get(rid)?;
+    let media_zip_path = resolve_rel_target(scope.slide_path, &rel.target);
+    if let Some(existing) = ctx.asset_map.get(&media_zip_path) {
+        return Some(existing.clone());
+    }
+    let bytes = ctx.pkg.read_bytes(&media_zip_path)?;
+    let ext = media_zip_path
+        .rsplit_once('.')
+        .map(|(_, e)| e.to_ascii_lowercase())
+        .unwrap_or_else(|| "png".into());
+    let idx = ctx.assets.len() + 1;
+    let rel_path = format!("assets/image-{idx:02}.{ext}");
+    ctx.assets.push(ExtractedAsset {
+        rel_path: rel_path.clone(),
+        bytes,
+    });
+    ctx.asset_map.insert(media_zip_path, rel_path.clone());
+    Some(rel_path)
+}
+
+/// Video/audio payload of a picture whose `<p:nvPr>` embeds a media file.
+///
+/// `None` when the picture is not media or its media part cannot be extracted; the caller then
+/// treats it as a plain image.
+fn parse_media_payload(
+    pic: &XmlNode,
+    nv_pr: &XmlNode,
+    scope: &SlideScope<'_>,
+    ctx: &mut ParseContext<'_, '_>,
+) -> Option<ElementPayload> {
+    let kind = if nv_pr.child("videoFile").is_some() {
+        MediaKind::Video
+    } else if nv_pr.child("audioFile").is_some() {
+        MediaKind::Audio
+    } else {
+        return None;
+    };
+    let media_rid = nv_pr
+        .find_descendant("media")
+        .and_then(|m| m.attr("r:embed").or_else(|| m.attr("embed")))
+        .or_else(|| {
+            nv_pr
+                .child("videoFile")
+                .or_else(|| nv_pr.child("audioFile"))
+                .and_then(|f| f.attr("r:link").or_else(|| f.attr("link")))
+        })?;
+    let asset_rel_path = extract_asset(media_rid, scope, ctx)?;
+    let poster_rel_path = pic
+        .child("blipFill")
+        .and_then(|bf| bf.child("blip"))
+        .and_then(|b| b.attr("r:embed").or_else(|| b.attr("embed")))
+        .and_then(|prid| extract_asset(prid, scope, ctx));
+    Some(ElementPayload::Media {
+        kind,
+        asset_rel_path,
+        poster_rel_path,
+    })
+}
+
+/// Relationship id of the picture, preferring `asvg:svgBlip` so SVG vectors round-trip cleanly
+/// instead of falling back to the PNG.
+fn image_rel_id(blip: &XmlNode) -> Option<&str> {
+    let svg_rid = blip
+        .find_descendant("svgBlip")
+        .and_then(|s| s.attr("r:embed").or_else(|| s.attr("embed")));
+    svg_rid.or_else(|| blip.attr("r:embed").or_else(|| blip.attr("embed")))
+}
+
+/// Cropped pictures fill their box; uncropped ones are fitted inside it.
+fn image_fit(blip_fill: &XmlNode) -> ImageFit {
+    if blip_fill
+        .child("srcRect")
+        .is_some_and(|sr| !sr.attrs.is_empty())
+    {
+        ImageFit::Cover
+    } else {
+        ImageFit::Contain
+    }
+}
+
+/// Picture style; circular and elliptical crops become fully rounded corners.
+fn parse_image_style(
+    sp_pr: &XmlNode,
+    rect: Rect,
+    clr_ovr: Option<&std::collections::HashMap<String, String>>,
+    ctx: &ParseContext<'_, '_>,
+) -> ElementStyle {
+    let mut style = parse_shape_style(Some(sp_pr), ctx.theme, clr_ovr);
+    let (pic_shape, _) = detect_shape_kind(Some(sp_pr), &mut style, rect);
+    if matches!(pic_shape, ShapeKind::Circle | ShapeKind::Ellipse) {
+        style.border_radius_pt = rect.width.min(rect.height) * 0.5;
+    }
+    style
 }

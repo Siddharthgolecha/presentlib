@@ -1,4 +1,5 @@
-use presentlib_ir::{Color, ShapeKind};
+use presentlib_ir::{Animation, Color, ShapeKind};
+use presentlib_layout::Rect;
 
 use super::scope::{ParseContext, SlideScope};
 use super::transform::GroupTransform;
@@ -10,18 +11,22 @@ use crate::table::parse_table;
 use crate::theme::parse_xfrm_rect;
 use crate::xml_util::XmlNode;
 
+/// Why a `<p:graphicFrame>` produced no payload.
+enum FrameFallback {
+    /// Drop the element entirely.
+    Omitted,
+    /// Emit a bordered placeholder box instead.
+    Placeholder,
+}
+
+type FrameContent = Result<ElementPayload, FrameFallback>;
+
 pub(super) fn parse_graphic_frame(
     gf: &XmlNode,
     scope: &SlideScope<'_>,
     xform: GroupTransform,
     ctx: &mut ParseContext<'_, '_>,
 ) -> Option<ParsedElement> {
-    let SlideScope {
-        slide_path,
-        rels,
-        inheritance,
-        ..
-    } = *scope;
     let cnvpr = gf.child("nvGraphicFramePr").and_then(|n| n.child("cNvPr"));
     let (spid, name) = SlideScope::identity(cnvpr);
 
@@ -31,86 +36,135 @@ pub(super) fn parse_graphic_frame(
     let gdata = gf.child("graphic")?.child("graphicData")?;
     let animate = scope.animation_for(spid, ctx);
 
-    // 1. Native table
+    let mut content: FrameContent = Err(FrameFallback::Placeholder);
     if let Some(tbl) = gdata.child("tbl") {
-        let parsed = parse_table(tbl, ctx.theme, inheritance.clr_map_override.as_ref(), rels);
-        ctx.stats.tables += 1;
-        return Some(ParsedElement {
+        content = parse_table_frame(tbl, scope, ctx);
+    } else {
+        if let Some(chart_ref) = gdata.child("chart") {
+            content = parse_chart_frame(chart_ref, scope, &name, ctx);
+        }
+        if matches!(content, Err(FrameFallback::Placeholder))
+            && let Some(rel_ids) = gdata.child("relIds")
+        {
+            content = parse_smartart_frame(rel_ids, scope, &name, ctx);
+        }
+    }
+
+    match content {
+        Ok(payload) => Some(ParsedElement {
             spid,
             name,
             rect,
             style: ElementStyle::default(),
             animate,
-            payload: ElementPayload::Table(parsed),
-        });
-    }
-
-    // 2. Native chart
-    if let Some(chart_ref) = gdata.child("chart")
-        && let Some(rid) = chart_ref.attr("r:id").or_else(|| chart_ref.attr("id"))
-        && let Some(rel) = rels.get(rid)
-    {
-        let chart_path = resolve_rel_target(slide_path, &rel.target);
-        if let Ok(Some(chart_xml)) = ctx.pkg.read_xml(&chart_path)
-            && let Some(spec) =
-                parse_chart_space(&chart_xml, ctx.theme, inheritance.clr_map_override.as_ref())
-        {
-            ctx.stats.charts += 1;
-            return Some(ParsedElement {
-                spid,
-                name,
-                rect,
-                style: ElementStyle::default(),
-                animate,
-                payload: ElementPayload::Chart(spec),
-            });
+            payload,
+        }),
+        Err(FrameFallback::Omitted) => None,
+        Err(FrameFallback::Placeholder) => {
+            let uri = gdata.attr("uri").unwrap_or("unknown");
+            scope.warn(
+                ctx,
+                name.clone(),
+                "p:graphicFrame",
+                format!("Unsupported graphicFrame ({uri}); emitted placeholder box"),
+            );
+            Some(placeholder_frame(spid, name, rect, animate))
         }
-        scope.warn(
-            ctx,
-            name.clone(),
-            "c:chart",
-            format!("Could not parse chart part `{chart_path}`; omitted"),
-        );
-        return None;
     }
+}
 
-    // 3. Native SmartArt (`<dgm:relIds r:dm="..."/>`)
-    if let Some(rel_ids) = gdata.child("relIds")
-        && let Some(dm_rid) = rel_ids.attr("r:dm").or_else(|| rel_ids.attr("dm"))
-        && let Some(rel) = rels.get(dm_rid)
+fn parse_table_frame(
+    tbl: &XmlNode,
+    scope: &SlideScope<'_>,
+    ctx: &mut ParseContext<'_, '_>,
+) -> FrameContent {
+    let parsed = parse_table(
+        tbl,
+        ctx.theme,
+        scope.inheritance.clr_map_override.as_ref(),
+        scope.rels,
+    );
+    ctx.stats.tables += 1;
+    Ok(ElementPayload::Table(parsed))
+}
+
+/// Native chart: omitted (with a warning) when its part cannot be parsed.
+fn parse_chart_frame(
+    chart_ref: &XmlNode,
+    scope: &SlideScope<'_>,
+    name: &Option<String>,
+    ctx: &mut ParseContext<'_, '_>,
+) -> FrameContent {
+    let Some(rel) = chart_ref
+        .attr("r:id")
+        .or_else(|| chart_ref.attr("id"))
+        .and_then(|rid| scope.rels.get(rid))
+    else {
+        return Err(FrameFallback::Placeholder);
+    };
+    let chart_path = resolve_rel_target(scope.slide_path, &rel.target);
+    if let Ok(Some(chart_xml)) = ctx.pkg.read_xml(&chart_path)
+        && let Some(spec) = parse_chart_space(
+            &chart_xml,
+            ctx.theme,
+            scope.inheritance.clr_map_override.as_ref(),
+        )
     {
-        let data_path = resolve_rel_target(slide_path, &rel.target);
-        if let Ok(Some(data_xml)) = ctx.pkg.read_xml(&data_path)
-            && let Some(spec) =
-                parse_smartart_data(&data_xml, ctx.theme, inheritance.clr_map_override.as_ref())
-        {
-            ctx.stats.smartart += 1;
-            return Some(ParsedElement {
-                spid,
-                name,
-                rect,
-                style: ElementStyle::default(),
-                animate,
-                payload: ElementPayload::SmartArt(spec),
-            });
-        }
-        scope.warn(
-            ctx,
-            name.clone(),
-            "dgm:relIds",
-            format!("Could not parse SmartArt part `{data_path}`; emitted placeholder box"),
-        );
+        ctx.stats.charts += 1;
+        return Ok(ElementPayload::Chart(spec));
     }
-
-    // 4. OLE / other graphicData
-    let uri = gdata.attr("uri").unwrap_or("unknown");
     scope.warn(
         ctx,
         name.clone(),
-        "p:graphicFrame",
-        format!("Unsupported graphicFrame ({uri}); emitted placeholder box"),
+        "c:chart",
+        format!("Could not parse chart part `{chart_path}`; omitted"),
     );
-    Some(ParsedElement {
+    Err(FrameFallback::Omitted)
+}
+
+/// Native SmartArt (`<dgm:relIds r:dm="..."/>`): falls back to the placeholder box when its data
+/// part cannot be parsed.
+fn parse_smartart_frame(
+    rel_ids: &XmlNode,
+    scope: &SlideScope<'_>,
+    name: &Option<String>,
+    ctx: &mut ParseContext<'_, '_>,
+) -> FrameContent {
+    let Some(rel) = rel_ids
+        .attr("r:dm")
+        .or_else(|| rel_ids.attr("dm"))
+        .and_then(|rid| scope.rels.get(rid))
+    else {
+        return Err(FrameFallback::Placeholder);
+    };
+    let data_path = resolve_rel_target(scope.slide_path, &rel.target);
+    if let Ok(Some(data_xml)) = ctx.pkg.read_xml(&data_path)
+        && let Some(spec) = parse_smartart_data(
+            &data_xml,
+            ctx.theme,
+            scope.inheritance.clr_map_override.as_ref(),
+        )
+    {
+        ctx.stats.smartart += 1;
+        return Ok(ElementPayload::SmartArt(spec));
+    }
+    scope.warn(
+        ctx,
+        name.clone(),
+        "dgm:relIds",
+        format!("Could not parse SmartArt part `{data_path}`; emitted placeholder box"),
+    );
+    Err(FrameFallback::Placeholder)
+}
+
+/// Bordered empty rectangle standing in for a frame that cannot be represented.
+fn placeholder_frame(
+    spid: Option<u32>,
+    name: Option<String>,
+    rect: Rect,
+    animate: Option<Animation>,
+) -> ParsedElement {
+    ParsedElement {
         spid,
         name,
         rect,
@@ -124,5 +178,5 @@ pub(super) fn parse_graphic_frame(
             kind: ShapeKind::Rect,
             text: None,
         },
-    })
+    }
 }
