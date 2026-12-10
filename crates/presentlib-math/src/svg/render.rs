@@ -191,17 +191,15 @@ fn emit_svg(node: &MathNode, x: f32, baseline_y: f32, fs: f32, paint: Paint<'_>,
             expr,
             label,
             ..
-        } => emit_group(
-            node,
-            *pos_bottom,
-            expr,
-            label.as_deref(),
-            x,
-            baseline_y,
-            fs,
-            paint,
-            out,
-        ),
+        } => {
+            let cur = DrawCursor {
+                x,
+                baseline_y,
+                fs,
+                paint,
+            };
+            emit_group(node, *pos_bottom, expr, label.as_deref(), cur, out);
+        }
         MathNode::Delim { left, right, inner } => {
             emit_delim(left, right, inner, x, baseline_y, fs, paint, out);
         }
@@ -384,25 +382,21 @@ impl BraceSide {
     }
 }
 
-#[allow(clippy::too_many_arguments)]
 fn emit_group(
     node: &MathNode,
     pos_bottom: bool,
     expr: &MathNode,
     label: Option<&MathNode>,
-    x: f32,
-    baseline_y: f32,
-    fs: f32,
-    paint: Paint<'_>,
+    cur: DrawCursor<'_>,
     out: &mut String,
 ) {
-    let whole = measure_node(node, fs);
-    let eb = measure_node(expr, fs);
-    let ex = x + (whole.width - eb.width) * 0.5;
-    emit_svg(expr, ex, baseline_y, fs, paint, out);
+    let whole = measure_node(node, cur.fs);
+    let eb = measure_node(expr, cur.fs);
+    let ex = cur.x + (whole.width - eb.width) * 0.5;
+    emit_svg(expr, ex, cur.baseline_y, cur.fs, cur.paint, out);
 
-    let brace_x1 = x + GROUP_PAD_PT;
-    let brace_x2 = x + whole.width - GROUP_PAD_PT;
+    let brace_x1 = cur.x + GROUP_PAD_PT;
+    let brace_x2 = cur.x + whole.width - GROUP_PAD_PT;
     let brace_mx = (brace_x1 + brace_x2) * 0.5;
     let side = if pos_bottom {
         BraceSide::Below
@@ -411,10 +405,10 @@ fn emit_group(
     };
     let dir = side.direction();
     let by = match side {
-        BraceSide::Below => baseline_y + eb.descent + GROUP_GAP_PT,
-        BraceSide::Above => baseline_y - eb.ascent - GROUP_GAP_PT,
+        BraceSide::Below => cur.baseline_y + eb.descent + GROUP_GAP_PT,
+        BraceSide::Above => cur.baseline_y - eb.ascent - GROUP_GAP_PT,
     };
-    let tip_y = by + dir * fs * GROUP_BRACE_HEIGHT_RATIO;
+    let tip_y = by + dir * cur.fs * GROUP_BRACE_HEIGHT_RATIO;
     let corner = GROUP_BRACE_CORNER_PT;
     out.push_str(&format!(
         "  <path d=\"M {brace_x1:.2} {by:.2} Q {brace_x1:.2} {tip_y:.2} {:.2} {tip_y:.2} L {:.2} {tip_y:.2} Q {brace_mx:.2} {tip_y:.2} {brace_mx:.2} {:.2} Q {brace_mx:.2} {tip_y:.2} {:.2} {tip_y:.2} L {:.2} {tip_y:.2} Q {brace_x2:.2} {tip_y:.2} {brace_x2:.2} {by:.2}\" fill=\"none\" stroke=\"{}\" stroke-width=\"{GROUP_STROKE_PT}\"/>\n",
@@ -423,11 +417,11 @@ fn emit_group(
         tip_y + dir * GROUP_BRACE_TIP_PT,
         brace_mx + corner,
         brace_x2 - corner,
-        paint.color,
+        cur.paint.color,
     ));
 
     if let Some(lbl) = label {
-        let label_fs = fs * GROUP_LABEL_SCALE;
+        let label_fs = cur.fs * GROUP_LABEL_SCALE;
         let lb = measure_node(lbl, label_fs);
         let label_y = match side {
             BraceSide::Below => tip_y + lb.ascent + GROUP_LABEL_GAP_PT,
@@ -438,7 +432,7 @@ fn emit_group(
             brace_mx - lb.width * 0.5,
             label_y,
             label_fs,
-            paint,
+            cur.paint,
             out,
         );
     }
