@@ -622,8 +622,16 @@ fn nary_operator(cmd: &str) -> Option<&'static str> {
 }
 
 fn symbol_lookup(cmd: &str) -> Option<&'static str> {
+    greek_symbol(cmd)
+        .or_else(|| operator_symbol(cmd))
+        .or_else(|| arrow_symbol(cmd))
+        .or_else(|| misc_symbol(cmd))
+        .or_else(|| function_name(cmd))
+}
+
+/// Greek letters.
+fn greek_symbol(cmd: &str) -> Option<&'static str> {
     Some(match cmd {
-        // Greek lowercase
         "alpha" => "α",
         "beta" => "β",
         "gamma" => "γ",
@@ -647,7 +655,6 @@ fn symbol_lookup(cmd: &str) -> Option<&'static str> {
         "chi" => "χ",
         "psi" => "ψ",
         "omega" => "ω",
-        // Greek uppercase
         "Gamma" => "Γ",
         "Delta" => "Δ",
         "Theta" => "Θ",
@@ -658,7 +665,13 @@ fn symbol_lookup(cmd: &str) -> Option<&'static str> {
         "Phi" => "Φ",
         "Psi" => "Ψ",
         "Omega" => "Ω",
-        // Relations & operators
+        _ => return None,
+    })
+}
+
+/// Relations, binary operators and set/logic symbols.
+fn operator_symbol(cmd: &str) -> Option<&'static str> {
+    Some(match cmd {
         "le" | "leq" => "≤",
         "ge" | "geq" => "≥",
         "ne" | "neq" => "≠",
@@ -693,6 +706,13 @@ fn symbol_lookup(cmd: &str) -> Option<&'static str> {
         "exists" => "∃",
         "therefore" => "∴",
         "because" => "∵",
+        _ => return None,
+    })
+}
+
+/// Arrows and implications.
+fn arrow_symbol(cmd: &str) -> Option<&'static str> {
+    Some(match cmd {
         "to" | "rightarrow" => "→",
         "leftarrow" => "←",
         "leftrightarrow" => "↔",
@@ -701,6 +721,13 @@ fn symbol_lookup(cmd: &str) -> Option<&'static str> {
         "mapsto" => "↦",
         "Rightarrow" | "implies" => "⇒",
         "iff" | "Leftrightarrow" => "⇔",
+        _ => return None,
+    })
+}
+
+/// Calculus symbols, dots and delimiters.
+fn misc_symbol(cmd: &str) -> Option<&'static str> {
+    Some(match cmd {
         "infty" => "∞",
         "partial" => "∂",
         "nabla" => "∇",
@@ -713,6 +740,13 @@ fn symbol_lookup(cmd: &str) -> Option<&'static str> {
         "lfloor" => "⌊",
         "rfloor" => "⌋",
         "mid" => "∣",
+        _ => return None,
+    })
+}
+
+/// Upright function names such as `\log` and `\sin`.
+fn function_name(cmd: &str) -> Option<&'static str> {
+    Some(match cmd {
         "log" => "log",
         "ln" => "ln",
         "sin" => "sin",
