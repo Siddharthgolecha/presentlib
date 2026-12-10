@@ -4,6 +4,11 @@ use crate::document::{BulletItem, RichSpan};
 
 /// Escape `&`, `<`, `>`, `"` and `'` for use in XML text or attribute values.
 pub fn xml_escape(s: &str) -> String {
+    xml_escape_with_apos(s, "&apos;")
+}
+
+/// Like [`xml_escape`], but writes apostrophes as `apos_entity` (e.g. `&#39;` for HTML-safe SVG).
+pub fn xml_escape_with_apos(s: &str, apos_entity: &str) -> String {
     let mut out = String::with_capacity(s.len());
     for ch in s.chars() {
         match ch {
@@ -11,9 +16,34 @@ pub fn xml_escape(s: &str) -> String {
             '<' => out.push_str("&lt;"),
             '>' => out.push_str("&gt;"),
             '"' => out.push_str("&quot;"),
-            '\'' => out.push_str("&apos;"),
+            '\'' => out.push_str(apos_entity),
             _ => out.push(ch),
         }
+    }
+    out
+}
+
+/// Standard base64 (RFC 4648, with `=` padding).
+pub fn base64_encode(bytes: &[u8]) -> String {
+    const TABLE: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut out = String::with_capacity(bytes.len().div_ceil(3) * 4);
+    for chunk in bytes.chunks(3) {
+        let b0 = chunk[0] as u32;
+        let b1 = chunk.get(1).copied().unwrap_or(0) as u32;
+        let b2 = chunk.get(2).copied().unwrap_or(0) as u32;
+        let n = (b0 << 16) | (b1 << 8) | b2;
+        out.push(TABLE[((n >> 18) & 63) as usize] as char);
+        out.push(TABLE[((n >> 12) & 63) as usize] as char);
+        out.push(if chunk.len() > 1 {
+            TABLE[((n >> 6) & 63) as usize] as char
+        } else {
+            '='
+        });
+        out.push(if chunk.len() > 2 {
+            TABLE[(n & 63) as usize] as char
+        } else {
+            '='
+        });
     }
     out
 }
@@ -42,5 +72,28 @@ mod tests {
             xml_escape(r#"a&b<c>"d"'e'"#),
             "a&amp;b&lt;c&gt;&quot;d&quot;&apos;e&apos;"
         );
+    }
+
+    #[test]
+    fn custom_apostrophe_entity() {
+        assert_eq!(
+            xml_escape_with_apos("it's <b>", "&#39;"),
+            "it&#39;s &lt;b&gt;"
+        );
+    }
+
+    #[test]
+    fn base64_matches_rfc4648_vectors() {
+        for (input, expected) in [
+            ("", ""),
+            ("f", "Zg=="),
+            ("fo", "Zm8="),
+            ("foo", "Zm9v"),
+            ("foob", "Zm9vYg=="),
+            ("fooba", "Zm9vYmE="),
+            ("foobar", "Zm9vYmFy"),
+        ] {
+            assert_eq!(base64_encode(input.as_bytes()), expected);
+        }
     }
 }
