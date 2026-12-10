@@ -1,0 +1,98 @@
+//! OOXML slide and `<p:spTree>` shape-tree parser.
+
+mod connector;
+mod frame;
+mod group;
+mod notes;
+mod pic;
+mod scope;
+mod sp;
+mod style;
+mod transform;
+mod tree;
+mod types;
+
+pub use scope::ParseContext;
+pub use types::{ElementPayload, ElementStyle, ParsedElement, ParsedSlide};
+
+use presentlib_style::Background;
+
+use self::notes::extract_notes;
+use self::scope::SlideScope;
+use self::transform::GroupTransform;
+use self::tree::parse_sp_tree_children;
+use crate::animations::{parse_animations, parse_transition};
+use crate::theme::load_slide_inheritance;
+
+pub fn parse_slide(
+    slide_index: usize,
+    slide_path: &str,
+    ctx: &mut ParseContext<'_, '_>,
+) -> Option<ParsedSlide> {
+    let slide_xml = ctx.pkg.read_xml(slide_path).ok()??;
+    let rels = ctx.pkg.read_rels_for(slide_path);
+    let inheritance = load_slide_inheritance(ctx.pkg, slide_path, &rels, ctx.theme);
+
+    let csld = slide_xml.child("cSld")?;
+    let name = csld
+        .attr("name")
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(String::from);
+
+    // Slide background: explicit slide bg -> layout/master inherited bg
+    let mut background = inheritance.background.clone();
+    if let Some(bg) = csld.child("bg") {
+        if let Some(bg_pr) = bg.child("bgPr") {
+            if let Some(fill) = ctx
+                .theme
+                .resolve_fill(bg_pr, inheritance.clr_map_override.as_ref())
+            {
+                background = Some(fill);
+            }
+        } else if let Some(bg_ref) = bg.child("bgRef")
+            && let Some(c) = ctx
+                .theme
+                .resolve_color_with_map(bg_ref, inheritance.clr_map_override.as_ref())
+        {
+            background = Some(Background::Solid(c));
+        }
+    }
+
+    let transition = parse_transition(&slide_xml);
+    if transition.is_some() {
+        ctx.stats.transitions += 1;
+    }
+    let animations = parse_animations(&slide_xml);
+
+    // Speaker notes
+    let (notes, rich_notes) = extract_notes(ctx.pkg, slide_path, &rels, ctx.theme);
+
+    let mut elements = Vec::new();
+    if let Some(sp_tree) = csld.child("spTree") {
+        let scope = SlideScope {
+            slide_index,
+            slide_path,
+            rels: &rels,
+            inheritance: &inheritance,
+            animations: &animations,
+        };
+        parse_sp_tree_children(
+            sp_tree,
+            &scope,
+            GroupTransform::identity(),
+            ctx,
+            &mut elements,
+        );
+    }
+
+    Some(ParsedSlide {
+        index: slide_index,
+        name,
+        notes,
+        rich_notes,
+        background,
+        transition,
+        elements,
+    })
+}

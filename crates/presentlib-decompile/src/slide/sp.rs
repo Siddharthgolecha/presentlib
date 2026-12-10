@@ -1,0 +1,159 @@
+use std::collections::HashMap;
+
+use presentlib_ir::ShapeKind;
+use presentlib_layout::Rect;
+use presentlib_style::Background;
+
+use super::scope::{ParseContext, SlideScope};
+use super::style::{detect_shape_kind, parse_shape_style};
+use super::transform::GroupTransform;
+use super::types::{ElementPayload, ElementStyle, ParsedElement};
+use crate::text::parse_text_body;
+use crate::theme::{LayoutInheritance, PptxTheme, parse_xfrm_rect};
+use crate::xml_util::XmlNode;
+
+/// Shape rectangle from its own `a:xfrm`, else from the matching layout/master placeholder.
+pub(super) fn resolve_sp_rect(
+    sp: &XmlNode,
+    sp_pr: Option<&XmlNode>,
+    inheritance: &LayoutInheritance,
+) -> Option<Rect> {
+    sp_pr
+        .and_then(|p| p.child("xfrm"))
+        .and_then(parse_xfrm_rect)
+        .or_else(|| {
+            let ph = sp
+                .child("nvSpPr")
+                .and_then(|n| n.child("nvPr"))
+                .and_then(|n| n.child("ph"))?;
+            let ph_type = ph.attr("type").unwrap_or("").to_string();
+            let ph_idx = ph.attr("idx").unwrap_or("").to_string();
+            inheritance
+                .placeholders
+                .get(&(ph_type.clone(), ph_idx))
+                .or_else(|| inheritance.placeholders.get(&(ph_type, String::new())))
+                .and_then(|info| info.rect)
+        })
+}
+
+/// Use the theme fill referenced by `p:style/a:fillRef` when `spPr` has no explicit fill.
+pub(super) fn apply_style_ref_fill(
+    style: &mut ElementStyle,
+    sp: &XmlNode,
+    sp_pr: Option<&XmlNode>,
+    theme: &PptxTheme,
+    clr_ovr: Option<&HashMap<String, String>>,
+) {
+    if style.background.is_none()
+        && sp_pr.is_none_or(|p| p.child("noFill").is_none())
+        && let Some(p_style) = sp.child("style")
+        && let Some(fill_ref) = p_style.child("fillRef")
+        && fill_ref.attr_i64("idx").unwrap_or(0) > 0
+        && let Some(c) = theme.resolve_color_with_map(fill_ref, clr_ovr)
+    {
+        style.background = Some(Background::Solid(c));
+    }
+}
+
+pub(super) fn parse_sp(
+    sp: &XmlNode,
+    scope: &SlideScope<'_>,
+    xform: GroupTransform,
+    ctx: &mut ParseContext<'_, '_>,
+) -> Option<ParsedElement> {
+    let SlideScope {
+        rels, inheritance, ..
+    } = *scope;
+    let cnvpr = sp.child("nvSpPr").and_then(|n| n.child("cNvPr"));
+    let (spid, name) = SlideScope::identity(cnvpr);
+
+    let sp_pr = sp.child("spPr");
+    let raw_rect = resolve_sp_rect(sp, sp_pr, inheritance)?;
+    let rect = xform.apply_rect(raw_rect);
+    if rect.width <= 0.1 && rect.height <= 0.1 {
+        return None;
+    }
+
+    let clr_ovr = inheritance.clr_map_override.as_ref();
+    let mut style = parse_shape_style(sp_pr, ctx.theme, clr_ovr);
+    apply_style_ref_fill(&mut style, sp, sp_pr, ctx.theme, clr_ovr);
+
+    let is_tx_box = sp
+        .child("nvSpPr")
+        .and_then(|n| n.child("cNvSpPr"))
+        .and_then(|c| c.attr("txBox"))
+        .is_some_and(|v| v == "1" || v.eq_ignore_ascii_case("true"));
+
+    let (shape_kind, is_custom_geom) = detect_shape_kind(sp_pr, &mut style, rect);
+    if is_custom_geom {
+        scope.warn(
+            ctx,
+            name.clone(),
+            "a:custGeom",
+            "Custom vector path (<a:custGeom>) approximated as bounding rectangle".into(),
+        );
+    }
+
+    let parsed_tx = sp
+        .child("txBody")
+        .map(|tb| parse_text_body(tb, ctx.theme, clr_ovr, rels))
+        .filter(|tb| !tb.is_empty());
+
+    let animate = scope.animation_for(spid, ctx);
+
+    let has_visual_box = style.background.is_some() || style.border_width_pt > 0.0;
+
+    // Classify as Divider, pure Text, or Shape
+    if shape_kind == ShapeKind::Line {
+        let vertical = rect.height > rect.width * 2.0;
+        let thickness_pt = if style.border_width_pt > 0.0 {
+            style.border_width_pt
+        } else {
+            rect.width.min(rect.height).max(1.0)
+        };
+        ctx.stats.shapes += 1;
+        return Some(ParsedElement {
+            spid,
+            name,
+            rect,
+            style,
+            animate,
+            payload: ElementPayload::Divider {
+                vertical,
+                thickness_pt,
+            },
+        });
+    }
+
+    if (is_tx_box || (!has_visual_box && shape_kind == ShapeKind::Rect))
+        && let Some(tx) = parsed_tx
+    {
+        ctx.stats.text_boxes += 1;
+        return Some(ParsedElement {
+            spid,
+            name,
+            rect,
+            style,
+            animate,
+            payload: ElementPayload::Text(tx),
+        });
+    }
+
+    if !has_visual_box && parsed_tx.is_none() {
+        // Invisible empty placeholder shape — skip
+        return None;
+    }
+
+    ctx.stats.shapes += 1;
+    Some(ParsedElement {
+        spid,
+        name,
+        rect,
+        style,
+        animate,
+        payload: ElementPayload::Shape {
+            kind: shape_kind,
+            text: parsed_tx,
+        },
+    })
+}
