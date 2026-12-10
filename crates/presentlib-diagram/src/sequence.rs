@@ -32,91 +32,85 @@ pub(crate) struct SequenceDiagram {
     steps: Vec<SeqStep>,
 }
 
-pub(crate) fn parse_sequence(lines: &[&str]) -> Result<SequenceDiagram, DiagramError> {
-    let mut participants: Vec<Participant> = Vec::new();
-    let mut id_map: HashMap<String, usize> = HashMap::new();
-    let mut steps: Vec<SeqStep> = Vec::new();
+/// Accumulates participants and steps while reading a sequence diagram line by line.
+#[derive(Default)]
+struct SequenceBuilder {
+    participants: Vec<Participant>,
+    id_map: HashMap<String, usize>,
+    steps: Vec<SeqStep>,
+}
 
-    let ensure_participant = |id: &str,
-                              label: Option<&str>,
-                              participants: &mut Vec<Participant>,
-                              id_map: &mut HashMap<String, usize>|
-     -> usize {
-        if let Some(&idx) = id_map.get(id) {
+impl SequenceBuilder {
+    /// Index of participant `id`, creating it on first use; `label` renames an existing one.
+    fn ensure_participant(&mut self, id: &str, label: Option<&str>) -> usize {
+        if let Some(&idx) = self.id_map.get(id) {
             if let Some(lbl) = label {
-                participants[idx].label = lbl.to_string();
+                self.participants[idx].label = lbl.to_string();
             }
             return idx;
         }
-        let idx = participants.len();
-        participants.push(Participant {
+        let idx = self.participants.len();
+        self.participants.push(Participant {
             label: label.unwrap_or(id).to_string(),
         });
-        id_map.insert(id.to_string(), idx);
+        self.id_map.insert(id.to_string(), idx);
         idx
-    };
+    }
 
-    for &raw_line in &lines[1..] {
-        let line = raw_line.trim().trim_end_matches(';');
-        if line.is_empty() {
-            continue;
+    /// `participant X as Label` / `actor X`; `rest` is the text after the keyword.
+    fn declare_participant(&mut self, rest: &str) {
+        let rest = rest.trim();
+        if let Some((id, lbl)) = rest.split_once(" as ") {
+            self.ensure_participant(id.trim(), Some(lbl.trim()));
+        } else {
+            self.ensure_participant(rest, None);
         }
-        let lower = line.to_ascii_lowercase();
-        if let Some(rest) = lower
-            .strip_prefix("participant ")
-            .map(|_| &line[12..])
-            .or_else(|| lower.strip_prefix("actor ").map(|_| &line[6..]))
-        {
-            let rest = rest.trim();
-            if let Some((id, lbl)) = rest.split_once(" as ") {
-                ensure_participant(id.trim(), Some(lbl.trim()), &mut participants, &mut id_map);
-            } else {
-                ensure_participant(rest, None, &mut participants, &mut id_map);
+    }
+
+    /// `note right of A: text`, `note left of A: text`, `note over A,B: text`; `body` follows `note `.
+    fn add_note(&mut self, body: &str) {
+        let Some((head, text)) = body.split_once(':') else {
+            return;
+        };
+        let h = head.trim();
+        let h_low = h.to_ascii_lowercase();
+        let text = text.trim().to_string();
+        if let Some(after) = h_low.strip_prefix("right of ").map(|_| &h[9..]) {
+            let p1 = self.ensure_participant(after.trim(), None);
+            self.steps.push(SeqStep::Note {
+                p1,
+                p2: None,
+                right: true,
+                text,
+            });
+        } else if let Some(after) = h_low.strip_prefix("left of ").map(|_| &h[8..]) {
+            let p1 = self.ensure_participant(after.trim(), None);
+            self.steps.push(SeqStep::Note {
+                p1,
+                p2: None,
+                right: false,
+                text,
+            });
+        } else if let Some(after) = h_low.strip_prefix("over ").map(|_| &h[5..]) {
+            let mut parts = after.split(',').map(str::trim);
+            if let Some(a) = parts.next() {
+                let p1 = self.ensure_participant(a, None);
+                let p2 = parts.next().map(|b| self.ensure_participant(b, None));
+                self.steps.push(SeqStep::Note {
+                    p1,
+                    p2,
+                    right: true,
+                    text,
+                });
             }
-            continue;
         }
-        if lower.starts_with("note ") {
-            if let Some((head, text)) = line[5..].split_once(':') {
-                let h = head.trim();
-                let h_low = h.to_ascii_lowercase();
-                if let Some(after) = h_low.strip_prefix("right of ").map(|_| &h[9..]) {
-                    let p1 = ensure_participant(after.trim(), None, &mut participants, &mut id_map);
-                    steps.push(SeqStep::Note {
-                        p1,
-                        p2: None,
-                        right: true,
-                        text: text.trim().to_string(),
-                    });
-                } else if let Some(after) = h_low.strip_prefix("left of ").map(|_| &h[8..]) {
-                    let p1 = ensure_participant(after.trim(), None, &mut participants, &mut id_map);
-                    steps.push(SeqStep::Note {
-                        p1,
-                        p2: None,
-                        right: false,
-                        text: text.trim().to_string(),
-                    });
-                } else if let Some(after) = h_low.strip_prefix("over ").map(|_| &h[5..]) {
-                    let mut parts = after.split(',').map(str::trim);
-                    if let Some(a) = parts.next() {
-                        let p1 = ensure_participant(a, None, &mut participants, &mut id_map);
-                        let p2 = parts
-                            .next()
-                            .map(|b| ensure_participant(b, None, &mut participants, &mut id_map));
-                        steps.push(SeqStep::Note {
-                            p1,
-                            p2,
-                            right: true,
-                            text: text.trim().to_string(),
-                        });
-                    }
-                }
-            }
-            continue;
-        }
+    }
+
+    fn add_message(&mut self, line: &str) {
         if let Some((from_str, dashed, to_str, label, act_to, deact_from)) = parse_seq_msg(line) {
-            let from = ensure_participant(from_str, None, &mut participants, &mut id_map);
-            let to = ensure_participant(to_str, None, &mut participants, &mut id_map);
-            steps.push(SeqStep::Message {
+            let from = self.ensure_participant(from_str, None);
+            let to = self.ensure_participant(to_str, None);
+            self.steps.push(SeqStep::Message {
                 from,
                 to,
                 label,
@@ -127,12 +121,37 @@ pub(crate) fn parse_sequence(lines: &[&str]) -> Result<SequenceDiagram, DiagramE
         }
     }
 
-    if participants.is_empty() {
+    fn add_line(&mut self, line: &str) {
+        let lower = line.to_ascii_lowercase();
+        if let Some(rest) = lower
+            .strip_prefix("participant ")
+            .map(|_| &line[12..])
+            .or_else(|| lower.strip_prefix("actor ").map(|_| &line[6..]))
+        {
+            self.declare_participant(rest);
+        } else if lower.starts_with("note ") {
+            self.add_note(&line[5..]);
+        } else {
+            self.add_message(line);
+        }
+    }
+}
+
+pub(crate) fn parse_sequence(lines: &[&str]) -> Result<SequenceDiagram, DiagramError> {
+    let mut builder = SequenceBuilder::default();
+    for &raw_line in &lines[1..] {
+        let line = raw_line.trim().trim_end_matches(';');
+        if !line.is_empty() {
+            builder.add_line(line);
+        }
+    }
+
+    if builder.participants.is_empty() {
         return Err(DiagramError::UnsupportedHeader(lines[0].to_string()));
     }
     Ok(SequenceDiagram {
-        participants,
-        steps,
+        participants: builder.participants,
+        steps: builder.steps,
     })
 }
 
