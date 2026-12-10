@@ -151,16 +151,16 @@ pub fn decompile_pptx_bytes(
         .map(|s| reconstruct_slide(s, opts.layout_mode, slide_w, slide_h))
         .collect();
 
-    let files = emit_project(
-        title.as_deref(),
-        &metadata,
-        &sections,
+    let files = emit_project(&emit::ProjectEmitInputs {
+        title: title.as_deref(),
+        metadata: &metadata,
+        sections: &sections,
         slide_w,
         slide_h,
-        &theme,
-        &inferred_slides,
+        theme: &theme,
+        slides: &inferred_slides,
         opts,
-    );
+    });
 
     let report = DecompileReport {
         slide_count: parsed_slides.len(),

@@ -81,26 +81,28 @@ impl EmitCtx<'_> {
     }
 }
 
-#[allow(clippy::too_many_arguments)]
-pub fn emit_project(
-    title: Option<&str>,
-    metadata: &DeckMetadata,
-    sections: &[SlideSection],
-    slide_w: f32,
-    slide_h: f32,
-    theme: &PptxTheme,
-    slides: &[InferredSlide],
-    opts: &DecompileOptions,
-) -> EmittedFiles {
+#[derive(Debug, Clone, Copy)]
+pub struct ProjectEmitInputs<'a> {
+    pub title: Option<&'a str>,
+    pub metadata: &'a DeckMetadata,
+    pub sections: &'a [SlideSection],
+    pub slide_w: f32,
+    pub slide_h: f32,
+    pub theme: &'a PptxTheme,
+    pub slides: &'a [InferredSlide],
+    pub opts: &'a DecompileOptions,
+}
+
+pub fn emit_project(inputs: &ProjectEmitInputs<'_>) -> EmittedFiles {
     let mut sc = StyleCollector::new();
     let mut chart_js_entries: Vec<String> = Vec::new();
     let mut slide_blocks: Vec<(usize, String)> = Vec::new();
 
-    for inf_slide in slides {
+    for inf_slide in inputs.slides {
         let slide_num = inf_slide.slide.index + 1;
         let mut buf = String::new();
         let mut cx = EmitCtx {
-            opts,
+            opts: inputs.opts,
             sc: &mut sc,
             chart_js: &mut chart_js_entries,
         };
@@ -108,21 +110,21 @@ pub fn emit_project(
         slide_blocks.push((slide_num, buf));
     }
 
-    let styles_css = sc.build_styles_css(theme);
-    let exact_overrides_css = (opts.layout_mode == LayoutMode::HybridWithExactOverrides)
+    let styles_css = sc.build_styles_css(inputs.theme);
+    let exact_overrides_css = (inputs.opts.layout_mode == LayoutMode::HybridWithExactOverrides)
         .then(|| sc.build_exact_overrides_css());
-    let data_js = (opts.extract_data_js && !chart_js_entries.is_empty())
+    let data_js = (inputs.opts.extract_data_js && !chart_js_entries.is_empty())
         .then(|| chart::build_data_js(&chart_js_entries));
 
     let (deck_html, slide_files) = deck::build_deck_html(
-        title,
-        metadata,
-        sections,
-        format::format_slide_size(slide_w, slide_h),
+        inputs.title,
+        inputs.metadata,
+        inputs.sections,
+        format::format_slide_size(inputs.slide_w, inputs.slide_h),
         exact_overrides_css.is_some(),
         data_js.is_some(),
         slide_blocks,
-        opts,
+        inputs.opts,
     );
 
     EmittedFiles {
