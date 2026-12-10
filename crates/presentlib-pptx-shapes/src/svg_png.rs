@@ -437,166 +437,182 @@ fn parse_points(raw: &str) -> Vec<(f32, f32)> {
     nums.chunks_exact(2).map(|c| (c[0], c[1])).collect()
 }
 
-#[expect(
-    clippy::too_many_lines,
-    clippy::cognitive_complexity,
-    reason = "TODO(clean-code): split rasterisation into per-element draw steps"
-)]
-fn parse_path_subpaths(d: &str) -> Vec<(Vec<(f32, f32)>, bool)> {
-    let mut subpaths: Vec<(Vec<(f32, f32)>, bool)> = Vec::new();
-    let mut cur_pts: Vec<(f32, f32)> = Vec::new();
-    let mut cur = (0.0f32, 0.0f32);
-    let mut start = (0.0f32, 0.0f32);
+/// Number of straight segments used to approximate each Bezier curve.
+const CURVE_STEPS: usize = 6;
 
-    let tokens = tokenize_path(d);
-    let mut i = 0usize;
-    let mut cmd = ' ';
-    let next_num = |idx: &mut usize| -> Option<f32> {
-        let val = tokens.get(*idx)?.parse::<f32>().ok()?;
-        *idx += 1;
+/// Walks the tokens produced by [`tokenize_path`].
+struct PathTokens<'a> {
+    tokens: &'a [String],
+    pos: usize,
+}
+
+impl PathTokens<'_> {
+    /// The command letter at the cursor, if the next token is a lone letter.
+    fn peek_command(&self) -> Option<char> {
+        let tok = self.tokens.get(self.pos)?;
+        let mut chars = tok.chars();
+        match (chars.next(), chars.next()) {
+            (Some(c), None) if c.is_ascii_alphabetic() => Some(c),
+            _ => None,
+        }
+    }
+
+    fn skip(&mut self) {
+        self.pos += 1;
+    }
+
+    fn number(&mut self) -> Option<f32> {
+        let val = self.tokens.get(self.pos)?.parse::<f32>().ok()?;
+        self.pos += 1;
         Some(val)
-    };
+    }
 
-    while i < tokens.len() {
-        let tok = &tokens[i];
-        if tok.len() == 1 && tok.chars().next().is_some_and(|c| c.is_ascii_alphabetic()) {
-            cmd = tok.chars().next().unwrap();
-            i += 1;
+    fn pair(&mut self) -> Option<(f32, f32)> {
+        let x = self.number()?;
+        let y = self.number()?;
+        Some((x, y))
+    }
+}
+
+/// `p` offset by `base` when the command is relative (lower case), else `p` itself.
+fn resolve(relative: bool, base: (f32, f32), p: (f32, f32)) -> (f32, f32) {
+    if relative {
+        (base.0 + p.0, base.1 + p.1)
+    } else {
+        p
+    }
+}
+
+/// The subpaths collected so far plus the current point.
+#[derive(Default)]
+struct PathBuilder {
+    subpaths: Vec<(Vec<(f32, f32)>, bool)>,
+    pts: Vec<(f32, f32)>,
+    cur: (f32, f32),
+    start: (f32, f32),
+}
+
+impl PathBuilder {
+    fn flush(&mut self, closed: bool) {
+        if !self.pts.is_empty() {
+            self.subpaths.push((std::mem::take(&mut self.pts), closed));
+        }
+    }
+
+    fn close(&mut self) {
+        self.flush(true);
+        self.cur = self.start;
+    }
+
+    fn finish(mut self) -> Vec<(Vec<(f32, f32)>, bool)> {
+        self.flush(false);
+        self.subpaths
+    }
+
+    /// Applies the command at the cursor. Returns the command that governs the
+    /// following coordinates, or `None` when the arguments are incomplete.
+    fn apply(&mut self, cmd: char, tokens: &mut PathTokens<'_>) -> Option<char> {
+        let relative = cmd.is_ascii_lowercase();
+        match cmd {
+            'M' | 'm' => {
+                self.flush(false);
+                let p = tokens.pair()?;
+                self.cur = resolve(relative, self.cur, p);
+                self.start = self.cur;
+                self.pts.push(self.cur);
+                return Some(if relative { 'l' } else { 'L' });
+            }
+            'L' | 'l' => {
+                let p = tokens.pair()?;
+                self.cur = resolve(relative, self.cur, p);
+                self.pts.push(self.cur);
+            }
+            'H' | 'h' => {
+                let x = tokens.number()?;
+                self.cur.0 = if relative { self.cur.0 + x } else { x };
+                self.pts.push(self.cur);
+            }
+            'V' | 'v' => {
+                let y = tokens.number()?;
+                self.cur.1 = if relative { self.cur.1 + y } else { y };
+                self.pts.push(self.cur);
+            }
+            'Q' | 'q' => self.quadratic(relative, tokens)?,
+            'C' | 'c' => self.cubic(relative, tokens)?,
+            _ => tokens.skip(),
+        }
+        Some(cmd)
+    }
+
+    fn quadratic(&mut self, relative: bool, tokens: &mut PathTokens<'_>) -> Option<()> {
+        let control = tokens.pair()?;
+        let end = tokens.pair()?;
+        let p0 = self.cur;
+        let p1 = resolve(relative, p0, control);
+        let p2 = resolve(relative, p0, end);
+        for s in 1..=CURVE_STEPS {
+            let t = s as f32 / CURVE_STEPS as f32;
+            let u = 1.0 - t;
+            self.pts.push((
+                u * u * p0.0 + 2.0 * u * t * p1.0 + t * t * p2.0,
+                u * u * p0.1 + 2.0 * u * t * p1.1 + t * t * p2.1,
+            ));
+        }
+        self.cur = p2;
+        Some(())
+    }
+
+    fn cubic(&mut self, relative: bool, tokens: &mut PathTokens<'_>) -> Option<()> {
+        let c1 = tokens.pair()?;
+        let c2 = tokens.pair()?;
+        let end = tokens.pair()?;
+        let p0 = self.cur;
+        let p1 = resolve(relative, p0, c1);
+        let p2 = resolve(relative, p0, c2);
+        let p3 = resolve(relative, p0, end);
+        for s in 1..=CURVE_STEPS {
+            let t = s as f32 / CURVE_STEPS as f32;
+            let u = 1.0 - t;
+            self.pts.push((
+                u * u * u * p0.0
+                    + 3.0 * u * u * t * p1.0
+                    + 3.0 * u * t * t * p2.0
+                    + t * t * t * p3.0,
+                u * u * u * p0.1
+                    + 3.0 * u * u * t * p1.1
+                    + 3.0 * u * t * t * p2.1
+                    + t * t * t * p3.1,
+            ));
+        }
+        self.cur = p3;
+        Some(())
+    }
+}
+
+fn parse_path_subpaths(d: &str) -> Vec<(Vec<(f32, f32)>, bool)> {
+    let tokens = tokenize_path(d);
+    let mut cursor = PathTokens {
+        tokens: &tokens,
+        pos: 0,
+    };
+    let mut path = PathBuilder::default();
+    let mut cmd = ' ';
+
+    while cursor.pos < tokens.len() {
+        if let Some(letter) = cursor.peek_command() {
+            cmd = letter;
+            cursor.skip();
             if cmd == 'Z' || cmd == 'z' {
-                if !cur_pts.is_empty() {
-                    subpaths.push((std::mem::take(&mut cur_pts), true));
-                }
-                cur = start;
+                path.close();
                 continue;
             }
         }
-        match cmd {
-            'M' | 'm' => {
-                if !cur_pts.is_empty() {
-                    subpaths.push((std::mem::take(&mut cur_pts), false));
-                }
-                if let (Some(x), Some(y)) = (next_num(&mut i), next_num(&mut i)) {
-                    cur = if cmd == 'm' {
-                        (cur.0 + x, cur.1 + y)
-                    } else {
-                        (x, y)
-                    };
-                    start = cur;
-                    cur_pts.push(cur);
-                    cmd = if cmd == 'm' { 'l' } else { 'L' };
-                } else {
-                    break;
-                }
-            }
-            'L' | 'l' => {
-                if let (Some(x), Some(y)) = (next_num(&mut i), next_num(&mut i)) {
-                    cur = if cmd == 'l' {
-                        (cur.0 + x, cur.1 + y)
-                    } else {
-                        (x, y)
-                    };
-                    cur_pts.push(cur);
-                } else {
-                    break;
-                }
-            }
-            'H' | 'h' => {
-                if let Some(x) = next_num(&mut i) {
-                    cur.0 = if cmd == 'h' { cur.0 + x } else { x };
-                    cur_pts.push(cur);
-                } else {
-                    break;
-                }
-            }
-            'V' | 'v' => {
-                if let Some(y) = next_num(&mut i) {
-                    cur.1 = if cmd == 'v' { cur.1 + y } else { y };
-                    cur_pts.push(cur);
-                } else {
-                    break;
-                }
-            }
-            'Q' | 'q' => {
-                if let (Some(cx), Some(cy), Some(x), Some(y)) = (
-                    next_num(&mut i),
-                    next_num(&mut i),
-                    next_num(&mut i),
-                    next_num(&mut i),
-                ) {
-                    let (ax, ay) = if cmd == 'q' {
-                        (cur.0 + cx, cur.1 + cy)
-                    } else {
-                        (cx, cy)
-                    };
-                    let (ex, ey) = if cmd == 'q' {
-                        (cur.0 + x, cur.1 + y)
-                    } else {
-                        (x, y)
-                    };
-                    for s in 1..=6 {
-                        let t = s as f32 / 6.0;
-                        let u = 1.0 - t;
-                        cur_pts.push((
-                            u * u * cur.0 + 2.0 * u * t * ax + t * t * ex,
-                            u * u * cur.1 + 2.0 * u * t * ay + t * t * ey,
-                        ));
-                    }
-                    cur = (ex, ey);
-                } else {
-                    break;
-                }
-            }
-            'C' | 'c' => {
-                if let (Some(x1), Some(y1), Some(x2), Some(y2), Some(x), Some(y)) = (
-                    next_num(&mut i),
-                    next_num(&mut i),
-                    next_num(&mut i),
-                    next_num(&mut i),
-                    next_num(&mut i),
-                    next_num(&mut i),
-                ) {
-                    let p0 = cur;
-                    let p1 = if cmd == 'c' {
-                        (p0.0 + x1, p0.1 + y1)
-                    } else {
-                        (x1, y1)
-                    };
-                    let p2 = if cmd == 'c' {
-                        (p0.0 + x2, p0.1 + y2)
-                    } else {
-                        (x2, y2)
-                    };
-                    let p3 = if cmd == 'c' {
-                        (p0.0 + x, p0.1 + y)
-                    } else {
-                        (x, y)
-                    };
-                    for s in 1..=6 {
-                        let t = s as f32 / 6.0;
-                        let u = 1.0 - t;
-                        cur_pts.push((
-                            u * u * u * p0.0
-                                + 3.0 * u * u * t * p1.0
-                                + 3.0 * u * t * t * p2.0
-                                + t * t * t * p3.0,
-                            u * u * u * p0.1
-                                + 3.0 * u * u * t * p1.1
-                                + 3.0 * u * t * t * p2.1
-                                + t * t * t * p3.1,
-                        ));
-                    }
-                    cur = p3;
-                } else {
-                    break;
-                }
-            }
-            _ => i += 1,
+        match path.apply(cmd, &mut cursor) {
+            Some(next) => cmd = next,
+            None => break,
         }
     }
-    if !cur_pts.is_empty() {
-        subpaths.push((cur_pts, false));
-    }
-    subpaths
+    path.finish()
 }
 
 fn tokenize_path(d: &str) -> Vec<String> {
