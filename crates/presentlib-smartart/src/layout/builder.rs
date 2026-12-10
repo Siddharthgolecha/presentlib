@@ -144,26 +144,7 @@ impl<'a> LayoutBuilder<'a> {
         } = spec;
         let w = w.max(8.0);
         let h = h.max(8.0);
-        let (pad_x, pad_y) = match geom {
-            DiagramGeom::Chevron | DiagramGeom::HomePlate => (
-                (w * CHEVRON_PAD_X_WIDTH_RATIO).min(h * CHEVRON_PAD_X_HEIGHT_RATIO) + 4.0,
-                6.0,
-            ),
-            DiagramGeom::Ellipse => (w * ELLIPSE_PAD_RATIO, h * ELLIPSE_PAD_RATIO),
-            DiagramGeom::Triangle | DiagramGeom::InvertedTriangle => {
-                (w * TRIANGLE_PAD_X_RATIO, h * TRIANGLE_PAD_Y_RATIO)
-            }
-            DiagramGeom::Trapezoid { top_inset_ratio } => (
-                w * (top_inset_ratio * TRAPEZOID_PAD_X_INSET_FACTOR + TRAPEZOID_PAD_X_BASE_FACTOR),
-                4.0,
-            ),
-            DiagramGeom::InvertedTrapezoid { bottom_inset_ratio } => (
-                w * (bottom_inset_ratio * TRAPEZOID_PAD_X_INSET_FACTOR
-                    + TRAPEZOID_PAD_X_BASE_FACTOR),
-                4.0,
-            ),
-            _ => (10.0, 6.0),
-        };
+        let (pad_x, pad_y) = text_padding(geom, w, h);
 
         let base_fs = self.style.font_size_pt.clamp(MIN_FONT_SIZE_PT, 22.0);
         let has_body = !body.is_empty();
@@ -183,22 +164,8 @@ impl<'a> LayoutBuilder<'a> {
         );
 
         if overflowed {
-            let label: String = title.iter().map(|s| s.text.as_str()).collect();
-            self.diagnostics.push(SmartArtLint {
-                is_error: false,
-                message: format!(
-                    "SmartArt ({}) item '{}' overflows its node box ({:.0}x{:.0}pt) even at {}pt autofit floor",
-                    self.spec.kind.as_str(),
-                    if label.is_empty() {
-                        name.as_str()
-                    } else {
-                        label.as_str()
-                    },
-                    w,
-                    h,
-                    MIN_FONT_SIZE_PT
-                ),
-            });
+            self.diagnostics
+                .push(self.overflow_lint(&name, &title, w, h));
         }
 
         let model_id = self.alloc_guid();
@@ -232,6 +199,25 @@ impl<'a> LayoutBuilder<'a> {
             href: None,
             is_chrome: false,
         });
+    }
+
+    fn overflow_lint(&self, name: &str, title: &[RichSpan], w: f32, h: f32) -> SmartArtLint {
+        let label: String = title.iter().map(|s| s.text.as_str()).collect();
+        SmartArtLint {
+            is_error: false,
+            message: format!(
+                "SmartArt ({}) item '{}' overflows its node box ({:.0}x{:.0}pt) even at {}pt autofit floor",
+                self.spec.kind.as_str(),
+                if label.is_empty() {
+                    name
+                } else {
+                    label.as_str()
+                },
+                w,
+                h,
+                MIN_FONT_SIZE_PT
+            ),
+        }
     }
 
     /// Attach an optional item `href` and inline avatar/thumbnail `img` to the most recently pushed shape.
@@ -281,6 +267,29 @@ impl<'a> LayoutBuilder<'a> {
             width_pt,
             arrow_end,
         });
+    }
+}
+
+/// Horizontal and vertical text inset for a shape of `w` x `h`, keeping text inside its geometry.
+fn text_padding(geom: DiagramGeom, w: f32, h: f32) -> (f32, f32) {
+    match geom {
+        DiagramGeom::Chevron | DiagramGeom::HomePlate => (
+            (w * CHEVRON_PAD_X_WIDTH_RATIO).min(h * CHEVRON_PAD_X_HEIGHT_RATIO) + 4.0,
+            6.0,
+        ),
+        DiagramGeom::Ellipse => (w * ELLIPSE_PAD_RATIO, h * ELLIPSE_PAD_RATIO),
+        DiagramGeom::Triangle | DiagramGeom::InvertedTriangle => {
+            (w * TRIANGLE_PAD_X_RATIO, h * TRIANGLE_PAD_Y_RATIO)
+        }
+        DiagramGeom::Trapezoid { top_inset_ratio } => (
+            w * (top_inset_ratio * TRAPEZOID_PAD_X_INSET_FACTOR + TRAPEZOID_PAD_X_BASE_FACTOR),
+            4.0,
+        ),
+        DiagramGeom::InvertedTrapezoid { bottom_inset_ratio } => (
+            w * (bottom_inset_ratio * TRAPEZOID_PAD_X_INSET_FACTOR + TRAPEZOID_PAD_X_BASE_FACTOR),
+            4.0,
+        ),
+        _ => (10.0, 6.0),
     }
 }
 
