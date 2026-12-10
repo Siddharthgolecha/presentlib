@@ -608,8 +608,103 @@ mod tests {
         );
     }
 
+    fn decl(name: &str, value: &str) -> Declaration {
+        Declaration {
+            name: name.into(),
+            value: value.into(),
+            important: false,
+        }
+    }
+
+    fn class_rule(class: &str, declarations: Vec<Declaration>, order: usize) -> StyleRule {
+        StyleRule {
+            selectors: vec![ComplexSelector {
+                head: CompoundSelector {
+                    classes: vec![class.into()],
+                    ..Default::default()
+                },
+                rest: vec![],
+            }],
+            declarations,
+            order,
+        }
+    }
+
+    fn v02_stylesheet() -> Stylesheet {
+        let mut sheet = Stylesheet::default();
+        sheet.rules.push(class_rule(
+            "card",
+            vec![
+                decl("margin-top", "8pt"),
+                decl("margin-left", "12pt"),
+                decl("border", "1pt dashed #333333"),
+                decl("border-left", "4pt solid #0F62FE"),
+                decl("letter-spacing", "1.5pt"),
+                decl("text-transform", "uppercase"),
+                decl("text-decoration", "underline"),
+            ],
+            0,
+        ));
+        sheet.rules.push(class_rule(
+            "grid",
+            vec![
+                decl("display", "grid"),
+                decl("grid-template-columns", "repeat(3, 1fr)"),
+            ],
+            1,
+        ));
+        sheet
+            .rules
+            .push(class_rule("wide", vec![decl("grid-column", "span 2")], 2));
+        sheet
+    }
+
+    fn v02_deck() -> Deck {
+        let mut card = Node::new(
+            "box",
+            NodeKind::Box {
+                children: vec![Node::new(
+                    "p",
+                    NodeKind::Text {
+                        paragraphs: vec![vec![presentlib_ir::RichSpan::plain("hi")]],
+                        text_style: None,
+                        wrap: true,
+                        autofit: false,
+                    },
+                )],
+            },
+        );
+        card.classes.push("card".into());
+        let mut wide = Node::new("box", NodeKind::Box { children: vec![] });
+        wide.classes.push("wide".into());
+        let mut grid = Node::new(
+            "div",
+            NodeKind::Box {
+                children: vec![wide],
+            },
+        );
+        grid.classes.push("grid".into());
+
+        Deck {
+            stylesheets: vec![v02_stylesheet()],
+            slides: vec![Slide {
+                name: None,
+                notes: None,
+                rich_notes: None,
+                transition: None,
+                layout: None,
+                root: Node::new(
+                    "slide",
+                    NodeKind::Column {
+                        children: vec![card, grid],
+                    },
+                ),
+            }],
+            ..Default::default()
+        }
+    }
+
     #[test]
-    #[expect(clippy::too_many_lines, reason = "long end-to-end test fixture")]
     fn resolves_v02_css_borders_margins_grid_and_typography() {
         let html = r#"
         <deck>
@@ -638,134 +733,7 @@ mod tests {
         </deck>
         "#;
         let _ = html;
-        let mut sheet = Stylesheet::default();
-        sheet.rules.push(StyleRule {
-            selectors: vec![ComplexSelector {
-                head: CompoundSelector {
-                    classes: vec!["card".into()],
-                    ..Default::default()
-                },
-                rest: vec![],
-            }],
-            declarations: vec![
-                Declaration {
-                    name: "margin-top".into(),
-                    value: "8pt".into(),
-                    important: false,
-                },
-                Declaration {
-                    name: "margin-left".into(),
-                    value: "12pt".into(),
-                    important: false,
-                },
-                Declaration {
-                    name: "border".into(),
-                    value: "1pt dashed #333333".into(),
-                    important: false,
-                },
-                Declaration {
-                    name: "border-left".into(),
-                    value: "4pt solid #0F62FE".into(),
-                    important: false,
-                },
-                Declaration {
-                    name: "letter-spacing".into(),
-                    value: "1.5pt".into(),
-                    important: false,
-                },
-                Declaration {
-                    name: "text-transform".into(),
-                    value: "uppercase".into(),
-                    important: false,
-                },
-                Declaration {
-                    name: "text-decoration".into(),
-                    value: "underline".into(),
-                    important: false,
-                },
-            ],
-            order: 0,
-        });
-        sheet.rules.push(StyleRule {
-            selectors: vec![ComplexSelector {
-                head: CompoundSelector {
-                    classes: vec!["grid".into()],
-                    ..Default::default()
-                },
-                rest: vec![],
-            }],
-            declarations: vec![
-                Declaration {
-                    name: "display".into(),
-                    value: "grid".into(),
-                    important: false,
-                },
-                Declaration {
-                    name: "grid-template-columns".into(),
-                    value: "repeat(3, 1fr)".into(),
-                    important: false,
-                },
-            ],
-            order: 1,
-        });
-        sheet.rules.push(StyleRule {
-            selectors: vec![ComplexSelector {
-                head: CompoundSelector {
-                    classes: vec!["wide".into()],
-                    ..Default::default()
-                },
-                rest: vec![],
-            }],
-            declarations: vec![Declaration {
-                name: "grid-column".into(),
-                value: "span 2".into(),
-                important: false,
-            }],
-            order: 2,
-        });
-
-        let mut card = Node::new(
-            "box",
-            NodeKind::Box {
-                children: vec![Node::new(
-                    "p",
-                    NodeKind::Text {
-                        paragraphs: vec![vec![presentlib_ir::RichSpan::plain("hi")]],
-                        text_style: None,
-                        wrap: true,
-                        autofit: false,
-                    },
-                )],
-            },
-        );
-        card.classes.push("card".into());
-        let mut wide = Node::new("box", NodeKind::Box { children: vec![] });
-        wide.classes.push("wide".into());
-        let mut grid = Node::new(
-            "div",
-            NodeKind::Box {
-                children: vec![wide],
-            },
-        );
-        grid.classes.push("grid".into());
-
-        let deck = Deck {
-            stylesheets: vec![sheet],
-            slides: vec![Slide {
-                name: None,
-                notes: None,
-                rich_notes: None,
-                transition: None,
-                layout: None,
-                root: Node::new(
-                    "slide",
-                    NodeKind::Column {
-                        children: vec![card, grid],
-                    },
-                ),
-            }],
-            ..Default::default()
-        };
+        let deck = v02_deck();
 
         let styled = style_deck(&deck);
         let card_s = &styled.slides[0].root.children[0].style;
