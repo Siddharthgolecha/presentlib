@@ -112,7 +112,7 @@
   5. Add unit tests in `ir` for every shared helper.
   6. Run the validation commands.
 - **Relevant Context:** `crates/presentlib-ir/src/text.rs`, `crates/presentlib-svg/src/escape.rs`, `crates/presentlib-decompile/src/emit/format.rs`, `crates/presentlib-decompile/src/emit/css.rs`, `crates/presentlib-charts/src/svg.rs`.
-- **Status:** `[ ] pending`
+- **Status:** `[x] done`
 
 ### Sub-Task 7 — Break up remaining long functions in parse and layout
 - **Intent:** Apply "do one thing" to the remaining hotspots the survey flagged. Each is smaller in scope than the earlier tasks.
@@ -175,3 +175,10 @@ _(Updated by the implementer after each sub-task: baseline results, decisions ma
 - `style/src/declarations.rs` (720 lines) is now `declarations/{mod,attrs,kind,layout,box_model,text,smartart,grid,decoration,background,border}.rs`; largest is `border.rs` (188 lines).
 - `apply_decoration_declaration` (224 lines) is now 49 lines delegating to `apply_background_declaration` and `apply_border_declaration`. The 16 copy-pasted per-side border arms (`border-top`, `border-left-width`, ...) became one `parse_side_property` plus a `Side`/`SideProperty` enum pair.
 - Verification: a temporary test applied 100 properties x 66 values (6,476 combinations) plus 8 order-dependent sequences through `apply_declaration` and compared `{:?}` output before and after: identical. The temporary test was removed. The decompile snapshot also stayed identical. Consider keeping a permanent test for `apply_declaration`, as the style crate only has 3 tests.
+
+### Sub-Task 6 (done)
+- Merged: two byte-for-byte equivalent base64 encoders (`svg/escape.rs`, `smartart/svg.rs`) into `presentlib_ir::text::base64_encode`. `svg_escape` now delegates to the new `presentlib_ir::text::xml_escape_with_apos(s, "&#39;")`, which `xml_escape` also uses, so there is one escape loop. Added unit tests for RFC 4648 vectors and the custom apostrophe entity. All 6 example decks rebuild to byte-identical `.pptx` files.
+- Deliberately NOT merged (outputs differ, merging would change bytes):
+  - `charts::svg::common::fmt_num` (tolerance 0.01) vs `decompile::emit::format::fmt_f` (rounds to 0.1, tolerance 1e-4) vs `decompile::emit::css::fmt_extent` (clamps to a minimum extent, then `fmt_f`).
+  - `decompile::emit::format::{html_text_escape, html_attr_escape, css_escape}`: HTML/CSS escapes with different character sets (`{{` neutralising, no apostrophe) than XML escape.
+- Colour-parsing consolidation was not attempted (unverified, see plan "Open items").
