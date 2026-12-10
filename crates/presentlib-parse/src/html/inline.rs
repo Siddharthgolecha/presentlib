@@ -45,6 +45,77 @@ fn current_paragraph(paragraphs: &mut Vec<Vec<RichSpan>>) -> &mut Vec<RichSpan> 
     &mut paragraphs[last]
 }
 
+impl InlineCtx {
+    /// A span carrying all of the inherited formatting.
+    fn span(&self, text: String) -> RichSpan {
+        RichSpan {
+            text,
+            bold: self.bold,
+            italic: self.italic,
+            underline: self.underline,
+            strikethrough: self.strikethrough,
+            color: self.color.clone(),
+            highlight: self.highlight.clone(),
+            code: self.code,
+            href: self.href.clone(),
+            superscript: self.superscript,
+            subscript: self.subscript,
+            ..Default::default()
+        }
+    }
+
+    /// Context for the children of `el`: this one plus the element's own formatting.
+    fn entering(&self, el: &presentlib_ir::RawElement) -> Self {
+        let mut next = self.clone();
+        match el.tag.as_str() {
+            "b" | "strong" => next.bold = Some(true),
+            "i" | "em" => next.italic = Some(true),
+            "u" => next.underline = Some(true),
+            "s" | "del" => next.strikethrough = Some(true),
+            "code" => next.code = true,
+            "mark" => next.highlight = Some(mark_background(el)),
+            "sup" => next.superscript = true,
+            "sub" => next.subscript = true,
+            "a" => {
+                if let Some(href) = el.attrs.get("href") {
+                    next.href = Some(href.clone());
+                }
+                next.underline = Some(true);
+            }
+            _ => {}
+        }
+        if let Some(c) = el.attrs.get("color") {
+            next.color = Some(c.clone());
+        } else if let Some(style) = el.attrs.get("style") {
+            for decl in parse_declarations(style) {
+                if decl.name == "color" {
+                    next.color = Some(decl.value);
+                }
+            }
+        }
+        next
+    }
+}
+
+/// Highlight colour of a `<mark>`: `bg`, `background`, then an inline `background[-color]`.
+fn mark_background(el: &presentlib_ir::RawElement) -> String {
+    let mut bg = el
+        .attrs
+        .get("bg")
+        .or_else(|| el.attrs.get("background"))
+        .cloned();
+    if bg.is_none()
+        && let Some(style) = el.attrs.get("style")
+    {
+        for decl in parse_declarations(style) {
+            if decl.name == "background" || decl.name == "background-color" {
+                bg = Some(decl.value);
+            }
+        }
+    }
+    bg.unwrap_or_else(|| "mark".to_string())
+}
+
 pub(super) fn collect_inline_spans(
     node: &DomNode,
     ctx: InlineCtx,
@@ -53,118 +124,55 @@ pub(super) fn collect_inline_spans(
     match node {
         DomNode::Text(raw) => {
             let collapsed = collapse_whitespace(raw);
-            if collapsed.is_empty() {
-                return;
-            }
-            current_paragraph(paragraphs).push(RichSpan {
-                text: collapsed,
-                bold: ctx.bold,
-                italic: ctx.italic,
-                underline: ctx.underline,
-                strikethrough: ctx.strikethrough,
-                color: ctx.color,
-                highlight: ctx.highlight,
-                code: ctx.code,
-                href: ctx.href,
-                superscript: ctx.superscript,
-                subscript: ctx.subscript,
-                ..Default::default()
-            });
-        }
-        DomNode::Element(el) => {
-            if el.tag == "br" {
-                paragraphs.push(Vec::new());
-                return;
-            }
-            if el.tag == "m" {
-                let latex = decode_entities(&collect_raw_text(&el.children))
-                    .trim()
-                    .to_string();
-                if !latex.is_empty() {
-                    current_paragraph(paragraphs).push(RichSpan {
-                        text: latex.clone(),
-                        bold: ctx.bold,
-                        italic: Some(true),
-                        underline: ctx.underline,
-                        color: ctx.color,
-                        href: ctx.href,
-                        math: Some(latex),
-                        ..Default::default()
-                    });
-                }
-                return;
-            }
-            if el.tag == "slide-number" || el.tag == "slide-count" {
-                let field = if el.tag == "slide-number" {
-                    TextField::SlideNumber
-                } else {
-                    TextField::SlideCount
-                };
-                current_paragraph(paragraphs).push(RichSpan {
-                    text: "00".to_string(),
-                    bold: ctx.bold,
-                    italic: ctx.italic,
-                    underline: ctx.underline,
-                    strikethrough: ctx.strikethrough,
-                    color: ctx.color,
-                    highlight: ctx.highlight,
-                    code: ctx.code,
-                    href: ctx.href,
-                    superscript: ctx.superscript,
-                    subscript: ctx.subscript,
-                    field: Some(field),
-                    ..Default::default()
-                });
-                return;
-            }
-            let mut next = ctx;
-            match el.tag.as_str() {
-                "b" | "strong" => next.bold = Some(true),
-                "i" | "em" => next.italic = Some(true),
-                "u" => next.underline = Some(true),
-                "s" | "del" => next.strikethrough = Some(true),
-                "code" => next.code = true,
-                "mark" => {
-                    let mut bg = el
-                        .attrs
-                        .get("bg")
-                        .or_else(|| el.attrs.get("background"))
-                        .cloned();
-                    if bg.is_none()
-                        && let Some(style) = el.attrs.get("style")
-                    {
-                        for decl in parse_declarations(style) {
-                            if decl.name == "background" || decl.name == "background-color" {
-                                bg = Some(decl.value);
-                            }
-                        }
-                    }
-                    next.highlight = Some(bg.unwrap_or_else(|| "mark".to_string()));
-                }
-                "sup" => next.superscript = true,
-                "sub" => next.subscript = true,
-                "a" => {
-                    if let Some(href) = el.attrs.get("href") {
-                        next.href = Some(href.clone());
-                    }
-                    next.underline = Some(true);
-                }
-                _ => {}
-            }
-            if let Some(c) = el.attrs.get("color") {
-                next.color = Some(c.clone());
-            } else if let Some(style) = el.attrs.get("style") {
-                for decl in parse_declarations(style) {
-                    if decl.name == "color" {
-                        next.color = Some(decl.value);
-                    }
-                }
-            }
-            for child in &el.children {
-                collect_inline_spans(child, next.clone(), paragraphs);
+            if !collapsed.is_empty() {
+                current_paragraph(paragraphs).push(ctx.span(collapsed));
             }
         }
+        DomNode::Element(el) => match el.tag.as_str() {
+            "br" => paragraphs.push(Vec::new()),
+            "m" => push_math_span(el, &ctx, paragraphs),
+            "slide-number" => push_field_span(TextField::SlideNumber, &ctx, paragraphs),
+            "slide-count" => push_field_span(TextField::SlideCount, &ctx, paragraphs),
+            _ => {
+                let next = ctx.entering(el);
+                for child in &el.children {
+                    collect_inline_spans(child, next.clone(), paragraphs);
+                }
+            }
+        },
     }
+}
+
+/// Inline `<m>` formula: an italic span that also records the LaTeX source.
+fn push_math_span(
+    el: &presentlib_ir::RawElement,
+    ctx: &InlineCtx,
+    paragraphs: &mut Vec<Vec<RichSpan>>,
+) {
+    let latex = decode_entities(&collect_raw_text(&el.children))
+        .trim()
+        .to_string();
+    if latex.is_empty() {
+        return;
+    }
+    current_paragraph(paragraphs).push(RichSpan {
+        text: latex.clone(),
+        bold: ctx.bold,
+        italic: Some(true),
+        underline: ctx.underline,
+        color: ctx.color.clone(),
+        href: ctx.href.clone(),
+        math: Some(latex),
+        ..Default::default()
+    });
+}
+
+/// `<slide-number/>` / `<slide-count/>`: placeholder text plus the field it stands for.
+fn push_field_span(field: TextField, ctx: &InlineCtx, paragraphs: &mut Vec<Vec<RichSpan>>) {
+    current_paragraph(paragraphs).push(RichSpan {
+        field: Some(field),
+        ..ctx.span("00".to_string())
+    });
 }
 
 pub(super) fn collapse_whitespace(raw: &str) -> String {
