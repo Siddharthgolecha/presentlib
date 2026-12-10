@@ -8,27 +8,93 @@ use presentlib_ir::Color;
 use quick_xml::Reader;
 use quick_xml::events::{BytesStart, Event};
 
+/// Maps SVG user units to pixel coordinates (uniform scale, centred in the image).
+#[derive(Clone, Copy)]
+struct Viewport {
+    scale: f32,
+    ox: f32,
+    oy: f32,
+}
+
+impl Viewport {
+    fn new(svg: &str, w_px: u32, h_px: u32) -> Self {
+        let (vx, vy, vw, vh) = parse_viewbox(svg).unwrap_or((0.0, 0.0, w_px as f32, h_px as f32));
+        let sx = w_px as f32 / vw.max(1.0);
+        let sy = h_px as f32 / vh.max(1.0);
+        let scale = sx.min(sy);
+        Self {
+            scale,
+            ox: (w_px as f32 - vw * scale) * 0.5 - vx * scale,
+            oy: (h_px as f32 - vh * scale) * 0.5 - vy * scale,
+        }
+    }
+
+    fn tx(self, x: f32) -> f32 {
+        self.ox + x * self.scale
+    }
+
+    fn ty(self, y: f32) -> f32 {
+        self.oy + y * self.scale
+    }
+}
+
+/// Stroke, fill and stroke width (in pixels) used to draw one element.
+#[derive(Clone, Copy)]
+struct Paint {
+    stroke: Option<Rgba<u8>>,
+    fill: Option<Rgba<u8>>,
+    stroke_width: f32,
+}
+
+/// Presentation attributes of the root `<svg>`, inherited by every shape.
+struct RootStyle {
+    stroke: Option<Rgba<u8>>,
+    fill: Option<Rgba<u8>>,
+    stroke_width: f32,
+}
+
+impl RootStyle {
+    fn new() -> Self {
+        Self {
+            stroke: None,
+            fill: Some(Rgba([0, 0, 0, 255])),
+            stroke_width: 2.0,
+        }
+    }
+
+    fn absorb(&mut self, e: &BytesStart<'_>) {
+        if let Some(s) = attr_str(e, "stroke") {
+            self.stroke = parse_svg_color(&s);
+        }
+        if let Some(f) = attr_str(e, "fill") {
+            self.fill = parse_svg_color(&f);
+        }
+        if let Some(sw) = attr_f32(e, "stroke-width") {
+            self.stroke_width = sw;
+        }
+    }
+
+    fn paint_for(&self, e: &BytesStart<'_>, view: Viewport) -> Paint {
+        Paint {
+            stroke: attr_str(e, "stroke")
+                .map(|s| parse_svg_color(&s))
+                .unwrap_or(self.stroke),
+            fill: attr_str(e, "fill")
+                .map(|s| parse_svg_color(&s))
+                .unwrap_or(self.fill),
+            stroke_width: attr_f32(e, "stroke-width").unwrap_or(self.stroke_width) * view.scale,
+        }
+    }
+}
+
 /// Rasterize basic SVG geometry (`<rect>`, `<circle>`, `<ellipse>`, `<line>`, `<polyline>`,
 /// `<polygon>`, `<path>`) into an RGBA PNG for the OOXML `asvg:svgBlip` fallback image.
-#[expect(
-    clippy::too_many_lines,
-    reason = "TODO(clean-code): split path parsing into command handlers"
-)]
 pub fn rasterize_svg_fallback_png(svg: &str, width_pt: f32, height_pt: f32) -> Vec<u8> {
     let w_px = (width_pt.max(8.0) * 2.0).round().clamp(16.0, 512.0) as u32;
     let h_px = (height_pt.max(8.0) * 2.0).round().clamp(16.0, 512.0) as u32;
     let mut img = RgbaImage::new(w_px, h_px);
-
-    let (vx, vy, vw, vh) = parse_viewbox(svg).unwrap_or((0.0, 0.0, w_px as f32, h_px as f32));
-    let sx = w_px as f32 / vw.max(1.0);
-    let sy = h_px as f32 / vh.max(1.0);
-    let scale = sx.min(sy);
-    let ox = (w_px as f32 - vw * scale) * 0.5 - vx * scale;
-    let oy = (h_px as f32 - vh * scale) * 0.5 - vy * scale;
-
-    let mut root_stroke: Option<Rgba<u8>> = None;
-    let mut root_fill: Option<Rgba<u8>> = Some(Rgba([0, 0, 0, 255]));
-    let mut root_sw = 2.0f32;
+    let view = Viewport::new(svg, w_px, h_px);
+    let mut root = RootStyle::new();
 
     let mut reader = Reader::from_str(svg);
     let mut buf = Vec::new();
@@ -37,110 +103,10 @@ pub fn rasterize_svg_fallback_png(svg: &str, width_pt: f32, height_pt: f32) -> V
             Ok(Event::Start(e)) | Ok(Event::Empty(e)) => {
                 let tag = local_name(e.name().as_ref());
                 if tag == "svg" {
-                    if let Some(s) = attr_str(&e, "stroke") {
-                        root_stroke = parse_svg_color(&s);
-                    }
-                    if let Some(f) = attr_str(&e, "fill") {
-                        root_fill = parse_svg_color(&f);
-                    }
-                    if let Some(sw) = attr_f32(&e, "stroke-width") {
-                        root_sw = sw;
-                    }
-                    continue;
-                }
-                let stroke = attr_str(&e, "stroke")
-                    .map(|s| parse_svg_color(&s))
-                    .unwrap_or(root_stroke);
-                let fill = attr_str(&e, "fill")
-                    .map(|s| parse_svg_color(&s))
-                    .unwrap_or(root_fill);
-                let sw = attr_f32(&e, "stroke-width").unwrap_or(root_sw) * scale;
-                let tx = |x: f32| ox + x * scale;
-                let ty = |y: f32| oy + y * scale;
-
-                match tag.as_str() {
-                    "rect" => {
-                        let x = tx(attr_f32(&e, "x").unwrap_or(0.0));
-                        let y = ty(attr_f32(&e, "y").unwrap_or(0.0));
-                        let rw = attr_f32(&e, "width").unwrap_or(0.0) * scale;
-                        let rh = attr_f32(&e, "height").unwrap_or(0.0) * scale;
-                        if let Some(fc) = fill {
-                            fill_rect(&mut img, x, y, rw, rh, fc);
-                        }
-                        if let Some(sc) = stroke {
-                            stroke_poly(
-                                &mut img,
-                                &[(x, y), (x + rw, y), (x + rw, y + rh), (x, y + rh)],
-                                true,
-                                sw,
-                                sc,
-                            );
-                        }
-                    }
-                    "circle" => {
-                        let cx = tx(attr_f32(&e, "cx").unwrap_or(0.0));
-                        let cy = ty(attr_f32(&e, "cy").unwrap_or(0.0));
-                        let r = attr_f32(&e, "r").unwrap_or(0.0) * scale;
-                        if let Some(fc) = fill {
-                            fill_ellipse(&mut img, cx, cy, r, r, fc);
-                        }
-                        if let Some(sc) = stroke {
-                            let pts = ellipse_points(cx, cy, r, r, 32);
-                            stroke_poly(&mut img, &pts, true, sw, sc);
-                        }
-                    }
-                    "ellipse" => {
-                        let cx = tx(attr_f32(&e, "cx").unwrap_or(0.0));
-                        let cy = ty(attr_f32(&e, "cy").unwrap_or(0.0));
-                        let rx = attr_f32(&e, "rx").unwrap_or(0.0) * scale;
-                        let ry = attr_f32(&e, "ry").unwrap_or(0.0) * scale;
-                        if let Some(fc) = fill {
-                            fill_ellipse(&mut img, cx, cy, rx, ry, fc);
-                        }
-                        if let Some(sc) = stroke {
-                            let pts = ellipse_points(cx, cy, rx, ry, 32);
-                            stroke_poly(&mut img, &pts, true, sw, sc);
-                        }
-                    }
-                    "line" => {
-                        let x1 = tx(attr_f32(&e, "x1").unwrap_or(0.0));
-                        let y1 = ty(attr_f32(&e, "y1").unwrap_or(0.0));
-                        let x2 = tx(attr_f32(&e, "x2").unwrap_or(0.0));
-                        let y2 = ty(attr_f32(&e, "y2").unwrap_or(0.0));
-                        if let Some(sc) = stroke.or(fill) {
-                            draw_thick_line(&mut img, x1, y1, x2, y2, sw, sc);
-                        }
-                    }
-                    "polyline" | "polygon" => {
-                        let closed = tag == "polygon";
-                        if let Some(pts_str) = attr_str(&e, "points") {
-                            let pts: Vec<(f32, f32)> = parse_points(&pts_str)
-                                .into_iter()
-                                .map(|(x, y)| (tx(x), ty(y)))
-                                .collect();
-                            if closed && let Some(fc) = fill {
-                                fill_polygon(&mut img, &pts, fc);
-                            }
-                            if let Some(sc) = stroke {
-                                stroke_poly(&mut img, &pts, closed, sw, sc);
-                            }
-                        }
-                    }
-                    "path" => {
-                        if let Some(d) = attr_str(&e, "d") {
-                            for (sub, closed) in parse_path_subpaths(&d) {
-                                let pts: Vec<(f32, f32)> =
-                                    sub.into_iter().map(|(x, y)| (tx(x), ty(y))).collect();
-                                if closed && let Some(fc) = fill {
-                                    fill_polygon(&mut img, &pts, fc);
-                                }
-                                if let Some(sc) = stroke {
-                                    stroke_poly(&mut img, &pts, closed, sw, sc);
-                                }
-                            }
-                        }
-                    }
-                    _ => {}
+                    root.absorb(&e);
+                } else {
+                    let paint = root.paint_for(&e, view);
+                    draw_element(&mut img, view, paint, &tag, &e);
                 }
             }
             Ok(Event::Eof) | Err(_) => break,
@@ -150,6 +116,107 @@ pub fn rasterize_svg_fallback_png(svg: &str, width_pt: f32, height_pt: f32) -> V
     }
 
     encode_png(&img)
+}
+
+fn draw_element(img: &mut RgbaImage, view: Viewport, paint: Paint, tag: &str, e: &BytesStart<'_>) {
+    match tag {
+        "rect" => draw_rect(img, view, paint, e),
+        "circle" => draw_circle(img, view, paint, e),
+        "ellipse" => draw_ellipse(img, view, paint, e),
+        "line" => draw_line(img, view, paint, e),
+        "polyline" => draw_poly(img, view, paint, e, false),
+        "polygon" => draw_poly(img, view, paint, e, true),
+        "path" => draw_path(img, view, paint, e),
+        _ => {}
+    }
+}
+
+fn draw_rect(img: &mut RgbaImage, view: Viewport, paint: Paint, e: &BytesStart<'_>) {
+    let x = view.tx(attr_f32(e, "x").unwrap_or(0.0));
+    let y = view.ty(attr_f32(e, "y").unwrap_or(0.0));
+    let rw = attr_f32(e, "width").unwrap_or(0.0) * view.scale;
+    let rh = attr_f32(e, "height").unwrap_or(0.0) * view.scale;
+    if let Some(fc) = paint.fill {
+        fill_rect(img, x, y, rw, rh, fc);
+    }
+    if let Some(sc) = paint.stroke {
+        stroke_poly(
+            img,
+            &[(x, y), (x + rw, y), (x + rw, y + rh), (x, y + rh)],
+            true,
+            paint.stroke_width,
+            sc,
+        );
+    }
+}
+
+fn draw_circle(img: &mut RgbaImage, view: Viewport, paint: Paint, e: &BytesStart<'_>) {
+    let cx = view.tx(attr_f32(e, "cx").unwrap_or(0.0));
+    let cy = view.ty(attr_f32(e, "cy").unwrap_or(0.0));
+    let r = attr_f32(e, "r").unwrap_or(0.0) * view.scale;
+    draw_ellipse_shape(img, paint, (cx, cy), (r, r));
+}
+
+fn draw_ellipse(img: &mut RgbaImage, view: Viewport, paint: Paint, e: &BytesStart<'_>) {
+    let cx = view.tx(attr_f32(e, "cx").unwrap_or(0.0));
+    let cy = view.ty(attr_f32(e, "cy").unwrap_or(0.0));
+    let rx = attr_f32(e, "rx").unwrap_or(0.0) * view.scale;
+    let ry = attr_f32(e, "ry").unwrap_or(0.0) * view.scale;
+    draw_ellipse_shape(img, paint, (cx, cy), (rx, ry));
+}
+
+fn draw_ellipse_shape(img: &mut RgbaImage, paint: Paint, center: (f32, f32), radii: (f32, f32)) {
+    let (cx, cy) = center;
+    let (rx, ry) = radii;
+    if let Some(fc) = paint.fill {
+        fill_ellipse(img, cx, cy, rx, ry, fc);
+    }
+    if let Some(sc) = paint.stroke {
+        let pts = ellipse_points(cx, cy, rx, ry, 32);
+        stroke_poly(img, &pts, true, paint.stroke_width, sc);
+    }
+}
+
+fn draw_line(img: &mut RgbaImage, view: Viewport, paint: Paint, e: &BytesStart<'_>) {
+    let x1 = view.tx(attr_f32(e, "x1").unwrap_or(0.0));
+    let y1 = view.ty(attr_f32(e, "y1").unwrap_or(0.0));
+    let x2 = view.tx(attr_f32(e, "x2").unwrap_or(0.0));
+    let y2 = view.ty(attr_f32(e, "y2").unwrap_or(0.0));
+    if let Some(sc) = paint.stroke.or(paint.fill) {
+        draw_thick_line(img, x1, y1, x2, y2, paint.stroke_width, sc);
+    }
+}
+
+fn draw_poly(img: &mut RgbaImage, view: Viewport, paint: Paint, e: &BytesStart<'_>, closed: bool) {
+    if let Some(pts_str) = attr_str(e, "points") {
+        let pts: Vec<(f32, f32)> = parse_points(&pts_str)
+            .into_iter()
+            .map(|(x, y)| (view.tx(x), view.ty(y)))
+            .collect();
+        draw_outline(img, &pts, closed, paint);
+    }
+}
+
+fn draw_path(img: &mut RgbaImage, view: Viewport, paint: Paint, e: &BytesStart<'_>) {
+    if let Some(d) = attr_str(e, "d") {
+        for (sub, closed) in parse_path_subpaths(&d) {
+            let pts: Vec<(f32, f32)> = sub
+                .into_iter()
+                .map(|(x, y)| (view.tx(x), view.ty(y)))
+                .collect();
+            draw_outline(img, &pts, closed, paint);
+        }
+    }
+}
+
+/// Fill (closed shapes only) then stroke a polyline already in pixel coordinates.
+fn draw_outline(img: &mut RgbaImage, pts: &[(f32, f32)], closed: bool, paint: Paint) {
+    if closed && let Some(fc) = paint.fill {
+        fill_polygon(img, pts, fc);
+    }
+    if let Some(sc) = paint.stroke {
+        stroke_poly(img, pts, closed, paint.stroke_width, sc);
+    }
 }
 
 /// Generate a crisp dark-slate play-button poster PNG for `<video>` / `<audio>` without a poster image.
