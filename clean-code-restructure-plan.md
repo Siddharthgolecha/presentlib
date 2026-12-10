@@ -311,3 +311,54 @@ For every Phase B function: `cargo fmt --all -- --check`, `cargo clippy --worksp
 Final state: `cargo fmt --all -- --check` OK; `cargo clippy --workspace --all-targets --locked -- -D warnings` OK with no warnings; `cargo test --workspace --locked` 101 passed, 0 failed, 1 ignored (the golden test).
 
 Not touched: `golden/manifest.txt` (stale on the original commit too), the user's unrelated working-tree edits (never staged), and Phase D.
+
+---
+
+## Sub-Task 10 (Phase D)
+
+Phase D items requested by user: Candidates 1, 2, and 3.
+
+### Candidate 2: Layout `base_dir` unused variable cleanup
+- In `crates/presentlib-layout/src/lib.rs:load_font_faces`, `base_dir` is used on native builds to resolve relative font paths and was only unused under `wasm32`.
+- Removed `#[allow(unused_variables)] base_dir` from the parameter list and added `base_dir` to the wasm32 discard tuple `let _ = (rules, font_system, base_dir, diagnostics);`.
+
+### Candidate 3: Color parsing investigation
+- Investigated color parsing routines across crates: `ir::Color::from_hex`, `ir::Theme::resolve_color`, `decompile::theme::parse_hex6`, `decompile::theme::preset_color`, and `pptx-shapes::svg_png::parse_svg_color`.
+- Findings: Implementations intentionally differ in their expected input formats and output mappings:
+  - `ir::Color::from_hex`: strictly requires a leading `#` prefix and supports 3, 6, and 8 hex digits.
+  - `decompile::theme::parse_hex6`: parses raw 6-character hex strings without leading `#` (OOXML attribute format).
+  - `decompile::theme::preset_color`: maps OOXML preset color names to primary RGB (e.g. `red` = (255, 0, 0)).
+  - `pptx-shapes::svg_png::parse_svg_color`: returns `image::Rgba<u8>` and maps named SVG colors to UI palette shades (e.g. `red` = (220, 38, 38), `blue` = (37, 99, 235), `green` = (22, 163, 74)).
+  - `ir::Theme::resolve_color`: resolves CSS theme tokens, `var(--custom)`, CSS `rgb()`/`rgba()`, and theme fallbacks.
+- Conclusion: Because these functions serve distinct format requirements (OOXML vs CSS vs SVG vs Theme tokens), merging them would change output semantics. They remain separate and documented.
+
+### Candidate 1: Replace all 15 `#[allow(clippy::too_many_arguments)]` with parameter / cursor structs
+All 15 occurrences of `#[allow(clippy::too_many_arguments)]` in the workspace were refactored into parameter structs or drawing cursors, one commit per function:
+
+| Commit | Function | Parameter Struct / Refactoring |
+| :-- | :-- | :-- |
+| `2c1fcf8` | `layout::load_font_faces` | Cleaned `base_dir` unused warning for wasm32, removed `#[allow(unused_variables)]` |
+| `aad9bf7` | `pptx::ooxml::content_types_xml` | `ContentTypesParams` |
+| `5f0a0a7` | `pptx::slide::render_slide` | `SlideRenderInputs` |
+| `05ab6f5` | `pptx-shapes::shapes::emit_media_picture` | `MediaPictureInputs` |
+| `96b1f05` | `pptx-shapes::embedded::emit_media` | `MediaInputs` |
+| `73e594f` | `smartart::svg::render_smartart_svg` | `SmartArtSvgParams` |
+| `b3f1b16` | `svg::renderer::render_slide` | `RenderSlideInputs` |
+| `f43b8f9` | `decompile::emit::emit_project` | `ProjectEmitInputs` |
+| `e14f4ef` | `decompile::emit::deck::build_deck_html` | `DeckHtmlInputs` |
+| `8ee0455` | `math::render_math_svg` | `MathSvgParams` |
+| `278d1eb` | `math::svg::render_svg_box` | `MathBoxParams` |
+| `5d54a8d` | `math::svg::render::emit_frac` | `DrawCursor` |
+| `dc964c0` | `math::svg::render::emit_nary` | `DrawCursor` |
+| `c5b85c6` | `math::svg::render::emit_group` | `DrawCursor` |
+| `a8129f2` | `math::svg::render::emit_delim` | `DrawCursor` |
+| `fe456bc` | `math::svg::render::emit_matrix` | `DrawCursor` |
+
+### Verification
+- `grep -rn "allow(clippy::too_many_arguments)" crates` returns 0 matches.
+- Ran full `/tmp/verify.sh`:
+  - `cargo fmt --all -- --check` passes cleanly.
+  - `cargo clippy --workspace --all-targets --locked -- -D warnings` passes with 0 warnings.
+  - `cargo test --workspace --locked` passes: 101 passed, 0 failed, 1 ignored (golden test).
+  - All 6 example decks rebuild byte-identical (`.pptx`, `--svg`, and `--svg --show-boxes`).
+  - Coverage fixture deck rebuilds byte-identical (`.pptx`, `--svg`, and `--svg --show-boxes`).
