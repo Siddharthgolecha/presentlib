@@ -1,0 +1,2455 @@
+{
+  "default_transition": null,
+  "layouts": [],
+  "metadata": {
+    "author": null,
+    "company": null,
+    "description": null,
+    "keywords": null,
+    "subject": null
+  },
+  "sections": [],
+  "size": {
+    "height_pt": 540.0,
+    "width_pt": 720.0
+  },
+  "size_explicit": true,
+  "slides": [
+    {
+      "layout": "Title",
+      "name": "Inline",
+      "notes": "n1",
+      "rich_notes": [
+        {
+          "paragraph": [
+            {
+              "bold": null,
+              "code": false,
+              "color": null,
+              "field": null,
+              "highlight": null,
+              "href": null,
+              "italic": null,
+              "math": null,
+              "strikethrough": null,
+              "subscript": false,
+              "superscript": false,
+              "text": "n1",
+              "underline": null
+            }
+          ]
+        }
+      ],
+      "root": {
+        "animate": null,
+        "attrs": {
+          "layout": "Title",
+          "name": "Inline",
+          "notes": "n1"
+        },
+        "classes": [],
+        "grouped": false,
+        "id": null,
+        "inline_style": [],
+        "kind": {
+          "children": [
+            {
+              "animate": null,
+              "attrs": {},
+              "classes": [
+                "a",
+                "b"
+              ],
+              "grouped": true,
+              "id": "t",
+              "inline_style": [
+                {
+                  "important": false,
+                  "name": "color",
+                  "value": "#123456"
+                },
+                {
+                  "important": false,
+                  "name": "margin-top",
+                  "value": "3pt"
+                }
+              ],
+              "kind": {
+                "autofit": false,
+                "paragraphs": [
+                  [
+                    {
+                      "bold": null,
+                      "code": false,
+                      "color": null,
+                      "field": null,
+                      "highlight": null,
+                      "href": null,
+                      "italic": null,
+                      "math": null,
+                      "strikethrough": null,
+                      "subscript": false,
+                      "superscript": false,
+                      "text": "Plain ",
+                      "underline": null
+                    },
+                    {
+                      "bold": true,
+                      "code": false,
+                      "color": null,
+                      "field": null,
+                      "highlight": null,
+                      "href": null,
+                      "italic": null,
+                      "math": null,
+                      "strikethrough": null,
+                      "subscript": false,
+                      "superscript": false,
+                      "text": "bold ",
+                      "underline": null
+                    },
+                    {
+                      "bold": true,
+                      "code": false,
+                      "color": null,
+                      "field": null,
+                      "highlight": null,
+                      "href": null,
+                      "italic": true,
+                      "math": null,
+                      "strikethrough": null,
+                      "subscript": false,
+                      "superscript": false,
+                      "text": "both",
+                      "underline": null
+                    },
+                    {
+                      "bold": null,
+                      "code": false,
+                      "color": null,
+                      "field": null,
+                      "highlight": null,
+                      "href": null,
+                      "italic": null,
+                      "math": null,
+                      "strikethrough": null,
+                      "subscript": false,
+                      "superscript": false,
+                      "text": " ",
+                      "underline": null
+                    },
+                    {
+                      "bold": null,
+                      "code": false,
+                      "color": null,
+                      "field": null,
+                      "highlight": null,
+                      "href": null,
+                      "italic": null,
+                      "math": null,
+                      "strikethrough": null,
+                      "subscript": false,
+                      "superscript": false,
+                      "text": "under",
+                      "underline": true
+                    },
+                    {
+                      "bold": null,
+                      "code": false,
+                      "color": null,
+                      "field": null,
+                      "highlight": null,
+                      "href": null,
+                      "italic": null,
+                      "math": null,
+                      "strikethrough": null,
+                      "subscript": false,
+                      "superscript": false,
+                      "text": " ",
+                      "underline": null
+                    },
+                    {
+                      "bold": null,
+                      "code": false,
+                      "color": null,
+                      "field": null,
+                      "highlight": null,
+                      "href": null,
+                      "italic": null,
+                      "math": null,
+                      "strikethrough": true,
+                      "subscript": false,
+                      "superscript": false,
+                      "text": "strike",
+                      "underline": null
+                    },
+                    {
+                      "bold": null,
+                      "code": false,
+                      "color": null,
+                      "field": null,
+                      "highlight": null,
+                      "href": null,
+                      "italic": null,
+                      "math": null,
+                      "strikethrough": null,
+                      "subscript": false,
+                      "superscript": false,
+                      "text": " ",
+                      "underline": null
+                    },
+                    {
+                      "bold": null,
+                      "code": false,
+                      "color": null,
+                      "field": null,
+                      "highlight": null,
+                      "href": null,
+                      "italic": null,
+                      "math": null,
+                      "strikethrough": true,
+                      "subscript": false,
+                      "superscript": false,
+                      "text": "del",
+                      "underline": null
+                    }
+                  ]
+                ],
+                "text_style": "h1",
+                "type": "text",
+                "wrap": true
+              },
+              "placeholder": "title",
+              "span": {
+                "col": 5,
+                "line": 5
+              },
+              "tag": "h1"
+            },
+            {
+              "animate": null,
+              "attrs": {},
+              "classes": [],
+              "grouped": false,
+              "id": null,
+              "inline_style": [],
+              "kind": {
+                "autofit": false,
+                "paragraphs": [
+                  [
+                    {
+                      "bold": null,
+                      "code": false,
+                      "color": null,
+                      "field": null,
+                      "highlight": null,
+                      "href": null,
+                      "italic": null,
+                      "math": null,
+                      "strikethrough": null,
+                      "subscript": false,
+                      "superscript": false,
+                      "text": "Text ",
+                      "underline": null
+                    },
+                    {
+                      "bold": null,
+                      "code": true,
+                      "color": null,
+                      "field": null,
+                      "highlight": null,
+                      "href": null,
+                      "italic": null,
+                      "math": null,
+                      "strikethrough": null,
+                      "subscript": false,
+                      "superscript": false,
+                      "text": "code",
+                      "underline": null
+                    },
+                    {
+                      "bold": null,
+                      "code": false,
+                      "color": null,
+                      "field": null,
+                      "highlight": null,
+                      "href": null,
+                      "italic": null,
+                      "math": null,
+                      "strikethrough": null,
+                      "subscript": false,
+                      "superscript": false,
+                      "text": " ",
+                      "underline": null
+                    },
+                    {
+                      "bold": null,
+                      "code": false,
+                      "color": null,
+                      "field": null,
+                      "highlight": "mark",
+                      "href": null,
+                      "italic": null,
+                      "math": null,
+                      "strikethrough": null,
+                      "subscript": false,
+                      "superscript": false,
+                      "text": "default",
+                      "underline": null
+                    },
+                    {
+                      "bold": null,
+                      "code": false,
+                      "color": null,
+                      "field": null,
+                      "highlight": null,
+                      "href": null,
+                      "italic": null,
+                      "math": null,
+                      "strikethrough": null,
+                      "subscript": false,
+                      "superscript": false,
+                      "text": " ",
+                      "underline": null
+                    },
+                    {
+                      "bold": null,
+                      "code": false,
+                      "color": null,
+                      "field": null,
+                      "highlight": "#ff0",
+                      "href": null,
+                      "italic": null,
+                      "math": null,
+                      "strikethrough": null,
+                      "subscript": false,
+                      "superscript": false,
+                      "text": "bg",
+                      "underline": null
+                    },
+                    {
+                      "bold": null,
+                      "code": false,
+                      "color": null,
+                      "field": null,
+                      "highlight": null,
+                      "href": null,
+                      "italic": null,
+                      "math": null,
+                      "strikethrough": null,
+                      "subscript": false,
+                      "superscript": false,
+                      "text": " ",
+                      "underline": null
+                    },
+                    {
+                      "bold": null,
+                      "code": false,
+                      "color": null,
+                      "field": null,
+                      "highlight": "pink",
+                      "href": null,
+                      "italic": null,
+                      "math": null,
+                      "strikethrough": null,
+                      "subscript": false,
+                      "superscript": false,
+                      "text": "style",
+                      "underline": null
+                    },
+                    {
+                      "bold": null,
+                      "code": false,
+                      "color": null,
+                      "field": null,
+                      "highlight": null,
+                      "href": null,
+                      "italic": null,
+                      "math": null,
+                      "strikethrough": null,
+                      "subscript": false,
+                      "superscript": false,
+                      "text": " ",
+                      "underline": null
+                    },
+                    {
+                      "bold": null,
+                      "code": false,
+                      "color": null,
+                      "field": null,
+                      "highlight": null,
+                      "href": null,
+                      "italic": null,
+                      "math": null,
+                      "strikethrough": null,
+                      "subscript": false,
+                      "superscript": true,
+                      "text": "up",
+                      "underline": null
+                    },
+                    {
+                      "bold": null,
+                      "code": false,
+                      "color": null,
+                      "field": null,
+                      "highlight": null,
+                      "href": null,
+                      "italic": null,
+                      "math": null,
+                      "strikethrough": null,
+                      "subscript": true,
+                      "superscript": false,
+                      "text": "down",
+                      "underline": null
+                    },
+                    {
+                      "bold": null,
+                      "code": false,
+                      "color": null,
+                      "field": null,
+                      "highlight": null,
+                      "href": null,
+                      "italic": null,
+                      "math": null,
+                      "strikethrough": null,
+                      "subscript": false,
+                      "superscript": false,
+                      "text": " ",
+                      "underline": null
+                    },
+                    {
+                      "bold": null,
+                      "code": false,
+                      "color": null,
+                      "field": null,
+                      "highlight": null,
+                      "href": "https://x.y/?a=1&b=2",
+                      "italic": null,
+                      "math": null,
+                      "strikethrough": null,
+                      "subscript": false,
+                      "superscript": false,
+                      "text": "link",
+                      "underline": true
+                    },
+                    {
+                      "bold": null,
+                      "code": false,
+                      "color": null,
+                      "field": null,
+                      "highlight": null,
+                      "href": null,
+                      "italic": null,
+                      "math": null,
+                      "strikethrough": null,
+                      "subscript": false,
+                      "superscript": false,
+                      "text": " ",
+                      "underline": null
+                    },
+                    {
+                      "bold": null,
+                      "code": false,
+                      "color": null,
+                      "field": null,
+                      "highlight": null,
+                      "href": null,
+                      "italic": null,
+                      "math": null,
+                      "strikethrough": null,
+                      "subscript": false,
+                      "superscript": false,
+                      "text": "nohref",
+                      "underline": true
+                    }
+                  ]
+                ],
+                "text_style": "body",
+                "type": "text",
+                "wrap": true
+              },
+              "placeholder": null,
+              "span": {
+                "col": 5,
+                "line": 6
+              },
+              "tag": "p"
+            },
+            {
+              "animate": null,
+              "attrs": {},
+              "classes": [],
+              "grouped": false,
+              "id": null,
+              "inline_style": [],
+              "kind": {
+                "autofit": false,
+                "paragraphs": [
+                  [
+                    {
+                      "bold": null,
+                      "code": false,
+                      "color": null,
+                      "field": null,
+                      "highlight": null,
+                      "href": null,
+                      "italic": null,
+                      "math": null,
+                      "strikethrough": null,
+                      "subscript": false,
+                      "superscript": false,
+                      "text": "Line one",
+                      "underline": null
+                    }
+                  ],
+                  [
+                    {
+                      "bold": null,
+                      "code": false,
+                      "color": null,
+                      "field": null,
+                      "highlight": null,
+                      "href": null,
+                      "italic": null,
+                      "math": null,
+                      "strikethrough": null,
+                      "subscript": false,
+                      "superscript": false,
+                      "text": "Line two",
+                      "underline": null
+                    }
+                  ],
+                  [
+                    {
+                      "bold": null,
+                      "code": false,
+                      "color": null,
+                      "field": null,
+                      "highlight": null,
+                      "href": null,
+                      "italic": null,
+                      "math": null,
+                      "strikethrough": null,
+                      "subscript": false,
+                      "superscript": false,
+                      "text": "Line three ",
+                      "underline": null
+                    },
+                    {
+                      "bold": null,
+                      "code": false,
+                      "color": null,
+                      "field": null,
+                      "highlight": null,
+                      "href": null,
+                      "italic": true,
+                      "math": "E = mc^2",
+                      "strikethrough": null,
+                      "subscript": false,
+                      "superscript": false,
+                      "text": "E = mc^2",
+                      "underline": null
+                    },
+                    {
+                      "bold": null,
+                      "code": false,
+                      "color": null,
+                      "field": null,
+                      "highlight": null,
+                      "href": null,
+                      "italic": null,
+                      "math": null,
+                      "strikethrough": null,
+                      "subscript": false,
+                      "superscript": false,
+                      "text": " ",
+                      "underline": null
+                    },
+                    {
+                      "bold": null,
+                      "code": false,
+                      "color": null,
+                      "field": null,
+                      "highlight": null,
+                      "href": null,
+                      "italic": null,
+                      "math": null,
+                      "strikethrough": null,
+                      "subscript": false,
+                      "superscript": false,
+                      "text": " <escaped> & &#169; x",
+                      "underline": null
+                    }
+                  ]
+                ],
+                "text_style": "body",
+                "type": "text",
+                "wrap": true
+              },
+              "placeholder": null,
+              "span": {
+                "col": 5,
+                "line": 7
+              },
+              "tag": "p"
+            },
+            {
+              "animate": null,
+              "attrs": {
+                "color": "primary"
+              },
+              "classes": [],
+              "grouped": false,
+              "id": null,
+              "inline_style": [],
+              "kind": {
+                "autofit": false,
+                "paragraphs": [
+                  [
+                    {
+                      "bold": null,
+                      "code": false,
+                      "color": null,
+                      "field": null,
+                      "highlight": null,
+                      "href": null,
+                      "italic": null,
+                      "math": null,
+                      "strikethrough": null,
+                      "subscript": false,
+                      "superscript": false,
+                      "text": "Colour attr ",
+                      "underline": null
+                    },
+                    {
+                      "bold": null,
+                      "code": false,
+                      "color": "#abcdef",
+                      "field": null,
+                      "highlight": null,
+                      "href": null,
+                      "italic": null,
+                      "math": null,
+                      "strikethrough": null,
+                      "subscript": false,
+                      "superscript": false,
+                      "text": "styled",
+                      "underline": null
+                    },
+                    {
+                      "bold": null,
+                      "code": false,
+                      "color": null,
+                      "field": null,
+                      "highlight": null,
+                      "href": null,
+                      "italic": null,
+                      "math": null,
+                      "strikethrough": null,
+                      "subscript": false,
+                      "superscript": false,
+                      "text": " ",
+                      "underline": null
+                    },
+                    {
+                      "bold": null,
+                      "code": false,
+                      "color": "blue",
+                      "field": null,
+                      "highlight": null,
+                      "href": null,
+                      "italic": true,
+                      "math": null,
+                      "strikethrough": null,
+                      "subscript": false,
+                      "superscript": false,
+                      "text": "em",
+                      "underline": null
+                    }
+                  ]
+                ],
+                "text_style": "body",
+                "type": "text",
+                "wrap": true
+              },
+              "placeholder": null,
+              "span": {
+                "col": 5,
+                "line": 8
+              },
+              "tag": "p"
+            },
+            {
+              "animate": null,
+              "attrs": {},
+              "classes": [],
+              "grouped": false,
+              "id": null,
+              "inline_style": [],
+              "kind": {
+                "autofit": false,
+                "paragraphs": [
+                  [
+                    {
+                      "bold": null,
+                      "code": false,
+                      "color": null,
+                      "field": null,
+                      "highlight": null,
+                      "href": null,
+                      "italic": null,
+                      "math": null,
+                      "strikethrough": null,
+                      "subscript": false,
+                      "superscript": false,
+                      "text": "Slide ",
+                      "underline": null
+                    },
+                    {
+                      "bold": null,
+                      "code": false,
+                      "color": null,
+                      "field": "slide_number",
+                      "highlight": null,
+                      "href": null,
+                      "italic": null,
+                      "math": null,
+                      "strikethrough": null,
+                      "subscript": false,
+                      "superscript": false,
+                      "text": "00",
+                      "underline": null
+                    },
+                    {
+                      "bold": null,
+                      "code": false,
+                      "color": null,
+                      "field": null,
+                      "highlight": null,
+                      "href": null,
+                      "italic": null,
+                      "math": null,
+                      "strikethrough": null,
+                      "subscript": false,
+                      "superscript": false,
+                      "text": " of ",
+                      "underline": null
+                    },
+                    {
+                      "bold": null,
+                      "code": false,
+                      "color": null,
+                      "field": "slide_count",
+                      "highlight": null,
+                      "href": null,
+                      "italic": null,
+                      "math": null,
+                      "strikethrough": null,
+                      "subscript": false,
+                      "superscript": false,
+                      "text": "00",
+                      "underline": null
+                    }
+                  ]
+                ],
+                "text_style": "body",
+                "type": "text",
+                "wrap": true
+              },
+              "placeholder": null,
+              "span": {
+                "col": 5,
+                "line": 9
+              },
+              "tag": "p"
+            },
+            {
+              "animate": null,
+              "attrs": {},
+              "classes": [],
+              "grouped": false,
+              "id": null,
+              "inline_style": [],
+              "kind": {
+                "autofit": false,
+                "paragraphs": [
+                  [
+                    {
+                      "bold": true,
+                      "code": true,
+                      "color": null,
+                      "field": null,
+                      "highlight": null,
+                      "href": null,
+                      "italic": true,
+                      "math": null,
+                      "strikethrough": true,
+                      "subscript": false,
+                      "superscript": false,
+                      "text": "nested",
+                      "underline": true
+                    },
+                    {
+                      "bold": null,
+                      "code": false,
+                      "color": null,
+                      "field": null,
+                      "highlight": null,
+                      "href": null,
+                      "italic": null,
+                      "math": null,
+                      "strikethrough": null,
+                      "subscript": false,
+                      "superscript": false,
+                      "text": " spaced out newline",
+                      "underline": null
+                    }
+                  ]
+                ],
+                "text_style": "body",
+                "type": "text",
+                "wrap": true
+              },
+              "placeholder": null,
+              "span": {
+                "col": 5,
+                "line": 10
+              },
+              "tag": "p"
+            }
+          ],
+          "type": "column"
+        },
+        "placeholder": null,
+        "span": {
+          "col": 3,
+          "line": 4
+        },
+        "tag": "slide"
+      },
+      "transition": {
+        "direction": null,
+        "duration_ms": 500,
+        "kind": "fade"
+      }
+    },
+    {
+      "layout": null,
+      "name": null,
+      "notes": null,
+      "rich_notes": null,
+      "root": {
+        "animate": {
+          "delay_ms": 0,
+          "direction": null,
+          "duration_ms": 400,
+          "kind": "fade",
+          "order": null,
+          "trigger": "on_click"
+        },
+        "attrs": {},
+        "classes": [],
+        "grouped": false,
+        "id": null,
+        "inline_style": [],
+        "kind": {
+          "children": [
+            {
+              "animate": {
+                "delay_ms": 100,
+                "direction": "left",
+                "duration_ms": 750,
+                "kind": "fly_in",
+                "order": 3,
+                "trigger": "with_previous"
+              },
+              "attrs": {},
+              "classes": [],
+              "grouped": false,
+              "id": null,
+              "inline_style": [],
+              "kind": {
+                "autofit": false,
+                "paragraphs": [
+                  [
+                    {
+                      "bold": null,
+                      "code": false,
+                      "color": null,
+                      "field": null,
+                      "highlight": null,
+                      "href": null,
+                      "italic": null,
+                      "math": null,
+                      "strikethrough": null,
+                      "subscript": false,
+                      "superscript": false,
+                      "text": "A",
+                      "underline": null
+                    }
+                  ]
+                ],
+                "text_style": "h2",
+                "type": "text",
+                "wrap": true
+              },
+              "placeholder": null,
+              "span": {
+                "col": 5,
+                "line": 14
+              },
+              "tag": "h2"
+            },
+            {
+              "animate": {
+                "delay_ms": 0,
+                "direction": "down",
+                "duration_ms": 400,
+                "kind": "fly_in",
+                "order": null,
+                "trigger": "after_previous"
+              },
+              "attrs": {},
+              "classes": [],
+              "grouped": false,
+              "id": null,
+              "inline_style": [],
+              "kind": {
+                "autofit": false,
+                "paragraphs": [
+                  [
+                    {
+                      "bold": null,
+                      "code": false,
+                      "color": null,
+                      "field": null,
+                      "highlight": null,
+                      "href": null,
+                      "italic": null,
+                      "math": null,
+                      "strikethrough": null,
+                      "subscript": false,
+                      "superscript": false,
+                      "text": "B",
+                      "underline": null
+                    }
+                  ]
+                ],
+                "text_style": "h2",
+                "type": "text",
+                "wrap": true
+              },
+              "placeholder": null,
+              "span": {
+                "col": 5,
+                "line": 15
+              },
+              "tag": "h2"
+            },
+            {
+              "animate": {
+                "delay_ms": 0,
+                "direction": "right",
+                "duration_ms": 400,
+                "kind": "wipe",
+                "order": null,
+                "trigger": "with_previous"
+              },
+              "attrs": {},
+              "classes": [],
+              "grouped": false,
+              "id": null,
+              "inline_style": [],
+              "kind": {
+                "autofit": false,
+                "paragraphs": [
+                  [
+                    {
+                      "bold": null,
+                      "code": false,
+                      "color": null,
+                      "field": null,
+                      "highlight": null,
+                      "href": null,
+                      "italic": null,
+                      "math": null,
+                      "strikethrough": null,
+                      "subscript": false,
+                      "superscript": false,
+                      "text": "C",
+                      "underline": null
+                    }
+                  ]
+                ],
+                "text_style": "h2",
+                "type": "text",
+                "wrap": true
+              },
+              "placeholder": null,
+              "span": {
+                "col": 5,
+                "line": 16
+              },
+              "tag": "h2"
+            },
+            {
+              "animate": {
+                "delay_ms": 0,
+                "direction": null,
+                "duration_ms": 400,
+                "kind": "zoom",
+                "order": null,
+                "trigger": "on_click"
+              },
+              "attrs": {},
+              "classes": [],
+              "grouped": false,
+              "id": null,
+              "inline_style": [],
+              "kind": {
+                "autofit": false,
+                "paragraphs": [
+                  [
+                    {
+                      "bold": null,
+                      "code": false,
+                      "color": null,
+                      "field": null,
+                      "highlight": null,
+                      "href": null,
+                      "italic": null,
+                      "math": null,
+                      "strikethrough": null,
+                      "subscript": false,
+                      "superscript": false,
+                      "text": "D",
+                      "underline": null
+                    }
+                  ]
+                ],
+                "text_style": "h2",
+                "type": "text",
+                "wrap": true
+              },
+              "placeholder": null,
+              "span": {
+                "col": 5,
+                "line": 17
+              },
+              "tag": "h2"
+            },
+            {
+              "animate": {
+                "delay_ms": 0,
+                "direction": "up",
+                "duration_ms": 400,
+                "kind": "float_in",
+                "order": null,
+                "trigger": "on_click"
+              },
+              "attrs": {},
+              "classes": [],
+              "grouped": false,
+              "id": null,
+              "inline_style": [],
+              "kind": {
+                "autofit": false,
+                "paragraphs": [
+                  [
+                    {
+                      "bold": null,
+                      "code": false,
+                      "color": null,
+                      "field": null,
+                      "highlight": null,
+                      "href": null,
+                      "italic": null,
+                      "math": null,
+                      "strikethrough": null,
+                      "subscript": false,
+                      "superscript": false,
+                      "text": "E",
+                      "underline": null
+                    }
+                  ]
+                ],
+                "text_style": "h2",
+                "type": "text",
+                "wrap": true
+              },
+              "placeholder": null,
+              "span": {
+                "col": 5,
+                "line": 18
+              },
+              "tag": "h2"
+            },
+            {
+              "animate": {
+                "delay_ms": 250,
+                "direction": "up",
+                "duration_ms": 400,
+                "kind": "fade",
+                "order": null,
+                "trigger": "on_click"
+              },
+              "attrs": {},
+              "classes": [],
+              "grouped": false,
+              "id": null,
+              "inline_style": [],
+              "kind": {
+                "autofit": false,
+                "paragraphs": [
+                  [
+                    {
+                      "bold": null,
+                      "code": false,
+                      "color": null,
+                      "field": null,
+                      "highlight": null,
+                      "href": null,
+                      "italic": null,
+                      "math": null,
+                      "strikethrough": null,
+                      "subscript": false,
+                      "superscript": false,
+                      "text": "E2",
+                      "underline": null
+                    }
+                  ]
+                ],
+                "text_style": "h2",
+                "type": "text",
+                "wrap": true
+              },
+              "placeholder": null,
+              "span": {
+                "col": 5,
+                "line": 19
+              },
+              "tag": "h2"
+            },
+            {
+              "animate": {
+                "delay_ms": 0,
+                "direction": "down",
+                "duration_ms": 400,
+                "kind": "fade",
+                "order": 0,
+                "trigger": "on_click"
+              },
+              "attrs": {},
+              "classes": [],
+              "grouped": false,
+              "id": null,
+              "inline_style": [],
+              "kind": {
+                "autofit": false,
+                "paragraphs": [
+                  [
+                    {
+                      "bold": null,
+                      "code": false,
+                      "color": null,
+                      "field": null,
+                      "highlight": null,
+                      "href": null,
+                      "italic": null,
+                      "math": null,
+                      "strikethrough": null,
+                      "subscript": false,
+                      "superscript": false,
+                      "text": "E3",
+                      "underline": null
+                    }
+                  ]
+                ],
+                "text_style": "h2",
+                "type": "text",
+                "wrap": true
+              },
+              "placeholder": null,
+              "span": {
+                "col": 5,
+                "line": 20
+              },
+              "tag": "h2"
+            },
+            {
+              "animate": {
+                "delay_ms": 0,
+                "direction": "left",
+                "duration_ms": 400,
+                "kind": "fade",
+                "order": null,
+                "trigger": "with_previous"
+              },
+              "attrs": {},
+              "classes": [],
+              "grouped": false,
+              "id": null,
+              "inline_style": [],
+              "kind": {
+                "autofit": false,
+                "paragraphs": [
+                  [
+                    {
+                      "bold": null,
+                      "code": false,
+                      "color": null,
+                      "field": null,
+                      "highlight": null,
+                      "href": null,
+                      "italic": null,
+                      "math": null,
+                      "strikethrough": null,
+                      "subscript": false,
+                      "superscript": false,
+                      "text": "E4",
+                      "underline": null
+                    }
+                  ]
+                ],
+                "text_style": "h2",
+                "type": "text",
+                "wrap": true
+              },
+              "placeholder": null,
+              "span": {
+                "col": 5,
+                "line": 21
+              },
+              "tag": "h2"
+            },
+            {
+              "animate": {
+                "delay_ms": 0,
+                "direction": null,
+                "duration_ms": 400,
+                "kind": "split",
+                "order": null,
+                "trigger": "on_click"
+              },
+              "attrs": {},
+              "classes": [],
+              "grouped": false,
+              "id": null,
+              "inline_style": [],
+              "kind": {
+                "autofit": false,
+                "paragraphs": [
+                  [
+                    {
+                      "bold": null,
+                      "code": false,
+                      "color": null,
+                      "field": null,
+                      "highlight": null,
+                      "href": null,
+                      "italic": null,
+                      "math": null,
+                      "strikethrough": null,
+                      "subscript": false,
+                      "superscript": false,
+                      "text": "F",
+                      "underline": null
+                    }
+                  ]
+                ],
+                "text_style": "h2",
+                "type": "text",
+                "wrap": true
+              },
+              "placeholder": null,
+              "span": {
+                "col": 5,
+                "line": 22
+              },
+              "tag": "h2"
+            },
+            {
+              "animate": {
+                "delay_ms": 0,
+                "direction": null,
+                "duration_ms": 400,
+                "kind": "fade_out",
+                "order": null,
+                "trigger": "on_click"
+              },
+              "attrs": {},
+              "classes": [],
+              "grouped": false,
+              "id": null,
+              "inline_style": [],
+              "kind": {
+                "autofit": false,
+                "paragraphs": [
+                  [
+                    {
+                      "bold": null,
+                      "code": false,
+                      "color": null,
+                      "field": null,
+                      "highlight": null,
+                      "href": null,
+                      "italic": null,
+                      "math": null,
+                      "strikethrough": null,
+                      "subscript": false,
+                      "superscript": false,
+                      "text": "G",
+                      "underline": null
+                    }
+                  ]
+                ],
+                "text_style": "h2",
+                "type": "text",
+                "wrap": true
+              },
+              "placeholder": null,
+              "span": {
+                "col": 31,
+                "line": 22
+              },
+              "tag": "h2"
+            },
+            {
+              "animate": {
+                "delay_ms": 0,
+                "direction": null,
+                "duration_ms": 400,
+                "kind": "disappear",
+                "order": null,
+                "trigger": "on_click"
+              },
+              "attrs": {},
+              "classes": [],
+              "grouped": false,
+              "id": null,
+              "inline_style": [],
+              "kind": {
+                "autofit": false,
+                "paragraphs": [
+                  [
+                    {
+                      "bold": null,
+                      "code": false,
+                      "color": null,
+                      "field": null,
+                      "highlight": null,
+                      "href": null,
+                      "italic": null,
+                      "math": null,
+                      "strikethrough": null,
+                      "subscript": false,
+                      "superscript": false,
+                      "text": "H",
+                      "underline": null
+                    }
+                  ]
+                ],
+                "text_style": "h2",
+                "type": "text",
+                "wrap": true
+              },
+              "placeholder": null,
+              "span": {
+                "col": 60,
+                "line": 22
+              },
+              "tag": "h2"
+            },
+            {
+              "animate": {
+                "delay_ms": 0,
+                "direction": null,
+                "duration_ms": 400,
+                "kind": "pulse",
+                "order": null,
+                "trigger": "on_click"
+              },
+              "attrs": {},
+              "classes": [],
+              "grouped": false,
+              "id": null,
+              "inline_style": [],
+              "kind": {
+                "autofit": false,
+                "paragraphs": [
+                  [
+                    {
+                      "bold": null,
+                      "code": false,
+                      "color": null,
+                      "field": null,
+                      "highlight": null,
+                      "href": null,
+                      "italic": null,
+                      "math": null,
+                      "strikethrough": null,
+                      "subscript": false,
+                      "superscript": false,
+                      "text": "I",
+                      "underline": null
+                    }
+                  ]
+                ],
+                "text_style": "h2",
+                "type": "text",
+                "wrap": true
+              },
+              "placeholder": null,
+              "span": {
+                "col": 5,
+                "line": 23
+              },
+              "tag": "h2"
+            },
+            {
+              "animate": {
+                "delay_ms": 0,
+                "direction": null,
+                "duration_ms": 400,
+                "kind": "grow",
+                "order": null,
+                "trigger": "on_click"
+              },
+              "attrs": {},
+              "classes": [],
+              "grouped": false,
+              "id": null,
+              "inline_style": [],
+              "kind": {
+                "autofit": false,
+                "paragraphs": [
+                  [
+                    {
+                      "bold": null,
+                      "code": false,
+                      "color": null,
+                      "field": null,
+                      "highlight": null,
+                      "href": null,
+                      "italic": null,
+                      "math": null,
+                      "strikethrough": null,
+                      "subscript": false,
+                      "superscript": false,
+                      "text": "J",
+                      "underline": null
+                    }
+                  ]
+                ],
+                "text_style": "h2",
+                "type": "text",
+                "wrap": true
+              },
+              "placeholder": null,
+              "span": {
+                "col": 31,
+                "line": 23
+              },
+              "tag": "h2"
+            },
+            {
+              "animate": {
+                "delay_ms": 0,
+                "direction": null,
+                "duration_ms": 400,
+                "kind": "appear",
+                "order": null,
+                "trigger": "on_click"
+              },
+              "attrs": {},
+              "classes": [],
+              "grouped": false,
+              "id": null,
+              "inline_style": [],
+              "kind": {
+                "autofit": false,
+                "paragraphs": [
+                  [
+                    {
+                      "bold": null,
+                      "code": false,
+                      "color": null,
+                      "field": null,
+                      "highlight": null,
+                      "href": null,
+                      "italic": null,
+                      "math": null,
+                      "strikethrough": null,
+                      "subscript": false,
+                      "superscript": false,
+                      "text": "K",
+                      "underline": null
+                    }
+                  ]
+                ],
+                "text_style": "h2",
+                "type": "text",
+                "wrap": true
+              },
+              "placeholder": null,
+              "span": {
+                "col": 56,
+                "line": 23
+              },
+              "tag": "h2"
+            },
+            {
+              "animate": null,
+              "attrs": {},
+              "classes": [],
+              "grouped": false,
+              "id": null,
+              "inline_style": [],
+              "kind": {
+                "autofit": false,
+                "paragraphs": [
+                  [
+                    {
+                      "bold": null,
+                      "code": false,
+                      "color": null,
+                      "field": null,
+                      "highlight": null,
+                      "href": null,
+                      "italic": null,
+                      "math": null,
+                      "strikethrough": null,
+                      "subscript": false,
+                      "superscript": false,
+                      "text": "L",
+                      "underline": null
+                    }
+                  ]
+                ],
+                "text_style": "h2",
+                "type": "text",
+                "wrap": true
+              },
+              "placeholder": null,
+              "span": {
+                "col": 5,
+                "line": 24
+              },
+              "tag": "h2"
+            },
+            {
+              "animate": null,
+              "attrs": {},
+              "classes": [],
+              "grouped": false,
+              "id": null,
+              "inline_style": [],
+              "kind": {
+                "autofit": false,
+                "paragraphs": [
+                  [
+                    {
+                      "bold": null,
+                      "code": false,
+                      "color": null,
+                      "field": null,
+                      "highlight": null,
+                      "href": null,
+                      "italic": null,
+                      "math": null,
+                      "strikethrough": null,
+                      "subscript": false,
+                      "superscript": false,
+                      "text": "M",
+                      "underline": null
+                    }
+                  ]
+                ],
+                "text_style": "h2",
+                "type": "text",
+                "wrap": true
+              },
+              "placeholder": null,
+              "span": {
+                "col": 33,
+                "line": 24
+              },
+              "tag": "h2"
+            },
+            {
+              "animate": null,
+              "attrs": {},
+              "classes": [],
+              "grouped": false,
+              "id": "g1",
+              "inline_style": [],
+              "kind": {
+                "children": [
+                  {
+                    "animate": null,
+                    "attrs": {},
+                    "classes": [],
+                    "grouped": false,
+                    "id": null,
+                    "inline_style": [],
+                    "kind": {
+                      "autofit": false,
+                      "paragraphs": [
+                        [
+                          {
+                            "bold": null,
+                            "code": false,
+                            "color": null,
+                            "field": null,
+                            "highlight": null,
+                            "href": null,
+                            "italic": null,
+                            "math": null,
+                            "strikethrough": null,
+                            "subscript": false,
+                            "superscript": false,
+                            "text": "no group",
+                            "underline": null
+                          }
+                        ]
+                      ],
+                      "text_style": "body",
+                      "type": "text",
+                      "wrap": true
+                    },
+                    "placeholder": null,
+                    "span": {
+                      "col": 32,
+                      "line": 25
+                    },
+                    "tag": "p"
+                  }
+                ],
+                "type": "box"
+              },
+              "placeholder": null,
+              "span": {
+                "col": 5,
+                "line": 25
+              },
+              "tag": "box"
+            },
+            {
+              "animate": null,
+              "attrs": {},
+              "classes": [],
+              "grouped": true,
+              "id": null,
+              "inline_style": [],
+              "kind": {
+                "children": [
+                  {
+                    "animate": null,
+                    "attrs": {},
+                    "classes": [],
+                    "grouped": false,
+                    "id": null,
+                    "inline_style": [],
+                    "kind": {
+                      "autofit": false,
+                      "paragraphs": [
+                        [
+                          {
+                            "bold": null,
+                            "code": false,
+                            "color": null,
+                            "field": null,
+                            "highlight": null,
+                            "href": null,
+                            "italic": null,
+                            "math": null,
+                            "strikethrough": null,
+                            "subscript": false,
+                            "superscript": false,
+                            "text": "empty group",
+                            "underline": null
+                          }
+                        ]
+                      ],
+                      "text_style": "body",
+                      "type": "text",
+                      "wrap": true
+                    },
+                    "placeholder": null,
+                    "span": {
+                      "col": 19,
+                      "line": 26
+                    },
+                    "tag": "p"
+                  }
+                ],
+                "type": "box"
+              },
+              "placeholder": null,
+              "span": {
+                "col": 5,
+                "line": 26
+              },
+              "tag": "box"
+            },
+            {
+              "animate": null,
+              "attrs": {
+                "custom": "keep",
+                "data-x": "1"
+              },
+              "classes": [],
+              "grouped": true,
+              "id": null,
+              "inline_style": [],
+              "kind": {
+                "children": [
+                  {
+                    "animate": null,
+                    "attrs": {},
+                    "classes": [],
+                    "grouped": false,
+                    "id": null,
+                    "inline_style": [],
+                    "kind": {
+                      "autofit": false,
+                      "paragraphs": [
+                        [
+                          {
+                            "bold": null,
+                            "code": false,
+                            "color": null,
+                            "field": null,
+                            "highlight": null,
+                            "href": null,
+                            "italic": null,
+                            "math": null,
+                            "strikethrough": null,
+                            "subscript": false,
+                            "superscript": false,
+                            "text": "kept",
+                            "underline": null
+                          }
+                        ]
+                      ],
+                      "text_style": "body",
+                      "type": "text",
+                      "wrap": true
+                    },
+                    "placeholder": null,
+                    "span": {
+                      "col": 63,
+                      "line": 27
+                    },
+                    "tag": "p"
+                  }
+                ],
+                "type": "box"
+              },
+              "placeholder": null,
+              "span": {
+                "col": 5,
+                "line": 27
+              },
+              "tag": "box"
+            },
+            {
+              "animate": null,
+              "attrs": {},
+              "classes": [],
+              "grouped": false,
+              "id": null,
+              "inline_style": [],
+              "kind": {
+                "children": [
+                  {
+                    "animate": null,
+                    "attrs": {},
+                    "classes": [],
+                    "grouped": false,
+                    "id": null,
+                    "inline_style": [],
+                    "kind": {
+                      "autofit": false,
+                      "paragraphs": [
+                        [
+                          {
+                            "bold": null,
+                            "code": false,
+                            "color": null,
+                            "field": null,
+                            "highlight": null,
+                            "href": null,
+                            "italic": null,
+                            "math": null,
+                            "strikethrough": null,
+                            "subscript": false,
+                            "superscript": false,
+                            "text": "t",
+                            "underline": null
+                          }
+                        ]
+                      ],
+                      "text_style": "body",
+                      "type": "text",
+                      "wrap": true
+                    },
+                    "placeholder": null,
+                    "span": {
+                      "col": 67,
+                      "line": 28
+                    },
+                    "tag": "p"
+                  }
+                ],
+                "type": "box"
+              },
+              "placeholder": null,
+              "span": {
+                "col": 5,
+                "line": 28
+              },
+              "tag": "box"
+            }
+          ],
+          "type": "column"
+        },
+        "placeholder": null,
+        "span": {
+          "col": 3,
+          "line": 13
+        },
+        "tag": "slide"
+      },
+      "transition": null
+    },
+    {
+      "layout": null,
+      "name": null,
+      "notes": null,
+      "rich_notes": null,
+      "root": {
+        "animate": null,
+        "attrs": {},
+        "classes": [],
+        "grouped": false,
+        "id": null,
+        "inline_style": [],
+        "kind": {
+          "children": [
+            {
+              "animate": null,
+              "attrs": {
+                "borders": "all",
+                "zebra": ""
+              },
+              "classes": [],
+              "grouped": false,
+              "id": null,
+              "inline_style": [],
+              "kind": {
+                "borders": "all",
+                "col_widths": [
+                  1.0,
+                  1.0,
+                  1.0
+                ],
+                "header_fill": null,
+                "rows": [
+                  [
+                    {
+                      "align": null,
+                      "border_color": null,
+                      "colspan": 1,
+                      "fill": null,
+                      "header": true,
+                      "merged_h": false,
+                      "merged_v": false,
+                      "rowspan": 1,
+                      "spans": [
+                        {
+                          "bold": null,
+                          "code": false,
+                          "color": null,
+                          "field": null,
+                          "highlight": null,
+                          "href": null,
+                          "italic": null,
+                          "math": null,
+                          "strikethrough": null,
+                          "subscript": false,
+                          "superscript": false,
+                          "text": "A",
+                          "underline": null
+                        }
+                      ],
+                      "text_color": null
+                    },
+                    {
+                      "align": "right",
+                      "border_color": null,
+                      "colspan": 2,
+                      "fill": null,
+                      "header": true,
+                      "merged_h": false,
+                      "merged_v": false,
+                      "rowspan": 1,
+                      "spans": [
+                        {
+                          "bold": null,
+                          "code": false,
+                          "color": null,
+                          "field": null,
+                          "highlight": null,
+                          "href": null,
+                          "italic": null,
+                          "math": null,
+                          "strikethrough": null,
+                          "subscript": false,
+                          "superscript": false,
+                          "text": "B",
+                          "underline": null
+                        }
+                      ],
+                      "text_color": null
+                    },
+                    {
+                      "align": "right",
+                      "border_color": null,
+                      "colspan": 1,
+                      "fill": null,
+                      "header": true,
+                      "merged_h": true,
+                      "merged_v": false,
+                      "rowspan": 1,
+                      "spans": [],
+                      "text_color": null
+                    }
+                  ],
+                  [
+                    {
+                      "align": null,
+                      "border_color": null,
+                      "colspan": 1,
+                      "fill": null,
+                      "header": false,
+                      "merged_h": false,
+                      "merged_v": false,
+                      "rowspan": 2,
+                      "spans": [
+                        {
+                          "bold": null,
+                          "code": false,
+                          "color": null,
+                          "field": null,
+                          "highlight": null,
+                          "href": null,
+                          "italic": null,
+                          "math": null,
+                          "strikethrough": null,
+                          "subscript": false,
+                          "superscript": false,
+                          "text": "1",
+                          "underline": null
+                        }
+                      ],
+                      "text_color": null
+                    },
+                    {
+                      "align": null,
+                      "border_color": null,
+                      "colspan": 1,
+                      "fill": null,
+                      "header": false,
+                      "merged_h": false,
+                      "merged_v": false,
+                      "rowspan": 1,
+                      "spans": [
+                        {
+                          "bold": true,
+                          "code": false,
+                          "color": null,
+                          "field": null,
+                          "highlight": null,
+                          "href": null,
+                          "italic": null,
+                          "math": null,
+                          "strikethrough": null,
+                          "subscript": false,
+                          "superscript": false,
+                          "text": "x",
+                          "underline": null
+                        },
+                        {
+                          "bold": null,
+                          "code": false,
+                          "color": null,
+                          "field": null,
+                          "highlight": null,
+                          "href": null,
+                          "italic": null,
+                          "math": null,
+                          "strikethrough": null,
+                          "subscript": false,
+                          "superscript": false,
+                          "text": " y",
+                          "underline": null
+                        }
+                      ],
+                      "text_color": null
+                    },
+                    {
+                      "align": null,
+                      "border_color": null,
+                      "colspan": 1,
+                      "fill": "#eee",
+                      "header": false,
+                      "merged_h": false,
+                      "merged_v": false,
+                      "rowspan": 1,
+                      "spans": [
+                        {
+                          "bold": null,
+                          "code": false,
+                          "color": null,
+                          "field": null,
+                          "highlight": null,
+                          "href": null,
+                          "italic": null,
+                          "math": null,
+                          "strikethrough": null,
+                          "subscript": false,
+                          "superscript": false,
+                          "text": "3",
+                          "underline": null
+                        }
+                      ],
+                      "text_color": "red"
+                    }
+                  ],
+                  [
+                    {
+                      "align": null,
+                      "border_color": null,
+                      "colspan": 1,
+                      "fill": null,
+                      "header": false,
+                      "merged_h": false,
+                      "merged_v": true,
+                      "rowspan": 1,
+                      "spans": [],
+                      "text_color": null
+                    },
+                    {
+                      "align": null,
+                      "border_color": null,
+                      "colspan": 1,
+                      "fill": null,
+                      "header": false,
+                      "merged_h": false,
+                      "merged_v": false,
+                      "rowspan": 1,
+                      "spans": [
+                        {
+                          "bold": null,
+                          "code": false,
+                          "color": null,
+                          "field": null,
+                          "highlight": null,
+                          "href": null,
+                          "italic": null,
+                          "math": null,
+                          "strikethrough": null,
+                          "subscript": false,
+                          "superscript": false,
+                          "text": "4",
+                          "underline": null
+                        }
+                      ],
+                      "text_color": null
+                    },
+                    {
+                      "align": null,
+                      "border_color": null,
+                      "colspan": 1,
+                      "fill": null,
+                      "header": false,
+                      "merged_h": false,
+                      "merged_v": false,
+                      "rowspan": 1,
+                      "spans": [],
+                      "text_color": null
+                    }
+                  ]
+                ],
+                "type": "table",
+                "zebra": true
+              },
+              "placeholder": null,
+              "span": {
+                "col": 5,
+                "line": 31
+              },
+              "tag": "table"
+            },
+            {
+              "animate": null,
+              "attrs": {
+                "smartart": "basic-block-list"
+              },
+              "classes": [],
+              "grouped": false,
+              "id": null,
+              "inline_style": [],
+              "kind": {
+                "indent_pt": 16.0,
+                "item_gap_pt": 6.0,
+                "items": [
+                  {
+                    "children": [],
+                    "spans": [
+                      {
+                        "bold": null,
+                        "code": false,
+                        "color": null,
+                        "field": null,
+                        "highlight": null,
+                        "href": null,
+                        "italic": null,
+                        "math": null,
+                        "strikethrough": null,
+                        "subscript": false,
+                        "superscript": false,
+                        "text": "One",
+                        "underline": null
+                      }
+                    ]
+                  },
+                  {
+                    "children": [
+                      {
+                        "children": [],
+                        "spans": [
+                          {
+                            "bold": null,
+                            "code": false,
+                            "color": null,
+                            "field": null,
+                            "highlight": null,
+                            "href": null,
+                            "italic": null,
+                            "math": null,
+                            "strikethrough": null,
+                            "subscript": false,
+                            "superscript": false,
+                            "text": "Sub",
+                            "underline": null
+                          }
+                        ]
+                      }
+                    ],
+                    "spans": [
+                      {
+                        "bold": null,
+                        "code": false,
+                        "color": null,
+                        "field": null,
+                        "highlight": null,
+                        "href": null,
+                        "italic": null,
+                        "math": null,
+                        "strikethrough": null,
+                        "subscript": false,
+                        "superscript": false,
+                        "text": "Two",
+                        "underline": null
+                      }
+                    ]
+                  }
+                ],
+                "marker": "bullet",
+                "type": "bullets"
+              },
+              "placeholder": null,
+              "span": {
+                "col": 5,
+                "line": 33
+              },
+              "tag": "ul"
+            },
+            {
+              "animate": null,
+              "attrs": {
+                "start": "3"
+              },
+              "classes": [],
+              "grouped": false,
+              "id": null,
+              "inline_style": [],
+              "kind": {
+                "indent_pt": 16.0,
+                "item_gap_pt": 6.0,
+                "items": [
+                  {
+                    "children": [],
+                    "spans": [
+                      {
+                        "bold": null,
+                        "code": false,
+                        "color": null,
+                        "field": null,
+                        "highlight": null,
+                        "href": null,
+                        "italic": null,
+                        "math": null,
+                        "strikethrough": null,
+                        "subscript": false,
+                        "superscript": false,
+                        "text": "c",
+                        "underline": null
+                      }
+                    ]
+                  },
+                  {
+                    "children": [],
+                    "spans": [
+                      {
+                        "bold": null,
+                        "code": false,
+                        "color": null,
+                        "field": null,
+                        "highlight": null,
+                        "href": null,
+                        "italic": null,
+                        "math": null,
+                        "strikethrough": null,
+                        "subscript": false,
+                        "superscript": false,
+                        "text": "d",
+                        "underline": null
+                      }
+                    ]
+                  }
+                ],
+                "marker": "number",
+                "type": "bullets"
+              },
+              "placeholder": null,
+              "span": {
+                "col": 5,
+                "line": 34
+              },
+              "tag": "ol"
+            },
+            {
+              "animate": null,
+              "attrs": {
+                "alt": "x",
+                "crop": "1%,2%,3%,4%",
+                "fit": "cover",
+                "src": "a.png"
+              },
+              "classes": [],
+              "grouped": false,
+              "id": null,
+              "inline_style": [],
+              "kind": {
+                "crop": [
+                  0.009999999776482582,
+                  0.019999999552965164,
+                  0.029999999329447746,
+                  0.03999999910593033
+                ],
+                "fit": "cover",
+                "src": "a.png",
+                "type": "image"
+              },
+              "placeholder": null,
+              "span": {
+                "col": 5,
+                "line": 35
+              },
+              "tag": "image"
+            },
+            {
+              "animate": null,
+              "attrs": {
+                "highlight": "1,3-4",
+                "lang": "rust",
+                "line-numbers": ""
+              },
+              "classes": [],
+              "grouped": false,
+              "id": null,
+              "inline_style": [],
+              "kind": {
+                "code": "fn x() {}\nlet y = 1;",
+                "code_theme": null,
+                "highlight_lines": [
+                  1,
+                  3,
+                  4
+                ],
+                "lang": "rust",
+                "line_numbers": true,
+                "title": null,
+                "type": "code_block"
+              },
+              "placeholder": null,
+              "span": {
+                "col": 5,
+                "line": 36
+              },
+              "tag": "codeblock"
+            },
+            {
+              "animate": null,
+              "attrs": {},
+              "classes": [],
+              "grouped": false,
+              "id": null,
+              "inline_style": [],
+              "kind": {
+                "children": [
+                  {
+                    "animate": null,
+                    "attrs": {
+                      "flex": "1"
+                    },
+                    "classes": [],
+                    "grouped": false,
+                    "id": null,
+                    "inline_style": [],
+                    "kind": {
+                      "children": [],
+                      "type": "box"
+                    },
+                    "placeholder": null,
+                    "span": {
+                      "col": 10,
+                      "line": 38
+                    },
+                    "tag": "box"
+                  },
+                  {
+                    "animate": null,
+                    "attrs": {},
+                    "classes": [],
+                    "grouped": false,
+                    "id": null,
+                    "inline_style": [],
+                    "kind": {
+                      "type": "spacer"
+                    },
+                    "placeholder": null,
+                    "span": {
+                      "col": 25,
+                      "line": 38
+                    },
+                    "tag": "spacer"
+                  }
+                ],
+                "type": "row"
+              },
+              "placeholder": null,
+              "span": {
+                "col": 5,
+                "line": 38
+              },
+              "tag": "row"
+            }
+          ],
+          "type": "column"
+        },
+        "placeholder": null,
+        "span": {
+          "col": 3,
+          "line": 30
+        },
+        "tag": "slide"
+      },
+      "transition": null
+    },
+    {
+      "layout": null,
+      "name": null,
+      "notes": null,
+      "rich_notes": null,
+      "root": {
+        "animate": null,
+        "attrs": {},
+        "classes": [],
+        "grouped": false,
+        "id": null,
+        "inline_style": [],
+        "kind": {
+          "children": [],
+          "type": "column"
+        },
+        "placeholder": null,
+        "span": {
+          "col": 3,
+          "line": 40
+        },
+        "tag": "slide"
+      },
+      "transition": null
+    }
+  ],
+  "stylesheets": [
+    {
+      "font_faces": [],
+      "root_vars": {},
+      "rules": [
+        {
+          "declarations": [
+            {
+              "important": false,
+              "name": "color",
+              "value": "red"
+            }
+          ],
+          "order": 0,
+          "selectors": [
+            {
+              "head": {
+                "classes": [
+                  "a"
+                ],
+                "id": null,
+                "pseudos": [],
+                "tag": null
+              },
+              "rest": []
+            }
+          ]
+        },
+        {
+          "declarations": [
+            {
+              "important": false,
+              "name": "margin",
+              "value": "4pt 8pt"
+            }
+          ],
+          "order": 1,
+          "selectors": [
+            {
+              "head": {
+                "classes": [],
+                "id": null,
+                "pseudos": [],
+                "tag": "h1"
+              },
+              "rest": []
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "template": null,
+  "theme": "dark",
+  "theme_explicit": true,
+  "title": "Stress"
+}

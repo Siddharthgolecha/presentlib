@@ -1,0 +1,13 @@
+examples/hello.html: len=54290 hash=23af41dbb9b6b718
+examples/v02_features.html: len=103979 hash=6f3346e98ce2f051
+examples/v021_features.html: len=78886 hash=a75506e02f56da23
+examples/charts_gallery.html: len=55216 hash=be87ffc01a13309d
+examples/smartart_gallery.html: len=278263 hash=9eec816257b7d464
+examples/data_driven.html: len=50151 hash=04fb923d06d96eb9
+examples/multifile/deck.html: len=46994 hash=fcddbb435a9414b8
+crates/presentlib-cli/tests/fixtures/coverage/deck.html: len=105239 hash=719ba05491d75667
+stress: len=77760 hash=68f6d865bbdba7b7
+empty: len=408 hash=438205cadd8d166b
+no deck: len=408 hash=438205cadd8d166b
+unclosed: len=2093 hash=619626738fbf1890
+bad nesting: len=3538 hash=f2048fb7932508a8
