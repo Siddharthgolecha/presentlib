@@ -531,6 +531,26 @@ pub(super) fn lower_children(nodes: &[DomNode]) -> Result<Vec<Node>, ParseError>
     Ok(out)
 }
 
+/// Attributes consumed by `build_ir_node`; they are removed from the node's generic `attrs`.
+const CONSUMED_ATTRS: [&str; 16] = [
+    "id",
+    "class",
+    "style",
+    "group",
+    "placeholder",
+    "animate",
+    "animate-order",
+    "animate-duration",
+    "animate-trigger",
+    "animate-delay",
+    "animate-dir",
+    "animate-direction",
+    "transition",
+    "transition-duration",
+    "transition-dir",
+    "transition-direction",
+];
+
 pub(super) fn build_ir_node(el: &Element, tag: &str, kind: NodeKind) -> Node {
     let id = el.attrs.get("id").cloned();
     let classes = el
@@ -544,70 +564,6 @@ pub(super) fn build_ir_node(el: &Element, tag: &str, kind: NodeKind) -> Node {
         .map(|s| parse_declarations(s))
         .unwrap_or_default();
 
-    let animate = el.attrs.get("animate").and_then(|a| {
-        let kind = match a.trim().to_ascii_lowercase().as_str() {
-            "appear" => AnimationKind::Appear,
-            "fade" => AnimationKind::Fade,
-            "fly-in" | "fly_in" | "fly" => AnimationKind::FlyIn,
-            "wipe" => AnimationKind::Wipe,
-            "zoom" => AnimationKind::Zoom,
-            "float-in" | "float_in" | "float" => AnimationKind::FloatIn,
-            "split" => AnimationKind::Split,
-            "fade-out" | "fade_out" => AnimationKind::FadeOut,
-            "disappear" => AnimationKind::Disappear,
-            "pulse" => AnimationKind::Pulse,
-            "grow" => AnimationKind::Grow,
-            _ => return None,
-        };
-        let order = el
-            .attrs
-            .get("animate-order")
-            .and_then(|o| o.parse::<u32>().ok());
-        let duration_ms = el
-            .attrs
-            .get("animate-duration")
-            .and_then(|d| d.trim_end_matches("ms").parse::<u32>().ok())
-            .unwrap_or(DEFAULT_ANIMATION_DURATION_MS);
-        let trigger = match el
-            .attrs
-            .get("animate-trigger")
-            .map(|s| s.trim().to_ascii_lowercase())
-            .as_deref()
-        {
-            Some("with-previous") | Some("with_previous") | Some("with") => {
-                AnimationTrigger::WithPrevious
-            }
-            Some("after-previous") | Some("after_previous") | Some("after") => {
-                AnimationTrigger::AfterPrevious
-            }
-            _ => AnimationTrigger::OnClick,
-        };
-        let direction = el
-            .attrs
-            .get("animate-dir")
-            .or_else(|| el.attrs.get("animate-direction"))
-            .and_then(|d| match d.trim().to_ascii_lowercase().as_str() {
-                "left" | "l" => Some(Direction::Left),
-                "right" | "r" => Some(Direction::Right),
-                "up" | "top" | "u" => Some(Direction::Up),
-                "down" | "bottom" | "d" => Some(Direction::Down),
-                _ => None,
-            });
-        let delay_ms = el
-            .attrs
-            .get("animate-delay")
-            .and_then(|d| d.trim_end_matches("ms").parse::<u32>().ok())
-            .unwrap_or(0);
-        Some(Animation {
-            kind,
-            order,
-            duration_ms,
-            trigger,
-            direction,
-            delay_ms,
-        })
-    });
-
     let grouped = el
         .attrs
         .get("group")
@@ -620,22 +576,9 @@ pub(super) fn build_ir_node(el: &Element, tag: &str, kind: NodeKind) -> Node {
         .filter(|s| !s.is_empty());
 
     let mut attrs = el.attrs.clone();
-    attrs.remove("id");
-    attrs.remove("class");
-    attrs.remove("style");
-    attrs.remove("group");
-    attrs.remove("placeholder");
-    attrs.remove("animate");
-    attrs.remove("animate-order");
-    attrs.remove("animate-duration");
-    attrs.remove("animate-trigger");
-    attrs.remove("animate-delay");
-    attrs.remove("animate-dir");
-    attrs.remove("animate-direction");
-    attrs.remove("transition");
-    attrs.remove("transition-duration");
-    attrs.remove("transition-dir");
-    attrs.remove("transition-direction");
+    for name in CONSUMED_ATTRS {
+        attrs.remove(name);
+    }
 
     Node {
         tag: tag.to_string(),
@@ -645,10 +588,72 @@ pub(super) fn build_ir_node(el: &Element, tag: &str, kind: NodeKind) -> Node {
         attrs,
         grouped,
         placeholder,
-        animate,
+        animate: parse_animation(el),
         span: Some(el.span),
         kind,
     }
+}
+
+fn parse_animation_kind(raw: &str) -> Option<AnimationKind> {
+    Some(match raw.trim().to_ascii_lowercase().as_str() {
+        "appear" => AnimationKind::Appear,
+        "fade" => AnimationKind::Fade,
+        "fly-in" | "fly_in" | "fly" => AnimationKind::FlyIn,
+        "wipe" => AnimationKind::Wipe,
+        "zoom" => AnimationKind::Zoom,
+        "float-in" | "float_in" | "float" => AnimationKind::FloatIn,
+        "split" => AnimationKind::Split,
+        "fade-out" | "fade_out" => AnimationKind::FadeOut,
+        "disappear" => AnimationKind::Disappear,
+        "pulse" => AnimationKind::Pulse,
+        "grow" => AnimationKind::Grow,
+        _ => return None,
+    })
+}
+
+fn parse_animation_trigger(raw: Option<&str>) -> AnimationTrigger {
+    match raw.map(|s| s.trim().to_ascii_lowercase()).as_deref() {
+        Some("with-previous") | Some("with_previous") | Some("with") => {
+            AnimationTrigger::WithPrevious
+        }
+        Some("after-previous") | Some("after_previous") | Some("after") => {
+            AnimationTrigger::AfterPrevious
+        }
+        _ => AnimationTrigger::OnClick,
+    }
+}
+
+fn parse_animation_direction(raw: &str) -> Option<Direction> {
+    match raw.trim().to_ascii_lowercase().as_str() {
+        "left" | "l" => Some(Direction::Left),
+        "right" | "r" => Some(Direction::Right),
+        "up" | "top" | "u" => Some(Direction::Up),
+        "down" | "bottom" | "d" => Some(Direction::Down),
+        _ => None,
+    }
+}
+
+/// A duration in milliseconds, with an optional `ms` suffix.
+fn parse_millis(raw: &str) -> Option<u32> {
+    raw.trim_end_matches("ms").parse::<u32>().ok()
+}
+
+/// The `animate*` attributes of `el`, or `None` when `animate` is missing or unknown.
+fn parse_animation(el: &Element) -> Option<Animation> {
+    let kind = parse_animation_kind(el.attrs.get("animate")?)?;
+    let attr = |name: &str| el.attrs.get(name).map(String::as_str);
+    Some(Animation {
+        kind,
+        order: attr("animate-order").and_then(|o| o.parse::<u32>().ok()),
+        duration_ms: attr("animate-duration")
+            .and_then(parse_millis)
+            .unwrap_or(DEFAULT_ANIMATION_DURATION_MS),
+        trigger: parse_animation_trigger(attr("animate-trigger")),
+        direction: attr("animate-dir")
+            .or_else(|| attr("animate-direction"))
+            .and_then(parse_animation_direction),
+        delay_ms: attr("animate-delay").and_then(parse_millis).unwrap_or(0),
+    })
 }
 
 pub(super) fn parse_grid_columns(raw: Option<&str>) -> Vec<f32> {
