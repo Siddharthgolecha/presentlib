@@ -252,3 +252,62 @@ _(Updated by the implementer after each sub-task: baseline results, decisions ma
 - The unrelated user edits in the working tree (CI workflow, `.gitignore`, CHANGELOG, CONTRIBUTING, docs, scripts) were never staged. Every commit used explicit `git add <path>`.
 - Pitfall seen: my first `svg_png` snapshot (7,500 random SVGs, debug build) did not finish within several minutes. I never established the exact cause. I shrank the snapshot (fewer SVGs, fewer extreme numbers, no `viewBox="0 0 0 0"`) and it then ran in about 35 s. I suspect large scale factors make `draw_thick_line`/`fill_ellipse` very slow, but that is unconfirmed and is existing behaviour, not something this refactor changed. Keep rasterizer snapshots modest.
 - Phases B, C and D of the handover plan are untouched.
+
+---
+
+## Sub-Task 9 (Phases B and C)
+
+Phase C (permanent tests) was done first so that Phase B refactors had a safety net. Phase B was then worked largest function first. All commits are behaviour-preserving. No `#[allow]` was added, no lint was added, `too-many-lines-threshold` is still 120 in `clippy.toml`, and no public API or crate name changed.
+
+### Phase C: permanent tests
+
+| Commit | What it adds |
+| :-- | :-- |
+| `f3531a0` | `test-support/snapshot.rs` (shared via `#[path = "../../../test-support/snapshot.rs"] mod snapshot;`), plus snapshot tests for charts (`chart_svg_all_kinds`: 15 kinds x 10 data shapes x 2 sizes), style (`apply_declaration`), diagram (`diagram_layout`), highlight (`highlight_code`), template (`template_package`) and OOXML (3 snapshots), and `crates/presentlib-cli/tests/fixture_coverage.rs` (structural assertions on `fixtures/coverage/deck.html`) |
+| `71d80f4` | `crates/presentlib-cli/tests/parse_snapshots.rs`: a digest snapshot of the example decks and a full snapshot of a stress deck |
+| `882d212` | `crates/presentlib-cli/tests/decompile_snapshots.rs`: 8 decks x 3 layout modes (split and non-split), plus `fixtures/coverage/cards.html` for cards, groups, overlaps and stacks |
+
+How the snapshot helper works: `snapshot::assert_snapshot(name, &str)` compares against `<crate>/tests/snapshots/<name>.txt`. `UPDATE_SNAPSHOTS=1 cargo test ...` rewrites the stored file.
+
+Where tests live:
+- Public API: `crates/<crate>/tests/`.
+- Private items: in-crate behind `#[cfg(test)] mod snapshot_tests;` (`style/src/declarations/snapshot_tests.rs`, `pptx/src/snapshot_tests.rs`).
+- Whole-pipeline tests: `crates/presentlib-cli/tests/`, because the CLI crate is the only one that depends on everything (`presentlib-parse` has no `serde_json`, `presentlib-decompile` has no layout/svg dependency).
+
+Pitfalls:
+- **HashMap order.** IR types contain `HashMap`s (`Node.attrs`, `Stylesheet.root_vars`), so `{:?}` output is not stable and the first parse snapshot flaked. Serialise through `serde_json::to_value` (keys are sorted) instead.
+- **Self-closing tags.** `<slide-count></slide-count>` in the stress deck truncated it to one slide. Use `<slide-count/>`.
+
+Mutation testing: every snapshot was mutation-tested by editing the code under test, running the test and reverting with `git checkout -- <file>`. Snapshots that first missed a mutant were strengthened: charts gained `fractional_values`, template gained an external relationship to an existing part, the parse stress deck gained more animation direction/delay/trigger cases, the cards fixture gained a stack where two cards enclose the same element.
+
+### Phase B: functions split (one commit each)
+
+| Commit | Function | Result |
+| :-- | :-- | :-- |
+| `95f0dc0` | `parse/html/inline.rs::collect_inline_spans` | `InlineCtx::span`, `InlineCtx::entering`, `mark_background`, `push_math_span`, `push_field_span` |
+| `2b6ee4a` | `parse/html/lower.rs::build_ir_node` | `CONSUMED_ATTRS` const, `parse_animation`, `parse_animation_kind`, `parse_animation_trigger`, `parse_animation_direction`, `parse_millis` |
+| `8b0943a` | `decompile/layout_infer.rs::absorb_cards` | `group_node`, `is_card_background`, `enclosed_indices`, `card_node`, `into_absolute` |
+| `e9773e4` | `layout/measure.rs::measure_leaf` | `LeafInputs::new`, `measure_text`, `measure_divider`, `measure_shape`, `measure_media`, `measure_smartart` |
+| `4148616` | `smartart/layout/builder.rs::push_shape` | `text_padding`, `LayoutBuilder::overflow_lint` |
+| `6247004` | `decompile/table.rs::parse_table` | `TableScan` (with `scan_cell_props`, `borders`), `has_visible_line`, `flatten_paragraphs`, `parse_col_widths`, `detect_zebra` |
+| `0503589` | `parse/html/deck.rs::collect_deck_items` | `load_linked_stylesheet`, `lower_layout_def` |
+| `456ccac` | `math/parser.rs::symbol_lookup` (data table) | `greek_symbol`, `operator_symbol`, `arrow_symbol`, `misc_symbol`, `function_name`; the lookup order does not matter because the key sets are disjoint, and `or_else` keeps first match wins anyway |
+| `a9f490b` | `svg/node.rs::emit_node_kind` | `emit_bullets_node`, `emit_connector_node`, `emit_code_block_node`, `emit_table_node` |
+| `cbb6512` | `diagram/sequence.rs::parse_sequence` | `SequenceBuilder` (`ensure_participant`, `declare_participant`, `add_note`, `add_message`, `add_line`) |
+| `57b30c9` | `cli/commands/dev.rs::serve` | `WATCHED_EXTENSIONS`, `is_relevant_event`, `watch_dir_of`, `spawn_rebuild_task` |
+| `329991f` | `smartart/layout/matrix.rs::layout_titled_matrix` | `AxisStyle`, `push_axis_bar` |
+| `4773820` | `style/declarations/layout.rs::apply_layout_declaration` | `apply_flex_declaration`, `apply_gap_declaration`, `apply_size_declaration`, `apply_grid_declaration` |
+| `4d8f147` | `decompile/layout_infer.rs::cluster_nodes` | `flow_node`, `take_groups`, `grid_order` |
+| `1b0ac19` | test code over 100 lines | charts `data_shapes` split into one builder per shape, template `full_template` split into `master_part`, `layout_parts`, `core_parts`, `layout_and_media_parts`, the highlight test split into one test per language (no assertion removed) |
+
+### Where Phase B stopped
+
+Every function and test is now at most 99 lines. A temporary run with `too-many-lines-threshold = 100` passes `cargo clippy --workspace --all-targets --locked -- -D warnings` with no warnings, so the threshold could be ratcheted from 120 to 100 with no further code change. It was not changed (it needs the maintainer's approval). About 80 functions between 60 and 99 lines remain. They are listed by running with the threshold set to 60 (see Phase B in `clean-code-handover-plan.md`). Each is within the current policy, and the list was not worked further because the returns diminish and each split needs its own coverage check.
+
+### Verification
+
+For every Phase B function: `cargo fmt --all -- --check`, `cargo clippy --workspace --all-targets --locked -- -D warnings`, `cargo test --workspace --locked`, then a rebuild of the 6 example decks and of the coverage fixture deck (`.pptx`, `--svg` and `--svg --show-boxes` output). The output was compared against files captured from the Phase A code, and everything stayed byte-identical after every commit. The snapshot suites above covered functions in the style, decompile, parse, diagram and math code. The example decks and fixture covered the layout, SVG and SmartArt code. The dev server (`cli/commands/dev.rs`) has no automated coverage. That change only moves code into helpers, and the extension list and event filter were compared by eye.
+
+Final state: `cargo fmt --all -- --check` OK; `cargo clippy --workspace --all-targets --locked -- -D warnings` OK with no warnings; `cargo test --workspace --locked` 101 passed, 0 failed, 1 ignored (the golden test).
+
+Not touched: `golden/manifest.txt` (stale on the original commit too), the user's unrelated working-tree edits (never staged), and Phase D.
