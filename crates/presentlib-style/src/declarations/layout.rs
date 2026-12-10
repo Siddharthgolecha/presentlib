@@ -8,6 +8,14 @@ use crate::{ComputedStyle, Display, FlexDirection};
 ///
 /// Each `apply_*_declaration` returns `true` when `name` belongs to its property group.
 pub(super) fn apply_layout_declaration(name: &str, v: &str, style: &mut ComputedStyle) -> bool {
+    apply_flex_declaration(name, v, style)
+        || apply_gap_declaration(name, v, style)
+        || apply_size_declaration(name, v, style)
+        || apply_grid_declaration(name, v, style)
+}
+
+/// `display` and the flex/alignment properties.
+fn apply_flex_declaration(name: &str, v: &str, style: &mut ComputedStyle) -> bool {
     match name {
         "display" => match v.to_ascii_lowercase().as_str() {
             "flex" => style.display = Display::Flex,
@@ -53,6 +61,14 @@ pub(super) fn apply_layout_declaration(name: &str, v: &str, style: &mut Computed
                 style.justify_content = j;
             }
         }
+        _ => return false,
+    }
+    true
+}
+
+/// `gap`, `row-gap` and `column-gap`.
+fn apply_gap_declaration(name: &str, v: &str, style: &mut ComputedStyle) -> bool {
+    match name {
         "gap" => {
             let parts: Vec<&str> = v.split_whitespace().collect();
             if parts.len() == 1 {
@@ -77,6 +93,14 @@ pub(super) fn apply_layout_declaration(name: &str, v: &str, style: &mut Computed
                 style.column_gap = pt;
             }
         }
+        _ => return false,
+    }
+    true
+}
+
+/// `width`, `height` and their min/max variants.
+fn apply_size_declaration(name: &str, v: &str, style: &mut ComputedStyle) -> bool {
+    match name {
         "width" => {
             if let Ok(l) = parse_length(v) {
                 style.width = l;
@@ -91,6 +115,14 @@ pub(super) fn apply_layout_declaration(name: &str, v: &str, style: &mut Computed
         "max-width" => style.max_width = parse_length(v).ok(),
         "min-height" => style.min_height = parse_length(v).ok(),
         "max-height" => style.max_height = parse_length(v).ok(),
+        _ => return false,
+    }
+    true
+}
+
+/// `grid-template-columns` and `grid-column`.
+fn apply_grid_declaration(name: &str, v: &str, style: &mut ComputedStyle) -> bool {
+    match name {
         "grid-template-columns" => {
             if let Some(cols) = parse_grid_template_columns(v) {
                 style.grid_template_columns = Some(cols);
