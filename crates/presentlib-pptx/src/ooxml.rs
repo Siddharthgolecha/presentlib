@@ -68,6 +68,56 @@ fn image_content_type(ext: &str) -> &'static str {
     }
 }
 
+/// Accumulates `<Default>` and `<Override>` entries, skipping duplicates.
+struct ContentTypes {
+    entries: Vec<El>,
+    seen_defaults: HashSet<String>,
+    seen_overrides: HashSet<String>,
+}
+
+impl ContentTypes {
+    fn new() -> Self {
+        let mut types = Self {
+            entries: Vec::new(),
+            seen_defaults: HashSet::new(),
+            seen_overrides: HashSet::new(),
+        };
+        types.add_default(
+            "rels",
+            "application/vnd.openxmlformats-package.relationships+xml",
+        );
+        types.add_default("xml", "application/xml");
+        types.add_default(
+            "xlsx",
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        );
+        types
+    }
+
+    /// Register a file-extension default; extensions are case-insensitive and first one wins.
+    fn add_default(&mut self, ext: &str, content_type: &str) {
+        let lower = ext.to_ascii_lowercase();
+        if self.seen_defaults.insert(lower.clone()) {
+            self.entries
+                .push(default_content_type(&lower, content_type));
+        }
+    }
+
+    /// Register a per-part override; the first registration of a part wins.
+    fn add_override(&mut self, part: String, content_type: String) {
+        if self.seen_overrides.insert(part.clone()) {
+            self.entries.push(override_content_type(part, content_type));
+        }
+    }
+
+    fn into_document(self) -> String {
+        El::new("Types")
+            .attr("xmlns", NS_CONTENT_TYPES)
+            .children(self.entries)
+            .to_document()
+    }
+}
+
 #[allow(clippy::too_many_arguments)]
 pub fn content_types_xml(
     slide_count: usize,
@@ -79,49 +129,62 @@ pub fn content_types_xml(
     has_fonts: bool,
     template: Option<&TemplatePackage>,
 ) -> String {
-    let mut types = El::new("Types")
-        .attr("xmlns", NS_CONTENT_TYPES)
-        .child(default_content_type(
-            "rels",
-            "application/vnd.openxmlformats-package.relationships+xml",
-        ))
-        .child(default_content_type("xml", "application/xml"))
-        .child(default_content_type(
-            "xlsx",
-            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-        ));
+    let mut types = ContentTypes::new();
+    add_default_types(&mut types, image_exts, has_fonts, template);
+    add_fixed_overrides(&mut types);
+    match template {
+        Some(tpl) => {
+            for (part, ct) in &tpl.extra_override_types {
+                types.add_override(part.clone(), ct.clone());
+            }
+        }
+        None => add_builtin_master_overrides(&mut types, layout_count),
+    }
+    for i in 1..=slide_count {
+        types.add_override(
+            format!("/ppt/slides/slide{i}.xml"),
+            format!("{CT_PRESENTATIONML}.slide+xml"),
+        );
+    }
+    for &n in note_slide_nums {
+        types.add_override(
+            format!("/ppt/notesSlides/notesSlide{n}.xml"),
+            format!("{CT_PRESENTATIONML}.notesSlide+xml"),
+        );
+    }
+    for i in 1..=chart_count {
+        types.add_override(
+            format!("/ppt/charts/chart{i}.xml"),
+            format!("{CT_DRAWINGML}.chart+xml"),
+        );
+    }
+    for i in 1..=diagram_count {
+        add_diagram_overrides(&mut types, i);
+    }
+    types.into_document()
+}
 
-    let mut seen_defaults: HashSet<String> = ["rels", "xml", "xlsx"]
-        .iter()
-        .map(|s| s.to_string())
-        .collect();
-    if has_fonts && seen_defaults.insert("fntdata".to_string()) {
-        types = types.child(default_content_type("fntdata", "application/x-fontdata"));
+fn add_default_types(
+    types: &mut ContentTypes,
+    image_exts: &[String],
+    has_fonts: bool,
+    template: Option<&TemplatePackage>,
+) {
+    if has_fonts {
+        types.add_default("fntdata", "application/x-fontdata");
     }
     for ext in image_exts {
-        let lower = ext.to_ascii_lowercase();
-        if seen_defaults.insert(lower.clone()) {
-            types = types.child(default_content_type(&lower, image_content_type(&lower)));
-        }
+        types.add_default(ext, image_content_type(&ext.to_ascii_lowercase()));
     }
     if let Some(tpl) = template {
         for (ext, ct) in &tpl.extra_default_types {
-            let lower = ext.to_ascii_lowercase();
-            if seen_defaults.insert(lower.clone()) {
-                types = types.child(default_content_type(&lower, ct));
-            }
+            types.add_default(ext, ct);
         }
     }
+}
 
-    let mut seen_overrides: HashSet<String> = HashSet::new();
-    let mut push_override = |types: El, part: String, ct: String| -> El {
-        if seen_overrides.insert(part.clone()) {
-            types.child(override_content_type(part, ct))
-        } else {
-            types
-        }
-    };
-
+/// Parts present in every package, regardless of template.
+fn add_fixed_overrides(types: &mut ContentTypes) {
     let fixed_parts = [
         (
             "/ppt/presentation.xml",
@@ -145,73 +208,47 @@ pub fn content_types_xml(
         ),
     ];
     for (part, ct) in fixed_parts {
-        types = push_override(types, part.to_string(), ct);
+        types.add_override(part.to_string(), ct);
     }
-    if let Some(tpl) = template {
-        for (part, ct) in &tpl.extra_override_types {
-            types = push_override(types, part.clone(), ct.clone());
-        }
-    } else {
-        types = push_override(
-            types,
-            "/ppt/tableStyles.xml".to_string(),
-            format!("{CT_PRESENTATIONML}.tableStyles+xml"),
-        );
-        types = push_override(
-            types,
-            "/ppt/slideMasters/slideMaster1.xml".to_string(),
-            format!("{CT_PRESENTATIONML}.slideMaster+xml"),
-        );
-        types = push_override(
-            types,
-            "/ppt/theme/theme1.xml".to_string(),
-            "application/vnd.openxmlformats-officedocument.theme+xml".to_string(),
-        );
-        for i in 1..=layout_count.max(1) {
-            types = push_override(
-                types,
-                format!("/ppt/slideLayouts/slideLayout{i}.xml"),
-                format!("{CT_PRESENTATIONML}.slideLayout+xml"),
-            );
-        }
-    }
-    for i in 1..=slide_count {
-        types = push_override(
-            types,
-            format!("/ppt/slides/slide{i}.xml"),
-            format!("{CT_PRESENTATIONML}.slide+xml"),
+}
+
+/// Master, theme and layouts generated by presentlib when no template is supplied.
+fn add_builtin_master_overrides(types: &mut ContentTypes, layout_count: usize) {
+    types.add_override(
+        "/ppt/tableStyles.xml".to_string(),
+        format!("{CT_PRESENTATIONML}.tableStyles+xml"),
+    );
+    types.add_override(
+        "/ppt/slideMasters/slideMaster1.xml".to_string(),
+        format!("{CT_PRESENTATIONML}.slideMaster+xml"),
+    );
+    types.add_override(
+        "/ppt/theme/theme1.xml".to_string(),
+        "application/vnd.openxmlformats-officedocument.theme+xml".to_string(),
+    );
+    for i in 1..=layout_count.max(1) {
+        types.add_override(
+            format!("/ppt/slideLayouts/slideLayout{i}.xml"),
+            format!("{CT_PRESENTATIONML}.slideLayout+xml"),
         );
     }
-    for &n in note_slide_nums {
-        types = push_override(
-            types,
-            format!("/ppt/notesSlides/notesSlide{n}.xml"),
-            format!("{CT_PRESENTATIONML}.notesSlide+xml"),
-        );
+}
+
+/// The five parts that make up SmartArt diagram number `i`.
+fn add_diagram_overrides(types: &mut ContentTypes, i: usize) {
+    let diagram_parts = [
+        ("data", format!("{CT_DRAWINGML}.diagramData+xml")),
+        ("layout", format!("{CT_DRAWINGML}.diagramLayout+xml")),
+        ("quickStyle", format!("{CT_DRAWINGML}.diagramStyle+xml")),
+        ("colors", format!("{CT_DRAWINGML}.diagramColors+xml")),
+        (
+            "drawing",
+            "application/vnd.ms-office.drawingml.diagramDrawing+xml".to_string(),
+        ),
+    ];
+    for (name, ct) in diagram_parts {
+        types.add_override(format!("/ppt/diagrams/{name}{i}.xml"), ct);
     }
-    for i in 1..=chart_count {
-        types = push_override(
-            types,
-            format!("/ppt/charts/chart{i}.xml"),
-            format!("{CT_DRAWINGML}.chart+xml"),
-        );
-    }
-    for i in 1..=diagram_count {
-        let diagram_parts = [
-            ("data", format!("{CT_DRAWINGML}.diagramData+xml")),
-            ("layout", format!("{CT_DRAWINGML}.diagramLayout+xml")),
-            ("quickStyle", format!("{CT_DRAWINGML}.diagramStyle+xml")),
-            ("colors", format!("{CT_DRAWINGML}.diagramColors+xml")),
-            (
-                "drawing",
-                "application/vnd.ms-office.drawingml.diagramDrawing+xml".to_string(),
-            ),
-        ];
-        for (name, ct) in diagram_parts {
-            types = push_override(types, format!("/ppt/diagrams/{name}{i}.xml"), ct);
-        }
-    }
-    types.to_document()
 }
 
 fn relationship(id: impl std::fmt::Display, rel_type: String, target: String) -> El {
@@ -281,6 +318,22 @@ pub fn app_props_xml(slide_count: usize, metadata: &DeckMetadata) -> String {
     el.to_document()
 }
 
+/// Hands out `rId1`, `rId2`, ... for the presentation part's relationships.
+struct RidAllocator {
+    next: usize,
+}
+
+impl RidAllocator {
+    fn alloc(&mut self) -> String {
+        let rid = format!("rId{}", self.next);
+        self.next += 1;
+        rid
+    }
+}
+
+/// Embedded font family with the relationship ids of its regular/bold/italic/bold-italic faces.
+type FontFamilySlots = (String, [Option<String>; 4]);
+
 pub fn presentation_bundle_xml(
     slide_count: usize,
     width_pt: f32,
@@ -289,98 +342,13 @@ pub fn presentation_bundle_xml(
     embeddable_fonts: &[&LoadedFont],
     template: Option<&TemplatePackage>,
 ) -> (String, String) {
-    let mut next_rid = 1usize;
-    let mut alloc_rid = || -> String {
-        let r = format!("rId{next_rid}");
-        next_rid += 1;
-        r
-    };
+    let mut rids = RidAllocator { next: 1 };
     let mut rels: Vec<El> = Vec::new();
 
-    // 1. Slide masters
-    let master_targets: Vec<String> = match template {
-        Some(tpl) if !tpl.master_paths.is_empty() => tpl
-            .master_paths
-            .iter()
-            .map(|p| p.strip_prefix("ppt/").unwrap_or(p).to_string())
-            .collect(),
-        _ => vec!["slideMasters/slideMaster1.xml".to_string()],
-    };
-    let mut master_ids = Vec::new();
-    for (idx, target) in master_targets.iter().enumerate() {
-        let rid = alloc_rid();
-        rels.push(relationship(
-            &rid,
-            format!("{REL_BASE}/slideMaster"),
-            target.clone(),
-        ));
-        master_ids.push(
-            El::new("p:sldMasterId")
-                .attr("id", FIRST_LAYOUT_ID + idx as u64)
-                .attr("r:id", rid),
-        );
-    }
-
-    // 2. Fixed presentation property parts
-    for (kind, target) in [
-        ("presProps", "presProps.xml"),
-        ("viewProps", "viewProps.xml"),
-        ("tableStyles", "tableStyles.xml"),
-    ] {
-        let rid = alloc_rid();
-        rels.push(relationship(
-            rid,
-            format!("{REL_BASE}/{kind}"),
-            target.to_string(),
-        ));
-    }
-
-    // 3. Embedded fonts grouped by family
-    let mut font_families: Vec<(String, [Option<String>; 4])> = Vec::new();
-    let mut family_idx: HashMap<String, usize> = HashMap::new();
-    for (i, font) in embeddable_fonts.iter().enumerate() {
-        let rid = alloc_rid();
-        rels.push(relationship(
-            &rid,
-            format!("{REL_BASE}/font"),
-            format!("fonts/font{}.fntdata", i + 1),
-        ));
-        let key = font.family.to_ascii_lowercase();
-        let entry_idx = match family_idx.get(&key) {
-            Some(&idx) => idx,
-            None => {
-                let idx = font_families.len();
-                family_idx.insert(key, idx);
-                font_families.push((font.family.clone(), [None, None, None, None]));
-                idx
-            }
-        };
-        let slot = match (font.weight.is_bold(), font.italic) {
-            (false, false) => 0,
-            (true, false) => 1,
-            (false, true) => 2,
-            (true, true) => 3,
-        };
-        if font_families[entry_idx].1[slot].is_none() {
-            font_families[entry_idx].1[slot] = Some(rid);
-        }
-    }
-
-    // 4. Slides
-    let mut slide_ids = Vec::with_capacity(slide_count);
-    for i in 1..=slide_count {
-        let rid = alloc_rid();
-        rels.push(relationship(
-            &rid,
-            format!("{REL_BASE}/slide"),
-            format!("slides/slide{i}.xml"),
-        ));
-        slide_ids.push(
-            El::new("p:sldId")
-                .attr("id", FIRST_SLIDE_ID - 1 + i)
-                .attr("r:id", rid),
-        );
-    }
+    let master_ids = master_relationships(template, &mut rids, &mut rels);
+    property_relationships(&mut rids, &mut rels);
+    let font_families = font_relationships(embeddable_fonts, &mut rids, &mut rels);
+    let slide_ids = slide_relationships(slide_count, &mut rids, &mut rels);
 
     let mut pres = root_with_office_namespaces("p:presentation")
         .attr("saveSubsetFonts", 1)
@@ -396,54 +364,156 @@ pub fn presentation_bundle_xml(
                 .attr("cx", NOTES_SIZE_EMU.0)
                 .attr("cy", NOTES_SIZE_EMU.1),
         );
-
     if !font_families.is_empty() {
-        let mut font_lst = El::new("p:embeddedFontLst");
-        for (family, slots) in font_families {
-            let mut ef =
-                El::new("p:embeddedFont").child(El::new("p:font").attr("typeface", family));
-            let tags = ["p:regular", "p:bold", "p:italic", "p:boldItalic"];
-            for (tag, rid_opt) in tags.into_iter().zip(slots) {
-                if let Some(rid) = rid_opt {
-                    ef = ef.child(El::new(tag).attr("r:id", rid));
-                }
-            }
-            font_lst = font_lst.child(ef);
-        }
-        pres = pres.child(font_lst);
+        pres = pres.child(embedded_font_list(font_families));
     }
-
     if !sections.is_empty() {
-        let mut sec_lst = El::new("p14:sectionLst").attr(
-            "xmlns:p14",
-            "http://schemas.microsoft.com/office/powerpoint/2010/main",
-        );
-        for (i, sec) in sections.iter().enumerate() {
-            let guid = format!("{{00000001-0000-4000-8000-{:012X}}}", i + 1);
-            let mut sld_id_lst = El::new("p14:sldIdLst");
-            for offset in 0..sec.slide_count {
-                let sld_idx = sec.start_slide + offset;
-                if sld_idx < slide_count {
-                    sld_id_lst =
-                        sld_id_lst.child(El::new("p14:sldId").attr("id", FIRST_SLIDE_ID + sld_idx));
-                }
-            }
-            sec_lst = sec_lst.child(
-                El::new("p14:section")
-                    .attr("name", &sec.name)
-                    .attr("id", guid)
-                    .child(sld_id_lst),
-            );
-        }
-        pres = pres.child(
-            El::new("p:extLst").child(
-                El::new("p:ext")
-                    .attr("uri", "{521415D9-36F7-43E2-AB2F-B90AF26B5E84}")
-                    .child(sec_lst),
-            ),
-        );
+        pres = pres.child(section_extension(sections, slide_count));
     }
     (pres.to_document(), relationships_document(rels))
+}
+
+/// Slide-master relationships; returns the matching `<p:sldMasterId>` entries.
+fn master_relationships(
+    template: Option<&TemplatePackage>,
+    rids: &mut RidAllocator,
+    rels: &mut Vec<El>,
+) -> Vec<El> {
+    let master_targets: Vec<String> = match template {
+        Some(tpl) if !tpl.master_paths.is_empty() => tpl
+            .master_paths
+            .iter()
+            .map(|p| p.strip_prefix("ppt/").unwrap_or(p).to_string())
+            .collect(),
+        _ => vec!["slideMasters/slideMaster1.xml".to_string()],
+    };
+    let mut master_ids = Vec::new();
+    for (idx, target) in master_targets.into_iter().enumerate() {
+        let rid = rids.alloc();
+        rels.push(relationship(
+            &rid,
+            format!("{REL_BASE}/slideMaster"),
+            target,
+        ));
+        master_ids.push(
+            El::new("p:sldMasterId")
+                .attr("id", FIRST_LAYOUT_ID + idx as u64)
+                .attr("r:id", rid),
+        );
+    }
+    master_ids
+}
+
+/// Relationships to the fixed presentation property parts.
+fn property_relationships(rids: &mut RidAllocator, rels: &mut Vec<El>) {
+    for (kind, target) in [
+        ("presProps", "presProps.xml"),
+        ("viewProps", "viewProps.xml"),
+        ("tableStyles", "tableStyles.xml"),
+    ] {
+        rels.push(relationship(
+            rids.alloc(),
+            format!("{REL_BASE}/{kind}"),
+            target.to_string(),
+        ));
+    }
+}
+
+/// One relationship per embedded font file, grouped by (case-insensitive) family.
+fn font_relationships(
+    embeddable_fonts: &[&LoadedFont],
+    rids: &mut RidAllocator,
+    rels: &mut Vec<El>,
+) -> Vec<FontFamilySlots> {
+    let mut font_families: Vec<FontFamilySlots> = Vec::new();
+    let mut family_idx: HashMap<String, usize> = HashMap::new();
+    for (i, font) in embeddable_fonts.iter().enumerate() {
+        let rid = rids.alloc();
+        rels.push(relationship(
+            &rid,
+            format!("{REL_BASE}/font"),
+            format!("fonts/font{}.fntdata", i + 1),
+        ));
+        let key = font.family.to_ascii_lowercase();
+        let entry_idx = *family_idx.entry(key).or_insert_with(|| {
+            font_families.push((font.family.clone(), [None, None, None, None]));
+            font_families.len() - 1
+        });
+        let slot = match (font.weight.is_bold(), font.italic) {
+            (false, false) => 0,
+            (true, false) => 1,
+            (false, true) => 2,
+            (true, true) => 3,
+        };
+        if font_families[entry_idx].1[slot].is_none() {
+            font_families[entry_idx].1[slot] = Some(rid);
+        }
+    }
+    font_families
+}
+
+/// Slide relationships; returns the matching `<p:sldId>` entries.
+fn slide_relationships(slide_count: usize, rids: &mut RidAllocator, rels: &mut Vec<El>) -> Vec<El> {
+    let mut slide_ids = Vec::with_capacity(slide_count);
+    for i in 1..=slide_count {
+        let rid = rids.alloc();
+        rels.push(relationship(
+            &rid,
+            format!("{REL_BASE}/slide"),
+            format!("slides/slide{i}.xml"),
+        ));
+        slide_ids.push(
+            El::new("p:sldId")
+                .attr("id", FIRST_SLIDE_ID - 1 + i)
+                .attr("r:id", rid),
+        );
+    }
+    slide_ids
+}
+
+fn embedded_font_list(font_families: Vec<FontFamilySlots>) -> El {
+    let mut font_lst = El::new("p:embeddedFontLst");
+    for (family, slots) in font_families {
+        let mut ef = El::new("p:embeddedFont").child(El::new("p:font").attr("typeface", family));
+        let tags = ["p:regular", "p:bold", "p:italic", "p:boldItalic"];
+        for (tag, rid_opt) in tags.into_iter().zip(slots) {
+            if let Some(rid) = rid_opt {
+                ef = ef.child(El::new(tag).attr("r:id", rid));
+            }
+        }
+        font_lst = font_lst.child(ef);
+    }
+    font_lst
+}
+
+/// PowerPoint 2010 section list, wrapped in the `<p:extLst>` extension it lives in.
+fn section_extension(sections: &[SlideSection], slide_count: usize) -> El {
+    let mut sec_lst = El::new("p14:sectionLst").attr(
+        "xmlns:p14",
+        "http://schemas.microsoft.com/office/powerpoint/2010/main",
+    );
+    for (i, sec) in sections.iter().enumerate() {
+        let guid = format!("{{00000001-0000-4000-8000-{:012X}}}", i + 1);
+        let mut sld_id_lst = El::new("p14:sldIdLst");
+        for offset in 0..sec.slide_count {
+            let sld_idx = sec.start_slide + offset;
+            if sld_idx < slide_count {
+                sld_id_lst =
+                    sld_id_lst.child(El::new("p14:sldId").attr("id", FIRST_SLIDE_ID + sld_idx));
+            }
+        }
+        sec_lst = sec_lst.child(
+            El::new("p14:section")
+                .attr("name", &sec.name)
+                .attr("id", guid)
+                .child(sld_id_lst),
+        );
+    }
+    El::new("p:extLst").child(
+        El::new("p:ext")
+            .attr("uri", "{521415D9-36F7-43E2-AB2F-B90AF26B5E84}")
+            .child(sec_lst),
+    )
 }
 
 pub fn pres_props_xml() -> String {
