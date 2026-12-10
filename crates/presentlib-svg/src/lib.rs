@@ -16,7 +16,7 @@ use presentlib_ir::Theme;
 use presentlib_layout::{LayoutDeck, LayoutNode, LayoutSlide};
 use presentlib_smartart::SmartArtStyleCtx;
 
-use crate::renderer::render_slide;
+use crate::renderer::{RenderSlideInputs, render_slide};
 
 /// Corner radius (pt) SmartArt shapes use when the node does not set one.
 const SMARTART_DEFAULT_RADIUS_PT: f32 = 6.0;
@@ -50,13 +50,15 @@ pub fn render_deck_svgs_with_fonts(
                 .as_deref()
                 .and_then(|name| deck.layouts.iter().find(|l| l.name == name));
             render_slide(
-                slide,
-                total,
-                tpl,
-                &deck.theme,
-                &deck.loaded_fonts,
+                &RenderSlideInputs {
+                    slide,
+                    slide_count: total,
+                    layout_tpl: tpl,
+                    theme: &deck.theme,
+                    loaded_fonts: &deck.loaded_fonts,
+                    opts: &opts,
+                },
                 font_system,
-                &opts,
             )
         })
         .collect()
@@ -69,7 +71,17 @@ pub fn render_slide_svg(
     font_system: &mut FontSystem,
     opts: SvgOptions,
 ) -> String {
-    render_slide(slide, slide.index + 1, None, theme, &[], font_system, &opts)
+    render_slide(
+        &RenderSlideInputs {
+            slide,
+            slide_count: slide.index + 1,
+            layout_tpl: None,
+            theme,
+            loaded_fonts: &[],
+            opts: &opts,
+        },
+        font_system,
+    )
 }
 
 /// SmartArt styling derived from a layout node's computed style.

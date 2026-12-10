@@ -56,25 +56,26 @@ impl<'a> SvgRenderer<'a> {
     }
 }
 
-#[allow(clippy::too_many_arguments)]
-pub(crate) fn render_slide(
-    slide: &LayoutSlide,
-    slide_count: usize,
-    layout_tpl: Option<&LayoutTemplate>,
-    theme: &Theme,
-    loaded_fonts: &[LoadedFont],
-    font_system: &mut FontSystem,
-    opts: &SvgOptions,
-) -> String {
+pub(crate) struct RenderSlideInputs<'a> {
+    pub slide: &'a LayoutSlide,
+    pub slide_count: usize,
+    pub layout_tpl: Option<&'a LayoutTemplate>,
+    pub theme: &'a Theme,
+    pub loaded_fonts: &'a [LoadedFont],
+    pub opts: &'a SvgOptions,
+}
+
+pub(crate) fn render_slide(inputs: &RenderSlideInputs<'_>, font_system: &mut FontSystem) -> String {
+    let slide = inputs.slide;
     let sctx = SlideCtx {
         slide_num: slide.index + 1,
-        slide_count,
+        slide_count: inputs.slide_count,
     };
-    let mut r = SvgRenderer::new(sctx, theme, font_system, opts);
+    let mut r = SvgRenderer::new(sctx, inputs.theme, font_system, inputs.opts);
 
-    if !loaded_fonts.is_empty() {
+    if !inputs.loaded_fonts.is_empty() {
         r.defs.push_str("    <style>\n");
-        for f in loaded_fonts {
+        for f in inputs.loaded_fonts {
             let mime = if f.ext == "otf" {
                 "font/otf"
             } else {
@@ -97,7 +98,8 @@ pub(crate) fn render_slide(
     }
 
     // Slide background (layout template background first if slide has none, else slide background)
-    let bg_opt = layout_tpl
+    let bg_opt = inputs
+        .layout_tpl
         .and_then(|l| l.root.style.background.as_ref())
         .or(slide.root.style.background.as_ref());
     if let Some(bg) = bg_opt {
@@ -127,7 +129,7 @@ pub(crate) fn render_slide(
         ));
     }
 
-    if let Some(tpl) = layout_tpl {
+    if let Some(tpl) = inputs.layout_tpl {
         r.emit_children(&tpl.root.children);
     }
     r.emit_children(&slide.root.children);
