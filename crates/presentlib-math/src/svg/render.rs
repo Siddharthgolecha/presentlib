@@ -67,6 +67,15 @@ impl Paint<'_> {
     }
 }
 
+/// Cursor/styling context passed down while emitting SVG nodes.
+#[derive(Clone, Copy)]
+struct DrawCursor<'a> {
+    x: f32,
+    baseline_y: f32,
+    fs: f32,
+    paint: Paint<'a>,
+}
+
 /// Parameters for centering and rendering a `MathNode` into SVG.
 #[derive(Debug, Clone, Copy)]
 pub struct MathBoxParams<'a> {
@@ -142,7 +151,15 @@ fn emit_svg(node: &MathNode, x: f32, baseline_y: f32, fs: f32, paint: Paint<'_>,
             },
             out,
         ),
-        MathNode::Frac(num, den) => emit_frac(node, num, den, x, baseline_y, fs, paint, out),
+        MathNode::Frac(num, den) => {
+            let cur = DrawCursor {
+                x,
+                baseline_y,
+                fs,
+                paint,
+            };
+            emit_frac(node, num, den, cur, out);
+        }
         MathNode::Sqrt(rad) => emit_sqrt(rad, x, baseline_y, fs, paint, out),
         MathNode::Sup(base, sup) => {
             let bb = measure_node(base, fs);
@@ -233,38 +250,34 @@ fn emit_subscript(
     );
 }
 
-#[allow(clippy::too_many_arguments)]
 fn emit_frac(
     node: &MathNode,
     num: &MathNode,
     den: &MathNode,
-    x: f32,
-    baseline_y: f32,
-    fs: f32,
-    paint: Paint<'_>,
+    cur: DrawCursor<'_>,
     out: &mut String,
 ) {
-    let whole = measure_node(node, fs);
-    let script_fs = fs * FRAC_CONTENT_SCALE;
+    let whole = measure_node(node, cur.fs);
+    let script_fs = cur.fs * FRAC_CONTENT_SCALE;
     let nb = measure_node(num, script_fs);
     let db = measure_node(den, script_fs);
-    let bar_y = baseline_y - fs * FRAC_BAR_RISE_RATIO;
+    let bar_y = cur.baseline_y - cur.fs * FRAC_BAR_RISE_RATIO;
     out.push_str(&stroke_line(
-        x + FRAC_BAR_INSET_PT,
+        cur.x + FRAC_BAR_INSET_PT,
         bar_y,
-        x + whole.width - FRAC_BAR_INSET_PT,
+        cur.x + whole.width - FRAC_BAR_INSET_PT,
         bar_y,
-        paint.color,
+        cur.paint.color,
         1.0,
     ));
-    let nx = x + (whole.width - nb.width) * 0.5;
-    let dx = x + (whole.width - db.width) * 0.5;
+    let nx = cur.x + (whole.width - nb.width) * 0.5;
+    let dx = cur.x + (whole.width - db.width) * 0.5;
     emit_svg(
         num,
         nx,
         bar_y - nb.descent - FRAC_NUM_GAP_PT,
         script_fs,
-        paint,
+        cur.paint,
         out,
     );
     emit_svg(
@@ -272,7 +285,7 @@ fn emit_frac(
         dx,
         bar_y + db.ascent + FRAC_DEN_GAP_PT,
         script_fs,
-        paint,
+        cur.paint,
         out,
     );
 }
