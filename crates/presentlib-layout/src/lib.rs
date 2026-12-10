@@ -211,7 +211,7 @@ fn layout_with_fonts(
 fn load_font_faces(
     rules: &[FontFaceRule],
     font_system: &mut FontSystem,
-    #[allow(unused_variables)] base_dir: Option<&Path>,
+    base_dir: Option<&Path>,
     diagnostics: &mut Vec<Diagnostic>,
 ) -> Vec<LoadedFont> {
     let mut loaded = Vec::new();
@@ -275,7 +275,7 @@ fn load_font_faces(
         }
     }
     #[cfg(target_arch = "wasm32")]
-    let _ = (rules, font_system, diagnostics);
+    let _ = (rules, font_system, base_dir, diagnostics);
     loaded
 }
 
