@@ -1,18 +1,22 @@
 use presentlib_ir::text::xml_escape;
 use presentlib_ir::{ChartKind, ChartSpec, Color, Theme};
 
+use super::common::Frame;
 use super::common::fmt_num;
-use crate::{contrasting_text, resolve_palette};
+use crate::{contrasting_text, series_color};
 
 pub(super) fn render_horizontal_bars(
     spec: &ChartSpec,
-    x: f32,
-    y: f32,
-    width: f32,
-    height: f32,
+    frame: Frame,
     theme: &Theme,
     out: &mut String,
 ) {
+    let Frame {
+        x,
+        y,
+        width,
+        height,
+    } = frame;
     let cats = spec.categories.len().max(
         spec.series
             .iter()
@@ -87,13 +91,7 @@ pub(super) fn render_horizontal_bars(
             } else {
                 (v / max_val) * pw
             };
-            let clr = resolve_palette(
-                theme,
-                s.color
-                    .as_deref()
-                    .or_else(|| spec.colors.get(s_idx).map(|c| c.as_str())),
-                s_idx,
-            );
+            let clr = series_color(spec, theme, s, s_idx);
             let seg_y = if stacked {
                 by
             } else {

@@ -1,19 +1,18 @@
 use std::f32::consts::PI;
 
+use crate::series_color;
 use presentlib_ir::text::xml_escape;
 use presentlib_ir::{ChartSpec, Color, Theme};
 
-use crate::resolve_palette;
+use super::common::Frame;
 
-pub(super) fn render_radar(
-    spec: &ChartSpec,
-    x: f32,
-    y: f32,
-    width: f32,
-    height: f32,
-    theme: &Theme,
-    out: &mut String,
-) {
+pub(super) fn render_radar(spec: &ChartSpec, frame: Frame, theme: &Theme, out: &mut String) {
+    let Frame {
+        x,
+        y,
+        width,
+        height,
+    } = frame;
     let n = spec
         .categories
         .len()
@@ -80,13 +79,7 @@ pub(super) fn render_radar(
         .max(1.0);
 
     for (s_idx, s) in spec.series.iter().enumerate() {
-        let clr = resolve_palette(
-            theme,
-            s.color
-                .as_deref()
-                .or_else(|| spec.colors.get(s_idx).map(|c| c.as_str())),
-            s_idx,
-        );
+        let clr = series_color(spec, theme, s, s_idx);
         let mut pts = String::new();
         for i in 0..n {
             let v = s.values.get(i).copied().unwrap_or(0.0).max(0.0);

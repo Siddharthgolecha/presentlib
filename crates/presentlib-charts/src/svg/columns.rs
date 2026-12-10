@@ -2,20 +2,12 @@ use presentlib_ir::text::xml_escape;
 use presentlib_ir::{ChartKind, ChartSpec, Color, Theme};
 
 use super::common::{
-    PlotArea, draw_grid_and_baseline, draw_ref_lines_svg, draw_trendlines_svg, plot_rect,
+    Frame, PlotArea, draw_grid_and_baseline, draw_ref_lines_svg, draw_trendlines_svg, plot_rect,
 };
-use crate::resolve_palette;
+use crate::series_color;
 
-pub(super) fn render_columns(
-    spec: &ChartSpec,
-    x: f32,
-    y: f32,
-    width: f32,
-    height: f32,
-    theme: &Theme,
-    out: &mut String,
-) {
-    let (px, py, pw, ph) = plot_rect(spec, x, y, width, height);
+pub(super) fn render_columns(spec: &ChartSpec, frame: Frame, theme: &Theme, out: &mut String) {
+    let (px, py, pw, ph) = plot_rect(frame);
     let cats = spec.categories.len().max(
         spec.series
             .iter()
@@ -76,13 +68,7 @@ pub(super) fn render_columns(
                     (v / max_val) * ph
                 };
                 cur_y -= bh;
-                let clr = resolve_palette(
-                    theme,
-                    s.color
-                        .as_deref()
-                        .or_else(|| spec.colors.get(s_idx).map(|c| c.as_str())),
-                    s_idx,
-                );
+                let clr = series_color(spec, theme, s, s_idx);
                 out.push_str(&format!(
                     "  <rect x=\"{bx:.2}\" y=\"{cur_y:.2}\" width=\"{bw:.2}\" height=\"{bh:.2}\" fill=\"{}\"/>\n",
                     clr.to_css()
@@ -94,13 +80,7 @@ pub(super) fn render_columns(
             for (s_idx, s) in spec.series.iter().enumerate() {
                 let v = s.values.get(c_idx).copied().unwrap_or(0.0).max(0.0);
                 let bh = (v / max_val) * ph;
-                let clr = resolve_palette(
-                    theme,
-                    s.color
-                        .as_deref()
-                        .or_else(|| spec.colors.get(s_idx).map(|c| c.as_str())),
-                    s_idx,
-                );
+                let clr = series_color(spec, theme, s, s_idx);
                 out.push_str(&format!(
                     "  <rect x=\"{:.2}\" y=\"{:.2}\" width=\"{:.2}\" height=\"{bh:.2}\" fill=\"{}\"/>\n",
                     gx + s_idx as f32 * bw,

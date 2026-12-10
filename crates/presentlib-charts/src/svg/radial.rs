@@ -3,18 +3,17 @@ use std::f32::consts::PI;
 use presentlib_ir::text::xml_escape;
 use presentlib_ir::{ChartKind, ChartSpec, Theme};
 
+use super::common::Frame;
 use super::common::fmt_num;
 use crate::{contrasting_text, resolve_palette};
 
-pub(super) fn render_radial(
-    spec: &ChartSpec,
-    x: f32,
-    y: f32,
-    width: f32,
-    height: f32,
-    theme: &Theme,
-    out: &mut String,
-) {
+pub(super) fn render_radial(spec: &ChartSpec, frame: Frame, theme: &Theme, out: &mut String) {
+    let Frame {
+        x,
+        y,
+        width,
+        height,
+    } = frame;
     let s = spec.series.first();
     let values: &[f32] = s.map(|sr| sr.values.as_slice()).unwrap_or(&[]);
     if values.is_empty() {

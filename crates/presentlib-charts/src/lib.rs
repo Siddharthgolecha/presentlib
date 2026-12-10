@@ -11,7 +11,7 @@ pub use ooxml::build_ooxml_chart;
 pub use svg::render_chart_svg;
 pub use xlsx::build_chart_xlsx;
 
-use presentlib_ir::{Color, Theme};
+use presentlib_ir::{ChartSeries, ChartSpec, Color, Theme};
 use thiserror::Error;
 
 #[derive(Debug, Error)]
@@ -43,6 +43,17 @@ pub(crate) fn resolve_palette(theme: &Theme, token: Option<&str>, idx: usize) ->
     theme
         .resolve_color(PALETTE[idx % PALETTE.len()])
         .unwrap_or(Color::DEFAULT_PRIMARY)
+}
+
+/// Colour of series `idx`: its own colour, else the spec's colour list, else the theme palette.
+pub(crate) fn series_color(spec: &ChartSpec, theme: &Theme, s: &ChartSeries, idx: usize) -> Color {
+    resolve_palette(
+        theme,
+        s.color
+            .as_deref()
+            .or_else(|| spec.colors.get(idx).map(|c| c.as_str())),
+        idx,
+    )
 }
 
 pub(crate) fn contrasting_text(bg: Color) -> Color {

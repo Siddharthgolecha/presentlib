@@ -2,24 +2,28 @@ use presentlib_ir::text::xml_escape;
 use presentlib_ir::{AxisPos, ChartSpec, Color, Theme};
 
 use crate::math::{map_axis_ratio, trendline_points};
-use crate::resolve_palette;
+use crate::series_color;
 
-pub(super) fn plot_rect(
-    _spec: &ChartSpec,
-    x: f32,
-    y: f32,
-    width: f32,
-    height: f32,
-) -> (f32, f32, f32, f32) {
+/// Outer bounds of a chart in SVG user units.
+#[derive(Clone, Copy)]
+pub(super) struct Frame {
+    pub(super) x: f32,
+    pub(super) y: f32,
+    pub(super) width: f32,
+    pub(super) height: f32,
+}
+
+/// Plot rectangle `(x, y, width, height)` inside `frame`, leaving room for axis labels.
+pub(super) fn plot_rect(frame: Frame) -> (f32, f32, f32, f32) {
     let pad_l = 24.0;
     let pad_r = 12.0;
     let pad_t = 12.0;
     let pad_b = 22.0;
     (
-        x + pad_l,
-        y + pad_t,
-        (width - pad_l - pad_r).max(20.0),
-        (height - pad_t - pad_b).max(20.0),
+        frame.x + pad_l,
+        frame.y + pad_t,
+        (frame.width - pad_l - pad_r).max(20.0),
+        (frame.height - pad_t - pad_b).max(20.0),
     )
 }
 
@@ -52,6 +56,7 @@ pub(super) fn draw_grid_and_baseline(
 }
 
 /// Plot rectangle (x, y, width, height) in SVG user units.
+#[derive(Clone, Copy)]
 pub(super) struct PlotArea {
     pub(super) x: f32,
     pub(super) y: f32,
@@ -129,13 +134,7 @@ pub(super) fn draw_trendlines_svg(
         if s.trendlines.is_empty() {
             continue;
         }
-        let s_clr = resolve_palette(
-            theme,
-            s.color
-                .as_deref()
-                .or_else(|| spec.colors.get(s_idx).map(|c| c.as_str())),
-            s_idx,
-        );
+        let s_clr = series_color(spec, theme, s, s_idx);
         let (mval, yax) = if s.secondary_axis {
             (max_right, y_right)
         } else {

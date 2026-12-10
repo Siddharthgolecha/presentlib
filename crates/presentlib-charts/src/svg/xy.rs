@@ -1,18 +1,10 @@
 use presentlib_ir::{ChartKind, ChartSpec, Theme};
 
-use super::common::{draw_grid_and_baseline, plot_rect};
-use crate::resolve_palette;
+use super::common::{Frame, draw_grid_and_baseline, plot_rect};
+use crate::series_color;
 
-pub(super) fn render_xy(
-    spec: &ChartSpec,
-    x: f32,
-    y: f32,
-    width: f32,
-    height: f32,
-    theme: &Theme,
-    out: &mut String,
-) {
-    let (px, py, pw, ph) = plot_rect(spec, x, y, width, height);
+pub(super) fn render_xy(spec: &ChartSpec, frame: Frame, theme: &Theme, out: &mut String) {
+    let (px, py, pw, ph) = plot_rect(frame);
     draw_grid_and_baseline(px, py, pw, ph, theme, out);
 
     let max_x = spec
@@ -41,13 +33,7 @@ pub(super) fn render_xy(
         .max(1.0);
 
     for (s_idx, s) in spec.series.iter().enumerate() {
-        let clr = resolve_palette(
-            theme,
-            s.color
-                .as_deref()
-                .or_else(|| spec.colors.get(s_idx).map(|c| c.as_str())),
-            s_idx,
-        );
+        let clr = series_color(spec, theme, s, s_idx);
         for (i, &yv) in s.values.iter().enumerate() {
             let xv = s.x_values.get(i).copied().unwrap_or((i + 1) as f32);
             let cx = px + (xv / max_x) * pw * 0.92 + pw * 0.04;

@@ -8,7 +8,7 @@ use presentlib_ir::{
 use presentlib_xml::El;
 
 use crate::xlsx::{build_chart_xlsx, col_letter};
-use crate::{ChartError, ChartPackage, resolve_palette};
+use crate::{ChartError, ChartPackage, resolve_palette, series_color};
 
 const NS_CHART: &str = "http://schemas.openxmlformats.org/drawingml/2006/chart";
 const NS_DRAWING: &str = "http://schemas.openxmlformats.org/drawingml/2006/main";
@@ -103,16 +103,6 @@ fn series_name(s: &ChartSeries, idx: usize) -> String {
     } else {
         s.name.clone()
     }
-}
-
-fn series_color(spec: &ChartSpec, theme: &Theme, s: &ChartSeries, idx: usize) -> Color {
-    resolve_palette(
-        theme,
-        s.color
-            .as_deref()
-            .or_else(|| spec.colors.get(idx).map(|c| c.as_str())),
-        idx,
-    )
 }
 
 /// Series header shared by every `<c:ser>`: `<c:idx/>` and `<c:order/>`.
