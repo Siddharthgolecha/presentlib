@@ -20,6 +20,91 @@ pub struct ParsedTable {
     pub font_size_pt: Option<f32>,
 }
 
+/// Table-wide findings accumulated while walking the cells.
+#[derive(Default)]
+struct TableScan {
+    header_fill: Option<String>,
+    has_vertical_borders: bool,
+    has_horizontal_borders: bool,
+    font_size_pt: Option<f32>,
+}
+
+impl TableScan {
+    /// Record fill and border findings from a cell's `tcPr`, setting `row_fill` if still unset.
+    fn scan_cell_props(
+        &mut self,
+        tc_pr: &XmlNode,
+        r_idx: usize,
+        theme: &PptxTheme,
+        clr_map_ovr: Option<&HashMap<String, String>>,
+        row_fill: &mut Option<Color>,
+    ) {
+        if let Some(solid) = tc_pr.child("solidFill")
+            && let Some(c) = theme.resolve_color_with_map(solid, clr_map_ovr)
+        {
+            if r_idx == 0 && self.header_fill.is_none() {
+                self.header_fill = Some(c.to_css());
+            }
+            if row_fill.is_none() {
+                *row_fill = Some(c);
+            }
+        }
+        if has_visible_line(tc_pr, "lnL") || has_visible_line(tc_pr, "lnR") {
+            self.has_vertical_borders = true;
+        }
+        if has_visible_line(tc_pr, "lnT") || has_visible_line(tc_pr, "lnB") {
+            self.has_horizontal_borders = true;
+        }
+    }
+
+    fn borders(&self) -> TableBorder {
+        if self.has_vertical_borders && self.has_horizontal_borders {
+            TableBorder::All
+        } else if self.has_horizontal_borders {
+            TableBorder::Horizontal
+        } else {
+            TableBorder::None
+        }
+    }
+}
+
+/// True when `tc_pr` has a border line `name` that is solid rather than `noFill`.
+fn has_visible_line(tc_pr: &XmlNode, name: &str) -> bool {
+    tc_pr
+        .child(name)
+        .is_some_and(|l| l.child("noFill").is_none() && l.child("solidFill").is_some())
+}
+
+/// Join a cell's paragraphs into one span list separated by newline spans.
+fn flatten_paragraphs(paragraphs: &[Vec<presentlib_ir::RichSpan>]) -> Vec<presentlib_ir::RichSpan> {
+    let mut flat = Vec::new();
+    for (pi, p) in paragraphs.iter().enumerate() {
+        if pi > 0 && !flat.is_empty() {
+            flat.push(presentlib_ir::RichSpan::plain("\n"));
+        }
+        flat.extend(p.iter().cloned());
+    }
+    flat
+}
+
+fn parse_col_widths(tbl: &XmlNode) -> Vec<f32> {
+    tbl.child("tblGrid")
+        .map(|grid| {
+            grid.children_named("gridCol")
+                .filter_map(|c| c.attr_i64("w").map(|w| (w as f32 / EMU_PER_PT).max(1.0)))
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+/// Zebra striping: the first two body rows carry different fills.
+fn detect_zebra(row_fills: &[Option<Color>]) -> bool {
+    row_fills.len() >= 3
+        && row_fills[1].is_some()
+        && row_fills[2].is_some()
+        && row_fills[1] != row_fills[2]
+}
+
 pub fn parse_table(
     tbl: &XmlNode,
     theme: &PptxTheme,
@@ -31,21 +116,9 @@ pub fn parse_table(
         .and_then(|pr| pr.attr("firstRow"))
         .is_some_and(|v| v == "1" || v.eq_ignore_ascii_case("true"));
 
-    let col_widths: Vec<f32> = tbl
-        .child("tblGrid")
-        .map(|grid| {
-            grid.children_named("gridCol")
-                .filter_map(|c| c.attr_i64("w").map(|w| (w as f32 / EMU_PER_PT).max(1.0)))
-                .collect()
-        })
-        .unwrap_or_default();
-
     let mut rows: Vec<Vec<TableCell>> = Vec::new();
-    let mut header_fill: Option<String> = None;
     let mut row_fills: Vec<Option<Color>> = Vec::new();
-    let mut has_vertical_borders = false;
-    let mut has_horizontal_borders = false;
-    let mut font_size_pt: Option<f32> = None;
+    let mut scan = TableScan::default();
 
     for (r_idx, tr) in tbl.children_named("tr").enumerate() {
         let mut cells = Vec::new();
@@ -57,58 +130,20 @@ pub fn parse_table(
 
             let spans = parsed_tx
                 .as_ref()
-                .map(|tx| {
-                    let mut flat = Vec::new();
-                    for (pi, p) in tx.paragraphs.iter().enumerate() {
-                        if pi > 0 && !flat.is_empty() {
-                            flat.push(presentlib_ir::RichSpan::plain("\n"));
-                        }
-                        flat.extend(p.iter().cloned());
-                    }
-                    flat
-                })
+                .map(|tx| flatten_paragraphs(&tx.paragraphs))
                 .unwrap_or_default();
 
-            if font_size_pt.is_none()
-                && let Some(sz) = parsed_tx.as_ref().and_then(|tx| tx.font_size_pt)
-            {
-                font_size_pt = Some(sz);
+            if scan.font_size_pt.is_none() {
+                scan.font_size_pt = parsed_tx.as_ref().and_then(|tx| tx.font_size_pt);
             }
 
             if let Some(tc_pr) = tc.child("tcPr") {
-                if let Some(solid) = tc_pr.child("solidFill")
-                    && let Some(c) = theme.resolve_color_with_map(solid, clr_map_ovr)
-                {
-                    if r_idx == 0 && header_fill.is_none() {
-                        header_fill = Some(c.to_css());
-                    }
-                    if row_fill.is_none() {
-                        row_fill = Some(c);
-                    }
-                }
-                if tc_pr
-                    .child("lnL")
-                    .is_some_and(|l| l.child("noFill").is_none() && l.child("solidFill").is_some())
-                    || tc_pr.child("lnR").is_some_and(|l| {
-                        l.child("noFill").is_none() && l.child("solidFill").is_some()
-                    })
-                {
-                    has_vertical_borders = true;
-                }
-                if tc_pr
-                    .child("lnT")
-                    .is_some_and(|l| l.child("noFill").is_none() && l.child("solidFill").is_some())
-                    || tc_pr.child("lnB").is_some_and(|l| {
-                        l.child("noFill").is_none() && l.child("solidFill").is_some()
-                    })
-                {
-                    has_horizontal_borders = true;
-                }
+                scan.scan_cell_props(tc_pr, r_idx, theme, clr_map_ovr, &mut row_fill);
             }
 
             cells.push(TableCell {
                 spans,
-                header: r_idx == 0 && (first_row_header || header_fill.is_some()),
+                header: r_idx == 0 && (first_row_header || scan.header_fill.is_some()),
                 align: parsed_tx.and_then(|tx| tx.text_align),
                 ..Default::default()
             });
@@ -117,26 +152,12 @@ pub fn parse_table(
         rows.push(cells);
     }
 
-    // Detect zebra striping on body rows
-    let zebra = row_fills.len() >= 3
-        && row_fills[1].is_some()
-        && row_fills[2].is_some()
-        && row_fills[1] != row_fills[2];
-
-    let borders = if has_vertical_borders && has_horizontal_borders {
-        TableBorder::All
-    } else if has_horizontal_borders {
-        TableBorder::Horizontal
-    } else {
-        TableBorder::None
-    };
-
     ParsedTable {
         rows,
-        col_widths,
-        borders,
-        header_fill,
-        zebra,
-        font_size_pt,
+        col_widths: parse_col_widths(tbl),
+        borders: scan.borders(),
+        zebra: detect_zebra(&row_fills),
+        header_fill: scan.header_fill,
+        font_size_pt: scan.font_size_pt,
     }
 }
