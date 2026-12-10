@@ -11,7 +11,7 @@ use presentlib_pptx_core::parts::{
 use presentlib_pptx_core::{MediaTiming, SlideEmitter};
 
 use crate::charts::chart_graphic_frame_xml;
-use crate::shapes::{emit_media_picture, emit_picture, emit_svg_picture};
+use crate::shapes::{MediaPictureInputs, emit_media_picture, emit_picture, emit_svg_picture};
 use crate::smartart::{DiagramRelIds, smartart_graphic_frame_xml};
 use crate::svg_png::{generate_media_poster_png, rasterize_svg_fallback_png};
 
@@ -137,12 +137,14 @@ pub fn emit_media(
     let id = em.alloc_id();
     emit_media_picture(
         em,
-        id,
-        ln,
-        &poster_rid,
-        &media_link_rid,
-        &media_embed_rid,
-        is_video,
+        &MediaPictureInputs {
+            id,
+            ln,
+            poster_rid: &poster_rid,
+            media_link_rid: &media_link_rid,
+            media_embed_rid: &media_embed_rid,
+            is_video,
+        },
     );
     if autoplay || loop_playback {
         em.media_timing.push(MediaTiming {

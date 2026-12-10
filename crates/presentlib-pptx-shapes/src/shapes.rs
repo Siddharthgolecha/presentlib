@@ -468,24 +468,25 @@ pub fn emit_svg_picture(
     em.out.push_str(&pic.to_xml());
 }
 
-#[allow(clippy::too_many_arguments)]
-pub fn emit_media_picture(
-    em: &mut SlideEmitter<'_>,
-    id: u32,
-    ln: &LayoutNode,
-    poster_rid: &str,
-    media_link_rid: &str,
-    media_embed_rid: &str,
-    is_video: bool,
-) {
-    let media_tag = if is_video {
+#[derive(Debug, Clone, Copy)]
+pub struct MediaPictureInputs<'a> {
+    pub id: u32,
+    pub ln: &'a LayoutNode,
+    pub poster_rid: &'a str,
+    pub media_link_rid: &'a str,
+    pub media_embed_rid: &'a str,
+    pub is_video: bool,
+}
+
+pub fn emit_media_picture(em: &mut SlideEmitter<'_>, inputs: &MediaPictureInputs<'_>) {
+    let media_tag = if inputs.is_video {
         "a:videoFile"
     } else {
         "a:audioFile"
     };
-    let default_name = if is_video { "video" } else { "audio" };
+    let default_name = if inputs.is_video { "video" } else { "audio" };
     let nv_pr = El::new("p:nvPr")
-        .child(El::new(media_tag).attr("r:link", media_link_rid))
+        .child(El::new(media_tag).attr("r:link", inputs.media_link_rid))
         .child(
             El::new("p:extLst").child(
                 El::new("p:ext")
@@ -496,24 +497,24 @@ pub fn emit_media_picture(
                                 "xmlns:p14",
                                 "http://schemas.microsoft.com/office/powerpoint/2010/main",
                             )
-                            .attr("r:embed", media_embed_rid),
+                            .attr("r:embed", inputs.media_embed_rid),
                     ),
             ),
         );
     let nv_pic_pr = El::new("p:nvPicPr")
         .child(
             El::new("p:cNvPr")
-                .attr("id", id)
-                .attr("name", node_name(ln, default_name)),
+                .attr("id", inputs.id)
+                .attr("name", node_name(inputs.ln, default_name)),
         )
         .child(El::new("p:cNvPicPr").child(El::new("a:picLocks").attr("noChangeAspect", 1)))
         .child(nv_pr);
     let blip_fill = El::new("p:blipFill")
-        .child(El::new("a:blip").attr("r:embed", poster_rid))
+        .child(El::new("a:blip").attr("r:embed", inputs.poster_rid))
         .child(El::new("a:stretch").child(El::new("a:fillRect")));
     let sp_pr = El::new("p:spPr")
-        .raw(xfrm_xml(ln))
-        .raw(picture_geom_xml(ln));
+        .raw(xfrm_xml(inputs.ln))
+        .raw(picture_geom_xml(inputs.ln));
     let pic = El::new("p:pic")
         .child(nv_pic_pr)
         .child(blip_fill)
