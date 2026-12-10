@@ -56,21 +56,7 @@ impl SvgRenderer<'_> {
                 self.emit_backing_rect(ln, opacity);
                 self.emit_paragraphs_svg(ln, paragraphs, *wrap);
             }
-            NodeKind::Bullets {
-                items,
-                marker,
-                indent_pt,
-                item_gap_pt,
-            } => {
-                self.emit_backing_rect(ln, opacity);
-                let list = BulletList {
-                    items,
-                    marker: *marker,
-                    indent_pt: *indent_pt,
-                    item_gap_pt: *item_gap_pt,
-                };
-                self.emit_bullets_svg(ln, &list);
-            }
+            NodeKind::Bullets { .. } => self.emit_bullets_node(ln, opacity),
             NodeKind::Shape { shape, label } => {
                 self.emit_shape(ln, *shape, opacity);
                 if let Some(paras) = label {
@@ -90,63 +76,101 @@ impl SvgRenderer<'_> {
             } => {
                 self.emit_media(ln, *kind, src, poster.as_deref(), opacity);
             }
-            NodeKind::Connector {
-                routing,
-                arrow,
-                dashed,
-                label,
-                ..
-            } => {
-                let spec = crate::connector::ConnectorSpec {
-                    routing: *routing,
-                    arrow: *arrow,
-                    dashed: *dashed,
-                    label: label.as_deref(),
-                };
-                self.emit_connector(ln, &spec, opacity);
-            }
+            NodeKind::Connector { .. } => self.emit_connector_node(ln, opacity),
             NodeKind::Spacer => {}
             NodeKind::Math { latex } => {
                 self.emit_backing_rect(ln, opacity);
                 self.emit_math(ln, latex);
             }
-            NodeKind::CodeBlock {
-                code,
-                lang,
-                line_numbers,
-                highlight_lines,
-                title,
-                code_theme,
-            } => {
-                let params = CodeBlockParams {
-                    code,
-                    lang: lang.as_deref(),
-                    line_numbers: *line_numbers,
-                    highlight_lines,
-                    title: title.as_deref(),
-                    code_theme: code_theme.as_deref(),
-                };
-                self.emit_code_block(ln, &params);
-            }
+            NodeKind::CodeBlock { .. } => self.emit_code_block_node(ln),
             NodeKind::Chart(spec) => self.emit_chart(ln, spec),
             NodeKind::SmartArt(spec) => self.emit_smartart(ln, spec),
-            NodeKind::Table {
-                rows,
-                col_widths,
-                borders,
-                header_fill,
-                zebra,
-            } => {
-                let params = TableParams {
-                    rows,
-                    col_widths,
-                    borders: *borders,
-                    header_fill: header_fill.as_deref(),
-                    zebra: *zebra,
-                };
-                emit_table_svg(ln, &params, self.theme, &mut self.out);
-            }
+            NodeKind::Table { .. } => self.emit_table_node(ln),
         }
+    }
+
+    fn emit_bullets_node(&mut self, ln: &LayoutNode, opacity: &str) {
+        let NodeKind::Bullets {
+            items,
+            marker,
+            indent_pt,
+            item_gap_pt,
+        } = &ln.node.kind
+        else {
+            return;
+        };
+        self.emit_backing_rect(ln, opacity);
+        let list = BulletList {
+            items,
+            marker: *marker,
+            indent_pt: *indent_pt,
+            item_gap_pt: *item_gap_pt,
+        };
+        self.emit_bullets_svg(ln, &list);
+    }
+
+    fn emit_connector_node(&mut self, ln: &LayoutNode, opacity: &str) {
+        let NodeKind::Connector {
+            routing,
+            arrow,
+            dashed,
+            label,
+            ..
+        } = &ln.node.kind
+        else {
+            return;
+        };
+        let spec = crate::connector::ConnectorSpec {
+            routing: *routing,
+            arrow: *arrow,
+            dashed: *dashed,
+            label: label.as_deref(),
+        };
+        self.emit_connector(ln, &spec, opacity);
+    }
+
+    fn emit_code_block_node(&mut self, ln: &LayoutNode) {
+        let NodeKind::CodeBlock {
+            code,
+            lang,
+            line_numbers,
+            highlight_lines,
+            title,
+            code_theme,
+        } = &ln.node.kind
+        else {
+            return;
+        };
+        let params = CodeBlockParams {
+            code,
+            lang: lang.as_deref(),
+            line_numbers: *line_numbers,
+            highlight_lines,
+            title: title.as_deref(),
+            code_theme: code_theme.as_deref(),
+        };
+        self.emit_code_block(ln, &params);
+    }
+
+    fn emit_table_node(&mut self, ln: &LayoutNode) {
+        let NodeKind::Table {
+            rows,
+            col_widths,
+            borders,
+            header_fill,
+            zebra,
+        } = &ln.node.kind
+        else {
+            return;
+        };
+        let params = TableParams {
+            rows,
+            col_widths,
+            borders: *borders,
+            header_fill: header_fill.as_deref(),
+            zebra: *zebra,
+        };
+        emit_table_svg(ln, &params, self.theme, &mut self.out);
     }
 
     fn emit_code_block(&mut self, ln: &LayoutNode, params: &CodeBlockParams<'_>) {
