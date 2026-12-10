@@ -1,0 +1,388 @@
+0 1 0 0 [] exts=0 fonts=false tpl=false: len=1585 hash=c0ee49c78d463310
+0 1 0 0 [] exts=0 fonts=false tpl=true: len=1387 hash=7d757a55e53c8117
+0 1 0 0 [] exts=0 fonts=true tpl=false: len=1652 hash=1ae94caccb65a579
+0 1 0 0 [] exts=0 fonts=true tpl=true: len=1454 hash=cc83dbd7247ab7d6
+0 1 0 0 [] exts=7 fonts=false tpl=false: len=1892 hash=6e6dd32b519fb2ca
+0 1 0 0 [] exts=7 fonts=false tpl=true: len=1644 hash=5e8458ac648036eb
+0 1 0 0 [] exts=7 fonts=true tpl=false: len=1959 hash=7323681acd734b85
+0 1 0 0 [] exts=7 fonts=true tpl=true: len=1711 hash=8416f6e0018e1b60
+0 1 0 0 [1, 3] exts=0 fonts=false tpl=false: len=1875 hash=bdcb80073fa9f420
+0 1 0 0 [1, 3] exts=0 fonts=false tpl=true: len=1677 hash=2d8f4aa4818ecd27
+0 1 0 0 [1, 3] exts=0 fonts=true tpl=false: len=1942 hash=6c3a8ff2d809d525
+0 1 0 0 [1, 3] exts=0 fonts=true tpl=true: len=1744 hash=cd98928f4cb112f2
+0 1 0 0 [1, 3] exts=7 fonts=false tpl=false: len=2182 hash=8a5c5902f8d2eaf6
+0 1 0 0 [1, 3] exts=7 fonts=false tpl=true: len=1934 hash=8d5102f58b8a9dbb
+0 1 0 0 [1, 3] exts=7 fonts=true tpl=false: len=2249 hash=949abf189f9d71c1
+0 1 0 0 [1, 3] exts=7 fonts=true tpl=true: len=2001 hash=19befeda1bfa10f0
+0 1 0 1 [] exts=0 fonts=false tpl=false: len=2246 hash=801d4935321b8f6e
+0 1 0 1 [] exts=0 fonts=false tpl=true: len=2048 hash=0a0bdebcf1a9b0df
+0 1 0 1 [] exts=0 fonts=true tpl=false: len=2313 hash=a944291363a57365
+0 1 0 1 [] exts=0 fonts=true tpl=true: len=2115 hash=e001ca46bd3f8be0
+0 1 0 1 [] exts=7 fonts=false tpl=false: len=2553 hash=1adffdb33cea0774
+0 1 0 1 [] exts=7 fonts=false tpl=true: len=2305 hash=f7b53390a84e86a3
+0 1 0 1 [] exts=7 fonts=true tpl=false: len=2620 hash=62077e21ca61a4b1
+0 1 0 1 [] exts=7 fonts=true tpl=true: len=2372 hash=0e3f8b66b2ebca7e
+0 1 0 1 [1, 3] exts=0 fonts=false tpl=false: len=2536 hash=76fd6014dda6513e
+0 1 0 1 [1, 3] exts=0 fonts=false tpl=true: len=2338 hash=5d49ef0d97bc7f6f
+0 1 0 1 [1, 3] exts=0 fonts=true tpl=false: len=2603 hash=2eb583703a425411
+0 1 0 1 [1, 3] exts=0 fonts=true tpl=true: len=2405 hash=d4a90f43196ae0cc
+0 1 0 1 [1, 3] exts=7 fonts=false tpl=false: len=2843 hash=ad4233cca82323c0
+0 1 0 1 [1, 3] exts=7 fonts=false tpl=true: len=2595 hash=8f0d56c663fb77b3
+0 1 0 1 [1, 3] exts=7 fonts=true tpl=false: len=2910 hash=16db74766538d93d
+0 1 0 1 [1, 3] exts=7 fonts=true tpl=true: len=2662 hash=4455cf2a35282f8e
+0 1 2 0 [] exts=0 fonts=false tpl=false: len=1835 hash=2c4aae4c2b5f1dbf
+0 1 2 0 [] exts=0 fonts=false tpl=true: len=1637 hash=47eaeded0693c3c4
+0 1 2 0 [] exts=0 fonts=true tpl=false: len=1902 hash=ee4c7a89eccee0d2
+0 1 2 0 [] exts=0 fonts=true tpl=true: len=1704 hash=d0623e92117f6fb1
+0 1 2 0 [] exts=7 fonts=false tpl=false: len=2142 hash=7a9f8490c2fc8885
+0 1 2 0 [] exts=7 fonts=false tpl=true: len=1894 hash=18c327d801779298
+0 1 2 0 [] exts=7 fonts=true tpl=false: len=2209 hash=6e8f43a04dd727ae
+0 1 2 0 [] exts=7 fonts=true tpl=true: len=1961 hash=9d8ef2c0da4e510f
+0 1 2 0 [1, 3] exts=0 fonts=false tpl=false: len=2125 hash=f39f4a31a1b2a7cf
+0 1 2 0 [1, 3] exts=0 fonts=false tpl=true: len=1927 hash=84a700b7680ecad4
+0 1 2 0 [1, 3] exts=0 fonts=true tpl=false: len=2192 hash=c25040e18cb5104e
+0 1 2 0 [1, 3] exts=0 fonts=true tpl=true: len=1994 hash=2092b8a1b18cea6d
+0 1 2 0 [1, 3] exts=7 fonts=false tpl=false: len=2432 hash=481c40d0640e2151
+0 1 2 0 [1, 3] exts=7 fonts=false tpl=true: len=2184 hash=86a652290ec49428
+0 1 2 0 [1, 3] exts=7 fonts=true tpl=false: len=2499 hash=42a8bf05a742821a
+0 1 2 0 [1, 3] exts=7 fonts=true tpl=true: len=2251 hash=deb90679e750869f
+0 1 2 1 [] exts=0 fonts=false tpl=false: len=2496 hash=897c01ed94e8fcf7
+0 1 2 1 [] exts=0 fonts=false tpl=true: len=2298 hash=28a206f835e8d6c2
+0 1 2 1 [] exts=0 fonts=true tpl=false: len=2563 hash=8501b6a8c35accec
+0 1 2 1 [] exts=0 fonts=true tpl=true: len=2365 hash=1be2c87c7f2cb06d
+0 1 2 1 [] exts=7 fonts=false tpl=false: len=2803 hash=ca59db6081e9fbb1
+0 1 2 1 [] exts=7 fonts=false tpl=true: len=2555 hash=b2179b494629e0e6
+0 1 2 1 [] exts=7 fonts=true tpl=false: len=2870 hash=cf6be8fae7e71268
+0 1 2 1 [] exts=7 fonts=true tpl=true: len=2622 hash=0b8d74d96d0aa3c7
+0 1 2 1 [1, 3] exts=0 fonts=false tpl=false: len=2786 hash=910b85e0e8a66687
+0 1 2 1 [1, 3] exts=0 fonts=false tpl=true: len=2588 hash=cf9df26df505bbd2
+0 1 2 1 [1, 3] exts=0 fonts=true tpl=false: len=2853 hash=2ffcf664eb9d4848
+0 1 2 1 [1, 3] exts=0 fonts=true tpl=true: len=2655 hash=96c5e6692ccecc89
+0 1 2 1 [1, 3] exts=7 fonts=false tpl=false: len=3093 hash=c8e00ec50e67a54d
+0 1 2 1 [1, 3] exts=7 fonts=false tpl=true: len=2845 hash=c84fb079684386f6
+0 1 2 1 [1, 3] exts=7 fonts=true tpl=false: len=3160 hash=36c6778ca878d904
+0 1 2 1 [1, 3] exts=7 fonts=true tpl=true: len=2912 hash=553fd93bb2c28e97
+0 3 0 0 [] exts=0 fonts=false tpl=false: len=1881 hash=daebeb51fb4eed91
+0 3 0 0 [] exts=0 fonts=false tpl=true: len=1387 hash=7d757a55e53c8117
+0 3 0 0 [] exts=0 fonts=true tpl=false: len=1948 hash=e4633b31dc45d378
+0 3 0 0 [] exts=0 fonts=true tpl=true: len=1454 hash=cc83dbd7247ab7d6
+0 3 0 0 [] exts=7 fonts=false tpl=false: len=2188 hash=7c54b79c64171fcb
+0 3 0 0 [] exts=7 fonts=false tpl=true: len=1644 hash=5e8458ac648036eb
+0 3 0 0 [] exts=7 fonts=true tpl=false: len=2255 hash=dcb0c6f7415ab074
+0 3 0 0 [] exts=7 fonts=true tpl=true: len=1711 hash=8416f6e0018e1b60
+0 3 0 0 [1, 3] exts=0 fonts=false tpl=false: len=2171 hash=02dcf1e268365add
+0 3 0 0 [1, 3] exts=0 fonts=false tpl=true: len=1677 hash=2d8f4aa4818ecd27
+0 3 0 0 [1, 3] exts=0 fonts=true tpl=false: len=2238 hash=11100b349320aa68
+0 3 0 0 [1, 3] exts=0 fonts=true tpl=true: len=1744 hash=cd98928f4cb112f2
+0 3 0 0 [1, 3] exts=7 fonts=false tpl=false: len=2478 hash=f61aa8af637d169b
+0 3 0 0 [1, 3] exts=7 fonts=false tpl=true: len=1934 hash=8d5102f58b8a9dbb
+0 3 0 0 [1, 3] exts=7 fonts=true tpl=false: len=2545 hash=b584b24a163a5f64
+0 3 0 0 [1, 3] exts=7 fonts=true tpl=true: len=2001 hash=19befeda1bfa10f0
+0 3 0 1 [] exts=0 fonts=false tpl=false: len=2542 hash=3a3b01a54ff5c68d
+0 3 0 1 [] exts=0 fonts=false tpl=true: len=2048 hash=0a0bdebcf1a9b0df
+0 3 0 1 [] exts=0 fonts=true tpl=false: len=2609 hash=0159cabd81325d06
+0 3 0 1 [] exts=0 fonts=true tpl=true: len=2115 hash=e001ca46bd3f8be0
+0 3 0 1 [] exts=7 fonts=false tpl=false: len=2849 hash=a1dd3e8a1929a143
+0 3 0 1 [] exts=7 fonts=false tpl=true: len=2305 hash=f7b53390a84e86a3
+0 3 0 1 [] exts=7 fonts=true tpl=false: len=2916 hash=e76ab1a368f83f32
+0 3 0 1 [] exts=7 fonts=true tpl=true: len=2372 hash=0e3f8b66b2ebca7e
+0 3 0 1 [1, 3] exts=0 fonts=false tpl=false: len=2832 hash=10bc110d3d24dcf9
+0 3 0 1 [1, 3] exts=0 fonts=false tpl=true: len=2338 hash=5d49ef0d97bc7f6f
+0 3 0 1 [1, 3] exts=0 fonts=true tpl=false: len=2899 hash=a43e314da2f7bf36
+0 3 0 1 [1, 3] exts=0 fonts=true tpl=true: len=2405 hash=d4a90f43196ae0cc
+0 3 0 1 [1, 3] exts=7 fonts=false tpl=false: len=3139 hash=6290d56d7b2dbb53
+0 3 0 1 [1, 3] exts=7 fonts=false tpl=true: len=2595 hash=8f0d56c663fb77b3
+0 3 0 1 [1, 3] exts=7 fonts=true tpl=false: len=3206 hash=af3105d292bd1aa2
+0 3 0 1 [1, 3] exts=7 fonts=true tpl=true: len=2662 hash=4455cf2a35282f8e
+0 3 2 0 [] exts=0 fonts=false tpl=false: len=2131 hash=9b12945751e34aaa
+0 3 2 0 [] exts=0 fonts=false tpl=true: len=1637 hash=47eaeded0693c3c4
+0 3 2 0 [] exts=0 fonts=true tpl=false: len=2198 hash=189939927ead0387
+0 3 2 0 [] exts=0 fonts=true tpl=true: len=1704 hash=d0623e92117f6fb1
+0 3 2 0 [] exts=7 fonts=false tpl=false: len=2438 hash=9ba14ba9507b9f78
+0 3 2 0 [] exts=7 fonts=false tpl=true: len=1894 hash=18c327d801779298
+0 3 2 0 [] exts=7 fonts=true tpl=false: len=2505 hash=b00ba68f735ad333
+0 3 2 0 [] exts=7 fonts=true tpl=true: len=1961 hash=9d8ef2c0da4e510f
+0 3 2 0 [1, 3] exts=0 fonts=false tpl=false: len=2421 hash=a2cde35cc338a266
+0 3 2 0 [1, 3] exts=0 fonts=false tpl=true: len=1927 hash=84a700b7680ecad4
+0 3 2 0 [1, 3] exts=0 fonts=true tpl=false: len=2488 hash=8e4402f6fcfe7737
+0 3 2 0 [1, 3] exts=0 fonts=true tpl=true: len=1994 hash=2092b8a1b18cea6d
+0 3 2 0 [1, 3] exts=7 fonts=false tpl=false: len=2728 hash=98a463adf94d7c08
+0 3 2 0 [1, 3] exts=7 fonts=false tpl=true: len=2184 hash=86a652290ec49428
+0 3 2 0 [1, 3] exts=7 fonts=true tpl=false: len=2795 hash=e927d796974b35a3
+0 3 2 0 [1, 3] exts=7 fonts=true tpl=true: len=2251 hash=deb90679e750869f
+0 3 2 1 [] exts=0 fonts=false tpl=false: len=2792 hash=f9f6727b89607194
+0 3 2 1 [] exts=0 fonts=false tpl=true: len=2298 hash=28a206f835e8d6c2
+0 3 2 1 [] exts=0 fonts=true tpl=false: len=2859 hash=2ac905430061090f
+0 3 2 1 [] exts=0 fonts=true tpl=true: len=2365 hash=1be2c87c7f2cb06d
+0 3 2 1 [] exts=7 fonts=false tpl=false: len=3099 hash=3c78cc5d96394106
+0 3 2 1 [] exts=7 fonts=false tpl=true: len=2555 hash=b2179b494629e0e6
+0 3 2 1 [] exts=7 fonts=true tpl=false: len=3166 hash=901c013e9cb7c37b
+0 3 2 1 [] exts=7 fonts=true tpl=true: len=2622 hash=0b8d74d96d0aa3c7
+0 3 2 1 [1, 3] exts=0 fonts=false tpl=false: len=3082 hash=cf5fea456c41b3b0
+0 3 2 1 [1, 3] exts=0 fonts=false tpl=true: len=2588 hash=cf9df26df505bbd2
+0 3 2 1 [1, 3] exts=0 fonts=true tpl=false: len=3149 hash=043622bf191894bf
+0 3 2 1 [1, 3] exts=0 fonts=true tpl=true: len=2655 hash=96c5e6692ccecc89
+0 3 2 1 [1, 3] exts=7 fonts=false tpl=false: len=3389 hash=b339233e80334396
+0 3 2 1 [1, 3] exts=7 fonts=false tpl=true: len=2845 hash=c84fb079684386f6
+0 3 2 1 [1, 3] exts=7 fonts=true tpl=false: len=3456 hash=4f2a874069cc846b
+0 3 2 1 [1, 3] exts=7 fonts=true tpl=true: len=2912 hash=553fd93bb2c28e97
+1 1 0 0 [] exts=0 fonts=false tpl=false: len=1715 hash=be2c2280710965b8
+1 1 0 0 [] exts=0 fonts=false tpl=true: len=1517 hash=b8ba6d39c49a77f7
+1 1 0 0 [] exts=0 fonts=true tpl=false: len=1782 hash=326b2aef9e635f11
+1 1 0 0 [] exts=0 fonts=true tpl=true: len=1584 hash=d3dc62ca4f05aea6
+1 1 0 0 [] exts=7 fonts=false tpl=false: len=2022 hash=972544d6ec825bf2
+1 1 0 0 [] exts=7 fonts=false tpl=true: len=1774 hash=3c76f5651c514ee3
+1 1 0 0 [] exts=7 fonts=true tpl=false: len=2089 hash=594c21e4340fee85
+1 1 0 0 [] exts=7 fonts=true tpl=true: len=1841 hash=af779e0a20b76368
+1 1 0 0 [1, 3] exts=0 fonts=false tpl=false: len=2005 hash=39d88268dafd2ba8
+1 1 0 0 [1, 3] exts=0 fonts=false tpl=true: len=1807 hash=1b2072d188618107
+1 1 0 0 [1, 3] exts=0 fonts=true tpl=false: len=2072 hash=87dd58d50b0dc85d
+1 1 0 0 [1, 3] exts=0 fonts=true tpl=true: len=1874 hash=a243b9571f0b8cc2
+1 1 0 0 [1, 3] exts=7 fonts=false tpl=false: len=2312 hash=69cbfd07017773be
+1 1 0 0 [1, 3] exts=7 fonts=false tpl=true: len=2064 hash=3d454749d0d058b3
+1 1 0 0 [1, 3] exts=7 fonts=true tpl=false: len=2379 hash=be569f0176f60cc1
+1 1 0 0 [1, 3] exts=7 fonts=true tpl=true: len=2131 hash=221e23ff0f51f918
+1 1 0 1 [] exts=0 fonts=false tpl=false: len=2376 hash=e128b618940e3646
+1 1 0 1 [] exts=0 fonts=false tpl=true: len=2178 hash=e507cbf7d35dfc7f
+1 1 0 1 [] exts=0 fonts=true tpl=false: len=2443 hash=13c7c022bc6ecb0d
+1 1 0 1 [] exts=0 fonts=true tpl=true: len=2245 hash=bab2508af221aaf0
+1 1 0 1 [] exts=7 fonts=false tpl=false: len=2683 hash=dc698ebff6b8dbcc
+1 1 0 1 [] exts=7 fonts=false tpl=true: len=2435 hash=7368ce4faf9e8bab
+1 1 0 1 [] exts=7 fonts=true tpl=false: len=2750 hash=09ab15c7dce6edb1
+1 1 0 1 [] exts=7 fonts=true tpl=true: len=2502 hash=bea9dea4b1340a36
+1 1 0 1 [1, 3] exts=0 fonts=false tpl=false: len=2666 hash=c0a9de7148c3bd76
+1 1 0 1 [1, 3] exts=0 fonts=false tpl=true: len=2468 hash=60f2c2f76aa7b18f
+1 1 0 1 [1, 3] exts=0 fonts=true tpl=false: len=2733 hash=daa9c982bfa25579
+1 1 0 1 [1, 3] exts=0 fonts=true tpl=true: len=2535 hash=34bf9b23eb5d3adc
+1 1 0 1 [1, 3] exts=7 fonts=false tpl=false: len=2973 hash=d72725ff74c662f8
+1 1 0 1 [1, 3] exts=7 fonts=false tpl=true: len=2725 hash=ee6f9ae49caa83fb
+1 1 0 1 [1, 3] exts=7 fonts=true tpl=false: len=3040 hash=36675fb6c4290a3d
+1 1 0 1 [1, 3] exts=7 fonts=true tpl=true: len=2792 hash=112e909a32f06466
+1 1 2 0 [] exts=0 fonts=false tpl=false: len=1965 hash=a2e6a7efc6df37c7
+1 1 2 0 [] exts=0 fonts=false tpl=true: len=1767 hash=e4eec61663e837a4
+1 1 2 0 [] exts=0 fonts=true tpl=false: len=2032 hash=355a07e92efd482a
+1 1 2 0 [] exts=0 fonts=true tpl=true: len=1834 hash=0d1e6d3e88dac7c1
+1 1 2 0 [] exts=7 fonts=false tpl=false: len=2272 hash=0d19afe443b47b6d
+1 1 2 0 [] exts=7 fonts=false tpl=true: len=2024 hash=145e9fc7fbeddb10
+1 1 2 0 [] exts=7 fonts=true tpl=false: len=2339 hash=3172280fc11ce2ae
+1 1 2 0 [] exts=7 fonts=true tpl=true: len=2091 hash=43993905a656f837
+1 1 2 0 [1, 3] exts=0 fonts=false tpl=false: len=2255 hash=8fe3d1d5a8c33977
+1 1 2 0 [1, 3] exts=0 fonts=false tpl=true: len=2057 hash=f894e00d5bbb2634
+1 1 2 0 [1, 3] exts=0 fonts=true tpl=false: len=2322 hash=5a39ed3f5c7d7be6
+1 1 2 0 [1, 3] exts=0 fonts=true tpl=true: len=2124 hash=0f6c48e3e7f4d17d
+1 1 2 0 [1, 3] exts=7 fonts=false tpl=false: len=2562 hash=5ef15863e4360e79
+1 1 2 0 [1, 3] exts=7 fonts=false tpl=true: len=2314 hash=948bc8d8a2d38a20
+1 1 2 0 [1, 3] exts=7 fonts=true tpl=false: len=2629 hash=bf13727055c3f51a
+1 1 2 0 [1, 3] exts=7 fonts=true tpl=true: len=2381 hash=2c0d0d2a9d81a427
+1 1 2 1 [] exts=0 fonts=false tpl=false: len=2626 hash=8cb1ae7d1b8d244f
+1 1 2 1 [] exts=0 fonts=false tpl=true: len=2428 hash=c345e654697521e2
+1 1 2 1 [] exts=0 fonts=true tpl=false: len=2693 hash=9ef7a1e49c079a14
+1 1 2 1 [] exts=0 fonts=true tpl=true: len=2495 hash=45a3494075619b3d
+1 1 2 1 [] exts=7 fonts=false tpl=false: len=2933 hash=ac4a1e64f5709f89
+1 1 2 1 [] exts=7 fonts=false tpl=true: len=2685 hash=6bc993c6c4ef876e
+1 1 2 1 [] exts=7 fonts=true tpl=false: len=3000 hash=7767a3277262a368
+1 1 2 1 [] exts=7 fonts=true tpl=true: len=2752 hash=6231196773db37bf
+1 1 2 1 [1, 3] exts=0 fonts=false tpl=false: len=2916 hash=15c7281a966df0ff
+1 1 2 1 [1, 3] exts=0 fonts=false tpl=true: len=2718 hash=fc735c76cbca29f2
+1 1 2 1 [1, 3] exts=0 fonts=true tpl=false: len=2983 hash=eb0690851a00f030
+1 1 2 1 [1, 3] exts=0 fonts=true tpl=true: len=2785 hash=aaf291aa217597d9
+1 1 2 1 [1, 3] exts=7 fonts=false tpl=false: len=3223 hash=61e76b3887f4ce65
+1 1 2 1 [1, 3] exts=7 fonts=false tpl=true: len=2975 hash=5d5b636d2f5bd33e
+1 1 2 1 [1, 3] exts=7 fonts=true tpl=false: len=3290 hash=13ff212ce4969204
+1 1 2 1 [1, 3] exts=7 fonts=true tpl=true: len=3042 hash=08068ab0af5ee46f
+1 3 0 0 [] exts=0 fonts=false tpl=false: len=2011 hash=959cc7f218137e79
+1 3 0 0 [] exts=0 fonts=false tpl=true: len=1517 hash=b8ba6d39c49a77f7
+1 3 0 0 [] exts=0 fonts=true tpl=false: len=2078 hash=90696d362cb70cf0
+1 3 0 0 [] exts=0 fonts=true tpl=true: len=1584 hash=d3dc62ca4f05aea6
+1 3 0 0 [] exts=7 fonts=false tpl=false: len=2318 hash=5fd1f6276c3caa03
+1 3 0 0 [] exts=7 fonts=false tpl=true: len=1774 hash=3c76f5651c514ee3
+1 3 0 0 [] exts=7 fonts=true tpl=false: len=2385 hash=c647724982b76bd4
+1 3 0 0 [] exts=7 fonts=true tpl=true: len=1841 hash=af779e0a20b76368
+1 3 0 0 [1, 3] exts=0 fonts=false tpl=false: len=2301 hash=fd08dd5946f11625
+1 3 0 0 [1, 3] exts=0 fonts=false tpl=true: len=1807 hash=1b2072d188618107
+1 3 0 0 [1, 3] exts=0 fonts=true tpl=false: len=2368 hash=d2504e7ce01b0d00
+1 3 0 0 [1, 3] exts=0 fonts=true tpl=true: len=1874 hash=a243b9571f0b8cc2
+1 3 0 0 [1, 3] exts=7 fonts=false tpl=false: len=2608 hash=ae56a27a0ed5a9d3
+1 3 0 0 [1, 3] exts=7 fonts=false tpl=true: len=2064 hash=3d454749d0d058b3
+1 3 0 0 [1, 3] exts=7 fonts=true tpl=false: len=2675 hash=86c6bd2f0b88b544
+1 3 0 0 [1, 3] exts=7 fonts=true tpl=true: len=2131 hash=221e23ff0f51f918
+1 3 0 1 [] exts=0 fonts=false tpl=false: len=2672 hash=8716c7fe262b1e65
+1 3 0 1 [] exts=0 fonts=false tpl=true: len=2178 hash=e507cbf7d35dfc7f
+1 3 0 1 [] exts=0 fonts=true tpl=false: len=2739 hash=f7de6ca7a75aa38e
+1 3 0 1 [] exts=0 fonts=true tpl=true: len=2245 hash=bab2508af221aaf0
+1 3 0 1 [] exts=7 fonts=false tpl=false: len=2979 hash=caf29e88ed496b0b
+1 3 0 1 [] exts=7 fonts=false tpl=true: len=2435 hash=7368ce4faf9e8bab
+1 3 0 1 [] exts=7 fonts=true tpl=false: len=3046 hash=127755f582dcbed2
+1 3 0 1 [] exts=7 fonts=true tpl=true: len=2502 hash=bea9dea4b1340a36
+1 3 0 1 [1, 3] exts=0 fonts=false tpl=false: len=2962 hash=42675503b4493711
+1 3 0 1 [1, 3] exts=0 fonts=false tpl=true: len=2468 hash=60f2c2f76aa7b18f
+1 3 0 1 [1, 3] exts=0 fonts=true tpl=false: len=3029 hash=0bcdc5e7d2d9e85e
+1 3 0 1 [1, 3] exts=0 fonts=true tpl=true: len=2535 hash=34bf9b23eb5d3adc
+1 3 0 1 [1, 3] exts=7 fonts=false tpl=false: len=3269 hash=15fc43adccef2d5b
+1 3 0 1 [1, 3] exts=7 fonts=false tpl=true: len=2725 hash=ee6f9ae49caa83fb
+1 3 0 1 [1, 3] exts=7 fonts=true tpl=false: len=3336 hash=ea32c7ff78935b42
+1 3 0 1 [1, 3] exts=7 fonts=true tpl=true: len=2792 hash=112e909a32f06466
+1 3 2 0 [] exts=0 fonts=false tpl=false: len=2261 hash=a0107f872f7781d2
+1 3 2 0 [] exts=0 fonts=false tpl=true: len=1767 hash=e4eec61663e837a4
+1 3 2 0 [] exts=0 fonts=true tpl=false: len=2328 hash=a74757edb445629f
+1 3 2 0 [] exts=0 fonts=true tpl=true: len=1834 hash=0d1e6d3e88dac7c1
+1 3 2 0 [] exts=7 fonts=false tpl=false: len=2568 hash=08199ff63b92e9b0
+1 3 2 0 [] exts=7 fonts=false tpl=true: len=2024 hash=145e9fc7fbeddb10
+1 3 2 0 [] exts=7 fonts=true tpl=false: len=2635 hash=71158c7a55580d93
+1 3 2 0 [] exts=7 fonts=true tpl=true: len=2091 hash=43993905a656f837
+1 3 2 0 [1, 3] exts=0 fonts=false tpl=false: len=2551 hash=121d5201a342594e
+1 3 2 0 [1, 3] exts=0 fonts=false tpl=true: len=2057 hash=f894e00d5bbb2634
+1 3 2 0 [1, 3] exts=0 fonts=true tpl=false: len=2618 hash=84451509ffbaceaf
+1 3 2 0 [1, 3] exts=0 fonts=true tpl=true: len=2124 hash=0f6c48e3e7f4d17d
+1 3 2 0 [1, 3] exts=7 fonts=false tpl=false: len=2858 hash=eed961b31097d5c0
+1 3 2 0 [1, 3] exts=7 fonts=false tpl=true: len=2314 hash=948bc8d8a2d38a20
+1 3 2 0 [1, 3] exts=7 fonts=true tpl=false: len=2925 hash=0be0c45310e8d083
+1 3 2 0 [1, 3] exts=7 fonts=true tpl=true: len=2381 hash=2c0d0d2a9d81a427
+1 3 2 1 [] exts=0 fonts=false tpl=false: len=2922 hash=2b36833ec931cfec
+1 3 2 1 [] exts=0 fonts=false tpl=true: len=2428 hash=c345e654697521e2
+1 3 2 1 [] exts=0 fonts=true tpl=false: len=2989 hash=299ff613f378a297
+1 3 2 1 [] exts=0 fonts=true tpl=true: len=2495 hash=45a3494075619b3d
+1 3 2 1 [] exts=7 fonts=false tpl=false: len=3229 hash=ae09fe2ad255384e
+1 3 2 1 [] exts=7 fonts=false tpl=true: len=2685 hash=6bc993c6c4ef876e
+1 3 2 1 [] exts=7 fonts=true tpl=false: len=3296 hash=7d967171f17d861b
+1 3 2 1 [] exts=7 fonts=true tpl=true: len=2752 hash=6231196773db37bf
+1 3 2 1 [1, 3] exts=0 fonts=false tpl=false: len=3212 hash=863745a2209f4348
+1 3 2 1 [1, 3] exts=0 fonts=false tpl=true: len=2718 hash=fc735c76cbca29f2
+1 3 2 1 [1, 3] exts=0 fonts=true tpl=false: len=3279 hash=5334d85540189fa7
+1 3 2 1 [1, 3] exts=0 fonts=true tpl=true: len=2785 hash=aaf291aa217597d9
+1 3 2 1 [1, 3] exts=7 fonts=false tpl=false: len=3519 hash=45406d3520abe81e
+1 3 2 1 [1, 3] exts=7 fonts=false tpl=true: len=2975 hash=5d5b636d2f5bd33e
+1 3 2 1 [1, 3] exts=7 fonts=true tpl=false: len=3586 hash=c4fc903e507d2e8b
+1 3 2 1 [1, 3] exts=7 fonts=true tpl=true: len=3042 hash=08068ab0af5ee46f
+4 1 0 0 [] exts=0 fonts=false tpl=false: len=2105 hash=3a145b84c698fdd4
+4 1 0 0 [] exts=0 fonts=false tpl=true: len=1907 hash=e617e854685fa4a3
+4 1 0 0 [] exts=0 fonts=true tpl=false: len=2172 hash=7a65a5c4d630f435
+4 1 0 0 [] exts=0 fonts=true tpl=true: len=1974 hash=eb8f03ec2e2df8ea
+4 1 0 0 [] exts=7 fonts=false tpl=false: len=2412 hash=c71e595e39c374a6
+4 1 0 0 [] exts=7 fonts=false tpl=true: len=2164 hash=eb29aea2d626d38f
+4 1 0 0 [] exts=7 fonts=true tpl=false: len=2479 hash=1c06a76a91d7d419
+4 1 0 0 [] exts=7 fonts=true tpl=true: len=2231 hash=3f4f8751afe598a4
+4 1 0 0 [1, 3] exts=0 fonts=false tpl=false: len=2395 hash=834c2e3d92581744
+4 1 0 0 [1, 3] exts=0 fonts=false tpl=true: len=2197 hash=b06915d5b4163673
+4 1 0 0 [1, 3] exts=0 fonts=true tpl=false: len=2462 hash=37f4743bda952cb1
+4 1 0 0 [1, 3] exts=0 fonts=true tpl=true: len=2264 hash=d1590f7fb4a86e96
+4 1 0 0 [1, 3] exts=7 fonts=false tpl=false: len=2702 hash=4a01d64563b542c2
+4 1 0 0 [1, 3] exts=7 fonts=false tpl=true: len=2454 hash=f1c06c6c607aac5f
+4 1 0 0 [1, 3] exts=7 fonts=true tpl=false: len=2769 hash=388c6ab6ea9772c5
+4 1 0 0 [1, 3] exts=7 fonts=true tpl=true: len=2521 hash=9428a22653962d14
+4 1 0 1 [] exts=0 fonts=false tpl=false: len=2766 hash=2e02665ae915b4d2
+4 1 0 1 [] exts=0 fonts=false tpl=true: len=2568 hash=477c5bdace5eb16b
+4 1 0 1 [] exts=0 fonts=true tpl=false: len=2833 hash=7cd85e027fd2caa1
+4 1 0 1 [] exts=0 fonts=true tpl=true: len=2635 hash=73d46906df045ed4
+4 1 0 1 [] exts=7 fonts=false tpl=false: len=3073 hash=ceed8597d8c9bcf0
+4 1 0 1 [] exts=7 fonts=false tpl=true: len=2825 hash=3db29de75a0afb47
+4 1 0 1 [] exts=7 fonts=true tpl=false: len=3140 hash=43eb48d561030645
+4 1 0 1 [] exts=7 fonts=true tpl=true: len=2892 hash=6313df9588a264e2
+4 1 0 1 [1, 3] exts=0 fonts=false tpl=false: len=3056 hash=d2aa7a27cb9fc142
+4 1 0 1 [1, 3] exts=0 fonts=false tpl=true: len=2858 hash=3e2829802ea02fbb
+4 1 0 1 [1, 3] exts=0 fonts=true tpl=false: len=3123 hash=186fb1ca236a876d
+4 1 0 1 [1, 3] exts=0 fonts=true tpl=true: len=2925 hash=a8c6ea47d45adfa0
+4 1 0 1 [1, 3] exts=7 fonts=false tpl=false: len=3363 hash=759ae49d76b71cdc
+4 1 0 1 [1, 3] exts=7 fonts=false tpl=true: len=3115 hash=cfde9674d949bf57
+4 1 0 1 [1, 3] exts=7 fonts=true tpl=false: len=3430 hash=d5b9a28a9a09d3f1
+4 1 0 1 [1, 3] exts=7 fonts=true tpl=true: len=3182 hash=5018e8e2ea5d1012
+4 1 2 0 [] exts=0 fonts=false tpl=false: len=2355 hash=c94ab5b533de2f93
+4 1 2 0 [] exts=0 fonts=false tpl=true: len=2157 hash=843effc402644fd0
+4 1 2 0 [] exts=0 fonts=true tpl=false: len=2422 hash=8b04043c63bbab9e
+4 1 2 0 [] exts=0 fonts=true tpl=true: len=2224 hash=9464f7728dab24a5
+4 1 2 0 [] exts=7 fonts=false tpl=false: len=2662 hash=2a055b4fdf0ebdc1
+4 1 2 0 [] exts=7 fonts=false tpl=true: len=2414 hash=e3b0381cf82d2bfc
+4 1 2 0 [] exts=7 fonts=true tpl=false: len=2729 hash=008b5734d5b08372
+4 1 2 0 [] exts=7 fonts=true tpl=true: len=2481 hash=f4e4ebbf3efe0ae3
+4 1 2 0 [1, 3] exts=0 fonts=false tpl=false: len=2645 hash=65c6cce36d8b4283
+4 1 2 0 [1, 3] exts=0 fonts=false tpl=true: len=2447 hash=b1ca06e7dc8fdce0
+4 1 2 0 [1, 3] exts=0 fonts=true tpl=false: len=2712 hash=66251138a3e2abca
+4 1 2 0 [1, 3] exts=0 fonts=true tpl=true: len=2514 hash=988e094a6b033471
+4 1 2 0 [1, 3] exts=7 fonts=false tpl=false: len=2952 hash=64a3dea7e0b4377d
+4 1 2 0 [1, 3] exts=7 fonts=false tpl=true: len=2704 hash=31959b5ece82014c
+4 1 2 0 [1, 3] exts=7 fonts=true tpl=false: len=3019 hash=8bcb3d3028faf5ee
+4 1 2 0 [1, 3] exts=7 fonts=true tpl=true: len=2771 hash=720d3c893e5cabd3
+4 1 2 1 [] exts=0 fonts=false tpl=false: len=3016 hash=493a7a15c7462c1b
+4 1 2 1 [] exts=0 fonts=false tpl=true: len=2818 hash=0ab9c5d943e5022e
+4 1 2 1 [] exts=0 fonts=true tpl=false: len=3083 hash=f6474a72a4468a98
+4 1 2 1 [] exts=0 fonts=true tpl=true: len=2885 hash=df9d67dfd18bb291
+4 1 2 1 [] exts=7 fonts=false tpl=false: len=3323 hash=84dc173c4ae23d3d
+4 1 2 1 [] exts=7 fonts=false tpl=true: len=3075 hash=5cee25896901d9ea
+4 1 2 1 [] exts=7 fonts=true tpl=false: len=3390 hash=c02c16b810dbc24c
+4 1 2 1 [] exts=7 fonts=true tpl=true: len=3142 hash=d772f2d73b583fab
+4 1 2 1 [1, 3] exts=0 fonts=false tpl=false: len=3306 hash=3af2b8731cf4c48b
+4 1 2 1 [1, 3] exts=0 fonts=false tpl=true: len=3108 hash=ed2c4a43f6a6befe
+4 1 2 1 [1, 3] exts=0 fonts=true tpl=false: len=3373 hash=401bffff84f31274
+4 1 2 1 [1, 3] exts=0 fonts=true tpl=true: len=3175 hash=8ba4595dc1b04a2d
+4 1 2 1 [1, 3] exts=7 fonts=false tpl=false: len=3613 hash=ba7924e294f689d9
+4 1 2 1 [1, 3] exts=7 fonts=false tpl=true: len=3365 hash=db2f2324a19d773a
+4 1 2 1 [1, 3] exts=7 fonts=true tpl=false: len=3680 hash=22da5ba3b7c1b0a8
+4 1 2 1 [1, 3] exts=7 fonts=true tpl=true: len=3432 hash=6c099247f9b6735b
+4 3 0 0 [] exts=0 fonts=false tpl=false: len=2401 hash=67b12b45f309832d
+4 3 0 0 [] exts=0 fonts=false tpl=true: len=1907 hash=e617e854685fa4a3
+4 3 0 0 [] exts=0 fonts=true tpl=false: len=2468 hash=50a23a3dc8d6681c
+4 3 0 0 [] exts=0 fonts=true tpl=true: len=1974 hash=eb8f03ec2e2df8ea
+4 3 0 0 [] exts=7 fonts=false tpl=false: len=2708 hash=82cf3ebde3a7ddef
+4 3 0 0 [] exts=7 fonts=false tpl=true: len=2164 hash=eb29aea2d626d38f
+4 3 0 0 [] exts=7 fonts=true tpl=false: len=2775 hash=cf866fe2da973220
+4 3 0 0 [] exts=7 fonts=true tpl=true: len=2231 hash=3f4f8751afe598a4
+4 3 0 0 [1, 3] exts=0 fonts=false tpl=false: len=2691 hash=dcf3a80e3d4d8789
+4 3 0 0 [1, 3] exts=0 fonts=false tpl=true: len=2197 hash=b06915d5b4163673
+4 3 0 0 [1, 3] exts=0 fonts=true tpl=false: len=2758 hash=a5104f9947cdd96c
+4 3 0 0 [1, 3] exts=0 fonts=true tpl=true: len=2264 hash=d1590f7fb4a86e96
+4 3 0 0 [1, 3] exts=7 fonts=false tpl=false: len=2998 hash=8373eed5d729f7bf
+4 3 0 0 [1, 3] exts=7 fonts=false tpl=true: len=2454 hash=f1c06c6c607aac5f
+4 3 0 0 [1, 3] exts=7 fonts=true tpl=false: len=3065 hash=e880dce3926657b0
+4 3 0 0 [1, 3] exts=7 fonts=true tpl=true: len=2521 hash=9428a22653962d14
+4 3 0 1 [] exts=0 fonts=false tpl=false: len=3062 hash=a79d9c14c6942649
+4 3 0 1 [] exts=0 fonts=false tpl=true: len=2568 hash=477c5bdace5eb16b
+4 3 0 1 [] exts=0 fonts=true tpl=false: len=3129 hash=7612c5627a2f894a
+4 3 0 1 [] exts=0 fonts=true tpl=true: len=2635 hash=73d46906df045ed4
+4 3 0 1 [] exts=7 fonts=false tpl=false: len=3369 hash=b57f52d492eea6e7
+4 3 0 1 [] exts=7 fonts=false tpl=true: len=2825 hash=3db29de75a0afb47
+4 3 0 1 [] exts=7 fonts=true tpl=false: len=3436 hash=8414714ebd03cb3e
+4 3 0 1 [] exts=7 fonts=true tpl=true: len=2892 hash=6313df9588a264e2
+4 3 0 1 [1, 3] exts=0 fonts=false tpl=false: len=3352 hash=bcd12ccf400ea5b5
+4 3 0 1 [1, 3] exts=0 fonts=false tpl=true: len=2858 hash=3e2829802ea02fbb
+4 3 0 1 [1, 3] exts=0 fonts=true tpl=false: len=3419 hash=d75fdae8e5893e1a
+4 3 0 1 [1, 3] exts=0 fonts=true tpl=true: len=2925 hash=a8c6ea47d45adfa0
+4 3 0 1 [1, 3] exts=7 fonts=false tpl=false: len=3659 hash=b496fe94848ecaf7
+4 3 0 1 [1, 3] exts=7 fonts=false tpl=true: len=3115 hash=cfde9674d949bf57
+4 3 0 1 [1, 3] exts=7 fonts=true tpl=false: len=3726 hash=51dac78c8fdb424e
+4 3 0 1 [1, 3] exts=7 fonts=true tpl=true: len=3182 hash=5018e8e2ea5d1012
+4 3 2 0 [] exts=0 fonts=false tpl=false: len=2651 hash=9ab040639ea291b6
+4 3 2 0 [] exts=0 fonts=false tpl=true: len=2157 hash=843effc402644fd0
+4 3 2 0 [] exts=0 fonts=true tpl=false: len=2718 hash=ef72fc82b184059b
+4 3 2 0 [] exts=0 fonts=true tpl=true: len=2224 hash=9464f7728dab24a5
+4 3 2 0 [] exts=7 fonts=false tpl=false: len=2958 hash=2c192252320cf55c
+4 3 2 0 [] exts=7 fonts=false tpl=true: len=2414 hash=e3b0381cf82d2bfc
+4 3 2 0 [] exts=7 fonts=true tpl=false: len=3025 hash=edf5aeb0a831d5cf
+4 3 2 0 [] exts=7 fonts=true tpl=true: len=2481 hash=f4e4ebbf3efe0ae3
+4 3 2 0 [1, 3] exts=0 fonts=false tpl=false: len=2941 hash=982c396ed54e1922
+4 3 2 0 [1, 3] exts=0 fonts=false tpl=true: len=2447 hash=b1ca06e7dc8fdce0
+4 3 2 0 [1, 3] exts=0 fonts=true tpl=false: len=3008 hash=ff202f1382f744eb
+4 3 2 0 [1, 3] exts=0 fonts=true tpl=true: len=2514 hash=988e094a6b033471
+4 3 2 0 [1, 3] exts=7 fonts=false tpl=false: len=3248 hash=17a8245402cb462c
+4 3 2 0 [1, 3] exts=7 fonts=false tpl=true: len=2704 hash=31959b5ece82014c
+4 3 2 0 [1, 3] exts=7 fonts=true tpl=false: len=3315 hash=e5f389196103965f
+4 3 2 0 [1, 3] exts=7 fonts=true tpl=true: len=2771 hash=720d3c893e5cabd3
+4 3 2 1 [] exts=0 fonts=false tpl=false: len=3312 hash=970ba5c46a4c2880
+4 3 2 1 [] exts=0 fonts=false tpl=true: len=2818 hash=0ab9c5d943e5022e
+4 3 2 1 [] exts=0 fonts=true tpl=false: len=3379 hash=50b010dc4b676853
+4 3 2 1 [] exts=0 fonts=true tpl=true: len=2885 hash=df9d67dfd18bb291
+4 3 2 1 [] exts=7 fonts=false tpl=false: len=3619 hash=d2d208747c4b5e8a
+4 3 2 1 [] exts=7 fonts=false tpl=true: len=3075 hash=5cee25896901d9ea
+4 3 2 1 [] exts=7 fonts=true tpl=false: len=3686 hash=379509e26c67b087
+4 3 2 1 [] exts=7 fonts=true tpl=true: len=3142 hash=d772f2d73b583fab
+4 3 2 1 [1, 3] exts=0 fonts=false tpl=false: len=3602 hash=8d6b0bb1720411fc
+4 3 2 1 [1, 3] exts=0 fonts=false tpl=true: len=3108 hash=ed2c4a43f6a6befe
+4 3 2 1 [1, 3] exts=0 fonts=true tpl=false: len=3669 hash=1bc57e5b45d370a3
+4 3 2 1 [1, 3] exts=0 fonts=true tpl=true: len=3175 hash=8ba4595dc1b04a2d
+4 3 2 1 [1, 3] exts=7 fonts=false tpl=false: len=3909 hash=1869f89c35898ada
+4 3 2 1 [1, 3] exts=7 fonts=false tpl=true: len=3365 hash=db2f2324a19d773a
+4 3 2 1 [1, 3] exts=7 fonts=true tpl=false: len=3976 hash=04352a7d3f7bbd57
+4 3 2 1 [1, 3] exts=7 fonts=true tpl=true: len=3432 hash=6c099247f9b6735b
+sample (with template, fonts, diagram, chart, notes):
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="xlsx" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"/><Default Extension="fntdata" ContentType="application/x-fontdata"/><Default Extension="png" ContentType="image/png"/><Default Extension="jpg" ContentType="image/jpeg"/><Default Extension="jpeg" ContentType="image/jpeg"/><Default Extension="svg" ContentType="image/svg+xml"/><Default Extension="mp4" ContentType="video/mp4"/><Default Extension="wav" ContentType="audio/wav"/><Override PartName="/ppt/presentation.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.presentation.main+xml"/><Override PartName="/ppt/presProps.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.presProps+xml"/><Override PartName="/ppt/viewProps.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.viewProps+xml"/><Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/><Override PartName="/docProps/app.xml" ContentType="application/vnd.openxmlformats-officedocument.extended-properties+xml"/><Override PartName="/ppt/slideMasters/slideMaster1.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slideMaster+xml"/><Override PartName="/ppt/slideMasters/slideMaster2.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slideMaster+xml"/><Override PartName="/ppt/slides/slide1.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slide+xml"/><Override PartName="/ppt/slides/slide2.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slide+xml"/><Override PartName="/ppt/notesSlides/notesSlide1.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.notesSlide+xml"/><Override PartName="/ppt/charts/chart1.xml" ContentType="application/vnd.openxmlformats-officedocument.drawingml.chart+xml"/><Override PartName="/ppt/diagrams/data1.xml" ContentType="application/vnd.openxmlformats-officedocument.drawingml.diagramData+xml"/><Override PartName="/ppt/diagrams/layout1.xml" ContentType="application/vnd.openxmlformats-officedocument.drawingml.diagramLayout+xml"/><Override PartName="/ppt/diagrams/quickStyle1.xml" ContentType="application/vnd.openxmlformats-officedocument.drawingml.diagramStyle+xml"/><Override PartName="/ppt/diagrams/colors1.xml" ContentType="application/vnd.openxmlformats-officedocument.drawingml.diagramColors+xml"/><Override PartName="/ppt/diagrams/drawing1.xml" ContentType="application/vnd.ms-office.drawingml.diagramDrawing+xml"/></Types>
+

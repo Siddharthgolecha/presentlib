@@ -4,6 +4,8 @@ mod animations;
 mod ooxml;
 mod package;
 mod slide;
+#[cfg(test)]
+mod snapshot_tests;
 
 use std::collections::HashMap;
 use std::fs::File;

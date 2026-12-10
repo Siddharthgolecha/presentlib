@@ -9,6 +9,8 @@ mod grid;
 mod kind;
 mod layout;
 mod smartart;
+#[cfg(test)]
+mod snapshot_tests;
 mod text;
 
 use presentlib_ir::Theme;

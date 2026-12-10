@@ -1,0 +1,129 @@
+<!doctype html>
+<deck title="fixture" theme="default" size="16:9">
+  <slide name="One">
+    <h1>Title &amp; <b>bold</b></h1>
+    <p animate="fade" animate-order="1">Paragraph <i>italic</i> <code>code</code> <a href="#Two">link</a></p>
+    <ul marker="dash" item-gap="4pt"><li>One<ul><li>Nested</li></ul></li><li>Two</li></ul>
+    <ol animate="fly-in" animate-dir="right" animate-trigger="with-previous"><li>First</li><li>Second</li></ol>
+    <row gap="8pt">
+      <shape kind="chevron" bg="primary" color="white" width="140pt" height="48pt">Plan</shape>
+      <shape kind="ellipse" bg="teal" width="80pt" height="48pt"></shape>
+      <shape kind="rounded" bg="navy" color="white" width="80pt" height="48pt">R</shape>
+      <shape kind="diamond" width="60pt" height="48pt">D</shape>
+    </row>
+    <hr />
+    <row gap="8pt">
+      <hr vertical thickness="2pt" height="30pt" />
+      <icon animate="fade" name="rocket" stroke-width="3" color="primary" />
+      <icon name="nonexistent-icon" />
+      <svg width="48pt" height="48pt" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="#0F62FE" /></svg>
+      <svg width="48pt" height="30pt"><rect width="10" height="10" fill="red" /></svg>
+      <spacer animate="fade" />
+    </row>
+  </slide>
+  <slide name="Two">
+    <row gap="8pt" flex="1">
+      <img src="poster.png" fit="cover" width="120pt" height="90pt" />
+      <img src="poster.png" fit="stretch" width="120pt" height="90pt" style="border-radius: 12pt" />
+      <img src="poster.png" fit="contain" width="120pt" height="90pt" crop="10%, 5%, 10%, 5%" />
+      <img src="poster.png" fit="contain" width="120pt" height="90pt" crop="10%, 5%, 10%, 5%" style="border-radius: 8pt" />
+      <img src="badge.svg" width="60pt" height="60pt" />
+    </row>
+    <row gap="8pt" flex="1">
+      <video src="clip.mp4" poster="poster.png" autoplay loop muted animate="fade" width="200pt" height="120pt"></video>
+      <video src="clip.mp4" width="200pt" height="120pt"></video>
+      <video src="clip.mp4" width="200pt" height="30pt"></video>
+      <audio src="snd.mp3" autoplay width="200pt" height="56pt"></audio>
+    </row>
+    <math animate="fade">E = mc^2 + \frac{a}{b}</math>
+  </slide>
+  <slide name="Three">
+    <table borders="all" header-fill="surface" zebra col-widths="2, 1, 1">
+      <thead><tr><th>Region</th><th align="right">Revenue</th><th align="right">Growth</th></tr></thead>
+      <tbody>
+        <tr><td>EMEA</td><td align="right">$4.2M</td><td align="right">+12%</td></tr>
+        <tr><td colspan="2" bg="primary" color="white">Span</td><td>x</td></tr>
+      </tbody>
+    </table>
+    <table animate="fade"><tr><td>a</td><td>b</td></tr></table>
+    <row gap="16pt">
+      <box id="a" bg="surface" style="border-radius: 6pt; opacity: 0.5"><p>A</p></box>
+      <box id="b" bg="surface" style="opacity: 0.8"><p>B</p></box>
+    </row>
+    <connector from="#a" to="#b" routing="elbow" arrow="both" dashed label="link" />
+    <connector from="#a" to="#b" routing="curved" animate="fade" />
+    <connector x1="10pt" y1="10pt" x2="200pt" y2="100pt" arrow="none" />
+    <stack><box style="z-index:3"><p>front</p></box><box style="z-index:1"><p>back</p></box></stack>
+    <box style="display:none"><p>hidden</p></box>
+    <grid columns="2"><box><p>g1</p></box><box><p>g2</p></box></grid>
+    <column><p>col</p></column>
+    <row group animate="fade"><box><p>grp1</p></box><box><p>grp2</p></box></row>
+  </slide>
+  <slide name="Four">
+    <row gap="16pt" flex="1">
+      <codeblock flex="1" lang="rust" title="src/main.rs" line-numbers highlight="2,4-5">
+        fn greet(users: &[&str]) -> usize {
+            // comment
+            for user in users {
+                println!("Hello, {user}! {}", 42);
+            }
+            users.len()
+        }
+      </codeblock>
+      <codeblock flex="1" lang="python" theme="dark" line-numbers>
+        @dataclass
+        def f(x: int) -> str:
+            """doc"""
+            return f"{x}" if x else 'none'
+      </codeblock>
+    </row>
+    <row gap="16pt" flex="1">
+      <codeblock flex="1" lang="json" theme="light">{"a": [1, 2.5, true, null], "b": "s"}</codeblock>
+      <codeblock flex="1" lang="html" title="idx.html">&lt;div class="a"&gt;hi&lt;/div&gt;</codeblock>
+      <codeblock flex="1" lang="css" line-numbers highlight="1">a { color: #fff; margin: 0 auto; }</codeblock>
+      <codeblock flex="1" lang="sql">SELECT a, b FROM t WHERE x = 1; -- c</codeblock>
+      <codeblock flex="1">plain text
+second line</codeblock>
+      <codeblock flex="1" lang="bash" title="x" theme="dark">echo "hi" | grep h # c</codeblock>
+      <codeblock flex="1" lang="go" title="x" line-numbers theme="light" highlight="1-2">func main() {}
+x := 1</codeblock>
+    </row>
+  </slide>
+  <slide name="Five">
+    <chart flex="1" kind="column" categories="Q1, Q2" show-values="true"><series name="R" values="1, 2" /><legend pos="bottom" /></chart>
+    <diagram height="120pt">
+      flowchart LR
+        A[Client] --&gt;|HTTPS| B{Gateway}
+    </diagram>
+    <ul smartart="arrow-process" height="105pt"><li>A</li><li>B</li><li>C</li></ul>
+  </slide>
+  <slide name="Six">
+    <codeblock lang="rust" title="styled.rs" line-numbers highlight="1,3,50" style="border-radius: 10pt; background: #223344; border: 2pt solid #ff0000; opacity: 0.8; padding: 12pt; box-shadow: 2pt 2pt 4pt #000000" height="150pt" animate="fade">
+        // first
+
+        fn blank_above() {}
+        let x = "str";   #[attr]
+        'c' 0x1F 3.14 /* block */
+    </codeblock>
+    <codeblock lang="python" title="tiny" height="15pt" line-numbers highlight="1,2,3">a = 1
+b = 2
+c = 3</codeblock>
+    <codeblock lang="typescript" theme="dark" style="border-radius: 0pt; font-size: 9pt; line-height: 1.8" line-numbers>
+        const x: number = 1; // c
+        export class A { }
+    </codeblock>
+    <codeblock lang="yaml" theme="light" title="cfg.yml" style="background: linear-gradient(90deg, #112233, #445566); border-color: #00ff00">a: 1
+b: [1, 2]
+c: "d"
+</codeblock>
+    <codeblock lang="toml" line-numbers>[a]
+b = 1
+</codeblock>
+    <codeblock lang="c">#include &lt;stdio.h&gt;
+int main(void) { return 0; }</codeblock>
+    <codeblock lang="java" line-numbers highlight="2-3">class A {
+  void f() {}
+}</codeblock>
+    <codeblock lang="cpp"></codeblock>
+  </slide>
+</deck>

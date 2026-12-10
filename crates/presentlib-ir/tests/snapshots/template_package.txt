@@ -1,0 +1,67 @@
+=== full
+colors [("accent1", Color { r: 18, g: 52, b: 86, a: 1.0 }), ("accent2", Color { r: 101, g: 67, b: 33, a: 1.0 }), ("background", Color { r: 250, g: 250, b: 250, a: 1.0 }), ("bg", Color { r: 250, g: 250, b: 250, a: 1.0 }), ("dk1", Color { r: 0, g: 0, b: 0, a: 1.0 }), ("dk2", Color { r: 68, g: 68, b: 68, a: 1.0 }), ("lt1", Color { r: 250, g: 250, b: 250, a: 1.0 }), ("lt2", Color { r: 238, g: 238, b: 238, a: 1.0 }), ("muted", Color { r: 68, g: 68, b: 68, a: 1.0 }), ("primary", Color { r: 18, g: 52, b: 86, a: 1.0 }), ("purple", Color { r: 101, g: 67, b: 33, a: 1.0 }), ("surface", Color { r: 238, g: 238, b: 238, a: 1.0 }), ("text", Color { r: 0, g: 0, b: 0, a: 1.0 })]
+fonts Some("Georgia") Some("Verdana")
+size 720 x 540
+masters ["ppt/slideMasters/slideMaster1.xml"]
+layout Title and Content #1 ppt/slideLayouts/slideLayout1.xml
+  TemplatePlaceholder { ph_type: Some("title"), ph_idx: None, x_pt: 72.0, y_pt: 36.0, width_pt: 576.0, height_pt: 72.0 }
+  TemplatePlaceholder { ph_type: None, ph_idx: Some("1"), x_pt: 72.0, y_pt: 144.0, width_pt: 576.0, height_pt: 288.0 }
+layout Title Slide #2 ppt/slideLayouts/slideLayout2.xml
+  TemplatePlaceholder { ph_type: Some("ctrTitle"), ph_idx: None, x_pt: 1.0, y_pt: 2.0, width_pt: 10.0, height_pt: 20.0 }
+  TemplatePlaceholder { ph_type: Some("subTitle"), ph_idx: Some("1"), x_pt: 0.0, y_pt: 0.0, width_pt: 0.5, height_pt: 0.5 }
+layout slideLayout10 #10 ppt/slideLayouts/slideLayout10.xml
+  TemplatePlaceholder { ph_type: Some("obj"), ph_idx: None, x_pt: 50.0, y_pt: 50.0, width_pt: 100.0, height_pt: 100.0 }
+keep ppt/media/image12.png 5
+keep ppt/media/image3.PNG 4
+keep ppt/slideLayouts/_rels/slideLayout2.xml.rels 236
+keep ppt/slideLayouts/slideLayout1.xml 566
+keep ppt/slideLayouts/slideLayout10.xml 391
+keep ppt/slideLayouts/slideLayout2.xml 601
+keep ppt/slideMasters/_rels/slideMaster1.xml.rels 824
+keep ppt/slideMasters/slideMaster1.xml 748
+keep ppt/tableStyles.xml 16
+keep ppt/theme/theme1.xml 649
+keep ppt/theme/theme2.xml 645
+defaults [("png", "image/png"), ("xml", "application/xml")]
+overrides [("/ppt/slideMasters/slideMaster1.xml", "master"), ("/ppt/slideLayouts/slideLayout2.xml", "layout")]
+max media 12
+=== master only
+colors []
+fonts None None
+size 960 x 540
+masters ["ppt/slideMasters/slideMaster1.xml"]
+keep ppt/slideMasters/slideMaster1.xml 386
+defaults []
+overrides []
+max media 0
+=== empty zip
+colors []
+fonts None None
+size 960 x 540
+masters []
+defaults []
+overrides []
+max media 0
+=== bad size and non-utf8 theme
+colors []
+fonts None None
+size 960 x 540
+masters []
+keep ppt/slideLayouts/slideLayout1.xml 2
+keep ppt/theme/theme1.xml 3
+defaults []
+overrides []
+max media 0
+=== nested shapes and unbalanced xml
+colors []
+fonts None None
+size 960 x 540
+masters []
+layout slideLayout1 #1 ppt/slideLayouts/slideLayout1.xml
+  TemplatePlaceholder { ph_type: Some("a"), ph_idx: None, x_pt: 7.874016e-5, y_pt: 7.874016e-5, width_pt: 7.874016e-5, height_pt: 7.874016e-5 }
+keep ppt/slideLayouts/slideLayout1.xml 430
+defaults []
+overrides []
+max media 0
+=== not a zip
+ERR Zip(InvalidArchive("Could not find EOCD"))

@@ -1,0 +1,80 @@
+=== "rust" "#[derive(Debug)]\nstruct P<'a> { x: &'a str }\n// line comment\nfn main() -> Result<(), String> {\n    let c = 'x'; let n = 0xFF + 3.14e2;\n    println!(\"hi {}\", n); /* block */\n    Ok(())\n}\n"
+0: Attribute:"#[derive(Debug)]"
+1: Keyword:"struct" Plain:" " Plain:"P" Operator:"<" Type:"'a" Operator:">" Plain:" " Plain:"{" Plain:" " Plain:"x" Operator:":" Plain:" " Operator:"&" Type:"'a" Plain:" " Type:"str" Plain:" " Plain:"}"
+2: Comment:"// line comment"
+3: Keyword:"fn" Plain:" " Function:"main" Plain:"(" Plain:")" Plain:" " Operator:"-" Operator:">" Plain:" " Type:"Result" Operator:"<" Plain:"(" Plain:")" Plain:"," Plain:" " Type:"String" Operator:">" Plain:" " Plain:"{"
+4: Plain:" " Plain:" " Plain:" " Plain:" " Keyword:"let" Plain:" " Plain:"c" Plain:" " Operator:"=" Plain:" " String:"'x'" Plain:";" Plain:" " Keyword:"let" Plain:" " Plain:"n" Plain:" " Operator:"=" Plain:" " Number:"0xFF" Plain:" " Operator:"+" Plain:" " Number:"3.14e2" Plain:";"
+5: Plain:" " Plain:" " Plain:" " Plain:" " Function:"println!" Plain:"(" String:"\"hi {}\"" Plain:"," Plain:" " Plain:"n" Plain:")" Plain:";" Plain:" " Comment:"/* block */"
+6: Plain:" " Plain:" " Plain:" " Plain:" " Type:"Ok" Plain:"(" Plain:"(" Plain:")" Plain:")"
+7: Plain:"}"
+8: 
+=== "python" "@dataclass\ndef f(x: int) -> str:\n    \"\"\"doc\n    string\"\"\"\n    return f\"{x}\" if x else 'none'  # c\n"
+0: Attribute:"@dataclass"
+1: Keyword:"def" Plain:" " Function:"f" Plain:"(" Plain:"x" Operator:":" Plain:" " Type:"int" Plain:")" Plain:" " Operator:"-" Operator:">" Plain:" " Type:"str" Operator:":"
+2: Plain:" " Plain:" " Plain:" " Plain:" " String:"\"\"\"doc"
+3: String:"    string\"\"\""
+4: Plain:" " Plain:" " Plain:" " Plain:" " Keyword:"return" Plain:" " Plain:"f" String:"\"{x}\"" Plain:" " Keyword:"if" Plain:" " Plain:"x" Plain:" " Keyword:"else" Plain:" " String:"'none'" Plain:" " Plain:" " Comment:"# c"
+5: 
+=== "typescript" "export class A<T> { x: number = 1; }\nconst s = `t ${1}`; // c\n"
+0: Keyword:"export" Plain:" " Keyword:"class" Plain:" " Plain:"A" Operator:"<" Plain:"T" Operator:">" Plain:" " Plain:"{" Plain:" " Plain:"x" Operator:":" Plain:" " Type:"number" Plain:" " Operator:"=" Plain:" " Number:"1" Plain:";" Plain:" " Plain:"}"
+1: Keyword:"const" Plain:" " Plain:"s" Plain:" " Operator:"=" Plain:" " String:"`t ${1}`" Plain:";" Plain:" " Comment:"// c"
+2: 
+=== "html" "<div class=\"a\" id='b'>hi &amp; <!-- c --><br/></div>\n"
+0: Operator:"<" Tag:"div" Plain:" " Attribute:"class" Operator:"=" String:"\"a\"" Plain:" " Attribute:"id" Operator:"=" String:"'b'" Operator:">" Plain:"h" Plain:"i" Plain:" " Plain:"&" Plain:"a" Plain:"m" Plain:"p" Plain:";" Plain:" " Comment:"<!-- c -->" Operator:"<" Tag:"br" Operator:"/>" Operator:"</" Tag:"div" Operator:">"
+1: 
+=== "css" "a:hover > .b { color: #fff; margin: 0 auto !important; } /* c */\n@media (x) { p { top: 1px } }\n"
+0: Tag:"a" Tag:":hover" Plain:" " Plain:">" Plain:" " Function:".b" Plain:" " Plain:"{" Plain:" " Attribute:"color" Plain:":" Plain:" " Number:"#fff" Plain:";" Plain:" " Attribute:"margin" Plain:":" Plain:" " Number:"0" Plain:" " Keyword:"auto" Plain:" " Plain:"!" Keyword:"important" Plain:";" Plain:" " Plain:"}" Plain:" " Comment:"/* c */"
+1: Plain:"@" Tag:"media" Plain:" " Plain:"(" Tag:"x" Plain:")" Plain:" " Plain:"{" Plain:" " Plain:"p" Plain:" " Plain:"{" Plain:" " Attribute:"top" Plain:":" Plain:" " Number:"1px" Plain:" " Plain:"}" Plain:" " Plain:"}"
+2: 
+=== "json" "{\"a\": [1, 2.5, true, null], \"b\": {\"c\": \"s\"}}\n"
+0: Plain:"{" Attribute:"\"a\"" Operator:":" Plain:" " Plain:"[" Number:"1" Plain:"," Plain:" " Number:"2.5" Plain:"," Plain:" " Keyword:"true" Plain:"," Plain:" " Keyword:"null" Plain:"]" Plain:"," Plain:" " Attribute:"\"b\"" Operator:":" Plain:" " Plain:"{" Attribute:"\"c\"" Operator:":" Plain:" " String:"\"s\"" Plain:"}" Plain:"}"
+1: 
+=== "bash" "if [ -f x ]; then echo \"hi\" | grep h; fi # c\nexport A=$B\n"
+0: Keyword:"if" Plain:" " Plain:"[" Plain:" " Operator:"-" Plain:"f" Plain:" " Plain:"x" Plain:" " Plain:"]" Plain:";" Plain:" " Keyword:"then" Plain:" " Keyword:"echo" Plain:" " String:"\"hi\"" Plain:" " Operator:"|" Plain:" " Plain:"grep" Plain:" " Plain:"h" Plain:";" Plain:" " Keyword:"fi" Plain:" " Comment:"# c"
+1: Keyword:"export" Plain:" " Plain:"A" Operator:"=" Attribute:"$B"
+2: 
+=== "sql" "SELECT a, COUNT(*) FROM t WHERE x = 1 -- c\nGROUP BY a;\n"
+0: Keyword:"SELECT" Plain:" " Plain:"a" Plain:"," Plain:" " Function:"COUNT" Plain:"(" Operator:"*" Plain:")" Plain:" " Keyword:"FROM" Plain:" " Plain:"t" Plain:" " Keyword:"WHERE" Plain:" " Plain:"x" Plain:" " Operator:"=" Plain:" " Number:"1" Plain:" " Comment:"-- c"
+1: Keyword:"GROUP" Plain:" " Keyword:"BY" Plain:" " Plain:"a" Plain:";"
+2: 
+=== "yaml" "a: 1\nb: [true, null]\nc: \"d\" # c\n"
+0: Attribute:"a" Operator:":" Plain:" " Number:"1"
+1: Attribute:"b" Operator:":" Plain:" " Plain:"[" Keyword:"true" Plain:"," Plain:" " Keyword:"null" Plain:"]"
+2: Attribute:"c" Operator:":" Plain:" " String:"\"d\"" Plain:" " Comment:"# c"
+3: 
+=== "go" "func main() { x := 1; ch := make(chan int) }\n"
+0: Keyword:"func" Plain:" " Function:"main" Plain:"(" Plain:")" Plain:" " Plain:"{" Plain:" " Plain:"x" Plain:" " Operator:":" Operator:"=" Plain:" " Number:"1" Plain:";" Plain:" " Plain:"ch" Plain:" " Operator:":" Operator:"=" Plain:" " Function:"make" Plain:"(" Keyword:"chan" Plain:" " Type:"int" Plain:")" Plain:" " Plain:"}"
+1: 
+=== "java" "public class A { private int x; void f() {} }\n"
+0: Keyword:"public" Plain:" " Keyword:"class" Plain:" " Plain:"A" Plain:" " Plain:"{" Plain:" " Keyword:"private" Plain:" " Type:"int" Plain:" " Plain:"x" Plain:";" Plain:" " Keyword:"void" Plain:" " Function:"f" Plain:"(" Plain:")" Plain:" " Plain:"{" Plain:"}" Plain:" " Plain:"}"
+1: 
+=== "cpp" "#include <x>\nint main() { return 0; }\n"
+0: Plain:"#" Plain:"include" Plain:" " Operator:"<" Plain:"x" Operator:">"
+1: Type:"int" Plain:" " Function:"main" Plain:"(" Plain:")" Plain:" " Plain:"{" Plain:" " Keyword:"return" Plain:" " Number:"0" Plain:";" Plain:" " Plain:"}"
+2: 
+=== "" "plain text\nsecond line\n"
+0: Plain:"plain text"
+1: Plain:"second line"
+2: 
+=== "cobol" "MOVE 1 TO X.\n"
+0: Plain:"MOVE 1 TO X."
+1: 
+=== "rust" "let s = \"unterminated\nfn x() {"
+0: Keyword:"let" Plain:" " Plain:"s" Plain:" " Operator:"=" Plain:" " String:"\"unterminated"
+1: Keyword:"fn" Plain:" " Function:"x" Plain:"(" Plain:")" Plain:" " Plain:"{"
+=== "rust" "/* unterminated block"
+0: Comment:"/* unterminated block"
+=== "python" "\"\"\"unterminated"
+0: String:"\"\"\"unterminated"
+=== "html" "<div class=\"unterminated"
+0: Operator:"<" Tag:"div" Plain:" " Attribute:"class" Operator:"=" String:"\"unterminated"
+=== "css" "a { color: red"
+0: Tag:"a" Plain:" " Plain:"{" Plain:" " Attribute:"color" Plain:":" Plain:" " Plain:"red"
+=== "json" "{\"k\":"
+0: Plain:"{" Attribute:"\"k\"" Operator:":"
+=== "rust" ""
+0: 
+=== "rust" "\n\n"
+0: 
+1: 
+2: 
