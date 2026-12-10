@@ -41,13 +41,15 @@ pub struct MathSvgParams<'a> {
 pub fn render_math_svg(params: &MathSvgParams<'_>, out: &mut String) {
     let ast = parse_latex(params.latex);
     svg::render_svg_box(
-        &ast,
-        params.x,
-        params.y,
-        params.width,
-        params.height,
-        params.font_size_pt,
-        params.color_css,
+        &svg::MathBoxParams {
+            node: &ast,
+            x: params.x,
+            y: params.y,
+            width: params.width,
+            height: params.height,
+            fs: params.font_size_pt,
+            color_css: params.color_css,
+        },
         out,
     );
 }

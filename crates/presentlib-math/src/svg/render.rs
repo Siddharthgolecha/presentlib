@@ -67,26 +67,28 @@ impl Paint<'_> {
     }
 }
 
+/// Parameters for centering and rendering a `MathNode` into SVG.
+#[derive(Debug, Clone, Copy)]
+pub struct MathBoxParams<'a> {
+    pub node: &'a MathNode,
+    pub x: f32,
+    pub y: f32,
+    pub width: f32,
+    pub height: f32,
+    pub fs: f32,
+    pub color_css: &'a str,
+}
+
 /// Render a `MathNode` centered inside `(x, y, width, height)` into SVG elements.
-#[allow(clippy::too_many_arguments)]
-pub fn render_svg_box(
-    node: &MathNode,
-    x: f32,
-    y: f32,
-    width: f32,
-    height: f32,
-    fs: f32,
-    color_css: &str,
-    out: &mut String,
-) {
-    let b = measure_node(node, fs);
-    let start_x = x + ((width - b.width) * 0.5).max(0.0);
-    let baseline_y = y + ((height - b.height()) * 0.5).max(0.0) + b.ascent;
+pub fn render_svg_box(params: &MathBoxParams<'_>, out: &mut String) {
+    let b = measure_node(params.node, params.fs);
+    let start_x = params.x + ((params.width - b.width) * 0.5).max(0.0);
+    let baseline_y = params.y + ((params.height - b.height()) * 0.5).max(0.0) + b.ascent;
     let paint = Paint {
-        color: color_css,
+        color: params.color_css,
         bold: false,
     };
-    emit_svg(node, start_x, baseline_y, fs, paint, out);
+    emit_svg(params.node, start_x, baseline_y, params.fs, paint, out);
 }
 
 /// `<text>` element; `extra_attrs` is inserted between `font-size` and `fill`.

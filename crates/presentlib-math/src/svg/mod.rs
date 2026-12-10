@@ -6,7 +6,7 @@ mod render;
 
 pub use inline::{to_inline_svg_tspans, to_unicode_inline};
 pub use measure::measure_node;
-pub use render::render_svg_box;
+pub use render::{MathBoxParams, render_svg_box};
 
 /// Fraction of the font size used for sub/superscript, fraction and limit content.
 const SCRIPT_SCALE: f32 = 0.7;
