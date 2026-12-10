@@ -1,7 +1,7 @@
 //! Leaf-node intrinsic size measurement for Taffy.
 
 use cosmic_text::FontSystem;
-use presentlib_ir::{MediaKind, Node, NodeKind};
+use presentlib_ir::{MediaKind, Node, NodeKind, RichSpan};
 use presentlib_style::ComputedStyle;
 use taffy::prelude::*;
 
@@ -41,6 +41,28 @@ struct LeafInputs {
 }
 
 impl LeafInputs {
+    fn new(
+        style: &ComputedStyle,
+        known: Size<Option<f32>>,
+        available_space: Size<AvailableSpace>,
+    ) -> Self {
+        let pad_h = style.padding.horizontal();
+        let pad_v = style.padding.vertical();
+        let max_content_w = known
+            .width
+            .or(match available_space.width {
+                AvailableSpace::Definite(w) => Some(w),
+                _ => None,
+            })
+            .map(|w| (w - pad_h).max(1.0));
+        Self {
+            known,
+            max_content_w,
+            pad_h,
+            pad_v,
+        }
+    }
+
     /// Size of padded `content`, honouring any dimension Taffy already knows.
     fn padded(&self, (content_w, content_h): (f32, f32)) -> Size<f32> {
         Size {
@@ -66,38 +88,13 @@ pub(crate) fn measure_leaf(
     base_dir: Option<&std::path::Path>,
     img_cache: &mut ImageDimsCache,
 ) -> Size<f32> {
-    let pad_h = ctx.style.padding.horizontal();
-    let pad_v = ctx.style.padding.vertical();
-    let max_content_w = known_dims
-        .width
-        .or(match available_space.width {
-            AvailableSpace::Definite(w) => Some(w),
-            _ => None,
-        })
-        .map(|w| (w - pad_h).max(1.0));
-    let inputs = LeafInputs {
-        known: known_dims,
-        max_content_w,
-        pad_h,
-        pad_v,
-    };
+    let inputs = LeafInputs::new(&ctx.style, known_dims, available_space);
+    let max_content_w = inputs.max_content_w;
 
     match &ctx.node.kind {
         NodeKind::Text {
             paragraphs, wrap, ..
-        } => {
-            let content = text::measure_paragraphs(
-                font_system,
-                paragraphs,
-                &ctx.style,
-                TextConstraints {
-                    font_size_override: None,
-                    max_width_pt: max_content_w,
-                    wrap: *wrap,
-                },
-            );
-            inputs.padded(content)
-        }
+        } => measure_text(font_system, &inputs, &ctx.style, paragraphs, *wrap),
         NodeKind::Bullets {
             items,
             marker,
@@ -118,24 +115,9 @@ pub(crate) fn measure_leaf(
         NodeKind::Divider {
             vertical,
             thickness_pt,
-        } => {
-            if *vertical {
-                inputs.unpadded((*thickness_pt, DIVIDER_LENGTH_PT))
-            } else {
-                inputs.unpadded((DIVIDER_LENGTH_PT, *thickness_pt))
-            }
-        }
+        } => measure_divider(&inputs, *vertical, *thickness_pt),
         NodeKind::Shape { label, .. } => {
-            let content = match label {
-                Some(paras) => text::measure_paragraphs(
-                    font_system,
-                    paras,
-                    &ctx.style,
-                    TextConstraints::wrapping(max_content_w),
-                ),
-                None => SHAPE_DEFAULT_SIZE_PT,
-            };
-            inputs.padded(content)
+            measure_shape(font_system, &inputs, &ctx.style, label.as_deref())
         }
         NodeKind::Image { src, crop, .. } => {
             measure_image(&inputs, src, *crop, base_dir, img_cache)
@@ -143,10 +125,7 @@ pub(crate) fn measure_leaf(
         NodeKind::Svg { view_box, .. } => measure_svg(&inputs, *view_box),
         NodeKind::Icon { .. } => inputs.unpadded((24.0, 24.0)),
         NodeKind::Diagram { .. } => inputs.unpadded((max_content_w.unwrap_or(560.0), 240.0)),
-        NodeKind::Media { kind, .. } => match kind {
-            MediaKind::Video => inputs.unpadded((320.0, 180.0)),
-            MediaKind::Audio => inputs.unpadded((260.0, 56.0)),
-        },
+        NodeKind::Media { kind, .. } => measure_media(&inputs, *kind),
         NodeKind::Math { latex } => {
             inputs.padded(presentlib_math::measure_math(latex, ctx.style.font_size))
         }
@@ -160,16 +139,74 @@ pub(crate) fn measure_leaf(
             max_content_w.unwrap_or(CHART_DEFAULT_SIZE_PT.0),
             CHART_DEFAULT_SIZE_PT.1,
         )),
-        NodeKind::SmartArt(spec) => Size {
-            width: known_dims
-                .width
-                .unwrap_or(max_content_w.unwrap_or(SMARTART_DEFAULT_WIDTH_PT)),
-            height: known_dims
-                .height
-                .unwrap_or_else(|| spec.kind.default_height_pt()),
-        },
+        NodeKind::SmartArt(spec) => measure_smartart(&inputs, spec.kind.default_height_pt()),
         NodeKind::Table { rows, .. } => measure_table(&inputs, &ctx.style, rows.len()),
         _ => inputs.unpadded((0.0, 0.0)),
+    }
+}
+
+fn measure_text(
+    font_system: &mut FontSystem,
+    inputs: &LeafInputs,
+    style: &ComputedStyle,
+    paragraphs: &[Vec<RichSpan>],
+    wrap: bool,
+) -> Size<f32> {
+    let content = text::measure_paragraphs(
+        font_system,
+        paragraphs,
+        style,
+        TextConstraints {
+            font_size_override: None,
+            max_width_pt: inputs.max_content_w,
+            wrap,
+        },
+    );
+    inputs.padded(content)
+}
+
+fn measure_divider(inputs: &LeafInputs, vertical: bool, thickness_pt: f32) -> Size<f32> {
+    if vertical {
+        inputs.unpadded((thickness_pt, DIVIDER_LENGTH_PT))
+    } else {
+        inputs.unpadded((DIVIDER_LENGTH_PT, thickness_pt))
+    }
+}
+
+/// Labelled shapes size to their wrapped label; label-less ones use a default box.
+fn measure_shape(
+    font_system: &mut FontSystem,
+    inputs: &LeafInputs,
+    style: &ComputedStyle,
+    label: Option<&[Vec<RichSpan>]>,
+) -> Size<f32> {
+    let content = match label {
+        Some(paras) => text::measure_paragraphs(
+            font_system,
+            paras,
+            style,
+            TextConstraints::wrapping(inputs.max_content_w),
+        ),
+        None => SHAPE_DEFAULT_SIZE_PT,
+    };
+    inputs.padded(content)
+}
+
+fn measure_media(inputs: &LeafInputs, kind: MediaKind) -> Size<f32> {
+    match kind {
+        MediaKind::Video => inputs.unpadded((320.0, 180.0)),
+        MediaKind::Audio => inputs.unpadded((260.0, 56.0)),
+    }
+}
+
+/// SmartArt fills the available width and takes its kind's default height.
+fn measure_smartart(inputs: &LeafInputs, default_height_pt: f32) -> Size<f32> {
+    Size {
+        width: inputs
+            .known
+            .width
+            .unwrap_or(inputs.max_content_w.unwrap_or(SMARTART_DEFAULT_WIDTH_PT)),
+        height: inputs.known.height.unwrap_or(default_height_pt),
     }
 }
 
