@@ -1,0 +1,34 @@
+//! Applying individual CSS declarations and presentational HTML attributes to a [`ComputedStyle`].
+
+mod attrs;
+mod background;
+mod border;
+mod box_model;
+mod decoration;
+mod grid;
+mod kind;
+mod layout;
+mod smartart;
+mod text;
+
+use presentlib_ir::Theme;
+
+pub(crate) use attrs::apply_html_attrs;
+pub(crate) use kind::apply_kind_defaults;
+
+use crate::ComputedStyle;
+use box_model::apply_box_model_declaration;
+use decoration::apply_decoration_declaration;
+use layout::apply_layout_declaration;
+use smartart::apply_smartart_declaration;
+use text::apply_text_declaration;
+
+/// Apply one CSS declaration; unknown properties are ignored.
+pub(crate) fn apply_declaration(name: &str, value: &str, style: &mut ComputedStyle, theme: &Theme) {
+    let v = value.trim();
+    let _handled = apply_layout_declaration(name, v, style)
+        || apply_box_model_declaration(name, v, style)
+        || apply_decoration_declaration(name, v, style, theme)
+        || apply_text_declaration(name, v, style, theme)
+        || apply_smartart_declaration(name, v, style);
+}
