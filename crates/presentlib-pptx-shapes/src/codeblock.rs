@@ -2,7 +2,7 @@
 //! line numbers, and per-token syntax-colored monospace runs).
 
 use presentlib_ir::Color;
-use presentlib_ir::highlight::{CodePalette, TokenKind, highlight_code};
+use presentlib_ir::highlight::{CodePalette, CodeToken, TokenKind, highlight_code};
 use presentlib_ir::units::{pt_to_emu, pt_to_hundredths};
 use presentlib_layout::LayoutNode;
 use presentlib_pptx_core::SlideEmitter;
@@ -64,16 +64,36 @@ fn code_run_el(
         .child(El::new("a:t").attr("xml:space", "preserve").text(text))
 }
 
-#[expect(
-    clippy::too_many_lines,
-    reason = "TODO(clean-code): split frame, line numbers and token runs"
-)]
+/// Vertical layout shared by the highlight bands and the code text box.
+struct CodeGeometry {
+    title_h: f32,
+    line_h: f32,
+    code_top: f32,
+}
+
 pub fn emit_codeblock(em: &mut SlideEmitter<'_>, ln: &LayoutNode, params: &CodeBlockParams<'_>) {
     let palette = CodePalette::for_theme(em.theme, params.code_theme);
+
+    emit_card(em, ln, &palette);
+    let title_h = params
+        .title
+        .map_or(0.0, |title| emit_title_bar(em, ln, &palette, title));
+
+    let lines = highlight_code(params.code, params.lang);
+    let geom = CodeGeometry {
+        title_h,
+        line_h: ln.effective_font_size * ln.style.line_height,
+        code_top: ln.rect.y + title_h + ln.style.padding.top,
+    };
+    emit_highlight_bands(em, ln, &palette, params.highlight_lines, lines.len(), &geom);
+    emit_code_text(em, ln, &palette, params.line_numbers, &lines, geom.title_h);
+}
+
+/// Rounded card background and border.
+fn emit_card(em: &mut SlideEmitter<'_>, ln: &LayoutNode, palette: &CodePalette) {
     let r = ln.rect;
     let radius = ln.style.border_radius.max(0.0);
 
-    // 1. Card background & border
     let card_id = em.alloc_id();
     let card_fill = ln
         .style
@@ -103,72 +123,94 @@ pub fn emit_codeblock(em: &mut SlideEmitter<'_>, ln: &LayoutNode, params: &CodeB
         &card_sp_pr,
         "",
     ));
+}
 
-    // 2. Optional title bar
-    let title_h = if let Some(title) = params.title {
-        let tid = em.alloc_id();
-        let h = TITLE_BAR_HEIGHT_PT.min(r.height);
-        let t_fill = fill_xml(&Background::Solid(palette.title_bg), ln.style.opacity);
-        let t_line = solid_line_xml(0.75, palette.border, ln.style.opacity);
-        let t_sp_pr = format!(
-            "{xfrm}{RECT_GEOM}{t_fill}{t_line}",
-            xfrm = rect_xfrm_xml(r.x, r.y, r.width, h),
-        );
-        let t_insets = Insets {
-            left: pt_to_emu(ln.style.padding.left),
-            right: pt_to_emu(ln.style.padding.right),
-            top: 0,
-            bottom: 0,
-        };
-        let t_body = El::new("p:txBody")
-            .child(body_pr("square", t_insets, "ctr"))
-            .child(El::new("a:lstStyle"))
-            .child(
-                El::new("a:p")
-                    .child(El::new("a:pPr").attr("algn", "l"))
-                    .child(code_run_el(
-                        title,
-                        &ln.style.font_family,
-                        10.0,
-                        palette.title_text,
-                        ln.style.opacity,
-                        true,
-                        false,
-                    )),
-            )
-            .to_xml();
-        em.out
-            .push_str(&sp_xml(tid, "codeblock-title", true, &t_sp_pr, &t_body));
-        h
-    } else {
-        0.0
+/// Title bar across the top of the card. Returns its height.
+fn emit_title_bar(
+    em: &mut SlideEmitter<'_>,
+    ln: &LayoutNode,
+    palette: &CodePalette,
+    title: &str,
+) -> f32 {
+    let r = ln.rect;
+    let tid = em.alloc_id();
+    let h = TITLE_BAR_HEIGHT_PT.min(r.height);
+    let t_fill = fill_xml(&Background::Solid(palette.title_bg), ln.style.opacity);
+    let t_line = solid_line_xml(0.75, palette.border, ln.style.opacity);
+    let t_sp_pr = format!(
+        "{xfrm}{RECT_GEOM}{t_fill}{t_line}",
+        xfrm = rect_xfrm_xml(r.x, r.y, r.width, h),
+    );
+    let t_insets = Insets {
+        left: pt_to_emu(ln.style.padding.left),
+        right: pt_to_emu(ln.style.padding.right),
+        top: 0,
+        bottom: 0,
     };
+    let t_body = El::new("p:txBody")
+        .child(body_pr("square", t_insets, "ctr"))
+        .child(El::new("a:lstStyle"))
+        .child(
+            El::new("a:p")
+                .child(El::new("a:pPr").attr("algn", "l"))
+                .child(code_run_el(
+                    title,
+                    &ln.style.font_family,
+                    10.0,
+                    palette.title_text,
+                    ln.style.opacity,
+                    true,
+                    false,
+                )),
+        )
+        .to_xml();
+    em.out
+        .push_str(&sp_xml(tid, "codeblock-title", true, &t_sp_pr, &t_body));
+    h
+}
 
-    // 3. Tokenize code and emit highlighted line bands
-    let lines = highlight_code(params.code, params.lang);
-    let line_h = ln.effective_font_size * ln.style.line_height;
-    let code_top = r.y + title_h + ln.style.padding.top;
+/// Background bands behind the highlighted (1-based) lines that fit inside the card.
+fn emit_highlight_bands(
+    em: &mut SlideEmitter<'_>,
+    ln: &LayoutNode,
+    palette: &CodePalette,
+    highlight_lines: &[usize],
+    line_count: usize,
+    geom: &CodeGeometry,
+) {
+    let r = ln.rect;
     let band_x = r.x + HIGHLIGHT_INSET_X_PT;
     let band_w = (r.width - HIGHLIGHT_INSET_X_PT * 2.0).max(1.0);
 
-    for (idx, _) in lines.iter().enumerate() {
+    for idx in 0..line_count {
         let line_no = idx + 1;
-        if params.highlight_lines.contains(&line_no) {
-            let band_y = code_top + (idx as f32) * line_h;
-            if band_y + line_h <= r.y + r.height + 1.0 {
-                let hid = em.alloc_id();
-                let h_fill = fill_xml(&Background::Solid(palette.highlight_bg), ln.style.opacity);
-                let h_sp_pr = format!(
-                    "{xfrm}{RECT_GEOM}{h_fill}<a:ln><a:noFill/></a:ln>",
-                    xfrm = rect_xfrm_xml(band_x, band_y, band_w, line_h),
-                );
-                em.out
-                    .push_str(&sp_xml(hid, "codeblock-highlight", false, &h_sp_pr, ""));
-            }
+        if !highlight_lines.contains(&line_no) {
+            continue;
+        }
+        let band_y = geom.code_top + (idx as f32) * geom.line_h;
+        if band_y + geom.line_h <= r.y + r.height + 1.0 {
+            let hid = em.alloc_id();
+            let h_fill = fill_xml(&Background::Solid(palette.highlight_bg), ln.style.opacity);
+            let h_sp_pr = format!(
+                "{xfrm}{RECT_GEOM}{h_fill}<a:ln><a:noFill/></a:ln>",
+                xfrm = rect_xfrm_xml(band_x, band_y, band_w, geom.line_h),
+            );
+            em.out
+                .push_str(&sp_xml(hid, "codeblock-highlight", false, &h_sp_pr, ""));
         }
     }
+}
 
-    // 4. Editable code text box
+/// Editable text box holding one paragraph per code line.
+fn emit_code_text(
+    em: &mut SlideEmitter<'_>,
+    ln: &LayoutNode,
+    palette: &CodePalette,
+    line_numbers: bool,
+    lines: &[Vec<CodeToken<'_>>],
+    title_h: f32,
+) {
+    let r = ln.rect;
     let text_id = em.alloc_id();
     let code_box_h = (r.height - title_h).max(1.0);
     let text_sp_pr = format!(
@@ -189,40 +231,10 @@ pub fn emit_codeblock(em: &mut SlideEmitter<'_>, ln: &LayoutNode, params: &CodeB
                 .attr("algn", "l")
                 .child(line_spacing(ln_spc_pct)),
         );
-        if params.line_numbers {
-            let num_str = format!("{:>width$}  ", idx + 1, width = num_digits);
-            p = p.child(code_run_el(
-                &num_str,
-                &ln.style.font_family,
-                ln.effective_font_size,
-                palette.line_num,
-                ln.style.opacity,
-                false,
-                false,
-            ));
+        if line_numbers {
+            p = p.child(line_number_run(ln, palette, idx + 1, num_digits));
         }
-        if tokens.is_empty() {
-            p = p.child(
-                El::new("a:endParaRPr")
-                    .attr("lang", "en-US")
-                    .attr("sz", pt_to_hundredths(ln.effective_font_size)),
-            );
-        } else {
-            for tok in tokens {
-                let clr = palette.color_for(tok.kind);
-                let bold = tok.kind == TokenKind::Keyword;
-                let italic = tok.kind == TokenKind::Comment;
-                p = p.child(code_run_el(
-                    tok.text,
-                    &ln.style.font_family,
-                    ln.effective_font_size,
-                    clr,
-                    ln.style.opacity,
-                    bold,
-                    italic,
-                ));
-            }
-        }
+        p = append_token_runs(p, ln, palette, tokens);
         tx_body = tx_body.child(p);
     }
 
@@ -233,4 +245,48 @@ pub fn emit_codeblock(em: &mut SlideEmitter<'_>, ln: &LayoutNode, params: &CodeB
         &text_sp_pr,
         &tx_body.to_xml(),
     ));
+}
+
+fn line_number_run(ln: &LayoutNode, palette: &CodePalette, number: usize, width: usize) -> El {
+    let num_str = format!("{number:>width$}  ");
+    code_run_el(
+        &num_str,
+        &ln.style.font_family,
+        ln.effective_font_size,
+        palette.line_num,
+        ln.style.opacity,
+        false,
+        false,
+    )
+}
+
+/// Adds one coloured run per token, or an empty-paragraph marker for a blank line.
+fn append_token_runs(
+    mut p: El,
+    ln: &LayoutNode,
+    palette: &CodePalette,
+    tokens: &[CodeToken<'_>],
+) -> El {
+    if tokens.is_empty() {
+        return p.child(
+            El::new("a:endParaRPr")
+                .attr("lang", "en-US")
+                .attr("sz", pt_to_hundredths(ln.effective_font_size)),
+        );
+    }
+    for tok in tokens {
+        let clr = palette.color_for(tok.kind);
+        let bold = tok.kind == TokenKind::Keyword;
+        let italic = tok.kind == TokenKind::Comment;
+        p = p.child(code_run_el(
+            tok.text,
+            &ln.style.font_family,
+            ln.effective_font_size,
+            clr,
+            ln.style.opacity,
+            bold,
+            italic,
+        ));
+    }
+    p
 }
