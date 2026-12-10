@@ -16,7 +16,7 @@ use presentlib_layout::LayoutDeck;
 use thiserror::Error;
 
 use crate::package::{PackageContents, write_package};
-use crate::slide::{RenderedPart, RenderedSlide, render_layout, render_slide};
+use crate::slide::{RenderedPart, RenderedSlide, SlideRenderInputs, render_layout, render_slide};
 use presentlib_pptx_core::parts::{PackageParts, build_slide_targets};
 
 const DEFAULT_TITLE: &str = "presentlib Deck";
@@ -103,13 +103,15 @@ pub fn render_pptx_bytes(deck: &LayoutDeck, base_dir: Option<&Path>) -> Result<V
                 format!("../slideLayouts/slideLayout{layout_num}.xml")
             };
             render_slide(
-                slide,
-                slide_count,
-                &layout_target,
-                &deck.theme,
-                base_dir,
+                SlideRenderInputs {
+                    slide,
+                    slide_count,
+                    layout_rel_target: &layout_target,
+                    theme: &deck.theme,
+                    base_dir,
+                    slide_targets: &slide_targets,
+                },
                 &mut parts,
-                &slide_targets,
             )
         })
         .collect();

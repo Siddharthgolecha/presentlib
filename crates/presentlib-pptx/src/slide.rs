@@ -90,24 +90,35 @@ pub(crate) fn render_layout(
     }
 }
 
-#[allow(clippy::too_many_arguments)]
+pub(crate) struct SlideRenderInputs<'a> {
+    pub slide: &'a LayoutSlide,
+    pub slide_count: usize,
+    pub layout_rel_target: &'a str,
+    pub theme: &'a Theme,
+    pub base_dir: Option<&'a Path>,
+    pub slide_targets: &'a HashMap<String, usize>,
+}
+
 pub(crate) fn render_slide(
-    slide: &LayoutSlide,
-    slide_count: usize,
-    layout_rel_target: &str,
-    theme: &Theme,
-    base_dir: Option<&Path>,
+    inputs: SlideRenderInputs<'_>,
     parts: &mut PackageParts,
-    slide_targets: &HashMap<String, usize>,
 ) -> RenderedSlide {
+    let slide = inputs.slide;
     let slide_num = slide.index + 1;
     let sctx = SlideCtx {
         slide_num,
-        slide_count,
+        slide_count: inputs.slide_count,
     };
-    let layout_rel = first_rel("slideLayout", layout_rel_target.to_string());
+    let layout_rel = first_rel("slideLayout", inputs.layout_rel_target.to_string());
     let mut tree = emit_tree(
-        SlideEmitter::new(sctx, theme, base_dir, parts, slide_targets, layout_rel),
+        SlideEmitter::new(
+            sctx,
+            inputs.theme,
+            inputs.base_dir,
+            parts,
+            inputs.slide_targets,
+            layout_rel,
+        ),
         &slide.root.children,
     );
 
@@ -136,7 +147,7 @@ pub(crate) fn render_slide(
             "slide",
             format!("../slides/slide{slide_num}.xml"),
         )];
-        let tx_body = build_notes_tx_body(&blocks, theme, &mut notes_rels);
+        let tx_body = build_notes_tx_body(&blocks, inputs.theme, &mut notes_rels);
         RenderedPart {
             xml: ooxml::notes_slide_xml(&tx_body),
             rels_xml: relationships_xml(&notes_rels),
@@ -149,7 +160,7 @@ pub(crate) fn render_slide(
         .background_image
         .as_ref()
         .filter(|b| !b.src.is_empty())
-        && let Some(target) = parts.embed_media(base_dir, &bg_img.src)
+        && let Some(target) = parts.embed_media(inputs.base_dir, &bg_img.src)
     {
         let rid = add_rel(&mut tree.rels, office_rel_type("image"), target, false);
         let bg_pr = El::new("p:bgPr")
