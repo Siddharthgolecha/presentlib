@@ -77,160 +77,23 @@ impl TemplatePackage {
         Self::from_bytes(&bytes)
     }
 
-    #[expect(
-        clippy::too_many_lines,
-        reason = "TODO(clean-code): split into archive scan, theme, layout and master phases"
-    )]
     pub fn from_bytes(bytes: &[u8]) -> Result<Self, TemplateError> {
-        let mut archive = ZipArchive::new(Cursor::new(bytes))?;
-        let mut all_entries: HashMap<String, Vec<u8>> = HashMap::new();
-        for i in 0..archive.len() {
-            let mut f = archive.by_index(i)?;
-            if f.is_dir() {
-                continue;
-            }
-            let name = normalize_zip_path(f.name());
-            let mut buf = Vec::with_capacity(f.size() as usize);
-            f.read_to_end(&mut buf)?;
-            all_entries.insert(name, buf);
-        }
+        let entries = read_archive_entries(bytes)?;
 
-        // 1. Presentation size & master list
-        let pres_bytes = all_entries.get("ppt/presentation.xml");
-        let (width_pt, height_pt) = pres_bytes
-            .and_then(|b| std::str::from_utf8(b).ok())
-            .and_then(|xml| parse_slide_size(xml).ok().flatten())
-            .unwrap_or((960.0, 540.0));
+        let (width_pt, height_pt) = slide_size(&entries);
+        let master_paths = find_master_paths(&entries);
+        let (theme_colors, heading_font, body_font) = extract_theme(&entries);
+        let master_phs = collect_master_placeholders(&entries, &master_paths);
+        let layouts = parse_layouts(&entries, &master_phs);
 
-        let pres_rels = all_entries
-            .get("ppt/_rels/presentation.xml.rels")
-            .and_then(|b| std::str::from_utf8(b).ok())
-            .map(parse_rels)
-            .unwrap_or_default();
+        let keep = collect_preserved_parts(&entries);
+        let (preserved_entries, max_media_index) = preserved_entries_of(&entries, &keep);
 
-        let mut master_paths: Vec<String> = pres_rels
-            .iter()
-            .filter(|r| r.rel_type.ends_with("/slideMaster") && !r.external)
-            .map(|r| resolve_rel_target("ppt/presentation.xml", &r.target))
-            .collect();
-        if master_paths.is_empty() && all_entries.contains_key("ppt/slideMasters/slideMaster1.xml")
-        {
-            master_paths.push("ppt/slideMasters/slideMaster1.xml".to_string());
-        }
-
-        // 2. Theme extraction from theme1.xml (or first ppt/theme/theme*.xml)
-        let theme_path = all_entries
-            .keys()
-            .filter(|k| k.starts_with("ppt/theme/") && k.ends_with(".xml") && !k.contains("_rels"))
-            .min()
-            .cloned();
-        let (theme_colors, heading_font, body_font) = theme_path
-            .as_deref()
-            .and_then(|p| all_entries.get(p))
-            .and_then(|b| std::str::from_utf8(b).ok())
-            .map(parse_theme_xml)
-            .unwrap_or_default();
-
-        // 3. Master placeholders fallback (by ph_type / ph_idx)
-        let mut master_phs: Vec<TemplatePlaceholder> = Vec::new();
-        for mp in &master_paths {
-            if let Some(xml) = all_entries
-                .get(mp)
-                .and_then(|b| std::str::from_utf8(b).ok())
-            {
-                master_phs.extend(parse_placeholders(xml, &[]));
-            }
-        }
-
-        // 4. Slide layouts
-        let mut layout_paths: Vec<String> = all_entries
-            .keys()
-            .filter(|k| {
-                k.starts_with("ppt/slideLayouts/") && k.ends_with(".xml") && !k.contains("_rels")
-            })
-            .cloned()
-            .collect();
-        layout_paths.sort_by_key(|p| extract_trailing_num(p).unwrap_or(usize::MAX));
-
-        let mut layouts = Vec::new();
-        for (idx, lp) in layout_paths.iter().enumerate() {
-            let layout_num = extract_trailing_num(lp).unwrap_or(idx + 1);
-            let Some(xml) = all_entries
-                .get(lp)
-                .and_then(|b| std::str::from_utf8(b).ok())
-            else {
-                continue;
-            };
-            let name = parse_csld_name(xml).unwrap_or_else(|| format!("slideLayout{layout_num}"));
-            let placeholders = parse_placeholders(xml, &master_phs);
-            layouts.push(TemplateSlideLayout {
-                name,
-                zip_path: lp.clone(),
-                layout_num,
-                placeholders,
-            });
-        }
-
-        // 5. Collect preserved ZIP entries transitively from theme, masters, layouts, tableStyles
-        let mut keep: HashSet<String> = HashSet::new();
-        let mut queue: VecDeque<String> = VecDeque::new();
-        for k in all_entries.keys() {
-            if k.starts_with("ppt/theme/")
-                || k.starts_with("ppt/slideMasters/")
-                || k.starts_with("ppt/slideLayouts/")
-                || k == "ppt/tableStyles.xml"
-            {
-                queue.push_back(k.clone());
-            }
-        }
-        while let Some(part) = queue.pop_front() {
-            if !keep.insert(part.clone()) {
-                continue;
-            }
-            if part.ends_with(".rels") {
-                continue;
-            }
-            let rels_path = rels_path_for(&part);
-            if let Some(rels_bytes) = all_entries.get(&rels_path)
-                && let Ok(rels_xml) = std::str::from_utf8(rels_bytes)
-            {
-                keep.insert(rels_path);
-                for rel in parse_rels(rels_xml) {
-                    if rel.external {
-                        continue;
-                    }
-                    let target = resolve_rel_target(&part, &rel.target);
-                    if all_entries.contains_key(&target) && !keep.contains(&target) {
-                        queue.push_back(target);
-                    }
-                }
-            }
-        }
-
-        let mut max_media_index = 0usize;
-        let mut preserved_entries: Vec<TemplateZipEntry> = keep
-            .iter()
-            .filter_map(|p| {
-                let b = all_entries.get(p)?;
-                if p.starts_with("ppt/media/")
-                    && let Some(n) = extract_trailing_num(p)
-                {
-                    max_media_index = max_media_index.max(n);
-                }
-                Some(TemplateZipEntry {
-                    zip_path: p.clone(),
-                    bytes: b.clone(),
-                })
-            })
-            .collect();
-        preserved_entries.sort_by(|a, b| a.zip_path.cmp(&b.zip_path));
-
-        // 6. Extra [Content_Types].xml entries for preserved parts
-        let (extra_default_types, extra_override_types) = all_entries
-            .get("[Content_Types].xml")
-            .and_then(|b| std::str::from_utf8(b).ok())
-            .map(|xml| parse_content_types(xml, &keep))
-            .unwrap_or_default();
+        // Extra [Content_Types].xml entries for preserved parts
+        let (extra_default_types, extra_override_types) =
+            entry_text(&entries, "[Content_Types].xml")
+                .map(|xml| parse_content_types(xml, &keep))
+                .unwrap_or_default();
 
         Ok(Self {
             theme_colors,
@@ -293,6 +156,174 @@ impl TemplatePackage {
             }
         })
     }
+}
+
+/// Every non-directory ZIP entry, keyed by its normalised path.
+type ZipEntries = HashMap<String, Vec<u8>>;
+
+fn read_archive_entries(bytes: &[u8]) -> Result<ZipEntries, TemplateError> {
+    let mut archive = ZipArchive::new(Cursor::new(bytes))?;
+    let mut entries = ZipEntries::new();
+    for i in 0..archive.len() {
+        let mut f = archive.by_index(i)?;
+        if f.is_dir() {
+            continue;
+        }
+        let name = normalize_zip_path(f.name());
+        let mut buf = Vec::with_capacity(f.size() as usize);
+        f.read_to_end(&mut buf)?;
+        entries.insert(name, buf);
+    }
+    Ok(entries)
+}
+
+/// The entry at `path` as UTF-8 text, if present and valid.
+fn entry_text<'a>(entries: &'a ZipEntries, path: &str) -> Option<&'a str> {
+    entries.get(path).and_then(|b| std::str::from_utf8(b).ok())
+}
+
+/// Presentation size in points, defaulting to 16:9 (960 x 540).
+fn slide_size(entries: &ZipEntries) -> (f32, f32) {
+    entry_text(entries, "ppt/presentation.xml")
+        .and_then(|xml| parse_slide_size(xml).ok().flatten())
+        .unwrap_or((960.0, 540.0))
+}
+
+/// Slide master parts listed by the presentation, or `slideMaster1.xml` when none are listed.
+fn find_master_paths(entries: &ZipEntries) -> Vec<String> {
+    let pres_rels = entry_text(entries, "ppt/_rels/presentation.xml.rels")
+        .map(parse_rels)
+        .unwrap_or_default();
+
+    let mut master_paths: Vec<String> = pres_rels
+        .iter()
+        .filter(|r| r.rel_type.ends_with("/slideMaster") && !r.external)
+        .map(|r| resolve_rel_target("ppt/presentation.xml", &r.target))
+        .collect();
+    if master_paths.is_empty() && entries.contains_key("ppt/slideMasters/slideMaster1.xml") {
+        master_paths.push("ppt/slideMasters/slideMaster1.xml".to_string());
+    }
+    master_paths
+}
+
+/// Colours and fonts from `theme1.xml` (or the first `ppt/theme/theme*.xml`).
+fn extract_theme(entries: &ZipEntries) -> (HashMap<String, Color>, Option<String>, Option<String>) {
+    let theme_path = entries
+        .keys()
+        .filter(|k| k.starts_with("ppt/theme/") && k.ends_with(".xml") && !k.contains("_rels"))
+        .min();
+    theme_path
+        .and_then(|p| entry_text(entries, p))
+        .map(parse_theme_xml)
+        .unwrap_or_default()
+}
+
+/// Placeholders declared on the masters; layouts fall back to these for missing geometry.
+fn collect_master_placeholders(
+    entries: &ZipEntries,
+    master_paths: &[String],
+) -> Vec<TemplatePlaceholder> {
+    let mut master_phs = Vec::new();
+    for mp in master_paths {
+        if let Some(xml) = entry_text(entries, mp) {
+            master_phs.extend(parse_placeholders(xml, &[]));
+        }
+    }
+    master_phs
+}
+
+fn parse_layouts(
+    entries: &ZipEntries,
+    master_phs: &[TemplatePlaceholder],
+) -> Vec<TemplateSlideLayout> {
+    let mut layout_paths: Vec<String> = entries
+        .keys()
+        .filter(|k| {
+            k.starts_with("ppt/slideLayouts/") && k.ends_with(".xml") && !k.contains("_rels")
+        })
+        .cloned()
+        .collect();
+    layout_paths.sort_by_key(|p| extract_trailing_num(p).unwrap_or(usize::MAX));
+
+    let mut layouts = Vec::new();
+    for (idx, lp) in layout_paths.iter().enumerate() {
+        let layout_num = extract_trailing_num(lp).unwrap_or(idx + 1);
+        let Some(xml) = entry_text(entries, lp) else {
+            continue;
+        };
+        let name = parse_csld_name(xml).unwrap_or_else(|| format!("slideLayout{layout_num}"));
+        let placeholders = parse_placeholders(xml, master_phs);
+        layouts.push(TemplateSlideLayout {
+            name,
+            zip_path: lp.clone(),
+            layout_num,
+            placeholders,
+        });
+    }
+    layouts
+}
+
+/// Parts to carry over: themes, masters, layouts and tableStyles plus everything they
+/// reference transitively through their relationships.
+fn collect_preserved_parts(entries: &ZipEntries) -> HashSet<String> {
+    let mut keep: HashSet<String> = HashSet::new();
+    let mut queue: VecDeque<String> = entries
+        .keys()
+        .filter(|k| {
+            k.starts_with("ppt/theme/")
+                || k.starts_with("ppt/slideMasters/")
+                || k.starts_with("ppt/slideLayouts/")
+                || *k == "ppt/tableStyles.xml"
+        })
+        .cloned()
+        .collect();
+    while let Some(part) = queue.pop_front() {
+        if !keep.insert(part.clone()) {
+            continue;
+        }
+        if part.ends_with(".rels") {
+            continue;
+        }
+        let rels_path = rels_path_for(&part);
+        if let Some(rels_xml) = entry_text(entries, &rels_path) {
+            keep.insert(rels_path);
+            for rel in parse_rels(rels_xml) {
+                if rel.external {
+                    continue;
+                }
+                let target = resolve_rel_target(&part, &rel.target);
+                if entries.contains_key(&target) && !keep.contains(&target) {
+                    queue.push_back(target);
+                }
+            }
+        }
+    }
+    keep
+}
+
+/// The kept entries sorted by path, and the highest `ppt/media/*` index among them.
+fn preserved_entries_of(
+    entries: &ZipEntries,
+    keep: &HashSet<String>,
+) -> (Vec<TemplateZipEntry>, usize) {
+    let mut max_media_index = 0usize;
+    let mut preserved: Vec<TemplateZipEntry> = keep
+        .iter()
+        .filter_map(|p| {
+            let b = entries.get(p)?;
+            if p.starts_with("ppt/media/")
+                && let Some(n) = extract_trailing_num(p)
+            {
+                max_media_index = max_media_index.max(n);
+            }
+            Some(TemplateZipEntry {
+                zip_path: p.clone(),
+                bytes: b.clone(),
+            })
+        })
+        .collect();
+    preserved.sort_by(|a, b| a.zip_path.cmp(&b.zip_path));
+    (preserved, max_media_index)
 }
 
 fn match_placeholder_in_layout<'a>(
