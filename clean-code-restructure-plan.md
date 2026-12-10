@@ -88,7 +88,7 @@
   4. Split `parse_pic` (about 140 lines) into image-source resolution, crop and effects parsing, and node construction.
   5. Run the validation commands, paying attention to the decompile roundtrip tests.
 - **Relevant Context:** `crates/presentlib-decompile/src/slide.rs`, `crates/presentlib-decompile/src/table.rs`, `crates/presentlib-decompile/src/animations.rs`, `crates/presentlib-decompile/src/lib.rs`.
-- **Status:** `[ ] pending`
+- **Status:** `[x] done`
 
 ### Sub-Task 5 — Break up `style/declarations.rs`
 - **Intent:** Break up the 220-line `apply_decoration_declaration` and give each declaration family its own file.
@@ -163,3 +163,10 @@ _(Updated by the implementer after each sub-task: baseline results, decisions ma
 - Sub-task 3 (partial): added `Frame` (replaces the `x, y, width, height` parameter group on all 7 renderers). Moved the 9 copies of the series-colour fallback chain into one `series_color` in `charts/src/lib.rs`, also used by `ooxml.rs`. `render_combo` went from about 200 lines to 22 via `ComboScale` plus 5 helpers. NOT done: `render_columns` (122 lines), `render_horizontal_bars` (119), `render_line_area` (99), `render_radar` (92) are still over 60 lines.
 - Verification beyond the test suite: a temporary snapshot test rendered all 15 chart kinds, a full combo chart and all 6 trendline kinds with the original commit and the refactored code. The SVG output was byte-identical (31618 bytes). The temporary test was removed. Consider adding a permanent snapshot test for charts, since existing tests only use `contains` assertions.
 - `render_chart_svg` public signature is unchanged (7 parameters). Only the internal `render_*` functions take `Frame`.
+
+### Sub-Task 4 (done)
+- Commits: `decompile: split slide.rs into per-shape-kind modules`, `decompile: break up parse_pic and parse_graphic_frame`.
+- `decompile/src/slide.rs` (979 lines) is now `slide/{mod,types,transform,scope,notes,tree,sp,group,pic,connector,frame,style}.rs`; largest file is `sp.rs` (159 lines). Public items (`ParseContext`, `ParsedSlide`, `ParsedElement`, `ElementPayload`, `ElementStyle`, `parse_slide`) are re-exported from `slide/mod.rs`, so no caller changed.
+- `parse_pic` (about 140 lines) now delegates to `parse_media_payload`, `extract_asset`, `image_rel_id`, `image_fit`, `parse_image_style`. `parse_graphic_frame` (about 116 lines) delegates to `parse_table_frame`, `parse_chart_frame`, `parse_smartart_frame`, `placeholder_frame`, using `Result<ElementPayload, FrameFallback>`.
+- Verification: decompiled the 6 example decks (built to .pptx with the original binary) in all 3 layout modes before and after: 81 files byte-identical. Limitation: those decks contain no tables, no video/audio pictures and no unparseable frames, so those branches were verified by reading only. A fixture deck with those cases would close the gap.
+- `parse_sp` (about 100 lines) was not split further; still over the 60-line target.
