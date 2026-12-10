@@ -116,16 +116,16 @@ pub fn emit_project(inputs: &ProjectEmitInputs<'_>) -> EmittedFiles {
     let data_js = (inputs.opts.extract_data_js && !chart_js_entries.is_empty())
         .then(|| chart::build_data_js(&chart_js_entries));
 
-    let (deck_html, slide_files) = deck::build_deck_html(
-        inputs.title,
-        inputs.metadata,
-        inputs.sections,
-        format::format_slide_size(inputs.slide_w, inputs.slide_h),
-        exact_overrides_css.is_some(),
-        data_js.is_some(),
+    let (deck_html, slide_files) = deck::build_deck_html(deck::DeckHtmlInputs {
+        title: inputs.title,
+        metadata: inputs.metadata,
+        sections: inputs.sections,
+        size_attr: format::format_slide_size(inputs.slide_w, inputs.slide_h),
+        has_overrides_css: exact_overrides_css.is_some(),
+        has_data_js: data_js.is_some(),
         slide_blocks,
-        inputs.opts,
-    );
+        opts: inputs.opts,
+    });
 
     EmittedFiles {
         deck_html,

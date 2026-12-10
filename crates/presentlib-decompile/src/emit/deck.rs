@@ -12,51 +12,52 @@ use presentlib_ir::{
     DeckMetadata, Direction, NoteBlock, RichSpan, SlideSection, Transition, TransitionKind,
 };
 
+pub(super) struct DeckHtmlInputs<'a> {
+    pub title: Option<&'a str>,
+    pub metadata: &'a DeckMetadata,
+    pub sections: &'a [SlideSection],
+    pub size_attr: String,
+    pub has_overrides_css: bool,
+    pub has_data_js: bool,
+    pub slide_blocks: Vec<(usize, String)>,
+    pub opts: &'a DecompileOptions,
+}
+
 /// Build `deck.html` plus, when `split_slides` is set, the per-slide `(rel_path, html)` files.
-#[allow(clippy::too_many_arguments)]
-pub(super) fn build_deck_html(
-    title: Option<&str>,
-    metadata: &DeckMetadata,
-    sections: &[SlideSection],
-    size_attr: String,
-    has_overrides_css: bool,
-    has_data_js: bool,
-    slide_blocks: Vec<(usize, String)>,
-    opts: &DecompileOptions,
-) -> (String, Vec<(String, String)>) {
+pub(super) fn build_deck_html(inputs: DeckHtmlInputs<'_>) -> (String, Vec<(String, String)>) {
     let mut deck_html = String::new();
     putln!(deck_html, "<!doctype html>");
     put!(deck_html, "<deck");
-    if let Some(t) = title {
+    if let Some(t) = inputs.title {
         put!(deck_html, " title=\"{}\"", html_attr_escape(t));
     }
-    if let Some(v) = &metadata.author {
+    if let Some(v) = &inputs.metadata.author {
         put!(deck_html, " author=\"{}\"", html_attr_escape(v));
     }
-    if let Some(v) = &metadata.subject {
+    if let Some(v) = &inputs.metadata.subject {
         put!(deck_html, " subject=\"{}\"", html_attr_escape(v));
     }
-    if let Some(v) = &metadata.company {
+    if let Some(v) = &inputs.metadata.company {
         put!(deck_html, " company=\"{}\"", html_attr_escape(v));
     }
-    if let Some(v) = &metadata.description {
+    if let Some(v) = &inputs.metadata.description {
         put!(deck_html, " description=\"{}\"", html_attr_escape(v));
     }
-    if let Some(v) = &metadata.keywords {
+    if let Some(v) = &inputs.metadata.keywords {
         put!(deck_html, " keywords=\"{}\"", html_attr_escape(v));
     }
-    putln!(deck_html, " size=\"{size_attr}\">");
+    putln!(deck_html, " size=\"{}\">", inputs.size_attr);
     putln!(
         deck_html,
         "  <link rel=\"stylesheet\" href=\"styles.css\" />"
     );
-    if has_overrides_css {
+    if inputs.has_overrides_css {
         putln!(
             deck_html,
             "  <link rel=\"stylesheet\" href=\"exact-overrides.css\" />"
         );
     }
-    if has_data_js {
+    if inputs.has_data_js {
         putln!(deck_html, "  <script src=\"data.js\"></script>");
     }
     putln!(deck_html);
@@ -68,7 +69,7 @@ pub(super) fn build_deck_html(
                             html: String,
                             indent: usize| {
         let pad = "  ".repeat(indent);
-        if opts.split_slides {
+        if inputs.opts.split_slides {
             let rel = format!("slides/slide-{num:02}.html");
             putln!(deck_html, "{pad}<include src=\"{rel}\" />");
             slide_files.push((rel, html));
@@ -84,14 +85,15 @@ pub(super) fn build_deck_html(
         }
     };
 
-    if sections.is_empty() {
-        for (num, html) in slide_blocks {
+    if inputs.sections.is_empty() {
+        for (num, html) in inputs.slide_blocks {
             emit_slide_entry(&mut deck_html, &mut slide_files, num, html, 1);
         }
     } else {
         let mut active_sec: Option<usize> = None;
-        for (idx, (num, html)) in slide_blocks.into_iter().enumerate() {
-            let sec_idx = sections
+        for (idx, (num, html)) in inputs.slide_blocks.into_iter().enumerate() {
+            let sec_idx = inputs
+                .sections
                 .iter()
                 .position(|s| idx >= s.start_slide && idx < s.start_slide + s.slide_count);
             if sec_idx != active_sec {
@@ -102,7 +104,7 @@ pub(super) fn build_deck_html(
                     putln!(
                         deck_html,
                         "  <section name=\"{}\">",
-                        html_attr_escape(&sections[si].name)
+                        html_attr_escape(&inputs.sections[si].name)
                     );
                 }
                 active_sec = sec_idx;
