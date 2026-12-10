@@ -118,47 +118,54 @@ impl ContentTypes {
     }
 }
 
-#[allow(clippy::too_many_arguments)]
-pub fn content_types_xml(
-    slide_count: usize,
-    layout_count: usize,
-    chart_count: usize,
-    diagram_count: usize,
-    note_slide_nums: &[usize],
-    image_exts: &[String],
-    has_fonts: bool,
-    template: Option<&TemplatePackage>,
-) -> String {
+#[derive(Debug, Clone, Copy)]
+pub struct ContentTypesParams<'a> {
+    pub slide_count: usize,
+    pub layout_count: usize,
+    pub chart_count: usize,
+    pub diagram_count: usize,
+    pub note_slide_nums: &'a [usize],
+    pub image_exts: &'a [String],
+    pub has_fonts: bool,
+    pub template: Option<&'a TemplatePackage>,
+}
+
+pub fn content_types_xml(params: &ContentTypesParams<'_>) -> String {
     let mut types = ContentTypes::new();
-    add_default_types(&mut types, image_exts, has_fonts, template);
+    add_default_types(
+        &mut types,
+        params.image_exts,
+        params.has_fonts,
+        params.template,
+    );
     add_fixed_overrides(&mut types);
-    match template {
+    match params.template {
         Some(tpl) => {
             for (part, ct) in &tpl.extra_override_types {
                 types.add_override(part.clone(), ct.clone());
             }
         }
-        None => add_builtin_master_overrides(&mut types, layout_count),
+        None => add_builtin_master_overrides(&mut types, params.layout_count),
     }
-    for i in 1..=slide_count {
+    for i in 1..=params.slide_count {
         types.add_override(
             format!("/ppt/slides/slide{i}.xml"),
             format!("{CT_PRESENTATIONML}.slide+xml"),
         );
     }
-    for &n in note_slide_nums {
+    for &n in params.note_slide_nums {
         types.add_override(
             format!("/ppt/notesSlides/notesSlide{n}.xml"),
             format!("{CT_PRESENTATIONML}.notesSlide+xml"),
         );
     }
-    for i in 1..=chart_count {
+    for i in 1..=params.chart_count {
         types.add_override(
             format!("/ppt/charts/chart{i}.xml"),
             format!("{CT_DRAWINGML}.chart+xml"),
         );
     }
-    for i in 1..=diagram_count {
+    for i in 1..=params.diagram_count {
         add_diagram_overrides(&mut types, i);
     }
     types.into_document()

@@ -86,10 +86,17 @@ fn content_types_xml_is_stable() {
                         for image_exts in [&[][..], &exts[..]] {
                             for has_fonts in [false, true] {
                                 for tpl in [None, Some(&template)] {
-                                    let xml = ooxml::content_types_xml(
-                                        slides, layouts, charts, diagrams, notes, image_exts,
-                                        has_fonts, tpl,
-                                    );
+                                    let xml =
+                                        ooxml::content_types_xml(&ooxml::ContentTypesParams {
+                                            slide_count: slides,
+                                            layout_count: layouts,
+                                            chart_count: charts,
+                                            diagram_count: diagrams,
+                                            note_slide_nums: notes,
+                                            image_exts,
+                                            has_fonts,
+                                            template: tpl,
+                                        });
                                     writeln!(
                                         log,
                                         "{slides} {layouts} {charts} {diagrams} {notes:?} exts={} fonts={has_fonts} tpl={}: {}",
@@ -106,7 +113,16 @@ fn content_types_xml_is_stable() {
             }
         }
     }
-    let sample = ooxml::content_types_xml(2, 2, 1, 1, &[1], &exts, true, Some(&template));
+    let sample = ooxml::content_types_xml(&ooxml::ContentTypesParams {
+        slide_count: 2,
+        layout_count: 2,
+        chart_count: 1,
+        diagram_count: 1,
+        note_slide_nums: &[1],
+        image_exts: &exts,
+        has_fonts: true,
+        template: Some(&template),
+    });
     writeln!(
         log,
         "sample (with template, fonts, diagram, chart, notes):\n{sample}"

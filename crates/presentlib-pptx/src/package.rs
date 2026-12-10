@@ -87,16 +87,16 @@ fn write_package_skeleton(
 
     pkg.add_str(
         "[Content_Types].xml",
-        &ooxml::content_types_xml(
+        &ooxml::content_types_xml(&ooxml::ContentTypesParams {
             slide_count,
             layout_count,
-            c.parts.charts.len(),
-            c.parts.diagrams.len(),
-            &note_slide_nums,
-            &image_exts,
-            !embeddable_fonts.is_empty(),
-            c.template,
-        ),
+            chart_count: c.parts.charts.len(),
+            diagram_count: c.parts.diagrams.len(),
+            note_slide_nums: &note_slide_nums,
+            image_exts: &image_exts,
+            has_fonts: !embeddable_fonts.is_empty(),
+            template: c.template,
+        }),
     )?;
     pkg.add_str("_rels/.rels", &ooxml::root_rels_xml())?;
     pkg.add_str(
