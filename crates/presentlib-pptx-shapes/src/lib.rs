@@ -22,16 +22,22 @@ use crate::shapes::{BulletList, ConnectorSpec};
 use crate::table::TableParams;
 
 /// Emit `ln` and its descendants into `em`.
-#[expect(
-    clippy::too_many_lines,
-    reason = "TODO(clean-code): one emitter per node kind"
-)]
 pub fn emit_node(em: &mut SlideEmitter<'_>, ln: &LayoutNode) {
     if ln.style.display == Display::None {
         return;
     }
     let first_id = em.next_id;
 
+    emit_node_kind(em, ln);
+
+    if let Some(anim) = ln.node.animate
+        && em.next_id > first_id
+    {
+        em.animated.push((first_id, anim));
+    }
+}
+
+fn emit_node_kind(em: &mut SlideEmitter<'_>, ln: &LayoutNode) {
     match &ln.node.kind {
         NodeKind::Row { .. }
         | NodeKind::Column { .. }
@@ -70,89 +76,107 @@ pub fn emit_node(em: &mut SlideEmitter<'_>, ln: &LayoutNode) {
         NodeKind::Icon { name, stroke_width } => {
             embedded::emit_icon(em, ln, name, *stroke_width);
         }
-        NodeKind::Media {
-            kind,
-            src,
-            poster,
-            autoplay,
-            loop_playback,
-            muted,
-        } => {
-            embedded::emit_media(
-                em,
-                ln,
-                *kind,
-                src,
-                poster.as_deref(),
-                *autoplay,
-                *loop_playback,
-                *muted,
-            );
-        }
-        NodeKind::Connector {
-            routing,
-            arrow,
-            dashed,
-            label,
-            ..
-        } => {
-            let id = em.alloc_id();
-            let spec = ConnectorSpec {
-                routing: *routing,
-                arrow: *arrow,
-                dashed: *dashed,
-                label: label.as_deref(),
-            };
-            shapes::emit_connector_shape(em, id, ln, &spec);
-        }
+        NodeKind::Media { .. } => emit_media_node(em, ln),
+        NodeKind::Connector { .. } => emit_connector_node(em, ln),
         NodeKind::Spacer => {}
         NodeKind::Math { latex } => {
             let id = em.alloc_id();
             shapes::emit_math_shape(em, id, ln, latex);
         }
-        NodeKind::CodeBlock {
-            code,
-            lang,
-            line_numbers,
-            highlight_lines,
-            title,
-            code_theme,
-        } => {
-            let params = codeblock::CodeBlockParams {
-                code,
-                lang: lang.as_deref(),
-                line_numbers: *line_numbers,
-                highlight_lines,
-                title: title.as_deref(),
-                code_theme: code_theme.as_deref(),
-            };
-            codeblock::emit_codeblock(em, ln, &params);
-        }
+        NodeKind::CodeBlock { .. } => emit_code_block_node(em, ln),
         NodeKind::Chart(spec) => embedded::emit_chart(em, ln, spec),
         NodeKind::SmartArt(spec) => embedded::emit_smartart(em, ln, spec),
-        NodeKind::Table {
-            rows,
-            col_widths,
-            borders,
-            header_fill,
-            zebra,
-        } => {
-            let params = TableParams {
-                rows,
-                col_widths,
-                borders: *borders,
-                header_fill: header_fill.as_deref(),
-                zebra: *zebra,
-            };
-            table::emit_table(em, ln, &params);
-        }
+        NodeKind::Table { .. } => emit_table_node(em, ln),
     }
+}
 
-    if let Some(anim) = ln.node.animate
-        && em.next_id > first_id
-    {
-        em.animated.push((first_id, anim));
-    }
+fn emit_media_node(em: &mut SlideEmitter<'_>, ln: &LayoutNode) {
+    let NodeKind::Media {
+        kind,
+        src,
+        poster,
+        autoplay,
+        loop_playback,
+        muted,
+    } = &ln.node.kind
+    else {
+        return;
+    };
+    embedded::emit_media(
+        em,
+        ln,
+        *kind,
+        src,
+        poster.as_deref(),
+        *autoplay,
+        *loop_playback,
+        *muted,
+    );
+}
+
+fn emit_connector_node(em: &mut SlideEmitter<'_>, ln: &LayoutNode) {
+    let NodeKind::Connector {
+        routing,
+        arrow,
+        dashed,
+        label,
+        ..
+    } = &ln.node.kind
+    else {
+        return;
+    };
+    let id = em.alloc_id();
+    let spec = ConnectorSpec {
+        routing: *routing,
+        arrow: *arrow,
+        dashed: *dashed,
+        label: label.as_deref(),
+    };
+    shapes::emit_connector_shape(em, id, ln, &spec);
+}
+
+fn emit_code_block_node(em: &mut SlideEmitter<'_>, ln: &LayoutNode) {
+    let NodeKind::CodeBlock {
+        code,
+        lang,
+        line_numbers,
+        highlight_lines,
+        title,
+        code_theme,
+    } = &ln.node.kind
+    else {
+        return;
+    };
+    let params = codeblock::CodeBlockParams {
+        code,
+        lang: lang.as_deref(),
+        line_numbers: *line_numbers,
+        highlight_lines,
+        title: title.as_deref(),
+        code_theme: code_theme.as_deref(),
+    };
+    codeblock::emit_codeblock(em, ln, &params);
+}
+
+fn emit_table_node(em: &mut SlideEmitter<'_>, ln: &LayoutNode) {
+    let NodeKind::Table {
+        rows,
+        col_widths,
+        borders,
+        header_fill,
+        zebra,
+    } = &ln.node.kind
+    else {
+        return;
+    };
+    let params = TableParams {
+        rows,
+        col_widths,
+        borders: *borders,
+        header_fill: header_fill.as_deref(),
+        zebra: *zebra,
+    };
+    table::emit_table(em, ln, &params);
 }
 
 /// Layout containers become a `<p:grpSp>` (when `grouped`) wrapping an optional backing box.
