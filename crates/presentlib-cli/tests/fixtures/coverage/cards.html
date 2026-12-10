@@ -1,0 +1,43 @@
+<!doctype html>
+<deck title="Cards" size="16:9">
+  <style>
+    slide { padding: 24pt; gap: 12pt; }
+    .card { background: #f4f4f4; border: 1pt solid #cccccc; border-radius: 8pt; padding: 12pt; gap: 6pt; }
+    .outline { border: 2pt solid #0F62FE; padding: 8pt; }
+    .plain { background: #dde1e6; padding: 6pt; }
+  </style>
+  <slide name="Cards">
+    <h1>Cards</h1>
+    <row gap="16pt">
+      <box class="card" width="200pt" height="120pt"><h3>Wide card</h3><p>Body text inside the card</p></box>
+      <box class="card" width="58pt" height="120pt"><p>Narrow</p></box>
+      <box class="card" width="200pt" height="38pt"><p>Short</p></box>
+      <box class="card" width="60pt" height="40pt"><p>Edge</p></box>
+    </row>
+    <row gap="16pt">
+      <box class="outline" width="220pt" height="110pt">
+        <p>Outer card</p>
+        <box class="card" width="180pt" height="60pt"><p>Nested card</p></box>
+      </box>
+      <box class="plain" width="160pt" height="90pt"><p>Fill only</p><ul><li>a</li><li>b</li></ul></box>
+      <box width="160pt" height="90pt" style="border: 1pt solid #888888"><p>Border only</p></box>
+    </row>
+    <row gap="12pt">
+      <box group><box class="card" width="120pt" height="60pt"><p>G1</p></box><box class="plain" width="120pt" height="60pt"><p>G2</p></box></box>
+      <box class="card" width="150pt" height="70pt"><box group><p>in</p><p>group</p></box></box>
+    </row>
+  </slide>
+  <slide name="Grid and stack">
+    <grid columns="3" gap="10pt">
+      <box class="card" width="120pt" height="60pt"><p>1</p></box><box class="card" width="120pt" height="60pt"><p>2</p></box><box class="card" width="120pt" height="60pt"><p>3</p></box>
+      <box class="card" width="120pt" height="60pt"><p>4</p></box><box class="card" width="120pt" height="60pt"><p>5</p></box><box class="card" width="120pt" height="60pt"><p>6</p></box>
+    </grid>
+    <stack height="120pt"><box class="plain" width="300pt" height="100pt"><p>Back</p></box><box class="card" width="140pt" height="60pt"><p>Front overlaps</p></box></stack>
+    <row gap="8pt"><p>A</p><p>B</p><p>C</p></row>
+    <column gap="4pt"><p>x</p><p>y</p></column>
+    <stack height="150pt"><box class="card" width="260pt" height="120pt"></box><box class="plain" width="200pt" height="90pt"></box><p>Inside both</p></stack>
+    <box class="card" style="position: absolute; left: 40pt; top: 300pt; width: 220pt; height: 110pt"></box>
+    <box class="plain" style="position: absolute; left: 160pt; top: 330pt; width: 220pt; height: 110pt"></box>
+    <p style="position: absolute; left: 175pt; top: 350pt; width: 70pt; height: 20pt">Both</p>
+  </slide>
+</deck>
