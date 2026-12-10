@@ -189,110 +189,28 @@ fn absorb_cards(elements: &[ParsedElement]) -> Vec<InferredNode> {
             continue;
         }
         let el = &elements[i];
+        consumed[i] = true;
 
-        // Groups become <box group>
-        if let ElementPayload::Group { ref children } = el.payload {
-            let inner = absorb_cards(children);
-            let (flow, ov) = separate_overlaps(inner);
-            let mut kids = Vec::new();
-            if !flow.is_empty() {
-                let c = cluster_nodes(flow, 0);
-                match c.kind {
-                    InferredKind::Col { children, .. } => kids.extend(children),
-                    _ => kids.push(c),
-                }
-            }
-            for mut o in ov {
-                o.is_absolute = true;
-                kids.push(o);
-            }
-            result.push(InferredNode {
-                slide_rect: el.rect,
-                rel_rect: el.rect,
-                is_absolute: false,
-                kind: InferredKind::Box {
-                    grouped: true,
-                    style: el.style.clone(),
-                    padding_pt: (0.0, 0.0, 0.0, 0.0),
-                    gap_pt: GROUP_GAP_PT,
-                    children: kids,
-                },
-            });
-            consumed[i] = true;
+        if let ElementPayload::Group { children } = &el.payload {
+            result.push(group_node(el, children));
             continue;
         }
 
-        // Check if this element is a card background (rect/rounded with fill or border, no text)
-        let is_card_bg = matches!(
-            &el.payload,
-            ElementPayload::Shape {
-                kind: ShapeKind::Rect | ShapeKind::Rounded,
-                text: None,
-            }
-        ) && (el.style.background.is_some() || el.style.border_width_pt > 0.0)
-            && el.rect.width >= 60.0
-            && el.rect.height >= 40.0;
-
-        if is_card_bg {
-            // Find later elements strictly enclosed by this card (in z-order after `i`)
-            let mut inside_indices = Vec::new();
-            for j in (i + 1)..n {
-                if consumed[j] {
-                    continue;
-                }
-                if encloses(el.rect, elements[j].rect, ENCLOSE_TOLERANCE_PT) {
-                    inside_indices.push(j);
-                }
-            }
-            if !inside_indices.is_empty() {
-                consumed[i] = true;
-                let mut inside_els = Vec::new();
-                for j in inside_indices {
-                    consumed[j] = true;
-                    inside_els.push(elements[j].clone());
-                }
-                let inner_nodes = absorb_cards(&inside_els);
-                let inner_bounds =
-                    union_rects(inner_nodes.iter().map(|c| c.slide_rect)).unwrap_or(el.rect);
-                let pad_t = (inner_bounds.y - el.rect.y).max(0.0);
-                let pad_l = (inner_bounds.x - el.rect.x).max(0.0);
-                let pad_r =
-                    ((el.rect.x + el.rect.width) - (inner_bounds.x + inner_bounds.width)).max(0.0);
-                let pad_b = ((el.rect.y + el.rect.height) - (inner_bounds.y + inner_bounds.height))
-                    .max(0.0);
-
-                let (flow, ov) = separate_overlaps(inner_nodes);
-                let (mut kids, gap) = if !flow.is_empty() {
-                    let c = cluster_nodes(flow, 0);
-                    match c.kind {
-                        InferredKind::Col { gap_pt, children } => (children, gap_pt),
-                        _ => (vec![c], 0.0),
-                    }
-                } else {
-                    (Vec::new(), 0.0)
-                };
-                for mut o in ov {
-                    o.is_absolute = true;
-                    kids.push(o);
-                }
-
-                result.push(InferredNode {
-                    slide_rect: el.rect,
-                    rel_rect: el.rect,
-                    is_absolute: false,
-                    kind: InferredKind::Box {
-                        grouped: false,
-                        style: el.style.clone(),
-                        padding_pt: (pad_t, pad_r, pad_b, pad_l),
-                        gap_pt: gap,
-                        children: kids,
-                    },
-                });
+        if is_card_background(el) {
+            let inside = enclosed_indices(elements, i, &consumed);
+            if !inside.is_empty() {
+                let inside_els: Vec<ParsedElement> = inside
+                    .into_iter()
+                    .map(|j| {
+                        consumed[j] = true;
+                        elements[j].clone()
+                    })
+                    .collect();
+                result.push(card_node(el, &inside_els));
                 continue;
             }
         }
 
-        consumed[i] = true;
         result.push(InferredNode {
             slide_rect: el.rect,
             rel_rect: el.rect,
@@ -302,6 +220,98 @@ fn absorb_cards(elements: &[ParsedElement]) -> Vec<InferredNode> {
     }
 
     result
+}
+
+/// A group element becomes a `<box group>`; its overlapping children stay absolute.
+fn group_node(el: &ParsedElement, children: &[ParsedElement]) -> InferredNode {
+    let inner = absorb_cards(children);
+    let (flow, overlapping) = separate_overlaps(inner);
+    let mut kids = Vec::new();
+    if !flow.is_empty() {
+        let clustered = cluster_nodes(flow, 0);
+        match clustered.kind {
+            InferredKind::Col { children, .. } => kids.extend(children),
+            _ => kids.push(clustered),
+        }
+    }
+    kids.extend(into_absolute(overlapping));
+    InferredNode {
+        slide_rect: el.rect,
+        rel_rect: el.rect,
+        is_absolute: false,
+        kind: InferredKind::Box {
+            grouped: true,
+            style: el.style.clone(),
+            padding_pt: (0.0, 0.0, 0.0, 0.0),
+            gap_pt: GROUP_GAP_PT,
+            children: kids,
+        },
+    }
+}
+
+/// A filled or bordered rectangle without text that is big enough to hold content.
+fn is_card_background(el: &ParsedElement) -> bool {
+    matches!(
+        &el.payload,
+        ElementPayload::Shape {
+            kind: ShapeKind::Rect | ShapeKind::Rounded,
+            text: None,
+        }
+    ) && (el.style.background.is_some() || el.style.border_width_pt > 0.0)
+        && el.rect.width >= 60.0
+        && el.rect.height >= 40.0
+}
+
+/// Later (higher z-order) unconsumed elements strictly enclosed by the card at `card`.
+fn enclosed_indices(elements: &[ParsedElement], card: usize, consumed: &[bool]) -> Vec<usize> {
+    let rect = elements[card].rect;
+    ((card + 1)..elements.len())
+        .filter(|&j| !consumed[j] && encloses(rect, elements[j].rect, ENCLOSE_TOLERANCE_PT))
+        .collect()
+}
+
+/// A card background plus the elements inside it become a padded `<box>`.
+fn card_node(card: &ParsedElement, inside: &[ParsedElement]) -> InferredNode {
+    let inner_nodes = absorb_cards(inside);
+    let inner_bounds = union_rects(inner_nodes.iter().map(|c| c.slide_rect)).unwrap_or(card.rect);
+    let rect = card.rect;
+    let pad_t = (inner_bounds.y - rect.y).max(0.0);
+    let pad_l = (inner_bounds.x - rect.x).max(0.0);
+    let pad_r = ((rect.x + rect.width) - (inner_bounds.x + inner_bounds.width)).max(0.0);
+    let pad_b = ((rect.y + rect.height) - (inner_bounds.y + inner_bounds.height)).max(0.0);
+
+    let (flow, overlapping) = separate_overlaps(inner_nodes);
+    let (mut kids, gap) = if flow.is_empty() {
+        (Vec::new(), 0.0)
+    } else {
+        let clustered = cluster_nodes(flow, 0);
+        match clustered.kind {
+            InferredKind::Col { gap_pt, children } => (children, gap_pt),
+            _ => (vec![clustered], 0.0),
+        }
+    };
+    kids.extend(into_absolute(overlapping));
+
+    InferredNode {
+        slide_rect: rect,
+        rel_rect: rect,
+        is_absolute: false,
+        kind: InferredKind::Box {
+            grouped: false,
+            style: card.style.clone(),
+            padding_pt: (pad_t, pad_r, pad_b, pad_l),
+            gap_pt: gap,
+            children: kids,
+        },
+    }
+}
+
+/// Marks overlapping nodes as absolutely positioned.
+fn into_absolute(nodes: Vec<InferredNode>) -> impl Iterator<Item = InferredNode> {
+    nodes.into_iter().map(|mut node| {
+        node.is_absolute = true;
+        node
+    })
 }
 
 fn separate_overlaps(nodes: Vec<InferredNode>) -> (Vec<InferredNode>, Vec<InferredNode>) {
