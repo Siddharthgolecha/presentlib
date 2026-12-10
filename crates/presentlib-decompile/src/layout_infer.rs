@@ -332,6 +332,40 @@ fn separate_overlaps(nodes: Vec<InferredNode>) -> (Vec<InferredNode>, Vec<Inferr
     (flow, overlay)
 }
 
+/// A non-absolute node spanning `bounds`.
+fn flow_node(bounds: Rect, kind: InferredKind) -> InferredNode {
+    InferredNode {
+        slide_rect: bounds,
+        rel_rect: bounds,
+        is_absolute: false,
+        kind,
+    }
+}
+
+/// Moves `nodes` into one group per index list in `groups`, preserving each list's order.
+fn take_groups(nodes: Vec<InferredNode>, groups: Vec<Vec<usize>>) -> Vec<Vec<InferredNode>> {
+    let mut slot: Vec<Option<InferredNode>> = nodes.into_iter().map(Some).collect();
+    groups
+        .into_iter()
+        .map(|group| {
+            group
+                .into_iter()
+                .filter_map(|idx| slot[idx].take())
+                .collect()
+        })
+        .collect()
+}
+
+/// Flattens `bands` row by row (left to right) for a uniform grid.
+fn grid_order(nodes: Vec<InferredNode>, bands: Vec<Vec<usize>>) -> Vec<InferredNode> {
+    let mut ordered: Vec<InferredNode> = Vec::with_capacity(nodes.len());
+    for mut row_items in take_groups(nodes, bands) {
+        row_items.sort_by(|a, b| a.slide_rect.x.total_cmp(&b.slide_rect.x));
+        ordered.extend(row_items);
+    }
+    ordered
+}
+
 fn cluster_nodes(mut nodes: Vec<InferredNode>, depth: usize) -> InferredNode {
     if nodes.len() == 1
         && let Some(only) = nodes.pop()
@@ -340,15 +374,13 @@ fn cluster_nodes(mut nodes: Vec<InferredNode>, depth: usize) -> InferredNode {
     }
     let bounds = union_rects(nodes.iter().map(|n| n.slide_rect)).unwrap_or_default();
     if depth > MAX_CLUSTER_DEPTH {
-        return InferredNode {
-            slide_rect: bounds,
-            rel_rect: bounds,
-            is_absolute: false,
-            kind: InferredKind::Col {
+        return flow_node(
+            bounds,
+            InferredKind::Col {
                 gap_pt: FALLBACK_COLUMN_GAP_PT,
                 children: nodes,
             },
-        };
+        );
     }
 
     // 1. Try horizontal band cut (Col)
@@ -356,71 +388,45 @@ fn cluster_nodes(mut nodes: Vec<InferredNode>, depth: usize) -> InferredNode {
     if bands.len() > 1 {
         // Check if bands form a uniform Grid (each band has the same count >= 2 and aligned X columns)
         if let Some((cols, gap)) = detect_uniform_grid(&nodes, &bands) {
-            let mut ordered: Vec<InferredNode> = Vec::with_capacity(nodes.len());
-            let mut slot: Vec<Option<InferredNode>> = nodes.into_iter().map(Some).collect();
-            for band in bands {
-                let mut row_items: Vec<InferredNode> = band
-                    .into_iter()
-                    .filter_map(|idx| slot[idx].take())
-                    .collect();
-                row_items.sort_by(|a, b| a.slide_rect.x.total_cmp(&b.slide_rect.x));
-                ordered.extend(row_items);
-            }
-            return InferredNode {
-                slide_rect: bounds,
-                rel_rect: bounds,
-                is_absolute: false,
-                kind: InferredKind::Grid {
+            return flow_node(
+                bounds,
+                InferredKind::Grid {
                     columns: cols,
                     gap_pt: gap,
-                    children: ordered,
+                    children: grid_order(nodes, bands),
                 },
-            };
+            );
         }
 
-        let mut slot: Vec<Option<InferredNode>> = nodes.into_iter().map(Some).collect();
-        let mut col_children = Vec::with_capacity(bands.len());
-        for band in bands {
-            let sub: Vec<InferredNode> = band
-                .into_iter()
-                .filter_map(|idx| slot[idx].take())
-                .collect();
-            col_children.push(cluster_nodes(sub, depth + 1));
-        }
+        let col_children: Vec<InferredNode> = take_groups(nodes, bands)
+            .into_iter()
+            .map(|sub| cluster_nodes(sub, depth + 1))
+            .collect();
         let gap_pt = average_vertical_gap(&col_children);
-        return InferredNode {
-            slide_rect: bounds,
-            rel_rect: bounds,
-            is_absolute: false,
-            kind: InferredKind::Col {
+        return flow_node(
+            bounds,
+            InferredKind::Col {
                 gap_pt,
                 children: col_children,
             },
-        };
+        );
     }
 
     // 2. Try vertical strip cut (Row)
     let strips = partition_by_x(&nodes);
     if strips.len() > 1 {
-        let mut slot: Vec<Option<InferredNode>> = nodes.into_iter().map(Some).collect();
-        let mut row_children = Vec::with_capacity(strips.len());
-        for strip in strips {
-            let sub: Vec<InferredNode> = strip
-                .into_iter()
-                .filter_map(|idx| slot[idx].take())
-                .collect();
-            row_children.push(cluster_nodes(sub, depth + 1));
-        }
+        let row_children: Vec<InferredNode> = take_groups(nodes, strips)
+            .into_iter()
+            .map(|sub| cluster_nodes(sub, depth + 1))
+            .collect();
         let gap_pt = average_horizontal_gap(&row_children);
-        return InferredNode {
-            slide_rect: bounds,
-            rel_rect: bounds,
-            is_absolute: false,
-            kind: InferredKind::Row {
+        return flow_node(
+            bounds,
+            InferredKind::Row {
                 gap_pt,
                 children: row_children,
             },
-        };
+        );
     }
 
     // 3. Fallback: sort top-to-bottom in a Col
@@ -431,15 +437,13 @@ fn cluster_nodes(mut nodes: Vec<InferredNode>, depth: usize) -> InferredNode {
             .then_with(|| a.slide_rect.x.total_cmp(&b.slide_rect.x))
     });
     let gap_pt = average_vertical_gap(&nodes);
-    InferredNode {
-        slide_rect: bounds,
-        rel_rect: bounds,
-        is_absolute: false,
-        kind: InferredKind::Col {
+    flow_node(
+        bounds,
+        InferredKind::Col {
             gap_pt,
             children: nodes,
         },
-    }
+    )
 }
 
 fn partition_by_y(nodes: &[InferredNode]) -> Vec<Vec<usize>> {
