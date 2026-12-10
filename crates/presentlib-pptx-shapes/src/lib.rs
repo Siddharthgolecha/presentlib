@@ -104,13 +104,15 @@ fn emit_media_node(em: &mut SlideEmitter<'_>, ln: &LayoutNode) {
     };
     embedded::emit_media(
         em,
-        ln,
-        *kind,
-        src,
-        poster.as_deref(),
-        *autoplay,
-        *loop_playback,
-        *muted,
+        &embedded::MediaInputs {
+            ln,
+            kind: *kind,
+            src,
+            poster: poster.as_deref(),
+            autoplay: *autoplay,
+            loop_playback: *loop_playback,
+            muted: *muted,
+        },
     );
 }
 

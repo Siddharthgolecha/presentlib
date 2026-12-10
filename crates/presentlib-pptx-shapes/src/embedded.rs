@@ -95,29 +95,33 @@ pub fn emit_icon(em: &mut SlideEmitter<'_>, ln: &LayoutNode, name: &str, stroke_
     emit_svg(em, ln, &svg);
 }
 
+#[derive(Debug, Clone, Copy)]
+pub struct MediaInputs<'a> {
+    pub ln: &'a LayoutNode,
+    pub kind: MediaKind,
+    pub src: &'a str,
+    pub poster: Option<&'a str>,
+    pub autoplay: bool,
+    pub loop_playback: bool,
+    pub muted: bool,
+}
+
 /// Embed a `<video>` or `<audio>` file with poster frame and PowerPoint media relationships.
-#[allow(clippy::too_many_arguments)]
-pub fn emit_media(
-    em: &mut SlideEmitter<'_>,
-    ln: &LayoutNode,
-    kind: MediaKind,
-    src: &str,
-    poster: Option<&str>,
-    autoplay: bool,
-    loop_playback: bool,
-    muted: bool,
-) {
-    if src.is_empty() {
+pub fn emit_media(em: &mut SlideEmitter<'_>, inputs: &MediaInputs<'_>) {
+    if inputs.src.is_empty() {
         return;
     }
-    let Some((media_target, _ext)) = em.parts.embed_named_media(em.base_dir, src, "media") else {
+    let Some((media_target, _ext)) = em.parts.embed_named_media(em.base_dir, inputs.src, "media")
+    else {
         return;
     };
-    let is_video = kind == MediaKind::Video;
-    let poster_target = poster
+    let is_video = inputs.kind == MediaKind::Video;
+    let poster_target = inputs
+        .poster
         .and_then(|p| em.parts.embed_media(em.base_dir, p))
         .unwrap_or_else(|| {
-            let bytes = generate_media_poster_png(is_video, ln.rect.width, ln.rect.height);
+            let bytes =
+                generate_media_poster_png(is_video, inputs.ln.rect.width, inputs.ln.rect.height);
             em.parts.embed_media_bytes("png", bytes)
         });
     let poster_rid = add_rel(&mut em.rels, office_rel_type("image"), poster_target, false);
@@ -139,20 +143,20 @@ pub fn emit_media(
         em,
         &MediaPictureInputs {
             id,
-            ln,
+            ln: inputs.ln,
             poster_rid: &poster_rid,
             media_link_rid: &media_link_rid,
             media_embed_rid: &media_embed_rid,
             is_video,
         },
     );
-    if autoplay || loop_playback {
+    if inputs.autoplay || inputs.loop_playback {
         em.media_timing.push(MediaTiming {
             spid: id,
             is_video,
-            autoplay,
-            loop_playback,
-            muted,
+            autoplay: inputs.autoplay,
+            loop_playback: inputs.loop_playback,
+            muted: inputs.muted,
         });
     }
 }
