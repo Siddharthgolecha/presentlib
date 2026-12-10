@@ -148,7 +148,7 @@ mod tests {
     }
 
     #[test]
-    fn highlights_python_js_html_css_json_sql_bash_yaml() {
+    fn highlights_python() {
         let py = highlight_code("@dec\ndef f(x: int):\n    return \"ok\" # c", Some("py"));
         assert!(
             py[0]
@@ -160,7 +160,10 @@ mod tests {
                 .iter()
                 .any(|t| t.kind == TokenKind::Keyword && t.text == "def")
         );
+    }
 
+    #[test]
+    fn highlights_javascript() {
         let js = highlight_code("const x = `hi`; // note", Some("ts"));
         assert!(
             js[0]
@@ -172,7 +175,10 @@ mod tests {
                 .iter()
                 .any(|t| t.kind == TokenKind::String && t.text == "`hi`")
         );
+    }
 
+    #[test]
+    fn highlights_html() {
         let html = highlight_code("<div class=\"box\">Hi</div>", Some("html"));
         assert!(
             html[0]
@@ -189,7 +195,10 @@ mod tests {
                 .iter()
                 .any(|t| t.kind == TokenKind::String && t.text == "\"box\"")
         );
+    }
 
+    #[test]
+    fn highlights_css() {
         let css = highlight_code(".card { padding: 12pt; color: #0F62FE; }", Some("css"));
         assert!(
             css[0]
@@ -201,7 +210,10 @@ mod tests {
                 .iter()
                 .any(|t| t.kind == TokenKind::Attribute && t.text == "padding")
         );
+    }
 
+    #[test]
+    fn highlights_json() {
         let json = highlight_code("{\"ok\": true, \"n\": 42}", Some("json"));
         assert!(
             json[0]
@@ -218,7 +230,10 @@ mod tests {
                 .iter()
                 .any(|t| t.kind == TokenKind::Number && t.text == "42")
         );
+    }
 
+    #[test]
+    fn highlights_sql() {
         let sql = highlight_code("select count(*) from users where id = 1;", Some("sql"));
         assert!(
             sql[0]
@@ -230,7 +245,10 @@ mod tests {
                 .iter()
                 .any(|t| t.kind == TokenKind::Function && t.text == "count")
         );
+    }
 
+    #[test]
+    fn highlights_bash() {
         let bash = highlight_code("export PATH=$HOME/bin # path", Some("sh"));
         assert!(
             bash[0]
@@ -242,7 +260,10 @@ mod tests {
                 .iter()
                 .any(|t| t.kind == TokenKind::Attribute && t.text == "$HOME")
         );
+    }
 
+    #[test]
+    fn highlights_yaml() {
         let yaml = highlight_code("version: 2\nenabled: true", Some("yaml"));
         assert!(
             yaml[0]
@@ -254,7 +275,10 @@ mod tests {
                 .iter()
                 .any(|t| t.kind == TokenKind::Keyword && t.text == "true")
         );
+    }
 
+    #[test]
+    fn highlights_plain_text() {
         let plain = highlight_code("hello world", None);
         assert_eq!(plain[0][0].kind, TokenKind::Plain);
     }

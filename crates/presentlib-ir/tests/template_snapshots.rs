@@ -79,8 +79,9 @@ fn text(s: impl Into<String>) -> Vec<u8> {
     s.into().into_bytes()
 }
 
-fn full_template() -> Vec<u8> {
-    let master_shapes = format!(
+/// Master with a title, an indexed body and a non-placeholder shape, all with geometry.
+fn master_part() -> String {
+    let shapes = format!(
         "{}{}{}",
         shape(
             "<p:ph type=\"title\"/>",
@@ -92,6 +93,11 @@ fn full_template() -> Vec<u8> {
         ),
         shape("", Some((1, 2, 3, 4))),
     );
+    slide_part("sldMaster", None, &shapes)
+}
+
+/// Layouts 1, 2 and 10: placeholders inheriting geometry, with own geometry, and unnamed.
+fn layout_parts() -> [String; 3] {
     let layout1 = format!(
         "{}{}{}",
         shape("<p:ph type=\"title\"/>", None),
@@ -113,7 +119,16 @@ fn full_template() -> Vec<u8> {
         "<p:ph type=\"obj\"/>",
         Some((635_000, 635_000, 1_270_000, 1_270_000)),
     );
-    zip(&[
+    [
+        slide_part("sldLayout", Some("Title and Content"), &layout1),
+        slide_part("sldLayout", Some("Title Slide"), &layout2),
+        slide_part("sldLayout", None, &layout10),
+    ]
+}
+
+/// Content types, presentation, theme and master parts of the full template.
+fn core_parts() -> Vec<(&'static str, Vec<u8>)> {
+    vec![
         (
             "[Content_Types].xml",
             text(
@@ -148,10 +163,7 @@ fn full_template() -> Vec<u8> {
             "ppt/theme/theme2.xml",
             text(theme("FFFFFF", "Other", "Other")),
         ),
-        (
-            "ppt/slideMasters/slideMaster1.xml",
-            text(slide_part("sldMaster", None, &master_shapes)),
-        ),
+        ("ppt/slideMasters/slideMaster1.xml", text(master_part())),
         (
             "ppt/slideMasters/_rels/slideMaster1.xml.rels",
             text(rels(&[
@@ -162,18 +174,16 @@ fn full_template() -> Vec<u8> {
                 ("image", "../media/unused.png", true),
             ])),
         ),
-        (
-            "ppt/slideLayouts/slideLayout1.xml",
-            text(slide_part("sldLayout", Some("Title and Content"), &layout1)),
-        ),
-        (
-            "ppt/slideLayouts/slideLayout2.xml",
-            text(slide_part("sldLayout", Some("Title Slide"), &layout2)),
-        ),
-        (
-            "ppt/slideLayouts/slideLayout10.xml",
-            text(slide_part("sldLayout", None, &layout10)),
-        ),
+    ]
+}
+
+/// Layout, media and leftover parts of the full template.
+fn layout_and_media_parts() -> Vec<(&'static str, Vec<u8>)> {
+    let [layout1, layout2, layout10] = layout_parts();
+    vec![
+        ("ppt/slideLayouts/slideLayout1.xml", text(layout1)),
+        ("ppt/slideLayouts/slideLayout2.xml", text(layout2)),
+        ("ppt/slideLayouts/slideLayout10.xml", text(layout10)),
         (
             "ppt/slideLayouts/_rels/slideLayout2.xml.rels",
             text(rels(&[("image", "../media/image12.png", false)])),
@@ -183,7 +193,13 @@ fn full_template() -> Vec<u8> {
         ("ppt/media/unused.png", vec![9; 2]),
         ("ppt/tableStyles.xml", text("<a:tblStyleLst/>")),
         ("ppt/slides/slide1.xml", text("<p:sld/>")),
-    ])
+    ]
+}
+
+fn full_template() -> Vec<u8> {
+    let mut parts = core_parts();
+    parts.extend(layout_and_media_parts());
+    zip(&parts)
 }
 
 fn minimal_template() -> Vec<u8> {

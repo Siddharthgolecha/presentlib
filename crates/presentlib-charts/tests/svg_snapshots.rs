@@ -51,21 +51,24 @@ fn spec(kind: ChartKind, categories: &[&str], series: Vec<ChartSeries>) -> Chart
     }
 }
 
-/// Named data shapes applied to every chart kind.
-fn data_shapes(kind: ChartKind) -> Vec<(&'static str, ChartSpec)> {
-    let two = || {
-        vec![
-            series("Revenue", Some("primary"), &[12.0, 18.0, 24.0, 31.0]),
-            series("Cost", None, &[8.0, 10.0, 13.0, 15.0]),
-        ]
-    };
-    let cats = ["Q1", "Q2", "Q3", "Q4"];
+fn two_series() -> Vec<ChartSeries> {
+    vec![
+        series("Revenue", Some("primary"), &[12.0, 18.0, 24.0, 31.0]),
+        series("Cost", None, &[8.0, 10.0, 13.0, 15.0]),
+    ]
+}
 
-    let mut titled = spec(kind, &cats, two());
+const CATS: [&str; 4] = ["Q1", "Q2", "Q3", "Q4"];
+
+fn titled_labels(kind: ChartKind) -> ChartSpec {
+    let mut titled = spec(kind, &CATS, two_series());
     titled.title = Some("Quarterly <results> & more".into());
     titled.data_labels.visible = true;
+    titled
+}
 
-    let mut with_axes = spec(kind, &cats, two());
+fn axes_and_ref_line(kind: ChartKind) -> ChartSpec {
+    let mut with_axes = spec(kind, &CATS, two_series());
     with_axes.axes = vec![
         ChartAxis {
             pos: AxisPos::Left,
@@ -88,10 +91,13 @@ fn data_shapes(kind: ChartKind) -> Vec<(&'static str, ChartSpec)> {
         color: Some("red".into()),
         dashed: true,
     }];
+    with_axes
+}
 
+fn log_axis(kind: ChartKind) -> ChartSpec {
     let mut log_axis = spec(
         kind,
-        &cats,
+        &CATS,
         vec![series("Growth", None, &[1.0, 10.0, 100.0, 1000.0])],
     );
     log_axis.axes = vec![ChartAxis {
@@ -100,15 +106,21 @@ fn data_shapes(kind: ChartKind) -> Vec<(&'static str, ChartSpec)> {
         log_base: Some(10.0),
         ..ChartAxis::default()
     }];
+    log_axis
+}
 
+fn negatives_no_legend(kind: ChartKind) -> ChartSpec {
     let mut negatives = spec(
         kind,
-        &cats,
+        &CATS,
         vec![series("Delta", None, &[-5.0, 3.0, -1.5, 8.0])],
     );
     negatives.legend.visible = false;
+    negatives
+}
 
-    let mut trend = spec(kind, &cats, two());
+fn trendlines(kind: ChartKind) -> ChartSpec {
+    let mut trend = spec(kind, &CATS, two_series());
     trend.series[0].trendlines = vec![
         TrendlineSpec {
             kind: TrendlineKind::Linear,
@@ -135,8 +147,11 @@ fn data_shapes(kind: ChartKind) -> Vec<(&'static str, ChartSpec)> {
             display_r2: false,
         },
     ];
+    trend
+}
 
-    let mut dual = spec(kind, &cats, two());
+fn dual_axis(kind: ChartKind) -> ChartSpec {
+    let mut dual = spec(kind, &CATS, two_series());
     dual.series[0].kind = Some(SeriesKind::Column);
     dual.series[1].kind = Some(SeriesKind::Line);
     dual.series[1].secondary_axis = true;
@@ -149,10 +164,13 @@ fn data_shapes(kind: ChartKind) -> Vec<(&'static str, ChartSpec)> {
             ..ChartAxis::default()
         },
     ];
+    dual
+}
 
+fn fractional_values(kind: ChartKind) -> ChartSpec {
     let mut fractional = spec(
         kind,
-        &cats,
+        &CATS,
         vec![
             series("Rate", Some("teal"), &[0.04, 0.37, 2.3, 12.34]),
             series("Share", None, &[0.125, 0.5, 0.875, 1.3]),
@@ -160,16 +178,20 @@ fn data_shapes(kind: ChartKind) -> Vec<(&'static str, ChartSpec)> {
     );
     fractional.data_labels.visible = true;
     fractional.series[0].show_values = Some(true);
+    fractional
+}
 
+/// Named data shapes applied to every chart kind.
+fn data_shapes(kind: ChartKind) -> Vec<(&'static str, ChartSpec)> {
     vec![
-        ("two_series", spec(kind, &cats, two())),
-        ("fractional_values", fractional),
-        ("titled_labels", titled),
-        ("axes_and_ref_line", with_axes),
-        ("log_axis", log_axis),
-        ("negatives_no_legend", negatives),
-        ("trendlines", trend),
-        ("dual_axis", dual),
+        ("two_series", spec(kind, &CATS, two_series())),
+        ("fractional_values", fractional_values(kind)),
+        ("titled_labels", titled_labels(kind)),
+        ("axes_and_ref_line", axes_and_ref_line(kind)),
+        ("log_axis", log_axis(kind)),
+        ("negatives_no_legend", negatives_no_legend(kind)),
+        ("trendlines", trendlines(kind)),
+        ("dual_axis", dual_axis(kind)),
         (
             "single_point",
             spec(kind, &["Only"], vec![series("One", None, &[7.0])]),
