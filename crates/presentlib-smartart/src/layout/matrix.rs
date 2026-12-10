@@ -48,6 +48,41 @@ pub(super) fn layout_matrix(b: &mut LayoutBuilder<'_>, w: f32, h: f32) {
     }
 }
 
+/// Colours shared by the axis label bars of a titled matrix.
+struct AxisStyle {
+    bg: Color,
+    text: Color,
+}
+
+/// Push a rounded label bar at `(x, y, w, h)` and mark it as chrome rather than content.
+fn push_axis_bar(
+    b: &mut LayoutBuilder<'_>,
+    name: &str,
+    label: &str,
+    (x, y, w, h): (f32, f32, f32, f32),
+    style: &AxisStyle,
+) {
+    b.push_shape(ShapeSpec {
+        name: name.to_string(),
+        geom: DiagramGeom::RoundRect { radius_pt: 4.0 },
+        x,
+        y,
+        w,
+        h,
+        fill: style.bg,
+        fill_opacity: 1.0,
+        stroke: None,
+        title: vec![RichSpan::plain(label.to_string())],
+        body: Vec::new(),
+        text_color: style.text,
+        h_align: HAlign::Center,
+        v_align: VAlign::Middle,
+    });
+    if let Some(sh) = b.shapes.last_mut() {
+        sh.is_chrome = true;
+    }
+}
+
 pub(super) fn layout_titled_matrix(b: &mut LayoutBuilder<'_>, w: f32, h: f32) {
     if b.spec.items.len() > 4 {
         b.diagnostics.push(SmartArtLint {
@@ -64,56 +99,36 @@ pub(super) fn layout_titled_matrix(b: &mut LayoutBuilder<'_>, w: f32, h: f32) {
     let ox = if y_bar_w > 0.0 { y_bar_w + gap } else { 0.0 };
     let oy = if x_bar_h > 0.0 { x_bar_h + gap } else { 0.0 };
 
-    let axis_bg = b
-        .theme
-        .resolve_color("surface")
-        .unwrap_or(Color::rgb(236, 238, 242));
-    let axis_tc = b
-        .theme
-        .resolve_color("muted")
-        .unwrap_or(Color::rgb(60, 60, 60));
+    let axis_style = AxisStyle {
+        bg: b
+            .theme
+            .resolve_color("surface")
+            .unwrap_or(Color::rgb(236, 238, 242)),
+        text: b
+            .theme
+            .resolve_color("muted")
+            .unwrap_or(Color::rgb(60, 60, 60)),
+    };
 
     if let Some(ref x_lbl) = b.spec.x_axis {
-        b.push_shape(ShapeSpec {
-            name: "X Axis".to_string(),
-            geom: DiagramGeom::RoundRect { radius_pt: 4.0 },
-            x: ox,
-            y: 0.0,
-            w: (w - ox).max(40.0),
-            h: x_bar_h,
-            fill: axis_bg,
-            fill_opacity: 1.0,
-            stroke: None,
-            title: vec![RichSpan::plain(x_lbl.clone())],
-            body: Vec::new(),
-            text_color: axis_tc,
-            h_align: HAlign::Center,
-            v_align: VAlign::Middle,
-        });
-        if let Some(sh) = b.shapes.last_mut() {
-            sh.is_chrome = true;
-        }
+        push_axis_bar(
+            b,
+            "X Axis",
+            x_lbl,
+            (ox, 0.0, (w - ox).max(40.0), x_bar_h),
+            &axis_style,
+        );
     }
 
     if let Some(ref y_lbl) = b.spec.y_axis {
-        b.push_shape(ShapeSpec {
-            name: "Y Axis".to_string(),
-            geom: DiagramGeom::RoundRect { radius_pt: 4.0 },
-            x: 0.0,
-            y: oy,
-            w: y_bar_w,
-            h: (h - oy).max(40.0),
-            fill: axis_bg,
-            fill_opacity: 1.0,
-            stroke: None,
-            title: vec![RichSpan::plain(y_lbl.clone())],
-            body: Vec::new(),
-            text_color: axis_tc,
-            h_align: HAlign::Center,
-            v_align: VAlign::Middle,
-        });
+        push_axis_bar(
+            b,
+            "Y Axis",
+            y_lbl,
+            (0.0, oy, y_bar_w, (h - oy).max(40.0)),
+            &axis_style,
+        );
         if let Some(sh) = b.shapes.last_mut() {
-            sh.is_chrome = true;
             sh.pad_x = 2.0;
         }
     }
