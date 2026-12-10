@@ -2,7 +2,7 @@ use std::path::Path;
 
 use presentlib_ir::{
     Deck, Direction, Node, NodeKind, NoteBlock, RawElement as Element, RawNode as DomNode,
-    RichSpan, Slide, SlideLayoutDef, SlideSection, Transition, TransitionKind,
+    RichSpan, Slide, SlideLayoutDef, SlideSection, Stylesheet, Transition, TransitionKind,
 };
 
 use crate::ParseError;
@@ -53,24 +53,8 @@ pub(super) fn collect_deck_items(
                 deck.stylesheets.push(parse_stylesheet(&raw));
             }
             "link" => {
-                let rel = el
-                    .attrs
-                    .get("rel")
-                    .map(|s| s.to_ascii_lowercase())
-                    .unwrap_or_default();
-                if (rel.is_empty() || rel == "stylesheet")
-                    && let Some(href) = el.attrs.get("href")
-                {
-                    let css_path = match base_dir {
-                        Some(dir) => dir.join(href),
-                        None => Path::new(href).to_path_buf(),
-                    };
-                    let content =
-                        std::fs::read_to_string(&css_path).map_err(|source| ParseError::Io {
-                            path: css_path.display().to_string(),
-                            source,
-                        })?;
-                    deck.stylesheets.push(parse_stylesheet(&content));
+                if let Some(sheet) = load_linked_stylesheet(el, base_dir)? {
+                    deck.stylesheets.push(sheet);
                 }
             }
             "header" => {
@@ -80,26 +64,8 @@ pub(super) fn collect_deck_items(
                 deck_footer.extend(lower_children(&el.children)?);
             }
             "layout" => {
-                if let Some(name) = el
-                    .attrs
-                    .get("name")
-                    .cloned()
-                    .filter(|s| !s.trim().is_empty())
-                {
-                    let mut children = Vec::new();
-                    for child in &el.children {
-                        if let DomNode::Element(c) = child
-                            && c.tag == "slot"
-                        {
-                            continue;
-                        }
-                        if let Some(node) = lower_node(child)? {
-                            children.push(node);
-                        }
-                    }
-                    let mut root = build_ir_node(el, "slide", NodeKind::Column { children });
-                    root.id = None;
-                    deck.layouts.push(SlideLayoutDef { name, root });
+                if let Some(layout) = lower_layout_def(el)? {
+                    deck.layouts.push(layout);
                 }
             }
             "section" => {
@@ -132,6 +98,59 @@ pub(super) fn collect_deck_items(
         }
     }
     Ok(())
+}
+
+/// Read and parse the stylesheet a `<link>` points at; `None` for non-stylesheet links.
+fn load_linked_stylesheet(
+    el: &Element,
+    base_dir: Option<&Path>,
+) -> Result<Option<Stylesheet>, ParseError> {
+    let rel = el
+        .attrs
+        .get("rel")
+        .map(|s| s.to_ascii_lowercase())
+        .unwrap_or_default();
+    if !(rel.is_empty() || rel == "stylesheet") {
+        return Ok(None);
+    }
+    let Some(href) = el.attrs.get("href") else {
+        return Ok(None);
+    };
+    let css_path = match base_dir {
+        Some(dir) => dir.join(href),
+        None => Path::new(href).to_path_buf(),
+    };
+    let content = std::fs::read_to_string(&css_path).map_err(|source| ParseError::Io {
+        path: css_path.display().to_string(),
+        source,
+    })?;
+    Ok(Some(parse_stylesheet(&content)))
+}
+
+/// Lower a named `<layout>`, dropping `<slot>` placeholders; unnamed layouts yield `None`.
+fn lower_layout_def(el: &Element) -> Result<Option<SlideLayoutDef>, ParseError> {
+    let Some(name) = el
+        .attrs
+        .get("name")
+        .cloned()
+        .filter(|s| !s.trim().is_empty())
+    else {
+        return Ok(None);
+    };
+    let mut children = Vec::new();
+    for child in &el.children {
+        if let DomNode::Element(c) = child
+            && c.tag == "slot"
+        {
+            continue;
+        }
+        if let Some(node) = lower_node(child)? {
+            children.push(node);
+        }
+    }
+    let mut root = build_ir_node(el, "slide", NodeKind::Column { children });
+    root.id = None;
+    Ok(Some(SlideLayoutDef { name, root }))
 }
 
 pub(super) fn parse_transition_attr(el: &Element) -> Option<Transition> {
