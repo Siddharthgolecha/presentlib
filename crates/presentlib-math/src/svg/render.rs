@@ -211,16 +211,15 @@ fn emit_svg(node: &MathNode, x: f32, baseline_y: f32, fs: f32, paint: Paint<'_>,
         }
         MathNode::Cases(rows) => emit_cases(rows, x, baseline_y, fs, paint, out),
         MathNode::Aligned(rows) => emit_aligned(rows, x, baseline_y, fs, paint, out),
-        MathNode::Matrix { left, right, rows } => emit_matrix(
-            !left.is_empty(),
-            !right.is_empty(),
-            rows,
-            x,
-            baseline_y,
-            fs,
-            paint,
-            out,
-        ),
+        MathNode::Matrix { left, right, rows } => {
+            let cur = DrawCursor {
+                x,
+                baseline_y,
+                fs,
+                paint,
+            };
+            emit_matrix(!left.is_empty(), !right.is_empty(), rows, cur, out);
+        }
     }
 }
 
@@ -563,50 +562,49 @@ fn emit_aligned(
     }
 }
 
-#[allow(clippy::too_many_arguments)]
 fn emit_matrix(
     has_left: bool,
     has_right: bool,
     rows: &[Vec<MathNode>],
-    x: f32,
-    baseline_y: f32,
-    fs: f32,
-    paint: Paint<'_>,
+    cur: DrawCursor<'_>,
     out: &mut String,
 ) {
-    let metrics = MatrixMetrics::of(rows, fs);
-    let top_y = baseline_y - fs * AXIS_DEPTH_RATIO - metrics.total_height * 0.5;
+    let metrics = MatrixMetrics::of(rows, cur.fs);
+    let top_y = cur.baseline_y - cur.fs * AXIS_DEPTH_RATIO - metrics.total_height * 0.5;
     let bot_y = top_y + metrics.total_height;
     if has_left {
-        let bar_x = x + MATRIX_LEFT_BAR_PT;
+        let bar_x = cur.x + MATRIX_LEFT_BAR_PT;
         out.push_str(&stroke_line(
             bar_x,
             top_y,
             bar_x,
             bot_y,
-            paint.color,
+            cur.paint.color,
             MATRIX_STROKE_PT,
         ));
     }
     let mut cur_y = top_y;
     for (row, row_h) in rows.iter().zip(&metrics.row_heights) {
-        let mut cx = x + fs * MATRIX_CELL_X_RATIO;
+        let mut cx = cur.x + cur.fs * MATRIX_CELL_X_RATIO;
         for (c_idx, cell) in row.iter().enumerate() {
-            let cb = measure_node(cell, fs);
+            let cb = measure_node(cell, cur.fs);
             let cell_x = cx + (metrics.col_widths[c_idx] - cb.width) * 0.5;
-            emit_svg(cell, cell_x, cur_y + cb.ascent, fs, paint, out);
-            cx += metrics.col_widths[c_idx] + fs * COLUMN_GAP_RATIO;
+            emit_svg(cell, cell_x, cur_y + cb.ascent, cur.fs, cur.paint, out);
+            cx += metrics.col_widths[c_idx] + cur.fs * COLUMN_GAP_RATIO;
         }
-        cur_y += row_h + fs * ROW_GAP_RATIO;
+        cur_y += row_h + cur.fs * ROW_GAP_RATIO;
     }
     if has_right {
-        let rx = x + fs * MATRIX_CELL_X_RATIO + metrics.inner_width(fs) + MATRIX_RIGHT_BAR_GAP_PT;
+        let rx = cur.x
+            + cur.fs * MATRIX_CELL_X_RATIO
+            + metrics.inner_width(cur.fs)
+            + MATRIX_RIGHT_BAR_GAP_PT;
         out.push_str(&stroke_line(
             rx,
             top_y,
             rx,
             bot_y,
-            paint.color,
+            cur.paint.color,
             MATRIX_STROKE_PT,
         ));
     }
