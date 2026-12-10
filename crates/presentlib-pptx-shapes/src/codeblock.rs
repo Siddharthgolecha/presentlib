@@ -64,6 +64,10 @@ fn code_run_el(
         .child(El::new("a:t").attr("xml:space", "preserve").text(text))
 }
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "TODO(clean-code): split frame, line numbers and token runs"
+)]
 pub fn emit_codeblock(em: &mut SlideEmitter<'_>, ln: &LayoutNode, params: &CodeBlockParams<'_>) {
     let palette = CodePalette::for_theme(em.theme, params.code_theme);
     let r = ln.rect;

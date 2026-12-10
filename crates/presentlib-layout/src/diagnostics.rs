@@ -48,15 +48,11 @@ pub(crate) fn collect_math_diagnostics(
 ) {
     match &node.kind {
         NodeKind::Math { latex } => check_latex_cmds(latex, slide_idx, node, diagnostics),
-        NodeKind::Text { paragraphs, .. } => {
-            for p in paragraphs {
-                check_spans(p, slide_idx, node, diagnostics);
-            }
-        }
         NodeKind::Bullets { items, .. } => {
             collect_math_diagnostics_bullets(items, slide_idx, node, diagnostics);
         }
-        NodeKind::Shape {
+        NodeKind::Text { paragraphs, .. }
+        | NodeKind::Shape {
             label: Some(paragraphs),
             ..
         } => {

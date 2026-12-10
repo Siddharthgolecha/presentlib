@@ -53,10 +53,10 @@ pub fn render_chart_svg(
         ChartKind::Scatter | ChartKind::Bubble => render_xy(spec, frame, theme, out),
         ChartKind::Radar => render_radar(spec, frame, theme, out),
         ChartKind::Bar | ChartKind::StackedBar | ChartKind::StackedBar100 => {
-            render_horizontal_bars(spec, frame, theme, out)
+            render_horizontal_bars(spec, frame, theme, out);
         }
         ChartKind::Line | ChartKind::Area | ChartKind::StackedArea => {
-            render_line_area(spec, frame, theme, out)
+            render_line_area(spec, frame, theme, out);
         }
         ChartKind::Column
         | ChartKind::StackedColumn

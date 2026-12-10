@@ -314,10 +314,7 @@ impl<'a> Parser<'a> {
                 self.bump();
                 Some(MathNode::Operator("−".to_string()))
             }
-            '+' | '=' | '<' | '>' | ',' | ':' | ';' | '!' | '/' | '(' | ')' | '[' | ']' | '|' => {
-                self.bump();
-                Some(MathNode::Operator(ch.to_string()))
-            }
+            // Everything else, including `+ = < > , : ; ! / ( ) [ ] |`, is a literal operator.
             _ => {
                 self.bump();
                 Some(MathNode::Operator(ch.to_string()))

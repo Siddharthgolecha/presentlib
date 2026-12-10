@@ -279,7 +279,7 @@ pub(crate) fn emit_codeblock_svg(
 
         let mut line_markup = String::new();
         if params.line_numbers {
-            let num_str = format!("{:>width$}  ", line_no, width = num_digits);
+            let num_str = format!("{line_no:>num_digits$}  ");
             line_markup.push_str(&format!(
                 "<tspan fill=\"{}\">{}</tspan>",
                 palette.line_num.to_css(),

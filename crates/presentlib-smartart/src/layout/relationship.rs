@@ -32,7 +32,7 @@ pub(super) fn layout_venn(b: &mut LayoutBuilder<'_>, w: f32, h: f32) {
     if !(2..=5).contains(&n) {
         b.diagnostics.push(SmartArtLint {
             is_error: false,
-            message: format!("Venn diagram works best with 2–5 items, got {}", n),
+            message: format!("Venn diagram works best with 2–5 items, got {n}"),
         });
     }
     let cx = w * 0.5;

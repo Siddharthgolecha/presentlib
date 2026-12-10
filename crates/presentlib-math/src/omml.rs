@@ -70,7 +70,7 @@ fn emit_fallback_runs(
         }
         MathNode::Ident(s) => emit_fallback_run(s, fs, clr, baseline, true, bold, out),
         MathNode::Number(s) | MathNode::Text(s) => {
-            emit_fallback_run(s, fs, clr, baseline, false, bold, out)
+            emit_fallback_run(s, fs, clr, baseline, false, bold, out);
         }
         MathNode::Operator(s) => {
             let pad = is_spaced_operator(s);
@@ -152,13 +152,12 @@ fn emit_node(node: &MathNode, fs: f32, clr: &str, bold: bool) -> String {
     match node {
         MathNode::Row(items) => items.iter().map(|n| emit_node(n, fs, clr, bold)).collect(),
         MathNode::Ident(s) => emit_run(s, fs, clr, false, bold),
-        MathNode::Number(s) => emit_run(s, fs, clr, true, bold),
         MathNode::Operator(s) => {
             let pad = is_spaced_operator(s);
             let txt = if pad { format!(" {s} ") } else { s.clone() };
             emit_run(&txt, fs, clr, true, bold)
         }
-        MathNode::Text(s) => emit_run(s, fs, clr, true, bold),
+        MathNode::Number(s) | MathNode::Text(s) => emit_run(s, fs, clr, true, bold),
         MathNode::Bold(inner) => emit_node(inner, fs, clr, true),
         MathNode::Frac(num, den) => format!(
             "<m:f><m:num>{}</m:num><m:den>{}</m:den></m:f>",

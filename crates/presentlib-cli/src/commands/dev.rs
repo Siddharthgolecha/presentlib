@@ -435,6 +435,17 @@ async fn asset_handler(
 mod tests {
     use super::*;
 
+    /// Minimal HTTP/1.1 GET against `addr`, returning the raw response.
+    async fn http_get(addr: SocketAddr, path: &str) -> String {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        let mut stream = tokio::net::TcpStream::connect(addr).await.unwrap();
+        let req = format!("GET {path} HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\n\r\n");
+        stream.write_all(req.as_bytes()).await.unwrap();
+        let mut buf = Vec::new();
+        stream.read_to_end(&mut buf).await.unwrap();
+        String::from_utf8_lossy(&buf).to_string()
+    }
+
     #[tokio::test]
     async fn asset_handler_serves_deck_images_and_blocks_traversal() {
         let dir =
@@ -498,17 +509,6 @@ mod tests {
         let server = tokio::spawn(async move {
             let _ = axum::serve(listener, build_router(state)).await;
         });
-
-        async fn http_get(addr: SocketAddr, path: &str) -> String {
-            use tokio::io::{AsyncReadExt, AsyncWriteExt};
-            let mut stream = tokio::net::TcpStream::connect(addr).await.unwrap();
-            let req =
-                format!("GET {path} HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\n\r\n");
-            stream.write_all(req.as_bytes()).await.unwrap();
-            let mut buf = Vec::new();
-            stream.read_to_end(&mut buf).await.unwrap();
-            String::from_utf8_lossy(&buf).to_string()
-        }
 
         let index_http = http_get(addr, "/").await;
         assert!(index_http.starts_with("HTTP/1.1 200 OK"), "{index_http}");

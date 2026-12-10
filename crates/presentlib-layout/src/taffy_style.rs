@@ -45,8 +45,8 @@ pub(crate) fn build_taffy_node(
     }
 }
 
-fn to_taffy_style(node: &Node, style: &ComputedStyle) -> taffy::Style {
-    let mut ts = taffy::Style {
+fn to_taffy_style(node: &Node, style: &ComputedStyle) -> Style {
+    let mut ts = Style {
         display: match style.display {
             Display::None => taffy::Display::None,
             Display::Grid => taffy::Display::Grid,
@@ -57,9 +57,9 @@ fn to_taffy_style(node: &Node, style: &ComputedStyle) -> taffy::Style {
             FlexDirection::Column => taffy::FlexDirection::Column,
         },
         flex_wrap: if style.flex_wrap {
-            taffy::FlexWrap::Wrap
+            FlexWrap::Wrap
         } else {
-            taffy::FlexWrap::NoWrap
+            FlexWrap::NoWrap
         },
         flex_grow: style.flex_grow,
         flex_shrink: style.flex_shrink,
@@ -85,7 +85,7 @@ fn to_taffy_style(node: &Node, style: &ComputedStyle) -> taffy::Style {
 }
 
 /// Growing items start from a zero basis and may shrink below their content size.
-fn apply_flex_growth(ts: &mut taffy::Style, style: &ComputedStyle) {
+fn apply_flex_growth(ts: &mut Style, style: &ComputedStyle) {
     if style.flex_grow <= 0.0 {
         return;
     }
@@ -98,7 +98,7 @@ fn apply_flex_growth(ts: &mut taffy::Style, style: &ComputedStyle) {
     }
 }
 
-fn apply_alignment(ts: &mut taffy::Style, style: &ComputedStyle) {
+fn apply_alignment(ts: &mut Style, style: &ComputedStyle) {
     ts.align_items = Some(match style.align_items {
         Align::Start => AlignItems::FlexStart,
         Align::Center => AlignItems::Center,
@@ -123,7 +123,7 @@ fn apply_alignment(ts: &mut taffy::Style, style: &ComputedStyle) {
     });
 }
 
-fn apply_grid(ts: &mut taffy::Style, node: &Node, style: &ComputedStyle) {
+fn apply_grid(ts: &mut Style, node: &Node, style: &ComputedStyle) {
     ts.gap = Size {
         width: LengthPercentage::Length(style.column_gap),
         height: LengthPercentage::Length(style.row_gap),
@@ -149,7 +149,7 @@ fn apply_grid(ts: &mut taffy::Style, node: &Node, style: &ComputedStyle) {
     }
 }
 
-fn apply_sizing(ts: &mut taffy::Style, node: &Node, style: &ComputedStyle) {
+fn apply_sizing(ts: &mut Style, node: &Node, style: &ComputedStyle) {
     ts.size = Size {
         width: to_dim(style.width),
         height: to_dim(style.height),
@@ -174,14 +174,14 @@ fn apply_sizing(ts: &mut taffy::Style, node: &Node, style: &ComputedStyle) {
     }
 }
 
-fn apply_box_model(ts: &mut taffy::Style, style: &ComputedStyle) {
-    ts.padding = taffy::Rect {
+fn apply_box_model(ts: &mut Style, style: &ComputedStyle) {
+    ts.padding = Rect {
         top: LengthPercentage::Length(style.padding.top),
         right: LengthPercentage::Length(style.padding.right),
         bottom: LengthPercentage::Length(style.padding.bottom),
         left: LengthPercentage::Length(style.padding.left),
     };
-    ts.margin = taffy::Rect {
+    ts.margin = Rect {
         top: LengthPercentageAuto::Length(style.margin.top),
         right: LengthPercentageAuto::Length(style.margin.right),
         bottom: LengthPercentageAuto::Length(style.margin.bottom),
@@ -189,13 +189,13 @@ fn apply_box_model(ts: &mut taffy::Style, style: &ComputedStyle) {
     };
 }
 
-fn apply_positioning(ts: &mut taffy::Style, style: &ComputedStyle) {
+fn apply_positioning(ts: &mut Style, style: &ComputedStyle) {
     ts.position = match style.position {
         Position::Relative => taffy::Position::Relative,
         Position::Absolute => taffy::Position::Absolute,
     };
     let inset = |side: Option<Length>| side.map(to_lpa).unwrap_or(LengthPercentageAuto::Auto);
-    ts.inset = taffy::Rect {
+    ts.inset = Rect {
         top: inset(style.top),
         right: inset(style.right),
         bottom: inset(style.bottom),

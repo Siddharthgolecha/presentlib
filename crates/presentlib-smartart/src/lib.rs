@@ -268,8 +268,7 @@ mod tests {
             let layout = compute_layout(&spec, 640.0, 260.0, &style, &theme);
             assert!(
                 !layout.shapes.is_empty(),
-                "expected shapes for layout {:?}",
-                kind
+                "expected shapes for layout {kind:?}"
             );
             for sh in &layout.shapes {
                 assert!(sh.w > 0.0 && sh.h > 0.0 && sh.x.is_finite() && sh.y.is_finite());
@@ -283,8 +282,7 @@ mod tests {
             assert!(pkg.drawing_xml.contains("<dsp:drawing"));
             assert!(
                 pkg.drawing_rels_xml.is_some(),
-                "expected drawing rels for images/links in {:?}",
-                kind
+                "expected drawing rels for images/links in {kind:?}"
             );
 
             let mut defs = String::new();

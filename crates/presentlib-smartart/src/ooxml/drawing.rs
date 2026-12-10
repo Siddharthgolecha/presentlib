@@ -411,7 +411,7 @@ fn shape_paragraphs(shape: &DiagramShape, rels: &mut DrawingRels, theme: &Theme)
     paragraphs
 }
 
-fn text_run(span: &RichSpan, style: &RunStyle, rels: &mut DrawingRels, theme: &Theme) -> El {
+fn text_run(span: &RichSpan, style: &RunStyle<'_>, rels: &mut DrawingRels, theme: &Theme) -> El {
     if span.text == "\n" {
         return El::new("a:br").child(El::new("a:rPr").attr("lang", LANG).attr("sz", style.size));
     }

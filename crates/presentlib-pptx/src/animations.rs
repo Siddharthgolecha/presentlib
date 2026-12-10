@@ -53,7 +53,7 @@ pub fn transition_xml(tr: Option<Transition>) -> String {
                     .child(morph),
             )
             .child(El::new("mc:Fallback").child(fallback));
-        return format!("  {}\n", alt);
+        return format!("  {alt}\n");
     }
     let dir = dir_code(t.direction);
     let elem = match t.kind {

@@ -29,6 +29,10 @@ fn image_preserve_aspect_ratio(fit: ImageFit) -> &'static str {
 }
 
 impl SvgRenderer<'_> {
+    #[expect(
+        clippy::too_many_lines,
+        reason = "TODO(clean-code): one emitter per node kind"
+    )]
     pub(crate) fn emit_node(&mut self, ln: &LayoutNode) {
         if ln.style.display == Display::None {
             return;

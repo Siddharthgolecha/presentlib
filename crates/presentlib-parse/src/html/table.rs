@@ -265,7 +265,7 @@ fn expand_nested_tables(norm_grid: Vec<Vec<RawCell>>, base_widths: Vec<f32>) -> 
             let origin = (plan.row_off[r], plan.col_off[c]);
             match &cell.nested {
                 Some(sub) => {
-                    place_nested_cells(&mut exp_grid, &plan, origin, (span_r, span_c), cell, sub)
+                    place_nested_cells(&mut exp_grid, &plan, origin, (span_r, span_c), cell, sub);
                 }
                 None => place_spanned_cell(&mut exp_grid, &plan, origin, (span_r, span_c), cell),
             }

@@ -14,7 +14,7 @@ pub(super) fn layout_pyramid(b: &mut LayoutBuilder<'_>, w: f32, h: f32) {
     if n > 6 {
         b.diagnostics.push(SmartArtLint {
             is_error: false,
-            message: format!("Pyramid layout works best with 2–6 levels, got {}", n),
+            message: format!("Pyramid layout works best with 2–6 levels, got {n}"),
         });
     }
     let gap = b.gap(5.0);
@@ -70,7 +70,7 @@ pub(super) fn layout_inverted_pyramid(b: &mut LayoutBuilder<'_>, w: f32, h: f32)
     if n > 6 {
         b.diagnostics.push(SmartArtLint {
             is_error: false,
-            message: format!("Inverted Pyramid works best with 2–6 levels, got {}", n),
+            message: format!("Inverted Pyramid works best with 2–6 levels, got {n}"),
         });
     }
     let gap = b.gap(5.0);

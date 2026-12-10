@@ -159,7 +159,7 @@ fn emit_svg(node: &MathNode, x: f32, baseline_y: f32, fs: f32, paint: Paint<'_>,
             emit_subscript(sub, x + bb.width, baseline_y, fs, paint, out);
         }
         MathNode::Nary { op, sub, sup, body } => {
-            emit_nary(op, sub, sup, body, x, baseline_y, fs, paint, out)
+            emit_nary(op, sub, sup, body, x, baseline_y, fs, paint, out);
         }
         MathNode::GroupChr {
             pos_bottom,
@@ -178,7 +178,7 @@ fn emit_svg(node: &MathNode, x: f32, baseline_y: f32, fs: f32, paint: Paint<'_>,
             out,
         ),
         MathNode::Delim { left, right, inner } => {
-            emit_delim(left, right, inner, x, baseline_y, fs, paint, out)
+            emit_delim(left, right, inner, x, baseline_y, fs, paint, out);
         }
         MathNode::Cases(rows) => emit_cases(rows, x, baseline_y, fs, paint, out),
         MathNode::Aligned(rows) => emit_aligned(rows, x, baseline_y, fs, paint, out),

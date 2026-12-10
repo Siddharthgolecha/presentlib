@@ -47,7 +47,7 @@ pub(super) fn parse_pic(
     let Some(asset_rel_path) = extract_asset(rid, scope, ctx) else {
         scope.warn(
             ctx,
-            name.clone(),
+            name,
             "p:pic",
             format!("Missing media part referenced by `{rid}`"),
         );

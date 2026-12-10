@@ -655,6 +655,7 @@ mod tests {
     }
 
     #[test]
+    #[expect(clippy::too_many_lines, reason = "long end-to-end test fixture")]
     fn inherits_corporate_template_theme_layouts_and_placeholders() {
         use std::io::Write;
         // Build a minimal template .pptx with custom accent1 (#123456) and a "Title Slide" layout

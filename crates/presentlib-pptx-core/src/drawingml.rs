@@ -95,8 +95,9 @@ pub fn blip_fill_xml(rid: &str, fit: ImageFit, opacity: f32) -> String {
         blip = blip.child(El::new("a:alphaModFix").attr("amt", amt));
     }
     let fill_mode = match fit {
-        ImageFit::Stretch | ImageFit::Cover => El::new("a:stretch").child(El::new("a:fillRect")),
-        ImageFit::Contain => El::new("a:stretch").child(El::new("a:fillRect")),
+        ImageFit::Stretch | ImageFit::Cover | ImageFit::Contain => {
+            El::new("a:stretch").child(El::new("a:fillRect"))
+        }
     };
     El::new("a:blipFill")
         .attr("dpi", 0)

@@ -10,6 +10,10 @@ use quick_xml::events::{BytesStart, Event};
 
 /// Rasterize basic SVG geometry (`<rect>`, `<circle>`, `<ellipse>`, `<line>`, `<polyline>`,
 /// `<polygon>`, `<path>`) into an RGBA PNG for the OOXML `asvg:svgBlip` fallback image.
+#[expect(
+    clippy::too_many_lines,
+    reason = "TODO(clean-code): split path parsing into command handlers"
+)]
 pub fn rasterize_svg_fallback_png(svg: &str, width_pt: f32, height_pt: f32) -> Vec<u8> {
     let w_px = (width_pt.max(8.0) * 2.0).round().clamp(16.0, 512.0) as u32;
     let h_px = (height_pt.max(8.0) * 2.0).round().clamp(16.0, 512.0) as u32;
@@ -366,6 +370,11 @@ fn parse_points(raw: &str) -> Vec<(f32, f32)> {
     nums.chunks_exact(2).map(|c| (c[0], c[1])).collect()
 }
 
+#[expect(
+    clippy::too_many_lines,
+    clippy::cognitive_complexity,
+    reason = "TODO(clean-code): split rasterisation into per-element draw steps"
+)]
 fn parse_path_subpaths(d: &str) -> Vec<(Vec<(f32, f32)>, bool)> {
     let mut subpaths: Vec<(Vec<(f32, f32)>, bool)> = Vec::new();
     let mut cur_pts: Vec<(f32, f32)> = Vec::new();

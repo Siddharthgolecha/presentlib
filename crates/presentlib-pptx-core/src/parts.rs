@@ -13,7 +13,7 @@ const DIAGRAM_DRAWING_REL: &str =
 
 /// Relationship type URI for a standard Office relationship such as `image` or `chart`.
 pub fn office_rel_type(name: &str) -> String {
-    format!("{}/{}", OFFICE_REL_BASE, name)
+    format!("{OFFICE_REL_BASE}/{name}")
 }
 
 /// Relationship type URI for the Microsoft diagram-drawing part.

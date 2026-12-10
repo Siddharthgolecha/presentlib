@@ -302,7 +302,7 @@ impl<'a> HtmlParser<'a> {
 
     fn read_raw_until_close(&mut self, tag: &str) -> String {
         let start = self.pos;
-        let close_needle = format!("</{}", tag);
+        let close_needle = format!("</{tag}");
         while !self.is_eof() {
             if self.starts_with_ignore_ascii_case(&close_needle) {
                 let end = self.pos;

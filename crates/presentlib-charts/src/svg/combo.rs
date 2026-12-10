@@ -115,7 +115,7 @@ pub(super) fn render_combo(spec: &ChartSpec, frame: Frame, theme: &Theme, out: &
 }
 
 /// Left (and, when present, right) axis labels at 0, 50 and 100 percent of the scale.
-fn draw_axis_tick_labels(scale: &ComboScale, theme: &Theme, out: &mut String) {
+fn draw_axis_tick_labels(scale: &ComboScale<'_>, theme: &Theme, out: &mut String) {
     let PlotArea {
         x: px,
         y: py,
@@ -147,7 +147,7 @@ fn draw_axis_tick_labels(scale: &ComboScale, theme: &Theme, out: &mut String) {
 }
 
 /// Clustered columns for every series that renders as a column.
-fn draw_columns(spec: &ChartSpec, scale: &ComboScale, theme: &Theme, out: &mut String) {
+fn draw_columns(spec: &ChartSpec, scale: &ComboScale<'_>, theme: &Theme, out: &mut String) {
     let col_indices: Vec<usize> = spec
         .series
         .iter()
@@ -186,7 +186,7 @@ fn draw_columns(spec: &ChartSpec, scale: &ComboScale, theme: &Theme, out: &mut S
 }
 
 /// Area series first, then line series, so lines draw on top of fills.
-fn draw_areas_and_lines(spec: &ChartSpec, scale: &ComboScale, theme: &Theme, out: &mut String) {
+fn draw_areas_and_lines(spec: &ChartSpec, scale: &ComboScale<'_>, theme: &Theme, out: &mut String) {
     for pass_kind in [SeriesKind::Area, SeriesKind::Line] {
         for (s_idx, s) in spec.series.iter().enumerate() {
             if effective_series_kind_svg(spec, s) == pass_kind {
@@ -202,7 +202,7 @@ fn draw_line_series(
     s: &ChartSeries,
     filled: bool,
     clr: Color,
-    scale: &ComboScale,
+    scale: &ComboScale<'_>,
     out: &mut String,
 ) {
     let PlotArea {
@@ -245,7 +245,7 @@ fn draw_line_series(
 }
 
 /// Category names under the x axis.
-fn draw_category_labels(spec: &ChartSpec, scale: &ComboScale, theme: &Theme, out: &mut String) {
+fn draw_category_labels(spec: &ChartSpec, scale: &ComboScale<'_>, theme: &Theme, out: &mut String) {
     let muted = theme.resolve_color("muted").unwrap_or(Color::DEFAULT_MUTED);
     let label_y = scale.plot.y + scale.plot.h + 14.0;
     for (i, cat) in spec.categories.iter().enumerate() {

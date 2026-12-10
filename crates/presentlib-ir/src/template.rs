@@ -77,6 +77,10 @@ impl TemplatePackage {
         Self::from_bytes(&bytes)
     }
 
+    #[expect(
+        clippy::too_many_lines,
+        reason = "TODO(clean-code): split into archive scan, theme, layout and master phases"
+    )]
     pub fn from_bytes(bytes: &[u8]) -> Result<Self, TemplateError> {
         let mut archive = ZipArchive::new(Cursor::new(bytes))?;
         let mut all_entries: HashMap<String, Vec<u8>> = HashMap::new();
@@ -520,6 +524,10 @@ fn parse_csld_name(xml: &str) -> Option<String> {
     None
 }
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "TODO(clean-code): split placeholder parsing by element kind"
+)]
 fn parse_placeholders(
     xml: &str,
     master_fallback: &[TemplatePlaceholder],

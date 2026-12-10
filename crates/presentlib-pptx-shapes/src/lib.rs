@@ -22,6 +22,10 @@ use crate::shapes::{BulletList, ConnectorSpec};
 use crate::table::TableParams;
 
 /// Emit `ln` and its descendants into `em`.
+#[expect(
+    clippy::too_many_lines,
+    reason = "TODO(clean-code): one emitter per node kind"
+)]
 pub fn emit_node(em: &mut SlideEmitter<'_>, ln: &LayoutNode) {
     if ln.style.display == Display::None {
         return;

@@ -1,4 +1,4 @@
-use std::collections::{HashMap, HashSet};
+use std::collections::HashSet;
 
 use presentlib_ir::{Color, ConnectorRouting, ShapeKind, Theme};
 
@@ -503,6 +503,24 @@ fn barycenter(preds: &[usize], pos: &[usize]) -> f32 {
     sum as f32 / preds.len() as f32
 }
 
+/// Depth-first search that records every edge pointing back to a node still on the stack.
+fn mark_back_edges(
+    u: usize,
+    adj: &[Vec<(usize, usize)>],
+    state: &mut [u8],
+    back: &mut HashSet<usize>,
+) {
+    state[u] = 1;
+    for &(v, ei) in &adj[u] {
+        if state[v] == 1 {
+            back.insert(ei);
+        } else if state[v] == 0 {
+            mark_back_edges(v, adj, state, back);
+        }
+    }
+    state[u] = 2;
+}
+
 fn find_back_edges(n: usize, edges: &[crate::flowchart::FlowEdge]) -> HashSet<usize> {
     let mut adj: Vec<Vec<(usize, usize)>> = vec![Vec::new(); n];
     for (ei, e) in edges.iter().enumerate() {
@@ -510,24 +528,9 @@ fn find_back_edges(n: usize, edges: &[crate::flowchart::FlowEdge]) -> HashSet<us
     }
     let mut state = vec![0u8; n]; // 0 = unvisited, 1 = visiting, 2 = done
     let mut back = HashSet::new();
-    let mut stack_map: HashMap<usize, usize> = HashMap::new();
-    let _ = &mut stack_map;
-
-    fn dfs(u: usize, adj: &[Vec<(usize, usize)>], state: &mut [u8], back: &mut HashSet<usize>) {
-        state[u] = 1;
-        for &(v, ei) in &adj[u] {
-            if state[v] == 1 {
-                back.insert(ei);
-            } else if state[v] == 0 {
-                dfs(v, adj, state, back);
-            }
-        }
-        state[u] = 2;
-    }
-
     for i in 0..n {
         if state[i] == 0 {
-            dfs(i, &adj, &mut state, &mut back);
+            mark_back_edges(i, &adj, &mut state, &mut back);
         }
     }
     back

@@ -609,6 +609,7 @@ mod tests {
     }
 
     #[test]
+    #[expect(clippy::too_many_lines, reason = "long end-to-end test fixture")]
     fn resolves_v02_css_borders_margins_grid_and_typography() {
         let html = r#"
         <deck>

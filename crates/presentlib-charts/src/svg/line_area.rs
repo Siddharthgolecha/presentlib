@@ -75,7 +75,7 @@ pub(super) fn render_line_area(spec: &ChartSpec, frame: Frame, theme: &Theme, ou
 /// One series: optional area fill, the line, point markers and value labels.
 fn draw_series(
     spec: &ChartSpec,
-    scale: &LineScale,
+    scale: &LineScale<'_>,
     s: &ChartSeries,
     clr: Color,
     theme: &Theme,
@@ -126,7 +126,7 @@ fn draw_series(
     }
 }
 
-fn draw_category_labels(spec: &ChartSpec, scale: &LineScale, theme: &Theme, out: &mut String) {
+fn draw_category_labels(spec: &ChartSpec, scale: &LineScale<'_>, theme: &Theme, out: &mut String) {
     let muted = theme.resolve_color("muted").unwrap_or(Color::DEFAULT_MUTED);
     for (i, cat) in spec.categories.iter().enumerate() {
         out.push_str(&format!(

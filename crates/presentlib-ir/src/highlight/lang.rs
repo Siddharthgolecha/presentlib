@@ -33,6 +33,7 @@ impl Lang {
         }
     }
 
+    #[expect(clippy::too_many_lines, reason = "keyword table is data, not logic")]
     pub(super) fn keywords(self) -> &'static [&'static str] {
         match self {
             Self::Rust => &[

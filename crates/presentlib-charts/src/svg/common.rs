@@ -157,7 +157,7 @@ pub(super) fn fmt_num(v: f32) -> String {
     if (v - v.round()).abs() < 0.01 {
         format!("{}", v.round() as i64)
     } else {
-        format!("{:.1}", v)
+        format!("{v:.1}")
     }
 }
 

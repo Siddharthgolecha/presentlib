@@ -90,7 +90,7 @@ fn shape_paragraph(
         .iter()
         .map(|span| style.text_transform.apply(&span.text))
         .collect();
-    let rich: Vec<(&str, Attrs)> = para
+    let rich: Vec<(&str, Attrs<'_>)> = para
         .iter()
         .zip(&transformed)
         .map(|(span, txt)| (txt.as_str(), span_attrs(span, base)))

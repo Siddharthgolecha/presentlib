@@ -84,7 +84,7 @@ pub(crate) fn svg_fill(bg: &Background, defs: &mut String, counter: &mut usize) 
                     defs.push_str("    </radialGradient>\n");
                 }
             }
-            format!("url(#{})", id)
+            format!("url(#{id})")
         }
     }
 }

@@ -59,7 +59,7 @@ pub(super) fn emit_leaf(
     match &el.payload {
         ElementPayload::Text(tx) => emit_text_leaf(el, tx, &mut parts, cx, out),
         ElementPayload::Shape { kind, text } => {
-            emit_shape_leaf(el, *kind, text.as_ref(), &mut parts, cx, out)
+            emit_shape_leaf(el, *kind, text.as_ref(), &mut parts, cx, out);
         }
         ElementPayload::Image {
             asset_rel_path,
