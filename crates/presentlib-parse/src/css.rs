@@ -20,24 +20,8 @@ pub fn parse_stylesheet(input: &str) -> Stylesheet {
             break;
         }
 
-        // Parse @font-face { ... } and skip other @-rules (e.g. @charset, @import)
         if bytes[i] == b'@' {
-            let at_start = i;
-            while i < bytes.len() && bytes[i] != b';' && bytes[i] != b'{' {
-                i += 1;
-            }
-            let at_prelude = cleaned[at_start..i].trim();
-            if i < bytes.len() && bytes[i] == b'{' {
-                let (block, next) = take_block(&cleaned, i + 1);
-                i = next;
-                if at_prelude.eq_ignore_ascii_case("@font-face")
-                    && let Some(ff) = parse_font_face(block)
-                {
-                    sheet.font_faces.push(ff);
-                }
-            } else if i < bytes.len() {
-                i += 1;
-            }
+            i = parse_at_rule(&cleaned, i, &mut sheet);
             continue;
         }
 
@@ -59,30 +43,64 @@ pub fn parse_stylesheet(input: &str) -> Stylesheet {
             continue;
         }
 
-        // Extract :root custom properties
-        if selectors.iter().any(|s| s.is_root()) {
-            for decl in &declarations {
-                if decl.name.starts_with("--") {
-                    sheet
-                        .root_vars
-                        .insert(decl.name.clone(), decl.value.clone());
-                }
-            }
-        }
-
-        let non_root: Vec<ComplexSelector> =
-            selectors.into_iter().filter(|s| !s.is_root()).collect();
-        if !non_root.is_empty() {
-            sheet.rules.push(StyleRule {
-                selectors: non_root,
-                declarations,
-                order,
-            });
+        if add_rule(&mut sheet, selectors, declarations, order) {
             order += 1;
         }
     }
 
     sheet
+}
+
+/// Parse the at-rule starting at `start` (`@font-face` is kept, others such as `@charset` and
+/// `@import` are skipped) and return the index just past it.
+fn parse_at_rule(css: &str, start: usize, sheet: &mut Stylesheet) -> usize {
+    let bytes = css.as_bytes();
+    let mut i = start;
+    while i < bytes.len() && bytes[i] != b';' && bytes[i] != b'{' {
+        i += 1;
+    }
+    let prelude = css[start..i].trim();
+    if i < bytes.len() && bytes[i] == b'{' {
+        let (block, next) = take_block(css, i + 1);
+        if prelude.eq_ignore_ascii_case("@font-face")
+            && let Some(ff) = parse_font_face(block)
+        {
+            sheet.font_faces.push(ff);
+        }
+        next
+    } else {
+        (i + 1).min(bytes.len())
+    }
+}
+
+/// Record `:root` custom properties and push the remaining selectors as a rule.
+///
+/// Returns `true` when a rule was added (so the caller advances the source order).
+fn add_rule(
+    sheet: &mut Stylesheet,
+    selectors: Vec<ComplexSelector>,
+    declarations: Vec<Declaration>,
+    order: usize,
+) -> bool {
+    if selectors.iter().any(|s| s.is_root()) {
+        for decl in &declarations {
+            if decl.name.starts_with("--") {
+                sheet
+                    .root_vars
+                    .insert(decl.name.clone(), decl.value.clone());
+            }
+        }
+    }
+    let non_root: Vec<ComplexSelector> = selectors.into_iter().filter(|s| !s.is_root()).collect();
+    if non_root.is_empty() {
+        return false;
+    }
+    sheet.rules.push(StyleRule {
+        selectors: non_root,
+        declarations,
+        order,
+    });
+    true
 }
 
 /// Read a `{ ... }` body whose opening brace precedes `start`, honouring nested braces.
