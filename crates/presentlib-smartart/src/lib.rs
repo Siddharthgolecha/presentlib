@@ -16,7 +16,7 @@ pub use layout::{
     SmartArtLayoutResult, SmartArtLint, SmartArtStyleCtx, compute_layout,
 };
 pub use ooxml::build_ooxml_smartart;
-pub use svg::render_smartart_svg;
+pub use svg::{SmartArtSvgParams, render_smartart_svg};
 
 use presentlib_ir::{Color, SmartArtColorScheme, Theme};
 
@@ -289,14 +289,16 @@ mod tests {
             let mut def_counter = 0usize;
             let mut svg_out = String::new();
             render_smartart_svg(
-                &spec,
-                &layout,
-                10.0,
-                20.0,
-                640.0,
-                260.0,
-                None,
-                &theme,
+                &SmartArtSvgParams {
+                    spec: &spec,
+                    layout: &layout,
+                    x: 10.0,
+                    y: 20.0,
+                    width: 640.0,
+                    height: 260.0,
+                    base_dir: None,
+                    theme: &theme,
+                },
                 &mut defs,
                 &mut def_counter,
                 &mut svg_out,

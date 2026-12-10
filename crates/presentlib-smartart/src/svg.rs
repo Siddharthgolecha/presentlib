@@ -12,41 +12,48 @@ use crate::layout::{
 };
 use presentlib_ir::text::xml_escape;
 
+/// Parameters for rendering a laid-out SmartArt graphic into SVG.
+#[derive(Debug, Clone, Copy)]
+pub struct SmartArtSvgParams<'a> {
+    pub spec: &'a SmartArtSpec,
+    pub layout: &'a SmartArtLayoutResult,
+    pub x: f32,
+    pub y: f32,
+    pub width: f32,
+    pub height: f32,
+    pub base_dir: Option<&'a Path>,
+    pub theme: &'a Theme,
+}
+
 /// Render a laid-out SmartArt graphic into SVG elements positioned at `(x, y)`.
-#[allow(clippy::too_many_arguments)]
 pub fn render_smartart_svg(
-    spec: &SmartArtSpec,
-    layout: &SmartArtLayoutResult,
-    x: f32,
-    y: f32,
-    _width: f32,
-    _height: f32,
-    base_dir: Option<&Path>,
-    theme: &Theme,
+    params: &SmartArtSvgParams<'_>,
     defs: &mut String,
     def_counter: &mut usize,
     out: &mut String,
 ) {
     out.push_str(&format!(
-        "  <g class=\"presentlib-smartart\" data-smartart=\"{}\" transform=\"translate({x:.2},{y:.2})\">\n",
-        xml_escape(spec.kind.as_str())
+        "  <g class=\"presentlib-smartart\" data-smartart=\"{}\" transform=\"translate({:.2},{:.2})\">\n",
+        xml_escape(params.spec.kind.as_str()),
+        params.x,
+        params.y,
     ));
 
-    for conn in &layout.connectors {
+    for conn in &params.layout.connectors {
         render_connector_svg(conn, out);
     }
 
     // Pass 1: shape geometries & clipped images
-    for sh in &layout.shapes {
+    for sh in &params.layout.shapes {
         render_shape_geom_svg(sh, defs, def_counter, out);
         if let Some(ref img) = sh.image {
-            render_image_svg(img, base_dir, defs, def_counter, out);
+            render_image_svg(img, params.base_dir, defs, def_counter, out);
         }
     }
 
     // Pass 2: all rich text labels on top (keeps translucent Venn / Target labels crisp)
-    for sh in &layout.shapes {
-        render_shape_text_svg(sh, theme, out);
+    for sh in &params.layout.shapes {
+        render_shape_text_svg(sh, params.theme, out);
     }
 
     out.push_str("  </g>\n");
