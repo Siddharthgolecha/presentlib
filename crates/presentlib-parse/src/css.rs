@@ -28,24 +28,8 @@ pub fn parse_stylesheet(input: &str) -> Stylesheet {
             }
             let at_prelude = cleaned[at_start..i].trim();
             if i < bytes.len() && bytes[i] == b'{' {
-                let block_start = i + 1;
-                let mut depth = 1usize;
-                i += 1;
-                while i < bytes.len() && depth > 0 {
-                    if bytes[i] == b'{' {
-                        depth += 1;
-                    } else if bytes[i] == b'}' {
-                        depth -= 1;
-                        if depth == 0 {
-                            break;
-                        }
-                    }
-                    i += 1;
-                }
-                let block = &cleaned[block_start..i];
-                if i < bytes.len() && bytes[i] == b'}' {
-                    i += 1;
-                }
+                let (block, next) = take_block(&cleaned, i + 1);
+                i = next;
                 if at_prelude.eq_ignore_ascii_case("@font-face")
                     && let Some(ff) = parse_font_face(block)
                 {
@@ -66,26 +50,8 @@ pub fn parse_stylesheet(input: &str) -> Stylesheet {
             break;
         }
         let prelude = cleaned[sel_start..i].trim();
-        i += 1; // skip '{'
-
-        // Read block until matching '}'
-        let block_start = i;
-        let mut depth = 1usize;
-        while i < bytes.len() && depth > 0 {
-            if bytes[i] == b'{' {
-                depth += 1;
-            } else if bytes[i] == b'}' {
-                depth -= 1;
-                if depth == 0 {
-                    break;
-                }
-            }
-            i += 1;
-        }
-        let block = &cleaned[block_start..i];
-        if i < bytes.len() && bytes[i] == b'}' {
-            i += 1;
-        }
+        let (block, next) = take_block(&cleaned, i + 1);
+        i = next;
 
         let declarations = parse_declarations(block);
         let selectors = parse_selector_list(prelude);
@@ -117,6 +83,30 @@ pub fn parse_stylesheet(input: &str) -> Stylesheet {
     }
 
     sheet
+}
+
+/// Read a `{ ... }` body whose opening brace precedes `start`, honouring nested braces.
+///
+/// Returns the text between the braces and the index just past the closing brace (or the end of
+/// input when the block is unterminated).
+fn take_block(css: &str, start: usize) -> (&str, usize) {
+    let bytes = css.as_bytes();
+    let mut depth = 1usize;
+    let mut i = start;
+    while i < bytes.len() {
+        match bytes[i] {
+            b'{' => depth += 1,
+            b'}' => {
+                depth -= 1;
+                if depth == 0 {
+                    return (&css[start..i], i + 1);
+                }
+            }
+            _ => {}
+        }
+        i += 1;
+    }
+    (&css[start..i], i)
 }
 
 fn parse_font_face(block: &str) -> Option<FontFaceRule> {
@@ -470,5 +460,12 @@ mod tests {
 
         assert_eq!(sheet.font_faces[1].family, "Local Only");
         assert!(!sheet.font_faces[1].embed);
+    }
+
+    #[test]
+    fn take_block_handles_nesting_and_unterminated_input() {
+        assert_eq!(take_block("a{b}c", 2), ("b", 4));
+        assert_eq!(take_block("x{a{b}c}d", 2), ("a{b}c", 8));
+        assert_eq!(take_block("x{abc", 2), ("abc", 5));
     }
 }
