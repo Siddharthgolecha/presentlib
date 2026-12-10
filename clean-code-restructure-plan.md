@@ -220,3 +220,35 @@ _(Updated by the implementer after each sub-task: baseline results, decisions ma
 - Verified the guard: a temporary 132-line function fails `cargo clippy -- -D warnings`.
 - Not enabled (volume): `unreachable_pub` (124), `missing_debug_implementations` (12), `let_underscore_drop` (14), `unwrap_used` (169).
 - Found while verifying: `crates/presentlib-cli/tests/golden/manifest.txt` is stale (6 `[Content_Types].xml` hashes) and fails on the original commit `23dc371` as well, so it is unrelated to this refactor. Not regenerated; left for the user.
+
+### Sub-Task 7 (Phase A complete): all 10 `#[expect(clippy::...)]` attributes removed
+`grep -rn "#\[expect" crates` now returns nothing. No `#[allow]` was added, no threshold changed, no lint added, no public API or crate name changed. One commit per function, on top of `34b7aa8`:
+
+| # | Function | Commit | What it became |
+| :-- | :-- | :-- | :-- |
+| 1 | `svg::node::emit_node` | `21abbb8` | `emit_node` (display + opacity + debug box), `emit_node_kind` (dispatch), `emit_code_block`, `emit_chart` |
+| 2 | `pptx-shapes::emit_node` | `7d5251d` | `emit_node` (animation bookkeeping), `emit_node_kind` (dispatch), `emit_media_node`, `emit_connector_node`, `emit_code_block_node`, `emit_table_node` |
+| 3 | `pptx-shapes::codeblock::emit_codeblock` | `d177bbd` | `emit_card`, `emit_title_bar`, `emit_highlight_bands`, `emit_code_text`, `line_number_run`, `append_token_runs`, plus a `CodeGeometry` struct |
+| 4a | `svg_png::rasterize_svg_fallback_png` | `691b155` | `Viewport` (unit to pixel mapping), `Paint`, `RootStyle`, `draw_element` and one `draw_*` per SVG element, `draw_outline` |
+| 4b | `svg_png::parse_path_subpaths` | `da871fe` | `PathTokens` cursor, `PathBuilder` with `apply`, `quadratic`, `cubic`, `resolve` for relative/absolute coordinates, `CURVE_STEPS` constant |
+| 5a | `TemplatePackage::from_bytes` | `0a34710` | `read_archive_entries`, `slide_size`, `find_master_paths`, `extract_theme`, `collect_master_placeholders`, `parse_layouts`, `collect_preserved_parts`, `preserved_entries_of` |
+| 5b | `ir::template::parse_placeholders` | `ae381eb` | `PlaceholderScanner` (`on_start`, `on_leaf`, `on_end`, `enter_sp`, `leave_sp`, `resolve_geometry`), `emu_pair_pt`. The duplicated `Start`/`Empty` arms for `ph`/`off`/`ext` now share `on_leaf` |
+| 6 | `Lang::keywords` | `1bc0511` | one `const <LANG>_KEYWORDS` slice per language; `keywords()` is a 12-line dispatch. No `#[expect]` kept |
+| 7a | style test `resolves_v02_css_borders_margins_grid_and_typography` | `26e3252` | helpers `decl`, `class_rule`, `v02_stylesheet`, `v02_deck`; test body keeps all 13 assertions |
+| 7b | pptx test `inherits_corporate_template_theme_layouts_and_placeholders` | `a158825` | 8 `TEMPLATE_*` consts plus `corporate_template_bytes()`; test body keeps all 7 assertions |
+
+**How each step was verified** (the temporary tests were deleted before every commit; `git status` shows no `tmp_` files):
+- Every step: `cargo fmt --all -- --check`, `cargo clippy --workspace --all-targets --locked -- -D warnings`, `cargo test --workspace --locked` (78 passed, 0 failed, 1 ignored) and a rebuild of the 6 example decks. The decks were compared against `/tmp/dsnap/pptx/*.pptx` (all identical) and, with `--svg` and `--svg ... --show-boxes`, against SVG/PPTX output captured from the unmodified code (all byte-identical).
+- A throw-away fixture deck (outside the repo, `/tmp/fix/fixture.html`, 6 slides) covers what the example decks do not: tables with colspan/zebra/borders, video (with and without poster, autoplay/loop/muted) and audio, rounded and cropped images, inline SVG and unknown icons, math, connectors (straight, elbow, curved, label, coordinates), grouped containers, z-index, `display:none`, grid, animations, and 15 `<codeblock>` variants (rust, python, typescript, yaml, toml, c, java, cpp, json, html, css, sql, bash, go, plain; line numbers, highlights past the card bottom, titles, light/dark, radius, gradient background, border colour, shadow, opacity, tiny height). Its `.pptx` and SVG output (with and without `--show-boxes`) was captured before each refactor and `diff -r` identical after. This is what covered functions 1 to 3.
+- Function 4 (`svg_png`): temporary in-file test with 20,000 random path strings through `parse_path_subpaths` (compared via `Debug`) plus 40 hand-written edge paths, and about 640 SVG documents x 5 sizes through `rasterize_svg_fallback_png` (PNG length and FNV hash). 23,272 lines, byte-identical. Run on the original code first.
+- Function 5 (`template`): temporary in-file test building 1,500 random template zips in memory (missing/invalid presentation, missing or external master rels, multiple themes, bad theme XML, layouts with and without names, transitive media, tableStyles, content types with missing parts) and 4,000 random layouts/masters plus 40 hand-written XML snippets (nested `<p:sp>`, missing off or ext, bad numbers, master fallback by type or idx). Compared the full `TemplatePackage` fields including a hash of every preserved entry. 39,691 lines, byte-identical. Check that this exercised both branches: 1,500 Ok / 3 expected errors, 1,497 with layouts, 1,423 with placeholders, 1,155 with media.
+- Function 6 (`keywords`): temporary test dumped `keywords()`, `types()` and `from_name` for every `Lang` (39 lines, identical), and a second one ran `highlight_code` over 5,100 random snippets in 17 languages (identical). The first run was against the original via `git stash`.
+- Functions 7a and 7b are tests, so the check is that the set of assertions is unchanged. A script extracted every `assert*!` from the test before and after (whitespace-normalised): 13 and 7 assertions, identical. For 7b the 8 template part paths, their order and their bodies were also compared programmatically against the original.
+
+**Final state:** `cargo fmt --all -- --check` OK; `cargo clippy --workspace --all-targets --locked -- -D warnings` OK, no warnings; `cargo test --workspace --locked` 78 passed, 0 failed, 1 ignored (the CLI golden pipeline test, `#[ignore]` since layout depends on installed fonts).
+
+**Notes for the next person**
+- `golden/manifest.txt` was not regenerated (stale on the original commit too).
+- The unrelated user edits in the working tree (CI workflow, `.gitignore`, CHANGELOG, CONTRIBUTING, docs, scripts) were never staged. Every commit used explicit `git add <path>`.
+- Pitfall seen: my first `svg_png` snapshot (7,500 random SVGs, debug build) did not finish within several minutes. I never established the exact cause. I shrank the snapshot (fewer SVGs, fewer extreme numbers, no `viewBox="0 0 0 0"`) and it then ran in about 35 s. I suspect large scale factors make `draw_thick_line`/`fill_ellipse` very slow, but that is unconfirmed and is existing behaviour, not something this refactor changed. Keep rasterizer snapshots modest.
+- Phases B, C and D of the handover plan are untouched.
