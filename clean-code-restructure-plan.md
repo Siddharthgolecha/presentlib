@@ -55,7 +55,7 @@
   4. Decide whether `fmt_num` stays local to the renderer (default: yes, since its tolerance differs from `fmt_f`).
   5. Run the validation commands.
 - **Relevant Context:** `crates/presentlib-charts/src/svg.rs` (lines 923–1056), `crates/presentlib-charts/src/lib.rs`.
-- **Status:** `[ ] pending`
+- **Status:** `[x] done`
 
 ### Sub-Task 2 — Split `charts/svg.rs` per chart kind
 - **Intent:** Replace one 1200-line file with a small module tree where each file has one reason to change.
@@ -66,7 +66,7 @@
   3. Keep `render_chart_svg` as the only public entry point. Public re-exports in `lib.rs` stay unchanged.
   4. Run the validation commands, then commit the move.
 - **Relevant Context:** `crates/presentlib-charts/src/svg.rs` (`render_chart_svg` at line 15, 7 parameters), `crates/presentlib-charts/src/lib.rs`.
-- **Status:** `[ ] pending`
+- **Status:** `[x] done`
 
 ### Sub-Task 3 — Reduce parameter lists and break up `render_combo` and other long chart functions
 - **Intent:** Apply "small functions" and "few arguments". Chart renderers repeat the same `(spec, x, y, width, height, theme, out)` group.
@@ -76,7 +76,7 @@
   2. Extract named helper functions from `render_combo`, `render_columns`, `render_radar` and `render_horizontal_bars`. Do one function per commit-sized step.
   3. Confirm chart output in the golden tests is unchanged.
 - **Relevant Context:** Files created in Sub-Task 2.
-- **Status:** `[ ] pending`
+- **Status:** `[~] partial - see Progress Notes`
 
 ### Sub-Task 4 — Split `decompile/slide.rs` by shape kind
 - **Intent:** One module per OOXML shape kind instead of a 979-line file.
@@ -155,3 +155,11 @@ _(Updated by the implementer after each sub-task: baseline results, decisions ma
 - The original tree was red: `cargo fmt --check` failed in 24 files and clippy failed with 4 errors (2 in `ir/src/template.rs`, 2 in `diagram/src/layout.rs`). Build and tests passed. All fixed with `cargo fmt --all` plus small clippy fixes, no behavior change.
 - Green baseline: build OK, fmt OK, clippy `-D warnings` OK, 68 tests passed / 0 failed (`cargo test --workspace --locked`).
 - Note: golden/roundtrip tests exist, but one test in the CLI crate is `#[ignore]`d. Do not treat it as coverage.
+
+### Sub-Tasks 1-3 (done / partial)
+- Commits: `charts: extract axis and trendline math into math module`, `charts: split svg.rs into one module per chart kind`, `charts: introduce Frame, share series_color, decompose render_combo`.
+- Sub-task 1: `charts/src/math.rs` holds `map_axis_ratio`, `ols_line`, `solve_poly`, `trendline_points`, with 7 new unit tests.
+- Sub-task 2: `charts/src/svg.rs` became `svg/{mod,common,radial,columns,bars,line_area,combo,xy,radar}.rs`. Largest file is `combo.rs` (265 lines).
+- Sub-task 3 (partial): added `Frame` (replaces the `x, y, width, height` parameter group on all 7 renderers). Moved the 9 copies of the series-colour fallback chain into one `series_color` in `charts/src/lib.rs`, also used by `ooxml.rs`. `render_combo` went from about 200 lines to 22 via `ComboScale` plus 5 helpers. NOT done: `render_columns` (122 lines), `render_horizontal_bars` (119), `render_line_area` (99), `render_radar` (92) are still over 60 lines.
+- Verification beyond the test suite: a temporary snapshot test rendered all 15 chart kinds, a full combo chart and all 6 trendline kinds with the original commit and the refactored code. The SVG output was byte-identical (31618 bytes). The temporary test was removed. Consider adding a permanent snapshot test for charts, since existing tests only use `contains` assertions.
+- `render_chart_svg` public signature is unchanged (7 parameters). Only the internal `render_*` functions take `Frame`.
