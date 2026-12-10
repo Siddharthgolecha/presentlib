@@ -1,19 +1,23 @@
-// Adds a version drop-down to the mdBook menu bar.
+// Adds a version drop-down to the Shibuya header.
 //
 // The published site is laid out as
 //   <site>/versions.json
 //   <site>/<version>/<page>.html
-// so the selector reads ../versions.json relative to the current book root.
-// When the file is missing (local `mdbook serve`, a copy opened from disk) the
-// selector does nothing.
+// so the selector reads ../versions.json relative to the current docs root.
+// When the file is missing (local build, a copy opened from disk) the
+// selector does nothing. The markup reuses Shibuya's own "nav-versions" classes.
 (function () {
     "use strict";
 
-    var root = typeof path_to_root === "string" ? path_to_root : "";
-    var bookRoot = new URL(root || "./", window.location.href);
+    var script = document.currentScript;
+    if (!script || !script.src) {
+        return;
+    }
+    // This file lives in <docs root>/_static/.
+    var bookRoot = new URL("../", script.src);
     var manifestUrl = new URL("../versions.json", bookRoot);
     var current = bookRoot.pathname.replace(/\/+$/, "").split("/").pop();
-    // Path of this page inside the book, for example "extending.html".
+    // Path of this page inside the docs, for example "extending.html".
     var page = window.location.pathname.slice(bookRoot.pathname.length);
 
     function versionUrl(version, pagePath) {
@@ -32,26 +36,39 @@
     }
 
     function render(manifest) {
-        var buttons = document.querySelector("#mdbook-menu-bar .right-buttons");
-        if (!buttons || !manifest.versions || manifest.versions.length < 2) {
+        var head = document.querySelector(".sy-head-extra");
+        if (!head || !manifest.versions || manifest.versions.length < 2) {
             return;
         }
-        var select = document.createElement("select");
-        select.id = "version-selector";
-        select.title = "Documentation version";
-        select.setAttribute("aria-label", "Documentation version");
+        var wrapper = document.createElement("div");
+        wrapper.className = "nav-versions";
+
+        var button = document.createElement("button");
+        button.type = "button";
+        button.setAttribute("aria-label", "Documentation version");
+        button.textContent = current;
+        wrapper.appendChild(button);
+
+        var choices = document.createElement("div");
+        choices.className = "nav-versions-choices";
+        var list = document.createElement("ul");
         manifest.versions.forEach(function (version) {
-            var option = document.createElement("option");
-            option.value = version;
-            option.textContent =
+            var item = document.createElement("li");
+            var link = document.createElement("a");
+            link.href = versionUrl(version, "");
+            link.textContent =
                 version + (version === manifest.latest ? " (latest)" : "");
-            option.selected = version === current;
-            select.appendChild(option);
+            link.addEventListener("click", function (event) {
+                event.preventDefault();
+                go(version);
+            });
+            item.appendChild(link);
+            list.appendChild(item);
         });
-        select.addEventListener("change", function () {
-            go(select.value);
-        });
-        buttons.insertBefore(select, buttons.firstChild);
+        choices.appendChild(list);
+        wrapper.appendChild(choices);
+
+        head.appendChild(wrapper);
     }
 
     fetch(manifestUrl.href)

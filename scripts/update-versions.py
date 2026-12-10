@@ -35,7 +35,7 @@ REDIRECT = """<!DOCTYPE html>
 <title>presentlib documentation</title>
 <meta http-equiv="refresh" content="0; url={target}/">
 <link rel="canonical" href="{target}/">
-<link rel="icon" type="image/svg+xml" href="{target}/book-assets/favicon.svg">
+<link rel="icon" type="image/svg+xml" href="{target}/_static/favicon.svg">
 <style>
   :root {{
     --bg: #0b0f17;

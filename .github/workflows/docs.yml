@@ -1,5 +1,5 @@
 name: Docs
-# Builds the mdBook site and the cargo doc API reference for one version.
+# Builds the Sphinx (Shibuya theme) site and the cargo doc API reference for one version.
 #   push to main  -> version "dev"
 #   push of v*    -> version is the tag (for example v0.1.0)
 #   pull request  -> build only, nothing is published
@@ -13,8 +13,7 @@ on:
   pull_request:
     paths:
       - 'docs/**'
-      - 'book.toml'
-      - 'book-assets/**'
+      - 'docs-assets/**'
       - 'scripts/**'
       - 'crates/**'
       - 'Cargo.toml'
@@ -24,8 +23,6 @@ on:
 permissions:
   contents: read
 env:
-  MDBOOK_VERSION: 0.5.4
-  MDBOOK_SHA256: 3f28de05dafca9d0f2eab99c662116b0e37b89b1d96a08f8f430b9eeae958cd7
   RUSTDOCFLAGS: -D warnings
 jobs:
   build:
@@ -64,22 +61,15 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y clang libclang-dev
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
-      - name: Install mdBook
-        run: |
-          archive="mdbook-v${MDBOOK_VERSION}-x86_64-unknown-linux-gnu.tar.gz"
-          curl -fsSL -o "$RUNNER_TEMP/$archive" \
-            "https://github.com/rust-lang/mdBook/releases/download/v${MDBOOK_VERSION}/$archive"
-          echo "${MDBOOK_SHA256}  $RUNNER_TEMP/$archive" | sha256sum -c -
-          mkdir -p "$HOME/.local/bin"
-          tar -xzf "$RUNNER_TEMP/$archive" -C "$HOME/.local/bin"
-          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      - name: Install Sphinx and the Shibuya theme
+        run: python -m pip install -r docs-assets/requirements.txt
       - name: Build book
         env:
           VERSION: ${{ steps.version.outputs.version }}
           REF: ${{ steps.version.outputs.ref }}
         run: |
           scripts/rewrite-docs-links.sh "$GITHUB_REPOSITORY" "$REF" "$RUNNER_TEMP/docs-src"
-          MDBOOK_BOOK__SRC="$RUNNER_TEMP/docs-src" mdbook build -d "site/$VERSION"
+          sphinx-build -b html -W --keep-going -c docs-assets "$RUNNER_TEMP/docs-src" "site/$VERSION"
       - name: Build Rust API reference
         env:
           VERSION: ${{ steps.version.outputs.version }}

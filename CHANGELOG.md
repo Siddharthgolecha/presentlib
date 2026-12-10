@@ -7,9 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Added permanent snapshot test suites across the workspace covering all 15 chart kinds, computed styles, flowchart and sequence diagram layouts, syntax highlighting tokenization across 17 languages, template package extraction, OOXML presentation bundles, and decompile roundtrips.
+- Added workspace-wide lint configuration in root `Cargo.toml` and `clippy.toml` with strict `-D warnings` clippy guards.
+
 ### Changed
 
+- Switched the documentation site from mdBook to Sphinx with the [Shibuya](https://github.com/lepture/shibuya) theme. Configuration, static assets and pinned requirements live in `docs-assets/` (replacing `book.toml` and `book-assets/`), and pages are listed in the `toctree` of `docs/index.md` (replacing `docs/SUMMARY.md`).
 - Refreshed `docs/extending.md` source links and descriptions (`apply_declaration` property-group handlers, `z-index` now consumed by PPTX and SVG, inherited typography properties) and added `presentlib-xml` and `presentlib-cli` to the module layout in `docs/rust-architecture.md`.
+- Refactored and modularized codebase for clean-code principles across all 19 workspace crates:
+  - Extracted trendline and axis math from `presentlib-charts` into a dedicated math module and split chart renderers into per-kind modules.
+  - Split `presentlib-decompile` slide parsing into per-shape-kind modules (`sp`, `pic`, `connector`, `frame`, `style`, `transform`).
+  - Split `presentlib-style` declaration handlers into per-concern modules (`layout`, `box_model`, `decoration`, `text`, `smartart`, `border`, `grid`).
+  - Decomposed oversized functions so every function and test across the workspace is $\le 99$ lines.
+  - Replaced all 15 `#[allow(clippy::too_many_arguments)]` instances with typed parameter structs (`ContentTypesParams`, `SlideRenderInputs`, `MediaPictureInputs`, `MediaInputs`, `SmartArtSvgParams`, `RenderSlideInputs`, `ProjectEmitInputs`, `DeckHtmlInputs`, `MathSvgParams`, `MathBoxParams`) and drawing cursors.
+  - Consolidated duplicate RFC 4648 base64 encoding and single-pass XML escaping into `presentlib-ir`.
 
 ## [0.2.0] - 2026-12-09
 

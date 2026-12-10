@@ -15,24 +15,24 @@ LibreOffice is optional for normal development and is needed for rendered verifi
 
 ## Build the documentation
 
-The docs site is an [mdBook](https://rust-lang.github.io/mdBook/) built from `docs/`, plus the `cargo doc` API reference. Install mdBook 0.5 with `cargo install mdbook --locked`, then:
+The docs site is a [Sphinx](https://www.sphinx-doc.org/) site using the [Shibuya](https://github.com/lepture/shibuya) theme, built from `docs/` with the configuration in `docs-assets/`, plus the `cargo doc` API reference. Install the pinned tooling with `python -m pip install -r docs-assets/requirements.txt`, then:
 
 ```bash
-mdbook serve --open                       # preview the book at http://localhost:3000
+sphinx-build -q -b html -c docs-assets docs /tmp/site/dev   # quick preview; open /tmp/site/dev/index.html
 cargo doc --workspace --no-deps --open    # Rust API reference, written to target/doc
 ```
 
-The pages link to source files with relative paths such as `../crates/presentlib-style/src/lib.rs:244`, which work on GitHub and in editors. In the published site `scripts/rewrite-docs-links.sh` turns them into GitHub links pinned to the version's commit or tag. To see that locally, and to include the API reference under `api/` as the site does:
+A quick preview warns about links that point outside `docs/` (they are not rewritten). The pages link to source files with relative paths such as `../crates/presentlib-style/src/lib.rs:244`, which work on GitHub and in editors. In the published site `scripts/rewrite-docs-links.sh` turns them into GitHub links pinned to the version's commit or tag. To see that locally, and to include the API reference under `api/` as the site does:
 
 ```bash
 scripts/rewrite-docs-links.sh Siddharthgolecha/presentlib "$(git rev-parse HEAD)" /tmp/docs-src
-MDBOOK_BOOK__SRC=/tmp/docs-src mdbook build -d /tmp/site/dev
+sphinx-build -b html -c docs-assets /tmp/docs-src /tmp/site/dev
 cargo doc --workspace --no-deps && cp -R target/doc /tmp/site/dev/api
 ```
 
 `.github/workflows/docs.yml` builds the docs on every pull request that touches `docs/`, `crates/` or the doc tooling. It publishes to the `gh-pages` branch only from `main` (version `dev`) and from tags. Pushing a tag such as `v0.1.0` publishes that version and makes it the latest release, and older versions stay online. Each version's source links point at its own tag or commit. Tags must look like `vMAJOR.MINOR.PATCH`, optionally with a pre-release suffix (`v0.2.0-rc.1`).
 
-When you add or rename a page in `docs/`, add it to `docs/SUMMARY.md`, or it will not appear in the book.
+When you add or rename a page in `docs/`, add it to a `toctree` in `docs/index.md`, or it will not appear in the book.
 
 ## Submit a change
 

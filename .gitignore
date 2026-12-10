@@ -1,8 +1,9 @@
 # Rust build artifacts
 /target/
 
-# mdBook output
+# Docs build output
 /book/
+/_build/
 **/*.rs.bk
 
 # Python virtualenvs, caches, and build artifacts
