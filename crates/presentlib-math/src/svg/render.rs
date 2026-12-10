@@ -178,7 +178,13 @@ fn emit_svg(node: &MathNode, x: f32, baseline_y: f32, fs: f32, paint: Paint<'_>,
             emit_subscript(sub, x + bb.width, baseline_y, fs, paint, out);
         }
         MathNode::Nary { op, sub, sup, body } => {
-            emit_nary(op, sub, sup, body, x, baseline_y, fs, paint, out);
+            let cur = DrawCursor {
+                x,
+                baseline_y,
+                fs,
+                paint,
+            };
+            emit_nary(op, sub, sup, body, cur, out);
         }
         MathNode::GroupChr {
             pos_bottom,
@@ -313,26 +319,22 @@ fn emit_sqrt(rad: &MathNode, x: f32, baseline_y: f32, fs: f32, paint: Paint<'_>,
     emit_svg(rad, rx + SQRT_RADICAND_PAD_PT, baseline_y, fs, paint, out);
 }
 
-#[allow(clippy::too_many_arguments)]
 fn emit_nary(
     op: &str,
     sub: &Option<Box<MathNode>>,
     sup: &Option<Box<MathNode>>,
     body: &Option<Box<MathNode>>,
-    x: f32,
-    baseline_y: f32,
-    fs: f32,
-    paint: Paint<'_>,
+    cur: DrawCursor<'_>,
     out: &mut String,
 ) {
-    let limit_fs = fs * NARY_LIMIT_SCALE;
-    let core_w = nary_core_width(sub, sup, fs);
-    let cx = x + core_w * 0.5;
+    let limit_fs = cur.fs * NARY_LIMIT_SCALE;
+    let core_w = nary_core_width(sub, sup, cur.fs);
+    let cx = cur.x + core_w * 0.5;
     out.push_str(&format!(
         "  <text x=\"{cx:.2}\" y=\"{:.2}\" text-anchor=\"middle\" font-family=\"{FONT_FAMILY}\" font-size=\"{:.2}\" fill=\"{}\">{}</text>\n",
-        baseline_y + fs * NARY_GLYPH_DROP_RATIO,
-        fs * NARY_GLYPH_SCALE,
-        paint.color,
+        cur.baseline_y + cur.fs * NARY_GLYPH_DROP_RATIO,
+        cur.fs * NARY_GLYPH_SCALE,
+        cur.paint.color,
         xml_escape(op)
     ));
     if let Some(upper) = sup {
@@ -341,9 +343,9 @@ fn emit_nary(
         emit_svg(
             upper,
             ux,
-            baseline_y - fs * NARY_SUP_LIFT_RATIO,
+            cur.baseline_y - cur.fs * NARY_SUP_LIFT_RATIO,
             limit_fs,
-            paint,
+            cur.paint,
             out,
         );
     }
@@ -353,15 +355,15 @@ fn emit_nary(
         emit_svg(
             lower,
             lx,
-            baseline_y + fs * NARY_SUB_DROP_RATIO,
+            cur.baseline_y + cur.fs * NARY_SUB_DROP_RATIO,
             limit_fs,
-            paint,
+            cur.paint,
             out,
         );
     }
     if let Some(body) = body {
-        let bx = x + core_w + fs * NARY_BODY_GAP_RATIO;
-        emit_svg(body, bx, baseline_y, fs, paint, out);
+        let bx = cur.x + core_w + cur.fs * NARY_BODY_GAP_RATIO;
+        emit_svg(body, bx, cur.baseline_y, cur.fs, cur.paint, out);
     }
 }
 
