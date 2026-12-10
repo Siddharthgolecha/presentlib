@@ -29,27 +29,31 @@ fn image_preserve_aspect_ratio(fit: ImageFit) -> &'static str {
 }
 
 impl SvgRenderer<'_> {
-    #[expect(
-        clippy::too_many_lines,
-        reason = "TODO(clean-code): one emitter per node kind"
-    )]
     pub(crate) fn emit_node(&mut self, ln: &LayoutNode) {
         if ln.style.display == Display::None {
             return;
         }
         let opacity = opacity_attr(ln);
 
+        self.emit_node_kind(ln, &opacity);
+
+        if self.opts.show_boxes && ln.node.tag != "spacer" {
+            self.emit_debug_box(ln);
+        }
+    }
+
+    fn emit_node_kind(&mut self, ln: &LayoutNode, opacity: &str) {
         match &ln.node.kind {
             NodeKind::Row { .. }
             | NodeKind::Column { .. }
             | NodeKind::Grid { .. }
             | NodeKind::Stack { .. }
             | NodeKind::Box { .. }
-            | NodeKind::Diagram { .. } => self.emit_container(ln, &opacity),
+            | NodeKind::Diagram { .. } => self.emit_container(ln, opacity),
             NodeKind::Text {
                 paragraphs, wrap, ..
             } => {
-                self.emit_backing_rect(ln, &opacity);
+                self.emit_backing_rect(ln, opacity);
                 self.emit_paragraphs_svg(ln, paragraphs, *wrap);
             }
             NodeKind::Bullets {
@@ -58,7 +62,7 @@ impl SvgRenderer<'_> {
                 indent_pt,
                 item_gap_pt,
             } => {
-                self.emit_backing_rect(ln, &opacity);
+                self.emit_backing_rect(ln, opacity);
                 let list = BulletList {
                     items,
                     marker: *marker,
@@ -68,7 +72,7 @@ impl SvgRenderer<'_> {
                 self.emit_bullets_svg(ln, &list);
             }
             NodeKind::Shape { shape, label } => {
-                self.emit_shape(ln, *shape, &opacity);
+                self.emit_shape(ln, *shape, opacity);
                 if let Some(paras) = label {
                     self.emit_paragraphs_svg(ln, paras, true);
                 }
@@ -76,15 +80,15 @@ impl SvgRenderer<'_> {
             NodeKind::Divider { .. } => self.emit_divider(ln),
             NodeKind::Image { src, fit, .. } => self.emit_image(ln, src, *fit),
             NodeKind::Svg { raw_svg, view_box } => {
-                self.emit_inline_svg(ln, raw_svg, *view_box, &opacity);
+                self.emit_inline_svg(ln, raw_svg, *view_box, opacity);
             }
             NodeKind::Icon { name, stroke_width } => {
-                self.emit_icon(ln, name, *stroke_width, &opacity);
+                self.emit_icon(ln, name, *stroke_width, opacity);
             }
             NodeKind::Media {
                 kind, src, poster, ..
             } => {
-                self.emit_media(ln, *kind, src, poster.as_deref(), &opacity);
+                self.emit_media(ln, *kind, src, poster.as_deref(), opacity);
             }
             NodeKind::Connector {
                 routing,
@@ -99,11 +103,11 @@ impl SvgRenderer<'_> {
                     dashed: *dashed,
                     label: label.as_deref(),
                 };
-                self.emit_connector(ln, &spec, &opacity);
+                self.emit_connector(ln, &spec, opacity);
             }
             NodeKind::Spacer => {}
             NodeKind::Math { latex } => {
-                self.emit_backing_rect(ln, &opacity);
+                self.emit_backing_rect(ln, opacity);
                 self.emit_math(ln, latex);
             }
             NodeKind::CodeBlock {
@@ -122,26 +126,9 @@ impl SvgRenderer<'_> {
                     title: title.as_deref(),
                     code_theme: code_theme.as_deref(),
                 };
-                emit_codeblock_svg(
-                    ln,
-                    &params,
-                    self.theme,
-                    &mut self.defs,
-                    &mut self.def_counter,
-                    &mut self.out,
-                );
+                self.emit_code_block(ln, &params);
             }
-            NodeKind::Chart(spec) => {
-                presentlib_charts::render_chart_svg(
-                    spec,
-                    ln.rect.x,
-                    ln.rect.y,
-                    ln.rect.width,
-                    ln.rect.height,
-                    self.theme,
-                    &mut self.out,
-                );
-            }
+            NodeKind::Chart(spec) => self.emit_chart(ln, spec),
             NodeKind::SmartArt(spec) => self.emit_smartart(ln, spec),
             NodeKind::Table {
                 rows,
@@ -160,10 +147,29 @@ impl SvgRenderer<'_> {
                 emit_table_svg(ln, &params, self.theme, &mut self.out);
             }
         }
+    }
 
-        if self.opts.show_boxes && ln.node.tag != "spacer" {
-            self.emit_debug_box(ln);
-        }
+    fn emit_code_block(&mut self, ln: &LayoutNode, params: &CodeBlockParams<'_>) {
+        emit_codeblock_svg(
+            ln,
+            params,
+            self.theme,
+            &mut self.defs,
+            &mut self.def_counter,
+            &mut self.out,
+        );
+    }
+
+    fn emit_chart(&mut self, ln: &LayoutNode, spec: &presentlib_ir::ChartSpec) {
+        presentlib_charts::render_chart_svg(
+            spec,
+            ln.rect.x,
+            ln.rect.y,
+            ln.rect.width,
+            ln.rect.height,
+            self.theme,
+            &mut self.out,
+        );
     }
 
     fn emit_container(&mut self, ln: &LayoutNode, opacity: &str) {
