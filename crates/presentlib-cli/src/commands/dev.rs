@@ -83,6 +83,65 @@ pub(crate) fn run(args: DevArgs) -> crate::pipeline::CliResult<std::process::Exi
     Ok(std::process::ExitCode::SUCCESS)
 }
 
+/// File extensions whose changes trigger a rebuild.
+const WATCHED_EXTENSIONS: &[&str] = &[
+    "html", "htm", "css", "pcss", "js", "json", "csv", "png", "jpg", "jpeg", "gif", "webp", "svg",
+];
+
+/// True for create/modify/remove events touching a deck source or asset file.
+fn is_relevant_event(event: &notify::Event) -> bool {
+    matches!(
+        event.kind,
+        EventKind::Modify(_) | EventKind::Create(_) | EventKind::Remove(_)
+    ) && event.paths.iter().any(|p| {
+        p.extension()
+            .and_then(|e| e.to_str())
+            .is_some_and(|ext| WATCHED_EXTENSIONS.contains(&ext.to_ascii_lowercase().as_str()))
+    })
+}
+
+/// Directory containing the deck, falling back to the current directory.
+fn watch_dir_of(input: &Path) -> PathBuf {
+    input
+        .parent()
+        .filter(|p| !p.as_os_str().is_empty())
+        .unwrap_or_else(|| Path::new("."))
+        .to_path_buf()
+}
+
+/// Rebuild after each (debounced) file-change signal and broadcast the result to clients.
+fn spawn_rebuild_task(
+    state: &Arc<AppState>,
+    watcher: RecommendedWatcher,
+    mut fs_rx: tokio::sync::mpsc::UnboundedReceiver<()>,
+) {
+    let rebuild_state = Arc::clone(state);
+    tokio::spawn(async move {
+        let _keep_watcher_alive = watcher;
+        while fs_rx.recv().await.is_some() {
+            // Debounce bursty editor saves (50ms)
+            tokio::time::sleep(Duration::from_millis(50)).await;
+            while fs_rx.try_recv().is_ok() {}
+
+            let next = compile_once(&rebuild_state).await;
+            if let Some(err) = &next.error {
+                eprintln!("rebuild error: {err}");
+            } else {
+                println!(
+                    "rebuilt {} ({} slides in {:.1}ms, {} warnings)",
+                    rebuild_state.input.display(),
+                    next.slides.len(),
+                    next.build_ms,
+                    next.diagnostics.len()
+                );
+            }
+            if let Ok(json) = serde_json::to_string(&next) {
+                let _ = rebuild_state.tx.send(json);
+            }
+        }
+    });
+}
+
 async fn serve(
     input: PathBuf,
     extra_css: Vec<PathBuf>,
@@ -121,74 +180,19 @@ async fn serve(
     );
 
     // Watch deck directory for file changes
-    let watch_dir = input
-        .parent()
-        .filter(|p| !p.as_os_str().is_empty())
-        .unwrap_or_else(|| Path::new("."))
-        .to_path_buf();
-
-    let (fs_tx, mut fs_rx) = tokio::sync::mpsc::unbounded_channel::<()>();
+    let watch_dir = watch_dir_of(&input);
+    let (fs_tx, fs_rx) = tokio::sync::mpsc::unbounded_channel::<()>();
     let mut watcher: RecommendedWatcher =
         notify::recommended_watcher(move |res: notify::Result<notify::Event>| {
             if let Ok(event) = res
-                && matches!(
-                    event.kind,
-                    EventKind::Modify(_) | EventKind::Create(_) | EventKind::Remove(_)
-                )
+                && is_relevant_event(&event)
             {
-                let relevant = event.paths.iter().any(|p| {
-                    p.extension().and_then(|e| e.to_str()).is_some_and(|ext| {
-                        matches!(
-                            ext.to_ascii_lowercase().as_str(),
-                            "html"
-                                | "htm"
-                                | "css"
-                                | "pcss"
-                                | "js"
-                                | "json"
-                                | "csv"
-                                | "png"
-                                | "jpg"
-                                | "jpeg"
-                                | "gif"
-                                | "webp"
-                                | "svg"
-                        )
-                    })
-                });
-                if relevant {
-                    let _ = fs_tx.send(());
-                }
+                let _ = fs_tx.send(());
             }
         })?;
     watcher.watch(&watch_dir, RecursiveMode::Recursive)?;
 
-    // Debounced rebuild task
-    let rebuild_state = Arc::clone(&state);
-    tokio::spawn(async move {
-        let _keep_watcher_alive = watcher;
-        while fs_rx.recv().await.is_some() {
-            // Debounce bursty editor saves (50ms)
-            tokio::time::sleep(Duration::from_millis(50)).await;
-            while fs_rx.try_recv().is_ok() {}
-
-            let next = compile_once(&rebuild_state).await;
-            if let Some(err) = &next.error {
-                eprintln!("rebuild error: {err}");
-            } else {
-                println!(
-                    "rebuilt {} ({} slides in {:.1}ms, {} warnings)",
-                    rebuild_state.input.display(),
-                    next.slides.len(),
-                    next.build_ms,
-                    next.diagnostics.len()
-                );
-            }
-            if let Ok(json) = serde_json::to_string(&next) {
-                let _ = rebuild_state.tx.send(json);
-            }
-        }
-    });
+    spawn_rebuild_task(&state, watcher, fs_rx);
 
     let app = build_router(state);
 
