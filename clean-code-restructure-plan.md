@@ -127,7 +127,7 @@
   3. Extract helpers one function at a time, running the tests after each.
   4. Replace boolean flag arguments such as `is_first_run` in `decompile` with a small enum or by splitting the function, only if the flag is confirmed to exist.
 - **Relevant Context:** Files listed above.
-- **Status:** `[ ] pending`
+- **Status:** `[x] done (partial: see Progress Notes)`
 
 ### Sub-Task 8 — Lint config and documentation
 - **Intent:** Lock in the improvements and keep docs accurate.
@@ -137,7 +137,7 @@
   2. Propose lint settings to the user before adding them, because stricter lints may fail on code outside this refactor.
   3. Run the full validation one last time and record the results.
 - **Relevant Context:** `docs/rust-architecture.md`, `Cargo.toml`, `.github/workflows/ci.yml`.
-- **Status:** `[ ] pending`
+- **Status:** `[~] docs done, lint config proposed only`
 
 ---
 
@@ -182,3 +182,16 @@ _(Updated by the implementer after each sub-task: baseline results, decisions ma
   - `charts::svg::common::fmt_num` (tolerance 0.01) vs `decompile::emit::format::fmt_f` (rounds to 0.1, tolerance 1e-4) vs `decompile::emit::css::fmt_extent` (clamps to a minimum extent, then `fmt_f`).
   - `decompile::emit::format::{html_text_escape, html_attr_escape, css_escape}`: HTML/CSS escapes with different character sets (`{{` neutralising, no apostrophe) than XML escape.
 - Colour-parsing consolidation was not attempted (unverified, see plan "Open items").
+
+### Sub-Task 7 (done, partial)
+- `layout::measure_leaf`: Svg, CodeBlock and Table arms extracted to `measure_svg`, `measure_code_block`, `measure_table`.
+- `parse::css::parse_stylesheet` 114 -> 46 lines (`take_block`, `parse_at_rule`, `add_rule`), plus a unit test for `take_block`.
+- `diagram::layout_flowchart` 312 -> 45 lines (acyclic_adjacency, assign_layers, minimize_crossings, node_sizes, place_nodes, subgraph_bounds, `FitTransform`, `Palette`, emit_* functions).
+- `diagram::sequence::layout_sequence` 226 -> about 50 lines via a `SequenceLayout` struct.
+- Plan items skipped because they were already under the limit when measured: `decompile::text::parse_text_body` (66 lines), `layout::text::measure_paragraphs` (38 lines). `emit_bullet_list` was not found by name.
+- Verification: temporary snapshot tests for both diagram layouts (flowchart: 5 directions x 3 sizes + cycles/subgraphs/self-loops/styles; sequence: 4 sources x 3 sizes) were byte-identical before and after and then removed. Layout and parse changes were checked by rebuilding all 6 example decks to byte-identical `.pptx` files.
+- NOT done (still over 100 lines, from a fresh scan): `ir::highlight::{tokenize_general (339), keywords (150, a data table), tokenize_css, tokenize_html}`, `pptx-shapes::codeblock::emit_codeblock (166)`, `ir::template::{from_bytes (165), parse_placeholders (129)}`, `pptx::ooxml::{presentation_bundle_xml (164), content_types_xml (144)}`, `pptx-shapes::svg_png::{parse_path_subpaths (156), rasterize_svg_fallback_png (137)}`, `svg::node::emit_node (132)`, `pptx-shapes::lib::emit_node (128)`, `charts::svg::{columns::render_columns (122), bars::render_horizontal_bars (119)}`, and others. These have little or no snapshot coverage, so they are better done one at a time with a fixture.
+
+### Sub-Task 8 (partial)
+- `docs/rust-architecture.md` module table updated for charts, style, decompile, diagram and ir.
+- Lint config NOT added: not proposed to the user yet, per the plan ("propose before adding").
