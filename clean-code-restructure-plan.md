@@ -99,7 +99,7 @@
   3. Split `apply_decoration_declaration` into smaller functions that each return `bool` like their siblings.
   4. Run the validation commands.
 - **Relevant Context:** `crates/presentlib-style/src/declarations.rs` (lines 127–238 dispatcher, 311–534 decoration, 630–720 helpers), `crates/presentlib-style/src/values.rs`, `crates/presentlib-style/src/lib.rs`.
-- **Status:** `[ ] pending`
+- **Status:** `[x] done`
 
 ### Sub-Task 6 — Consolidate shared helpers into `presentlib-ir` (only where output is identical)
 - **Intent:** Remove real duplication (DRY) without changing output bytes. Escape and number formatters look similar but differ, so this must be done carefully.
@@ -170,3 +170,8 @@ _(Updated by the implementer after each sub-task: baseline results, decisions ma
 - `parse_pic` (about 140 lines) now delegates to `parse_media_payload`, `extract_asset`, `image_rel_id`, `image_fit`, `parse_image_style`. `parse_graphic_frame` (about 116 lines) delegates to `parse_table_frame`, `parse_chart_frame`, `parse_smartart_frame`, `placeholder_frame`, using `Result<ElementPayload, FrameFallback>`.
 - Verification: decompiled the 6 example decks (built to .pptx with the original binary) in all 3 layout modes before and after: 81 files byte-identical. Limitation: those decks contain no tables, no video/audio pictures and no unparseable frames, so those branches were verified by reading only. A fixture deck with those cases would close the gap.
 - `parse_sp` (about 100 lines) was not split further; still over the 60-line target.
+
+### Sub-Task 5 (done)
+- `style/src/declarations.rs` (720 lines) is now `declarations/{mod,attrs,kind,layout,box_model,text,smartart,grid,decoration,background,border}.rs`; largest is `border.rs` (188 lines).
+- `apply_decoration_declaration` (224 lines) is now 49 lines delegating to `apply_background_declaration` and `apply_border_declaration`. The 16 copy-pasted per-side border arms (`border-top`, `border-left-width`, ...) became one `parse_side_property` plus a `Side`/`SideProperty` enum pair.
+- Verification: a temporary test applied 100 properties x 66 values (6,476 combinations) plus 8 order-dependent sequences through `apply_declaration` and compared `{:?}` output before and after: identical. The temporary test was removed. The decompile snapshot also stayed identical. Consider keeping a permanent test for `apply_declaration`, as the style crate only has 3 tests.
