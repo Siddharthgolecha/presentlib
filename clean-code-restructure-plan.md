@@ -76,7 +76,7 @@
   2. Extract named helper functions from `render_combo`, `render_columns`, `render_radar` and `render_horizontal_bars`. Do one function per commit-sized step.
   3. Confirm chart output in the golden tests is unchanged.
 - **Relevant Context:** Files created in Sub-Task 2.
-- **Status:** `[~] partial - see Progress Notes`
+- **Status:** `[x] done - see Progress Notes`
 
 ### Sub-Task 4 — Split `decompile/slide.rs` by shape kind
 - **Intent:** One module per OOXML shape kind instead of a 979-line file.
@@ -190,8 +190,14 @@ _(Updated by the implementer after each sub-task: baseline results, decisions ma
 - `diagram::sequence::layout_sequence` 226 -> about 50 lines via a `SequenceLayout` struct.
 - Plan items skipped because they were already under the limit when measured: `decompile::text::parse_text_body` (66 lines), `layout::text::measure_paragraphs` (38 lines). `emit_bullet_list` was not found by name.
 - Verification: temporary snapshot tests for both diagram layouts (flowchart: 5 directions x 3 sizes + cycles/subgraphs/self-loops/styles; sequence: 4 sources x 3 sizes) were byte-identical before and after and then removed. Layout and parse changes were checked by rebuilding all 6 example decks to byte-identical `.pptx` files.
-- NOT done (still over 100 lines, from a fresh scan): `ir::highlight::{tokenize_general (339), keywords (150, a data table), tokenize_css, tokenize_html}`, `pptx-shapes::codeblock::emit_codeblock (166)`, `ir::template::{from_bytes (165), parse_placeholders (129)}`, `pptx::ooxml::{presentation_bundle_xml (164), content_types_xml (144)}`, `pptx-shapes::svg_png::{parse_path_subpaths (156), rasterize_svg_fallback_png (137)}`, `svg::node::emit_node (132)`, `pptx-shapes::lib::emit_node (128)`, `charts::svg::{columns::render_columns (122), bars::render_horizontal_bars (119)}`, and others. These have little or no snapshot coverage, so they are better done one at a time with a fixture.
+- NOT done (still over 100 lines, from a fresh scan): `ir::highlight::{tokenize_general (339), keywords (150, a data table), tokenize_css, tokenize_html}`, `pptx-shapes::codeblock::emit_codeblock (166)`, `ir::template::{from_bytes (165), parse_placeholders (129)}`, `pptx::ooxml::{presentation_bundle_xml (164), content_types_xml (144)}`, `pptx-shapes::svg_png::{parse_path_subpaths (156), rasterize_svg_fallback_png (137)}`, `svg::node::emit_node (132)`, `pptx-shapes::lib::emit_node (128)`, and others. These have little or no snapshot coverage, so they are better done one at a time with a fixture.
 
 ### Sub-Task 8 (partial)
 - `docs/rust-architecture.md` module table updated for charts, style, decompile, diagram and ir.
 - Lint config NOT added: not proposed to the user yet, per the plan ("propose before adding").
+
+### Sub-Task 3 (completed)
+- `render_columns` 122, `render_horizontal_bars` 119, `render_line_area` 99 and `render_radar` 92 lines were split into small per-phase functions. `ColumnLayout`, `BarLayout`, `LineScale` and `RadarWeb` hold the shared geometry.
+- New shared helpers in `charts/src/svg/common.rs`: `category_count`, `value_at`, `category_sum`, `bar_axis_max`. They replace four copies of the category-count expression and two copies of the bar axis maximum. `combo.rs` also uses `category_count`.
+- Verification: temporary snapshot test over all 15 chart kinds x 6 data shapes (including empty, single-point, log axis, reference lines, trendlines) x 3 sizes (398 KB of SVG) was byte-identical before and after, then removed.
+- No function in `charts/src/svg/` is over 70 lines now (`render_radial` at 69 is the longest).

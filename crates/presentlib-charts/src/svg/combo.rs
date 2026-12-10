@@ -4,7 +4,8 @@ use presentlib_ir::{
 };
 
 use super::common::{
-    Frame, PlotArea, draw_grid_and_baseline, draw_ref_lines_svg, draw_trendlines_svg, fmt_num,
+    Frame, PlotArea, category_count, draw_grid_and_baseline, draw_ref_lines_svg,
+    draw_trendlines_svg, fmt_num,
 };
 use crate::math::map_axis_ratio;
 use crate::series_color;
@@ -45,13 +46,7 @@ impl<'a> ComboScale<'a> {
             w: (frame.width - pad_l - pad_r).max(20.0),
             h: (frame.height - pad_t - pad_b).max(20.0),
         };
-        let cats = spec.categories.len().max(
-            spec.series
-                .iter()
-                .map(|s| s.values.len())
-                .max()
-                .unwrap_or(1),
-        );
+        let cats = category_count(spec);
         let y_left = spec.axes.iter().find(|a| a.pos == AxisPos::Left);
         let y_right = spec.axes.iter().find(|a| a.pos == AxisPos::Right);
         Self {

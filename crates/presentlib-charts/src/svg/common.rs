@@ -1,5 +1,5 @@
 use presentlib_ir::text::xml_escape;
-use presentlib_ir::{AxisPos, ChartSpec, Color, Theme};
+use presentlib_ir::{AxisPos, ChartSeries, ChartSpec, Color, Theme};
 
 use crate::math::{map_axis_ratio, trendline_points};
 use crate::series_color;
@@ -25,6 +25,48 @@ pub(super) fn plot_rect(frame: Frame) -> (f32, f32, f32, f32) {
         (frame.width - pad_l - pad_r).max(20.0),
         (frame.height - pad_t - pad_b).max(20.0),
     )
+}
+
+/// Number of category slots: the longer of the category list and the longest series.
+pub(super) fn category_count(spec: &ChartSpec) -> usize {
+    spec.categories.len().max(
+        spec.series
+            .iter()
+            .map(|s| s.values.len())
+            .max()
+            .unwrap_or(1),
+    )
+}
+
+/// Value of series `s` at category `idx`, with missing and negative values read as zero.
+pub(super) fn value_at(s: &ChartSeries, idx: usize) -> f32 {
+    s.values.get(idx).copied().unwrap_or(0.0).max(0.0)
+}
+
+/// Sum of all series values at category `idx`.
+pub(super) fn category_sum(spec: &ChartSpec, idx: usize) -> f32 {
+    spec.series.iter().map(|s| value_at(s, idx)).sum::<f32>()
+}
+
+/// Axis maximum shared by the bar and column renderers.
+///
+/// 100%-stacked charts always span `0..1`; stacked charts use the tallest stack; clustered charts
+/// use the largest single value. The result is at least 1.
+pub(super) fn bar_axis_max(spec: &ChartSpec, cats: usize, stacked: bool, pct100: bool) -> f32 {
+    if pct100 {
+        1.0
+    } else if stacked {
+        (0..cats)
+            .map(|c| category_sum(spec, c))
+            .fold(0.0f32, f32::max)
+            .max(1.0)
+    } else {
+        spec.series
+            .iter()
+            .flat_map(|s| s.values.iter().copied())
+            .fold(0.0f32, f32::max)
+            .max(1.0)
+    }
 }
 
 pub(super) fn draw_grid_and_baseline(
