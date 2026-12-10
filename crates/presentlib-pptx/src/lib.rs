@@ -654,23 +654,7 @@ mod tests {
         assert!(ct.contains("application/x-fontdata"));
     }
 
-    #[test]
-    #[expect(clippy::too_many_lines, reason = "long end-to-end test fixture")]
-    fn inherits_corporate_template_theme_layouts_and_placeholders() {
-        use std::io::Write;
-        // Build a minimal template .pptx with custom accent1 (#123456) and a "Title Slide" layout
-        // containing a title placeholder at (72pt, 36pt, 576pt x 72pt).
-        let buf = Vec::new();
-        let mut zw = zip::ZipWriter::new(Cursor::new(buf));
-        let opts = zip::write::SimpleFileOptions::default();
-        let add = |zw: &mut zip::ZipWriter<Cursor<Vec<u8>>>, path: &str, body: &str| {
-            zw.start_file(path, opts).unwrap();
-            zw.write_all(body.as_bytes()).unwrap();
-        };
-        add(
-            &mut zw,
-            "[Content_Types].xml",
-            r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+    const TEMPLATE_CONTENT_TYPES: &str = r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
             <Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
               <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
               <Default Extension="xml" ContentType="application/xml"/>
@@ -678,29 +662,20 @@ mod tests {
               <Override PartName="/ppt/slideMasters/slideMaster1.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slideMaster+xml"/>
               <Override PartName="/ppt/slideLayouts/slideLayout1.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slideLayout+xml"/>
               <Override PartName="/ppt/theme/theme1.xml" ContentType="application/vnd.openxmlformats-officedocument.theme+xml"/>
-            </Types>"#,
-        );
-        add(
-            &mut zw,
-            "ppt/presentation.xml",
-            r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+            </Types>"#;
+
+    const TEMPLATE_PRESENTATION: &str = r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
             <p:presentation xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
               <p:sldMasterIdLst><p:sldMasterId id="2147483648" r:id="rId1"/></p:sldMasterIdLst>
               <p:sldSz cx="12192000" cy="6858000"/>
-            </p:presentation>"#,
-        );
-        add(
-            &mut zw,
-            "ppt/_rels/presentation.xml.rels",
-            r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+            </p:presentation>"#;
+
+    const TEMPLATE_PRESENTATION_RELS: &str = r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
             <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
               <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideMaster" Target="slideMasters/slideMaster1.xml"/>
-            </Relationships>"#,
-        );
-        add(
-            &mut zw,
-            "ppt/theme/theme1.xml",
-            r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+            </Relationships>"#;
+
+    const TEMPLATE_THEME: &str = r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
             <a:theme xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" name="Corp">
               <a:themeElements>
                 <a:clrScheme name="Corp">
@@ -723,30 +698,21 @@ mod tests {
                 </a:fontScheme>
                 <a:fmtScheme name="Corp"/>
               </a:themeElements>
-            </a:theme>"#,
-        );
-        add(
-            &mut zw,
-            "ppt/slideMasters/slideMaster1.xml",
-            r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+            </a:theme>"#;
+
+    const TEMPLATE_SLIDE_MASTER: &str = r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
             <p:sldMaster xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main">
               <p:cSld><p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr/></p:spTree></p:cSld>
               <p:sldLayoutIdLst><p:sldLayoutId id="2147483649" r:id="rId1"/></p:sldLayoutIdLst>
-            </p:sldMaster>"#,
-        );
-        add(
-            &mut zw,
-            "ppt/slideMasters/_rels/slideMaster1.xml.rels",
-            r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+            </p:sldMaster>"#;
+
+    const TEMPLATE_SLIDE_MASTER_RELS: &str = r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
             <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
               <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideLayout" Target="../slideLayouts/slideLayout1.xml"/>
               <Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/theme" Target="../theme/theme1.xml"/>
-            </Relationships>"#,
-        );
-        add(
-            &mut zw,
-            "ppt/slideLayouts/slideLayout1.xml",
-            r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+            </Relationships>"#;
+
+    const TEMPLATE_SLIDE_LAYOUT: &str = r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
             <p:sldLayout xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main">
               <p:cSld name="Title Slide">
                 <p:spTree>
@@ -758,17 +724,48 @@ mod tests {
                   </p:sp>
                 </p:spTree>
               </p:cSld>
-            </p:sldLayout>"#,
-        );
-        add(
-            &mut zw,
-            "ppt/slideLayouts/_rels/slideLayout1.xml.rels",
-            r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+            </p:sldLayout>"#;
+
+    const TEMPLATE_SLIDE_LAYOUT_RELS: &str = r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
             <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
               <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideMaster" Target="../slideMasters/slideMaster1.xml"/>
-            </Relationships>"#,
-        );
-        let tpl_bytes = zw.finish().unwrap().into_inner();
+            </Relationships>"#;
+
+    /// A minimal template .pptx with custom accent1 (#123456) and a "Title Slide" layout
+    /// containing a title placeholder at (72pt, 36pt, 576pt x 72pt).
+    fn corporate_template_bytes() -> Vec<u8> {
+        use std::io::Write;
+        let mut zw = zip::ZipWriter::new(Cursor::new(Vec::new()));
+        let opts = zip::write::SimpleFileOptions::default();
+        let parts: [(&str, &str); 8] = [
+            ("[Content_Types].xml", TEMPLATE_CONTENT_TYPES),
+            ("ppt/presentation.xml", TEMPLATE_PRESENTATION),
+            (
+                "ppt/_rels/presentation.xml.rels",
+                TEMPLATE_PRESENTATION_RELS,
+            ),
+            ("ppt/theme/theme1.xml", TEMPLATE_THEME),
+            ("ppt/slideMasters/slideMaster1.xml", TEMPLATE_SLIDE_MASTER),
+            (
+                "ppt/slideMasters/_rels/slideMaster1.xml.rels",
+                TEMPLATE_SLIDE_MASTER_RELS,
+            ),
+            ("ppt/slideLayouts/slideLayout1.xml", TEMPLATE_SLIDE_LAYOUT),
+            (
+                "ppt/slideLayouts/_rels/slideLayout1.xml.rels",
+                TEMPLATE_SLIDE_LAYOUT_RELS,
+            ),
+        ];
+        for (path, body) in parts {
+            zw.start_file(path, opts).unwrap();
+            zw.write_all(body.as_bytes()).unwrap();
+        }
+        zw.finish().unwrap().into_inner()
+    }
+
+    #[test]
+    fn inherits_corporate_template_theme_layouts_and_placeholders() {
+        let tpl_bytes = corporate_template_bytes();
         let tpl_pkg =
             std::sync::Arc::new(presentlib_ir::TemplatePackage::from_bytes(&tpl_bytes).unwrap());
 
