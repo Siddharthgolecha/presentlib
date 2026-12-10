@@ -140,30 +140,7 @@ pub(crate) fn measure_leaf(
         NodeKind::Image { src, crop, .. } => {
             measure_image(&inputs, src, *crop, base_dir, img_cache)
         }
-        NodeKind::Svg { view_box, .. } => {
-            let nat = match view_box {
-                Some([_, _, w, h]) if *w > 0.0 && *h > 0.0 => (*w, *h),
-                _ => (120.0, 120.0),
-            };
-            match (inputs.known.width, inputs.known.height) {
-                (Some(w), Some(h)) => Size {
-                    width: w,
-                    height: h,
-                },
-                (Some(w), None) => Size {
-                    width: w,
-                    height: w * (nat.1 / nat.0),
-                },
-                (None, Some(h)) => Size {
-                    width: h * (nat.0 / nat.1),
-                    height: h,
-                },
-                (None, None) => Size {
-                    width: nat.0,
-                    height: nat.1,
-                },
-            }
-        }
+        NodeKind::Svg { view_box, .. } => measure_svg(&inputs, *view_box),
         NodeKind::Icon { .. } => inputs.unpadded((24.0, 24.0)),
         NodeKind::Diagram { .. } => inputs.unpadded((max_content_w.unwrap_or(560.0), 240.0)),
         NodeKind::Media { kind, .. } => match kind {
@@ -178,34 +155,7 @@ pub(crate) fn measure_leaf(
             line_numbers,
             title,
             ..
-        } => {
-            let line_count = code.split('\n').count().max(1);
-            let max_chars = code
-                .split('\n')
-                .map(|l| l.chars().count())
-                .max()
-                .unwrap_or(0);
-            let gutter = if *line_numbers {
-                CODEBLOCK_LINE_NUM_GUTTER_PT
-            } else {
-                0.0
-            };
-            let content_w = (max_chars as f32 * ctx.style.font_size * CODEBLOCK_CHAR_WIDTH_RATIO
-                + gutter)
-                .max(CODEBLOCK_MIN_WIDTH_PT);
-            let content_w = match max_content_w {
-                Some(mw) => content_w.min(mw),
-                None => content_w,
-            };
-            let title_h = if title.is_some() {
-                CODEBLOCK_TITLE_HEIGHT_PT
-            } else {
-                0.0
-            };
-            let line_h = ctx.style.font_size * ctx.style.line_height;
-            let content_h = (line_count as f32) * line_h + title_h;
-            inputs.padded((content_w, content_h))
-        }
+        } => measure_code_block(&inputs, &ctx.style, code, *line_numbers, title.is_some()),
         NodeKind::Chart(_) => inputs.unpadded((
             max_content_w.unwrap_or(CHART_DEFAULT_SIZE_PT.0),
             CHART_DEFAULT_SIZE_PT.1,
@@ -218,17 +168,82 @@ pub(crate) fn measure_leaf(
                 .height
                 .unwrap_or_else(|| spec.kind.default_height_pt()),
         },
-        NodeKind::Table { rows, .. } => {
-            let row_h = ctx.style.font_size * TABLE_ROW_LINE_HEIGHT_RATIO + TABLE_ROW_PADDING_PT;
-            let h = (rows.len().max(1) as f32) * row_h;
-            Size {
-                width: known_dims
-                    .width
-                    .unwrap_or(max_content_w.unwrap_or(TABLE_DEFAULT_WIDTH_PT) + pad_h),
-                height: known_dims.height.unwrap_or(h + pad_v),
-            }
-        }
+        NodeKind::Table { rows, .. } => measure_table(&inputs, &ctx.style, rows.len()),
         _ => inputs.unpadded((0.0, 0.0)),
+    }
+}
+
+/// Natural size of an inline SVG, scaled to whichever dimension Taffy already knows.
+fn measure_svg(inputs: &LeafInputs, view_box: Option<[f32; 4]>) -> Size<f32> {
+    let nat = match view_box {
+        Some([_, _, w, h]) if w > 0.0 && h > 0.0 => (w, h),
+        _ => (120.0, 120.0),
+    };
+    match (inputs.known.width, inputs.known.height) {
+        (Some(w), Some(h)) => Size {
+            width: w,
+            height: h,
+        },
+        (Some(w), None) => Size {
+            width: w,
+            height: w * (nat.1 / nat.0),
+        },
+        (None, Some(h)) => Size {
+            width: h * (nat.0 / nat.1),
+            height: h,
+        },
+        (None, None) => Size {
+            width: nat.0,
+            height: nat.1,
+        },
+    }
+}
+
+/// Monospace block: widest line times an average glyph width, one line height per line.
+fn measure_code_block(
+    inputs: &LeafInputs,
+    style: &ComputedStyle,
+    code: &str,
+    line_numbers: bool,
+    has_title: bool,
+) -> Size<f32> {
+    let line_count = code.split('\n').count().max(1);
+    let max_chars = code
+        .split('\n')
+        .map(|l| l.chars().count())
+        .max()
+        .unwrap_or(0);
+    let gutter = if line_numbers {
+        CODEBLOCK_LINE_NUM_GUTTER_PT
+    } else {
+        0.0
+    };
+    let content_w = (max_chars as f32 * style.font_size * CODEBLOCK_CHAR_WIDTH_RATIO + gutter)
+        .max(CODEBLOCK_MIN_WIDTH_PT);
+    let content_w = match inputs.max_content_w {
+        Some(mw) => content_w.min(mw),
+        None => content_w,
+    };
+    let title_h = if has_title {
+        CODEBLOCK_TITLE_HEIGHT_PT
+    } else {
+        0.0
+    };
+    let line_h = style.font_size * style.line_height;
+    let content_h = (line_count as f32) * line_h + title_h;
+    inputs.padded((content_w, content_h))
+}
+
+/// Table: one estimated row height per row (at least one row).
+fn measure_table(inputs: &LeafInputs, style: &ComputedStyle, row_count: usize) -> Size<f32> {
+    let row_h = style.font_size * TABLE_ROW_LINE_HEIGHT_RATIO + TABLE_ROW_PADDING_PT;
+    let h = (row_count.max(1) as f32) * row_h;
+    Size {
+        width: inputs
+            .known
+            .width
+            .unwrap_or(inputs.max_content_w.unwrap_or(TABLE_DEFAULT_WIDTH_PT) + inputs.pad_h),
+        height: inputs.known.height.unwrap_or(h + inputs.pad_v),
     }
 }
 
