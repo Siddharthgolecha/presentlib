@@ -201,7 +201,13 @@ fn emit_svg(node: &MathNode, x: f32, baseline_y: f32, fs: f32, paint: Paint<'_>,
             emit_group(node, *pos_bottom, expr, label.as_deref(), cur, out);
         }
         MathNode::Delim { left, right, inner } => {
-            emit_delim(left, right, inner, x, baseline_y, fs, paint, out);
+            let cur = DrawCursor {
+                x,
+                baseline_y,
+                fs,
+                paint,
+            };
+            emit_delim(left, right, inner, cur, out);
         }
         MathNode::Cases(rows) => emit_cases(rows, x, baseline_y, fs, paint, out),
         MathNode::Aligned(rows) => emit_aligned(rows, x, baseline_y, fs, paint, out),
@@ -438,28 +444,32 @@ fn emit_group(
     }
 }
 
-#[allow(clippy::too_many_arguments)]
-fn emit_delim(
-    left: &str,
-    right: &str,
-    inner: &MathNode,
-    x: f32,
-    baseline_y: f32,
-    fs: f32,
-    paint: Paint<'_>,
-    out: &mut String,
-) {
-    let inner_box = measure_node(inner, fs);
-    let glyph_fs = fs * DELIM_GLYPH_SCALE;
-    let mut cx = x;
+fn emit_delim(left: &str, right: &str, inner: &MathNode, cur: DrawCursor<'_>, out: &mut String) {
+    let inner_box = measure_node(inner, cur.fs);
+    let glyph_fs = cur.fs * DELIM_GLYPH_SCALE;
+    let mut cx = cur.x;
     if !left.is_empty() {
-        out.push_str(&text_el(cx, baseline_y, glyph_fs, "", paint.color, left));
-        cx += fs * DELIM_ADVANCE_RATIO;
+        out.push_str(&text_el(
+            cx,
+            cur.baseline_y,
+            glyph_fs,
+            "",
+            cur.paint.color,
+            left,
+        ));
+        cx += cur.fs * DELIM_ADVANCE_RATIO;
     }
-    emit_svg(inner, cx, baseline_y, fs, paint, out);
+    emit_svg(inner, cx, cur.baseline_y, cur.fs, cur.paint, out);
     cx += inner_box.width;
     if !right.is_empty() {
-        out.push_str(&text_el(cx, baseline_y, glyph_fs, "", paint.color, right));
+        out.push_str(&text_el(
+            cx,
+            cur.baseline_y,
+            glyph_fs,
+            "",
+            cur.paint.color,
+            right,
+        ));
     }
 }
 
