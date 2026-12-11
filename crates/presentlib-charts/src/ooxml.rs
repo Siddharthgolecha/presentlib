@@ -657,66 +657,78 @@ fn effective_series_kind(spec: &ChartSpec, s: &ChartSeries) -> SeriesKind {
     }
 }
 
-fn build_combo_plot(spec: &ChartSpec, theme: &Theme) -> Vec<El> {
-    let mut charts = Vec::new();
-    let has_secondary = spec.series.iter().any(|s| s.secondary_axis);
+/// Series kind × axis pairs in emission order; one chart element is built per non-empty pair.
+const COMBO_BUCKETS: [(SeriesKind, bool); 6] = [
+    (SeriesKind::Column, false),
+    (SeriesKind::Area, false),
+    (SeriesKind::Line, false),
+    (SeriesKind::Column, true),
+    (SeriesKind::Area, true),
+    (SeriesKind::Line, true),
+];
 
-    for &(sk, sec) in &[
-        (SeriesKind::Column, false),
-        (SeriesKind::Area, false),
-        (SeriesKind::Line, false),
-        (SeriesKind::Column, true),
-        (SeriesKind::Area, true),
-        (SeriesKind::Line, true),
-    ] {
-        let is_line = sk == SeriesKind::Line;
-        let bucket: Vec<El> = spec
-            .series
-            .iter()
-            .enumerate()
-            .filter(|(_, s)| effective_series_kind(spec, s) == sk && s.secondary_axis == sec)
-            .map(|(s_idx, s)| build_one_category_series(spec, theme, s_idx, s, is_line))
-            .collect();
-        if bucket.is_empty() {
-            continue;
-        }
-        let (cat_id, val_id) = if sec {
-            (CAT_AXIS_2_ID, VAL_AXIS_2_ID)
-        } else {
-            (CAT_AXIS_ID, VAL_AXIS_ID)
-        };
-        let chart = match sk {
-            SeriesKind::Column => plot_chart_axes(
-                "c:barChart",
-                vec![
-                    val_el("c:barDir", "col"),
-                    val_el("c:grouping", "clustered"),
-                    val_el("c:varyColors", 0),
-                ],
-                bucket,
-                vec![val_el("c:gapWidth", spec.gap_width.min(MAX_GAP_WIDTH))],
-                cat_id,
-                val_id,
-            ),
-            SeriesKind::Area => plot_chart_axes(
-                "c:areaChart",
-                vec![val_el("c:grouping", "standard"), val_el("c:varyColors", 0)],
-                bucket,
-                Vec::new(),
-                cat_id,
-                val_id,
-            ),
-            SeriesKind::Line => plot_chart_axes(
-                "c:lineChart",
-                vec![val_el("c:grouping", "standard"), val_el("c:varyColors", 0)],
-                bucket,
-                Vec::new(),
-                cat_id,
-                val_id,
-            ),
-        };
-        charts.push(chart);
+/// The chart element for the series of one kind on one axis group; `None` when it has none.
+fn combo_bucket_chart(
+    spec: &ChartSpec,
+    theme: &Theme,
+    kind: SeriesKind,
+    secondary: bool,
+) -> Option<El> {
+    let is_line = kind == SeriesKind::Line;
+    let bucket: Vec<El> = spec
+        .series
+        .iter()
+        .enumerate()
+        .filter(|(_, s)| effective_series_kind(spec, s) == kind && s.secondary_axis == secondary)
+        .map(|(s_idx, s)| build_one_category_series(spec, theme, s_idx, s, is_line))
+        .collect();
+    if bucket.is_empty() {
+        return None;
     }
+    let (cat_id, val_id) = if secondary {
+        (CAT_AXIS_2_ID, VAL_AXIS_2_ID)
+    } else {
+        (CAT_AXIS_ID, VAL_AXIS_ID)
+    };
+    let chart = match kind {
+        SeriesKind::Column => plot_chart_axes(
+            "c:barChart",
+            vec![
+                val_el("c:barDir", "col"),
+                val_el("c:grouping", "clustered"),
+                val_el("c:varyColors", 0),
+            ],
+            bucket,
+            vec![val_el("c:gapWidth", spec.gap_width.min(MAX_GAP_WIDTH))],
+            cat_id,
+            val_id,
+        ),
+        SeriesKind::Area => plot_chart_axes(
+            "c:areaChart",
+            vec![val_el("c:grouping", "standard"), val_el("c:varyColors", 0)],
+            bucket,
+            Vec::new(),
+            cat_id,
+            val_id,
+        ),
+        SeriesKind::Line => plot_chart_axes(
+            "c:lineChart",
+            vec![val_el("c:grouping", "standard"), val_el("c:varyColors", 0)],
+            bucket,
+            Vec::new(),
+            cat_id,
+            val_id,
+        ),
+    };
+    Some(chart)
+}
+
+fn build_combo_plot(spec: &ChartSpec, theme: &Theme) -> Vec<El> {
+    let has_secondary = spec.series.iter().any(|s| s.secondary_axis);
+    let mut charts: Vec<El> = COMBO_BUCKETS
+        .iter()
+        .filter_map(|&(kind, secondary)| combo_bucket_chart(spec, theme, kind, secondary))
+        .collect();
 
     charts.extend(build_ref_lines_overlay(spec, theme));
     charts.extend(axes_els(spec, false));
@@ -726,16 +738,24 @@ fn build_combo_plot(spec: &ChartSpec, theme: &Theme) -> Vec<El> {
     charts
 }
 
-fn build_bar_plot(spec: &ChartSpec, theme: &Theme) -> Vec<El> {
-    let horizontal = matches!(
-        spec.kind,
+fn is_horizontal_bar(kind: ChartKind) -> bool {
+    matches!(
+        kind,
         ChartKind::Bar | ChartKind::StackedBar | ChartKind::StackedBar100
-    );
-    let grouping = match spec.kind {
+    )
+}
+
+fn bar_grouping(kind: ChartKind) -> &'static str {
+    match kind {
         ChartKind::StackedBar | ChartKind::StackedColumn => "stacked",
         ChartKind::StackedBar100 | ChartKind::StackedColumn100 => "percentStacked",
         _ => "clustered",
-    };
+    }
+}
+
+fn build_bar_plot(spec: &ChartSpec, theme: &Theme) -> Vec<El> {
+    let horizontal = is_horizontal_bar(spec.kind);
+    let grouping = bar_grouping(spec.kind);
     let mut trailing = vec![val_el("c:gapWidth", spec.gap_width.min(MAX_GAP_WIDTH))];
     if grouping != "clustered" {
         trailing.push(val_el("c:overlap", 100));
@@ -869,38 +889,41 @@ fn build_radar_plot(spec: &ChartSpec, theme: &Theme) -> Vec<El> {
     out
 }
 
-fn build_radial_plot(spec: &ChartSpec, theme: &Theme) -> Vec<El> {
-    let s = spec.series.first();
-    let values: &[f32] = s.map(|sr| sr.values.as_slice()).unwrap_or(&[]);
-    let data_points = (0..values.len()).map(|i| {
-        let color = resolve_palette(theme, spec.colors.get(i).map(|c| c.as_str()), i);
-        El::new("c:dPt").child(val_el("c:idx", i)).child(
-            El::new("c:spPr")
-                .child(solid_fill(color))
-                .child(no_fill_line()),
-        )
-    });
-    let lbl_clr = s
+/// One palette-coloured `c:dPt` per slice.
+fn radial_data_points(spec: &ChartSpec, theme: &Theme, count: usize) -> Vec<El> {
+    (0..count)
+        .map(|i| {
+            let color = resolve_palette(theme, spec.colors.get(i).map(|c| c.as_str()), i);
+            El::new("c:dPt").child(val_el("c:idx", i)).child(
+                El::new("c:spPr")
+                    .child(solid_fill(color))
+                    .child(no_fill_line()),
+            )
+        })
+        .collect()
+}
+
+fn radial_data_labels(spec: &ChartSpec, theme: &Theme, series: Option<&ChartSeries>) -> El {
+    let label_color = series
         .and_then(|sr| sr.label_color.as_deref())
         .or(spec.data_labels.color.as_deref())
         .and_then(|c| theme.resolve_color(c))
         .or(Some(Color::WHITE));
-    let dlbls = dlbls_el(
-        s.and_then(|sr| sr.show_values)
+    dlbls_el(
+        series
+            .and_then(|sr| sr.show_values)
             .unwrap_or(spec.data_labels.visible),
         spec.data_labels.show_percent,
-        lbl_clr,
+        label_color,
         spec.data_labels.format.as_deref(),
-        s.map(|sr| sr.label_points.as_slice()).unwrap_or(&[]),
-    );
-    let ser = series_header(0)
-        .children(data_points)
-        .child(dlbls)
-        .child(cat_ref_el(&spec.categories, values.len()))
-        .child(num_ref_el("c:val", 1, values));
+        series.map(|sr| sr.label_points.as_slice()).unwrap_or(&[]),
+    )
+}
 
+/// Chart tag and the elements that follow the series (start angle, doughnut hole).
+fn radial_tail(spec: &ChartSpec) -> (&'static str, Vec<El>) {
     let first_slice = val_el("c:firstSliceAng", spec.first_angle % 360);
-    let (tag, trailing) = if spec.kind == ChartKind::Doughnut {
+    if spec.kind == ChartKind::Doughnut {
         (
             "c:doughnutChart",
             vec![
@@ -910,7 +933,18 @@ fn build_radial_plot(spec: &ChartSpec, theme: &Theme) -> Vec<El> {
         )
     } else {
         ("c:pieChart", vec![first_slice])
-    };
+    }
+}
+
+fn build_radial_plot(spec: &ChartSpec, theme: &Theme) -> Vec<El> {
+    let series = spec.series.first();
+    let values: &[f32] = series.map(|sr| sr.values.as_slice()).unwrap_or(&[]);
+    let ser = series_header(0)
+        .children(radial_data_points(spec, theme, values.len()))
+        .child(radial_data_labels(spec, theme, series))
+        .child(cat_ref_el(&spec.categories, values.len()))
+        .child(num_ref_el("c:val", 1, values));
+    let (tag, trailing) = radial_tail(spec);
     vec![
         El::new(tag)
             .child(val_el("c:varyColors", 1))
