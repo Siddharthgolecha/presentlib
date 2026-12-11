@@ -3,6 +3,7 @@
 mod connectors;
 mod diagnostics;
 mod extract;
+mod fonts;
 mod image;
 mod measure;
 mod taffy_style;
@@ -15,8 +16,8 @@ use std::sync::Arc;
 use cosmic_text::FontSystem;
 pub use image::image_dimensions;
 use presentlib_ir::{
-    DeckMetadata, Diagnostic, DiagnosticLevel, FontFaceRule, Node, NoteBlock, SlideSection,
-    TemplatePackage, Theme, Transition, Weight,
+    DeckMetadata, Diagnostic, DiagnosticLevel, Node, NoteBlock, SlideSection, TemplatePackage,
+    Theme, Transition, Weight,
 };
 use presentlib_style::{ComputedStyle, StyledDeck, StyledNode};
 use serde::{Deserialize, Serialize};
@@ -24,6 +25,7 @@ use taffy::prelude::*;
 
 use connectors::{collect_id_rects, resolve_connectors};
 use extract::{ExtractCtx, extract_layout_node};
+use fonts::load_font_faces;
 use image::ImageDimsCache;
 use measure::{MeasureCtx, measure_leaf};
 use taffy_style::build_taffy_node;
@@ -164,30 +166,18 @@ fn layout_with_fonts(
 
     let mut slides = Vec::with_capacity(styled.slides.len());
     for (slide_idx, s) in styled.slides.iter().enumerate() {
-        if let Some(ref lname) = s.layout {
-            let matches_html_layout = layouts.iter().any(|l| l.name == *lname);
-            let matches_tpl_layout = styled
-                .template_pkg
-                .as_ref()
-                .is_some_and(|tpl| tpl.find_layout(lname).is_some());
-            let message = if matches_html_layout && styled.template_pkg.is_some() {
-                Some(format!(
-                    "HTML layout '{lname}' cannot be used with a corporate template"
-                ))
-            } else if !matches_html_layout && !matches_tpl_layout {
-                Some(format!("<slide> references unknown layout '{lname}'"))
-            } else {
-                None
-            };
-            if let Some(message) = message {
-                pass.diagnostics.push(Diagnostic {
-                    level: DiagnosticLevel::Warning,
-                    slide: Some(slide_idx + 1),
-                    node_id: s.root.node.id.clone(),
-                    span: s.root.node.span,
-                    message,
-                });
-            }
+        let layout_warning = s
+            .layout
+            .as_deref()
+            .and_then(|name| layout_reference_message(styled, &layouts, name));
+        if let Some(message) = layout_warning {
+            pass.diagnostics.push(Diagnostic {
+                level: DiagnosticLevel::Warning,
+                slide: Some(slide_idx + 1),
+                node_id: s.root.node.id.clone(),
+                span: s.root.node.span,
+                message,
+            });
         }
         let root = pass.layout_tree(&s.root, slide_idx, s.layout.as_deref());
         slides.push(LayoutSlide {
@@ -218,107 +208,26 @@ fn layout_with_fonts(
     }
 }
 
-fn load_font_faces(
-    rules: &[FontFaceRule],
-    font_system: &mut FontSystem,
-    base_dir: Option<&Path>,
-    diagnostics: &mut Vec<Diagnostic>,
-) -> Vec<LoadedFont> {
-    #[cfg_attr(target_arch = "wasm32", allow(unused_mut))]
-    let mut loaded = Vec::new();
-    #[cfg(not(target_arch = "wasm32"))]
-    for rule in rules {
-        let path = match base_dir {
-            Some(dir) => dir.join(&rule.src),
-            None => Path::new(&rule.src).to_path_buf(),
-        };
-        let bytes = match std::fs::read(&path) {
-            Ok(b) => b,
-            Err(err) => {
-                diagnostics.push(Diagnostic {
-                    level: DiagnosticLevel::Warning,
-                    slide: None,
-                    node_id: None,
-                    span: None,
-                    message: format!(
-                        "@font-face '{}' failed to read '{}': {err}",
-                        rule.family, rule.src
-                    ),
-                });
-                continue;
-            }
-        };
-        if rule.embed
-            && let Some(fs_type) = read_ttf_os2_fstype(&bytes)
-            && (fs_type & 0x0002) != 0
-        {
-            diagnostics.push(Diagnostic {
-                level: DiagnosticLevel::Warning,
-                slide: None,
-                node_id: None,
-                span: None,
-                message: format!(
-                    "@font-face '{}' ({}) has restricted embedding permissions (OS/2 fsType=0x{fs_type:04x}); PowerPoint may reject embedding",
-                    rule.family, rule.src
-                ),
-            });
-        }
-        font_system.db_mut().load_font_data(bytes.clone());
-        let ext = path
-            .extension()
-            .and_then(|e| e.to_str())
-            .unwrap_or("ttf")
-            .to_ascii_lowercase();
-        let weight = rule.weight.unwrap_or(Weight::Regular);
-        if !loaded.iter().any(|f: &LoadedFont| {
-            f.family.eq_ignore_ascii_case(&rule.family)
-                && f.weight == weight
-                && f.italic == rule.italic
-        }) {
-            loaded.push(LoadedFont {
-                family: rule.family.clone(),
-                weight,
-                italic: rule.italic,
-                embed: rule.embed,
-                ext,
-                bytes,
-            });
-        }
+/// Warning when a slide's `layout` names no usable layout; `None` when the reference is valid.
+fn layout_reference_message(
+    styled: &StyledDeck,
+    html_layouts: &[LayoutTemplate],
+    layout_name: &str,
+) -> Option<String> {
+    let matches_html_layout = html_layouts.iter().any(|l| l.name == layout_name);
+    let matches_tpl_layout = styled
+        .template_pkg
+        .as_ref()
+        .is_some_and(|tpl| tpl.find_layout(layout_name).is_some());
+    if matches_html_layout && styled.template_pkg.is_some() {
+        Some(format!(
+            "HTML layout '{layout_name}' cannot be used with a corporate template"
+        ))
+    } else if !matches_html_layout && !matches_tpl_layout {
+        Some(format!("<slide> references unknown layout '{layout_name}'"))
+    } else {
+        None
     }
-    #[cfg(target_arch = "wasm32")]
-    let _ = (rules, font_system, base_dir, diagnostics);
-    loaded
-}
-
-#[cfg(not(target_arch = "wasm32"))]
-fn read_ttf_os2_fstype(bytes: &[u8]) -> Option<u16> {
-    if bytes.len() < 12 {
-        return None;
-    }
-    let num_tables = u16::from_be_bytes([bytes[4], bytes[5]]) as usize;
-    let mut off = 12usize;
-    for _ in 0..num_tables {
-        if off + 16 > bytes.len() {
-            break;
-        }
-        if &bytes[off..off + 4] == b"OS/2" {
-            let table_offset = u32::from_be_bytes([
-                bytes[off + 8],
-                bytes[off + 9],
-                bytes[off + 10],
-                bytes[off + 11],
-            ]) as usize;
-            // fsType is at offset 8 inside the OS/2 table
-            if table_offset + 10 <= bytes.len() {
-                return Some(u16::from_be_bytes([
-                    bytes[table_offset + 8],
-                    bytes[table_offset + 9],
-                ]));
-            }
-        }
-        off += 16;
-    }
-    None
 }
 
 /// Shared state for laying out every slide and template of one deck.

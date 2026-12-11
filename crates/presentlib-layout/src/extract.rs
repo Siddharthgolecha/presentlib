@@ -1,9 +1,10 @@
 //! Reading resolved Taffy layouts back into [`LayoutNode`] trees, with per-node diagnostics.
 
 use cosmic_text::FontSystem;
+use presentlib_diagram::{DiagramElement, DiagramElementKind};
 use presentlib_ir::{
-    Diagnostic, DiagnosticLevel, HAlign, Node, NodeKind, RichSpan, Spacing, TemplatePackage, Theme,
-    VAlign, Weight,
+    ArrowHead, ConnectorRouting, Diagnostic, DiagnosticLevel, HAlign, Node, NodeKind, RichSpan,
+    ShapeKind, Spacing, TemplatePackage, Theme, VAlign, Weight,
 };
 use presentlib_style::{Background, BorderStyle, ComputedStyle, StyledNode};
 use taffy::prelude::*;
@@ -20,6 +21,8 @@ const SLIDE_BOUNDS_TOLERANCE_PT: f32 = 1.0;
 const TEXT_OVERFLOW_TOLERANCE_PT: f32 = 2.5;
 /// SmartArt corner radius (pt) used when the node's style sets none.
 const SMARTART_DEFAULT_RADIUS_PT: f32 = 6.0;
+/// Inner padding (pt) applied to every compiled diagram element.
+const DIAGRAM_ELEMENT_PADDING_PT: f32 = 4.0;
 
 /// Slide-wide state threaded through the recursive extraction of one node tree.
 pub(crate) struct ExtractCtx<'a> {
@@ -58,6 +61,35 @@ pub(crate) fn extract_layout_node(
     origin: (f32, f32),
     cx: &mut ExtractCtx<'_>,
 ) -> LayoutNode {
+    let rect = resolved_rect(tree, node_id, styled, origin, cx);
+
+    check_slide_bounds(cx, styled, rect);
+    let effective_font_size = check_text_fit(cx, styled, rect);
+    check_smartart(cx, styled, rect);
+
+    // Warn on unrecognized LaTeX commands in <math> and inline <m> spans
+    collect_math_diagnostics(&styled.node, cx.slide_idx, cx.diagnostics);
+
+    LayoutNode {
+        rect,
+        node: styled.node.clone(),
+        style: styled.style.clone(),
+        effective_font_size,
+        image_src_rect: image_crop_rect(cx, styled, rect),
+        connector_points: None,
+        placeholder_match: match_placeholder(cx, styled),
+        children: extract_children(tree, node_id, styled, rect, cx),
+    }
+}
+
+/// The node's absolute rect; an unavailable Taffy layout is reported and treated as empty.
+fn resolved_rect(
+    tree: &TaffyTree<MeasureCtx>,
+    node_id: NodeId,
+    styled: &StyledNode,
+    origin: (f32, f32),
+    cx: &mut ExtractCtx<'_>,
+) -> Rect {
     let layout = match tree.layout(node_id) {
         Ok(layout) => *layout,
         Err(err) => {
@@ -69,35 +101,50 @@ pub(crate) fn extract_layout_node(
             Layout::new()
         }
     };
-    let rect = Rect {
+    Rect {
         x: origin.0 + layout.location.x,
         y: origin.1 + layout.location.y,
         width: layout.size.width,
         height: layout.size.height,
+    }
+}
+
+/// Source crop of an `<img>` node after applying its `fit` mode inside `rect`.
+fn image_crop_rect(cx: &mut ExtractCtx<'_>, styled: &StyledNode, rect: Rect) -> Option<[f32; 4]> {
+    let NodeKind::Image { src, fit, crop } = &styled.node.kind else {
+        return None;
     };
+    resolve_image_src_rect(
+        src,
+        *fit,
+        *crop,
+        (rect.width, rect.height),
+        cx.base_dir,
+        cx.img_cache,
+    )
+}
 
-    check_slide_bounds(cx, styled, rect);
-    let effective_font_size = check_text_fit(cx, styled, rect);
-    check_smartart(cx, styled, rect);
+/// The corporate-template placeholder this node binds to, if it names one.
+fn match_placeholder(cx: &ExtractCtx<'_>, styled: &StyledNode) -> Option<PlaceholderMatch> {
+    let spec = styled.node.placeholder.as_deref()?;
+    let ph = cx.template_pkg?.find_placeholder(cx.slide_layout, spec)?;
+    Some(PlaceholderMatch {
+        ph_type: ph.ph_type.clone(),
+        ph_idx: ph.ph_idx.clone(),
+    })
+}
 
-    // Warn on unrecognized LaTeX commands in <math> and inline <m> spans
-    collect_math_diagnostics(&styled.node, cx.slide_idx, cx.diagnostics);
-
-    let image_src_rect = match &styled.node.kind {
-        NodeKind::Image { src, fit, crop } => resolve_image_src_rect(
-            src,
-            *fit,
-            *crop,
-            (rect.width, rect.height),
-            cx.base_dir,
-            cx.img_cache,
-        ),
-        _ => None,
-    };
-
-    let child_ids = tree.children(node_id).unwrap_or_default();
-    let children = if let NodeKind::Diagram { source } = &styled.node.kind {
-        match presentlib_diagram::compile_diagram(source, rect.width, rect.height, cx.theme) {
+/// Children come from compiling a `<diagram>`, or from the Taffy tree for every other node.
+fn extract_children(
+    tree: &TaffyTree<MeasureCtx>,
+    node_id: NodeId,
+    styled: &StyledNode,
+    rect: Rect,
+    cx: &mut ExtractCtx<'_>,
+) -> Vec<LayoutNode> {
+    if let NodeKind::Diagram { source } = &styled.node.kind {
+        return match presentlib_diagram::compile_diagram(source, rect.width, rect.height, cx.theme)
+        {
             Ok(elems) => elems
                 .into_iter()
                 .map(|el| diagram_element_to_layout_node(el, rect, &styled.style, cx.theme))
@@ -106,62 +153,24 @@ pub(crate) fn extract_layout_node(
                 cx.warn(styled, format!("<diagram> failed to compile: {err}"));
                 Vec::new()
             }
-        }
-    } else {
-        child_ids
-            .into_iter()
-            .zip(styled.children.iter())
-            .map(|(cid, cstyled)| extract_layout_node(tree, cid, cstyled, (rect.x, rect.y), cx))
-            .collect()
-    };
-
-    let placeholder_match = styled
-        .node
-        .placeholder
-        .as_deref()
-        .and_then(|spec| cx.template_pkg?.find_placeholder(cx.slide_layout, spec))
-        .map(|ph| PlaceholderMatch {
-            ph_type: ph.ph_type.clone(),
-            ph_idx: ph.ph_idx.clone(),
-        });
-
-    LayoutNode {
-        rect,
-        node: styled.node.clone(),
-        style: styled.style.clone(),
-        effective_font_size,
-        image_src_rect,
-        connector_points: None,
-        placeholder_match,
-        children,
+        };
     }
+    tree.children(node_id)
+        .unwrap_or_default()
+        .into_iter()
+        .zip(styled.children.iter())
+        .map(|(cid, cstyled)| extract_layout_node(tree, cid, cstyled, (rect.x, rect.y), cx))
+        .collect()
 }
 
 fn diagram_element_to_layout_node(
-    el: presentlib_diagram::DiagramElement,
+    el: DiagramElement,
     parent_rect: Rect,
     parent_style: &ComputedStyle,
     theme: &Theme,
 ) -> LayoutNode {
-    let mut style = ComputedStyle::root_default(theme);
-    style.font_family = parent_style.font_family.clone();
-    style.font_size = el.font_size;
-    style.color = el.text_color;
-    style.text_align = HAlign::Center;
-    style.vertical_align = VAlign::Middle;
-    style.padding = Spacing::all(4.0);
-    style.background = el.bg.map(Background::Solid);
-    if let Some(bc) = el.border {
-        style.border_color = Some(bc);
-        style.border_width = el.border_width;
-        style.border_style = if el.dashed {
-            BorderStyle::Dashed
-        } else {
-            BorderStyle::Solid
-        };
-    }
-
-    let child_rect = Rect {
+    let mut style = diagram_style(&el, parent_style, theme);
+    let rect = Rect {
         x: parent_rect.x + el.x,
         y: parent_rect.y + el.y,
         width: el.width,
@@ -169,64 +178,23 @@ fn diagram_element_to_layout_node(
     };
 
     let (node, connector_points) = match el.kind {
-        presentlib_diagram::DiagramElementKind::Box => {
-            (Node::new("box", NodeKind::Box { children: vec![] }), None)
+        DiagramElementKind::Box => (Node::new("box", NodeKind::Box { children: vec![] }), None),
+        DiagramElementKind::Shape { shape, label, bold } => {
+            (diagram_shape_node(shape, label, bold, &mut style), None)
         }
-        presentlib_diagram::DiagramElementKind::Shape { shape, label, bold } => {
-            if bold {
-                style.font_weight = Weight::Bold;
-                style.vertical_align = VAlign::Top;
-            }
-            let lbl = label.map(|txt| {
-                vec![vec![RichSpan {
-                    text: txt,
-                    bold: bold.then_some(true),
-                    ..Default::default()
-                }]]
-            });
-            (
-                Node::new("shape", NodeKind::Shape { shape, label: lbl }),
-                None,
-            )
-        }
-        presentlib_diagram::DiagramElementKind::Connector {
+        DiagramElementKind::Connector {
             routing,
             arrow,
             label,
-        } => {
-            let pts = el.connector_points.map(|(x1, y1, x2, y2)| {
-                (
-                    parent_rect.x + x1,
-                    parent_rect.y + y1,
-                    parent_rect.x + x2,
-                    parent_rect.y + y2,
-                )
-            });
-            (
-                Node::new(
-                    "connector",
-                    NodeKind::Connector {
-                        from: None,
-                        to: None,
-                        from_anchor: None,
-                        to_anchor: None,
-                        x1: None,
-                        y1: None,
-                        x2: None,
-                        y2: None,
-                        routing,
-                        arrow,
-                        dashed: el.dashed,
-                        label,
-                    },
-                ),
-                pts,
-            )
-        }
+        } => (
+            diagram_connector_node(routing, arrow, label, el.dashed),
+            el.connector_points
+                .map(|points| offset_points(points, parent_rect)),
+        ),
     };
 
     LayoutNode {
-        rect: child_rect,
+        rect,
         node,
         style,
         effective_font_size: el.font_size,
@@ -235,6 +203,83 @@ fn diagram_element_to_layout_node(
         placeholder_match: None,
         children: Vec::new(),
     }
+}
+
+/// Centered, padded style shared by every compiled diagram element.
+fn diagram_style(
+    el: &DiagramElement,
+    parent_style: &ComputedStyle,
+    theme: &Theme,
+) -> ComputedStyle {
+    let mut style = ComputedStyle::root_default(theme);
+    style.font_family = parent_style.font_family.clone();
+    style.font_size = el.font_size;
+    style.color = el.text_color;
+    style.text_align = HAlign::Center;
+    style.vertical_align = VAlign::Middle;
+    style.padding = Spacing::all(DIAGRAM_ELEMENT_PADDING_PT);
+    style.background = el.bg.map(Background::Solid);
+    if let Some(border) = el.border {
+        style.border_color = Some(border);
+        style.border_width = el.border_width;
+        style.border_style = if el.dashed {
+            BorderStyle::Dashed
+        } else {
+            BorderStyle::Solid
+        };
+    }
+    style
+}
+
+/// A labelled preset shape; bold labels (group titles) are top-aligned.
+fn diagram_shape_node(
+    shape: ShapeKind,
+    label: Option<String>,
+    bold: bool,
+    style: &mut ComputedStyle,
+) -> Node {
+    if bold {
+        style.font_weight = Weight::Bold;
+        style.vertical_align = VAlign::Top;
+    }
+    let label = label.map(|text| {
+        vec![vec![RichSpan {
+            text,
+            bold: bold.then_some(true),
+            ..Default::default()
+        }]]
+    });
+    Node::new("shape", NodeKind::Shape { shape, label })
+}
+
+/// A connector whose endpoints are fixed coordinates rather than node references.
+fn diagram_connector_node(
+    routing: ConnectorRouting,
+    arrow: ArrowHead,
+    label: Option<String>,
+    dashed: bool,
+) -> Node {
+    Node::new(
+        "connector",
+        NodeKind::Connector {
+            from: None,
+            to: None,
+            from_anchor: None,
+            to_anchor: None,
+            x1: None,
+            y1: None,
+            x2: None,
+            y2: None,
+            routing,
+            arrow,
+            dashed,
+            label,
+        },
+    )
+}
+
+fn offset_points((x1, y1, x2, y2): (f32, f32, f32, f32), origin: Rect) -> (f32, f32, f32, f32) {
+    (origin.x + x1, origin.y + y1, origin.x + x2, origin.y + y2)
 }
 
 /// Bounds check against the slide canvas; connectors resolve coordinates post-layout.
@@ -300,29 +345,30 @@ fn check_text_fit(cx: &mut ExtractCtx<'_>, styled: &StyledNode, rect: Rect) -> f
     effective_font_size
 }
 
+fn smartart_style_ctx(style: &ComputedStyle) -> presentlib_smartart::SmartArtStyleCtx {
+    let border_radius_pt = if style.border_radius > 0.0 {
+        style.border_radius
+    } else {
+        SMARTART_DEFAULT_RADIUS_PT
+    };
+    let gap_pt = [style.column_gap, style.row_gap]
+        .into_iter()
+        .find(|gap| *gap > 0.0);
+    presentlib_smartart::SmartArtStyleCtx {
+        font_family: style.font_family.clone(),
+        font_size_pt: style.font_size,
+        text_color: style.color,
+        border_radius_pt,
+        gap_pt,
+    }
+}
+
 /// SmartArt internal autofit and constraint linting.
 fn check_smartart(cx: &mut ExtractCtx<'_>, styled: &StyledNode, rect: Rect) {
     let NodeKind::SmartArt(spec) = &styled.node.kind else {
         return;
     };
-    let style = &styled.style;
-    let style_ctx = presentlib_smartart::SmartArtStyleCtx {
-        font_family: style.font_family.clone(),
-        font_size_pt: style.font_size,
-        text_color: style.color,
-        border_radius_pt: if style.border_radius > 0.0 {
-            style.border_radius
-        } else {
-            SMARTART_DEFAULT_RADIUS_PT
-        },
-        gap_pt: if style.column_gap > 0.0 {
-            Some(style.column_gap)
-        } else if style.row_gap > 0.0 {
-            Some(style.row_gap)
-        } else {
-            None
-        },
-    };
+    let style_ctx = smartart_style_ctx(&styled.style);
     let res =
         presentlib_smartart::compute_layout(spec, rect.width, rect.height, &style_ctx, cx.theme);
     for d in res.diagnostics {
