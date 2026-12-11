@@ -27,6 +27,13 @@ pub enum ScriptError {
     InvalidFor(String),
 }
 
+/// Heap ceiling for the sandboxed QuickJS runtime.
+const JS_MEMORY_LIMIT_BYTES: usize = 32 * 1024 * 1024;
+/// Native stack ceiling for the sandboxed QuickJS runtime.
+const JS_MAX_STACK_BYTES: usize = 1024 * 1024;
+/// Wall-clock budget before a running script is interrupted.
+const JS_SCRIPT_TIMEOUT: Duration = Duration::from_millis(500);
+
 const JS_PRELUDE: &str = r#"
 function loadJSON(relPath) {
   return JSON.parse(__presentlib_read_file(String(relPath)));
@@ -130,32 +137,62 @@ pub fn expand_dom_with_stdlib(
         return Ok(nodes.to_vec());
     }
 
-    let runtime = Runtime::new().map_err(|e| ScriptError::Js(e.to_string()))?;
-    runtime.set_memory_limit(32 * 1024 * 1024);
-    runtime.set_max_stack_size(1024 * 1024);
-
     let timed_out = Arc::new(AtomicBool::new(false));
-    let timed_out_cb = Arc::clone(&timed_out);
-    let deadline = Instant::now() + Duration::from_millis(500);
+    let runtime = build_runtime(&timed_out)?;
+    let context = Context::full(&runtime).map_err(js_err)?;
+    install_prelude(&context, base_dir, &timed_out)?;
+
+    // Pass 1: collect deck-local <script> blocks and <component> definitions (overriding stdlib)
+    let mut scripts: Vec<String> = preloaded_scripts;
+    collect_scripts_and_components(nodes, base_dir, &mut scripts, &mut components)?;
+    run_scripts(&context, &scripts, &timed_out)?;
+
+    // Pass 2: recursively expand p-for, p-if, <component>, and {{ expr }}
+    let empty_scope = HashMap::new();
+    context.with(|ctx| {
+        let expander = Expander {
+            ctx: &ctx,
+            timed_out: &timed_out,
+            components: &components,
+        };
+        expander.expand_nodes(nodes, &empty_scope, None)
+    })
+}
+
+fn js_err(err: impl std::fmt::Display) -> ScriptError {
+    ScriptError::Js(err.to_string())
+}
+
+/// A QuickJS runtime with memory, stack and wall-clock limits; `timed_out` is raised on timeout.
+fn build_runtime(timed_out: &Arc<AtomicBool>) -> Result<Runtime, ScriptError> {
+    let runtime = Runtime::new().map_err(js_err)?;
+    runtime.set_memory_limit(JS_MEMORY_LIMIT_BYTES);
+    runtime.set_max_stack_size(JS_MAX_STACK_BYTES);
+
+    let timed_out = Arc::clone(timed_out);
+    let deadline = Instant::now() + JS_SCRIPT_TIMEOUT;
     runtime.set_interrupt_handler(Some(Box::new(move || {
-        if Instant::now() > deadline {
-            timed_out_cb.store(true, Ordering::Relaxed);
-            true
-        } else {
-            false
+        let expired = Instant::now() > deadline;
+        if expired {
+            timed_out.store(true, Ordering::Relaxed);
         }
+        expired
     })));
+    Ok(runtime)
+}
 
-    let context = Context::full(&runtime).map_err(|e| ScriptError::Js(e.to_string()))?;
-    let base_owned: Option<PathBuf> = base_dir.map(|p| p.to_path_buf());
-
-    // Register prelude + deck-scoped read-only file helper
-    context.with(|ctx| -> Result<(), ScriptError> {
-        let base_for_fn = base_owned.clone();
+/// Registers the deck-scoped read-only file helper and evaluates the JS prelude.
+fn install_prelude(
+    context: &Context,
+    base_dir: Option<&Path>,
+    timed_out: &AtomicBool,
+) -> Result<(), ScriptError> {
+    let base_owned: Option<PathBuf> = base_dir.map(Path::to_path_buf);
+    context.with(|ctx| {
         let read_fn = Function::new(
             ctx.clone(),
             move |rel: String| -> rquickjs::Result<String> {
-                let path = resolve_safe_path(&rel, base_for_fn.as_deref()).map_err(|_| {
+                let path = resolve_safe_path(&rel, base_owned.as_deref()).map_err(|_| {
                     rquickjs::Error::new_from_js_message("string", "path", "disallowed path")
                 })?;
                 std::fs::read_to_string(&path).map_err(|_| {
@@ -163,42 +200,29 @@ pub fn expand_dom_with_stdlib(
                 })
             },
         )
-        .map_err(|e| ScriptError::Js(e.to_string()))?;
+        .map_err(js_err)?;
 
         ctx.globals()
             .set("__presentlib_read_file", read_fn)
-            .map_err(|e| ScriptError::Js(e.to_string()))?;
+            .map_err(js_err)?;
         ctx.eval::<(), _>(JS_PRELUDE)
-            .map_err(|e| format_js_err(&ctx, e, &timed_out))?;
-        Ok(())
-    })?;
+            .map_err(|e| format_js_err(&ctx, e, timed_out))
+    })
+}
 
-    // Pass 1: collect deck-local <script> blocks and <component> definitions (overriding stdlib)
-    let mut scripts: Vec<String> = preloaded_scripts;
-    collect_scripts_and_components(nodes, base_dir, &mut scripts, &mut components)?;
-
-    // Execute collected scripts in order
-    context.with(|ctx| -> Result<(), ScriptError> {
-        for src in &scripts {
-            let normalized = normalize_exports(src);
-            ctx.eval::<(), _>(normalized)
-                .map_err(|e| format_js_err(&ctx, e, &timed_out))?;
+/// Evaluates the collected scripts in document order.
+fn run_scripts(
+    context: &Context,
+    scripts: &[String],
+    timed_out: &AtomicBool,
+) -> Result<(), ScriptError> {
+    context.with(|ctx| {
+        for src in scripts {
+            ctx.eval::<(), _>(normalize_exports(src))
+                .map_err(|e| format_js_err(&ctx, e, timed_out))?;
         }
         Ok(())
-    })?;
-
-    // Pass 2: recursively expand p-for, p-if, <component>, and {{ expr }}
-    let empty_scope = HashMap::new();
-    let expanded = context.with(|ctx| {
-        let expander = Expander {
-            ctx: &ctx,
-            timed_out: &timed_out,
-            components: &components,
-        };
-        expander.expand_nodes(nodes, &empty_scope, None)
-    })?;
-
-    Ok(expanded)
+    })
 }
 
 fn resolve_safe_path(rel: &str, base_dir: Option<&Path>) -> Result<PathBuf, ScriptError> {
@@ -227,6 +251,27 @@ fn resolve_safe_path(rel: &str, base_dir: Option<&Path>) -> Result<PathBuf, Scri
     })
 }
 
+/// Source of a `<script>`: the file named by `src`, else its inline text (`None` when blank).
+fn script_source(el: &RawElement, base_dir: Option<&Path>) -> Result<Option<String>, ScriptError> {
+    if let Some(src_attr) = el.attrs.get("src") {
+        let path = resolve_safe_path(src_attr, base_dir)?;
+        let code = std::fs::read_to_string(&path).map_err(|e| ScriptError::Io {
+            path: path.display().to_string(),
+            message: e.to_string(),
+        })?;
+        return Ok(Some(code));
+    }
+    let inline: String = el
+        .children
+        .iter()
+        .filter_map(|child| match child {
+            RawNode::Text(text) => Some(text.as_str()),
+            _ => None,
+        })
+        .collect();
+    Ok((!inline.trim().is_empty()).then_some(inline))
+}
+
 fn collect_scripts_and_components(
     nodes: &[RawNode],
     base_dir: Option<&Path>,
@@ -238,24 +283,7 @@ fn collect_scripts_and_components(
             continue;
         };
         if el.tag == "script" {
-            if let Some(src_attr) = el.attrs.get("src") {
-                let path = resolve_safe_path(src_attr, base_dir)?;
-                let code = std::fs::read_to_string(&path).map_err(|e| ScriptError::Io {
-                    path: path.display().to_string(),
-                    message: e.to_string(),
-                })?;
-                scripts.push(code);
-            } else {
-                let mut inline = String::new();
-                for c in &el.children {
-                    if let RawNode::Text(t) = c {
-                        inline.push_str(t);
-                    }
-                }
-                if !inline.trim().is_empty() {
-                    scripts.push(inline);
-                }
-            }
+            scripts.extend(script_source(el, base_dir)?);
         } else if el.tag == "component" {
             if let Some(name) = el.attrs.get("name") {
                 components.insert(name.to_ascii_lowercase(), el.clone());
