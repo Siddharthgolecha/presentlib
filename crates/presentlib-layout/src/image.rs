@@ -30,15 +30,23 @@ pub(crate) fn probe_image_dims(
     if let Some(cached) = cache.get(&path) {
         return *cached;
     }
-    #[cfg(not(target_arch = "wasm32"))]
-    let dims = image::image_dimensions(&path)
-        .ok()
-        .or_else(|| read_gif_dimensions(&path))
-        .or_else(|| read_svg_dimensions(&path));
-    #[cfg(target_arch = "wasm32")]
-    let dims = None;
+    let dims = image_dimensions(&path);
     cache.insert(path, dims);
     dims
+}
+
+/// Read the intrinsic dimensions of a local image without decoding its pixels.
+#[cfg(not(target_arch = "wasm32"))]
+pub fn image_dimensions(path: &Path) -> Option<(u32, u32)> {
+    image::image_dimensions(path)
+        .ok()
+        .or_else(|| read_gif_dimensions(path))
+        .or_else(|| read_svg_dimensions(path))
+}
+
+#[cfg(target_arch = "wasm32")]
+pub fn image_dimensions(_: &Path) -> Option<(u32, u32)> {
+    None
 }
 
 #[cfg(not(target_arch = "wasm32"))]

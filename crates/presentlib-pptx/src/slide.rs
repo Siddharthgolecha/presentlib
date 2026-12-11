@@ -6,7 +6,7 @@ use std::path::Path;
 use presentlib_ir::{Animation, NoteBlock, RichSpan, Theme};
 use presentlib_layout::{LayoutNode, LayoutSlide};
 
-use presentlib_pptx_core::drawingml::{background_xml, blip_fill_xml};
+use presentlib_pptx_core::drawingml::{background_xml, embed_background_fill};
 use presentlib_pptx_core::parts::{
     PackageParts, SlideCtx, SlideRel, add_rel, office_rel_type, relationships_xml,
 };
@@ -79,13 +79,14 @@ pub(crate) fn render_layout(
         "slideMaster",
         "../slideMasters/slideMaster1.xml".to_string(),
     );
-    let tree = emit_tree(
+    let mut tree = emit_tree(
         SlideEmitter::new(sctx, theme, base_dir, parts, slide_targets, master),
         &root.children,
     );
+    let bg_xml = render_background(root, base_dir, parts, &mut tree.rels);
 
     RenderedPart {
-        xml: ooxml::custom_slide_layout_xml(name, &background_xml(&root.style), &tree.sp_tree),
+        xml: ooxml::custom_slide_layout_xml(name, &bg_xml, &tree.sp_tree),
         rels_xml: relationships_xml(&tree.rels),
     }
 }
@@ -154,22 +155,7 @@ pub(crate) fn render_slide(
         }
     });
 
-    let bg_xml = if let Some(bg_img) = slide
-        .root
-        .style
-        .background_image
-        .as_ref()
-        .filter(|b| !b.src.is_empty())
-        && let Some(target) = parts.embed_media(inputs.base_dir, &bg_img.src)
-    {
-        let rid = add_rel(&mut tree.rels, office_rel_type("image"), target, false);
-        let bg_pr = El::new("p:bgPr")
-            .raw(blip_fill_xml(&rid, bg_img.fit, 1.0))
-            .child(El::new("a:effectLst"));
-        format!("    {}\n", El::new("p:bg").child(bg_pr))
-    } else {
-        background_xml(&slide.root.style)
-    };
+    let bg_xml = render_background(&slide.root, inputs.base_dir, parts, &mut tree.rels);
 
     let xml = ooxml::slide_document_xml(
         slide.name.as_deref(),
@@ -185,5 +171,19 @@ pub(crate) fn render_slide(
             rels_xml: relationships_xml(&tree.rels),
         },
         notes: rendered_notes,
+    }
+}
+
+fn render_background(
+    root: &LayoutNode,
+    base_dir: Option<&Path>,
+    parts: &mut PackageParts,
+    rels: &mut Vec<SlideRel>,
+) -> String {
+    if let Some(fill) = embed_background_fill(root, 1.0, base_dir, parts, rels) {
+        let bg_pr = El::new("p:bgPr").raw(fill).child(El::new("a:effectLst"));
+        format!("    {}\n", El::new("p:bg").child(bg_pr))
+    } else {
+        background_xml(&root.style)
     }
 }

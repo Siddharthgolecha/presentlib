@@ -1,7 +1,10 @@
 use std::path::Path;
+#[cfg(not(target_arch = "wasm32"))]
 use std::sync::Arc;
 
-use presentlib_ir::{Deck, Node, RawNode as DomNode, SlideSize, TemplatePackage};
+#[cfg(not(target_arch = "wasm32"))]
+use presentlib_ir::TemplatePackage;
+use presentlib_ir::{Deck, Node, RawNode as DomNode, SlideSize};
 
 use crate::ParseError;
 
@@ -21,7 +24,11 @@ use includes::collect_linked_components;
 use includes::resolve_includes;
 use tokenizer::HtmlParser;
 
-pub fn parse_deck(source: &str, base_dir: Option<&Path>) -> Result<Deck, ParseError> {
+pub fn parse_deck(
+    source: &str,
+    base_dir: Option<&Path>,
+    template_override: Option<&Path>,
+) -> Result<Deck, ParseError> {
     let mut parser = HtmlParser::new(source);
     let parsed_roots = parser.parse_nodes(None)?;
     let raw_roots = resolve_includes(&parsed_roots, base_dir, 0)?;
@@ -50,27 +57,6 @@ pub fn parse_deck(source: &str, base_dir: Option<&Path>) -> Result<Deck, ParseEr
             deck.size = SlideSize::parse(size);
             deck.size_explicit = true;
         }
-        if let Some(tpl) = el.attrs.get("template") {
-            let trimmed = tpl.trim();
-            if !trimmed.is_empty() {
-                deck.template = Some(trimmed.to_string());
-                #[cfg(not(target_arch = "wasm32"))]
-                {
-                    let tpl_path = match base_dir {
-                        Some(dir) => dir.join(trimmed),
-                        None => Path::new(trimmed).to_path_buf(),
-                    };
-                    let pkg = TemplatePackage::load(&tpl_path)?;
-                    if !deck.size_explicit {
-                        deck.size = SlideSize {
-                            width_pt: pkg.width_pt,
-                            height_pt: pkg.height_pt,
-                        };
-                    }
-                    deck.template_pkg = Some(Arc::new(pkg));
-                }
-            }
-        }
         deck.metadata.author = el.attrs.get("author").cloned();
         deck.metadata.subject = el.attrs.get("subject").cloned();
         deck.metadata.company = el.attrs.get("company").cloned();
@@ -78,6 +64,12 @@ pub fn parse_deck(source: &str, base_dir: Option<&Path>) -> Result<Deck, ParseEr
         deck.metadata.keywords = el.attrs.get("keywords").cloned();
         deck.default_transition = parse_transition_attr(el);
     }
+    apply_template(
+        &mut deck,
+        base_dir,
+        template_override,
+        deck_el.and_then(|el| el.attrs.get("template").map(String::as_str)),
+    )?;
     let elements_to_scan: &[DomNode] = match deck_el {
         Some(el) => &el.children,
         None => &roots,
@@ -97,9 +89,40 @@ pub fn parse_deck(source: &str, base_dir: Option<&Path>) -> Result<Deck, ParseEr
     Ok(deck)
 }
 
+fn apply_template(
+    deck: &mut Deck,
+    base_dir: Option<&Path>,
+    template_override: Option<&Path>,
+    template_attr: Option<&str>,
+) -> Result<(), ParseError> {
+    let template_attr = template_attr.map(str::trim).filter(|s| !s.is_empty());
+    deck.template = template_override
+        .map(|path| path.display().to_string())
+        .or_else(|| template_attr.map(str::to_owned));
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        let path = template_override.map(Path::to_path_buf).or_else(|| {
+            template_attr.map(|src| base_dir.unwrap_or_else(|| Path::new("")).join(src))
+        });
+        if let Some(path) = path {
+            let pkg = TemplatePackage::load(&path)?;
+            if !deck.size_explicit {
+                deck.size = SlideSize {
+                    width_pt: pkg.width_pt,
+                    height_pt: pkg.height_pt,
+                };
+            }
+            deck.template_pkg = Some(Arc::new(pkg));
+        }
+    }
+    #[cfg(target_arch = "wasm32")]
+    let _ = base_dir;
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use crate::parse_deck_str as parse_deck;
     use presentlib_ir::{NodeKind, TextField};
 
     #[test]

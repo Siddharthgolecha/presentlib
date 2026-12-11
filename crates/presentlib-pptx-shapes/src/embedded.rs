@@ -150,7 +150,7 @@ pub fn emit_media(em: &mut SlideEmitter<'_>, inputs: &MediaInputs<'_>) {
             is_video,
         },
     );
-    if inputs.autoplay || inputs.loop_playback {
+    if inputs.autoplay || inputs.loop_playback || inputs.muted {
         em.media_timing.push(MediaTiming {
             spid: id,
             is_video,

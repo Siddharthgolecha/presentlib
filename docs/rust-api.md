@@ -23,9 +23,10 @@ A deck flows through these crates in order.
 | Crate | Rustdoc | Purpose |
 | :--- | :--- | :--- |
 | `presentlib-ir` | [`presentlib_ir`](api/presentlib_ir/index.html) | `Deck`, `Slide` and `Node` IR, raw DOM, units, themes, CSS AST, `Diagnostic` |
-| `presentlib-charts` | [`presentlib_charts`](api/presentlib_charts/index.html) | 14 chart kinds: native chart XML, embedded workbook, SVG |
+| `presentlib-charts` | [`presentlib_charts`](api/presentlib_charts/index.html) | 14 chart kinds plus combo charts: native chart XML, embedded workbook, SVG |
 | `presentlib-math` | [`presentlib_math`](api/presentlib_math/index.html) | LaTeX to OMML, SVG and Unicode |
 | `presentlib-smartart` | [`presentlib_smartart`](api/presentlib_smartart/index.html) | 23 SmartArt layouts: geometry, OOXML parts, SVG preview |
+| `presentlib-diagram` | [`presentlib_diagram`](api/presentlib_diagram/index.html) | Mermaid flowchart and sequence diagrams as positioned native shapes (`compile_diagram`) |
 
 ## Front ends and bindings
 

@@ -13,7 +13,7 @@ use cosmic_text::FontSystem;
 use notify::{EventKind, RecommendedWatcher, RecursiveMode, Watcher};
 use presentlib_ir::Diagnostic;
 use presentlib_layout::{LayoutOptions, layout_deck_with};
-use presentlib_parse::parse_deck_file;
+use presentlib_parse::parse_deck_file_with_template;
 use presentlib_pptx::render_pptx_bytes;
 use presentlib_style::style_deck;
 use presentlib_svg::{SvgOptions, render_deck_svgs_with_fonts};
@@ -211,12 +211,10 @@ async fn compile_once(state: &Arc<AppState>) -> StudioState {
             .font_system
             .lock()
             .unwrap_or_else(PoisonError::into_inner);
-        parse_deck_file(&state.input)
+        parse_deck_file_with_template(&state.input, state.template.as_deref())
             .map_err(|e| e.to_string())
             .and_then(|mut deck| {
                 crate::pipeline::append_extra_css(&mut deck, &state.extra_css)
-                    .map_err(|e| e.to_string())?;
-                crate::pipeline::apply_template_override(&mut deck, state.template.as_deref())
                     .map_err(|e| e.to_string())?;
                 let styled = style_deck(&deck);
                 let laid = layout_deck_with(
@@ -312,12 +310,10 @@ async fn download_pptx_handler(State(state): State<Arc<AppState>>) -> Response {
             .font_system
             .lock()
             .unwrap_or_else(PoisonError::into_inner);
-        parse_deck_file(&state.input)
+        parse_deck_file_with_template(&state.input, state.template.as_deref())
             .map_err(|e| e.to_string())
             .and_then(|mut deck| {
                 crate::pipeline::append_extra_css(&mut deck, &state.extra_css)
-                    .map_err(|e| e.to_string())?;
-                crate::pipeline::apply_template_override(&mut deck, state.template.as_deref())
                     .map_err(|e| e.to_string())?;
                 let styled = style_deck(&deck);
                 let laid = layout_deck_with(

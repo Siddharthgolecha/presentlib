@@ -5,7 +5,7 @@ use presentlib_layout::LayoutNode;
 use presentlib_style::Display;
 
 use crate::composites::{CodeBlockParams, TableParams, emit_codeblock_svg, emit_table_svg};
-use crate::escape::svg_escape;
+use crate::escape::{base64_encode, svg_escape};
 use crate::renderer::SvgRenderer;
 use crate::text::BulletList;
 
@@ -65,8 +65,8 @@ impl SvgRenderer<'_> {
             }
             NodeKind::Divider { .. } => self.emit_divider(ln),
             NodeKind::Image { src, fit, .. } => self.emit_image(ln, src, *fit),
-            NodeKind::Svg { raw_svg, view_box } => {
-                self.emit_inline_svg(ln, raw_svg, *view_box, opacity);
+            NodeKind::Svg { raw_svg, .. } => {
+                self.emit_inline_svg(ln, raw_svg, opacity);
             }
             NodeKind::Icon { name, stroke_width } => {
                 self.emit_icon(ln, name, *stroke_width, opacity);
@@ -282,23 +282,13 @@ impl SvgRenderer<'_> {
         }
     }
 
-    fn emit_inline_svg(
-        &mut self,
-        ln: &LayoutNode,
-        raw_svg: &str,
-        view_box: Option<[f32; 4]>,
-        opacity: &str,
-    ) {
+    fn emit_inline_svg(&mut self, ln: &LayoutNode, raw_svg: &str, opacity: &str) {
         let r = ln.rect;
-        let inner = raw_svg
-            .find('>')
-            .and_then(|start| raw_svg.rfind("</svg>").map(|end| &raw_svg[start + 1..end]))
-            .unwrap_or(raw_svg);
-        let vb = view_box
-            .map(|[x, y, w, h]| format!("{x} {y} {w} {h}"))
-            .unwrap_or_else(|| format!("0 0 {:.2} {:.2}", r.width.max(1.0), r.height.max(1.0)));
+        // Browsers render an SVG referenced by <image> in image mode, which
+        // disables scripts and keeps authored markup outside Studio's DOM.
+        let data = base64_encode(raw_svg.as_bytes());
         self.out.push_str(&format!(
-            "  <svg x=\"{:.2}\" y=\"{:.2}\" width=\"{:.2}\" height=\"{:.2}\" viewBox=\"{vb}\"{opacity}>{inner}</svg>\n",
+            "  <image x=\"{:.2}\" y=\"{:.2}\" width=\"{:.2}\" height=\"{:.2}\" href=\"data:image/svg+xml;base64,{data}\"{opacity}/>\n",
             r.x, r.y, r.width, r.height
         ));
     }
@@ -371,7 +361,7 @@ impl SvgRenderer<'_> {
     fn emit_math(&mut self, ln: &LayoutNode, latex: &str) {
         let r = ln.rect;
         let pad = &ln.style.padding;
-        presentlib_math::render_math_svg(
+        presentlib_math::render_math_svg_with_params(
             &presentlib_math::MathSvgParams {
                 latex,
                 x: r.x + pad.left,
@@ -393,7 +383,7 @@ impl SvgRenderer<'_> {
             &crate::smartart_style(ln),
             self.theme,
         );
-        presentlib_smartart::render_smartart_svg(
+        presentlib_smartart::render_smartart_svg_with_params(
             &presentlib_smartart::SmartArtSvgParams {
                 spec,
                 layout: &layout,

@@ -33,16 +33,24 @@ pub enum ParseError {
 
 /// Parse a slide deck from an HTML string with an optional base directory for `<link>` stylesheets.
 pub fn parse_deck_str(source: &str, base_dir: Option<&Path>) -> Result<Deck, ParseError> {
-    html::parse_deck(source, base_dir)
+    html::parse_deck(source, base_dir, None)
 }
 
 /// Load and parse a slide deck from an `.html` file on disk.
 pub fn parse_deck_file(path: &Path) -> Result<Deck, ParseError> {
+    parse_deck_file_with_template(path, None)
+}
+
+/// Load a deck, using the supplied template path in place of the deck's template attribute.
+pub fn parse_deck_file_with_template(
+    path: &Path,
+    template: Option<&Path>,
+) -> Result<Deck, ParseError> {
     let content = std::fs::read_to_string(path).map_err(|source| ParseError::Io {
         path: path.display().to_string(),
         source,
     })?;
-    parse_deck_str(&content, path.parent())
+    html::parse_deck(&content, path.parent(), template)
 }
 
 #[cfg(test)]

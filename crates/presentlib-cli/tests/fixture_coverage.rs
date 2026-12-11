@@ -9,7 +9,7 @@ use std::io::{Cursor, Read};
 use std::path::{Path, PathBuf};
 
 use presentlib_layout::{LayoutOptions, layout_deck_with};
-use presentlib_parse::parse_deck_file;
+use presentlib_parse::{parse_deck_file, parse_deck_str};
 use presentlib_pptx::render_pptx_bytes;
 use presentlib_style::style_deck;
 use presentlib_svg::{SvgOptions, render_deck_svgs};
@@ -137,4 +137,72 @@ fn fixture_slides_use_the_expected_ooxml_constructs() {
         s6.contains("<a:prstGeom prst=\"roundRect\">"),
         "rounded card"
     );
+}
+
+#[test]
+fn nested_svg_stays_vector_artwork_and_previews_as_an_image() {
+    let source = r#"<deck><slide>
+        <svg viewBox="0 0 100 100">
+            <!-- An SVG closing tag inside this comment: </svg> -->
+            <svg width="50" height="50"><circle cx="20" cy="20" r="10"/></svg>
+            <rect id="authored-marker" x="50" y="50" width="30" height="30"/>
+        </svg>
+        <p>After graphic</p>
+    </slide></deck>"#;
+    let deck = parse_deck_str(source, None).unwrap();
+    assert_eq!(deck.slides[0].root.children().len(), 2);
+    let laid = presentlib_layout::layout_deck(&style_deck(&deck));
+    let pptx = render_pptx_bytes(&laid, None).unwrap();
+    let embedded = zip_names(&pptx)
+        .into_iter()
+        .find(|name| name.ends_with(".svg"))
+        .unwrap();
+    let artwork = zip_text(&pptx, &embedded);
+    assert!(artwork.contains("authored-marker"));
+    assert!(artwork.contains("</svg>\n            <rect"));
+
+    let preview = &render_deck_svgs(&laid, SvgOptions::default())[0];
+    let encoded = presentlib_ir::text::base64_encode(artwork.as_bytes());
+    assert!(preview.contains(&format!("href=\"data:image/svg+xml;base64,{encoded}\"")));
+    assert!(!preview.contains("authored-marker"));
+    assert!(preview.contains("After graphic"));
+}
+
+#[test]
+fn pptx_preserves_background_fits_and_manual_mute() {
+    let source = r#"<deck size="400x200">
+        <slide style="background-image: url(poster.png); background-size: contain">
+            <video src="clip.mp4" muted width="60pt" height="40pt"></video>
+        </slide>
+        <slide>
+            <box style="width:400pt; height:200pt; background-image:url(poster.png); background-size: cover"></box>
+        </slide>
+        <slide style="background-image: url(poster.png); background-size: stretch" />
+    </deck>"#;
+    let path = deck_path();
+    let base_dir = path.parent();
+    let deck = parse_deck_str(source, base_dir).unwrap();
+    let laid = layout_deck_with(
+        &style_deck(&deck),
+        LayoutOptions {
+            base_dir,
+            ..Default::default()
+        },
+    );
+    let pptx = render_pptx_bytes(&laid, base_dir).unwrap();
+
+    // The 320×200 image has 10% insets on either side of a 400×200 box,
+    // or a 10% crop from the top and bottom when used as cover.
+    let contain = zip_text(&pptx, "ppt/slides/slide1.xml");
+    assert!(contain.contains(r#"<a:fillRect l="10000" t="0" r="10000" b="0"/>"#));
+    assert!(contain.contains(r#"<p:cMediaNode mute="1">"#));
+    assert!(contain.contains(r#"<p:cond delay="indefinite"/>"#));
+
+    let cover = zip_text(&pptx, "ppt/slides/slide2.xml");
+    assert!(cover.contains(r#"<a:srcRect l="0" t="10000" r="0" b="10000"/>"#));
+    assert!(cover.contains("<a:fillRect/>"));
+
+    let stretch = zip_text(&pptx, "ppt/slides/slide3.xml");
+    assert!(stretch.contains("<a:fillRect/>"));
+    assert!(!stretch.contains("<a:srcRect"));
 }

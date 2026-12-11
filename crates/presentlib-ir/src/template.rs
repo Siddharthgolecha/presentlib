@@ -137,24 +137,19 @@ impl TemplatePackage {
             })
     }
 
+    /// Resolve the corporate layout used for both slide relationships and placeholders.
+    pub fn resolve_slide_layout(&self, name: Option<&str>) -> Option<&TemplateSlideLayout> {
+        name.and_then(|name| self.find_layout(name))
+            .or_else(|| self.find_layout("Title and Content"))
+            .or_else(|| self.layouts.first())
+    }
+
     pub fn find_placeholder(
         &self,
         layout_name: Option<&str>,
         spec: &str,
     ) -> Option<&TemplatePlaceholder> {
-        let layout = layout_name
-            .and_then(|n| self.find_layout(n))
-            .or_else(|| self.find_layout("Title and Content"))
-            .or_else(|| self.layouts.first())?;
-        match_placeholder_in_layout(layout, spec).or_else(|| {
-            if layout_name.is_none() {
-                self.layouts
-                    .iter()
-                    .find_map(|l| match_placeholder_in_layout(l, spec))
-            } else {
-                None
-            }
-        })
+        match_placeholder_in_layout(self.resolve_slide_layout(layout_name)?, spec)
     }
 }
 

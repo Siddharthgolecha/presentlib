@@ -1,6 +1,7 @@
 use std::collections::HashMap;
 
 use presentlib_ir::{RawElement as Element, RawNode as DomNode, SourceSpan};
+use quick_xml::{Reader, events::Event};
 
 use crate::ParseError;
 
@@ -137,6 +138,7 @@ impl<'a> HtmlParser<'a> {
     }
 
     fn parse_element(&mut self) -> Result<Element, ParseError> {
+        let element_start = self.pos;
         let span = SourceSpan {
             line: self.line,
             col: self.col,
@@ -194,12 +196,17 @@ impl<'a> HtmlParser<'a> {
             });
         }
 
-        // Raw-text elements (<style>, <script>, <math>, <m>, <codeblock>, <svg>, <diagram>)
+        // Preserve raw SVG markup, including nested viewports and XML comments.
+        // Other raw-text elements use ordinary HTML closing-tag rules.
         if matches!(
             tag.as_str(),
             "style" | "script" | "math" | "m" | "codeblock" | "svg" | "diagram"
         ) {
-            let raw = self.read_raw_until_close(&tag);
+            let raw = if tag == "svg" {
+                self.read_svg_body(element_start, span)?
+            } else {
+                self.read_raw_until_close(&tag)
+            };
             return Ok(Element {
                 tag,
                 attrs,
@@ -298,6 +305,31 @@ impl<'a> HtmlParser<'a> {
         self.col = save_col;
         let raw = self.read_raw_until_close("pre");
         Ok(vec![DomNode::Text(raw)])
+    }
+
+    fn read_svg_body(
+        &mut self,
+        element_start: usize,
+        span: SourceSpan,
+    ) -> Result<String, ParseError> {
+        let source = &self.src[element_start..];
+        let mut reader = Reader::from_str(source);
+        let error = |message: String| ParseError::Html {
+            line: span.line,
+            col: span.col,
+            message: format!("invalid inline SVG: {message}"),
+        };
+        let Event::Start(start) = reader.read_event().map_err(|e| error(e.to_string()))? else {
+            return Err(error("expected an opening SVG tag".into()));
+        };
+        let inner = reader
+            .read_to_end(start.name())
+            .map_err(|e| error(e.to_string()))?;
+        let end = element_start + reader.buffer_position() as usize;
+        while self.pos < end {
+            self.bump();
+        }
+        Ok(source[inner.start as usize..inner.end as usize].to_owned())
     }
 
     fn read_raw_until_close(&mut self, tag: &str) -> String {

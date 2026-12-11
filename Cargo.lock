@@ -1122,6 +1122,7 @@ version = "0.2.0"
 dependencies = [
  "presentlib-ir",
  "presentlib-script",
+ "quick-xml",
  "thiserror",
 ]
 

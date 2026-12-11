@@ -1,8 +1,11 @@
 //! DrawingML fragment builders shared by every shape emitter.
 
+use std::path::Path;
+
+use crate::parts::{PackageParts, SlideRel, add_rel, office_rel_type};
 use presentlib_ir::units::pt_to_emu;
 use presentlib_ir::{Color, GradientKind, ImageFit};
-use presentlib_layout::{LayoutNode, PlaceholderMatch, Rect};
+use presentlib_layout::{LayoutNode, PlaceholderMatch, Rect, image_dimensions};
 use presentlib_style::{Background, BorderStyle, ComputedStyle};
 use presentlib_xml::El;
 
@@ -87,24 +90,77 @@ pub fn fill_xml(bg: &Background, opacity: f32) -> String {
     }
 }
 
-/// `<a:blipFill>` for CSS `background-image`.
-pub fn blip_fill_xml(rid: &str, fit: ImageFit, opacity: f32) -> String {
+/// Embed and position a CSS background image in its node's laid-out box.
+pub fn embed_background_fill(
+    node: &LayoutNode,
+    opacity: f32,
+    base_dir: Option<&Path>,
+    parts: &mut PackageParts,
+    rels: &mut Vec<SlideRel>,
+) -> Option<String> {
+    let image = node
+        .style
+        .background_image
+        .as_ref()
+        .filter(|image| !image.src.is_empty())?;
+    let target = parts.embed_media(base_dir, &image.src)?;
+    let rid = add_rel(rels, office_rel_type("image"), target, false);
+    let dims = if image.fit == ImageFit::Stretch {
+        None
+    } else {
+        let path = base_dir.unwrap_or_else(|| Path::new("")).join(&image.src);
+        image_dimensions(&path)
+    };
+    Some(blip_fill_xml(&rid, image.fit, opacity, node.rect, dims))
+}
+
+fn blip_fill_xml(
+    rid: &str,
+    fit: ImageFit,
+    opacity: f32,
+    rect: Rect,
+    dims: Option<(u32, u32)>,
+) -> String {
     let mut blip = El::new("a:blip").attr("r:embed", rid);
     if (opacity - 1.0).abs() >= OPAQUE_EPSILON {
         let amt = (opacity.clamp(0.0, 1.0) * PCT_UNITS).round() as i32;
         blip = blip.child(El::new("a:alphaModFix").attr("amt", amt));
     }
-    let fill_mode = match fit {
-        ImageFit::Stretch | ImageFit::Cover | ImageFit::Contain => {
-            El::new("a:stretch").child(El::new("a:fillRect"))
-        }
-    };
-    El::new("a:blipFill")
+
+    let mut fill = El::new("a:blipFill")
         .attr("dpi", 0)
         .attr("rotWithShape", 1)
-        .child(blip)
-        .child(fill_mode)
-        .to_xml()
+        .child(blip);
+    let mut dest = El::new("a:fillRect");
+    if let Some((width, height)) = dims
+        && width > 0
+        && height > 0
+        && rect.width > 0.0
+        && rect.height > 0.0
+    {
+        let relative_aspect = (width as f32 / height as f32) / (rect.width / rect.height);
+        match fit {
+            ImageFit::Cover => {
+                fill = fill.child(centered_image_rect("a:srcRect", relative_aspect));
+            }
+            ImageFit::Contain => {
+                dest = centered_image_rect("a:fillRect", relative_aspect.recip());
+            }
+            ImageFit::Stretch => {}
+        }
+    }
+    fill.child(El::new("a:stretch").child(dest)).to_xml()
+}
+
+fn centered_image_rect(tag: &'static str, aspect: f32) -> El {
+    let half_pct = PCT_UNITS / 2.0;
+    let x = ((1.0 - aspect.recip()).max(0.0) * half_pct).round() as i32;
+    let y = ((1.0 - aspect).max(0.0) * half_pct).round() as i32;
+    El::new(tag)
+        .attr("l", x)
+        .attr("t", y)
+        .attr("r", x)
+        .attr("b", y)
 }
 
 /// The node's background fill, or `<a:noFill/>` when it has none.

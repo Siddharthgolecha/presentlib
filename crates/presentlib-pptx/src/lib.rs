@@ -31,6 +31,8 @@ pub enum PptxError {
     Io(#[from] std::io::Error),
     #[error("ZIP error: {0}")]
     Zip(#[from] zip::result::ZipError),
+    #[error("HTML layout '{0}' cannot be used with a corporate template")]
+    IncompatibleLayout(String),
 }
 
 /// Write a `LayoutDeck` to a `.pptx` file on disk.
@@ -52,6 +54,16 @@ pub fn write_pptx_file(
 
 /// Render a `LayoutDeck` into in-memory `.pptx` ZIP bytes.
 pub fn render_pptx_bytes(deck: &LayoutDeck, base_dir: Option<&Path>) -> Result<Vec<u8>, PptxError> {
+    if deck.template_pkg.is_some()
+        && let Some(name) = deck
+            .slides
+            .iter()
+            .filter_map(|slide| slide.layout.as_deref())
+            .find(|name| deck.layouts.iter().any(|layout| layout.name == *name))
+    {
+        return Err(PptxError::IncompatibleLayout(name.to_string()));
+    }
+
     let media_offset = deck
         .template_pkg
         .as_deref()
@@ -82,12 +94,7 @@ pub fn render_pptx_bytes(deck: &LayoutDeck, base_dir: Option<&Path>) -> Result<V
         .iter()
         .map(|slide| {
             let layout_target = if let Some(tpl) = deck.template_pkg.as_deref() {
-                let matched = slide
-                    .layout
-                    .as_deref()
-                    .and_then(|name| tpl.find_layout(name))
-                    .or_else(|| tpl.layouts.first());
-                match matched {
+                match tpl.resolve_slide_layout(slide.layout.as_deref()) {
                     Some(l) => format!(
                         "../{}",
                         l.zip_path.strip_prefix("ppt/").unwrap_or(&l.zip_path)
@@ -665,6 +672,7 @@ mod tests {
               <Override PartName="/ppt/presentation.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.presentation.main+xml"/>
               <Override PartName="/ppt/slideMasters/slideMaster1.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slideMaster+xml"/>
               <Override PartName="/ppt/slideLayouts/slideLayout1.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slideLayout+xml"/>
+              <Override PartName="/ppt/slideLayouts/slideLayout2.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slideLayout+xml"/>
               <Override PartName="/ppt/theme/theme1.xml" ContentType="application/vnd.openxmlformats-officedocument.theme+xml"/>
             </Types>"#;
 
@@ -707,13 +715,14 @@ mod tests {
     const TEMPLATE_SLIDE_MASTER: &str = r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
             <p:sldMaster xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main">
               <p:cSld><p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr/></p:spTree></p:cSld>
-              <p:sldLayoutIdLst><p:sldLayoutId id="2147483649" r:id="rId1"/></p:sldLayoutIdLst>
+              <p:sldLayoutIdLst><p:sldLayoutId id="2147483649" r:id="rId1"/><p:sldLayoutId id="2147483650" r:id="rId3"/></p:sldLayoutIdLst>
             </p:sldMaster>"#;
 
     const TEMPLATE_SLIDE_MASTER_RELS: &str = r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
             <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
               <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideLayout" Target="../slideLayouts/slideLayout1.xml"/>
               <Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/theme" Target="../theme/theme1.xml"/>
+              <Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideLayout" Target="../slideLayouts/slideLayout2.xml"/>
             </Relationships>"#;
 
     const TEMPLATE_SLIDE_LAYOUT: &str = r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
@@ -741,7 +750,13 @@ mod tests {
         use std::io::Write;
         let mut zw = zip::ZipWriter::new(Cursor::new(Vec::new()));
         let opts = zip::write::SimpleFileOptions::default();
-        let parts: [(&str, &str); 8] = [
+        let content_layout = TEMPLATE_SLIDE_LAYOUT
+            .replace("Title Slide", "Title and Content")
+            .replace(
+                r#"<p:ph type="title"/>"#,
+                r#"<p:ph type="title" idx="42"/>"#,
+            );
+        let parts = [
             ("[Content_Types].xml", TEMPLATE_CONTENT_TYPES),
             ("ppt/presentation.xml", TEMPLATE_PRESENTATION),
             (
@@ -759,12 +774,95 @@ mod tests {
                 "ppt/slideLayouts/_rels/slideLayout1.xml.rels",
                 TEMPLATE_SLIDE_LAYOUT_RELS,
             ),
+            ("ppt/slideLayouts/slideLayout2.xml", &content_layout),
+            (
+                "ppt/slideLayouts/_rels/slideLayout2.xml.rels",
+                TEMPLATE_SLIDE_LAYOUT_RELS,
+            ),
         ];
         for (path, body) in parts {
             zw.start_file(path, opts).unwrap();
             zw.write_all(body.as_bytes()).unwrap();
         }
         zw.finish().unwrap().into_inner()
+    }
+
+    #[test]
+    fn template_override_is_loaded_before_the_deck_attribute() {
+        let id = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        let dir =
+            std::env::temp_dir().join(format!("presentlib-template-{}-{id}", std::process::id()));
+        std::fs::create_dir(&dir).unwrap();
+        let path = dir.join("deck.html");
+        let template = dir.join("brand.pptx");
+        std::fs::write(&path, r#"<deck template="missing.pptx"><slide/></deck>"#).unwrap();
+        std::fs::write(&template, corporate_template_bytes()).unwrap();
+        let original = presentlib_parse::parse_deck_file(&path);
+        let overridden = presentlib_parse::parse_deck_file_with_template(&path, Some(&template));
+        std::fs::remove_dir_all(&dir).unwrap();
+
+        assert!(matches!(
+            original,
+            Err(presentlib_parse::ParseError::Template(_))
+        ));
+        let template = overridden.unwrap().template_pkg.unwrap();
+        assert_eq!(template.heading_font.as_deref(), Some("Georgia"));
+    }
+
+    #[test]
+    fn corporate_defaults_use_the_layout_that_supplies_the_placeholders() {
+        let bytes = corporate_template_bytes();
+        let template = presentlib_ir::TemplatePackage::from_bytes(&bytes).unwrap();
+
+        let mut deck = parse_deck_str(
+            r#"<deck><slide><h1 placeholder="title">Title</h1></slide></deck>"#,
+            None,
+        )
+        .unwrap();
+        deck.template_pkg = Some(std::sync::Arc::new(template));
+        let laid = layout_deck(&style_deck(&deck));
+        let out = render_pptx_bytes(&laid, None).unwrap();
+        let mut archive = zip::ZipArchive::new(Cursor::new(out)).unwrap();
+        let mut slide = String::new();
+        archive
+            .by_name("ppt/slides/slide1.xml")
+            .unwrap()
+            .read_to_string(&mut slide)
+            .unwrap();
+        assert!(slide.contains(r#"<p:ph type="title" idx="42"/>"#));
+        let mut rels = String::new();
+        archive
+            .by_name("ppt/slides/_rels/slide1.xml.rels")
+            .unwrap()
+            .read_to_string(&mut rels)
+            .unwrap();
+        assert!(rels.contains(r#"Target="../slideLayouts/slideLayout2.xml""#));
+    }
+
+    #[test]
+    fn corporate_export_reports_incompatible_html_layouts() {
+        let bytes = corporate_template_bytes();
+        let template = presentlib_ir::TemplatePackage::from_bytes(&bytes).unwrap();
+        let mut deck = parse_deck_str(
+            r#"<deck><layout name="Local"><p>Branding</p><slot/></layout>
+                <slide layout="Local"><p>Content</p></slide></deck>"#,
+            None,
+        )
+        .unwrap();
+        deck.template_pkg = Some(std::sync::Arc::new(template));
+        let laid = layout_deck(&style_deck(&deck));
+        assert!(
+            laid.diagnostics
+                .iter()
+                .any(|d| d.message.contains("HTML layout 'Local'"))
+        );
+        assert!(matches!(
+            render_pptx_bytes(&laid, None),
+            Err(PptxError::IncompatibleLayout(name)) if name == "Local"
+        ));
     }
 
     #[test]

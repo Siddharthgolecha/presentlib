@@ -234,7 +234,7 @@ mod tests {
         let svg = &svgs[0];
         assert!(svg.contains("<radialGradient"));
         assert!(svg.contains("<clipPath"));
-        assert!(svg.contains("<circle cx=\"12\" cy=\"12\""));
+        assert!(svg.contains("href=\"data:image/svg+xml;base64,"));
         assert!(svg.contains("clip.mp4"));
     }
 

@@ -13,6 +13,7 @@ use std::path::Path;
 use std::sync::Arc;
 
 use cosmic_text::FontSystem;
+pub use image::image_dimensions;
 use presentlib_ir::{
     DeckMetadata, Diagnostic, DiagnosticLevel, FontFaceRule, Node, NoteBlock, SlideSection,
     TemplatePackage, Theme, Transition, Weight,
@@ -169,13 +170,22 @@ fn layout_with_fonts(
                 .template_pkg
                 .as_ref()
                 .is_some_and(|tpl| tpl.find_layout(lname).is_some());
-            if !matches_html_layout && !matches_tpl_layout {
+            let message = if matches_html_layout && styled.template_pkg.is_some() {
+                Some(format!(
+                    "HTML layout '{lname}' cannot be used with a corporate template"
+                ))
+            } else if !matches_html_layout && !matches_tpl_layout {
+                Some(format!("<slide> references unknown layout '{lname}'"))
+            } else {
+                None
+            };
+            if let Some(message) = message {
                 pass.diagnostics.push(Diagnostic {
                     level: DiagnosticLevel::Warning,
                     slide: Some(slide_idx + 1),
                     node_id: s.root.node.id.clone(),
                     span: s.root.node.span,
-                    message: format!("<slide> references unknown layout '{lname}'"),
+                    message,
                 });
             }
         }
@@ -214,6 +224,7 @@ fn load_font_faces(
     base_dir: Option<&Path>,
     diagnostics: &mut Vec<Diagnostic>,
 ) -> Vec<LoadedFont> {
+    #[cfg_attr(target_arch = "wasm32", allow(unused_mut))]
     let mut loaded = Vec::new();
     #[cfg(not(target_arch = "wasm32"))]
     for rule in rules {

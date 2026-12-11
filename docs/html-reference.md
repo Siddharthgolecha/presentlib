@@ -95,12 +95,13 @@ Wrap slides in `<section name="Part 1">...</section>` directly inside `<deck>` t
 
 - Theme colours (`dk1`, `lt1`, `accent1..6`) and heading/body fonts become the presentlib theme.
 - The template's masters, layouts, theme and media are copied unchanged into the output.
-- `<slide layout="Title Slide">` selects a template layout by name (case-insensitive).
+- `--template FILE` takes precedence over the deck's `template` attribute.
+- `<slide layout="Title Slide">` selects a template layout by name (case-insensitive). When omitted, the deck uses `Title and Content` if available, or the first template layout.
 - `placeholder="title"`, `subTitle`, `body`, `pic`, `tbl`, or `idx:N` on any element places it at that layout placeholder's position and size and marks it as a native PowerPoint placeholder. Other elements lay out normally.
 
 Templates are read from disk, so they are not available in the WebAssembly build.
 
-`<layout name="section">` on `<deck>` defines a reusable slide layout (`<slot />` marks where slide content sits) referenced via `<slide layout="section">`.
+`<layout name="section">` on `<deck>` defines a reusable slide layout (`<slot />` marks where slide content sits) referenced via `<slide layout="section">`. Use corporate layouts for PPTX export when a corporate template is active.
 
 ### `<style>` and `<link>`
 
@@ -301,7 +302,7 @@ A `src` ending in `.svg` is embedded as a native vector (see [Vector graphics](#
 
 ### `<svg>`
 
-Inline SVG markup. The content is kept verbatim (case-sensitive `viewBox` is preserved). Give it `width`/`height`; otherwise its `viewBox` aspect ratio is used (default 120x120 pt).
+Inline SVG markup, including nested viewports. Give it `width` and `height` or let its `viewBox` determine the aspect ratio (default 120×120 pt). Browser previews display the SVG as an image. Include its styles and artwork in the SVG itself.
 
 ```html
 <svg width="48pt" height="48pt" viewBox="0 0 24 24">

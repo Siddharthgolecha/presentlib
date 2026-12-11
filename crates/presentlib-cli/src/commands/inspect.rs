@@ -3,7 +3,7 @@ use std::process::ExitCode;
 
 use clap::Args;
 use presentlib_layout::{LayoutOptions, layout_deck_with};
-use presentlib_parse::parse_deck_file;
+use presentlib_parse::parse_deck_file_with_template;
 use presentlib_style::style_deck;
 
 use crate::pipeline::CliResult;
@@ -21,8 +21,7 @@ pub(crate) struct InspectArgs {
 }
 
 pub(crate) fn run(args: InspectArgs) -> CliResult<ExitCode> {
-    let mut deck = parse_deck_file(&args.input)?;
-    crate::pipeline::apply_template_override(&mut deck, args.template.as_deref())?;
+    let deck = parse_deck_file_with_template(&args.input, args.template.as_deref())?;
     if args.layout {
         let styled = style_deck(&deck);
         let laid = layout_deck_with(

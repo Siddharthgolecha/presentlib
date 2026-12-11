@@ -7,22 +7,33 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Breaking Changes
+
+- New Rust IR, style, and layout fields for templates and presentation features affect callers that use struct literals. Exhaustive matches on `NodeKind` or `PptxError` need to handle the added variants.
+
 ### Added
 
-- Added permanent snapshot test suites across the workspace covering all 15 chart kinds, computed styles, flowchart and sequence diagram layouts, syntax highlighting tokenization across 17 languages, template package extraction, OOXML presentation bundles, and decompile roundtrips.
-- Added workspace-wide lint configuration in root `Cargo.toml` and `clippy.toml` with strict `-D warnings` clippy guards.
+- **Mermaid diagrams**: new `presentlib-diagram` crate and `<diagram>` element compiling a Mermaid subset (`flowchart`/`graph` and `sequenceDiagram`) into native, editable PowerPoint shapes and connectors, with the same shapes in the SVG preview.
+- **Corporate templates**: `<deck template="brand.pptx">` and the `--template FILE` flag on `build`, `lint`, `dev` and `inspect` inherit theme colours, fonts, masters and layouts from a `.pptx`/`.potx`. `<slide layout="...">` selects a template layout and `placeholder="..."` binds elements to layout placeholders.
+- **Vector graphics and icons**: inline `<svg>`, `<img src="*.svg">` and built-in Lucide `<icon>` are embedded as native `asvg:svgBlip` vectors with PNG fallbacks.
+- **Media**: `<video>` and `<audio>` with `poster`, `autoplay`, `loop` and `muted`.
+- **Document structure**: `<section name="...">` creates native PowerPoint sections, `<notes>` accepts rich content (paragraphs, lists, inline formatting), and `<deck>` accepts `author`, `subject`, `company`, `description` and `keywords`.
+- **CSS**: `radial-gradient(...)`, `background-image: url(...)` with `background-size`, `rgb()`/`rgba()` inside gradients, and `@font-face` with optional font embedding (`font-embed`).
+- `examples/v021_features.html` showcasing the features above.
+- Permanent snapshot test suites across the workspace covering all chart kinds (14 plus combo), computed styles, flowchart and sequence diagram layouts, syntax highlighting across 17 languages, template package extraction, OOXML presentation bundles, parser output and decompile roundtrips.
+- Workspace-wide lint configuration in the root `Cargo.toml` and `clippy.toml`, checked in CI with `cargo clippy -- -D warnings`.
 
 ### Changed
 
 - Switched the documentation site from mdBook to Sphinx with the [Shibuya](https://github.com/lepture/shibuya) theme. Configuration, static assets and pinned requirements live in `docs-assets/` (replacing `book.toml` and `book-assets/`), and pages are listed in the `toctree` of `docs/index.md` (replacing `docs/SUMMARY.md`).
-- Refreshed `docs/extending.md` source links and descriptions (`apply_declaration` property-group handlers, `z-index` now consumed by PPTX and SVG, inherited typography properties) and added `presentlib-xml` and `presentlib-cli` to the module layout in `docs/rust-architecture.md`.
-- Refactored and modularized codebase for clean-code principles across all 19 workspace crates:
-  - Extracted trendline and axis math from `presentlib-charts` into a dedicated math module and split chart renderers into per-kind modules.
-  - Split `presentlib-decompile` slide parsing into per-shape-kind modules (`sp`, `pic`, `connector`, `frame`, `style`, `transform`).
-  - Split `presentlib-style` declaration handlers into per-concern modules (`layout`, `box_model`, `decoration`, `text`, `smartart`, `border`, `grid`).
-  - Decomposed oversized functions so every function and test across the workspace is $\le 99$ lines.
-  - Replaced all 15 `#[allow(clippy::too_many_arguments)]` instances with typed parameter structs (`ContentTypesParams`, `SlideRenderInputs`, `MediaPictureInputs`, `MediaInputs`, `SmartArtSvgParams`, `RenderSlideInputs`, `ProjectEmitInputs`, `DeckHtmlInputs`, `MathSvgParams`, `MathBoxParams`) and drawing cursors.
-  - Consolidated duplicate RFC 4648 base64 encoding and single-pass XML escaping into `presentlib-ir`.
+- Refreshed `docs/extending.md` source links and descriptions (`apply_declaration` property-group handlers, `z-index` now consumed by PPTX and SVG, inherited typography properties) and added `presentlib-xml`, `presentlib-cli` and `presentlib-diagram` to the module layout in `docs/rust-architecture.md` and `docs/rust-api.md`.
+- Refactored the workspace for readability:
+  - Moved trendline and axis math out of `presentlib-charts` into a `math` module and split the chart renderers into one module per chart kind.
+  - Split `presentlib-decompile` slide parsing into per-shape-kind modules and `presentlib-style` declaration handlers into per-property-family modules.
+  - Split `presentlib-ir` syntax highlighting into per-language modules.
+  - Broke up oversized functions so every function and test is at most 99 lines.
+  - Added typed parameter structs for long render signatures and retained the original public math and SmartArt render functions.
+  - Consolidated duplicate base64 encoding and XML escaping into `presentlib-ir`.
 
 ## [0.2.0] - 2026-12-09
 

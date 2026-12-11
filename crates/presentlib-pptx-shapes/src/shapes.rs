@@ -10,11 +10,10 @@ use presentlib_xml::El;
 
 use presentlib_pptx_core::SlideEmitter;
 use presentlib_pptx_core::drawingml::{
-    Insets, RECT_GEOM, blip_fill_xml, color_xml, effect_xml, fill_or_none, line_xml, no_fill_xml,
-    node_name, nv_pr_with_placeholder, prst_geom_xml, solid_line_xml, sp_xml,
+    Insets, RECT_GEOM, color_xml, effect_xml, embed_background_fill, fill_or_none, line_xml,
+    no_fill_xml, node_name, nv_pr_with_placeholder, prst_geom_xml, solid_line_xml, sp_xml,
     sp_xml_with_placeholder, styled_line_xml, xfrm_xml,
 };
-use presentlib_pptx_core::parts::{add_rel, office_rel_type};
 use presentlib_pptx_text::{body_pr, build_run_xml, build_tx_body, line_spacing};
 
 /// Rotation (in 60000ths of a degree) that turns a right brace into an up-pointing brace.
@@ -177,16 +176,8 @@ fn arrow_end(tag: &'static str, visible: bool) -> El {
 }
 
 pub fn emit_box_shape(em: &mut SlideEmitter<'_>, id: u32, ln: &LayoutNode) {
-    let bg_img_fill = ln
-        .style
-        .background_image
-        .as_ref()
-        .filter(|b| !b.src.is_empty())
-        .and_then(|bg_img| {
-            let target = em.parts.embed_media(em.base_dir, &bg_img.src)?;
-            let rid = add_rel(&mut em.rels, office_rel_type("image"), target, false);
-            Some(blip_fill_xml(&rid, bg_img.fit, ln.style.opacity))
-        });
+    let bg_img_fill =
+        embed_background_fill(ln, ln.style.opacity, em.base_dir, em.parts, &mut em.rels);
     let sp_pr = format!(
         "{xfrm}{geom}{fill}{line}{eff}",
         xfrm = xfrm_xml(ln),
