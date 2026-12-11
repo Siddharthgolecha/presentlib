@@ -1,0 +1,607 @@
+mod template_fixture;
+
+use super::*;
+use presentlib_layout::layout_deck;
+use presentlib_parse::parse_deck_str;
+use presentlib_style::style_deck;
+use std::io::{Cursor, Read};
+use template_fixture::corporate_template_bytes;
+
+type Archive = zip::ZipArchive<Cursor<Vec<u8>>>;
+
+fn lay_out(html: &str) -> LayoutDeck {
+    let deck = parse_deck_str(html, None).unwrap();
+    layout_deck(&style_deck(&deck))
+}
+
+fn open_zip(bytes: Vec<u8>) -> Archive {
+    zip::ZipArchive::new(Cursor::new(bytes)).unwrap()
+}
+
+fn read_entry(archive: &mut Archive, path: &str) -> String {
+    let mut text = String::new();
+    archive
+        .by_name(path)
+        .unwrap()
+        .read_to_string(&mut text)
+        .unwrap();
+    text
+}
+
+/// Parse, style, lay out and render `html` to an opened `.pptx` archive.
+fn render_archive(html: &str) -> Archive {
+    open_zip(render_pptx_bytes(&lay_out(html), None).unwrap())
+}
+
+fn assert_no_diagnostics(laid: &LayoutDeck) {
+    assert!(
+        laid.diagnostics.is_empty(),
+        "diagnostics: {:?}",
+        laid.diagnostics
+    );
+}
+
+#[test]
+fn emits_valid_pptx_zip_archive() {
+    let html = r#"
+        <deck title="Test Deck" theme="default">
+          <slide name="Slide 1" padding="24pt" gap="12pt">
+            <h1>Hello <b>presentlib</b></h1>
+            <p>Native OOXML from Rust.</p>
+          </slide>
+        </deck>
+        "#;
+    let mut archive = render_archive(html);
+    assert!(archive.by_name("[Content_Types].xml").is_ok());
+    assert!(archive.by_name("ppt/presentation.xml").is_ok());
+    let xml = read_entry(&mut archive, "ppt/slides/slide1.xml");
+    assert!(xml.contains("Hello "));
+    assert!(xml.contains("presentlib"));
+    assert!(xml.contains("Native OOXML from Rust."));
+}
+
+#[test]
+fn emits_native_smartart_from_tag_attr_and_css() {
+    let html = r##"
+        <deck title="SmartArt Test" theme="default">
+          <style>
+            :root { --hl: #6929C4; }
+            .accent { background: var(--hl); color: #FFFFFF; }
+            .css-mat { smartart: matrix; }
+          </style>
+          <slide name="SmartArt" padding="24pt" gap="12pt">
+            <smartart type="chevron" height="100pt">
+              <item title="Step A">First</item>
+              <item title="Step B" class="accent">Second</item>
+            </smartart>
+            <ul smartart="arrow-process" height="100pt">
+              <li>Alpha</li>
+              <li>Beta</li>
+            </ul>
+            <div class="css-mat" height="140pt">
+              <box><p>Q1</p></box>
+              <box><p>Q2</p></box>
+              <box><p>Q3</p></box>
+              <box><p>Q4</p></box>
+            </div>
+          </slide>
+        </deck>
+        "##;
+    let laid = lay_out(html);
+    assert!(
+        laid.diagnostics.is_empty(),
+        "unexpected diagnostics: {:?}",
+        laid.diagnostics
+    );
+    let mut archive = open_zip(render_pptx_bytes(&laid, None).unwrap());
+
+    // All 3 SmartArt diagrams should emit all 5 native OOXML parts
+    for n in 1..=3 {
+        for part in ["data", "layout", "colors", "quickStyle", "drawing"] {
+            let path = format!("ppt/diagrams/{part}{n}.xml");
+            assert!(archive.by_name(&path).is_ok(), "missing {path}");
+        }
+    }
+
+    let ct = read_entry(&mut archive, "[Content_Types].xml");
+    assert!(ct.contains("/ppt/diagrams/data3.xml"));
+    assert!(ct.contains("diagramDrawing+xml"));
+
+    let data1 = read_entry(&mut archive, "ppt/diagrams/data1.xml");
+    assert!(data1.contains("chevron1"));
+    assert!(data1.contains("6929C4"));
+    assert!(data1.contains("dsp:dataModelExt"));
+
+    let rels = read_entry(&mut archive, "ppt/slides/_rels/slide1.xml.rels");
+    assert!(rels.contains("relationships/diagramData"));
+    assert!(rels.contains("relationships/diagramDrawing"));
+
+    let draw1 = read_entry(&mut archive, "ppt/diagrams/drawing1.xml");
+    assert!(draw1.contains("<a:gd name=\"adj\""));
+}
+
+#[test]
+fn emits_rich_math_and_sup_inside_table_cells() {
+    let html = r#"
+        <deck title="Table Rich">
+          <slide padding="24pt">
+            <table>
+              <thead><tr><th>Ref</th><th>Bound</th></tr></thead>
+              <tbody>
+                <tr><td>Cleve</td><td><m>N^{1/2 + o(1)}</m> and 2<sup>10</sup></td></tr>
+              </tbody>
+            </table>
+          </slide>
+        </deck>
+        "#;
+    let s1 = read_entry(&mut render_archive(html), "ppt/slides/slide1.xml");
+    assert!(s1.contains("<m:oMath>"));
+    assert!(s1.contains("baseline=\"30000\""));
+}
+
+#[test]
+fn emits_connectors_braces_and_image_src_rect() {
+    let html = r##"
+        <deck title="P1 Features">
+          <slide padding="24pt" gap="12pt">
+            <row gap="40pt">
+              <box id="a" width="80pt" height="40pt"><p>A</p></box>
+              <box id="b" width="80pt" height="40pt"><p>B</p></box>
+            </row>
+            <shape kind="brace-down" width="200pt" height="20pt" />
+            <connector from="#a" to="#b" routing="curved" arrow="both" dashed="true" label="flow" />
+            <img src="examples/assets/sample.png" width="120pt" height="60pt" crop="0,10%,0,10%" />
+          </slide>
+        </deck>
+        "##;
+    let s1 = read_entry(&mut render_archive(html), "ppt/slides/slide1.xml");
+    assert!(s1.contains("<p:cxnSp>"));
+    assert!(s1.contains("curvedConnector3"));
+    assert!(s1.contains("<a:prstDash val=\"dash\"/>"));
+    assert!(s1.contains("rightBrace"));
+    assert!(s1.contains("rot=\"5400000\""));
+    assert!(s1.contains("conn-label"));
+}
+
+#[test]
+fn emits_nested_merged_tables_and_custom_slide_layouts() {
+    let html = r##"
+        <deck title="P2 Test" transition="fade">
+          <layout name="divider">
+            <box width="80pt" height="4pt" bg="primary" />
+            <slot />
+          </layout>
+          <slide layout="divider" padding="24pt">
+            <h1>Section</h1>
+          </slide>
+          <slide transition="none" padding="24pt">
+            <table borders="all">
+              <thead><tr><th>Root</th><th colspan="2">Cases</th></tr></thead>
+              <tbody>
+                <tr>
+                  <td>1</td>
+                  <td colspan="2">
+                    <table>
+                      <tr><td>0</td><td>T=1</td></tr>
+                      <tr><td>-inf</td><td>T=0</td></tr>
+                    </table>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </slide>
+        </deck>
+        "##;
+    let laid = lay_out(html);
+    assert_no_diagnostics(&laid);
+    let mut archive = open_zip(render_pptx_bytes(&laid, None).unwrap());
+    assert!(archive.by_name("ppt/slideLayouts/slideLayout2.xml").is_ok());
+
+    let s1_rels = read_entry(&mut archive, "ppt/slides/_rels/slide1.xml.rels");
+    assert!(s1_rels.contains("slideLayout2.xml"));
+
+    let s1 = read_entry(&mut archive, "ppt/slides/slide1.xml");
+    assert!(s1.contains("<p:transition"));
+
+    let s2 = read_entry(&mut archive, "ppt/slides/slide2.xml");
+    assert!(!s2.contains("<p:transition"));
+    assert!(s2.contains("gridSpan=\"2\""));
+    assert!(s2.contains("rowSpan=\"2\""));
+    assert!(s2.contains("hMerge=\"1\""));
+    assert!(s2.contains("vMerge=\"1\""));
+}
+
+#[test]
+fn emits_codeblocks_inline_formatting_and_internal_slide_links() {
+    let html = r##"
+        <deck title="v0.2 Authoring">
+          <slide name="TOC" padding="24pt" gap="12pt">
+            <p>Jump to <a href="#Code Slide">Code</a> or <a href="#slide-2">Slide 2</a> or <s>old</s> <mark>highlight</mark> <code>fn()</code></p>
+          </slide>
+          <slide name="Code Slide" padding="24pt" gap="12pt">
+            <codeblock lang="rust" title="lib.rs" line-numbers highlight="2">
+              fn add(a: i32, b: i32) -> i32 {
+                  a + b
+              }
+            </codeblock>
+          </slide>
+        </deck>
+        "##;
+    let mut archive = render_archive(html);
+
+    let s1 = read_entry(&mut archive, "ppt/slides/slide1.xml");
+    assert!(s1.contains("ppaction://hlinksldjump"));
+    assert!(s1.contains("strike=\"sngStrike\""));
+    assert!(s1.contains("<a:highlight>"));
+    assert!(s1.contains("Menlo"));
+
+    let s1_rels = read_entry(&mut archive, "ppt/slides/_rels/slide1.xml.rels");
+    assert!(s1_rels.contains("Target=\"slide2.xml\""));
+    assert!(!s1_rels.contains("TargetMode=\"External\""));
+
+    let s2 = read_entry(&mut archive, "ppt/slides/slide2.xml");
+    assert!(s2.contains("codeblock-title"));
+    assert!(s2.contains("codeblock-highlight"));
+    assert!(s2.contains("codeblock-text"));
+    assert!(s2.contains("lib.rs"));
+    assert!(s2.contains("xml:space=\"preserve\""));
+}
+
+#[test]
+fn emits_z_index_order_per_side_and_dashed_borders_and_css_typography() {
+    let html = r#"
+        <deck title="CSS Polish">
+          <style>
+            .front { position: absolute; left: 20pt; top: 20pt; z-index: 10; }
+            .back { position: absolute; left: 20pt; top: 20pt; z-index: 1; }
+            .callout { border-left: 4pt solid #0F62FE; padding: 12pt; }
+            .dashed { border: 1.5pt dashed #333333; padding: 8pt; }
+            .kicker { text-transform: uppercase; letter-spacing: 1.2pt; text-decoration: underline; }
+            .css-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10pt; }
+            .span2 { grid-column: span 2; }
+          </style>
+          <slide padding="24pt" gap="12pt">
+            <box class="front"><p>Front</p></box>
+            <box class="back"><p>Back</p></box>
+            <box class="callout"><p class="kicker">section title</p></box>
+            <box class="dashed"><p>Dashed box</p></box>
+            <div class="css-grid">
+              <box class="span2"><p>Wide</p></box>
+              <box><p>Narrow</p></box>
+            </div>
+          </slide>
+        </deck>
+        "#;
+    let s1 = read_entry(&mut render_archive(html), "ppt/slides/slide1.xml");
+    // Back (z-index: 1) must appear before Front (z-index: 10)
+    assert!(s1.find("Back").unwrap() < s1.find("Front").unwrap());
+    assert!(s1.contains("border-side"));
+    assert!(s1.contains("<a:prstDash val=\"dash\"/>"));
+    assert!(s1.contains("SECTION TITLE"));
+    assert!(s1.contains("spc=\"120\""));
+    assert!(s1.contains("u=\"sng\""));
+}
+
+#[test]
+fn emits_morph_transition_and_triggered_animations() {
+    let html = r#"
+        <deck title="Animations">
+          <slide transition="morph" padding="24pt" gap="12pt">
+            <h1 animate="fly-in" animate-dir="right" animate-order="1">Title</h1>
+            <p animate="fade" animate-trigger="with-previous" animate-delay="200ms" animate-order="2">Sub</p>
+            <p animate="grow" animate-trigger="after-previous" animate-order="3">Grow</p>
+            <p animate="fade-out" animate-order="4">Exit</p>
+          </slide>
+          <slide transition="cover" transition-dir="up" padding="24pt">
+            <p>Next</p>
+          </slide>
+        </deck>
+        "#;
+    let mut archive = render_archive(html);
+
+    let s1 = read_entry(&mut archive, "ppt/slides/slide1.xml");
+    assert!(s1.contains("<mc:AlternateContent"));
+    assert!(s1.contains("<p159:morph option=\"byObject\"/>"));
+    assert!(s1.contains("slide(fromRight)"));
+    assert!(s1.contains("nodeType=\"withEffect\""));
+    assert!(s1.contains("delay=\"200\""));
+    assert!(s1.contains("nodeType=\"afterEffect\""));
+    assert!(s1.contains("<p:animScale>"));
+    assert!(s1.contains("presetClass=\"exit\""));
+
+    let s2 = read_entry(&mut archive, "ppt/slides/slide2.xml");
+    assert!(s2.contains("<p:cover dir=\"u\"/>"));
+}
+
+#[test]
+fn emits_sections_rich_notes_and_metadata() {
+    let html = r#"
+        <deck title="Enterprise Deck" author="Alice" subject="Q4 Plan" company="Acme Corp" description="Quarterly review" keywords="q4,finance">
+          <section name="Overview">
+            <slide name="Intro" padding="24pt">
+              <h1>Welcome</h1>
+              <notes>
+                <p>Remember to <b>emphasize</b> <a href="https://example.com">key metrics</a>.</p>
+                <ul>
+                  <li>Point <i>one</i></li>
+                  <li>Point two</li>
+                </ul>
+              </notes>
+            </slide>
+          </section>
+          <section name="Details">
+            <slide name="Deep Dive" padding="24pt">
+              <h1>Details</h1>
+            </slide>
+          </section>
+        </deck>
+        "#;
+    let deck = parse_deck_str(html, None).unwrap();
+    assert_eq!(deck.sections.len(), 2);
+    let laid = layout_deck(&style_deck(&deck));
+    let mut archive = open_zip(render_pptx_bytes(&laid, None).unwrap());
+
+    let core = read_entry(&mut archive, "docProps/core.xml");
+    assert!(core.contains("<dc:creator>Alice</dc:creator>"));
+    assert!(core.contains("<dc:subject>Q4 Plan</dc:subject>"));
+    assert!(core.contains("<dc:description>Quarterly review</dc:description>"));
+    assert!(core.contains("<cp:keywords>q4,finance</cp:keywords>"));
+
+    let app = read_entry(&mut archive, "docProps/app.xml");
+    assert!(app.contains("<Company>Acme Corp</Company>"));
+
+    let pres = read_entry(&mut archive, "ppt/presentation.xml");
+    assert!(pres.contains("<p14:sectionLst"));
+    assert!(pres.contains("name=\"Overview\""));
+    assert!(pres.contains("name=\"Details\""));
+
+    let notes1 = read_entry(&mut archive, "ppt/notesSlides/notesSlide1.xml");
+    assert!(notes1.contains("emphasize"));
+    assert!(notes1.contains("b=\"1\""));
+    assert!(notes1.contains("<a:buChar char=\"•\"/>"));
+    assert!(notes1.contains("<a:hlinkClick"));
+
+    let ct = read_entry(&mut archive, "[Content_Types].xml");
+    assert!(ct.contains("/ppt/notesSlides/notesSlide1.xml"));
+}
+
+#[test]
+fn embeds_custom_fonts_and_respects_font_embed_none() {
+    let html = r#"
+        <deck title="Font Embed">
+          <slide padding="24pt"><h1>Custom</h1></slide>
+        </deck>
+        "#;
+    let mut laid = lay_out(html);
+    laid.loaded_fonts.push(presentlib_layout::LoadedFont {
+        family: "Brand Sans".to_string(),
+        weight: presentlib_ir::Weight::Regular,
+        italic: false,
+        embed: true,
+        ext: "ttf".to_string(),
+        bytes: vec![0, 1, 0, 0, 0, 0],
+    });
+    laid.loaded_fonts.push(presentlib_layout::LoadedFont {
+        family: "Preview Only".to_string(),
+        weight: presentlib_ir::Weight::Bold,
+        italic: false,
+        embed: false,
+        ext: "otf".to_string(),
+        bytes: vec![b'O', b'T', b'T', b'O'],
+    });
+
+    let mut archive = open_zip(render_pptx_bytes(&laid, None).unwrap());
+
+    let pres = read_entry(&mut archive, "ppt/presentation.xml");
+    assert!(pres.contains("<p:embeddedFontLst>"));
+    assert!(pres.contains("typeface=\"Brand Sans\""));
+    assert!(!pres.contains("Preview Only"));
+
+    assert!(archive.by_name("ppt/fonts/font1.fntdata").is_ok());
+    assert!(archive.by_name("ppt/fonts/font2.fntdata").is_err());
+
+    let ct = read_entry(&mut archive, "[Content_Types].xml");
+    assert!(ct.contains("Extension=\"fntdata\""));
+    assert!(ct.contains("application/x-fontdata"));
+}
+
+#[test]
+fn template_override_is_loaded_before_the_deck_attribute() {
+    let id = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap()
+        .as_nanos();
+    let dir = std::env::temp_dir().join(format!("presentlib-template-{}-{id}", std::process::id()));
+    std::fs::create_dir(&dir).unwrap();
+    let path = dir.join("deck.html");
+    let template = dir.join("brand.pptx");
+    std::fs::write(&path, r#"<deck template="missing.pptx"><slide/></deck>"#).unwrap();
+    std::fs::write(&template, corporate_template_bytes()).unwrap();
+    let original = presentlib_parse::parse_deck_file(&path);
+    let overridden = presentlib_parse::parse_deck_file_with_template(&path, Some(&template));
+    std::fs::remove_dir_all(&dir).unwrap();
+
+    assert!(matches!(
+        original,
+        Err(presentlib_parse::ParseError::Template(_))
+    ));
+    let template = overridden.unwrap().template_pkg.unwrap();
+    assert_eq!(template.heading_font.as_deref(), Some("Georgia"));
+}
+
+fn corporate_template() -> std::sync::Arc<presentlib_ir::TemplatePackage> {
+    let bytes = corporate_template_bytes();
+    std::sync::Arc::new(presentlib_ir::TemplatePackage::from_bytes(&bytes).unwrap())
+}
+
+#[test]
+fn corporate_defaults_use_the_layout_that_supplies_the_placeholders() {
+    let mut deck = parse_deck_str(
+        r#"<deck><slide><h1 placeholder="title">Title</h1></slide></deck>"#,
+        None,
+    )
+    .unwrap();
+    deck.template_pkg = Some(corporate_template());
+    let laid = layout_deck(&style_deck(&deck));
+    let mut archive = open_zip(render_pptx_bytes(&laid, None).unwrap());
+    let slide = read_entry(&mut archive, "ppt/slides/slide1.xml");
+    assert!(slide.contains(r#"<p:ph type="title" idx="42"/>"#));
+    let rels = read_entry(&mut archive, "ppt/slides/_rels/slide1.xml.rels");
+    assert!(rels.contains(r#"Target="../slideLayouts/slideLayout2.xml""#));
+}
+
+#[test]
+fn corporate_export_reports_incompatible_html_layouts() {
+    let mut deck = parse_deck_str(
+        r#"<deck><layout name="Local"><p>Branding</p><slot/></layout>
+                <slide layout="Local"><p>Content</p></slide></deck>"#,
+        None,
+    )
+    .unwrap();
+    deck.template_pkg = Some(corporate_template());
+    let laid = layout_deck(&style_deck(&deck));
+    assert!(
+        laid.diagnostics
+            .iter()
+            .any(|d| d.message.contains("HTML layout 'Local'"))
+    );
+    assert!(matches!(
+        render_pptx_bytes(&laid, None),
+        Err(PptxError::IncompatibleLayout(name)) if name == "Local"
+    ));
+}
+
+#[test]
+fn inherits_corporate_template_theme_layouts_and_placeholders() {
+    let html = r#"
+        <deck title="Corp Deck">
+          <slide layout="Title Slide" padding="24pt">
+            <h1 placeholder="title">Q4 Results</h1>
+            <p>Freeform note</p>
+          </slide>
+        </deck>
+        "#;
+    let mut deck = parse_deck_str(html, None).unwrap();
+    deck.template_pkg = Some(corporate_template());
+    let styled = style_deck(&deck);
+    assert_eq!(styled.theme.heading_font, "Georgia");
+    assert_eq!(
+        styled.theme.resolve_color("primary"),
+        Some(presentlib_ir::Color::rgb(0x12, 0x34, 0x56))
+    );
+    let laid = layout_deck(&styled);
+    assert_no_diagnostics(&laid);
+
+    let mut archive = open_zip(render_pptx_bytes(&laid, None).unwrap());
+    let s1 = read_entry(&mut archive, "ppt/slides/slide1.xml");
+    assert!(s1.contains("<p:ph type=\"title\"/>"));
+    assert!(s1.contains("x=\"914400\" y=\"457200\""));
+    assert!(s1.contains("cx=\"7315200\" cy=\"914400\""));
+
+    let theme_xml = read_entry(&mut archive, "ppt/theme/theme1.xml");
+    assert!(theme_xml.contains("123456"));
+}
+
+#[test]
+fn emits_svg_icons_rounded_images_gradients_bg_image_and_media() {
+    let dir = std::env::temp_dir().join(format!("presentlib-v021-vis-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let tiny_png = [
+        0x89u8, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x00, 0x00, 0x0D, 0x49, 0x48, 0x44,
+        0x52, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01, 0x08, 0x06, 0x00, 0x00, 0x00, 0x1F,
+        0x15, 0xC4, 0x89, 0x00, 0x00, 0x00, 0x0A, 0x49, 0x44, 0x41, 0x54, 0x78, 0x9C, 0x63, 0x00,
+        0x01, 0x00, 0x00, 0x05, 0x00, 0x01, 0x0D, 0x0A, 0x2D, 0xB4, 0x00, 0x00, 0x00, 0x00, 0x49,
+        0x45, 0x4E, 0x44, 0xAE, 0x42, 0x60, 0x82,
+    ];
+    std::fs::write(dir.join("photo.png"), tiny_png).unwrap();
+    std::fs::write(dir.join("demo.mp4"), b"fake-mp4-data").unwrap();
+    std::fs::write(
+        dir.join("mark.svg"),
+        r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="#0F62FE"/></svg>"##,
+    )
+    .unwrap();
+
+    let html = r##"
+        <deck title="Visuals">
+          <style>
+            .rad { background: radial-gradient(circle at 25% 30%, #FF0000 0%, #00FF00 50%, #0000FF 100%); }
+            .bgimg { background-image: url("photo.png"); background-size: cover; }
+            .rounded { border-radius: 12pt; }
+            .circle { border-radius: 999pt; }
+          </style>
+          <slide padding="24pt" gap="12pt">
+            <row gap="12pt">
+              <box class="rad" width="120pt" height="60pt"><p>Radial</p></box>
+              <box class="bgimg" width="120pt" height="60pt"><p>BG</p></box>
+              <img class="rounded" src="photo.png" width="80pt" height="60pt" />
+              <img class="circle" src="photo.png" width="60pt" height="60pt" />
+            </row>
+            <row gap="12pt">
+              <svg width="48pt" height="48pt" viewBox="0 0 24 24">
+                <rect x="2" y="2" width="20" height="20" fill="#0F62FE"/>
+              </svg>
+              <icon name="rocket" color="primary" width="32pt" height="32pt" />
+              <img src="mark.svg" width="32pt" height="32pt" />
+              <video src="demo.mp4" autoplay loop muted width="160pt" height="90pt" />
+            </row>
+          </slide>
+        </deck>
+        "##;
+    let deck = parse_deck_str(html, Some(&dir)).unwrap();
+    let styled = style_deck(&deck);
+    let laid = presentlib_layout::layout_deck_with(
+        &styled,
+        presentlib_layout::LayoutOptions {
+            base_dir: Some(&dir),
+            ..Default::default()
+        },
+    );
+    let mut archive = open_zip(render_pptx_bytes(&laid, Some(&dir)).unwrap());
+
+    let s1 = read_entry(&mut archive, "ppt/slides/slide1.xml");
+    assert!(s1.contains("<a:path path=\"circle\">"));
+    assert!(s1.contains("<a:gs pos=\"50000\">"));
+    assert!(s1.contains("prst=\"roundRect\""));
+    assert!(s1.contains("prst=\"ellipse\""));
+    assert!(s1.contains("<asvg:svgBlip"));
+    assert!(s1.contains("<a:videoFile"));
+    assert!(s1.contains("<p14:media"));
+    assert!(s1.contains("<p:video>"));
+
+    let ct = read_entry(&mut archive, "[Content_Types].xml");
+    assert!(ct.contains("image/svg+xml"));
+    assert!(ct.contains("video/mp4"));
+
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn emits_mermaid_diagrams_as_native_shapes_and_connectors() {
+    let html = r#"
+        <deck title="Diagrams">
+          <slide padding="24pt" gap="12pt">
+            <diagram height="220pt">
+              flowchart LR
+                A[Client] -->|HTTPS| B{API Gateway}
+                B -->|OK| C[(Postgres)]
+            </diagram>
+            <diagram height="200pt">
+              sequenceDiagram
+                participant U as User
+                participant A as Auth
+                U->>A: Login
+                A-->>U: Token
+            </diagram>
+          </slide>
+        </deck>
+        "#;
+    let laid = lay_out(html);
+    assert_no_diagnostics(&laid);
+    let mut archive = open_zip(render_pptx_bytes(&laid, None).unwrap());
+    let s1 = read_entry(&mut archive, "ppt/slides/slide1.xml");
+    assert!(s1.contains("<p:sp>"));
+    assert!(s1.contains("<p:cxnSp>"));
+    assert!(s1.contains("API Gateway"));
+    assert!(s1.contains("HTTPS"));
+    assert!(s1.contains("Token"));
+}
