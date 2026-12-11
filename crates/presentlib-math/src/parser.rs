@@ -90,6 +90,42 @@ fn flatten_row(mut nodes: Vec<MathNode>) -> MathNode {
     }
 }
 
+/// Separates the cells of an environment row.
+const CELL_SEPARATOR: &str = "&";
+/// Separates the rows of an environment.
+const ROW_SEPARATOR: &str = "\\\\";
+
+/// Characters that end the operand of an n-ary operator.
+const NARY_STOP_CHARS: &[char] = &[
+    '=', '<', '>', '+', '-', ',', ';', ')', ']', '}', '&', '∧', '∨', '≤', '≥', '≠',
+];
+/// Commands that end the operand of an n-ary operator (relations, connectives, group ends).
+const NARY_STOP_COMMANDS: &[&str] = &[
+    ROW_SEPARATOR,
+    "\\right",
+    "\\end",
+    "\\le",
+    "\\leq",
+    "\\ge",
+    "\\geq",
+    "\\ne",
+    "\\neq",
+    "\\approx",
+    "\\equiv",
+    "\\land",
+    "\\wedge",
+    "\\lor",
+    "\\vee",
+    "\\to",
+    "\\rightarrow",
+    "\\Rightarrow",
+    "\\implies",
+    "\\iff",
+    "\\Leftrightarrow",
+    "\\in",
+    "\\notin",
+];
+
 struct Parser<'a> {
     src: &'a str,
     pos: usize,
@@ -123,18 +159,28 @@ impl<'a> Parser<'a> {
         Some(ch)
     }
 
-    fn skip_ws(&mut self) {
-        while let Some(c) = self.peek() {
-            if c.is_whitespace() {
-                self.bump();
-            } else {
-                break;
-            }
+    /// Consume and return the longest prefix whose characters satisfy `pred`.
+    fn take_while(&mut self, pred: impl Fn(char) -> bool) -> &'a str {
+        let start = self.pos;
+        while let Some(c) = self.peek()
+            && pred(c)
+        {
+            self.bump();
         }
+        &self.src[start..self.pos]
+    }
+
+    fn skip_ws(&mut self) {
+        self.take_while(char::is_whitespace);
     }
 
     fn starts_with(&self, s: &str) -> bool {
         self.rest().starts_with(s)
+    }
+
+    /// Advance past `s`, which the caller has already matched with [`Self::starts_with`].
+    fn consume(&mut self, s: &str) {
+        self.pos += s.len();
     }
 
     fn parse_sequence(&mut self, stops: &[&str]) -> Vec<MathNode> {
@@ -159,102 +205,29 @@ impl<'a> Parser<'a> {
         out
     }
 
+    /// Whether the operand of an n-ary operator (`\sum`, `\int`, ...) ends at the current position.
     fn starts_nary_stop(&self) -> bool {
         let r = self.rest().trim_start();
         let Some(first) = r.chars().next() else {
             return true;
         };
-        if matches!(
-            first,
-            '=' | '<'
-                | '>'
-                | '+'
-                | '-'
-                | ','
-                | ';'
-                | ')'
-                | ']'
-                | '}'
-                | '&'
-                | '∧'
-                | '∨'
-                | '≤'
-                | '≥'
-                | '≠'
-        ) {
+        if NARY_STOP_CHARS.contains(&first) {
             return true;
         }
-        for kw in [
-            "\\\\",
-            "\\right",
-            "\\end",
-            "\\le",
-            "\\leq",
-            "\\ge",
-            "\\geq",
-            "\\ne",
-            "\\neq",
-            "\\approx",
-            "\\equiv",
-            "\\land",
-            "\\wedge",
-            "\\lor",
-            "\\vee",
-            "\\to",
-            "\\rightarrow",
-            "\\Rightarrow",
-            "\\implies",
-            "\\iff",
-            "\\Leftrightarrow",
-            "\\in",
-            "\\notin",
-        ] {
-            if let Some(after) = r.strip_prefix(kw)
-                && (!kw.starts_with('\\')
-                    || kw == "\\\\"
-                    || !after.starts_with(|c: char| c.is_ascii_alphabetic()))
-            {
-                return true;
-            }
-        }
-        false
+        NARY_STOP_COMMANDS.iter().any(|cmd| {
+            r.strip_prefix(cmd).is_some_and(|after| {
+                *cmd == ROW_SEPARATOR || !after.starts_with(|c: char| c.is_ascii_alphabetic())
+            })
+        })
     }
 
     fn parse_scripted_atom(&mut self) -> Option<MathNode> {
         let base = self.parse_atom()?;
-        let mut sub: Option<MathNode> = None;
-        let mut sup: Option<MathNode> = None;
-
-        loop {
-            self.skip_ws();
-            if self.peek() == Some('_') && sub.is_none() {
-                self.bump();
-                self.skip_ws();
-                sub = self.parse_atom();
-            } else if self.peek() == Some('^') && sup.is_none() {
-                self.bump();
-                self.skip_ws();
-                sup = self.parse_atom();
-            } else {
-                break;
-            }
-        }
+        let (sub, sup) = self.parse_scripts();
 
         // Attach sub/sup and trailing operand term onto Nary operators (\sum, \prod, \int, \bigvee, \bigwedge)
         if let MathNode::Nary { op, .. } = base {
-            let mut body_items = Vec::new();
-            while !self.starts_nary_stop() {
-                if let Some(next) = self.parse_scripted_atom() {
-                    body_items.push(next);
-                } else {
-                    break;
-                }
-            }
-            let body = if body_items.is_empty() {
-                None
-            } else {
-                Some(Box::new(flatten_row(body_items)))
-            };
+            let body = self.parse_nary_body();
             return Some(MathNode::Nary {
                 op,
                 sub: sub.map(Box::new),
@@ -275,6 +248,39 @@ impl<'a> Parser<'a> {
         })
     }
 
+    /// Parse any `_sub` / `^sup` pair that follows an atom, in either order.
+    fn parse_scripts(&mut self) -> (Option<MathNode>, Option<MathNode>) {
+        let mut sub: Option<MathNode> = None;
+        let mut sup: Option<MathNode> = None;
+        loop {
+            self.skip_ws();
+            if self.peek() == Some('_') && sub.is_none() {
+                self.bump();
+                self.skip_ws();
+                sub = self.parse_atom();
+            } else if self.peek() == Some('^') && sup.is_none() {
+                self.bump();
+                self.skip_ws();
+                sup = self.parse_atom();
+            } else {
+                break;
+            }
+        }
+        (sub, sup)
+    }
+
+    /// Parse the operand term trailing an n-ary operator, up to the next stop token.
+    fn parse_nary_body(&mut self) -> Option<Box<MathNode>> {
+        let mut items = Vec::new();
+        while !self.starts_nary_stop() {
+            let Some(next) = self.parse_scripted_atom() else {
+                break;
+            };
+            items.push(next);
+        }
+        (!items.is_empty()).then(|| Box::new(flatten_row(items)))
+    }
+
     fn parse_atom(&mut self) -> Option<MathNode> {
         self.skip_ws();
         let ch = self.peek()?;
@@ -289,26 +295,12 @@ impl<'a> Parser<'a> {
             }
             '\\' => Some(self.parse_command()),
             c if c.is_ascii_digit() => {
-                let start = self.pos;
-                while let Some(d) = self.peek() {
-                    if d.is_ascii_digit() || d == '.' {
-                        self.bump();
-                    } else {
-                        break;
-                    }
-                }
-                Some(MathNode::Number(self.src[start..self.pos].to_string()))
+                let digits = self.take_while(|d| d.is_ascii_digit() || d == '.');
+                Some(MathNode::Number(digits.to_string()))
             }
             c if c.is_ascii_alphabetic() => {
-                let start = self.pos;
-                while let Some(a) = self.peek() {
-                    if a.is_ascii_alphabetic() {
-                        self.bump();
-                    } else {
-                        break;
-                    }
-                }
-                Some(MathNode::Ident(self.src[start..self.pos].to_string()))
+                let letters = self.take_while(|a| a.is_ascii_alphabetic());
+                Some(MathNode::Ident(letters.to_string()))
             }
             '-' => {
                 self.bump();
@@ -360,9 +352,7 @@ impl<'a> Parser<'a> {
             if let Some(sym) = symbol_lookup(&cmd) {
                 return sym.to_string();
             }
-            if !self.unknown_commands.contains(&cmd) {
-                self.unknown_commands.push(cmd.clone());
-            }
+            self.note_unknown_command(&cmd);
             return cmd;
         }
         if let Some(c) = self.bump() {
@@ -377,15 +367,19 @@ impl<'a> Parser<'a> {
     }
 
     fn read_command_name(&mut self) -> String {
-        let start = self.pos;
-        while let Some(c) = self.peek() {
-            if c.is_ascii_alphabetic() {
-                self.bump();
-            } else {
-                break;
+        self.take_while(|c| c.is_ascii_alphabetic()).to_string()
+    }
+
+    /// Skip a `[...]` argument. The optional root index of `\sqrt` is not rendered.
+    fn skip_optional_bracket_arg(&mut self) {
+        self.skip_ws();
+        if self.peek() == Some('[') {
+            while let Some(c) = self.bump() {
+                if c == ']' {
+                    break;
+                }
             }
         }
-        self.src[start..self.pos].to_string()
     }
 
     /// Parse one required argument, or an empty text node when the input ends.
@@ -422,15 +416,7 @@ impl<'a> Parser<'a> {
                 MathNode::Frac(Box::new(num), Box::new(den))
             }
             "sqrt" => {
-                self.skip_ws();
-                if self.peek() == Some('[') {
-                    // The optional root index is not rendered.
-                    while let Some(c) = self.bump() {
-                        if c == ']' {
-                            break;
-                        }
-                    }
-                }
+                self.skip_optional_bracket_arg();
                 MathNode::Sqrt(Box::new(self.parse_required_atom()))
             }
             "text" | "textrm" | "mathrm" | "operatorname" | "mathsf" | "mathtt" => {
@@ -477,9 +463,7 @@ impl<'a> Parser<'a> {
         let left = self.read_delim_token();
         let inner = self.parse_sequence(&[RIGHT]);
         let right = if self.starts_with(RIGHT) {
-            for _ in 0..RIGHT.len() {
-                self.bump();
-            }
+            self.consume(RIGHT);
             self.read_delim_token()
         } else {
             String::new()
@@ -495,79 +479,83 @@ impl<'a> Parser<'a> {
         if let Some(sym) = symbol_lookup(name) {
             return MathNode::Operator(sym.to_string());
         }
-        if !name.is_empty() && !self.unknown_commands.iter().any(|c| c == name) {
-            self.unknown_commands.push(name.to_string());
+        if !name.is_empty() {
+            self.note_unknown_command(name);
         }
         MathNode::Text(name.to_string())
     }
 
+    /// Record `name` once so it can be reported as an unrecognized command.
+    fn note_unknown_command(&mut self, name: &str) {
+        if !self.unknown_commands.iter().any(|c| c == name) {
+            self.unknown_commands.push(name.to_string());
+        }
+    }
+
     fn parse_environment(&mut self, env: &str) -> MathNode {
-        let end_marker = format!("\\end{{{env}}}");
+        let rows = self.read_environment_rows(&format!("\\end{{{env}}}"));
+        build_environment(env, rows)
+    }
+
+    /// Read `&`-separated cells and `\\`-separated rows up to (and including) `end_marker`.
+    fn read_environment_rows(&mut self, end_marker: &str) -> Vec<Vec<MathNode>> {
         let mut rows: Vec<Vec<MathNode>> = Vec::new();
         let mut current_row: Vec<MathNode> = Vec::new();
 
         loop {
-            let cell_nodes = self.parse_sequence(&["&", "\\\\", &end_marker]);
+            let cell_nodes = self.parse_sequence(&[CELL_SEPARATOR, ROW_SEPARATOR, end_marker]);
             current_row.push(flatten_row(cell_nodes));
 
             self.skip_ws();
-            if self.starts_with(&end_marker) {
-                for _ in 0..end_marker.len() {
-                    self.bump();
-                }
+            if self.starts_with(end_marker) {
+                self.consume(end_marker);
                 rows.push(current_row);
                 break;
-            } else if self.starts_with("&") {
-                self.bump();
-            } else if self.starts_with("\\\\") {
-                self.bump();
-                self.bump();
+            } else if self.starts_with(CELL_SEPARATOR) {
+                self.consume(CELL_SEPARATOR);
+            } else if self.starts_with(ROW_SEPARATOR) {
+                self.consume(ROW_SEPARATOR);
                 rows.push(std::mem::take(&mut current_row));
             } else {
                 rows.push(current_row);
                 break;
             }
         }
+        rows
+    }
+}
 
-        match env {
-            "cases" => {
-                let pairs = rows
-                    .into_iter()
-                    .filter(|r| !r.is_empty())
-                    .map(|mut r| {
-                        let first = r.remove(0);
-                        let cond = if !r.is_empty() {
-                            Some(r.remove(0))
-                        } else {
-                            None
-                        };
-                        (first, cond)
-                    })
-                    .collect();
-                MathNode::Cases(pairs)
+/// Turn the parsed cell grid of `\begin{env}` into the matching node.
+fn build_environment(env: &str, rows: Vec<Vec<MathNode>>) -> MathNode {
+    match env {
+        "cases" => MathNode::Cases(
+            rows.into_iter()
+                .filter_map(|row| {
+                    let mut cells = row.into_iter();
+                    let first = cells.next()?;
+                    Some((first, cells.next()))
+                })
+                .collect(),
+        ),
+        "aligned" | "align" | "align*" => MathNode::Aligned(rows),
+        _ => {
+            let (left, right) = matrix_delimiters(env);
+            MathNode::Matrix {
+                left: left.into(),
+                right: right.into(),
+                rows,
             }
-            "aligned" | "align" | "align*" => MathNode::Aligned(rows),
-            "pmatrix" => MathNode::Matrix {
-                left: "(".into(),
-                right: ")".into(),
-                rows,
-            },
-            "bmatrix" => MathNode::Matrix {
-                left: "[".into(),
-                right: "]".into(),
-                rows,
-            },
-            "vmatrix" => MathNode::Matrix {
-                left: "|".into(),
-                right: "|".into(),
-                rows,
-            },
-            _ => MathNode::Matrix {
-                left: String::new(),
-                right: String::new(),
-                rows,
-            },
         }
+    }
+}
+
+/// Opening and closing delimiters of a matrix environment (empty for plain `matrix`).
+fn matrix_delimiters(env: &str) -> (&'static str, &'static str) {
+    match env {
+        "pmatrix" => ("(", ")"),
+        "bmatrix" => ("[", "]"),
+        "vmatrix" => ("|", "|"),
+        _ => ("", ""),
     }
 }
 
