@@ -1,0 +1,163 @@
+//! Picture shapes: plain images, SVG pictures with a PNG fallback, and media posters.
+
+use presentlib_layout::LayoutNode;
+use presentlib_xml::El;
+
+use presentlib_pptx_core::SlideEmitter;
+use presentlib_pptx_core::drawingml::{
+    RECT_GEOM, node_name, nv_pr_with_placeholder, prst_geom_xml, xfrm_xml,
+};
+
+/// Radius fraction of the shorter side above which a rounded picture is clipped to an ellipse.
+const ELLIPSE_RADIUS_RATIO: f32 = 0.49;
+
+/// The parts of a `<p:pic>` that differ between plain, SVG and media pictures.
+struct PicContent<'a> {
+    id: u32,
+    name: &'a str,
+    blip: El,
+    src_rect: Option<El>,
+    nv_pr: El,
+}
+
+fn picture_src_rect(ln: &LayoutNode) -> Option<El> {
+    ln.image_src_rect.map(|[t, r, b, l]| {
+        let pct = |f: f32| (f.clamp(0.0, 0.99) * 100_000.0).round() as i64;
+        El::new("a:srcRect")
+            .attr("l", pct(l))
+            .attr("t", pct(t))
+            .attr("r", pct(r))
+            .attr("b", pct(b))
+    })
+}
+
+fn picture_geom_xml(ln: &LayoutNode) -> String {
+    let r = ln.style.border_radius;
+    if r <= 0.0 {
+        return RECT_GEOM.to_string();
+    }
+    let min_side = ln.rect.width.min(ln.rect.height).max(1.0);
+    if r >= min_side * ELLIPSE_RADIUS_RATIO {
+        prst_geom_xml("ellipse", 0.0, ln.rect.width, ln.rect.height)
+    } else {
+        prst_geom_xml("roundRect", r, ln.rect.width, ln.rect.height)
+    }
+}
+
+/// Assemble and emit a `<p:pic>` from the parts that vary per picture kind.
+fn emit_pic(em: &mut SlideEmitter<'_>, ln: &LayoutNode, content: PicContent<'_>) {
+    let nv_pic_pr = El::new("p:nvPicPr")
+        .child(
+            El::new("p:cNvPr")
+                .attr("id", content.id)
+                .attr("name", content.name),
+        )
+        .child(El::new("p:cNvPicPr").child(El::new("a:picLocks").attr("noChangeAspect", 1)))
+        .child(content.nv_pr);
+    let blip_fill = El::new("p:blipFill")
+        .child(content.blip)
+        .child_opt(content.src_rect)
+        .child(El::new("a:stretch").child(El::new("a:fillRect")));
+    let sp_pr = El::new("p:spPr")
+        .raw(xfrm_xml(ln))
+        .raw(picture_geom_xml(ln));
+    let pic = El::new("p:pic")
+        .child(nv_pic_pr)
+        .child(blip_fill)
+        .child(sp_pr);
+    em.out.push_str(&pic.to_xml());
+}
+
+pub fn emit_picture(em: &mut SlideEmitter<'_>, id: u32, ln: &LayoutNode, rid: &str) {
+    emit_pic(
+        em,
+        ln,
+        PicContent {
+            id,
+            name: node_name(ln, "image"),
+            blip: El::new("a:blip").attr("r:embed", rid),
+            src_rect: picture_src_rect(ln),
+            nv_pr: nv_pr_with_placeholder(ln.placeholder_match.as_ref()),
+        },
+    );
+}
+
+pub fn emit_svg_picture(
+    em: &mut SlideEmitter<'_>,
+    id: u32,
+    ln: &LayoutNode,
+    png_rid: &str,
+    svg_rid: &str,
+) {
+    let blip = El::new("a:blip").attr("r:embed", png_rid).child(
+        El::new("a:extLst").child(
+            El::new("a:ext")
+                .attr("uri", "{96DAC541-7B7A-43D3-8B79-37D633B846F1}")
+                .child(
+                    El::new("asvg:svgBlip")
+                        .attr(
+                            "xmlns:asvg",
+                            "http://schemas.microsoft.com/office/drawing/2016/SVG/main",
+                        )
+                        .attr("r:embed", svg_rid),
+                ),
+        ),
+    );
+    emit_pic(
+        em,
+        ln,
+        PicContent {
+            id,
+            name: node_name(ln, "svg"),
+            blip,
+            src_rect: picture_src_rect(ln),
+            nv_pr: nv_pr_with_placeholder(ln.placeholder_match.as_ref()),
+        },
+    );
+}
+
+#[derive(Debug, Clone, Copy)]
+pub struct MediaPictureInputs<'a> {
+    pub id: u32,
+    pub ln: &'a LayoutNode,
+    pub poster_rid: &'a str,
+    pub media_link_rid: &'a str,
+    pub media_embed_rid: &'a str,
+    pub is_video: bool,
+}
+
+pub fn emit_media_picture(em: &mut SlideEmitter<'_>, inputs: &MediaPictureInputs<'_>) {
+    let media_tag = if inputs.is_video {
+        "a:videoFile"
+    } else {
+        "a:audioFile"
+    };
+    let default_name = if inputs.is_video { "video" } else { "audio" };
+    let nv_pr = El::new("p:nvPr")
+        .child(El::new(media_tag).attr("r:link", inputs.media_link_rid))
+        .child(
+            El::new("p:extLst").child(
+                El::new("p:ext")
+                    .attr("uri", "{DAA4B4D4-6D71-4841-9C94-3DE7FCFB9230}")
+                    .child(
+                        El::new("p14:media")
+                            .attr(
+                                "xmlns:p14",
+                                "http://schemas.microsoft.com/office/powerpoint/2010/main",
+                            )
+                            .attr("r:embed", inputs.media_embed_rid),
+                    ),
+            ),
+        );
+    emit_pic(
+        em,
+        inputs.ln,
+        PicContent {
+            id: inputs.id,
+            name: node_name(inputs.ln, default_name),
+            blip: El::new("a:blip").attr("r:embed", inputs.poster_rid),
+            src_rect: None,
+            nv_pr,
+        },
+    );
+}
