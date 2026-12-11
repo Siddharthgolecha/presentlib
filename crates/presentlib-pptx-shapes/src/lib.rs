@@ -10,6 +10,9 @@ mod shapes;
 mod smartart;
 mod svg_png;
 mod table;
+mod text_body;
+
+pub use crate::text_body::build_notes_tx_body;
 
 use presentlib_ir::units::pt_to_emu;
 use presentlib_ir::{Color, NodeKind};

@@ -1,3 +1,4 @@
+use presentlib_ir::text::xml_escape_with_apos;
 use presentlib_ir::{
     Animation, AnimationKind, AnimationTrigger, ArrowHead, BulletItem, BulletMarker,
     ConnectorRouting, Direction, ImageFit, MediaKind, Node, NodeKind, RawElement as Element,
@@ -272,12 +273,7 @@ fn lower_svg(el: &Element) -> Node {
             "preserveaspectratio" => "preserveAspectRatio",
             other => other,
         };
-        let v = &el.attrs[k];
-        let esc = v
-            .replace('&', "&amp;")
-            .replace('"', "&quot;")
-            .replace('<', "&lt;")
-            .replace('>', "&gt;");
+        let esc = xml_escape_with_apos(&el.attrs[k], "'");
         open.push_str(&format!(" {attr_name}=\"{esc}\""));
     }
     open.push('>');

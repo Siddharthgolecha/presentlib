@@ -431,7 +431,7 @@ fn template_override_is_loaded_before_the_deck_attribute() {
 
 fn corporate_template() -> std::sync::Arc<presentlib_ir::TemplatePackage> {
     let bytes = corporate_template_bytes();
-    std::sync::Arc::new(presentlib_ir::TemplatePackage::from_bytes(&bytes).unwrap())
+    std::sync::Arc::new(presentlib_parse::parse_template(&bytes).unwrap())
 }
 
 #[test]

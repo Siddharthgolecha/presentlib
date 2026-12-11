@@ -38,7 +38,7 @@ fn template_with_masters() -> TemplatePackage {
         zw.start_file(path, opts).unwrap();
         zw.write_all(body.as_bytes()).unwrap();
     }
-    TemplatePackage::from_bytes(&zw.finish().unwrap().into_inner()).unwrap()
+    presentlib_parse::parse_template(&zw.finish().unwrap().into_inner()).unwrap()
 }
 
 /// FNV-1a 64-bit, so large combinatorial snapshots stay small and reviewable.

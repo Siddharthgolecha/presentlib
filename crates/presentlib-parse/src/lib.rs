@@ -1,12 +1,17 @@
 //! HTML slide document and CSS stylesheet parser for presentlib.
+//!
+//! Also loads corporate `.pptx` / `.potx` templates (see [`template`]).
 
 pub mod css;
 mod html;
+pub mod template;
 
 use std::path::Path;
 
 use presentlib_ir::Deck;
 use thiserror::Error;
+
+pub use template::{TemplateError, load_template, parse_template};
 
 #[derive(Debug, Error)]
 pub enum ParseError {
@@ -25,7 +30,7 @@ pub enum ParseError {
     #[error("CSS parse error: {0}")]
     Css(String),
     #[error("Template error: {0}")]
-    Template(#[from] presentlib_ir::TemplateError),
+    Template(#[from] TemplateError),
     #[cfg(feature = "script")]
     #[error("Script error: {0}")]
     Script(#[from] presentlib_script::ScriptError),

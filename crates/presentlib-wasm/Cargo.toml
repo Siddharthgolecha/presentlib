@@ -12,6 +12,8 @@ workspace = true
 
 [dependencies]
 presentlib-ir.workspace = true
+# Raw path (not `workspace = true`): `default-features = false` drops the QuickJS `script`
+# feature, which cannot be built for the browser, and the workspace entry keeps defaults on.
 presentlib-parse = { path = "../presentlib-parse", default-features = false }
 presentlib-style.workspace = true
 presentlib-layout.workspace = true

@@ -12,14 +12,12 @@
 | `presentlib-diagram` | Pure-Rust Mermaid subset (flowchart, sequence): parser, layered layout, native shape/connector elements |
 | `presentlib-smartart` | 23 SmartArt layouts: geometry and autofit engine, native OOXML diagram parts, SVG preview |
 | `presentlib-script` | Sandboxed QuickJS (`rquickjs`, 32 MB / 500 ms cap), `loadJSON`/`loadCSV`, `p-for`, `p-if`, `{{ expr }}`, `<component>` + `<slot />` |
-| `presentlib-parse` | HTML slide parser + CSS parser (optional `script` feature for WASM compatibility) |
+| `presentlib-parse` | HTML slide parser + CSS parser + `.pptx`/`.potx` template loader (optional `script` feature for WASM compatibility) |
 | `presentlib-style` | CSS specificity cascade, `:root` `var(...)` expansion, theme tokens, typography inheritance |
 | `presentlib-layout` | `taffy` Flexbox/Grid + `cosmic-text` glyph shaping, `autofit`, overflow & bounds linting |
 | `presentlib-xml` | Small `quick-xml`-backed element builder (`El`) shared by every OOXML writer; escaping lives here |
-| `presentlib-charts` | `lib.rs` (`resolve_palette`, `series_color`), `math.rs` (axis scaling, trendline fitting), `ooxml.rs`, `svg/` (`mod.rs` → `render_chart_svg`; `common` (`Frame`, grid, trendlines), one file per renderer: `columns`, `bars`, `line_area`, `combo`, `radial`, `radar`, `xy`) |
 | `presentlib-pptx-core` | `SlideEmitter` state plus shared DrawingML and package-part helpers |
-| `presentlib-pptx-text` | Text bodies, runs, math runs and paragraph properties |
-| `presentlib-pptx-shapes` | Node emitters: shapes, tables, charts, SmartArt and embedded media |
+| `presentlib-pptx-shapes` | Node emitters: shapes, text bodies and runs, tables, charts, SmartArt and embedded media |
 | `presentlib-pptx` | Facade: `render_pptx_bytes`, slide assembly, package zip, transitions and animations |
 | `presentlib-svg` | Exact-layout vector SVG renderer with optional bounding-box inspector overlays |
 | `presentlib-decompile` | Reads a `.pptx` back into `deck.html`, `styles.css` and assets, with optional round-trip verification |
@@ -27,20 +25,42 @@
 | `presentlib-py` | PyO3 + `maturin` Python bindings (`presentlib_rs`) for `pip` / `uvx` |
 | `presentlib-wasm` | `wasm-bindgen` bindings for browser playgrounds and `npx` |
 
+## Layering
+
+Dependencies only point downward. A crate may depend on crates in lower layers, never on crates in its own layer or a higher one. Cargo rejects cycles, so the compiler enforces this between crates. Modules inside one crate are not checked, so keep their direction in mind too.
+
+| Layer | Crates | Depends on |
+| :--- | :--- | :--- |
+| 0. Foundation | `presentlib-ir`, `presentlib-xml` | No workspace crates (`xml` has none; `ir` has only external ones) |
+| 1. Engines | `presentlib-script`, `presentlib-style`, `presentlib-math`, `presentlib-diagram`, `presentlib-charts`, `presentlib-smartart` | Layer 0 only |
+| 2. Input and layout | `presentlib-parse`, `presentlib-layout` | `parse`: `ir` and, with its `script` feature, `script`. `layout`: `ir`, `style`, `math`, `diagram`, `smartart` |
+| 3. Emitters | `presentlib-pptx-core`, `presentlib-svg` | Layers 0-2 |
+| 4. Shape emitters | `presentlib-pptx-shapes` | Layers 0-3 |
+| 5. PPTX facade | `presentlib-pptx` | `pptx-core`, `pptx-shapes` and layers 0-2 |
+| 6. Reverse path | `presentlib-decompile` | `parse`, `style`, `layout`, `pptx` |
+| 7. Entry points | `presentlib-cli`, `presentlib-py`, `presentlib-wasm` | Any lower layer; nothing depends on them |
+
+Rules that go with the table:
+
+- `presentlib-ir` holds data and pure lookups only. File-format I/O (ZIP, XML) belongs in a higher crate: `.pptx`/`.potx` template loading lives in `presentlib-parse`.
+- `presentlib-pptx-core` and `presentlib-pptx-shapes` are internal. `presentlib-pptx` is the public PPTX API, so re-export what callers need from there.
+- Dev-dependencies are exempt from the layer rule (for example `presentlib-parse` in the `layout`, `svg` and `pptx` tests) but must not introduce a cycle.
+- When a change needs a dependency that points upward, move the shared code down a layer instead of adding the dependency.
+
 ## Module Layout
 
 Large crates are split into focused modules; the public API of each crate is re-exported from `lib.rs`.
 
 | Crate | Modules |
 | :--- | :--- |
-| `presentlib-ir` | `text.rs` (shared XML escaping, `base64_encode` and run helpers), `highlight.rs` (zero-dep syntax tokenizer & palettes), `icons.rs` (Lucide icon registry), `template.rs` (`.pptx`/`.potx` template loader), `units.rs` (incl. `EMU_PER_PT`), `theme.rs` (incl. `Color::DEFAULT_*`), `chart.rs`, `smartart.rs`, `document.rs`, `dom.rs`, `css.rs` |
-| `presentlib-parse` | `css.rs`; `html/` (`mod.rs` → `parse_deck`; `tokenizer`, `deck`, `includes`, `lower`, `inline`, `table`, `chart`, `smartart`, `util`) |
+| `presentlib-ir` | `text.rs` (shared XML escaping, `base64_encode` and run helpers), `highlight.rs` (zero-dep syntax tokenizer & palettes), `icons.rs` (Lucide icon registry), `template.rs` (`TemplatePackage` data and layout/placeholder lookups; loading lives in `presentlib-parse`), `units.rs` (incl. `EMU_PER_PT`), `theme.rs` (incl. `Color::DEFAULT_*`), `chart.rs`, `smartart.rs`, `document.rs`, `dom.rs`, `css.rs` |
+| `presentlib-parse` | `css.rs`; `template.rs` (`load_template`, `parse_template`, `TemplateError`); `html/` (`mod.rs` → `parse_deck`; `tokenizer`, `deck`, `includes`, `lower`, `inline`, `table`, `chart`, `smartart`, `util`) |
 | `presentlib-style` | `cascade.rs` (`StyleCtx`, `cascade`), `declarations/` (`mod.rs` dispatcher; `layout`, `box_model`, `decoration`, `background`, `border`, `text`, `smartart`, `grid`, `kind`, `attrs`), `selectors.rs`, `values.rs`, `smartart.rs` |
 | `presentlib-layout` | `taffy_style.rs`, `extract.rs`, `measure.rs`, `text.rs` (private; `TextConstraints`), `image.rs`, `connectors.rs`, `diagnostics.rs`. Entry points: `layout_deck` and `layout_deck_with(styled, LayoutOptions { base_dir, font_system })` |
 | `presentlib-smartart` | `layout/` (`mod.rs`, `types`, `builder`, `text_fit`, one file per layout family), `ooxml/` (`mod`, `data`, `definitions`, `drawing`), `svg.rs`. `layout`, `ooxml` and `svg` are private modules |
-| `presentlib-pptx-core` | `lib.rs` (`SlideEmitter`), `drawingml`, `parts`, `template` |
-| `presentlib-pptx-text` | `lib.rs` (`build_run_xml`, `build_tx_body`, `build_notes_tx_body`, `RunStyle`) |
-| `presentlib-pptx-shapes` | `lib.rs` (`emit_node`), `shapes`, `codeblock`, `table`, `embedded`, `charts`, `smartart`, `svg_png` (SVG/poster PNG fallbacks) |
+| `presentlib-charts` | `lib.rs` (`resolve_palette`, `series_color`), `math.rs` (axis scaling, trendline fitting), `ooxml.rs`, `svg/` (`mod.rs` → `render_chart_svg`; `common` (`Frame`, grid, trendlines), one file per renderer: `columns`, `bars`, `line_area`, `combo`, `radial`, `radar`, `xy`) |
+| `presentlib-pptx-core` | `lib.rs` (`SlideEmitter`), `drawingml`, `parts` |
+| `presentlib-pptx-shapes` | `lib.rs` (`emit_node`, `build_notes_tx_body`), `shapes`, `text_body` (private; runs, text bodies, `RunStyle`), `codeblock`, `table`, `embedded`, `charts`, `smartart`, `svg_png` (SVG/poster PNG fallbacks) |
 | `presentlib-diagram` | `flowchart`, `sequence` (`SequenceLayout`), `layout` (layering, placement, `FitTransform`, emit phases); entry point `compile_diagram` |
 | `presentlib-pptx` | `slide` (`emit_tree`), `package`, `animations`, `ooxml` |
 | `presentlib-math` | `parser`, `omml`, `svg/` (`measure`, `render`, `inline`). Modules are private; use the functions re-exported from `lib.rs` |

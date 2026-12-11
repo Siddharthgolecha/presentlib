@@ -11,8 +11,7 @@ use presentlib_pptx_core::parts::{
     PackageParts, SlideCtx, SlideRel, add_rel, office_rel_type, relationships_xml,
 };
 use presentlib_pptx_core::{MediaTiming, SlideEmitter};
-use presentlib_pptx_shapes::emit_node;
-use presentlib_pptx_text::build_notes_tx_body;
+use presentlib_pptx_shapes::{build_notes_tx_body, emit_node};
 use presentlib_xml::El;
 
 use crate::animations;

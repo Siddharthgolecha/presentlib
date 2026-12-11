@@ -2,11 +2,11 @@ use std::path::Path;
 #[cfg(not(target_arch = "wasm32"))]
 use std::sync::Arc;
 
-#[cfg(not(target_arch = "wasm32"))]
-use presentlib_ir::TemplatePackage;
 use presentlib_ir::{Deck, Node, RawNode as DomNode, SlideSize};
 
 use crate::ParseError;
+#[cfg(not(target_arch = "wasm32"))]
+use crate::template::load_template;
 
 mod chart;
 mod deck;
@@ -105,7 +105,7 @@ fn apply_template(
             template_attr.map(|src| base_dir.unwrap_or_else(|| Path::new("")).join(src))
         });
         if let Some(path) = path {
-            let pkg = TemplatePackage::load(&path)?;
+            let pkg = load_template(&path)?;
             if !deck.size_explicit {
                 deck.size = SlideSize {
                     width_pt: pkg.width_pt,

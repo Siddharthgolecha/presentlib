@@ -5,12 +5,12 @@ use presentlib_ir::{RichSpan, ShapeKind};
 use presentlib_layout::LayoutNode;
 use presentlib_xml::El;
 
+use crate::text_body::build_tx_body;
 use presentlib_pptx_core::SlideEmitter;
 use presentlib_pptx_core::drawingml::{
     effect_xml, embed_background_fill, fill_or_none, line_xml, no_fill_xml, node_name,
     prst_geom_xml, solid_line_xml, sp_xml, sp_xml_with_placeholder, styled_line_xml, xfrm_xml,
 };
-use presentlib_pptx_text::build_tx_body;
 
 /// Rotation (in 60000ths of a degree) that turns a right brace into an up-pointing brace.
 const BRACE_UP_ROT: i32 = 16_200_000;

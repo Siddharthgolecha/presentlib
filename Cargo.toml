@@ -12,7 +12,6 @@ members = [
     "crates/presentlib-style",
     "crates/presentlib-layout",
     "crates/presentlib-pptx-core",
-    "crates/presentlib-pptx-text",
     "crates/presentlib-pptx-shapes",
     "crates/presentlib-pptx",
     "crates/presentlib-decompile",
@@ -60,7 +59,6 @@ presentlib-parse = { path = "crates/presentlib-parse" }
 presentlib-style = { path = "crates/presentlib-style" }
 presentlib-layout = { path = "crates/presentlib-layout" }
 presentlib-pptx-core = { path = "crates/presentlib-pptx-core" }
-presentlib-pptx-text = { path = "crates/presentlib-pptx-text" }
 presentlib-pptx-shapes = { path = "crates/presentlib-pptx-shapes" }
 presentlib-pptx = { path = "crates/presentlib-pptx" }
 presentlib-decompile = { path = "crates/presentlib-decompile" }

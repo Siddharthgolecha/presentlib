@@ -33,8 +33,6 @@ pub use smartart::{
     SmartArtColorScheme, SmartArtDirection, SmartArtItem, SmartArtKind, SmartArtQuickStyle,
     SmartArtRole, SmartArtSpec,
 };
-pub use template::{
-    TemplateError, TemplatePackage, TemplatePlaceholder, TemplateSlideLayout, TemplateZipEntry,
-};
+pub use template::{TemplatePackage, TemplatePlaceholder, TemplateSlideLayout, TemplateZipEntry};
 pub use theme::{Color, TextStyle, Theme, Weight};
 pub use units::{Length, Spacing};

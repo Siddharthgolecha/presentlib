@@ -1086,11 +1086,8 @@ dependencies = [
 name = "presentlib-ir"
 version = "0.2.0"
 dependencies = [
- "quick-xml",
  "serde",
- "serde_json",
  "thiserror",
- "zip",
 ]
 
 [[package]]
@@ -1124,6 +1121,7 @@ dependencies = [
  "presentlib-script",
  "quick-xml",
  "thiserror",
+ "zip",
 ]
 
 [[package]]
@@ -1135,7 +1133,6 @@ dependencies = [
  "presentlib-parse",
  "presentlib-pptx-core",
  "presentlib-pptx-shapes",
- "presentlib-pptx-text",
  "presentlib-style",
  "presentlib-xml",
  "thiserror",
@@ -1162,23 +1159,10 @@ dependencies = [
  "presentlib-layout",
  "presentlib-math",
  "presentlib-pptx-core",
- "presentlib-pptx-text",
  "presentlib-smartart",
  "presentlib-style",
  "presentlib-xml",
  "quick-xml",
-]
-
-[[package]]
-name = "presentlib-pptx-text"
-version = "0.2.0"
-dependencies = [
- "presentlib-ir",
- "presentlib-layout",
- "presentlib-math",
- "presentlib-pptx-core",
- "presentlib-style",
- "presentlib-xml",
 ]
 
 [[package]]

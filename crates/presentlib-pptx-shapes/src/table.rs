@@ -7,10 +7,10 @@ use presentlib_ir::{Color, HAlign, TableBorder, TableCell, Theme};
 use presentlib_layout::LayoutNode;
 use presentlib_xml::El;
 
+use crate::text_body::{RunStyle, build_rich_run_xml};
 use presentlib_pptx_core::SlideEmitter;
 use presentlib_pptx_core::drawingml::graphic_frame_xml;
 use presentlib_pptx_core::parts::SlideRel;
-use presentlib_pptx_text::{RunStyle, build_rich_run_xml};
 
 const TABLE_URI: &str = "http://schemas.openxmlformats.org/drawingml/2006/table";
 /// Smallest table frame size (pt).

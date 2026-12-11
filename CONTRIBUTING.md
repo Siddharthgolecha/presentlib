@@ -37,7 +37,7 @@ When you add or rename a page in `docs/`, add it to a `toctree` in `docs/index.m
 ## Submit a change
 
 1. Describe the problem or feature and link any related issue.
-2. Keep changes focused, add tests where behavior changes, and update relevant documentation.
+2. Keep changes focused, add tests where behavior changes, and update relevant documentation. Before adding a dependency between workspace crates, check the [layering rules](docs/rust-architecture.md#layering): dependencies must point downward.
 3. Run the checks above, or explain what you could not run in the pull request.
 4. Open a pull request against `main`. Maintainers will review it as time permits.
 

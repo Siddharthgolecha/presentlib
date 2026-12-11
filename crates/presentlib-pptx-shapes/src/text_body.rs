@@ -1,4 +1,7 @@
 //! Text bodies and runs (`<p:txBody>`, `<a:r>`, fields, hyperlinks, inline math).
+//!
+//! A leaf helper of the shape emitters: nothing in here may depend on the sibling emitter
+//! modules.
 
 use std::collections::HashMap;
 
@@ -24,7 +27,7 @@ const SUBSCRIPT_BASELINE: i32 = -25_000;
 const LINE_SPACING_UNITS: f32 = 100_000.0;
 
 /// Defaults a run inherits from the shape (or table cell) that contains it.
-pub struct RunStyle<'a> {
+pub(crate) struct RunStyle<'a> {
     pub font_size_pt: f32,
     pub bold: bool,
     pub italic: bool,
@@ -217,7 +220,7 @@ fn baseline_offset(span: &RichSpan) -> Option<i32> {
 }
 
 /// Render one rich-text span as a run, field, or inline OMML math.
-pub fn build_rich_run_xml(
+pub(crate) fn build_rich_run_xml(
     span: &RichSpan,
     style: &RunStyle<'_>,
     theme: &Theme,
@@ -276,7 +279,7 @@ pub fn build_rich_run_xml(
 }
 
 /// `<a:bodyPr>` with the node's insets, anchor and no autofit.
-pub fn body_pr(wrap: &str, insets: Insets, anchor: &str) -> El {
+pub(crate) fn body_pr(wrap: &str, insets: Insets, anchor: &str) -> El {
     El::new("a:bodyPr")
         .attr("wrap", wrap)
         .attr("lIns", insets.left)
@@ -288,13 +291,13 @@ pub fn body_pr(wrap: &str, insets: Insets, anchor: &str) -> El {
 }
 
 /// A run styled by the shape that contains it.
-pub fn build_run_xml(em: &mut SlideEmitter<'_>, span: &RichSpan, ln: &LayoutNode) -> String {
+pub(crate) fn build_run_xml(em: &mut SlideEmitter<'_>, span: &RichSpan, ln: &LayoutNode) -> String {
     let mut style = RunStyle::for_node(ln, Some(em.sctx));
     style.slide_targets = Some(em.slide_targets);
     build_rich_run_xml(span, &style, em.theme, &mut em.rels)
 }
 
-pub fn build_tx_body(
+pub(crate) fn build_tx_body(
     em: &mut SlideEmitter<'_>,
     ln: &LayoutNode,
     paragraphs: &[Vec<RichSpan>],
@@ -333,7 +336,7 @@ pub fn build_tx_body(
 }
 
 /// `<a:lnSpc><a:spcPct val="…"/></a:lnSpc>`
-pub fn line_spacing(pct: i32) -> El {
+pub(crate) fn line_spacing(pct: i32) -> El {
     El::new("a:lnSpc").child(El::new("a:spcPct").attr("val", pct))
 }
 

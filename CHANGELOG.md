@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Breaking Changes
 
 - New Rust IR, style, and layout fields for templates and presentation features affect callers that use struct literals. Exhaustive matches on `NodeKind` or `PptxError` need to handle the added variants.
+- **`presentlib-ir` / `presentlib-parse`**: template loading moved out of the IR crate so it no longer depends on `zip` or `quick-xml`. `TemplatePackage::load` and `TemplatePackage::from_bytes` are now `presentlib_parse::load_template` and `presentlib_parse::parse_template`, and `presentlib_ir::TemplateError` is now `presentlib_parse::TemplateError`. The `TemplatePackage` data types and their lookup methods stay in `presentlib-ir`.
 
 ### Added
 
@@ -37,6 +38,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Moved the `presentlib-pptx` tests and template fixture into a `tests` module, and split `presentlib-pptx-shapes` `shapes.rs` into `geometry`, `text`, `picture` and `connector` modules with one shared picture builder.
   - Split `presentlib-layout` extraction and font loading into smaller functions, moving `@font-face` loading into a new `fonts` module with named OS/2 constants.
   - Broke the `presentlib-math` parser's environment and n-ary parsing and the `presentlib-script` runtime setup into single-purpose helpers with named limits, and split the combo and radial plot builders in `presentlib-charts`.
+  - Folded the one-file `presentlib-pptx-text` crate into `presentlib-pptx-shapes` as a private `text_body` module. Only `build_notes_tx_body` is still exported, and the other text helpers are `pub(crate)`.
+  - Removed the unused `presentlib_pptx_core::template` re-export and the unused `serde_json` dependency of `presentlib-ir`.
 
 ## [0.2.0] - 2026-12-09
 

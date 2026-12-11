@@ -1,7 +1,7 @@
-//! Snapshot test for `TemplatePackage::from_bytes`: theme, size, masters, layouts, placeholder
+//! Snapshot test for `parse_template`: theme, size, masters, layouts, placeholder
 //! geometry (own, inherited from the master, missing) and transitively preserved parts.
 //!
-//! Update with `UPDATE_SNAPSHOTS=1 cargo test -p presentlib-ir --test template_snapshots`.
+//! Update with `UPDATE_SNAPSHOTS=1 cargo test -p presentlib-parse --test template_snapshots`.
 
 #[path = "../../../test-support/snapshot.rs"]
 mod snapshot;
@@ -9,7 +9,7 @@ mod snapshot;
 use std::fmt::Write as _;
 use std::io::{Cursor, Write as _};
 
-use presentlib_ir::TemplatePackage;
+use presentlib_parse::parse_template;
 
 const NS: &str = "xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\" \
                   xmlns:p=\"http://schemas.openxmlformats.org/presentationml/2006/main\"";
@@ -247,7 +247,7 @@ fn degenerate_templates() -> Vec<(&'static str, Vec<u8>)> {
 
 fn dump(label: &str, bytes: &[u8], log: &mut String) {
     writeln!(log, "=== {label}").unwrap();
-    match TemplatePackage::from_bytes(bytes) {
+    match parse_template(bytes) {
         Err(e) => writeln!(log, "ERR {e:?}").unwrap(),
         Ok(p) => {
             let mut colors: Vec<_> = p.theme_colors.iter().collect();
@@ -283,7 +283,7 @@ fn template_packages_load_the_same_way() {
     dump("not a zip", b"not a zip", &mut log);
     snapshot::assert_snapshot("template_package", &log);
 
-    let found = TemplatePackage::from_bytes(&full_template()).unwrap();
+    let found = parse_template(&full_template()).unwrap();
     assert_eq!(
         found.find_layout("title slide").map(|l| l.layout_num),
         Some(2)

@@ -1,6 +1,7 @@
 //! Native PowerPoint `<codeblock>` emitter (rounded card, optional title bar, line highlights,
 //! line numbers, and per-token syntax-colored monospace runs).
 
+use crate::text_body::{body_pr, line_spacing};
 use presentlib_ir::Color;
 use presentlib_ir::highlight::{CodePalette, CodeToken, TokenKind, highlight_code};
 use presentlib_ir::units::{pt_to_emu, pt_to_hundredths};
@@ -10,7 +11,6 @@ use presentlib_pptx_core::drawingml::{
     Insets, RECT_GEOM, color_xml, effect_xml, fill_xml, line_xml, no_fill_xml, node_name,
     prst_geom_xml, solid_line_xml, sp_xml,
 };
-use presentlib_pptx_text::{body_pr, line_spacing};
 use presentlib_style::Background;
 use presentlib_xml::El;
 

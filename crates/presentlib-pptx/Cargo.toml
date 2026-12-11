@@ -14,7 +14,6 @@ presentlib-layout.workspace = true
 presentlib-style.workspace = true
 presentlib-pptx-core.workspace = true
 presentlib-pptx-shapes.workspace = true
-presentlib-pptx-text.workspace = true
 zip.workspace = true
 thiserror.workspace = true
 

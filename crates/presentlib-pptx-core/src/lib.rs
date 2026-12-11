@@ -6,7 +6,6 @@
 
 pub mod drawingml;
 pub mod parts;
-pub mod template;
 
 use std::collections::HashMap;
 use std::path::Path;

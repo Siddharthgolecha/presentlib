@@ -16,3 +16,4 @@ presentlib-ir.workspace = true
 quick-xml.workspace = true
 presentlib-script = { workspace = true, optional = true }
 thiserror.workspace = true
+zip.workspace = true

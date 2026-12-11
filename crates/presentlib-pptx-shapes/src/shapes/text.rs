@@ -6,12 +6,12 @@ use presentlib_ir::{BulletItem, BulletMarker, RichSpan};
 use presentlib_layout::LayoutNode;
 use presentlib_xml::El;
 
+use crate::text_body::{body_pr, build_run_xml, build_tx_body, line_spacing};
 use presentlib_pptx_core::SlideEmitter;
 use presentlib_pptx_core::drawingml::{
     Insets, RECT_GEOM, effect_xml, fill_or_none, line_xml, node_name, prst_geom_xml, sp_xml,
     sp_xml_with_placeholder, xfrm_xml,
 };
-use presentlib_pptx_text::{body_pr, build_run_xml, build_tx_body, line_spacing};
 
 use super::geometry::{emit_side_borders, rounded_or_rect};
 
