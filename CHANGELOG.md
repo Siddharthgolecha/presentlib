@@ -34,6 +34,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Broke up oversized functions so every function and test is at most 99 lines.
   - Added typed parameter structs for long render signatures and retained the original public math and SmartArt render functions.
   - Consolidated duplicate base64 encoding and XML escaping into `presentlib-ir`.
+  - Moved the `presentlib-pptx` tests and template fixture into a `tests` module, and split `presentlib-pptx-shapes` `shapes.rs` into `geometry`, `text`, `picture` and `connector` modules with one shared picture builder.
+  - Split `presentlib-layout` extraction and font loading into smaller functions, moving `@font-face` loading into a new `fonts` module with named OS/2 constants.
+  - Broke the `presentlib-math` parser's environment and n-ary parsing and the `presentlib-script` runtime setup into single-purpose helpers with named limits, and split the combo and radial plot builders in `presentlib-charts`.
 
 ## [0.2.0] - 2026-12-09
 
