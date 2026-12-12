@@ -42,8 +42,8 @@ pub use document::{
     Align, Animation, AnimationKind, AnimationTrigger, ArrowHead, BulletItem, BulletMarker,
     ConnectorRoute, ConnectorRouting, Deck, DeckMetadata, Diagnostic, DiagnosticLevel, Direction,
     HAlign, ImageFit, Justify, MediaKind, Node, NodeKind, NoteBlock, RichSpan, ShapeKind, Slide,
-    SlideLayoutDef, SlideSection, SlideSize, SourceSpan, TableBorder, TableCell, TextField,
-    Transition, TransitionKind, VAlign, ZoomKind,
+    SlideLayoutDef, SlideSection, SlideSize, SourceSpan, TableBorder, TableCell, TableCellOverlay,
+    TextField, Transition, TransitionKind, VAlign, ZoomKind,
 };
 pub use dom::{RawElement, RawNode};
 pub use smartart::{

@@ -157,6 +157,27 @@ mod tests {
     }
 
     #[test]
+    fn renders_table_overlays_with_build_time_conditional_cell() {
+        let html = r##"<deck><script>export const useGood = true;</script><slide><table col-widths="auto"><tr>
+          <td colspan="2" p-if="true" bg="{{ useGood ? '#ffeecc' : '#000000' }}">Conditional
+            <data-bar value="0.7" color="#0f62fe" track="#eeeeee"/>
+            <sparkline values="1,4,2,5" color="#ff0000"/>
+            <box><shape kind="ellipse" color="#00aa00"/></box>
+          </td><td p-if="false" bg="#000000">Not shown</td>
+        </tr></table></slide></deck>"##;
+        let deck = parse_deck_str(html, None).unwrap();
+        let laid = layout_deck(&style_deck(&deck));
+        let svg = &render_deck_svgs(&laid, SvgOptions::default())[0];
+        assert!(svg.contains("data-overlay=\"data-bar\""));
+        assert!(svg.contains("data-overlay=\"data-bar-track\""));
+        assert!(svg.contains("data-overlay=\"sparkline\""));
+        assert!(svg.contains("<ellipse cx="));
+        assert!(svg.contains("Conditional"));
+        assert!(!svg.contains("Not shown"));
+        assert!(svg.to_ascii_lowercase().contains("#ffeecc"));
+    }
+
+    #[test]
     fn renders_rich_tspans_math_and_slide_fields() {
         let html = r##"
         <deck title="Rich SVG">

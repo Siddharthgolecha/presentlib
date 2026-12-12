@@ -316,6 +316,8 @@ pub struct TableCell {
     #[serde(default)]
     pub valign: Option<VAlign>,
     #[serde(default)]
+    pub overlays: Vec<TableCellOverlay>,
+    #[serde(default)]
     pub merged_h: bool,
     #[serde(default)]
     pub merged_v: bool,
@@ -339,10 +341,35 @@ impl Default for TableCell {
             border_left: None,
             padding: None,
             valign: None,
+            overlays: Vec::new(),
             merged_h: false,
             merged_v: false,
         }
     }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum TableCellOverlay {
+    DataBar {
+        value: f32,
+        min: f32,
+        max: f32,
+        color: Option<String>,
+        track: Option<String>,
+    },
+    Sparkline {
+        values: Vec<f32>,
+        color: Option<String>,
+        width: f32,
+    },
+    Visual {
+        node: Node,
+    },
+    Shape {
+        shape: ShapeKind,
+        color: Option<String>,
+    },
 }
 
 fn default_stroke_width() -> f32 {

@@ -42,6 +42,43 @@ pub struct Rect {
     pub height: f32,
 }
 
+/// Resolved geometry of a visible native table cell. Covered merge placeholders are `None`.
+pub fn table_cell_rectangles(
+    rows: &[Vec<presentlib_ir::TableCell>],
+    weights: &[f32],
+    rect: Rect,
+) -> Vec<Vec<Option<Rect>>> {
+    let cols = rows.iter().map(Vec::len).max().unwrap_or(0);
+    let fractions = presentlib_ir::table_column_fractions(weights, cols);
+    let widths: Vec<f32> = fractions.iter().map(|f| rect.width * *f).collect();
+    let row_h = if rows.is_empty() {
+        0.0
+    } else {
+        rect.height / rows.len() as f32
+    };
+    rows.iter()
+        .enumerate()
+        .map(|(ri, row)| {
+            (0..cols)
+                .map(|ci| {
+                    let cell = row.get(ci)?;
+                    if cell.merged_h || cell.merged_v {
+                        return None;
+                    }
+                    let cs = cell.colspan.max(1).min(cols.saturating_sub(ci));
+                    let rs = cell.rowspan.max(1).min(rows.len().saturating_sub(ri));
+                    Some(Rect {
+                        x: rect.x + widths[..ci].iter().sum::<f32>(),
+                        y: rect.y + ri as f32 * row_h,
+                        width: widths[ci..ci + cs].iter().sum(),
+                        height: row_h * rs as f32,
+                    })
+                })
+                .collect()
+        })
+        .collect()
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PlaceholderMatch {
     pub ph_type: Option<String>,

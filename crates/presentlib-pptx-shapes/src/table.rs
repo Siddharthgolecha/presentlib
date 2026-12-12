@@ -3,8 +3,11 @@
 use std::collections::HashMap;
 
 use presentlib_ir::units::pt_to_emu;
-use presentlib_ir::{Color, HAlign, TableBorder, TableCell, Theme};
-use presentlib_layout::LayoutNode;
+use presentlib_ir::{
+    Color, HAlign, Node, NodeKind, ShapeKind, TableBorder, TableCell, TableCellOverlay, Theme,
+};
+use presentlib_layout::{LayoutNode, Rect, table_cell_rectangles};
+use presentlib_style::Background;
 use presentlib_xml::El;
 
 use crate::text_body::{RunStyle, build_rich_run_xml};
@@ -310,4 +313,208 @@ pub fn emit_table(em: &mut SlideEmitter<'_>, ln: &LayoutNode, params: &TablePara
         Some(locks),
         graphic_data,
     ));
+    let overlay_rect = Rect {
+        x: ln.rect.x,
+        y: ln.rect.y,
+        width: frame_cx as f32 / presentlib_ir::units::EMU_PER_PT,
+        height: frame_cy as f32 / presentlib_ir::units::EMU_PER_PT,
+    };
+    let cell_rects = table_cell_rectangles(rows, col_widths, overlay_rect);
+    for (ri, row) in rows.iter().enumerate() {
+        for (ci, cell) in row.iter().enumerate() {
+            let Some(rect) = cell_rects
+                .get(ri)
+                .and_then(|r| r.get(ci))
+                .copied()
+                .flatten()
+            else {
+                continue;
+            };
+            emit_cell_overlays(em, ln, cell, rect);
+        }
+    }
+}
+
+fn emit_overlay_shape(
+    em: &mut SlideEmitter<'_>,
+    parent: &LayoutNode,
+    rect: Rect,
+    shape: ShapeKind,
+    color: Color,
+    stroke: Option<f32>,
+    rotation: f32,
+) {
+    let mut ln = parent.clone();
+    ln.rect = rect;
+    ln.node = Node::new("table-overlay", NodeKind::Shape { shape, label: None });
+    ln.children.clear();
+    ln.style.background = if stroke.is_none() {
+        Some(Background::Solid(color))
+    } else {
+        None
+    };
+    ln.style.border_color = Some(color);
+    ln.style.border_width = stroke.unwrap_or(0.0);
+    ln.style.rotate_deg = rotation;
+    let id = em.alloc_id();
+    crate::shapes::emit_geom_shape(em, id, &ln, shape, None);
+}
+
+fn emit_cell_overlays(
+    em: &mut SlideEmitter<'_>,
+    parent: &LayoutNode,
+    cell: &TableCell,
+    rect: Rect,
+) {
+    let theme = em.theme.clone();
+    let color = |spec: Option<&str>| {
+        spec.and_then(|s| theme.resolve_color(s))
+            .unwrap_or_else(|| {
+                theme
+                    .resolve_color("primary")
+                    .unwrap_or(Color::rgb(15, 98, 254))
+            })
+    };
+    for overlay in &cell.overlays {
+        match overlay {
+            TableCellOverlay::Visual { node } => {
+                let mut child = parent.clone();
+                child.rect = Rect {
+                    x: rect.x + rect.width * 0.1,
+                    y: rect.y + rect.height * 0.1,
+                    width: rect.width * 0.8,
+                    height: rect.height * 0.8,
+                };
+                child.node = node.clone();
+                child.children.clear();
+                let visual_fill = node
+                    .attrs
+                    .get("bg")
+                    .map(String::as_str)
+                    .or_else(|| node.attrs.get("background").map(String::as_str))
+                    .or_else(|| {
+                        matches!(&node.kind, NodeKind::Shape { .. })
+                            .then(|| node.attrs.get("color").map(String::as_str))
+                            .flatten()
+                    })
+                    .and_then(|s| theme.resolve_color(s));
+                child.style.background = visual_fill.map(Background::Solid);
+                if let Some(c) = node.attrs.get("color").and_then(|s| theme.resolve_color(s)) {
+                    child.style.color = c;
+                    child.style.border_color = Some(c);
+                }
+                crate::emit_node(em, &child);
+            }
+            TableCellOverlay::DataBar {
+                value,
+                min,
+                max,
+                color: authored,
+                track,
+            } => {
+                let pad = 3.0;
+                if let Some(track) = track.as_deref().and_then(|v| em.theme.resolve_color(v)) {
+                    emit_overlay_shape(
+                        em,
+                        parent,
+                        Rect {
+                            x: rect.x + pad,
+                            y: rect.y + rect.height * 0.35,
+                            width: (rect.width - 2.0 * pad).max(0.0),
+                            height: rect.height * 0.3,
+                        },
+                        ShapeKind::Rect,
+                        track,
+                        None,
+                        0.0,
+                    );
+                }
+                let ratio = if max > min {
+                    ((*value - *min) / (*max - *min)).clamp(0.0, 1.0)
+                } else {
+                    0.0
+                };
+                emit_overlay_shape(
+                    em,
+                    parent,
+                    Rect {
+                        x: rect.x + pad,
+                        y: rect.y + rect.height * 0.35,
+                        width: (rect.width - 2.0 * pad).max(0.0) * ratio,
+                        height: rect.height * 0.3,
+                    },
+                    ShapeKind::Rect,
+                    color(authored.as_deref()),
+                    None,
+                    0.0,
+                );
+            }
+            TableCellOverlay::Sparkline {
+                values,
+                color: authored,
+                width,
+            } => {
+                if values.len() < 2 {
+                    continue;
+                }
+                let lo = values.iter().copied().fold(f32::INFINITY, f32::min);
+                let hi = values.iter().copied().fold(f32::NEG_INFINITY, f32::max);
+                let span = (hi - lo).max(0.0001);
+                let pts: Vec<(f32, f32)> = values
+                    .iter()
+                    .enumerate()
+                    .map(|(i, v)| {
+                        (
+                            rect.x
+                                + 3.0
+                                + i as f32 * (rect.width - 6.0) / (values.len() - 1) as f32,
+                            rect.y + rect.height - 3.0 - (*v - lo) / span * (rect.height - 6.0),
+                        )
+                    })
+                    .collect();
+                for pair in pts.windows(2) {
+                    let (x1, y1) = pair[0];
+                    let (x2, y2) = pair[1];
+                    let dx = x2 - x1;
+                    let dy = y2 - y1;
+                    let angle = dy.atan2(dx).to_degrees();
+                    let line_w = (*width).max(0.5);
+                    emit_overlay_shape(
+                        em,
+                        parent,
+                        Rect {
+                            x: x1,
+                            y: (y1 + y2) / 2.0 - line_w / 2.0,
+                            width: dx.max(0.1),
+                            height: line_w,
+                        },
+                        ShapeKind::Line,
+                        color(authored.as_deref()),
+                        Some(line_w),
+                        angle,
+                    );
+                }
+            }
+            TableCellOverlay::Shape {
+                shape,
+                color: authored,
+            } => {
+                let inset = 0.2;
+                emit_overlay_shape(
+                    em,
+                    parent,
+                    Rect {
+                        x: rect.x + rect.width * inset,
+                        y: rect.y + rect.height * inset,
+                        width: rect.width * (1.0 - 2.0 * inset),
+                        height: rect.height * (1.0 - 2.0 * inset),
+                    },
+                    *shape,
+                    color(authored.as_deref()),
+                    None,
+                    0.0,
+                );
+            }
+        }
+    }
 }

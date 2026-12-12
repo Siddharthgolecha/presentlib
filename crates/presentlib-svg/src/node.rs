@@ -1,8 +1,8 @@
 //! `NodeKind` dispatch for SVG rendering.
 
-use presentlib_ir::{Color, ImageFit, MediaKind, NodeKind};
-use presentlib_layout::LayoutNode;
-use presentlib_style::Display;
+use presentlib_ir::{Color, ImageFit, MediaKind, NodeKind, TableCellOverlay};
+use presentlib_layout::{LayoutNode, table_cell_rectangles};
+use presentlib_style::{Background, Display};
 
 use crate::composites::{CodeBlockParams, TableParams, emit_codeblock_svg, emit_table_svg};
 use crate::escape::{base64_encode, svg_escape};
@@ -185,6 +185,42 @@ impl SvgRenderer<'_> {
             zebra: *zebra,
         };
         emit_table_svg(ln, &params, self.theme, &mut self.out);
+        let geometry = table_cell_rectangles(rows, col_widths, ln.rect);
+        for (ri, row) in rows.iter().enumerate() {
+            for (ci, cell) in row.iter().enumerate() {
+                let Some(rect) = geometry.get(ri).and_then(|r| r.get(ci)).copied().flatten() else {
+                    continue;
+                };
+                for overlay in &cell.overlays {
+                    if let TableCellOverlay::Visual { node } = overlay {
+                        let mut child = ln.clone();
+                        child.rect = rect;
+                        child.node = node.clone();
+                        child.children.clear();
+                        let visual_fill = node
+                            .attrs
+                            .get("bg")
+                            .map(String::as_str)
+                            .or_else(|| node.attrs.get("background").map(String::as_str))
+                            .or_else(|| {
+                                matches!(&node.kind, NodeKind::Shape { .. })
+                                    .then(|| node.attrs.get("color").map(String::as_str))
+                                    .flatten()
+                            })
+                            .and_then(|c| self.theme.resolve_color(c));
+                        child.style.background = visual_fill.map(Background::Solid);
+                        if let Some(color) = node
+                            .attrs
+                            .get("color")
+                            .and_then(|c| self.theme.resolve_color(c))
+                        {
+                            child.style.color = color;
+                        }
+                        self.emit_node(&child);
+                    }
+                }
+            }
+        }
     }
 
     fn emit_code_block(&mut self, ln: &LayoutNode, params: &CodeBlockParams<'_>) {

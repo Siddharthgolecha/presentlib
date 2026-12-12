@@ -152,6 +152,27 @@ fn emits_styled_multi_paragraph_native_table_cells() {
 }
 
 #[test]
+fn table_overlays_and_build_time_conditional_fill_stay_editable() {
+    let html = r##"<deck><script>export const useGood = true;</script><slide><table col-widths="auto"><tr>
+      <td colspan="2" p-if="true" bg="{{ useGood ? '#ffeecc' : '#000000' }}">Conditional
+        <data-bar value="0.7" color="#0f62fe" track="#eeeeee"/>
+        <sparkline values="1,4,2,5" color="#ff0000"/>
+        <box><shape kind="ellipse" color="#00aa00"/></box>
+      </td><td p-if="false" bg="#000000">Not shown</td>
+    </tr></table></slide></deck>"##;
+    let s1 = read_entry(&mut render_archive(html), "ppt/slides/slide1.xml");
+    assert!(s1.contains("<a:tbl>"));
+    assert!(s1.contains("Conditional"));
+    assert!(!s1.contains("Not shown"));
+    assert!(s1.contains("FFEECC"));
+    assert!(s1.contains("<p:sp>"));
+    assert!(s1.matches("<p:sp>").count() >= 6);
+    assert!(s1.contains("<a:prstGeom prst=\"ellipse\""));
+    assert!(s1.matches("prst=\"line\"").count() >= 3);
+    assert!(s1.contains("gridSpan=\"2\""));
+}
+
+#[test]
 fn emits_connectors_braces_and_image_src_rect() {
     let html = r##"
         <deck title="P1 Features">

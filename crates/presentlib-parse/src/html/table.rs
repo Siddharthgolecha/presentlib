@@ -1,5 +1,6 @@
 use presentlib_ir::{
-    HAlign, RawElement as Element, RawNode as DomNode, RichSpan, TableCell, VAlign,
+    HAlign, NodeKind, RawElement as Element, RawNode as DomNode, RichSpan, TableCell,
+    TableCellOverlay, VAlign,
 };
 
 use crate::css::parse_declarations;
@@ -24,6 +25,7 @@ pub(super) struct RawCell {
     padding: Option<[f32; 4]>,
     valign: Option<VAlign>,
     paragraphs: Vec<Vec<RichSpan>>,
+    overlays: Vec<TableCellOverlay>,
     nested: Option<FlatTable>,
     covered_h: bool,
     covered_v: bool,
@@ -48,6 +50,7 @@ impl RawCell {
             padding: None,
             valign: None,
             paragraphs: Vec::new(),
+            overlays: Vec::new(),
             nested: None,
             covered_h: false,
             covered_v: false,
@@ -72,6 +75,7 @@ impl RawCell {
             padding: self.padding,
             valign: self.valign,
             paragraphs: Vec::new(),
+            overlays: Vec::new(),
             nested: None,
             covered_h,
             covered_v,
@@ -114,6 +118,7 @@ impl RawCell {
             padding: self.padding.or(parent.padding),
             valign: self.valign.or(parent.valign),
             paragraphs: Vec::new(),
+            overlays: self.overlays.clone(),
             nested: None,
             covered_h: false,
             covered_v: false,
@@ -259,6 +264,82 @@ fn normalize_grid(grid: Vec<Vec<Option<RawCell>>>, n_cols: usize) -> Vec<Vec<Raw
                 .collect()
         })
         .collect()
+}
+
+fn parse_cell_overlays(cell: &Element) -> Vec<TableCellOverlay> {
+    fn collect(nodes: &[DomNode], out: &mut Vec<TableCellOverlay>) {
+        for child in nodes {
+            let DomNode::Element(el) = child else {
+                continue;
+            };
+            let color = el
+                .attrs
+                .get("color")
+                .or_else(|| el.attrs.get("bg"))
+                .cloned();
+            match el.tag.as_str() {
+                "data-bar" => out.push(TableCellOverlay::DataBar {
+                    value: el
+                        .attrs
+                        .get("value")
+                        .and_then(|v| v.parse().ok())
+                        .unwrap_or(0.0),
+                    min: el
+                        .attrs
+                        .get("min")
+                        .and_then(|v| v.parse().ok())
+                        .unwrap_or(0.0),
+                    max: el
+                        .attrs
+                        .get("max")
+                        .and_then(|v| v.parse().ok())
+                        .unwrap_or(1.0),
+                    color,
+                    track: el.attrs.get("track").cloned(),
+                }),
+                "sparkline" => {
+                    let values = el
+                        .attrs
+                        .get("values")
+                        .map(|s| parse_f32_list(s))
+                        .unwrap_or_default();
+                    if !values.is_empty() {
+                        out.push(TableCellOverlay::Sparkline {
+                            values,
+                            color,
+                            width: el
+                                .attrs
+                                .get("stroke-width")
+                                .and_then(|v| v.trim_end_matches("pt").parse().ok())
+                                .unwrap_or(1.5),
+                        });
+                    }
+                }
+                "shape" | "box" | "icon" | "img" | "svg" | "chart" | "smartart" => {
+                    let node = super::lower::lower_node(child).ok().flatten();
+                    if let Some(node) = node {
+                        if matches!(
+                            &node.kind,
+                            NodeKind::Shape { .. }
+                                | NodeKind::Box { .. }
+                                | NodeKind::Icon { .. }
+                                | NodeKind::Image { .. }
+                                | NodeKind::Svg { .. }
+                                | NodeKind::Chart(_)
+                                | NodeKind::SmartArt(_)
+                        ) {
+                            out.push(TableCellOverlay::Visual { node });
+                        }
+                    }
+                    collect(&el.children, out);
+                }
+                _ => collect(&el.children, out),
+            }
+        }
+    }
+    let mut overlays = Vec::new();
+    collect(&cell.children, &mut overlays);
+    overlays
 }
 
 /// Row/column subdivision factors and offsets needed to inline nested tables into one grid.
@@ -475,6 +556,7 @@ pub(super) fn parse_and_flatten_table(el: &Element) -> (Vec<Vec<TableCell>>, Vec
                     border_left: c.border_left,
                     padding: c.padding,
                     valign: c.valign,
+                    overlays: c.overlays,
                     paragraphs: c.paragraphs,
                     merged_h: c.covered_h,
                     merged_v: c.covered_v,
@@ -578,6 +660,7 @@ pub(super) fn collect_raw_table_rows(nodes: &[DomNode], out: &mut Vec<Vec<RawCel
                                 (extract_rich_paragraphs(&ce.children), None)
                             };
                             let spans = paragraphs.iter().flatten().cloned().collect();
+                            let overlays = parse_cell_overlays(ce);
                             row.push(RawCell {
                                 spans,
                                 header,
@@ -594,6 +677,7 @@ pub(super) fn collect_raw_table_rows(nodes: &[DomNode], out: &mut Vec<Vec<RawCel
                                 padding,
                                 valign,
                                 paragraphs,
+                                overlays,
                                 nested,
                                 covered_h: false,
                                 covered_v: false,

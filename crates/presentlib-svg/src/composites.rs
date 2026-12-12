@@ -58,11 +58,9 @@ pub(crate) fn emit_table_svg(
     if rows.is_empty() {
         return;
     }
-    let cols = rows.iter().map(|r| r.len()).max().unwrap_or(1);
     let r = ln.rect;
-    let row_h = r.height / rows.len() as f32;
-    let fractions = presentlib_ir::table_column_fractions(col_widths, cols);
-    let col_px: Vec<f32> = fractions.iter().map(|w| r.width * *w).collect();
+    let cols = rows.iter().map(|r| r.len()).max().unwrap_or(1);
+    let boxes = presentlib_layout::table_cell_rectangles(rows, col_widths, r);
 
     let style = TableStyle {
         theme,
@@ -81,27 +79,26 @@ pub(crate) fn emit_table_svg(
     };
 
     for (r_idx, row) in rows.iter().enumerate() {
-        let ry = r.y + r_idx as f32 * row_h;
-        let mut cx = r.x;
-        for (c_idx, cw) in col_px.iter().enumerate() {
+        let ry = r.y + r_idx as f32 * (r.height / rows.len() as f32);
+        for c_idx in 0..cols {
             if let Some(cell) = row.get(c_idx)
                 && !cell.merged_h
                 && !cell.merged_v
+                && let Some(rect) = boxes[r_idx][c_idx]
             {
-                let span_c = cell.colspan.max(1).min(cols - c_idx);
-                let span_r = cell.rowspan.max(1).min(rows.len() - r_idx);
                 let cell_box = CellBox {
-                    x: cx,
-                    y: ry,
-                    width: col_px[c_idx..c_idx + span_c].iter().sum(),
-                    height: row_h * span_r as f32,
+                    x: rect.x,
+                    y: rect.y,
+                    width: rect.width,
+                    height: rect.height,
                 };
                 emit_cell_background(cell, r_idx, &cell_box, &style, out);
+                emit_cell_overlays(cell, &cell_box, &style, out);
                 emit_cell_text(cell, &cell_box, ln, &style, out);
                 emit_cell_border(cell, &cell_box, borders, &style, out);
             }
-            cx += cw;
         }
+        let row_h = r.height / rows.len() as f32;
         if borders == TableBorder::Horizontal {
             out.push_str(&format!(
                 "  <line x1=\"{:.2}\" y1=\"{:.2}\" x2=\"{:.2}\" y2=\"{:.2}\" stroke=\"{}\" stroke-width=\"{BORDER_WIDTH_PT}\"/>\n",
@@ -111,6 +108,93 @@ pub(crate) fn emit_table_svg(
                 ry + row_h,
                 style.border.to_css()
             ));
+        }
+    }
+}
+
+fn emit_cell_overlays(cell: &TableCell, b: &CellBox, style: &TableStyle<'_>, out: &mut String) {
+    for overlay in &cell.overlays {
+        match overlay {
+            presentlib_ir::TableCellOverlay::Visual { .. } => {}
+            presentlib_ir::TableCellOverlay::DataBar {
+                value,
+                min,
+                max,
+                color,
+                track,
+            } => {
+                let pad = 3.0;
+                let ratio = if max > min {
+                    ((*value - *min) / (*max - *min)).clamp(0.0, 1.0)
+                } else {
+                    0.0
+                };
+                if let Some(bg) = track.as_deref().and_then(|v| style.theme.resolve_color(v)) {
+                    out.push_str(&format!("  <rect data-overlay=\"data-bar-track\" x=\"{:.2}\" y=\"{:.2}\" width=\"{:.2}\" height=\"{:.2}\" fill=\"{}\"/>\n", b.x+pad,b.y+b.height*0.35,b.width-pad*2.0,b.height*0.3,bg.to_css()));
+                }
+                let fill = color
+                    .as_deref()
+                    .and_then(|v| style.theme.resolve_color(v))
+                    .unwrap_or_else(|| {
+                        style
+                            .theme
+                            .resolve_color("primary")
+                            .unwrap_or(Color::rgb(15, 98, 254))
+                    });
+                out.push_str(&format!("  <rect data-overlay=\"data-bar\" x=\"{:.2}\" y=\"{:.2}\" width=\"{:.2}\" height=\"{:.2}\" fill=\"{}\"/>\n", b.x+pad,b.y+b.height*0.35,(b.width-pad*2.0)*ratio,b.height*0.3,fill.to_css()));
+            }
+            presentlib_ir::TableCellOverlay::Sparkline {
+                values,
+                color,
+                width,
+            } => {
+                if values.len() < 2 {
+                    continue;
+                }
+                let min = values.iter().copied().fold(f32::INFINITY, f32::min);
+                let max = values.iter().copied().fold(f32::NEG_INFINITY, f32::max);
+                let span = (max - min).max(0.0001);
+                let pts = values
+                    .iter()
+                    .enumerate()
+                    .map(|(i, v)| {
+                        format!(
+                            "{:.2},{:.2}",
+                            b.x + 3.0 + i as f32 * (b.width - 6.0) / (values.len() - 1) as f32,
+                            b.y + b.height - 3.0 - (*v - min) / span * (b.height - 6.0)
+                        )
+                    })
+                    .collect::<Vec<_>>()
+                    .join(" ");
+                let stroke = color
+                    .as_deref()
+                    .and_then(|v| style.theme.resolve_color(v))
+                    .unwrap_or_else(|| {
+                        style
+                            .theme
+                            .resolve_color("primary")
+                            .unwrap_or(Color::rgb(15, 98, 254))
+                    });
+                out.push_str(&format!("  <polyline data-overlay=\"sparkline\" points=\"{pts}\" fill=\"none\" stroke=\"{}\" stroke-width=\"{width:.2}\"/>\n", stroke.to_css()));
+            }
+            presentlib_ir::TableCellOverlay::Shape { shape, color } => {
+                let fill = color
+                    .as_deref()
+                    .and_then(|v| style.theme.resolve_color(v))
+                    .unwrap_or_else(|| {
+                        style
+                            .theme
+                            .resolve_color("primary")
+                            .unwrap_or(Color::rgb(15, 98, 254))
+                    });
+                if *shape == presentlib_ir::ShapeKind::Ellipse
+                    || *shape == presentlib_ir::ShapeKind::Circle
+                {
+                    out.push_str(&format!("  <ellipse data-overlay=\"nested-shape\" cx=\"{:.2}\" cy=\"{:.2}\" rx=\"{:.2}\" ry=\"{:.2}\" fill=\"{}\"/>\n",b.x+b.width/2.0,b.y+b.height/2.0,b.width*0.4,b.height*0.4,fill.to_css()));
+                } else {
+                    out.push_str(&format!("  <rect data-overlay=\"nested-shape\" x=\"{:.2}\" y=\"{:.2}\" width=\"{:.2}\" height=\"{:.2}\" fill=\"{}\"/>\n",b.x+b.width*0.2,b.y+b.height*0.2,b.width*0.6,b.height*0.6,fill.to_css()));
+                }
+            }
         }
     }
 }
