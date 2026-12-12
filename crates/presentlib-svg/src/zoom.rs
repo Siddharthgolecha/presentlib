@@ -45,8 +45,10 @@ pub(crate) fn rasterize(
         base_dir: opts.base_dir.clone(),
     };
     let slides = render_slides(deck, fonts, &clean, None);
-    let mut options = usvg::Options::default();
-    options.resources_dir = opts.base_dir.clone();
+    let mut options = usvg::Options {
+        resources_dir: opts.base_dir.clone(),
+        ..Default::default()
+    };
     for font in &deck.loaded_fonts {
         options.fontdb_mut().load_font_data(font.bytes.clone());
     }

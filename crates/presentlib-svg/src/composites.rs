@@ -59,7 +59,6 @@ pub(crate) fn emit_table_svg(
         return;
     }
     let r = ln.rect;
-    let cols = rows.iter().map(|r| r.len()).max().unwrap_or(1);
     let boxes = presentlib_layout::table_cell_rectangles(rows, col_widths, r);
 
     let style = TableStyle {
@@ -78,14 +77,10 @@ pub(crate) fn emit_table_svg(
         font_size: ln.style.font_size.min(MAX_TABLE_FONT_PT),
     };
 
-    for (r_idx, row) in rows.iter().enumerate() {
+    for (r_idx, (row, cell_boxes)) in rows.iter().zip(&boxes).enumerate() {
         let ry = r.y + r_idx as f32 * (r.height / rows.len() as f32);
-        for c_idx in 0..cols {
-            if let Some(cell) = row.get(c_idx)
-                && !cell.merged_h
-                && !cell.merged_v
-                && let Some(rect) = boxes[r_idx][c_idx]
-            {
+        for (cell, rect) in row.iter().zip(cell_boxes) {
+            if let Some(rect) = rect {
                 let cell_box = CellBox {
                     x: rect.x,
                     y: rect.y,

@@ -1,7 +1,9 @@
 use presentlib_ir::{ZoomKind, units::pt_to_emu};
 use presentlib_layout::{LayoutNode, Rect, zoom_tiles};
 use presentlib_pptx_core::SlideEmitter;
-use presentlib_pptx_core::drawingml::{GROUP_CLOSE_XML, group_with_properties, object_properties};
+use presentlib_pptx_core::drawingml::{
+    GROUP_CLOSE_XML, graphic_frame_with_properties, group_with_properties, object_properties,
+};
 use presentlib_pptx_core::parts::{add_rel, office_rel_type};
 use presentlib_xml::El;
 
@@ -70,6 +72,15 @@ pub(super) fn emit_zoom(
         native = native.child(El::new("psuz:fixedLayout"));
         fallback.push_str(GROUP_CLOSE_XML);
     }
+    let zoom_namespace = format!("http://schemas.microsoft.com/office/powerpoint/2016/{ns}");
+    let frame = graphic_frame_with_properties(
+        object_properties(id, "Zoom", &node.node),
+        node.rect,
+        Some(El::new("a:graphicFrameLocks").attr("noChangeAspect", 1)),
+        El::new("a:graphicData")
+            .attr("uri", &zoom_namespace)
+            .child(native),
+    );
     em.out.push_str(
         &El::new("mc:AlternateContent")
             .attr(
@@ -81,7 +92,7 @@ pub(super) fn emit_zoom(
                 format!("xmlns:{prefix}"),
                 format!("http://schemas.microsoft.com/office/powerpoint/2016/{ns}"),
             )
-            .child(El::new("mc:Choice").attr("Requires", prefix).child(native))
+            .child(El::new("mc:Choice").attr("Requires", prefix).raw(frame))
             .child(El::new("mc:Fallback").raw(fallback))
             .to_xml(),
     );

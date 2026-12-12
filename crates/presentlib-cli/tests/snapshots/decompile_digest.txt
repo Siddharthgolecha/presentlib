@@ -285,7 +285,7 @@ examples/multifile/deck.html
   warnings: len=2 hash=09612b07b5ecb5a5
 crates/presentlib-cli/tests/fixtures/coverage/deck.html
  hybrid split=false
-  deck.html: len=17615 hash=b2db23e60a599c34
+  deck.html: len=18659 hash=5515963bd7838719
   styles.css: len=11509 hash=70a1874a6ca535ba
   data.js: len=150 hash=848a9e2a3c1f7654
   asset assets/image-01.svg: len=500 hash=3de6428cbdb85a53
@@ -311,7 +311,7 @@ crates/presentlib-cli/tests/fixtures/coverage/deck.html
   data.js: len=150 hash=848a9e2a3c1f7654
   slides/slide-01.html: len=1187 hash=9ed53c5c9e6a7889
   slides/slide-02.html: len=826 hash=ac09c184e3c5d310
-  slides/slide-03.html: len=1706 hash=affe6115be964f51
+  slides/slide-03.html: len=2752 hash=c147ad4d1c66c4f0
   slides/slide-04.html: len=7371 hash=1253cff892998f0b
   slides/slide-05.html: len=857 hash=51a921777e88982b
   slides/slide-06.html: len=5164 hash=954992c626db5401
@@ -333,7 +333,7 @@ crates/presentlib-cli/tests/fixtures/coverage/deck.html
   asset assets/image-16.png: len=1231 hash=2c357f0f631b8912
   warnings: len=2 hash=09612b07b5ecb5a5
  hybrid+exact split=false
-  deck.html: len=17856 hash=5dd10043d9bfd9a9
+  deck.html: len=18900 hash=2a6d689edb2922be
   styles.css: len=11509 hash=70a1874a6ca535ba
   exact-overrides.css: len=10971 hash=4064f5f4c24a4d9f
   data.js: len=150 hash=848a9e2a3c1f7654
@@ -361,7 +361,7 @@ crates/presentlib-cli/tests/fixtures/coverage/deck.html
   data.js: len=150 hash=848a9e2a3c1f7654
   slides/slide-01.html: len=1220 hash=44e0f5623e1297d6
   slides/slide-02.html: len=860 hash=3abf91b67ec4d4bb
-  slides/slide-03.html: len=1757 hash=a0d060956b8b351f
+  slides/slide-03.html: len=2803 hash=b80523ce36184a04
   slides/slide-04.html: len=7405 hash=700a98e420e4a880
   slides/slide-05.html: len=891 hash=527b60e980d6b526
   slides/slide-06.html: len=5164 hash=954992c626db5401
@@ -383,7 +383,7 @@ crates/presentlib-cli/tests/fixtures/coverage/deck.html
   asset assets/image-16.png: len=1231 hash=2c357f0f631b8912
   warnings: len=2 hash=09612b07b5ecb5a5
  exact split=false
-  deck.html: len=17267 hash=7c19e890b0512402
+  deck.html: len=18311 hash=6c6350b68da44cef
   styles.css: len=15239 hash=f201d7f585ce1e61
   data.js: len=150 hash=848a9e2a3c1f7654
   asset assets/image-01.svg: len=500 hash=3de6428cbdb85a53
@@ -409,7 +409,7 @@ crates/presentlib-cli/tests/fixtures/coverage/deck.html
   data.js: len=150 hash=848a9e2a3c1f7654
   slides/slide-01.html: len=1113 hash=53f1a5b4f895d6f1
   slides/slide-02.html: len=754 hash=cd51ff7f6a9fd708
-  slides/slide-03.html: len=1631 hash=910cad767dd21dee
+  slides/slide-03.html: len=2677 hash=09799d1d3f710b2d
   slides/slide-04.html: len=7304 hash=832a0d8e5304eaff
   slides/slide-05.html: len=807 hash=0e2764a5ee77e478
   slides/slide-06.html: len=5214 hash=301134e1e84d44bd

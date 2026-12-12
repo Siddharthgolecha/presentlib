@@ -489,6 +489,17 @@ descriptions and conflicting attributes.
 
 Rows live in `tr` (optionally inside `thead`, `tbody`, `tfoot`). Cells are `th` (header) or `td`. Cells support `colspan`, `rowspan`, `bg` (fill), `color` (text color), `border-color`, and `align` (`left`, `center`, `right`). Cell content is inline markup in a single paragraph.
 
+For richer tables, use `col-widths="auto"`, cell `padding` and `valign`,
+per-side `border-top-color`, `border-right-color`, `border-bottom-color`, and
+`border-left-color` attributes, and multiple `<p>` elements in a cell.
+Use a template expression in `bg` to apply a conditional fill at build time.
+
+Place `<data-bar value="91" max="100" color="primary" />`, `<sparkline
+values="78,84,83,88,91" color="primary" />`, or a visual such as a shape,
+image, or chart inside a cell. The exported table remains native and the
+visuals are editable slide objects. Reposition a visual if you resize a cell
+after export.
+
 ## Charts
 
 ```html
@@ -531,6 +542,22 @@ Rows live in `tr` (optionally inside `thead`, `tbody`, `tfoot`). Cells are `th` 
 | `<plot-area>` | `x`, `y`, `w`, `h` as fractions of the chart (defaults `0.08 0.08 0.84 0.82`). |
 
 Charts are native OOXML charts. The examples [`examples/charts_gallery.html`](../examples/charts_gallery.html) and [`examples/data_driven.html`](../examples/data_driven.html) show more variants.
+
+### Chart uncertainty and category data
+
+Inside a series, add `<error-bars type="fixed" value="2" />`,
+`<error-bars type="percentage" value="10" />`, or
+`<error-bars type="custom" plus="1,2" minus="0.5,1" />`.
+Custom values need one value per series point. Ordinary column and line
+previews draw the error bars. Add `<data-table />` to a supported category
+chart to show series values under the plot.
+
+### Waterfall, funnel, and treemap
+
+Use `<chart kind="waterfall|funnel|treemap">` with `<item label="..." value="..." />`
+children. Mark a waterfall total or subtotal with `total`. Funnel and treemap
+values are nonnegative. For treemaps use `path="Group/Item"` to express
+hierarchy. PowerPoint stores the data in an embedded workbook.
 
 ### Chart callouts
 

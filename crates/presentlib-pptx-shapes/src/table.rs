@@ -377,34 +377,7 @@ fn emit_cell_overlays(
     };
     for overlay in &cell.overlays {
         match overlay {
-            TableCellOverlay::Visual { node } => {
-                let mut child = parent.clone();
-                child.rect = Rect {
-                    x: rect.x + rect.width * 0.1,
-                    y: rect.y + rect.height * 0.1,
-                    width: rect.width * 0.8,
-                    height: rect.height * 0.8,
-                };
-                child.node = (**node).clone();
-                child.children.clear();
-                let visual_fill = node
-                    .attrs
-                    .get("bg")
-                    .map(String::as_str)
-                    .or_else(|| node.attrs.get("background").map(String::as_str))
-                    .or_else(|| {
-                        matches!(&node.kind, NodeKind::Shape { .. })
-                            .then(|| node.attrs.get("color").map(String::as_str))
-                            .flatten()
-                    })
-                    .and_then(|s| theme.resolve_color(s));
-                child.style.background = visual_fill.map(Background::Solid);
-                if let Some(c) = node.attrs.get("color").and_then(|s| theme.resolve_color(s)) {
-                    child.style.color = c;
-                    child.style.border_color = Some(c);
-                }
-                crate::emit_node(em, &child);
-            }
+            TableCellOverlay::Visual { node } => emit_cell_visual(em, parent, node, rect),
             TableCellOverlay::DataBar {
                 value,
                 min,
@@ -454,46 +427,7 @@ fn emit_cell_overlays(
                 color: authored,
                 width,
             } => {
-                if values.len() < 2 {
-                    continue;
-                }
-                let lo = values.iter().copied().fold(f32::INFINITY, f32::min);
-                let hi = values.iter().copied().fold(f32::NEG_INFINITY, f32::max);
-                let span = (hi - lo).max(0.0001);
-                let pts: Vec<(f32, f32)> = values
-                    .iter()
-                    .enumerate()
-                    .map(|(i, v)| {
-                        (
-                            rect.x
-                                + 3.0
-                                + i as f32 * (rect.width - 6.0) / (values.len() - 1) as f32,
-                            rect.y + rect.height - 3.0 - (*v - lo) / span * (rect.height - 6.0),
-                        )
-                    })
-                    .collect();
-                for pair in pts.windows(2) {
-                    let (x1, y1) = pair[0];
-                    let (x2, y2) = pair[1];
-                    let dx = x2 - x1;
-                    let dy = y2 - y1;
-                    let angle = dy.atan2(dx).to_degrees();
-                    let line_w = (*width).max(0.5);
-                    emit_overlay_shape(
-                        em,
-                        parent,
-                        Rect {
-                            x: x1,
-                            y: (y1 + y2) / 2.0 - line_w / 2.0,
-                            width: dx.max(0.1),
-                            height: line_w,
-                        },
-                        ShapeKind::Line,
-                        color(authored.as_deref()),
-                        Some(line_w),
-                        angle,
-                    );
-                }
+                emit_sparkline(em, parent, rect, values, color(authored.as_deref()), *width);
             }
             TableCellOverlay::Shape {
                 shape,
@@ -516,5 +450,81 @@ fn emit_cell_overlays(
                 );
             }
         }
+    }
+}
+
+fn emit_cell_visual(em: &mut SlideEmitter<'_>, parent: &LayoutNode, node: &Node, rect: Rect) {
+    let mut child = parent.clone();
+    child.rect = Rect {
+        x: rect.x + rect.width * 0.1,
+        y: rect.y + rect.height * 0.1,
+        width: rect.width * 0.8,
+        height: rect.height * 0.8,
+    };
+    child.node = node.clone();
+    child.children.clear();
+    let visual_fill = node
+        .attrs
+        .get("bg")
+        .map(String::as_str)
+        .or_else(|| node.attrs.get("background").map(String::as_str))
+        .or_else(|| {
+            matches!(&node.kind, NodeKind::Shape { .. })
+                .then(|| node.attrs.get("color").map(String::as_str))
+                .flatten()
+        })
+        .and_then(|s| em.theme.resolve_color(s));
+    child.style.background = visual_fill.map(Background::Solid);
+    if let Some(c) = node
+        .attrs
+        .get("color")
+        .and_then(|s| em.theme.resolve_color(s))
+    {
+        child.style.color = c;
+        child.style.border_color = Some(c);
+    }
+    crate::emit_node(em, &child);
+}
+
+fn emit_sparkline(
+    em: &mut SlideEmitter<'_>,
+    parent: &LayoutNode,
+    rect: Rect,
+    values: &[f32],
+    color: Color,
+    width: f32,
+) {
+    if values.len() < 2 {
+        return;
+    }
+    let lo = values.iter().copied().fold(f32::INFINITY, f32::min);
+    let hi = values.iter().copied().fold(f32::NEG_INFINITY, f32::max);
+    let span = (hi - lo).max(0.0001);
+    let px = 3.0_f32.min(rect.width * 0.5);
+    let py = 3.0_f32.min(rect.height * 0.5);
+    let point = |index: usize| {
+        (
+            rect.x + px + index as f32 * (rect.width - 2.0 * px) / (values.len() - 1) as f32,
+            rect.y + rect.height - py - (values[index] - lo) / span * (rect.height - 2.0 * py),
+        )
+    };
+    let mut line = parent.clone();
+    line.node = Node::new("table-sparkline", NodeKind::Spacer);
+    line.children.clear();
+    line.style.border_color = Some(color);
+    line.style.border_width = width.max(0.5);
+    let spec = crate::shapes::ConnectorSpec {
+        routing: presentlib_ir::ConnectorRouting::Straight,
+        arrow: presentlib_ir::ArrowHead::None,
+        dashed: false,
+        label: None,
+        start: None,
+        end: None,
+    };
+    for index in 1..values.len() {
+        let ((x1, y1), (x2, y2)) = (point(index - 1), point(index));
+        line.connector_points = Some((x1, y1, x2, y2));
+        let id = em.alloc_id();
+        crate::shapes::emit_connector_shape(em, id, &line, &spec);
     }
 }

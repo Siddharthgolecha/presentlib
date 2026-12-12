@@ -166,9 +166,9 @@ fn table_overlays_and_build_time_conditional_fill_stay_editable() {
     assert!(!s1.contains("Not shown"));
     assert!(s1.contains("FFEECC"));
     assert!(s1.contains("<p:sp>"));
-    assert!(s1.matches("<p:sp>").count() >= 6);
+    assert!(s1.matches("<p:sp>").count() >= 3);
     assert!(s1.contains("<a:prstGeom prst=\"ellipse\""));
-    assert!(s1.matches("prst=\"line\"").count() >= 3);
+    assert!(s1.matches("prst=\"straightConnector1\"").count() >= 3);
     assert!(s1.contains("gridSpan=\"2\""));
 }
 

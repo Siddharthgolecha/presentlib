@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Attach connectors to native shapes and preserve supported attachments through decompile.
+- Export native alt text and decorative markers, with optional accessibility checks in `lint`.
+- Style individual table cells, size columns from content, and add editable data bars, sparklines, and visual overlays.
+- Export native chart error bars, chart data tables, and ChartEx waterfall, funnel, and treemap charts with editable workbook data. Add editable chart callouts.
+- Reuse same-size local PowerPoint slides with their native content and create Slide, Section, and Summary Zoom navigation.
+- Inspect slide objects and diagnostics in Studio, navigate by section, and rehearse with a presenter view and timer.
+- Export PNG previews and multi-page PDF directly from `build`.
+
 ## [0.3.0] - 2026-12-12
 
 This release includes the features and workspace changes recorded under the 0.2.1 development snapshot.

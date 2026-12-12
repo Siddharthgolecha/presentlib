@@ -75,8 +75,6 @@ pub(crate) fn contrasting_text(bg: Color) -> Color {
 mod tests {
     use std::io::{Cursor, Read};
 
-    use std::io::Read;
-
     use presentlib_ir::{ChartKind, ChartSeries, ChartSpec, ErrorBarKind, ErrorBars, Theme};
 
     use super::*;
