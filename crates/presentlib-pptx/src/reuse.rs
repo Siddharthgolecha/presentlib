@@ -48,7 +48,8 @@ impl Relationship {
             .attr_opt("TargetMode", self.mode.as_deref())
     }
 
-    fn kind(&self) -> &str {
+    /// Short relationship kind: the last segment of the `Type` URI (e.g. `slide`).
+    fn kind_name(&self) -> &str {
         self.kind.rsplit('/').next().unwrap_or(&self.kind)
     }
 
@@ -129,7 +130,7 @@ impl ImportedSlides {
             })?;
             let rel = rels
                 .iter()
-                .find(|rel| rel.id == *id && rel.kind() == "slide" && !rel.external())
+                .find(|rel| rel.id == *id && rel.kind_name() == "slide" && !rel.external())
                 .ok_or_else(|| ImportError::new(format!("slide {number} has no source part")))?;
             selected.push((
                 resolve_target("ppt/presentation.xml", &rel.target)?,
@@ -232,7 +233,7 @@ impl<R: Read + Seek> SlideGraph<'_, R> {
         for rel in &mut rels {
             if !rel.external() {
                 let old_target = resolve_target(source, &rel.target)?;
-                let new_target = self.map_target(rel.kind(), &old_target)?;
+                let new_target = self.map_target(rel.kind_name(), &old_target)?;
                 rel.target = relative_target(dest, &new_target);
             }
         }
@@ -331,28 +332,32 @@ fn read_part<R: Read + Seek>(zip: &mut ZipArchive<R>, path: &str) -> Result<Vec<
     Ok(output)
 }
 
+/// Resolve a relationship `target` against the directory of `part` into a package path.
+///
+/// Absolute targets (`/ppt/...`) ignore `part`; `.` and empty segments are dropped and `..`
+/// pops one directory (an error if that would climb above the package root).
 fn resolve_target(part: &str, target: &str) -> Result<String, ImportError> {
-    let mut pieces = Vec::new();
+    let mut segments = Vec::new();
     if !target.starts_with('/')
         && let Some((parent, _)) = part.rsplit_once('/')
     {
-        pieces.extend(parent.split('/'));
+        segments.extend(parent.split('/'));
     }
-    for piece in target.split('/') {
-        match piece {
+    for segment in target.split('/') {
+        match segment {
             "" | "." => {}
             ".." => {
-                pieces.pop().ok_or_else(|| {
+                segments.pop().ok_or_else(|| {
                     ImportError::new(format!("invalid package target {target} in {part}"))
                 })?;
             }
-            _ => pieces.push(piece),
+            _ => segments.push(segment),
         }
     }
-    if pieces.is_empty() {
+    if segments.is_empty() {
         return Err(ImportError::new(format!("empty package target in {part}")));
     }
-    Ok(pieces.join("/"))
+    Ok(segments.join("/"))
 }
 
 fn relative_target(part: &str, target: &str) -> String {

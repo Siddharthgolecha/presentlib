@@ -82,16 +82,22 @@ pub fn build_chart_xlsx(spec: &ChartSpec) -> Result<Vec<u8>, ChartError> {
     Ok(cursor.into_inner())
 }
 
+/// A1-style reference for the 0-based `col` and 1-based `row`.
+fn cell_ref(col: usize, row: usize) -> String {
+    format!("{}{}", col_letter(col), row)
+}
+
 fn inline_str_cell(col: usize, row: usize, text: &str) -> String {
-    let r = format!("{}{}", col_letter(col), row);
+    let r = cell_ref(col, row);
     format!(
         "<c r=\"{r}\" t=\"inlineStr\"><is><t>{}</t></is></c>",
         xml_escape(text)
     )
 }
 
-fn num_cell(col: usize, row: usize, val: f32) -> String {
-    let r = format!("{}{}", col_letter(col), row);
+/// Numeric `<c>` element at 0-based `col` and 1-based `row`.
+pub(crate) fn num_cell(col: usize, row: usize, val: f32) -> String {
+    let r = cell_ref(col, row);
     format!("<c r=\"{r}\"><v>{val}</v></c>")
 }
 
@@ -144,8 +150,12 @@ fn scatter_rows_xml(spec: &ChartSpec) -> String {
 }
 
 /// The first workbook column allocated to one series' custom error magnitudes.
+///
+/// Column 0 holds the categories and columns `1..=series_count` hold the series values; each
+/// series then owns a pair of columns (plus, minus) after those.
 pub(crate) fn custom_error_column(series_count: usize, series_index: usize) -> usize {
-    series_count + 1 + series_index * 2
+    let first_error_column = series_count + 1;
+    first_error_column + series_index * 2
 }
 
 /// Category layout: column A holds the category, columns B.. hold the series values.

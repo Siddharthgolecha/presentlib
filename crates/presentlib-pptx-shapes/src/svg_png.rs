@@ -113,7 +113,12 @@ pub fn rasterize_svg_fallback_png(svg: &str, width_pt: f32, height_pt: f32) -> V
                     root.absorb(&e);
                 } else {
                     let paint = root.paint_for(&e, view);
-                    draw_element(&mut img, view, paint, &tag, &e);
+                    let mut cx = DrawContext {
+                        img: &mut img,
+                        view,
+                        paint,
+                    };
+                    cx.draw_element(&tag, &e);
                 }
             }
             Ok(Event::Eof) | Err(_) => break,
@@ -125,114 +130,117 @@ pub fn rasterize_svg_fallback_png(svg: &str, width_pt: f32, height_pt: f32) -> V
     encode_png(&img)
 }
 
-fn draw_element(img: &mut RgbaImage, view: Viewport, paint: Paint, tag: &str, e: &BytesStart<'_>) {
-    match tag {
-        "rect" => draw_rect(img, view, paint, e),
-        "circle" => draw_circle(img, view, paint, e),
-        "ellipse" => draw_ellipse(img, view, paint, e),
-        "line" => draw_line(img, view, paint, e),
-        "polyline" => draw_poly(img, view, paint, e, Outline::Open),
-        "polygon" => draw_poly(img, view, paint, e, Outline::Closed),
-        "path" => draw_path(img, view, paint, e),
-        _ => {}
-    }
-}
-
-fn draw_rect(img: &mut RgbaImage, view: Viewport, paint: Paint, e: &BytesStart<'_>) {
-    let x = view.tx(attr_f32(e, "x").unwrap_or(0.0));
-    let y = view.ty(attr_f32(e, "y").unwrap_or(0.0));
-    let rw = attr_f32(e, "width").unwrap_or(0.0) * view.scale;
-    let rh = attr_f32(e, "height").unwrap_or(0.0) * view.scale;
-    if let Some(fc) = paint.fill {
-        fill_rect(img, x, y, rw, rh, fc);
-    }
-    if let Some(sc) = paint.stroke {
-        stroke_poly(
-            img,
-            &[(x, y), (x + rw, y), (x + rw, y + rh), (x, y + rh)],
-            Outline::Closed,
-            paint.stroke_width,
-            sc,
-        );
-    }
-}
-
-fn draw_circle(img: &mut RgbaImage, view: Viewport, paint: Paint, e: &BytesStart<'_>) {
-    let cx = view.tx(attr_f32(e, "cx").unwrap_or(0.0));
-    let cy = view.ty(attr_f32(e, "cy").unwrap_or(0.0));
-    let r = attr_f32(e, "r").unwrap_or(0.0) * view.scale;
-    draw_ellipse_shape(img, paint, (cx, cy), (r, r));
-}
-
-fn draw_ellipse(img: &mut RgbaImage, view: Viewport, paint: Paint, e: &BytesStart<'_>) {
-    let cx = view.tx(attr_f32(e, "cx").unwrap_or(0.0));
-    let cy = view.ty(attr_f32(e, "cy").unwrap_or(0.0));
-    let rx = attr_f32(e, "rx").unwrap_or(0.0) * view.scale;
-    let ry = attr_f32(e, "ry").unwrap_or(0.0) * view.scale;
-    draw_ellipse_shape(img, paint, (cx, cy), (rx, ry));
-}
-
-fn draw_ellipse_shape(img: &mut RgbaImage, paint: Paint, center: (f32, f32), radii: (f32, f32)) {
-    if let Some(fc) = paint.fill {
-        fill_ellipse(img, center, radii, fc);
-    }
-    if let Some(sc) = paint.stroke {
-        let pts = ellipse_points(center, radii, 32);
-        stroke_poly(img, &pts, Outline::Closed, paint.stroke_width, sc);
-    }
-}
-
-fn draw_line(img: &mut RgbaImage, view: Viewport, paint: Paint, e: &BytesStart<'_>) {
-    let p1 = (
-        view.tx(attr_f32(e, "x1").unwrap_or(0.0)),
-        view.ty(attr_f32(e, "y1").unwrap_or(0.0)),
-    );
-    let p2 = (
-        view.tx(attr_f32(e, "x2").unwrap_or(0.0)),
-        view.ty(attr_f32(e, "y2").unwrap_or(0.0)),
-    );
-    if let Some(sc) = paint.stroke.or(paint.fill) {
-        draw_thick_line(img, p1, p2, paint.stroke_width, sc);
-    }
-}
-
-fn draw_poly(
-    img: &mut RgbaImage,
+/// Rendering context bundling the destination image, viewport transformation, and paint properties.
+struct DrawContext<'a> {
+    img: &'a mut RgbaImage,
     view: Viewport,
     paint: Paint,
-    e: &BytesStart<'_>,
-    outline: Outline,
-) {
-    if let Some(pts_str) = attr_str(e, "points") {
-        let pts: Vec<(f32, f32)> = parse_points(&pts_str)
-            .into_iter()
-            .map(|(x, y)| (view.tx(x), view.ty(y)))
-            .collect();
-        draw_outline(img, &pts, outline, paint);
-    }
 }
 
-fn draw_path(img: &mut RgbaImage, view: Viewport, paint: Paint, e: &BytesStart<'_>) {
-    if let Some(d) = attr_str(e, "d") {
-        for (sub, outline) in parse_path_subpaths(&d) {
-            let pts: Vec<(f32, f32)> = sub
-                .into_iter()
-                .map(|(x, y)| (view.tx(x), view.ty(y)))
-                .collect();
-            draw_outline(img, &pts, outline, paint);
+impl DrawContext<'_> {
+    fn draw_element(&mut self, tag: &str, e: &BytesStart<'_>) {
+        match tag {
+            "rect" => self.draw_rect(e),
+            "circle" => self.draw_circle(e),
+            "ellipse" => self.draw_ellipse(e),
+            "line" => self.draw_line(e),
+            "polyline" => self.draw_poly(e, Outline::Open),
+            "polygon" => self.draw_poly(e, Outline::Closed),
+            "path" => self.draw_path(e),
+            _ => {}
         }
     }
-}
 
-/// Fill (closed shapes only) then stroke a polyline already in pixel coordinates.
-fn draw_outline(img: &mut RgbaImage, pts: &[(f32, f32)], outline: Outline, paint: Paint) {
-    if outline == Outline::Closed
-        && let Some(fc) = paint.fill
-    {
-        fill_polygon(img, pts, fc);
+    fn draw_rect(&mut self, e: &BytesStart<'_>) {
+        let x = self.view.tx(attr_f32(e, "x").unwrap_or(0.0));
+        let y = self.view.ty(attr_f32(e, "y").unwrap_or(0.0));
+        let rw = attr_f32(e, "width").unwrap_or(0.0) * self.view.scale;
+        let rh = attr_f32(e, "height").unwrap_or(0.0) * self.view.scale;
+        if let Some(fc) = self.paint.fill {
+            fill_rect(self.img, x, y, rw, rh, fc);
+        }
+        if let Some(sc) = self.paint.stroke {
+            stroke_poly(
+                self.img,
+                &[(x, y), (x + rw, y), (x + rw, y + rh), (x, y + rh)],
+                Outline::Closed,
+                self.paint.stroke_width,
+                sc,
+            );
+        }
     }
-    if let Some(sc) = paint.stroke {
-        stroke_poly(img, pts, outline, paint.stroke_width, sc);
+
+    fn draw_circle(&mut self, e: &BytesStart<'_>) {
+        let cx = self.view.tx(attr_f32(e, "cx").unwrap_or(0.0));
+        let cy = self.view.ty(attr_f32(e, "cy").unwrap_or(0.0));
+        let r = attr_f32(e, "r").unwrap_or(0.0) * self.view.scale;
+        self.draw_ellipse_shape((cx, cy), (r, r));
+    }
+
+    fn draw_ellipse(&mut self, e: &BytesStart<'_>) {
+        let cx = self.view.tx(attr_f32(e, "cx").unwrap_or(0.0));
+        let cy = self.view.ty(attr_f32(e, "cy").unwrap_or(0.0));
+        let rx = attr_f32(e, "rx").unwrap_or(0.0) * self.view.scale;
+        let ry = attr_f32(e, "ry").unwrap_or(0.0) * self.view.scale;
+        self.draw_ellipse_shape((cx, cy), (rx, ry));
+    }
+
+    fn draw_ellipse_shape(&mut self, center: (f32, f32), radii: (f32, f32)) {
+        if let Some(fc) = self.paint.fill {
+            fill_ellipse(self.img, center, radii, fc);
+        }
+        if let Some(sc) = self.paint.stroke {
+            let pts = ellipse_points(center, radii, 32);
+            stroke_poly(self.img, &pts, Outline::Closed, self.paint.stroke_width, sc);
+        }
+    }
+
+    fn draw_line(&mut self, e: &BytesStart<'_>) {
+        let p1 = (
+            self.view.tx(attr_f32(e, "x1").unwrap_or(0.0)),
+            self.view.ty(attr_f32(e, "y1").unwrap_or(0.0)),
+        );
+        let p2 = (
+            self.view.tx(attr_f32(e, "x2").unwrap_or(0.0)),
+            self.view.ty(attr_f32(e, "y2").unwrap_or(0.0)),
+        );
+        if let Some(sc) = self.paint.stroke.or(self.paint.fill) {
+            draw_thick_line(self.img, p1, p2, self.paint.stroke_width, sc);
+        }
+    }
+
+    fn draw_poly(&mut self, e: &BytesStart<'_>, outline: Outline) {
+        if let Some(pts_str) = attr_str(e, "points") {
+            let pts: Vec<(f32, f32)> = parse_points(&pts_str)
+                .into_iter()
+                .map(|(x, y)| (self.view.tx(x), self.view.ty(y)))
+                .collect();
+            self.draw_outline(&pts, outline);
+        }
+    }
+
+    fn draw_path(&mut self, e: &BytesStart<'_>) {
+        if let Some(d) = attr_str(e, "d") {
+            for (sub, outline) in parse_path_subpaths(&d) {
+                let pts: Vec<(f32, f32)> = sub
+                    .into_iter()
+                    .map(|(x, y)| (self.view.tx(x), self.view.ty(y)))
+                    .collect();
+                self.draw_outline(&pts, outline);
+            }
+        }
+    }
+
+    /// Fill (closed shapes only) then stroke a polyline already in pixel coordinates.
+    fn draw_outline(&mut self, pts: &[(f32, f32)], outline: Outline) {
+        if outline == Outline::Closed
+            && let Some(fc) = self.paint.fill
+        {
+            fill_polygon(self.img, pts, fc);
+        }
+        if let Some(sc) = self.paint.stroke {
+            stroke_poly(self.img, pts, outline, self.paint.stroke_width, sc);
+        }
     }
 }
 
@@ -271,6 +279,7 @@ fn encode_png(img: &RgbaImage) -> Vec<u8> {
     out
 }
 
+/// Extracts `(min_x, min_y, width, height)` from an SVG's `viewBox` attribute.
 fn parse_viewbox(svg: &str) -> Option<(f32, f32, f32, f32)> {
     let lower = svg.to_ascii_lowercase();
     let idx = lower.find("viewbox=")?;
@@ -431,17 +440,17 @@ fn fill_polygon(img: &mut RgbaImage, pts: &[(f32, f32)], c: Rgba<u8>) {
         .min(img.height() as f32 - 1.0) as i32;
     for py in min_y..=max_y {
         let y = py as f32 + 0.5;
-        let mut xs = Vec::new();
+        let mut x_intersections = Vec::new();
         for i in 0..pts.len() {
             let (x0, y0) = pts[i];
             let (x1, y1) = pts[(i + 1) % pts.len()];
             if (y0 <= y && y1 > y) || (y1 <= y && y0 > y) {
                 let x = x0 + (y - y0) * (x1 - x0) / (y1 - y0);
-                xs.push(x);
+                x_intersections.push(x);
             }
         }
-        xs.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
-        for pair in xs.chunks_exact(2) {
+        x_intersections.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
+        for pair in x_intersections.chunks_exact(2) {
             let x0 = pair[0].floor().max(0.0) as i32;
             let x1 = pair[1].ceil().min(img.width() as f32 - 1.0) as i32;
             for px in x0..=x1 {

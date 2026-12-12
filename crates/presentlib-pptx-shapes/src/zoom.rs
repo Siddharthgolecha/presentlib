@@ -50,7 +50,7 @@ pub(super) fn emit_zoom(
         } else {
             id
         };
-        let seed = (em.sctx.slide_num as u64) << 32 | u64::from(picture_id);
+        let seed = zoom_seed(em.sctx.slide_num, picture_id);
         let props = zoom_properties(prefix, rect, &image, return_to_zoom, seed);
         let mut object = El::new(format!("{prefix}:{object_name}Obj")).child(props);
         if let Some(section) = destination.section {
@@ -113,7 +113,7 @@ fn resolve(em: &SlideEmitter<'_>, kind: ZoomKind, target: &str) -> Option<Destin
             section: None,
         });
     }
-    let name = target.strip_prefix("section:").unwrap_or(target).trim();
+    let name = normalize_section_name(target);
     let section = em
         .parts
         .zoom_sections
@@ -125,8 +125,22 @@ fn resolve(em: &SlideEmitter<'_>, kind: ZoomKind, target: &str) -> Option<Destin
     })
 }
 
+fn normalize_section_name(target: &str) -> &str {
+    target.strip_prefix("section:").unwrap_or(target).trim()
+}
+
 fn section_guid(seed: usize) -> String {
     format!("{{{seed:08X}-0000-4000-8000-{seed:012X}}}")
+}
+
+fn zoom_seed(slide_num: usize, picture_id: u32) -> u64 {
+    (slide_num as u64) << 32 | u64::from(picture_id)
+}
+
+fn zoom_guid(seed: u64) -> String {
+    let hi = seed >> 48;
+    let lo = seed & 0xFFFF_FFFF_FFFF;
+    format!("{{5A4F0001-{hi:04X}-4000-8000-{lo:012X}}}")
 }
 
 fn thumbnail(em: &mut SlideEmitter<'_>, target: usize) -> Option<String> {
@@ -145,11 +159,8 @@ fn thumbnail(em: &mut SlideEmitter<'_>, target: usize) -> Option<String> {
 }
 
 fn zoom_properties(prefix: &str, rect: Rect, rid: &str, return_to_zoom: bool, seed: u64) -> El {
-    // Unique per native Zoom object within this deck.
-    let hi = seed >> 48;
-    let lo = seed & 0xFFFF_FFFF_FFFF;
     El::new(format!("{prefix}:zmPr"))
-        .attr("id", format!("{{5A4F0001-{hi:04X}-4000-8000-{lo:012X}}}"))
+        .attr("id", zoom_guid(seed))
         .attr("returnToParent", u8::from(return_to_zoom))
         .child(picture_fill("p166:blipFill", rid))
         .child(picture_shape("p166:spPr", rect))

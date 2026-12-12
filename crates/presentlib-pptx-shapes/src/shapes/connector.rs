@@ -169,7 +169,7 @@ pub fn emit_connector_shape(
     ln: &LayoutNode,
     spec: &ConnectorSpec<'_>,
 ) {
-    let (x1, y1, x2, y2) =
+    let pts =
         ln.connector_points
             .unwrap_or((ln.rect.x, ln.rect.y, ln.rect.x + ln.rect.width, ln.rect.y));
     let clr = connector_color(em, ln);
@@ -178,18 +178,36 @@ pub fn emit_connector_shape(
     } else {
         None
     };
+
     if let Some(route) = ln.connector_route.as_ref().filter(|r| r.points.len() >= 2)
         && geometry.is_none()
     {
         emit_route_shape(em, id, ln, spec, route, clr);
-        if let Some(lbl) = spec.label
-            && !lbl.trim().is_empty()
-        {
-            let (mx, my) = route.label_at.unwrap_or(((x1 + x2) * 0.5, (y1 + y2) * 0.5));
-            emit_connector_label(em, ln, lbl, mx, my, clr);
-        }
-        return;
+    } else {
+        emit_native_connector_shape(em, id, ln, spec, pts, clr, geometry);
     }
+
+    if let Some(lbl) = spec.label
+        && !lbl.trim().is_empty()
+    {
+        let (mx, my) = ln
+            .connector_route
+            .as_ref()
+            .and_then(|r| r.label_at)
+            .unwrap_or(((pts.0 + pts.2) * 0.5, (pts.1 + pts.3) * 0.5));
+        emit_connector_label(em, ln, lbl, mx, my, clr);
+    }
+}
+
+fn emit_native_connector_shape(
+    em: &mut SlideEmitter<'_>,
+    id: u32,
+    ln: &LayoutNode,
+    spec: &ConnectorSpec<'_>,
+    (x1, y1, x2, y2): (f32, f32, f32, f32),
+    clr: Color,
+    geometry: Option<(&'static str, Option<i32>)>,
+) {
     let x = pt_to_emu(x1.min(x2));
     let y = pt_to_emu(y1.min(y2));
     let cx = pt_to_emu((x2 - x1).abs());
@@ -234,17 +252,6 @@ pub fn emit_connector_shape(
         )
         .child(sp_pr);
     em.out.push_str(&cxn_sp.to_xml());
-
-    if let Some(lbl) = spec.label
-        && !lbl.trim().is_empty()
-    {
-        let (mx, my) = ln
-            .connector_route
-            .as_ref()
-            .and_then(|r| r.label_at)
-            .unwrap_or(((x1 + x2) * 0.5, (y1 + y2) * 0.5));
-        emit_connector_label(em, ln, lbl, mx, my, clr);
-    }
 }
 
 pub(crate) fn connector_can_attach(
@@ -269,7 +276,11 @@ fn native_geometry(
             .then(|| (fraction * 100_000.0).round() as i32)
     };
     match (routing, route.points.as_slice()) {
+        // 2-point straight connector.
         (ConnectorRouting::Straight, [_, _]) => Some(("straightConnector1", None)),
+        // 3-point elbow connector with 1 right-angle bend:
+        // (x1,y1) -> (x2,y1) -> (x2,y2): horizontal then vertical -> bentConnector2.
+        // (x1,y1) -> (x1,y2) -> (x2,y2): vertical then horizontal -> bentConnector3 with adj1 = 0.
         (ConnectorRouting::Elbow, [(x1, y1), (bx, by), (x2, y2)]) => {
             if near(*bx, *x2) && near(*by, *y1) {
                 Some(("bentConnector2", None))
@@ -279,6 +290,8 @@ fn native_geometry(
                 None
             }
         }
+        // 4-point elbow connector with 2 bends (horizontal -> vertical -> horizontal):
+        // (x1,y1) -> (bx1,y1) -> (bx1,y2) -> (x2,y2) -> bentConnector3 with calculated adj1 fraction.
         (ConnectorRouting::Elbow, [(x1, y1), (bx1, by1), (bx2, by2), (x2, y2)])
             if near(*y1, *by1) && near(*bx1, *bx2) && near(*by2, *y2) =>
         {

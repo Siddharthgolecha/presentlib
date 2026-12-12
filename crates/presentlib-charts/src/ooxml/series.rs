@@ -137,6 +137,27 @@ pub(super) fn category_series_sp_pr(color: Color, is_line: bool) -> El {
     }
 }
 
+/// The `c:trendlineType` value of a trendline kind.
+fn trendline_type_name(kind: TrendlineKind) -> &'static str {
+    match kind {
+        TrendlineKind::Linear => "linear",
+        TrendlineKind::Exponential => "exp",
+        TrendlineKind::Logarithmic => "log",
+        TrendlineKind::Polynomial(_) => "poly",
+        TrendlineKind::Power => "power",
+        TrendlineKind::MovingAverage(_) => "movingAvg",
+    }
+}
+
+/// The `<c:order>` (polynomial) or `<c:period>` (moving average) element a trendline kind needs.
+fn trendline_parameter_el(kind: TrendlineKind) -> Option<El> {
+    match kind {
+        TrendlineKind::Polynomial(ord) => Some(val_el("c:order", ord.clamp(2, 6))),
+        TrendlineKind::MovingAverage(p) => Some(val_el("c:period", p.max(2))),
+        _ => None,
+    }
+}
+
 pub(super) fn trendlines_els(s: &ChartSeries, series_clr: Color, theme: &Theme) -> Vec<El> {
     s.trendlines
         .iter()
@@ -150,28 +171,11 @@ pub(super) fn trendlines_els(s: &ChartSeries, series_clr: Color, theme: &Theme) 
                 .attr("w", TRENDLINE_EMU)
                 .child(solid_fill(color))
                 .child_opt(tl.dashed.then(|| val_el("a:prstDash", "dash")));
-            let type_val = match tl.kind {
-                TrendlineKind::Linear => "linear",
-                TrendlineKind::Exponential => "exp",
-                TrendlineKind::Logarithmic => "log",
-                TrendlineKind::Polynomial(_) => "poly",
-                TrendlineKind::Power => "power",
-                TrendlineKind::MovingAverage(_) => "movingAvg",
-            };
-            let order_el = match tl.kind {
-                TrendlineKind::Polynomial(ord) => Some(val_el("c:order", ord.clamp(2, 6))),
-                _ => None,
-            };
-            let period_el = match tl.kind {
-                TrendlineKind::MovingAverage(p) => Some(val_el("c:period", p.max(2))),
-                _ => None,
-            };
             El::new("c:trendline")
                 .child_opt(tl.label.as_deref().map(|lbl| El::new("c:name").text(lbl)))
                 .child(El::new("c:spPr").child(line))
-                .child(val_el("c:trendlineType", type_val))
-                .child_opt(order_el)
-                .child_opt(period_el)
+                .child(val_el("c:trendlineType", trendline_type_name(tl.kind)))
+                .child_opt(trendline_parameter_el(tl.kind))
                 .child(val_el("c:dispRSqr", flag(tl.display_r2)))
                 .child(val_el("c:dispEq", flag(tl.display_eq)))
         })

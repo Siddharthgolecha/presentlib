@@ -60,6 +60,22 @@ pub fn native_connection_site(node: &LayoutNode, point: (f32, f32)) -> Option<u8
         .map(|(_, site)| site)
 }
 
+/// Push a warning attributed to `connector` on slide `slide_idx` (zero-based).
+fn push_connector_warning(
+    connector: &Node,
+    slide_idx: usize,
+    message: String,
+    diagnostics: &mut Vec<Diagnostic>,
+) {
+    diagnostics.push(Diagnostic {
+        level: DiagnosticLevel::Warning,
+        slide: Some(slide_idx + 1),
+        node_id: connector.id.clone(),
+        span: connector.span,
+        message,
+    });
+}
+
 pub(crate) fn diagnose_attachments(
     root: &LayoutNode,
     slide_idx: usize,
@@ -69,47 +85,52 @@ pub(crate) fn diagnose_attachments(
     let mut connectors = Vec::new();
     collect_attachments(root, &mut targets, &mut connectors);
     for connector in connectors {
-        let NodeKind::Connector {
-            from,
-            to,
-            x1,
-            y1,
-            x2,
-            y2,
-            ..
-        } = &connector.node.kind
-        else {
-            continue;
-        };
-        let Some((sx, sy, tx, ty)) = connector.connector_points else {
-            continue;
-        };
-        for (side, name, point, overridden) in [
-            (
-                "from",
-                from.as_deref(),
-                (sx, sy),
-                x1.is_some() && y1.is_some(),
-            ),
-            ("to", to.as_deref(), (tx, ty), x2.is_some() && y2.is_some()),
-        ] {
-            if let Some(name) = name
-                && !overridden
-                && let Some(target) = targets.get(name)
-                && target
-                    .and_then(|node| native_connection_site(node, point))
-                    .is_none()
-            {
-                diagnostics.push(Diagnostic {
-                    level: DiagnosticLevel::Warning,
-                    slide: Some(slide_idx + 1),
-                    node_id: connector.node.id.clone(),
-                    span: connector.node.span,
-                    message: format!(
-                        "<connector> {side}='#{name}' cannot attach to a unique native shape site"
-                    ),
-                });
-            }
+        diagnose_connector_attachments(connector, &targets, slide_idx, diagnostics);
+    }
+}
+
+/// Warn for each referenced (non-overridden) end of `connector` that cannot attach to a unique
+/// native shape connection site.
+fn diagnose_connector_attachments(
+    connector: &LayoutNode,
+    targets: &HashMap<&str, Option<&LayoutNode>>,
+    slide_idx: usize,
+    diagnostics: &mut Vec<Diagnostic>,
+) {
+    let NodeKind::Connector {
+        from,
+        to,
+        x1,
+        y1,
+        x2,
+        y2,
+        ..
+    } = &connector.node.kind
+    else {
+        return;
+    };
+    let Some((sx, sy, tx, ty)) = connector.connector_points else {
+        return;
+    };
+    for (side, name, point, overridden) in [
+        (
+            "from",
+            from.as_deref(),
+            (sx, sy),
+            x1.is_some() && y1.is_some(),
+        ),
+        ("to", to.as_deref(), (tx, ty), x2.is_some() && y2.is_some()),
+    ] {
+        if let Some(name) = name
+            && !overridden
+            && let Some(target) = targets.get(name)
+            && target
+                .and_then(|node| native_connection_site(node, point))
+                .is_none()
+        {
+            let message =
+                format!("<connector> {side}='#{name}' cannot attach to a unique native shape site");
+            push_connector_warning(&connector.node, slide_idx, message, diagnostics);
         }
     }
 }
@@ -179,15 +200,84 @@ fn lookup_endpoint(
     let id = reference?;
     let rect = id_map.get(id).copied();
     if rect.is_none() {
-        diagnostics.push(Diagnostic {
-            level: DiagnosticLevel::Warning,
-            slide: Some(slide_idx + 1),
-            node_id: connector.id.clone(),
-            span: connector.span,
-            message: format!("<connector> references missing {attr}='#{id}'"),
-        });
+        let message = format!("<connector> references missing {attr}='#{id}'");
+        push_connector_warning(connector, slide_idx, message, diagnostics);
     }
     rect
+}
+
+/// One end of a connector as authored: explicit coordinates, referenced rect and anchor side.
+#[derive(Clone, Copy)]
+struct ConnectorEnd<'a> {
+    x: Option<f32>,
+    y: Option<f32>,
+    rect: Option<Rect>,
+    anchor: Option<&'a str>,
+}
+
+/// Anchor names `anchor_point` understands; anything else falls back to automatic selection.
+fn is_supported_anchor(anchor: &str) -> bool {
+    matches!(
+        anchor.to_ascii_lowercase().as_str(),
+        "top" | "bottom" | "left" | "right" | "center"
+    )
+}
+
+fn warn_unsupported_anchors(
+    connector: &Node,
+    from_anchor: Option<&str>,
+    to_anchor: Option<&str>,
+    slide_idx: usize,
+    diagnostics: &mut Vec<Diagnostic>,
+) {
+    for (which, anchor) in [("from", from_anchor), ("to", to_anchor)] {
+        if let Some(anchor) = anchor
+            && !is_supported_anchor(anchor)
+        {
+            let message = format!(
+                "<connector> has unsupported {which} anchor '{anchor}'; using automatic side selection"
+            );
+            push_connector_warning(connector, slide_idx, message, diagnostics);
+        }
+    }
+}
+
+/// Start point: explicit coordinates win, then the anchor on the `from` rect, then `fallback`.
+fn resolve_start(from: ConnectorEnd<'_>, to: ConnectorEnd<'_>, fallback: (f32, f32)) -> (f32, f32) {
+    match (from.x, from.y, from.rect) {
+        (Some(px), Some(py), _) => (px, py),
+        (_, _, Some(fr)) => {
+            let target = to.rect.unwrap_or(Rect {
+                x: to.x.unwrap_or(fr.x + fr.width + DANGLING_TARGET_OFFSET_PT),
+                y: to.y.unwrap_or(fr.y + fr.height * 0.5),
+                width: 0.0,
+                height: 0.0,
+            });
+            anchor_point(fr, from.anchor, target)
+        }
+        _ => (from.x.unwrap_or(fallback.0), from.y.unwrap_or(fallback.1)),
+    }
+}
+
+/// End point: explicit coordinates win, then the anchor on the `to` rect, then a short
+/// horizontal stub from `start`.
+fn resolve_end(to: ConnectorEnd<'_>, from: ConnectorEnd<'_>, start: (f32, f32)) -> (f32, f32) {
+    match (to.x, to.y, to.rect) {
+        (Some(px), Some(py), _) => (px, py),
+        (_, _, Some(tr)) => {
+            let source = from.rect.unwrap_or(Rect {
+                x: start.0,
+                y: start.1,
+                width: 0.0,
+                height: 0.0,
+            });
+            anchor_point(tr, to.anchor, source)
+        }
+        _ => (
+            to.x.unwrap_or(start.0 + DANGLING_LENGTH_PT),
+            to.y.unwrap_or(start.1),
+        ),
+    }
 }
 
 pub(crate) fn resolve_connectors(
@@ -196,14 +286,23 @@ pub(crate) fn resolve_connectors(
     slide_idx: usize,
     diagnostics: &mut Vec<Diagnostic>,
 ) {
-    if ln.connector_points.is_some() {
-        for c in &mut ln.children {
-            resolve_connectors(c, id_map, slide_idx, diagnostics);
-        }
-        return;
+    if ln.connector_points.is_none() {
+        resolve_connector(ln, id_map, slide_idx, diagnostics);
     }
+    for c in &mut ln.children {
+        resolve_connectors(c, id_map, slide_idx, diagnostics);
+    }
+}
 
-    if let NodeKind::Connector {
+/// Resolve this node's endpoints and bounding rect if it is a connector; other nodes are left
+/// untouched.
+fn resolve_connector(
+    ln: &mut LayoutNode,
+    id_map: &HashMap<String, Rect>,
+    slide_idx: usize,
+    diagnostics: &mut Vec<Diagnostic>,
+) {
+    let NodeKind::Connector {
         from,
         to,
         from_anchor,
@@ -214,91 +313,60 @@ pub(crate) fn resolve_connectors(
         y2,
         ..
     } = &ln.node.kind
+    else {
+        return;
+    };
+    warn_unsupported_anchors(
+        &ln.node,
+        from_anchor.as_deref(),
+        to_anchor.as_deref(),
+        slide_idx,
+        diagnostics,
+    );
+    if ln
+        .connector_route
+        .as_ref()
+        .is_some_and(|r| r.points.len() > 2)
+        && (from.is_some() || to.is_some())
     {
-        for (which, anchor) in [
-            ("from", from_anchor.as_deref()),
-            ("to", to_anchor.as_deref()),
-        ] {
-            if let Some(anchor) = anchor
-                && !matches!(
-                    anchor.to_ascii_lowercase().as_str(),
-                    "top" | "bottom" | "left" | "right" | "center"
-                )
-            {
-                diagnostics.push(Diagnostic {
-                    level: DiagnosticLevel::Warning,
-                    slide: Some(slide_idx + 1),
-                    node_id: ln.node.id.clone(),
-                    span: ln.node.span,
-                    message: format!("<connector> has unsupported {which} anchor '{anchor}'; using automatic side selection"),
-                });
-            }
-        }
-        if ln
-            .connector_route
-            .as_ref()
-            .is_some_and(|r| r.points.len() > 2)
-            && (from.is_some() || to.is_some())
-        {
-            diagnostics.push(Diagnostic {
-                level: DiagnosticLevel::Warning,
-                slide: Some(slide_idx + 1),
-                node_id: ln.node.id.clone(),
-                span: ln.node.span,
-                message: "<connector> uses a custom multi-point route; native shape attachments are unavailable".into(),
-            });
-        }
-        let from_r = lookup_endpoint(
+        let message =
+            "<connector> uses a custom multi-point route; native shape attachments are unavailable"
+                .into();
+        push_connector_warning(&ln.node, slide_idx, message, diagnostics);
+    }
+    let from_end = ConnectorEnd {
+        x: *x1,
+        y: *y1,
+        rect: lookup_endpoint(
             from.as_deref(),
             "from",
             &ln.node,
             id_map,
             slide_idx,
             diagnostics,
-        );
-        let to_r = lookup_endpoint(
+        ),
+        anchor: from_anchor.as_deref(),
+    };
+    let to_end = ConnectorEnd {
+        x: *x2,
+        y: *y2,
+        rect: lookup_endpoint(
             to.as_deref(),
             "to",
             &ln.node,
             id_map,
             slide_idx,
             diagnostics,
-        );
-        let (rx1, ry1) = match (x1, y1, from_r) {
-            (Some(px), Some(py), _) => (*px, *py),
-            (_, _, Some(fr)) => {
-                let target = to_r.unwrap_or(Rect {
-                    x: x2.unwrap_or(fr.x + fr.width + DANGLING_TARGET_OFFSET_PT),
-                    y: y2.unwrap_or(fr.y + fr.height * 0.5),
-                    width: 0.0,
-                    height: 0.0,
-                });
-                anchor_point(fr, from_anchor.as_deref(), target)
-            }
-            _ => (x1.unwrap_or(ln.rect.x), y1.unwrap_or(ln.rect.y)),
-        };
-        let (rx2, ry2) = match (x2, y2, to_r) {
-            (Some(px), Some(py), _) => (*px, *py),
-            (_, _, Some(tr)) => {
-                let source = from_r.unwrap_or(Rect {
-                    x: rx1,
-                    y: ry1,
-                    width: 0.0,
-                    height: 0.0,
-                });
-                anchor_point(tr, to_anchor.as_deref(), source)
-            }
-            _ => (x2.unwrap_or(rx1 + DANGLING_LENGTH_PT), y2.unwrap_or(ry1)),
-        };
-        ln.connector_points = Some((rx1, ry1, rx2, ry2));
-        ln.rect = Rect {
-            x: rx1.min(rx2),
-            y: ry1.min(ry2),
-            width: (rx2 - rx1).abs().max(1.0),
-            height: (ry2 - ry1).abs().max(1.0),
-        };
-    }
-    for c in &mut ln.children {
-        resolve_connectors(c, id_map, slide_idx, diagnostics);
-    }
+        ),
+        anchor: to_anchor.as_deref(),
+    };
+    let (rx1, ry1) = resolve_start(from_end, to_end, (ln.rect.x, ln.rect.y));
+    let (rx2, ry2) = resolve_end(to_end, from_end, (rx1, ry1));
+    ln.connector_points = Some((rx1, ry1, rx2, ry2));
+    ln.rect = Rect {
+        x: rx1.min(rx2),
+        y: ry1.min(ry2),
+        width: (rx2 - rx1).abs().max(1.0),
+        height: (ry2 - ry1).abs().max(1.0),
+    };
 }

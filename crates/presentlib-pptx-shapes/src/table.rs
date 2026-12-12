@@ -180,33 +180,27 @@ impl TableRenderCtx<'_> {
             .collect()
     }
 
-    fn cell(&self, cell: Option<&TableCell>, row_idx: usize, rels: &mut Vec<SlideRel>) -> El {
-        let merged_h = cell.is_some_and(|c| c.merged_h);
-        let merged_v = cell.is_some_and(|c| c.merged_v);
-        let spans_visible = !merged_h && !merged_v;
-        let colspan = cell.map(|c| c.colspan.max(1)).unwrap_or(1);
-        let rowspan = cell.map(|c| c.rowspan.max(1)).unwrap_or(1);
-        let is_header = cell.is_some_and(|c| c.header);
-        let algn = match cell.and_then(|c| c.align) {
-            Some(HAlign::Center) => "ctr",
-            Some(HAlign::Right) => "r",
-            _ => "l",
-        };
-        let border_color = cell
-            .and_then(|c| c.border_color.as_deref())
-            .and_then(|t| self.theme.resolve_color(t))
-            .unwrap_or(self.palette.border);
+    fn cell_paragraphs(cell: Option<&TableCell>) -> Vec<Vec<presentlib_ir::RichSpan>> {
+        cell.map(|c| {
+            if !c.paragraphs.is_empty() {
+                c.paragraphs.clone()
+            } else {
+                vec![c.spans.clone()]
+            }
+        })
+        .unwrap_or_else(|| vec![Vec::new()])
+    }
 
-        let paras: Vec<Vec<presentlib_ir::RichSpan>> = cell
-            .map(|c| {
-                if !c.paragraphs.is_empty() {
-                    c.paragraphs.clone()
-                } else {
-                    vec![c.spans.clone()]
-                }
-            })
-            .unwrap_or_else(|| vec![Vec::new()]);
-        let tx_body = El::new("a:txBody")
+    fn cell_tx_body(
+        &self,
+        cell: Option<&TableCell>,
+        algn: &'static str,
+        spans_visible: bool,
+        is_header: bool,
+        rels: &mut Vec<SlideRel>,
+    ) -> El {
+        let paras = Self::cell_paragraphs(cell);
+        El::new("a:txBody")
             .child(El::new("a:bodyPr"))
             .child(El::new("a:lstStyle"))
             .children(paras.iter().map(|para| {
@@ -224,7 +218,16 @@ impl TableRenderCtx<'_> {
                 El::new("a:p")
                     .child(El::new("a:pPr").attr("algn", algn))
                     .raw(runs)
-            }));
+            }))
+    }
+
+    fn cell_properties(
+        &self,
+        cell: Option<&TableCell>,
+        border_color: Color,
+        is_header: bool,
+        row_idx: usize,
+    ) -> El {
         let pad = cell.and_then(|c| c.padding).unwrap_or([
             CELL_MARGIN_Y_EMU as f32 / 12700.0,
             CELL_MARGIN_X_EMU as f32 / 12700.0,
@@ -237,14 +240,35 @@ impl TableRenderCtx<'_> {
             _ => "ctr",
         };
         let lines = cell_borders(self.borders, border_color, cell, self.theme);
-        let tc_pr = El::new("a:tcPr")
+        El::new("a:tcPr")
             .attr("marL", pt_to_emu(pad[3]))
             .attr("marR", pt_to_emu(pad[1]))
             .attr("marT", pt_to_emu(pad[0]))
             .attr("marB", pt_to_emu(pad[2]))
             .attr("anchor", anchor)
             .children(lines)
-            .child(self.cell_fill(cell, is_header, row_idx));
+            .child(self.cell_fill(cell, is_header, row_idx))
+    }
+
+    fn cell(&self, cell: Option<&TableCell>, row_idx: usize, rels: &mut Vec<SlideRel>) -> El {
+        let merged_h = cell.is_some_and(|c| c.merged_h);
+        let merged_v = cell.is_some_and(|c| c.merged_v);
+        let spans_visible = !merged_h && !merged_v;
+        let colspan = cell.map(|c| c.colspan.max(1)).unwrap_or(1);
+        let rowspan = cell.map(|c| c.rowspan.max(1)).unwrap_or(1);
+        let is_header = cell.is_some_and(|c| c.header);
+        let algn = match cell.and_then(|c| c.align) {
+            Some(HAlign::Center) => "ctr",
+            Some(HAlign::Right) => "r",
+            _ => "l",
+        };
+        let border_color = cell
+            .and_then(|c| c.border_color.as_deref())
+            .and_then(|t| self.theme.resolve_color(t))
+            .unwrap_or(self.palette.border);
+
+        let tx_body = self.cell_tx_body(cell, algn, spans_visible, is_header, rels);
+        let tc_pr = self.cell_properties(cell, border_color, is_header, row_idx);
 
         El::new("a:tc")
             .attr_opt(
@@ -366,7 +390,7 @@ fn emit_cell_overlays(
     cell: &TableCell,
     rect: Rect,
 ) {
-    let theme = em.theme.clone();
+    let theme = em.theme;
     let color = |spec: Option<&str>| {
         spec.and_then(|s| theme.resolve_color(s))
             .unwrap_or_else(|| {
@@ -386,16 +410,18 @@ fn emit_cell_overlays(
                 track,
             } => {
                 let pad = 3.0;
+                let track_width = (rect.width - 2.0 * pad).max(0.0);
+                let bar_rect = |w: f32| Rect {
+                    x: rect.x + pad,
+                    y: rect.y + rect.height * 0.35,
+                    width: w,
+                    height: rect.height * 0.3,
+                };
                 if let Some(track) = track.as_deref().and_then(|v| em.theme.resolve_color(v)) {
                     emit_overlay_shape(
                         em,
                         parent,
-                        Rect {
-                            x: rect.x + pad,
-                            y: rect.y + rect.height * 0.35,
-                            width: (rect.width - 2.0 * pad).max(0.0),
-                            height: rect.height * 0.3,
-                        },
+                        bar_rect(track_width),
                         ShapeKind::Rect,
                         track,
                         None,
@@ -410,12 +436,7 @@ fn emit_cell_overlays(
                 emit_overlay_shape(
                     em,
                     parent,
-                    Rect {
-                        x: rect.x + pad,
-                        y: rect.y + rect.height * 0.35,
-                        width: (rect.width - 2.0 * pad).max(0.0) * ratio,
-                        height: rect.height * 0.3,
-                    },
+                    bar_rect(track_width * ratio),
                     ShapeKind::Rect,
                     color(authored.as_deref()),
                     None,
@@ -434,15 +455,16 @@ fn emit_cell_overlays(
                 color: authored,
             } => {
                 let inset = 0.2;
+                let shape_rect = Rect {
+                    x: rect.x + rect.width * inset,
+                    y: rect.y + rect.height * inset,
+                    width: rect.width * (1.0 - 2.0 * inset),
+                    height: rect.height * (1.0 - 2.0 * inset),
+                };
                 emit_overlay_shape(
                     em,
                     parent,
-                    Rect {
-                        x: rect.x + rect.width * inset,
-                        y: rect.y + rect.height * inset,
-                        width: rect.width * (1.0 - 2.0 * inset),
-                        height: rect.height * (1.0 - 2.0 * inset),
-                    },
+                    shape_rect,
                     *shape,
                     color(authored.as_deref()),
                     None,

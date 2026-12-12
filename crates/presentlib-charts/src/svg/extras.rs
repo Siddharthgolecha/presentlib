@@ -38,15 +38,13 @@ fn is_category_chart(kind: ChartKind) -> bool {
     )
 }
 
-fn draw_error_bars(spec: &ChartSpec, frame: Frame, theme: &Theme, out: &mut String) {
-    // This renderer matches the native chart geometry for ordinary, non-stacked columns and
-    // lines. Other chart layouts retain native error bars but have no SVG error-bar overlay yet.
-    if !matches!(spec.kind, ChartKind::Column | ChartKind::Line) {
-        return;
-    }
-    let (px, py, pw, ph) = plot_rect(frame, spec, true);
-    let cats = category_count(spec).max(1);
-    let max = if spec.kind == ChartKind::Column {
+/// Half-width of the end caps on two-sided error bars.
+const ERROR_BAR_CAP_HALF_WIDTH: f32 = 3.5;
+
+/// Value-axis maximum matching the native chart: the column renderer's axis, or (for lines) the
+/// largest value plus its upper error amount.
+fn error_bar_axis_max(spec: &ChartSpec, cats: usize) -> f32 {
+    if spec.kind == ChartKind::Column {
         super::common::bar_axis_max(spec, cats, false, false)
     } else {
         spec.series
@@ -58,7 +56,39 @@ fn draw_error_bars(spec: &ChartSpec, frame: Frame, theme: &Theme, out: &mut Stri
                     .map(|(i, v)| *v + error_amount(s, i).0)
             })
             .fold(1.0f32, f32::max)
-    };
+    }
+}
+
+/// Horizontal centre of the error bar of point `point` of series `series_index`: the category
+/// centre for lines, the centre of the series' bar inside its clustered group for columns.
+fn error_bar_x(
+    spec: &ChartSpec,
+    plot_x: f32,
+    group_w: f32,
+    series_index: usize,
+    point: usize,
+) -> f32 {
+    if spec.kind == ChartKind::Line {
+        plot_x + (point as f32 + 0.5) * group_w
+    } else {
+        let bar_w = group_w * 0.72 / spec.series.len().max(1) as f32;
+        plot_x
+            + point as f32 * group_w
+            + group_w * 0.14
+            + series_index as f32 * bar_w
+            + (bar_w - 2.0).max(2.0) * 0.5
+    }
+}
+
+fn draw_error_bars(spec: &ChartSpec, frame: Frame, theme: &Theme, out: &mut String) {
+    // This renderer matches the native chart geometry for ordinary, non-stacked columns and
+    // lines. Other chart layouts retain native error bars but have no SVG error-bar overlay yet.
+    if !matches!(spec.kind, ChartKind::Column | ChartKind::Line) {
+        return;
+    }
+    let (px, py, pw, ph) = plot_rect(frame, spec, true);
+    let cats = category_count(spec).max(1);
+    let max = error_bar_axis_max(spec, cats);
     let stroke = theme
         .resolve_color("text")
         .unwrap_or(Color::DEFAULT_TEXT)
@@ -73,15 +103,7 @@ fn draw_error_bars(spec: &ChartSpec, frame: Frame, theme: &Theme, out: &mut Stri
                 continue;
             }
             let (plus, minus) = error_amount(series, i);
-            let x = if spec.kind == ChartKind::Line {
-                px + (i as f32 + 0.5) * group_w
-            } else {
-                let bar_w = group_w * 0.72 / spec.series.len().max(1) as f32;
-                px + i as f32 * group_w
-                    + group_w * 0.14
-                    + s_idx as f32 * bar_w
-                    + (bar_w - 2.0).max(2.0) * 0.5
-            };
+            let x = error_bar_x(spec, px, group_w, s_idx, i);
             let y = |value: f32| py + ph - (value / max) * ph;
             let top = y(v + plus);
             let bottom = y(if bars.both_directions {
@@ -89,7 +111,11 @@ fn draw_error_bars(spec: &ChartSpec, frame: Frame, theme: &Theme, out: &mut Stri
             } else {
                 v
             });
-            let cap = if bars.both_directions { 3.5 } else { 0.0 };
+            let cap = if bars.both_directions {
+                ERROR_BAR_CAP_HALF_WIDTH
+            } else {
+                0.0
+            };
             out.push_str(&format!(
                 "  <path class=\"chart-error-bar\" data-series=\"{}\" data-point=\"{i}\" d=\"M{x:.2},{top:.2} V{bottom:.2} M{:.2},{top:.2} H{:.2} M{:.2},{bottom:.2} H{:.2}\" fill=\"none\" stroke=\"{stroke}\" stroke-width=\"1\"/>\n",
                 xml_escape(&series.name), x-cap, x+cap, x-cap, x+cap

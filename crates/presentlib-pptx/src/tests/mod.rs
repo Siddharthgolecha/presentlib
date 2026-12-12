@@ -713,8 +713,8 @@ fn emits_mermaid_diagrams_as_native_shapes_and_connectors() {
     assert!(s1.contains("Token"));
 }
 
-fn set_route(node: &mut presentlib_layout::LayoutNode, route: &presentlib_ir::ConnectorRoute) {
-    if matches!(node.node.kind, presentlib_ir::NodeKind::Connector { .. }) {
+fn set_route(node: &mut LayoutNode, route: &presentlib_ir::ConnectorRoute) {
+    if matches!(node.node.kind, NodeKind::Connector { .. }) {
         node.connector_route = Some(route.clone());
     }
     for child in &mut node.children {

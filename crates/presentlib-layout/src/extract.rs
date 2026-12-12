@@ -196,31 +196,14 @@ fn render_diagram(
     cx: &mut ExtractCtx<'_>,
 ) -> Result<Vec<LayoutNode>, String> {
     let attrs = &styled.node.attrs;
-    let mode = match attrs.get("output").map(String::as_str) {
-        None | Some("auto") => DiagramOutputMode::Auto,
-        Some("svg") => DiagramOutputMode::Svg,
-        Some("native") => DiagramOutputMode::Native,
-        Some(other) => return Err(format!("unknown output {other:?}; use auto, svg or native")),
-    };
+    let mode = parse_output_mode(attrs.get("output").map(String::as_str))?;
     let src = attrs.get("src").map(String::as_str);
     if engine == "drawio" && src.is_none() {
         return Err("draw.io requires src pointing to a local .drawio file".into());
     }
     let source = load_diagram_source(inline, src, cx.base_dir)?;
     if engine == "presentlib" {
-        if mode == DiagramOutputMode::Svg {
-            return Err(
-                "the Presentlib provider supplies native shapes; use output=\"native\"".into(),
-            );
-        }
-        return presentlib_diagram::compile_diagram(&source, rect.width, rect.height, cx.theme)
-            .map(|elements| {
-                elements
-                    .into_iter()
-                    .map(|el| diagram_element_to_layout_node(el, rect, &styled.style, cx.theme))
-                    .collect()
-            })
-            .map_err(|err| err.to_string());
+        return compile_presentlib_diagram(&source, mode, styled, rect, cx.theme);
     }
     let provider = cx
         .diagram_provider
@@ -239,7 +222,49 @@ fn render_diagram(
     if let Some(warning) = rendered.warning {
         cx.warn(styled, format!("<diagram engine={engine:?}>: {warning}"));
     }
-    match rendered.output {
+    provider_output_nodes(rendered.output, mode, styled, rect, cx.theme)
+}
+
+/// The `output` attribute of a `<diagram>`; absent means `auto`.
+fn parse_output_mode(output: Option<&str>) -> Result<DiagramOutputMode, String> {
+    match output {
+        None | Some("auto") => Ok(DiagramOutputMode::Auto),
+        Some("svg") => Ok(DiagramOutputMode::Svg),
+        Some("native") => Ok(DiagramOutputMode::Native),
+        Some(other) => Err(format!("unknown output {other:?}; use auto, svg or native")),
+    }
+}
+
+/// Compile a diagram with the built-in Presentlib engine, which only supplies native shapes.
+fn compile_presentlib_diagram(
+    source: &str,
+    mode: DiagramOutputMode,
+    styled: &StyledNode,
+    rect: Rect,
+    theme: &Theme,
+) -> Result<Vec<LayoutNode>, String> {
+    if mode == DiagramOutputMode::Svg {
+        return Err("the Presentlib provider supplies native shapes; use output=\"native\"".into());
+    }
+    presentlib_diagram::compile_diagram(source, rect.width, rect.height, theme)
+        .map(|elements| {
+            elements
+                .into_iter()
+                .map(|el| diagram_element_to_layout_node(el, rect, &styled.style, theme))
+                .collect()
+        })
+        .map_err(|err| err.to_string())
+}
+
+/// Convert an external provider's output into layout nodes, honoring the requested `mode`.
+fn provider_output_nodes(
+    output: DiagramOutput,
+    mode: DiagramOutputMode,
+    styled: &StyledNode,
+    rect: Rect,
+    theme: &Theme,
+) -> Result<Vec<LayoutNode>, String> {
+    match output {
         DiagramOutput::Native {
             width,
             height,
@@ -250,7 +275,7 @@ fn render_diagram(
                 .into_iter()
                 .map(|mut el| {
                     scale_element(&mut el, scale);
-                    diagram_element_to_layout_node(el, fit, &styled.style, cx.theme)
+                    diagram_element_to_layout_node(el, fit, &styled.style, theme)
                 })
                 .collect())
         }
@@ -263,17 +288,12 @@ fn render_diagram(
             || (mode == DiagramOutputMode::Svg && svg.is_some()) =>
         {
             let (fit, _) = fit_diagram(rect, width, height)?;
-            Ok(vec![LayoutNode {
-                rect: fit,
-                node: diagram_image_node(svg, &png),
-                style: ComputedStyle::root_default(cx.theme),
-                effective_font_size: 0.0,
-                image_src_rect: None,
-                connector_points: None,
-                connector_route: None,
-                placeholder_match: None,
-                children: Vec::new(),
-            }])
+            Ok(vec![LayoutNode::leaf(
+                fit,
+                diagram_image_node(svg, &png),
+                ComputedStyle::root_default(theme),
+                0.0,
+            )])
         }
         _ => Err(format!("provider cannot supply output={mode:?}")),
     }
@@ -385,17 +405,10 @@ fn diagram_element_to_layout_node(
         ),
     };
 
-    LayoutNode {
-        rect,
-        node,
-        style,
-        effective_font_size: el.font_size,
-        image_src_rect: None,
-        connector_points,
-        connector_route,
-        placeholder_match: None,
-        children: Vec::new(),
-    }
+    let mut laid = LayoutNode::leaf(rect, node, style, el.font_size);
+    laid.connector_points = connector_points;
+    laid.connector_route = connector_route;
+    laid
 }
 
 /// Centered, padded style shared by every compiled diagram element.

@@ -1,4 +1,5 @@
 //! Native Office ChartEx parts and vector previews for waterfall, funnel, and treemap.
+use crate::xlsx::{col_letter, num_cell};
 use crate::{ChartError, ChartPackage};
 use presentlib_ir::text::xml_escape;
 use presentlib_ir::{ChartExKind, ChartExSpec, Theme};
@@ -26,8 +27,8 @@ pub fn build_ooxml_chartex(
         ChartExKind::Treemap => "treemap",
     };
     let depth = chart_ex_depth(spec);
-    let end_cat_col = excel_col(depth - 1);
-    let value_col = excel_col(depth);
+    let end_cat_col = col_letter(depth - 1);
+    let value_col = col_letter(depth);
     let n_plus_1 = n + 1;
     let numeric_type = if spec.kind == ChartExKind::Treemap {
         "size"
@@ -155,7 +156,7 @@ fn build_chartex_workbook(spec: &ChartExSpec) -> Result<Vec<u8>, ChartError> {
             let text = hierarchy_label(entry, level, depth);
             cells.push_str(&inline_cell(level, row, text));
         }
-        cells.push_str(&numeric_cell(depth, row, entry.value));
+        cells.push_str(&num_cell(depth, row, entry.value));
         cells.push_str("</row>");
         rows.push_str(&cells);
     }
@@ -218,28 +219,12 @@ fn chart_ex_depth(spec: &ChartExSpec) -> usize {
     }
 }
 
-fn excel_col(mut i: usize) -> String {
-    let mut chars = Vec::new();
-    loop {
-        chars.push((b'A' + (i % 26) as u8) as char);
-        if i < 26 {
-            break;
-        }
-        i = i / 26 - 1;
-    }
-    chars.into_iter().rev().collect()
-}
-
 fn inline_cell(col: usize, row: usize, value: &str) -> String {
     format!(
         "<c r=\"{}{row}\" t=\"inlineStr\"><is><t xml:space=\"preserve\">{}</t></is></c>",
-        excel_col(col),
+        col_letter(col),
         xml_escape(value)
     )
-}
-
-fn numeric_cell(col: usize, row: usize, value: f32) -> String {
-    format!("<c r=\"{}{row}\"><v>{value}</v></c>", excel_col(col))
 }
 
 /// SVG preview rendered from ChartEx-specific entries, including cumulative waterfall totals.

@@ -22,7 +22,7 @@ use presentlib_ir::{
     ConnectorRoute, DeckMetadata, Diagnostic, DiagnosticLevel, Node, NoteBlock, SlideSection,
     TemplatePackage, Theme, Transition, Weight,
 };
-use presentlib_style::{ComputedStyle, StyledDeck, StyledNode};
+use presentlib_style::{ComputedStyle, StyledDeck, StyledLayout, StyledNode, StyledSlide};
 use serde::{Deserialize, Serialize};
 use taffy::prelude::*;
 
@@ -50,33 +50,52 @@ pub fn table_cell_rectangles(
 ) -> Vec<Vec<Option<Rect>>> {
     let cols = rows.iter().map(Vec::len).max().unwrap_or(0);
     let fractions = presentlib_ir::table_column_fractions(weights, cols);
-    let widths: Vec<f32> = fractions.iter().map(|f| rect.width * *f).collect();
-    let row_h = if rows.is_empty() {
-        0.0
-    } else {
-        rect.height / rows.len() as f32
+    let grid = TableGrid {
+        origin: rect,
+        widths: fractions.iter().map(|f| rect.width * *f).collect(),
+        row_h: if rows.is_empty() {
+            0.0
+        } else {
+            rect.height / rows.len() as f32
+        },
+        cols,
+        row_count: rows.len(),
     };
     rows.iter()
         .enumerate()
         .map(|(ri, row)| {
             (0..cols)
-                .map(|ci| {
-                    let cell = row.get(ci)?;
-                    if cell.merged_h || cell.merged_v {
-                        return None;
-                    }
-                    let cs = cell.colspan.max(1).min(cols.saturating_sub(ci));
-                    let rs = cell.rowspan.max(1).min(rows.len().saturating_sub(ri));
-                    Some(Rect {
-                        x: rect.x + widths[..ci].iter().sum::<f32>(),
-                        y: rect.y + ri as f32 * row_h,
-                        width: widths[ci..ci + cs].iter().sum(),
-                        height: row_h * rs as f32,
-                    })
-                })
+                .map(|ci| grid.cell_rect(row.get(ci)?, ri, ci))
                 .collect()
         })
         .collect()
+}
+
+/// Column widths and the uniform row height of a table laid out inside `origin`.
+struct TableGrid {
+    origin: Rect,
+    widths: Vec<f32>,
+    row_h: f32,
+    cols: usize,
+    row_count: usize,
+}
+
+impl TableGrid {
+    /// Rectangle of the cell at (`ri`, `ci`), spanning its clamped colspan and rowspan.
+    /// Merge placeholders have no rectangle of their own.
+    fn cell_rect(&self, cell: &presentlib_ir::TableCell, ri: usize, ci: usize) -> Option<Rect> {
+        if cell.merged_h || cell.merged_v {
+            return None;
+        }
+        let cs = cell.colspan.max(1).min(self.cols.saturating_sub(ci));
+        let rs = cell.rowspan.max(1).min(self.row_count.saturating_sub(ri));
+        Some(Rect {
+            x: self.origin.x + self.widths[..ci].iter().sum::<f32>(),
+            y: self.origin.y + ri as f32 * self.row_h,
+            width: self.widths[ci..ci + cs].iter().sum(),
+            height: self.row_h * rs as f32,
+        })
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -113,6 +132,28 @@ pub struct LayoutNode {
     #[serde(default)]
     pub placeholder_match: Option<PlaceholderMatch>,
     pub children: Vec<LayoutNode>,
+}
+
+impl LayoutNode {
+    /// A childless node with no image crop, connector geometry or placeholder binding.
+    pub(crate) fn leaf(
+        rect: Rect,
+        node: Node,
+        style: ComputedStyle,
+        effective_font_size: f32,
+    ) -> Self {
+        Self {
+            rect,
+            node,
+            style,
+            effective_font_size,
+            image_src_rect: None,
+            connector_points: None,
+            connector_route: None,
+            placeholder_match: None,
+            children: Vec::new(),
+        }
+    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -223,69 +264,17 @@ fn layout_with_fonts(
         diagnostics: &mut diagnostics,
     };
 
-    let mut layouts = Vec::with_capacity(styled.layouts.len());
-    for lo in &styled.layouts {
-        let root = pass.layout_tree(&lo.root, 0, None, None);
-        let mut slots = Vec::new();
-        collect_slot_rects(&root, &mut slots);
-        if slots.len() > 1 {
-            pass.diagnostics.push(Diagnostic {
-                level: DiagnosticLevel::Warning,
-                slide: None,
-                node_id: slots[1].1.clone(),
-                span: None,
-                message: format!(
-                    "layout '{}' has {} <slot /> elements; only the first receives slide content",
-                    lo.name,
-                    slots.len()
-                ),
-            });
-        }
-        let slot = slots
-            .first()
-            .map(|(rect, _)| *rect)
-            .filter(|r| r.width > 0.0 && r.height > 0.0);
-        layouts.push(LayoutTemplate {
-            name: lo.name.clone(),
-            root,
-            slot,
-        });
-    }
-
-    let mut slides = Vec::with_capacity(styled.slides.len());
-    for (slide_idx, s) in styled.slides.iter().enumerate() {
-        let layout_warning = s
-            .layout
-            .as_deref()
-            .and_then(|name| layout_reference_message(styled, &layouts, name));
-        if let Some(message) = layout_warning {
-            pass.diagnostics.push(Diagnostic {
-                level: DiagnosticLevel::Warning,
-                slide: Some(slide_idx + 1),
-                node_id: s.root.node.id.clone(),
-                span: s.root.node.span,
-                message,
-            });
-        }
-        let slot = s
-            .layout
-            .as_deref()
-            .filter(|_| styled.template_pkg.is_none())
-            .and_then(|name| layouts.iter().find(|l| l.name == name))
-            .and_then(|l| l.slot);
-        let root = pass.layout_tree(&s.root, slide_idx, s.layout.as_deref(), slot);
-        slides.push(LayoutSlide {
-            index: slide_idx,
-            name: s.name.clone(),
-            notes: s.notes.clone(),
-            rich_notes: s.rich_notes.clone(),
-            transition: s.transition,
-            layout: s.layout.clone(),
-            width_pt: styled.width_pt,
-            height_pt: styled.height_pt,
-            root,
-        });
-    }
+    let layouts: Vec<LayoutTemplate> = styled
+        .layouts
+        .iter()
+        .map(|lo| pass.layout_template(lo))
+        .collect();
+    let slides: Vec<LayoutSlide> = styled
+        .slides
+        .iter()
+        .enumerate()
+        .map(|(slide_idx, s)| pass.layout_slide(slide_idx, s, &layouts))
+        .collect();
 
     LayoutDeck {
         title: styled.title.clone(),
@@ -309,11 +298,9 @@ fn layout_reference_message(
     layout_name: &str,
 ) -> Option<String> {
     let matches_html_layout = html_layouts.iter().any(|l| l.name == layout_name);
-    let matches_tpl_layout = styled
-        .template_pkg
-        .as_ref()
-        .is_some_and(|tpl| tpl.find_layout(layout_name).is_some());
-    if matches_html_layout && styled.template_pkg.is_some() {
+    let template = styled.template_pkg.as_ref();
+    let matches_tpl_layout = template.is_some_and(|tpl| tpl.find_layout(layout_name).is_some());
+    if matches_html_layout && template.is_some() {
         Some(format!(
             "HTML layout '{layout_name}' cannot be used with a corporate template"
         ))
@@ -335,6 +322,76 @@ struct LayoutPass<'a> {
 }
 
 impl LayoutPass<'_> {
+    /// Lay out one HTML `<layout>` and locate its `<slot />`, warning about extra slots.
+    fn layout_template(&mut self, lo: &StyledLayout) -> LayoutTemplate {
+        let root = self.layout_tree(&lo.root, 0, None, None);
+        let mut slots = Vec::new();
+        collect_slot_rects(&root, &mut slots);
+        if slots.len() > 1 {
+            self.diagnostics.push(Diagnostic {
+                level: DiagnosticLevel::Warning,
+                slide: None,
+                node_id: slots[1].1.clone(),
+                span: None,
+                message: format!(
+                    "layout '{}' has {} <slot /> elements; only the first receives slide content",
+                    lo.name,
+                    slots.len()
+                ),
+            });
+        }
+        let slot = slots
+            .first()
+            .map(|(rect, _)| *rect)
+            .filter(|r| r.width > 0.0 && r.height > 0.0);
+        LayoutTemplate {
+            name: lo.name.clone(),
+            root,
+            slot,
+        }
+    }
+
+    /// Lay out one slide, inside its HTML layout's slot when it names one.
+    fn layout_slide(
+        &mut self,
+        slide_idx: usize,
+        s: &StyledSlide,
+        layouts: &[LayoutTemplate],
+    ) -> LayoutSlide {
+        let styled = self.styled;
+        let layout_warning = s
+            .layout
+            .as_deref()
+            .and_then(|name| layout_reference_message(styled, layouts, name));
+        if let Some(message) = layout_warning {
+            self.diagnostics.push(Diagnostic {
+                level: DiagnosticLevel::Warning,
+                slide: Some(slide_idx + 1),
+                node_id: s.root.node.id.clone(),
+                span: s.root.node.span,
+                message,
+            });
+        }
+        let slot = s
+            .layout
+            .as_deref()
+            .filter(|_| styled.template_pkg.is_none())
+            .and_then(|name| layouts.iter().find(|l| l.name == name))
+            .and_then(|l| l.slot);
+        let root = self.layout_tree(&s.root, slide_idx, s.layout.as_deref(), slot);
+        LayoutSlide {
+            index: slide_idx,
+            name: s.name.clone(),
+            notes: s.notes.clone(),
+            rich_notes: s.rich_notes.clone(),
+            transition: s.transition,
+            layout: s.layout.clone(),
+            width_pt: styled.width_pt,
+            height_pt: styled.height_pt,
+            root,
+        }
+    }
+
     /// Run Taffy over one styled tree, extract absolute rects, and resolve connectors.
     ///
     /// With `frame`, the root is sized to that rectangle and positioned at its top-left, instead
@@ -431,17 +488,12 @@ impl LayoutPass<'_> {
             span: root.node.span,
             message: format!("layout failed: {err}"),
         });
-        LayoutNode {
-            rect: Rect::default(),
-            node: root.node.clone(),
-            style: root.style.clone(),
-            effective_font_size: root.style.font_size,
-            image_src_rect: None,
-            connector_points: None,
-            connector_route: None,
-            placeholder_match: None,
-            children: Vec::new(),
-        }
+        LayoutNode::leaf(
+            Rect::default(),
+            root.node.clone(),
+            root.style.clone(),
+            root.style.font_size,
+        )
     }
 }
 

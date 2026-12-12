@@ -237,12 +237,15 @@ pub fn emit_smartart(em: &mut SlideEmitter<'_>, ln: &LayoutNode, spec: &SmartArt
     let rids = add_diagram_rels(em, diagram_idx);
 
     // Embed any local images referenced by SmartArt items into ppt/media/.
-    let mut media_targets = HashMap::new();
-    for src in layout.image_sources() {
-        if let Some(target) = em.parts.embed_media(em.base_dir, &src) {
-            media_targets.insert(src, target);
-        }
-    }
+    let media_targets: HashMap<_, _> = layout
+        .image_sources()
+        .into_iter()
+        .filter_map(|src| {
+            em.parts
+                .embed_media(em.base_dir, &src)
+                .map(|target| (src, target))
+        })
+        .collect();
 
     let pkg = presentlib_smartart::build_ooxml_smartart(
         spec,
@@ -275,26 +278,34 @@ pub fn emit_smartart(em: &mut SlideEmitter<'_>, ln: &LayoutNode, spec: &SmartArt
     ));
 }
 
+fn add_diagram_part_rel(em: &mut SlideEmitter<'_>, rel_type: String, target: String) -> String {
+    add_rel(&mut em.rels, rel_type, target, false)
+}
+
 fn add_diagram_rels(em: &mut SlideEmitter<'_>, idx: usize) -> DiagramRids {
-    let mut add = |rel_type: String, target: String| add_rel(&mut em.rels, rel_type, target, false);
     DiagramRids {
-        data: add(
+        data: add_diagram_part_rel(
+            em,
             office_rel_type("diagramData"),
             format!("../diagrams/data{idx}.xml"),
         ),
-        layout: add(
+        layout: add_diagram_part_rel(
+            em,
             office_rel_type("diagramLayout"),
             format!("../diagrams/layout{idx}.xml"),
         ),
-        quick_style: add(
+        quick_style: add_diagram_part_rel(
+            em,
             office_rel_type("diagramQuickStyle"),
             format!("../diagrams/quickStyle{idx}.xml"),
         ),
-        colors: add(
+        colors: add_diagram_part_rel(
+            em,
             office_rel_type("diagramColors"),
             format!("../diagrams/colors{idx}.xml"),
         ),
-        drawing: add(
+        drawing: add_diagram_part_rel(
+            em,
             diagram_drawing_rel_type(),
             format!("../diagrams/drawing{idx}.xml"),
         ),

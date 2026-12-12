@@ -24,6 +24,11 @@ const REL_BASE: &str = "http://schemas.openxmlformats.org/officeDocument/2006/re
 const CT_PRESENTATIONML: &str = "application/vnd.openxmlformats-officedocument.presentationml";
 const CT_DRAWINGML: &str = "application/vnd.openxmlformats-officedocument.drawingml";
 
+/// PowerPoint 2010 extension namespace (section lists).
+const NS_P14: &str = "http://schemas.microsoft.com/office/powerpoint/2010/main";
+/// Extension URI identifying the PowerPoint 2010 section list inside `<p:extLst>`.
+const SECTION_EXTENSION_URI: &str = "{521415D9-36F7-43E2-AB2F-B90AF26B5E84}";
+
 /// First slide id PowerPoint accepts is 256.
 const FIRST_SLIDE_ID: usize = 256;
 /// Layout ids share the slide-master id space and start above `2^31`.
@@ -148,44 +153,58 @@ pub fn content_types_xml(params: &ContentTypesParams<'_>) -> String {
         }
         None => add_builtin_master_overrides(&mut types, params.layout_count),
     }
-    for i in 1..=params.slide_count {
+    add_slide_overrides(&mut types, params.slide_count, params.note_slide_nums);
+    add_chart_overrides(&mut types, params.chart_count, params.chartex_indices);
+    for i in 1..=params.diagram_count {
+        add_diagram_overrides(&mut types, i);
+    }
+    types.into_document()
+}
+
+/// Slide parts `1..=slide_count` plus the notes slides listed in `note_slide_nums`.
+fn add_slide_overrides(types: &mut ContentTypes, slide_count: usize, note_slide_nums: &[usize]) {
+    for i in 1..=slide_count {
         types.add_override(
             format!("/ppt/slides/slide{i}.xml"),
             format!("{CT_PRESENTATIONML}.slide+xml"),
         );
     }
-    for &n in params.note_slide_nums {
+    for &n in note_slide_nums {
         types.add_override(
             format!("/ppt/notesSlides/notesSlide{n}.xml"),
             format!("{CT_PRESENTATIONML}.notesSlide+xml"),
         );
     }
-    for i in 1..=params.chart_count {
-        let is_chartex = params.chartex_indices.contains(&i);
-        if is_chartex {
+}
+
+/// Chart parts `1..=chart_count`; those in `chartex_indices` are ChartEx charts.
+fn add_chart_overrides(types: &mut ContentTypes, chart_count: usize, chartex_indices: &[usize]) {
+    for i in 1..=chart_count {
+        if chartex_indices.contains(&i) {
+            add_chartex_overrides(types, i);
+        } else {
             types.add_override(
-                format!("/ppt/charts/style{i}.xml"),
-                "application/vnd.ms-office.chartstyle+xml".into(),
-            );
-            types.add_override(
-                format!("/ppt/charts/colors{i}.xml"),
-                "application/vnd.ms-office.chartcolorstyle+xml".into(),
+                format!("/ppt/charts/chart{i}.xml"),
+                format!("{CT_DRAWINGML}.chart+xml"),
             );
         }
-        let prefix = if is_chartex { "chartEx" } else { "chart" };
-        types.add_override(
-            format!("/ppt/charts/{prefix}{i}.xml"),
-            if is_chartex {
-                "application/vnd.ms-office.chartex+xml".to_string()
-            } else {
-                format!("{CT_DRAWINGML}.chart+xml")
-            },
-        );
     }
-    for i in 1..=params.diagram_count {
-        add_diagram_overrides(&mut types, i);
-    }
-    types.into_document()
+}
+
+/// A ChartEx chart plus its style and colour-style parts.
+fn add_chartex_overrides(types: &mut ContentTypes, i: usize) {
+    types.add_override(
+        format!("/ppt/charts/style{i}.xml"),
+        "application/vnd.ms-office.chartstyle+xml".into(),
+    );
+    types.add_override(
+        format!("/ppt/charts/colors{i}.xml"),
+        "application/vnd.ms-office.chartcolorstyle+xml".into(),
+    );
+    types.add_override(
+        format!("/ppt/charts/chartEx{i}.xml"),
+        "application/vnd.ms-office.chartex+xml".into(),
+    );
 }
 
 fn add_default_types(
@@ -443,6 +462,16 @@ fn property_relationships(rids: &mut RidAllocator, rels: &mut Vec<El>) {
     }
 }
 
+/// Index of `font`'s face (regular, bold, italic, bold-italic) in a [`FontFamilySlots`] array.
+fn font_face_slot(font: &LoadedFont) -> usize {
+    match (font.weight.is_bold(), font.italic) {
+        (false, false) => 0,
+        (true, false) => 1,
+        (false, true) => 2,
+        (true, true) => 3,
+    }
+}
+
 /// One relationship per embedded font file, grouped by (case-insensitive) family.
 fn font_relationships(
     embeddable_fonts: &[&LoadedFont],
@@ -451,26 +480,21 @@ fn font_relationships(
 ) -> Vec<FontFamilySlots> {
     let mut font_families: Vec<FontFamilySlots> = Vec::new();
     let mut family_idx: HashMap<String, usize> = HashMap::new();
-    for (i, font) in embeddable_fonts.iter().enumerate() {
+    for (font_number, font) in (1..).zip(embeddable_fonts) {
         let rid = rids.alloc();
         rels.push(relationship(
             &rid,
             format!("{REL_BASE}/font"),
-            format!("fonts/font{}.fntdata", i + 1),
+            format!("fonts/font{font_number}.fntdata"),
         ));
         let key = font.family.to_ascii_lowercase();
         let entry_idx = *family_idx.entry(key).or_insert_with(|| {
             font_families.push((font.family.clone(), [None, None, None, None]));
             font_families.len() - 1
         });
-        let slot = match (font.weight.is_bold(), font.italic) {
-            (false, false) => 0,
-            (true, false) => 1,
-            (false, true) => 2,
-            (true, true) => 3,
-        };
-        if font_families[entry_idx].1[slot].is_none() {
-            font_families[entry_idx].1[slot] = Some(rid);
+        let face = &mut font_families[entry_idx].1[font_face_slot(font)];
+        if face.is_none() {
+            *face = Some(rid);
         }
     }
     font_families
@@ -510,14 +534,19 @@ fn embedded_font_list(font_families: Vec<FontFamilySlots>) -> El {
     font_lst
 }
 
+/// Deterministic GUID for the section with the given 1-based number.
+///
+/// Format: `{00000001-0000-4000-8000-NNNNNNNNNNNN}`, where the last group is the
+/// number as 12 upper-case hex digits (version-4, variant-8 GUID layout).
+fn section_guid(number: usize) -> String {
+    format!("{{00000001-0000-4000-8000-{number:012X}}}")
+}
+
 /// PowerPoint 2010 section list, wrapped in the `<p:extLst>` extension it lives in.
 fn section_extension(sections: &[SlideSection], slide_count: usize) -> El {
-    let mut sec_lst = El::new("p14:sectionLst").attr(
-        "xmlns:p14",
-        "http://schemas.microsoft.com/office/powerpoint/2010/main",
-    );
+    let mut sec_lst = El::new("p14:sectionLst").attr("xmlns:p14", NS_P14);
     for (i, sec) in sections.iter().enumerate() {
-        let guid = format!("{{00000001-0000-4000-8000-{:012X}}}", i + 1);
+        let guid = section_guid(i + 1);
         let mut sld_id_lst = El::new("p14:sldIdLst");
         for offset in 0..sec.slide_count {
             let sld_idx = sec.start_slide + offset;
@@ -535,7 +564,7 @@ fn section_extension(sections: &[SlideSection], slide_count: usize) -> El {
     }
     El::new("p:extLst").child(
         El::new("p:ext")
-            .attr("uri", "{521415D9-36F7-43E2-AB2F-B90AF26B5E84}")
+            .attr("uri", SECTION_EXTENSION_URI)
             .child(sec_lst),
     )
 }
@@ -575,6 +604,9 @@ fn placeholder_line(width_emu: u32) -> El {
         .attr("w", width_emu)
         .child(placeholder_solid_fill())
 }
+
+/// Widths (EMU) of the three format-scheme lines: 0.75pt, 1.5pt and 2pt.
+const PLACEHOLDER_LINE_WIDTHS_EMU: [u32; 3] = [9_525, 19_050, 25_400];
 
 /// Three identical children, as required by the format-scheme lists.
 fn triple(make: impl Fn() -> El) -> Vec<El> {
@@ -620,11 +652,7 @@ pub fn theme_xml(theme: &Theme) -> String {
     let fmt_scheme = El::new("a:fmtScheme")
         .attr("name", "presentlib")
         .child(El::new("a:fillStyleLst").children(triple(placeholder_solid_fill)))
-        .child(El::new("a:lnStyleLst").children([
-            placeholder_line(9_525),
-            placeholder_line(19_050),
-            placeholder_line(25_400),
-        ]))
+        .child(El::new("a:lnStyleLst").children(PLACEHOLDER_LINE_WIDTHS_EMU.map(placeholder_line)))
         .child(El::new("a:effectStyleLst").children(triple(|| {
             El::new("a:effectStyle").child(El::new("a:effectLst"))
         })))
@@ -641,8 +669,8 @@ pub fn theme_xml(theme: &Theme) -> String {
         .to_document()
 }
 
-/// `<p:spTree>` with only the root group properties, followed by `shapes_xml`.
-fn shape_tree(shapes_xml: &str) -> El {
+/// `<p:spTree>` holding only the root group properties; callers append the shapes.
+fn shape_tree_root() -> El {
     let zero =
         |tag: &'static str, a: &'static str, b: &'static str| El::new(tag).attr(a, 0).attr(b, 0);
     let xfrm = El::new("a:xfrm")
@@ -658,7 +686,16 @@ fn shape_tree(shapes_xml: &str) -> El {
                 .child(El::new("p:nvPr")),
         )
         .child(El::new("p:grpSpPr").child(xfrm))
-        .raw(shapes_xml)
+}
+
+/// `<p:spTree>` with only the root group properties, followed by `shapes_xml`.
+fn shape_tree(shapes_xml: &str) -> El {
+    shape_tree_root().raw(shapes_xml)
+}
+
+/// `<p:clrMapOvr>` telling the part to inherit the master's colour mapping.
+fn master_color_mapping_override() -> El {
+    El::new("p:clrMapOvr").child(El::new("a:masterClrMapping"))
 }
 
 pub fn slide_master_xml_with_layouts(layout_count: usize) -> String {
@@ -735,74 +772,59 @@ pub fn slide_layout_rels_xml() -> String {
     )])
 }
 
+/// Slide thumbnail placeholder on a notes page.
+fn notes_slide_image_placeholder() -> El {
+    El::new("p:sp")
+        .child(
+            El::new("p:nvSpPr")
+                .child(
+                    El::new("p:cNvPr")
+                        .attr("id", 2)
+                        .attr("name", "Slide Image Placeholder 1"),
+                )
+                .child(
+                    El::new("p:cNvSpPr").child(
+                        El::new("a:spLocks")
+                            .attr("noGrp", 1)
+                            .attr("noRot", 1)
+                            .attr("noChangeAspect", 1),
+                    ),
+                )
+                .child(El::new("p:nvPr").child(El::new("p:ph").attr("type", "sldImg"))),
+        )
+        .child(El::new("p:spPr"))
+}
+
+/// Speaker-notes text placeholder on a notes page, filled with `tx_body_xml`.
+fn notes_body_placeholder(tx_body_xml: &str) -> El {
+    El::new("p:sp")
+        .child(
+            El::new("p:nvSpPr")
+                .child(
+                    El::new("p:cNvPr")
+                        .attr("id", 3)
+                        .attr("name", "Notes Placeholder 2"),
+                )
+                .child(El::new("p:cNvSpPr").child(El::new("a:spLocks").attr("noGrp", 1)))
+                .child(
+                    El::new("p:nvPr").child(El::new("p:ph").attr("type", "body").attr("idx", 1)),
+                ),
+        )
+        .child(El::new("p:spPr"))
+        .raw(tx_body_xml)
+}
+
 /// Complete `<p:notes>` document for one slide's speaker notes.
 pub fn notes_slide_xml(tx_body_xml: &str) -> String {
     root_with_office_namespaces("p:notes")
         .child(
             El::new("p:cSld").child(
-                El::new("p:spTree")
-                    .child(
-                        El::new("p:nvGrpSpPr")
-                            .child(El::new("p:cNvPr").attr("id", 1).attr("name", ""))
-                            .child(El::new("p:cNvGrpSpPr"))
-                            .child(El::new("p:nvPr")),
-                    )
-                    .child(
-                        El::new("p:grpSpPr").child(
-                            El::new("a:xfrm")
-                                .child(El::new("a:off").attr("x", 0).attr("y", 0))
-                                .child(El::new("a:ext").attr("cx", 0).attr("cy", 0))
-                                .child(El::new("a:chOff").attr("x", 0).attr("y", 0))
-                                .child(El::new("a:chExt").attr("cx", 0).attr("cy", 0)),
-                        ),
-                    )
-                    .child(
-                        El::new("p:sp")
-                            .child(
-                                El::new("p:nvSpPr")
-                                    .child(
-                                        El::new("p:cNvPr")
-                                            .attr("id", 2)
-                                            .attr("name", "Slide Image Placeholder 1"),
-                                    )
-                                    .child(
-                                        El::new("p:cNvSpPr").child(
-                                            El::new("a:spLocks")
-                                                .attr("noGrp", 1)
-                                                .attr("noRot", 1)
-                                                .attr("noChangeAspect", 1),
-                                        ),
-                                    )
-                                    .child(
-                                        El::new("p:nvPr")
-                                            .child(El::new("p:ph").attr("type", "sldImg")),
-                                    ),
-                            )
-                            .child(El::new("p:spPr")),
-                    )
-                    .child(
-                        El::new("p:sp")
-                            .child(
-                                El::new("p:nvSpPr")
-                                    .child(
-                                        El::new("p:cNvPr")
-                                            .attr("id", 3)
-                                            .attr("name", "Notes Placeholder 2"),
-                                    )
-                                    .child(
-                                        El::new("p:cNvSpPr")
-                                            .child(El::new("a:spLocks").attr("noGrp", 1)),
-                                    )
-                                    .child(El::new("p:nvPr").child(
-                                        El::new("p:ph").attr("type", "body").attr("idx", 1),
-                                    )),
-                            )
-                            .child(El::new("p:spPr"))
-                            .raw(tx_body_xml),
-                    ),
+                shape_tree_root()
+                    .child(notes_slide_image_placeholder())
+                    .child(notes_body_placeholder(tx_body_xml)),
             ),
         )
-        .child(El::new("p:clrMapOvr").child(El::new("a:masterClrMapping")))
+        .child(master_color_mapping_override())
         .to_document()
 }
 
@@ -821,7 +843,7 @@ pub fn slide_document_xml(
                 .raw(bg_xml)
                 .child(shape_tree(shapes_xml)),
         )
-        .child(El::new("p:clrMapOvr").child(El::new("a:masterClrMapping")))
+        .child(master_color_mapping_override())
         .raw(transition_xml)
         .raw(timing_xml)
         .to_document()

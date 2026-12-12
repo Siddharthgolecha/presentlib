@@ -241,11 +241,16 @@ fn emit_divider(em: &mut SlideEmitter<'_>, ln: &LayoutNode) {
             .resolve_color("border")
             .unwrap_or(Color::DEFAULT_BORDER)
     });
+    let filled = divider_layout_node(ln, color);
+    shapes::emit_box_shape(em, id, &filled);
+}
+
+fn divider_layout_node(ln: &LayoutNode, color: Color) -> LayoutNode {
     let mut filled = ln.clone();
     filled.style.background = Some(Background::Solid(color));
     filled.style.border_width = 0.0;
     filled.style.border_sides = Default::default();
-    shapes::emit_box_shape(em, id, &filled);
+    filled
 }
 
 fn has_visible_box(ln: &LayoutNode) -> bool {
