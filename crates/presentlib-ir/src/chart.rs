@@ -179,6 +179,24 @@ pub struct ChartSeries {
     /// Optional trendlines attached to this series.
     #[serde(default)]
     pub trendlines: Vec<TrendlineSpec>,
+    /// Optional native error bars (Cartesian charts only).
+    #[serde(default)]
+    pub error_bars: Option<ErrorBars>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum ErrorBarKind {
+    Fixed { value: f32 },
+    Percentage { value: f32 },
+    Custom { plus: Vec<f32>, minus: Vec<f32> },
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ErrorBars {
+    pub kind: ErrorBarKind,
+    #[serde(default = "default_true")]
+    pub both_directions: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -201,6 +219,9 @@ pub struct ChartSpec {
     pub plot_area: Option<PlotArea>,
     #[serde(default)]
     pub ref_lines: Vec<ReferenceLine>,
+    /// Native category chart data table. Supported by bar/column/line/area charts.
+    #[serde(default)]
+    pub data_table: bool,
 }
 
 impl Default for ChartSpec {
@@ -219,6 +240,7 @@ impl Default for ChartSpec {
             data_labels: DataLabels::default(),
             plot_area: None,
             ref_lines: Vec::new(),
+            data_table: false,
         }
     }
 }

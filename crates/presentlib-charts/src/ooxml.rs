@@ -2,8 +2,8 @@
 //! with embedded `.xlsx` workbook references so PowerPoint's "Edit Data" works natively.
 
 use presentlib_ir::{
-    AxisPos, AxisScale, ChartAxis, ChartKind, ChartSeries, ChartSpec, Color, LegendPos, SeriesKind,
-    Theme, TrendlineKind,
+    AxisPos, AxisScale, ChartAxis, ChartKind, ChartSeries, ChartSpec, Color, ErrorBarKind,
+    LegendPos, SeriesKind, Theme, TrendlineKind,
 };
 use presentlib_xml::El;
 
@@ -471,6 +471,41 @@ fn build_one_category_series(
         .children(trendlines_els(s, color, theme))
         .child(cat_ref_el(&spec.categories, s.values.len()))
         .child(num_ref_el("c:val", col_idx, &s.values))
+        .child_opt(s.error_bars.as_ref().map(|eb| error_bars_el(eb)))
+}
+
+fn error_bars_el(eb: &presentlib_ir::ErrorBars) -> El {
+    let direction = if eb.both_directions { "both" } else { "plus" };
+    let (kind, value) = match &eb.kind {
+        ErrorBarKind::Fixed { value } => ("fixedVal", Some(*value)),
+        ErrorBarKind::Percentage { value } => ("percentage", Some(*value)),
+        ErrorBarKind::Custom { .. } => ("cust", None),
+    };
+    let mut el = El::new("c:errBars")
+        .child(val_el("c:errDir", "y"))
+        .child(val_el("c:errBarType", direction))
+        .child(val_el("c:errValType", kind))
+        .child(val_el("c:noEndCap", 0));
+    if let ErrorBarKind::Custom { plus, minus } = &eb.kind {
+        let lit = |values: &[f32]| {
+            El::new("c:numLit")
+                .child(El::new("c:formatCode").text("General"))
+                .child(val_el("c:ptCount", values.len()))
+                .children(
+                    values
+                        .iter()
+                        .enumerate()
+                        .map(|(i, v)| point(i, v.to_string())),
+                )
+        };
+        el = el
+            .child(El::new("c:plus").child(lit(plus)))
+            .child(El::new("c:minus").child(lit(minus)));
+    }
+    if let Some(value) = value {
+        el = el.child(val_el("c:val", value));
+    }
+    el
 }
 
 fn build_category_series(spec: &ChartSpec, theme: &Theme, is_line: bool) -> Vec<El> {
@@ -798,6 +833,14 @@ fn build_area_plot(spec: &ChartSpec, theme: &Theme) -> Vec<El> {
     plot_with_overlay_and_axes(chart, spec, theme, axes_els(spec, false))
 }
 
+fn data_table_el() -> El {
+    El::new("c:dTable")
+        .child(val_el("c:showHorzBorder", 1))
+        .child(val_el("c:showVertBorder", 1))
+        .child(val_el("c:showOutline", 1))
+        .child(val_el("c:showKeys", 1))
+}
+
 /// The main plot, then the reference-line overlay (if any), then the axes.
 fn plot_with_overlay_and_axes(
     chart: El,
@@ -807,6 +850,22 @@ fn plot_with_overlay_and_axes(
 ) -> Vec<El> {
     let mut out = vec![chart];
     out.extend(build_ref_lines_overlay(spec, theme));
+    if spec.data_table
+        && matches!(
+            spec.kind,
+            ChartKind::Bar
+                | ChartKind::Column
+                | ChartKind::StackedBar
+                | ChartKind::StackedColumn
+                | ChartKind::StackedBar100
+                | ChartKind::StackedColumn100
+                | ChartKind::Line
+                | ChartKind::Area
+                | ChartKind::StackedArea
+        )
+    {
+        out.push(data_table_el());
+    }
     out.extend(axes);
     out
 }

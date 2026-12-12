@@ -221,6 +221,7 @@ fn build_series(
         kind,
         secondary_axis,
         trendlines: parse_trendlines(ser, theme, clr_map_ovr),
+        error_bars: None,
     }
 }
 

@@ -169,6 +169,23 @@ mod tests {
     }
 
     #[test]
+    fn parses_custom_error_bars_and_data_table() {
+        let html = r#"<deck><slide><chart kind="column"><series name="A" values="3,4">
+          <error-bars type="custom" plus="0.4,0.5" minus="0.2,0.3" />
+        </series><data-table /></chart></slide></deck>"#;
+        let deck = parse_deck_str(html, None).unwrap();
+        let NodeKind::Chart(spec) = &deck.slides[0].root.children()[0].kind else {
+            panic!("expected chart node");
+        };
+        assert!(spec.data_table);
+        let bars = spec.series[0].error_bars.as_ref().unwrap();
+        assert!(matches!(
+            bars.kind,
+            presentlib_ir::ErrorBarKind::Custom { .. }
+        ));
+    }
+
+    #[test]
     fn parses_richer_transitions_and_animations() {
         use presentlib_ir::{AnimationKind, AnimationTrigger, Direction, TransitionKind};
         let html = r#"

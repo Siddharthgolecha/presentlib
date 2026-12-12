@@ -1,7 +1,7 @@
 use presentlib_ir::{
     AxisPos, AxisScale, ChartAxis, ChartKind, ChartLegend, ChartSeries, ChartSpec, DataLabels,
-    LegendPos, PlotArea, RawElement as Element, RawNode as DomNode, ReferenceLine, SeriesKind,
-    TrendlineKind, TrendlineSpec,
+    ErrorBarKind, ErrorBars, LegendPos, PlotArea, RawElement as Element, RawNode as DomNode,
+    ReferenceLine, SeriesKind, TrendlineKind, TrendlineSpec,
 };
 
 use super::inline::collect_plain_text;
@@ -141,6 +141,9 @@ fn apply_chart_child(spec: &mut ChartSpec, ce: &Element) {
         "legend" => apply_legend(spec, ce),
         "datalabels" | "data-labels" => apply_data_labels(spec, ce),
         "plot-area" | "plot_area" => spec.plot_area = Some(parse_plot_area(ce)),
+        "data-table" | "data_table" => {
+            spec.data_table = attr_not_false(ce, "visible").unwrap_or(true)
+        }
         _ => {}
     }
 }
@@ -189,11 +192,16 @@ fn apply_series(spec: &mut ChartSpec, ce: &Element) {
         )
     }) || attr_true(ce, "secondary-axis").unwrap_or(false);
     let mut trendlines = Vec::new();
+    let mut error_bars = None;
     for child in &ce.children {
         if let DomNode::Element(tl) = child
             && tl.tag == "trendline"
         {
             trendlines.push(parse_trendline(tl));
+        } else if let DomNode::Element(eb) = child
+            && eb.tag == "error-bars"
+        {
+            error_bars = parse_error_bars(eb);
         }
     }
     spec.series.push(ChartSeries {
@@ -209,7 +217,28 @@ fn apply_series(spec: &mut ChartSpec, ce: &Element) {
         kind,
         secondary_axis,
         trendlines,
+        error_bars,
     });
+}
+
+fn parse_error_bars(el: &Element) -> Option<ErrorBars> {
+    let kind = match attr_lowercase(el, "type").as_deref().unwrap_or("fixed") {
+        "fixed" | "fixed-value" => ErrorBarKind::Fixed {
+            value: attr_f32(el, "value")?,
+        },
+        "percentage" | "percent" => ErrorBarKind::Percentage {
+            value: attr_f32(el, "value")?,
+        },
+        "custom" => ErrorBarKind::Custom {
+            plus: parse_f32_list(attr_str(el, "plus")),
+            minus: parse_f32_list(attr_str(el, "minus")),
+        },
+        _ => return None,
+    };
+    Some(ErrorBars {
+        kind,
+        both_directions: !attr_str(el, "direction").eq_ignore_ascii_case("plus"),
+    })
 }
 
 fn parse_trendline(tl: &Element) -> TrendlineSpec {

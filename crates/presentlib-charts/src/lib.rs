@@ -155,6 +155,35 @@ mod tests {
     }
 
     #[test]
+    fn emits_native_custom_error_bars_and_category_data_table() {
+        use presentlib_ir::{ErrorBarKind, ErrorBars};
+        let spec = ChartSpec {
+            kind: ChartKind::Column,
+            categories: vec!["A".into(), "B".into()],
+            data_table: true,
+            series: vec![ChartSeries {
+                name: "Measured".into(),
+                values: vec![10.0, 12.0],
+                error_bars: Some(ErrorBars {
+                    kind: ErrorBarKind::Custom {
+                        plus: vec![1.0, 2.0],
+                        minus: vec![0.5, 1.5],
+                    },
+                    both_directions: true,
+                }),
+                ..Default::default()
+            }],
+            ..Default::default()
+        };
+        let pkg = build_ooxml_chart(&spec, 1, &Theme::default_theme()).unwrap();
+        assert!(pkg.chart_xml.contains("<c:errBars>"));
+        assert!(pkg.chart_xml.contains("<c:errValType val=\"cust\"/>"));
+        assert!(pkg.chart_xml.contains("<c:plus><c:numLit>"));
+        assert!(pkg.chart_xml.contains("<c:minus><c:numLit>"));
+        assert!(pkg.chart_xml.contains("<c:dTable>"));
+    }
+
+    #[test]
     fn builds_combo_chart_with_secondary_axis_and_trendlines() {
         use presentlib_ir::{AxisPos, ChartAxis, SeriesKind, TrendlineKind, TrendlineSpec};
         let theme = Theme::default_theme();
