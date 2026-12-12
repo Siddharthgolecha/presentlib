@@ -711,6 +711,34 @@ fn emits_mermaid_diagrams_as_native_shapes_and_connectors() {
     assert!(s1.contains("API Gateway"));
     assert!(s1.contains("HTTPS"));
     assert!(s1.contains("Token"));
+
+    let flowchart_shapes: Vec<_> = laid.slides[0].root.children[0]
+        .children
+        .iter()
+        .filter(|node| matches!(node.node.kind, NodeKind::Shape { .. }))
+        .collect();
+    assert_eq!(flowchart_shapes.len(), 3);
+    let center_y = |node: &LayoutNode| node.rect.y + node.rect.height / 2.0;
+    for node in &flowchart_shapes {
+        assert!((center_y(node) - center_y(flowchart_shapes[0])).abs() < 0.001);
+    }
+
+    for label in ["Client", "API Gateway", "Postgres"] {
+        let text = format!("<a:t>{label}</a:t>");
+        let shape = s1
+            .split("<p:sp>")
+            .filter_map(|part| part.split_once("</p:sp>"))
+            .map(|(shape, _)| shape)
+            .find(|shape| shape.contains(&text))
+            .unwrap_or_else(|| panic!("missing editable shape for {label}"));
+        assert!(shape.contains(r#"<a:pPr algn="ctr""#), "{label}");
+
+        let (_, body) = shape.split_once("<a:bodyPr").unwrap();
+        let body = body.split_once('>').unwrap().0;
+        assert!(body.contains(r#"anchor="ctr""#), "{label}");
+        let inset = |side| body.split_once(side).unwrap().1.split('"').next().unwrap();
+        assert_eq!(inset("tIns=\""), inset("bIns=\""), "{label}");
+    }
 }
 
 fn set_route(node: &mut LayoutNode, route: &presentlib_ir::ConnectorRoute) {

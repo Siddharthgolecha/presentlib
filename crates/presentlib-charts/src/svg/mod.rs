@@ -51,15 +51,7 @@ pub fn render_chart_svg(
     );
     let table_frame = frame;
     let chart_frame = frame_with_data_table(spec, frame);
-    let is_combo = matches!(
-        spec.kind,
-        ChartKind::Combo | ChartKind::Column | ChartKind::Line | ChartKind::Area
-    ) && (spec.kind == ChartKind::Combo
-        || spec
-            .series
-            .iter()
-            .any(|s| s.kind.is_some() || s.secondary_axis));
-    if is_combo {
+    if spec.uses_combo_plot() {
         render_combo(spec, chart_frame, theme, out);
     } else {
         match spec.kind {

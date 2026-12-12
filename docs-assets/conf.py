@@ -13,7 +13,7 @@ copyright = "presentlib contributors"
 root_doc = "index"
 extensions = ["myst_parser", "sphinxcontrib.mermaid"]
 source_suffix = {".md": "markdown"}
-exclude_patterns = ["README.md"]
+exclude_patterns = ["README.md", "features/charts-v040-handoff.md"]
 suppress_warnings = ["misc.highlighting_failure"]
 
 myst_heading_anchors = 3

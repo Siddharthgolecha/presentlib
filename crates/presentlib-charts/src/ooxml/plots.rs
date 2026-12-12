@@ -116,7 +116,7 @@ fn data_table_el() -> El {
         .child(val_el("c:showKeys", 1))
 }
 
-/// The main plot, optional overlays and data table, then the axes.
+/// The main plot and optional overlays, followed by axes and the optional data table.
 pub(super) fn plot_with_overlay_and_axes(
     chart: El,
     spec: &ChartSpec,
@@ -125,8 +125,8 @@ pub(super) fn plot_with_overlay_and_axes(
 ) -> Vec<El> {
     let mut out = vec![chart];
     out.extend(build_ref_lines_overlay(spec, theme));
-    out.extend(spec.data_table.then(data_table_el));
     out.extend(axes);
+    out.extend(spec.data_table.then(data_table_el));
     out
 }
 

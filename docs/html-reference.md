@@ -549,8 +549,9 @@ Inside a series, add `<error-bars type="fixed" value="2" />`,
 `<error-bars type="percentage" value="10" />`, or
 `<error-bars type="custom" plus="1,2" minus="0.5,1" />`.
 Custom values need one value per series point. Ordinary column and line
-previews draw the error bars. Add `<data-table />` to a supported category
-chart to show series values under the plot.
+previews draw the error bars. Add `<data-table />` to a category bar, column,
+line, or area chart to show series values under the plot. A data table requires
+one axis group and no per-series chart kind overrides.
 
 ### Waterfall, funnel, and treemap
 

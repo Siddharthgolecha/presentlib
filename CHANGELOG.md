@@ -7,12 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Changed
-
-- Rewrote the user guide as ten chapters, from a first deck to templates, integration, quality checks and end-to-end recipes. Every chapter links to runnable examples in `examples/guide/`, and the README, documentation index and API reference now point at the new chapters. The `examples/v040/` decks moved into the guide as neutral examples.
-- Refactored long functions and duplicated helpers in the PPTX, layout, chart, and PPTX shape emitters into smaller named functions. No output changes.
-
-## [0.4.0-rc.1] - 2026-12-13
+## [0.4.0] - 2026-12-13
 
 ### Added
 
@@ -27,6 +22,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Split chart OOXML generation, QuickJS expansion, and style computation into smaller modules. Consolidated shared helpers for worksheet rows, connector endpoints, and presets.
+- Rewrote the user guide as ten chapters, from a first deck to templates, integration, quality checks and end-to-end recipes. Every chapter links to runnable examples in `examples/guide/`, and the README, documentation index and API reference now point at the new chapters. The `examples/v040/` decks moved into the guide as neutral examples.
+- Refactored long functions and duplicated helpers in the PPTX, layout, chart, and PPTX shape emitters into smaller named functions. No output changes.
+
+### Fixed
+
+- Write chart data tables after the chart axes in PowerPoint files. Report an error when a table is requested on a combo chart, including a chart with a secondary axis.
+
+### Breaking Changes
+
+- Rust callers using struct literals should supply the new fields in `ChartSpec`, `ChartSeries`, and `TableCell`, or use their defaults where available. Exhaustive matches on `NodeKind` and `PptxError` need to handle the new Zoom and slide import cases.
 
 ## [0.3.0] - 2026-12-12
 

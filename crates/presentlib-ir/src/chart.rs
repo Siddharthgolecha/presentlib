@@ -291,6 +291,18 @@ impl Default for ChartSpec {
 }
 
 impl ChartSpec {
+    /// Whether the chart uses the combo renderer, including implicit mixed series and axes.
+    pub fn uses_combo_plot(&self) -> bool {
+        match self.kind {
+            ChartKind::Combo => true,
+            ChartKind::Column | ChartKind::Line | ChartKind::Area => self
+                .series
+                .iter()
+                .any(|series| series.kind.is_some() || series.secondary_axis),
+            _ => false,
+        }
+    }
+
     pub fn validate_native_features(&self) -> Result<(), String> {
         if let Some(chart) = &self.chart_ex {
             if self.data_table
@@ -316,6 +328,12 @@ impl ChartSpec {
                 | ChartKind::Area
                 | ChartKind::StackedArea
         );
+        if self.data_table && self.uses_combo_plot() {
+            return Err(
+                "data-table is unsupported on combo charts, including charts with mixed series kinds or a secondary axis"
+                    .into(),
+            );
+        }
         if self.data_table && !category_chart {
             return Err(
                 "data-table is supported only on category bar, column, line, and area charts"

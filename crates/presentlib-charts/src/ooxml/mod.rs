@@ -16,7 +16,7 @@ use presentlib_xml::El;
 use crate::xlsx::build_chart_xlsx;
 use crate::{ChartError, ChartPackage};
 
-use combo::{build_combo_plot, is_combo_chart};
+use combo::build_combo_plot;
 use elements::{no_fill_line, rich_text_tx, val_el};
 use plots::{
     build_area_plot, build_bar_plot, build_bubble_plot, build_line_plot, build_radar_plot,
@@ -93,7 +93,7 @@ fn plot_area_layout(spec: &ChartSpec) -> Option<El> {
 }
 
 fn plot_elements(spec: &ChartSpec, theme: &Theme) -> Vec<El> {
-    if is_combo_chart(spec) {
+    if spec.uses_combo_plot() {
         return build_combo_plot(spec, theme);
     }
     match spec.kind {

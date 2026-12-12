@@ -8,6 +8,7 @@
 use std::io::{Cursor, Read};
 use std::path::{Path, PathBuf};
 
+use presentlib_ir::units::pt_to_emu;
 use presentlib_layout::{LayoutOptions, layout_deck_with};
 use presentlib_parse::{parse_deck_file, parse_deck_str};
 use presentlib_pptx::render_pptx_bytes;
@@ -283,6 +284,127 @@ fn native_connectors_bind_at_shape_sites_and_keep_their_targets_after_decompile(
         html.contains(r##"to="#shape-3" to-anchor="left""##),
         "{html}"
     );
+}
+
+#[test]
+fn standard_css_aligns_and_distributes_editable_shapes_in_both_outputs() {
+    let source = r##"
+    <deck>
+      <style>
+        slide { padding: 0pt; }
+        .process-row {
+          display: flex;
+          flex-direction: row;
+          align-items: center;
+          justify-content: space-between;
+          width: 360pt;
+          height: 100pt;
+        }
+        .process-label { background: #32685c; text-align: center; }
+        #sales { width: 60pt; height: 36pt; }
+        #forecast { width: 90pt; height: 64pt; }
+        #review { width: 70pt; height: 48pt; }
+      </style>
+      <slide>
+        <box class="process-row">
+          <shape id="sales" class="process-label">Sales</shape>
+          <shape id="forecast" class="process-label">Forecast</shape>
+          <shape id="review" class="process-label">Review</shape>
+        </box>
+        <connector from="#sales" to="#forecast" from-anchor="right" to-anchor="left"
+                   routing="straight" />
+      </slide>
+    </deck>"##;
+    let deck = parse_deck_str(source, None).expect("CSS alignment fixture parses");
+    let layout = layout_deck_with(&style_deck(&deck), LayoutOptions::default());
+    assert!(layout.diagnostics.is_empty(), "{:?}", layout.diagnostics);
+
+    let pptx = render_pptx_bytes(&layout, None).expect("fixture generates editable PPTX");
+    let slide = zip_text(&pptx, "ppt/slides/slide1.xml");
+    let xml = roxmltree::Document::parse(&slide).expect("valid PPTX slide XML");
+    let native_shapes: Vec<_> = xml.descendants().filter(|n| n.has_tag_name("sp")).collect();
+    assert_eq!(native_shapes.len(), 3, "one native shape per process step");
+
+    let svgs = render_deck_svgs(&layout, SvgOptions::default());
+    let svg = roxmltree::Document::parse(&svgs[0]).expect("valid slide SVG");
+    let svg_shapes: Vec<_> = svg
+        .descendants()
+        .filter(|n| n.has_tag_name("rect") && n.attribute("fill") == Some("#32685c"))
+        .collect();
+    assert_eq!(
+        svg_shapes.len(),
+        3,
+        "one painted rectangle per process step"
+    );
+
+    // All three centers are at y=50pt, with 70pt between adjacent rectangles.
+    let expected_rects = [
+        [0.0, 32.0, 60.0, 36.0],
+        [130.0, 18.0, 90.0, 64.0],
+        [290.0, 26.0, 70.0, 48.0],
+    ];
+    for ((native, svg_shape), (label, rect)) in native_shapes.iter().zip(svg_shapes).zip(
+        ["Sales", "Forecast", "Review"]
+            .into_iter()
+            .zip(expected_rects),
+    ) {
+        assert_eq!(ooxml_rect(*native), rect.map(pt_to_emu), "{label} PPTX");
+        let svg_rect = ["x", "y", "width", "height"]
+            .map(|name| svg_shape.attribute(name).unwrap().parse::<f32>().unwrap());
+        assert_eq!(svg_rect, rect, "{label} SVG");
+        let paragraph = native.descendants().find(|n| n.has_tag_name("p")).unwrap();
+        assert_eq!(
+            paragraph
+                .children()
+                .find(|n| n.has_tag_name("pPr"))
+                .and_then(|n| n.attribute("algn")),
+            Some("ctr"),
+            "{label} has native paragraph centering"
+        );
+        assert_eq!(
+            paragraph
+                .descendants()
+                .find(|n| n.has_tag_name("t"))
+                .and_then(|n| n.text()),
+            Some(label),
+            "{label} has editable text"
+        );
+    }
+
+    let connector = xml.descendants().find(|n| n.has_tag_name("cxnSp")).unwrap();
+    assert_eq!(
+        ooxml_rect(connector),
+        [60.0, 50.0, 70.0, 0.0].map(pt_to_emu)
+    );
+    for (shape, tag, site) in [
+        (native_shapes[0], "stCxn", "3"),
+        (native_shapes[1], "endCxn", "1"),
+    ] {
+        let properties = shape
+            .descendants()
+            .find(|n| n.has_tag_name("cNvPr"))
+            .unwrap();
+        let attachment = connector
+            .descendants()
+            .find(|n| n.has_tag_name(tag))
+            .unwrap();
+        assert_eq!(attachment.attribute("id"), properties.attribute("id"));
+        assert_eq!(attachment.attribute("idx"), Some(site));
+    }
+    assert!(svg.descendants().any(
+        |n| n.has_tag_name("path") && n.attribute("d") == Some("M 60.00 50.00 L 130.00 50.00")
+    ));
+}
+
+fn ooxml_rect(shape: roxmltree::Node<'_, '_>) -> [i64; 4] {
+    let xfrm = shape
+        .descendants()
+        .find(|n| n.has_tag_name("xfrm"))
+        .unwrap();
+    let offset = xfrm.children().find(|n| n.has_tag_name("off")).unwrap();
+    let size = xfrm.children().find(|n| n.has_tag_name("ext")).unwrap();
+    [(offset, "x"), (offset, "y"), (size, "cx"), (size, "cy")]
+        .map(|(node, name)| node.attribute(name).unwrap().parse().unwrap())
 }
 
 #[test]

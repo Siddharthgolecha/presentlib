@@ -21,7 +21,7 @@ flowchart LR
 |-------|-------|-------------|--------|
 | Parse | [`presentlib-parse`](../crates/presentlib-parse/src/html/mod.rs) | [`parse_deck`](../crates/presentlib-parse/src/html/mod.rs) | `Deck` of `Node`s (`presentlib-ir`) |
 | Script expansion | [`presentlib-script`](../crates/presentlib-script/src/lib.rs) | `expand_dom_with_stdlib`, called from `parse_deck` | Expanded raw DOM. Only with the `script` feature (on by default; off for WASM). |
-| Style | [`presentlib-style`](../crates/presentlib-style/src/lib.rs) | [`style_deck`](../crates/presentlib-style/src/lib.rs) | `StyledDeck`: each node plus a `ComputedStyle` |
+| Style | [`presentlib-style`](../crates/presentlib-style/src/lib.rs) | [`style_deck`](../crates/presentlib-style/src/deck.rs) | `StyledDeck`: each node plus a `ComputedStyle` |
 | Layout | [`presentlib-layout`](../crates/presentlib-layout/src/lib.rs) | [`layout_deck`](../crates/presentlib-layout/src/lib.rs) | `LayoutDeck`: rectangles plus `Diagnostic`s |
 | PPTX | [`presentlib-pptx`](../crates/presentlib-pptx/src/lib.rs) | [`render_pptx_bytes`](../crates/presentlib-pptx/src/lib.rs) | `.pptx` bytes |
 | SVG | [`presentlib-svg`](../crates/presentlib-svg/src/lib.rs) | [`render_deck_svgs`](../crates/presentlib-svg/src/lib.rs) | One SVG string per slide |
@@ -35,7 +35,7 @@ Helper crates: `presentlib-charts`, `presentlib-math`, `presentlib-smartart` and
 
 [`style_node`](../crates/presentlib-style/src/cascade.rs) builds each node's style in this order. Later steps override earlier ones.
 
-1. Inherit typography from the parent ([`inherit_from`](../crates/presentlib-style/src/lib.rs)). Everything else resets to defaults.
+1. Inherit typography from the parent ([`inherit_from`](../crates/presentlib-style/src/computed.rs)). Everything else resets to defaults.
 2. Defaults for the node kind ([`apply_kind_defaults`](../crates/presentlib-style/src/declarations/kind.rs)).
 3. Matching stylesheet rules that are not `!important`, sorted by specificity, then sheet order, then rule order.
 4. HTML presentational attributes ([`apply_html_attrs`](../crates/presentlib-style/src/declarations/attrs.rs)).
@@ -77,8 +77,8 @@ Touch these places in order. The compiler flags most missing `NodeKind` arms, bu
 
 The CSS parser keeps any `name: value` pair, so it needs no change. [`apply_declaration`](../crates/presentlib-style/src/declarations/mod.rs) tries one handler per property group (`apply_layout_declaration`, `apply_box_model_declaration`, `apply_decoration_declaration`, `apply_text_declaration`, `apply_smartart_declaration`). Each returns `true` when it owns the name, and each lives in its own file under [`declarations/`](../crates/presentlib-style/src/declarations). The decoration group lives in `decoration.rs`, with related `background.rs` and `border.rs` modules beside it. A property that no handler claims is dropped silently. Follow these steps.
 
-1. **Field.** Add it to [`ComputedStyle`](../crates/presentlib-style/src/lib.rs).
-2. **Both constructors.** Initialise it in `root_default` and `inherit_from` (both in [`style/lib.rs`](../crates/presentlib-style/src/lib.rs)). The struct has no `Default`, so the compiler enforces this. In `inherit_from`:
+1. **Field.** Add it to [`ComputedStyle`](../crates/presentlib-style/src/computed.rs).
+2. **Both constructors.** Initialise it in `root_default` and `inherit_from` (both in [`style/computed.rs`](../crates/presentlib-style/src/computed.rs)). The struct has no `Default`, so the compiler enforces this. In `inherit_from`:
    - For a non-inherited property, use the same default as `root_default`.
    - For an inherited property, copy it from `parent`. Today only the typography group (`color`, `font-*`, `line-height`, `text-align`, `vertical-align`, `letter-spacing`, `text-transform`, `text-decoration`) inherits.
 3. **Parsing.** Add an arm to the handler for the property's group, or chain a new group handler in `apply_declaration`. Use `parse_pt`, `parse_length`, the colour helpers or `parse_align` and similar, so units and theme tokens work like they do for other properties. Leave the field unchanged when the value does not parse, which matches the existing arms.
@@ -110,7 +110,7 @@ SmartArt touched every stage, so it is a good template. Look at the files below 
 | Layout | [`layout/measure.rs`](../crates/presentlib-layout/src/measure.rs), [`layout/extract.rs`](../crates/presentlib-layout/src/extract.rs) | Intrinsic size from `default_height_pt`, and lint diagnostics from `presentlib_smartart::compute_layout` |
 | Engine | [`presentlib-smartart`](../crates/presentlib-smartart/src/lib.rs) | Shared geometry (`layout/`), native OOXML parts (`ooxml/`), and SVG preview (`svg.rs`) |
 | PPTX | [`pptx-shapes/lib.rs`](../crates/presentlib-pptx-shapes/src/lib.rs), [`pptx-shapes/smartart.rs`](../crates/presentlib-pptx-shapes/src/smartart.rs) | Builds the diagram parts and embeds the graphic frame |
-| SVG | [`svg/node.rs`](../crates/presentlib-svg/src/node.rs) | `render_smartart_svg` |
+| SVG | [`svg/node.rs`](../crates/presentlib-svg/src/node.rs) | `render_smartart_svg_with_params` |
 | Decompile | [`decompile/smartart.rs`](../crates/presentlib-decompile/src/smartart.rs), [`slide/frame.rs`](../crates/presentlib-decompile/src/slide/frame.rs), [`emit/smartart.rs`](../crates/presentlib-decompile/src/emit/smartart.rs), [`verify.rs`](../crates/presentlib-decompile/src/verify.rs) | Reads `dataN.xml` back into a spec, emits `<smartart>`, and counts words for verification |
 | Tests | [`pptx/tests/mod.rs`](../crates/presentlib-pptx/src/tests/mod.rs) (`emits_native_smartart_from_tag_attr_and_css`), [`decompile/lib.rs`](../crates/presentlib-decompile/src/lib.rs) (`test_roundtrip_smartart`), [`smartart/lib.rs`](../crates/presentlib-smartart/src/lib.rs) | Tag, attribute and CSS forms emit native parts; round trip; lint |
 | Docs | [`html-reference.md`](html-reference.md#smartart), [`css-reference.md`](css-reference.md#smartart-properties), [`examples/smartart_gallery.html`](../examples/smartart_gallery.html) | |

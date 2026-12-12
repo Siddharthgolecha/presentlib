@@ -95,7 +95,9 @@ pub(crate) fn contrasting_text(bg: Color) -> Color {
 mod tests {
     use std::io::{Cursor, Read};
 
-    use presentlib_ir::{ChartKind, ChartSeries, ChartSpec, ErrorBarKind, ErrorBars, Theme};
+    use presentlib_ir::{
+        ChartKind, ChartSeries, ChartSpec, ErrorBarKind, ErrorBars, SeriesKind, Theme,
+    };
 
     use super::*;
 
@@ -206,7 +208,10 @@ mod tests {
         assert!(pkg.chart_xml.contains("<c:plus><c:numRef>"));
         assert!(pkg.chart_xml.contains("<c:f>Sheet1!$C$2:$C$3</c:f>"));
         assert!(pkg.chart_xml.contains("<c:f>Sheet1!$D$2:$D$3</c:f>"));
-        assert!(pkg.chart_xml.contains("<c:dTable>"));
+        let table_pos = pkg.chart_xml.find("<c:dTable>").unwrap();
+        for axis in ["</c:catAx>", "</c:valAx>"] {
+            assert!(pkg.chart_xml.find(axis).unwrap() < table_pos);
+        }
         let mut book = zip::ZipArchive::new(Cursor::new(pkg.xlsx_bytes)).unwrap();
         let mut sheet = String::new();
         book.by_name("xl/worksheets/sheet1.xml")
@@ -215,6 +220,34 @@ mod tests {
             .unwrap();
         assert!(sheet.contains("C2\"><v>1</v>"));
         assert!(sheet.contains("D3\"><v>1.5</v>"));
+    }
+
+    #[test]
+    fn rejects_chart_data_tables_with_combo_series_or_axes() {
+        let mut spec = ChartSpec {
+            kind: ChartKind::Column,
+            categories: vec!["A".into(), "B".into()],
+            series: vec![ChartSeries {
+                values: vec![2.0, 3.0],
+                ..Default::default()
+            }],
+            data_table: true,
+            ..Default::default()
+        };
+        let theme = Theme::default_theme();
+        for (kind, series_kind, secondary_axis) in [
+            (ChartKind::Column, None, true),
+            (ChartKind::Column, Some(SeriesKind::Line), false),
+            (ChartKind::Combo, None, false),
+        ] {
+            spec.kind = kind;
+            spec.series[0].kind = series_kind;
+            spec.series[0].secondary_axis = secondary_axis;
+            assert!(matches!(
+                build_ooxml_chart(&spec, 1, &theme),
+                Err(ChartError::InvalidInput(message)) if message.contains("data-table is unsupported on combo charts")
+            ));
+        }
     }
 
     #[test]

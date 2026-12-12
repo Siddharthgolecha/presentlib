@@ -10,17 +10,6 @@ use super::elements::{
 use super::plots::{build_ref_lines_overlay, plot_chart_axes};
 use super::series::build_one_category_series;
 
-pub(super) fn is_combo_chart(spec: &ChartSpec) -> bool {
-    matches!(
-        spec.kind,
-        ChartKind::Combo | ChartKind::Column | ChartKind::Line | ChartKind::Area
-    ) && (spec.kind == ChartKind::Combo
-        || spec
-            .series
-            .iter()
-            .any(|s| s.kind.is_some() || s.secondary_axis))
-}
-
 pub(super) fn effective_series_kind(spec: &ChartSpec, s: &ChartSeries) -> SeriesKind {
     if let Some(k) = s.kind {
         return k;
