@@ -541,7 +541,9 @@ fn section_extension(sections: &[SlideSection], slide_count: usize) -> El {
     let mut sec_lst = El::new("p14:sectionLst").attr("xmlns:p14", NS_P14);
     let mut covered = 0;
     let mut next_default_id = sections.len() + 1;
-    for (i, sec) in sections.iter().enumerate() {
+    let mut ordered: Vec<_> = sections.iter().enumerate().collect();
+    ordered.sort_by_key(|(_, section)| section.start_slide);
+    for (i, sec) in ordered {
         let start = sec.start_slide.min(slide_count);
         let end = start.saturating_add(sec.slide_count).min(slide_count);
         if covered < start {
