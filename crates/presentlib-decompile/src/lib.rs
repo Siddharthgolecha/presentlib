@@ -367,6 +367,75 @@ mod tests {
     }
 
     #[test]
+    fn test_roundtrip_native_chartex_kinds_and_waterfall_totals() {
+        use std::io::Read;
+        let src = r##"<!doctype html><deck title="ChartEx"><slide name="Ex">
+          <chart kind="waterfall" title="Cash Flow"><item label="Opening" value="100" total="true"></item><item label="Gain" value="25"></item><item label="Closing" value="125" total="true"></item></chart>
+          <chart kind="funnel"><item label="Lead" value="100"></item><item label="Won" value="30"></item></chart>
+          <chart kind="treemap"><item label="A" value="3" path="Group/A"></item><item label="B" value="5" path="Group/B"></item></chart>
+        </slide></deck>"##;
+        let deck = parse_deck_str(src, None).unwrap();
+        let laid = layout_deck(&style_deck(&deck));
+        let pptx = render_pptx_bytes(&laid, None).unwrap();
+        let mut zip = zip::ZipArchive::new(std::io::Cursor::new(&pptx)).unwrap();
+        let mut types = String::new();
+        zip.by_name("[Content_Types].xml")
+            .unwrap()
+            .read_to_string(&mut types)
+            .unwrap();
+        assert_eq!(
+            types
+                .matches("application/vnd.ms-office.chartex+xml")
+                .count(),
+            3
+        );
+        for i in 1..=3 {
+            let mut xml = String::new();
+            zip.by_name(&format!("ppt/charts/chart{i}.xml"))
+                .unwrap()
+                .read_to_string(&mut xml)
+                .unwrap();
+            assert!(xml.contains("/chartex") && xml.contains("<cx:externalData"));
+            let mut workbook = Vec::new();
+            zip.by_name(&format!("ppt/embeddings/chart{i}.xlsx"))
+                .unwrap()
+                .read_to_end(&mut workbook)
+                .unwrap();
+            assert!(!workbook.is_empty());
+        }
+        let proj = decompile_pptx_bytes(
+            &pptx,
+            &DecompileOptions {
+                extract_data_js: false,
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        assert_eq!(proj.report.stats.charts, 3);
+        assert!(proj.files.deck_html.contains("kind=\"waterfall\""));
+        assert!(proj.files.deck_html.contains("title=\"Cash Flow\""));
+        assert!(proj.files.deck_html.contains("total=\"true\""));
+        assert!(proj.files.deck_html.contains("path=\"Group/A\""));
+        assert!(
+            proj.files.deck_html.contains("kind=\"funnel\"")
+                && proj.files.deck_html.contains("kind=\"treemap\"")
+        );
+
+        let source_dir =
+            std::env::temp_dir().join(format!("presentlib_chartex_rt_{}", std::process::id()));
+        std::fs::create_dir_all(&source_dir).unwrap();
+        std::fs::write(source_dir.join("styles.css"), &proj.files.styles_css).unwrap();
+        let rebuilt_deck = parse_deck_str(&proj.files.deck_html, Some(&source_dir)).unwrap();
+        let rebuilt_layout = layout_deck(&style_deck(&rebuilt_deck));
+        let rebuilt_pptx = render_pptx_bytes(&rebuilt_layout, None).unwrap();
+        let rebuilt = decompile_pptx_bytes(&rebuilt_pptx, &DecompileOptions::default()).unwrap();
+        assert_eq!(rebuilt.report.stats.charts, 3);
+        assert!(rebuilt.files.deck_html.contains("total=\"true\""));
+        assert!(rebuilt.files.deck_html.contains("path=\"Group/A\""));
+        std::fs::remove_dir_all(source_dir).unwrap();
+    }
+
+    #[test]
     fn test_roundtrip_smartart() {
         let src = r##"<!doctype html>
 <deck title="SmartArt Deck" size="16:9">

@@ -18,6 +18,8 @@ use thiserror::Error;
 
 #[derive(Debug, Error)]
 pub enum ChartError {
+    #[error("invalid ChartEx data: {0}")]
+    InvalidChartEx(String),
     #[error("I/O error: {0}")]
     Io(#[from] std::io::Error),
     #[error("ZIP error: {0}")]
@@ -71,7 +73,7 @@ pub(crate) fn contrasting_text(bg: Color) -> Color {
 
 #[cfg(test)]
 mod tests {
-    use std::io::Cursor;
+    use std::io::{Cursor, Read};
 
     use std::io::Read;
 
@@ -503,17 +505,29 @@ mod tests {
                         label: "Start".into(),
                         value: 12.0,
                         total: true,
-                        path: vec!["Parent".into(), "Start".into()],
+                        path: if kind == ChartExKind::Treemap {
+                            vec!["Parent".into(), "Start".into()]
+                        } else {
+                            Vec::new()
+                        },
                     },
                     ChartExEntry {
                         label: "Change".into(),
-                        value: -3.0,
+                        value: if kind == ChartExKind::Waterfall {
+                            -3.0
+                        } else {
+                            3.0
+                        },
                         total: false,
-                        path: vec!["Parent".into(), "Change".into()],
+                        path: if kind == ChartExKind::Treemap {
+                            vec!["Parent".into(), "Change".into()]
+                        } else {
+                            Vec::new()
+                        },
                     },
                 ],
             };
-            let pkg = build_ooxml_chartex(&cx, 3).unwrap();
+            let pkg = build_ooxml_chartex(&cx, 3, Some("Quarterly")).unwrap();
             assert!(
                 pkg.chart_xml.contains(
                     "xmlns:cx=\"http://schemas.microsoft.com/office/drawing/2014/chartex\""
@@ -527,13 +541,37 @@ mod tests {
                     ChartExKind::Treemap => "treemap",
                 }
             )));
-            assert!(
-                pkg.chart_xml
-                    .contains("<cx:subtotals><cx:idx val=\"0\"/></cx:subtotals>")
-            );
+            if kind == ChartExKind::Waterfall {
+                assert!(
+                    pkg.chart_xml
+                        .contains("<cx:subtotals><cx:idx val=\"0\"/></cx:subtotals>")
+                );
+            }
+            assert!(pkg.chart_xml.contains("<cx:pt idx=\"0\">Start</cx:pt>"));
+            assert!(pkg.chart_xml.contains("<cx:v>Quarterly</cx:v>"));
+            if kind == ChartExKind::Treemap {
+                assert!(pkg.chart_xml.contains("<cx:f>Sheet1!$A$2:$B$3</cx:f>"));
+                assert!(pkg.chart_xml.contains("<cx:f>Sheet1!$C$2:$C$3</cx:f>"));
+            } else {
+                assert!(
+                    pkg.chart_xml.contains("<cx:f>Sheet1!$A$2:$A$3</cx:f>"),
+                    "{}",
+                    pkg.chart_xml
+                );
+                assert!(pkg.chart_xml.contains("<cx:f>Sheet1!$B$2:$B$3</cx:f>"));
+            }
             assert!(pkg.chart_rels_xml.contains("../embeddings/chart3.xlsx"));
             let mut archive = zip::ZipArchive::new(Cursor::new(pkg.xlsx_bytes)).unwrap();
-            assert!(archive.by_name("xl/worksheets/sheet1.xml").is_ok());
+            let mut sheet = String::new();
+            archive
+                .by_name("xl/worksheets/sheet1.xml")
+                .unwrap()
+                .read_to_string(&mut sheet)
+                .unwrap();
+            assert!(sheet.contains("<v>12</v>"));
+            if kind == ChartExKind::Treemap {
+                assert!(sheet.contains("Parent") && sheet.contains("Start"));
+            }
             let mut svg = String::new();
             render_chartex_svg(
                 &cx,

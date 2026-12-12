@@ -153,7 +153,7 @@ fn parse_chartex_space(root: &XmlNode) -> Option<ChartSpec> {
         for pt in level.children_named("pt") {
             let i = pt.attr_i64("idx")?.max(0) as usize;
             if i < vals.len() {
-                vals[i] = pt.child("v").map(XmlNode::text_content).unwrap_or_default();
+                vals[i] = pt.text_content();
             }
         }
         labels.push(vals);
@@ -163,7 +163,7 @@ fn parse_chartex_space(root: &XmlNode) -> Option<ChartSpec> {
     for pt in numeric.children_named("pt") {
         let i = pt.attr_i64("idx")?.max(0) as usize;
         if i < values.len() {
-            values[i] = pt.child("v")?.text_content().parse().ok()?;
+            values[i] = pt.text_content().parse().ok()?;
         }
     }
     let layout = root
@@ -177,6 +177,13 @@ fn parse_chartex_space(root: &XmlNode) -> Option<ChartSpec> {
         "treemap" => ChartExKind::Treemap,
         _ => return None,
     };
+    let title = root
+        .child("chart")
+        .and_then(|chart| chart.child("title"))
+        .and_then(|title| title.child("tx"))
+        .and_then(|tx| tx.child("txData"))
+        .and_then(|data| data.child("v"))
+        .map(XmlNode::text_content);
     let totals: Vec<usize> = layout
         .child("layoutPr")
         .into_iter()
@@ -190,6 +197,7 @@ fn parse_chartex_space(root: &XmlNode) -> Option<ChartSpec> {
         .map(|(i, &value)| {
             let path = labels
                 .iter()
+                .rev()
                 .filter_map(|level| level.get(i).cloned())
                 .filter(|s| !s.is_empty())
                 .collect::<Vec<_>>();
@@ -210,6 +218,7 @@ fn parse_chartex_space(root: &XmlNode) -> Option<ChartSpec> {
         })
         .collect();
     Some(ChartSpec {
+        title,
         chart_ex: Some(ChartExSpec { kind, entries }),
         ..Default::default()
     })

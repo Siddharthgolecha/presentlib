@@ -185,7 +185,7 @@ pub fn emit_chart(em: &mut SlideEmitter<'_>, ln: &LayoutNode, spec: &ChartSpec) 
     let chart_idx = em.parts.charts.len() + 1;
     let is_chartex = spec.chart_ex.is_some();
     let result = if let Some(cx) = &spec.chart_ex {
-        presentlib_charts::build_ooxml_chartex(cx, chart_idx)
+        presentlib_charts::build_ooxml_chartex(cx, chart_idx, spec.title.as_deref())
     } else {
         presentlib_charts::build_ooxml_chart(spec, chart_idx, em.theme)
     };
