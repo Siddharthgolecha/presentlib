@@ -376,24 +376,20 @@ fn shape_paragraphs(shape: &DiagramShape, rels: &mut DrawingRels, theme: &Theme)
             );
         }
         let style = run_style(pt_to_hundredths(shape.title_size_pt), true);
-        let runs: Vec<El> = shape
-            .title
-            .iter()
-            .map(|span| text_run(span, &style, rels, theme))
-            .collect();
-        paragraphs.push(El::new("a:p").child(p_pr).children(runs));
+        paragraphs.push(El::new("a:p").child(p_pr).children(text_runs(
+            &shape.title,
+            &style,
+            rels,
+            theme,
+        )));
     }
 
     let style = run_style(body_size, false);
     for para in &shape.body {
-        let runs: Vec<El> = para
-            .iter()
-            .map(|span| text_run(span, &style, rels, theme))
-            .collect();
         paragraphs.push(
             El::new("a:p")
                 .child(El::new("a:pPr").attr("algn", align))
-                .children(runs),
+                .children(text_runs(para, &style, rels, theme)),
         );
     }
 
@@ -409,6 +405,18 @@ fn shape_paragraphs(shape: &DiagramShape, rels: &mut DrawingRels, theme: &Theme)
         );
     }
     paragraphs
+}
+
+fn text_runs(
+    spans: &[RichSpan],
+    style: &RunStyle<'_>,
+    rels: &mut DrawingRels,
+    theme: &Theme,
+) -> Vec<El> {
+    spans
+        .iter()
+        .map(|span| text_run(span, style, rels, theme))
+        .collect()
 }
 
 fn text_run(span: &RichSpan, style: &RunStyle<'_>, rels: &mut DrawingRels, theme: &Theme) -> El {

@@ -26,38 +26,6 @@ pub struct SmartArtSvgParams<'a> {
 }
 
 /// Render a laid-out SmartArt graphic into SVG elements positioned at `(x, y)`.
-#[allow(clippy::too_many_arguments)] // Keep the original public Rust signature.
-pub fn render_smartart_svg(
-    spec: &SmartArtSpec,
-    layout: &SmartArtLayoutResult,
-    x: f32,
-    y: f32,
-    width: f32,
-    height: f32,
-    base_dir: Option<&Path>,
-    theme: &Theme,
-    defs: &mut String,
-    def_counter: &mut usize,
-    out: &mut String,
-) {
-    render_smartart_svg_with_params(
-        &SmartArtSvgParams {
-            spec,
-            layout,
-            x,
-            y,
-            width,
-            height,
-            base_dir,
-            theme,
-        },
-        defs,
-        def_counter,
-        out,
-    );
-}
-
-/// Render a laid-out SmartArt graphic into SVG elements positioned at `(x, y)`.
 pub fn render_smartart_svg_with_params(
     params: &SmartArtSvgParams<'_>,
     defs: &mut String,

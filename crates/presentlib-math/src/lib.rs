@@ -37,32 +37,6 @@ pub struct MathSvgParams<'a> {
     pub color_css: &'a str,
 }
 
-/// Render a LaTeX math expression centered inside the supplied box as vector SVG.
-#[allow(clippy::too_many_arguments)] // Keep the original public Rust signature.
-pub fn render_math_svg(
-    latex: &str,
-    x: f32,
-    y: f32,
-    width: f32,
-    height: f32,
-    font_size_pt: f32,
-    color_css: &str,
-    out: &mut String,
-) {
-    render_math_svg_with_params(
-        &MathSvgParams {
-            latex,
-            x,
-            y,
-            width,
-            height,
-            font_size_pt,
-            color_css,
-        },
-        out,
-    );
-}
-
 /// Render a LaTeX math expression centered inside `(x, y, width, height)` as vector SVG.
 pub fn render_math_svg_with_params(params: &MathSvgParams<'_>, out: &mut String) {
     let ast = parse_latex(params.latex);

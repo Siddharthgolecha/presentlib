@@ -166,24 +166,26 @@ fn draw_ellipse(img: &mut RgbaImage, view: Viewport, paint: Paint, e: &BytesStar
 }
 
 fn draw_ellipse_shape(img: &mut RgbaImage, paint: Paint, center: (f32, f32), radii: (f32, f32)) {
-    let (cx, cy) = center;
-    let (rx, ry) = radii;
     if let Some(fc) = paint.fill {
-        fill_ellipse(img, cx, cy, rx, ry, fc);
+        fill_ellipse(img, center, radii, fc);
     }
     if let Some(sc) = paint.stroke {
-        let pts = ellipse_points(cx, cy, rx, ry, 32);
+        let pts = ellipse_points(center, radii, 32);
         stroke_poly(img, &pts, true, paint.stroke_width, sc);
     }
 }
 
 fn draw_line(img: &mut RgbaImage, view: Viewport, paint: Paint, e: &BytesStart<'_>) {
-    let x1 = view.tx(attr_f32(e, "x1").unwrap_or(0.0));
-    let y1 = view.ty(attr_f32(e, "y1").unwrap_or(0.0));
-    let x2 = view.tx(attr_f32(e, "x2").unwrap_or(0.0));
-    let y2 = view.ty(attr_f32(e, "y2").unwrap_or(0.0));
+    let p1 = (
+        view.tx(attr_f32(e, "x1").unwrap_or(0.0)),
+        view.ty(attr_f32(e, "y1").unwrap_or(0.0)),
+    );
+    let p2 = (
+        view.tx(attr_f32(e, "x2").unwrap_or(0.0)),
+        view.ty(attr_f32(e, "y2").unwrap_or(0.0)),
+    );
     if let Some(sc) = paint.stroke.or(paint.fill) {
-        draw_thick_line(img, x1, y1, x2, y2, paint.stroke_width, sc);
+        draw_thick_line(img, p1, p2, paint.stroke_width, sc);
     }
 }
 
@@ -232,7 +234,7 @@ pub fn generate_media_poster_png(is_video: bool, width_pt: f32, height_pt: f32) 
     let cx = w as f32 * 0.5;
     let cy = h as f32 * 0.5;
     let r = (w.min(h) as f32 * 0.22).clamp(12.0, 36.0);
-    fill_ellipse(&mut img, cx, cy, r, r, Rgba([255, 255, 255, 45]));
+    fill_ellipse(&mut img, (cx, cy), (r, r), Rgba([255, 255, 255, 45]));
     let tri = [
         (cx - r * 0.28, cy - r * 0.42),
         (cx + r * 0.48, cy),
@@ -338,7 +340,9 @@ fn fill_rect(img: &mut RgbaImage, x: f32, y: f32, w: f32, h: f32, c: Rgba<u8>) {
     }
 }
 
-fn fill_ellipse(img: &mut RgbaImage, cx: f32, cy: f32, rx: f32, ry: f32, c: Rgba<u8>) {
+fn fill_ellipse(img: &mut RgbaImage, center: (f32, f32), radii: (f32, f32), c: Rgba<u8>) {
+    let (cx, cy) = center;
+    let (rx, ry) = radii;
     if rx <= 0.0 || ry <= 0.0 {
         return;
     }
@@ -357,7 +361,9 @@ fn fill_ellipse(img: &mut RgbaImage, cx: f32, cy: f32, rx: f32, ry: f32, c: Rgba
     }
 }
 
-fn ellipse_points(cx: f32, cy: f32, rx: f32, ry: f32, steps: usize) -> Vec<(f32, f32)> {
+fn ellipse_points(center: (f32, f32), radii: (f32, f32), steps: usize) -> Vec<(f32, f32)> {
+    let (cx, cy) = center;
+    let (rx, ry) = radii;
     (0..steps)
         .map(|i| {
             let a = (i as f32 / steps as f32) * std::f32::consts::TAU;
@@ -366,15 +372,15 @@ fn ellipse_points(cx: f32, cy: f32, rx: f32, ry: f32, steps: usize) -> Vec<(f32,
         .collect()
 }
 
-fn draw_thick_line(img: &mut RgbaImage, x1: f32, y1: f32, x2: f32, y2: f32, sw: f32, c: Rgba<u8>) {
-    let dx = x2 - x1;
-    let dy = y2 - y1;
+fn draw_thick_line(img: &mut RgbaImage, p1: (f32, f32), p2: (f32, f32), sw: f32, c: Rgba<u8>) {
+    let dx = p2.0 - p1.0;
+    let dy = p2.1 - p1.1;
     let dist = (dx * dx + dy * dy).sqrt().max(1.0);
     let steps = (dist * 2.0).ceil() as usize;
     let rad = (sw * 0.5).max(0.75);
     for i in 0..=steps {
         let t = i as f32 / steps as f32;
-        fill_ellipse(img, x1 + dx * t, y1 + dy * t, rad, rad, c);
+        fill_ellipse(img, (p1.0 + dx * t, p1.1 + dy * t), (rad, rad), c);
     }
 }
 
@@ -383,10 +389,10 @@ fn stroke_poly(img: &mut RgbaImage, pts: &[(f32, f32)], closed: bool, sw: f32, c
         return;
     }
     for w in pts.windows(2) {
-        draw_thick_line(img, w[0].0, w[0].1, w[1].0, w[1].1, sw, c);
+        draw_thick_line(img, w[0], w[1], sw, c);
     }
     if closed && let (Some(&first), Some(&last)) = (pts.first(), pts.last()) {
-        draw_thick_line(img, last.0, last.1, first.0, first.1, sw, c);
+        draw_thick_line(img, last, first, sw, c);
     }
 }
 

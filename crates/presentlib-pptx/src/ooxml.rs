@@ -564,41 +564,38 @@ fn triple(make: impl Fn() -> El) -> Vec<El> {
     vec![make(), make(), make()]
 }
 
+const FALLBACK_SURFACE: Color = Color::rgb(244, 244, 244);
+const FALLBACK_PURPLE: Color = Color::rgb(165, 110, 255);
+const FALLBACK_TEAL: Color = Color::rgb(0, 157, 154);
+const FALLBACK_NAVY: Color = Color::rgb(0, 45, 92);
+const FALLBACK_RED: Color = Color::rgb(250, 77, 86);
+const FALLBACK_NEUTRAL: Color = Color::rgb(220, 220, 220);
+
+/// OOXML theme colour scheme slot mappings: (element tag, theme token key, fallback colour).
+/// `a:hlink` and `a:folHlink` reuse the `primary` (accent1) and `purple` (accent2) slots.
+const COLOR_SCHEME_SLOTS: [(&str, &str, Color); 12] = [
+    ("a:dk1", "text", Color::DEFAULT_TEXT),
+    ("a:lt1", "background", Color::WHITE),
+    ("a:dk2", "muted", Color::DEFAULT_MUTED),
+    ("a:lt2", "surface", FALLBACK_SURFACE),
+    ("a:accent1", "primary", Color::DEFAULT_PRIMARY),
+    ("a:accent2", "purple", FALLBACK_PURPLE),
+    ("a:accent3", "teal", FALLBACK_TEAL),
+    ("a:accent4", "navy", FALLBACK_NAVY),
+    ("a:accent5", "red", FALLBACK_RED),
+    ("a:accent6", "neutral", FALLBACK_NEUTRAL),
+    ("a:hlink", "primary", Color::DEFAULT_PRIMARY),
+    ("a:folHlink", "purple", FALLBACK_PURPLE),
+];
+
 pub fn theme_xml(theme: &Theme) -> String {
-    let hex = |key: &str, fallback: Color| -> String {
-        theme.resolve_color(key).unwrap_or(fallback).to_ooxml_hex()
-    };
-    let accent1 = hex("primary", Color::DEFAULT_PRIMARY);
-    let accent2 = hex("purple", Color::rgb(165, 110, 255));
-    let clr_scheme = El::new("a:clrScheme")
-        .attr("name", "presentlib")
-        .child(scheme_color("a:dk1", hex("text", Color::DEFAULT_TEXT)))
-        .child(scheme_color("a:lt1", hex("background", Color::WHITE)))
-        .child(scheme_color("a:dk2", hex("muted", Color::DEFAULT_MUTED)))
-        .child(scheme_color(
-            "a:lt2",
-            hex("surface", Color::rgb(244, 244, 244)),
-        ))
-        .child(scheme_color("a:accent1", accent1.clone()))
-        .child(scheme_color("a:accent2", accent2.clone()))
-        .child(scheme_color(
-            "a:accent3",
-            hex("teal", Color::rgb(0, 157, 154)),
-        ))
-        .child(scheme_color(
-            "a:accent4",
-            hex("navy", Color::rgb(0, 45, 92)),
-        ))
-        .child(scheme_color(
-            "a:accent5",
-            hex("red", Color::rgb(250, 77, 86)),
-        ))
-        .child(scheme_color(
-            "a:accent6",
-            hex("neutral", Color::rgb(220, 220, 220)),
-        ))
-        .child(scheme_color("a:hlink", accent1))
-        .child(scheme_color("a:folHlink", accent2));
+    let clr_scheme =
+        El::new("a:clrScheme")
+            .attr("name", "presentlib")
+            .children(COLOR_SCHEME_SLOTS.iter().map(|&(tag, key, fallback)| {
+                let hex = theme.resolve_color(key).unwrap_or(fallback).to_ooxml_hex();
+                scheme_color(tag, hex)
+            }));
     let font_scheme = El::new("a:fontScheme")
         .attr("name", "presentlib")
         .child(font_group("a:majorFont", &theme.heading_font))
