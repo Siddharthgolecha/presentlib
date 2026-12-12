@@ -1,6 +1,7 @@
 //! Static OOXML package parts for a valid, minimal PowerPoint (.pptx) archive.
 
 use std::collections::{HashMap, HashSet};
+use std::ops::Range;
 
 use presentlib_ir::units::pt_to_emu;
 use presentlib_ir::{Color, DeckMetadata, SlideSection, TemplatePackage, Theme};
@@ -535,31 +536,48 @@ fn embedded_font_list(font_families: Vec<FontFamilySlots>) -> El {
     font_lst
 }
 
-/// PowerPoint 2010 section list, wrapped in the `<p:extLst>` extension it lives in.
+/// PowerPoint 2010 section list, wrapped in the presentation extension.
 fn section_extension(sections: &[SlideSection], slide_count: usize) -> El {
     let mut sec_lst = El::new("p14:sectionLst").attr("xmlns:p14", NS_P14);
+    let mut covered = 0;
+    let mut next_default_id = sections.len() + 1;
     for (i, sec) in sections.iter().enumerate() {
-        let guid = section_guid(i + 1);
-        let mut sld_id_lst = El::new("p14:sldIdLst");
-        for offset in 0..sec.slide_count {
-            let sld_idx = sec.start_slide + offset;
-            if sld_idx < slide_count {
-                sld_id_lst =
-                    sld_id_lst.child(El::new("p14:sldId").attr("id", FIRST_SLIDE_ID + sld_idx));
-            }
+        let start = sec.start_slide.min(slide_count);
+        let end = start.saturating_add(sec.slide_count).min(slide_count);
+        if covered < start {
+            sec_lst = sec_lst.child(section_node(
+                "Default Section",
+                next_default_id,
+                covered..start,
+            ));
+            next_default_id += 1;
         }
-        sec_lst = sec_lst.child(
-            El::new("p14:section")
-                .attr("name", &sec.name)
-                .attr("id", guid)
-                .child(sld_id_lst),
-        );
+        sec_lst = sec_lst.child(section_node(&sec.name, i + 1, start..end));
+        covered = covered.max(end);
+    }
+    if covered < slide_count {
+        sec_lst = sec_lst.child(section_node(
+            "Default Section",
+            next_default_id,
+            covered..slide_count,
+        ));
     }
     El::new("p:extLst").child(
         El::new("p:ext")
             .attr("uri", SECTION_EXTENSION_URI)
             .child(sec_lst),
     )
+}
+
+fn section_node(name: &str, number: usize, slides: Range<usize>) -> El {
+    El::new("p14:section")
+        .attr("name", name)
+        .attr("id", section_guid(number))
+        .child(
+            El::new("p14:sldIdLst").children(
+                slides.map(|index| El::new("p14:sldId").attr("id", FIRST_SLIDE_ID + index)),
+            ),
+        )
 }
 
 pub fn pres_props_xml() -> String {

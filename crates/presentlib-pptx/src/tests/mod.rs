@@ -442,6 +442,15 @@ fn emits_native_slide_section_and_summary_zooms_with_fallbacks() {
     assert!(contents.contains("hlinksldjump"));
     assert!(contents.contains("returnToParent=\"1\""));
     let presentation = read_entry(&mut archive, "ppt/presentation.xml");
+    assert_eq!(presentation.matches(r#"name="Default Section""#).count(), 2);
+    for slide_id in 256..=259 {
+        assert_eq!(
+            presentation
+                .matches(&format!(r#"<p14:sldId id="{slide_id}"/>"#))
+                .count(),
+            1
+        );
+    }
     let overview = "{00000001-0000-4000-8000-000000000001}";
     let details = "{00000001-0000-4000-8000-000000000002}";
     assert!(presentation.contains(&format!("name=\"Overview\" id=\"{overview}\"")));
