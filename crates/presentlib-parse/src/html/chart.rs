@@ -74,7 +74,7 @@ pub(super) fn parse_chart_spec(el: &Element) -> ChartSpec {
                     .attrs
                     .get("value")
                     .and_then(|v| v.parse::<f32>().ok())
-                    .unwrap_or(0.0);
+                    .unwrap_or(f32::NAN);
                 let path = ce
                     .attrs
                     .get("path")

@@ -73,6 +73,15 @@ pub(crate) fn extract_layout_node(
 
     // Warn on unrecognized LaTeX commands in <math> and inline <m> spans
     collect_math_diagnostics(&styled.node, cx.slide_idx, cx.diagnostics);
+    if let NodeKind::Chart(spec) = &styled.node.kind
+        && let Err(message) = spec.validate_native_features()
+    {
+        cx.diagnostic(
+            styled,
+            DiagnosticLevel::Error,
+            format!("<chart>: {message}"),
+        );
+    }
 
     LayoutNode {
         rect,

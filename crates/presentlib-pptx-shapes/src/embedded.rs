@@ -192,14 +192,15 @@ pub fn emit_chart(em: &mut SlideEmitter<'_>, ln: &LayoutNode, spec: &ChartSpec) 
     let Ok(pkg) = result else {
         return;
     };
+    let prefix = if is_chartex { "chartEx" } else { "chart" };
     em.parts.charts.push(ChartPart {
-        zip_path: format!("ppt/charts/chart{chart_idx}.xml"),
-        rels_zip_path: format!("ppt/charts/_rels/chart{chart_idx}.xml.rels"),
+        zip_path: format!("ppt/charts/{prefix}{chart_idx}.xml"),
+        rels_zip_path: format!("ppt/charts/_rels/{prefix}{chart_idx}.xml.rels"),
         xlsx_zip_path: format!("ppt/embeddings/chart{chart_idx}.xlsx"),
         xml: pkg.chart_xml,
         rels_xml: pkg.chart_rels_xml,
         xlsx_bytes: pkg.xlsx_bytes,
-        chartex: is_chartex,
+        chartex_styles: is_chartex.then(presentlib_charts::build_chartex_styles),
     });
     let rid = add_rel(
         &mut em.rels,
@@ -208,20 +209,17 @@ pub fn emit_chart(em: &mut SlideEmitter<'_>, ln: &LayoutNode, spec: &ChartSpec) 
         } else {
             office_rel_type("chart")
         },
-        format!("../charts/chart{chart_idx}.xml"),
+        format!("../charts/{prefix}{chart_idx}.xml"),
         false,
     );
     let cid = em.alloc_id();
-    let frame_xml = if is_chartex {
-        chartex_graphic_frame_xml
+    let props = object_properties(cid, "chart", &ln.node);
+    let frame = if is_chartex {
+        chartex_graphic_frame_xml(props, ln, &rid)
     } else {
-        chart_graphic_frame_xml
+        chart_graphic_frame_xml(props, ln.rect, &rid)
     };
-    em.out.push_str(&frame_xml(
-        object_properties(cid, "chart", &ln.node),
-        ln.rect,
-        &rid,
-    ));
+    em.out.push_str(&frame);
     crate::chart_callouts::emit(em, ln, spec);
 }
 

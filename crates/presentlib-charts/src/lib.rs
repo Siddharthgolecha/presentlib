@@ -8,7 +8,7 @@ mod ooxml;
 mod svg;
 mod xlsx;
 
-pub use chartex::{build_ooxml_chartex, render_chartex_svg};
+pub use chartex::{build_chartex_styles, build_ooxml_chartex, render_chartex_svg};
 pub use ooxml::build_ooxml_chart;
 pub use svg::{ChartCalloutGeometry, chart_callout_geometry, render_chart_svg};
 pub use xlsx::build_chart_xlsx;

@@ -161,9 +161,21 @@ pub fn content_types_xml(params: &ContentTypesParams<'_>) -> String {
         );
     }
     for i in 1..=params.chart_count {
+        let is_chartex = params.chartex_indices.contains(&i);
+        if is_chartex {
+            types.add_override(
+                format!("/ppt/charts/style{i}.xml"),
+                "application/vnd.ms-office.chartstyle+xml".into(),
+            );
+            types.add_override(
+                format!("/ppt/charts/colors{i}.xml"),
+                "application/vnd.ms-office.chartcolorstyle+xml".into(),
+            );
+        }
+        let prefix = if is_chartex { "chartEx" } else { "chart" };
         types.add_override(
-            format!("/ppt/charts/chart{i}.xml"),
-            if params.chartex_indices.contains(&i) {
+            format!("/ppt/charts/{prefix}{i}.xml"),
+            if is_chartex {
                 "application/vnd.ms-office.chartex+xml".to_string()
             } else {
                 format!("{CT_DRAWINGML}.chart+xml")

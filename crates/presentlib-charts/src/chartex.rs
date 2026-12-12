@@ -8,6 +8,7 @@ use zip::{ZipWriter, write::SimpleFileOptions};
 
 const CX: &str = "http://schemas.microsoft.com/office/drawing/2014/chartex";
 const REL: &str = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
+const STYLE_REL: &str = "http://schemas.microsoft.com/office/2011/relationships";
 const PKG_REL: &str = "http://schemas.openxmlformats.org/package/2006/relationships";
 
 /// Build ChartEx using the MS-ODRAWXML CT_ChartSpace sequence and ChartEx part relationship.
@@ -16,28 +17,7 @@ pub fn build_ooxml_chartex(
     idx: usize,
     title: Option<&str>,
 ) -> Result<ChartPackage, ChartError> {
-    if spec.entries.is_empty() {
-        return Err(ChartError::InvalidChartEx(
-            "at least one data entry is required".into(),
-        ));
-    }
-    for entry in &spec.entries {
-        if !entry.value.is_finite() {
-            return Err(ChartError::InvalidChartEx(
-                "values must be finite numbers".into(),
-            ));
-        }
-        if matches!(spec.kind, ChartExKind::Funnel | ChartExKind::Treemap) && entry.value < 0.0 {
-            return Err(ChartError::InvalidChartEx(
-                "funnel and treemap values must be nonnegative".into(),
-            ));
-        }
-    }
-    if spec.kind == ChartExKind::Treemap && spec.entries.iter().all(|entry| entry.value == 0.0) {
-        return Err(ChartError::InvalidChartEx(
-            "treemap values must have a positive total".into(),
-        ));
-    }
+    spec.validate().map_err(ChartError::InvalidChartEx)?;
     let xlsx_bytes = build_chartex_workbook(spec)?;
     let n = spec.entries.len();
     let kind = match spec.kind {
@@ -61,7 +41,7 @@ pub fn build_ooxml_chartex(
             .iter()
             .enumerate()
             .map(|(i, e)| {
-                let text = hierarchy_label(e, level);
+                let text = hierarchy_label(e, level, depth);
                 format!("<cx:pt idx=\"{i}\">{}</cx:pt>", xml_escape(text))
             })
             .collect::<String>();
@@ -84,9 +64,11 @@ pub fn build_ooxml_chartex(
         .filter(|value| !value.trim().is_empty())
         .map(|value| format!("<cx:title pos=\"t\" align=\"ctr\" overlay=\"0\"><cx:tx><cx:txData><cx:v>{}</cx:v></cx:txData></cx:tx></cx:title>", xml_escape(value)))
         .unwrap_or_default();
+    let series = chart_series_xml(spec.kind, kind, &value_col, idx, &subtotals);
+    let axes = chart_axes_xml(spec.kind);
     let chart_xml = format!(
         r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<cx:chartSpace xmlns:cx="{CX}" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="{REL}" version="1.1"><cx:chartData><cx:externalData r:id="rId1" cx:autoUpdate="0"/><cx:data id="0"><cx:strDim type="cat"><cx:f>Sheet1!$A$2:${end_cat_col}${n_plus_1}</cx:f>{string_dims}</cx:strDim><cx:numDim type="{numeric_type}"><cx:f>Sheet1!${value_col}$2:${value_col}${n_plus_1}</cx:f><cx:lvl ptCount="{n}" formatCode="General">{values}</cx:lvl></cx:numDim></cx:data></cx:chartData><cx:chart>{title_xml}<cx:plotArea><cx:plotAreaRegion><cx:series layoutId="{kind}"><cx:dataId val="0"/><cx:layoutPr><cx:subtotals>{subtotals}</cx:subtotals></cx:layoutPr></cx:series></cx:plotAreaRegion></cx:plotArea></cx:chart></cx:chartSpace>"#
+<cx:chartSpace xmlns:cx="{CX}" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="{REL}"><cx:chartData><cx:externalData r:id="rId1"/><cx:data id="0"><cx:strDim type="cat"><cx:f>Sheet1!$A$2:${end_cat_col}${n_plus_1}</cx:f>{string_dims}</cx:strDim><cx:numDim type="{numeric_type}"><cx:f>Sheet1!${value_col}$2:${value_col}${n_plus_1}</cx:f><cx:lvl ptCount="{n}" formatCode="General">{values}</cx:lvl></cx:numDim></cx:data></cx:chartData><cx:chart>{title_xml}<cx:plotArea><cx:plotAreaRegion><cx:plotSurface/>{series}</cx:plotAreaRegion>{axes}</cx:plotArea></cx:chart></cx:chartSpace>"#
     );
     let chart_rels_xml = El::new("Relationships")
         .attr("xmlns", PKG_REL)
@@ -96,12 +78,56 @@ pub fn build_ooxml_chartex(
                 .attr("Type", format!("{REL}/package"))
                 .attr("Target", format!("../embeddings/chart{idx}.xlsx")),
         )
+        .child(
+            El::new("Relationship")
+                .attr("Id", "rId2")
+                .attr("Type", format!("{STYLE_REL}/chartStyle"))
+                .attr("Target", format!("style{idx}.xml")),
+        )
+        .child(
+            El::new("Relationship")
+                .attr("Id", "rId3")
+                .attr("Type", format!("{STYLE_REL}/chartColorStyle"))
+                .attr("Target", format!("colors{idx}.xml")),
+        )
         .to_document();
     Ok(ChartPackage {
         chart_xml,
         chart_rels_xml,
         xlsx_bytes,
     })
+}
+
+fn chart_series_xml(
+    kind: ChartExKind,
+    layout: &str,
+    column: &str,
+    idx: usize,
+    subtotals: &str,
+) -> String {
+    let properties = match kind {
+        ChartExKind::Waterfall if !subtotals.is_empty() => {
+            format!("<cx:layoutPr><cx:subtotals>{subtotals}</cx:subtotals></cx:layoutPr>")
+        }
+        ChartExKind::Treemap => {
+            "<cx:layoutPr><cx:parentLabelLayout val=\"banner\"/></cx:layoutPr>".into()
+        }
+        _ => String::new(),
+    };
+    format!(
+        r#"<cx:series layoutId="{layout}" uniqueId="{{43485254-0000-4000-8000-{idx:012X}}}"><cx:tx><cx:txData><cx:f>Sheet1!${column}$1</cx:f><cx:v>Values</cx:v></cx:txData></cx:tx><cx:dataId val="0"/>{properties}</cx:series>"#
+    )
+}
+
+fn chart_axes_xml(kind: ChartExKind) -> &'static str {
+    const CATEGORIES: &str =
+        r#"<cx:axis id="1"><cx:catScaling gapWidth="0.06"/><cx:tickLabels/></cx:axis>"#;
+    const WATERFALL: &str = r#"<cx:axis id="0"><cx:catScaling gapWidth="0.5"/><cx:tickLabels/></cx:axis><cx:axis id="1"><cx:valScaling/><cx:majorGridlines/><cx:tickLabels/></cx:axis>"#;
+    match kind {
+        ChartExKind::Waterfall => WATERFALL,
+        ChartExKind::Funnel => CATEGORIES,
+        ChartExKind::Treemap => "",
+    }
 }
 
 fn build_chartex_workbook(spec: &ChartExSpec) -> Result<Vec<u8>, ChartError> {
@@ -126,7 +152,7 @@ fn build_chartex_workbook(spec: &ChartExSpec) -> Result<Vec<u8>, ChartError> {
         let row = i + 2;
         let mut cells = format!("<row r=\"{row}\">");
         for level in 0..depth {
-            let text = hierarchy_label(entry, level);
+            let text = hierarchy_label(entry, level, depth);
             cells.push_str(&inline_cell(level, row, text));
         }
         cells.push_str(&numeric_cell(depth, row, entry.value));
@@ -168,15 +194,13 @@ fn build_chartex_workbook(spec: &ChartExSpec) -> Result<Vec<u8>, ChartError> {
     Ok(cursor.into_inner())
 }
 
-fn hierarchy_label(entry: &presentlib_ir::ChartExEntry, level: usize) -> &str {
-    if entry.path.is_empty() {
-        return if level == 0 { &entry.label } else { "" };
+fn hierarchy_label(entry: &presentlib_ir::ChartExEntry, level: usize, depth: usize) -> &str {
+    if level == 0 {
+        return entry.path.last().unwrap_or(&entry.label);
     }
-    entry
-        .path
-        .len()
-        .checked_sub(level + 1)
-        .and_then(|index| entry.path.get(index))
+    let root_index = depth - level - 1;
+    entry.path[..entry.path.len().saturating_sub(1)]
+        .get(root_index)
         .map(String::as_str)
         .unwrap_or("")
 }
@@ -394,4 +418,108 @@ impl TreemapNode {
             }
         }
     }
+}
+
+/// Build the chart and palette parts desktop PowerPoint expects beside a ChartEx part.
+pub fn build_chartex_styles() -> (String, String) {
+    const CS: &str = "http://schemas.microsoft.com/office/drawing/2012/chartStyle";
+    const A: &str = "http://schemas.openxmlformats.org/drawingml/2006/main";
+    let entries = [
+        "axisTitle",
+        "categoryAxis",
+        "chartArea",
+        "dataLabel",
+        "dataLabelCallout",
+        "dataPoint",
+        "dataPoint3D",
+        "dataPointLine",
+        "dataPointMarker",
+        "dataPointMarkerLayout",
+        "dataPointWireframe",
+        "dataTable",
+        "downBar",
+        "dropLine",
+        "errorBar",
+        "floor",
+        "gridlineMajor",
+        "gridlineMinor",
+        "hiLoLine",
+        "leaderLine",
+        "legend",
+        "plotArea",
+        "plotArea3D",
+        "seriesAxis",
+        "seriesLine",
+        "title",
+        "trendline",
+        "trendlineLabel",
+        "upBar",
+        "valueAxis",
+        "wall",
+    ];
+    let style = El::new("cs:chartStyle")
+        .attr("xmlns:cs", CS)
+        .attr("xmlns:a", A)
+        .attr("id", "395")
+        .children(entries.into_iter().map(chartex_style_entry));
+    let colors = El::new("cs:colorStyle")
+        .attr("xmlns:cs", CS)
+        .attr("xmlns:a", A)
+        .attr("meth", "cycle")
+        .attr("id", "10")
+        .children((1..=6).map(|n| El::new("a:schemeClr").attr("val", format!("accent{n}"))))
+        .child(El::new("cs:variation"));
+    (style.to_document(), colors.to_document())
+}
+
+fn chartex_style_entry(name: &str) -> El {
+    let element = El::new(format!("cs:{name}"));
+    if name == "dataPointMarkerLayout" {
+        return element.attr("symbol", "circle").attr("size", "5");
+    }
+    let mut fill = El::new("cs:fillRef").attr("idx", "0");
+    let mut line = El::new("cs:lnRef").attr("idx", "0");
+    let solid =
+        |color: &str| El::new("a:solidFill").child(El::new("a:schemeClr").attr("val", color));
+    let auto = || El::new("cs:styleClr").attr("val", "auto");
+    let properties = match name {
+        "dataPoint" | "dataPoint3D" | "dataPointMarker" => {
+            fill = fill.child(auto());
+            Some(El::new("cs:spPr").child(solid("phClr")))
+        }
+        "dataPointLine" | "dataPointWireframe" => {
+            line = line.child(auto());
+            Some(El::new("cs:spPr").child(El::new("a:ln").child(solid("phClr"))))
+        }
+        "chartArea" => Some(El::new("cs:spPr").child(solid("bg1"))),
+        "categoryAxis" | "valueAxis" | "gridlineMajor" | "gridlineMinor" => Some(
+            El::new("cs:spPr").child(
+                El::new("a:ln").attr("w", "6350").child(
+                    El::new("a:solidFill").child(
+                        El::new("a:schemeClr")
+                            .attr("val", "tx1")
+                            .child(El::new("a:alpha").attr("val", "20000")),
+                    ),
+                ),
+            ),
+        ),
+        _ => None,
+    };
+    let font_size = match name {
+        "title" => Some(1800),
+        "chartArea" => Some(1300),
+        "axisTitle" | "categoryAxis" | "valueAxis" | "legend" | "dataLabel" => Some(1100),
+        _ => None,
+    };
+    element
+        .child(line)
+        .child(fill)
+        .child(El::new("cs:effectRef").attr("idx", "0"))
+        .child(
+            El::new("cs:fontRef")
+                .attr("idx", "minor")
+                .child(El::new("a:schemeClr").attr("val", "tx1")),
+        )
+        .children(properties)
+        .children(font_size.map(|size| El::new("cs:defRPr").attr("sz", size)))
 }

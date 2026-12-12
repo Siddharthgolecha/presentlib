@@ -291,6 +291,68 @@ impl Default for ChartSpec {
 }
 
 impl ChartSpec {
+    pub fn validate_native_features(&self) -> Result<(), String> {
+        if let Some(chart) = &self.chart_ex {
+            if self.data_table
+                || !self.callouts.is_empty()
+                || self.series.iter().any(|series| series.error_bars.is_some())
+            {
+                return Err(
+                    "ChartEx layouts do not support chart data tables, error bars, or callouts"
+                        .into(),
+                );
+            }
+            return chart.validate();
+        }
+        let category_chart = matches!(
+            self.kind,
+            ChartKind::Bar
+                | ChartKind::Column
+                | ChartKind::StackedBar
+                | ChartKind::StackedColumn
+                | ChartKind::StackedBar100
+                | ChartKind::StackedColumn100
+                | ChartKind::Line
+                | ChartKind::Area
+                | ChartKind::StackedArea
+        );
+        if self.data_table && !category_chart {
+            return Err(
+                "data-table is supported only on category bar, column, line, and area charts"
+                    .into(),
+            );
+        }
+        for (series_idx, series) in self.series.iter().enumerate() {
+            let Some(bars) = &series.error_bars else {
+                continue;
+            };
+            if !category_chart && self.kind != ChartKind::Combo {
+                return Err(format!(
+                    "error-bars are unsupported for {:?} charts (series {})",
+                    self.kind,
+                    series_idx + 1
+                ));
+            }
+            let valid = |v: &f32| v.is_finite() && *v >= 0.0;
+            let values_ok = match &bars.kind {
+                ErrorBarKind::Fixed { value } | ErrorBarKind::Percentage { value } => valid(value),
+                ErrorBarKind::Custom { plus, minus } => {
+                    plus.len() == series.values.len()
+                        && minus.len() == series.values.len()
+                        && plus.iter().all(valid)
+                        && minus.iter().all(valid)
+                }
+            };
+            if !values_ok {
+                return Err(format!(
+                    "error-bar values for series {} must be finite and nonnegative; custom plus/minus arrays must match the series value count",
+                    series_idx + 1
+                ));
+            }
+        }
+        Ok(())
+    }
+
     pub fn supports_callouts(&self) -> bool {
         self.chart_ex.is_none()
             && matches!(self.kind, ChartKind::Column | ChartKind::Line)
@@ -298,5 +360,26 @@ impl ChartSpec {
                 .series
                 .iter()
                 .all(|series| series.kind.is_none() && !series.secondary_axis)
+    }
+}
+
+impl ChartExSpec {
+    pub fn validate(&self) -> Result<(), String> {
+        if self.entries.is_empty() {
+            return Err("at least one ChartEx data entry is required".into());
+        }
+        if self.entries.iter().any(|entry| !entry.value.is_finite()) {
+            return Err("ChartEx values must be finite numbers".into());
+        }
+        if matches!(self.kind, ChartExKind::Funnel | ChartExKind::Treemap)
+            && self.entries.iter().any(|entry| entry.value < 0.0)
+        {
+            return Err("funnel and treemap values must be nonnegative".into());
+        }
+        if self.kind == ChartExKind::Treemap && self.entries.iter().all(|entry| entry.value == 0.0)
+        {
+            return Err("treemap values must have a positive total".into());
+        }
+        Ok(())
     }
 }

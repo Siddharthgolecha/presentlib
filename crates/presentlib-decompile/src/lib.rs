@@ -372,7 +372,7 @@ mod tests {
         let src = r##"<!doctype html><deck title="ChartEx"><slide name="Ex">
           <chart kind="waterfall" title="Cash Flow"><item label="Opening" value="100" total="true"></item><item label="Gain" value="25"></item><item label="Closing" value="125" total="true"></item></chart>
           <chart kind="funnel"><item label="Lead" value="100"></item><item label="Won" value="30"></item></chart>
-          <chart kind="treemap"><item label="A" value="3" path="Group/A"></item><item label="B" value="5" path="Group/B"></item></chart>
+          <chart kind="treemap"><item label="A" value="3" path="Group/West/A"></item><item label="B" value="5" path="Group/B"></item></chart>
         </slide></deck>"##;
         let deck = parse_deck_str(src, None).unwrap();
         let laid = layout_deck(&style_deck(&deck));
@@ -391,11 +391,19 @@ mod tests {
         );
         for i in 1..=3 {
             let mut xml = String::new();
-            zip.by_name(&format!("ppt/charts/chart{i}.xml"))
+            zip.by_name(&format!("ppt/charts/chartEx{i}.xml"))
                 .unwrap()
                 .read_to_string(&mut xml)
                 .unwrap();
             assert!(xml.contains("/chartex") && xml.contains("<cx:externalData"));
+            assert!(zip.by_name(&format!("ppt/charts/style{i}.xml")).is_ok());
+            assert!(zip.by_name(&format!("ppt/charts/colors{i}.xml")).is_ok());
+            if i == 3 {
+                assert!(xml.contains(r#"<cx:pt idx="0">West</cx:pt><cx:pt idx="1"></cx:pt>"#));
+                assert!(
+                    xml.contains(r#"<cx:pt idx="0">Group</cx:pt><cx:pt idx="1">Group</cx:pt>"#)
+                );
+            }
             let mut workbook = Vec::new();
             zip.by_name(&format!("ppt/embeddings/chart{i}.xlsx"))
                 .unwrap()
@@ -415,7 +423,7 @@ mod tests {
         assert!(proj.files.deck_html.contains("kind=\"waterfall\""));
         assert!(proj.files.deck_html.contains("title=\"Cash Flow\""));
         assert!(proj.files.deck_html.contains("total=\"true\""));
-        assert!(proj.files.deck_html.contains("path=\"Group/A\""));
+        assert!(proj.files.deck_html.contains("path=\"Group/West/A\""));
         assert!(
             proj.files.deck_html.contains("kind=\"funnel\"")
                 && proj.files.deck_html.contains("kind=\"treemap\"")
@@ -431,7 +439,7 @@ mod tests {
         let rebuilt = decompile_pptx_bytes(&rebuilt_pptx, &DecompileOptions::default()).unwrap();
         assert_eq!(rebuilt.report.stats.charts, 3);
         assert!(rebuilt.files.deck_html.contains("total=\"true\""));
-        assert!(rebuilt.files.deck_html.contains("path=\"Group/A\""));
+        assert!(rebuilt.files.deck_html.contains("path=\"Group/West/A\""));
         std::fs::remove_dir_all(source_dir).unwrap();
     }
 

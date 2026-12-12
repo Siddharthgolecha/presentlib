@@ -557,7 +557,9 @@ chart to show series values under the plot.
 Use `<chart kind="waterfall|funnel|treemap">` with `<item label="..." value="..." />`
 children. Mark a waterfall total or subtotal with `total`. Funnel and treemap
 values are nonnegative. For treemaps use `path="Group/Item"` to express
-hierarchy. PowerPoint stores the data in an embedded workbook.
+hierarchy. A treemap needs at least one positive value. PowerPoint 2016 or
+later shows these as native charts with an embedded workbook. Earlier
+versions display a placeholder.
 
 ### Chart callouts
 

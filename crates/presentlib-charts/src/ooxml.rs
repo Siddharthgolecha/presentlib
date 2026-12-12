@@ -47,7 +47,8 @@ pub fn build_ooxml_chart(
     chart_idx: usize,
     theme: &Theme,
 ) -> Result<ChartPackage, ChartError> {
-    validate_chart_features(spec)?;
+    spec.validate_native_features()
+        .map_err(ChartError::InvalidInput)?;
     let xlsx_bytes = build_chart_xlsx(spec)?;
     let chart_xml = build_chart_xml(spec, theme);
     let chart_rels_xml = El::new("Relationships")
@@ -64,55 +65,6 @@ pub fn build_ooxml_chart(
         chart_rels_xml,
         xlsx_bytes,
     })
-}
-
-fn validate_chart_features(spec: &ChartSpec) -> Result<(), ChartError> {
-    let category_chart = matches!(
-        spec.kind,
-        ChartKind::Bar
-            | ChartKind::Column
-            | ChartKind::StackedBar
-            | ChartKind::StackedColumn
-            | ChartKind::StackedBar100
-            | ChartKind::StackedColumn100
-            | ChartKind::Line
-            | ChartKind::Area
-            | ChartKind::StackedArea
-    );
-    if spec.data_table && !category_chart {
-        return Err(ChartError::InvalidInput(
-            "data-table is supported only on category bar, column, line, and area charts".into(),
-        ));
-    }
-    for (series_idx, series) in spec.series.iter().enumerate() {
-        let Some(bars) = &series.error_bars else {
-            continue;
-        };
-        if !category_chart && spec.kind != ChartKind::Combo {
-            return Err(ChartError::InvalidInput(format!(
-                "error-bars are unsupported for {:?} charts (series {})",
-                spec.kind,
-                series_idx + 1
-            )));
-        }
-        let valid = |v: &f32| v.is_finite() && *v >= 0.0;
-        let values_ok = match &bars.kind {
-            ErrorBarKind::Fixed { value } | ErrorBarKind::Percentage { value } => valid(value),
-            ErrorBarKind::Custom { plus, minus } => {
-                plus.len() == series.values.len()
-                    && minus.len() == series.values.len()
-                    && plus.iter().all(valid)
-                    && minus.iter().all(valid)
-            }
-        };
-        if !values_ok {
-            return Err(ChartError::InvalidInput(format!(
-                "error-bar values for series {} must be finite and nonnegative; custom plus/minus arrays must match the series value count",
-                series_idx + 1
-            )));
-        }
-    }
-    Ok(())
 }
 
 // ---------------------------------------------------------------------------

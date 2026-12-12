@@ -23,8 +23,15 @@ pub(super) fn parse_sp_tree_children(
             "cxnSp" => parse_cxn_sp(child, scope, xform, ctx),
             "graphicFrame" => parse_graphic_frame(child, scope, xform, ctx),
             "AlternateContent" => {
-                // Prefer <mc:Fallback> for widest OOXML compatibility, else <mc:Choice>
-                if let Some(branch) = child.child("Fallback").or_else(|| child.child("Choice")) {
+                let choice = child.child("Choice");
+                let chart_choice = choice.filter(|branch| {
+                    branch
+                        .child("graphicFrame")
+                        .and_then(|frame| frame.child("graphic"))
+                        .and_then(|graphic| graphic.child("graphicData"))
+                        .is_some_and(|data| data.child("chart").is_some())
+                });
+                if let Some(branch) = chart_choice.or_else(|| child.child("Fallback")).or(choice) {
                     parse_sp_tree_children(branch, scope, xform, ctx, out);
                 }
                 None
