@@ -2,7 +2,7 @@
 
 use std::collections::HashMap;
 
-use presentlib_ir::{Diagnostic, DiagnosticLevel, NodeKind, ShapeKind};
+use presentlib_ir::{Diagnostic, DiagnosticLevel, Node, NodeKind, ShapeKind};
 use presentlib_style::Display;
 
 use crate::{LayoutNode, Rect};
@@ -166,6 +166,30 @@ fn anchor_point(r: Rect, anchor: Option<&str>, other: Rect) -> (f32, f32) {
     }
 }
 
+/// Rect of the node a connector's `attr` (`from` or `to`) references; a dangling reference is
+/// reported as a warning.
+fn lookup_endpoint(
+    reference: Option<&str>,
+    attr: &str,
+    connector: &Node,
+    id_map: &HashMap<String, Rect>,
+    slide_idx: usize,
+    diagnostics: &mut Vec<Diagnostic>,
+) -> Option<Rect> {
+    let id = reference?;
+    let rect = id_map.get(id).copied();
+    if rect.is_none() {
+        diagnostics.push(Diagnostic {
+            level: DiagnosticLevel::Warning,
+            slide: Some(slide_idx + 1),
+            node_id: connector.id.clone(),
+            span: connector.span,
+            message: format!("<connector> references missing {attr}='#{id}'"),
+        });
+    }
+    rect
+}
+
 pub(crate) fn resolve_connectors(
     ln: &mut LayoutNode,
     id_map: &HashMap<String, Rect>,
@@ -224,34 +248,22 @@ pub(crate) fn resolve_connectors(
                 message: "<connector> uses a custom multi-point route; native shape attachments are unavailable".into(),
             });
         }
-        let mut from_r = None;
-        let mut to_r = None;
-        if let Some(fid) = from {
-            if let Some(r) = id_map.get(fid) {
-                from_r = Some(*r);
-            } else {
-                diagnostics.push(Diagnostic {
-                    level: DiagnosticLevel::Warning,
-                    slide: Some(slide_idx + 1),
-                    node_id: ln.node.id.clone(),
-                    span: ln.node.span,
-                    message: format!("<connector> references missing from='#{fid}'"),
-                });
-            }
-        }
-        if let Some(tid) = to {
-            if let Some(r) = id_map.get(tid) {
-                to_r = Some(*r);
-            } else {
-                diagnostics.push(Diagnostic {
-                    level: DiagnosticLevel::Warning,
-                    slide: Some(slide_idx + 1),
-                    node_id: ln.node.id.clone(),
-                    span: ln.node.span,
-                    message: format!("<connector> references missing to='#{tid}'"),
-                });
-            }
-        }
+        let from_r = lookup_endpoint(
+            from.as_deref(),
+            "from",
+            &ln.node,
+            id_map,
+            slide_idx,
+            diagnostics,
+        );
+        let to_r = lookup_endpoint(
+            to.as_deref(),
+            "to",
+            &ln.node,
+            id_map,
+            slide_idx,
+            diagnostics,
+        );
         let (rx1, ry1) = match (x1, y1, from_r) {
             (Some(px), Some(py), _) => (*px, *py),
             (_, _, Some(fr)) => {

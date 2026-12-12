@@ -51,6 +51,13 @@ pub struct DiagramElement {
     pub connector_route: Option<ConnectorRoute>,
 }
 
+/// `s` without the leading ASCII `prefix`, matched case-insensitively.
+pub(crate) fn strip_prefix_ignore_case<'a>(s: &'a str, prefix: &str) -> Option<&'a str> {
+    let head = s.get(..prefix.len())?;
+    head.eq_ignore_ascii_case(prefix)
+        .then(|| &s[prefix.len()..])
+}
+
 /// Compile Mermaid source text into positioned native elements fitting `(width_pt, height_pt)`.
 pub fn compile_diagram(
     source: &str,

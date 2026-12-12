@@ -2,7 +2,7 @@ use std::collections::HashMap;
 
 use presentlib_ir::{ArrowHead, Color, ConnectorRouting, ShapeKind, Theme};
 
-use crate::{DiagramElement, DiagramElementKind, DiagramError};
+use crate::{DiagramElement, DiagramElementKind, DiagramError, strip_prefix_ignore_case};
 
 #[derive(Debug, Clone)]
 struct Participant {
@@ -73,9 +73,8 @@ impl SequenceBuilder {
             return;
         };
         let h = head.trim();
-        let h_low = h.to_ascii_lowercase();
         let text = text.trim().to_string();
-        if let Some(after) = h_low.strip_prefix("right of ").map(|_| &h[9..]) {
+        if let Some(after) = strip_prefix_ignore_case(h, "right of ") {
             let p1 = self.ensure_participant(after.trim(), None);
             self.steps.push(SeqStep::Note {
                 p1,
@@ -83,7 +82,7 @@ impl SequenceBuilder {
                 right: true,
                 text,
             });
-        } else if let Some(after) = h_low.strip_prefix("left of ").map(|_| &h[8..]) {
+        } else if let Some(after) = strip_prefix_ignore_case(h, "left of ") {
             let p1 = self.ensure_participant(after.trim(), None);
             self.steps.push(SeqStep::Note {
                 p1,
@@ -91,7 +90,7 @@ impl SequenceBuilder {
                 right: false,
                 text,
             });
-        } else if let Some(after) = h_low.strip_prefix("over ").map(|_| &h[5..]) {
+        } else if let Some(after) = strip_prefix_ignore_case(h, "over ") {
             let mut parts = after.split(',').map(str::trim);
             if let Some(a) = parts.next() {
                 let p1 = self.ensure_participant(a, None);
@@ -107,30 +106,27 @@ impl SequenceBuilder {
     }
 
     fn add_message(&mut self, line: &str) {
-        if let Some((from_str, dashed, to_str, label, act_to, deact_from)) = parse_seq_msg(line) {
-            let from = self.ensure_participant(from_str, None);
-            let to = self.ensure_participant(to_str, None);
+        if let Some(msg) = parse_seq_msg(line) {
+            let from = self.ensure_participant(msg.from, None);
+            let to = self.ensure_participant(msg.to, None);
             self.steps.push(SeqStep::Message {
                 from,
                 to,
-                label,
-                dashed,
-                activate_to: act_to,
-                deactivate_from: deact_from,
+                label: msg.label,
+                dashed: msg.dashed,
+                activate_to: msg.activate_to,
+                deactivate_from: msg.deactivate_from,
             });
         }
     }
 
     fn add_line(&mut self, line: &str) {
-        let lower = line.to_ascii_lowercase();
-        if let Some(rest) = lower
-            .strip_prefix("participant ")
-            .map(|_| &line[12..])
-            .or_else(|| lower.strip_prefix("actor ").map(|_| &line[6..]))
+        if let Some(rest) = strip_prefix_ignore_case(line, "participant ")
+            .or_else(|| strip_prefix_ignore_case(line, "actor "))
         {
             self.declare_participant(rest);
-        } else if lower.starts_with("note ") {
-            self.add_note(&line[5..]);
+        } else if let Some(body) = strip_prefix_ignore_case(line, "note ") {
+            self.add_note(body);
         } else {
             self.add_message(line);
         }
@@ -155,7 +151,17 @@ pub(crate) fn parse_sequence(lines: &[&str]) -> Result<SequenceDiagram, DiagramE
     })
 }
 
-fn parse_seq_msg(line: &str) -> Option<(&str, bool, &str, String, bool, bool)> {
+/// One parsed `A->>B: label` line; `+`/`-` before the target (de)activates a lifeline.
+struct ParsedMessage<'a> {
+    from: &'a str,
+    to: &'a str,
+    dashed: bool,
+    label: String,
+    activate_to: bool,
+    deactivate_from: bool,
+}
+
+fn parse_seq_msg(line: &str) -> Option<ParsedMessage<'_>> {
     let ops = [("-->>", true), ("->>", false), ("-->", true), ("->", false)];
     for &(op, dashed) in &ops {
         if let Some((lhs, rhs)) = line.split_once(op) {
@@ -164,16 +170,23 @@ fn parse_seq_msg(line: &str) -> Option<(&str, bool, &str, String, bool, bool)> {
                 .map(|(t, l)| (t.trim(), l.trim().to_string()))
                 .unwrap_or((rhs.trim(), String::new()));
             let mut to = target_raw;
-            let mut act_to = false;
-            let mut deact_from = false;
+            let mut activate_to = false;
+            let mut deactivate_from = false;
             if let Some(stripped) = to.strip_prefix('+') {
                 to = stripped.trim();
-                act_to = true;
+                activate_to = true;
             } else if let Some(stripped) = to.strip_prefix('-') {
                 to = stripped.trim();
-                deact_from = true;
+                deactivate_from = true;
             }
-            return Some((lhs.trim(), dashed, to, label, act_to, deact_from));
+            return Some(ParsedMessage {
+                from: lhs.trim(),
+                to,
+                dashed,
+                label,
+                activate_to,
+                deactivate_from,
+            });
         }
     }
     None

@@ -19,6 +19,13 @@ const DEFAULT_GRID_GAP_PT: f32 = 12.0;
 const ENCLOSE_TOLERANCE_PT: f32 = 4.0;
 /// Overlap ratio above which an element is treated as an overlay rather than flow content.
 const OVERLAY_OVERLAP_RATIO: f32 = 0.15;
+/// Minimum size (pt) for a rectangle to count as a card background.
+const CARD_MIN_WIDTH_PT: f32 = 60.0;
+const CARD_MIN_HEIGHT_PT: f32 = 40.0;
+/// An enclosed element must cover less than this share of the enclosing rectangle's area.
+const ENCLOSE_MAX_AREA_RATIO: f32 = 0.95;
+/// Maximum X offset (pt) between same-column items of different rows in a uniform grid.
+const GRID_COLUMN_ALIGN_TOLERANCE_PT: f32 = 10.0;
 /// Recursion limit for nested row/column clustering.
 const MAX_CLUSTER_DEPTH: usize = 6;
 
@@ -110,15 +117,7 @@ pub fn reconstruct_slide(
         };
 
     // Pass 3: Recursively cluster flow items into <grid>/<col>/<row>
-    let (flow_children, root_gap) = if flow_items.is_empty() {
-        (Vec::new(), 0.0)
-    } else {
-        let clustered = cluster_nodes(flow_items, 0);
-        match clustered.kind {
-            InferredKind::Col { gap_pt, children } => (children, gap_pt),
-            _ => (vec![clustered], 0.0),
-        }
-    };
+    let (flow_children, root_gap) = cluster_flow(flow_items);
 
     // Pass 4: Populate rel_rect for every node in flow_children (relative to slide root padding box)
     let flow_children = flow_children
@@ -140,6 +139,18 @@ pub fn reconstruct_slide(
         gap_pt: root_gap,
         flow_children,
         overlay_children,
+    }
+}
+
+/// Clusters flow nodes into top-level children, unwrapping a root `<col>` into its children and gap.
+fn cluster_flow(flow: Vec<InferredNode>) -> (Vec<InferredNode>, f32) {
+    if flow.is_empty() {
+        return (Vec::new(), 0.0);
+    }
+    let clustered = cluster_nodes(flow, 0);
+    match clustered.kind {
+        InferredKind::Col { gap_pt, children } => (children, gap_pt),
+        _ => (vec![clustered], 0.0),
     }
 }
 
@@ -226,14 +237,7 @@ fn absorb_cards(elements: &[ParsedElement]) -> Vec<InferredNode> {
 fn group_node(el: &ParsedElement, children: &[ParsedElement]) -> InferredNode {
     let inner = absorb_cards(children);
     let (flow, overlapping) = separate_overlaps(inner);
-    let mut kids = Vec::new();
-    if !flow.is_empty() {
-        let clustered = cluster_nodes(flow, 0);
-        match clustered.kind {
-            InferredKind::Col { children, .. } => kids.extend(children),
-            _ => kids.push(clustered),
-        }
-    }
+    let (mut kids, _) = cluster_flow(flow);
     kids.extend(into_absolute(overlapping));
     InferredNode {
         slide_rect: el.rect,
@@ -260,8 +264,8 @@ fn is_card_background(el: &ParsedElement) -> bool {
             }
         )
         && (el.style.background.is_some() || el.style.border_width_pt > 0.0)
-        && el.rect.width >= 60.0
-        && el.rect.height >= 40.0
+        && el.rect.width >= CARD_MIN_WIDTH_PT
+        && el.rect.height >= CARD_MIN_HEIGHT_PT
 }
 
 /// Later (higher z-order) unconsumed elements strictly enclosed by the card at `card`.
@@ -283,15 +287,7 @@ fn card_node(card: &ParsedElement, inside: &[ParsedElement]) -> InferredNode {
     let pad_b = ((rect.y + rect.height) - (inner_bounds.y + inner_bounds.height)).max(0.0);
 
     let (flow, overlapping) = separate_overlaps(inner_nodes);
-    let (mut kids, gap) = if flow.is_empty() {
-        (Vec::new(), 0.0)
-    } else {
-        let clustered = cluster_nodes(flow, 0);
-        match clustered.kind {
-            InferredKind::Col { gap_pt, children } => (children, gap_pt),
-            _ => (vec![clustered], 0.0),
-        }
-    };
+    let (mut kids, gap) = cluster_flow(flow);
     kids.extend(into_absolute(overlapping));
 
     InferredNode {
@@ -449,45 +445,35 @@ fn cluster_nodes(mut nodes: Vec<InferredNode>, depth: usize) -> InferredNode {
 }
 
 fn partition_by_y(nodes: &[InferredNode]) -> Vec<Vec<usize>> {
-    let mut order: Vec<usize> = (0..nodes.len()).collect();
-    order.sort_by(|&a, &b| nodes[a].slide_rect.y.total_cmp(&nodes[b].slide_rect.y));
-
-    let mut groups: Vec<Vec<usize>> = Vec::new();
-    let mut cur_end = f32::NEG_INFINITY;
-
-    for idx in order {
-        let r = nodes[idx].slide_rect;
-        match groups.last_mut() {
-            Some(group) if r.y < cur_end - BAND_GAP_TOLERANCE_PT => {
-                group.push(idx);
-                cur_end = cur_end.max(r.y + r.height);
-            }
-            _ => {
-                groups.push(vec![idx]);
-                cur_end = r.y + r.height;
-            }
-        }
-    }
-    groups
+    partition_by_axis(nodes, |r| (r.y, r.y + r.height))
 }
 
 fn partition_by_x(nodes: &[InferredNode]) -> Vec<Vec<usize>> {
+    partition_by_axis(nodes, |r| (r.x, r.x + r.width))
+}
+
+/// Groups node indices into bands along one axis; `span` maps a rect to its `(start, end)` there.
+fn partition_by_axis(nodes: &[InferredNode], span: impl Fn(Rect) -> (f32, f32)) -> Vec<Vec<usize>> {
     let mut order: Vec<usize> = (0..nodes.len()).collect();
-    order.sort_by(|&a, &b| nodes[a].slide_rect.x.total_cmp(&nodes[b].slide_rect.x));
+    order.sort_by(|&a, &b| {
+        span(nodes[a].slide_rect)
+            .0
+            .total_cmp(&span(nodes[b].slide_rect).0)
+    });
 
     let mut groups: Vec<Vec<usize>> = Vec::new();
     let mut cur_end = f32::NEG_INFINITY;
 
     for idx in order {
-        let r = nodes[idx].slide_rect;
+        let (start, end) = span(nodes[idx].slide_rect);
         match groups.last_mut() {
-            Some(group) if r.x < cur_end - BAND_GAP_TOLERANCE_PT => {
+            Some(group) if start < cur_end - BAND_GAP_TOLERANCE_PT => {
                 group.push(idx);
-                cur_end = cur_end.max(r.x + r.width);
+                cur_end = cur_end.max(end);
             }
             _ => {
                 groups.push(vec![idx]);
-                cur_end = r.x + r.width;
+                cur_end = end;
             }
         }
     }
@@ -503,7 +489,7 @@ fn detect_uniform_grid(nodes: &[InferredNode], bands: &[Vec<usize>]) -> Option<(
         return None;
     }
 
-    // Check column X alignment across rows within 10pt tolerance
+    // Check column X alignment across rows within the tolerance
     let mut first_row_xs: Vec<f32> = bands[0].iter().map(|&i| nodes[i].slide_rect.x).collect();
     first_row_xs.sort_by(|a, b| a.total_cmp(b));
 
@@ -511,7 +497,7 @@ fn detect_uniform_grid(nodes: &[InferredNode], bands: &[Vec<usize>]) -> Option<(
         let mut xs: Vec<f32> = band.iter().map(|&i| nodes[i].slide_rect.x).collect();
         xs.sort_by(|a, b| a.total_cmp(b));
         for (a, b) in first_row_xs.iter().zip(xs.iter()) {
-            if (a - b).abs() > 10.0 {
+            if (a - b).abs() > GRID_COLUMN_ALIGN_TOLERANCE_PT {
                 return None;
             }
         }
@@ -536,28 +522,20 @@ fn detect_uniform_grid(nodes: &[InferredNode], bands: &[Vec<usize>]) -> Option<(
 }
 
 fn average_vertical_gap(nodes: &[InferredNode]) -> f32 {
-    let mut sum = 0.0;
-    let mut count = 0usize;
-    for pair in nodes.windows(2) {
-        let g = pair[1].slide_rect.y - (pair[0].slide_rect.y + pair[0].slide_rect.height);
-        if g > 0.0 {
-            sum += g;
-            count += 1;
-        }
-    }
-    if count > 0 { sum / count as f32 } else { 0.0 }
+    average_positive_gap(nodes, |prev, next| next.y - (prev.y + prev.height))
 }
 
 fn average_horizontal_gap(nodes: &[InferredNode]) -> f32 {
-    let mut sum = 0.0;
-    let mut count = 0usize;
-    for pair in nodes.windows(2) {
-        let g = pair[1].slide_rect.x - (pair[0].slide_rect.x + pair[0].slide_rect.width);
-        if g > 0.0 {
-            sum += g;
-            count += 1;
-        }
-    }
+    average_positive_gap(nodes, |prev, next| next.x - (prev.x + prev.width))
+}
+
+/// Mean of the strictly positive `gap(prev, next)` values over consecutive node pairs (0 if none).
+fn average_positive_gap(nodes: &[InferredNode], gap: impl Fn(Rect, Rect) -> f32) -> f32 {
+    let (sum, count) = nodes
+        .windows(2)
+        .map(|pair| gap(pair[0].slide_rect, pair[1].slide_rect))
+        .filter(|&g| g > 0.0)
+        .fold((0.0_f32, 0usize), |(sum, count), g| (sum + g, count + 1));
     if count > 0 { sum / count as f32 } else { 0.0 }
 }
 
@@ -591,7 +569,7 @@ fn encloses(outer: Rect, inner: Rect, tol: f32) -> bool {
         && inner.y >= outer.y - tol
         && inner.x + inner.width <= outer.x + outer.width + tol
         && inner.y + inner.height <= outer.y + outer.height + tol
-        && (inner.width * inner.height) < (outer.width * outer.height) * 0.95
+        && (inner.width * inner.height) < (outer.width * outer.height) * ENCLOSE_MAX_AREA_RATIO
 }
 
 fn overlap_ratio(a: Rect, b: Rect) -> f32 {

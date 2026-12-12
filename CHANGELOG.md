@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.4.0-rc.1] - 2026-12-13
+
 ### Added
 
 - Attach connectors to native shapes and preserve supported attachments through decompile.
@@ -16,6 +18,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Reuse same-size local PowerPoint slides with their native content and create Slide, Section, and Summary Zoom navigation.
 - Inspect slide objects and diagnostics in Studio, navigate by section, and rehearse with a presenter view and timer.
 - Export PNG previews and multi-page PDF directly from `build`.
+
+### Changed
+
+- Split chart OOXML generation, QuickJS expansion, and style computation into smaller modules. Consolidated shared helpers for worksheet rows, connector endpoints, and presets.
 
 ## [0.3.0] - 2026-12-12
 

@@ -75,6 +75,29 @@ fn solve_poly(xs: &[f64], ys: &[f64], deg: usize) -> Vec<f64> {
     mat.into_iter().map(|row| row[k]).collect()
 }
 
+/// OLS fit of `ln(y)` against `x_transform(x)`, skipping points with non-positive `y`.
+fn fit_ln_y(xs: &[f64], ys: &[f64], x_transform: impl Fn(f64) -> f64) -> (f64, f64) {
+    let (px, py): (Vec<f64>, Vec<f64>) = xs
+        .iter()
+        .zip(ys)
+        .filter(|(_, y)| **y > 0.0)
+        .map(|(x, y)| (x_transform(*x), y.ln()))
+        .unzip();
+    ols_line(&px, &py)
+}
+
+/// Sample `curve` at `2 * n` evenly spaced category positions spanning `0..=n - 1`.
+///
+/// `curve` receives the 1-based x position and returns the trendline value.
+fn sample_curve(n: usize, curve: impl Fn(f64) -> f64) -> Vec<(f32, f32)> {
+    (0..n * 2)
+        .map(|step| {
+            let idx = (step as f64) * (n - 1) as f64 / ((n * 2 - 1) as f64);
+            (idx as f32, curve(idx + 1.0) as f32)
+        })
+        .collect()
+}
+
 /// Points `(category_index, value)` of a trendline over `values`.
 pub(crate) fn trendline_points(values: &[f32], kind: TrendlineKind) -> Vec<(f32, f32)> {
     let n = values.len();
@@ -103,66 +126,27 @@ pub(crate) fn trendline_points(values: &[f32], kind: TrendlineKind) -> Vec<(f32,
             ]
         }
         TrendlineKind::Exponential => {
-            let pairs: Vec<(f64, f64)> = xs
-                .iter()
-                .zip(&ys)
-                .filter(|(_, y)| **y > 0.0)
-                .map(|(x, y)| (*x, y.ln()))
-                .collect();
-            let px: Vec<f64> = pairs.iter().map(|p| p.0).collect();
-            let py: Vec<f64> = pairs.iter().map(|p| p.1).collect();
-            let (m, b) = ols_line(&px, &py);
-            (0..n * 2)
-                .map(|step| {
-                    let idx = (step as f64) * (n - 1) as f64 / ((n * 2 - 1) as f64);
-                    let x = idx + 1.0;
-                    (idx as f32, (b.exp() * (m * x).exp()) as f32)
-                })
-                .collect()
+            let (m, b) = fit_ln_y(&xs, &ys, |x| x);
+            sample_curve(n, |x| b.exp() * (m * x).exp())
         }
         TrendlineKind::Logarithmic => {
             let lxs: Vec<f64> = xs.iter().map(|x| x.ln()).collect();
             let (m, b) = ols_line(&lxs, &ys);
-            (0..n * 2)
-                .map(|step| {
-                    let idx = (step as f64) * (n - 1) as f64 / ((n * 2 - 1) as f64);
-                    let x = idx + 1.0;
-                    (idx as f32, (m * x.ln() + b) as f32)
-                })
-                .collect()
+            sample_curve(n, |x| m * x.ln() + b)
         }
         TrendlineKind::Power => {
-            let pairs: Vec<(f64, f64)> = xs
-                .iter()
-                .zip(&ys)
-                .filter(|(_, y)| **y > 0.0)
-                .map(|(x, y)| (x.ln(), y.ln()))
-                .collect();
-            let px: Vec<f64> = pairs.iter().map(|p| p.0).collect();
-            let py: Vec<f64> = pairs.iter().map(|p| p.1).collect();
-            let (m, b) = ols_line(&px, &py);
-            (0..n * 2)
-                .map(|step| {
-                    let idx = (step as f64) * (n - 1) as f64 / ((n * 2 - 1) as f64);
-                    let x = idx + 1.0;
-                    (idx as f32, (b.exp() * x.powf(m)) as f32)
-                })
-                .collect()
+            let (m, b) = fit_ln_y(&xs, &ys, f64::ln);
+            sample_curve(n, |x| b.exp() * x.powf(m))
         }
         TrendlineKind::Polynomial(deg) => {
             let coeffs = solve_poly(&xs, &ys, deg.clamp(2, 6) as usize);
-            (0..n * 2)
-                .map(|step| {
-                    let idx = (step as f64) * (n - 1) as f64 / ((n * 2 - 1) as f64);
-                    let x = idx + 1.0;
-                    let y: f64 = coeffs
-                        .iter()
-                        .enumerate()
-                        .map(|(p, c)| c * x.powi(p as i32))
-                        .sum();
-                    (idx as f32, y as f32)
-                })
-                .collect()
+            sample_curve(n, |x| {
+                coeffs
+                    .iter()
+                    .enumerate()
+                    .map(|(p, c)| c * x.powi(p as i32))
+                    .sum()
+            })
         }
     }
 }

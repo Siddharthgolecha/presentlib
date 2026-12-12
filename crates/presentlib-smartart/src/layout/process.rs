@@ -1,6 +1,6 @@
 use presentlib_ir::{Color, HAlign, VAlign};
 
-use super::builder::{LayoutBuilder, ShapeSpec, item_body_with_children};
+use super::builder::{ConnectorEnd, LayoutBuilder, ShapeSpec, item_body_with_children};
 use super::types::*;
 use crate::contrasting_text;
 
@@ -95,7 +95,12 @@ pub(super) fn layout_arrow_process(b: &mut LayoutBuilder<'_>, w: f32, h: f32) {
             let x1 = x + box_w + 3.0;
             let x2 = x + box_w + arrow_gap - 3.0;
             let mid_y = h * 0.5;
-            b.push_connector(vec![(x1, mid_y), (x2, mid_y)], arrow_color, 2.0, true);
+            b.push_connector(
+                vec![(x1, mid_y), (x2, mid_y)],
+                arrow_color,
+                2.0,
+                ConnectorEnd::Arrow,
+            );
         }
     }
 }
@@ -149,7 +154,7 @@ pub(super) fn layout_steps(b: &mut LayoutBuilder<'_>, w: f32, h: f32) {
                 ],
                 arrow_color,
                 1.75,
-                true,
+                ConnectorEnd::Arrow,
             );
         }
     }
@@ -168,7 +173,7 @@ pub(super) fn layout_timeline(b: &mut LayoutBuilder<'_>, w: f32, h: f32) {
         vec![(4.0, spine_y), (w - 4.0, spine_y)],
         spine_color,
         2.5,
-        true,
+        ConnectorEnd::Arrow,
     );
 
     let step_x = (w - 32.0) / (n as f32);
@@ -196,7 +201,12 @@ pub(super) fn layout_timeline(b: &mut LayoutBuilder<'_>, w: f32, h: f32) {
 
         // Vertical stem from spine to card
         let stem_end_y = if above { card_y + card_h } else { card_y };
-        b.push_connector(vec![(cx, spine_y), (cx, stem_end_y)], fill, 1.75, false);
+        b.push_connector(
+            vec![(cx, spine_y), (cx, stem_end_y)],
+            fill,
+            1.75,
+            ConnectorEnd::Plain,
+        );
 
         // Milestone dot on spine (chrome)
         b.push_shape(ShapeSpec {

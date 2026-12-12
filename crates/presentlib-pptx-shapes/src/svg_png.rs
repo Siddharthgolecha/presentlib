@@ -38,6 +38,13 @@ impl Viewport {
     }
 }
 
+/// Whether a polyline is stroked as-is (`Open`) or joined back to its first point and fillable (`Closed`).
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Outline {
+    Open,
+    Closed,
+}
+
 /// Stroke, fill and stroke width (in pixels) used to draw one element.
 #[derive(Clone, Copy)]
 struct Paint {
@@ -124,8 +131,8 @@ fn draw_element(img: &mut RgbaImage, view: Viewport, paint: Paint, tag: &str, e:
         "circle" => draw_circle(img, view, paint, e),
         "ellipse" => draw_ellipse(img, view, paint, e),
         "line" => draw_line(img, view, paint, e),
-        "polyline" => draw_poly(img, view, paint, e, false),
-        "polygon" => draw_poly(img, view, paint, e, true),
+        "polyline" => draw_poly(img, view, paint, e, Outline::Open),
+        "polygon" => draw_poly(img, view, paint, e, Outline::Closed),
         "path" => draw_path(img, view, paint, e),
         _ => {}
     }
@@ -143,7 +150,7 @@ fn draw_rect(img: &mut RgbaImage, view: Viewport, paint: Paint, e: &BytesStart<'
         stroke_poly(
             img,
             &[(x, y), (x + rw, y), (x + rw, y + rh), (x, y + rh)],
-            true,
+            Outline::Closed,
             paint.stroke_width,
             sc,
         );
@@ -166,56 +173,66 @@ fn draw_ellipse(img: &mut RgbaImage, view: Viewport, paint: Paint, e: &BytesStar
 }
 
 fn draw_ellipse_shape(img: &mut RgbaImage, paint: Paint, center: (f32, f32), radii: (f32, f32)) {
-    let (cx, cy) = center;
-    let (rx, ry) = radii;
     if let Some(fc) = paint.fill {
-        fill_ellipse(img, cx, cy, rx, ry, fc);
+        fill_ellipse(img, center, radii, fc);
     }
     if let Some(sc) = paint.stroke {
-        let pts = ellipse_points(cx, cy, rx, ry, 32);
-        stroke_poly(img, &pts, true, paint.stroke_width, sc);
+        let pts = ellipse_points(center, radii, 32);
+        stroke_poly(img, &pts, Outline::Closed, paint.stroke_width, sc);
     }
 }
 
 fn draw_line(img: &mut RgbaImage, view: Viewport, paint: Paint, e: &BytesStart<'_>) {
-    let x1 = view.tx(attr_f32(e, "x1").unwrap_or(0.0));
-    let y1 = view.ty(attr_f32(e, "y1").unwrap_or(0.0));
-    let x2 = view.tx(attr_f32(e, "x2").unwrap_or(0.0));
-    let y2 = view.ty(attr_f32(e, "y2").unwrap_or(0.0));
+    let p1 = (
+        view.tx(attr_f32(e, "x1").unwrap_or(0.0)),
+        view.ty(attr_f32(e, "y1").unwrap_or(0.0)),
+    );
+    let p2 = (
+        view.tx(attr_f32(e, "x2").unwrap_or(0.0)),
+        view.ty(attr_f32(e, "y2").unwrap_or(0.0)),
+    );
     if let Some(sc) = paint.stroke.or(paint.fill) {
-        draw_thick_line(img, x1, y1, x2, y2, paint.stroke_width, sc);
+        draw_thick_line(img, p1, p2, paint.stroke_width, sc);
     }
 }
 
-fn draw_poly(img: &mut RgbaImage, view: Viewport, paint: Paint, e: &BytesStart<'_>, closed: bool) {
+fn draw_poly(
+    img: &mut RgbaImage,
+    view: Viewport,
+    paint: Paint,
+    e: &BytesStart<'_>,
+    outline: Outline,
+) {
     if let Some(pts_str) = attr_str(e, "points") {
         let pts: Vec<(f32, f32)> = parse_points(&pts_str)
             .into_iter()
             .map(|(x, y)| (view.tx(x), view.ty(y)))
             .collect();
-        draw_outline(img, &pts, closed, paint);
+        draw_outline(img, &pts, outline, paint);
     }
 }
 
 fn draw_path(img: &mut RgbaImage, view: Viewport, paint: Paint, e: &BytesStart<'_>) {
     if let Some(d) = attr_str(e, "d") {
-        for (sub, closed) in parse_path_subpaths(&d) {
+        for (sub, outline) in parse_path_subpaths(&d) {
             let pts: Vec<(f32, f32)> = sub
                 .into_iter()
                 .map(|(x, y)| (view.tx(x), view.ty(y)))
                 .collect();
-            draw_outline(img, &pts, closed, paint);
+            draw_outline(img, &pts, outline, paint);
         }
     }
 }
 
 /// Fill (closed shapes only) then stroke a polyline already in pixel coordinates.
-fn draw_outline(img: &mut RgbaImage, pts: &[(f32, f32)], closed: bool, paint: Paint) {
-    if closed && let Some(fc) = paint.fill {
+fn draw_outline(img: &mut RgbaImage, pts: &[(f32, f32)], outline: Outline, paint: Paint) {
+    if outline == Outline::Closed
+        && let Some(fc) = paint.fill
+    {
         fill_polygon(img, pts, fc);
     }
     if let Some(sc) = paint.stroke {
-        stroke_poly(img, pts, closed, paint.stroke_width, sc);
+        stroke_poly(img, pts, outline, paint.stroke_width, sc);
     }
 }
 
@@ -232,7 +249,7 @@ pub fn generate_media_poster_png(is_video: bool, width_pt: f32, height_pt: f32) 
     let cx = w as f32 * 0.5;
     let cy = h as f32 * 0.5;
     let r = (w.min(h) as f32 * 0.22).clamp(12.0, 36.0);
-    fill_ellipse(&mut img, cx, cy, r, r, Rgba([255, 255, 255, 45]));
+    fill_ellipse(&mut img, (cx, cy), (r, r), Rgba([255, 255, 255, 45]));
     let tri = [
         (cx - r * 0.28, cy - r * 0.42),
         (cx + r * 0.48, cy),
@@ -338,7 +355,9 @@ fn fill_rect(img: &mut RgbaImage, x: f32, y: f32, w: f32, h: f32, c: Rgba<u8>) {
     }
 }
 
-fn fill_ellipse(img: &mut RgbaImage, cx: f32, cy: f32, rx: f32, ry: f32, c: Rgba<u8>) {
+fn fill_ellipse(img: &mut RgbaImage, center: (f32, f32), radii: (f32, f32), c: Rgba<u8>) {
+    let (cx, cy) = center;
+    let (rx, ry) = radii;
     if rx <= 0.0 || ry <= 0.0 {
         return;
     }
@@ -357,7 +376,9 @@ fn fill_ellipse(img: &mut RgbaImage, cx: f32, cy: f32, rx: f32, ry: f32, c: Rgba
     }
 }
 
-fn ellipse_points(cx: f32, cy: f32, rx: f32, ry: f32, steps: usize) -> Vec<(f32, f32)> {
+fn ellipse_points(center: (f32, f32), radii: (f32, f32), steps: usize) -> Vec<(f32, f32)> {
+    let (cx, cy) = center;
+    let (rx, ry) = radii;
     (0..steps)
         .map(|i| {
             let a = (i as f32 / steps as f32) * std::f32::consts::TAU;
@@ -366,27 +387,29 @@ fn ellipse_points(cx: f32, cy: f32, rx: f32, ry: f32, steps: usize) -> Vec<(f32,
         .collect()
 }
 
-fn draw_thick_line(img: &mut RgbaImage, x1: f32, y1: f32, x2: f32, y2: f32, sw: f32, c: Rgba<u8>) {
-    let dx = x2 - x1;
-    let dy = y2 - y1;
+fn draw_thick_line(img: &mut RgbaImage, p1: (f32, f32), p2: (f32, f32), sw: f32, c: Rgba<u8>) {
+    let dx = p2.0 - p1.0;
+    let dy = p2.1 - p1.1;
     let dist = (dx * dx + dy * dy).sqrt().max(1.0);
     let steps = (dist * 2.0).ceil() as usize;
     let rad = (sw * 0.5).max(0.75);
     for i in 0..=steps {
         let t = i as f32 / steps as f32;
-        fill_ellipse(img, x1 + dx * t, y1 + dy * t, rad, rad, c);
+        fill_ellipse(img, (p1.0 + dx * t, p1.1 + dy * t), (rad, rad), c);
     }
 }
 
-fn stroke_poly(img: &mut RgbaImage, pts: &[(f32, f32)], closed: bool, sw: f32, c: Rgba<u8>) {
+fn stroke_poly(img: &mut RgbaImage, pts: &[(f32, f32)], outline: Outline, sw: f32, c: Rgba<u8>) {
     if pts.len() < 2 {
         return;
     }
     for w in pts.windows(2) {
-        draw_thick_line(img, w[0].0, w[0].1, w[1].0, w[1].1, sw, c);
+        draw_thick_line(img, w[0], w[1], sw, c);
     }
-    if closed && let (Some(&first), Some(&last)) = (pts.first(), pts.last()) {
-        draw_thick_line(img, last.0, last.1, first.0, first.1, sw, c);
+    if outline == Outline::Closed
+        && let (Some(&first), Some(&last)) = (pts.first(), pts.last())
+    {
+        draw_thick_line(img, last, first, sw, c);
     }
 }
 
@@ -486,26 +509,26 @@ fn resolve(relative: bool, base: (f32, f32), p: (f32, f32)) -> (f32, f32) {
 /// The subpaths collected so far plus the current point.
 #[derive(Default)]
 struct PathBuilder {
-    subpaths: Vec<(Vec<(f32, f32)>, bool)>,
+    subpaths: Vec<(Vec<(f32, f32)>, Outline)>,
     pts: Vec<(f32, f32)>,
     cur: (f32, f32),
     start: (f32, f32),
 }
 
 impl PathBuilder {
-    fn flush(&mut self, closed: bool) {
+    fn flush(&mut self, outline: Outline) {
         if !self.pts.is_empty() {
-            self.subpaths.push((std::mem::take(&mut self.pts), closed));
+            self.subpaths.push((std::mem::take(&mut self.pts), outline));
         }
     }
 
     fn close(&mut self) {
-        self.flush(true);
+        self.flush(Outline::Closed);
         self.cur = self.start;
     }
 
-    fn finish(mut self) -> Vec<(Vec<(f32, f32)>, bool)> {
-        self.flush(false);
+    fn finish(mut self) -> Vec<(Vec<(f32, f32)>, Outline)> {
+        self.flush(Outline::Open);
         self.subpaths
     }
 
@@ -515,7 +538,7 @@ impl PathBuilder {
         let relative = cmd.is_ascii_lowercase();
         match cmd {
             'M' | 'm' => {
-                self.flush(false);
+                self.flush(Outline::Open);
                 let p = tokens.pair()?;
                 self.cur = resolve(relative, self.cur, p);
                 self.start = self.cur;
@@ -589,7 +612,7 @@ impl PathBuilder {
     }
 }
 
-fn parse_path_subpaths(d: &str) -> Vec<(Vec<(f32, f32)>, bool)> {
+fn parse_path_subpaths(d: &str) -> Vec<(Vec<(f32, f32)>, Outline)> {
     let tokens = tokenize_path(d);
     let mut cursor = PathTokens {
         tokens: &tokens,

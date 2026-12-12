@@ -1,8 +1,8 @@
 //! SmartArt integration for the cascade: per-item styling and CSS-driven lowering of containers.
 
 use presentlib_ir::{
-    BulletItem, Declaration, Node, NodeKind, RichSpan, SmartArtColorScheme, SmartArtDirection,
-    SmartArtItem, SmartArtKind, SmartArtQuickStyle, SmartArtRole, SmartArtSpec,
+    BulletItem, Color, Declaration, Node, NodeKind, RichSpan, SmartArtColorScheme,
+    SmartArtDirection, SmartArtItem, SmartArtKind, SmartArtQuickStyle, SmartArtRole, SmartArtSpec,
 };
 
 use crate::cascade::{SiblingPos, StyleCtx};
@@ -81,18 +81,22 @@ fn style_smartart_items(
     }
 }
 
+/// The flat fill colour for a background: the solid colour, or a gradient's first stop.
+fn background_fill(background: Option<&Background>) -> Option<Color> {
+    match background? {
+        Background::Solid(c) => Some(*c),
+        Background::Gradient(g) => g.stops.first().map(|s| s.color),
+    }
+}
+
 /// Copy resolved fill, text colour and border style onto a SmartArt item.
 fn copy_style_to_item(
     item: &mut SmartArtItem,
     item_style: &ComputedStyle,
     explicit_text_color: bool,
 ) {
-    if let Some(Background::Solid(c)) = item_style.background {
-        item.fill = Some(c);
-    } else if let Some(Background::Gradient(ref g)) = item_style.background
-        && let Some(first) = g.stops.first()
-    {
-        item.fill = Some(first.color);
+    if let Some(fill) = background_fill(item_style.background.as_ref()) {
+        item.fill = Some(fill);
     }
     if explicit_text_color {
         item.text_color = Some(item_style.color);
@@ -214,11 +218,7 @@ fn styled_node_to_smartart_item(sn: &StyledNode) -> Option<SmartArtItem> {
             .or_else(|| sn.node.attrs.get("image"))
             .cloned(),
         href: sn.node.attrs.get("href").cloned(),
-        fill: match &sn.style.background {
-            Some(Background::Solid(c)) => Some(*c),
-            Some(Background::Gradient(g)) => g.stops.first().map(|s| s.color),
-            None => None,
-        },
+        fill: background_fill(sn.style.background.as_ref()),
         border_color: sn.style.border_color,
         border_width: (sn.style.border_width > 0.0).then_some(sn.style.border_width),
         border_radius: (sn.style.border_radius > 0.0).then_some(sn.style.border_radius),
