@@ -420,6 +420,18 @@ Block LaTeX. The element text is the formula.
 | `highlight` (alias `highlight-lines`) | 1-based lines/ranges, e.g. `"2,4-6"` | none |
 | `theme` (alias `code-theme`) | `light`, `dark` | auto from deck theme |
 
+## Accessibility metadata
+
+Add `alt="description"` to an informative picture, SVG, icon, shape, chart,
+SmartArt object, or diagram. Use `decorative` for an object that carries no
+information. PowerPoint exposes these settings in its Reading Order pane, and
+the SVG preview carries the corresponding accessible label or hidden state.
+Giving a generated diagram accessibility metadata groups its native components
+so the description applies to the diagram as a whole.
+
+Run `presentlib lint deck.html --accessibility --strict` to check for missing
+descriptions and conflicting attributes.
+
 ## Tables
 
 ```html

@@ -12,6 +12,8 @@ use presentlib_pptx_core::parts::{
 };
 use presentlib_pptx_core::{MediaTiming, SlideEmitter};
 
+use presentlib_pptx_core::drawingml::object_properties;
+
 use crate::charts::chart_graphic_frame_xml;
 use crate::shapes::{MediaPictureInputs, emit_media_picture, emit_picture, emit_svg_picture};
 use crate::smartart::{DiagramRelIds, smartart_graphic_frame_xml};
@@ -199,8 +201,11 @@ pub fn emit_chart(em: &mut SlideEmitter<'_>, ln: &LayoutNode, spec: &ChartSpec) 
         false,
     );
     let cid = em.alloc_id();
-    em.out
-        .push_str(&chart_graphic_frame_xml(cid, "chart", ln.rect, &rid));
+    em.out.push_str(&chart_graphic_frame_xml(
+        object_properties(cid, "chart", &ln.node),
+        ln.rect,
+        &rid,
+    ));
 }
 
 /// Lay out a SmartArt diagram, register its five parts and emit its graphic frame.
@@ -249,8 +254,7 @@ pub fn emit_smartart(em: &mut SlideEmitter<'_>, ln: &LayoutNode, spec: &SmartArt
         colors: &rids.colors,
     };
     em.out.push_str(&smartart_graphic_frame_xml(
-        gid,
-        &format!("SmartArt {diagram_idx}"),
+        object_properties(gid, &format!("SmartArt {diagram_idx}"), &ln.node),
         ln.rect,
         &frame_rids,
     ));

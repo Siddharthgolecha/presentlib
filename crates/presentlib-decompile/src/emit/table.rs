@@ -29,7 +29,7 @@ pub(super) fn emit_table_leaf(
         out,
         "{pad}<table borders=\"{borders}\"{}{}",
         parts.class_attr(),
-        parts.anim_attrs
+        parts.object_attrs
     );
     if let Some(hf) = &tbl.header_fill {
         put!(out, " header-fill=\"{}\"", html_attr_escape(hf));

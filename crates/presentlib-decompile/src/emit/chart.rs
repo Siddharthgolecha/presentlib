@@ -71,7 +71,7 @@ fn push_chart_open_tag(spec: &ChartSpec, parts: &LeafParts, pad: &str, out: &mut
         "{pad}<chart kind=\"{}\"{}{}",
         chart_kind_name(spec.kind),
         parts.class_attr(),
-        parts.anim_attrs
+        parts.object_attrs
     );
     if let Some(title) = &spec.title {
         put!(out, " title=\"{}\"", html_attr_escape(title));

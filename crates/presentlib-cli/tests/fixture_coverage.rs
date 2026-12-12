@@ -206,3 +206,43 @@ fn pptx_preserves_background_fits_and_manual_mute() {
     assert!(stretch.contains("<a:fillRect/>"));
     assert!(!stretch.contains("<a:srcRect"));
 }
+
+#[test]
+fn accessibility_metadata_survives_native_export_and_decompile() {
+    let deck = parse_deck_str(
+        r#"<deck><slide layout="row">
+        <shape width="120pt" height="60pt" bg="primary" alt="A &amp; B" />
+        <shape width="60pt" height="60pt" bg="primary" decorative />
+        <diagram width="240pt" height="90pt" alt="Two stages">
+        flowchart LR
+        A --> B
+        </diagram>
+        </slide></deck>"#,
+        None,
+    )
+    .expect("accessible deck parses");
+    let styled = style_deck(&deck);
+    let layout = layout_deck_with(&styled, LayoutOptions::default());
+    let pptx = render_pptx_bytes(&layout, None).expect("native output");
+    let xml = zip_text(&pptx, "ppt/slides/slide1.xml");
+    assert!(xml.contains(r#"descr="A &amp; B""#));
+    assert!(xml.contains(r#"descr="Two stages""#) && xml.contains("<p:grpSp>"));
+    assert!(xml.contains("<adec:decorative") && xml.contains(r#"val="1""#));
+
+    let svg = &render_deck_svgs(&layout, SvgOptions::default())[0];
+    assert!(svg.contains(r#"aria-label="A &amp; B""#));
+    assert!(svg.contains(r#"aria-hidden="true""#));
+
+    let decompiled = presentlib_decompile::decompile_pptx_bytes(
+        &pptx,
+        &presentlib_decompile::DecompileOptions::default(),
+    )
+    .expect("accessibility roundtrip");
+    assert!(
+        decompiled.files.deck_html.contains(r#"alt="A &amp; B""#),
+        "{}",
+        decompiled.files.deck_html
+    );
+    assert!(decompiled.files.deck_html.contains(r#"alt="Two stages""#));
+    assert!(decompiled.files.deck_html.contains(" decorative"));
+}

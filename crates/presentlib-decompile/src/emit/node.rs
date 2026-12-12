@@ -8,7 +8,7 @@ use super::css::{
     push_padding_decl,
 };
 use super::format::{fmt_f, format_class_attr, indent_pad};
-use super::leaf::emit_leaf;
+use super::leaf::{emit_leaf, format_accessibility_attrs};
 use crate::layout_infer::{InferredKind, InferredNode};
 
 /// Where an inferred node sits in the output: its generated class name, slide and indent depth.
@@ -171,7 +171,7 @@ fn emit_box(site: &NodeSite<'_>, cx: &mut EmitCtx<'_>, out: &mut String) {
     push_gap_decl(&mut layout, *gap_pt);
     cx.tag_layout_class(&site.el_cls, &layout, &mut classes);
 
-    put!(out, "{pad}<box");
+    put!(out, "{pad}<box{}", format_accessibility_attrs(style));
     if *grouped {
         put!(out, " group");
     }

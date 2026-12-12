@@ -572,6 +572,22 @@ impl Node {
         }
     }
 
+    /// Authored description for assistive technology.
+    pub fn alt_text(&self) -> Option<&str> {
+        self.attrs
+            .get("alt")
+            .map(|value| value.trim())
+            .filter(|value| !value.is_empty())
+    }
+
+    /// Whether this object is excluded from assistive reading order.
+    pub fn is_decorative(&self) -> bool {
+        self.attrs.get("decorative").is_some_and(|value| {
+            let value = value.trim();
+            value.is_empty() || value.eq_ignore_ascii_case("true") || value == "1"
+        })
+    }
+
     pub fn length_attr(&self, key: &str) -> Option<Length> {
         self.attrs
             .get(key)

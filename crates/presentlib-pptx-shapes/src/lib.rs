@@ -18,7 +18,7 @@ use presentlib_ir::units::pt_to_emu;
 use presentlib_ir::{Color, NodeKind};
 use presentlib_layout::LayoutNode;
 use presentlib_pptx_core::SlideEmitter;
-use presentlib_pptx_core::drawingml::{GROUP_CLOSE_XML, group_open_xml};
+use presentlib_pptx_core::drawingml::{GROUP_CLOSE_XML, group_with_properties, object_properties};
 use presentlib_style::{Background, Display};
 
 use crate::shapes::{BulletList, ConnectorSpec};
@@ -189,9 +189,8 @@ fn emit_container(em: &mut SlideEmitter<'_>, ln: &LayoutNode) {
     if ln.node.grouped {
         let gid = em.alloc_id();
         let name = ln.node.id.as_deref().unwrap_or(&ln.node.tag);
-        em.out.push_str(&group_open_xml(
-            gid,
-            name,
+        em.out.push_str(&group_with_properties(
+            object_properties(gid, name, &ln.node),
             pt_to_emu(ln.rect.x),
             pt_to_emu(ln.rect.y),
             pt_to_emu(ln.rect.width.max(1.0)),

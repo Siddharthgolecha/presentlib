@@ -18,6 +18,8 @@ pub struct ElementStyle {
     pub box_shadow: Option<Shadow>,
     pub opacity: f32,
     pub rotate_deg: f32,
+    pub alt: Option<String>,
+    pub decorative: bool,
 }
 
 impl Default for ElementStyle {
@@ -31,6 +33,8 @@ impl Default for ElementStyle {
             box_shadow: None,
             opacity: 1.0,
             rotate_deg: 0.0,
+            alt: None,
+            decorative: false,
         }
     }
 }

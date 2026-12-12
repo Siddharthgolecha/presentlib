@@ -576,7 +576,7 @@ pub(super) fn build_ir_node(el: &Element, tag: &str, kind: NodeKind) -> Node {
         attrs.remove(name);
     }
 
-    Node {
+    let mut node = Node {
         tag: tag.to_string(),
         id,
         classes,
@@ -587,7 +587,13 @@ pub(super) fn build_ir_node(el: &Element, tag: &str, kind: NodeKind) -> Node {
         animate: parse_animation(el),
         span: Some(el.span),
         kind,
+    };
+    if matches!(node.kind, NodeKind::Diagram { .. })
+        && (node.alt_text().is_some() || node.is_decorative())
+    {
+        node.grouped = true;
     }
+    node
 }
 
 fn parse_animation_kind(raw: &str) -> Option<AnimationKind> {

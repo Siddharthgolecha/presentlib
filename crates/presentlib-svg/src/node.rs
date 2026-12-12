@@ -35,7 +35,20 @@ impl SvgRenderer<'_> {
         }
         let opacity = opacity_attr(ln);
 
+        let semantics = if ln.node.is_decorative() {
+            Some(String::from(r#"<g aria-hidden="true">"#))
+        } else {
+            ln.node.alt_text().map(|description| {
+                format!(r#"<g role="img" aria-label="{}">"#, svg_escape(description))
+            })
+        };
+        if let Some(start) = &semantics {
+            self.out.push_str(start);
+        }
         self.emit_node_kind(ln, &opacity);
+        if semantics.is_some() {
+            self.out.push_str("</g>");
+        }
 
         if self.opts.show_boxes && ln.node.tag != "spacer" {
             self.emit_debug_box(ln);

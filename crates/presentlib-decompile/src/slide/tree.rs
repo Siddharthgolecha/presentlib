@@ -31,6 +31,20 @@ pub(super) fn parse_sp_tree_children(
             }
             _ => None,
         };
-        out.extend(parsed);
+        if let Some(mut element) = parsed {
+            if let Some(props) = child.children_elements().find_map(|nv| nv.child("cNvPr")) {
+                element.style.alt = props
+                    .attr("descr")
+                    .filter(|alt| !alt.trim().is_empty())
+                    .map(String::from);
+                element.style.decorative = props
+                    .child("extLst")
+                    .into_iter()
+                    .flat_map(XmlNode::children_elements)
+                    .filter_map(|ext| ext.child("decorative"))
+                    .any(|decorative| matches!(decorative.attr("val"), Some("1" | "true")));
+            }
+            out.push(element);
+        }
     }
 }

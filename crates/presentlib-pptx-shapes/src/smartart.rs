@@ -3,7 +3,7 @@
 use presentlib_layout::Rect;
 use presentlib_xml::El;
 
-use presentlib_pptx_core::drawingml::graphic_frame_xml;
+use presentlib_pptx_core::drawingml::graphic_frame_with_properties;
 
 const DIAGRAM_URI: &str = "http://schemas.openxmlformats.org/drawingml/2006/diagram";
 const NS_REL: &str = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
@@ -21,12 +21,7 @@ pub struct DiagramRelIds<'a> {
 }
 
 /// Emit a `<p:graphicFrame>` referencing the SmartArt diagram parts.
-pub fn smartart_graphic_frame_xml(
-    id: u32,
-    name: &str,
-    rect: Rect,
-    rids: &DiagramRelIds<'_>,
-) -> String {
+pub fn smartart_graphic_frame_xml(props: El, rect: Rect, rids: &DiagramRelIds<'_>) -> String {
     let rel_ids = El::new("dgm:relIds")
         .attr("xmlns:dgm", DIAGRAM_URI)
         .attr("xmlns:r", NS_REL)
@@ -37,5 +32,5 @@ pub fn smartart_graphic_frame_xml(
     let graphic_data = El::new("a:graphicData")
         .attr("uri", DIAGRAM_URI)
         .child(rel_ids);
-    graphic_frame_xml(id, name, rect, None, graphic_data)
+    graphic_frame_with_properties(props, rect, None, graphic_data)
 }

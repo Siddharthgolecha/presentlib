@@ -9,7 +9,8 @@ use crate::text_body::build_tx_body;
 use presentlib_pptx_core::SlideEmitter;
 use presentlib_pptx_core::drawingml::{
     effect_xml, embed_background_fill, fill_or_none, line_xml, no_fill_xml, node_name,
-    prst_geom_xml, solid_line_xml, sp_xml, sp_xml_with_placeholder, styled_line_xml, xfrm_xml,
+    object_properties, prst_geom_xml, shape_with_properties, solid_line_xml, sp_xml,
+    styled_line_xml, xfrm_xml,
 };
 
 /// Rotation (in 60000ths of a degree) that turns a right brace into an up-pointing brace.
@@ -118,9 +119,14 @@ pub fn emit_box_shape(em: &mut SlideEmitter<'_>, id: u32, ln: &LayoutNode) {
         line = line_xml(&ln.style),
         eff = effect_xml(&ln.style),
     );
-    em.out.push_str(&sp_xml_with_placeholder(
-        id,
-        node_name(ln, &ln.node.tag),
+    let name = node_name(ln, &ln.node.tag);
+    let props = if ln.node.grouped {
+        El::new("p:cNvPr").attr("id", id).attr("name", name)
+    } else {
+        object_properties(id, name, &ln.node)
+    };
+    em.out.push_str(&shape_with_properties(
+        props,
         false,
         ln.placeholder_match.as_ref(),
         &sp_pr,
@@ -189,9 +195,8 @@ pub fn emit_geom_shape(
     let body = label
         .map(|paras| build_tx_body(em, ln, paras, true))
         .unwrap_or_default();
-    em.out.push_str(&sp_xml_with_placeholder(
-        id,
-        node_name(ln, "shape"),
+    em.out.push_str(&shape_with_properties(
+        object_properties(id, node_name(ln, "shape"), &ln.node),
         false,
         ln.placeholder_match.as_ref(),
         &sp_pr,
