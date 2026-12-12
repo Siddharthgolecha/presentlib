@@ -1409,6 +1409,7 @@ dependencies = [
  "presentlib-parse",
  "presentlib-smartart",
  "presentlib-style",
+ "resvg 0.47.0",
 ]
 
 [[package]]

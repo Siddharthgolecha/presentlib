@@ -8,12 +8,13 @@ mod paint;
 mod renderer;
 mod shapes;
 mod text;
+mod zoom;
 
 use std::path::PathBuf;
 
 use cosmic_text::FontSystem;
 use presentlib_ir::Theme;
-use presentlib_layout::{LayoutDeck, LayoutNode, LayoutSlide};
+use presentlib_layout::{LayoutDeck, LayoutNode, LayoutSlide, contains_zoom};
 use presentlib_smartart::SmartArtStyleCtx;
 
 use crate::renderer::{RenderSlideInputs, render_slide};
@@ -41,6 +42,26 @@ pub fn render_deck_svgs_with_fonts(
     font_system: &mut FontSystem,
     opts: SvgOptions,
 ) -> Vec<String> {
+    let needs_thumbnails = deck.slides.iter().any(|slide| contains_zoom(&slide.root))
+        || deck
+            .layouts
+            .iter()
+            .any(|layout| contains_zoom(&layout.root));
+    let previews = needs_thumbnails.then(|| zoom::previews(deck, font_system, &opts));
+    render_slides(deck, font_system, &opts, previews.as_ref())
+}
+
+/// Rasterized slide thumbnails for native Zoom objects in PPTX.
+pub fn rasterize_zoom_previews(deck: &LayoutDeck, opts: &SvgOptions) -> Vec<Vec<u8>> {
+    zoom::rasterize(deck, &mut FontSystem::new(), opts)
+}
+
+fn render_slides(
+    deck: &LayoutDeck,
+    font_system: &mut FontSystem,
+    opts: &SvgOptions,
+    zoom: Option<&zoom::ZoomPreviews<'_>>,
+) -> Vec<String> {
     let total = deck.slides.len();
     deck.slides
         .iter()
@@ -56,7 +77,8 @@ pub fn render_deck_svgs_with_fonts(
                     layout_tpl: tpl,
                     theme: &deck.theme,
                     loaded_fonts: &deck.loaded_fonts,
-                    opts: &opts,
+                    opts,
+                    zoom,
                 },
                 font_system,
             )
@@ -79,6 +101,7 @@ pub fn render_slide_svg(
             theme,
             loaded_fonts: &[],
             opts: &opts,
+            zoom: None,
         },
         font_system,
     )

@@ -66,8 +66,8 @@ pub struct PackageParts {
     pub media: Vec<MediaItem>,
     pub charts: Vec<ChartPart>,
     pub diagrams: Vec<DiagramPart>,
-    /// One static SVG thumbnail per slide, rendered by presentlib-svg for native Zoom covers.
-    pub zoom_previews: Vec<String>,
+    /// One static PNG thumbnail per slide, rendered by presentlib-svg for native Zoom covers.
+    pub zoom_previews: Vec<Vec<u8>>,
     pub zoom_sections: Vec<presentlib_ir::SlideSection>,
     pub media_offset: usize,
 }

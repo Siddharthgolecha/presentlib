@@ -27,6 +27,7 @@ pub(crate) struct SvgRenderer<'a> {
     pub(crate) def_counter: usize,
     /// Slide body markup.
     pub(crate) out: String,
+    pub(crate) zoom: Option<&'a crate::zoom::ZoomPreviews<'a>>,
 }
 
 impl<'a> SvgRenderer<'a> {
@@ -44,6 +45,7 @@ impl<'a> SvgRenderer<'a> {
             defs: String::new(),
             def_counter: 0,
             out: String::new(),
+            zoom: None,
         }
     }
 
@@ -63,6 +65,7 @@ pub(crate) struct RenderSlideInputs<'a> {
     pub theme: &'a Theme,
     pub loaded_fonts: &'a [LoadedFont],
     pub opts: &'a SvgOptions,
+    pub zoom: Option<&'a crate::zoom::ZoomPreviews<'a>>,
 }
 
 pub(crate) fn render_slide(inputs: &RenderSlideInputs<'_>, font_system: &mut FontSystem) -> String {
@@ -75,6 +78,7 @@ pub(crate) fn render_slide(inputs: &RenderSlideInputs<'_>, font_system: &mut Fon
         slide_count: inputs.slide_count,
     };
     let mut r = SvgRenderer::new(sctx, inputs.theme, font_system, inputs.opts);
+    r.zoom = inputs.zoom;
 
     if !inputs.loaded_fonts.is_empty() {
         r.defs.push_str("    <style>\n");

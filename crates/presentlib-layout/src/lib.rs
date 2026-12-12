@@ -1,6 +1,8 @@
 //! Taffy Flexbox/Grid layout engine + cosmic-text measurement + strict overflow linter.
 
 mod connectors;
+mod zoom;
+pub use zoom::{contains_zoom, zoom_tiles};
 mod diagnostics;
 pub mod diagram;
 mod extract;

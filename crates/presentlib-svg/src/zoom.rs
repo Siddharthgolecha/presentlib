@@ -1,0 +1,144 @@
+use cosmic_text::FontSystem;
+use presentlib_ir::{SlideSection, ZoomKind};
+use presentlib_layout::{LayoutDeck, LayoutNode, zoom_tiles};
+use resvg::{tiny_skia, usvg};
+
+use crate::escape::{base64_encode, svg_escape};
+use crate::renderer::SvgRenderer;
+use crate::{SvgOptions, render_slides};
+
+pub(crate) struct ZoomPreviews<'a> {
+    pub names: Vec<Option<&'a str>>,
+    pub sections: &'a [SlideSection],
+    pub images: Vec<String>,
+}
+
+pub(crate) fn previews<'a>(
+    deck: &'a LayoutDeck,
+    fonts: &mut FontSystem,
+    opts: &SvgOptions,
+) -> ZoomPreviews<'a> {
+    let images = rasterize(deck, fonts, opts)
+        .into_iter()
+        .map(|bytes| base64_encode(&bytes))
+        .collect();
+    ZoomPreviews {
+        names: deck
+            .slides
+            .iter()
+            .map(|slide| slide.name.as_deref())
+            .collect(),
+        sections: &deck.sections,
+        images,
+    }
+}
+
+/// Render bounded static thumbnails. A Zoom shown in a thumbnail uses its label,
+/// so slides can link back to each other without recursive rasterization.
+pub(crate) fn rasterize(
+    deck: &LayoutDeck,
+    fonts: &mut FontSystem,
+    opts: &SvgOptions,
+) -> Vec<Vec<u8>> {
+    let clean = SvgOptions {
+        show_boxes: false,
+        base_dir: opts.base_dir.clone(),
+    };
+    let slides = render_slides(deck, fonts, &clean, None);
+    let mut options = usvg::Options::default();
+    options.resources_dir = opts.base_dir.clone();
+    for font in &deck.loaded_fonts {
+        options.fontdb_mut().load_font_data(font.bytes.clone());
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    options.fontdb_mut().load_system_fonts();
+    slides
+        .iter()
+        .map(|svg| make_thumbnail(svg, &options))
+        .collect()
+}
+
+fn make_thumbnail(svg: &str, options: &usvg::Options<'_>) -> Vec<u8> {
+    let Ok(tree) = usvg::Tree::from_str(svg, options) else {
+        return Vec::new();
+    };
+    let size = tree.size();
+    let scale = 480.0 / size.width().max(size.height());
+    let w = (size.width() * scale).ceil().max(1.0) as u32;
+    let h = (size.height() * scale).ceil().max(1.0) as u32;
+    let Some(mut pixmap) = tiny_skia::Pixmap::new(w, h) else {
+        return Vec::new();
+    };
+    pixmap.fill(tiny_skia::Color::WHITE);
+    resvg::render(
+        &tree,
+        tiny_skia::Transform::from_scale(scale, scale),
+        &mut pixmap.as_mut(),
+    );
+    pixmap.encode_png().unwrap_or_default()
+}
+
+impl SvgRenderer<'_> {
+    pub(crate) fn emit_zoom(
+        &mut self,
+        node: &LayoutNode,
+        kind: ZoomKind,
+        targets: &[String],
+        opacity: &str,
+    ) {
+        self.out.push_str(&format!("<g{opacity}>"));
+        for (target, tile) in targets.iter().zip(zoom_tiles(node.rect, targets.len())) {
+            let x = tile.x;
+            let y = tile.y;
+            let w = tile.width;
+            let h = tile.height;
+            let label = target.trim_start_matches("section:");
+            if let Some((slide, thumbnail)) =
+                self.zoom.and_then(|zoom| zoom_target(zoom, kind, target))
+                && !thumbnail.is_empty()
+            {
+                let title = svg_escape(label);
+                self.out.push_str(&format!(
+                    r##"<a href="#slide-{slide}"><title>{title}</title><image x="{x:.2}" y="{y:.2}" width="{w:.2}" height="{h:.2}" href="data:image/png;base64,{thumbnail}" preserveAspectRatio="xMidYMid meet"/></a>"##
+                ));
+            } else {
+                let label = svg_escape(label);
+                self.out.push_str(&format!(
+                    r##"<rect x="{x:.2}" y="{y:.2}" width="{w:.2}" height="{h:.2}" rx="6" fill="#eef3fa" stroke="#4778b8"/><text x="{:.2}" y="{:.2}" font-size="12" fill="#17365d">{label}</text>"##,
+                    x + 8.0, y + 18.0
+                ));
+            }
+        }
+        self.out.push_str("</g>");
+    }
+}
+
+fn zoom_target<'a>(
+    previews: &'a ZoomPreviews<'_>,
+    kind: ZoomKind,
+    target: &str,
+) -> Option<(usize, &'a str)> {
+    let target = target.trim().trim_start_matches('#').to_ascii_lowercase();
+    let index = if kind == ZoomKind::Slide {
+        previews.names.iter().enumerate().position(|(i, name)| {
+            let num = i + 1;
+            let name = name.unwrap_or_default().trim().to_ascii_lowercase();
+            target == name
+                || target == name.replace(' ', "-")
+                || target == num.to_string()
+                || target == format!("slide-{num}")
+                || target == format!("slide{num}")
+        })?
+    } else {
+        let name = target.strip_prefix("section:").unwrap_or(&target).trim();
+        previews
+            .sections
+            .iter()
+            .find(|section| section.name.trim().eq_ignore_ascii_case(name))?
+            .start_slide
+    };
+    previews
+        .images
+        .get(index)
+        .map(|bytes| (index + 1, bytes.as_str()))
+}

@@ -426,7 +426,10 @@ fn emits_native_slide_section_and_summary_zooms_with_fallbacks() {
     let summary = read_entry(&mut archive, "ppt/slides/slide4.xml");
     assert!(summary.contains("psuz:summaryZm"));
     assert!(summary.contains("psuz:summaryZmObj"));
-    assert!(summary.contains("gridLayout"));
+    assert!(summary.contains("fixedLayout"));
+    assert!(summary.contains("<psuz:zmPr"));
+    assert!(summary.contains("<p166:blipFill>"));
+    assert_eq!(summary.matches("ppaction://hlinksldjump").count(), 2);
     assert!(summary.contains("sectionId=\"{00000002-0000-4000-8000-000000000002}\""));
     assert!(archive.by_name("ppt/media/image1.png").is_ok());
 }

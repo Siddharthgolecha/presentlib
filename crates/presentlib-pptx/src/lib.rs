@@ -77,14 +77,24 @@ pub fn render_pptx_bytes(deck: &LayoutDeck, base_dir: Option<&Path>) -> Result<V
         .as_deref()
         .map_or(0, |t| t.max_media_index);
     let mut parts = PackageParts::with_media_offset(media_offset);
-    parts.zoom_previews = presentlib_svg::render_deck_svgs(
-        deck,
-        presentlib_svg::SvgOptions {
-            base_dir: base_dir.map(Path::to_path_buf),
-            ..Default::default()
-        },
-    );
-    parts.zoom_sections = deck.sections.clone();
+    if deck
+        .slides
+        .iter()
+        .any(|slide| presentlib_layout::contains_zoom(&slide.root))
+        || deck
+            .layouts
+            .iter()
+            .any(|layout| presentlib_layout::contains_zoom(&layout.root))
+    {
+        parts.zoom_previews = presentlib_svg::rasterize_zoom_previews(
+            deck,
+            &presentlib_svg::SvgOptions {
+                base_dir: base_dir.map(Path::to_path_buf),
+                ..Default::default()
+            },
+        );
+        parts.zoom_sections = deck.sections.clone();
+    }
     let slide_count = deck.slides.len();
     let slide_targets = build_slide_targets(&deck.slides);
 
@@ -225,6 +235,9 @@ fn validate_zoom_targets(deck: &LayoutDeck) -> Result<(), PptxError> {
     }
     for slide in &deck.slides {
         walk(&slide.root, deck)?;
+    }
+    for layout in &deck.layouts {
+        walk(&layout.root, deck)?;
     }
     Ok(())
 }

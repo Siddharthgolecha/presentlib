@@ -61,7 +61,7 @@ A Summary Zoom is explicit: list the section targets as child `<zoom target="sec
 </zoom>
 ```
 
-The PPTX uses Microsoft's MS-PPTX section 2.2.15 `mc:AlternateContent` Zoom extensions and a linked picture fallback. The SVG preview draws a Zoom card; the Office presentation uses the native slide/section navigation object.
+The PPTX uses Microsoft's MS-PPTX section 2.2.15 `mc:AlternateContent` Zoom extensions and a linked picture fallback. The SVG preview shows linked thumbnails. In PowerPoint, the native objects support navigation and Return to Zoom.
 
 `<deck>` is optional and can sit inside `<html>`/`<body>`. Without it, top-level `<slide>`, `<style>` and `<link>` elements are used directly.
 
