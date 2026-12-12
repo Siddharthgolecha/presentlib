@@ -702,3 +702,74 @@ fn routed_connector_without_width_keeps_a_valid_path() {
     assert!(s1.contains("<a:ext cx=\"0\" cy=\"1016000\"/>"));
     assert!(s1.contains("<a:path w=\"0\" h=\"1016000\" fill=\"none\">"));
 }
+
+#[test]
+fn reuses_editable_slides_workbook_and_internal_link_in_destination_order() {
+    let temp = tempfile::tempdir().unwrap();
+    let source = lay_out(
+        r##"<deck>
+      <slide name="Original"><p>Source content <a href="#Target">Go</a></p>
+        <chart kind="column" height="200pt" categories="Q1,Q2"><series name="Sales" values="3,4" /></chart>
+        <notes>Imported notes.</notes>
+      </slide>
+      <slide name="Target"><p>Linked target</p></slide>
+    </deck>"##,
+    );
+    write_pptx_file(&source, &temp.path().join("source.pptx"), None).unwrap();
+    let destination = lay_out(
+        r#"<deck>
+      <slide pptx="source.pptx" slide-number="2" />
+      <slide><p>Generated content</p></slide>
+      <slide pptx="source.pptx" slide-number="1" />
+    </deck>"#,
+    );
+    let bytes = render_pptx_bytes(&destination, Some(temp.path())).unwrap();
+    let mut archive = open_zip(bytes);
+    assert!(read_entry(&mut archive, "ppt/slides/slide1.xml").contains("Linked target"));
+    assert!(read_entry(&mut archive, "ppt/slides/slide2.xml").contains("Generated content"));
+    assert!(read_entry(&mut archive, "ppt/slides/slide3.xml").contains("Source content"));
+    let rels = read_entry(&mut archive, "ppt/slides/_rels/slide3.xml.rels");
+    for target in [
+        r#"Target="slide1.xml""#,
+        r#"Target="../charts/reuse-slide3-chart1.xml""#,
+        r#"Target="../notesSlides/reuse-slide3-notesSlide1.xml""#,
+    ] {
+        assert!(rels.contains(target), "{rels}");
+    }
+    let types = read_entry(&mut archive, "[Content_Types].xml");
+    assert!(types.contains("/ppt/charts/reuse-slide3-chart1.xml"));
+    assert!(
+        archive
+            .by_name("ppt/embeddings/reuse-slide3-chart1.xlsx")
+            .is_ok()
+    );
+    let presentation = read_entry(&mut archive, "ppt/presentation.xml");
+    assert!(presentation.contains("rIdReuseMaster1"));
+    let presentation_rels = read_entry(&mut archive, "ppt/_rels/presentation.xml.rels");
+    assert!(presentation_rels.contains("slideMasters/reuse-slide3-slideMaster1.xml"));
+}
+
+#[test]
+fn reuse_reports_missing_link_target_and_mismatched_size() {
+    let temp = tempfile::tempdir().unwrap();
+    let source =
+        lay_out(r##"<deck><slide><p><a href="#slide-2">Next</a></p></slide><slide /></deck>"##);
+    write_pptx_file(&source, &temp.path().join("source.pptx"), None).unwrap();
+    for (destination, message) in [
+        (
+            r#"<deck><slide pptx="source.pptx" slide-number="1" /></deck>"#,
+            "requires importing that slide too",
+        ),
+        (
+            r#"<deck size="4:3"><slide pptx="source.pptx" slide-number="1" /></deck>"#,
+            "differs from destination",
+        ),
+    ] {
+        assert!(
+            render_pptx_bytes(&lay_out(destination), Some(temp.path()))
+                .unwrap_err()
+                .to_string()
+                .contains(message)
+        );
+    }
+}

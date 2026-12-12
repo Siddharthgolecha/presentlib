@@ -10,11 +10,13 @@ use presentlib_layout::LoadedFont;
 
 use crate::PptxError;
 use crate::ooxml;
+use crate::reuse::ImportedSlides;
 use crate::slide::{RenderedPart, RenderedSlide};
 use presentlib_pptx_core::parts::PackageParts;
 
 /// Everything that goes into the archive, already rendered.
 pub(crate) struct PackageContents<'a> {
+    pub imported: &'a ImportedSlides,
     pub title: &'a str,
     pub metadata: &'a DeckMetadata,
     pub sections: &'a [SlideSection],
@@ -62,6 +64,9 @@ pub(crate) fn write_package(contents: &PackageContents<'_>) -> Result<Vec<u8>, P
     write_layouts_and_slides(&mut pkg, contents)?;
     write_charts_and_diagrams(&mut pkg, contents.parts)?;
     write_binary_parts(&mut pkg, contents.parts)?;
+    for (path, bytes) in &contents.imported.parts {
+        pkg.add_bytes(path, bytes)?;
+    }
     pkg.finish()
 }
 
@@ -87,16 +92,17 @@ fn write_package_skeleton(
 
     pkg.add_str(
         "[Content_Types].xml",
-        &ooxml::content_types_xml(&ooxml::ContentTypesParams {
-            slide_count,
-            layout_count,
-            chart_count: c.parts.charts.len(),
-            diagram_count: c.parts.diagrams.len(),
-            note_slide_nums: &note_slide_nums,
-            image_exts: &image_exts,
-            has_fonts: !embeddable_fonts.is_empty(),
-            template: c.template,
-        }),
+        &c.imported
+            .content_types(ooxml::content_types_xml(&ooxml::ContentTypesParams {
+                slide_count,
+                layout_count,
+                chart_count: c.parts.charts.len(),
+                diagram_count: c.parts.diagrams.len(),
+                note_slide_nums: &note_slide_nums,
+                image_exts: &image_exts,
+                has_fonts: !embeddable_fonts.is_empty(),
+                template: c.template,
+            })),
     )?;
     pkg.add_str("_rels/.rels", &ooxml::root_rels_xml())?;
     pkg.add_str(
@@ -115,6 +121,7 @@ fn write_package_skeleton(
         &embeddable_fonts,
         c.template,
     );
+    let (pres_xml, pres_rels_xml) = c.imported.presentation(pres_xml, pres_rels_xml);
     pkg.add_str("ppt/presentation.xml", &pres_xml)?;
     pkg.add_str("ppt/_rels/presentation.xml.rels", &pres_rels_xml)?;
     pkg.add_str("ppt/presProps.xml", &ooxml::pres_props_xml())?;
@@ -174,6 +181,9 @@ fn write_layouts_and_slides(
     }
     for (idx, slide) in c.slides.iter().enumerate() {
         let n = idx + 1;
+        if c.imported.slide_exists(n) {
+            continue;
+        }
         pkg.add_str(&format!("ppt/slides/slide{n}.xml"), &slide.part.xml)?;
         pkg.add_str(
             &format!("ppt/slides/_rels/slide{n}.xml.rels"),

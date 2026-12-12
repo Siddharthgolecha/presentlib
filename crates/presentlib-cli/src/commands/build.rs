@@ -9,7 +9,7 @@ use presentlib_svg::{SvgOptions, render_deck_svgs};
 
 use crate::diagrams::DiagramHost;
 use crate::pipeline::{CliResult, compile_layout_with, has_errors, print_diagnostics};
-use presentlib_layout::LayoutOptions;
+use presentlib_layout::{LayoutDeck, LayoutOptions};
 
 #[derive(Args)]
 pub(crate) struct BuildArgs {
@@ -67,6 +67,11 @@ pub(crate) fn run(args: BuildArgs) -> CliResult<ExitCode> {
         return Ok(ExitCode::FAILURE);
     }
 
+    let render_previews = args.svg.is_some() || args.png.is_some() || args.pdf.is_some();
+    if render_previews {
+        check_reused_previews(&laid, args.input.parent())?;
+    }
+
     let out_path = args
         .output
         .unwrap_or_else(|| args.input.with_extension("pptx"));
@@ -78,7 +83,7 @@ pub(crate) fn run(args: BuildArgs) -> CliResult<ExitCode> {
         started.elapsed().as_secs_f64() * 1000.0
     );
 
-    if args.svg.is_some() || args.png.is_some() || args.pdf.is_some() {
+    if render_previews {
         let opts = SvgOptions {
             show_boxes: args.show_boxes,
             base_dir: args.input.parent().map(PathBuf::from),
@@ -96,6 +101,33 @@ pub(crate) fn run(args: BuildArgs) -> CliResult<ExitCode> {
         }
     }
     Ok(ExitCode::SUCCESS)
+}
+
+fn check_reused_previews(laid: &LayoutDeck, base_dir: Option<&std::path::Path>) -> CliResult<()> {
+    let base_dir = base_dir.unwrap_or_else(|| std::path::Path::new("."));
+    for slide in &laid.slides {
+        let attrs = &slide.root.node.attrs;
+        if let Some(source) = attrs.get("pptx") {
+            let valid_preview = attrs.get("preview").is_some_and(|preview| {
+                let path = base_dir.join(preview);
+                path.is_file()
+                    && path
+                        .extension()
+                        .and_then(|ext| ext.to_str())
+                        .is_some_and(|ext| {
+                            matches!(
+                                ext.to_ascii_lowercase().as_str(),
+                                "png" | "jpg" | "jpeg" | "webp" | "svg"
+                            )
+                        })
+            });
+            if !valid_preview {
+                let num = slide.index + 1;
+                return Err(format!("slide {num} from {source:?} needs preview= with a readable PNG, JPEG, WebP, or SVG for direct export").into());
+            }
+        }
+    }
+    Ok(())
 }
 
 fn write_svgs(svgs: &[String], dir: &std::path::Path) -> CliResult<()> {

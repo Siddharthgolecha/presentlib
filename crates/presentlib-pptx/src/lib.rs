@@ -3,6 +3,7 @@
 mod animations;
 mod ooxml;
 mod package;
+mod reuse;
 mod slide;
 #[cfg(test)]
 mod snapshot_tests;
@@ -35,6 +36,8 @@ pub enum PptxError {
     Zip(#[from] zip::result::ZipError),
     #[error("HTML layout '{0}' cannot be used with a corporate template")]
     IncompatibleLayout(String),
+    #[error("could not reuse a slide: {0}")]
+    SlideImport(String),
 }
 
 /// Write a `LayoutDeck` to a `.pptx` file on disk.
@@ -125,7 +128,10 @@ pub fn render_pptx_bytes(deck: &LayoutDeck, base_dir: Option<&Path>) -> Result<V
         })
         .collect();
 
+    let imported = reuse::ImportedSlides::load(deck, base_dir)
+        .map_err(|error| PptxError::SlideImport(error.to_string()))?;
     write_package(&PackageContents {
+        imported: &imported,
         title: deck.title.as_deref().unwrap_or(DEFAULT_TITLE),
         metadata: &deck.metadata,
         sections: &deck.sections,

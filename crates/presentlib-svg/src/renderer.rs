@@ -67,6 +67,9 @@ pub(crate) struct RenderSlideInputs<'a> {
 
 pub(crate) fn render_slide(inputs: &RenderSlideInputs<'_>, font_system: &mut FontSystem) -> String {
     let slide = inputs.slide;
+    if slide.root.node.attrs.contains_key("pptx") {
+        return render_reused_slide(slide, inputs.opts.base_dir.as_deref());
+    }
     let sctx = SlideCtx {
         slide_num: slide.index + 1,
         slide_count: inputs.slide_count,
@@ -141,4 +144,38 @@ pub(crate) fn render_slide(inputs: &RenderSlideInputs<'_>, font_system: &mut Fon
         defs = r.defs,
         body = r.out
     )
+}
+
+fn render_reused_slide(slide: &LayoutSlide, base_dir: Option<&std::path::Path>) -> String {
+    let (w, h) = (slide.width_pt, slide.height_pt);
+    let mut out = format!(
+        "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"{w}pt\" height=\"{h}pt\" viewBox=\"0 0 {w} {h}\">"
+    );
+    let preview = slide.root.node.attrs.get("preview").and_then(|path| {
+        let path = base_dir
+            .unwrap_or_else(|| std::path::Path::new("."))
+            .join(path);
+        let mime = match path.extension()?.to_str()?.to_ascii_lowercase().as_str() {
+            "png" => "image/png",
+            "jpg" | "jpeg" => "image/jpeg",
+            "webp" => "image/webp",
+            "svg" => "image/svg+xml",
+            _ => return None,
+        };
+        let contents = std::fs::read(path).ok()?;
+        Some(format!("data:{mime};base64,{}", base64_encode(&contents)))
+    });
+    if let Some(preview) = preview {
+        out.push_str(&format!(
+            "<image width=\"{w}\" height=\"{h}\" preserveAspectRatio=\"xMidYMid meet\" href=\"{preview}\"/>"
+        ));
+    } else {
+        let name = svg_escape(slide.name.as_deref().unwrap_or("Imported PowerPoint slide"));
+        let mid_y = h * 0.5;
+        out.push_str(&format!(
+            "<rect width=\"{w}\" height=\"{h}\" fill=\"#f3f4f6\"/><text x=\"50%\" y=\"{mid_y}\" text-anchor=\"middle\" font-size=\"18\" fill=\"#334155\">{name} — preview unavailable</text>"
+        ));
+    }
+    out.push_str("</svg>");
+    out
 }

@@ -89,6 +89,17 @@ Wrap slides in `<section name="Part 1">...</section>` directly inside `<deck>` t
 </deck>
 ```
 
+### Reuse slides from PowerPoint
+
+Use `<slide pptx="approved.pptx" slide-number="2" name="Policy" />` to reuse a
+one-based slide from a local presentation with the same page size. Source
+masters, layouts, media, notes, and editable objects come with the slide. If it
+links to another slide in that source deck, include the target slide as well.
+
+Supply `preview="policy.png"` to show an imported slide in Studio and export it
+to SVG, PNG, or PDF. The preview is only used for static rendering. SVG, PNG,
+JPEG, and WebP previews are supported.
+
 ### Templates
 
 `<deck template="brand.pptx">` (or the CLI `--template FILE` flag on `build`, `lint`, `dev` and `inspect`) inherits a corporate template:
