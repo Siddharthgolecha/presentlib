@@ -1,7 +1,8 @@
 use presentlib_ir::{
-    AxisPos, AxisScale, ChartAxis, ChartCallout, ChartKind, ChartLegend, ChartSeries, ChartSpec,
-    DataLabels, ErrorBarKind, ErrorBars, LegendPos, PlotArea, RawElement as Element,
-    RawNode as DomNode, ReferenceLine, SeriesKind, TrendlineKind, TrendlineSpec,
+    AxisPos, AxisScale, ChartAxis, ChartCallout, ChartExEntry, ChartExKind, ChartExSpec, ChartKind,
+    ChartLegend, ChartSeries, ChartSpec, DataLabels, ErrorBarKind, ErrorBars, LegendPos, PlotArea,
+    RawElement as Element, RawNode as DomNode, ReferenceLine, SeriesKind, TrendlineKind,
+    TrendlineSpec,
 };
 
 use super::inline::collect_plain_text;
@@ -44,14 +45,86 @@ fn attr_lowercase(el: &Element, key: &str) -> Option<String> {
 pub(super) fn parse_chart_spec(el: &Element) -> ChartSpec {
     let mut spec = parse_chart_attributes(el);
 
+    let cx_kind = match el
+        .attrs
+        .get("kind")
+        .or_else(|| el.attrs.get("chart-type"))
+        .map(|s| s.to_ascii_lowercase())
+        .as_deref()
+    {
+        Some("waterfall") => Some(ChartExKind::Waterfall),
+        Some("funnel") => Some(ChartExKind::Funnel),
+        Some("treemap") => Some(ChartExKind::Treemap),
+        _ => None,
+    };
+    if let Some(kind) = cx_kind {
+        spec.chart_ex = Some(ChartExSpec {
+            kind,
+            entries: Vec::new(),
+        });
+    }
+
     for child in &el.children {
         let DomNode::Element(ce) = child else {
             continue;
         };
+        if let Some(cx) = spec.chart_ex.as_mut() {
+            if ce.tag == "item" || ce.tag == "entry" {
+                let value = ce
+                    .attrs
+                    .get("value")
+                    .and_then(|v| v.parse::<f32>().ok())
+                    .unwrap_or(0.0);
+                let path = ce
+                    .attrs
+                    .get("path")
+                    .map(|p| p.split('/').map(str::to_string).collect())
+                    .unwrap_or_default();
+                cx.entries.push(ChartExEntry {
+                    label: ce
+                        .attrs
+                        .get("label")
+                        .or_else(|| ce.attrs.get("name"))
+                        .cloned()
+                        .unwrap_or_default(),
+                    value,
+                    total: ce
+                        .attrs
+                        .get("total")
+                        .is_some_and(|v| v.is_empty() || v.eq_ignore_ascii_case("true")),
+                    path,
+                });
+                continue;
+            }
+            if ce.tag == "categories" {
+                continue;
+            }
+        }
         apply_chart_child(&mut spec, ce);
     }
 
     apply_values_shorthand(&mut spec, el);
+    if let Some(cx) = spec.chart_ex.as_mut()
+        && cx.entries.is_empty()
+    {
+        let values = el
+            .attrs
+            .get("values")
+            .map(|v| parse_f32_list(v))
+            .unwrap_or_default();
+        cx.entries = spec
+            .categories
+            .iter()
+            .cloned()
+            .zip(values)
+            .map(|(label, value)| ChartExEntry {
+                label,
+                value,
+                total: false,
+                path: Vec::new(),
+            })
+            .collect();
+    }
     spec
 }
 

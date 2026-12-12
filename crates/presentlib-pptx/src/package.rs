@@ -97,6 +97,13 @@ fn write_package_skeleton(
                 slide_count,
                 layout_count,
                 chart_count: c.parts.charts.len(),
+                chartex_indices: &c
+                    .parts
+                    .charts
+                    .iter()
+                    .enumerate()
+                    .filter_map(|(i, p)| p.chartex.then_some(i + 1))
+                    .collect::<Vec<_>>(),
                 diagram_count: c.parts.diagrams.len(),
                 note_slide_nums: &note_slide_nums,
                 image_exts: &image_exts,

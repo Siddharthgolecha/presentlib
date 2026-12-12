@@ -3,8 +3,9 @@
 use std::collections::HashMap;
 
 use presentlib_ir::{
-    AxisPos, ChartAxis, ChartKind, ChartLegend, ChartSeries, ChartSpec, DataLabels, ErrorBarKind,
-    ErrorBars, LegendPos, SeriesKind, TrendlineKind, TrendlineSpec,
+    AxisPos, ChartAxis, ChartExEntry, ChartExKind, ChartExSpec, ChartKind, ChartLegend,
+    ChartSeries, ChartSpec, DataLabels, ErrorBarKind, ErrorBars, LegendPos, SeriesKind,
+    TrendlineKind, TrendlineSpec,
 };
 
 use crate::theme::PptxTheme;
@@ -48,6 +49,9 @@ pub fn parse_chart_space(
     theme: &PptxTheme,
     clr_map_ovr: Option<&HashMap<String, String>>,
 ) -> Option<ChartSpec> {
+    if root.child("chartData").is_some() {
+        return parse_chartex_space(root);
+    }
     let chart = root.child("chart")?;
     let plot_area = chart.child("plotArea")?;
     let plots = collect_plot_elements(plot_area);
@@ -136,6 +140,78 @@ fn parse_error_bars(ser: &XmlNode) -> Option<ErrorBars> {
     Some(ErrorBars {
         kind,
         both_directions,
+    })
+}
+
+/// Parse native MS-ODRAWXML ChartEx cached dimensions and waterfall subtotal indices.
+fn parse_chartex_space(root: &XmlNode) -> Option<ChartSpec> {
+    let data = root.child("chartData")?.children_named("data").next()?;
+    let string_dim = data.child("strDim")?;
+    let mut labels = Vec::new();
+    for level in string_dim.children_named("lvl") {
+        let mut vals = vec![String::new(); level.attr_i64("ptCount").unwrap_or(0).max(0) as usize];
+        for pt in level.children_named("pt") {
+            let i = pt.attr_i64("idx")?.max(0) as usize;
+            if i < vals.len() {
+                vals[i] = pt.child("v").map(XmlNode::text_content).unwrap_or_default();
+            }
+        }
+        labels.push(vals);
+    }
+    let numeric = data.child("numDim")?.child("lvl")?;
+    let mut values = vec![0.0; numeric.attr_i64("ptCount").unwrap_or(0).max(0) as usize];
+    for pt in numeric.children_named("pt") {
+        let i = pt.attr_i64("idx")?.max(0) as usize;
+        if i < values.len() {
+            values[i] = pt.child("v")?.text_content().parse().ok()?;
+        }
+    }
+    let layout = root
+        .child("chart")?
+        .child("plotArea")?
+        .child("plotAreaRegion")?
+        .child("series")?;
+    let kind = match layout.attr("layoutId")? {
+        "waterfall" => ChartExKind::Waterfall,
+        "funnel" => ChartExKind::Funnel,
+        "treemap" => ChartExKind::Treemap,
+        _ => return None,
+    };
+    let totals: Vec<usize> = layout
+        .child("layoutPr")
+        .into_iter()
+        .flat_map(|p| p.child("subtotals"))
+        .flat_map(|s| s.children_named("idx"))
+        .filter_map(|n| n.attr_i64("val").map(|v| v.max(0) as usize))
+        .collect();
+    let entries = values
+        .iter()
+        .enumerate()
+        .map(|(i, &value)| {
+            let path = labels
+                .iter()
+                .filter_map(|level| level.get(i).cloned())
+                .filter(|s| !s.is_empty())
+                .collect::<Vec<_>>();
+            let label = path
+                .last()
+                .cloned()
+                .unwrap_or_else(|| format!("Item {}", i + 1));
+            ChartExEntry {
+                label,
+                value,
+                total: totals.contains(&i),
+                path: if kind == ChartExKind::Treemap {
+                    path
+                } else {
+                    Vec::new()
+                },
+            }
+        })
+        .collect();
+    Some(ChartSpec {
+        chart_ex: Some(ChartExSpec { kind, entries }),
+        ..Default::default()
     })
 }
 

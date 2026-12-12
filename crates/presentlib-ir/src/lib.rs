@@ -29,9 +29,9 @@ pub fn table_column_fractions(weights: &[f32], cols: usize) -> Vec<f32> {
 }
 
 pub use chart::{
-    AxisPos, AxisScale, ChartAxis, ChartCallout, ChartKind, ChartLegend, ChartSeries, ChartSpec,
-    DataLabels, ErrorBarKind, ErrorBars, LegendPos, PlotArea, ReferenceLine, SeriesKind,
-    TrendlineKind, TrendlineSpec,
+    AxisPos, AxisScale, ChartAxis, ChartCallout, ChartExEntry, ChartExKind, ChartExSpec, ChartKind,
+    ChartLegend, ChartSeries, ChartSpec, DataLabels, ErrorBarKind, ErrorBars, LegendPos, PlotArea,
+    ReferenceLine, SeriesKind, TrendlineKind, TrendlineSpec,
 };
 
 pub use css::{

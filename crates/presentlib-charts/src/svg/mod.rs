@@ -34,6 +34,10 @@ pub fn render_chart_svg(
     theme: &Theme,
     out: &mut String,
 ) {
+    if let Some(cx) = &spec.chart_ex {
+        crate::render_chartex_svg(cx, x, y, width, height, theme, out);
+        return;
+    }
     let frame = legend::draw_legend(
         spec,
         Frame {

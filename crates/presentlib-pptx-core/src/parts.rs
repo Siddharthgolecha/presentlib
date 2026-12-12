@@ -34,6 +34,8 @@ pub struct ChartPart {
     pub xml: String,
     pub rels_xml: String,
     pub xlsx_bytes: Vec<u8>,
+    /// True for the Office 2016 ChartEx relationship/content type.
+    pub chartex: bool,
 }
 
 pub struct DiagramPart {

@@ -42,7 +42,23 @@ pub(super) fn emit_chart(spec: &ChartSpec, parts: &LeafParts, out: &mut String) 
     let pad = parts.pad();
     push_chart_open_tag(spec, parts, &pad, out);
 
-    if !spec.categories.is_empty() {
+    if let Some(cx) = &spec.chart_ex {
+        for entry in &cx.entries {
+            let path = if entry.path.is_empty() {
+                String::new()
+            } else {
+                format!(" path=\"{}\"", html_attr_escape(&entry.path.join("/")))
+            };
+            putln!(
+                out,
+                "{pad}  <item label=\"{}\" value=\"{}\" total=\"{}\"{}></item>",
+                html_attr_escape(&entry.label),
+                entry.value,
+                entry.total,
+                path
+            );
+        }
+    } else if !spec.categories.is_empty() {
         putln!(
             out,
             "{pad}  <categories>{}</categories>",
@@ -73,7 +89,14 @@ fn push_chart_open_tag(spec: &ChartSpec, parts: &LeafParts, pad: &str, out: &mut
     put!(
         out,
         "{pad}<chart kind=\"{}\"{}{}",
-        chart_kind_name(spec.kind),
+        spec.chart_ex
+            .as_ref()
+            .map(|cx| match cx.kind {
+                presentlib_ir::ChartExKind::Waterfall => "waterfall",
+                presentlib_ir::ChartExKind::Funnel => "funnel",
+                presentlib_ir::ChartExKind::Treemap => "treemap",
+            })
+            .unwrap_or_else(|| chart_kind_name(spec.kind)),
         parts.class_attr(),
         parts.object_attrs
     );

@@ -14,7 +14,7 @@ use presentlib_pptx_core::{MediaTiming, SlideEmitter};
 
 use presentlib_pptx_core::drawingml::object_properties;
 
-use crate::charts::chart_graphic_frame_xml;
+use crate::charts::{chart_graphic_frame_xml, chartex_graphic_frame_xml};
 use crate::shapes::{MediaPictureInputs, emit_media_picture, emit_picture, emit_svg_picture};
 use crate::smartart::{DiagramRelIds, smartart_graphic_frame_xml};
 use crate::svg_png::{generate_media_poster_png, rasterize_svg_fallback_png};
@@ -183,7 +183,13 @@ pub fn emit_media(em: &mut SlideEmitter<'_>, inputs: &MediaInputs<'_>) {
 /// Build a native chart part (with embedded workbook) and emit its graphic frame.
 pub fn emit_chart(em: &mut SlideEmitter<'_>, ln: &LayoutNode, spec: &ChartSpec) {
     let chart_idx = em.parts.charts.len() + 1;
-    let Ok(pkg) = presentlib_charts::build_ooxml_chart(spec, chart_idx, em.theme) else {
+    let is_chartex = spec.chart_ex.is_some();
+    let result = if let Some(cx) = &spec.chart_ex {
+        presentlib_charts::build_ooxml_chartex(cx, chart_idx)
+    } else {
+        presentlib_charts::build_ooxml_chart(spec, chart_idx, em.theme)
+    };
+    let Ok(pkg) = result else {
         return;
     };
     em.parts.charts.push(ChartPart {
@@ -193,15 +199,25 @@ pub fn emit_chart(em: &mut SlideEmitter<'_>, ln: &LayoutNode, spec: &ChartSpec) 
         xml: pkg.chart_xml,
         rels_xml: pkg.chart_rels_xml,
         xlsx_bytes: pkg.xlsx_bytes,
+        chartex: is_chartex,
     });
     let rid = add_rel(
         &mut em.rels,
-        office_rel_type("chart"),
+        if is_chartex {
+            "http://schemas.microsoft.com/office/2014/relationships/chartEx".into()
+        } else {
+            office_rel_type("chart")
+        },
         format!("../charts/chart{chart_idx}.xml"),
         false,
     );
     let cid = em.alloc_id();
-    em.out.push_str(&chart_graphic_frame_xml(
+    let frame_xml = if is_chartex {
+        chartex_graphic_frame_xml
+    } else {
+        chart_graphic_frame_xml
+    };
+    em.out.push_str(&frame_xml(
         object_properties(cid, "chart", &ln.node),
         ln.rect,
         &rid,

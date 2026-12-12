@@ -234,6 +234,37 @@ pub struct ChartSpec {
     pub data_table: bool,
     #[serde(default)]
     pub callouts: Vec<ChartCallout>,
+    /// Native Office ChartEx layout and data. Present only for waterfall, funnel, and treemap.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub chart_ex: Option<ChartExSpec>,
+}
+
+/// ChartEx uses a single value series and a layout-specific hierarchy of labeled entries.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ChartExKind {
+    Waterfall,
+    Funnel,
+    Treemap,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ChartExEntry {
+    pub label: String,
+    pub value: f32,
+    /// Waterfall only: mark this row as an explicit cumulative total/subtotal.
+    #[serde(default)]
+    pub total: bool,
+    /// Treemap only: slash-delimited parent path, such as `Group/Leaf`.
+    #[serde(default)]
+    pub path: Vec<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ChartExSpec {
+    pub kind: ChartExKind,
+    #[serde(default)]
+    pub entries: Vec<ChartExEntry>,
 }
 
 impl Default for ChartSpec {
@@ -254,13 +285,15 @@ impl Default for ChartSpec {
             ref_lines: Vec::new(),
             data_table: false,
             callouts: Vec::new(),
+            chart_ex: None,
         }
     }
 }
 
 impl ChartSpec {
     pub fn supports_callouts(&self) -> bool {
-        matches!(self.kind, ChartKind::Column | ChartKind::Line)
+        self.chart_ex.is_none()
+            && matches!(self.kind, ChartKind::Column | ChartKind::Line)
             && self
                 .series
                 .iter()

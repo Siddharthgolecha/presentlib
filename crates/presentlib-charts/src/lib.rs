@@ -2,11 +2,13 @@
 //! workbooks (for native PowerPoint "Edit Data"), and matching vector SVG renderers across all
 //! 14 standard PowerPoint chart kinds.
 
+mod chartex;
 mod math;
 mod ooxml;
 mod svg;
 mod xlsx;
 
+pub use chartex::{build_ooxml_chartex, render_chartex_svg};
 pub use ooxml::build_ooxml_chart;
 pub use svg::{ChartCalloutGeometry, chart_callout_geometry, render_chart_svg};
 pub use xlsx::build_chart_xlsx;
@@ -484,5 +486,65 @@ mod tests {
         let svg = svg_of(&two_series_spec(ChartKind::Bar));
         assert!(svg.contains(">20</text>"));
         assert!(svg.contains(">10</text>"));
+    }
+
+    #[test]
+    fn emits_native_chartex_layouts_with_editable_workbook_and_totals() {
+        use presentlib_ir::{ChartExEntry, ChartExKind, ChartExSpec};
+        for kind in [
+            ChartExKind::Waterfall,
+            ChartExKind::Funnel,
+            ChartExKind::Treemap,
+        ] {
+            let cx = ChartExSpec {
+                kind,
+                entries: vec![
+                    ChartExEntry {
+                        label: "Start".into(),
+                        value: 12.0,
+                        total: true,
+                        path: vec!["Parent".into(), "Start".into()],
+                    },
+                    ChartExEntry {
+                        label: "Change".into(),
+                        value: -3.0,
+                        total: false,
+                        path: vec!["Parent".into(), "Change".into()],
+                    },
+                ],
+            };
+            let pkg = build_ooxml_chartex(&cx, 3).unwrap();
+            assert!(
+                pkg.chart_xml.contains(
+                    "xmlns:cx=\"http://schemas.microsoft.com/office/drawing/2014/chartex\""
+                )
+            );
+            assert!(pkg.chart_xml.contains(&format!(
+                "layoutId=\"{}\"",
+                match kind {
+                    ChartExKind::Waterfall => "waterfall",
+                    ChartExKind::Funnel => "funnel",
+                    ChartExKind::Treemap => "treemap",
+                }
+            )));
+            assert!(
+                pkg.chart_xml
+                    .contains("<cx:subtotals><cx:idx val=\"0\"/></cx:subtotals>")
+            );
+            assert!(pkg.chart_rels_xml.contains("../embeddings/chart3.xlsx"));
+            let mut archive = zip::ZipArchive::new(Cursor::new(pkg.xlsx_bytes)).unwrap();
+            assert!(archive.by_name("xl/worksheets/sheet1.xml").is_ok());
+            let mut svg = String::new();
+            render_chartex_svg(
+                &cx,
+                0.0,
+                0.0,
+                320.0,
+                180.0,
+                &Theme::default_theme(),
+                &mut svg,
+            );
+            assert!(svg.contains("<rect") && svg.contains("Start"));
+        }
     }
 }

@@ -123,6 +123,7 @@ pub struct ContentTypesParams<'a> {
     pub slide_count: usize,
     pub layout_count: usize,
     pub chart_count: usize,
+    pub chartex_indices: &'a [usize],
     pub diagram_count: usize,
     pub note_slide_nums: &'a [usize],
     pub image_exts: &'a [String],
@@ -162,7 +163,11 @@ pub fn content_types_xml(params: &ContentTypesParams<'_>) -> String {
     for i in 1..=params.chart_count {
         types.add_override(
             format!("/ppt/charts/chart{i}.xml"),
-            format!("{CT_DRAWINGML}.chart+xml"),
+            if params.chartex_indices.contains(&i) {
+                "application/vnd.ms-office.chartex+xml".to_string()
+            } else {
+                format!("{CT_DRAWINGML}.chart+xml")
+            },
         );
     }
     for i in 1..=params.diagram_count {

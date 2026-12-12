@@ -18,3 +18,21 @@ pub fn chart_graphic_frame_xml(props: El, rect: Rect, rid: &str) -> String {
     let graphic_data = El::new("a:graphicData").attr("uri", CHART_URI).child(chart);
     graphic_frame_with_properties(props, rect, None, graphic_data)
 }
+
+/// Emit a `<p:graphicFrame>` whose graphicData contains the ChartEx relationship element.
+pub fn chartex_graphic_frame_xml(props: El, rect: Rect, rid: &str) -> String {
+    let chart = El::new("cx:chart")
+        .attr(
+            "xmlns:cx",
+            "http://schemas.microsoft.com/office/drawing/2014/chartex",
+        )
+        .attr("xmlns:r", NS_REL)
+        .attr("r:id", rid);
+    let graphic_data = El::new("a:graphicData")
+        .attr(
+            "uri",
+            "http://schemas.microsoft.com/office/drawing/2014/chartex",
+        )
+        .child(chart);
+    graphic_frame_with_properties(props, rect, None, graphic_data)
+}
