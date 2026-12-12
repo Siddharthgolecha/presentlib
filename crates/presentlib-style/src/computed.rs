@@ -231,65 +231,50 @@ impl ComputedStyle {
 
     pub fn root_default(theme: &Theme) -> Self {
         let body = theme.text_styles.get("body");
-        Self {
-            display: Display::Flex,
-            flex_direction: FlexDirection::Column,
-            flex_wrap: false,
-            flex_grow: 0.0,
-            flex_shrink: 1.0,
-            align_items: Align::Stretch,
-            justify_content: Justify::Start,
-            align_self: None,
-            row_gap: 0.0,
-            column_gap: 0.0,
-            grid_span: 1,
-            grid_template_columns: None,
-            width: Length::Auto,
-            height: Length::Auto,
-            min_width: None,
-            max_width: None,
-            min_height: None,
-            max_height: None,
-            padding: Spacing::ZERO,
-            margin: Spacing::ZERO,
-            position: Position::Relative,
-            top: None,
-            right: None,
-            bottom: None,
-            left: None,
-            z_index: 0,
-            background: None,
-            background_image: None,
-            border_width: 0.0,
-            border_color: None,
-            border_style: BorderStyle::Solid,
-            border_sides: BorderSides::default(),
-            border_radius: 0.0,
-            box_shadow: None,
-            opacity: 1.0,
-            rotate_deg: 0.0,
-            smartart: None,
-            smartart_style: None,
-            smartart_colors: None,
-            color: body.map(|b| b.color).unwrap_or(Color::BLACK),
-            font_family: body
-                .map(|b| b.font_family.clone())
-                .unwrap_or_else(|| theme.body_font.clone()),
-            font_size: body.map(|b| b.font_size).unwrap_or(14.0),
-            font_weight: body.map(|b| b.weight).unwrap_or(Weight::Regular),
-            italic: false,
-            line_height: body.map(|b| b.line_height).unwrap_or(1.35),
-            text_align: HAlign::Left,
-            vertical_align: VAlign::Top,
-            letter_spacing: 0.0,
-            text_transform: TextTransform::None,
-            text_decoration: TextDecoration::None,
-        }
+        Self::with_initial_non_typography(
+            Display::Flex,
+            Typography {
+                color: body.map(|b| b.color).unwrap_or(Color::BLACK),
+                font_family: body
+                    .map(|b| b.font_family.clone())
+                    .unwrap_or_else(|| theme.body_font.clone()),
+                font_size: body.map(|b| b.font_size).unwrap_or(14.0),
+                font_weight: body.map(|b| b.weight).unwrap_or(Weight::Regular),
+                italic: false,
+                line_height: body.map(|b| b.line_height).unwrap_or(1.35),
+                text_align: HAlign::Left,
+                vertical_align: VAlign::Top,
+                letter_spacing: 0.0,
+                text_transform: TextTransform::None,
+                text_decoration: TextDecoration::None,
+            },
+        )
     }
 
     pub(crate) fn inherit_from(parent: &Self) -> Self {
+        Self::with_initial_non_typography(
+            Display::Block,
+            Typography {
+                color: parent.color,
+                font_family: parent.font_family.clone(),
+                font_size: parent.font_size,
+                font_weight: parent.font_weight,
+                italic: parent.italic,
+                line_height: parent.line_height,
+                text_align: parent.text_align,
+                vertical_align: parent.vertical_align,
+                letter_spacing: parent.letter_spacing,
+                text_transform: parent.text_transform,
+                text_decoration: parent.text_decoration,
+            },
+        )
+    }
+
+    /// Initial values for every non-inherited property, combined with the given
+    /// display mode and typography.
+    fn with_initial_non_typography(display: Display, typography: Typography) -> Self {
         Self {
-            display: Display::Block,
+            display,
             flex_direction: FlexDirection::Column,
             flex_wrap: false,
             flex_grow: 0.0,
@@ -328,18 +313,32 @@ impl ComputedStyle {
             smartart: None,
             smartart_style: None,
             smartart_colors: None,
-            // Inherited typography
-            color: parent.color,
-            font_family: parent.font_family.clone(),
-            font_size: parent.font_size,
-            font_weight: parent.font_weight,
-            italic: parent.italic,
-            line_height: parent.line_height,
-            text_align: parent.text_align,
-            vertical_align: parent.vertical_align,
-            letter_spacing: parent.letter_spacing,
-            text_transform: parent.text_transform,
-            text_decoration: parent.text_decoration,
+            color: typography.color,
+            font_family: typography.font_family,
+            font_size: typography.font_size,
+            font_weight: typography.font_weight,
+            italic: typography.italic,
+            line_height: typography.line_height,
+            text_align: typography.text_align,
+            vertical_align: typography.vertical_align,
+            letter_spacing: typography.letter_spacing,
+            text_transform: typography.text_transform,
+            text_decoration: typography.text_decoration,
         }
     }
+}
+
+/// The inherited typography properties of a [`ComputedStyle`].
+struct Typography {
+    color: Color,
+    font_family: String,
+    font_size: f32,
+    font_weight: Weight,
+    italic: bool,
+    line_height: f32,
+    text_align: HAlign,
+    vertical_align: VAlign,
+    letter_spacing: f32,
+    text_transform: TextTransform,
+    text_decoration: TextDecoration,
 }

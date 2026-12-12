@@ -1,6 +1,6 @@
 use presentlib_ir::{Color, HAlign, SmartArtItem, SmartArtRole, VAlign};
 
-use super::builder::{LayoutBuilder, ShapeSpec};
+use super::builder::{ConnectorEnd, LayoutBuilder, ShapeSpec};
 use super::types::*;
 use crate::{contrasting_text, tint_color};
 
@@ -195,7 +195,7 @@ fn place_subtree(
                 ],
                 p.conn_color,
                 CONNECTOR_WIDTH_PT,
-                false,
+                ConnectorEnd::Plain,
             );
             cur_x += c_span;
         }
@@ -255,7 +255,7 @@ fn place_assistants(
             ],
             p.conn_color,
             CONNECTOR_WIDTH_PT,
-            false,
+            ConnectorEnd::Plain,
         );
     }
 }
@@ -349,7 +349,7 @@ fn place_h(
                 ],
                 p.conn_color,
                 CONNECTOR_WIDTH_PT,
-                false,
+                ConnectorEnd::Plain,
             );
             cur_y += c_span;
         }

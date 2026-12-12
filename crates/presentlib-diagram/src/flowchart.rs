@@ -2,7 +2,7 @@ use std::collections::HashMap;
 
 use presentlib_ir::{ArrowHead, Color, ShapeKind};
 
-use crate::DiagramError;
+use crate::{DiagramError, strip_prefix_ignore_case};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum FlowDir {
@@ -146,9 +146,8 @@ pub(crate) fn parse_flowchart(lines: &[&str]) -> Result<FlowGraph, DiagramError>
         if line.is_empty() {
             continue;
         }
-        let lower = line.to_ascii_lowercase();
-        if lower.starts_with("subgraph ") {
-            let rest = line[9..].trim();
+        if let Some(rest) = strip_prefix_ignore_case(line, "subgraph ") {
+            let rest = rest.trim();
             let title = if let Some((_, bracket)) = rest.split_once('[') {
                 bracket.trim_end_matches(']').trim().to_string()
             } else {
@@ -159,31 +158,28 @@ pub(crate) fn parse_flowchart(lines: &[&str]) -> Result<FlowGraph, DiagramError>
             b.subgraph_stack.push(sg_idx);
             continue;
         }
-        if lower == "end" {
+        if line.eq_ignore_ascii_case("end") {
             b.subgraph_stack.pop();
             continue;
         }
-        if lower.starts_with("direction ") {
+        if strip_prefix_ignore_case(line, "direction ").is_some() {
             continue;
         }
-        if lower.starts_with("style ") {
-            let rest = line[6..].trim();
-            if let Some((id, style_str)) = rest.split_once(char::is_whitespace) {
+        if let Some(rest) = strip_prefix_ignore_case(line, "style ") {
+            if let Some((id, style_str)) = rest.trim().split_once(char::is_whitespace) {
                 pending_node_styles.push((id.trim().to_string(), parse_style_kvs(style_str)));
             }
             continue;
         }
-        if lower.starts_with("classdef ") {
-            let rest = line[9..].trim();
-            if let Some((cname, style_str)) = rest.split_once(char::is_whitespace) {
+        if let Some(rest) = strip_prefix_ignore_case(line, "classdef ") {
+            if let Some((cname, style_str)) = rest.trim().split_once(char::is_whitespace) {
                 b.class_defs
                     .insert(cname.trim().to_string(), parse_style_kvs(style_str));
             }
             continue;
         }
-        if lower.starts_with("class ") {
-            let rest = line[6..].trim();
-            if let Some((ids_str, cname)) = rest.split_once(char::is_whitespace) {
+        if let Some(rest) = strip_prefix_ignore_case(line, "class ") {
+            if let Some((ids_str, cname)) = rest.trim().split_once(char::is_whitespace) {
                 for id in ids_str.split(',').map(str::trim).filter(|s| !s.is_empty()) {
                     pending_classes.push((id.to_string(), cname.trim().to_string()));
                 }
@@ -284,43 +280,31 @@ fn find_next_edge_op(s: &str, from: usize) -> Option<(usize, EdgeOp)> {
     None
 }
 
+/// Longest inline label (bytes) accepted in `-- label -->` style edges.
+const MAX_INLINE_EDGE_LABEL_LEN: usize = 80;
+
+/// Edges that carry their label between an opening and a closing token:
+/// `-- label -->`, `-. label .->` and `== label ==>`.
+const INLINE_LABEL_EDGES: [(&str, &str, bool, bool); 3] = [
+    ("-- ", "-->", false, false),
+    ("-. ", ".->", true, false),
+    ("== ", "==>", false, true),
+];
+
 fn try_match_edge(sub: &str) -> Option<EdgeOp> {
-    // Pattern 1: `-- label -->` / `-. label .->` / `== label ==>`
-    if let Some(rest) = sub.strip_prefix("-- ")
-        && let Some(end) = rest.find("-->")
-        && end < 80
-    {
-        return Some(EdgeOp {
-            arrow: ArrowHead::End,
-            dashed: false,
-            thick: false,
-            label: Some(rest[..end].trim().to_string()),
-            end_pos: 3 + end + 3,
-        });
-    }
-    if let Some(rest) = sub.strip_prefix("-. ")
-        && let Some(end) = rest.find(".->")
-        && end < 80
-    {
-        return Some(EdgeOp {
-            arrow: ArrowHead::End,
-            dashed: true,
-            thick: false,
-            label: Some(rest[..end].trim().to_string()),
-            end_pos: 3 + end + 3,
-        });
-    }
-    if let Some(rest) = sub.strip_prefix("== ")
-        && let Some(end) = rest.find("==>")
-        && end < 80
-    {
-        return Some(EdgeOp {
-            arrow: ArrowHead::End,
-            dashed: false,
-            thick: true,
-            label: Some(rest[..end].trim().to_string()),
-            end_pos: 3 + end + 3,
-        });
+    for (open, close, dashed, thick) in INLINE_LABEL_EDGES {
+        if let Some(rest) = sub.strip_prefix(open)
+            && let Some(end) = rest.find(close)
+            && end < MAX_INLINE_EDGE_LABEL_LEN
+        {
+            return Some(EdgeOp {
+                arrow: ArrowHead::End,
+                dashed,
+                thick,
+                label: Some(rest[..end].trim().to_string()),
+                end_pos: open.len() + end + close.len(),
+            });
+        }
     }
 
     let prefixes: &[(&str, ArrowHead, bool, bool)] = &[
@@ -367,9 +351,6 @@ fn parse_edge_chain(line: &str, b: &mut GraphBuilder) -> Vec<FlowEdge> {
     while let Some((op_start, op)) = find_next_edge_op(line, cursor) {
         let lhs = line[cursor..op_start].trim();
         let lhs_nodes = parse_node_group(lhs, b);
-        if !prev_nodes.is_empty() && !lhs_nodes.is_empty() {
-            // Unreachable unless chained right after an operator
-        }
         let sources = if lhs_nodes.is_empty() {
             prev_nodes.clone()
         } else {

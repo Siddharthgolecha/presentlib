@@ -2,7 +2,7 @@ use std::f32::consts::PI;
 
 use presentlib_ir::{Color, HAlign, SmartArtItem, VAlign};
 
-use super::builder::{LayoutBuilder, ShapeSpec, item_body_with_children};
+use super::builder::{ConnectorEnd, LayoutBuilder, ShapeSpec, item_body_with_children};
 use super::types::*;
 use crate::contrasting_text;
 
@@ -99,7 +99,7 @@ pub(super) fn layout_cycle(b: &mut LayoutBuilder<'_>, w: f32, h: f32) {
                 ],
                 arrow_color,
                 1.75,
-                true,
+                ConnectorEnd::Arrow,
             );
         }
     }
@@ -134,7 +134,12 @@ pub(super) fn layout_radial(b: &mut LayoutBuilder<'_>, w: f32, h: f32) {
         let angle = -PI * 0.5 + (i as f32) * (2.0 * PI / (m as f32));
         let sx = cx + rx * angle.cos();
         let sy = cy + ry * angle.sin();
-        b.push_connector(vec![(cx, cy), (sx, sy)], conn_color, 1.5, false);
+        b.push_connector(
+            vec![(cx, cy), (sx, sy)],
+            conn_color,
+            1.5,
+            ConnectorEnd::Plain,
+        );
     }
 
     let hub_fill = b.item_fill(hub, 0, total);

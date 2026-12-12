@@ -3,9 +3,9 @@
 use presentlib_ir::{ChartSeries, ChartSpec, Color, Theme, TrendlineKind};
 use presentlib_xml::El;
 
-use super::elements::{flag, no_fill_line, point, series_header, series_name, solid_fill, val_el};
-use crate::series_color;
+use super::elements::{flag, no_fill_line, point, series_header, solid_fill, val_el};
 use crate::xlsx::col_letter;
+use crate::{category_label, series_color, series_name};
 
 /// Line widths in EMU.
 const SERIES_LINE_EMU: u32 = 25_400;
@@ -80,13 +80,7 @@ pub(super) fn dlbls_el(
 
 pub(super) fn cat_ref_el(categories: &[String], count: usize) -> El {
     let n = categories.len().max(count);
-    let pts = (0..n).map(|i| {
-        let label = categories
-            .get(i)
-            .cloned()
-            .unwrap_or_else(|| format!("Item {}", i + 1));
-        point(i, label)
-    });
+    let pts = (0..n).map(|i| point(i, category_label(categories, i)));
     El::new("c:cat").child(
         El::new("c:strRef")
             .child(El::new("c:f").text(format!("Sheet1!$A$2:$A${}", n + 1)))

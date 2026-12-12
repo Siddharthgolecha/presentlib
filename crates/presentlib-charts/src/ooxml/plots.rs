@@ -6,11 +6,11 @@ use presentlib_xml::El;
 
 use super::axes::{axes_els, xy_axes_els};
 use super::elements::{
-    CAT_AXIS_ID, MAX_GAP_WIDTH, VAL_AXIS_ID, no_fill_line, point, series_header, series_name,
-    solid_fill, srgb, val_el,
+    CAT_AXIS_ID, MAX_GAP_WIDTH, VAL_AXIS_ID, no_fill_line, point, series_header, solid_fill, srgb,
+    val_el,
 };
 use super::series::{build_category_series, cat_ref_el, dlbls_el, num_ref_el, series_tx_ref};
-use crate::{resolve_palette, series_color};
+use crate::{DEFAULT_BUBBLE_SIZE, category_label, resolve_palette, series_color, series_name};
 
 const REF_LINE_EMU: u32 = 19_050;
 const BUBBLE_OUTLINE_EMU: u32 = 9_525;
@@ -18,8 +18,6 @@ const BUBBLE_OUTLINE_EMU: u32 = 9_525;
 const BUBBLE_ALPHA: u32 = 75_000;
 /// Marker size (pt) for scatter series.
 const SCATTER_MARKER_SIZE: u32 = 7;
-/// Default bubble size when a series defines none.
-const DEFAULT_BUBBLE_SIZE: f32 = 10.0;
 
 pub(super) fn axis_ids_pair(cat_id: u32, val_id: u32) -> [El; 2] {
     [val_el("c:axId", cat_id), val_el("c:axId", val_id)]
@@ -131,14 +129,7 @@ pub(super) fn ref_line_series(spec: &ChartSpec, theme: &Theme, r_idx: usize, n_c
         .as_deref()
         .and_then(|c| theme.resolve_color(c))
         .unwrap_or(Color::DEFAULT_MUTED);
-    let cat_pts = (0..n_cats).map(|i| {
-        let label = spec
-            .categories
-            .get(i)
-            .cloned()
-            .unwrap_or_else(|| format!("Item {}", i + 1));
-        point(i, label)
-    });
+    let cat_pts = (0..n_cats).map(|i| point(i, category_label(&spec.categories, i)));
     let val_pts = (0..n_cats).map(|i| point(i, rl.value.to_string()));
     let line = El::new("a:ln")
         .attr("w", REF_LINE_EMU)

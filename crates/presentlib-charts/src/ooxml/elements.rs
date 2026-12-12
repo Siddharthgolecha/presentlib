@@ -1,6 +1,6 @@
 //! Small `El` constructors and axis ids shared by every chart XML builder.
 
-use presentlib_ir::{ChartSeries, Color};
+use presentlib_ir::Color;
 use presentlib_xml::El;
 
 /// Axis ids shared by every plot and the axes that reference them.
@@ -37,14 +37,6 @@ pub(super) fn point(idx: usize, text: impl Into<String>) -> El {
     El::new("c:pt")
         .attr("idx", idx)
         .child(El::new("c:v").text(text))
-}
-
-pub(super) fn series_name(s: &ChartSeries, idx: usize) -> String {
-    if s.name.is_empty() {
-        format!("Series {}", idx + 1)
-    } else {
-        s.name.clone()
-    }
 }
 
 /// Series header shared by every `<c:ser>`: `<c:idx/>` and `<c:order/>`.

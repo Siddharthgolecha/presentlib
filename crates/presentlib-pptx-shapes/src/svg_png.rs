@@ -38,6 +38,13 @@ impl Viewport {
     }
 }
 
+/// Whether a polyline is stroked as-is (`Open`) or joined back to its first point and fillable (`Closed`).
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Outline {
+    Open,
+    Closed,
+}
+
 /// Stroke, fill and stroke width (in pixels) used to draw one element.
 #[derive(Clone, Copy)]
 struct Paint {
@@ -124,8 +131,8 @@ fn draw_element(img: &mut RgbaImage, view: Viewport, paint: Paint, tag: &str, e:
         "circle" => draw_circle(img, view, paint, e),
         "ellipse" => draw_ellipse(img, view, paint, e),
         "line" => draw_line(img, view, paint, e),
-        "polyline" => draw_poly(img, view, paint, e, false),
-        "polygon" => draw_poly(img, view, paint, e, true),
+        "polyline" => draw_poly(img, view, paint, e, Outline::Open),
+        "polygon" => draw_poly(img, view, paint, e, Outline::Closed),
         "path" => draw_path(img, view, paint, e),
         _ => {}
     }
@@ -143,7 +150,7 @@ fn draw_rect(img: &mut RgbaImage, view: Viewport, paint: Paint, e: &BytesStart<'
         stroke_poly(
             img,
             &[(x, y), (x + rw, y), (x + rw, y + rh), (x, y + rh)],
-            true,
+            Outline::Closed,
             paint.stroke_width,
             sc,
         );
@@ -171,7 +178,7 @@ fn draw_ellipse_shape(img: &mut RgbaImage, paint: Paint, center: (f32, f32), rad
     }
     if let Some(sc) = paint.stroke {
         let pts = ellipse_points(center, radii, 32);
-        stroke_poly(img, &pts, true, paint.stroke_width, sc);
+        stroke_poly(img, &pts, Outline::Closed, paint.stroke_width, sc);
     }
 }
 
@@ -189,35 +196,43 @@ fn draw_line(img: &mut RgbaImage, view: Viewport, paint: Paint, e: &BytesStart<'
     }
 }
 
-fn draw_poly(img: &mut RgbaImage, view: Viewport, paint: Paint, e: &BytesStart<'_>, closed: bool) {
+fn draw_poly(
+    img: &mut RgbaImage,
+    view: Viewport,
+    paint: Paint,
+    e: &BytesStart<'_>,
+    outline: Outline,
+) {
     if let Some(pts_str) = attr_str(e, "points") {
         let pts: Vec<(f32, f32)> = parse_points(&pts_str)
             .into_iter()
             .map(|(x, y)| (view.tx(x), view.ty(y)))
             .collect();
-        draw_outline(img, &pts, closed, paint);
+        draw_outline(img, &pts, outline, paint);
     }
 }
 
 fn draw_path(img: &mut RgbaImage, view: Viewport, paint: Paint, e: &BytesStart<'_>) {
     if let Some(d) = attr_str(e, "d") {
-        for (sub, closed) in parse_path_subpaths(&d) {
+        for (sub, outline) in parse_path_subpaths(&d) {
             let pts: Vec<(f32, f32)> = sub
                 .into_iter()
                 .map(|(x, y)| (view.tx(x), view.ty(y)))
                 .collect();
-            draw_outline(img, &pts, closed, paint);
+            draw_outline(img, &pts, outline, paint);
         }
     }
 }
 
 /// Fill (closed shapes only) then stroke a polyline already in pixel coordinates.
-fn draw_outline(img: &mut RgbaImage, pts: &[(f32, f32)], closed: bool, paint: Paint) {
-    if closed && let Some(fc) = paint.fill {
+fn draw_outline(img: &mut RgbaImage, pts: &[(f32, f32)], outline: Outline, paint: Paint) {
+    if outline == Outline::Closed
+        && let Some(fc) = paint.fill
+    {
         fill_polygon(img, pts, fc);
     }
     if let Some(sc) = paint.stroke {
-        stroke_poly(img, pts, closed, paint.stroke_width, sc);
+        stroke_poly(img, pts, outline, paint.stroke_width, sc);
     }
 }
 
@@ -384,14 +399,16 @@ fn draw_thick_line(img: &mut RgbaImage, p1: (f32, f32), p2: (f32, f32), sw: f32,
     }
 }
 
-fn stroke_poly(img: &mut RgbaImage, pts: &[(f32, f32)], closed: bool, sw: f32, c: Rgba<u8>) {
+fn stroke_poly(img: &mut RgbaImage, pts: &[(f32, f32)], outline: Outline, sw: f32, c: Rgba<u8>) {
     if pts.len() < 2 {
         return;
     }
     for w in pts.windows(2) {
         draw_thick_line(img, w[0], w[1], sw, c);
     }
-    if closed && let (Some(&first), Some(&last)) = (pts.first(), pts.last()) {
+    if outline == Outline::Closed
+        && let (Some(&first), Some(&last)) = (pts.first(), pts.last())
+    {
         draw_thick_line(img, last, first, sw, c);
     }
 }
@@ -492,26 +509,26 @@ fn resolve(relative: bool, base: (f32, f32), p: (f32, f32)) -> (f32, f32) {
 /// The subpaths collected so far plus the current point.
 #[derive(Default)]
 struct PathBuilder {
-    subpaths: Vec<(Vec<(f32, f32)>, bool)>,
+    subpaths: Vec<(Vec<(f32, f32)>, Outline)>,
     pts: Vec<(f32, f32)>,
     cur: (f32, f32),
     start: (f32, f32),
 }
 
 impl PathBuilder {
-    fn flush(&mut self, closed: bool) {
+    fn flush(&mut self, outline: Outline) {
         if !self.pts.is_empty() {
-            self.subpaths.push((std::mem::take(&mut self.pts), closed));
+            self.subpaths.push((std::mem::take(&mut self.pts), outline));
         }
     }
 
     fn close(&mut self) {
-        self.flush(true);
+        self.flush(Outline::Closed);
         self.cur = self.start;
     }
 
-    fn finish(mut self) -> Vec<(Vec<(f32, f32)>, bool)> {
-        self.flush(false);
+    fn finish(mut self) -> Vec<(Vec<(f32, f32)>, Outline)> {
+        self.flush(Outline::Open);
         self.subpaths
     }
 
@@ -521,7 +538,7 @@ impl PathBuilder {
         let relative = cmd.is_ascii_lowercase();
         match cmd {
             'M' | 'm' => {
-                self.flush(false);
+                self.flush(Outline::Open);
                 let p = tokens.pair()?;
                 self.cur = resolve(relative, self.cur, p);
                 self.start = self.cur;
@@ -595,7 +612,7 @@ impl PathBuilder {
     }
 }
 
-fn parse_path_subpaths(d: &str) -> Vec<(Vec<(f32, f32)>, bool)> {
+fn parse_path_subpaths(d: &str) -> Vec<(Vec<(f32, f32)>, Outline)> {
     let tokens = tokenize_path(d);
     let mut cursor = PathTokens {
         tokens: &tokens,

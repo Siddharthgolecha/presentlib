@@ -240,24 +240,7 @@ fn render_diagram(
             Ok(elements
                 .into_iter()
                 .map(|mut el| {
-                    el.x *= scale;
-                    el.y *= scale;
-                    el.width *= scale;
-                    el.height *= scale;
-                    el.font_size *= scale;
-                    el.border_width *= scale;
-                    if let Some((x, y, tx, ty)) = el.connector_points.as_mut() {
-                        *x *= scale;
-                        *y *= scale;
-                        *tx *= scale;
-                        *ty *= scale;
-                    }
-                    if let Some(route) = el.connector_route.as_mut() {
-                        for (x, y) in route.points.iter_mut().chain(route.label_at.iter_mut()) {
-                            *x *= scale;
-                            *y *= scale;
-                        }
-                    }
+                    scale_element(&mut el, scale);
                     diagram_element_to_layout_node(el, fit, &styled.style, cx.theme)
                 })
                 .collect())
@@ -271,31 +254,9 @@ fn render_diagram(
             || (mode == DiagramOutputMode::Svg && svg.is_some()) =>
         {
             let (fit, _) = fit_diagram(rect, width, height)?;
-            let png = presentlib_ir::text::base64_encode(&png);
-            // Keep both representations in the layout so all outputs share the same artifact.
-            let node = if let Some(raw_svg) = svg {
-                let mut node = Node::new(
-                    "diagram-vector",
-                    NodeKind::Svg {
-                        raw_svg,
-                        view_box: None,
-                    },
-                );
-                node.attrs.insert("fallback-png".into(), png);
-                node
-            } else {
-                Node::new(
-                    "diagram-raster",
-                    NodeKind::Image {
-                        src: format!("data:image/png;base64,{png}"),
-                        fit: presentlib_ir::ImageFit::Contain,
-                        crop: None,
-                    },
-                )
-            };
             Ok(vec![LayoutNode {
                 rect: fit,
-                node,
+                node: diagram_image_node(svg, &png),
                 style: ComputedStyle::root_default(cx.theme),
                 effective_font_size: 0.0,
                 image_src_rect: None,
@@ -306,6 +267,54 @@ fn render_diagram(
             }])
         }
         _ => Err(format!("provider cannot supply output={mode:?}")),
+    }
+}
+
+/// Scale a provider's native element (geometry, text and connector paths) by `scale`.
+fn scale_element(el: &mut DiagramElement, scale: f32) {
+    el.x *= scale;
+    el.y *= scale;
+    el.width *= scale;
+    el.height *= scale;
+    el.font_size *= scale;
+    el.border_width *= scale;
+    if let Some((x, y, tx, ty)) = el.connector_points.as_mut() {
+        *x *= scale;
+        *y *= scale;
+        *tx *= scale;
+        *ty *= scale;
+    }
+    if let Some(route) = el.connector_route.as_mut() {
+        for (x, y) in route.points.iter_mut().chain(route.label_at.iter_mut()) {
+            *x *= scale;
+            *y *= scale;
+        }
+    }
+}
+
+/// A rendered diagram as one node. Keeps both representations in the layout so all outputs
+/// share the same artifact: the SVG when there is one (PNG as fallback), else the raster.
+fn diagram_image_node(svg: Option<String>, png: &[u8]) -> Node {
+    let png = presentlib_ir::text::base64_encode(png);
+    if let Some(raw_svg) = svg {
+        let mut node = Node::new(
+            "diagram-vector",
+            NodeKind::Svg {
+                raw_svg,
+                view_box: None,
+            },
+        );
+        node.attrs.insert("fallback-png".into(), png);
+        node
+    } else {
+        Node::new(
+            "diagram-raster",
+            NodeKind::Image {
+                src: format!("data:image/png;base64,{png}"),
+                fit: presentlib_ir::ImageFit::Contain,
+                crop: None,
+            },
+        )
     }
 }
 

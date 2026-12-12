@@ -28,6 +28,13 @@ const INLINE_IMAGE_OFFSET_X_PT: f32 = 8.0;
 const INLINE_IMAGE_TEXT_GAP_PT: f32 = 6.0;
 const INLINE_IMAGE_CORNER_RADIUS_PT: f32 = 4.0;
 
+/// Whether a connector is drawn with an arrowhead at its last point.
+#[derive(Clone, Copy)]
+pub(super) enum ConnectorEnd {
+    Plain,
+    Arrow,
+}
+
 /// Geometry, paint, and text of one diagram shape, as passed to [`LayoutBuilder::push_shape`].
 pub(super) struct ShapeSpec {
     pub(super) name: String,
@@ -260,7 +267,7 @@ impl<'a> LayoutBuilder<'a> {
         points: Vec<(f32, f32)>,
         color: Color,
         width_pt: f32,
-        arrow_end: bool,
+        end: ConnectorEnd,
     ) {
         if points.len() < 2 {
             return;
@@ -271,7 +278,7 @@ impl<'a> LayoutBuilder<'a> {
             points,
             color,
             width_pt,
-            arrow_end,
+            arrow_end: matches!(end, ConnectorEnd::Arrow),
         });
     }
 }

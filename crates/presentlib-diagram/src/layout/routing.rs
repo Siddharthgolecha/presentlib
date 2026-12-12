@@ -28,6 +28,10 @@ const JOG_MARGIN: f32 = 10.0;
 const LABEL_CHAR_W: f32 = 5.6;
 const LABEL_PAD_W: f32 = 10.0;
 const LABEL_H: f32 = 14.0;
+/// Clearance between two labels sharing a gap.
+const LABEL_SEP: f32 = 4.0;
+/// Extra room around a bundle of shifts, so neighbouring bundles keep a channel apart.
+const BUNDLE_PAD: f32 = 3.0;
 
 /// Where an edge label is drawn, and the room it needs.
 pub(super) struct LabelSpot {
@@ -119,6 +123,18 @@ struct Piece {
     source: Option<usize>,
     target: Option<usize>,
     reversed: bool,
+}
+
+/// A label that sits in one gap, with the room it needs there.
+struct GapLabel {
+    /// The label's shift is a straight run rather than a jog.
+    straight: bool,
+    /// The label would sit beyond a fork whose other branches jog.
+    past_fork: bool,
+    chain: usize,
+    flow: f32,
+    /// Cross interval covered by the label.
+    span: (f32, f32),
 }
 
 struct GapPlan {
@@ -372,52 +388,34 @@ fn plan_gaps(
         for (piece, channel) in layer_pieces.iter().zip(assigned) {
             channel_of[piece.chain][piece.slot] = channel;
         }
-        let mut labels_in_gap: Vec<_> = layer_pieces
-            .iter()
-            .filter_map(|p| {
-                let chain = &layered.chains[p.chain];
-                let dummy = chain.nodes[2 * p.slot + 1];
-                if chain.label_slot != Some(dummy) {
-                    return None;
-                }
-                let (flow, cross) = flow_cross(labels[p.chain]?, horizontal);
-                let at = pos[dummy].clamp(p.from.min(p.to), p.from.max(p.to));
-                let past_fork = p.from == p.to
-                    && p.source.is_some()
-                    && layer_pieces.iter().any(|other| {
-                        other.source == p.source
-                            && other.reversed == p.reversed
-                            && other.from != other.to
-                    });
-                Some((
-                    p.from == p.to,
-                    past_fork,
-                    p.chain,
-                    flow,
-                    (at - cross * 0.5, at + cross * 0.5),
-                ))
-            })
-            .collect();
+        let mut labels_in_gap = gap_labels(layered, layer_pieces, labels, horizontal, pos);
         let label_flow = labels_in_gap
             .iter()
-            .map(|&(_, _, _, flow, _)| flow)
+            .map(|label| label.flow)
             .fold(0.0, f32::max);
         let margin = (label_flow * 0.5 + 2.0).max(JOG_MARGIN);
         let span = 2.0 * margin + channels.saturating_sub(1) as f32 * CHANNEL_SEP;
         let route_space = base.max(span);
         // Prefer labels on jogs, where they distinguish the branches. If two labels
         // compete for the same space, put the later one on its run after the jogs.
-        labels_in_gap.sort_by_key(|&(straight, _, _, _, _)| straight);
+        labels_in_gap.sort_by_key(|label| label.straight);
         let mut occupied = Vec::new();
         let mut label_space = 0.0;
-        for (_, past_fork, ci, flow, (lo, hi)) in labels_in_gap {
+        for GapLabel {
+            past_fork,
+            chain,
+            flow,
+            span: (lo, hi),
+            ..
+        } in labels_in_gap
+        {
             if past_fork
                 || occupied
                     .iter()
-                    .any(|&(a, b)| lo <= b + 4.0 && a <= hi + 4.0)
+                    .any(|&(a, b)| lo <= b + LABEL_SEP && a <= hi + LABEL_SEP)
             {
-                label_offsets[ci] = Some(route_space + label_space + flow * 0.5);
-                label_space += flow + 4.0;
+                label_offsets[chain] = Some(route_space + label_space + flow * 0.5);
+                label_space += flow + LABEL_SEP;
             } else {
                 occupied.push((lo, hi));
             }
@@ -437,6 +435,42 @@ fn plan_gaps(
         channels: channel_of,
         label_offsets,
     }
+}
+
+/// The labels of the chains whose label shift lies in the gap holding `layer_pieces`.
+fn gap_labels(
+    layered: &LayeredGraph,
+    layer_pieces: &[Piece],
+    labels: &[Option<(f32, f32)>],
+    horizontal: bool,
+    pos: &[f32],
+) -> Vec<GapLabel> {
+    layer_pieces
+        .iter()
+        .filter_map(|p| {
+            let chain = &layered.chains[p.chain];
+            let dummy = chain.nodes[2 * p.slot + 1];
+            if chain.label_slot != Some(dummy) {
+                return None;
+            }
+            let (flow, cross) = flow_cross(labels[p.chain]?, horizontal);
+            let at = pos[dummy].clamp(p.from.min(p.to), p.from.max(p.to));
+            let past_fork = p.from == p.to
+                && p.source.is_some()
+                && layer_pieces.iter().any(|other| {
+                    other.source == p.source
+                        && other.reversed == p.reversed
+                        && other.from != other.to
+                });
+            Some(GapLabel {
+                straight: p.from == p.to,
+                past_fork,
+                chain: p.chain,
+                flow,
+                span: (at - cross * 0.5, at + cross * 0.5),
+            })
+        })
+        .collect()
 }
 
 /// Bundle shifts heading through the gap in the same flow direction at a common port,
@@ -476,7 +510,7 @@ fn assign_channels(pieces: &[Piece]) -> (Vec<Option<usize>>, usize) {
                 .iter()
                 .map(|&i| pieces[i].from * if right { 1.0 } else { -1.0 })
                 .fold(f32::NEG_INFINITY, f32::max);
-            (right, first, (lo - 3.0, hi + 3.0), members)
+            (right, first, (lo - BUNDLE_PAD, hi + BUNDLE_PAD), members)
         })
         .collect();
     bundles.sort_by(|(right_a, a, _, _), (right_b, b, _, _)| {

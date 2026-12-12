@@ -9,6 +9,14 @@ use serde::Deserialize;
 
 use super::media::{png_image, svg_image};
 
+/// Largest accepted native viewport side (pt).
+const MAX_VIEWPORT_PT: f32 = 100_000.0;
+const MAX_NATIVE_ELEMENTS: usize = 10_000;
+const MAX_CONNECTOR_POINTS: usize = 1024;
+const DEFAULT_BORDER_WIDTH_PT: f32 = 1.25;
+const DEFAULT_FONT_SIZE_PT: f32 = 11.0;
+const FONT_SIZE_RANGE_PT: std::ops::RangeInclusive<f32> = 0.1..=1_000.0;
+
 #[derive(Deserialize)]
 struct Response {
     version: u32,
@@ -93,8 +101,8 @@ pub(super) fn decode(
         ) => {
             if ![width_pt, height_pt]
                 .into_iter()
-                .all(|n| n.is_finite() && n > 0.0 && n <= 100_000.0)
-                || elements.len() > 10_000
+                .all(|n| n.is_finite() && n > 0.0 && n <= MAX_VIEWPORT_PT)
+                || elements.len() > MAX_NATIVE_ELEMENTS
             {
                 return Err("invalid native viewport or too many diagram elements".into());
             }
@@ -151,10 +159,10 @@ impl Primitive {
             kind: DiagramElementKind::Box,
             bg: None,
             border: None,
-            border_width: 1.25,
+            border_width: DEFAULT_BORDER_WIDTH_PT,
             dashed: false,
             text_color: ink,
-            font_size: 11.0,
+            font_size: DEFAULT_FONT_SIZE_PT,
             connector_points: None,
             connector_route: None,
         };
@@ -196,7 +204,7 @@ impl Primitive {
                 stroke,
                 dashed,
             } => {
-                if !(2..=1024).contains(&points.len())
+                if !(2..=MAX_CONNECTOR_POINTS).contains(&points.len())
                     || !points.iter().copied().all(point_ok)
                     || label_at.is_some_and(|point| !point_ok(point))
                     || points.windows(2).any(|w| w[0] == w[1])
@@ -231,7 +239,7 @@ impl Primitive {
             || w < 0.0
             || h < 0.0
             || !point_ok((x + w, y + h))
-            || !(0.1..=1_000.0).contains(&element.font_size)
+            || !FONT_SIZE_RANGE_PT.contains(&element.font_size)
         {
             return Err(
                 "native element coordinates or font size are outside the supported range".into(),

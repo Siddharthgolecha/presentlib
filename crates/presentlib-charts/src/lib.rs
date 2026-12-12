@@ -30,6 +30,26 @@ pub struct ChartPackage {
     pub xlsx_bytes: Vec<u8>,
 }
 
+/// Bubble size used when a series defines none for a point.
+pub(crate) const DEFAULT_BUBBLE_SIZE: f32 = 10.0;
+
+/// Display name of series `idx`, falling back to `Series N`.
+pub(crate) fn series_name(s: &ChartSeries, idx: usize) -> String {
+    if s.name.is_empty() {
+        format!("Series {}", idx + 1)
+    } else {
+        s.name.clone()
+    }
+}
+
+/// Label of category `idx`, falling back to `Item N`.
+pub(crate) fn category_label(categories: &[String], idx: usize) -> String {
+    categories
+        .get(idx)
+        .cloned()
+        .unwrap_or_else(|| format!("Item {}", idx + 1))
+}
+
 const PALETTE: &[&str] = &[
     "primary", "purple", "teal", "navy", "orange", "red", "neutral",
 ];

@@ -130,6 +130,25 @@ pub struct Theme {
     pub text_styles: HashMap<String, TextStyle>,
 }
 
+/// The named colours of a built-in theme.
+struct Palette {
+    background: Color,
+    surface: Color,
+    text: Color,
+    muted: Color,
+    subtle: Color,
+    border: Color,
+    primary: Color,
+    primary_light: Color,
+    purple: Color,
+    navy: Color,
+    teal: Color,
+    green: Color,
+    red: Color,
+    orange: Color,
+    neutral: Color,
+}
+
 impl Theme {
     pub fn by_name(name: &str) -> Self {
         match name.trim().to_ascii_lowercase().as_str() {
@@ -292,13 +311,8 @@ impl Theme {
             .get("muted")
             .copied()
             .unwrap_or(Color::DEFAULT_MUTED);
-        let primary = self
-            .colors
-            .get("primary")
-            .copied()
-            .unwrap_or(Color::DEFAULT_PRIMARY);
         self.text_styles =
-            Self::standard_text_styles(&self.heading_font, &self.body_font, text, muted, primary);
+            Self::standard_text_styles(&self.heading_font, &self.body_font, text, muted);
     }
 
     pub fn default_theme() -> Self {
@@ -310,82 +324,82 @@ impl Theme {
     }
 
     fn build_light(name: &str, heading: &str, body: &str) -> Self {
-        let mut colors = HashMap::new();
-        let bg = Color::WHITE;
-        let text = Color::DEFAULT_TEXT;
-        let muted = Color::DEFAULT_MUTED;
-        let subtle = Color::rgb(141, 141, 141);
-        let border = Color::DEFAULT_BORDER;
-        let surface = Color::rgb(244, 244, 244);
-        let primary = Color::DEFAULT_PRIMARY;
+        Self::from_palette(
+            name,
+            heading,
+            body,
+            Palette {
+                background: Color::WHITE,
+                surface: Color::rgb(244, 244, 244),
+                text: Color::DEFAULT_TEXT,
+                muted: Color::DEFAULT_MUTED,
+                subtle: Color::rgb(141, 141, 141),
+                border: Color::DEFAULT_BORDER,
+                primary: Color::DEFAULT_PRIMARY,
+                primary_light: Color::rgb(112, 161, 255),
+                purple: Color::rgb(165, 110, 255),
+                navy: Color::rgb(0, 45, 92),
+                teal: Color::rgb(0, 157, 154),
+                green: Color::rgb(25, 128, 56),
+                red: Color::rgb(250, 77, 86),
+                orange: Color::rgb(255, 131, 43),
+                neutral: Color::rgb(220, 220, 220),
+            },
+        )
+    }
 
-        colors.insert("background".into(), bg);
-        colors.insert("bg".into(), bg);
-        colors.insert("surface".into(), surface);
-        colors.insert("text".into(), text);
-        colors.insert("muted".into(), muted);
-        colors.insert("subtle".into(), subtle);
-        colors.insert("border".into(), border);
-        colors.insert("primary".into(), primary);
-        colors.insert("primary_light".into(), Color::rgb(112, 161, 255));
-        colors.insert("purple".into(), Color::rgb(165, 110, 255));
-        colors.insert("navy".into(), Color::rgb(0, 45, 92));
-        colors.insert("teal".into(), Color::rgb(0, 157, 154));
-        colors.insert("green".into(), Color::rgb(25, 128, 56));
-        colors.insert("red".into(), Color::rgb(250, 77, 86));
-        colors.insert("orange".into(), Color::rgb(255, 131, 43));
-        colors.insert("neutral".into(), Color::rgb(220, 220, 220));
+    pub fn dark() -> Self {
+        Self::from_palette(
+            "dark",
+            "Helvetica Neue",
+            "Helvetica Neue",
+            Palette {
+                background: Color::rgb(22, 22, 22),
+                surface: Color::rgb(38, 38, 38),
+                text: Color::rgb(244, 244, 244),
+                muted: Color::rgb(198, 198, 198),
+                subtle: Color::rgb(141, 141, 141),
+                border: Color::rgb(57, 57, 57),
+                primary: Color::rgb(69, 137, 255),
+                primary_light: Color::rgb(166, 200, 255),
+                purple: Color::rgb(165, 110, 255),
+                navy: Color::rgb(0, 67, 206),
+                teal: Color::rgb(8, 189, 186),
+                green: Color::rgb(66, 190, 101),
+                red: Color::rgb(250, 77, 86),
+                orange: Color::rgb(255, 131, 43),
+                neutral: Color::rgb(141, 141, 141),
+            },
+        )
+    }
 
-        let text_styles = Self::standard_text_styles(heading, body, text, muted, primary);
+    fn from_palette(name: &str, heading: &str, body: &str, palette: Palette) -> Self {
+        let colors = HashMap::from([
+            ("background".to_string(), palette.background),
+            ("bg".to_string(), palette.background),
+            ("surface".to_string(), palette.surface),
+            ("text".to_string(), palette.text),
+            ("muted".to_string(), palette.muted),
+            ("subtle".to_string(), palette.subtle),
+            ("border".to_string(), palette.border),
+            ("primary".to_string(), palette.primary),
+            ("primary_light".to_string(), palette.primary_light),
+            ("purple".to_string(), palette.purple),
+            ("navy".to_string(), palette.navy),
+            ("teal".to_string(), palette.teal),
+            ("green".to_string(), palette.green),
+            ("red".to_string(), palette.red),
+            ("orange".to_string(), palette.orange),
+            ("neutral".to_string(), palette.neutral),
+        ]);
         Self {
             name: name.into(),
             heading_font: heading.into(),
             body_font: body.into(),
             mono_font: "Menlo".into(),
-            background: bg,
+            background: palette.background,
             colors,
-            text_styles,
-        }
-    }
-
-    pub fn dark() -> Self {
-        let heading = "Helvetica Neue";
-        let body = "Helvetica Neue";
-        let mut colors = HashMap::new();
-        let bg = Color::rgb(22, 22, 22);
-        let text = Color::rgb(244, 244, 244);
-        let muted = Color::rgb(198, 198, 198);
-        let subtle = Color::rgb(141, 141, 141);
-        let border = Color::rgb(57, 57, 57);
-        let surface = Color::rgb(38, 38, 38);
-        let primary = Color::rgb(69, 137, 255);
-
-        colors.insert("background".into(), bg);
-        colors.insert("bg".into(), bg);
-        colors.insert("surface".into(), surface);
-        colors.insert("text".into(), text);
-        colors.insert("muted".into(), muted);
-        colors.insert("subtle".into(), subtle);
-        colors.insert("border".into(), border);
-        colors.insert("primary".into(), primary);
-        colors.insert("primary_light".into(), Color::rgb(166, 200, 255));
-        colors.insert("purple".into(), Color::rgb(165, 110, 255));
-        colors.insert("navy".into(), Color::rgb(0, 67, 206));
-        colors.insert("teal".into(), Color::rgb(8, 189, 186));
-        colors.insert("green".into(), Color::rgb(66, 190, 101));
-        colors.insert("red".into(), Color::rgb(250, 77, 86));
-        colors.insert("orange".into(), Color::rgb(255, 131, 43));
-        colors.insert("neutral".into(), Color::rgb(141, 141, 141));
-
-        let text_styles = Self::standard_text_styles(heading, body, text, muted, primary);
-        Self {
-            name: "dark".into(),
-            heading_font: heading.into(),
-            body_font: body.into(),
-            mono_font: "Menlo".into(),
-            background: bg,
-            colors,
-            text_styles,
+            text_styles: Self::standard_text_styles(heading, body, palette.text, palette.muted),
         }
     }
 
@@ -394,7 +408,6 @@ impl Theme {
         body: &str,
         text: Color,
         muted: Color,
-        _primary: Color,
     ) -> HashMap<String, TextStyle> {
         let mut m = HashMap::new();
         let mut add = |k: &str, font: &str, size: f32, weight: Weight, color: Color, lh: f32| {
