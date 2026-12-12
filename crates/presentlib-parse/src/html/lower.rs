@@ -586,6 +586,7 @@ pub(super) fn build_ir_node(el: &Element, tag: &str, kind: NodeKind) -> Node {
         placeholder,
         animate: parse_animation(el),
         span: Some(el.span),
+        source_file: el.source_file.clone(),
         kind,
     };
     if matches!(node.kind, NodeKind::Diagram { .. })

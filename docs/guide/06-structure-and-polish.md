@@ -166,3 +166,15 @@ A template does not have to come from PowerPoint. I used a deck that presentlib 
 - [HTML reference: document structure](../html-reference.md#document-structure), [attributes on every element](../html-reference.md#attributes-on-every-element), [templates](../html-reference.md#templates)
 - Previous: [5. Data-driven decks](05-data-driven-decks.md)
 - Next: [7. Integration](07-integration.md)
+
+
+## Inspect and present in Studio
+
+Open `presentlib dev deck.html` to preview the deck as it rebuilds. Collapse
+groups in the slide list to navigate by section. Select **Inspect**, then click
+a slide object to see its bounds, computed CSS, and source location. A layout
+diagnostic jumps to the affected slide and selects the object when Studio can
+identify it unambiguously.
+
+Select **Present** for the current slide, next slide, notes, and timer. Use the
+arrow keys to navigate and Escape to return to the editing view.

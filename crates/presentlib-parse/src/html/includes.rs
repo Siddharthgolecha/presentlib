@@ -36,7 +36,7 @@ pub(super) fn resolve_includes(
                             path: path.display().to_string(),
                             source,
                         })?;
-                    let sub_nodes = HtmlParser::new(&content).parse_nodes(None)?;
+                    let sub_nodes = HtmlParser::from_file(&content, &path).parse_nodes(None)?;
                     let resolved = resolve_includes(&sub_nodes, path.parent(), depth + 1)?;
                     out.extend(resolved);
                     continue;
@@ -53,7 +53,7 @@ pub(super) fn resolve_includes(
                             path: path.display().to_string(),
                             source,
                         })?;
-                    let sub_nodes = HtmlParser::new(&content).parse_nodes(None)?;
+                    let sub_nodes = HtmlParser::from_file(&content, &path).parse_nodes(None)?;
                     let resolved = resolve_includes(&sub_nodes, path.parent(), depth + 1)?;
                     let has_slide_root = resolved
                         .iter()
@@ -79,6 +79,7 @@ pub(super) fn resolve_includes(
                             attrs,
                             children: resolved,
                             span: el.span,
+                            source_file: el.source_file.clone(),
                         }));
                     }
                     continue;
@@ -89,6 +90,7 @@ pub(super) fn resolve_includes(
                     attrs: el.attrs.clone(),
                     children,
                     span: el.span,
+                    source_file: el.source_file.clone(),
                 }));
             }
         }
@@ -120,7 +122,7 @@ pub(super) fn collect_linked_components(
                 path: path.display().to_string(),
                 source,
             })?;
-            let parsed = HtmlParser::new(&content).parse_nodes(None)?;
+            let parsed = HtmlParser::from_file(&content, &path).parse_nodes(None)?;
             out.extend(parsed);
         } else {
             collect_linked_components(&el.children, base_dir, out)?;

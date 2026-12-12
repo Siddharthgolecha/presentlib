@@ -392,6 +392,7 @@ impl Expander<'_, '_> {
             attrs,
             children,
             span: el.span,
+            source_file: el.source_file.clone(),
         }));
         Ok(())
     }
@@ -602,6 +603,7 @@ mod tests {
                 .collect(),
             children,
             span: SourceSpan::default(),
+            source_file: None,
         })
     }
 

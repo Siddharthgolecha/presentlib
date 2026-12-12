@@ -11,7 +11,7 @@ use axum::response::{Html, IntoResponse, Response};
 use axum::routing::get;
 use cosmic_text::FontSystem;
 use notify::{EventKind, RecommendedWatcher, RecursiveMode, Watcher};
-use presentlib_ir::Diagnostic;
+use presentlib_ir::{Diagnostic, SlideSection};
 use presentlib_layout::{LayoutDeck, LayoutOptions};
 use presentlib_pptx::render_pptx_bytes;
 use presentlib_svg::{SvgOptions, render_deck_svgs_with_fonts};
@@ -20,6 +20,8 @@ use tokio::sync::{RwLock, broadcast};
 
 use crate::diagrams::DiagramHost;
 use crate::pipeline::{compile_layout_with, has_errors};
+
+use super::dev_inspect::{self, InspectObject};
 
 const STUDIO_HTML: &str = include_str!("../studio.html");
 
@@ -30,6 +32,7 @@ pub struct SlidePayload {
     pub notes: Option<String>,
     pub svg: String,
     pub svg_boxes: String,
+    objects: Vec<InspectObject>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -41,6 +44,7 @@ pub struct StudioState {
     pub error: Option<String>,
     pub diagnostics: Vec<Diagnostic>,
     pub slides: Vec<SlidePayload>,
+    pub sections: Vec<SlideSection>,
 }
 
 struct AppState {
@@ -69,6 +73,7 @@ impl Default for StudioRevision {
                 error: None,
                 diagnostics: Vec::new(),
                 slides: Vec::new(),
+                sections: Vec::new(),
             },
             layout: None,
         }
@@ -306,6 +311,7 @@ fn build_revision(state: &AppState) -> Result<StudioRevision, String> {
             notes: s.notes.clone(),
             svg,
             svg_boxes,
+            objects: dev_inspect::objects(&s.root, base_dir),
         })
         .collect();
     Ok(StudioRevision {
@@ -316,6 +322,7 @@ fn build_revision(state: &AppState) -> Result<StudioRevision, String> {
             build_ms: 0.0,
             error: None,
             diagnostics: laid.diagnostics.clone(),
+            sections: laid.sections.clone(),
             slides,
         },
         layout: Some(Arc::new(laid)),

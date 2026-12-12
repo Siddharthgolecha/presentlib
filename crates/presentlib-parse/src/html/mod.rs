@@ -28,8 +28,12 @@ pub fn parse_deck(
     source: &str,
     base_dir: Option<&Path>,
     template_override: Option<&Path>,
+    source_file: Option<&Path>,
 ) -> Result<Deck, ParseError> {
-    let mut parser = HtmlParser::new(source);
+    let mut parser = source_file.map_or_else(
+        || HtmlParser::new(source),
+        |path| HtmlParser::from_file(source, path),
+    );
     let parsed_roots = parser.parse_nodes(None)?;
     let raw_roots = resolve_includes(&parsed_roots, base_dir, 0)?;
     #[cfg(feature = "script")]

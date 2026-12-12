@@ -531,6 +531,8 @@ pub struct Node {
     pub placeholder: Option<String>,
     pub animate: Option<Animation>,
     pub span: Option<SourceSpan>,
+    #[serde(skip)]
+    pub source_file: Option<std::path::PathBuf>,
     pub kind: NodeKind,
 }
 
@@ -546,6 +548,7 @@ impl Node {
             placeholder: None,
             animate: None,
             span: None,
+            source_file: None,
             kind,
         }
     }

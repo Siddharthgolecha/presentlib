@@ -3,6 +3,7 @@
 pub(crate) mod build;
 pub(crate) mod decompile;
 pub(crate) mod dev;
+mod dev_inspect;
 pub(crate) mod init;
 pub(crate) mod inspect;
 pub(crate) mod lint;

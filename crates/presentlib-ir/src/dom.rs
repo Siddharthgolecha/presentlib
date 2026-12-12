@@ -1,4 +1,5 @@
 use std::collections::HashMap;
+use std::path::PathBuf;
 
 use crate::SourceSpan;
 
@@ -15,4 +16,5 @@ pub struct RawElement {
     pub attrs: HashMap<String, String>,
     pub children: Vec<RawNode>,
     pub span: SourceSpan,
+    pub source_file: Option<PathBuf>,
 }
