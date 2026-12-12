@@ -1,6 +1,6 @@
 # presentlib documentation
 
-presentlib compiles HTML + CSS + JS decks to native `.pptx`. Pick the path that matches what you are doing.
+presentlib compiles HTML + CSS + JS decks to native `.pptx`. Start with the [technical guide](guide/index.md) for complete decks and integrations, or choose a reference page below.
 
 ## Which page do I read?
 
@@ -24,6 +24,7 @@ presentlib compiles HTML + CSS + JS decks to native `.pptx`. Pick the path that 
 
 | Page | Contents |
 |---|---|
+| [Technical guide](guide/index.md) | Runnable examples from a first deck to reporting, training, and programmatic integration |
 | [`html-reference.md`](html-reference.md) | Document structure, elements, attributes, tables, charts, SmartArt, common mistakes |
 | [`css-reference.md`](css-reference.md) | Selectors, cascade, units, colours and theme tokens, properties, SmartArt properties, unsupported features |
 | [`js-templates.md`](js-templates.md) | Scripts, `loadCSV`/`loadJSON`, `{{ }}`, `p-for`, `p-if`, components, sandbox limits, errors |

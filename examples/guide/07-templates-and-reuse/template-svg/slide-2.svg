@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 540" width="960" height="540">
+  <defs>
+  </defs>
+  <rect x="0" y="0" width="960" height="540" fill="#ffffff"/>
+  <text x="60.00" y="71.80" text-anchor="start" font-family="IBM Plex Sans" font-size="28.00" font-weight="700" font-style="normal" fill="#161616">Operating Model</text>
+  <text x="60.00" y="116.60" text-anchor="start" font-family="IBM Plex Sans" font-size="16.00" font-weight="400" font-style="normal" fill="#161616">Core delivery principles across distributed teams:</text>
+  <text x="60.00" y="151.90" font-family="IBM Plex Sans" font-size="14.00" fill="#161616">•</text>
+  <text x="76.00" y="151.90" font-family="IBM Plex Sans" font-size="14.00" font-weight="400" fill="#161616">Standardize data interfaces and reporting schemas.</text>
+  <text x="60.00" y="176.80" font-family="IBM Plex Sans" font-size="14.00" fill="#161616">•</text>
+  <text x="76.00" y="176.80" font-family="IBM Plex Sans" font-size="14.00" font-weight="400" fill="#161616">Automate verification in continuous integration pipelines.</text>
+  <text x="60.00" y="201.70" font-family="IBM Plex Sans" font-size="14.00" fill="#161616">•</text>
+  <text x="76.00" y="201.70" font-family="IBM Plex Sans" font-size="14.00" font-weight="400" fill="#161616">Maintain consistent branding through shared slide templates.</text>
+</svg>

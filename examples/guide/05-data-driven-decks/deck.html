@@ -1,0 +1,154 @@
+<!doctype html>
+<deck title="Data-Driven Deck" theme="default" size="16:9">
+  <style>
+    :root {
+      --accent: #0F62FE;
+    }
+
+    slide {
+      padding: 32pt 48pt;
+      gap: 14pt;
+    }
+
+    .kicker {
+      color: var(--accent);
+      font-size: 11pt;
+      font-weight: bold;
+      letter-spacing: 1pt;
+      text-transform: uppercase;
+    }
+
+    .note {
+      color: muted;
+      font-size: 12pt;
+    }
+
+    .card {
+      background: surface;
+      border: 1pt solid border;
+      border-radius: 8pt;
+      padding: 12pt;
+      gap: 4pt;
+    }
+
+    .card-alert {
+      background: surface;
+      border: 1pt solid red;
+      border-radius: 8pt;
+      padding: 12pt;
+      gap: 4pt;
+    }
+
+    .big {
+      font-size: 28pt;
+      font-weight: bold;
+    }
+  </style>
+
+  <script>
+    // Load external data relative to the main deck directory
+    export const meta = loadJSON("data/meta.json");
+    export const rows = loadCSV("data/sales.csv");
+
+    const quarters = ["Q1", "Q2", "Q3", "Q4"];
+
+    if (rows.length === 0) {
+      throw new Error("Sales file has no data rows");
+    }
+
+    for (const row of rows) {
+      if (!row.region || !quarters.includes(row.quarter) ||
+          !Number.isFinite(row.revenue) || !Number.isFinite(row.cost)) {
+        throw new Error("Each sales row requires region, quarter, numeric revenue and numeric cost");
+      }
+    }
+
+    export const regions = [...new Set(rows.map(r => r.region))];
+
+    // Aggregate regional performance
+    export const byRegion = regions.map(name => {
+      const regionRows = quarters.map(quarter => {
+        const matching = rows.filter(r => r.region === name && r.quarter === quarter);
+        if (matching.length !== 1) {
+          throw new Error(`Expected exactly one sales row for ${name} ${quarter}`);
+        }
+        return matching[0];
+      });
+
+      const totalRev = regionRows.reduce((sum, r) => sum + r.revenue, 0);
+      const totalCost = regionRows.reduce((sum, r) => sum + r.cost, 0);
+      const marginPct = Math.round(((totalRev - totalCost) / totalRev) * 100);
+
+      return {
+        name,
+        color: regionRows[0].color,
+        revenue: totalRev.toFixed(1),
+        margin: marginPct,
+        series: regionRows.map(r => r.revenue).join(", "),
+      };
+    });
+
+    export const totalRevenue = rows.reduce((sum, r) => sum + r.revenue, 0).toFixed(1);
+    export const quarterList = quarters.join(", ");
+  </script>
+
+  <!-- Reusable component definition -->
+  <component name="region-card">
+    <box class="{{ alert == 1 ? 'card-alert' : 'card' }}">
+      <p class="note">{{ name }}</p>
+      <p class="big" color="{{ accent }}">${{ revenue }}M</p>
+      <p class="note">{{ margin }}% margin</p>
+      <slot />
+    </box>
+  </component>
+
+  <!-- Slide 1: Summary Overview -->
+  <slide name="Executive Summary">
+    <p class="kicker">{{ meta.period }}</p>
+    <h1>{{ meta.title }}</h1>
+
+    <row gap="16pt">
+      <stat value="${{ totalRevenue }}M" label="total revenue" value-color="primary" />
+      <stat value="{{ regions.length }}" label="active regions" value-color="teal" />
+      <stat value="{{ rows.length }}" label="data rows parsed" value-color="purple" />
+    </row>
+
+    <grid columns="3" gap="14pt">
+      <region-card p-for="r in byRegion"
+                   name="{{ r.name }}"
+                   revenue="{{ r.revenue }}"
+                   margin="{{ r.margin }}"
+                   accent="{{ r.color }}"
+                   alert="{{ r.margin < meta.targetMargin * 100 ? 1 : 0 }}">
+        <p class="note" p-if="r.margin < meta.targetMargin * 100">Below {{ meta.targetMargin * 100 }}% target</p>
+        <p class="note" p-if="r.margin >= meta.targetMargin * 100">On target</p>
+      </region-card>
+    </grid>
+  </slide>
+
+  <!-- Dynamic Slides: Generated per region using p-for on <slide> -->
+  <slide p-for="r in byRegion" name="{{ r.name }}">
+    <p class="kicker">Region {{ regions.indexOf(r.name) + 1 }} of {{ regions.length }}</p>
+    <h1>{{ r.name }} Performance</h1>
+    <chart flex="1" kind="column" categories="{{ quarterList }}" show-values="true">
+      <series name="Revenue ($M)" color="{{ r.color }}" values="{{ r.series }}" />
+      <legend visible="false" />
+    </chart>
+  </slide>
+
+  <!-- Slide 5: Strategic Highlights -->
+  <slide name="Highlights & Next Steps">
+    <h1>Strategic Highlights</h1>
+    <ul item-gap="8pt">
+      <li p-for="(h, i) in meta.highlights">
+        <b color="{{ h.good ? 'green' : 'red' }}">{{ i + 1 }}. {{ h.text }}</b>
+      </li>
+    </ul>
+
+    <row gap="12pt">
+      <process-step title="Extract" color="primary">Load CSV & JSON datasets</process-step>
+      <process-step title="Transform" color="teal">Validate & aggregate metrics</process-step>
+      <process-step title="Render" color="purple">Compile native slides</process-step>
+    </row>
+  </slide>
+</deck>

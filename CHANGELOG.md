@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Rewrote the user guide as ten chapters, from a first deck to templates, integration, quality checks and end-to-end recipes. Every chapter links to runnable examples in `examples/guide/`, and the README, documentation index and API reference now point at the new chapters. The `examples/v040/` decks moved into the guide as neutral examples.
 - Refactored long functions and duplicated helpers in the PPTX, layout, chart, and PPTX shape emitters into smaller named functions. No output changes.
 
 ## [0.4.0-rc.1] - 2026-12-13

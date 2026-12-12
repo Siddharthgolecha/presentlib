@@ -1,0 +1,19 @@
+<!doctype html>
+<!--
+  NOTE: This example demonstrates an incompatible configuration.
+  A deck-level <layout> cannot be combined with a corporate .pptx template.
+  Running `presentlib build conflict-demo.html` intentionally fails with:
+  "error: HTML layout 'custom-frame' cannot be used with a corporate template"
+-->
+<deck title="Incompatible Layout and Template Demo" template="corporate-template.pptx">
+  <layout name="custom-frame">
+    <box bg="surface" padding="20pt" flex="1">
+      <slot />
+    </box>
+  </layout>
+
+  <slide layout="custom-frame">
+    <h1>Incompatible Slide</h1>
+    <p>This build fails because template layouts and HTML layouts cannot be mixed.</p>
+  </slide>
+</deck>

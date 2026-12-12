@@ -1,0 +1,152 @@
+<!doctype html>
+<!-- Scenario 2: a short pitch deck. One stylesheet carries the brand, a component
+     keeps repeated blocks consistent, SmartArt shows the roadmap, and every slide
+     has speaker notes.
+     Build: presentlib build deck.html --strict -o pitch.pptx -->
+<deck title="Northwind: seed pitch" author="Northwind" company="Northwind" theme="dark" size="16:9" transition="fade">
+  <style>
+    :root { --accent: #78A9FF; }
+
+    slide { padding: 36pt 48pt; gap: 14pt; }
+
+    .kicker { color: var(--accent); font-size: 11pt; font-weight: bold; letter-spacing: 1pt; text-transform: uppercase; }
+    .lead   { font-size: 18pt; color: muted; }
+    .note   { color: muted; font-size: 12pt; }
+    .card   { background: surface; border: 1pt solid border; border-radius: 10pt; padding: 16pt; gap: 6pt; }
+    .big    { font-size: 54pt; font-weight: bold; }
+  </style>
+
+  <!-- A benefit block used three times. Props arrive as strings. -->
+  <component name="benefit">
+    <box class="card" flex="1">
+      <icon name="{{ icon }}" width="28pt" height="28pt" color="primary_light" decorative />
+      <h3>{{ title }}</h3>
+      <p class="note">{{ text }}</p>
+    </box>
+  </component>
+
+  <slide name="Title" justify="center">
+    <p class="kicker">Seed round</p>
+    <h1 font-size="44">Northwind moves freight data, not paperwork</h1>
+    <p class="lead">Real-time shipment status for mid-size logistics teams.</p>
+    <notes>
+      <p>Open with the problem in one sentence. Do not read the slide.</p>
+    </notes>
+  </slide>
+
+  <slide name="Problem">
+    <p class="kicker">Problem</p>
+    <h1>Shipment status lives in five systems</h1>
+    <row gap="16pt">
+      <box class="card" flex="1" animate="fade" animate-order="1">
+        <p class="big" color="red">5</p>
+        <p class="note">tools checked to answer "where is my order?"</p>
+      </box>
+      <box class="card" flex="1" animate="fade" animate-trigger="after-previous" animate-order="2">
+        <p class="big" color="orange">22 min</p>
+        <p class="note">average time to find one delayed shipment</p>
+      </box>
+      <box class="card" flex="1" animate="fade" animate-trigger="after-previous" animate-order="3">
+        <p class="big" color="purple">1 in 6</p>
+        <p class="note">status updates reach the customer late</p>
+      </box>
+    </row>
+    <notes>
+      <p>The three cards appear one after another without extra clicks.</p>
+      <p>Pause after the last card and ask the room how many tools they use.</p>
+    </notes>
+  </slide>
+
+  <slide name="Solution" transition="push" transition-dir="left">
+    <p class="kicker">Solution</p>
+    <h1>One timeline per shipment</h1>
+    <row gap="16pt" flex="1" align="start">
+      <benefit icon="package" title="Collect" text="Carrier feeds, EDI files and spreadsheets are read as they arrive." />
+      <benefit icon="check-circle" title="Reconcile" text="Conflicting updates are resolved with a clear rule, shown to the user." />
+      <benefit icon="mail" title="Notify" text="Customers get one accurate message instead of three late ones." />
+    </row>
+    <notes>
+      <p>Walk the three verbs left to right. Keep each to one sentence.</p>
+    </notes>
+  </slide>
+
+  <slide name="How it works">
+    <p class="kicker">Architecture</p>
+    <h1>How a status update flows</h1>
+    <diagram flex="1" alt="Flowchart: carrier feeds and EDI files enter ingest; conflicts go through reconcile; all updates land in one timeline that feeds customer alerts and the dashboard.">
+      flowchart LR
+        A[Carrier feeds] --> B[Ingest]
+        C[EDI files] --> B
+        B --> D{Conflict?}
+        D -->|yes| E[Reconcile]
+        D -->|no| F[(Timeline)]
+        E --> F
+        F --> G[Customer alerts]
+        F --> H[Dashboard]
+        style F fill:#0F62FE,color:#FFFFFF
+    </diagram>
+    <notes>
+      <p>The diagram is native shapes and connectors, so it can be edited in PowerPoint.</p>
+    </notes>
+  </slide>
+
+  <slide name="Traction" transition="push" transition-dir="left">
+    <p class="kicker">Traction</p>
+    <h1>Eight months of steady growth</h1>
+    <row gap="24pt" flex="1">
+      <chart flex="2" kind="line" categories="Jan, Feb, Mar, Apr, May, Jun, Jul, Aug" alt="Line chart: active shipments grow from 12 thousand in January to 64 thousand in August.">
+        <series name="Active shipments (k)" color="primary_light" values="12, 15, 19, 26, 31, 40, 52, 64" />
+        <legend visible="false" />
+      </chart>
+      <column flex="1" gap="14pt" justify="center">
+        <stat value="64k" label="shipments tracked" value-color="primary_light" />
+        <stat value="31" label="paying customers" value-color="green" />
+        <stat value="118%" label="net revenue retention" value-color="teal" />
+      </column>
+    </row>
+    <notes>
+      <p>Lead with the 64k figure. The chart shows the shape, the numbers on the right are the claim.</p>
+    </notes>
+  </slide>
+
+  <slide name="Roadmap">
+    <p class="kicker">Roadmap</p>
+    <h1>From pilot to break-even in 18 months</h1>
+    <smartart type="chevron" quick-style="gradient" color-scheme="colorful" height="130pt" alt="Roadmap in four steps: pilot, launch, scale and break-even.">
+      <item title="Q1: Pilot">Five carriers live</item>
+      <item title="Q2: Launch">Self-serve onboarding</item>
+      <item title="Q4: Scale">Twenty carriers</item>
+      <item title="Q6: Break-even">200 customers</item>
+    </smartart>
+    <spacer />
+    <notes>
+      <p>The roadmap is native SmartArt. Edit the text in PowerPoint if the dates move.</p>
+    </notes>
+  </slide>
+
+  <slide name="Ask" transition="cut">
+    <p class="kicker">The ask</p>
+    <h1>$3M to reach 200 customers</h1>
+    <row gap="16pt" flex="1" align="start">
+      <box class="card" flex="1">
+        <h3>Use of funds</h3>
+        <ul item-gap="6pt">
+          <li>Engineering: 55%</li>
+          <li>Carrier integrations: 25%</li>
+          <li>Go-to-market: 20%</li>
+        </ul>
+      </box>
+      <box class="card" flex="1">
+        <h3>Milestones in 18 months</h3>
+        <ul item-gap="6pt">
+          <li>200 paying customers</li>
+          <li>Twenty carrier integrations</li>
+          <li>Break-even on gross margin</li>
+        </ul>
+      </box>
+    </row>
+    <notes>
+      <p>State the amount, then stop. Let the milestones answer "why now".</p>
+    </notes>
+  </slide>
+</deck>

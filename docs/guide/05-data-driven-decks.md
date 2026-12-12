@@ -1,114 +1,173 @@
 # 5. Data-driven decks
 
-A data-driven deck separates what the slides say from how they look. You load data, compute what you need with ordinary JavaScript, and let templates repeat and filter elements. Everything runs at build time, and the `.pptx` contains no JavaScript.
+A data-driven deck separates slide content from visual structure. You load external datasets, shape and aggregate values with standard JavaScript, and use template directives to generate, repeat, and filter elements. All evaluation happens at build time, producing clean native PowerPoint output with no runtime scripts.
 
-- [What runs when](#what-runs-when)
+- [When templates run](#when-templates-run)
 - [Loading and shaping data](#loading-and-shaping-data)
 - [Expressions](#expressions)
 - [Loops and conditions](#loops-and-conditions)
-- [Generating slides](#generating-slides)
-- [Components](#components)
+- [Generating dynamic slides](#generating-dynamic-slides)
+- [Components and slots](#components-and-slots)
+- [Built-in components](#built-in-components)
 - [Before and after](#before-and-after)
-- [Edge cases](#edge-cases)
-- [Debugging](#debugging)
+- [Sandbox rules and limits](#sandbox-rules-and-limits)
+- [Edge cases and considerations](#edge-cases-and-considerations)
+- [Debugging with inspect](#debugging-with-inspect)
 - [See also](#see-also)
 
-The running example is [`examples/guide/05-data-driven.html`](../../examples/guide/05-data-driven.html), with its data in [`examples/guide/data/`](../../examples/guide/data/sales.csv). It reads a 12-row sales CSV and a JSON file, and builds five slides: a summary, one slide per region, and a highlights list.
+The running example is [`examples/guide/05-data-driven-decks/deck.html`](../../examples/guide/05-data-driven-decks/deck.html), supported by [`data/sales.csv`](../../examples/guide/05-data-driven-decks/data/sales.csv) and [`data/meta.json`](../../examples/guide/05-data-driven-decks/data/meta.json). It loads 12 quarterly regional records alongside report metadata, computes margins, and generates a summary slide, three regional breakdown slides, and a strategic review slide.
 
-## What runs when
+## When templates run
 
-Template expansion happens after `<include>` files are merged and before styling. It only runs when the deck contains a `<script>`, a `<component>`, a `p-for` or `p-if` attribute, or `{{ }}`. A plain static deck never starts the JavaScript engine.
+Template expansion runs after `<include>` files are merged and before CSS styling or layout calculations begin. The compiler activates the embedded QuickJS engine only when the deck contains at least one of the following:
 
-It is available in the CLI and in the Python module. It is **not** available in the WebAssembly build, where `<script>` is dropped and `{{ }}` stays as literal text (chapter 7).
+- A `<script>` tag
+- A `<component>` definition or usage
+- A `p-for` or `p-if` attribute
+- A `{{ ... }}` template expression in text or attributes
+
+Plain static slide decks skip JavaScript initialization entirely.
+
+Template expansion is supported in the CLI and Python bindings. In WebAssembly builds (`presentlib-wasm`), `<script>` elements are stripped and `{{ ... }}` expressions remain as literal text.
 
 ## Loading and shaping data
+
+Place `<script>` tags at the deck level to load datasets, validate inputs, and compute derived variables. All `<script>` blocks run in document order within a single shared global scope.
 
 ```html
 <script>
   export const meta = loadJSON("data/meta.json");
   export const rows = loadCSV("data/sales.csv");
 
+  const quarters = ["Q1", "Q2", "Q3", "Q4"];
+
+  if (rows.length === 0) {
+    throw new Error("Sales file has no data rows");
+  }
+
+  for (const row of rows) {
+    if (!row.region || !quarters.includes(row.quarter) ||
+        !Number.isFinite(row.revenue) || !Number.isFinite(row.cost)) {
+      throw new Error("Each sales row requires region, quarter, numeric revenue and numeric cost");
+    }
+  }
+
   export const regions = [...new Set(rows.map(r => r.region))];
+
   export const byRegion = regions.map(name => {
-    const mine = rows.filter(r => r.region === name);
-    const revenue = mine.reduce((sum, r) => sum + r.revenue, 0);
-    const cost = mine.reduce((sum, r) => sum + r.cost, 0);
+    const regionRows = quarters.map(quarter => {
+      const match = rows.filter(r => r.region === name && r.quarter === quarter);
+      if (match.length !== 1) {
+        throw new Error(`Expected exactly one sales row for ${name} ${quarter}`);
+      }
+      return match[0];
+    });
+
+    const totalRev = regionRows.reduce((sum, r) => sum + r.revenue, 0);
+    const totalCost = regionRows.reduce((sum, r) => sum + r.cost, 0);
+    const marginPct = Math.round(((totalRev - totalCost) / totalRev) * 100);
+
     return {
       name,
-      color: mine[0].color,
-      revenue: revenue.toFixed(1),
-      margin: Math.round(((revenue - cost) / revenue) * 100),
-      series: mine.map(r => r.revenue).join(", "),
+      color: regionRows[0].color,
+      revenue: totalRev.toFixed(1),
+      margin: marginPct,
+      series: regionRows.map(r => r.revenue).join(", "),
     };
   });
+
+  export const totalRevenue = rows.reduce((sum, r) => sum + r.revenue, 0).toFixed(1);
+  export const quarterList = quarters.join(", ");
 </script>
 ```
 
-- **`loadCSV(path)`** returns an array of objects keyed by the header row. Numeric-looking values become numbers, so `r.revenue` can be summed. Empty cells stay `""`. `loadJSON(path)` returns the parsed value.
-- **Paths are relative** and resolve from the directory of the main deck file, even when called from an included file. Absolute paths and any path containing `..` are rejected, so data must live inside the deck's folder tree.
-- **Top-level declarations are globals.** Every `const`, `let`, `var` and `function` is visible in expressions. A leading `export ` is stripped, so `export const x` and `const x` behave the same. Keep each `export` on its own line.
-- **The language** is ES2020-level (QuickJS). `map`, `filter`, `reduce`, destructuring, spread, template literals and `??` all work. There is no `window`, `document`, `fetch`, `require` or timers. Scripts can read files, not write them or use the network.
-- **Do the aggregation in the script, not in the template.** The `byRegion` array carries finished strings (`revenue`, `series`), so the markup stays free of arithmetic.
+Key rules for loading data:
+
+- **`loadCSV(path)`** parses CSV text into an array of objects keyed by the header row. Values that parse as numbers are automatically cast to JavaScript numbers. Empty cells remain empty strings `""`.
+- **`loadJSON(path)`** parses JSON files into structured objects or arrays.
+- **Paths are relative** to the directory containing the main deck file, even when called from an included partial. Absolute paths and paths containing `..` are rejected by the sandbox.
+- **Top-level declarations are globals.** Top-level `const`, `let`, `var`, and `function` declarations become accessible across all slide expressions. A leading `export ` at the beginning of a line is stripped automatically. Put each `export` on its own line.
+- **Validate before rendering.** Throw descriptive JavaScript errors during data transformation to halt the build if rows are missing or malformed.
+- **Pre-format complex strings.** Pre-join chart categories and series arrays into comma-separated strings (`"Q1, Q2, Q3, Q4"`) in the script block, as chart attributes accept comma-separated text.
 
 ## Expressions
 
-`{{ expression }}` works in any text and in any attribute value.
+Use `{{ expression }}` anywhere in element text or attribute values.
 
 ```html
 <h1>{{ meta.title }}</h1>
-<p class="big" color="{{ accent }}">${{ revenue }}M</p>
-<stat value="{{ regions.length }}" label="regions" />
+<p class="big" color="{{ r.color }}">${{ r.revenue }}M</p>
+<stat value="{{ regions.length }}" label="active regions" />
 ```
 
-- The result is converted to text. `null` and `undefined` become an empty string, and objects and arrays print as JSON.
-- There is no special `${{ }}` syntax. In `${{ revenue }}M`, the `$` is plain text, so it prints `$19.8M`.
-- `<style>` content is never interpolated. To use data in CSS, set the value in an attribute or an inline `style`.
+- Expressions evaluate in JavaScript. Results are converted to text. `null` and `undefined` become empty strings. Objects and arrays format as JSON.
+- Literal characters around expressions are preserved. In `${{ r.revenue }}M`, the leading `$` and trailing `M` remain plain text, producing `$19.8M`.
+- Unclosed expressions like `{{ unclosed` are left as literal text without stopping the build.
+- Content inside `<style>` tags is never interpolated. To parameterize styles from data, apply values via element attributes or inline `style` properties.
 
 ## Loops and conditions
 
-```html
-<region-card p-for="r in byRegion" ...>
-  <p p-if="r.margin < meta.targetMargin * 100">Below the {{ meta.targetMargin * 100 }}% target</p>
-  <p p-if="r.margin >= meta.targetMargin * 100">On target</p>
-</region-card>
+### `p-for`
 
-<li p-for="(h, i) in meta.highlights"><b color="{{ h.good ? 'green' : 'red' }}">{{ i + 1 }}. {{ h.text }}</b></li>
+The `p-for` attribute repeats its host element once per collection item.
+
+```html
+<!-- Array iteration -->
+<region-card p-for="r in byRegion" name="{{ r.name }}" revenue="{{ r.revenue }}" />
+
+<!-- Indexed iteration -->
+<li p-for="(h, i) in meta.highlights">
+  <b color="{{ h.good ? 'green' : 'red' }}">{{ i + 1 }}. {{ h.text }}</b>
+</li>
+
+<!-- Numeric iteration (0 to N-1) -->
+<process-step p-for="n in 3" title="Step {{ n + 1 }}">Phase {{ n + 1 }} execution</process-step>
 ```
 
-| Form | Meaning |
+| Directive Form | Behavior |
 |---|---|
-| `p-for="item in expr"` | Repeat for each element of an array |
-| `p-for="(item, i) in expr"` | Also gives a zero-based index |
-| `p-for="n in 5"` | Repeat `0..4` (limit 500) |
-| `p-if="expr"` | Keep the element only when the expression is truthy |
+| `p-for="item in expr"` | Iterates over each element in an array expression. |
+| `p-for="(item, i) in expr"` | Provides both the current item and a zero-based index `i`. |
+| `p-for="n in 5"` | Iterates numeric indices `0..4` (capped at 500 iterations). |
 
-- When both are on one element, `p-for` runs first, so `p-if` can use the loop variable.
-- There is no `else`. Write two `p-if` elements with opposite conditions, as the example does.
-- Any other value in `p-for`, such as `null`, produces no output. Bad syntax stops the build with `Invalid p-for syntax`.
+If the expression evaluates to `null`, `undefined`, or an object, no elements are rendered. Invalid loop syntax raises a build error: `Invalid p-for syntax`.
 
-## Generating slides
+### `p-if`
 
-`p-for` works on `<slide>` too. One element in the source becomes one slide per item:
+The `p-if` attribute conditionally includes the host element when the JavaScript expression evaluates to a truthy value.
+
+```html
+<p class="note" p-if="r.margin < meta.targetMargin * 100">Below {{ meta.targetMargin * 100 }}% target</p>
+<p class="note" p-if="r.margin >= meta.targetMargin * 100">On target</p>
+```
+
+- When `p-for` and `p-if` appear on the same element, `p-for` executes first. The `p-if` expression can reference the loop variable.
+- There is no `p-else` directive. Use two sibling elements with inverted `p-if` conditions.
+
+## Generating dynamic slides
+
+Applying `p-for` directly to a `<slide>` generates one complete slide per item in the data collection:
 
 ```html
 <slide p-for="r in byRegion" name="{{ r.name }}">
   <p class="kicker">Region {{ regions.indexOf(r.name) + 1 }} of {{ regions.length }}</p>
-  <h1>{{ r.name }}</h1>
+  <h1>{{ r.name }} Performance</h1>
   <chart flex="1" kind="column" categories="{{ quarterList }}" show-values="true">
     <series name="Revenue ($M)" color="{{ r.color }}" values="{{ r.series }}" />
+    <legend visible="false" />
   </chart>
 </slide>
 ```
 
-The example has three regions in the CSV, so it produces three slides. Add a fourth region to `sales.csv` and rebuild: a fourth slide appears, and the summary grid gains a card, with no markup edit. Charts take their data as comma-separated text, which is why the script builds `series` and `quarterList` as joined strings.
+In the running example, three regions exist in `data/sales.csv`, producing three region slides between the executive summary and the highlights slide. Adding or removing regions in the CSV automatically scales the output deck without editing HTML markup.
 
-## Components
+## Components and slots
 
-A component is a fragment defined once and used as a custom tag. A `<slot />` marks where the use site's children go.
+Define reusable markup templates with `<component>` and invoke them as custom HTML tags.
 
 ```html
 <component name="region-card">
-  <box class="{{ hot == 1 ? 'card-hot' : 'card' }}">
+  <box class="{{ alert == 1 ? 'card-alert' : 'card' }}">
     <p class="note">{{ name }}</p>
     <p class="big" color="{{ accent }}">${{ revenue }}M</p>
     <p class="note">{{ margin }}% margin</p>
@@ -116,67 +175,166 @@ A component is a fragment defined once and used as a custom tag. A `<slot />` ma
   </box>
 </component>
 
-<region-card p-for="r in byRegion"
-             name="{{ r.name }}" revenue="{{ r.revenue }}" margin="{{ r.margin }}"
-             accent="{{ r.color }}" hot="{{ r.margin < meta.targetMargin * 100 ? 1 : 0 }}">
-  <p class="note">Below the target</p>
-</region-card>
+<grid columns="3" gap="14pt">
+  <region-card p-for="r in byRegion"
+               name="{{ r.name }}"
+               revenue="{{ r.revenue }}"
+               margin="{{ r.margin }}"
+               accent="{{ r.color }}"
+               alert="{{ r.margin < meta.targetMargin * 100 ? 1 : 0 }}">
+    <p class="note" p-if="r.margin < meta.targetMargin * 100">Below target</p>
+    <p class="note" p-if="r.margin >= meta.targetMargin * 100">On target</p>
+  </region-card>
+</grid>
 ```
 
-- Attributes on the use site are **props**. They are available as `props.name` and as the bare variable `name`. Hyphens become underscores (`value-color` is `value_color`). Values that look like numbers become numbers.
-- There is one unnamed slot, and no named slots.
-- Components can use `p-for`, `p-if` and other components.
-- `class`, `id` and `style` on a use site are not forwarded to the output. To style an instance, pass the value under another name and apply it inside, as `hot` does here.
-- **Do not name a prop with a JavaScript reserved word** (`class`, `for`, `default`, `new`, `if`, `return`, `var`). Every prop is also bound as a variable, so a reserved word is a syntax error. The failure can be intermittent. Use `variant`, `kind` or `accent`.
-- A component can live in its own file, loaded with `<link rel="component" href="components.html">`. A deck's definition overrides a linked one, which overrides a built-in of the same name.
-- The built-ins `stat`, `callout`, `legend-item` and `process-step` need no setup. The summary slide uses `stat` three times.
+Component behavior and conventions:
+
+- **Tag names:** The `name` attribute is lowercased. Use hyphens for multi-word components (such as `region-card`).
+- **Props:** Attributes passed at the use site become props. They are exposed both as bare variables (`name`, `revenue`) and on the `props` object (`props.name`). Hyphenated attribute names map to underscores (`value-color` becomes `value_color`).
+- **Numeric props:** Attribute values that parse as valid numbers arrive as JavaScript numbers. Other attributes arrive as strings.
+- **Slots:** The `<slot />` element is replaced by child nodes provided at the use site. Components support a single default slot.
+- **Attributes not forwarded:** Attributes like `class`, `id`, and `style` on a component call site are not forwarded to internal container elements automatically. Pass styling flags under explicit prop names (such as `alert` or `variant`) and map them to classes inside the component.
+- **External component files:** Components can be defined in separate files and imported using `<link rel="component" href="components.html">`. Local definitions override imported ones of the same name.
+- **Removal:** `<component>` definition blocks are removed from final slide output.
+
+## Built-in components
+
+presentlib provides four built-in components available without prior declaration:
+
+| Component | Key Props | Default Slot Content |
+|---|---|---|
+| `<stat>` | `value`, `label`, `detail`, `layout` (`stacked` or `inline`), `value_color`, `value_size` | None |
+| `<callout>` | `value`, `title`, `value_color`, `value_size`, `value_width` | Body description text |
+| `<legend-item>` | `color`, `marker` (`circle` or `square`), `size`, `text_color` | Legend label text |
+| `<process-step>` | `title`, `color`, `kind` (`chevron`) | Step description text |
+
+Example usage:
+
+```html
+<row gap="16pt">
+  <stat value="$19.8M" label="total revenue" value-color="primary" />
+  <callout value="4.2x" title="Execution Speed">Automated pipelines reduced cycle time.</callout>
+</row>
+
+<row gap="12pt">
+  <legend-item color="teal" marker="circle">Production</legend-item>
+  <legend-item color="purple" marker="square">Staging</legend-item>
+</row>
+
+<row gap="12pt">
+  <process-step title="Extract" color="primary">Load CSV datasets</process-step>
+  <process-step title="Transform" color="teal">Aggregate metrics</process-step>
+  <process-step title="Render" color="purple">Compile native deck</process-step>
+</row>
+```
+
+You can override any built-in component by declaring a `<component>` with the same name.
 
 ## Before and after
 
-The same three region cards, written by hand and with the template:
+Compare manually maintaining repeated card structures against using a data-driven component loop:
 
 ```html
-<!-- Before: three copies. Change the card and you edit it three times. -->
-<box class="card"><p class="note">EMEA</p><p class="big">$19.8M</p><p class="note">31% margin</p></box>
-<box class="card"><p class="note">APAC</p><p class="big">$13.3M</p><p class="note">31% margin</p></box>
-<box class="card-hot"><p class="note">Americas</p><p class="big">$18.6M</p><p class="note">13% margin</p></box>
+<!-- Before: Hand-duplicated card markup -->
+<box class="card">
+  <p class="note">EMEA</p>
+  <p class="big" color="primary">$19.8M</p>
+  <p class="note">31% margin</p>
+  <p class="note">On target</p>
+</box>
+<box class="card">
+  <p class="note">APAC</p>
+  <p class="big" color="teal">$13.3M</p>
+  <p class="note">31% margin</p>
+  <p class="note">On target</p>
+</box>
+<box class="card-alert">
+  <p class="note">Americas</p>
+  <p class="big" color="purple">$18.6M</p>
+  <p class="note">13% margin</p>
+  <p class="note">Below target</p>
+</box>
 
-<!-- After: one definition, one loop, numbers computed from the CSV. -->
-<region-card p-for="r in byRegion" name="{{ r.name }}" revenue="{{ r.revenue }}" ... />
+<!-- After: Reusable component combined with p-for -->
+<region-card p-for="r in byRegion"
+             name="{{ r.name }}"
+             revenue="{{ r.revenue }}"
+             margin="{{ r.margin }}"
+             accent="{{ r.color }}"
+             alert="{{ r.margin < meta.targetMargin * 100 ? 1 : 0 }}">
+  <p class="note" p-if="r.margin < meta.targetMargin * 100">Below target</p>
+  <p class="note" p-if="r.margin >= meta.targetMargin * 100">On target</p>
+</region-card>
 ```
 
-| | By hand | Data-driven |
+| Dimension | Manual Maintenance | Data-Driven Template |
 |---|---|---|
-| Numbers | Typed, copied from a spreadsheet | Computed from `sales.csv` |
-| New region | Copy a card, add a slide, edit the totals | Add rows to the CSV |
-| Restyle the card | Edit every copy | Edit the component |
-| Risk | A total that no longer matches the rows | None, the total is the sum |
+| **Data updates** | Edit every number across slides by hand | Replace or refresh `sales.csv` |
+| **New categories** | Copy-paste boxes, adjust grid columns, add slides | Rebuild; loops expand automatically |
+| **Design adjustments** | Modify styling attributes on every duplicate element | Update `<component name="region-card">` once |
+| **Integrity** | High risk of mismatched totals or inconsistent rounding | Calculations run in script assertions |
 
-## Edge cases
+## Sandbox rules and limits
 
-- **Prop values are text.** A prop given as `hot="{{ x < y }}"` arrives as the string `"true"` or `"false"`, and both are truthy. In the first version of this example, every card got the warning border for that reason. Pass `1` or `0` and test `hot == 1`, or test the string (`hot === 'true'`). A prop that looks like a number does arrive as a number.
-- **`color` on `<li>` does nothing visible.** Put the colour on an inline element inside it, such as `<b color="...">`.
-- **Time limit.** The whole expansion must finish within 500 ms, and scripts get 32 MB of memory. A runaway loop stops with `Script execution timed out`.
-- **A missing variable is an error, a missing property is not.** `{{ nothing }}` stops the build. `{{ row.nothing }}` prints an empty string.
-- **Include and slide files.** Data and script paths are relative to the main deck file. `<include src>`, `<slide src>` and `<link href>` are relative to the file that contains them.
-- **Scripts belong at deck level.** A `<script>` inside a `<component>` is not run.
-- **WebAssembly.** None of this runs there. Expand the deck with the CLI or Python first.
-- **Chart attributes take text lists.** Join arrays with `", "` before passing them in.
+JavaScript execution is sandboxed to ensure fast, deterministic, and safe builds:
 
-## Debugging
+| Boundary | Restriction |
+|---|---|
+| **Engine** | QuickJS (ES2020 standard features supported) |
+| **Execution Timeout** | 500 ms total across all scripts and expressions |
+| **Memory Limit** | 32 MB heap space |
+| **Stack Limit** | 1 MB execution stack |
+| **File System** | Read-only access via `loadCSV`, `loadJSON`, and `<script src>` |
+| **Path Constraints** | Relative paths within deck tree only (no absolute paths, no `..`) |
 
-Run `presentlib inspect deck.html` to print the expanded deck as JSON and check the text values. Errors stop the build with a message that starts `error: Script error:`. Two seen while writing this chapter:
+### What is not available in the sandbox
 
-```text
-error: Script error: JavaScript error: missingVar is not defined
-error: Script error: JavaScript error: Error converting from js 'string' into type 'path': disallowed path
+- **No network access:** `fetch`, `XMLHttpRequest`, and socket APIs are disabled.
+- **No Node.js or browser globals:** `window`, `document`, `process`, `require`, and `fs` do not exist.
+- **No asynchronous timers:** `setTimeout`, `setInterval`, and `setImmediate` are unavailable.
+- **No file writes:** Scripts cannot create, modify, or delete files on disk.
+- **No parent directory traversal:** Passing paths containing `..` or absolute paths raises a security error: `disallowed path`.
+
+## Edge cases and considerations
+
+- **Component props evaluate as strings:** Passing a boolean expression like `alert="{{ r.margin < 30 }}"` passes the string `"true"` or `"false"`. In JavaScript, non-empty strings are truthy, so `"false"` evaluates as true. Pass numbers (`alert="{{ condition ? 1 : 0 }}"`) or compare string values explicitly (`alert === 'true'`).
+- **Reserved words in component props fail:** Never use JavaScript reserved keywords as prop names on component use sites (`class`, `for`, `default`, `new`, `if`, `return`, `var`). Props are destructured into local scope; reserved words cause syntax errors like `Unexpected token ')'` or `invalid destructuring target`. Use alternatives such as `variant`, `kind`, `accent`, or `alert`.
+- **Paths resolve relative to main deck:** `loadCSV` and `loadJSON` resolve relative to the main deck file directory, regardless of whether the call appears in an included sub-file.
+- **`{{ }}` in `<style>` blocks:** Stylesheets are parsed as static CSS before template evaluation. Interpolation expressions inside `<style>` are not evaluated. Pass dynamic colors or sizes via element attributes or inline `style="..."`.
+- **Empty CSV values:** Missing or empty cells in CSV rows parse as empty strings `""` rather than `null` or `0`. Use `Number(r.val) || 0` when performing arithmetic on optional columns.
+- **Numeric loop iteration cap:** Numeric loops (`p-for="n in count"`) are capped at 500 iterations.
+- **WebAssembly limitations:** In WebAssembly environments (`presentlib-wasm`), `<script>` blocks are dropped and template expressions remain unexpanded. Compile data-driven decks using the CLI or Python library before distribution.
+
+## Debugging with inspect
+
+Use `presentlib inspect` to dump the compiled intermediate representation (DocumentIR) as JSON. This prints the expanded deck after all scripts, loops, components, and template expressions have finished:
+
+```bash
+presentlib inspect examples/guide/05-data-driven-decks/deck.html
 ```
 
-The second one is `loadCSV("../outside.csv")`: a path containing `..` is refused.
+To inspect the post-layout geometry with computed bounding boxes, add `--layout`:
+
+```bash
+presentlib inspect examples/guide/05-data-driven-decks/deck.html --layout
+```
+
+### Common build errors
+
+| Error Output | Root Cause | Fix |
+|---|---|---|
+| `JavaScript error: <name> is not defined` | A variable referenced in `{{ }}` or `<script>` was not declared. | Ensure top-level variables are declared in `<script>`. |
+| `disallowed path` | `loadCSV` or `loadJSON` received an absolute path or path with `..`. | Place data files inside the deck folder and use relative paths. |
+| `Script execution timed out (>500ms)` | An infinite loop or heavy computation exceeded the sandbox time limit. | Simplify calculations or pre-process data before compilation. |
+| `Invalid p-for syntax` | The directive was not formatted as `item in expr` or `(item, i) in expr`. | Correct the loop expression syntax. |
+| `JavaScript error: Unexpected token ')'` | A component attribute used a reserved word like `class="card"`. | Rename the prop to `variant="card"` or `kind="card"`. |
 
 ## See also
 
-- [JS and templates reference](../js-templates.md)
-- [`examples/data_driven.html`](../../examples/data_driven.html) for a compact version
+- [JavaScript and templates reference](../js-templates.md)
+- [HTML reference: element dictionary](../html-reference.md)
+- [CSS reference: variables and tokens](../css-reference.md)
+- [API reference: CLI commands](../api-reference.md#command-line)
 - Previous: [4. Data visualization](04-data-visualization.md)
-- Next: [6. Structure and polish](06-structure-and-polish.md)
+- Next: [6. Structure and presentation behavior](06-structure-and-presentation.md)
