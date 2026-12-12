@@ -287,6 +287,10 @@ fn default_span_one() -> usize {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct TableCell {
     pub spans: Vec<RichSpan>,
+    /// Paragraph boundaries are retained for native table text bodies. `spans` remains the
+    /// flattened compatibility view used by older serialized IR.
+    #[serde(default)]
+    pub paragraphs: Vec<Vec<RichSpan>>,
     pub header: bool,
     pub align: Option<HAlign>,
     #[serde(default = "default_span_one")]
@@ -300,6 +304,18 @@ pub struct TableCell {
     #[serde(default)]
     pub border_color: Option<String>,
     #[serde(default)]
+    pub border_top: Option<String>,
+    #[serde(default)]
+    pub border_right: Option<String>,
+    #[serde(default)]
+    pub border_bottom: Option<String>,
+    #[serde(default)]
+    pub border_left: Option<String>,
+    #[serde(default)]
+    pub padding: Option<[f32; 4]>,
+    #[serde(default)]
+    pub valign: Option<VAlign>,
+    #[serde(default)]
     pub merged_h: bool,
     #[serde(default)]
     pub merged_v: bool,
@@ -309,6 +325,7 @@ impl Default for TableCell {
     fn default() -> Self {
         Self {
             spans: Vec::new(),
+            paragraphs: Vec::new(),
             header: false,
             align: None,
             colspan: 1,
@@ -316,6 +333,12 @@ impl Default for TableCell {
             fill: None,
             text_color: None,
             border_color: None,
+            border_top: None,
+            border_right: None,
+            border_bottom: None,
+            border_left: None,
+            padding: None,
+            valign: None,
             merged_h: false,
             merged_v: false,
         }

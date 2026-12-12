@@ -65,16 +65,16 @@ fn solid_fill(color: Color) -> El {
 
 /// Column widths in EMU, proportional to `weights` (equal when the count does not match).
 fn column_widths_emu(col_widths: &[f32], cols: usize, total_emu: i64) -> Vec<i64> {
-    let weights: Vec<f32> = if col_widths.len() == cols {
-        col_widths.to_vec()
-    } else {
-        vec![1.0; cols]
-    };
-    let w_sum: f32 = weights.iter().sum::<f32>().max(0.001);
-    weights
+    let fractions = presentlib_ir::table_column_fractions(col_widths, cols);
+    let mut out: Vec<i64> = fractions
         .iter()
-        .map(|w| ((total_emu as f64) * (*w as f64 / w_sum as f64)).round() as i64)
-        .collect()
+        .map(|w| ((total_emu as f64) * (*w as f64)).round() as i64)
+        .collect();
+    let correction = total_emu - out.iter().sum::<i64>();
+    if let Some(last) = out.last_mut() {
+        *last += correction;
+    }
+    out
 }
 
 fn border_line(tag: &'static str, color: Color) -> El {
@@ -83,17 +83,47 @@ fn border_line(tag: &'static str, color: Color) -> El {
         .child(solid_fill(color))
 }
 
-fn cell_borders(borders: TableBorder, color: Color) -> Vec<El> {
-    match borders {
-        TableBorder::All => vec![
-            border_line("a:lnL", color),
-            border_line("a:lnR", color),
-            border_line("a:lnT", color),
-            border_line("a:lnB", color),
-        ],
-        TableBorder::Horizontal => vec![border_line("a:lnB", color)],
-        TableBorder::None => Vec::new(),
+fn cell_borders(
+    borders: TableBorder,
+    color: Color,
+    cell: Option<&TableCell>,
+    theme: &Theme,
+) -> Vec<El> {
+    let line = |side: &'static str, value: Option<&str>| {
+        value
+            .and_then(|v| theme.resolve_color(v))
+            .map(|c| border_line(side, c))
+    };
+    let mut out = Vec::new();
+    for (name, value, enabled) in [
+        (
+            "a:lnL",
+            cell.and_then(|c| c.border_left.as_deref()),
+            borders == TableBorder::All,
+        ),
+        (
+            "a:lnR",
+            cell.and_then(|c| c.border_right.as_deref()),
+            borders == TableBorder::All,
+        ),
+        (
+            "a:lnT",
+            cell.and_then(|c| c.border_top.as_deref()),
+            borders == TableBorder::All,
+        ),
+        (
+            "a:lnB",
+            cell.and_then(|c| c.border_bottom.as_deref()),
+            borders != TableBorder::None,
+        ),
+    ] {
+        if let Some(e) = line(name, value) {
+            out.push(e);
+        } else if enabled {
+            out.push(border_line(name, color));
+        }
     }
+    out
 }
 
 /// Everything needed to render the cells of one table.
@@ -164,25 +194,53 @@ impl TableRenderCtx<'_> {
             .and_then(|t| self.theme.resolve_color(t))
             .unwrap_or(self.palette.border);
 
-        let runs = match cell {
-            Some(c) if spans_visible => self.cell_runs(c, is_header, rels),
-            _ => String::new(),
-        };
+        let paras: Vec<Vec<presentlib_ir::RichSpan>> = cell
+            .map(|c| {
+                if !c.paragraphs.is_empty() {
+                    c.paragraphs.clone()
+                } else {
+                    vec![c.spans.clone()]
+                }
+            })
+            .unwrap_or_else(|| vec![Vec::new()]);
         let tx_body = El::new("a:txBody")
             .child(El::new("a:bodyPr"))
             .child(El::new("a:lstStyle"))
-            .child(
+            .children(paras.iter().map(|para| {
+                let runs = match cell {
+                    Some(c) if spans_visible => self.cell_runs(
+                        &TableCell {
+                            spans: para.clone(),
+                            ..c.clone()
+                        },
+                        is_header,
+                        rels,
+                    ),
+                    _ => String::new(),
+                };
                 El::new("a:p")
                     .child(El::new("a:pPr").attr("algn", algn))
-                    .raw(runs),
-            );
+                    .raw(runs)
+            }));
+        let pad = cell.and_then(|c| c.padding).unwrap_or([
+            CELL_MARGIN_Y_EMU as f32 / 12700.0,
+            CELL_MARGIN_X_EMU as f32 / 12700.0,
+            CELL_MARGIN_Y_EMU as f32 / 12700.0,
+            CELL_MARGIN_X_EMU as f32 / 12700.0,
+        ]);
+        let anchor = match cell.and_then(|c| c.valign) {
+            Some(presentlib_ir::VAlign::Top) => "t",
+            Some(presentlib_ir::VAlign::Bottom) => "b",
+            _ => "ctr",
+        };
+        let lines = cell_borders(self.borders, border_color, cell, self.theme);
         let tc_pr = El::new("a:tcPr")
-            .attr("marL", CELL_MARGIN_X_EMU)
-            .attr("marR", CELL_MARGIN_X_EMU)
-            .attr("marT", CELL_MARGIN_Y_EMU)
-            .attr("marB", CELL_MARGIN_Y_EMU)
-            .attr("anchor", "ctr")
-            .children(cell_borders(self.borders, border_color))
+            .attr("marL", pt_to_emu(pad[3]))
+            .attr("marR", pt_to_emu(pad[1]))
+            .attr("marT", pt_to_emu(pad[0]))
+            .attr("marB", pt_to_emu(pad[2]))
+            .attr("anchor", anchor)
+            .children(lines)
             .child(self.cell_fill(cell, is_header, row_idx));
 
         El::new("a:tc")

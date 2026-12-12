@@ -1,4 +1,6 @@
-use presentlib_ir::{HAlign, RawElement as Element, RawNode as DomNode, RichSpan, TableCell};
+use presentlib_ir::{
+    HAlign, RawElement as Element, RawNode as DomNode, RichSpan, TableCell, VAlign,
+};
 
 use crate::css::parse_declarations;
 
@@ -15,6 +17,13 @@ pub(super) struct RawCell {
     fill: Option<String>,
     text_color: Option<String>,
     border_color: Option<String>,
+    border_top: Option<String>,
+    border_right: Option<String>,
+    border_bottom: Option<String>,
+    border_left: Option<String>,
+    padding: Option<[f32; 4]>,
+    valign: Option<VAlign>,
+    paragraphs: Vec<Vec<RichSpan>>,
     nested: Option<FlatTable>,
     covered_h: bool,
     covered_v: bool,
@@ -32,6 +41,13 @@ impl RawCell {
             fill: None,
             text_color: None,
             border_color: None,
+            border_top: None,
+            border_right: None,
+            border_bottom: None,
+            border_left: None,
+            padding: None,
+            valign: None,
+            paragraphs: Vec::new(),
             nested: None,
             covered_h: false,
             covered_v: false,
@@ -49,6 +65,13 @@ impl RawCell {
             fill: self.fill.clone(),
             text_color: self.text_color.clone(),
             border_color: self.border_color.clone(),
+            border_top: self.border_top.clone(),
+            border_right: self.border_right.clone(),
+            border_bottom: self.border_bottom.clone(),
+            border_left: self.border_left.clone(),
+            padding: self.padding,
+            valign: self.valign,
+            paragraphs: Vec::new(),
             nested: None,
             covered_h,
             covered_v,
@@ -72,6 +95,25 @@ impl RawCell {
                 .border_color
                 .clone()
                 .or_else(|| parent.border_color.clone()),
+            border_top: self
+                .border_top
+                .clone()
+                .or_else(|| parent.border_top.clone()),
+            border_right: self
+                .border_right
+                .clone()
+                .or_else(|| parent.border_right.clone()),
+            border_bottom: self
+                .border_bottom
+                .clone()
+                .or_else(|| parent.border_bottom.clone()),
+            border_left: self
+                .border_left
+                .clone()
+                .or_else(|| parent.border_left.clone()),
+            padding: self.padding.or(parent.padding),
+            valign: self.valign.or(parent.valign),
+            paragraphs: Vec::new(),
             nested: None,
             covered_h: false,
             covered_v: false,
@@ -113,9 +155,14 @@ pub(super) fn lcm(a: usize, b: usize) -> usize {
 }
 
 pub(super) fn parse_raw_table(el: &Element) -> FlatTable {
+    let auto_widths = el
+        .attrs
+        .get("col-widths")
+        .is_some_and(|s| s.trim().eq_ignore_ascii_case("auto"));
     let col_widths = el
         .attrs
         .get("col-widths")
+        .filter(|s| !s.trim().eq_ignore_ascii_case("auto"))
         .map(|s| parse_f32_list(s))
         .unwrap_or_default();
     let mut raw_rows: Vec<Vec<RawCell>> = Vec::new();
@@ -124,7 +171,29 @@ pub(super) fn parse_raw_table(el: &Element) -> FlatTable {
     let (grid, max_cols) = place_cells_in_grid(raw_rows);
     let n_cols = max_cols.max(1);
     let norm_grid = normalize_grid(grid, n_cols);
-    let base_widths = if col_widths.len() == n_cols {
+    let base_widths = if auto_widths {
+        let mut widths = vec![1.0f32; n_cols];
+        for row in &norm_grid {
+            let mut c = 0;
+            while c < row.len() {
+                let cell = &row[c];
+                if !cell.is_covered() {
+                    let span = cell.colspan.max(1).min(n_cols - c);
+                    let text: String = cell.spans.iter().map(|s| s.text.as_str()).collect();
+                    let desired = (text.chars().count() as f32 * 0.48 + 2.0).max(span as f32);
+                    let existing: f32 = widths[c..c + span].iter().sum();
+                    if desired > existing {
+                        let bump = (desired - existing) / span as f32;
+                        for w in &mut widths[c..c + span] {
+                            *w += bump;
+                        }
+                    }
+                }
+                c += cell.colspan.max(1);
+            }
+        }
+        widths
+    } else if col_widths.len() == n_cols {
         col_widths
     } else {
         vec![1.0; n_cols]
@@ -400,6 +469,13 @@ pub(super) fn parse_and_flatten_table(el: &Element) -> (Vec<Vec<TableCell>>, Vec
                     fill: c.fill,
                     text_color: c.text_color,
                     border_color: c.border_color,
+                    border_top: c.border_top,
+                    border_right: c.border_right,
+                    border_bottom: c.border_bottom,
+                    border_left: c.border_left,
+                    padding: c.padding,
+                    valign: c.valign,
+                    paragraphs: c.paragraphs,
                     merged_h: c.covered_h,
                     merged_v: c.covered_v,
                 })
@@ -448,6 +524,33 @@ pub(super) fn collect_raw_table_rows(nodes: &[DomNode], out: &mut Vec<Vec<RawCel
                                 .cloned();
                             let mut text_color = ce.attrs.get("color").cloned();
                             let mut border_color = ce.attrs.get("border-color").cloned();
+                            let border_top = ce.attrs.get("border-top-color").cloned();
+                            let border_right = ce.attrs.get("border-right-color").cloned();
+                            let border_bottom = ce.attrs.get("border-bottom-color").cloned();
+                            let border_left = ce.attrs.get("border-left-color").cloned();
+                            let valign = match ce
+                                .attrs
+                                .get("valign")
+                                .map(|v| v.to_ascii_lowercase())
+                                .as_deref()
+                            {
+                                Some("top") => Some(VAlign::Top),
+                                Some("bottom") => Some(VAlign::Bottom),
+                                Some("middle") | Some("center") => Some(VAlign::Middle),
+                                _ => None,
+                            };
+                            let padding = ce.attrs.get("padding").and_then(|s| {
+                                let v: Vec<f32> = s
+                                    .split_whitespace()
+                                    .filter_map(|x| x.trim_end_matches("pt").parse().ok())
+                                    .collect();
+                                match v.as_slice() {
+                                    [a] => Some([*a; 4]),
+                                    [v, h] => Some([*v, *h, *v, *h]),
+                                    [t, r, b, l] => Some([*t, *r, *b, *l]),
+                                    _ => None,
+                                }
+                            });
                             if let Some(style) = ce.attrs.get("style") {
                                 for decl in parse_declarations(style) {
                                     match decl.name.to_ascii_lowercase().as_str() {
@@ -469,17 +572,12 @@ pub(super) fn collect_raw_table_rows(nodes: &[DomNode], out: &mut Vec<Vec<RawCel
                                     None
                                 }
                             });
-                            let (spans, nested) = if let Some(ne) = nested_el {
+                            let (paragraphs, nested) = if let Some(ne) = nested_el {
                                 (Vec::new(), Some(parse_raw_table(ne)))
                             } else {
-                                (
-                                    extract_rich_paragraphs(&ce.children)
-                                        .into_iter()
-                                        .flatten()
-                                        .collect(),
-                                    None,
-                                )
+                                (extract_rich_paragraphs(&ce.children), None)
                             };
+                            let spans = paragraphs.iter().flatten().cloned().collect();
                             row.push(RawCell {
                                 spans,
                                 header,
@@ -489,6 +587,13 @@ pub(super) fn collect_raw_table_rows(nodes: &[DomNode], out: &mut Vec<Vec<RawCel
                                 fill,
                                 text_color,
                                 border_color,
+                                border_top,
+                                border_right,
+                                border_bottom,
+                                border_left,
+                                padding,
+                                valign,
+                                paragraphs,
                                 nested,
                                 covered_h: false,
                                 covered_v: false,

@@ -129,7 +129,20 @@ pub(super) fn collect_inline_spans(
             }
         }
         DomNode::Element(el) => match el.tag.as_str() {
-            "br" => paragraphs.push(Vec::new()),
+            "br" | "p" => {
+                if !current_paragraph(paragraphs).is_empty() {
+                    paragraphs.push(Vec::new());
+                }
+                if el.tag == "p" {
+                    let next = ctx.entering(el);
+                    for child in &el.children {
+                        collect_inline_spans(child, next.clone(), paragraphs);
+                    }
+                    if !current_paragraph(paragraphs).is_empty() {
+                        paragraphs.push(Vec::new());
+                    }
+                }
+            }
             "m" => push_math_span(el, &ctx, paragraphs),
             "slide-number" => push_field_span(TextField::SlideNumber, &ctx, paragraphs),
             "slide-count" => push_field_span(TextField::SlideCount, &ctx, paragraphs),

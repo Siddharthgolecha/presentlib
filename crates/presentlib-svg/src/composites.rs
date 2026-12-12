@@ -1,7 +1,7 @@
 //! Vector SVG renderer for the native `<table>` primitive.
 
 use presentlib_ir::highlight::{CodePalette, TokenKind, highlight_code};
-use presentlib_ir::{Color, HAlign, RichSpan, TableBorder, TableCell, Theme};
+use presentlib_ir::{Color, HAlign, RichSpan, TableBorder, TableCell, Theme, VAlign};
 use presentlib_layout::LayoutNode;
 
 use crate::escape::svg_escape;
@@ -61,13 +61,8 @@ pub(crate) fn emit_table_svg(
     let cols = rows.iter().map(|r| r.len()).max().unwrap_or(1);
     let r = ln.rect;
     let row_h = r.height / rows.len() as f32;
-    let weights: Vec<f32> = if col_widths.len() == cols {
-        col_widths.to_vec()
-    } else {
-        vec![1.0; cols]
-    };
-    let w_sum: f32 = weights.iter().sum::<f32>().max(0.001);
-    let col_px: Vec<f32> = weights.iter().map(|w| r.width * (*w / w_sum)).collect();
+    let fractions = presentlib_ir::table_column_fractions(col_widths, cols);
+    let col_px: Vec<f32> = fractions.iter().map(|w| r.width * *w).collect();
 
     let style = TableStyle {
         theme,
@@ -103,9 +98,7 @@ pub(crate) fn emit_table_svg(
                 };
                 emit_cell_background(cell, r_idx, &cell_box, &style, out);
                 emit_cell_text(cell, &cell_box, ln, &style, out);
-                if borders == TableBorder::All {
-                    emit_cell_border(cell, &cell_box, &style, out);
-                }
+                emit_cell_border(cell, &cell_box, borders, &style, out);
             }
             cx += cw;
         }
@@ -153,20 +146,58 @@ fn emit_cell_background(
     }
 }
 
-fn emit_cell_border(cell: &TableCell, b: &CellBox, style: &TableStyle<'_>, out: &mut String) {
-    let color = cell
-        .border_color
-        .as_deref()
-        .and_then(|t| style.theme.resolve_color(t))
-        .unwrap_or(style.border);
-    out.push_str(&format!(
-        "  <rect x=\"{:.2}\" y=\"{:.2}\" width=\"{:.2}\" height=\"{:.2}\" fill=\"none\" stroke=\"{}\" stroke-width=\"{BORDER_WIDTH_PT}\"/>\n",
-        b.x,
-        b.y,
-        b.width,
-        b.height,
-        color.to_css()
-    ));
+fn emit_cell_border(
+    cell: &TableCell,
+    b: &CellBox,
+    borders: TableBorder,
+    style: &TableStyle<'_>,
+    out: &mut String,
+) {
+    for (side, authored, enabled, x1, y1, x2, y2) in [
+        (
+            "top",
+            cell.border_top.as_deref(),
+            borders == TableBorder::All,
+            b.x,
+            b.y,
+            b.x + b.width,
+            b.y,
+        ),
+        (
+            "right",
+            cell.border_right.as_deref(),
+            borders == TableBorder::All,
+            b.x + b.width,
+            b.y,
+            b.x + b.width,
+            b.y + b.height,
+        ),
+        (
+            "bottom",
+            cell.border_bottom.as_deref(),
+            borders != TableBorder::None,
+            b.x,
+            b.y + b.height,
+            b.x + b.width,
+            b.y + b.height,
+        ),
+        (
+            "left",
+            cell.border_left.as_deref(),
+            borders == TableBorder::All,
+            b.x,
+            b.y,
+            b.x,
+            b.y + b.height,
+        ),
+    ] {
+        let color = authored
+            .or(cell.border_color.as_deref())
+            .and_then(|t| style.theme.resolve_color(t));
+        if let Some(color) = color.or(enabled.then_some(style.border)) {
+            out.push_str(&format!("  <line data-side=\"{side}\" x1=\"{x1:.2}\" y1=\"{y1:.2}\" x2=\"{x2:.2}\" y2=\"{y2:.2}\" stroke=\"{}\" stroke-width=\"{BORDER_WIDTH_PT}\"/>\n", color.to_css()));
+        }
+    }
 }
 
 fn emit_cell_text(
@@ -181,21 +212,30 @@ fn emit_cell_text(
         .as_deref()
         .and_then(|t| style.theme.resolve_color(t))
         .unwrap_or(ln.style.color);
-    let inner: String = cell.spans.iter().map(|sp| span_markup(sp, style)).collect();
+    let paragraphs = if cell.paragraphs.is_empty() {
+        vec![cell.spans.clone()]
+    } else {
+        cell.paragraphs.clone()
+    };
     let (anchor, tx) = match cell.align {
         Some(HAlign::Center) => ("middle", b.x + b.width * 0.5),
         Some(HAlign::Right) => ("end", b.x + b.width - CELL_PAD_X_PT),
         _ => ("start", b.x + CELL_PAD_X_PT),
     };
-    out.push_str(&format!(
-        "  <text x=\"{:.2}\" y=\"{:.2}\" text-anchor=\"{anchor}\" dominant-baseline=\"central\" font-family=\"{}\" font-size=\"{:.2}\" font-weight=\"{}\" fill=\"{}\">{inner}</text>\n",
-        tx,
-        b.y + b.height * 0.5,
-        svg_escape(&ln.style.font_family),
-        style.font_size,
-        if cell.header { 700 } else { 400 },
-        color.to_css(),
-    ));
+    let pad = cell
+        .padding
+        .unwrap_or([0.0, CELL_PAD_X_PT, 0.0, CELL_PAD_X_PT]);
+    let y0 = match cell.valign {
+        Some(VAlign::Top) => b.y + pad[0] + style.font_size,
+        Some(VAlign::Bottom) => {
+            b.y + b.height - pad[2] - style.font_size * (paragraphs.len() as f32 - 0.5)
+        }
+        _ => b.y + b.height * 0.5 - style.font_size * (paragraphs.len() as f32 - 1.0) * 0.6,
+    };
+    for (i, p) in paragraphs.iter().enumerate() {
+        let inner: String = p.iter().map(|sp| span_markup(sp, style)).collect();
+        out.push_str(&format!("  <text x=\"{tx:.2}\" y=\"{:.2}\" text-anchor=\"{anchor}\" dominant-baseline=\"central\" font-family=\"{}\" font-size=\"{:.2}\" font-weight=\"{}\" fill=\"{}\">{inner}</text>\n", y0+i as f32*style.font_size*1.2, svg_escape(&ln.style.font_family), style.font_size, if cell.header {700} else {400}, color.to_css()));
+    }
 }
 
 pub(crate) struct CodeBlockParams<'a> {

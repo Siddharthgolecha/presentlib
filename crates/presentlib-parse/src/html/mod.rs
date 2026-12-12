@@ -130,6 +130,26 @@ mod tests {
     use presentlib_ir::{NodeKind, TextField};
 
     #[test]
+    fn table_auto_widths_merge_and_cell_styles_are_preserved() {
+        let deck = parse_deck(r#"<deck><slide><table col-widths="auto"><tr>
+          <th colspan="2" valign="top" padding="4pt 8pt" border-left-color="red"><p>Long header</p><p>Second</p></th>
+        </tr><tr><td>A</td><td>B</td></tr></table></slide></deck>"#, None).unwrap();
+        let NodeKind::Table {
+            rows, col_widths, ..
+        } = &deck.slides[0].root.children()[0].kind
+        else {
+            panic!("table expected")
+        };
+        assert_eq!(rows[0][0].colspan, 2);
+        assert!(rows[0][1].merged_h);
+        assert_eq!(rows[0][0].paragraphs.len(), 2);
+        assert!(col_widths[0] > 1.0 && col_widths[1] > 1.0);
+        assert_eq!(rows[0][0].padding, Some([4.0, 8.0, 4.0, 8.0]));
+        assert_eq!(rows[0][0].valign, Some(presentlib_ir::VAlign::Top));
+        assert_eq!(rows[0][0].border_left.as_deref(), Some("red"));
+    }
+
+    #[test]
     fn parses_deck_with_style_and_slide() {
         let html = r#"
         <!doctype html>

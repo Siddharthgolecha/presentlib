@@ -140,6 +140,18 @@ fn emits_rich_math_and_sup_inside_table_cells() {
 }
 
 #[test]
+fn emits_styled_multi_paragraph_native_table_cells() {
+    let html = r##"<deck><slide><table col-widths="auto"><tr><td valign="top" padding="3pt 7pt" border-left-color="#ff0000"><p>First</p><p>Second</p></td><td>Other</td></tr></table></slide></deck>"##;
+    let s1 = read_entry(&mut render_archive(html), "ppt/slides/slide1.xml");
+    assert!(s1.contains("<a:tbl>"));
+    assert!(s1.contains("marL=\"88900\""));
+    assert!(s1.contains("anchor=\"t\""));
+    assert!(s1.matches("<a:p>").count() >= 2);
+    assert!(s1.contains("<a:lnL"));
+    assert!(s1.contains("First") && s1.contains("Second"));
+}
+
+#[test]
 fn emits_connectors_braces_and_image_src_rect() {
     let html = r##"
         <deck title="P1 Features">
