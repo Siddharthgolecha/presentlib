@@ -42,7 +42,7 @@ pub use document::{
     ConnectorRoute, ConnectorRouting, Deck, DeckMetadata, Diagnostic, DiagnosticLevel, Direction,
     HAlign, ImageFit, Justify, MediaKind, Node, NodeKind, NoteBlock, RichSpan, ShapeKind, Slide,
     SlideLayoutDef, SlideSection, SlideSize, SourceSpan, TableBorder, TableCell, TextField,
-    Transition, TransitionKind, VAlign,
+    Transition, TransitionKind, VAlign, ZoomKind,
 };
 pub use dom::{RawElement, RawNode};
 pub use smartart::{

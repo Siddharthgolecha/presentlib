@@ -14,6 +14,7 @@ mod table;
 mod text_body;
 
 pub use crate::connections::reserve_shape_ids;
+pub use crate::svg_png::rasterize_svg_fallback_png;
 pub use crate::text_body::build_notes_tx_body;
 
 use presentlib_ir::units::pt_to_emu;
@@ -21,7 +22,9 @@ use presentlib_ir::{Color, NodeKind};
 use presentlib_layout::LayoutNode;
 use presentlib_pptx_core::SlideEmitter;
 use presentlib_pptx_core::drawingml::{GROUP_CLOSE_XML, group_with_properties, object_properties};
+use presentlib_pptx_core::parts::{add_rel, office_rel_type};
 use presentlib_style::{Background, Display};
+use presentlib_xml::El;
 
 use crate::shapes::{BulletList, ConnectorSpec};
 use crate::table::TableParams;
@@ -50,6 +53,262 @@ pub fn emit_node(em: &mut SlideEmitter<'_>, ln: &LayoutNode) {
 
 fn authored_id(em: &mut SlideEmitter<'_>, ln: &LayoutNode) -> u32 {
     em.reserved_shape_id(ln).unwrap_or_else(|| em.alloc_id())
+}
+
+fn zoom_guid(seed: usize) -> String {
+    format!("{{{seed:08X}-0000-4000-8000-{seed:012X}}}")
+}
+
+fn section_index(em: &SlideEmitter<'_>, name: &str) -> Option<usize> {
+    let name = name.trim().strip_prefix("section:").unwrap_or(name.trim());
+    em.parts
+        .zoom_sections
+        .iter()
+        .position(|s| s.name.eq_ignore_ascii_case(name))
+}
+
+fn slide_number(em: &SlideEmitter<'_>, target: &str) -> Option<usize> {
+    let key = target.trim().trim_start_matches('#').to_ascii_lowercase();
+    em.slide_targets
+        .get(&key)
+        .copied()
+        .or_else(|| em.slide_targets.get(&key.replace(' ', "-")).copied())
+}
+
+fn zoom_props(rid: &str, x: i64, y: i64, w: i64, h: i64, return_to_zoom: bool, seed: usize) -> El {
+    El::new("p166:zmPr")
+        .attr("id", format!("{{5A4F0001-0000-4000-8000-{seed:012X}}}"))
+        .attr("returnToParent", if return_to_zoom { "1" } else { "0" })
+        .child(
+            El::new("a:blipFill")
+                .child(El::new("a:blip").attr("r:embed", rid))
+                .child(El::new("a:stretch").child(El::new("a:fillRect"))),
+        )
+        .child(
+            El::new("a:spPr")
+                .child(
+                    El::new("a:xfrm")
+                        .child(El::new("a:off").attr("x", x).attr("y", y))
+                        .child(El::new("a:ext").attr("cx", w).attr("cy", h)),
+                )
+                .child(
+                    El::new("a:prstGeom")
+                        .attr("prst", "rect")
+                        .child(El::new("a:avLst")),
+                ),
+        )
+}
+
+fn emit_zoom(
+    em: &mut SlideEmitter<'_>,
+    ln: &LayoutNode,
+    kind: presentlib_ir::ZoomKind,
+    targets: &[String],
+    return_to_zoom: bool,
+) {
+    let first_slide = match kind {
+        presentlib_ir::ZoomKind::Slide => targets.first().and_then(|t| slide_number(em, t)),
+        _ => targets
+            .first()
+            .and_then(|t| section_index(em, t))
+            .map(|i| em.parts.zoom_sections[i].start_slide + 1),
+    };
+    let preview = first_slide
+        .and_then(|n| em.parts.zoom_previews.get(n.saturating_sub(1)))
+        .cloned()
+        .unwrap_or_default();
+    let png = rasterize_svg_fallback_png(&preview, ln.rect.width, ln.rect.height);
+    let media_target = em.parts.embed_media_bytes("png", png);
+    let image_rid = add_rel(
+        &mut em.rels,
+        "http://schemas.openxmlformats.org/officeDocument/2006/relationships/image".into(),
+        media_target,
+        false,
+    );
+    let target_num = first_slide.unwrap_or(1);
+    let slide_rid = add_rel(
+        &mut em.rels,
+        office_rel_type("slide"),
+        format!("../slides/slide{target_num}.xml"),
+        false,
+    );
+    let id = authored_id(em, ln);
+    let pic_id = if kind == presentlib_ir::ZoomKind::Summary {
+        em.alloc_id()
+    } else {
+        id
+    };
+    let x = pt_to_emu(ln.rect.x);
+    let y = pt_to_emu(ln.rect.y);
+    let w = pt_to_emu(ln.rect.width);
+    let h = pt_to_emu(ln.rect.height);
+    let name = match kind {
+        presentlib_ir::ZoomKind::Slide => "Slide Zoom",
+        presentlib_ir::ZoomKind::Section => "Section Zoom",
+        presentlib_ir::ZoomKind::Summary => "Summary Zoom",
+    };
+    let pic = El::new("p:pic")
+        .child(
+            El::new("p:nvPicPr")
+                .child(
+                    El::new("p:cNvPr")
+                        .attr("id", pic_id)
+                        .attr("name", name)
+                        .child(
+                            El::new("a:hlinkClick")
+                                .attr("r:id", &slide_rid)
+                                .attr("action", "ppaction://hlinksldjump"),
+                        ),
+                )
+                .child(El::new("p:cNvPicPr").child(El::new("a:picLocks").attr("noChangeAspect", 1)))
+                .child(El::new("p:nvPr")),
+        )
+        .child(
+            El::new("p:blipFill")
+                .child(El::new("a:blip").attr("r:embed", &image_rid))
+                .child(El::new("a:stretch").child(El::new("a:fillRect"))),
+        )
+        .child(
+            El::new("p:spPr")
+                .child(
+                    El::new("a:xfrm")
+                        .child(El::new("a:off").attr("x", x).attr("y", y))
+                        .child(El::new("a:ext").attr("cx", w).attr("cy", h)),
+                )
+                .child(
+                    El::new("a:prstGeom")
+                        .attr("prst", "rect")
+                        .child(El::new("a:avLst")),
+                ),
+        );
+    let ns_choice = match kind {
+        presentlib_ir::ZoomKind::Slide => (
+            "pslz",
+            "http://schemas.microsoft.com/office/powerpoint/2016/slidezoom",
+            "sldZm",
+        ),
+        presentlib_ir::ZoomKind::Section => (
+            "psez",
+            "http://schemas.microsoft.com/office/powerpoint/2016/sectionzoom",
+            "sectionZm",
+        ),
+        presentlib_ir::ZoomKind::Summary => (
+            "psuz",
+            "http://schemas.microsoft.com/office/powerpoint/2016/summaryzoom",
+            "summaryZm",
+        ),
+    };
+    let native = match kind {
+        presentlib_ir::ZoomKind::Slide => {
+            let n = target_num;
+            El::new("pslz:sldZm").child(El::new("pslz:sldZmObj").attr("sldId", 255 + n).child(
+                zoom_props(
+                    &image_rid,
+                    x,
+                    y,
+                    w,
+                    h,
+                    return_to_zoom,
+                    em.sctx.slide_num * 100_000 + id as usize,
+                ),
+            ))
+        }
+        presentlib_ir::ZoomKind::Section => {
+            let ix =
+                section_index(em, targets.first().map(String::as_str).unwrap_or("")).unwrap_or(0);
+            El::new("psez:sectionZm").child(
+                El::new("psez:sectionZmObj")
+                    .attr("sectionId", zoom_guid(ix + 1))
+                    .child(zoom_props(
+                        &image_rid,
+                        x,
+                        y,
+                        w,
+                        h,
+                        return_to_zoom,
+                        em.sctx.slide_num * 100_000 + id as usize,
+                    )),
+            )
+        }
+        presentlib_ir::ZoomKind::Summary => {
+            let mut summary = El::new("psuz:summaryZm");
+            for (target_ix, target) in targets.iter().enumerate() {
+                if let Some(ix) = section_index(em, target) {
+                    let section_name = em.parts.zoom_sections[ix].name.clone();
+                    let start_slide = em.parts.zoom_sections[ix].start_slide;
+                    let svg = em
+                        .parts
+                        .zoom_previews
+                        .get(start_slide)
+                        .map(String::as_str)
+                        .unwrap_or("");
+                    let png = rasterize_svg_fallback_png(svg, ln.rect.width, ln.rect.height);
+                    let media = em.parts.embed_media_bytes("png", png);
+                    let rid = add_rel(
+                        &mut em.rels,
+                        "http://schemas.openxmlformats.org/officeDocument/2006/relationships/image"
+                            .into(),
+                        media,
+                        false,
+                    );
+                    let obj = El::new("psuz:summaryZmObj")
+                        .attr("sectionId", zoom_guid(ix + 1))
+                        .attr("title", section_name)
+                        .child(zoom_props(
+                            &rid,
+                            x,
+                            y,
+                            w,
+                            h,
+                            return_to_zoom,
+                            (em.sctx.slide_num * 100_000 + id as usize) * 100 + target_ix,
+                        ));
+                    summary = summary.child(obj);
+                }
+            }
+            summary.child(El::new("psuz:gridLayout"))
+        }
+    };
+    let fallback = if kind == presentlib_ir::ZoomKind::Summary {
+        El::new("p:grpSp")
+            .child(
+                El::new("p:nvGrpSpPr")
+                    .child(El::new("p:cNvPr").attr("id", id).attr("name", name))
+                    .child(El::new("p:cNvGrpSpPr"))
+                    .child(El::new("p:nvPr")),
+            )
+            .child(
+                El::new("p:grpSpPr").child(
+                    El::new("a:xfrm")
+                        .child(El::new("a:off").attr("x", x).attr("y", y))
+                        .child(El::new("a:ext").attr("cx", w).attr("cy", h))
+                        .child(El::new("a:chOff").attr("x", x).attr("y", y))
+                        .child(El::new("a:chExt").attr("cx", w).attr("cy", h)),
+                ),
+            )
+            .child(pic)
+    } else {
+        pic
+    };
+    em.out.push_str(
+        &El::new("mc:AlternateContent")
+            .attr(
+                "xmlns:mc",
+                "http://schemas.openxmlformats.org/markup-compatibility/2006",
+            )
+            .attr(
+                "xmlns:p166",
+                "http://schemas.microsoft.com/office/powerpoint/2016/6/main",
+            )
+            .attr(format!("xmlns:{}", ns_choice.0), ns_choice.1)
+            .child(
+                El::new("mc:Choice")
+                    .attr("Requires", ns_choice.0)
+                    .child(native),
+            )
+            .child(El::new("mc:Fallback").child(fallback))
+            .to_xml(),
+    );
 }
 
 fn emit_node_kind(em: &mut SlideEmitter<'_>, ln: &LayoutNode) {
@@ -102,6 +361,11 @@ fn emit_node_kind(em: &mut SlideEmitter<'_>, ln: &LayoutNode) {
         NodeKind::Chart(spec) => embedded::emit_chart(em, ln, spec),
         NodeKind::SmartArt(spec) => embedded::emit_smartart(em, ln, spec),
         NodeKind::Table { .. } => emit_table_node(em, ln),
+        NodeKind::Zoom {
+            kind,
+            targets,
+            return_to_zoom,
+        } => emit_zoom(em, ln, *kind, targets, *return_to_zoom),
     }
 }
 

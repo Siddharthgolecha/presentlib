@@ -1321,6 +1321,7 @@ dependencies = [
  "presentlib-pptx-core",
  "presentlib-pptx-shapes",
  "presentlib-style",
+ "presentlib-svg",
  "presentlib-xml",
  "quick-xml",
  "tempfile",

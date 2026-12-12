@@ -2,7 +2,7 @@ use presentlib_ir::text::xml_escape_with_apos;
 use presentlib_ir::{
     Animation, AnimationKind, AnimationTrigger, ArrowHead, BulletItem, BulletMarker,
     ConnectorRouting, Direction, ImageFit, MediaKind, Node, NodeKind, RawElement as Element,
-    RawNode as DomNode, RichSpan, ShapeKind, SmartArtKind, TableBorder,
+    RawNode as DomNode, RichSpan, ShapeKind, SmartArtKind, TableBorder, ZoomKind,
 };
 
 use crate::ParseError;
@@ -136,6 +136,45 @@ fn lower_element(el: &Element) -> Result<Option<Node>, ParseError> {
             Ok(Some(build_ir_node(el, "chart", NodeKind::Chart(spec))))
         }
         "table" => Ok(Some(lower_table(el))),
+        "zoom" => {
+            let kind = match el
+                .attrs
+                .get("type")
+                .map(|s| s.to_ascii_lowercase())
+                .as_deref()
+            {
+                Some("section") => ZoomKind::Section,
+                Some("summary") => ZoomKind::Summary,
+                _ if el
+                    .attrs
+                    .get("target")
+                    .is_some_and(|s| s.to_ascii_lowercase().starts_with("section:")) =>
+                {
+                    ZoomKind::Section
+                }
+                _ => ZoomKind::Slide,
+            };
+            let targets = if kind == ZoomKind::Summary {
+                el.children
+                    .iter()
+                    .filter_map(|n| match n {
+                        DomNode::Element(e) if e.tag == "zoom" => e.attrs.get("target").cloned(),
+                        _ => None,
+                    })
+                    .collect()
+            } else {
+                el.attrs.get("target").cloned().into_iter().collect()
+            };
+            Ok(Some(build_ir_node(
+                el,
+                "zoom",
+                NodeKind::Zoom {
+                    kind,
+                    targets,
+                    return_to_zoom: !attr_flag(el, "no-return-to-zoom"),
+                },
+            )))
+        }
         "style" | "script" | "notes" => Ok(None),
         other => {
             // Unknown container-like tag falls back to Box

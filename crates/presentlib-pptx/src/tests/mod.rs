@@ -405,6 +405,50 @@ fn emits_sections_rich_notes_and_metadata() {
 }
 
 #[test]
+fn emits_native_slide_section_and_summary_zooms_with_fallbacks() {
+    let html = r#"<deck>
+      <slide name="Contents"><zoom target="Deep dive" width="220pt" height="124pt"/><zoom type="section" target="Overview"/></slide>
+      <section name="Overview"><slide name="Intro"><h1>Overview cover</h1></slide></section>
+      <section name="Details"><slide name="Deep dive"><h1>Details cover</h1></slide></section>
+      <slide name="Summary"><zoom type="summary"><zoom target="section:Overview"/><zoom target="section:Details"/></zoom></slide>
+    </deck>"#;
+    let mut archive = render_archive(html);
+    let contents = read_entry(&mut archive, "ppt/slides/slide1.xml");
+    assert!(contents.contains("mc:AlternateContent"));
+    assert!(contents.contains("pslz:sldZm"));
+    assert!(contents.contains("psez:sectionZm"));
+    assert!(contents.contains("p:pic"));
+    assert!(contents.contains("hlinksldjump"));
+    assert!(contents.contains("returnToParent=\"1\""));
+    let presentation = read_entry(&mut archive, "ppt/presentation.xml");
+    assert!(presentation.contains("id=\"{00000001-0000-4000-8000-000000000001}\""));
+    assert!(contents.contains("sectionId=\"{00000001-0000-4000-8000-000000000001}\""));
+    let summary = read_entry(&mut archive, "ppt/slides/slide4.xml");
+    assert!(summary.contains("psuz:summaryZm"));
+    assert!(summary.contains("psuz:summaryZmObj"));
+    assert!(summary.contains("gridLayout"));
+    assert!(summary.contains("sectionId=\"{00000002-0000-4000-8000-000000000002}\""));
+    assert!(archive.by_name("ppt/media/image1.png").is_ok());
+}
+
+#[test]
+fn rejects_missing_zoom_targets() {
+    let laid = lay_out(r#"<deck><slide><zoom target="Missing"/></slide></deck>"#);
+    assert!(matches!(
+        render_pptx_bytes(&laid, None),
+        Err(PptxError::InvalidZoom(_))
+    ));
+}
+
+#[test]
+fn default_export_has_no_zoom_parts_or_extensions() {
+    let mut archive = render_archive("<deck><slide><h1>Plain</h1></slide></deck>");
+    let slide = read_entry(&mut archive, "ppt/slides/slide1.xml");
+    assert!(!slide.contains("AlternateContent"));
+    assert!(archive.by_name("ppt/media/image1.png").is_err());
+}
+
+#[test]
 fn embeds_custom_fonts_and_respects_font_embed_none() {
     let html = r#"
         <deck title="Font Embed">

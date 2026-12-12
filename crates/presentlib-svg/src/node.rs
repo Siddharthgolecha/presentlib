@@ -99,6 +99,18 @@ impl SvgRenderer<'_> {
             NodeKind::Chart(spec) => self.emit_chart(ln, spec),
             NodeKind::SmartArt(spec) => self.emit_smartart(ln, spec),
             NodeKind::Table { .. } => self.emit_table_node(ln),
+            NodeKind::Zoom { kind, targets, .. } => {
+                let x = ln.rect.x;
+                let y = ln.rect.y;
+                let w = ln.rect.width.max(1.0);
+                let h = ln.rect.height.max(1.0);
+                let title = match kind {
+                    presentlib_ir::ZoomKind::Slide => "Slide Zoom",
+                    presentlib_ir::ZoomKind::Section => "Section Zoom",
+                    presentlib_ir::ZoomKind::Summary => "Summary Zoom",
+                };
+                self.out.push_str(&format!("<g opacity=\"{opacity}\"><rect x=\"{x:.2}\" y=\"{y:.2}\" width=\"{w:.2}\" height=\"{h:.2}\" rx=\"6\" fill=\"#eef3fa\" stroke=\"#4778b8\"/><text x=\"{:.2}\" y=\"{:.2}\" font-size=\"14\" fill=\"#17365d\">{}</text><text x=\"{:.2}\" y=\"{:.2}\" font-size=\"10\" fill=\"#52657a\">{}</text></g>", x+12.0, y+22.0, title, x+12.0, y+40.0, svg_escape(&targets.join(", "))));
+            }
         }
     }
 

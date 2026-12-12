@@ -464,9 +464,24 @@ pub enum NodeKind {
         #[serde(default)]
         muted: bool,
     },
+    /// Native PowerPoint Zoom navigation. Summary zooms list section names in `targets`.
+    Zoom {
+        kind: ZoomKind,
+        targets: Vec<String>,
+        #[serde(default)]
+        return_to_zoom: bool,
+    },
     Diagram {
         source: String,
     },
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ZoomKind {
+    Slide,
+    Section,
+    Summary,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

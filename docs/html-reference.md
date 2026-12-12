@@ -43,6 +43,26 @@ presentlib reads a slide-oriented HTML dialect and compiles it to native `.pptx`
 </deck>
 ```
 
+### `<zoom>`
+
+Add a native PowerPoint Zoom navigation object inside a slide. A slide Zoom uses a slide name or 1-based slide number; a section Zoom uses a section name (or `section:Name`). Targets must resolve to exactly one existing slide or section. Zoom returns to its parent by default; `no-return-to-zoom` disables that behavior.
+
+```html
+<zoom target="Deep dive" width="240pt" height="135pt" />
+<zoom type="section" target="Overview" width="240pt" height="135pt" />
+```
+
+A Summary Zoom is explicit: list the section targets as child `<zoom target="section:Name" />` entries. It does not implicitly include every section.
+
+```html
+<zoom type="summary" width="480pt" height="270pt">
+  <zoom target="section:Overview" />
+  <zoom target="section:Details" />
+</zoom>
+```
+
+The PPTX uses Microsoft's MS-PPTX section 2.2.15 `mc:AlternateContent` Zoom extensions and a linked picture fallback. The SVG preview draws a Zoom card; the Office presentation uses the native slide/section navigation object.
+
 `<deck>` is optional and can sit inside `<html>`/`<body>`. Without it, top-level `<slide>`, `<style>` and `<link>` elements are used directly.
 
 ### `<deck>`

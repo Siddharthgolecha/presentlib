@@ -38,6 +38,8 @@ pub enum PptxError {
     IncompatibleLayout(String),
     #[error("could not reuse a slide: {0}")]
     SlideImport(String),
+    #[error("invalid Zoom markup: {0}")]
+    InvalidZoom(String),
 }
 
 /// Write a `LayoutDeck` to a `.pptx` file on disk.
@@ -59,6 +61,7 @@ pub fn write_pptx_file(
 
 /// Render a `LayoutDeck` into in-memory `.pptx` ZIP bytes.
 pub fn render_pptx_bytes(deck: &LayoutDeck, base_dir: Option<&Path>) -> Result<Vec<u8>, PptxError> {
+    validate_zoom_targets(deck)?;
     if deck.template_pkg.is_some()
         && let Some(name) = deck
             .slides
@@ -74,6 +77,14 @@ pub fn render_pptx_bytes(deck: &LayoutDeck, base_dir: Option<&Path>) -> Result<V
         .as_deref()
         .map_or(0, |t| t.max_media_index);
     let mut parts = PackageParts::with_media_offset(media_offset);
+    parts.zoom_previews = presentlib_svg::render_deck_svgs(
+        deck,
+        presentlib_svg::SvgOptions {
+            base_dir: base_dir.map(Path::to_path_buf),
+            ..Default::default()
+        },
+    );
+    parts.zoom_sections = deck.sections.clone();
     let slide_count = deck.slides.len();
     let slide_targets = build_slide_targets(&deck.slides);
 
@@ -144,4 +155,76 @@ pub fn render_pptx_bytes(deck: &LayoutDeck, base_dir: Option<&Path>) -> Result<V
         slides: &slides,
         parts: &parts,
     })
+}
+
+fn validate_zoom_targets(deck: &LayoutDeck) -> Result<(), PptxError> {
+    fn walk(node: &presentlib_layout::LayoutNode, deck: &LayoutDeck) -> Result<(), PptxError> {
+        if let presentlib_ir::NodeKind::Zoom { kind, targets, .. } = &node.node.kind {
+            if targets.is_empty() {
+                return Err(PptxError::InvalidZoom("<zoom> requires target; summary Zoom requires nested <zoom target=\"section:Name\"/> entries".into()));
+            }
+            match kind {
+                presentlib_ir::ZoomKind::Slide => {
+                    for target in targets {
+                        let key = target.trim().trim_start_matches('#').to_ascii_lowercase();
+                        let matches = deck
+                            .slides
+                            .iter()
+                            .filter(|s| {
+                                let n = s.index + 1;
+                                let nm =
+                                    s.name.as_deref().unwrap_or("").trim().to_ascii_lowercase();
+                                nm == key
+                                    || nm.replace(' ', "-") == key
+                                    || n.to_string() == key
+                                    || format!("slide-{n}") == key
+                                    || format!("slide{n}") == key
+                            })
+                            .count();
+                        if matches == 0 {
+                            return Err(PptxError::InvalidZoom(format!(
+                                "slide target {target:?} was not found"
+                            )));
+                        }
+                        if matches > 1 {
+                            return Err(PptxError::InvalidZoom(format!(
+                                "slide target {target:?} is ambiguous"
+                            )));
+                        }
+                    }
+                }
+                presentlib_ir::ZoomKind::Section | presentlib_ir::ZoomKind::Summary => {
+                    for target in targets {
+                        let key = target
+                            .trim()
+                            .strip_prefix("section:")
+                            .unwrap_or(target.trim());
+                        let matches = deck
+                            .sections
+                            .iter()
+                            .filter(|s| s.name.trim().eq_ignore_ascii_case(key))
+                            .count();
+                        if matches == 0 {
+                            return Err(PptxError::InvalidZoom(format!(
+                                "section target {target:?} was not found"
+                            )));
+                        }
+                        if matches > 1 {
+                            return Err(PptxError::InvalidZoom(format!(
+                                "section target {target:?} is ambiguous"
+                            )));
+                        }
+                    }
+                }
+            }
+        }
+        for child in &node.children {
+            walk(child, deck)?;
+        }
+        Ok(())
+    }
+    for slide in &deck.slides {
+        walk(&slide.root, deck)?;
+    }
+    Ok(())
 }
