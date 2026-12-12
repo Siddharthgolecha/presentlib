@@ -20,6 +20,8 @@ pub enum ChartError {
     Io(#[from] std::io::Error),
     #[error("ZIP error: {0}")]
     Zip(#[from] zip::result::ZipError),
+    #[error("invalid chart feature input: {0}")]
+    InvalidInput(String),
 }
 
 /// Complete OOXML chart payload ready to embed in a `.pptx` archive.
@@ -69,7 +71,7 @@ pub(crate) fn contrasting_text(bg: Color) -> Color {
 mod tests {
     use std::io::Cursor;
 
-    use presentlib_ir::{ChartKind, ChartSeries, ChartSpec, Theme};
+    use presentlib_ir::{ChartKind, ChartSeries, ChartSpec, ErrorBarKind, ErrorBars, Theme};
 
     use super::*;
 
@@ -156,7 +158,6 @@ mod tests {
 
     #[test]
     fn emits_native_custom_error_bars_and_category_data_table() {
-        use presentlib_ir::{ErrorBarKind, ErrorBars};
         let spec = ChartSpec {
             kind: ChartKind::Column,
             categories: vec!["A".into(), "B".into()],
@@ -178,9 +179,101 @@ mod tests {
         let pkg = build_ooxml_chart(&spec, 1, &Theme::default_theme()).unwrap();
         assert!(pkg.chart_xml.contains("<c:errBars>"));
         assert!(pkg.chart_xml.contains("<c:errValType val=\"cust\"/>"));
-        assert!(pkg.chart_xml.contains("<c:plus><c:numLit>"));
-        assert!(pkg.chart_xml.contains("<c:minus><c:numLit>"));
+        assert!(pkg.chart_xml.contains("<c:plus><c:numRef>"));
+        assert!(pkg.chart_xml.contains("<c:f>Sheet1!$C$2:$C$3</c:f>"));
+        assert!(pkg.chart_xml.contains("<c:f>Sheet1!$D$2:$D$3</c:f>"));
         assert!(pkg.chart_xml.contains("<c:dTable>"));
+        let mut book = zip::ZipArchive::new(Cursor::new(pkg.xlsx_bytes)).unwrap();
+        let mut sheet = String::new();
+        use std::io::Read;
+        book.by_name("xl/worksheets/sheet1.xml")
+            .unwrap()
+            .read_to_string(&mut sheet)
+            .unwrap();
+        assert!(sheet.contains("C2\"><v>1</v>"));
+        assert!(sheet.contains("D3\"><v>1.5</v>"));
+    }
+
+    #[test]
+    fn rejects_malformed_custom_errors_and_unsupported_error_bar_kinds() {
+        let mut spec = ChartSpec {
+            kind: ChartKind::Column,
+            series: vec![ChartSeries {
+                values: vec![2.0, 3.0],
+                error_bars: Some(ErrorBars {
+                    kind: ErrorBarKind::Custom {
+                        plus: vec![0.5],
+                        minus: vec![0.5, 0.5],
+                    },
+                    both_directions: true,
+                }),
+                ..Default::default()
+            }],
+            ..Default::default()
+        };
+        assert!(matches!(
+            build_ooxml_chart(&spec, 1, &Theme::default_theme()),
+            Err(ChartError::InvalidInput(_))
+        ));
+        spec.kind = ChartKind::Pie;
+        assert!(matches!(
+            build_ooxml_chart(&spec, 1, &Theme::default_theme()),
+            Err(ChartError::InvalidInput(_))
+        ));
+    }
+
+    #[test]
+    fn svg_draws_error_bars_and_reserves_a_data_table() {
+        let spec = ChartSpec {
+            kind: ChartKind::Column,
+            categories: vec!["Alpha".into(), "Beta".into()],
+            data_table: true,
+            series: vec![ChartSeries {
+                name: "Samples".into(),
+                values: vec![8.0, 12.0],
+                error_bars: Some(ErrorBars {
+                    kind: ErrorBarKind::Fixed { value: 2.0 },
+                    both_directions: true,
+                }),
+                ..Default::default()
+            }],
+            ..Default::default()
+        };
+        let svg = svg_of(&spec);
+        assert!(svg.contains("class=\"chart-error-bar\""));
+        assert!(svg.contains("class=\"chart-data-table\""));
+        assert!(svg.contains(">Alpha</text>"));
+        assert!(svg.contains(">Samples</text>"));
+        assert!(svg.contains(">12</text>"));
+    }
+
+    #[test]
+    fn svg_error_bars_cover_fixed_percentage_and_custom_values() {
+        let mut spec = ChartSpec {
+            kind: ChartKind::Line,
+            categories: vec!["A".into(), "B".into()],
+            series: vec![ChartSeries {
+                name: "Observed".into(),
+                values: vec![8.0, 12.0],
+                ..Default::default()
+            }],
+            ..Default::default()
+        };
+        for kind in [
+            ErrorBarKind::Fixed { value: 1.0 },
+            ErrorBarKind::Percentage { value: 10.0 },
+            ErrorBarKind::Custom {
+                plus: vec![1.0, 2.0],
+                minus: vec![0.5, 1.0],
+            },
+        ] {
+            spec.series[0].error_bars = Some(ErrorBars {
+                kind,
+                both_directions: true,
+            });
+            let svg = svg_of(&spec);
+            assert_eq!(svg.matches("class=\"chart-error-bar\"").count(), 2);
+        }
     }
 
     #[test]

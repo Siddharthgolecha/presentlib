@@ -47,6 +47,7 @@ pub fn build_ooxml_chart(
     chart_idx: usize,
     theme: &Theme,
 ) -> Result<ChartPackage, ChartError> {
+    validate_chart_features(spec)?;
     let xlsx_bytes = build_chart_xlsx(spec)?;
     let chart_xml = build_chart_xml(spec, theme);
     let chart_rels_xml = El::new("Relationships")
@@ -63,6 +64,55 @@ pub fn build_ooxml_chart(
         chart_rels_xml,
         xlsx_bytes,
     })
+}
+
+fn validate_chart_features(spec: &ChartSpec) -> Result<(), ChartError> {
+    let category_chart = matches!(
+        spec.kind,
+        ChartKind::Bar
+            | ChartKind::Column
+            | ChartKind::StackedBar
+            | ChartKind::StackedColumn
+            | ChartKind::StackedBar100
+            | ChartKind::StackedColumn100
+            | ChartKind::Line
+            | ChartKind::Area
+            | ChartKind::StackedArea
+    );
+    if spec.data_table && !category_chart {
+        return Err(ChartError::InvalidInput(
+            "data-table is supported only on category bar, column, line, and area charts".into(),
+        ));
+    }
+    for (series_idx, series) in spec.series.iter().enumerate() {
+        let Some(bars) = &series.error_bars else {
+            continue;
+        };
+        if !category_chart && spec.kind != ChartKind::Combo {
+            return Err(ChartError::InvalidInput(format!(
+                "error-bars are unsupported for {:?} charts (series {})",
+                spec.kind,
+                series_idx + 1
+            )));
+        }
+        let valid = |v: &f32| v.is_finite() && *v >= 0.0;
+        let values_ok = match &bars.kind {
+            ErrorBarKind::Fixed { value } | ErrorBarKind::Percentage { value } => valid(value),
+            ErrorBarKind::Custom { plus, minus } => {
+                plus.len() == series.values.len()
+                    && minus.len() == series.values.len()
+                    && plus.iter().all(valid)
+                    && minus.iter().all(valid)
+            }
+        };
+        if !values_ok {
+            return Err(ChartError::InvalidInput(format!(
+                "error-bar values for series {} must be finite and nonnegative; custom plus/minus arrays must match the series value count",
+                series_idx + 1
+            )));
+        }
+    }
+    Ok(())
 }
 
 // ---------------------------------------------------------------------------
@@ -469,12 +519,34 @@ fn build_one_category_series(
         .child(category_series_sp_pr(color, is_line))
         .child(dlbls)
         .children(trendlines_els(s, color, theme))
+        .child_opt(
+            s.error_bars
+                .as_ref()
+                .map(|eb| error_bars_el(eb, s_idx, spec.series.len())),
+        )
         .child(cat_ref_el(&spec.categories, s.values.len()))
         .child(num_ref_el("c:val", col_idx, &s.values))
-        .child_opt(s.error_bars.as_ref().map(|eb| error_bars_el(eb)))
 }
 
-fn error_bars_el(eb: &presentlib_ir::ErrorBars) -> El {
+fn custom_error_ref(tag: &'static str, col_idx: usize, values: &[f32]) -> El {
+    let col = col_letter(col_idx);
+    let pts = values
+        .iter()
+        .enumerate()
+        .map(|(i, value)| point(i, value.to_string()));
+    El::new(tag).child(
+        El::new("c:numRef")
+            .child(El::new("c:f").text(format!("Sheet1!${col}$2:${col}${}", values.len() + 1)))
+            .child(
+                El::new("c:numCache")
+                    .child(El::new("c:formatCode").text("General"))
+                    .child(val_el("c:ptCount", values.len()))
+                    .children(pts),
+            ),
+    )
+}
+
+fn error_bars_el(eb: &presentlib_ir::ErrorBars, series_idx: usize, series_count: usize) -> El {
     let direction = if eb.both_directions { "both" } else { "plus" };
     let (kind, value) = match &eb.kind {
         ErrorBarKind::Fixed { value } => ("fixedVal", Some(*value)),
@@ -487,20 +559,10 @@ fn error_bars_el(eb: &presentlib_ir::ErrorBars) -> El {
         .child(val_el("c:errValType", kind))
         .child(val_el("c:noEndCap", 0));
     if let ErrorBarKind::Custom { plus, minus } = &eb.kind {
-        let lit = |values: &[f32]| {
-            El::new("c:numLit")
-                .child(El::new("c:formatCode").text("General"))
-                .child(val_el("c:ptCount", values.len()))
-                .children(
-                    values
-                        .iter()
-                        .enumerate()
-                        .map(|(i, v)| point(i, v.to_string())),
-                )
-        };
+        let custom_col = series_count + 1 + series_idx * 2;
         el = el
-            .child(El::new("c:plus").child(lit(plus)))
-            .child(El::new("c:minus").child(lit(minus)));
+            .child(custom_error_ref("c:plus", custom_col, plus))
+            .child(custom_error_ref("c:minus", custom_col + 1, minus));
     }
     if let Some(value) = value {
         el = el.child(val_el("c:val", value));

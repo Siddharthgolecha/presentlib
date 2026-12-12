@@ -3,7 +3,8 @@
 use std::fmt::Write;
 
 use presentlib_ir::{
-    AxisPos, ChartAxis, ChartKind, ChartSeries, ChartSpec, LegendPos, SeriesKind, TrendlineKind,
+    AxisPos, ChartAxis, ChartKind, ChartSeries, ChartSpec, ErrorBarKind, LegendPos, SeriesKind,
+    TrendlineKind,
 };
 
 use super::format::{fmt_f, html_attr_escape, html_text_escape, join_floats};
@@ -50,6 +51,9 @@ pub(super) fn emit_chart(spec: &ChartSpec, parts: &LeafParts, out: &mut String) 
     }
     for series in &spec.series {
         push_series(series, &pad, out);
+    }
+    if spec.data_table {
+        putln!(out, "{pad}  <data-table />");
     }
     for axis in &spec.axes {
         push_axis(axis, &pad, out);
@@ -124,7 +128,7 @@ fn push_series(ser: &ChartSeries, pad: &str, out: &mut String) {
             put!(out, " {attr}=\"{}\"", join_floats(values));
         }
     }
-    if ser.trendlines.is_empty() {
+    if ser.trendlines.is_empty() && ser.error_bars.is_none() {
         putln!(out, "></series>");
     } else {
         putln!(out, ">");
@@ -167,8 +171,35 @@ fn push_series(ser: &ChartSeries, pad: &str, out: &mut String) {
             }
             putln!(out, " />");
         }
+        if let Some(error_bars) = &ser.error_bars {
+            push_error_bars(error_bars, pad, out);
+        }
         putln!(out, "{pad}  </series>");
     }
+}
+
+fn push_error_bars(bars: &presentlib_ir::ErrorBars, pad: &str, out: &mut String) {
+    put!(out, "{pad}    <error-bars");
+    match &bars.kind {
+        ErrorBarKind::Fixed { value } => {
+            put!(out, " type=\"fixed\" value=\"{}\"", fmt_f(*value));
+        }
+        ErrorBarKind::Percentage { value } => {
+            put!(out, " type=\"percentage\" value=\"{}\"", fmt_f(*value));
+        }
+        ErrorBarKind::Custom { plus, minus } => {
+            put!(
+                out,
+                " type=\"custom\" plus=\"{}\" minus=\"{}\"",
+                join_floats(plus),
+                join_floats(minus)
+            );
+        }
+    }
+    if !bars.both_directions {
+        put!(out, " direction=\"plus\"");
+    }
+    putln!(out, " />");
 }
 
 fn push_axis(ax: &ChartAxis, pad: &str, out: &mut String) {

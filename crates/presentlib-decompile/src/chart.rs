@@ -3,8 +3,8 @@
 use std::collections::HashMap;
 
 use presentlib_ir::{
-    AxisPos, ChartAxis, ChartKind, ChartLegend, ChartSeries, ChartSpec, DataLabels, LegendPos,
-    SeriesKind, TrendlineKind, TrendlineSpec,
+    AxisPos, ChartAxis, ChartKind, ChartLegend, ChartSeries, ChartSpec, DataLabels, ErrorBarKind,
+    ErrorBars, LegendPos, SeriesKind, TrendlineKind, TrendlineSpec,
 };
 
 use crate::theme::PptxTheme;
@@ -72,6 +72,7 @@ pub fn parse_chart_space(
             first_kind
         },
         title: trimmed_title(chart),
+        data_table: plot_area.child("dTable").is_some(),
         ..Default::default()
     };
     apply_plot_options(&mut spec, first_el);
@@ -101,6 +102,41 @@ pub fn parse_chart_space(
     spec.legend = parse_legend(chart);
     parse_axes(&mut spec, plot_area);
     Some(spec)
+}
+
+fn parse_error_bars(ser: &XmlNode) -> Option<ErrorBars> {
+    let bars = ser.child("errBars")?;
+    if bars.child("errDir").and_then(|n| n.attr("val")) != Some("y") {
+        return None;
+    }
+    let both_directions = match bars.child("errBarType").and_then(|n| n.attr("val")) {
+        Some("both") => true,
+        Some("plus") => false,
+        _ => return None,
+    };
+    let kind = match bars.child("errValType").and_then(|n| n.attr("val"))? {
+        "fixedVal" => ErrorBarKind::Fixed {
+            value: bars.child("val")?.attr_f32("val")?,
+        },
+        "percentage" => ErrorBarKind::Percentage {
+            value: bars.child("val")?.attr_f32("val")?,
+        },
+        "cust" => ErrorBarKind::Custom {
+            plus: bars
+                .child("plus")
+                .map(extract_num_cache)
+                .unwrap_or_default(),
+            minus: bars
+                .child("minus")
+                .map(extract_num_cache)
+                .unwrap_or_default(),
+        },
+        _ => return None,
+    };
+    Some(ErrorBars {
+        kind,
+        both_directions,
+    })
 }
 
 /// Doughnut hole, bar gap, first pie slice angle and chart-level data labels.
@@ -221,7 +257,7 @@ fn build_series(
         kind,
         secondary_axis,
         trendlines: parse_trendlines(ser, theme, clr_map_ovr),
-        error_bars: None,
+        error_bars: parse_error_bars(ser),
     }
 }
 

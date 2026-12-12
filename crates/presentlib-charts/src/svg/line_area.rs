@@ -3,7 +3,8 @@ use presentlib_ir::{AxisPos, ChartAxis, ChartKind, ChartSeries, ChartSpec, Color
 
 use super::common::{
     Frame, PlotArea, TickSide, category_count, draw_axis_titles, draw_grid_and_baseline,
-    draw_ref_lines_svg, draw_trendlines_svg, draw_value_ticks, fmt_num, label_visible, plot_rect,
+    draw_ref_lines_svg, draw_trendlines_svg, draw_value_ticks, error_amount, fmt_num,
+    label_visible, plot_rect,
 };
 use crate::math::map_axis_ratio;
 use crate::series_color;
@@ -42,7 +43,12 @@ pub(super) fn render_line_area(spec: &ChartSpec, frame: Frame, theme: &Theme, ou
         max_val: spec
             .series
             .iter()
-            .flat_map(|s| s.values.iter().copied())
+            .flat_map(|s| {
+                s.values.iter().enumerate().map(|(i, v)| {
+                    let (plus, _) = error_amount(s, i);
+                    *v + plus
+                })
+            })
             .fold(0.0f32, f32::max)
             .max(1.0),
         y_axis: spec.axes.iter().find(|a| a.pos == AxisPos::Left),

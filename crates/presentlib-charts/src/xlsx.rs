@@ -2,7 +2,7 @@
 
 use std::io::{Cursor, Write};
 
-use presentlib_ir::{ChartKind, ChartSpec};
+use presentlib_ir::{ChartKind, ChartSpec, ErrorBarKind};
 use zip::ZipWriter;
 use zip::write::SimpleFileOptions;
 
@@ -153,6 +153,15 @@ fn build_sheet1_xml(spec: &ChartSpec) -> String {
                 s.name.clone()
             };
             r1.push_str(&inline_str_cell(s_idx + 1, 1, &name));
+            if let Some(ErrorBarKind::Custom { .. }) = s.error_bars.as_ref().map(|b| &b.kind) {
+                let custom_col = spec.series.len() + 1 + s_idx * 2;
+                r1.push_str(&inline_str_cell(custom_col, 1, &format!("{name} Error +")));
+                r1.push_str(&inline_str_cell(
+                    custom_col + 1,
+                    1,
+                    &format!("{name} Error -"),
+                ));
+            }
         }
         r1.push_str("</row>\n");
         rows_xml.push_str(&r1);
@@ -160,7 +169,13 @@ fn build_sheet1_xml(spec: &ChartSpec) -> String {
         let max_rows = spec.categories.len().max(
             spec.series
                 .iter()
-                .map(|s| s.values.len())
+                .map(|s| {
+                    let custom_len = match s.error_bars.as_ref().map(|b| &b.kind) {
+                        Some(ErrorBarKind::Custom { plus, minus }) => plus.len().max(minus.len()),
+                        _ => 0,
+                    };
+                    s.values.len().max(custom_len)
+                })
                 .max()
                 .unwrap_or(0),
         );
@@ -176,6 +191,17 @@ fn build_sheet1_xml(spec: &ChartSpec) -> String {
             for (s_idx, s) in spec.series.iter().enumerate() {
                 if let Some(&v) = s.values.get(i) {
                     r.push_str(&num_cell(s_idx + 1, row_num, v));
+                }
+                if let Some(ErrorBarKind::Custom { plus, minus }) =
+                    s.error_bars.as_ref().map(|bars| &bars.kind)
+                {
+                    let custom_col = spec.series.len() + 1 + s_idx * 2;
+                    if let Some(&v) = plus.get(i) {
+                        r.push_str(&num_cell(custom_col, row_num, v));
+                    }
+                    if let Some(&v) = minus.get(i) {
+                        r.push_str(&num_cell(custom_col + 1, row_num, v));
+                    }
                 }
             }
             r.push_str("</row>\n");

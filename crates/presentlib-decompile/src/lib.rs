@@ -328,7 +328,13 @@ mod tests {
     <h1>Quarterly Results</h1>
     <chart kind="column" title="Revenue" show-values="true">
       <categories>Q1, Q2, Q3, Q4</categories>
-      <series name="2026" color="#0F62FE" values="10, 20, 35, 50"></series>
+      <series name="2026" color="#0F62FE" values="10, 20, 35, 50">
+        <error-bars type="custom" plus="1, 2, 3, 4" minus="0.5, 1, 1.5, 2" />
+      </series>
+      <series name="2025" values="8, 15, 20, 30">
+        <error-bars type="percentage" value="5" />
+      </series>
+      <data-table />
     </chart>
     <table borders="horizontal" header-fill="#0F62FE" zebra="true">
       <tr><th>Region</th><th>Sales</th></tr>
@@ -348,6 +354,15 @@ mod tests {
         assert_eq!(proj.report.stats.tables, 1);
         assert!(proj.files.data_js.is_some());
         assert!(proj.files.deck_html.contains("<chart"));
+        assert!(proj.files.deck_html.contains("<error-bars type=\"custom\""));
+        assert!(proj.files.deck_html.contains("plus=\"1,2,3,4\""));
+        assert!(proj.files.deck_html.contains("minus=\"0.5,1,1.5,2\""));
+        assert!(
+            proj.files
+                .deck_html
+                .contains("<error-bars type=\"percentage\" value=\"5\"")
+        );
+        assert!(proj.files.deck_html.contains("<data-table />"));
         assert!(proj.files.deck_html.contains("<table"));
     }
 

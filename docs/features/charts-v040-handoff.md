@@ -1,14 +1,20 @@
 # Charts v0.4.0 workstream handoff
 
-This branch adds IR and HTML parsing for series `<error-bars>` and chart `<data-table>`, plus standard `c:errBars` serialization and a native category-chart `c:dTable` plot-area element. The current change is intentionally a partial workstream checkpoint, not a complete v0.4.0 chart implementation.
+The legacy chart path now carries series `<error-bars>` and chart `<data-table>` through SVG rendering and HTML decompile/emit. Custom plus/minus error values are stored in separate embedded workbook columns and the chart XML references those cells.
+
+## Verified legacy compatibility subset
+
+- SVG error bars are drawn for non-stacked `column` and `line` charts, for nonnegative data points with fixed, percentage, or custom values. Other layouts retain native OOXML error bars but do not yet draw SVG error bars.
+- SVG data tables render for category charts: bar, column, line, and area variants. They show category headers and series values in a compact grid.
+- Native custom error bars use editable workbook columns with `c:numRef` references and cached values. Fixed and percentage bars remain scalar values in chart markup.
+- Custom plus/minus arrays must each match the series value count and contain finite nonnegative magnitudes. Fixed and percentage magnitudes must also be finite and nonnegative. Invalid feature input is rejected by the chart builder.
+- Decompile preserves y-direction `both` and `plus` error bars and custom values carried in `numCache`. Unsupported x-direction/minus-only error bars are omitted from recovered HTML because the IR only represents y-direction both/plus behavior.
 
 ## Remaining requirements
 
 - Wire `<callout>` through IR, HTML, native editable chart user-shapes and the SVG renderer, including point anchoring and decompile roundtrip.
 - Implement ChartEx package parts for waterfall (including explicit subtotal/total points), funnel and hierarchical treemap, with native `cx:` relationships/content types, editable workbook data, matching SVG, and decompile roundtrip.
-- Preserve and decompile error bar and data table metadata. At present the chart decompiler does not restore these new features.
-- Add renderer parity for error bars and data tables, validate malformed custom arrays and visibly report unsupported chart/type combinations.
-- Validate emitted packages with an Open XML schema/Office-compatible reader and add HTML parse, roundtrip and PPTX package tests.
+- Validate emitted packages with an Open XML schema/Office-compatible reader; current checks cover focused generation and a PPTX decompile roundtrip but not an external schema/Office reader.
 
 ## Format boundary
 

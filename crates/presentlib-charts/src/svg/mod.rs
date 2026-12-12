@@ -4,6 +4,7 @@ mod bars;
 mod columns;
 mod combo;
 mod common;
+mod extras;
 mod legend;
 mod line_area;
 mod radar;
@@ -42,6 +43,11 @@ pub fn render_chart_svg(
         theme,
         out,
     );
+    let table_frame = frame;
+    let chart_frame = Frame {
+        height: (frame.height - extras::table_height(spec, frame)).max(40.0),
+        ..frame
+    };
     let is_combo = matches!(
         spec.kind,
         ChartKind::Combo | ChartKind::Column | ChartKind::Line | ChartKind::Area
@@ -51,22 +57,23 @@ pub fn render_chart_svg(
             .iter()
             .any(|s| s.kind.is_some() || s.secondary_axis));
     if is_combo {
-        render_combo(spec, frame, theme, out);
-        return;
-    }
-    match spec.kind {
-        ChartKind::Pie | ChartKind::Doughnut => render_radial(spec, frame, theme, out),
-        ChartKind::Scatter | ChartKind::Bubble => render_xy(spec, frame, theme, out),
-        ChartKind::Radar => render_radar(spec, frame, theme, out),
-        ChartKind::Bar | ChartKind::StackedBar | ChartKind::StackedBar100 => {
-            render_horizontal_bars(spec, frame, theme, out);
+        render_combo(spec, chart_frame, theme, out);
+    } else {
+        match spec.kind {
+            ChartKind::Pie | ChartKind::Doughnut => render_radial(spec, chart_frame, theme, out),
+            ChartKind::Scatter | ChartKind::Bubble => render_xy(spec, chart_frame, theme, out),
+            ChartKind::Radar => render_radar(spec, chart_frame, theme, out),
+            ChartKind::Bar | ChartKind::StackedBar | ChartKind::StackedBar100 => {
+                render_horizontal_bars(spec, chart_frame, theme, out);
+            }
+            ChartKind::Line | ChartKind::Area | ChartKind::StackedArea => {
+                render_line_area(spec, chart_frame, theme, out);
+            }
+            ChartKind::Column
+            | ChartKind::StackedColumn
+            | ChartKind::StackedColumn100
+            | ChartKind::Combo => render_columns(spec, chart_frame, theme, out),
         }
-        ChartKind::Line | ChartKind::Area | ChartKind::StackedArea => {
-            render_line_area(spec, frame, theme, out);
-        }
-        ChartKind::Column
-        | ChartKind::StackedColumn
-        | ChartKind::StackedColumn100
-        | ChartKind::Combo => render_columns(spec, frame, theme, out),
     }
+    extras::draw_extras(spec, chart_frame, table_frame, theme, out);
 }

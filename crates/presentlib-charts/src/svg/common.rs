@@ -203,6 +203,22 @@ pub(super) fn value_at(s: &ChartSeries, idx: usize) -> f32 {
     s.values.get(idx).copied().unwrap_or(0.0).max(0.0)
 }
 
+pub(super) fn error_amount(s: &ChartSeries, idx: usize) -> (f32, f32) {
+    use presentlib_ir::ErrorBarKind;
+    match s.error_bars.as_ref().map(|bars| &bars.kind) {
+        Some(ErrorBarKind::Fixed { value }) => (*value, *value),
+        Some(ErrorBarKind::Percentage { value }) => {
+            let amount = s.values.get(idx).copied().unwrap_or_default().abs() * value / 100.0;
+            (amount, amount)
+        }
+        Some(ErrorBarKind::Custom { plus, minus }) => (
+            plus.get(idx).copied().unwrap_or_default(),
+            minus.get(idx).copied().unwrap_or_default(),
+        ),
+        None => (0.0, 0.0),
+    }
+}
+
 /// Sum of all series values at category `idx`.
 pub(super) fn category_sum(spec: &ChartSpec, idx: usize) -> f32 {
     spec.series.iter().map(|s| value_at(s, idx)).sum::<f32>()
@@ -223,7 +239,12 @@ pub(super) fn bar_axis_max(spec: &ChartSpec, cats: usize, stacked: bool, pct100:
     } else {
         spec.series
             .iter()
-            .flat_map(|s| s.values.iter().copied())
+            .flat_map(|s| {
+                s.values.iter().enumerate().map(|(i, v)| {
+                    let (plus, _) = error_amount(s, i);
+                    *v + plus
+                })
+            })
             .fold(0.0f32, f32::max)
             .max(1.0)
     }
