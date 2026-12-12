@@ -153,6 +153,16 @@ pub struct PlotArea {
     pub h: f32,
 }
 
+/// Editable label offset from a chart data point in points.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ChartCallout {
+    pub series: usize,
+    pub point: usize,
+    pub dx: f32,
+    pub dy: f32,
+    pub text: String,
+}
+
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct ChartSeries {
     pub name: String,
@@ -222,6 +232,8 @@ pub struct ChartSpec {
     /// Native category chart data table. Supported by bar/column/line/area charts.
     #[serde(default)]
     pub data_table: bool,
+    #[serde(default)]
+    pub callouts: Vec<ChartCallout>,
 }
 
 impl Default for ChartSpec {
@@ -241,6 +253,17 @@ impl Default for ChartSpec {
             plot_area: None,
             ref_lines: Vec::new(),
             data_table: false,
+            callouts: Vec::new(),
         }
+    }
+}
+
+impl ChartSpec {
+    pub fn supports_callouts(&self) -> bool {
+        matches!(self.kind, ChartKind::Column | ChartKind::Line)
+            && self
+                .series
+                .iter()
+                .all(|series| series.kind.is_none() && !series.secondary_axis)
     }
 }

@@ -3,6 +3,7 @@
 //!
 //! [`emit_node`] is the single dispatch point over `NodeKind`.
 
+mod chart_callouts;
 mod charts;
 mod codeblock;
 mod connections;

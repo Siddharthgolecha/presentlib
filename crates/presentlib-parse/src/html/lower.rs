@@ -8,7 +8,7 @@ use presentlib_ir::{
 use crate::ParseError;
 use crate::css::parse_declarations;
 
-use super::chart::parse_chart_spec;
+use super::chart::{parse_callouts, parse_chart_spec};
 use super::inline::{
     InlineCtx, collect_inline_spans, collect_raw_text, extract_rich_paragraphs, trim_spans,
 };
@@ -132,7 +132,8 @@ fn lower_element(el: &Element) -> Result<Option<Node>, ParseError> {
         "video" => Ok(Some(lower_media(el, MediaKind::Video))),
         "audio" => Ok(Some(lower_media(el, MediaKind::Audio))),
         "chart" => {
-            let spec = parse_chart_spec(el);
+            let mut spec = parse_chart_spec(el);
+            parse_callouts(el, &mut spec)?;
             Ok(Some(build_ir_node(el, "chart", NodeKind::Chart(spec))))
         }
         "table" => Ok(Some(lower_table(el))),

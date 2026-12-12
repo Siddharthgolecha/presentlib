@@ -386,7 +386,21 @@ impl Expander<'_, '_> {
             return Ok(());
         }
 
-        let children = self.expand_nodes(&el.children, scope, slot_children)?;
+        let mut chart_children;
+        let children = if el.tag == "chart" {
+            chart_children = el.children.clone();
+            for child in &mut chart_children {
+                if let RawNode::Element(element) = child
+                    && element.tag == "callout"
+                {
+                    element.tag = "chart-callout".into();
+                }
+            }
+            &chart_children
+        } else {
+            &el.children
+        };
+        let children = self.expand_nodes(children, scope, slot_children)?;
         out.push(RawNode::Element(RawElement {
             tag: el.tag.clone(),
             attrs,

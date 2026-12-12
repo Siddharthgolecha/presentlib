@@ -284,3 +284,23 @@ fn native_connectors_bind_at_shape_sites_and_keep_their_targets_after_decompile(
         "{html}"
     );
 }
+
+#[test]
+fn chart_callout_remains_an_editable_shape_and_matches_the_svg_overlay() {
+    let html = r#"<deck><slide><chart kind="column" width="500pt" height="320pt" categories="A,B">
+      <series name="Demand" values="4,8" />
+      <callout series="0" point="1" dx="12pt" dy="-20pt">Peak demand</callout>
+    </chart></slide></deck>"#;
+    let deck = parse_deck_str(html, None).unwrap();
+    let layout = layout_deck_with(&style_deck(&deck), LayoutOptions::default());
+    let pptx = render_pptx_bytes(&layout, None).unwrap();
+    let xml = zip_text(&pptx, "ppt/slides/slide1.xml");
+    assert!(
+        xml.contains("<p:graphicFrame>") && xml.contains("<p:cxnSp>"),
+        "{xml}"
+    );
+    assert!(xml.contains("chart-callout-label") && xml.contains("<a:t>Peak demand</a:t>"));
+    let svg = &render_deck_svgs(&layout, SvgOptions::default())[0];
+    assert!(svg.contains(r#"class="chart-callout""#) && svg.contains("Peak demand"));
+    assert!(parse_deck_str(&html.replace(r#"point="1""#, r#"point="3""#), None).is_err());
+}

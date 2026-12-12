@@ -1,6 +1,8 @@
 //! Matching vector SVG renderer for all 14 standard PowerPoint chart kinds.
 
 mod bars;
+mod callouts;
+pub use callouts::{ChartCalloutGeometry, chart_callout_geometry};
 mod columns;
 mod combo;
 mod common;
@@ -44,10 +46,7 @@ pub fn render_chart_svg(
         out,
     );
     let table_frame = frame;
-    let chart_frame = Frame {
-        height: (frame.height - extras::table_height(spec, frame)).max(40.0),
-        ..frame
-    };
+    let chart_frame = frame_with_data_table(spec, frame);
     let is_combo = matches!(
         spec.kind,
         ChartKind::Combo | ChartKind::Column | ChartKind::Line | ChartKind::Area
@@ -76,4 +75,12 @@ pub fn render_chart_svg(
         }
     }
     extras::draw_extras(spec, chart_frame, table_frame, theme, out);
+    callouts::draw(spec, chart_frame, theme, out);
+}
+
+fn frame_with_data_table(spec: &ChartSpec, frame: Frame) -> Frame {
+    Frame {
+        height: (frame.height - extras::table_height(spec, frame)).max(40.0),
+        ..frame
+    }
 }

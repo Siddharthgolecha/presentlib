@@ -259,6 +259,7 @@ fn collect_layout_leaves(node: &LayoutNode, rects: &mut Vec<Rect>, words: &mut V
         | NodeKind::Connector { .. } => {
             rects.push(node.rect);
         }
+        NodeKind::Zoom { .. } => rects.push(node.rect),
         NodeKind::Spacer => {}
     }
 }

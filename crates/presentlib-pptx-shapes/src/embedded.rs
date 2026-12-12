@@ -206,6 +206,7 @@ pub fn emit_chart(em: &mut SlideEmitter<'_>, ln: &LayoutNode, spec: &ChartSpec) 
         ln.rect,
         &rid,
     ));
+    crate::chart_callouts::emit(em, ln, spec);
 }
 
 /// Lay out a SmartArt diagram, register its five parts and emit its graphic frame.

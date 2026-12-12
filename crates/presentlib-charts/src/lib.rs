@@ -8,7 +8,7 @@ mod svg;
 mod xlsx;
 
 pub use ooxml::build_ooxml_chart;
-pub use svg::render_chart_svg;
+pub use svg::{ChartCalloutGeometry, chart_callout_geometry, render_chart_svg};
 pub use xlsx::build_chart_xlsx;
 
 use presentlib_ir::{ChartSeries, ChartSpec, Color, Theme};
@@ -70,6 +70,8 @@ pub(crate) fn contrasting_text(bg: Color) -> Color {
 #[cfg(test)]
 mod tests {
     use std::io::Cursor;
+
+    use std::io::Read;
 
     use presentlib_ir::{ChartKind, ChartSeries, ChartSpec, ErrorBarKind, ErrorBars, Theme};
 
@@ -185,7 +187,6 @@ mod tests {
         assert!(pkg.chart_xml.contains("<c:dTable>"));
         let mut book = zip::ZipArchive::new(Cursor::new(pkg.xlsx_bytes)).unwrap();
         let mut sheet = String::new();
-        use std::io::Read;
         book.by_name("xl/worksheets/sheet1.xml")
             .unwrap()
             .read_to_string(&mut sheet)

@@ -532,6 +532,14 @@ Rows live in `tr` (optionally inside `thead`, `tbody`, `tfoot`). Cells are `th` 
 
 Charts are native OOXML charts. The examples [`examples/charts_gallery.html`](../examples/charts_gallery.html) and [`examples/data_driven.html`](../examples/data_driven.html) show more variants.
 
+### Chart callouts
+
+Add `<callout series="0" point="1" dx="12pt" dy="-20pt">Peak demand</callout>`
+inside an ordinary column or line chart. The series and point indexes are
+zero-based. Offsets are relative to the point. PowerPoint exports the leader
+and label as editable slide objects. If you change chart data in PowerPoint,
+reposition the callout as needed.
+
 ## SmartArt
 
 SmartArt produces native, editable PowerPoint SmartArt diagrams. There are three ways to author one. The same layouts, styles and items apply to all three.
