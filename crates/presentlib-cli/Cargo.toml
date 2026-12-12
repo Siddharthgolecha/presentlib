@@ -30,6 +30,8 @@ base64 = "0.22"
 image.workspace = true
 roxmltree = "0.21"
 resvg = "0.47"
+svg2pdf = "0.13"
+pdf-writer = "0.12"
 tempfile = "3"
 
 [dev-dependencies]
