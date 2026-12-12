@@ -385,7 +385,7 @@ fn emit_cell_overlays(
                     width: rect.width * 0.8,
                     height: rect.height * 0.8,
                 };
-                child.node = node.clone();
+                child.node = (**node).clone();
                 child.children.clear();
                 let visual_fill = node
                     .attrs

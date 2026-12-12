@@ -195,7 +195,7 @@ impl SvgRenderer<'_> {
                     if let TableCellOverlay::Visual { node } = overlay {
                         let mut child = ln.clone();
                         child.rect = rect;
-                        child.node = node.clone();
+                        child.node = (**node).clone();
                         child.children.clear();
                         let visual_fill = node
                             .attrs

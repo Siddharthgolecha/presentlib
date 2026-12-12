@@ -317,8 +317,8 @@ fn parse_cell_overlays(cell: &Element) -> Vec<TableCellOverlay> {
                 }
                 "shape" | "box" | "icon" | "img" | "svg" | "chart" | "smartart" => {
                     let node = super::lower::lower_node(child).ok().flatten();
-                    if let Some(node) = node {
-                        if matches!(
+                    if let Some(node) = node
+                        && matches!(
                             &node.kind,
                             NodeKind::Shape { .. }
                                 | NodeKind::Box { .. }
@@ -327,9 +327,11 @@ fn parse_cell_overlays(cell: &Element) -> Vec<TableCellOverlay> {
                                 | NodeKind::Svg { .. }
                                 | NodeKind::Chart(_)
                                 | NodeKind::SmartArt(_)
-                        ) {
-                            out.push(TableCellOverlay::Visual { node });
-                        }
+                        )
+                    {
+                        out.push(TableCellOverlay::Visual {
+                            node: Box::new(node),
+                        });
                     }
                     collect(&el.children, out);
                 }
@@ -578,110 +580,7 @@ pub(super) fn collect_raw_table_rows(nodes: &[DomNode], out: &mut Vec<Vec<RawCel
                         if let DomNode::Element(ce) = cell_node
                             && (ce.tag == "th" || ce.tag == "td")
                         {
-                            let header = ce.tag == "th";
-                            let align = ce.attrs.get("align").and_then(|a| {
-                                match a.to_ascii_lowercase().as_str() {
-                                    "center" => Some(HAlign::Center),
-                                    "right" => Some(HAlign::Right),
-                                    "left" => Some(HAlign::Left),
-                                    _ => None,
-                                }
-                            });
-                            let colspan = ce
-                                .attrs
-                                .get("colspan")
-                                .and_then(|v| v.parse::<usize>().ok())
-                                .unwrap_or(1)
-                                .max(1);
-                            let rowspan = ce
-                                .attrs
-                                .get("rowspan")
-                                .and_then(|v| v.parse::<usize>().ok())
-                                .unwrap_or(1)
-                                .max(1);
-                            let mut fill = ce
-                                .attrs
-                                .get("bg")
-                                .or_else(|| ce.attrs.get("background"))
-                                .cloned();
-                            let mut text_color = ce.attrs.get("color").cloned();
-                            let mut border_color = ce.attrs.get("border-color").cloned();
-                            let border_top = ce.attrs.get("border-top-color").cloned();
-                            let border_right = ce.attrs.get("border-right-color").cloned();
-                            let border_bottom = ce.attrs.get("border-bottom-color").cloned();
-                            let border_left = ce.attrs.get("border-left-color").cloned();
-                            let valign = match ce
-                                .attrs
-                                .get("valign")
-                                .map(|v| v.to_ascii_lowercase())
-                                .as_deref()
-                            {
-                                Some("top") => Some(VAlign::Top),
-                                Some("bottom") => Some(VAlign::Bottom),
-                                Some("middle") | Some("center") => Some(VAlign::Middle),
-                                _ => None,
-                            };
-                            let padding = ce.attrs.get("padding").and_then(|s| {
-                                let v: Vec<f32> = s
-                                    .split_whitespace()
-                                    .filter_map(|x| x.trim_end_matches("pt").parse().ok())
-                                    .collect();
-                                match v.as_slice() {
-                                    [a] => Some([*a; 4]),
-                                    [v, h] => Some([*v, *h, *v, *h]),
-                                    [t, r, b, l] => Some([*t, *r, *b, *l]),
-                                    _ => None,
-                                }
-                            });
-                            if let Some(style) = ce.attrs.get("style") {
-                                for decl in parse_declarations(style) {
-                                    match decl.name.to_ascii_lowercase().as_str() {
-                                        "background" | "background-color" | "bg" => {
-                                            fill = Some(decl.value);
-                                        }
-                                        "color" => text_color = Some(decl.value),
-                                        "border-color" => border_color = Some(decl.value),
-                                        _ => {}
-                                    }
-                                }
-                            }
-                            let nested_el = ce.children.iter().find_map(|ch| {
-                                if let DomNode::Element(ne) = ch
-                                    && ne.tag == "table"
-                                {
-                                    Some(ne)
-                                } else {
-                                    None
-                                }
-                            });
-                            let (paragraphs, nested) = if let Some(ne) = nested_el {
-                                (Vec::new(), Some(parse_raw_table(ne)))
-                            } else {
-                                (extract_rich_paragraphs(&ce.children), None)
-                            };
-                            let spans = paragraphs.iter().flatten().cloned().collect();
-                            let overlays = parse_cell_overlays(ce);
-                            row.push(RawCell {
-                                spans,
-                                header,
-                                align,
-                                colspan,
-                                rowspan,
-                                fill,
-                                text_color,
-                                border_color,
-                                border_top,
-                                border_right,
-                                border_bottom,
-                                border_left,
-                                padding,
-                                valign,
-                                paragraphs,
-                                overlays,
-                                nested,
-                                covered_h: false,
-                                covered_v: false,
-                            });
+                            row.push(parse_raw_cell(ce));
                         }
                     }
                     if !row.is_empty() {
@@ -691,5 +590,113 @@ pub(super) fn collect_raw_table_rows(nodes: &[DomNode], out: &mut Vec<Vec<RawCel
                 _ => {}
             }
         }
+    }
+}
+
+fn parse_raw_cell(ce: &Element) -> RawCell {
+    let header = ce.tag == "th";
+    let align = ce
+        .attrs
+        .get("align")
+        .and_then(|a| match a.to_ascii_lowercase().as_str() {
+            "center" => Some(HAlign::Center),
+            "right" => Some(HAlign::Right),
+            "left" => Some(HAlign::Left),
+            _ => None,
+        });
+    let colspan = ce
+        .attrs
+        .get("colspan")
+        .and_then(|v| v.parse::<usize>().ok())
+        .unwrap_or(1)
+        .max(1);
+    let rowspan = ce
+        .attrs
+        .get("rowspan")
+        .and_then(|v| v.parse::<usize>().ok())
+        .unwrap_or(1)
+        .max(1);
+    let mut fill = ce
+        .attrs
+        .get("bg")
+        .or_else(|| ce.attrs.get("background"))
+        .cloned();
+    let mut text_color = ce.attrs.get("color").cloned();
+    let mut border_color = ce.attrs.get("border-color").cloned();
+    let border_top = ce.attrs.get("border-top-color").cloned();
+    let border_right = ce.attrs.get("border-right-color").cloned();
+    let border_bottom = ce.attrs.get("border-bottom-color").cloned();
+    let border_left = ce.attrs.get("border-left-color").cloned();
+    let valign = match ce
+        .attrs
+        .get("valign")
+        .map(|v| v.to_ascii_lowercase())
+        .as_deref()
+    {
+        Some("top") => Some(VAlign::Top),
+        Some("bottom") => Some(VAlign::Bottom),
+        Some("middle") | Some("center") => Some(VAlign::Middle),
+        _ => None,
+    };
+    let padding = ce.attrs.get("padding").and_then(|s| {
+        let v: Vec<f32> = s
+            .split_whitespace()
+            .filter_map(|x| x.trim_end_matches("pt").parse().ok())
+            .collect();
+        match v.as_slice() {
+            [a] => Some([*a; 4]),
+            [v, h] => Some([*v, *h, *v, *h]),
+            [t, r, b, l] => Some([*t, *r, *b, *l]),
+            _ => None,
+        }
+    });
+    if let Some(style) = ce.attrs.get("style") {
+        for decl in parse_declarations(style) {
+            match decl.name.to_ascii_lowercase().as_str() {
+                "background" | "background-color" | "bg" => {
+                    fill = Some(decl.value);
+                }
+                "color" => text_color = Some(decl.value),
+                "border-color" => border_color = Some(decl.value),
+                _ => {}
+            }
+        }
+    }
+    let nested_el = ce.children.iter().find_map(|ch| {
+        if let DomNode::Element(ne) = ch
+            && ne.tag == "table"
+        {
+            Some(ne)
+        } else {
+            None
+        }
+    });
+    let (paragraphs, nested) = if let Some(ne) = nested_el {
+        (Vec::new(), Some(parse_raw_table(ne)))
+    } else {
+        (extract_rich_paragraphs(&ce.children), None)
+    };
+    let spans = paragraphs.iter().flatten().cloned().collect();
+    let overlays = parse_cell_overlays(ce);
+    RawCell {
+        spans,
+        header,
+        align,
+        colspan,
+        rowspan,
+        fill,
+        text_color,
+        border_color,
+        border_top,
+        border_right,
+        border_bottom,
+        border_left,
+        padding,
+        valign,
+        paragraphs,
+        overlays,
+        nested,
+        covered_h: false,
+        covered_v: false,
     }
 }

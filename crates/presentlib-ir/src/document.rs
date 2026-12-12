@@ -364,7 +364,7 @@ pub enum TableCellOverlay {
         width: f32,
     },
     Visual {
-        node: Node,
+        node: Box<Node>,
     },
     Shape {
         shape: ShapeKind,

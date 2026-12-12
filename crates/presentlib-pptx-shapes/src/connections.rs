@@ -77,7 +77,16 @@ fn reserve_connections(
         em.set_connections(node, [start, end]);
     }
     let diagram = if matches!(node.node.kind, NodeKind::Diagram { .. }) {
-        node.children.as_slice()
+        if node
+            .node
+            .attrs
+            .get("engine")
+            .is_none_or(|engine| engine == "presentlib")
+        {
+            node.children.as_slice()
+        } else {
+            &[]
+        }
     } else {
         diagram
     };
