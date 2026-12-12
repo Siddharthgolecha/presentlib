@@ -24,7 +24,8 @@ use presentlib_style::{ComputedStyle, StyledDeck, StyledNode};
 use serde::{Deserialize, Serialize};
 use taffy::prelude::*;
 
-use connectors::{collect_id_rects, resolve_connectors};
+pub use connectors::native_connection_site;
+use connectors::{collect_id_rects, diagnose_attachments, resolve_connectors};
 use extract::{ExtractCtx, extract_layout_node};
 use fonts::load_font_faces;
 use image::ImageDimsCache;
@@ -373,6 +374,7 @@ impl LayoutPass<'_> {
         let mut id_map: HashMap<String, Rect> = HashMap::new();
         collect_id_rects(&laid, &mut id_map);
         resolve_connectors(&mut laid, &id_map, slide_idx, self.diagnostics);
+        diagnose_attachments(&laid, slide_idx, self.diagnostics);
         laid
     }
 

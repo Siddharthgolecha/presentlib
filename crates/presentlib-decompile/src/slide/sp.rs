@@ -139,7 +139,10 @@ pub(super) fn parse_sp(
         });
     }
 
-    if !has_visual_box && parsed_tx.is_none() {
+    if !has_visual_box
+        && parsed_tx.is_none()
+        && !spid.is_some_and(|id| scope.connector_targets.contains(&id))
+    {
         // Invisible empty placeholder shape — skip
         return None;
     }

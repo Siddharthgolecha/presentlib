@@ -168,7 +168,8 @@ fn collect_parsed_leaves(els: &[ParsedElement], rects: &mut Vec<Rect>, words: &m
             }
             ElementPayload::Image { .. }
             | ElementPayload::Media { .. }
-            | ElementPayload::Divider { .. } => {
+            | ElementPayload::Divider { .. }
+            | ElementPayload::Connector(_) => {
                 rects.push(el.rect);
             }
         }

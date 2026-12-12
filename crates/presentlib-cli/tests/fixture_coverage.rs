@@ -246,3 +246,41 @@ fn accessibility_metadata_survives_native_export_and_decompile() {
     assert!(decompiled.files.deck_html.contains(r#"alt="Two stages""#));
     assert!(decompiled.files.deck_html.contains(" decorative"));
 }
+
+#[test]
+fn native_connectors_bind_at_shape_sites_and_keep_their_targets_after_decompile() {
+    let source = r##"<deck><slide>
+      <shape id="origin" bg="primary" width="90pt" height="60pt" animate="fade">From</shape>
+      <shape id="target" bg="primary" width="80pt" height="70pt" kind="ellipse">To</shape>
+      <connector from="#origin" to="#target" from-anchor="right" to-anchor="left" />
+      <diagram width="250pt" height="120pt">flowchart LR
+      A --> B
+      </diagram>
+    </slide></deck>"##;
+    let render = |source| {
+        let deck = parse_deck_str(source, None).unwrap();
+        let laid = layout_deck_with(&style_deck(&deck), LayoutOptions::default());
+        render_pptx_bytes(&laid, None).unwrap()
+    };
+    let initial = render(source);
+    let slide = zip_text(&initial, "ppt/slides/slide1.xml");
+    assert!(slide.contains(r#"<a:stCxn id="2" idx="3"/>"#), "{slide}");
+    assert!(slide.contains(r#"<a:endCxn id="3" idx="2"/>"#), "{slide}");
+    assert!(slide.contains(r#"<p:spTgt spid="2"/>"#), "{slide}");
+    assert_eq!(slide.matches("<a:stCxn ").count(), 2, "{slide}");
+
+    let decompiled = presentlib_decompile::decompile_pptx_bytes(
+        &initial,
+        &presentlib_decompile::DecompileOptions::default(),
+    )
+    .unwrap();
+    let html = decompiled.files.deck_html;
+    assert!(
+        html.contains(r##"from="#shape-2" from-anchor="right""##),
+        "{html}"
+    );
+    assert!(
+        html.contains(r##"to="#shape-3" to-anchor="left""##),
+        "{html}"
+    );
+}

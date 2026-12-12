@@ -390,6 +390,12 @@ Connects two elements by `id` (`from="#a" to="#b"`) or explicit coordinates (`x1
 | `dashed` | bare or `true` | off |
 | `label` | midpoint text label | none |
 
+Cardinal attachments on supported rectangles, rounded rectangles, ellipses,
+diamonds, text boxes, and container boxes stay attached when you move their
+targets in PowerPoint. Layout warnings identify ambiguous IDs and unsupported
+attachment sites. Diagram routes that fit a PowerPoint connector preset can
+attach too. Other diagram routes retain their authored paths.
+
 ### `<hr>` / `<divider>`
 
 | Attribute | Values | Default |

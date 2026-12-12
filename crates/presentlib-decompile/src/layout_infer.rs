@@ -251,13 +251,15 @@ fn group_node(el: &ParsedElement, children: &[ParsedElement]) -> InferredNode {
 
 /// A filled or bordered rectangle without text that is big enough to hold content.
 fn is_card_background(el: &ParsedElement) -> bool {
-    matches!(
-        &el.payload,
-        ElementPayload::Shape {
-            kind: ShapeKind::Rect | ShapeKind::Rounded,
-            text: None,
-        }
-    ) && (el.style.background.is_some() || el.style.border_width_pt > 0.0)
+    !el.style.connector_target
+        && matches!(
+            &el.payload,
+            ElementPayload::Shape {
+                kind: ShapeKind::Rect | ShapeKind::Rounded,
+                text: None,
+            }
+        )
+        && (el.style.background.is_some() || el.style.border_width_pt > 0.0)
         && el.rect.width >= 60.0
         && el.rect.height >= 40.0
 }

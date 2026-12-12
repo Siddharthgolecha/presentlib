@@ -5,6 +5,7 @@
 
 mod charts;
 mod codeblock;
+mod connections;
 mod embedded;
 mod shapes;
 mod smartart;
@@ -12,6 +13,7 @@ mod svg_png;
 mod table;
 mod text_body;
 
+pub use crate::connections::reserve_shape_ids;
 pub use crate::text_body::build_notes_tx_body;
 
 use presentlib_ir::units::pt_to_emu;
@@ -20,7 +22,6 @@ use presentlib_layout::LayoutNode;
 use presentlib_pptx_core::SlideEmitter;
 use presentlib_pptx_core::drawingml::{GROUP_CLOSE_XML, group_with_properties, object_properties};
 use presentlib_style::{Background, Display};
-use std::collections::HashMap;
 
 use crate::shapes::{BulletList, ConnectorSpec};
 use crate::table::TableParams;
@@ -30,42 +31,25 @@ pub fn emit_node(em: &mut SlideEmitter<'_>, ln: &LayoutNode) {
     if ln.style.display == Display::None {
         return;
     }
+    let reserved = em.reserved_shape_id(ln);
     let first_id = em.next_id;
 
     emit_node_kind(em, ln);
 
     if let Some(anim) = ln.node.animate
-        && em.next_id > first_id
+        && (reserved.is_some() || em.next_id > first_id)
     {
-        em.animated.push((first_id, anim));
+        let target = if ln.node.grouped {
+            first_id
+        } else {
+            reserved.unwrap_or(first_id)
+        };
+        em.animated.push((target, anim));
     }
-}
-
-/// Reserve IDs for every authored node before any shape is emitted, so connectors can
-/// reference later shapes and shapes nested in groups with slide-local identity.
-pub fn reserve_shape_ids(em: &mut SlideEmitter<'_>, nodes: &[LayoutNode]) {
-    fn visit(node: &LayoutNode, ids: &mut HashMap<String, u32>, next: &mut u32) {
-        if let Some(id) = node.node.id.as_ref() {
-            ids.entry(id.clone()).or_insert_with(|| {
-                let assigned = *next;
-                *next += 1;
-                assigned
-            });
-        }
-        for child in &node.children {
-            visit(child, ids, next);
-        }
-    }
-    let mut next = 2;
-    for node in nodes {
-        visit(node, &mut em.shape_ids, &mut next);
-    }
-    em.next_id = next;
 }
 
 fn authored_id(em: &mut SlideEmitter<'_>, ln: &LayoutNode) -> u32 {
-    em.node_id(ln.node.id.as_deref())
-        .unwrap_or_else(|| em.alloc_id())
+    em.reserved_shape_id(ln).unwrap_or_else(|| em.alloc_id())
 }
 
 fn emit_node_kind(em: &mut SlideEmitter<'_>, ln: &LayoutNode) {
@@ -153,21 +137,20 @@ fn emit_connector_node(em: &mut SlideEmitter<'_>, ln: &LayoutNode) {
         arrow,
         dashed,
         label,
-        from,
-        to,
         ..
     } = &ln.node.kind
     else {
         return;
     };
     let id = authored_id(em, ln);
+    let [start, end] = em.connections(ln);
     let spec = ConnectorSpec {
         routing: *routing,
         arrow: *arrow,
         dashed: *dashed,
         label: label.as_deref(),
-        start_shape: em.node_id(from.as_deref()),
-        end_shape: em.node_id(to.as_deref()),
+        start,
+        end,
     };
     shapes::emit_connector_shape(em, id, ln, &spec);
 }
@@ -219,7 +202,7 @@ fn emit_table_node(em: &mut SlideEmitter<'_>, ln: &LayoutNode) {
 /// Layout containers become a `<p:grpSp>` (when `grouped`) wrapping an optional backing box.
 fn emit_container(em: &mut SlideEmitter<'_>, ln: &LayoutNode) {
     if ln.node.grouped {
-        let gid = authored_id(em, ln);
+        let gid = em.alloc_id();
         let name = ln.node.id.as_deref().unwrap_or(&ln.node.tag);
         em.out.push_str(&group_with_properties(
             object_properties(gid, name, &ln.node),
@@ -229,8 +212,8 @@ fn emit_container(em: &mut SlideEmitter<'_>, ln: &LayoutNode) {
             pt_to_emu(ln.rect.height.max(1.0)),
         ));
     }
-    if has_visible_box(ln) {
-        let id = em.alloc_id();
+    if has_visible_box(ln) || em.reserved_shape_id(ln).is_some() {
+        let id = authored_id(em, ln);
         shapes::emit_box_shape(em, id, ln);
     }
     let mut ordered: Vec<&LayoutNode> = ln.children.iter().collect();

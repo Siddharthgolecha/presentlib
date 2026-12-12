@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use presentlib_ir::Animation;
 
@@ -22,6 +22,7 @@ pub(super) struct SlideScope<'s> {
     pub(super) slide_path: &'s str,
     pub(super) rels: &'s HashMap<String, Relationship>,
     pub(super) inheritance: &'s LayoutInheritance,
+    pub(super) connector_targets: &'s HashSet<u32>,
     pub(super) animations: &'s HashMap<u32, Animation>,
 }
 

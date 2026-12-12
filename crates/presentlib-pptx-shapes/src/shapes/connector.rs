@@ -5,8 +5,8 @@ use presentlib_ir::{ArrowHead, Color, ConnectorRoute, ConnectorRouting};
 use presentlib_layout::LayoutNode;
 use presentlib_xml::El;
 
-use presentlib_pptx_core::SlideEmitter;
-use presentlib_pptx_core::drawingml::{RECT_GEOM, color_xml, node_name};
+use presentlib_pptx_core::drawingml::{RECT_GEOM, color_xml, node_name, object_properties};
+use presentlib_pptx_core::{Connection, SlideEmitter};
 
 /// Default connector stroke width (pt).
 const CONNECTOR_DEFAULT_STROKE_PT: f32 = 1.5;
@@ -29,8 +29,8 @@ pub struct ConnectorSpec<'a> {
     pub arrow: ArrowHead,
     pub dashed: bool,
     pub label: Option<&'a str>,
-    pub start_shape: Option<u32>,
-    pub end_shape: Option<u32>,
+    pub start: Option<Connection>,
+    pub end: Option<Connection>,
 }
 
 fn connector_prst(routing: ConnectorRouting) -> &'static str {
@@ -173,8 +173,13 @@ pub fn emit_connector_shape(
         ln.connector_points
             .unwrap_or((ln.rect.x, ln.rect.y, ln.rect.x + ln.rect.width, ln.rect.y));
     let clr = connector_color(em, ln);
+    let geometry = if ln.connector_route.is_none() || spec.start.is_some() || spec.end.is_some() {
+        native_geometry(ln.connector_route.as_ref(), spec.routing)
+    } else {
+        None
+    };
     if let Some(route) = ln.connector_route.as_ref().filter(|r| r.points.len() >= 2)
-        && !route_matches_preset(route, spec.routing)
+        && geometry.is_none()
     {
         emit_route_shape(em, id, ln, spec, route, clr);
         if let Some(lbl) = spec.label
@@ -189,7 +194,7 @@ pub fn emit_connector_shape(
     let y = pt_to_emu(y1.min(y2));
     let cx = pt_to_emu((x2 - x1).abs());
     let cy = pt_to_emu((y2 - y1).abs());
-    let prst = connector_prst(spec.routing);
+    let (prst, adj) = geometry.unwrap_or_else(|| (connector_prst(spec.routing), None));
     let line = connector_line(ln, spec, clr);
     let xfrm = El::new("a:xfrm")
         .attr_opt("flipH", (x2 < x1).then_some(1))
@@ -201,27 +206,30 @@ pub fn emit_connector_shape(
         .child(
             El::new("a:prstGeom")
                 .attr("prst", prst)
-                .child(El::new("a:avLst")),
+                .child(El::new("a:avLst").child_opt(adj.map(|value| {
+                    El::new("a:gd")
+                        .attr("name", "adj1")
+                        .attr("fmla", format!("val {value}"))
+                }))),
         )
         .child(line);
     let cxn_sp = El::new("p:cxnSp")
         .child(
             El::new("p:nvCxnSpPr")
+                .child(object_properties(id, node_name(ln, "connector"), &ln.node))
                 .child(
-                    El::new("p:cNvPr")
-                        .attr("id", id)
-                        .attr("name", node_name(ln, "connector")),
+                    El::new("p:cNvCxnSpPr")
+                        .child_opt(spec.start.map(|connection| {
+                            El::new("a:stCxn")
+                                .attr("id", connection.id)
+                                .attr("idx", connection.site)
+                        }))
+                        .child_opt(spec.end.map(|connection| {
+                            El::new("a:endCxn")
+                                .attr("id", connection.id)
+                                .attr("idx", connection.site)
+                        })),
                 )
-                .child({
-                    let mut props = El::new("p:cNvCxnSpPr");
-                    if let Some(id) = spec.start_shape {
-                        props = props.child(El::new("a:stCxn").attr("id", id).attr("idx", 0));
-                    }
-                    if let Some(id) = spec.end_shape {
-                        props = props.child(El::new("a:endCxn").attr("id", id).attr("idx", 0));
-                    }
-                    props
-                })
                 .child(El::new("p:nvPr")),
         )
         .child(sp_pr);
@@ -230,19 +238,53 @@ pub fn emit_connector_shape(
     if let Some(lbl) = spec.label
         && !lbl.trim().is_empty()
     {
-        emit_connector_label(em, ln, lbl, (x1 + x2) * 0.5, (y1 + y2) * 0.5, clr);
+        let (mx, my) = ln
+            .connector_route
+            .as_ref()
+            .and_then(|r| r.label_at)
+            .unwrap_or(((x1 + x2) * 0.5, (y1 + y2) * 0.5));
+        emit_connector_label(em, ln, lbl, mx, my, clr);
     }
 }
 
-fn route_matches_preset(route: &ConnectorRoute, routing: ConnectorRouting) -> bool {
-    let p = &route.points;
-    let eq = |a: f32, b: f32| (a - b).abs() <= 0.01;
-    match routing {
-        ConnectorRouting::Straight => p.len() == 2,
-        ConnectorRouting::Elbow if p.len() == 3 => {
-            (eq(p[0].0, p[1].0) && eq(p[1].1, p[2].1)) || (eq(p[0].1, p[1].1) && eq(p[1].0, p[2].0))
+pub(crate) fn connector_can_attach(
+    route: Option<&ConnectorRoute>,
+    routing: ConnectorRouting,
+) -> bool {
+    native_geometry(route, routing).is_some()
+}
+
+fn native_geometry(
+    route: Option<&ConnectorRoute>,
+    routing: ConnectorRouting,
+) -> Option<(&'static str, Option<i32>)> {
+    let Some(route) = route.filter(|route| route.points.len() >= 2) else {
+        return Some((connector_prst(routing), None));
+    };
+    let near = |a: f32, b: f32| (a - b).abs() <= 0.01;
+    let adjustment = |x1: f32, x2: f32, bend: f32| {
+        let fraction = (bend - x1) / (x2 - x1);
+        (0.0..=1.0)
+            .contains(&fraction)
+            .then(|| (fraction * 100_000.0).round() as i32)
+    };
+    match (routing, route.points.as_slice()) {
+        (ConnectorRouting::Straight, [_, _]) => Some(("straightConnector1", None)),
+        (ConnectorRouting::Elbow, [(x1, y1), (bx, by), (x2, y2)]) => {
+            if near(*bx, *x2) && near(*by, *y1) {
+                Some(("bentConnector2", None))
+            } else if near(*bx, *x1) && near(*by, *y2) {
+                Some(("bentConnector3", Some(0)))
+            } else {
+                None
+            }
         }
-        _ => false,
+        (ConnectorRouting::Elbow, [(x1, y1), (bx1, by1), (bx2, by2), (x2, y2)])
+            if near(*y1, *by1) && near(*bx1, *bx2) && near(*by2, *y2) =>
+        {
+            adjustment(*x1, *x2, *bx1).map(|adj| ("bentConnector3", Some(adj)))
+        }
+        _ => None,
     }
 }
 

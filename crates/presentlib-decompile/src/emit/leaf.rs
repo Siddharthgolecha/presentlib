@@ -2,7 +2,7 @@
 
 use std::fmt::Write;
 
-use presentlib_ir::{BulletMarker, ImageFit, MediaKind, ShapeKind};
+use presentlib_ir::{ArrowHead, BulletMarker, ConnectorRouting, ImageFit, MediaKind, ShapeKind};
 
 use super::EmitCtx;
 use super::chart::{emit_chart, format_chart_data_js};
@@ -14,6 +14,7 @@ use super::node::NodeSite;
 use super::rich_text::{emit_bullet_items, format_rich_paragraphs, infer_heading_tag};
 use super::smartart::emit_smartart;
 use super::table::emit_table_leaf;
+use crate::slide::ParsedConnector;
 use crate::slide::{ElementPayload, ElementStyle, ParsedElement};
 use crate::text::ParsedTextBody;
 
@@ -63,9 +64,13 @@ pub(super) fn emit_leaf(
         indent: site.indent,
         classes,
         object_attrs: format!(
-            "{}{}",
+            "{}{}{}",
             el.animate.map(format_animation_attrs).unwrap_or_default(),
-            format_accessibility_attrs(&el.style)
+            format_accessibility_attrs(&el.style),
+            el.spid
+                .filter(|_| el.style.connector_target)
+                .map(|id| format!(r#" id="shape-{id}""#))
+                .unwrap_or_default()
         ),
     };
 
@@ -95,6 +100,7 @@ pub(super) fn emit_leaf(
             vertical,
             thickness_pt,
         } => emit_divider_leaf(el, *vertical, *thickness_pt, &mut parts, cx, out),
+        ElementPayload::Connector(connector) => emit_connector(el, connector, &parts, out),
         ElementPayload::Table(tbl) => emit_table_leaf(tbl, &mut parts, cx, out),
         ElementPayload::Chart(spec) => {
             if cx.opts.extract_data_js {
@@ -106,6 +112,47 @@ pub(super) fn emit_leaf(
         ElementPayload::SmartArt(spec) => emit_smartart(spec, &parts, out),
         ElementPayload::Group { .. } => {}
     }
+}
+
+fn emit_connector(
+    el: &ParsedElement,
+    connector: &ParsedConnector,
+    parts: &LeafParts,
+    out: &mut String,
+) {
+    let routing = match connector.routing {
+        ConnectorRouting::Straight => "straight",
+        ConnectorRouting::Elbow => "elbow",
+        ConnectorRouting::Curved => "curved",
+    };
+    let arrow = match connector.arrow {
+        ArrowHead::None => "none",
+        ArrowHead::Start => "start",
+        ArrowHead::End => "end",
+        ArrowHead::Both => "both",
+    };
+    let mut attrs = String::new();
+    for (index, (side, end)) in ["from", "to"].into_iter().zip(&connector.ends).enumerate() {
+        if let (Some(id), Some(anchor)) = (end.reference, end.anchor) {
+            put!(attrs, r##" {side}="#shape-{id}" {side}-anchor="{anchor}""##);
+        } else {
+            let (x, y) = (fmt_f(end.position.0), fmt_f(end.position.1));
+            let n = index + 1;
+            put!(attrs, r#" x{n}="{x}" y{n}="{y}""#);
+        }
+    }
+    if let Some(color) = el.style.border_color {
+        put!(attrs, r##" border-color="#{}""##, color.to_ooxml_hex());
+    }
+    if connector.dashed {
+        attrs.push_str(" dashed");
+    }
+    let pad = parts.pad();
+    let authored = &parts.object_attrs;
+    putln!(
+        out,
+        r#"{pad}<connector routing="{routing}" arrow="{arrow}"{attrs}{authored} />"#
+    );
 }
 
 /// Layout declarations (absolute rect, or intrinsic width/height) for a leaf element.

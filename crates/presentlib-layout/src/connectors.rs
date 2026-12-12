@@ -2,7 +2,8 @@
 
 use std::collections::HashMap;
 
-use presentlib_ir::{Diagnostic, DiagnosticLevel, NodeKind};
+use presentlib_ir::{Diagnostic, DiagnosticLevel, NodeKind, ShapeKind};
+use presentlib_style::Display;
 
 use crate::{LayoutNode, Rect};
 
@@ -17,6 +18,122 @@ pub(crate) fn collect_id_rects(ln: &LayoutNode, map: &mut HashMap<String, Rect>)
     }
     for c in &ln.children {
         collect_id_rects(c, map);
+    }
+}
+
+/// The DrawingML connection site at a cardinal point, for supported shape presets.
+pub fn native_connection_site(node: &LayoutNode, point: (f32, f32)) -> Option<u8> {
+    if node.style.rotate_deg.abs() > 0.01 {
+        return None;
+    }
+    let sites = match node.node.kind {
+        NodeKind::Shape {
+            shape: ShapeKind::Ellipse | ShapeKind::Circle,
+            ..
+        } => [0, 2, 4, 6],
+        NodeKind::Shape {
+            shape: ShapeKind::Rect | ShapeKind::Rounded | ShapeKind::Diamond,
+            ..
+        }
+        | NodeKind::Text { .. }
+        | NodeKind::Bullets { .. }
+        | NodeKind::Box { .. }
+        | NodeKind::Row { .. }
+        | NodeKind::Column { .. }
+        | NodeKind::Grid { .. }
+        | NodeKind::Stack { .. } => [0, 1, 2, 3],
+        _ => return None,
+    };
+    let r = node.rect;
+    let cx = r.x + r.width / 2.0;
+    let cy = r.y + r.height / 2.0;
+    let edges = [
+        (cx, r.y),
+        (r.x, cy),
+        (cx, r.y + r.height),
+        (r.x + r.width, cy),
+    ];
+    edges
+        .into_iter()
+        .zip(sites)
+        .find(|((x, y), _)| (x - point.0).abs() <= 0.06 && (y - point.1).abs() <= 0.06)
+        .map(|(_, site)| site)
+}
+
+pub(crate) fn diagnose_attachments(
+    root: &LayoutNode,
+    slide_idx: usize,
+    diagnostics: &mut Vec<Diagnostic>,
+) {
+    let mut targets = HashMap::new();
+    let mut connectors = Vec::new();
+    collect_attachments(root, &mut targets, &mut connectors);
+    for connector in connectors {
+        let NodeKind::Connector {
+            from,
+            to,
+            x1,
+            y1,
+            x2,
+            y2,
+            ..
+        } = &connector.node.kind
+        else {
+            continue;
+        };
+        let Some((sx, sy, tx, ty)) = connector.connector_points else {
+            continue;
+        };
+        for (side, name, point, overridden) in [
+            (
+                "from",
+                from.as_deref(),
+                (sx, sy),
+                x1.is_some() && y1.is_some(),
+            ),
+            ("to", to.as_deref(), (tx, ty), x2.is_some() && y2.is_some()),
+        ] {
+            if let Some(name) = name
+                && !overridden
+                && let Some(target) = targets.get(name)
+                && target
+                    .and_then(|node| native_connection_site(node, point))
+                    .is_none()
+            {
+                diagnostics.push(Diagnostic {
+                    level: DiagnosticLevel::Warning,
+                    slide: Some(slide_idx + 1),
+                    node_id: connector.node.id.clone(),
+                    span: connector.node.span,
+                    message: format!(
+                        "<connector> {side}='#{name}' cannot attach to a unique native shape site"
+                    ),
+                });
+            }
+        }
+    }
+}
+
+fn collect_attachments<'a>(
+    node: &'a LayoutNode,
+    targets: &mut HashMap<&'a str, Option<&'a LayoutNode>>,
+    connectors: &mut Vec<&'a LayoutNode>,
+) {
+    if let Some(id) = node.node.id.as_deref() {
+        let target = (node.style.display != Display::None).then_some(node);
+        targets
+            .entry(id)
+            .and_modify(|entry| *entry = None)
+            .or_insert(target);
+    }
+    if node.style.display == Display::None {
+        return;
+    }
+    if matches!(node.node.kind, NodeKind::Connector { .. }) {
+        connectors.push(node);
+    }
+    for child in &node.children {
+        collect_attachments(child, targets, connectors);
     }
 }
 

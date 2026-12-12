@@ -13,7 +13,7 @@ mod tree;
 mod types;
 
 pub use scope::ParseContext;
-pub use types::{ElementPayload, ElementStyle, ParsedElement, ParsedSlide};
+pub use types::{ElementPayload, ElementStyle, ParsedConnector, ParsedElement, ParsedSlide};
 
 use presentlib_style::Background;
 
@@ -70,12 +70,20 @@ pub fn parse_slide(
 
     let mut elements = Vec::new();
     if let Some(sp_tree) = csld.child("spTree") {
+        let mut connection_nodes = Vec::new();
+        sp_tree.find_all_descendants("stCxn", &mut connection_nodes);
+        sp_tree.find_all_descendants("endCxn", &mut connection_nodes);
+        let connector_targets = connection_nodes
+            .iter()
+            .filter_map(|node| node.attr("id")?.parse::<u32>().ok())
+            .collect();
         let scope = SlideScope {
             slide_index,
             slide_path,
             rels: &rels,
             inheritance: &inheritance,
             animations: &animations,
+            connector_targets: &connector_targets,
         };
         parse_sp_tree_children(
             sp_tree,
@@ -85,6 +93,8 @@ pub fn parse_slide(
             &mut elements,
         );
     }
+
+    connector::resolve_attachments(&mut elements);
 
     Some(ParsedSlide {
         index: slide_index,
