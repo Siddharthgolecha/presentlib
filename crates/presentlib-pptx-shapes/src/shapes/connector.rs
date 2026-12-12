@@ -29,6 +29,8 @@ pub struct ConnectorSpec<'a> {
     pub arrow: ArrowHead,
     pub dashed: bool,
     pub label: Option<&'a str>,
+    pub start_shape: Option<u32>,
+    pub end_shape: Option<u32>,
 }
 
 fn connector_prst(routing: ConnectorRouting) -> &'static str {
@@ -171,7 +173,9 @@ pub fn emit_connector_shape(
         ln.connector_points
             .unwrap_or((ln.rect.x, ln.rect.y, ln.rect.x + ln.rect.width, ln.rect.y));
     let clr = connector_color(em, ln);
-    if let Some(route) = ln.connector_route.as_ref().filter(|r| r.points.len() >= 2) {
+    if let Some(route) = ln.connector_route.as_ref().filter(|r| r.points.len() >= 2)
+        && !route_matches_preset(route, spec.routing)
+    {
         emit_route_shape(em, id, ln, spec, route, clr);
         if let Some(lbl) = spec.label
             && !lbl.trim().is_empty()
@@ -208,7 +212,16 @@ pub fn emit_connector_shape(
                         .attr("id", id)
                         .attr("name", node_name(ln, "connector")),
                 )
-                .child(El::new("p:cNvCxnSpPr"))
+                .child({
+                    let mut props = El::new("p:cNvCxnSpPr");
+                    if let Some(id) = spec.start_shape {
+                        props = props.child(El::new("a:stCxn").attr("id", id).attr("idx", 0));
+                    }
+                    if let Some(id) = spec.end_shape {
+                        props = props.child(El::new("a:endCxn").attr("id", id).attr("idx", 0));
+                    }
+                    props
+                })
                 .child(El::new("p:nvPr")),
         )
         .child(sp_pr);
@@ -218,6 +231,18 @@ pub fn emit_connector_shape(
         && !lbl.trim().is_empty()
     {
         emit_connector_label(em, ln, lbl, (x1 + x2) * 0.5, (y1 + y2) * 0.5, clr);
+    }
+}
+
+fn route_matches_preset(route: &ConnectorRoute, routing: ConnectorRouting) -> bool {
+    let p = &route.points;
+    let eq = |a: f32, b: f32| (a - b).abs() <= 0.01;
+    match routing {
+        ConnectorRouting::Straight => p.len() == 2,
+        ConnectorRouting::Elbow if p.len() == 3 => {
+            (eq(p[0].0, p[1].0) && eq(p[1].1, p[2].1)) || (eq(p[0].1, p[1].1) && eq(p[1].0, p[2].0))
+        }
+        _ => false,
     }
 }
 

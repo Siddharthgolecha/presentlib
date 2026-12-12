@@ -33,6 +33,8 @@ pub struct SlideEmitter<'a> {
     pub base_dir: Option<&'a Path>,
     pub parts: &'a mut PackageParts,
     pub slide_targets: &'a HashMap<String, usize>,
+    /// Stable slide-local DrawingML IDs for authored node IDs, reserved before emission.
+    pub shape_ids: HashMap<String, u32>,
     pub rels: Vec<SlideRel>,
     pub next_id: u32,
     pub animated: Vec<(u32, Animation)>,
@@ -55,6 +57,7 @@ impl<'a> SlideEmitter<'a> {
             base_dir,
             parts,
             slide_targets,
+            shape_ids: HashMap::new(),
             rels: vec![first_rel],
             next_id: FIRST_SHAPE_ID,
             animated: Vec::new(),
@@ -68,5 +71,9 @@ impl<'a> SlideEmitter<'a> {
         let id = self.next_id;
         self.next_id += 1;
         id
+    }
+
+    pub fn node_id(&self, id: Option<&str>) -> Option<u32> {
+        id.and_then(|id| self.shape_ids.get(id).copied())
     }
 }

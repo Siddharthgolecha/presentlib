@@ -157,6 +157,8 @@ fn emits_connectors_braces_and_image_src_rect() {
     let s1 = read_entry(&mut render_archive(html), "ppt/slides/slide1.xml");
     assert!(s1.contains("<p:cxnSp>"));
     assert!(s1.contains("curvedConnector3"));
+    assert!(s1.contains("<a:stCxn id=\"2\" idx=\"0\"/>"));
+    assert!(s1.contains("<a:endCxn id=\"3\" idx=\"0\"/>"));
     assert!(s1.contains("<a:prstDash val=\"dash\"/>"));
     assert!(s1.contains("rightBrace"));
     assert!(s1.contains("rot=\"5400000\""));

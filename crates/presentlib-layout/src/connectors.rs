@@ -74,6 +74,39 @@ pub(crate) fn resolve_connectors(
         ..
     } = &ln.node.kind
     {
+        for (which, anchor) in [
+            ("from", from_anchor.as_deref()),
+            ("to", to_anchor.as_deref()),
+        ] {
+            if let Some(anchor) = anchor
+                && !matches!(
+                    anchor.to_ascii_lowercase().as_str(),
+                    "top" | "bottom" | "left" | "right" | "center"
+                )
+            {
+                diagnostics.push(Diagnostic {
+                    level: DiagnosticLevel::Warning,
+                    slide: Some(slide_idx + 1),
+                    node_id: ln.node.id.clone(),
+                    span: ln.node.span,
+                    message: format!("<connector> has unsupported {which} anchor '{anchor}'; using automatic side selection"),
+                });
+            }
+        }
+        if ln
+            .connector_route
+            .as_ref()
+            .is_some_and(|r| r.points.len() > 2)
+            && (from.is_some() || to.is_some())
+        {
+            diagnostics.push(Diagnostic {
+                level: DiagnosticLevel::Warning,
+                slide: Some(slide_idx + 1),
+                node_id: ln.node.id.clone(),
+                span: ln.node.span,
+                message: "<connector> uses a custom multi-point route; native shape attachments are unavailable".into(),
+            });
+        }
         let mut from_r = None;
         let mut to_r = None;
         if let Some(fid) = from {

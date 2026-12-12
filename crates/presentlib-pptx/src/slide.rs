@@ -11,7 +11,7 @@ use presentlib_pptx_core::parts::{
     PackageParts, SlideCtx, SlideRel, add_rel, office_rel_type, relationships_xml,
 };
 use presentlib_pptx_core::{MediaTiming, SlideEmitter};
-use presentlib_pptx_shapes::{build_notes_tx_body, emit_node};
+use presentlib_pptx_shapes::{build_notes_tx_body, emit_node, reserve_shape_ids};
 use presentlib_xml::El;
 
 use crate::animations;
@@ -38,6 +38,7 @@ struct EmittedTree {
 
 /// Emit every child and hand back the accumulated shape tree and relationships.
 fn emit_tree(mut em: SlideEmitter<'_>, children: &[LayoutNode]) -> EmittedTree {
+    reserve_shape_ids(&mut em, children);
     let mut ordered: Vec<&LayoutNode> = children.iter().collect();
     ordered.sort_by_key(|c| c.style.z_index);
     for child in ordered {

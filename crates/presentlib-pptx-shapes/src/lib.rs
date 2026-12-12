@@ -20,6 +20,7 @@ use presentlib_layout::LayoutNode;
 use presentlib_pptx_core::SlideEmitter;
 use presentlib_pptx_core::drawingml::{GROUP_CLOSE_XML, group_with_properties, object_properties};
 use presentlib_style::{Background, Display};
+use std::collections::HashMap;
 
 use crate::shapes::{BulletList, ConnectorSpec};
 use crate::table::TableParams;
@@ -40,6 +41,33 @@ pub fn emit_node(em: &mut SlideEmitter<'_>, ln: &LayoutNode) {
     }
 }
 
+/// Reserve IDs for every authored node before any shape is emitted, so connectors can
+/// reference later shapes and shapes nested in groups with slide-local identity.
+pub fn reserve_shape_ids(em: &mut SlideEmitter<'_>, nodes: &[LayoutNode]) {
+    fn visit(node: &LayoutNode, ids: &mut HashMap<String, u32>, next: &mut u32) {
+        if let Some(id) = node.node.id.as_ref() {
+            ids.entry(id.clone()).or_insert_with(|| {
+                let assigned = *next;
+                *next += 1;
+                assigned
+            });
+        }
+        for child in &node.children {
+            visit(child, ids, next);
+        }
+    }
+    let mut next = 2;
+    for node in nodes {
+        visit(node, &mut em.shape_ids, &mut next);
+    }
+    em.next_id = next;
+}
+
+fn authored_id(em: &mut SlideEmitter<'_>, ln: &LayoutNode) -> u32 {
+    em.node_id(ln.node.id.as_deref())
+        .unwrap_or_else(|| em.alloc_id())
+}
+
 fn emit_node_kind(em: &mut SlideEmitter<'_>, ln: &LayoutNode) {
     match &ln.node.kind {
         NodeKind::Row { .. }
@@ -51,7 +79,7 @@ fn emit_node_kind(em: &mut SlideEmitter<'_>, ln: &LayoutNode) {
         NodeKind::Text {
             paragraphs, wrap, ..
         } => {
-            let id = em.alloc_id();
+            let id = authored_id(em, ln);
             shapes::emit_text_shape(em, id, ln, paragraphs, *wrap);
         }
         NodeKind::Bullets {
@@ -60,7 +88,7 @@ fn emit_node_kind(em: &mut SlideEmitter<'_>, ln: &LayoutNode) {
             indent_pt,
             item_gap_pt,
         } => {
-            let id = em.alloc_id();
+            let id = authored_id(em, ln);
             let list = BulletList {
                 items,
                 marker: *marker,
@@ -70,7 +98,7 @@ fn emit_node_kind(em: &mut SlideEmitter<'_>, ln: &LayoutNode) {
             shapes::emit_bullets_shape(em, id, ln, &list);
         }
         NodeKind::Shape { shape, label } => {
-            let id = em.alloc_id();
+            let id = authored_id(em, ln);
             shapes::emit_geom_shape(em, id, ln, *shape, label.as_deref());
         }
         NodeKind::Divider { .. } => emit_divider(em, ln),
@@ -83,7 +111,7 @@ fn emit_node_kind(em: &mut SlideEmitter<'_>, ln: &LayoutNode) {
         NodeKind::Connector { .. } => emit_connector_node(em, ln),
         NodeKind::Spacer => {}
         NodeKind::Math { latex } => {
-            let id = em.alloc_id();
+            let id = authored_id(em, ln);
             shapes::emit_math_shape(em, id, ln, latex);
         }
         NodeKind::CodeBlock { .. } => emit_code_block_node(em, ln),
@@ -125,17 +153,21 @@ fn emit_connector_node(em: &mut SlideEmitter<'_>, ln: &LayoutNode) {
         arrow,
         dashed,
         label,
+        from,
+        to,
         ..
     } = &ln.node.kind
     else {
         return;
     };
-    let id = em.alloc_id();
+    let id = authored_id(em, ln);
     let spec = ConnectorSpec {
         routing: *routing,
         arrow: *arrow,
         dashed: *dashed,
         label: label.as_deref(),
+        start_shape: em.node_id(from.as_deref()),
+        end_shape: em.node_id(to.as_deref()),
     };
     shapes::emit_connector_shape(em, id, ln, &spec);
 }
@@ -187,7 +219,7 @@ fn emit_table_node(em: &mut SlideEmitter<'_>, ln: &LayoutNode) {
 /// Layout containers become a `<p:grpSp>` (when `grouped`) wrapping an optional backing box.
 fn emit_container(em: &mut SlideEmitter<'_>, ln: &LayoutNode) {
     if ln.node.grouped {
-        let gid = em.alloc_id();
+        let gid = authored_id(em, ln);
         let name = ln.node.id.as_deref().unwrap_or(&ln.node.tag);
         em.out.push_str(&group_with_properties(
             object_properties(gid, name, &ln.node),
@@ -213,7 +245,7 @@ fn emit_container(em: &mut SlideEmitter<'_>, ln: &LayoutNode) {
 
 /// A divider is a borderless box filled with the border colour.
 fn emit_divider(em: &mut SlideEmitter<'_>, ln: &LayoutNode) {
-    let id = em.alloc_id();
+    let id = authored_id(em, ln);
     let color = ln.style.border_color.unwrap_or_else(|| {
         em.theme
             .resolve_color("border")
