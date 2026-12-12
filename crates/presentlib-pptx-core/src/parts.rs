@@ -21,6 +21,11 @@ pub fn diagram_drawing_rel_type() -> String {
     DIAGRAM_DRAWING_REL.to_string()
 }
 
+/// Stable identifier shared by the presentation's section list and section Zoom targets.
+pub fn section_guid(number: usize) -> String {
+    format!("{{00000001-0000-4000-8000-{number:012X}}}")
+}
+
 pub struct MediaItem {
     pub zip_path: String,
     pub ext: String,

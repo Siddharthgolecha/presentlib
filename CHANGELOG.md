@@ -28,6 +28,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - Write chart data tables after the chart axes in PowerPoint files. Report an error when a table is requested on a combo chart, including a chart with a secondary axis.
+- Use the presentation’s section IDs for Section and Summary Zoom destinations.
 
 ### Breaking Changes
 

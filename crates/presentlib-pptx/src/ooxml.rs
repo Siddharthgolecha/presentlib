@@ -5,6 +5,7 @@ use std::collections::{HashMap, HashSet};
 use presentlib_ir::units::pt_to_emu;
 use presentlib_ir::{Color, DeckMetadata, SlideSection, TemplatePackage, Theme};
 use presentlib_layout::LoadedFont;
+use presentlib_pptx_core::parts::section_guid;
 use presentlib_xml::El;
 
 const NS_A: &str = "http://schemas.openxmlformats.org/drawingml/2006/main";
@@ -532,14 +533,6 @@ fn embedded_font_list(font_families: Vec<FontFamilySlots>) -> El {
         font_lst = font_lst.child(ef);
     }
     font_lst
-}
-
-/// Deterministic GUID for the section with the given 1-based number.
-///
-/// Format: `{00000001-0000-4000-8000-NNNNNNNNNNNN}`, where the last group is the
-/// number as 12 upper-case hex digits (version-4, variant-8 GUID layout).
-fn section_guid(number: usize) -> String {
-    format!("{{00000001-0000-4000-8000-{number:012X}}}")
 }
 
 /// PowerPoint 2010 section list, wrapped in the `<p:extLst>` extension it lives in.

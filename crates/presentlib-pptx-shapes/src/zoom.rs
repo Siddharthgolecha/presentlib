@@ -4,7 +4,7 @@ use presentlib_pptx_core::SlideEmitter;
 use presentlib_pptx_core::drawingml::{
     GROUP_CLOSE_XML, graphic_frame_with_properties, group_with_properties, object_properties,
 };
-use presentlib_pptx_core::parts::{add_rel, office_rel_type};
+use presentlib_pptx_core::parts::{add_rel, office_rel_type, section_guid};
 use presentlib_xml::El;
 
 const ZOOM_NAMESPACE: &str = "http://schemas.microsoft.com/office/powerpoint/2016/6/main";
@@ -127,10 +127,6 @@ fn resolve(em: &SlideEmitter<'_>, kind: ZoomKind, target: &str) -> Option<Destin
 
 fn normalize_section_name(target: &str) -> &str {
     target.strip_prefix("section:").unwrap_or(target).trim()
-}
-
-fn section_guid(seed: usize) -> String {
-    format!("{{{seed:08X}-0000-4000-8000-{seed:012X}}}")
 }
 
 fn zoom_seed(slide_num: usize, picture_id: u32) -> u64 {

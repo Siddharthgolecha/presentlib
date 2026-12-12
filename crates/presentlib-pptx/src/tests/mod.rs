@@ -428,7 +428,7 @@ fn emits_sections_rich_notes_and_metadata() {
 #[test]
 fn emits_native_slide_section_and_summary_zooms_with_fallbacks() {
     let html = r#"<deck>
-      <slide name="Contents"><zoom target="Deep dive" width="220pt" height="124pt"/><zoom type="section" target="Overview"/></slide>
+      <slide name="Contents"><zoom target="Deep dive" width="220pt" height="124pt"/><zoom type="section" target="Details"/></slide>
       <section name="Overview"><slide name="Intro"><h1>Overview cover</h1></slide></section>
       <section name="Details"><slide name="Deep dive"><h1>Details cover</h1></slide></section>
       <slide name="Summary"><zoom type="summary"><zoom target="section:Overview"/><zoom target="section:Details"/></zoom></slide>
@@ -442,8 +442,11 @@ fn emits_native_slide_section_and_summary_zooms_with_fallbacks() {
     assert!(contents.contains("hlinksldjump"));
     assert!(contents.contains("returnToParent=\"1\""));
     let presentation = read_entry(&mut archive, "ppt/presentation.xml");
-    assert!(presentation.contains("id=\"{00000001-0000-4000-8000-000000000001}\""));
-    assert!(contents.contains("sectionId=\"{00000001-0000-4000-8000-000000000001}\""));
+    let overview = "{00000001-0000-4000-8000-000000000001}";
+    let details = "{00000001-0000-4000-8000-000000000002}";
+    assert!(presentation.contains(&format!("name=\"Overview\" id=\"{overview}\"")));
+    assert!(presentation.contains(&format!("name=\"Details\" id=\"{details}\"")));
+    assert!(contents.contains(&format!("sectionId=\"{details}\"")));
     let summary = read_entry(&mut archive, "ppt/slides/slide4.xml");
     assert!(summary.contains("psuz:summaryZm"));
     assert!(summary.contains("psuz:summaryZmObj"));
@@ -451,7 +454,8 @@ fn emits_native_slide_section_and_summary_zooms_with_fallbacks() {
     assert!(summary.contains("<psuz:zmPr"));
     assert!(summary.contains("<p166:blipFill>"));
     assert_eq!(summary.matches("ppaction://hlinksldjump").count(), 2);
-    assert!(summary.contains("sectionId=\"{00000002-0000-4000-8000-000000000002}\""));
+    assert!(summary.contains(&format!("sectionId=\"{overview}\"")));
+    assert!(summary.contains(&format!("sectionId=\"{details}\"")));
     assert!(archive.by_name("ppt/media/image1.png").is_ok());
 }
 
