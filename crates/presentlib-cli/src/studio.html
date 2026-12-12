@@ -81,6 +81,7 @@
     button:hover, a.btn:hover { border-color: var(--accent); }
     button.active { background: var(--accent); border-color: var(--accent); color: #fff; }
     a.btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+    a.btn[aria-disabled="true"] { opacity: .5; cursor: default; }
 
     .workspace {
       display: grid;
@@ -244,7 +245,7 @@
       <span id="buildTime" class="pill">-- ms</span>
       <button id="diagToggle" class="pill ok">0 warnings</button>
       <button id="boxToggle" title="Toggle layout boxes (B)">Boxes (B)</button>
-      <a class="btn primary" href="/api/download.pptx" download>Export .pptx</a>
+      <a id="exportPptx" class="btn primary" href="/api/download.pptx" download>Export .pptx</a>
     </header>
 
     <div class="workspace">
@@ -282,6 +283,7 @@
     const diagDrawerEl = document.getElementById('diagDrawer');
     const boxToggleEl = document.getElementById('boxToggle');
     const errorBannerEl = document.getElementById('errorBanner');
+    const exportPptxEl = document.getElementById('exportPptx');
     const counterEl = document.getElementById('slideCounter');
     const notesBarEl = document.getElementById('notesBar');
     const statusDotEl = document.getElementById('statusDot');
@@ -367,8 +369,12 @@
       if (state.error) {
         errorBannerEl.style.display = 'block';
         errorBannerEl.textContent = state.error;
+        exportPptxEl.removeAttribute('href');
+        exportPptxEl.setAttribute('aria-disabled', 'true');
       } else {
         errorBannerEl.style.display = 'none';
+        exportPptxEl.href = '/api/download.pptx';
+        exportPptxEl.removeAttribute('aria-disabled');
       }
 
       const diags = state.diagnostics || [];

@@ -1,11 +1,12 @@
 use presentlib_ir::text::xml_escape;
-use presentlib_ir::{ChartKind, ChartSpec, Color, Theme};
+use presentlib_ir::{AxisPos, ChartKind, ChartSpec, Color, Theme};
 
 use super::common::{
-    Frame, PlotArea, bar_axis_max, category_count, category_sum, draw_grid_and_baseline,
-    draw_ref_lines_svg, draw_trendlines_svg, plot_rect, value_at,
+    Frame, PlotArea, TickSide, bar_axis_max, category_count, category_sum, draw_axis_titles,
+    draw_grid_and_baseline, draw_ref_lines_svg, draw_trendlines_svg, draw_value_ticks,
+    label_visible, plot_rect, value_at, value_label,
 };
-use crate::series_color;
+use crate::{contrasting_text, series_color};
 
 /// Geometry and mode shared by every category group of a column chart.
 struct ColumnLayout {
@@ -17,7 +18,7 @@ struct ColumnLayout {
 }
 
 pub(super) fn render_columns(spec: &ChartSpec, frame: Frame, theme: &Theme, out: &mut String) {
-    let (px, py, pw, ph) = plot_rect(frame);
+    let (px, py, pw, ph) = plot_rect(frame, spec, true);
     let plot = PlotArea {
         x: px,
         y: py,
@@ -39,6 +40,16 @@ pub(super) fn render_columns(spec: &ChartSpec, frame: Frame, theme: &Theme, out:
     };
 
     draw_grid_and_baseline(px, py, pw, ph, theme, out);
+    draw_value_ticks(
+        plot,
+        layout.max_val,
+        spec.axes.iter().find(|a| a.pos == AxisPos::Left),
+        TickSide::Left,
+        pct100,
+        theme,
+        out,
+    );
+    draw_axis_titles(spec, frame, plot, theme, out);
     for c_idx in 0..cats {
         if layout.stacked {
             draw_stacked_group(spec, &layout, c_idx, theme, out);
@@ -86,6 +97,17 @@ fn draw_stacked_group(
             "  <rect x=\"{bx:.2}\" y=\"{cur_y:.2}\" width=\"{bw:.2}\" height=\"{bh:.2}\" fill=\"{}\"/>\n",
             clr.to_css()
         ));
+        if label_visible(spec, s, c_idx) {
+            // As in the `.pptx`, labels show the raw value even on 100%-stacked charts.
+            value_label(
+                bx + bw * 0.5,
+                cur_y + bh * 0.5,
+                v,
+                contrasting_text(clr),
+                theme,
+                out,
+            );
+        }
     }
 }
 
@@ -107,15 +129,27 @@ fn draw_clustered_group(
     let gx = px + c_idx as f32 * group_w + group_w * 0.14;
     let bw = (group_w * 0.72) / spec.series.len().max(1) as f32;
     for (s_idx, s) in spec.series.iter().enumerate() {
-        let bh = (value_at(s, c_idx) / layout.max_val) * ph;
+        let v = value_at(s, c_idx);
+        let bh = (v / layout.max_val) * ph;
         let clr = series_color(spec, theme, s, s_idx);
+        let rect_w = (bw - 2.0).max(2.0);
+        let rect_x = gx + s_idx as f32 * bw;
         out.push_str(&format!(
-            "  <rect x=\"{:.2}\" y=\"{:.2}\" width=\"{:.2}\" height=\"{bh:.2}\" fill=\"{}\"/>\n",
-            gx + s_idx as f32 * bw,
+            "  <rect x=\"{rect_x:.2}\" y=\"{:.2}\" width=\"{rect_w:.2}\" height=\"{bh:.2}\" fill=\"{}\"/>\n",
             py + ph - bh,
-            (bw - 2.0).max(2.0),
             clr.to_css()
         ));
+        if label_visible(spec, s, c_idx) {
+            let text = theme.resolve_color("text").unwrap_or(Color::DEFAULT_TEXT);
+            value_label(
+                rect_x + rect_w * 0.5,
+                (py + ph - bh - 7.0).max(py + 4.0),
+                v,
+                text,
+                theme,
+                out,
+            );
+        }
     }
 }
 

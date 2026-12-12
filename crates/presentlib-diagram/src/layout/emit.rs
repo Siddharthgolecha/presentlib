@@ -1,0 +1,165 @@
+//! Theme palette and emission of subgraph frames, node shapes and edge connectors.
+
+use presentlib_ir::{Color, ConnectorRoute, ConnectorRouting, ShapeKind, Theme};
+
+use super::Rect;
+use super::placement::FitTransform;
+use super::routing::{Geometry, RoutedEdge, bounds};
+use crate::flowchart::FlowGraph;
+use crate::{DiagramElement, DiagramElementKind};
+
+/// Theme colours used by flowchart elements.
+pub(super) struct Palette {
+    primary: Color,
+    surface: Color,
+    border: Color,
+    text: Color,
+    muted: Color,
+}
+
+impl Palette {
+    pub(super) fn from_theme(theme: &Theme) -> Self {
+        Self {
+            primary: theme
+                .resolve_color("primary")
+                .unwrap_or(Color::DEFAULT_PRIMARY),
+            surface: theme
+                .resolve_color("surface")
+                .unwrap_or(Color::rgb(244, 244, 244)),
+            border: theme
+                .resolve_color("border")
+                .unwrap_or(Color::DEFAULT_BORDER),
+            text: theme.resolve_color("text").unwrap_or(Color::DEFAULT_TEXT),
+            muted: theme.resolve_color("muted").unwrap_or(Color::DEFAULT_MUTED),
+        }
+    }
+}
+
+/// Subgraph frames, emitted first so they render behind their nodes.
+pub(super) fn emit_subgraphs(
+    graph: &FlowGraph,
+    sg_rects: &[Option<Rect>],
+    fit: &FitTransform,
+    palette: &Palette,
+    font_size: f32,
+    elements: &mut Vec<DiagramElement>,
+) {
+    let Palette {
+        surface,
+        border,
+        muted,
+        ..
+    } = *palette;
+    for (sg_idx, sg) in graph.subgraphs.iter().enumerate() {
+        if let Some((x0, y0, x1, y1)) = sg_rects[sg_idx] {
+            let (x, y, w, h) = fit.map_rect((x0, y0, x1 - x0, y1 - y0));
+            elements.push(DiagramElement {
+                x,
+                y,
+                width: w,
+                height: h,
+                kind: DiagramElementKind::Shape {
+                    shape: ShapeKind::Rounded,
+                    label: Some(sg.title.clone()),
+                    bold: true,
+                },
+                bg: Some(Color::rgba(surface.r, surface.g, surface.b, 0.85)),
+                border: Some(border),
+                border_width: 1.0,
+                dashed: true,
+                text_color: muted,
+                font_size: (font_size - 1.0).max(8.0),
+                connector_points: None,
+                connector_route: None,
+            });
+        }
+    }
+}
+
+/// Node shapes.
+pub(super) fn emit_nodes(
+    graph: &FlowGraph,
+    raw_rects: &[Rect],
+    fit: &FitTransform,
+    palette: &Palette,
+    theme: &Theme,
+    font_size: f32,
+    elements: &mut Vec<DiagramElement>,
+) {
+    for (idx, nd) in graph.nodes.iter().enumerate() {
+        let (x, y, w, h) = fit.map_rect(raw_rects[idx]);
+        let default_bg = if nd.shape == ShapeKind::Diamond {
+            theme
+                .resolve_color("primary_light")
+                .unwrap_or(palette.surface)
+        } else {
+            palette.surface
+        };
+        elements.push(DiagramElement {
+            x,
+            y,
+            width: w,
+            height: h,
+            kind: DiagramElementKind::Shape {
+                shape: nd.shape,
+                label: Some(nd.label.clone()),
+                bold: false,
+            },
+            bg: Some(nd.style.fill.unwrap_or(default_bg)),
+            border: Some(nd.style.stroke.unwrap_or(palette.primary)),
+            border_width: 1.25,
+            dashed: false,
+            text_color: nd.style.color.unwrap_or(palette.text),
+            font_size,
+            connector_points: None,
+            connector_route: None,
+        });
+    }
+}
+
+/// One connector per routed edge, in flowchart order. Every edge carries its route, so the
+/// renderers never choose a path of their own.
+pub(super) fn emit_connectors(
+    graph: &FlowGraph,
+    geometry: &Geometry,
+    fit: &FitTransform,
+    palette: &Palette,
+    font_size: f32,
+    elements: &mut Vec<DiagramElement>,
+) {
+    let mut routed: Vec<&RoutedEdge> = geometry.edges.iter().collect();
+    routed.sort_by_key(|r| r.edge);
+    for r in routed {
+        let e = &graph.edges[r.edge];
+        let points: Vec<(f32, f32)> = r.points.iter().map(|&p| fit.map_point(p)).collect();
+        let (Some(&(x1, y1)), Some(&(x2, y2))) = (points.first(), points.last()) else {
+            continue;
+        };
+        let (bx, by, bw, bh) = bounds(&points);
+        let routing = if points.len() == 2 {
+            ConnectorRouting::Straight
+        } else {
+            ConnectorRouting::Elbow
+        };
+        let label_at = r.label.as_ref().map(|l| fit.map_point(l.at));
+        elements.push(DiagramElement {
+            x: bx,
+            y: by,
+            width: bw.max(1.0),
+            height: bh.max(1.0),
+            kind: DiagramElementKind::Connector {
+                routing,
+                arrow: e.arrow,
+                label: e.label.clone(),
+            },
+            bg: None,
+            border: Some(palette.muted),
+            border_width: if e.thick { 2.2 } else { 1.3 },
+            dashed: e.dashed,
+            text_color: palette.text,
+            font_size: (font_size - 1.5).max(8.0),
+            connector_points: Some((x1, y1, x2, y2)),
+            connector_route: Some(ConnectorRoute { points, label_at }),
+        });
+    }
+}

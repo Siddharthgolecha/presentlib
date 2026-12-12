@@ -276,6 +276,7 @@ impl SequenceLayout {
             text_color: self.text,
             font_size: 9.0,
             connector_points: Some((cx, self.lifeline_start_y, cx, self.lifeline_end_y)),
+            connector_route: None,
         }
     }
 
@@ -297,6 +298,7 @@ impl SequenceLayout {
             text_color: self.text,
             font_size: 10.5,
             connector_points: None,
+            connector_route: None,
         }
     }
 
@@ -319,6 +321,7 @@ impl SequenceLayout {
             text_color: self.text,
             font_size: 9.0,
             connector_points: None,
+            connector_route: None,
         }
     }
 
@@ -345,6 +348,7 @@ impl SequenceLayout {
                 text_color: self.text,
                 font_size: 9.5,
                 connector_points: Some((x1, y, x1 + 4.0, y + 14.0)),
+                connector_route: None,
             }
         } else {
             DiagramElement {
@@ -364,6 +368,7 @@ impl SequenceLayout {
                 text_color: self.text,
                 font_size: 9.5,
                 connector_points: Some((x1, y, x2, y)),
+                connector_route: None,
             }
         }
     }
@@ -403,6 +408,7 @@ impl SequenceLayout {
             text_color: self.text,
             font_size: 9.0,
             connector_points: None,
+            connector_route: None,
         }
     }
 }

@@ -48,10 +48,12 @@ presentlib supports a **subset** of CSS that maps onto PowerPoint. This page lis
 | `box`, `div`, `card`, `section`, `group` | the same name |
 | `h1 h2 h3 p text span subtitle caption ul ol bullets row grid stack shape spacer math chart table smartart` | the same name |
 | the deck's slides | `slide` |
+| the root of a deck `<layout>` | `layout` |
+| a `<slot />` inside a `<layout>` | `slot` |
 
 Unsupported selector features are not errors. Other pseudo-classes (`:hover`, `:not()`) are dropped and the rest of the selector still matches. Attribute selectors (`[x]`), `+` and `~` combinators and pseudo-elements are not supported.
 
-At-rules (`@import`, `@media`, `@font-face`, `@charset` and so on) are skipped together with their blocks. `@import` is not followed. Use multiple `<link>` tags.
+At-rules other than `@font-face` (`@import`, `@media`, `@charset` and so on) are skipped together with their blocks. `@import` is not followed. Use multiple `<link>` tags. See [`@font-face`](#font-face) for custom fonts.
 
 ## Cascade and inheritance
 
@@ -82,7 +84,7 @@ The slide root takes the theme background, and its width and height are fixed to
 | (none) | A bare number is points. |
 | `auto` | Automatic size. |
 
-A 16:9 slide is 960 x 540 pt. There is no `em`, `rem`, `vh`, `vw` or `calc()`. The `fr` unit is accepted only in the `columns` attribute of `<grid>` and `<slide layout="grid">`, not in CSS.
+A 16:9 slide is 960 x 540 pt. There is no `em`, `rem`, `vh`, `vw` or `calc()`. The `fr` unit is accepted in the `columns` attribute of `<grid>` and `<slide layout="grid">`, and in the CSS `grid-template-columns` property.
 
 ## Colours and theme tokens
 
@@ -151,7 +153,7 @@ Declare variables in a `:root` rule:
 | `justify-content` | `start` (`flex-start`), `center`, `end` (`flex-end`), `space-between`, `space-around`, `space-evenly` | Main axis. |
 | `gap` | one length, or two (`row column`) | Absolute lengths only (no `%`). |
 | `row-gap`, `column-gap` | length | |
-| `grid-template-columns` | track weights (`1fr 2fr 1fr`, `repeat(3, 1fr)`) | Applied when `display: grid`. |
+| `grid-template-columns` | tracks: `fr` weights or bare numbers (`1fr 2fr 1fr`), lengths and percentages (`200pt 1fr 25%`), `minmax(min, max)` (the max is used), `auto` (one `fr`), and `repeat(N, tracks)` | Applied when `display: grid`, which `<grid>` sets itself. Overrides the `columns` attribute. If any track is not understood (for example `max-content` or `repeat(auto-fill, ...)`), the whole declaration is ignored. |
 | `grid-column` | `span N` | Minimum 1. |
 
 Grid columns and spans can also be set with HTML attributes: `<grid columns="3">` and `span="2"` on a child.

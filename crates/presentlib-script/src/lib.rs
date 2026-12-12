@@ -356,10 +356,10 @@ impl Expander<'_, '_> {
     ) -> Result<(), ScriptError> {
         match el.tag.as_str() {
             "script" | "component" => return Ok(()),
-            "slot" => {
-                match slot_children {
-                    Some(slot) => out.extend(slot.iter().cloned()),
-                    None => out.extend(self.expand_nodes(&el.children, scope, None)?),
+            // Outside a component body `<slot />` is the layout slot, so it falls through and stays.
+            "slot" if slot_children.is_some() => {
+                if let Some(slot) = slot_children {
+                    out.extend(slot.iter().cloned());
                 }
                 return Ok(());
             }
@@ -643,6 +643,35 @@ mod tests {
         } else {
             panic!("expected element");
         }
+    }
+
+    #[test]
+    fn keeps_layout_slot_outside_components() {
+        let dom = vec![
+            el(
+                "script",
+                &[],
+                vec![RawNode::Text("export const n = 1;".into())],
+            ),
+            el(
+                "layout",
+                &[("name", "band")],
+                vec![el("slot", &[("flex", "2")], vec![])],
+            ),
+        ];
+
+        let out = expand_dom(&dom, None).unwrap();
+        assert_eq!(out.len(), 1);
+        let RawNode::Element(layout) = &out[0] else {
+            panic!("expected layout element");
+        };
+        assert_eq!(layout.tag, "layout");
+        assert_eq!(layout.children.len(), 1);
+        let RawNode::Element(slot) = &layout.children[0] else {
+            panic!("expected slot element");
+        };
+        assert_eq!(slot.tag, "slot");
+        assert_eq!(slot.attrs.get("flex").map(String::as_str), Some("2"));
     }
 
     #[test]

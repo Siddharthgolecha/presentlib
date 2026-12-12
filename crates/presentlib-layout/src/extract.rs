@@ -10,6 +10,9 @@ use presentlib_style::{Background, BorderStyle, ComputedStyle, StyledNode};
 use taffy::prelude::*;
 
 use crate::diagnostics::collect_math_diagnostics;
+use crate::diagram::{
+    DiagramOutput, DiagramOutputMode, DiagramProvider, DiagramRequest, load_diagram_source,
+};
 use crate::image::{ImageDimsCache, resolve_image_src_rect};
 use crate::measure::MeasureCtx;
 use crate::text::TextConstraints;
@@ -34,6 +37,7 @@ pub(crate) struct ExtractCtx<'a> {
     pub(crate) template_pkg: Option<&'a TemplatePackage>,
     pub(crate) slide_layout: Option<&'a str>,
     pub(crate) base_dir: Option<&'a std::path::Path>,
+    pub(crate) diagram_provider: Option<&'a dyn DiagramProvider>,
     pub(crate) img_cache: &'a mut ImageDimsCache,
     pub(crate) diagnostics: &'a mut Vec<Diagnostic>,
 }
@@ -77,6 +81,7 @@ pub(crate) fn extract_layout_node(
         effective_font_size,
         image_src_rect: image_crop_rect(cx, styled, rect),
         connector_points: None,
+        connector_route: None,
         placeholder_match: match_placeholder(cx, styled),
         children: extract_children(tree, node_id, styled, rect, cx),
     }
@@ -143,14 +148,25 @@ fn extract_children(
     cx: &mut ExtractCtx<'_>,
 ) -> Vec<LayoutNode> {
     if let NodeKind::Diagram { source } = &styled.node.kind {
-        return match presentlib_diagram::compile_diagram(source, rect.width, rect.height, cx.theme)
-        {
-            Ok(elems) => elems
-                .into_iter()
-                .map(|el| diagram_element_to_layout_node(el, rect, &styled.style, cx.theme))
-                .collect(),
-            Err(err) => {
+        let attrs = &styled.node.attrs;
+        let engine = attrs.get("engine").map_or("presentlib", String::as_str);
+        let render = render_diagram(source, engine, styled, rect, cx);
+        return match render {
+            Ok(children) => children,
+            Err(err)
+                if !["engine", "src", "output"]
+                    .iter()
+                    .any(|key| attrs.contains_key(*key)) =>
+            {
                 cx.warn(styled, format!("<diagram> failed to compile: {err}"));
+                Vec::new()
+            }
+            Err(err) => {
+                cx.diagnostic(
+                    styled,
+                    DiagnosticLevel::Error,
+                    format!("<diagram engine={engine:?}>: {err}"),
+                );
                 Vec::new()
             }
         };
@@ -161,6 +177,156 @@ fn extract_children(
         .zip(styled.children.iter())
         .map(|(cid, cstyled)| extract_layout_node(tree, cid, cstyled, (rect.x, rect.y), cx))
         .collect()
+}
+
+fn render_diagram(
+    inline: &str,
+    engine: &str,
+    styled: &StyledNode,
+    rect: Rect,
+    cx: &mut ExtractCtx<'_>,
+) -> Result<Vec<LayoutNode>, String> {
+    let attrs = &styled.node.attrs;
+    let mode = match attrs.get("output").map(String::as_str) {
+        None | Some("auto") => DiagramOutputMode::Auto,
+        Some("svg") => DiagramOutputMode::Svg,
+        Some("native") => DiagramOutputMode::Native,
+        Some(other) => return Err(format!("unknown output {other:?}; use auto, svg or native")),
+    };
+    let src = attrs.get("src").map(String::as_str);
+    if engine == "drawio" && src.is_none() {
+        return Err("draw.io requires src pointing to a local .drawio file".into());
+    }
+    let source = load_diagram_source(inline, src, cx.base_dir)?;
+    if engine == "presentlib" {
+        if mode == DiagramOutputMode::Svg {
+            return Err(
+                "the Presentlib provider supplies native shapes; use output=\"native\"".into(),
+            );
+        }
+        return presentlib_diagram::compile_diagram(&source, rect.width, rect.height, cx.theme)
+            .map(|elements| {
+                elements
+                    .into_iter()
+                    .map(|el| diagram_element_to_layout_node(el, rect, &styled.style, cx.theme))
+                    .collect()
+            })
+            .map_err(|err| err.to_string());
+    }
+    let provider = cx
+        .diagram_provider
+        .ok_or("external diagram providers require a configured CLI or Studio host")?;
+    let rendered = provider.render(
+        engine,
+        &DiagramRequest {
+            version: 1,
+            source: &source,
+            width_pt: rect.width,
+            height_pt: rect.height,
+            theme: cx.theme,
+            output: mode,
+        },
+    )?;
+    if let Some(warning) = rendered.warning {
+        cx.warn(styled, format!("<diagram engine={engine:?}>: {warning}"));
+    }
+    match rendered.output {
+        DiagramOutput::Native {
+            width,
+            height,
+            elements,
+        } if mode != DiagramOutputMode::Svg => {
+            let (fit, scale) = fit_diagram(rect, width, height)?;
+            Ok(elements
+                .into_iter()
+                .map(|mut el| {
+                    el.x *= scale;
+                    el.y *= scale;
+                    el.width *= scale;
+                    el.height *= scale;
+                    el.font_size *= scale;
+                    el.border_width *= scale;
+                    if let Some((x, y, tx, ty)) = el.connector_points.as_mut() {
+                        *x *= scale;
+                        *y *= scale;
+                        *tx *= scale;
+                        *ty *= scale;
+                    }
+                    if let Some(route) = el.connector_route.as_mut() {
+                        for (x, y) in route.points.iter_mut().chain(route.label_at.iter_mut()) {
+                            *x *= scale;
+                            *y *= scale;
+                        }
+                    }
+                    diagram_element_to_layout_node(el, fit, &styled.style, cx.theme)
+                })
+                .collect())
+        }
+        DiagramOutput::Image {
+            width,
+            height,
+            svg,
+            png,
+        } if mode == DiagramOutputMode::Auto
+            || (mode == DiagramOutputMode::Svg && svg.is_some()) =>
+        {
+            let (fit, _) = fit_diagram(rect, width, height)?;
+            let png = presentlib_ir::text::base64_encode(&png);
+            // Keep both representations in the layout so all outputs share the same artifact.
+            let node = if let Some(raw_svg) = svg {
+                let mut node = Node::new(
+                    "diagram-vector",
+                    NodeKind::Svg {
+                        raw_svg,
+                        view_box: None,
+                    },
+                );
+                node.attrs.insert("fallback-png".into(), png);
+                node
+            } else {
+                Node::new(
+                    "diagram-raster",
+                    NodeKind::Image {
+                        src: format!("data:image/png;base64,{png}"),
+                        fit: presentlib_ir::ImageFit::Contain,
+                        crop: None,
+                    },
+                )
+            };
+            Ok(vec![LayoutNode {
+                rect: fit,
+                node,
+                style: ComputedStyle::root_default(cx.theme),
+                effective_font_size: 0.0,
+                image_src_rect: None,
+                connector_points: None,
+                connector_route: None,
+                placeholder_match: None,
+                children: Vec::new(),
+            }])
+        }
+        _ => Err(format!("provider cannot supply output={mode:?}")),
+    }
+}
+
+fn fit_diagram(rect: Rect, width: f32, height: f32) -> Result<(Rect, f32), String> {
+    if !width.is_finite() || !height.is_finite() || width <= 0.0 || height <= 0.0 {
+        return Err("invalid diagram viewport".into());
+    }
+    let scale = (rect.width / width).min(rect.height / height);
+    if !scale.is_finite() || scale <= 0.0 {
+        return Err("diagram needs a positive layout box".into());
+    }
+    let (width, height) = (width * scale, height * scale);
+    Ok((
+        Rect {
+            x: rect.x + (rect.width - width) * 0.5,
+            y: rect.y + (rect.height - height) * 0.5,
+            width,
+            height,
+        },
+        scale,
+    ))
 }
 
 fn diagram_element_to_layout_node(
@@ -177,11 +343,17 @@ fn diagram_element_to_layout_node(
         height: el.height,
     };
 
-    let (node, connector_points) = match el.kind {
-        DiagramElementKind::Box => (Node::new("box", NodeKind::Box { children: vec![] }), None),
-        DiagramElementKind::Shape { shape, label, bold } => {
-            (diagram_shape_node(shape, label, bold, &mut style), None)
-        }
+    let (node, connector_points, connector_route) = match el.kind {
+        DiagramElementKind::Box => (
+            Node::new("box", NodeKind::Box { children: vec![] }),
+            None,
+            None,
+        ),
+        DiagramElementKind::Shape { shape, label, bold } => (
+            diagram_shape_node(shape, label, bold, &mut style),
+            None,
+            None,
+        ),
         DiagramElementKind::Connector {
             routing,
             arrow,
@@ -190,6 +362,8 @@ fn diagram_element_to_layout_node(
             diagram_connector_node(routing, arrow, label, el.dashed),
             el.connector_points
                 .map(|points| offset_points(points, parent_rect)),
+            el.connector_route
+                .map(|route| route.translated(parent_rect.x, parent_rect.y)),
         ),
     };
 
@@ -200,6 +374,7 @@ fn diagram_element_to_layout_node(
         effective_font_size: el.font_size,
         image_src_rect: None,
         connector_points,
+        connector_route,
         placeholder_match: None,
         children: Vec::new(),
     }
@@ -285,7 +460,7 @@ fn offset_points((x1, y1, x2, y2): (f32, f32, f32, f32), origin: Rect) -> (f32, 
 /// Bounds check against the slide canvas; connectors resolve coordinates post-layout.
 fn check_slide_bounds(cx: &mut ExtractCtx<'_>, styled: &StyledNode, rect: Rect) {
     let tol = SLIDE_BOUNDS_TOLERANCE_PT;
-    if styled.node.tag != "slide"
+    if !matches!(styled.node.tag.as_str(), "slide" | "layout")
         && !matches!(styled.node.kind, NodeKind::Connector { .. })
         && (rect.x < -tol
             || rect.y < -tol
@@ -378,5 +553,54 @@ fn check_smartart(cx: &mut ExtractCtx<'_>, styled: &StyledNode, rect: Rect) {
             DiagnosticLevel::Warning
         };
         cx.diagnostic(styled, level, d.message);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use presentlib_ir::ConnectorRoute;
+
+    #[test]
+    fn diagram_connector_route_is_offset_by_the_parent_rect() {
+        let theme = Theme::default_theme();
+        let parent_style = ComputedStyle::root_default(&theme);
+        let route = ConnectorRoute {
+            points: vec![(1.0, 2.0), (5.0, 2.0), (5.0, 9.0)],
+            label_at: Some((5.0, 4.0)),
+        };
+        let el = DiagramElement {
+            x: 1.0,
+            y: 2.0,
+            width: 4.0,
+            height: 7.0,
+            kind: DiagramElementKind::Connector {
+                routing: ConnectorRouting::Straight,
+                arrow: ArrowHead::End,
+                label: None,
+            },
+            bg: None,
+            border: None,
+            border_width: 1.0,
+            dashed: false,
+            text_color: presentlib_ir::Color::BLACK,
+            font_size: 10.0,
+            connector_points: Some((1.0, 2.0, 5.0, 9.0)),
+            connector_route: Some(route),
+        };
+        let parent = Rect {
+            x: 100.0,
+            y: 200.0,
+            width: 50.0,
+            height: 50.0,
+        };
+        let ln = diagram_element_to_layout_node(el, parent, &parent_style, &theme);
+        let route = ln.connector_route.expect("route kept");
+        assert_eq!(
+            route.points,
+            vec![(101.0, 202.0), (105.0, 202.0), (105.0, 209.0)]
+        );
+        assert_eq!(route.label_at, Some((105.0, 204.0)));
+        assert_eq!(ln.connector_points, Some((101.0, 202.0, 105.0, 209.0)));
     }
 }

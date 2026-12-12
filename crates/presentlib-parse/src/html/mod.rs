@@ -207,4 +207,73 @@ mod tests {
             other => panic!("expected footer Text, got {other:?}"),
         }
     }
+
+    #[test]
+    fn layout_slot_survives_script_expansion() {
+        let html = r#"
+        <deck>
+          <script>export const n = 1;</script>
+          <layout name="band"><slot /></layout>
+          <slide layout="band"><p>{{ n }}</p></slide>
+        </deck>
+        "#;
+        let deck = parse_deck(html, None).unwrap();
+        let root = &deck.layouts[0].root;
+        assert_eq!(root.children().len(), 1);
+        assert_eq!(root.children()[0].tag, "slot");
+    }
+
+    #[test]
+    fn layout_keeps_slot_as_flex_box_and_roots_as_layout() {
+        let html = r#"
+        <deck>
+          <layout name="band">
+            <box height="40pt"><p>Band</p></box>
+            <slot />
+          </layout>
+          <layout name="sized">
+            <slot width="300pt" />
+          </layout>
+          <layout name="flexed">
+            <slot flex="3" id="body" class="main" />
+          </layout>
+          <layout name="styled">
+            <slot style="height: 100pt" />
+          </layout>
+          <layout name="plain"><box><p>No slot</p></box></layout>
+          <slide layout="band"><h1>Hi</h1></slide>
+        </deck>
+        "#;
+        let deck = parse_deck(html, None).unwrap();
+        assert_eq!(deck.layouts.len(), 5);
+        assert!(deck.layouts.iter().all(|l| l.root.tag == "layout"));
+
+        let band = &deck.layouts[0].root;
+        assert_eq!(band.children().len(), 2);
+        let slot = &band.children()[1];
+        assert_eq!(slot.tag, "slot");
+        assert!(matches!(slot.kind, NodeKind::Box { .. }));
+        assert_eq!(slot.attrs.get("flex").map(String::as_str), Some("1"));
+
+        let sized = &deck.layouts[1].root.children()[0];
+        assert_eq!(sized.tag, "slot");
+        assert_eq!(sized.attrs.get("width").map(String::as_str), Some("300pt"));
+        assert!(!sized.attrs.contains_key("flex"));
+
+        let flexed = &deck.layouts[2].root.children()[0];
+        assert_eq!(flexed.attrs.get("flex").map(String::as_str), Some("3"));
+        assert_eq!(flexed.id.as_deref(), Some("body"));
+        assert_eq!(flexed.classes, ["main"]);
+
+        let styled = &deck.layouts[3].root.children()[0];
+        assert!(!styled.attrs.contains_key("flex"));
+
+        assert!(
+            deck.layouts[4]
+                .root
+                .children()
+                .iter()
+                .all(|n| n.tag != "slot")
+        );
+    }
 }

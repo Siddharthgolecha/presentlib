@@ -1,0 +1,10 @@
+{
+  "title": "Regional Sales Review",
+  "period": "FY2026",
+  "targetMargin": 0.3,
+  "highlights": [
+    { "text": "EMEA grew every quarter", "good": true },
+    { "text": "APAC margin improved", "good": true },
+    { "text": "Americas revenue is slipping", "good": false }
+  ]
+}

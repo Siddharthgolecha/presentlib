@@ -23,10 +23,10 @@ pub use css::{
 };
 pub use document::{
     Align, Animation, AnimationKind, AnimationTrigger, ArrowHead, BulletItem, BulletMarker,
-    ConnectorRouting, Deck, DeckMetadata, Diagnostic, DiagnosticLevel, Direction, HAlign, ImageFit,
-    Justify, MediaKind, Node, NodeKind, NoteBlock, RichSpan, ShapeKind, Slide, SlideLayoutDef,
-    SlideSection, SlideSize, SourceSpan, TableBorder, TableCell, TextField, Transition,
-    TransitionKind, VAlign,
+    ConnectorRoute, ConnectorRouting, Deck, DeckMetadata, Diagnostic, DiagnosticLevel, Direction,
+    HAlign, ImageFit, Justify, MediaKind, Node, NodeKind, NoteBlock, RichSpan, ShapeKind, Slide,
+    SlideLayoutDef, SlideSection, SlideSize, SourceSpan, TableBorder, TableCell, TextField,
+    Transition, TransitionKind, VAlign,
 };
 pub use dom::{RawElement, RawNode};
 pub use smartart::{

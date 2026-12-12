@@ -31,6 +31,18 @@ pub enum Background {
     Gradient(Gradient),
 }
 
+/// One `grid-template-columns` track.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum GridTrack {
+    /// A flexible track with this weight (`1fr`).
+    Fr(f32),
+    /// A fixed track in points.
+    Pt(f32),
+    /// A track that is this percentage of the grid's width.
+    Percent(f32),
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Display {
@@ -151,7 +163,7 @@ pub struct ComputedStyle {
     pub column_gap: f32,
     pub grid_span: usize,
     #[serde(default)]
-    pub grid_template_columns: Option<Vec<f32>>,
+    pub grid_template_columns: Option<Vec<GridTrack>>,
 
     // Box model
     pub width: Length,
@@ -758,7 +770,7 @@ mod tests {
         assert_eq!(grid_s.display, Display::Grid);
         assert_eq!(
             grid_s.grid_template_columns.as_deref(),
-            Some(&[1.0, 1.0, 1.0][..])
+            Some(&[GridTrack::Fr(1.0); 3][..])
         );
         assert_eq!(
             styled.slides[0].root.children[1].children[0]

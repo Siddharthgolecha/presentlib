@@ -1,0 +1,45 @@
+<!doctype html>
+<!-- INTENTIONALLY BROKEN. Chapter 8 of the guide walks through each problem.
+     Do not use this file as a template. See 08-pitfalls-fixed.html. -->
+<deck title="Pitfalls (broken)" theme="default" size="16:9">
+  <style>
+    slide { padding: 30pt 44pt; gap: 12pt; }
+
+    /* 1. Selector uses the markup name, so it never matches. */
+    col { background: surface; padding: 12pt; }
+
+    /* 2. calc() is not supported, so the declaration is dropped. */
+    .wide { width: calc(100% - 40pt); }
+
+    .card { background: surface; border-radius: 8pt; padding: 12pt; }
+  </style>
+
+  <!-- 3. Overflow: a text element with a fixed height smaller than its text. -->
+  <slide name="Overflow">
+    <h1>Overflow</h1>
+    <p class="card" height="40pt">This paragraph is much longer than the height it was given. The element is fixed at forty points tall, so the text needs more room than it has and runs past the bottom edge instead of fitting inside, which lint reports.</p>
+  </slide>
+
+  <!-- 4. Out of bounds: a child wider than the slide. -->
+  <slide name="Out of bounds">
+    <h1>Out of bounds</h1>
+    <box class="card" width="1200pt" height="80pt"><p>This box is wider than the slide.</p></box>
+  </slide>
+
+  <!-- 5. Silent problems: these build with no warning. -->
+  <slide name="Silent" size="4:3" theme="dark">
+    <style> .x { color: red; } </style>
+    <h1 align="center">Centred?</h1>
+    <col class="wide"><p>The col selector above does not match this.</p></col>
+    <smartart type="chevron" quick-style="fancy" height="90pt">
+      <item title="One" />
+      <item title="Two" />
+    </smartart>
+    <p>**bold** is printed literally.</p>
+  </slide>
+
+  <!-- 6. Unknown layout name. -->
+  <slide name="Layout" layout="Title Slide">
+    <h1>Unknown layout</h1>
+  </slide>
+</deck>

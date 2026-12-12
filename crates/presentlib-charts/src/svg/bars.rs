@@ -1,7 +1,10 @@
 use presentlib_ir::text::xml_escape;
-use presentlib_ir::{ChartKind, ChartSpec, Color, Theme};
+use presentlib_ir::{AxisPos, ChartKind, ChartSpec, Color, Theme};
 
-use super::common::{Frame, bar_axis_max, category_count, category_sum, fmt_num, value_at};
+use super::common::{
+    Frame, PlotArea, TickSide, bar_axis_max, category_count, category_sum, draw_axis_titles,
+    draw_value_ticks, fmt_num, label_visible, title_rooms, value_at,
+};
 use crate::{contrasting_text, series_color};
 
 /// Geometry and mode shared by every row of a horizontal bar chart.
@@ -25,19 +28,25 @@ pub(super) fn render_horizontal_bars(
     theme: &Theme,
     out: &mut String,
 ) {
+    let (left_room, bottom_room) = title_rooms(spec);
     let Frame {
         x,
         y,
         width,
         height,
-    } = frame;
+    } = Frame {
+        x: frame.x + left_room,
+        width: frame.width - left_room,
+        ..frame
+    };
     let cats = category_count(spec);
     let lbl_w = if spec.categories.is_empty() {
         8.0
     } else {
         (width * 0.25).clamp(64.0, 110.0)
     };
-    let ph = (height - 16.0).max(20.0);
+    // Room under the rows for the value numbers (14) and the value-axis title.
+    let ph = (height - 30.0 - bottom_room).max(20.0);
     let stacked = matches!(spec.kind, ChartKind::StackedBar | ChartKind::StackedBar100);
     let pct100 = spec.kind == ChartKind::StackedBar100;
     let layout = BarLayout {
@@ -55,6 +64,22 @@ pub(super) fn render_horizontal_bars(
         draw_row_label(spec, &layout, c_idx, theme, out);
         draw_row_segments(spec, &layout, c_idx, theme, out);
     }
+    let plot = PlotArea {
+        x: layout.px,
+        y: layout.py,
+        w: layout.pw,
+        h: ph,
+    };
+    draw_value_ticks(
+        plot,
+        layout.max_val,
+        spec.axes.iter().find(|a| a.pos == AxisPos::Bottom),
+        TickSide::Bottom,
+        pct100,
+        theme,
+        out,
+    );
+    draw_axis_titles(spec, frame, plot, theme, out);
 }
 
 fn draw_row_label(
@@ -117,8 +142,7 @@ fn draw_row_segments(
             "  <rect x=\"{sx:.2}\" y=\"{seg_y:.2}\" width=\"{bw:.2}\" height=\"{seg_h:.2}\" fill=\"{}\"/>\n",
             clr.to_css()
         ));
-        let show_v = s.show_values.unwrap_or(spec.data_labels.visible);
-        if show_v && bw >= 20.0 {
+        if label_visible(spec, s, c_idx) && bw >= 20.0 {
             out.push_str(&format!(
                 "  <text x=\"{:.2}\" y=\"{:.2}\" text-anchor=\"middle\" dominant-baseline=\"central\" font-family=\"{}\" font-size=\"9.5\" fill=\"{}\">{}</text>\n",
                 sx + bw * 0.5,

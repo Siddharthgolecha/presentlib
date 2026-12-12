@@ -4,8 +4,9 @@ use presentlib_ir::{
 };
 
 use super::common::{
-    Frame, PlotArea, category_count, draw_grid_and_baseline, draw_ref_lines_svg,
-    draw_trendlines_svg, fmt_num,
+    Frame, PlotArea, TickSide, category_count, draw_axis_titles, draw_grid_and_baseline,
+    draw_ref_lines_svg, draw_trendlines_svg, draw_value_ticks, label_visible, plot_rect,
+    value_label,
 };
 use crate::math::map_axis_ratio;
 use crate::series_color;
@@ -36,16 +37,8 @@ struct ComboScale<'a> {
 impl<'a> ComboScale<'a> {
     fn new(spec: &'a ChartSpec, frame: Frame) -> Self {
         let has_secondary = spec.series.iter().any(|s| s.secondary_axis);
-        let pad_l = 30.0;
-        let pad_r = if has_secondary { 34.0 } else { 12.0 };
-        let pad_t = 12.0;
-        let pad_b = 22.0;
-        let plot = PlotArea {
-            x: frame.x + pad_l,
-            y: frame.y + pad_t,
-            w: (frame.width - pad_l - pad_r).max(20.0),
-            h: (frame.height - pad_t - pad_b).max(20.0),
-        };
+        let (x, y, w, h) = plot_rect(frame, spec, true);
+        let plot = PlotArea { x, y, w, h };
         let cats = category_count(spec);
         let y_left = spec.axes.iter().find(|a| a.pos == AxisPos::Left);
         let y_right = spec.axes.iter().find(|a| a.pos == AxisPos::Right);
@@ -99,6 +92,7 @@ pub(super) fn render_combo(spec: &ChartSpec, frame: Frame, theme: &Theme, out: &
 
     draw_grid_and_baseline(plot.x, plot.y, plot.w, plot.h, theme, out);
     draw_axis_tick_labels(&scale, theme, out);
+    draw_axis_titles(spec, frame, plot, theme, out);
     draw_columns(spec, &scale, theme, out);
     draw_areas_and_lines(spec, &scale, theme, out);
     draw_trendlines_svg(
@@ -114,35 +108,17 @@ pub(super) fn render_combo(spec: &ChartSpec, frame: Frame, theme: &Theme, out: &
     draw_category_labels(spec, &scale, theme, out);
 }
 
-/// Left (and, when present, right) axis labels at 0, 50 and 100 percent of the scale.
+/// Left (and, when present, right) axis numbers.
 fn draw_axis_tick_labels(scale: &ComboScale<'_>, theme: &Theme, out: &mut String) {
-    let PlotArea {
-        x: px,
-        y: py,
-        w: pw,
-        h: ph,
-    } = scale.plot;
-    let muted = theme.resolve_color("muted").unwrap_or(Color::DEFAULT_MUTED);
-    for step in [0.0f32, 0.5, 1.0] {
-        let ty = py + ph - step * ph;
-        out.push_str(&format!(
-            "  <text x=\"{:.2}\" y=\"{:.2}\" text-anchor=\"end\" dominant-baseline=\"central\" font-family=\"{}\" font-size=\"8.5\" fill=\"{}\">{}</text>\n",
-            px - 4.0,
-            ty,
-            xml_escape(&theme.body_font),
-            muted.to_css(),
-            fmt_num(scale.max_left * step)
-        ));
-        if scale.has_secondary {
-            out.push_str(&format!(
-                "  <text x=\"{:.2}\" y=\"{:.2}\" text-anchor=\"start\" dominant-baseline=\"central\" font-family=\"{}\" font-size=\"8.5\" fill=\"{}\">{}</text>\n",
-                px + pw + 4.0,
-                ty,
-                xml_escape(&theme.body_font),
-                muted.to_css(),
-                fmt_num(scale.max_right * step)
-            ));
-        }
+    let left = (scale.max_left, scale.y_left, TickSide::Left);
+    let right = (scale.max_right, scale.y_right, TickSide::Right);
+    let sides = if scale.has_secondary {
+        vec![left, right]
+    } else {
+        vec![left]
+    };
+    for (max_val, axis, side) in sides {
+        draw_value_ticks(scale.plot, max_val, axis, side, false, theme, out);
     }
 }
 
@@ -174,13 +150,18 @@ fn draw_columns(spec: &ChartSpec, scale: &ComboScale<'_>, theme: &Theme, out: &m
             let (max_val, axis) = scale.axis_for(s);
             let bh = map_axis_ratio(v, max_val, axis) * ph;
             let clr = series_color(spec, theme, s, s_idx);
+            let rect_w = (bw - 2.0).max(2.0);
+            let rect_x = gx + slot as f32 * bw;
             out.push_str(&format!(
-                "  <rect x=\"{:.2}\" y=\"{:.2}\" width=\"{:.2}\" height=\"{bh:.2}\" fill=\"{}\"/>\n",
-                gx + slot as f32 * bw,
+                "  <rect x=\"{rect_x:.2}\" y=\"{:.2}\" width=\"{rect_w:.2}\" height=\"{bh:.2}\" fill=\"{}\"/>\n",
                 py + ph - bh,
-                (bw - 2.0).max(2.0),
                 clr.to_css()
             ));
+            if label_visible(spec, s, c_idx) {
+                let text = theme.resolve_color("text").unwrap_or(Color::DEFAULT_TEXT);
+                let ly = (py + ph - bh - 7.0).max(py + 4.0);
+                value_label(rect_x + rect_w * 0.5, ly, v, text, theme, out);
+            }
         }
     }
 }
@@ -191,7 +172,15 @@ fn draw_areas_and_lines(spec: &ChartSpec, scale: &ComboScale<'_>, theme: &Theme,
         for (s_idx, s) in spec.series.iter().enumerate() {
             if effective_series_kind_svg(spec, s) == pass_kind {
                 let clr = series_color(spec, theme, s, s_idx);
-                draw_line_series(s, pass_kind == SeriesKind::Area, clr, scale, out);
+                draw_line_series(
+                    spec,
+                    s,
+                    pass_kind == SeriesKind::Area,
+                    clr,
+                    scale,
+                    theme,
+                    out,
+                );
             }
         }
     }
@@ -199,10 +188,12 @@ fn draw_areas_and_lines(spec: &ChartSpec, scale: &ComboScale<'_>, theme: &Theme,
 
 /// One line series: optional translucent area fill, the polyline and its point markers.
 fn draw_line_series(
+    spec: &ChartSpec,
     s: &ChartSeries,
     filled: bool,
     clr: Color,
     scale: &ComboScale<'_>,
+    theme: &Theme,
     out: &mut String,
 ) {
     let PlotArea {
@@ -234,13 +225,16 @@ fn draw_line_series(
         "  <polyline points=\"{pts}\" fill=\"none\" stroke=\"{}\" stroke-width=\"2.2\"/>\n",
         clr.to_css()
     ));
+    let text = theme.resolve_color("text").unwrap_or(Color::DEFAULT_TEXT);
     for (i, &v) in s.values.iter().enumerate() {
+        let (cx, cy) = (scale.category_x(i), scale.value_y(v, s));
         out.push_str(&format!(
-            "  <circle cx=\"{:.2}\" cy=\"{:.2}\" r=\"3\" fill=\"{}\"/>\n",
-            scale.category_x(i),
-            scale.value_y(v, s),
+            "  <circle cx=\"{cx:.2}\" cy=\"{cy:.2}\" r=\"3\" fill=\"{}\"/>\n",
             clr.to_css()
         ));
+        if label_visible(spec, s, i) {
+            value_label(cx, (cy - 8.0).max(py + 4.0), v, text, theme, out);
+        }
     }
 }
 

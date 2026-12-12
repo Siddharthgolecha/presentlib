@@ -7,6 +7,33 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-12
+
+This release includes the features and workspace changes recorded under the 0.2.1 development snapshot.
+
+### Added
+
+- **Diagram providers** for CLI builds and Studio. Use local draw.io Desktop, Mermaid CLI, or a custom provider configured with `--diagram-config`. External diagrams can embed SVG with a PNG fallback, and structured custom diagrams export as individually editable PowerPoint elements. The built-in Rust renderer remains the default.
+- A user guide with runnable examples covering layout, styling, data, Studio, integration, and slide quality.
+
+### Breaking Changes
+
+- **`<layout>` roots no longer match `slide` CSS rules.** The root of a deck `<layout>` is now tagged `layout`. A rule such as `slide { padding: 30pt }` used to inset the layout's shapes. Style layouts with `layout { ... }` rules or attributes on `<layout>`. Remove `padding="0"` workarounds.
+- **`presentlib-layout`**: `LayoutTemplate` has a new `slot: Option<Rect>` field, which affects struct literals.
+- **`presentlib-style`**: `ComputedStyle::grid_template_columns` is now `Option<Vec<GridTrack>>` instead of `Option<Vec<f32>>`.
+
+### Fixed
+
+- **Diagram flowchart edges no longer run through nodes.** An edge that skips a layer used to be a straight line across the nodes in between, with its label on top of them. The layout now adds dummy tracks for long edges and aligns them with node centres where possible. Edges attach to the centre of a side, including the tips of diamonds and circles. Compatible branches share a right-angled channel. Labels sit on their edge and reserve space. Back edges keep the arrowhead at the original target. In the `.pptx` each flowchart edge is a freeform line (`p:sp` with `a:custGeom`). The `decompile` command reads it as a rectangle with a warning, as it does other custom paths. Layouts of existing diagrams change.
+- **`<slot />` in `<layout>` now works as documented.** The slot is kept as a box (tag `slot`, `flex="1"` by default). A slide that names the layout is laid out inside the slot's rectangle, so its padding, gap and alignment apply there. Layouts without a slot still act as backdrops. A layout with several slots warns and uses the first.
+- `<slot>` elements outside component bodies are no longer removed by script expansion.
+- **CSS `grid-template-columns`** now accepts lengths and percentages (`200pt 1fr 25%`), `minmax()` and `repeat(N, <tracks>)` with any track. Before, lengths were dropped and `repeat()` ignored its track, so such grids collapsed to the wrong columns. A value with an unsupported track is ignored as a whole.
+- **The SVG chart preview now matches the `.pptx` more closely.** It draws the legend (position, wrapping, pie and doughnut slices), data labels on column, combo and line charts (honouring `show-values` and `label-points`), value-axis numbers on every bar, column, line, area, combo and scatter chart (including the right axis, log axes and 100% stacks), and axis titles. The plot shrinks to leave room for them, so SVG output for charts changes. Radar previews still draw no value labels.
+
+## [0.2.1] - 2026-12-11
+
+Development snapshot included in the public v0.3.0 release.
+
 ### Breaking Changes
 
 - New Rust IR, style, and layout fields for templates and presentation features affect callers that use struct literals. Exhaustive matches on `NodeKind` or `PptxError` need to handle the added variants.
@@ -27,7 +54,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Switched the documentation site from mdBook to Sphinx with the [Shibuya](https://github.com/lepture/shibuya) theme. Configuration, static assets and pinned requirements live in `docs-assets/` (replacing `book.toml` and `book-assets/`), and pages are listed in the `toctree` of `docs/index.md` (replacing `docs/SUMMARY.md`).
-- Refreshed `docs/extending.md` source links and descriptions (`apply_declaration` property-group handlers, `z-index` now consumed by PPTX and SVG, inherited typography properties) and added `presentlib-xml`, `presentlib-cli` and `presentlib-diagram` to the module layout in `docs/rust-architecture.md` and `docs/rust-api.md`.
+- Refreshed the documentation for the current codebase: repaired the source links in `docs/extending.md` (removed line-number anchors and pointed at the split `declarations/` and `slide/` modules), brought `docs/rust-architecture.md`, `docs/rust-api.md`, `docs/css-reference.md` and `docs/llms.txt` in line with the code, and updated `README.md` and `CONTRIBUTING.md` (CI checks, Python versions, docs workflow triggers, new example).
+- Fixed the `presentlib verify --help` text, which said PNGs where the command renders a PDF.
 - Refactored the workspace for readability:
   - Moved trendline and axis math out of `presentlib-charts` into a `math` module and split the chart renderers into one module per chart kind.
   - Split `presentlib-decompile` slide parsing into per-shape-kind modules and `presentlib-style` declaration handlers into per-property-family modules.
@@ -87,6 +115,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `<connector>`, `<layout>`, merged table cells (`colspan`/`rowspan`), image `crop`, `dev` live-reloading Studio, `decompile` `.pptx` reverse-compiler, `lint`, `inspect`, and `verify` CLI commands, plus Python (`presentlib_rs`) and WebAssembly bindings.
 - Versioned mdBook + `cargo doc` documentation workflow.
 
-[Unreleased]: https://github.com/siddharthgolecha/presentlib/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/siddharthgolecha/presentlib/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/siddharthgolecha/presentlib/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/siddharthgolecha/presentlib/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/siddharthgolecha/presentlib/releases/tag/v0.1.0

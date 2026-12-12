@@ -1,0 +1,10 @@
+{
+  "drawio": "drawio",
+  "mermaid": "mmdc",
+  "providers": {
+    "steps": {
+      "command": "node",
+      "args": ["steps.mjs"]
+    }
+  }
+}

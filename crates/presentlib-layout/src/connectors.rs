@@ -55,6 +55,13 @@ pub(crate) fn resolve_connectors(
     slide_idx: usize,
     diagnostics: &mut Vec<Diagnostic>,
 ) {
+    if ln.connector_points.is_some() {
+        for c in &mut ln.children {
+            resolve_connectors(c, id_map, slide_idx, diagnostics);
+        }
+        return;
+    }
+
     if let NodeKind::Connector {
         from,
         to,

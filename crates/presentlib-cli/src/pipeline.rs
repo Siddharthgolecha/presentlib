@@ -2,8 +2,9 @@
 
 use std::path::{Path, PathBuf};
 
-use presentlib_ir::{Deck, Diagnostic};
-use presentlib_layout::{LayoutDeck, LayoutOptions, layout_deck_with};
+use presentlib_ir::{Deck, Diagnostic, DiagnosticLevel};
+use presentlib_layout::diagram::DiagramProvider;
+use presentlib_layout::{LayoutDeck, LayoutOptions, layout_deck_with_diagram_provider};
 use presentlib_parse::parse_deck_file_with_template;
 use presentlib_style::style_deck;
 
@@ -25,15 +26,30 @@ pub(crate) fn compile_layout(
     extra_css: &[PathBuf],
     template: Option<&Path>,
 ) -> CliResult<LayoutDeck> {
-    let mut deck = parse_deck_file_with_template(input, template)?;
-    append_extra_css(&mut deck, extra_css)?;
-    let styled = style_deck(&deck);
-    Ok(layout_deck_with(
-        &styled,
+    compile_layout_with(
+        input,
+        extra_css,
+        template,
         LayoutOptions {
             base_dir: input.parent(),
             ..Default::default()
         },
+        None,
+    )
+}
+
+pub(crate) fn compile_layout_with(
+    input: &Path,
+    extra_css: &[PathBuf],
+    template: Option<&Path>,
+    options: LayoutOptions<'_>,
+    provider: Option<&dyn DiagramProvider>,
+) -> CliResult<LayoutDeck> {
+    let mut deck = parse_deck_file_with_template(input, template)?;
+    append_extra_css(&mut deck, extra_css)?;
+    let styled = style_deck(&deck);
+    Ok(layout_deck_with_diagram_provider(
+        &styled, options, provider,
     ))
 }
 
@@ -44,13 +60,24 @@ pub(crate) fn print_diagnostics(diags: &[Diagnostic]) {
             (Some(s), None) => format!("slide {s}"),
             _ => "deck".to_string(),
         };
-        eprintln!("warning [{loc}]: {}", d.message);
+        let level = match d.level {
+            DiagnosticLevel::Warning => "warning",
+            DiagnosticLevel::Error => "error",
+        };
+        eprintln!("{level} [{loc}]: {}", d.message);
     }
+}
+
+pub(crate) fn has_errors(diags: &[Diagnostic]) -> bool {
+    diags.iter().any(|d| d.level == DiagnosticLevel::Error)
 }
 
 /// Directory containing `input`, or `.` when it has no parent component.
 pub(crate) fn parent_or_cwd(input: &Path) -> &Path {
-    input.parent().unwrap_or_else(|| Path::new("."))
+    input
+        .parent()
+        .filter(|p| !p.as_os_str().is_empty())
+        .unwrap_or_else(|| Path::new("."))
 }
 
 /// File stem of `input` as UTF-8, falling back to `deck`.

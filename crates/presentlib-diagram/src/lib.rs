@@ -7,7 +7,7 @@ mod flowchart;
 mod layout;
 mod sequence;
 
-use presentlib_ir::{ArrowHead, Color, ConnectorRouting, ShapeKind, Theme};
+use presentlib_ir::{ArrowHead, Color, ConnectorRoute, ConnectorRouting, ShapeKind, Theme};
 use thiserror::Error;
 
 #[derive(Debug, Error)]
@@ -47,6 +47,8 @@ pub struct DiagramElement {
     pub text_color: Color,
     pub font_size: f32,
     pub connector_points: Option<(f32, f32, f32, f32)>,
+    /// Multi-point path for a connector; `connector_points` holds its first and last point.
+    pub connector_route: Option<ConnectorRoute>,
 }
 
 /// Compile Mermaid source text into positioned native elements fitting `(width_pt, height_pt)`.

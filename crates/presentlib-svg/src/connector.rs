@@ -1,6 +1,6 @@
 //! Connector lines with optional arrow heads and a midpoint label.
 
-use presentlib_ir::{ArrowHead, Color, ConnectorRouting};
+use presentlib_ir::{ArrowHead, Color, ConnectorRoute, ConnectorRouting};
 use presentlib_layout::LayoutNode;
 
 use crate::escape::svg_escape;
@@ -36,6 +36,16 @@ fn connector_path(routing: ConnectorRouting, (x1, y1, x2, y2): (f32, f32, f32, f
     }
 }
 
+/// `M x y L x y ...` through every point of an explicit route.
+fn route_path(route: &ConnectorRoute) -> String {
+    let mut d = String::new();
+    for (i, (x, y)) in route.points.iter().enumerate() {
+        let cmd = if i == 0 { 'M' } else { 'L' };
+        d.push_str(&format!("{cmd} {x:.2} {y:.2} "));
+    }
+    d.trim_end().to_string()
+}
+
 impl SvgRenderer<'_> {
     pub(crate) fn emit_connector(
         &mut self,
@@ -60,13 +70,29 @@ impl SvgRenderer<'_> {
             ""
         };
         let marker_attrs = self.arrow_markers(spec.arrow, &clr_css);
-        let d = connector_path(spec.routing, points);
+        let route = ln.connector_route.as_ref().filter(|r| r.points.len() >= 2);
+        let d = match route {
+            Some(route) => route_path(route),
+            None => connector_path(spec.routing, points),
+        };
         self.out.push_str(&format!(
             "  <path d=\"{d}\" fill=\"none\" stroke=\"{clr_css}\" stroke-width=\"{sw:.2}\"{dash}{marker_attrs}{opacity}/>\n"
         ));
         if let Some(lbl) = spec.label
             && !lbl.trim().is_empty()
         {
+            if let Some((lx, ly)) = route.and_then(|r| r.label_at) {
+                // Label centred on its reserved spot; a halo in the theme background keeps it
+                // legible over the line.
+                let halo = self.theme.background.to_css();
+                self.out.push_str(&format!(
+                    "  <text x=\"{lx:.2}\" y=\"{:.2}\" text-anchor=\"middle\" font-family=\"{}\" font-size=\"{CONNECTOR_LABEL_FONT_PT}\" fill=\"{clr_css}\" stroke=\"{halo}\" stroke-width=\"3\" stroke-linejoin=\"round\" paint-order=\"stroke\">{}</text>\n",
+                    ly + CONNECTOR_LABEL_FONT_PT * 0.35,
+                    svg_escape(&self.theme.body_font),
+                    svg_escape(lbl)
+                ));
+                return;
+            }
             let mx = (x1 + x2) * 0.5;
             let my = (y1 + y2) * 0.5;
             self.out.push_str(&format!(

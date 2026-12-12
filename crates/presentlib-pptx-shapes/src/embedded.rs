@@ -2,6 +2,8 @@
 
 use std::collections::HashMap;
 
+use base64::Engine;
+use base64::prelude::BASE64_STANDARD;
 use presentlib_ir::{ChartSpec, MediaKind, SmartArtSpec};
 use presentlib_layout::LayoutNode;
 
@@ -54,6 +56,16 @@ pub fn emit_image(em: &mut SlideEmitter<'_>, ln: &LayoutNode, src: &str) {
     if src.is_empty() {
         return;
     }
+    if ln.node.tag == "diagram-raster"
+        && let Some(png) = src.strip_prefix("data:image/png;base64,")
+        && let Ok(bytes) = BASE64_STANDARD.decode(png)
+    {
+        let target = em.parts.embed_media_bytes("png", bytes);
+        let rid = add_rel(&mut em.rels, office_rel_type("image"), target, false);
+        let id = em.alloc_id();
+        emit_picture(em, id, ln, &rid);
+        return;
+    }
     if src.to_ascii_lowercase().ends_with(".svg") {
         let path = match em.base_dir {
             Some(dir) => dir.join(src),
@@ -74,7 +86,12 @@ pub fn emit_image(em: &mut SlideEmitter<'_>, ln: &LayoutNode, src: &str) {
 
 /// Embed an inline `<svg>` as native `asvg:svgBlip` plus a pure-Rust rasterized PNG fallback.
 pub fn emit_svg(em: &mut SlideEmitter<'_>, ln: &LayoutNode, raw_svg: &str) {
-    let png_bytes = rasterize_svg_fallback_png(raw_svg, ln.rect.width, ln.rect.height);
+    let fallback = (ln.node.tag == "diagram-vector")
+        .then(|| ln.node.attrs.get("fallback-png"))
+        .flatten()
+        .and_then(|png| BASE64_STANDARD.decode(png).ok());
+    let png_bytes = fallback
+        .unwrap_or_else(|| rasterize_svg_fallback_png(raw_svg, ln.rect.width, ln.rect.height));
     let png_target = em.parts.embed_media_bytes("png", png_bytes);
     let svg_target = em
         .parts

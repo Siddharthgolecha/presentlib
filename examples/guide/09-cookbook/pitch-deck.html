@@ -1,0 +1,119 @@
+<!doctype html>
+<!-- Scenario 2: a short pitch deck. One stylesheet carries the brand, a component
+     keeps repeated blocks consistent, and the content is plain markup. -->
+<deck title="Northwind: seed pitch" author="Northwind" company="Northwind" theme="dark" size="16:9" transition="fade">
+  <style>
+    :root { --accent: #78A9FF; }
+
+    slide { padding: 36pt 48pt; gap: 14pt; }
+
+    .kicker { color: var(--accent); font-size: 11pt; font-weight: bold; letter-spacing: 1pt; text-transform: uppercase; }
+    .lead   { font-size: 18pt; color: muted; }
+    .note   { color: muted; font-size: 12pt; }
+    .card   { background: surface; border: 1pt solid border; border-radius: 10pt; padding: 16pt; gap: 6pt; }
+    .big    { font-size: 54pt; font-weight: bold; }
+  </style>
+
+  <!-- A benefit block used three times. Props arrive as strings. -->
+  <component name="benefit">
+    <box class="card" flex="1">
+      <icon name="{{ icon }}" width="28pt" height="28pt" color="primary_light" />
+      <h3>{{ title }}</h3>
+      <p class="note">{{ text }}</p>
+    </box>
+  </component>
+
+  <slide name="Title" justify="center">
+    <p class="kicker">Seed round</p>
+    <h1 font-size="44">Northwind moves freight data, not paperwork</h1>
+    <p class="lead">Real-time shipment status for mid-size logistics teams.</p>
+    <notes>
+      <p>Open with the problem in one sentence. Do not read the slide.</p>
+    </notes>
+  </slide>
+
+  <slide name="Problem">
+    <p class="kicker">Problem</p>
+    <h1>Shipment status lives in five systems</h1>
+    <row gap="16pt" flex="1" align="start">
+      <box class="card" flex="1" animate="fade" animate-order="1">
+        <p class="big" color="red">5</p>
+        <p class="note">tools checked to answer "where is my order?"</p>
+      </box>
+      <box class="card" flex="1" animate="fade" animate-trigger="after-previous" animate-order="2">
+        <p class="big" color="orange">22 min</p>
+        <p class="note">average time to find one delayed shipment</p>
+      </box>
+      <box class="card" flex="1" animate="fade" animate-trigger="after-previous" animate-order="3">
+        <p class="big" color="purple">1 in 6</p>
+        <p class="note">status updates reach the customer late</p>
+      </box>
+    </row>
+  </slide>
+
+  <slide name="Solution">
+    <p class="kicker">Solution</p>
+    <h1>One timeline per shipment</h1>
+    <row gap="16pt" flex="1" align="start">
+      <benefit icon="package" title="Collect" text="Carrier feeds, EDI files and spreadsheets are read as they arrive." />
+      <benefit icon="check-circle" title="Reconcile" text="Conflicting updates are resolved with a clear rule, shown to the user." />
+      <benefit icon="mail" title="Notify" text="Customers get one accurate message instead of three late ones." />
+    </row>
+  </slide>
+
+  <slide name="How it works">
+    <p class="kicker">Architecture</p>
+    <h1>How a status update flows</h1>
+    <diagram flex="1">
+      flowchart LR
+        A[Carrier feeds] --> B[Ingest]
+        C[EDI files] --> B
+        B --> D{Conflict?}
+        D -->|yes| E[Reconcile]
+        D -->|no| F[(Timeline)]
+        E --> F
+        F --> G[Customer alerts]
+        F --> H[Dashboard]
+        style F fill:#0F62FE,color:#FFFFFF
+    </diagram>
+  </slide>
+
+  <slide name="Traction">
+    <p class="kicker">Traction</p>
+    <h1>Eight months of steady growth</h1>
+    <row gap="24pt" flex="1">
+      <chart flex="2" kind="line" categories="Jan, Feb, Mar, Apr, May, Jun, Jul, Aug">
+        <series name="Active shipments (k)" color="primary_light" values="12, 15, 19, 26, 31, 40, 52, 64" />
+        <legend visible="false" />
+      </chart>
+      <column flex="1" gap="14pt" justify="center">
+        <stat value="64k" label="shipments tracked" value-color="primary_light" />
+        <stat value="31" label="paying customers" value-color="green" />
+        <stat value="118%" label="net revenue retention" value-color="teal" />
+      </column>
+    </row>
+  </slide>
+
+  <slide name="Ask">
+    <p class="kicker">The ask</p>
+    <h1>$3M to reach 200 customers</h1>
+    <row gap="16pt" flex="1" align="start">
+      <box class="card" flex="1">
+        <h3>Use of funds</h3>
+        <ul item-gap="6pt">
+          <li>Engineering: 55%</li>
+          <li>Carrier integrations: 25%</li>
+          <li>Go-to-market: 20%</li>
+        </ul>
+      </box>
+      <box class="card" flex="1">
+        <h3>Milestones in 18 months</h3>
+        <ul item-gap="6pt">
+          <li>200 paying customers</li>
+          <li>Twenty carrier integrations</li>
+          <li>Break-even on gross margin</li>
+        </ul>
+      </box>
+    </row>
+  </slide>
+</deck>

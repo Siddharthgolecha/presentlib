@@ -1,0 +1,29 @@
+:root {
+  --accent: #0F62FE;
+}
+
+slide {
+  padding: 30pt 44pt;
+  gap: 12pt;
+}
+
+.kicker {
+  color: var(--accent);
+  font-size: 11pt;
+  font-weight: bold;
+  letter-spacing: 1pt;
+  text-transform: uppercase;
+}
+
+.card {
+  background: surface;
+  border: 1pt solid border;
+  border-radius: 8pt;
+  padding: 14pt;
+  gap: 4pt;
+}
+
+.value {
+  font-size: 34pt;
+  font-weight: bold;
+}

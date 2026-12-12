@@ -10,7 +10,7 @@ Full references (read when this sheet is not enough):
 - docs/api-reference.md   CLI, Python, WASM
 
 ## Workflow
-1. Write deck.html (+ optional .css, .csv, .js next to it).
+1. Write deck.html (+ optional .css, .csv, .js next to it). `--template brand.pptx` (build, lint, dev, inspect) inherits a corporate template.
 2. `presentlib lint deck.html --strict`. Exit 1 on any warning: element outside the slide, text overflow, SmartArt that does not fit.
 3. Fix warnings, repeat. Then `presentlib build deck.html [-o out.pptx] [--svg dir]`. `--svg dir` writes slide-N.svg previews.
 4. `presentlib inspect deck.html` prints the parsed deck as JSON (after template expansion). Add `--layout` for resolved boxes.
@@ -18,7 +18,7 @@ Full references (read when this sheet is not enough):
 ## Skeleton
 ```html
 <!doctype html>
-<deck title="Title" theme="default" size="16:9">   <!-- theme: default|plex|dark. size: 16:9|4:3|WxH pt -->
+<deck title="Title" theme="default" size="16:9">   <!-- theme: default|plex|dark. size: 16:9|4:3|WxH pt. Also author subject company description keywords template="brand.pptx" -->
   <link rel="stylesheet" href="theme.css" />
   <style> :root { --accent: #0F62FE; } slide { padding: 32pt; gap: 16pt; } </style>
   <header>...</header> <footer>...</footer>        <!-- optional, repeated on every slide -->
@@ -26,6 +26,9 @@ Full references (read when this sheet is not enough):
 </deck>
 ```
 size and theme go on <deck>, not <slide>. <style>/<script> go at deck level, not inside <slide>.
+Sections: `<section name="Part 1"><slide>...</slide></section>` directly inside <deck> makes native PowerPoint sections (does not affect layout).
+Templates: with a template, `<slide layout="Title Slide">` picks a template layout by name and placeholder="title|subTitle|body|pic|tbl|idx:N" on an element binds it to that placeholder. Not available in WASM.
+Rich notes: `<notes>` inside a slide accepts p, ul/ol/li and b i u s code mark a.
 Multi-file: `<include src="x.html" />`, `<slide src="slides/02.html" name="X" />`, `<link rel="component" href="c.html" />`.
 
 ## Elements
@@ -34,8 +37,9 @@ Text: h1 h2 h3 p text span subtitle caption. Attrs: text-style, wrap="false", au
 Inline (inside text): b strong i em u s del code mark sup sub, a href (URL or `#slide-N` / `#SlideName`), br, m (inline LaTeX), slide-number, slide-count. Colour: color="primary" on an inline element.
 Lists: ul ol bullets > li (nest ul in li). Attrs: marker=bullet|number|dash|none, indent, item-gap.
 shape kind=rect|rounded|ellipse|circle|chevron|pentagon|arrow|triangle|diamond|line|brace-left|brace-right|brace-up|brace-down (children are the label).
-img src= fit=contain|cover|stretch crop=. hr/divider thickness= orientation=vertical. connector from= to= routing=straight|elbow|curved arrow=end|start|both|none dashed label=. spacer. math (LaTeX text).
+img src= fit=contain|cover|stretch crop= (a `.svg` src embeds a native vector). svg (inline SVG markup). icon name= (built-in Lucide icon). video/audio src= poster=. hr/divider thickness= orientation=vertical. connector from= to= routing=straight|elbow|curved arrow=end|start|both|none dashed label=. spacer. math (LaTeX text).
 codeblock (or `<pre><code class="language-...">`): lang= title= line-numbers highlight="2,4-6" theme=light|dark.
+diagram: Mermaid subset as raw text, compiled to native shapes. `flowchart LR|TD` (A[box] B{diamond} C[(db)] -->, -.->, ==>, -->|label|, subgraph...end, style id fill:#hex) and `sequenceDiagram` (participant, ->>, -->>, Note over A,B: text). Other Mermaid types and loop/alt/opt are not supported. Give it height="220pt" or flex.
 table borders=all|none (default horizontal rules) header-fill= zebra col-widths="2,1,1" > thead/tbody > tr > th|td (colspan= rowspan= align=left|center|right).
 chart kind=column|bar|stacked_column|stacked_bar|stacked_column_100|stacked_bar_100|line|area|stacked_area|pie|doughnut|scatter|bubble|radar|combo
   attrs: title categories="a, b" colors="..." values="..." show-values show-percent show-legend="false" format hole gap-width first-angle
@@ -54,13 +58,14 @@ Only these attributes work. Other properties (min-width, box-shadow, display, tr
 ## CSS
 Selectors: tag, *, .class, #id, descendant, a > b, lists, :first-child :last-child :nth-child(n), :root (variables only).
 Selectors use internal tag names: col -> column, img -> image, hr -> divider.
-Units: pt (native), px (0.75pt), in, cm, mm, %, bare number = pt. No em/rem/vh/calc(). fr only in grid `columns`.
+Units: pt (native), px (0.75pt), in, cm, mm, %, bare number = pt. No em/rem/vh/calc(). fr only in grid `columns` and `grid-template-columns`.
 Colours: theme tokens (primary primary_light purple navy teal green red orange neutral text muted subtle border surface background),
   #hex, rgb()/rgba(), white black gray transparent, var(--x). `:root { --brand: #f50 }` makes the token `brand` usable everywhere.
 Layout: display(flex|grid|stack|block|none) flex-direction flex-wrap flex flex-grow flex-shrink align-items align-self justify-content gap row-gap column-gap grid-template-columns grid-column(span N)
 Box: width height min-/max-width/height padding(+ -top/-right/-bottom/-left) margin(+ -top/-right/-bottom/-left) position(relative|absolute) top right bottom left z-index
-Visual: background (colour or linear-gradient(...)) border (width style colour) border-style(solid|dashed|dotted) border-width border-color border-top/right/bottom/left(-width/-color/-style) border-radius box-shadow(x y blur colour) opacity transform: rotate(Ndeg)
+Visual: background (colour, linear-gradient(...), radial-gradient(...) or url(...)) background-image: url("f.png") + background-size(cover|contain|stretch) border (width style colour) border-style(solid|dashed|dotted) border-width border-color border-top/right/bottom/left(-width/-color/-style) border-radius box-shadow(x y blur colour) opacity transform: rotate(Ndeg)
 Text (inherited): color font-family font-size font-weight(light normal medium semibold bold) font-style(italic) line-height(number) text-align vertical-align letter-spacing text-transform(uppercase|lowercase|capitalize|none) text-decoration(underline|line-through|none)
+`@font-face { font-family; src: url(x.ttf); font-embed: auto|none }` loads and embeds local fonts (not in WASM).
 Not supported: @media, @import, calc, em/rem, attribute selectors.
 Unknown properties, pseudo-classes and values are ignored silently. Check with lint and inspect.
 

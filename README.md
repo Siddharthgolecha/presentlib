@@ -34,11 +34,12 @@ Other commands: `inspect` (dump the parsed deck as JSON), `verify` (render a PDF
 
 ## Documentation
 
-The documentation is published at <https://siddharthgolecha.github.io/presentlib/>, with a version selector and the generated [Rust API reference](https://siddharthgolecha.github.io/presentlib/dev/rust-api.html). You can also read the pages in the repository, starting at the [documentation index](docs/README.md).
+The documentation is published at <https://siddharthgolecha.github.io/presentlib/>, with a version selector and the generated [Rust API reference](https://siddharthgolecha.github.io/presentlib/dev/rust-api.html). You can also read the pages in the repository, starting at the [documentation index](docs/index.md).
 
 | Page | Read it for |
 |---|---|
 | [HTML reference](docs/html-reference.md) | Every element and attribute, charts, tables, SmartArt |
+| [Diagram providers](docs/diagram-providers.md) | Draw.io, Mermaid, and custom rendering providers |
 | [CSS reference](docs/css-reference.md) | Supported selectors, properties, units, theme tokens |
 | [JS and templates](docs/js-templates.md) | `<script>`, `loadCSV`, `{{ }}`, `p-for`, `p-if`, components |
 | [API reference](docs/api-reference.md) | CLI flags, Python module, WebAssembly exports |
@@ -47,7 +48,7 @@ The documentation is published at <https://siddharthgolecha.github.io/presentlib
 | [LLM cheat sheet](docs/llms.txt) | Compact prompt for generating decks |
 | [Changelog](CHANGELOG.md) | Release notes for every version |
 
-Examples are in [`examples/`](examples): [`hello.html`](examples/hello.html), [`v02_features.html`](examples/v02_features.html), [`data_driven.html`](examples/data_driven.html), [`charts_gallery.html`](examples/charts_gallery.html), [`smartart_gallery.html`](examples/smartart_gallery.html) and [`multifile/`](examples/multifile/deck.html).
+Examples are in [`examples/`](examples): [`hello.html`](examples/hello.html), [`v02_features.html`](examples/v02_features.html), [`v021_features.html`](examples/v021_features.html), [`data_driven.html`](examples/data_driven.html), [`charts_gallery.html`](examples/charts_gallery.html), [`smartart_gallery.html`](examples/smartart_gallery.html) and [`multifile/`](examples/multifile/deck.html).
 
 ## Development
 

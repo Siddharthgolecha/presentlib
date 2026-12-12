@@ -212,6 +212,33 @@ fn emits_nested_merged_tables_and_custom_slide_layouts() {
 }
 
 #[test]
+fn slot_layout_places_slide_content_inside_the_band() {
+    let html = r##"
+        <deck>
+          <style> slide { padding: 20pt; } </style>
+          <layout name="divider">
+            <box height="200pt" bg="primary"><slot /></box>
+          </layout>
+          <slide layout="divider" no-header no-footer><h1>Inside</h1></slide>
+        </deck>
+        "##;
+    let laid = lay_out(html);
+    assert_no_diagnostics(&laid);
+    let mut archive = open_zip(render_pptx_bytes(&laid, None).unwrap());
+
+    let layout_xml = read_entry(&mut archive, "ppt/slideLayouts/slideLayout2.xml");
+    assert!(layout_xml.contains(r#"cy="2540000""#), "band is 200pt tall");
+
+    // The slide text starts at (20pt, 20pt) = 254000 EMU, which is inside the 200pt band.
+    let slide_xml = read_entry(&mut archive, "ppt/slides/slide1.xml");
+    assert!(slide_xml.contains("Inside"));
+    assert!(
+        slide_xml.contains(r#"<a:off x="254000" y="254000"/>"#),
+        "slide text not placed at the band's padded origin: {slide_xml}"
+    );
+}
+
+#[test]
 fn emits_codeblocks_inline_formatting_and_internal_slide_links() {
     let html = r##"
         <deck title="v0.2 Authoring">
@@ -604,4 +631,72 @@ fn emits_mermaid_diagrams_as_native_shapes_and_connectors() {
     assert!(s1.contains("API Gateway"));
     assert!(s1.contains("HTTPS"));
     assert!(s1.contains("Token"));
+}
+
+fn set_route(node: &mut presentlib_layout::LayoutNode, route: &presentlib_ir::ConnectorRoute) {
+    if matches!(node.node.kind, presentlib_ir::NodeKind::Connector { .. }) {
+        node.connector_route = Some(route.clone());
+    }
+    for child in &mut node.children {
+        set_route(child, route);
+    }
+}
+
+#[test]
+fn emits_routed_connector_as_freeform_line_with_label_at_anchor() {
+    let html = r#"
+        <deck title="Route">
+          <slide padding="24pt">
+            <connector x1="50pt" y1="100pt" x2="250pt" y2="200pt" arrow="end" dashed="true" label="yes" />
+          </slide>
+        </deck>
+        "#;
+    let mut laid = lay_out(html);
+    let route = presentlib_ir::ConnectorRoute {
+        points: vec![
+            (50.0, 100.0),
+            (150.0, 100.0),
+            (150.0, 200.0),
+            (250.0, 200.0),
+        ],
+        label_at: Some((150.0, 150.0)),
+    };
+    set_route(&mut laid.slides[0].root, &route);
+    let mut archive = open_zip(render_pptx_bytes(&laid, None).unwrap());
+    let s1 = read_entry(&mut archive, "ppt/slides/slide1.xml");
+    assert!(
+        !s1.contains("<p:cxnSp>"),
+        "routed edge is a freeform, not a connector"
+    );
+    assert!(s1.contains("<a:custGeom>"));
+    assert_eq!(s1.matches("<a:moveTo>").count(), 1);
+    assert_eq!(s1.matches("<a:lnTo>").count(), 3);
+    assert!(s1.contains("<a:noFill/>"));
+    assert!(s1.contains("<a:prstDash val=\"dash\"/>"));
+    assert!(s1.contains("<a:tailEnd type=\"triangle\""));
+    assert!(s1.contains("conn-label"));
+    // 200pt x 100pt box at (50pt, 100pt)
+    assert!(s1.contains("<a:off x=\"635000\" y=\"1270000\"/>"));
+    assert!(s1.contains("<a:ext cx=\"2540000\" cy=\"1270000\"/>"));
+}
+
+#[test]
+fn routed_connector_without_width_keeps_a_valid_path() {
+    let html = r#"
+        <deck title="Route">
+          <slide padding="24pt">
+            <connector x1="50pt" y1="100pt" x2="250pt" y2="200pt" />
+          </slide>
+        </deck>
+        "#;
+    let mut laid = lay_out(html);
+    let route = presentlib_ir::ConnectorRoute {
+        points: vec![(80.0, 10.0), (80.0, 90.0)],
+        label_at: None,
+    };
+    set_route(&mut laid.slides[0].root, &route);
+    let mut archive = open_zip(render_pptx_bytes(&laid, None).unwrap());
+    let s1 = read_entry(&mut archive, "ppt/slides/slide1.xml");
+    assert!(s1.contains("<a:ext cx=\"0\" cy=\"1016000\"/>"));
+    assert!(s1.contains("<a:path w=\"0\" h=\"1016000\" fill=\"none\">"));
 }

@@ -7,7 +7,9 @@ use presentlib_layout::LayoutDeck;
 use presentlib_pptx::write_pptx_file;
 use presentlib_svg::{SvgOptions, render_deck_svgs};
 
-use crate::pipeline::{CliResult, compile_layout, print_diagnostics};
+use crate::diagrams::DiagramHost;
+use crate::pipeline::{CliResult, compile_layout_with, has_errors, print_diagnostics};
+use presentlib_layout::LayoutOptions;
 
 #[derive(Args)]
 pub(crate) struct BuildArgs {
@@ -31,14 +33,27 @@ pub(crate) struct BuildArgs {
     /// Fail with non-zero exit code if any layout overflow or bounds warning is emitted
     #[arg(long)]
     strict: bool,
+    /// Local configuration for optional draw.io, Mermaid and custom diagram providers
+    #[arg(long)]
+    diagram_config: Option<PathBuf>,
 }
 
 pub(crate) fn run(args: BuildArgs) -> CliResult<ExitCode> {
     let started = Instant::now();
-    let laid = compile_layout(&args.input, &args.css, args.template.as_deref())?;
+    let host = DiagramHost::load(args.diagram_config.as_deref())?;
+    let laid = compile_layout_with(
+        &args.input,
+        &args.css,
+        args.template.as_deref(),
+        LayoutOptions {
+            base_dir: args.input.parent(),
+            ..Default::default()
+        },
+        Some(&host),
+    )?;
 
     print_diagnostics(&laid.diagnostics);
-    if args.strict && !laid.diagnostics.is_empty() {
+    if has_errors(&laid.diagnostics) || (args.strict && !laid.diagnostics.is_empty()) {
         return Ok(ExitCode::FAILURE);
     }
 

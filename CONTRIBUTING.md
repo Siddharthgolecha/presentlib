@@ -4,9 +4,11 @@ Thanks for helping improve presentlib. For substantial changes, open an issue fi
 
 ## Set up
 
-Install stable Rust, Python 3.12 or later (for the `presentlib-py` PyO3 bindings), Clang and libclang. Clone your fork, create a branch, and run:
+Install stable Rust, Python (for the `presentlib-py` PyO3 bindings), Clang and libclang. CI uses Python 3.12. The bindings support Python 3.10 or later. Clone your fork, create a branch, and run the same checks as CI:
 
 ```bash
+cargo fmt --all -- --check
+cargo clippy --workspace --all-targets --locked -- -D warnings
 PYO3_PYTHON=python3.12 cargo test --workspace --locked
 cargo run --locked -p presentlib-cli -- build examples/hello.html -o /tmp/presentlib-hello.pptx
 ```
@@ -22,7 +24,7 @@ sphinx-build -q -b html -c docs-assets docs /tmp/site/dev   # quick preview; ope
 cargo doc --workspace --no-deps --open    # Rust API reference, written to target/doc
 ```
 
-A quick preview warns about links that point outside `docs/` (they are not rewritten). The pages link to source files with relative paths such as `../crates/presentlib-style/src/lib.rs:244`, which work on GitHub and in editors. In the published site `scripts/rewrite-docs-links.sh` turns them into GitHub links pinned to the version's commit or tag. To see that locally, and to include the API reference under `api/` as the site does:
+A quick preview warns about links that point outside `docs/` (they are not rewritten). The pages link to source files with relative paths such as `../crates/presentlib-style/src/lib.rs`, which work on GitHub and in editors. In the published site `scripts/rewrite-docs-links.sh` turns them into GitHub links pinned to the version's commit or tag. To see that locally, and to include the API reference under `api/` as the site does:
 
 ```bash
 scripts/rewrite-docs-links.sh Siddharthgolecha/presentlib "$(git rev-parse HEAD)" /tmp/docs-src
@@ -30,7 +32,7 @@ sphinx-build -b html -c docs-assets /tmp/docs-src /tmp/site/dev
 cargo doc --workspace --no-deps && cp -R target/doc /tmp/site/dev/api
 ```
 
-`.github/workflows/docs.yml` builds the docs on every pull request that touches `docs/`, `crates/` or the doc tooling. It publishes to the `gh-pages` branch only from `main` (version `dev`) and from tags. Pushing a tag such as `v0.1.0` publishes that version and makes it the latest release, and older versions stay online. Each version's source links point at its own tag or commit. Tags must look like `vMAJOR.MINOR.PATCH`, optionally with a pre-release suffix (`v0.2.0-rc.1`).
+`.github/workflows/docs.yml` builds the docs on every pull request that touches `docs/`, `docs-assets/`, `scripts/`, `crates/`, `Cargo.toml` or `Cargo.lock`. It publishes to the `gh-pages` branch only from `main` (version `dev`) and from tags. Pushing a tag such as `v0.1.0` publishes that version and makes it the latest release, and older versions stay online. Each version's source links point at its own tag or commit. Tags must look like `vMAJOR.MINOR.PATCH`, optionally with a pre-release suffix (`v0.2.0-rc.1`).
 
 When you add or rename a page in `docs/`, add it to a `toctree` in `docs/index.md`, or it will not appear in the book.
 

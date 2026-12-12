@@ -180,6 +180,27 @@ pub enum ConnectorRouting {
     Curved,
 }
 
+/// An explicit multi-point connector path in points, first point to last point.
+///
+/// `label_at` is the centre of the connector label; renderers fall back to the
+/// midpoint of the end points when it is absent.
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+pub struct ConnectorRoute {
+    pub points: Vec<(f32, f32)>,
+    #[serde(default)]
+    pub label_at: Option<(f32, f32)>,
+}
+
+impl ConnectorRoute {
+    /// The same route shifted by `(dx, dy)`.
+    pub fn translated(&self, dx: f32, dy: f32) -> Self {
+        Self {
+            points: self.points.iter().map(|&(x, y)| (x + dx, y + dy)).collect(),
+            label_at: self.label_at.map(|(x, y)| (x + dx, y + dy)),
+        }
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ArrowHead {

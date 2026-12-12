@@ -1,0 +1,19 @@
+<!doctype html>
+<deck title="Engineering Review" author="Platform Team" size="16:9" transition="fade">
+  <link rel="stylesheet" href="styles/brand.css" />
+  <script src="scripts/data.js"></script>
+
+  <header>
+    <include src="partials/header.html" />
+  </header>
+  <footer>
+    <include src="partials/footer.html" />
+  </footer>
+
+  <!-- Included files can contain whole slides. -->
+  <include src="slides/01-cover.html" />
+
+  <!-- A slide file can hold only the body. The tag supplies the name. -->
+  <slide src="slides/02-metrics.html" name="Metrics" />
+  <slide src="slides/03-roadmap.html" name="Roadmap" />
+</deck>

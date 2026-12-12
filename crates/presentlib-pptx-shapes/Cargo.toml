@@ -19,3 +19,4 @@ presentlib-smartart.workspace = true
 presentlib-pptx-core.workspace = true
 image.workspace = true
 quick-xml.workspace = true
+base64 = "0.22"

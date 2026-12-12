@@ -4,6 +4,7 @@ mod bars;
 mod columns;
 mod combo;
 mod common;
+mod legend;
 mod line_area;
 mod radar;
 mod radial;
@@ -30,12 +31,17 @@ pub fn render_chart_svg(
     theme: &Theme,
     out: &mut String,
 ) {
-    let frame = Frame {
-        x,
-        y,
-        width,
-        height,
-    };
+    let frame = legend::draw_legend(
+        spec,
+        Frame {
+            x,
+            y,
+            width,
+            height,
+        },
+        theme,
+        out,
+    );
     let is_combo = matches!(
         spec.kind,
         ChartKind::Combo | ChartKind::Column | ChartKind::Line | ChartKind::Area

@@ -36,7 +36,7 @@ font-style: 58 values, 1 change the style, hash d97f7eb1e42dfe24
 font-weight: 58 values, 2 change the style, hash 7ee00da9fc84ffc9
 gap: 58 values, 11 change the style, hash ded3795861ee83aa
 grid-column: 58 values, 1 change the style, hash a64b8b0524b11d40
-grid-template-columns: 58 values, 9 change the style, hash 68c2e30d1387cf28
+grid-template-columns: 58 values, 15 change the style, hash fba84a87b58e27ec
 height: 58 values, 9 change the style, hash f6f80deec9135fe2
 justify: 58 values, 0 change the style, hash 76f15afdfeab30b1
 justify-content: 58 values, 2 change the style, hash a251c488550bf227
@@ -91,5 +91,5 @@ sequence 4 [("padding", "4pt 8pt"), ("padding-top", "1pt")] hash 0989b0a732e0401
 sequence 5 [("font", "bold 14pt Georgia"), ("font-size", "20pt"), ("font-weight", "normal")] hash 9f6bad6734e22c69
 sequence 6 [("background", "#112233"), ("background-image", "url(a.png)"), ("background", "none")] hash 741ef074a82b59de
 sequence 7 [("flex", "1 1 auto"), ("flex-grow", "3")] hash c61704223d09c775
-sequence 8 [("display", "grid"), ("grid-template-columns", "repeat(2, 1fr)"), ("display", "flex")] hash cd946178ec06b257
+sequence 8 [("display", "grid"), ("grid-template-columns", "repeat(2, 1fr)"), ("display", "flex")] hash e90be7cf856d4e65
 sequence 9 [("border-radius", "999pt"), ("border-radius", "0")] hash 741ef074a82b59de

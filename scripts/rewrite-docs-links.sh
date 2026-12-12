@@ -55,13 +55,15 @@ base="https://github.com/$slug"
 esc_base=$(printf '%s' "$base" | sed -e 's/[&@\\]/\\&/g')
 esc_ref=$(printf '%s' "$ref" | sed -e 's/[&@\\]/\\&/g')
 
+# Pages in subdirectories (docs/guide/) reach the repo root with ../../, so one
+# or more leading ../ are accepted. The path itself is capture group 2.
 rewrite() {
   local file=$1 tmp
   tmp=$(mktemp)
   sed -E \
-    -e "s@\]\(\.\./((crates|examples)/[^):]*):([0-9]+)\)@](${esc_base}/blob/${esc_ref}/\1#L\3)@g" \
-    -e "s@\]\(\.\./((crates|examples)/[^)]*\.[^)/]*)\)@](${esc_base}/blob/${esc_ref}/\1)@g" \
-    -e "s@\]\(\.\./((crates|examples)[^)]*)\)@](${esc_base}/tree/${esc_ref}/\1)@g" \
+    -e "s@\]\((\.\./)+((crates|examples|test-support)/[^):]*):([0-9]+)\)@](${esc_base}/blob/${esc_ref}/\2#L\4)@g" \
+    -e "s@\]\((\.\./)+((crates|examples|test-support)/[^)]*\.[^)/]*)\)@](${esc_base}/blob/${esc_ref}/\2)@g" \
+    -e "s@\]\((\.\./)+((crates|examples|test-support)[^)]*)\)@](${esc_base}/tree/${esc_ref}/\2)@g" \
     "$file" > "$tmp"
   cat "$tmp" > "$file"
   rm -f "$tmp"
@@ -71,8 +73,9 @@ while IFS= read -r -d '' f; do
   rewrite "$f"
 done < <(find "$out" -type f -name '*.md' -print0)
 
-# Anything still pointing outside docs/ will be a broken link in the book.
-if leftover=$(grep -rnE '\]\(\.\./' "$out" --include='*.md'); then
+# Guide chapters use ../ for valid links to parent pages. Look for repository
+# paths that should have been rewritten.
+if leftover=$(grep -rnE '\]\((\.\./)+(crates|examples|test-support)(/|\))' "$out" --include='*.md'); then
   echo "warning: links that still point outside docs/:" >&2
   echo "$leftover" >&2
 fi

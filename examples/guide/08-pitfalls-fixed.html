@@ -1,0 +1,47 @@
+<!doctype html>
+<!-- The corrected version of 08-pitfalls-broken.html.
+     Passes `presentlib lint --strict` and `presentlib build --strict`. -->
+<deck title="Pitfalls (fixed)" theme="dark" size="16:9">
+  <style>
+    slide { padding: 30pt 44pt; gap: 12pt; }
+
+    /* 1. Selectors use the HTML tag names: <col> is written "column" in CSS. */
+    column { gap: 8pt; }
+
+    /* 2. No calc(): use a plain length, or let flex do the arithmetic. */
+    .wide { width: 800pt; }
+
+    .card { background: surface; border-radius: 8pt; padding: 12pt; }
+  </style>
+
+  <!-- 3. Overflow: give the text the room it needs (or remove the fixed height). -->
+  <slide name="Overflow">
+    <h1>Overflow</h1>
+    <p class="card">This paragraph is much longer than the height it was given in the broken deck. Without a fixed height the element grows to fit its text, so nothing runs past the bottom edge and lint stays quiet.</p>
+  </slide>
+
+  <!-- 4. In bounds: a child sized to fit the slide. -->
+  <slide name="In bounds">
+    <h1>In bounds</h1>
+    <box class="card" width="800pt" height="80pt"><p>This box fits on the slide.</p></box>
+  </slide>
+
+  <!-- 5. Silent problems, each handled where it takes effect. -->
+  <slide name="Silent">
+    <h1>Settings live on the deck</h1>
+    <row class="wide" gap="12pt">
+      <box class="card" flex="1">
+        <h2>Alignment</h2>
+        <p text-align="center">text-align centres text. align positions children.</p>
+      </box>
+      <box class="card" flex="1">
+        <h2>Emphasis</h2>
+        <p>Use <b>bold</b> elements, not asterisks.</p>
+      </box>
+    </row>
+    <smartart type="chevron" height="90pt">
+      <item title="One" />
+      <item title="Two" />
+    </smartart>
+  </slide>
+</deck>

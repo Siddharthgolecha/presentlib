@@ -1,4 +1,5 @@
 mod commands;
+mod diagrams;
 mod pipeline;
 
 use std::process::ExitCode;
@@ -31,7 +32,7 @@ enum Commands {
     Inspect(inspect::InspectArgs),
     /// Scaffold a starter HTML + CSS + JS slide deck project
     Init(init::InitArgs),
-    /// Build .pptx and render ground-truth PNGs via LibreOffice (if installed)
+    /// Build .pptx and render a PDF via LibreOffice (if installed)
     Verify(verify::VerifyArgs),
     /// Decompile a .pptx file into editable presentlib HTML + CSS + JS source
     Decompile(decompile::DecompileArgs),

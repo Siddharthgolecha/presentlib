@@ -1,10 +1,45 @@
-use presentlib_ir::{ChartKind, ChartSpec, Theme};
+use presentlib_ir::{AxisPos, ChartKind, ChartSpec, Theme};
 
-use super::common::{Frame, draw_grid_and_baseline, plot_rect};
+use super::common::{Frame, draw_grid_and_baseline, fmt_num, plot_rect, tick_text};
 use crate::series_color;
 
+/// Numbers along the x (bottom) and y (left) axes, placed where the points are plotted.
+fn draw_xy_ticks(
+    spec: &ChartSpec,
+    plot: (f32, f32, f32, f32),
+    max: (f32, f32),
+    theme: &Theme,
+    out: &mut String,
+) {
+    let (px, py, pw, ph) = plot;
+    let shown = |pos| {
+        spec.axes
+            .iter()
+            .find(|a| a.pos == pos)
+            .is_none_or(|a| a.visible)
+    };
+    for ratio in [0.0f32, 0.25, 0.5, 0.75, 1.0] {
+        if shown(AxisPos::Bottom) {
+            let x = px + pw * 0.04 + ratio * pw * 0.92;
+            tick_text(
+                x,
+                py + ph + 9.0,
+                "middle",
+                &fmt_num(max.0 * ratio),
+                theme,
+                out,
+            );
+        }
+        if shown(AxisPos::Left) {
+            let y = py + ph - ph * 0.05 - ratio * ph * 0.9;
+            tick_text(px - 4.0, y, "end", &fmt_num(max.1 * ratio), theme, out);
+        }
+    }
+}
+
 pub(super) fn render_xy(spec: &ChartSpec, frame: Frame, theme: &Theme, out: &mut String) {
-    let (px, py, pw, ph) = plot_rect(frame);
+    // The `.pptx` scatter/bubble axes carry no titles, so none are reserved or drawn here.
+    let (px, py, pw, ph) = plot_rect(frame, spec, false);
     draw_grid_and_baseline(px, py, pw, ph, theme, out);
 
     let max_x = spec
@@ -32,6 +67,7 @@ pub(super) fn render_xy(spec: &ChartSpec, frame: Frame, theme: &Theme, out: &mut
         .fold(0.0f32, f32::max)
         .max(1.0);
 
+    draw_xy_ticks(spec, (px, py, pw, ph), (max_x, max_y), theme, out);
     for (s_idx, s) in spec.series.iter().enumerate() {
         let clr = series_color(spec, theme, s, s_idx);
         for (i, &yv) in s.values.iter().enumerate() {

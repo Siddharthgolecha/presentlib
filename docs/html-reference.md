@@ -101,7 +101,7 @@ Wrap slides in `<section name="Part 1">...</section>` directly inside `<deck>` t
 
 Templates are read from disk, so they are not available in the WebAssembly build.
 
-`<layout name="section">` on `<deck>` defines a reusable slide layout (`<slot />` marks where slide content sits) referenced via `<slide layout="section">`. Use corporate layouts for PPTX export when a corporate template is active.
+`<layout name="section">` on `<deck>` defines a reusable slide layout referenced via `<slide layout="section">`. `<slot />` marks where slide content sits: the slide is laid out inside the slot's rectangle, so slide padding, gap and alignment apply there. A slot grows to fill free space (`flex="1"`) unless it has a `flex`, `width` or `height`. Only the first `<slot />` in a layout is used. A layout without a slot is a backdrop drawn behind a full-page slide. The layout root is matched by the `layout` CSS selector, not `slide`. Use corporate layouts for PPTX export when a corporate template is active.
 
 ### `<style>` and `<link>`
 
@@ -337,7 +337,7 @@ The file is embedded in the `.pptx`, so the output can be large. Default size is
 
 ## Diagrams
 
-`<diagram>` compiles a Mermaid subset into native, editable PowerPoint shapes and connectors (the same shapes appear in the SVG preview). The content is raw text, so `-->` is safe to write. The element fills its parent width and is 240 pt tall unless you set `height`/`flex`.
+`<diagram>` defaults to compiling a Mermaid subset into native, editable PowerPoint shapes and connectors. The content is raw text, so `-->` is safe to write. The element fills its parent width and is 240 pt tall unless you set `height` or `flex`. CLI builds and Studio can also render diagrams with [draw.io, Mermaid, or a custom provider](diagram-providers.md).
 
 ```html
 <diagram height="220pt">
@@ -360,7 +360,7 @@ The file is embedded in the `.pptx`, so the output can be large. Default size is
 | `subgraph Title` ... `end` | Titled group box |
 | `style id fill:#hex,stroke:#hex,color:#hex`, `classDef`, `class`, `:::name` | Per-node colours |
 
-Layout is automatic (layered, cycles are routed back). Everything is scaled to fit the element, so very large graphs get small text.
+Layout is automatic (layered, cycles are routed back, and edges that skip a layer are routed around the nodes between). Everything is scaled to fit the element, so very large graphs get small text.
 
 **Sequence diagrams** (`sequenceDiagram`): `participant A as Name`, `actor`, messages `->>` (solid), `-->>` (dashed), `->`, `-->`, self-messages, `+`/`-` activation markers (`A->>+B: hi`, `B-->>-A: ok`), and `Note right of A: text`, `Note left of A: text`, `Note over A,B: text`.
 

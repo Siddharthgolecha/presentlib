@@ -13,7 +13,7 @@ use crate::pipeline::{CliResult, file_stem_or_deck, parent_or_cwd, print_diagnos
 pub(crate) struct VerifyArgs {
     /// Path to the input .html deck file
     input: PathBuf,
-    /// Output directory for .pptx and rendered PNGs
+    /// Output directory for .pptx and rendered PDF
     #[arg(short, long)]
     output: Option<PathBuf>,
 }

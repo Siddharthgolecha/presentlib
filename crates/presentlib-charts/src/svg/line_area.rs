@@ -2,8 +2,8 @@ use presentlib_ir::text::xml_escape;
 use presentlib_ir::{AxisPos, ChartAxis, ChartKind, ChartSeries, ChartSpec, Color, Theme};
 
 use super::common::{
-    Frame, PlotArea, category_count, draw_grid_and_baseline, draw_ref_lines_svg,
-    draw_trendlines_svg, fmt_num, plot_rect,
+    Frame, PlotArea, TickSide, category_count, draw_axis_titles, draw_grid_and_baseline,
+    draw_ref_lines_svg, draw_trendlines_svg, draw_value_ticks, fmt_num, label_visible, plot_rect,
 };
 use crate::math::map_axis_ratio;
 use crate::series_color;
@@ -29,7 +29,7 @@ impl LineScale<'_> {
 }
 
 pub(super) fn render_line_area(spec: &ChartSpec, frame: Frame, theme: &Theme, out: &mut String) {
-    let (px, py, pw, ph) = plot_rect(frame);
+    let (px, py, pw, ph) = plot_rect(frame, spec, true);
     let plot = PlotArea {
         x: px,
         y: py,
@@ -49,6 +49,16 @@ pub(super) fn render_line_area(spec: &ChartSpec, frame: Frame, theme: &Theme, ou
     };
 
     draw_grid_and_baseline(px, py, pw, ph, theme, out);
+    draw_value_ticks(
+        plot,
+        scale.max_val,
+        scale.y_axis,
+        TickSide::Left,
+        false,
+        theme,
+        out,
+    );
+    draw_axis_titles(spec, frame, plot, theme, out);
     for (s_idx, s) in spec.series.iter().enumerate() {
         draw_series(
             spec,
@@ -106,7 +116,6 @@ fn draw_series(
         "  <polyline points=\"{pts}\" fill=\"none\" stroke=\"{}\" stroke-width=\"2.2\"/>\n",
         clr.to_css()
     ));
-    let show_all = s.show_values.unwrap_or(spec.data_labels.visible);
     let text_clr = theme.resolve_color("text").unwrap_or(Color::DEFAULT_TEXT);
     for (i, &v) in s.values.iter().enumerate() {
         let (cx, cy) = (scale.x(i), scale.y(v));
@@ -114,7 +123,7 @@ fn draw_series(
             "  <circle cx=\"{cx:.2}\" cy=\"{cy:.2}\" r=\"3\" fill=\"{}\"/>\n",
             clr.to_css()
         ));
-        if show_all || s.label_points.contains(&i) {
+        if label_visible(spec, s, i) {
             out.push_str(&format!(
                 "  <text x=\"{cx:.2}\" y=\"{:.2}\" text-anchor=\"middle\" font-family=\"{}\" font-size=\"8.5\" fill=\"{}\">{}</text>\n",
                 (cy - 6.0).max(py + 8.0),

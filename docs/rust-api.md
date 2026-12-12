@@ -1,6 +1,6 @@
 # Rust API
 
-The generated Rust API reference (`cargo doc`) for every workspace crate is published next to this book. Each link below opens the rustdoc page for that crate. For what each crate does and how they connect, see [Rust Architecture](rust-architecture.md) and [Extending presentlib](extending.md).
+The generated Rust API reference (`cargo doc`) for the workspace is published next to this book. Each link below opens the rustdoc page for a public crate. The internal crates `presentlib-xml`, `presentlib-pptx-core` and `presentlib-pptx-shapes` are built into the same output and reachable from the sidebar, but they are not listed here because `presentlib-pptx` is the public PPTX API (see [Layering](rust-architecture.md#layering)). For what each crate does and how they connect, see [Rust Architecture](rust-architecture.md) and [Extending presentlib](extending.md).
 
 Browse all crates at [`api/`](api/presentlib_ir/index.html) using the sidebar, or search with the box at the top of any rustdoc page.
 

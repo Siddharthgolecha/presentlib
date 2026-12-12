@@ -26,6 +26,11 @@ cosmic-text.workspace = true
 axum.workspace = true
 tokio.workspace = true
 notify.workspace = true
+base64 = "0.22"
+image.workspace = true
+roxmltree = "0.21"
+resvg = "0.47"
+tempfile = "3"
 
 [dev-dependencies]
 zip.workspace = true

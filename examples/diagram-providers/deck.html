@@ -1,0 +1,32 @@
+<!doctype html>
+<deck title="Diagram providers" size="16:9">
+  <style>slide { padding: 32pt; gap: 16pt; }</style>
+  <slide name="Editable Presentlib flowchart">
+    <h1>Intake</h1>
+    <diagram flex="1">
+      flowchart LR
+        A[Request] --> B{Ready?}
+        B -->|yes| C[Schedule]
+        B -->|no| D[Ask for details]
+    </diagram>
+  </slide>
+  <slide name="Mermaid state diagram">
+    <h1>Review lifecycle</h1>
+    <diagram engine="mermaid" output="svg" flex="1">
+      stateDiagram-v2
+        [*] --> Draft
+        Draft --> Review
+        Review --> Draft: revise
+        Review --> Published: approve
+        Published --> [*]
+    </diagram>
+  </slide>
+  <slide name="Draw.io diagram">
+    <h1>Publishing pipeline</h1>
+    <diagram engine="drawio" src="publishing.drawio" flex="1"></diagram>
+  </slide>
+  <slide name="Custom native provider">
+    <h1>Delivery</h1>
+    <diagram engine="steps" output="native" flex="1">Export → Publish → Archive</diagram>
+  </slide>
+</deck>

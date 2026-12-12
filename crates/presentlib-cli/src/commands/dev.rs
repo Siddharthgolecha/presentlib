@@ -12,13 +12,14 @@ use axum::routing::get;
 use cosmic_text::FontSystem;
 use notify::{EventKind, RecommendedWatcher, RecursiveMode, Watcher};
 use presentlib_ir::Diagnostic;
-use presentlib_layout::{LayoutOptions, layout_deck_with};
-use presentlib_parse::parse_deck_file_with_template;
+use presentlib_layout::{LayoutDeck, LayoutOptions};
 use presentlib_pptx::render_pptx_bytes;
-use presentlib_style::style_deck;
 use presentlib_svg::{SvgOptions, render_deck_svgs_with_fonts};
 use serde::Serialize;
 use tokio::sync::{RwLock, broadcast};
+
+use crate::diagrams::DiagramHost;
+use crate::pipeline::{compile_layout_with, has_errors};
 
 const STUDIO_HTML: &str = include_str!("../studio.html");
 
@@ -46,9 +47,32 @@ struct AppState {
     input: PathBuf,
     extra_css: Vec<PathBuf>,
     template: Option<PathBuf>,
+    diagram_host: DiagramHost,
     font_system: Mutex<FontSystem>,
-    latest: RwLock<StudioState>,
+    latest: RwLock<StudioRevision>,
     tx: broadcast::Sender<String>,
+}
+
+struct StudioRevision {
+    preview: StudioState,
+    layout: Option<Arc<LayoutDeck>>,
+}
+
+impl Default for StudioRevision {
+    fn default() -> Self {
+        Self {
+            preview: StudioState {
+                title: None,
+                width_pt: 960.0,
+                height_pt: 540.0,
+                build_ms: 0.0,
+                error: None,
+                diagnostics: Vec::new(),
+                slides: Vec::new(),
+            },
+            layout: None,
+        }
+    }
 }
 
 #[derive(clap::Args)]
@@ -61,6 +85,9 @@ pub(crate) struct DevArgs {
     /// Optional corporate .pptx or .potx template to inherit theme, masters, and layouts from
     #[arg(long)]
     template: Option<PathBuf>,
+    /// Local configuration for optional draw.io, Mermaid and custom diagram providers
+    #[arg(long)]
+    diagram_config: Option<PathBuf>,
     /// Port to bind the studio server on
     #[arg(short, long, default_value_t = 3030)]
     port: u16,
@@ -70,6 +97,7 @@ pub(crate) struct DevArgs {
 }
 
 pub(crate) fn run(args: DevArgs) -> crate::pipeline::CliResult<std::process::ExitCode> {
+    let diagram_host = DiagramHost::load(args.diagram_config.as_deref())?;
     let rt = tokio::runtime::Builder::new_multi_thread()
         .enable_all()
         .build()?;
@@ -79,6 +107,7 @@ pub(crate) fn run(args: DevArgs) -> crate::pipeline::CliResult<std::process::Exi
         args.template,
         args.host,
         args.port,
+        diagram_host,
     ))?;
     Ok(std::process::ExitCode::SUCCESS)
 }
@@ -86,15 +115,19 @@ pub(crate) fn run(args: DevArgs) -> crate::pipeline::CliResult<std::process::Exi
 /// File extensions whose changes trigger a rebuild.
 const WATCHED_EXTENSIONS: &[&str] = &[
     "html", "htm", "css", "pcss", "js", "json", "csv", "png", "jpg", "jpeg", "gif", "webp", "svg",
+    "drawio", "dio", "xml", "mmd", "mermaid", "mjs", "cjs",
 ];
 
 /// True for create/modify/remove events touching a deck source or asset file.
-fn is_relevant_event(event: &notify::Event) -> bool {
+fn is_relevant_event(event: &notify::Event, custom_sources: bool) -> bool {
     matches!(
         event.kind,
         EventKind::Modify(_) | EventKind::Create(_) | EventKind::Remove(_)
     ) && event.paths.iter().any(|p| {
-        p.extension()
+        if p.components().any(|part| matches!(part, Component::Normal(dir) if matches!(dir.to_str(), Some(".git" | "node_modules" | "target")))) {
+            return false;
+        }
+        custom_sources || p.extension()
             .and_then(|e| e.to_str())
             .is_some_and(|ext| WATCHED_EXTENSIONS.contains(&ext.to_ascii_lowercase().as_str()))
     })
@@ -148,6 +181,7 @@ async fn serve(
     template: Option<PathBuf>,
     host: String,
     port: u16,
+    diagram_host: DiagramHost,
 ) -> Result<(), Box<dyn std::error::Error>> {
     let font_system = FontSystem::new();
     let (tx, _) = broadcast::channel::<String>(16);
@@ -156,16 +190,9 @@ async fn serve(
         input: input.clone(),
         extra_css,
         template,
+        diagram_host,
         font_system: Mutex::new(font_system),
-        latest: RwLock::new(StudioState {
-            title: None,
-            width_pt: 960.0,
-            height_pt: 540.0,
-            build_ms: 0.0,
-            error: None,
-            diagnostics: Vec::new(),
-            slides: Vec::new(),
-        }),
+        latest: RwLock::new(StudioRevision::default()),
         tx,
     });
 
@@ -182,10 +209,11 @@ async fn serve(
     // Watch deck directory for file changes
     let watch_dir = watch_dir_of(&input);
     let (fs_tx, fs_rx) = tokio::sync::mpsc::unbounded_channel::<()>();
+    let custom_sources = state.diagram_host.has_custom_providers();
     let mut watcher: RecommendedWatcher =
         notify::recommended_watcher(move |res: notify::Result<notify::Event>| {
             if let Ok(event) = res
-                && is_relevant_event(&event)
+                && is_relevant_event(&event, custom_sources)
             {
                 let _ = fs_tx.send(());
             }
@@ -206,80 +234,92 @@ async fn serve(
 
 async fn compile_once(state: &Arc<AppState>) -> StudioState {
     let t0 = Instant::now();
-    let result: Result<_, String> = {
-        let mut fonts = state
-            .font_system
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner);
-        parse_deck_file_with_template(&state.input, state.template.as_deref())
-            .map_err(|e| e.to_string())
-            .and_then(|mut deck| {
-                crate::pipeline::append_extra_css(&mut deck, &state.extra_css)
-                    .map_err(|e| e.to_string())?;
-                let styled = style_deck(&deck);
-                let laid = layout_deck_with(
-                    &styled,
-                    LayoutOptions {
-                        base_dir: state.input.parent(),
-                        font_system: Some(&mut fonts),
-                    },
-                );
-                let base_dir = state.input.parent().map(PathBuf::from);
-                let svgs = render_deck_svgs_with_fonts(
-                    &laid,
-                    &mut fonts,
-                    SvgOptions {
-                        show_boxes: false,
-                        base_dir: base_dir.clone(),
-                    },
-                );
-                let svgs_boxes = render_deck_svgs_with_fonts(
-                    &laid,
-                    &mut fonts,
-                    SvgOptions {
-                        show_boxes: true,
-                        base_dir,
-                    },
-                );
-                Ok((laid, svgs, svgs_boxes))
-            })
-    };
+    state.latest.write().await.layout = None;
+    let build_state = Arc::clone(state);
+    let result = tokio::task::spawn_blocking(move || build_revision(&build_state))
+        .await
+        .map_err(|err| err.to_string())
+        .and_then(|result| result);
     let build_ms = t0.elapsed().as_secs_f64() * 1000.0;
 
-    let next = match result {
-        Ok((laid, svgs, svgs_boxes)) => {
-            let slides = laid
-                .slides
-                .iter()
-                .zip(svgs.into_iter().zip(svgs_boxes))
-                .map(|(s, (svg, svg_boxes))| SlidePayload {
-                    index: s.index,
-                    name: s.name.clone(),
-                    notes: s.notes.clone(),
-                    svg,
-                    svg_boxes,
-                })
-                .collect();
-            StudioState {
-                title: laid.title,
-                width_pt: laid.width_pt,
-                height_pt: laid.height_pt,
-                build_ms,
-                error: None,
-                diagnostics: laid.diagnostics,
-                slides,
-            }
-        }
+    let mut latest = state.latest.write().await;
+    match result {
+        Ok(revision) => *latest = revision,
         Err(err) => {
-            let mut prev = state.latest.read().await.clone();
-            prev.build_ms = build_ms;
-            prev.error = Some(err.to_string());
-            prev
+            latest.preview.error = Some(err);
         }
-    };
+    }
+    latest.preview.build_ms = build_ms;
+    latest.preview.clone()
+}
 
-    *state.latest.write().await = next.clone();
-    next
+fn build_revision(state: &AppState) -> Result<StudioRevision, String> {
+    let mut fonts = state
+        .font_system
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner);
+    let base_dir = state.input.parent();
+    let laid = compile_layout_with(
+        &state.input,
+        &state.extra_css,
+        state.template.as_deref(),
+        LayoutOptions {
+            base_dir,
+            font_system: Some(&mut fonts),
+        },
+        Some(&state.diagram_host),
+    )
+    .map_err(|err| err.to_string())?;
+    if has_errors(&laid.diagnostics) {
+        let errors = laid
+            .diagnostics
+            .iter()
+            .filter(|d| d.level == presentlib_ir::DiagnosticLevel::Error)
+            .map(|d| {
+                d.slide.map_or_else(
+                    || d.message.clone(),
+                    |n| format!("slide {n}: {}", d.message),
+                )
+            })
+            .collect::<Vec<_>>();
+        return Err(errors.join("\n"));
+    }
+    let render = |fonts: &mut FontSystem, show_boxes| {
+        render_deck_svgs_with_fonts(
+            &laid,
+            fonts,
+            SvgOptions {
+                show_boxes,
+                base_dir: base_dir.map(PathBuf::from),
+            },
+        )
+    };
+    let svgs = render(&mut fonts, false);
+    let svgs_boxes = render(&mut fonts, true);
+    let slides = laid
+        .slides
+        .iter()
+        .zip(svgs.into_iter().zip(svgs_boxes))
+        .map(|(s, (svg, svg_boxes))| SlidePayload {
+            index: s.index,
+            name: s.name.clone(),
+            notes: s.notes.clone(),
+            svg,
+            svg_boxes,
+        })
+        .collect();
+    Ok(StudioRevision {
+        preview: StudioState {
+            title: laid.title.clone(),
+            width_pt: laid.width_pt,
+            height_pt: laid.height_pt,
+            build_ms: 0.0,
+            error: None,
+            diagnostics: laid.diagnostics.clone(),
+            slides,
+        },
+        layout: Some(Arc::new(laid)),
+    })
 }
 
 fn build_router(state: Arc<AppState>) -> Router {
@@ -297,7 +337,7 @@ async fn index_handler() -> Html<&'static str> {
 }
 
 async fn state_handler(State(state): State<Arc<AppState>>) -> Response {
-    let current = state.latest.read().await.clone();
+    let current = state.latest.read().await.preview.clone();
     match serde_json::to_string(&current) {
         Ok(json) => ([(header::CONTENT_TYPE, "application/json")], json).into_response(),
         Err(e) => (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()).into_response(),
@@ -305,27 +345,21 @@ async fn state_handler(State(state): State<Arc<AppState>>) -> Response {
 }
 
 async fn download_pptx_handler(State(state): State<Arc<AppState>>) -> Response {
-    let bytes = {
-        let mut fonts = state
-            .font_system
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner);
-        parse_deck_file_with_template(&state.input, state.template.as_deref())
-            .map_err(|e| e.to_string())
-            .and_then(|mut deck| {
-                crate::pipeline::append_extra_css(&mut deck, &state.extra_css)
-                    .map_err(|e| e.to_string())?;
-                let styled = style_deck(&deck);
-                let laid = layout_deck_with(
-                    &styled,
-                    LayoutOptions {
-                        base_dir: state.input.parent(),
-                        font_system: Some(&mut fonts),
-                    },
-                );
-                render_pptx_bytes(&laid, state.input.parent()).map_err(|e| e.to_string())
-            })
+    let layout = state.latest.read().await.layout.clone();
+    let Some(layout) = layout else {
+        return (
+            StatusCode::CONFLICT,
+            "No successful build for the current preview revision",
+        )
+            .into_response();
     };
+    let input = state.input.clone();
+    let bytes = tokio::task::spawn_blocking(move || {
+        render_pptx_bytes(&layout, input.parent()).map_err(|err| err.to_string())
+    })
+    .await
+    .map_err(|err| err.to_string())
+    .and_then(|result| result);
 
     match bytes {
         Ok(data) => {
@@ -461,16 +495,9 @@ mod tests {
             input: dir.join("deck.html"),
             extra_css: Vec::new(),
             template: None,
+            diagram_host: DiagramHost::default(),
             font_system: Mutex::new(FontSystem::new()),
-            latest: RwLock::new(StudioState {
-                title: None,
-                width_pt: 960.0,
-                height_pt: 540.0,
-                build_ms: 0.0,
-                error: None,
-                diagnostics: Vec::new(),
-                slides: Vec::new(),
-            }),
+            latest: RwLock::new(StudioRevision::default()),
             tx,
         });
 
@@ -526,4 +553,79 @@ mod tests {
         server.abort();
         let _ = std::fs::remove_dir_all(&dir);
     }
+}
+#[cfg(unix)]
+#[tokio::test]
+async fn studio_reuses_provider_output_and_recovers_after_a_source_error() {
+    let temp = tempfile::tempdir().unwrap();
+    let input = temp.path().join("deck.html");
+    let source = temp.path().join("source.custom");
+    let config = temp.path().join("providers.json");
+    std::fs::write(
+        &input,
+        r#"<deck><slide><diagram engine="demo" src="source.custom"></diagram></slide></deck>"#,
+    )
+    .unwrap();
+    let response = serde_json::json!({
+        "version": 1, "type": "svg",
+        "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 20 10\"><rect width=\"20\" height=\"10\"/></svg>",
+    });
+    std::fs::write(&config, serde_json::json!({
+            "providers": {"demo": {"command": "/bin/sh", "args": [
+                "-c", "echo run >> calls; if grep -q invalid; then exit 8; fi; printf '%s' \"$1\"", "demo", response.to_string()
+            ]}}
+        }).to_string()).unwrap();
+    let (tx, _) = broadcast::channel::<String>(4);
+    let state = Arc::new(AppState {
+        input,
+        extra_css: Vec::new(),
+        template: None,
+        diagram_host: DiagramHost::load(Some(&config)).unwrap(),
+        font_system: Mutex::new(FontSystem::new()),
+        latest: RwLock::new(StudioRevision::default()),
+        tx,
+    });
+
+    std::fs::write(&source, "valid").unwrap();
+    let first = compile_once(&state).await;
+    assert!(first.error.is_none(), "{:?}", first.error);
+    assert_eq!(
+        download_pptx_handler(State(Arc::clone(&state)))
+            .await
+            .status(),
+        StatusCode::OK
+    );
+    assert_eq!(
+        std::fs::read_to_string(temp.path().join("calls"))
+            .unwrap()
+            .lines()
+            .count(),
+        1
+    );
+
+    std::fs::write(&source, "invalid").unwrap();
+    let failed = compile_once(&state).await;
+    assert!(failed.error.is_some());
+    assert_eq!(failed.slides[0].svg, first.slides[0].svg);
+    assert_eq!(
+        download_pptx_handler(State(Arc::clone(&state)))
+            .await
+            .status(),
+        StatusCode::CONFLICT
+    );
+
+    std::fs::write(&source, "valid again").unwrap();
+    let recovered = compile_once(&state).await;
+    assert!(recovered.error.is_none());
+    assert_eq!(
+        download_pptx_handler(State(state)).await.status(),
+        StatusCode::OK
+    );
+    assert_eq!(
+        std::fs::read_to_string(temp.path().join("calls"))
+            .unwrap()
+            .lines()
+            .count(),
+        3
+    );
 }

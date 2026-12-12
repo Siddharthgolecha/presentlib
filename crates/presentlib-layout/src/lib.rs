@@ -2,6 +2,7 @@
 
 mod connectors;
 mod diagnostics;
+pub mod diagram;
 mod extract;
 mod fonts;
 mod image;
@@ -16,8 +17,8 @@ use std::sync::Arc;
 use cosmic_text::FontSystem;
 pub use image::image_dimensions;
 use presentlib_ir::{
-    DeckMetadata, Diagnostic, DiagnosticLevel, Node, NoteBlock, SlideSection, TemplatePackage,
-    Theme, Transition, Weight,
+    ConnectorRoute, DeckMetadata, Diagnostic, DiagnosticLevel, Node, NoteBlock, SlideSection,
+    TemplatePackage, Theme, Transition, Weight,
 };
 use presentlib_style::{ComputedStyle, StyledDeck, StyledNode};
 use serde::{Deserialize, Serialize};
@@ -66,6 +67,9 @@ pub struct LayoutNode {
     /// Resolved `(x1, y1, x2, y2)` endpoints in points for `NodeKind::Connector`.
     #[serde(default)]
     pub connector_points: Option<(f32, f32, f32, f32)>,
+    /// Explicit multi-point path for `NodeKind::Connector`, absolute in points.
+    #[serde(default)]
+    pub connector_route: Option<ConnectorRoute>,
     #[serde(default)]
     pub placeholder_match: Option<PlaceholderMatch>,
     pub children: Vec<LayoutNode>,
@@ -75,6 +79,19 @@ pub struct LayoutNode {
 pub struct LayoutTemplate {
     pub name: String,
     pub root: LayoutNode,
+    /// Rectangle of the layout's first `<slot />`, where slide content is laid out.
+    #[serde(default)]
+    pub slot: Option<Rect>,
+}
+
+/// Rectangles of every `<slot>` node under `node`, in document order.
+fn collect_slot_rects(node: &LayoutNode, out: &mut Vec<(Rect, Option<String>)>) {
+    if node.node.tag == "slot" {
+        out.push((node.rect, node.node.id.clone()));
+    }
+    for child in &node.children {
+        collect_slot_rects(child, out);
+    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -129,13 +146,22 @@ pub fn layout_deck(styled: &StyledDeck) -> LayoutDeck {
 
 /// Like [`layout_deck`], configured through [`LayoutOptions`].
 pub fn layout_deck_with(styled: &StyledDeck, options: LayoutOptions<'_>) -> LayoutDeck {
+    layout_deck_with_diagram_provider(styled, options, None)
+}
+
+/// Lay out a deck with an optional host resolver for external diagrams.
+pub fn layout_deck_with_diagram_provider(
+    styled: &StyledDeck,
+    options: LayoutOptions<'_>,
+    diagram_provider: Option<&dyn diagram::DiagramProvider>,
+) -> LayoutDeck {
     let LayoutOptions {
         base_dir,
         font_system,
     } = options;
     match font_system {
-        Some(font_system) => layout_with_fonts(styled, font_system, base_dir),
-        None => layout_with_fonts(styled, &mut FontSystem::new(), base_dir),
+        Some(font_system) => layout_with_fonts(styled, font_system, base_dir, diagram_provider),
+        None => layout_with_fonts(styled, &mut FontSystem::new(), base_dir, diagram_provider),
     }
 }
 
@@ -143,6 +169,7 @@ fn layout_with_fonts(
     styled: &StyledDeck,
     font_system: &mut FontSystem,
     base_dir: Option<&Path>,
+    diagram_provider: Option<&dyn diagram::DiagramProvider>,
 ) -> LayoutDeck {
     let mut diagnostics = Vec::new();
     let loaded_fonts = load_font_faces(&styled.font_faces, font_system, base_dir, &mut diagnostics);
@@ -151,18 +178,39 @@ fn layout_with_fonts(
         styled,
         font_system,
         base_dir,
+        diagram_provider,
         img_cache: &mut img_cache,
         diagnostics: &mut diagnostics,
     };
 
-    let layouts = styled
-        .layouts
-        .iter()
-        .map(|lo| LayoutTemplate {
+    let mut layouts = Vec::with_capacity(styled.layouts.len());
+    for lo in &styled.layouts {
+        let root = pass.layout_tree(&lo.root, 0, None, None);
+        let mut slots = Vec::new();
+        collect_slot_rects(&root, &mut slots);
+        if slots.len() > 1 {
+            pass.diagnostics.push(Diagnostic {
+                level: DiagnosticLevel::Warning,
+                slide: None,
+                node_id: slots[1].1.clone(),
+                span: None,
+                message: format!(
+                    "layout '{}' has {} <slot /> elements; only the first receives slide content",
+                    lo.name,
+                    slots.len()
+                ),
+            });
+        }
+        let slot = slots
+            .first()
+            .map(|(rect, _)| *rect)
+            .filter(|r| r.width > 0.0 && r.height > 0.0);
+        layouts.push(LayoutTemplate {
             name: lo.name.clone(),
-            root: pass.layout_tree(&lo.root, 0, None),
-        })
-        .collect::<Vec<_>>();
+            root,
+            slot,
+        });
+    }
 
     let mut slides = Vec::with_capacity(styled.slides.len());
     for (slide_idx, s) in styled.slides.iter().enumerate() {
@@ -179,7 +227,13 @@ fn layout_with_fonts(
                 message,
             });
         }
-        let root = pass.layout_tree(&s.root, slide_idx, s.layout.as_deref());
+        let slot = s
+            .layout
+            .as_deref()
+            .filter(|_| styled.template_pkg.is_none())
+            .and_then(|name| layouts.iter().find(|l| l.name == name))
+            .and_then(|l| l.slot);
+        let root = pass.layout_tree(&s.root, slide_idx, s.layout.as_deref(), slot);
         slides.push(LayoutSlide {
             index: slide_idx,
             name: s.name.clone(),
@@ -235,26 +289,47 @@ struct LayoutPass<'a> {
     styled: &'a StyledDeck,
     font_system: &'a mut FontSystem,
     base_dir: Option<&'a Path>,
+    diagram_provider: Option<&'a dyn diagram::DiagramProvider>,
     img_cache: &'a mut ImageDimsCache,
     diagnostics: &'a mut Vec<Diagnostic>,
 }
 
 impl LayoutPass<'_> {
     /// Run Taffy over one styled tree, extract absolute rects, and resolve connectors.
+    ///
+    /// With `frame`, the root is sized to that rectangle and positioned at its top-left, instead
+    /// of filling the page. Slides use this to sit inside their layout's `<slot />`.
     fn layout_tree(
         &mut self,
         root: &StyledNode,
         slide_idx: usize,
         slide_layout: Option<&str>,
+        frame: Option<Rect>,
     ) -> LayoutNode {
+        let framed;
+        let (root, origin, width, height) = match frame {
+            Some(f) => {
+                let mut copy = root.clone();
+                copy.style.width = presentlib_ir::Length::Pt(f.width);
+                copy.style.height = presentlib_ir::Length::Pt(f.height);
+                framed = copy;
+                (&framed, (f.x, f.y), f.width, f.height)
+            }
+            None => (
+                root,
+                (0.0, 0.0),
+                self.styled.width_pt,
+                self.styled.height_pt,
+            ),
+        };
         let mut tree: TaffyTree<MeasureCtx> = TaffyTree::new();
         let root_id = match build_taffy_node(&mut tree, root, false) {
             Ok(id) => id,
             Err(err) => return self.failed_layout(root, slide_idx, &err),
         };
         let avail = Size {
-            width: AvailableSpace::Definite(self.styled.width_pt),
-            height: AvailableSpace::Definite(self.styled.height_pt),
+            width: AvailableSpace::Definite(width),
+            height: AvailableSpace::Definite(height),
         };
         let font_system = &mut *self.font_system;
         let base_dir = self.base_dir;
@@ -289,10 +364,11 @@ impl LayoutPass<'_> {
             template_pkg: self.styled.template_pkg.as_deref(),
             slide_layout,
             base_dir: self.base_dir,
+            diagram_provider: self.diagram_provider,
             img_cache: &mut *self.img_cache,
             diagnostics: &mut *self.diagnostics,
         };
-        let mut laid = extract_layout_node(&tree, root_id, root, (0.0, 0.0), &mut cx);
+        let mut laid = extract_layout_node(&tree, root_id, root, origin, &mut cx);
 
         let mut id_map: HashMap<String, Rect> = HashMap::new();
         collect_id_rects(&laid, &mut id_map);
@@ -321,6 +397,7 @@ impl LayoutPass<'_> {
             effective_font_size: root.style.font_size,
             image_src_rect: None,
             connector_points: None,
+            connector_route: None,
             placeholder_match: None,
             children: Vec::new(),
         }
@@ -420,5 +497,157 @@ mod tests {
         assert!((x1 - 104.0).abs() < 0.5);
         assert!((x2 - 144.0).abs() < 0.5);
         assert!((y1 - y2).abs() < 0.5);
+    }
+
+    #[test]
+    fn preserves_existing_connector_points_and_resolves_children() {
+        let html = r##"
+        <deck>
+          <slide>
+            <connector x1="10pt" y1="20pt" x2="30pt" y2="40pt" />
+          </slide>
+        </deck>
+        "##;
+        let deck = parse_deck_str(html, None).unwrap();
+        let styled = style_deck(&deck);
+        let laid = layout_deck(&styled);
+
+        let mut parent = laid.slides[0].root.children[0].clone();
+        parent.connector_points = Some((100.0, 100.0, 200.0, 200.0));
+        let mut child = laid.slides[0].root.children[0].clone();
+        child.connector_points = None;
+        parent.children.push(child);
+
+        let id_map = HashMap::new();
+        let mut diagnostics = Vec::new();
+        resolve_connectors(&mut parent, &id_map, 0, &mut diagnostics);
+
+        // Parent should retain its original connector points
+        assert_eq!(parent.connector_points, Some((100.0, 100.0, 200.0, 200.0)));
+        // Child should have resolved connector points
+        assert_eq!(
+            parent.children[0].connector_points,
+            Some((10.0, 20.0, 30.0, 40.0))
+        );
+    }
+
+    const SLOT_DECK: &str = r#"
+        <deck>
+          <style>
+            slide { padding: 24pt; }
+            layout { padding: 10pt; gap: 6pt; }
+          </style>
+          <layout name="band">
+            <box height="40pt"><p>Band</p></box>
+            <slot />
+          </layout>
+          <slide layout="band"><h1>Hi</h1></slide>
+        </deck>
+        "#;
+
+    #[test]
+    fn styled_layout_slot_grows_to_fill_free_space() {
+        let styled = style_deck(&parse_deck_str(SLOT_DECK, None).unwrap());
+        let root = &styled.layouts[0].root;
+        let slot = &root.children[1];
+        assert_eq!(slot.node.tag, "slot");
+        assert_eq!(slot.style.flex_grow, 1.0);
+        assert_eq!(root.children[0].style.flex_grow, 0.0);
+    }
+
+    #[test]
+    fn layout_root_matches_layout_rules_but_not_slide_rules() {
+        let styled = style_deck(&parse_deck_str(SLOT_DECK, None).unwrap());
+        let layout_root = &styled.layouts[0].root;
+        assert_eq!(layout_root.node.tag, "layout");
+        assert_eq!(layout_root.style.padding, presentlib_ir::Spacing::all(10.0));
+        assert_eq!(layout_root.style.row_gap, 6.0);
+
+        let slide_root = &styled.slides[0].root;
+        assert_eq!(slide_root.style.padding, presentlib_ir::Spacing::all(24.0));
+    }
+
+    #[test]
+    fn layout_root_without_layout_rule_gets_no_slide_padding() {
+        let html = r#"
+        <deck>
+          <style> slide { padding: 24pt; } </style>
+          <layout name="band"><slot /></layout>
+          <slide layout="band"><h1>Hi</h1></slide>
+        </deck>
+        "#;
+        let styled = style_deck(&parse_deck_str(html, None).unwrap());
+        assert_eq!(
+            styled.layouts[0].root.style.padding,
+            presentlib_ir::Spacing::all(0.0)
+        );
+        assert_eq!(
+            styled.slides[0].root.style.padding,
+            presentlib_ir::Spacing::all(24.0)
+        );
+    }
+
+    const BAND_DECK: &str = r#"
+        <deck>
+          <style> slide { padding: 20pt; gap: 4pt; } </style>
+          <layout name="divider">
+            <box height="200pt" justify="center" bg="primary"><slot /></box>
+          </layout>
+          <slide layout="divider" justify="center" no-header no-footer>
+            <h1 color="white">Structure</h1>
+          </slide>
+          <slide><h1>Plain</h1></slide>
+        </deck>
+        "#;
+
+    #[test]
+    fn layout_records_slot_rect() {
+        let laid = layout_deck(&style_deck(&parse_deck_str(BAND_DECK, None).unwrap()));
+        let slot = laid.layouts[0].slot.expect("slot rect");
+        assert!((slot.x - 0.0).abs() < 0.5);
+        assert!((slot.y - 0.0).abs() < 0.5);
+        assert!((slot.width - 960.0).abs() < 0.5);
+        assert!((slot.height - 200.0).abs() < 0.5);
+    }
+
+    #[test]
+    fn slide_root_fills_slot_rect_and_pads_inside_it() {
+        let laid = layout_deck(&style_deck(&parse_deck_str(BAND_DECK, None).unwrap()));
+        let root = &laid.slides[0].root;
+        assert!((root.rect.width - 960.0).abs() < 0.5);
+        assert!((root.rect.height - 200.0).abs() < 0.5);
+        let h1 = &root.children[0];
+        assert!((h1.rect.x - 20.0).abs() < 0.5, "x = {}", h1.rect.x);
+        assert!(h1.rect.y >= 20.0 && h1.rect.y + h1.rect.height <= 180.0 + 0.5);
+        assert!(laid.diagnostics.is_empty(), "{:?}", laid.diagnostics);
+    }
+
+    #[test]
+    fn slide_without_slot_layout_fills_page() {
+        let laid = layout_deck(&style_deck(&parse_deck_str(BAND_DECK, None).unwrap()));
+        assert!((laid.slides[1].root.rect.height - 540.0).abs() < 0.5);
+        let html = r#"
+        <deck>
+          <layout name="back"><box height="100pt" bg="primary" /></layout>
+          <slide layout="back"><h1>Hi</h1></slide>
+        </deck>"#;
+        let laid = layout_deck(&style_deck(&parse_deck_str(html, None).unwrap()));
+        assert!(laid.layouts[0].slot.is_none());
+        assert!((laid.slides[0].root.rect.height - 540.0).abs() < 0.5);
+    }
+
+    #[test]
+    fn warns_when_layout_has_multiple_slots() {
+        let html = r#"
+        <deck>
+          <layout name="two"><slot /><slot /></layout>
+          <slide layout="two"><h1>Hi</h1></slide>
+        </deck>"#;
+        let laid = layout_deck(&style_deck(&parse_deck_str(html, None).unwrap()));
+        assert!(
+            laid.diagnostics
+                .iter()
+                .any(|d| d.message.contains("2 <slot /> elements"))
+        );
     }
 }

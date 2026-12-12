@@ -110,6 +110,7 @@ pub(crate) fn smartart_style(ln: &LayoutNode) -> SmartArtStyleCtx {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use presentlib_ir::ConnectorRoute;
     use presentlib_layout::layout_deck;
     use presentlib_parse::parse_deck_str;
     use presentlib_style::style_deck;
@@ -210,6 +211,48 @@ mod tests {
         assert!(svg.contains("letter-spacing=\"1.50\""));
     }
 
+    fn set_route(node: &mut LayoutNode, route: Option<&ConnectorRoute>) {
+        if matches!(node.node.kind, presentlib_ir::NodeKind::Connector { .. }) {
+            node.connector_route = route.cloned();
+        }
+        for child in &mut node.children {
+            set_route(child, route);
+        }
+    }
+
+    #[test]
+    fn renders_routed_connector_as_polyline_with_label_at_anchor() {
+        let html = r#"
+        <deck title="Route">
+          <slide padding="24pt">
+            <connector x1="50pt" y1="100pt" x2="250pt" y2="200pt" arrow="end" label="yes" />
+          </slide>
+        </deck>
+        "#;
+        let mut laid = layout_deck(&style_deck(&parse_deck_str(html, None).unwrap()));
+        let route = ConnectorRoute {
+            points: vec![
+                (50.0, 100.0),
+                (150.0, 100.0),
+                (150.0, 200.0),
+                (250.0, 200.0),
+            ],
+            label_at: Some((150.0, 150.0)),
+        };
+        set_route(&mut laid.slides[0].root, Some(&route));
+        let svg = &render_deck_svgs(&laid, SvgOptions::default())[0];
+        assert!(
+            svg.contains("d=\"M 50.00 100.00 L 150.00 100.00 L 150.00 200.00 L 250.00 200.00\"")
+        );
+        assert!(svg.contains("marker-end"));
+        assert!(svg.contains("<text x=\"150.00\""));
+        assert!(svg.contains("paint-order=\"stroke\""));
+        // Without a route the existing straight-line renderer is used.
+        set_route(&mut laid.slides[0].root, None);
+        let svg = &render_deck_svgs(&laid, SvgOptions::default())[0];
+        assert!(svg.contains("d=\"M 50.00 100.00 L 250.00 200.00\""));
+    }
+
     #[test]
     fn renders_svg_icons_radial_gradients_clipped_images_and_media() {
         let html = r##"
@@ -236,6 +279,37 @@ mod tests {
         assert!(svg.contains("<clipPath"));
         assert!(svg.contains("href=\"data:image/svg+xml;base64,"));
         assert!(svg.contains("clip.mp4"));
+    }
+
+    #[test]
+    fn renders_slide_content_inside_layout_slot() {
+        let html = r##"
+        <deck>
+          <style> slide { padding: 20pt; } </style>
+          <layout name="divider">
+            <box height="200pt" bg="#0F62FE"><slot /></box>
+          </layout>
+          <slide layout="divider" no-header no-footer><h1>Inside</h1></slide>
+        </deck>
+        "##;
+        let laid = layout_deck(&style_deck(&parse_deck_str(html, None).unwrap()));
+        assert!(laid.diagnostics.is_empty(), "{:?}", laid.diagnostics);
+        let svg = &render_deck_svgs(&laid, SvgOptions::default())[0];
+        // The band is drawn before the slide text, and the text sits inside the 200pt band.
+        let band = svg
+            .find("#0f62fe")
+            .or_else(|| svg.find("#0F62FE"))
+            .expect("band");
+        let text = svg.find("Inside").expect("slide text");
+        assert!(band < text);
+        let text_tag = &svg[svg[..text].rfind("<text ").expect("text tag")..text];
+        let text_y: f32 = text_tag
+            .split(" y=\"")
+            .nth(1)
+            .and_then(|s| s.split('"').next())
+            .and_then(|s| s.parse().ok())
+            .expect("text y");
+        assert!(text_y > 20.0 && text_y < 200.0, "text y = {text_y}");
     }
 
     #[test]

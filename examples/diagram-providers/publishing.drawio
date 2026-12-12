@@ -1,0 +1,25 @@
+<mxfile>
+  <diagram id="publishing" name="Publishing">
+    <mxGraphModel>
+      <root>
+        <mxCell id="0"/>
+        <mxCell id="1" parent="0"/>
+        <mxCell id="draft" parent="1" vertex="1" value="Draft" style="rounded=1;html=0;fillColor=#dae8fc;strokeColor=#6c8ebf;">
+          <mxGeometry x="30" y="40" width="130" height="62" as="geometry"/>
+        </mxCell>
+        <mxCell id="check" parent="1" vertex="1" value="Editorial check" style="rhombus;html=0;fillColor=#fff2cc;strokeColor=#d6b656;">
+          <mxGeometry x="214" y="21" width="145" height="100" as="geometry"/>
+        </mxCell>
+        <mxCell id="publish" parent="1" vertex="1" value="Publish" style="rounded=1;html=0;fillColor=#d5e8d4;strokeColor=#82b366;">
+          <mxGeometry x="415" y="40" width="130" height="62" as="geometry"/>
+        </mxCell>
+        <mxCell id="draft-check" parent="1" edge="1" source="draft" target="check" style="edgeStyle=orthogonalEdgeStyle;html=0;">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="check-publish" parent="1" edge="1" source="check" target="publish" style="edgeStyle=orthogonalEdgeStyle;html=0;">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

@@ -1,7 +1,7 @@
 //! Conversion of computed styles into Taffy styles and Taffy tree construction.
 
 use presentlib_ir::{Align, Justify, Length, Node, NodeKind};
-use presentlib_style::{ComputedStyle, Display, FlexDirection, Position, StyledNode};
+use presentlib_style::{ComputedStyle, Display, FlexDirection, GridTrack, Position, StyledNode};
 use taffy::prelude::*;
 
 use crate::measure::MeasureCtx;
@@ -129,16 +129,20 @@ fn apply_grid(ts: &mut Style, node: &Node, style: &ComputedStyle) {
         height: LengthPercentage::Length(style.row_gap),
     };
     if style.display == Display::Grid {
-        let cols: &[f32] = if let Some(ref custom) = style.grid_template_columns {
-            custom
+        let tracks: Vec<GridTrack> = if let Some(ref custom) = style.grid_template_columns {
+            custom.clone()
         } else if let NodeKind::Grid { columns, .. } = &node.kind {
-            columns
+            columns.iter().map(|w| GridTrack::Fr(*w)).collect()
         } else {
-            &[1.0, 1.0]
+            vec![GridTrack::Fr(1.0); 2]
         };
-        ts.grid_template_columns = cols
+        ts.grid_template_columns = tracks
             .iter()
-            .map(|w| minmax(length(0.0_f32), fr(*w)))
+            .map(|track| match *track {
+                GridTrack::Fr(w) => minmax(length(0.0_f32), fr(w)),
+                GridTrack::Pt(v) => length(v),
+                GridTrack::Percent(p) => percent(p / 100.0),
+            })
             .collect();
     }
     if style.grid_span > 1 {

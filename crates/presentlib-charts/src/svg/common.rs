@@ -1,5 +1,5 @@
 use presentlib_ir::text::xml_escape;
-use presentlib_ir::{AxisPos, ChartSeries, ChartSpec, Color, Theme};
+use presentlib_ir::{AxisPos, AxisScale, ChartAxis, ChartSeries, ChartSpec, Color, Theme};
 
 use crate::math::{map_axis_ratio, trendline_points};
 use crate::series_color;
@@ -13,18 +13,178 @@ pub(super) struct Frame {
     pub(super) height: f32,
 }
 
-/// Plot rectangle `(x, y, width, height)` inside `frame`, leaving room for axis labels.
-pub(super) fn plot_rect(frame: Frame) -> (f32, f32, f32, f32) {
-    let pad_l = 24.0;
-    let pad_r = 12.0;
-    let pad_t = 12.0;
-    let pad_b = 22.0;
+/// Space reserved for one axis title.
+const TITLE_ROOM: f32 = 12.0;
+/// Font size of axis numbers and data labels.
+const SMALL_FONT: f32 = 8.5;
+
+fn axis_with_title(spec: &ChartSpec, pos: AxisPos) -> Option<&ChartAxis> {
+    spec.axes
+        .iter()
+        .find(|a| a.pos == pos && a.visible && a.title.is_some())
+}
+
+fn title_room(spec: &ChartSpec, pos: AxisPos, with_titles: bool) -> f32 {
+    if with_titles && axis_with_title(spec, pos).is_some() {
+        TITLE_ROOM
+    } else {
+        0.0
+    }
+}
+
+/// Plot rectangle `(x, y, width, height)` inside `frame`, leaving room for axis numbers, a
+/// secondary axis and (when `with_titles`) the axis titles.
+pub(super) fn plot_rect(frame: Frame, spec: &ChartSpec, with_titles: bool) -> (f32, f32, f32, f32) {
+    let secondary = spec.series.iter().any(|s| s.secondary_axis);
+    let pad_l = 30.0 + title_room(spec, AxisPos::Left, with_titles);
+    let pad_r =
+        (if secondary { 34.0 } else { 12.0 }) + title_room(spec, AxisPos::Right, with_titles);
+    let pad_t = 12.0 + title_room(spec, AxisPos::Top, with_titles);
+    let pad_b = 22.0 + title_room(spec, AxisPos::Bottom, with_titles);
     (
         frame.x + pad_l,
         frame.y + pad_t,
         (frame.width - pad_l - pad_r).max(20.0),
         (frame.height - pad_t - pad_b).max(20.0),
     )
+}
+
+/// Room to reserve at the left and bottom of `frame` for axis titles.
+pub(super) fn title_rooms(spec: &ChartSpec) -> (f32, f32) {
+    (
+        title_room(spec, AxisPos::Left, true),
+        title_room(spec, AxisPos::Bottom, true),
+    )
+}
+
+/// Axis titles, centred along their axis: left and right ones rotated.
+pub(super) fn draw_axis_titles(
+    spec: &ChartSpec,
+    frame: Frame,
+    plot: PlotArea,
+    theme: &Theme,
+    out: &mut String,
+) {
+    let muted = theme.resolve_color("muted").unwrap_or(Color::DEFAULT_MUTED);
+    for axis in spec.axes.iter().filter(|a| a.visible) {
+        let Some(title) = &axis.title else {
+            continue;
+        };
+        let mid_x = plot.x + plot.w * 0.5;
+        let mid_y = plot.y + plot.h * 0.5;
+        let (x, y, rotate) = match axis.pos {
+            AxisPos::Left => (frame.x + 8.0, mid_y, Some(-90)),
+            AxisPos::Right => (frame.x + frame.width - 4.0, mid_y, Some(90)),
+            AxisPos::Bottom => (mid_x, frame.y + frame.height - 4.0, None),
+            AxisPos::Top => (mid_x, frame.y + 9.0, None),
+        };
+        let transform = rotate
+            .map(|deg| format!(" transform=\"rotate({deg} {x:.2} {y:.2})\""))
+            .unwrap_or_default();
+        out.push_str(&format!(
+            "  <text x=\"{x:.2}\" y=\"{y:.2}\" text-anchor=\"middle\"{transform} font-family=\"{}\" font-size=\"9.5\" fill=\"{}\">{}</text>\n",
+            xml_escape(&theme.body_font),
+            muted.to_css(),
+            xml_escape(title)
+        ));
+    }
+}
+
+/// Whether the data label of point `idx` of series `s` is shown, as in the `.pptx`: explicit
+/// label points win, otherwise the series (or chart-wide) setting applies.
+pub(super) fn label_visible(spec: &ChartSpec, s: &ChartSeries, idx: usize) -> bool {
+    if s.label_points.is_empty() {
+        s.show_values.unwrap_or(spec.data_labels.visible)
+    } else {
+        s.label_points.contains(&idx)
+    }
+}
+
+/// A small data label centred on `(x, y)`.
+pub(super) fn value_label(x: f32, y: f32, v: f32, color: Color, theme: &Theme, out: &mut String) {
+    out.push_str(&format!(
+        "  <text x=\"{x:.2}\" y=\"{y:.2}\" text-anchor=\"middle\" dominant-baseline=\"central\" font-family=\"{}\" font-size=\"{SMALL_FONT}\" fill=\"{}\">{}</text>\n",
+        xml_escape(&theme.body_font),
+        color.to_css(),
+        fmt_num(v)
+    ));
+}
+
+/// Where the numbers of a value axis sit.
+#[derive(Clone, Copy, PartialEq)]
+pub(super) enum TickSide {
+    Left,
+    Right,
+    Bottom,
+}
+
+/// `(position ratio, value)` pairs along a value axis.
+///
+/// Linear axes are labelled at every quarter (every half when `crowded`); log axes at each power
+/// of the base between the axis minimum and maximum.
+fn value_ticks(max_val: f32, axis: Option<&ChartAxis>, crowded: bool) -> Vec<(f32, f32)> {
+    if let Some(ax) = axis
+        && ax.scale == AxisScale::Log
+    {
+        let base = ax.log_base.unwrap_or(10.0).max(1.01);
+        let min_v = ax.min.unwrap_or(1.0).max(1e-4);
+        let max_v = ax.max.unwrap_or(max_val).max(min_v * base);
+        let mut ticks = Vec::new();
+        let mut v = min_v;
+        while v <= max_v * 1.0001 && ticks.len() < 12 {
+            ticks.push((map_axis_ratio(v, max_val, axis), v));
+            v *= base;
+        }
+        if ticks.len() >= 2 {
+            return ticks;
+        }
+    }
+    let steps: &[f32] = if crowded {
+        &[0.0, 0.5, 1.0]
+    } else {
+        &[0.0, 0.25, 0.5, 0.75, 1.0]
+    };
+    steps.iter().map(|r| (*r, max_val * r)).collect()
+}
+
+/// One axis number, placed beside the axis.
+pub(super) fn tick_text(x: f32, y: f32, anchor: &str, text: &str, theme: &Theme, out: &mut String) {
+    let muted = theme.resolve_color("muted").unwrap_or(Color::DEFAULT_MUTED);
+    out.push_str(&format!(
+        "  <text x=\"{x:.2}\" y=\"{y:.2}\" text-anchor=\"{anchor}\" dominant-baseline=\"central\" font-family=\"{}\" font-size=\"{SMALL_FONT}\" fill=\"{}\">{text}</text>\n",
+        xml_escape(&theme.body_font),
+        muted.to_css(),
+    ));
+}
+
+/// Numbers along a value axis. `percent` labels the scale as 0..100%; a hidden axis draws none.
+pub(super) fn draw_value_ticks(
+    plot: PlotArea,
+    max_val: f32,
+    axis: Option<&ChartAxis>,
+    side: TickSide,
+    percent: bool,
+    theme: &Theme,
+    out: &mut String,
+) {
+    if axis.is_some_and(|a| !a.visible) {
+        return;
+    }
+    let PlotArea { x, y, w, h } = plot;
+    let extent = if side == TickSide::Bottom { w } else { h };
+    for (ratio, value) in value_ticks(max_val, axis, extent / 4.0 < 11.0) {
+        let text = if percent {
+            format!("{}%", fmt_num(value * 100.0))
+        } else {
+            fmt_num(value)
+        };
+        let (tx, ty, anchor) = match side {
+            TickSide::Left => (x - 4.0, y + h - ratio * h, "end"),
+            TickSide::Right => (x + w + 4.0, y + h - ratio * h, "start"),
+            TickSide::Bottom => (x + ratio * w, y + h + 9.0, "middle"),
+        };
+        tick_text(tx, ty, anchor, &text, theme, out);
+    }
 }
 
 /// Number of category slots: the longer of the category list and the longest series.

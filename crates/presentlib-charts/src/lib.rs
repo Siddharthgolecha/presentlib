@@ -215,4 +215,151 @@ mod tests {
         assert!(svg_out.contains("<polyline "));
         assert!(svg_out.contains("stroke-dasharray=\"5,3\""));
     }
+
+    fn two_series_spec(kind: ChartKind) -> ChartSpec {
+        let series = |name: &str, values: Vec<f32>| ChartSeries {
+            name: name.into(),
+            values,
+            ..Default::default()
+        };
+        ChartSpec {
+            kind,
+            categories: vec!["Q1".into(), "Q2".into()],
+            series: vec![
+                series("Revenue", vec![10.0, 20.0]),
+                series("Cost", vec![5.0, 8.0]),
+            ],
+            ..Default::default()
+        }
+    }
+
+    fn svg_of(spec: &ChartSpec) -> String {
+        let mut out = String::new();
+        render_chart_svg(
+            spec,
+            0.0,
+            0.0,
+            400.0,
+            300.0,
+            &Theme::default_theme(),
+            &mut out,
+        );
+        out
+    }
+
+    /// Value of the first `y="…"` attribute of the `<text>` element that contains `needle`.
+    fn text_y(svg: &str, needle: &str) -> f32 {
+        let line = svg
+            .lines()
+            .find(|l| l.contains("<text ") && l.contains(&format!(">{needle}</text>")))
+            .unwrap_or_else(|| panic!("no <text> element for {needle}"));
+        let after = line.split(" y=\"").nth(1).expect("y attribute");
+        after.split('"').next().unwrap().parse().unwrap()
+    }
+
+    #[test]
+    fn legend_lists_every_series_when_there_are_several() {
+        let svg = svg_of(&two_series_spec(ChartKind::Column));
+        assert!(svg.contains(">Revenue</text>"));
+        assert!(svg.contains(">Cost</text>"));
+    }
+
+    #[test]
+    fn legend_is_omitted_for_a_single_series_or_when_hidden() {
+        let mut one = two_series_spec(ChartKind::Column);
+        one.series.truncate(1);
+        assert!(!svg_of(&one).contains(">Revenue</text>"));
+
+        let mut hidden = two_series_spec(ChartKind::Column);
+        hidden.legend.visible = false;
+        assert!(!svg_of(&hidden).contains(">Revenue</text>"));
+    }
+
+    #[test]
+    fn pie_legend_lists_the_categories() {
+        let mut spec = two_series_spec(ChartKind::Pie);
+        spec.series.truncate(1);
+        let svg = svg_of(&spec);
+        assert!(svg.contains(">Q1</text>"));
+        assert!(svg.contains(">Q2</text>"));
+    }
+
+    #[test]
+    fn legend_position_moves_the_entries() {
+        use presentlib_ir::LegendPos;
+        let mut spec = two_series_spec(ChartKind::Column);
+        spec.legend.pos = LegendPos::Top;
+        let top = text_y(&svg_of(&spec), "Revenue");
+        spec.legend.pos = LegendPos::Bottom;
+        let bottom = text_y(&svg_of(&spec), "Revenue");
+        assert!(top < 30.0, "top legend at {top}");
+        assert!(bottom > 270.0, "bottom legend at {bottom}");
+    }
+
+    #[test]
+    fn legend_shrinks_the_plot() {
+        let mut spec = two_series_spec(ChartKind::Column);
+        spec.legend.visible = false;
+        let without = text_y(&svg_of(&spec), "Q1");
+        spec.legend.visible = true;
+        let with = text_y(&svg_of(&spec), "Q1");
+        assert!(with < without, "{with} should sit above {without}");
+    }
+
+    #[test]
+    fn column_value_labels_follow_the_data_label_setting() {
+        // 17 and 9 are not on the axis (0, 5, 10, 15, 20), so any `>17<` is a data label.
+        let mut spec = two_series_spec(ChartKind::Column);
+        spec.series[0].values = vec![9.0, 17.0];
+        spec.series[1].values = vec![1.0, 20.0];
+        assert!(!svg_of(&spec).contains(">17</text>"));
+        spec.data_labels.visible = true;
+        assert!(svg_of(&spec).contains(">17</text>"));
+        spec.data_labels.visible = false;
+        spec.series[0].label_points = vec![1];
+        let svg = svg_of(&spec);
+        assert!(svg.contains(">17</text>"));
+        assert!(!svg.contains(">9</text>"));
+    }
+
+    #[test]
+    fn value_axis_gets_numbers_and_a_title() {
+        use presentlib_ir::{AxisPos, ChartAxis};
+        let mut spec = two_series_spec(ChartKind::Column);
+        spec.axes = vec![ChartAxis {
+            pos: AxisPos::Left,
+            title: Some("Amount".into()),
+            ..Default::default()
+        }];
+        let svg = svg_of(&spec);
+        assert!(svg.contains(">Amount</text>"));
+        assert!(svg.contains(">20</text>"), "axis maximum is labelled");
+        assert!(svg.contains(">10</text>"), "axis midpoint is labelled");
+    }
+
+    #[test]
+    fn hidden_axis_has_no_numbers() {
+        use presentlib_ir::{AxisPos, ChartAxis};
+        let mut spec = two_series_spec(ChartKind::Column);
+        spec.axes = vec![ChartAxis {
+            pos: AxisPos::Left,
+            visible: false,
+            ..Default::default()
+        }];
+        assert!(!svg_of(&spec).contains(">20</text>"));
+    }
+
+    #[test]
+    fn hundred_percent_stack_is_labelled_in_percent() {
+        let svg = svg_of(&two_series_spec(ChartKind::StackedColumn100));
+        assert!(svg.contains(">100%</text>"));
+        assert!(svg.contains(">50%</text>"));
+    }
+
+    #[test]
+    fn horizontal_bars_number_the_bottom_axis() {
+        let svg = svg_of(&two_series_spec(ChartKind::Bar));
+        assert!(svg.contains(">20</text>"));
+        assert!(svg.contains(">10</text>"));
+    }
 }

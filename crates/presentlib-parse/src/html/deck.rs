@@ -127,7 +127,10 @@ fn load_linked_stylesheet(
     Ok(Some(parse_stylesheet(&content)))
 }
 
-/// Lower a named `<layout>`, dropping `<slot>` placeholders; unnamed layouts yield `None`.
+/// Lower a named `<layout>`; unnamed layouts yield `None`.
+///
+/// The root is tagged `layout` (so `slide { }` rules do not match it) and `<slot />` is kept as a
+/// box tagged `slot`, which grows to fill free space unless the author sized it.
 fn lower_layout_def(el: &Element) -> Result<Option<SlideLayoutDef>, ParseError> {
     let Some(name) = el
         .attrs
@@ -139,18 +142,35 @@ fn lower_layout_def(el: &Element) -> Result<Option<SlideLayoutDef>, ParseError> 
     };
     let mut children = Vec::new();
     for child in &el.children {
-        if let DomNode::Element(c) = child
-            && c.tag == "slot"
-        {
-            continue;
-        }
-        if let Some(node) = lower_node(child)? {
+        if let Some(mut node) = lower_node(child)? {
+            apply_slot_defaults(&mut node);
             children.push(node);
         }
     }
-    let mut root = build_ir_node(el, "slide", NodeKind::Column { children });
+    let mut root = build_ir_node(el, "layout", NodeKind::Column { children });
     root.id = None;
     Ok(Some(SlideLayoutDef { name, root }))
+}
+
+/// Give every `<slot>` under `node` (including `node`) `flex="1"` unless the author set a flex,
+/// width, or height (attribute or inline style).
+fn apply_slot_defaults(node: &mut Node) {
+    if node.tag == "slot" {
+        const SIZING: [&str; 3] = ["flex", "width", "height"];
+        let sized = SIZING.iter().any(|k| node.attrs.contains_key(*k))
+            || node
+                .inline_style
+                .iter()
+                .any(|d| SIZING.contains(&d.name.as_str()) || d.name == "flex-grow");
+        if !sized {
+            node.attrs.insert("flex".to_string(), "1".to_string());
+        }
+    }
+    if let Some(children) = node.children_mut() {
+        for child in children {
+            apply_slot_defaults(child);
+        }
+    }
 }
 
 pub(super) fn parse_transition_attr(el: &Element) -> Option<Transition> {

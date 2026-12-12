@@ -4,7 +4,7 @@ use presentlib_ir::text::xml_escape;
 use presentlib_ir::{ChartKind, ChartSpec, Theme};
 
 use super::common::Frame;
-use super::common::fmt_num;
+use super::common::{fmt_num, label_visible};
 use crate::{contrasting_text, resolve_palette};
 
 pub(super) fn render_radial(spec: &ChartSpec, frame: Frame, theme: &Theme, out: &mut String) {
@@ -28,10 +28,6 @@ pub(super) fn render_radial(spec: &ChartSpec, frame: Frame, theme: &Theme, out: 
         0.0
     };
     let total: f32 = values.iter().sum::<f32>().max(0.0001);
-    let show_values = s
-        .and_then(|sr| sr.show_values)
-        .unwrap_or(spec.data_labels.visible);
-
     let mut angle = (spec.first_angle as f32 - 90.0).to_radians();
     for (i, &val) in values.iter().enumerate() {
         if val <= 0.0 {
@@ -62,7 +58,7 @@ pub(super) fn render_radial(spec: &ChartSpec, frame: Frame, theme: &Theme, out: 
             ));
         }
 
-        if show_values {
+        if s.is_some_and(|sr| label_visible(spec, sr, i)) {
             let mid_ang = angle + sweep * 0.5;
             let mid_r = (outer_r + inner_r) * 0.5;
             let lx = cx + mid_r * mid_ang.cos();
