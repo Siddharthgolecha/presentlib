@@ -1,5 +1,6 @@
 use std::path::PathBuf;
-use std::process::ExitCode;
+use std::process::{Command, ExitCode};
+use std::time::Duration;
 
 use clap::Args;
 use presentlib_layout::{LayoutOptions, layout_deck_with};
@@ -7,7 +8,8 @@ use presentlib_parse::parse_deck_file;
 use presentlib_pptx::write_pptx_file;
 use presentlib_style::style_deck;
 
-use crate::pipeline::{CliResult, file_stem_or_deck, parent_or_cwd, print_diagnostics};
+use crate::diagrams::process;
+use crate::pipeline::{CliResult, file_stem_or_deck, has_errors, parent_or_cwd, print_diagnostics};
 
 #[derive(Args)]
 pub(crate) struct VerifyArgs {
@@ -34,6 +36,9 @@ pub(crate) fn run(args: VerifyArgs) -> CliResult<ExitCode> {
         },
     );
     print_diagnostics(&laid.diagnostics);
+    if has_errors(&laid.diagnostics) {
+        return Ok(ExitCode::FAILURE);
+    }
 
     let pptx_path = dir.join(format!("{}.pptx", file_stem_or_deck(&args.input)));
     write_pptx_file(&laid, &pptx_path, args.input.parent())?;
@@ -48,18 +53,30 @@ fn render_pdf_with_libreoffice(
     pptx_path: &std::path::Path,
     out_dir: &std::path::Path,
 ) -> CliResult<()> {
-    let status = std::process::Command::new("soffice")
-        .args(["--headless", "--convert-to", "pdf", "--outdir"])
-        .arg(out_dir)
-        .arg(pptx_path)
-        .status();
-
-    match status {
-        Ok(st) if st.success() => Ok(()),
-        Ok(st) => Err(format!("LibreOffice exited with status {st}").into()),
-        Err(_) => Err(
-            "LibreOffice (`soffice`) not found on PATH. Install via `brew install --cask libreoffice` to run ground-truth verification."
-                .into(),
-        ),
+    // Absolute paths cannot be interpreted as command-line options.
+    let pptx_path = pptx_path.canonicalize()?;
+    let out_dir = out_dir.canonicalize()?;
+    let work = tempfile::tempdir()?;
+    let staged_pdf = work
+        .path()
+        .join(pptx_path.file_name().ok_or("PPTX input has no filename")?)
+        .with_extension("pdf");
+    let mut cmd = Command::new("soffice");
+    cmd.args(["--headless", "--convert-to", "pdf", "--outdir"])
+        .arg(work.path())
+        .arg(&pptx_path);
+    process::run_with_timeout(
+        cmd,
+        work.path(),
+        None,
+        Some(&staged_pdf),
+        Duration::from_secs(120),
+    )
+    .map_err(|error| format!("LibreOffice verification failed: {error}"))?;
+    if !staged_pdf.is_file() {
+        return Err("LibreOffice did not produce a PDF".into());
     }
+    let name = staged_pdf.file_name().ok_or("PDF output has no filename")?;
+    std::fs::copy(&staged_pdf, out_dir.join(name))?;
+    Ok(())
 }

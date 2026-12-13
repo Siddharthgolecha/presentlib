@@ -719,8 +719,12 @@ mod tests {
             width: 200.0,
             height: 100.0,
         });
-        let inferred =
-            reconstruct_slide(slide(vec![background, content]), LayoutMode::Hybrid, 960.0, 540.0);
+        let inferred = reconstruct_slide(
+            slide(vec![background, content]),
+            LayoutMode::Hybrid,
+            960.0,
+            540.0,
+        );
         assert!(inferred.slide.background.is_some());
         assert_eq!(inferred.flow_children.len(), 1);
         assert!(inferred.overlay_children.is_empty());
@@ -734,8 +738,7 @@ mod tests {
             width: 960.0,
             height: 540.0,
         });
-        let inferred =
-            reconstruct_slide(slide(vec![background]), LayoutMode::Exact, 960.0, 540.0);
+        let inferred = reconstruct_slide(slide(vec![background]), LayoutMode::Exact, 960.0, 540.0);
         assert!(inferred.slide.background.is_none());
         assert_eq!(inferred.overlay_children.len(), 1);
     }

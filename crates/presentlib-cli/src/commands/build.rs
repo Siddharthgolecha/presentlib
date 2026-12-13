@@ -152,7 +152,15 @@ mod output {
     use pdf_writer::{Content, Finish, Name, Pdf, Rect, Ref};
     use presentlib_layout::LayoutDeck;
     use std::collections::HashMap;
-    use std::path::Path;
+    use std::path::{Path, PathBuf};
+
+    /// Resolve only regular files under the canonical deck asset directory.
+    /// This is a containment check, not a race-free filesystem sandbox.
+    fn confined_image_path(root: &Path, href: &str) -> Option<PathBuf> {
+        let requested = Path::new(href);
+        let resolved = root.join(requested).canonicalize().ok()?;
+        (resolved.starts_with(root) && resolved.is_file()).then_some(resolved)
+    }
 
     pub(super) fn write_pngs(
         svgs: &[String],
@@ -164,7 +172,12 @@ mod output {
         for (index, svg) in svgs.iter().enumerate() {
             let mut options = resvg::usvg::Options::default();
             options.fontdb_mut().load_system_fonts();
-            options.resources_dir = asset_dir.map(Path::to_path_buf);
+            let root = asset_dir.unwrap_or_else(|| Path::new(".")).canonicalize()?;
+            options.resources_dir = Some(root.clone());
+            options.image_href_resolver.resolve_string = Box::new(move |href, opt| {
+                let path = confined_image_path(&root, href)?;
+                resvg::usvg::ImageHrefResolver::default_string_resolver()(path.to_str()?, opt)
+            });
             let tree = resvg::usvg::Tree::from_str(svg, &options)?;
             let width = checked_dimension(tree.size().width(), scale)?;
             let height = checked_dimension(tree.size().height(), scale)?;
@@ -177,6 +190,30 @@ mod output {
             println!("wrote {}", path.display());
         }
         Ok(())
+    }
+
+    #[cfg(test)]
+    mod tests {
+        use super::*;
+
+        #[test]
+        fn image_paths_cannot_escape_asset_root() {
+            let temp = tempfile::tempdir().unwrap();
+            let root = temp.path().join("assets");
+            std::fs::create_dir(&root).unwrap();
+            std::fs::write(root.join("inside.png"), b"inside").unwrap();
+            let outside = temp.path().join("outside.png");
+            std::fs::write(&outside, b"outside").unwrap();
+            let root = root.canonicalize().unwrap();
+            assert!(confined_image_path(&root, "inside.png").is_some());
+            assert!(confined_image_path(&root, "../outside.png").is_none());
+            assert!(confined_image_path(&root, outside.to_str().unwrap()).is_none());
+            #[cfg(unix)]
+            {
+                std::os::unix::fs::symlink(&outside, root.join("link.png")).unwrap();
+                assert!(confined_image_path(&root, "link.png").is_none());
+            }
+        }
     }
 
     pub(super) fn checked_dimension(points: f32, scale: f32) -> CliResult<u32> {
@@ -209,7 +246,12 @@ mod output {
         for ((slide, svg), page_ref) in deck.slides.iter().zip(svgs).zip(page_refs) {
             let mut options = svg2pdf::usvg::Options::default();
             options.fontdb_mut().load_system_fonts();
-            options.resources_dir = asset_dir.map(Path::to_path_buf);
+            let root = asset_dir.unwrap_or_else(|| Path::new(".")).canonicalize()?;
+            options.resources_dir = Some(root.clone());
+            options.image_href_resolver.resolve_string = Box::new(move |href, opt| {
+                let path = confined_image_path(&root, href)?;
+                svg2pdf::usvg::ImageHrefResolver::default_string_resolver()(path.to_str()?, opt)
+            });
             let tree = svg2pdf::usvg::Tree::from_str(svg, &options)?;
             let (chunk, xobject_ref) =
                 svg2pdf::to_chunk(&tree, svg2pdf::ConversionOptions::default()).map_err(

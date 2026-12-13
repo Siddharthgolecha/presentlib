@@ -1,7 +1,7 @@
 //! Launch configured local diagram engines and validate their output.
 
 mod media;
-mod process;
+pub(crate) mod process;
 mod protocol;
 
 use std::collections::BTreeMap;

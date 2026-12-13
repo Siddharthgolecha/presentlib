@@ -19,7 +19,7 @@ pub(super) fn read_limited(path: &Path) -> Result<Vec<u8>, String> {
 }
 
 /// Use temporary streams so neither a full pipe nor a descendant retaining a pipe can block us.
-pub(super) fn run(
+pub(crate) fn run(
     cmd: Command,
     work: &Path,
     input: Option<&[u8]>,
@@ -44,7 +44,7 @@ impl Streams<'_> {
     }
 }
 
-fn run_with_timeout(
+pub(crate) fn run_with_timeout(
     mut cmd: Command,
     work: &Path,
     input: Option<&[u8]>,
@@ -158,6 +158,15 @@ fn stop(child: &mut Child) {
     #[cfg(unix)]
     let _ = Command::new("/bin/kill")
         .args(["-KILL", "--", &format!("-{}", child.id())])
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .status();
+    // Windows has no Unix process groups. taskkill is best-effort: it can
+    // fail for detached or inaccessible descendants, so still kill the child.
+    #[cfg(windows)]
+    let _ = Command::new("taskkill.exe")
+        .args(["/T", "/F", "/PID", &child.id().to_string()])
+        .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::null())
         .status();
