@@ -259,14 +259,7 @@ mod tests {
                 wrap: false,
             },
         );
-        let fitted = autofit_font_size(
-            &mut fonts,
-            &paragraphs,
-            &style,
-            width * 0.7,
-            200.0,
-            false,
-        );
+        let fitted = autofit_font_size(&mut fonts, &paragraphs, &style, width * 0.7, 200.0, false);
         assert!(fitted < style.font_size);
         let (measured, _) = measure_paragraphs(
             &mut fonts,

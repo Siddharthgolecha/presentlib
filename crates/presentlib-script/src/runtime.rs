@@ -142,7 +142,64 @@ pub(crate) fn run_scripts(
 /// cannot be introduced as lexical bindings; they remain accessible through props.
 pub(crate) fn is_valid_js_ident(s: &str) -> bool {
     let mut chars = s.chars();
-    matches!(chars.next(), Some(c) if c.is_ascii_alphabetic() || c == '_' || c == '
+    matches!(chars.next(), Some(c) if c.is_ascii_alphabetic() || c == '_' || c == '$')
+        && chars.all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '$')
+        && !matches!(
+            s,
+            "await"
+                | "break"
+                | "case"
+                | "catch"
+                | "class"
+                | "const"
+                | "continue"
+                | "debugger"
+                | "default"
+                | "delete"
+                | "do"
+                | "else"
+                | "enum"
+                | "export"
+                | "extends"
+                | "false"
+                | "finally"
+                | "for"
+                | "function"
+                | "if"
+                | "implements"
+                | "import"
+                | "in"
+                | "instanceof"
+                | "interface"
+                | "let"
+                | "new"
+                | "null"
+                | "package"
+                | "private"
+                | "protected"
+                | "public"
+                | "return"
+                | "static"
+                | "super"
+                | "switch"
+                | "this"
+                | "throw"
+                | "true"
+                | "try"
+                | "typeof"
+                | "var"
+                | "void"
+                | "while"
+                | "with"
+                | "yield"
+                | "eval"
+                | "arguments"
+                | "__presentlib_scope"
+                | "__presentlib_stringify"
+        )
+}
+
+fn build_scoped_js(expr: &str, scope: &HashMap<String, Value>) -> String {
     if scope.is_empty() {
         return format!("JSON.stringify(({expr}) ?? null)");
     }
@@ -157,129 +214,6 @@ pub(crate) fn is_valid_js_ident(s: &str) -> bool {
     let keys = destructure.join(", ");
     format!(
         "((__presentlib_scope, __presentlib_stringify) => {{ const {{ {keys} }} = __presentlib_scope; return __presentlib_stringify(({expr}) ?? null); }})(JSON.parse({encoded}), JSON.stringify)"
-    )
-}
-
-pub(crate) fn eval_json(
-    expr: &str,
-    ctx: &rquickjs::Ctx<'_>,
-    timed_out: &AtomicBool,
-    scope: &HashMap<String, Value>,
-) -> Result<Value, ScriptError> {
-    let code = build_scoped_js(expr, scope);
-    let raw: String = ctx
-        .eval(code)
-        .map_err(|e| format_js_err(ctx, e, timed_out))?;
-    serde_json::from_str(&raw).map_err(|e| ScriptError::Js(e.to_string()))
-}
-
-pub(crate) fn eval_bool(
-    expr: &str,
-    ctx: &rquickjs::Ctx<'_>,
-    timed_out: &AtomicBool,
-    scope: &HashMap<String, Value>,
-) -> Result<bool, ScriptError> {
-    let val = eval_json(&format!("Boolean({expr})"), ctx, timed_out, scope)?;
-    Ok(val.as_bool().unwrap_or(false))
-}
-
-fn format_js_err(
-    ctx: &rquickjs::Ctx<'_>,
-    err: rquickjs::Error,
-    timed_out: &AtomicBool,
-) -> ScriptError {
-    if timed_out.load(Ordering::Relaxed) {
-        return ScriptError::Timeout;
-    }
-    if err.is_exception() {
-        let exc = ctx.catch();
-        if let Some(obj) = exc.as_object()
-            && let Ok(msg) = obj.get::<_, String>("message")
-        {
-            return ScriptError::Js(msg);
-        }
-        return ScriptError::Js(format!("{exc:?}"));
-    }
-    ScriptError::Js(err.to_string())
-}
-)
-        && chars.all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '
-    if scope.is_empty() {
-        return format!("JSON.stringify(({expr}) ?? null)");
-    }
-    let scope_json = serde_json::to_string(scope).unwrap_or_else(|_| "{}".to_string());
-    let destructure: Vec<&str> = scope.keys().map(|k| k.as_str()).collect();
-    let keys = destructure.join(", ");
-    format!(
-        "((__s) => {{ const {{ {keys} }} = __s; return JSON.stringify(({expr}) ?? null); }})({scope_json})"
-    )
-}
-
-pub(crate) fn eval_json(
-    expr: &str,
-    ctx: &rquickjs::Ctx<'_>,
-    timed_out: &AtomicBool,
-    scope: &HashMap<String, Value>,
-) -> Result<Value, ScriptError> {
-    let code = build_scoped_js(expr, scope);
-    let raw: String = ctx
-        .eval(code)
-        .map_err(|e| format_js_err(ctx, e, timed_out))?;
-    serde_json::from_str(&raw).map_err(|e| ScriptError::Js(e.to_string()))
-}
-
-pub(crate) fn eval_bool(
-    expr: &str,
-    ctx: &rquickjs::Ctx<'_>,
-    timed_out: &AtomicBool,
-    scope: &HashMap<String, Value>,
-) -> Result<bool, ScriptError> {
-    let val = eval_json(&format!("Boolean({expr})"), ctx, timed_out, scope)?;
-    Ok(val.as_bool().unwrap_or(false))
-}
-
-fn format_js_err(
-    ctx: &rquickjs::Ctx<'_>,
-    err: rquickjs::Error,
-    timed_out: &AtomicBool,
-) -> ScriptError {
-    if timed_out.load(Ordering::Relaxed) {
-        return ScriptError::Timeout;
-    }
-    if err.is_exception() {
-        let exc = ctx.catch();
-        if let Some(obj) = exc.as_object()
-            && let Ok(msg) = obj.get::<_, String>("message")
-        {
-            return ScriptError::Js(msg);
-        }
-        return ScriptError::Js(format!("{exc:?}"));
-    }
-    ScriptError::Js(err.to_string())
-}
-)
-        && !matches!(
-            s,
-            "await" | "break" | "case" | "catch" | "class" | "const" | "continue" |
-            "debugger" | "default" | "delete" | "do" | "else" | "enum" | "export" |
-            "extends" | "false" | "finally" | "for" | "function" | "if" | "implements" |
-            "import" | "in" | "instanceof" | "interface" | "let" | "new" | "null" |
-            "package" | "private" | "protected" | "public" | "return" | "static" |
-            "super" | "switch" | "this" | "throw" | "true" | "try" | "typeof" | "var" |
-            "void" | "while" | "with" | "yield" | "eval" | "arguments" |
-            "__presentlib_scope" | "__presentlib_stringify"
-        )
-}
-
-fn build_scoped_js(expr: &str, scope: &HashMap<String, Value>) -> String {
-    if scope.is_empty() {
-        return format!("JSON.stringify(({expr}) ?? null)");
-    }
-    let scope_json = serde_json::to_string(scope).unwrap_or_else(|_| "{}".to_string());
-    let destructure: Vec<&str> = scope.keys().map(|k| k.as_str()).collect();
-    let keys = destructure.join(", ");
-    format!(
-        "((__s) => {{ const {{ {keys} }} = __s; return JSON.stringify(({expr}) ?? null); }})({scope_json})"
     )
 }
 
