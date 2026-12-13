@@ -1,0 +1,223 @@
+import { expect, test } from "@playwright/test";
+import { deck, editorText, exportVia, inspectPptx, isZip, loadExample, openApp, readDownload, setSource, slideCount, waitReady } from "./helpers";
+
+test.describe("loading", () => {
+  test("loads the real WASM compiler and renders the welcome deck", async ({ page }) => {
+    const consoleErrors: string[] = [];
+    page.on("console", (m) => m.type() === "error" && consoleErrors.push(m.text()));
+    page.on("pageerror", (e) => consoleErrors.push(String(e)));
+
+    await openApp(page);
+    await expect(page.getByTestId("compiler-version")).toContainText(/presentlib \d+\.\d+\.\d+/);
+    expect(await slideCount(page)).toBe(3);
+    await expect(page.getByTestId("thumb-3")).toBeVisible();
+    await expect(page.getByTestId("experimental-notice")).toBeVisible();
+    expect(consoleErrors).toEqual([]);
+  });
+
+  test("exposes the compiler through the test hook only with a worker that answers", async ({ page }) => {
+    await openApp(page);
+    const info = await page.evaluate(async () => {
+      const hook = (window as unknown as { __presentlib: { ready: Promise<{ info: { version: string } }> } }).__presentlib;
+      return (await hook.ready).info.version;
+    });
+    expect(info).toMatch(/^\d+\.\d+\.\d+/);
+  });
+
+  test("compiler-status reports Ready, never Failed, on a healthy load", async ({ page }) => {
+    await openApp(page);
+    await expect(page.getByTestId("compiler-status")).not.toContainText("Failed");
+  });
+});
+
+test.describe("editing", () => {
+  test("editing source updates the preview from the real compiler", async ({ page }) => {
+    await openApp(page);
+    await setSource(page, deck(["<h1>Alpha</h1>"]));
+    await expect(page.getByTestId("preview")).toContainText("Alpha");
+    await expect.poll(() => slideCount(page)).toBe(1);
+
+    await setSource(page, deck(["<h1>Alpha</h1>", "<h1>Bravo</h1>", "<h1>Charlie</h1>", "<h1>Delta</h1>"]));
+    await expect.poll(() => slideCount(page)).toBe(4);
+  });
+
+  test("bold text renders with a bold weight in the preview SVG", async ({ page }) => {
+    await openApp(page);
+    await setSource(page, deck(["<p>plain words</p><p><b>bold words</b></p>"]));
+    await expect(page.getByTestId("preview")).toContainText("bold words");
+    const weights = await page.getByTestId("preview").locator("text, tspan").evaluateAll((els) =>
+      els.map((e) => ({ t: e.textContent ?? "", w: getComputedStyle(e).fontWeight, kids: e.children.length })).filter((x) => x.kids === 0),
+    );
+    const bold = weights.find((x) => x.t.includes("bold"));
+    const plain = weights.find((x) => x.t.includes("plain"));
+    expect(Number(bold?.w)).toBeGreaterThanOrEqual(600);
+    expect(Number(plain?.w)).toBeLessThan(600);
+  });
+
+  test("slide navigation by buttons, thumbnails and keyboard", async ({ page }) => {
+    await openApp(page);
+    expect((await page.getByTestId("slide-label").innerText()).trim()).toBe("1 / 3");
+    await page.getByTestId("next-slide").click();
+    await expect(page.getByTestId("slide-label")).toHaveText("2 / 3");
+    await page.getByTestId("thumb-3").click();
+    await expect(page.getByTestId("slide-label")).toHaveText("3 / 3");
+    await page.getByTestId("prev-slide").click();
+    await expect(page.getByTestId("slide-label")).toHaveText("2 / 3");
+    await page.keyboard.press("Alt+ArrowRight");
+    await expect(page.getByTestId("slide-label")).toHaveText("3 / 3");
+    await page.keyboard.press("Alt+ArrowLeft");
+    await expect(page.getByTestId("slide-label")).toHaveText("2 / 3");
+  });
+
+  test("rapid edits settle on the final source with no stale overwrite", async ({ page }) => {
+    await openApp(page);
+    await setSource(page, deck(["<h1>start</h1>"]));
+    await expect(page.getByTestId("preview")).toContainText("start");
+    await page.keyboard.press("ControlOrMeta+A");
+    for (let i = 1; i <= 25; i++) {
+      await page.keyboard.insertText(deck([`<h1>edit ${i}</h1>`]));
+      await page.keyboard.press("ControlOrMeta+A");
+    }
+    await expect(page.getByTestId("preview")).toContainText("edit 25");
+    await page.waitForTimeout(800);
+    await expect(page.getByTestId("preview")).toContainText("edit 25");
+    await expect(page.getByTestId("compiler-status")).toContainText("Ready");
+  });
+
+  test("zoom controls and bounding-box overlay do not break the preview", async ({ page }) => {
+    await openApp(page);
+    await page.getByTestId("zoom-in").click();
+    await page.getByTestId("zoom-out").click();
+    await page.getByTestId("zoom-fit").click();
+    await page.getByTestId("toggle-boxes").click();
+    await expect(page.getByTestId("preview").locator("svg").first()).toBeVisible();
+    await expect(page.getByTestId("compiler-status")).toContainText("Ready");
+  });
+});
+
+test.describe("diagnostics and recovery", () => {
+  test("invalid source shows a located problem, keeps the last good preview, then recovers", async ({ page }) => {
+    await openApp(page);
+    await setSource(page, deck(["<h1>good deck</h1>"]));
+    await expect(page.getByTestId("preview")).toContainText("good deck");
+
+    await setSource(page, "<deck><slide><  h1>broken</h1></slide></deck>");
+    await expect(page.getByTestId("preview-stale")).toBeVisible();
+    await expect(page.getByTestId("preview")).toContainText("good deck");
+    await expect(page.getByTestId("problems-count")).toContainText(/[1-9]/);
+    await page.getByTestId("problems-count").click();
+    await expect(page.getByTestId("problem-item").first()).toBeVisible();
+    await expect(page.getByTestId("problem-item").first()).toContainText(/expected tag name/i);
+
+    await setSource(page, deck(["<h1>recovered</h1>"]));
+    await expect(page.getByTestId("preview")).toContainText("recovered");
+    await expect(page.getByTestId("preview-stale")).toBeHidden();
+    await expect(page.getByTestId("compiler-status")).toContainText("Ready");
+  });
+
+  test("unsupported script content is reported, not silently ignored", async ({ page }) => {
+    await openApp(page);
+    await setSource(page, deck(["<h1>scripted</h1><script>document.title = 'x'</script>"]));
+    await page.getByTestId("problems-count").click();
+    await expect(page.getByTestId("problem-item").first()).toContainText(/script/i);
+  });
+
+  test("a deck that produces an SVG never injects a script into the page", async ({ page }) => {
+    await openApp(page);
+    await page.evaluate(() => {
+      (window as unknown as { __pwned?: boolean }).__pwned = false;
+    });
+    await setSource(
+      page,
+      deck([`<h1>x</h1><svg onload="window.__pwned=true"><script>window.__pwned=true</script></svg><img src="https://example.invalid/x.png" onerror="window.__pwned=true">`]),
+    );
+    await page.waitForTimeout(1200);
+    expect(await page.evaluate(() => (window as unknown as { __pwned?: boolean }).__pwned)).toBe(false);
+    expect(await page.getByTestId("preview").locator("script, foreignObject, [onload], [onerror]").count()).toBe(0);
+  });
+});
+
+test.describe("worker crash and timeout", () => {
+  test("a real wasm trap restarts the worker and the next compile succeeds", async ({ page }) => {
+    await openApp(page, "?debug");
+    await page.evaluate(() => (window as unknown as { __presentlib: { client: { debugTrap(): Promise<void> } } }).__presentlib.client.debugTrap());
+    await expect(page.locator(".toast", { hasText: "Compiler restarted" })).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByTestId("compiler-status")).toContainText("Ready", { timeout: 30_000 });
+    await setSource(page, deck(["<h1>after trap</h1>"]));
+    await expect(page.getByTestId("preview")).toContainText("after trap");
+  });
+
+  test("a hung worker is terminated after the timeout and compilation resumes", async ({ page }) => {
+    test.setTimeout(90_000);
+    await openApp(page, "?debug");
+    await page.evaluate(() => (window as unknown as { __presentlib: { client: { debugHang(): Promise<void> } } }).__presentlib.client.debugHang());
+    await setSource(page, deck(["<h1>after hang</h1>"]));
+    await expect(page.locator(".toast", { hasText: "Compiler restarted" })).toBeVisible({ timeout: 40_000 });
+    await expect(page.getByTestId("compiler-status")).toContainText("Ready", { timeout: 30_000 });
+    await expect(page.getByTestId("preview")).toContainText("after hang", { timeout: 30_000 });
+  });
+
+  test("debug hooks are rejected without ?debug", async ({ page }) => {
+    await openApp(page);
+    await page.evaluate(() => (window as unknown as { __presentlib: { client: { debugTrap(): Promise<void> } } }).__presentlib.client.debugTrap());
+    await page.waitForTimeout(500);
+    await expect(page.getByTestId("compiler-status")).toContainText("Ready");
+    await expect(page.locator(".toast", { hasText: "Compiler restarted" })).toHaveCount(0);
+  });
+});
+
+test.describe("export", () => {
+  test("downloads a native, editable .pptx with the right slide count and text", async ({ page }) => {
+    await openApp(page);
+    await setSource(page, deck(["<h1>Export Alpha</h1><p>native text run</p>", "<h1>Export Bravo</h1>"]));
+    await expect.poll(() => slideCount(page)).toBe(2);
+    const download = await exportVia(page, "export-pptx");
+    expect(download.suggestedFilename()).toMatch(/\.pptx$/);
+    const bytes = await readDownload(download);
+    expect(isZip(bytes)).toBe(true);
+    const s = inspectPptx(bytes);
+    expect(s.slideCount).toBe(2);
+    expect(s.texts.join(" ")).toContain("Export Alpha");
+    expect(s.texts.join(" ")).toContain("native text run");
+    expect(s.pictures).toBe(0);
+    expect(s.contentTypes).toContain("presentationml.presentation.main+xml");
+  });
+
+  test("a chart example exports native chart parts, not pictures", async ({ page }) => {
+    await openApp(page);
+    await loadExample(page, "charts");
+    await expect.poll(() => editorText(page)).toContain("chart");
+    await waitReady(page);
+    const bytes = await readDownload(await exportVia(page, "export-pptx"));
+    const s = inspectPptx(bytes);
+    expect(s.nativeCharts).toBeGreaterThan(0);
+  });
+
+  test("a table example exports native a:tbl objects", async ({ page }) => {
+    await openApp(page);
+    await loadExample(page, "tables");
+    await waitReady(page);
+    const s = inspectPptx(await readDownload(await exportVia(page, "export-pptx")));
+    expect(s.nativeTables).toBeGreaterThan(0);
+  });
+
+  test("downloads the current slide as SVG and the source as HTML", async ({ page }) => {
+    await openApp(page);
+    const svg = await exportVia(page, "export-svg");
+    expect(svg.suggestedFilename()).toMatch(/\.svg$/);
+    const svgText = new TextDecoder().decode(await readDownload(svg));
+    expect(svgText).toContain("<svg");
+    expect(svgText).not.toMatch(/<script|onload=|foreignObject/i);
+
+    const src = await exportVia(page, "export-source");
+    expect(new TextDecoder().decode(await readDownload(src))).toContain("<deck");
+  });
+
+  test("all slides export as a zip of SVGs, project as a zip", async ({ page }) => {
+    await openApp(page);
+    const all = await readDownload(await exportVia(page, "export-svg-all"));
+    expect(isZip(all)).toBe(true);
+    const proj = await readDownload(await exportVia(page, "export-zip"));
+    expect(isZip(proj)).toBe(true);
+  });
+});

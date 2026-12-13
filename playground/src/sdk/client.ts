@@ -609,7 +609,6 @@ export class PresentlibClient {
 
   private handleTrap(requestId: number, message: string, diagnostics?: Diagnostic[]): void {
     this.crashCount++;
-    this.emitCrash("trap");
 
     // Resolve any compile requests that were in flight
     for (const [id, inFlight] of this.inFlightCompiles.entries()) {
@@ -648,11 +647,12 @@ export class PresentlibClient {
 
     // Trigger recovery
     void this.recover("trap");
+    // After recover() has started: status is "recovering", so a listener that recompiles waits for the new worker.
+    this.emitCrash("trap");
   }
 
   private handleTimeout(requestId: number, reqType: string): void {
     this.crashCount++;
-    this.emitCrash("timeout");
 
     // If compile timed out
     const inFlight = this.inFlightCompiles.get(requestId);
@@ -694,6 +694,7 @@ export class PresentlibClient {
 
     // Trigger recovery
     void this.recover("timeout");
+    this.emitCrash("timeout");
   }
 
   private emitCrash(reason: string): void {

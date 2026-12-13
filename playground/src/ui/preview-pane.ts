@@ -267,7 +267,7 @@ export class PreviewPane {
   }
 
   private getSlideCount(state: Readonly<import("./state").AppState>): number {
-    const res = state.lastCompileResponse ?? state.lastSuccessfulResponse;
+    const res = state.lastCompileResponse?.ok ? state.lastCompileResponse : state.lastSuccessfulResponse;
     return res ? (res.svgs.length || res.slideCount || 1) : 1;
   }
 

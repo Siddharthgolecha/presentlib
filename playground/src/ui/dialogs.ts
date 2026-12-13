@@ -469,7 +469,7 @@ export class DialogManager {
 
   exportCurrentSvg(): void {
     const state = this.store.getState();
-    const res = state.lastCompileResponse ?? state.lastSuccessfulResponse;
+    const res = state.lastCompileResponse?.ok ? state.lastCompileResponse : state.lastSuccessfulResponse;
     if (!res || !res.svgs || res.svgs.length === 0) {
       this.toast.show({ message: "No slide SVG available to export", type: "warning" });
       return;
@@ -487,7 +487,7 @@ export class DialogManager {
 
   exportAllSvgZip(): void {
     const state = this.store.getState();
-    const res = state.lastCompileResponse ?? state.lastSuccessfulResponse;
+    const res = state.lastCompileResponse?.ok ? state.lastCompileResponse : state.lastSuccessfulResponse;
     if (!res || !res.svgs || res.svgs.length === 0) {
       this.toast.show({ message: "No slide SVGs available to export", type: "warning" });
       return;

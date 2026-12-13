@@ -42,13 +42,14 @@ export class PlaygroundApp {
   private mobileTabEditorBtn!: HTMLElement;
   private mobileTabPreviewBtn!: HTMLElement;
 
+  private bootstrapped = false;
   private debouncedCompile!: () => void;
   private autosaver!: ReturnType<typeof createAutosaver>;
   private themeUnsubscribe: (() => void) | null = null;
 
   constructor(root: HTMLElement) {
     this.store = new AppStore();
-    this.toast = new ToastManager(root);
+    this.toast = new ToastManager(document.body); // not `root`: initDOM() clears root
 
     // Check debug query param
     const isDebug = typeof window !== "undefined" && window.location.search.includes("debug");
@@ -232,6 +233,17 @@ export class PlaygroundApp {
     this.store.subscribe((state) => {
       this.applySplitRatio(state.splitRatio);
       this.applyMobileTab(state.mobileTab);
+    });
+
+    // Any project replacement (reset, import, example, edit) is autosaved and recompiled, so no
+    // caller has to remember to do both. Skipped until bootstrap has run its own first compile.
+    let lastProject = this.store.getState().project;
+    this.store.subscribe((state) => {
+      if (state.project === lastProject) return;
+      lastProject = state.project;
+      if (!this.bootstrapped) return;
+      this.autosaver.schedule(state.project);
+      this.debouncedCompile();
     });
   }
 
@@ -440,6 +452,7 @@ export class PlaygroundApp {
 
       // Initial compile
       await this.compileProject();
+      this.bootstrapped = true;
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
       this.store.setState({
@@ -464,11 +477,20 @@ export class PlaygroundApp {
 
     const outcome = await this.client.compile(req);
 
-    if (outcome.kind === "ok") {
+    if (outcome.kind === "ok" && outcome.response.ok) {
       this.store.setState({
         lastCompileResponse: outcome.response,
         lastSuccessfulResponse: outcome.response,
         isStale: false,
+        diagnostics: outcome.response.diagnostics,
+        lastCompileElapsedMs: outcome.elapsedMs,
+      });
+    } else if (outcome.kind === "ok") {
+      // The compiler answered but the source does not compile: keep the last good slides on
+      // screen (lastSuccessfulResponse is untouched) and mark the preview stale.
+      this.store.setState({
+        lastCompileResponse: outcome.response,
+        isStale: true,
         diagnostics: outcome.response.diagnostics,
         lastCompileElapsedMs: outcome.elapsedMs,
       });
