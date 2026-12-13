@@ -381,53 +381,71 @@ fn cluster_nodes(mut nodes: Vec<InferredNode>, depth: usize) -> InferredNode {
         );
     }
 
-    // 1. Try horizontal band cut (Col)
+    // 1. Try horizontal band cut (Grid or Col)
     let bands = partition_by_y(&nodes);
     if bands.len() > 1 {
-        // Check if bands form a uniform Grid (each band has the same count >= 2 and aligned X columns)
-        if let Some((cols, gap)) = detect_uniform_grid(&nodes, &bands) {
-            return flow_node(
-                bounds,
-                InferredKind::Grid {
-                    columns: cols,
-                    gap_pt: gap,
-                    children: grid_order(nodes, bands),
-                },
-            );
-        }
-
-        let col_children: Vec<InferredNode> = take_groups(nodes, bands)
-            .into_iter()
-            .map(|sub| cluster_nodes(sub, depth + 1))
-            .collect();
-        let gap_pt = average_vertical_gap(&col_children);
-        return flow_node(
-            bounds,
-            InferredKind::Col {
-                gap_pt,
-                children: col_children,
-            },
-        );
+        return cluster_horizontal_bands(nodes, bands, bounds, depth);
     }
 
     // 2. Try vertical strip cut (Row)
     let strips = partition_by_x(&nodes);
     if strips.len() > 1 {
-        let row_children: Vec<InferredNode> = take_groups(nodes, strips)
-            .into_iter()
-            .map(|sub| cluster_nodes(sub, depth + 1))
-            .collect();
-        let gap_pt = average_horizontal_gap(&row_children);
-        return flow_node(
-            bounds,
-            InferredKind::Row {
-                gap_pt,
-                children: row_children,
-            },
-        );
+        return cluster_vertical_strips(nodes, strips, bounds, depth);
     }
 
     // 3. Fallback: sort top-to-bottom in a Col
+    sorted_column(nodes, bounds)
+}
+
+/// Bands that form a uniform grid (same count >= 2 per band, aligned X columns) become a `Grid`;
+/// otherwise each band is clustered recursively inside a `Col`.
+fn cluster_horizontal_bands(
+    nodes: Vec<InferredNode>,
+    bands: Vec<Vec<usize>>,
+    bounds: Rect,
+    depth: usize,
+) -> InferredNode {
+    if let Some((columns, gap_pt)) = detect_uniform_grid(&nodes, &bands) {
+        return flow_node(
+            bounds,
+            InferredKind::Grid {
+                columns,
+                gap_pt,
+                children: grid_order(nodes, bands),
+            },
+        );
+    }
+    let children = cluster_groups(nodes, bands, depth);
+    let gap_pt = average_vertical_gap(&children);
+    flow_node(bounds, InferredKind::Col { gap_pt, children })
+}
+
+/// Each vertical strip is clustered recursively inside a `Row`.
+fn cluster_vertical_strips(
+    nodes: Vec<InferredNode>,
+    strips: Vec<Vec<usize>>,
+    bounds: Rect,
+    depth: usize,
+) -> InferredNode {
+    let children = cluster_groups(nodes, strips, depth);
+    let gap_pt = average_horizontal_gap(&children);
+    flow_node(bounds, InferredKind::Row { gap_pt, children })
+}
+
+/// Clusters each index group of `nodes` one level deeper.
+fn cluster_groups(
+    nodes: Vec<InferredNode>,
+    groups: Vec<Vec<usize>>,
+    depth: usize,
+) -> Vec<InferredNode> {
+    take_groups(nodes, groups)
+        .into_iter()
+        .map(|sub| cluster_nodes(sub, depth + 1))
+        .collect()
+}
+
+/// Nodes that cannot be cut apart, stacked top-to-bottom (then left-to-right) in a `Col`.
+fn sorted_column(mut nodes: Vec<InferredNode>, bounds: Rect) -> InferredNode {
     nodes.sort_by(|a, b| {
         a.slide_rect
             .y

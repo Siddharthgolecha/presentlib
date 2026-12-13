@@ -5,8 +5,8 @@
 use std::collections::HashSet;
 use std::path::Path;
 
-use presentlib_ir::NodeKind;
-use presentlib_layout::{LayoutNode, Rect, layout_deck};
+use presentlib_ir::{BulletItem, NodeKind, RichSpan, TableCell};
+use presentlib_layout::{LayoutDeck, LayoutNode, Rect, layout_deck};
 use presentlib_parse::parse_deck_file;
 use presentlib_pptx::render_pptx_bytes;
 use presentlib_style::style_deck;
@@ -41,83 +41,39 @@ pub fn verify_roundtrip(deck_html_path: &Path, original_slides: &[ParsedSlide]) 
     let deck = match parse_deck_file(deck_html_path) {
         Ok(d) => d,
         Err(e) => {
-            return RoundTripReport {
-                compile_ok: false,
-                error: Some(format!("parse error: {e}")),
-                original_slides: original_slides.len(),
-                recompiled_slides: 0,
-                recompiled_pptx_bytes: 0,
-                layout_warnings: Vec::new(),
-                overall_text_retention_pct: 0.0,
-                overall_mean_pos_drift_pt: 0.0,
-                per_slide: Vec::new(),
-            };
+            return failed_report(
+                format!("parse error: {e}"),
+                original_slides.len(),
+                0,
+                Vec::new(),
+            );
         }
     };
 
     let styled = style_deck(&deck);
     let laid = layout_deck(&styled);
-
-    let layout_warnings: Vec<String> = laid
-        .diagnostics
-        .iter()
-        .map(|d| match d.slide {
-            Some(s) => format!("[slide {}] {}", s + 1, d.message),
-            None => d.message.clone(),
-        })
-        .collect();
+    let layout_warnings = format_layout_warnings(&laid);
 
     let pptx_bytes = match render_pptx_bytes(&laid, deck_html_path.parent()) {
         Ok(b) => b,
         Err(e) => {
-            return RoundTripReport {
-                compile_ok: false,
-                error: Some(format!("pptx emit error: {e}")),
-                original_slides: original_slides.len(),
-                recompiled_slides: laid.slides.len(),
-                recompiled_pptx_bytes: 0,
+            return failed_report(
+                format!("pptx emit error: {e}"),
+                original_slides.len(),
+                laid.slides.len(),
                 layout_warnings,
-                overall_text_retention_pct: 0.0,
-                overall_mean_pos_drift_pt: 0.0,
-                per_slide: Vec::new(),
-            };
+            );
         }
     };
 
-    let mut per_slide = Vec::new();
-    let mut total_ret = 0.0f32;
-    let mut total_drift = 0.0f32;
+    let per_slide: Vec<SlideRoundTripMetrics> = original_slides
+        .iter()
+        .enumerate()
+        .map(|(idx, orig)| measure_slide(idx, orig, &laid))
+        .collect();
 
-    for (idx, orig) in original_slides.iter().enumerate() {
-        let mut orig_rects = Vec::new();
-        let mut orig_words = Vec::new();
-        collect_parsed_leaves(&orig.elements, &mut orig_rects, &mut orig_words);
-
-        let (recomp_rects, recomp_words) = if let Some(ls) = laid.slides.get(idx) {
-            let mut rr = Vec::new();
-            let mut rw = Vec::new();
-            collect_layout_leaves(&ls.root, &mut rr, &mut rw);
-            (rr, rw)
-        } else {
-            (Vec::new(), Vec::new())
-        };
-
-        let text_retention_pct = compute_text_retention(&orig_words, &recomp_words);
-        let (mean_pos_drift_pt, max_pos_drift_pt) = compute_rect_drift(&orig_rects, &recomp_rects);
-
-        total_ret += text_retention_pct;
-        total_drift += mean_pos_drift_pt;
-
-        per_slide.push(SlideRoundTripMetrics {
-            slide: idx + 1,
-            original_elements: orig_rects.len(),
-            recompiled_elements: recomp_rects.len(),
-            text_retention_pct,
-            mean_pos_drift_pt,
-            max_pos_drift_pt,
-        });
-    }
-
+    let total_ret: f32 = per_slide.iter().map(|m| m.text_retention_pct).sum();
+    let total_drift: f32 = per_slide.iter().map(|m| m.mean_pos_drift_pt).sum();
     let n = per_slide.len().max(1) as f32;
     RoundTripReport {
         compile_ok: true,
@@ -129,6 +85,58 @@ pub fn verify_roundtrip(deck_html_path: &Path, original_slides: &[ParsedSlide]) 
         overall_text_retention_pct: total_ret / n,
         overall_mean_pos_drift_pt: total_drift / n,
         per_slide,
+    }
+}
+
+fn failed_report(
+    error: String,
+    original_slides: usize,
+    recompiled_slides: usize,
+    layout_warnings: Vec<String>,
+) -> RoundTripReport {
+    RoundTripReport {
+        compile_ok: false,
+        error: Some(error),
+        original_slides,
+        recompiled_slides,
+        recompiled_pptx_bytes: 0,
+        layout_warnings,
+        overall_text_retention_pct: 0.0,
+        overall_mean_pos_drift_pt: 0.0,
+        per_slide: Vec::new(),
+    }
+}
+
+fn format_layout_warnings(laid: &LayoutDeck) -> Vec<String> {
+    laid.diagnostics
+        .iter()
+        .map(|d| match d.slide {
+            Some(s) => format!("[slide {}] {}", s + 1, d.message),
+            None => d.message.clone(),
+        })
+        .collect()
+}
+
+/// Compare one original slide against the recompiled slide at the same index.
+fn measure_slide(idx: usize, orig: &ParsedSlide, laid: &LayoutDeck) -> SlideRoundTripMetrics {
+    let mut orig_rects = Vec::new();
+    let mut orig_words = Vec::new();
+    collect_parsed_leaves(&orig.elements, &mut orig_rects, &mut orig_words);
+
+    let mut recomp_rects = Vec::new();
+    let mut recomp_words = Vec::new();
+    if let Some(ls) = laid.slides.get(idx) {
+        collect_layout_leaves(&ls.root, &mut recomp_rects, &mut recomp_words);
+    }
+
+    let (mean_pos_drift_pt, max_pos_drift_pt) = compute_rect_drift(&orig_rects, &recomp_rects);
+    SlideRoundTripMetrics {
+        slide: idx + 1,
+        original_elements: orig_rects.len(),
+        recompiled_elements: recomp_rects.len(),
+        text_retention_pct: compute_text_retention(&orig_words, &recomp_words),
+        mean_pos_drift_pt,
+        max_pos_drift_pt,
     }
 }
 
@@ -148,13 +156,7 @@ fn collect_parsed_leaves(els: &[ParsedElement], rects: &mut Vec<Rect>, words: &m
             }
             ElementPayload::Table(tbl) => {
                 rects.push(el.rect);
-                for row in &tbl.rows {
-                    for cell in row {
-                        for s in &cell.spans {
-                            push_words(&s.text, words);
-                        }
-                    }
-                }
+                push_table_words(&tbl.rows, words);
             }
             ElementPayload::Chart(spec) => {
                 rects.push(el.rect);
@@ -182,59 +184,30 @@ fn collect_layout_leaves(node: &LayoutNode, rects: &mut Vec<Rect>, words: &mut V
         | NodeKind::Column { .. }
         | NodeKind::Grid { .. }
         | NodeKind::Stack { .. }
-        | NodeKind::Diagram { .. } => {
-            for c in &node.children {
-                collect_layout_leaves(c, rects, words);
-            }
-        }
+        | NodeKind::Diagram { .. } => collect_child_leaves(node, rects, words),
         NodeKind::Box { .. } => {
             if node.style.background.is_some() || node.style.border_width > 0.0 {
                 rects.push(node.rect);
             }
-            for c in &node.children {
-                collect_layout_leaves(c, rects, words);
-            }
+            collect_child_leaves(node, rects, words);
         }
         NodeKind::Text { paragraphs, .. } => {
             rects.push(node.rect);
-            for p in paragraphs {
-                for s in p {
-                    push_words(&s.text, words);
-                }
-            }
+            push_paragraph_words(paragraphs, words);
         }
         NodeKind::Bullets { items, .. } => {
             rects.push(node.rect);
-            for item in items {
-                for s in &item.spans {
-                    push_words(&s.text, words);
-                }
-                for sub in &item.children {
-                    for s in &sub.spans {
-                        push_words(&s.text, words);
-                    }
-                }
-            }
+            push_bullet_words(items, words);
         }
         NodeKind::Shape { label, .. } => {
             rects.push(node.rect);
             if let Some(paras) = label {
-                for p in paras {
-                    for s in p {
-                        push_words(&s.text, words);
-                    }
-                }
+                push_paragraph_words(paras, words);
             }
         }
         NodeKind::Table { rows, .. } => {
             rects.push(node.rect);
-            for row in rows {
-                for cell in row {
-                    for s in &cell.spans {
-                        push_words(&s.text, words);
-                    }
-                }
-            }
+            push_table_words(rows, words);
         }
         NodeKind::Chart(spec) => {
             rects.push(node.rect);
@@ -261,6 +234,42 @@ fn collect_layout_leaves(node: &LayoutNode, rects: &mut Vec<Rect>, words: &mut V
         }
         NodeKind::Zoom { .. } => rects.push(node.rect),
         NodeKind::Spacer => {}
+    }
+}
+
+fn collect_child_leaves(node: &LayoutNode, rects: &mut Vec<Rect>, words: &mut Vec<String>) {
+    for child in &node.children {
+        collect_layout_leaves(child, rects, words);
+    }
+}
+
+fn push_span_words(spans: &[RichSpan], out: &mut Vec<String>) {
+    for s in spans {
+        push_words(&s.text, out);
+    }
+}
+
+fn push_paragraph_words(paragraphs: &[Vec<RichSpan>], out: &mut Vec<String>) {
+    for p in paragraphs {
+        push_span_words(p, out);
+    }
+}
+
+/// Words of each item, then of its direct children (one nesting level, as before).
+fn push_bullet_words(items: &[BulletItem], out: &mut Vec<String>) {
+    for item in items {
+        push_span_words(&item.spans, out);
+        for sub in &item.children {
+            push_span_words(&sub.spans, out);
+        }
+    }
+}
+
+fn push_table_words(rows: &[Vec<TableCell>], out: &mut Vec<String>) {
+    for row in rows {
+        for cell in row {
+            push_span_words(&cell.spans, out);
+        }
     }
 }
 

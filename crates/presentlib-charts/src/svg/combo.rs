@@ -4,9 +4,9 @@ use presentlib_ir::{
 };
 
 use super::common::{
-    Frame, PlotArea, TickSide, category_count, draw_axis_titles, draw_grid_and_baseline,
-    draw_ref_lines_svg, draw_trendlines_svg, draw_value_ticks, label_visible, plot_rect,
-    value_label,
+    Frame, PlotArea, Point, SideMaxes, TickAxis, TickSide, category_count, draw_axis_titles,
+    draw_grid_and_baseline, draw_ref_lines_svg, draw_trendlines_svg, draw_value_ticks,
+    label_visible, plot_rect, value_label,
 };
 use crate::math::map_axis_ratio;
 use crate::series_color;
@@ -90,7 +90,7 @@ pub(super) fn render_combo(spec: &ChartSpec, frame: Frame, theme: &Theme, out: &
     let scale = ComboScale::new(spec, frame);
     let plot = scale.plot;
 
-    draw_grid_and_baseline(plot.x, plot.y, plot.w, plot.h, theme, out);
+    draw_grid_and_baseline(plot, theme, out);
     draw_axis_tick_labels(&scale, theme, out);
     draw_axis_titles(spec, frame, plot, theme, out);
     draw_columns(spec, &scale, theme, out);
@@ -99,8 +99,10 @@ pub(super) fn render_combo(spec: &ChartSpec, frame: Frame, theme: &Theme, out: &
         spec,
         plot,
         scale.cats,
-        scale.max_left,
-        scale.max_right,
+        SideMaxes {
+            left: scale.max_left,
+            right: scale.max_right,
+        },
         theme,
         out,
     );
@@ -110,15 +112,23 @@ pub(super) fn render_combo(spec: &ChartSpec, frame: Frame, theme: &Theme, out: &
 
 /// Left (and, when present, right) axis numbers.
 fn draw_axis_tick_labels(scale: &ComboScale<'_>, theme: &Theme, out: &mut String) {
-    let left = (scale.max_left, scale.y_left, TickSide::Left);
-    let right = (scale.max_right, scale.y_right, TickSide::Right);
+    let left = TickAxis {
+        max_val: scale.max_left,
+        axis: scale.y_left,
+        side: TickSide::Left,
+    };
+    let right = TickAxis {
+        max_val: scale.max_right,
+        axis: scale.y_right,
+        side: TickSide::Right,
+    };
     let sides = if scale.has_secondary {
         vec![left, right]
     } else {
         vec![left]
     };
-    for (max_val, axis, side) in sides {
-        draw_value_ticks(scale.plot, max_val, axis, side, false, theme, out);
+    for ticks in sides {
+        draw_value_ticks(scale.plot, ticks, false, theme, out);
     }
 }
 
@@ -160,7 +170,7 @@ fn draw_columns(spec: &ChartSpec, scale: &ComboScale<'_>, theme: &Theme, out: &m
             if label_visible(spec, s, c_idx) {
                 let text = theme.resolve_color("text").unwrap_or(Color::DEFAULT_TEXT);
                 let ly = (py + ph - bh - 7.0).max(py + 4.0);
-                value_label(rect_x + rect_w * 0.5, ly, v, text, theme, out);
+                value_label(Point::new(rect_x + rect_w * 0.5, ly), v, text, theme, out);
             }
         }
     }
@@ -171,31 +181,23 @@ fn draw_areas_and_lines(spec: &ChartSpec, scale: &ComboScale<'_>, theme: &Theme,
     for pass_kind in [SeriesKind::Area, SeriesKind::Line] {
         for (s_idx, s) in spec.series.iter().enumerate() {
             if effective_series_kind_svg(spec, s) == pass_kind {
-                let clr = series_color(spec, theme, s, s_idx);
-                draw_line_series(
-                    spec,
-                    s,
-                    pass_kind == SeriesKind::Area,
-                    clr,
-                    scale,
-                    theme,
-                    out,
-                );
+                draw_line_series(spec, s_idx, scale, theme, out);
             }
         }
     }
 }
 
-/// One line series: optional translucent area fill, the polyline and its point markers.
+/// One line series: translucent area fill for area series, the polyline and its point markers.
 fn draw_line_series(
     spec: &ChartSpec,
-    s: &ChartSeries,
-    filled: bool,
-    clr: Color,
+    s_idx: usize,
     scale: &ComboScale<'_>,
     theme: &Theme,
     out: &mut String,
 ) {
+    let s = &spec.series[s_idx];
+    let clr = series_color(spec, theme, s, s_idx);
+    let filled = effective_series_kind_svg(spec, s) == SeriesKind::Area;
     let PlotArea {
         x: px,
         y: py,
@@ -233,7 +235,13 @@ fn draw_line_series(
             clr.to_css()
         ));
         if label_visible(spec, s, i) {
-            value_label(cx, (cy - 8.0).max(py + 4.0), v, text, theme, out);
+            value_label(
+                Point::new(cx, (cy - 8.0).max(py + 4.0)),
+                v,
+                text,
+                theme,
+                out,
+            );
         }
     }
 }

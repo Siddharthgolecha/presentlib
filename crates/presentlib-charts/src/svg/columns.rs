@@ -2,9 +2,9 @@ use presentlib_ir::text::xml_escape;
 use presentlib_ir::{AxisPos, ChartKind, ChartSpec, Color, Theme};
 
 use super::common::{
-    Frame, PlotArea, TickSide, bar_axis_max, category_count, category_sum, draw_axis_titles,
-    draw_grid_and_baseline, draw_ref_lines_svg, draw_trendlines_svg, draw_value_ticks,
-    label_visible, plot_rect, value_at, value_label,
+    Frame, PlotArea, Point, SideMaxes, Stacking, TickAxis, TickSide, bar_axis_max, category_count,
+    category_sum, draw_axis_titles, draw_grid_and_baseline, draw_ref_lines_svg,
+    draw_trendlines_svg, draw_value_ticks, label_visible, plot_rect, value_at, value_label,
 };
 use crate::{contrasting_text, series_color};
 
@@ -13,8 +13,7 @@ struct ColumnLayout {
     plot: PlotArea,
     group_w: f32,
     max_val: f32,
-    stacked: bool,
-    pct100: bool,
+    stacking: Stacking,
 }
 
 pub(super) fn render_columns(spec: &ChartSpec, frame: Frame, theme: &Theme, out: &mut String) {
@@ -26,39 +25,47 @@ pub(super) fn render_columns(spec: &ChartSpec, frame: Frame, theme: &Theme, out:
         h: ph,
     };
     let cats = category_count(spec);
-    let stacked = matches!(
-        spec.kind,
-        ChartKind::StackedColumn | ChartKind::StackedColumn100
-    );
-    let pct100 = spec.kind == ChartKind::StackedColumn100;
+    let stacking = match spec.kind {
+        ChartKind::StackedColumn100 => Stacking::Percent100,
+        ChartKind::StackedColumn => Stacking::Stacked,
+        _ => Stacking::Clustered,
+    };
     let layout = ColumnLayout {
         plot,
         group_w: pw / cats as f32,
-        max_val: bar_axis_max(spec, cats, stacked, pct100),
-        stacked,
-        pct100,
+        max_val: bar_axis_max(spec, cats, stacking),
+        stacking,
     };
 
-    draw_grid_and_baseline(px, py, pw, ph, theme, out);
+    draw_grid_and_baseline(plot, theme, out);
     draw_value_ticks(
         plot,
-        layout.max_val,
-        spec.axes.iter().find(|a| a.pos == AxisPos::Left),
-        TickSide::Left,
-        pct100,
+        TickAxis {
+            max_val: layout.max_val,
+            axis: spec.axes.iter().find(|a| a.pos == AxisPos::Left),
+            side: TickSide::Left,
+        },
+        stacking.is_percent(),
         theme,
         out,
     );
     draw_axis_titles(spec, frame, plot, theme, out);
     for c_idx in 0..cats {
-        if layout.stacked {
+        if stacking.is_stacked() {
             draw_stacked_group(spec, &layout, c_idx, theme, out);
         } else {
             draw_clustered_group(spec, &layout, c_idx, theme, out);
         }
         draw_category_label(spec, &layout, c_idx, theme, out);
     }
-    draw_trendlines_svg(spec, plot, cats, layout.max_val, layout.max_val, theme, out);
+    draw_trendlines_svg(
+        spec,
+        plot,
+        cats,
+        SideMaxes::shared(layout.max_val),
+        theme,
+        out,
+    );
     draw_ref_lines_svg(spec, plot, layout.max_val, theme, out);
 }
 
@@ -86,7 +93,7 @@ fn draw_stacked_group(
         if v <= 0.0 {
             continue;
         }
-        let bh = if layout.pct100 {
+        let bh = if layout.stacking.is_percent() {
             (v / col_sum) * ph
         } else {
             (v / layout.max_val) * ph
@@ -100,8 +107,7 @@ fn draw_stacked_group(
         if label_visible(spec, s, c_idx) {
             // As in the `.pptx`, labels show the raw value even on 100%-stacked charts.
             value_label(
-                bx + bw * 0.5,
-                cur_y + bh * 0.5,
+                Point::new(bx + bw * 0.5, cur_y + bh * 0.5),
                 v,
                 contrasting_text(clr),
                 theme,
@@ -142,8 +148,7 @@ fn draw_clustered_group(
         if label_visible(spec, s, c_idx) {
             let text = theme.resolve_color("text").unwrap_or(Color::DEFAULT_TEXT);
             value_label(
-                rect_x + rect_w * 0.5,
-                (py + ph - bh - 7.0).max(py + 4.0),
+                Point::new(rect_x + rect_w * 0.5, (py + ph - bh - 7.0).max(py + 4.0)),
                 v,
                 text,
                 theme,

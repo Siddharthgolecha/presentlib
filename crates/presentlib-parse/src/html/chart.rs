@@ -45,7 +45,36 @@ fn attr_lowercase(el: &Element, key: &str) -> Option<String> {
 pub(super) fn parse_chart_spec(el: &Element) -> ChartSpec {
     let mut spec = parse_chart_attributes(el);
 
-    let cx_kind = match el
+    if let Some(kind) = parse_chart_ex_kind(el) {
+        spec.chart_ex = Some(ChartExSpec {
+            kind,
+            entries: Vec::new(),
+        });
+    }
+
+    for child in &el.children {
+        let DomNode::Element(entry_el) = child else {
+            continue;
+        };
+        if let Some(cx) = spec.chart_ex.as_mut() {
+            if entry_el.tag == "item" || entry_el.tag == "entry" {
+                cx.entries.push(parse_chart_ex_entry(entry_el));
+                continue;
+            }
+            if entry_el.tag == "categories" {
+                continue;
+            }
+        }
+        apply_chart_child(&mut spec, entry_el);
+    }
+
+    apply_values_shorthand(&mut spec, el);
+    fill_chart_ex_entries_from_values(&mut spec, el);
+    spec
+}
+
+fn parse_chart_ex_kind(el: &Element) -> Option<ChartExKind> {
+    match el
         .attrs
         .get("kind")
         .or_else(|| el.attrs.get("chart-type"))
@@ -56,76 +85,58 @@ pub(super) fn parse_chart_spec(el: &Element) -> ChartSpec {
         Some("funnel") => Some(ChartExKind::Funnel),
         Some("treemap") => Some(ChartExKind::Treemap),
         _ => None,
-    };
-    if let Some(kind) = cx_kind {
-        spec.chart_ex = Some(ChartExSpec {
-            kind,
-            entries: Vec::new(),
-        });
     }
+}
 
-    for child in &el.children {
-        let DomNode::Element(ce) = child else {
-            continue;
-        };
-        if let Some(cx) = spec.chart_ex.as_mut() {
-            if ce.tag == "item" || ce.tag == "entry" {
-                let value = ce
-                    .attrs
-                    .get("value")
-                    .and_then(|v| v.parse::<f32>().ok())
-                    .unwrap_or(f32::NAN);
-                let path = ce
-                    .attrs
-                    .get("path")
-                    .map(|p| p.split('/').map(str::to_string).collect())
-                    .unwrap_or_default();
-                cx.entries.push(ChartExEntry {
-                    label: ce
-                        .attrs
-                        .get("label")
-                        .or_else(|| ce.attrs.get("name"))
-                        .cloned()
-                        .unwrap_or_default(),
-                    value,
-                    total: ce
-                        .attrs
-                        .get("total")
-                        .is_some_and(|v| v.is_empty() || v.eq_ignore_ascii_case("true")),
-                    path,
-                });
-                continue;
-            }
-            if ce.tag == "categories" {
-                continue;
-            }
-        }
-        apply_chart_child(&mut spec, ce);
-    }
-
-    apply_values_shorthand(&mut spec, el);
-    if let Some(cx) = spec.chart_ex.as_mut()
-        && cx.entries.is_empty()
-    {
-        let values = el
+fn parse_chart_ex_entry(entry_el: &Element) -> ChartExEntry {
+    let value = entry_el
+        .attrs
+        .get("value")
+        .and_then(|v| v.parse::<f32>().ok())
+        .unwrap_or(f32::NAN);
+    let path = entry_el
+        .attrs
+        .get("path")
+        .map(|p| p.split('/').map(str::to_string).collect())
+        .unwrap_or_default();
+    ChartExEntry {
+        label: entry_el
             .attrs
-            .get("values")
-            .map(|v| parse_f32_list(v))
-            .unwrap_or_default();
-        cx.entries = spec
-            .categories
-            .iter()
+            .get("label")
+            .or_else(|| entry_el.attrs.get("name"))
             .cloned()
-            .zip(values)
-            .map(|(label, value)| ChartExEntry {
-                label,
-                value,
-                total: false,
-                path: Vec::new(),
-            })
-            .collect();
+            .unwrap_or_default(),
+        value,
+        total: attr_true(entry_el, "total").unwrap_or(false),
+        path,
     }
-    spec
+}
+
+/// Without explicit entries, a chart-ex takes its entries from `categories` zipped with `values`.
+fn fill_chart_ex_entries_from_values(spec: &mut ChartSpec, el: &Element) {
+    let Some(cx) = spec.chart_ex.as_mut() else {
+        return;
+    };
+    if !cx.entries.is_empty() {
+        return;
+    }
+    let values = el
+        .attrs
+        .get("values")
+        .map(|v| parse_f32_list(v))
+        .unwrap_or_default();
+    cx.entries = spec
+        .categories
+        .iter()
+        .cloned()
+        .zip(values)
+        .map(|(label, value)| ChartExEntry {
+            label,
+            value,
+            total: false,
+            path: Vec::new(),
+        })
+        .collect();
 }
 
 fn parse_chart_kind(el: &Element) -> ChartKind {
@@ -221,6 +232,45 @@ fn apply_chart_child(spec: &mut ChartSpec, ce: &Element) {
     }
 }
 
+fn parse_series_kind(ce: &Element) -> Option<SeriesKind> {
+    ce.attrs
+        .get("kind")
+        .or_else(|| ce.attrs.get("type"))
+        .and_then(|v| match v.trim().to_ascii_lowercase().as_str() {
+            "column" | "col" | "bar" => Some(SeriesKind::Column),
+            "line" => Some(SeriesKind::Line),
+            "area" => Some(SeriesKind::Area),
+            _ => None,
+        })
+}
+
+fn is_secondary_axis_series(ce: &Element) -> bool {
+    ce.attrs.get("axis").is_some_and(|v| {
+        matches!(
+            v.trim().to_ascii_lowercase().as_str(),
+            "right" | "secondary" | "y2"
+        )
+    }) || attr_true(ce, "secondary-axis").unwrap_or(false)
+}
+
+/// The trendlines and (last) error-bars child of a `<series>` element.
+fn parse_series_decorations(ce: &Element) -> (Vec<TrendlineSpec>, Option<ErrorBars>) {
+    let mut trendlines = Vec::new();
+    let mut error_bars = None;
+    for child in &ce.children {
+        if let DomNode::Element(tl) = child
+            && tl.tag == "trendline"
+        {
+            trendlines.push(parse_trendline(tl));
+        } else if let DomNode::Element(eb) = child
+            && eb.tag == "error-bars"
+        {
+            error_bars = parse_error_bars(eb);
+        }
+    }
+    (trendlines, error_bars)
+}
+
 fn apply_series(spec: &mut ChartSpec, ce: &Element) {
     let x_values = parse_f32_list(
         ce.attrs
@@ -248,35 +298,9 @@ fn apply_series(spec: &mut ChartSpec, ce: &Element) {
                 .collect()
         })
         .unwrap_or_default();
-    let kind = ce
-        .attrs
-        .get("kind")
-        .or_else(|| ce.attrs.get("type"))
-        .and_then(|v| match v.trim().to_ascii_lowercase().as_str() {
-            "column" | "col" | "bar" => Some(SeriesKind::Column),
-            "line" => Some(SeriesKind::Line),
-            "area" => Some(SeriesKind::Area),
-            _ => None,
-        });
-    let secondary_axis = ce.attrs.get("axis").is_some_and(|v| {
-        matches!(
-            v.trim().to_ascii_lowercase().as_str(),
-            "right" | "secondary" | "y2"
-        )
-    }) || attr_true(ce, "secondary-axis").unwrap_or(false);
-    let mut trendlines = Vec::new();
-    let mut error_bars = None;
-    for child in &ce.children {
-        if let DomNode::Element(tl) = child
-            && tl.tag == "trendline"
-        {
-            trendlines.push(parse_trendline(tl));
-        } else if let DomNode::Element(eb) = child
-            && eb.tag == "error-bars"
-        {
-            error_bars = parse_error_bars(eb);
-        }
-    }
+    let kind = parse_series_kind(ce);
+    let secondary_axis = is_secondary_axis_series(ce);
+    let (trendlines, error_bars) = parse_series_decorations(ce);
     spec.series.push(ChartSeries {
         name: ce.attrs.get("name").cloned().unwrap_or_default(),
         color: ce.attrs.get("color").cloned(),

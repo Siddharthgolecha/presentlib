@@ -100,18 +100,15 @@ pub(crate) fn measure_leaf(
             marker,
             indent_pt,
             item_gap_pt,
-        } => {
-            let content = text::measure_bullets(
-                font_system,
-                items,
-                *marker,
-                *indent_pt,
-                *item_gap_pt,
-                &ctx.style,
-                max_content_w,
-            );
-            inputs.padded(content)
-        }
+        } => measure_bullets(
+            font_system,
+            &inputs,
+            &ctx.style,
+            items,
+            *marker,
+            *indent_pt,
+            *item_gap_pt,
+        ),
         NodeKind::Divider {
             vertical,
             thickness_pt,
@@ -134,7 +131,15 @@ pub(crate) fn measure_leaf(
             line_numbers,
             title,
             ..
-        } => measure_code_block(&inputs, &ctx.style, code, *line_numbers, title.is_some()),
+        } => measure_code_block(
+            &inputs,
+            &ctx.style,
+            code,
+            CodeBlockFlags {
+                line_numbers: *line_numbers,
+                has_title: title.is_some(),
+            },
+        ),
         NodeKind::Chart(_) => inputs.unpadded((
             max_content_w.unwrap_or(CHART_DEFAULT_SIZE_PT.0),
             CHART_DEFAULT_SIZE_PT.1,
@@ -236,13 +241,38 @@ fn measure_svg(inputs: &LeafInputs, view_box: Option<[f32; 4]>) -> Size<f32> {
     }
 }
 
+fn measure_bullets(
+    font_system: &mut FontSystem,
+    inputs: &LeafInputs,
+    style: &ComputedStyle,
+    items: &[presentlib_ir::BulletItem],
+    marker: presentlib_ir::BulletMarker,
+    indent_pt: f32,
+    item_gap_pt: f32,
+) -> Size<f32> {
+    let content = text::measure_bullets(
+        font_system,
+        items,
+        marker,
+        indent_pt,
+        item_gap_pt,
+        style,
+        inputs.max_content_w,
+    );
+    inputs.padded(content)
+}
+
+struct CodeBlockFlags {
+    line_numbers: bool,
+    has_title: bool,
+}
+
 /// Monospace block: widest line times an average glyph width, one line height per line.
 fn measure_code_block(
     inputs: &LeafInputs,
     style: &ComputedStyle,
     code: &str,
-    line_numbers: bool,
-    has_title: bool,
+    flags: CodeBlockFlags,
 ) -> Size<f32> {
     let line_count = code.split('\n').count().max(1);
     let max_chars = code
@@ -250,7 +280,7 @@ fn measure_code_block(
         .map(|l| l.chars().count())
         .max()
         .unwrap_or(0);
-    let gutter = if line_numbers {
+    let gutter = if flags.line_numbers {
         CODEBLOCK_LINE_NUM_GUTTER_PT
     } else {
         0.0
@@ -261,7 +291,7 @@ fn measure_code_block(
         Some(mw) => content_w.min(mw),
         None => content_w,
     };
-    let title_h = if has_title {
+    let title_h = if flags.has_title {
         CODEBLOCK_TITLE_HEIGHT_PT
     } else {
         0.0

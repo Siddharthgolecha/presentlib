@@ -1,7 +1,7 @@
 use std::fs::{self, File};
 use std::io::Read;
-use std::path::Path;
-use std::process::{Child, Command, Stdio};
+use std::path::{Path, PathBuf};
+use std::process::{Child, Command, ExitStatus, Stdio};
 use std::time::{Duration, Instant};
 
 const MAX_BYTES: u64 = 32 * 1024 * 1024;
@@ -28,6 +28,22 @@ pub(super) fn run(
     run_with_timeout(cmd, work, input, output_file, TIMEOUT)
 }
 
+/// Where a renderer's streams are redirected, and which extra file must stay within the size limit.
+struct Streams<'a> {
+    stdout: PathBuf,
+    stderr: PathBuf,
+    output_file: Option<&'a Path>,
+}
+
+impl Streams<'_> {
+    fn exceeds_limit(&self) -> bool {
+        [&self.stdout as &Path, &self.stderr]
+            .into_iter()
+            .chain(self.output_file)
+            .any(|path| fs::metadata(path).is_ok_and(|meta| meta.len() > MAX_BYTES))
+    }
+}
+
 fn run_with_timeout(
     mut cmd: Command,
     work: &Path,
@@ -35,8 +51,26 @@ fn run_with_timeout(
     output_file: Option<&Path>,
     timeout: Duration,
 ) -> Result<Vec<u8>, String> {
-    let stdout_path = work.join("stdout");
-    let stderr_path = work.join("stderr");
+    let streams = Streams {
+        stdout: work.join("stdout"),
+        stderr: work.join("stderr"),
+        output_file,
+    };
+    redirect_streams(&mut cmd, work, input, &streams)?;
+    let mut child = spawn(&mut cmd)?;
+    let status = wait_within_limits(&mut child, &streams, timeout)?;
+    if !status.success() {
+        return Err(failure_message(status, &streams.stderr));
+    }
+    read_limited(&streams.stdout)
+}
+
+fn redirect_streams(
+    cmd: &mut Command,
+    work: &Path,
+    input: Option<&[u8]>,
+    streams: &Streams<'_>,
+) -> Result<(), String> {
     let io = |err: std::io::Error| err.to_string();
     if let Some(input) = input {
         let path = work.join("stdin");
@@ -45,54 +79,62 @@ fn run_with_timeout(
     } else {
         cmd.stdin(Stdio::null());
     }
-    cmd.stdout(File::create(&stdout_path).map_err(io)?)
-        .stderr(File::create(&stderr_path).map_err(io)?);
+    cmd.stdout(File::create(&streams.stdout).map_err(io)?)
+        .stderr(File::create(&streams.stderr).map_err(io)?);
+    Ok(())
+}
+
+fn spawn(cmd: &mut Command) -> Result<Child, String> {
     #[cfg(unix)]
     {
         use std::os::unix::process::CommandExt;
         cmd.process_group(0);
     }
-    let mut child = cmd.spawn().map_err(|err| {
+    cmd.spawn().map_err(|err| {
         format!(
             "could not start {}: {err}",
             cmd.get_program().to_string_lossy()
         )
-    })?;
+    })
+}
+
+/// Wait for exit, killing the child if it writes too much or runs too long.
+fn wait_within_limits(
+    child: &mut Child,
+    streams: &Streams<'_>,
+    timeout: Duration,
+) -> Result<ExitStatus, String> {
     let start = Instant::now();
-    let status = loop {
-        if [&stdout_path as &Path, &stderr_path]
-            .into_iter()
-            .chain(output_file)
-            .any(|path| fs::metadata(path).is_ok_and(|meta| meta.len() > MAX_BYTES))
-        {
-            stop(&mut child);
+    loop {
+        if streams.exceeds_limit() {
+            stop(child);
             return Err("renderer output exceeds 32 MiB".into());
         }
         match child.try_wait() {
-            Ok(Some(status)) => break status,
+            Ok(Some(status)) => return Ok(status),
             Ok(None) if start.elapsed() < timeout => std::thread::sleep(Duration::from_millis(20)),
             Ok(None) => {
-                stop(&mut child);
+                stop(child);
                 return Err(format!(
                     "renderer timed out after {} seconds",
                     timeout.as_secs()
                 ));
             }
             Err(err) => {
-                stop(&mut child);
+                stop(child);
                 return Err(format!("could not wait for renderer: {err}"));
             }
         }
-    };
-    if !status.success() {
-        let mut stderr = Vec::new();
-        let _ = File::open(stderr_path).and_then(|f| f.take(4096).read_to_end(&mut stderr));
-        return Err(format!(
-            "renderer exited with {status}: {}",
-            String::from_utf8_lossy(&stderr).trim()
-        ));
     }
-    read_limited(&stdout_path)
+}
+
+fn failure_message(status: ExitStatus, stderr_path: &Path) -> String {
+    let mut stderr = Vec::new();
+    let _ = File::open(stderr_path).and_then(|f| f.take(4096).read_to_end(&mut stderr));
+    format!(
+        "renderer exited with {status}: {}",
+        String::from_utf8_lossy(&stderr).trim()
+    )
 }
 
 #[cfg(all(test, unix))]

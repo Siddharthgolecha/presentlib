@@ -78,14 +78,16 @@ fn paragraph_align(node: &LayoutNode) -> &'static str {
     }
 }
 
-/// `<a:rPr>` for a run, with the shared color/font children and optional hyperlink.
-fn run_properties(
-    style: &RunStyle<'_>,
+/// Colour, weight and slant of one run once span overrides are applied to the shape defaults.
+#[derive(Clone, Copy)]
+struct RunFace {
     color: Color,
     bold: bool,
     italic: bool,
-    extra: RunPropsExtra<'_>,
-) -> El {
+}
+
+/// `<a:rPr>` for a run, with the shared color/font children and optional hyperlink.
+fn run_properties(style: &RunStyle<'_>, face: RunFace, extra: RunPropsExtra<'_>) -> El {
     let font_size_pt = extra.font_size_override.unwrap_or(style.font_size_pt);
     let font_family = extra.font_family_override.unwrap_or(style.font_family);
     let spc = (style.letter_spacing_pt.abs() > 0.01)
@@ -93,14 +95,14 @@ fn run_properties(
     let mut rpr = El::new("a:rPr")
         .attr("lang", "en-US")
         .attr("sz", pt_to_hundredths(font_size_pt))
-        .attr("b", u8::from(bold))
-        .attr("i", u8::from(italic))
+        .attr("b", u8::from(face.bold))
+        .attr("i", u8::from(face.italic))
         .attr_opt("u", extra.underline.then_some("sng"))
         .attr_opt("strike", extra.strikethrough.then_some("sngStrike"))
         .attr_opt("baseline", extra.baseline)
         .attr_opt("spc", spc)
         .attr("dirty", 0)
-        .child(El::new("a:solidFill").raw(color_xml(color, style.opacity)));
+        .child(El::new("a:solidFill").raw(color_xml(face.color, style.opacity)));
     if let Some(hl) = extra.highlight {
         rpr = rpr.child(El::new("a:highlight").raw(color_xml(hl, 1.0)));
     }
@@ -129,15 +131,8 @@ struct RunPropsExtra<'a> {
 }
 
 /// A `slidenum` field or a literal slide-count run, styled like a normal run.
-fn field_run_xml(
-    field: TextField,
-    slide: SlideCtx,
-    style: &RunStyle<'_>,
-    color: Color,
-    bold: bool,
-    italic: bool,
-) -> String {
-    let rpr = run_properties(style, color, bold, italic, RunPropsExtra::default());
+fn field_run_xml(field: TextField, slide: SlideCtx, style: &RunStyle<'_>, face: RunFace) -> String {
+    let rpr = run_properties(style, face, RunPropsExtra::default());
     match field {
         TextField::SlideNumber => El::new("a:fld")
             .attr("id", SLIDE_NUMBER_FIELD_ID)
@@ -240,11 +235,14 @@ pub(crate) fn build_rich_run_xml(
         );
     }
 
-    let bold = span.bold.unwrap_or(style.bold);
-    let italic = span.italic.unwrap_or(style.italic);
+    let face = RunFace {
+        color,
+        bold: span.bold.unwrap_or(style.bold),
+        italic: span.italic.unwrap_or(style.italic),
+    };
 
     if let (Some(field), Some(slide)) = (span.field, style.slide) {
-        return field_run_xml(field, slide, style, color, bold, italic);
+        return field_run_xml(field, slide, style, face);
     }
 
     let (rid, action) = hyperlink_rel(span.href.as_deref(), style.slide_targets, rels);
@@ -273,7 +271,7 @@ pub(crate) fn build_rich_run_xml(
     };
     let text = style.text_transform.apply(&span.text);
     El::new("a:r")
-        .child(run_properties(style, color, bold, italic, extra))
+        .child(run_properties(style, face, extra))
         .child(El::new("a:t").text(&text))
         .to_xml()
 }

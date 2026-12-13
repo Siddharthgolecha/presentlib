@@ -1,6 +1,8 @@
 use presentlib_ir::{AxisPos, ChartKind, ChartSpec, Theme};
 
-use super::common::{Frame, draw_grid_and_baseline, fmt_num, plot_rect, tick_text};
+use super::common::{
+    Frame, PlotArea, Point, draw_grid_and_baseline, fmt_num, plot_rect, tick_text,
+};
 use crate::series_color;
 
 /// Numbers along the x (bottom) and y (left) axes, placed where the points are plotted.
@@ -22,8 +24,7 @@ fn draw_xy_ticks(
         if shown(AxisPos::Bottom) {
             let x = px + pw * 0.04 + ratio * pw * 0.92;
             tick_text(
-                x,
-                py + ph + 9.0,
+                Point::new(x, py + ph + 9.0),
                 "middle",
                 &fmt_num(max.0 * ratio),
                 theme,
@@ -32,7 +33,13 @@ fn draw_xy_ticks(
         }
         if shown(AxisPos::Left) {
             let y = py + ph - ph * 0.05 - ratio * ph * 0.9;
-            tick_text(px - 4.0, y, "end", &fmt_num(max.1 * ratio), theme, out);
+            tick_text(
+                Point::new(px - 4.0, y),
+                "end",
+                &fmt_num(max.1 * ratio),
+                theme,
+                out,
+            );
         }
     }
 }
@@ -40,7 +47,16 @@ fn draw_xy_ticks(
 pub(super) fn render_xy(spec: &ChartSpec, frame: Frame, theme: &Theme, out: &mut String) {
     // The `.pptx` scatter/bubble axes carry no titles, so none are reserved or drawn here.
     let (px, py, pw, ph) = plot_rect(frame, spec, false);
-    draw_grid_and_baseline(px, py, pw, ph, theme, out);
+    draw_grid_and_baseline(
+        PlotArea {
+            x: px,
+            y: py,
+            w: pw,
+            h: ph,
+        },
+        theme,
+        out,
+    );
 
     let max_x = spec
         .series

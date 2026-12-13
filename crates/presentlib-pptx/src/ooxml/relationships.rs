@@ -1,0 +1,282 @@
+//! Relationship parts and the presentation part they describe: root `.rels`, `presentation.xml`
+//! and its `.rels` (masters, property parts, embedded fonts, slides, sections).
+
+use std::collections::HashMap;
+use std::ops::Range;
+
+use presentlib_ir::units::pt_to_emu;
+use presentlib_ir::{SlideSection, TemplatePackage};
+use presentlib_layout::LoadedFont;
+use presentlib_pptx_core::parts::section_guid;
+use presentlib_xml::El;
+
+use super::{FIRST_LAYOUT_ID, root_with_office_namespaces};
+
+const NS_RELATIONSHIPS: &str = "http://schemas.openxmlformats.org/package/2006/relationships";
+
+pub(super) const REL_BASE: &str =
+    "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
+
+/// PowerPoint 2010 extension namespace (section lists).
+const NS_P14: &str = "http://schemas.microsoft.com/office/powerpoint/2010/main";
+/// Extension URI identifying the PowerPoint 2010 section list inside `<p:extLst>`.
+const SECTION_EXTENSION_URI: &str = "{521415D9-36F7-43E2-AB2F-B90AF26B5E84}";
+
+/// First slide id PowerPoint accepts is 256.
+const FIRST_SLIDE_ID: usize = 256;
+/// Standard notes page size (EMU), 7.5in x 10in portrait.
+const NOTES_SIZE_EMU: (i64, i64) = (6_858_000, 9_144_000);
+
+pub(super) fn relationship(id: impl std::fmt::Display, rel_type: String, target: String) -> El {
+    El::new("Relationship")
+        .attr("Id", id)
+        .attr("Type", rel_type)
+        .attr("Target", target)
+}
+
+pub(super) fn relationships_document(relationships: Vec<El>) -> String {
+    El::new("Relationships")
+        .attr("xmlns", NS_RELATIONSHIPS)
+        .children(relationships)
+        .to_document()
+}
+
+pub fn root_rels_xml() -> String {
+    relationships_document(vec![
+        relationship(
+            "rId1",
+            format!("{REL_BASE}/officeDocument"),
+            "ppt/presentation.xml".into(),
+        ),
+        relationship(
+            "rId2",
+            "http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties"
+                .into(),
+            "docProps/core.xml".into(),
+        ),
+        relationship(
+            "rId3",
+            format!("{REL_BASE}/extended-properties"),
+            "docProps/app.xml".into(),
+        ),
+    ])
+}
+
+/// Hands out `rId1`, `rId2`, ... for the presentation part's relationships.
+struct RidAllocator {
+    next: usize,
+}
+
+impl RidAllocator {
+    fn alloc(&mut self) -> String {
+        let rid = format!("rId{}", self.next);
+        self.next += 1;
+        rid
+    }
+}
+
+/// Embedded font family with the relationship ids of its regular/bold/italic/bold-italic faces.
+type FontFamilySlots = (String, [Option<String>; 4]);
+
+pub fn presentation_bundle_xml(
+    slide_count: usize,
+    width_pt: f32,
+    height_pt: f32,
+    sections: &[SlideSection],
+    embeddable_fonts: &[&LoadedFont],
+    template: Option<&TemplatePackage>,
+) -> (String, String) {
+    let mut rids = RidAllocator { next: 1 };
+    let mut rels: Vec<El> = Vec::new();
+
+    let master_ids = master_relationships(template, &mut rids, &mut rels);
+    property_relationships(&mut rids, &mut rels);
+    let font_families = font_relationships(embeddable_fonts, &mut rids, &mut rels);
+    let slide_ids = slide_relationships(slide_count, &mut rids, &mut rels);
+
+    let mut pres = root_with_office_namespaces("p:presentation")
+        .attr("saveSubsetFonts", 1)
+        .child(El::new("p:sldMasterIdLst").children(master_ids))
+        .child(El::new("p:sldIdLst").children(slide_ids))
+        .child(
+            El::new("p:sldSz")
+                .attr("cx", pt_to_emu(width_pt))
+                .attr("cy", pt_to_emu(height_pt)),
+        )
+        .child(
+            El::new("p:notesSz")
+                .attr("cx", NOTES_SIZE_EMU.0)
+                .attr("cy", NOTES_SIZE_EMU.1),
+        );
+    if !font_families.is_empty() {
+        pres = pres.child(embedded_font_list(font_families));
+    }
+    if !sections.is_empty() {
+        pres = pres.child(section_extension(sections, slide_count));
+    }
+    (pres.to_document(), relationships_document(rels))
+}
+
+/// Slide-master relationships; returns the matching `<p:sldMasterId>` entries.
+fn master_relationships(
+    template: Option<&TemplatePackage>,
+    rids: &mut RidAllocator,
+    rels: &mut Vec<El>,
+) -> Vec<El> {
+    let master_targets: Vec<String> = match template {
+        Some(tpl) if !tpl.master_paths.is_empty() => tpl
+            .master_paths
+            .iter()
+            .map(|p| p.strip_prefix("ppt/").unwrap_or(p).to_string())
+            .collect(),
+        _ => vec!["slideMasters/slideMaster1.xml".to_string()],
+    };
+    let mut master_ids = Vec::new();
+    for (idx, target) in master_targets.into_iter().enumerate() {
+        let rid = rids.alloc();
+        rels.push(relationship(
+            &rid,
+            format!("{REL_BASE}/slideMaster"),
+            target,
+        ));
+        master_ids.push(
+            El::new("p:sldMasterId")
+                .attr("id", FIRST_LAYOUT_ID + idx as u64)
+                .attr("r:id", rid),
+        );
+    }
+    master_ids
+}
+
+/// Relationships to the fixed presentation property parts.
+fn property_relationships(rids: &mut RidAllocator, rels: &mut Vec<El>) {
+    for (kind, target) in [
+        ("presProps", "presProps.xml"),
+        ("viewProps", "viewProps.xml"),
+        ("tableStyles", "tableStyles.xml"),
+    ] {
+        rels.push(relationship(
+            rids.alloc(),
+            format!("{REL_BASE}/{kind}"),
+            target.to_string(),
+        ));
+    }
+}
+
+/// Index of `font`'s face (regular, bold, italic, bold-italic) in a [`FontFamilySlots`] array.
+fn font_face_slot(font: &LoadedFont) -> usize {
+    match (font.weight.is_bold(), font.italic) {
+        (false, false) => 0,
+        (true, false) => 1,
+        (false, true) => 2,
+        (true, true) => 3,
+    }
+}
+
+/// One relationship per embedded font file, grouped by (case-insensitive) family.
+fn font_relationships(
+    embeddable_fonts: &[&LoadedFont],
+    rids: &mut RidAllocator,
+    rels: &mut Vec<El>,
+) -> Vec<FontFamilySlots> {
+    let mut font_families: Vec<FontFamilySlots> = Vec::new();
+    let mut family_idx: HashMap<String, usize> = HashMap::new();
+    for (font_number, font) in (1..).zip(embeddable_fonts) {
+        let rid = rids.alloc();
+        rels.push(relationship(
+            &rid,
+            format!("{REL_BASE}/font"),
+            format!("fonts/font{font_number}.fntdata"),
+        ));
+        let key = font.family.to_ascii_lowercase();
+        let entry_idx = *family_idx.entry(key).or_insert_with(|| {
+            font_families.push((font.family.clone(), [None, None, None, None]));
+            font_families.len() - 1
+        });
+        let face = &mut font_families[entry_idx].1[font_face_slot(font)];
+        if face.is_none() {
+            *face = Some(rid);
+        }
+    }
+    font_families
+}
+
+/// Slide relationships; returns the matching `<p:sldId>` entries.
+fn slide_relationships(slide_count: usize, rids: &mut RidAllocator, rels: &mut Vec<El>) -> Vec<El> {
+    let mut slide_ids = Vec::with_capacity(slide_count);
+    for i in 1..=slide_count {
+        let rid = rids.alloc();
+        rels.push(relationship(
+            &rid,
+            format!("{REL_BASE}/slide"),
+            format!("slides/slide{i}.xml"),
+        ));
+        slide_ids.push(
+            El::new("p:sldId")
+                .attr("id", FIRST_SLIDE_ID - 1 + i)
+                .attr("r:id", rid),
+        );
+    }
+    slide_ids
+}
+
+fn embedded_font_list(font_families: Vec<FontFamilySlots>) -> El {
+    let mut font_lst = El::new("p:embeddedFontLst");
+    for (family, slots) in font_families {
+        let mut ef = El::new("p:embeddedFont").child(El::new("p:font").attr("typeface", family));
+        let tags = ["p:regular", "p:bold", "p:italic", "p:boldItalic"];
+        for (tag, rid_opt) in tags.into_iter().zip(slots) {
+            if let Some(rid) = rid_opt {
+                ef = ef.child(El::new(tag).attr("r:id", rid));
+            }
+        }
+        font_lst = font_lst.child(ef);
+    }
+    font_lst
+}
+
+/// PowerPoint 2010 section list, wrapped in the presentation extension.
+fn section_extension(sections: &[SlideSection], slide_count: usize) -> El {
+    let mut sec_lst = El::new("p14:sectionLst").attr("xmlns:p14", NS_P14);
+    let mut covered = 0;
+    let mut next_default_id = sections.len() + 1;
+    let mut ordered: Vec<_> = sections.iter().enumerate().collect();
+    ordered.sort_by_key(|(_, section)| section.start_slide);
+    for (i, sec) in ordered {
+        let start = sec.start_slide.min(slide_count);
+        let end = start.saturating_add(sec.slide_count).min(slide_count);
+        if covered < start {
+            sec_lst = sec_lst.child(section_node(
+                "Default Section",
+                next_default_id,
+                covered..start,
+            ));
+            next_default_id += 1;
+        }
+        sec_lst = sec_lst.child(section_node(&sec.name, i + 1, start..end));
+        covered = covered.max(end);
+    }
+    if covered < slide_count {
+        sec_lst = sec_lst.child(section_node(
+            "Default Section",
+            next_default_id,
+            covered..slide_count,
+        ));
+    }
+    El::new("p:extLst").child(
+        El::new("p:ext")
+            .attr("uri", SECTION_EXTENSION_URI)
+            .child(sec_lst),
+    )
+}
+
+fn section_node(name: &str, number: usize, slides: Range<usize>) -> El {
+    El::new("p14:section")
+        .attr("name", name)
+        .attr("id", section_guid(number))
+        .child(
+            El::new("p14:sldIdLst").children(
+                slides.map(|index| El::new("p14:sldId").attr("id", FIRST_SLIDE_ID + index)),
+            ),
+        )
+}

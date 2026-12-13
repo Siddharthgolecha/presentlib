@@ -42,59 +42,73 @@ struct CellBox {
     height: f32,
 }
 
-pub(crate) fn emit_table_svg(
+fn resolve_table_style<'a>(
     ln: &LayoutNode,
-    params: &TableParams<'_>,
-    theme: &Theme,
-    out: &mut String,
-) {
-    let TableParams {
-        rows,
-        col_widths,
-        borders,
-        header_fill,
-        zebra,
-    } = *params;
-    if rows.is_empty() {
-        return;
-    }
-    let r = ln.rect;
-    let boxes = presentlib_layout::table_cell_rectangles(rows, col_widths, r);
-
-    let style = TableStyle {
+    params: &TableParams<'a>,
+    theme: &'a Theme,
+) -> TableStyle<'a> {
+    TableStyle {
         theme,
         border: theme
             .resolve_color("border")
             .unwrap_or(Color::DEFAULT_BORDER),
-        header_bg: header_fill
+        header_bg: params
+            .header_fill
             .and_then(|c| theme.resolve_color(c))
             .or_else(|| theme.resolve_color("surface"))
             .unwrap_or(Color::rgb(244, 244, 244)),
         zebra_bg: theme
             .resolve_color("surface")
             .unwrap_or(Color::rgb(248, 248, 248)),
-        zebra,
+        zebra: params.zebra,
         font_size: ln.style.font_size.min(MAX_TABLE_FONT_PT),
-    };
+    }
+}
 
-    for (r_idx, (row, cell_boxes)) in rows.iter().zip(&boxes).enumerate() {
-        let ry = r.y + r_idx as f32 * (r.height / rows.len() as f32);
-        for (cell, rect) in row.iter().zip(cell_boxes) {
-            if let Some(rect) = rect {
-                let cell_box = CellBox {
-                    x: rect.x,
-                    y: rect.y,
-                    width: rect.width,
-                    height: rect.height,
-                };
-                emit_cell_background(cell, r_idx, &cell_box, &style, out);
-                emit_cell_overlays(cell, &cell_box, &style, out);
-                emit_cell_text(cell, &cell_box, ln, &style, out);
-                emit_cell_border(cell, &cell_box, borders, &style, out);
-            }
+fn emit_table_row(
+    row: &[TableCell],
+    cell_boxes: &[Option<presentlib_layout::Rect>],
+    r_idx: usize,
+    ln: &LayoutNode,
+    borders: TableBorder,
+    style: &TableStyle<'_>,
+    out: &mut String,
+) {
+    for (cell, rect) in row.iter().zip(cell_boxes) {
+        if let Some(rect) = rect {
+            let cell_box = CellBox {
+                x: rect.x,
+                y: rect.y,
+                width: rect.width,
+                height: rect.height,
+            };
+            emit_cell_background(cell, r_idx, &cell_box, style, out);
+            emit_cell_overlays(cell, &cell_box, style, out);
+            emit_cell_text(cell, &cell_box, ln, style, out);
+            emit_cell_border(cell, &cell_box, borders, style, out);
         }
-        let row_h = r.height / rows.len() as f32;
-        if borders == TableBorder::Horizontal {
+    }
+}
+
+pub(crate) fn emit_table_svg(
+    ln: &LayoutNode,
+    params: &TableParams<'_>,
+    theme: &Theme,
+    out: &mut String,
+) {
+    let rows = params.rows;
+    if rows.is_empty() {
+        return;
+    }
+    let r = ln.rect;
+    let boxes = presentlib_layout::table_cell_rectangles(rows, params.col_widths, r);
+    let style = resolve_table_style(ln, params, theme);
+
+    let row_h = r.height / rows.len() as f32;
+    for (r_idx, (row, cell_boxes)) in rows.iter().zip(&boxes).enumerate() {
+        let ry = r.y + r_idx as f32 * row_h;
+        emit_table_row(row, cell_boxes, r_idx, ln, params.borders, &style, out);
+        if params.borders == TableBorder::Horizontal {
             out.push_str(&format!(
                 "  <line x1=\"{:.2}\" y1=\"{:.2}\" x2=\"{:.2}\" y2=\"{:.2}\" stroke=\"{}\" stroke-width=\"{BORDER_WIDTH_PT}\"/>\n",
                 r.x,
@@ -104,6 +118,116 @@ pub(crate) fn emit_table_svg(
                 style.border.to_css()
             ));
         }
+    }
+}
+
+/// Resolves an overlay's colour token, falling back to the theme's primary colour.
+fn overlay_color(style: &TableStyle<'_>, color: Option<&str>) -> Color {
+    color
+        .and_then(|v| style.theme.resolve_color(v))
+        .unwrap_or_else(|| {
+            style
+                .theme
+                .resolve_color("primary")
+                .unwrap_or(Color::rgb(15, 98, 254))
+        })
+}
+
+struct DataBar<'a> {
+    value: f32,
+    min: f32,
+    max: f32,
+    color: Option<&'a str>,
+    track: Option<&'a str>,
+}
+
+fn emit_databar_overlay(b: &CellBox, style: &TableStyle<'_>, bar: &DataBar<'_>, out: &mut String) {
+    let pad = 3.0;
+    let ratio = if bar.max > bar.min {
+        ((bar.value - bar.min) / (bar.max - bar.min)).clamp(0.0, 1.0)
+    } else {
+        0.0
+    };
+    if let Some(bg) = bar.track.and_then(|v| style.theme.resolve_color(v)) {
+        out.push_str(&format!(
+            "  <rect data-overlay=\"data-bar-track\" x=\"{:.2}\" y=\"{:.2}\" width=\"{:.2}\" height=\"{:.2}\" fill=\"{}\"/>\n",
+            b.x + pad,
+            b.y + b.height * 0.35,
+            b.width - pad * 2.0,
+            b.height * 0.3,
+            bg.to_css()
+        ));
+    }
+    let fill = overlay_color(style, bar.color);
+    out.push_str(&format!(
+        "  <rect data-overlay=\"data-bar\" x=\"{:.2}\" y=\"{:.2}\" width=\"{:.2}\" height=\"{:.2}\" fill=\"{}\"/>\n",
+        b.x + pad,
+        b.y + b.height * 0.35,
+        (b.width - pad * 2.0) * ratio,
+        b.height * 0.3,
+        fill.to_css()
+    ));
+}
+
+fn emit_sparkline_overlay(
+    b: &CellBox,
+    style: &TableStyle<'_>,
+    values: &[f32],
+    color: Option<&str>,
+    width: f32,
+    out: &mut String,
+) {
+    if values.len() < 2 {
+        return;
+    }
+    let min = values.iter().copied().fold(f32::INFINITY, f32::min);
+    let max = values.iter().copied().fold(f32::NEG_INFINITY, f32::max);
+    let span = (max - min).max(0.0001);
+    let pts = values
+        .iter()
+        .enumerate()
+        .map(|(i, v)| {
+            format!(
+                "{:.2},{:.2}",
+                b.x + 3.0 + i as f32 * (b.width - 6.0) / (values.len() - 1) as f32,
+                b.y + b.height - 3.0 - (*v - min) / span * (b.height - 6.0)
+            )
+        })
+        .collect::<Vec<_>>()
+        .join(" ");
+    let stroke = overlay_color(style, color);
+    out.push_str(&format!(
+        "  <polyline data-overlay=\"sparkline\" points=\"{pts}\" fill=\"none\" stroke=\"{}\" stroke-width=\"{width:.2}\"/>\n",
+        stroke.to_css()
+    ));
+}
+
+fn emit_nested_shape_overlay(
+    b: &CellBox,
+    style: &TableStyle<'_>,
+    shape: presentlib_ir::ShapeKind,
+    color: Option<&str>,
+    out: &mut String,
+) {
+    let fill = overlay_color(style, color);
+    if shape == presentlib_ir::ShapeKind::Ellipse || shape == presentlib_ir::ShapeKind::Circle {
+        out.push_str(&format!(
+            "  <ellipse data-overlay=\"nested-shape\" cx=\"{:.2}\" cy=\"{:.2}\" rx=\"{:.2}\" ry=\"{:.2}\" fill=\"{}\"/>\n",
+            b.x + b.width / 2.0,
+            b.y + b.height / 2.0,
+            b.width * 0.4,
+            b.height * 0.4,
+            fill.to_css()
+        ));
+    } else {
+        out.push_str(&format!(
+            "  <rect data-overlay=\"nested-shape\" x=\"{:.2}\" y=\"{:.2}\" width=\"{:.2}\" height=\"{:.2}\" fill=\"{}\"/>\n",
+            b.x + b.width * 0.2,
+            b.y + b.height * 0.2,
+            b.width * 0.6,
+            b.height * 0.6,
+            fill.to_css()
+        ));
     }
 }
 
@@ -118,77 +242,22 @@ fn emit_cell_overlays(cell: &TableCell, b: &CellBox, style: &TableStyle<'_>, out
                 color,
                 track,
             } => {
-                let pad = 3.0;
-                let ratio = if max > min {
-                    ((*value - *min) / (*max - *min)).clamp(0.0, 1.0)
-                } else {
-                    0.0
+                let bar = DataBar {
+                    value: *value,
+                    min: *min,
+                    max: *max,
+                    color: color.as_deref(),
+                    track: track.as_deref(),
                 };
-                if let Some(bg) = track.as_deref().and_then(|v| style.theme.resolve_color(v)) {
-                    out.push_str(&format!("  <rect data-overlay=\"data-bar-track\" x=\"{:.2}\" y=\"{:.2}\" width=\"{:.2}\" height=\"{:.2}\" fill=\"{}\"/>\n", b.x+pad,b.y+b.height*0.35,b.width-pad*2.0,b.height*0.3,bg.to_css()));
-                }
-                let fill = color
-                    .as_deref()
-                    .and_then(|v| style.theme.resolve_color(v))
-                    .unwrap_or_else(|| {
-                        style
-                            .theme
-                            .resolve_color("primary")
-                            .unwrap_or(Color::rgb(15, 98, 254))
-                    });
-                out.push_str(&format!("  <rect data-overlay=\"data-bar\" x=\"{:.2}\" y=\"{:.2}\" width=\"{:.2}\" height=\"{:.2}\" fill=\"{}\"/>\n", b.x+pad,b.y+b.height*0.35,(b.width-pad*2.0)*ratio,b.height*0.3,fill.to_css()));
+                emit_databar_overlay(b, style, &bar, out);
             }
             presentlib_ir::TableCellOverlay::Sparkline {
                 values,
                 color,
                 width,
-            } => {
-                if values.len() < 2 {
-                    continue;
-                }
-                let min = values.iter().copied().fold(f32::INFINITY, f32::min);
-                let max = values.iter().copied().fold(f32::NEG_INFINITY, f32::max);
-                let span = (max - min).max(0.0001);
-                let pts = values
-                    .iter()
-                    .enumerate()
-                    .map(|(i, v)| {
-                        format!(
-                            "{:.2},{:.2}",
-                            b.x + 3.0 + i as f32 * (b.width - 6.0) / (values.len() - 1) as f32,
-                            b.y + b.height - 3.0 - (*v - min) / span * (b.height - 6.0)
-                        )
-                    })
-                    .collect::<Vec<_>>()
-                    .join(" ");
-                let stroke = color
-                    .as_deref()
-                    .and_then(|v| style.theme.resolve_color(v))
-                    .unwrap_or_else(|| {
-                        style
-                            .theme
-                            .resolve_color("primary")
-                            .unwrap_or(Color::rgb(15, 98, 254))
-                    });
-                out.push_str(&format!("  <polyline data-overlay=\"sparkline\" points=\"{pts}\" fill=\"none\" stroke=\"{}\" stroke-width=\"{width:.2}\"/>\n", stroke.to_css()));
-            }
+            } => emit_sparkline_overlay(b, style, values, color.as_deref(), *width, out),
             presentlib_ir::TableCellOverlay::Shape { shape, color } => {
-                let fill = color
-                    .as_deref()
-                    .and_then(|v| style.theme.resolve_color(v))
-                    .unwrap_or_else(|| {
-                        style
-                            .theme
-                            .resolve_color("primary")
-                            .unwrap_or(Color::rgb(15, 98, 254))
-                    });
-                if *shape == presentlib_ir::ShapeKind::Ellipse
-                    || *shape == presentlib_ir::ShapeKind::Circle
-                {
-                    out.push_str(&format!("  <ellipse data-overlay=\"nested-shape\" cx=\"{:.2}\" cy=\"{:.2}\" rx=\"{:.2}\" ry=\"{:.2}\" fill=\"{}\"/>\n",b.x+b.width/2.0,b.y+b.height/2.0,b.width*0.4,b.height*0.4,fill.to_css()));
-                } else {
-                    out.push_str(&format!("  <rect data-overlay=\"nested-shape\" x=\"{:.2}\" y=\"{:.2}\" width=\"{:.2}\" height=\"{:.2}\" fill=\"{}\"/>\n",b.x+b.width*0.2,b.y+b.height*0.2,b.width*0.6,b.height*0.6,fill.to_css()));
-                }
+                emit_nested_shape_overlay(b, style, *shape, color.as_deref(), out);
             }
         }
     }
@@ -328,16 +397,14 @@ pub(crate) struct CodeBlockParams<'a> {
 
 const CODEBLOCK_TITLE_H_PT: f32 = 24.0;
 
-pub(crate) fn emit_codeblock_svg(
+fn emit_codeblock_frame(
+    r: presentlib_layout::Rect,
     ln: &LayoutNode,
-    params: &CodeBlockParams<'_>,
-    theme: &Theme,
+    palette: &CodePalette,
     defs: &mut String,
     def_counter: &mut usize,
     out: &mut String,
 ) {
-    let palette = CodePalette::for_theme(theme, params.code_theme);
-    let r = ln.rect;
     let fill = ln
         .style
         .background
@@ -356,22 +423,65 @@ pub(crate) fn emit_codeblock_svg(
         "  <rect x=\"{:.2}\" y=\"{:.2}\" width=\"{:.2}\" height=\"{:.2}\" rx=\"{:.2}\" fill=\"{fill}\" stroke=\"{stroke_clr}\" stroke-width=\"{stroke_w:.2}\"/>\n",
         r.x, r.y, r.width, r.height, rx
     ));
+}
+
+fn emit_codeblock_title(
+    r: presentlib_layout::Rect,
+    ln: &LayoutNode,
+    title: &str,
+    palette: &CodePalette,
+    out: &mut String,
+) -> f32 {
+    let h = CODEBLOCK_TITLE_H_PT.min(r.height);
+    out.push_str(&format!(
+        "  <rect x=\"{:.2}\" y=\"{:.2}\" width=\"{:.2}\" height=\"{:.2}\" fill=\"{}\" stroke=\"{}\" stroke-width=\"0.75\"/>\n",
+        r.x, r.y, r.width, h, palette.title_bg.to_css(), palette.border.to_css()
+    ));
+    out.push_str(&format!(
+        "  <text x=\"{:.2}\" y=\"{:.2}\" dominant-baseline=\"central\" font-family=\"{}\" font-size=\"10.0\" font-weight=\"700\" fill=\"{}\">{}</text>\n",
+        r.x + ln.style.padding.left,
+        r.y + h * 0.5,
+        svg_escape(&ln.style.font_family),
+        palette.title_text.to_css(),
+        svg_escape(title)
+    ));
+    h
+}
+
+fn format_code_line_tokens(
+    tokens: &[presentlib_ir::highlight::CodeToken<'_>],
+    palette: &CodePalette,
+) -> String {
+    let mut markup = String::new();
+    for tok in tokens {
+        let clr = palette.color_for(tok.kind).to_css();
+        let extra = match tok.kind {
+            TokenKind::Keyword => " font-weight=\"700\"",
+            TokenKind::Comment => " font-style=\"italic\"",
+            _ => "",
+        };
+        markup.push_str(&format!(
+            "<tspan fill=\"{clr}\"{extra}>{}</tspan>",
+            svg_escape(tok.text)
+        ));
+    }
+    markup
+}
+
+pub(crate) fn emit_codeblock_svg(
+    ln: &LayoutNode,
+    params: &CodeBlockParams<'_>,
+    theme: &Theme,
+    defs: &mut String,
+    def_counter: &mut usize,
+    out: &mut String,
+) {
+    let palette = CodePalette::for_theme(theme, params.code_theme);
+    let r = ln.rect;
+    emit_codeblock_frame(r, ln, &palette, defs, def_counter, out);
 
     let title_h = if let Some(title) = params.title {
-        let h = CODEBLOCK_TITLE_H_PT.min(r.height);
-        out.push_str(&format!(
-            "  <rect x=\"{:.2}\" y=\"{:.2}\" width=\"{:.2}\" height=\"{:.2}\" fill=\"{}\" stroke=\"{}\" stroke-width=\"0.75\"/>\n",
-            r.x, r.y, r.width, h, palette.title_bg.to_css(), palette.border.to_css()
-        ));
-        out.push_str(&format!(
-            "  <text x=\"{:.2}\" y=\"{:.2}\" dominant-baseline=\"central\" font-family=\"{}\" font-size=\"10.0\" font-weight=\"700\" fill=\"{}\">{}</text>\n",
-            r.x + ln.style.padding.left,
-            r.y + h * 0.5,
-            svg_escape(&ln.style.font_family),
-            palette.title_text.to_css(),
-            svg_escape(title)
-        ));
-        h
+        emit_codeblock_title(r, ln, title, &palette, out)
     } else {
         0.0
     };
@@ -405,18 +515,7 @@ pub(crate) fn emit_codeblock_svg(
                 svg_escape(&num_str)
             ));
         }
-        for tok in tokens {
-            let clr = palette.color_for(tok.kind).to_css();
-            let extra = match tok.kind {
-                TokenKind::Keyword => " font-weight=\"700\"",
-                TokenKind::Comment => " font-style=\"italic\"",
-                _ => "",
-            };
-            line_markup.push_str(&format!(
-                "<tspan fill=\"{clr}\"{extra}>{}</tspan>",
-                svg_escape(tok.text)
-            ));
-        }
+        line_markup.push_str(&format_code_line_tokens(tokens, &palette));
         let baseline_y = line_y + ln.effective_font_size * 0.85;
         out.push_str(&format!(
             "  <text x=\"{code_x:.2}\" y=\"{baseline_y:.2}\" xml:space=\"preserve\" font-family=\"{}\" font-size=\"{:.2}\">{line_markup}</text>\n",
@@ -426,12 +525,7 @@ pub(crate) fn emit_codeblock_svg(
     }
 }
 
-/// One rich-text span as SVG: inline math tspans, or escaped text with styling attributes.
-fn span_markup(sp: &RichSpan, style: &TableStyle<'_>) -> String {
-    let fs = style.font_size;
-    if let Some(latex) = &sp.math {
-        return presentlib_math::latex_to_inline_svg_tspans(latex, fs);
-    }
+fn table_span_style_attrs(sp: &RichSpan, style: &TableStyle<'_>) -> String {
     let mut attrs = String::new();
     if let Some(b) = sp.bold {
         attrs.push_str(if b {
@@ -455,7 +549,7 @@ fn span_markup(sp: &RichSpan, style: &TableStyle<'_>) -> String {
         attrs.push_str(&format!(
             " font-family=\"{}\" font-size=\"{:.2}\"",
             svg_escape(&style.theme.mono_font),
-            (fs * 0.92).max(6.0)
+            (style.font_size * 0.92).max(6.0)
         ));
     }
     if let Some(c) = sp
@@ -475,9 +569,18 @@ fn span_markup(sp: &RichSpan, style: &TableStyle<'_>) -> String {
     if let Some(shift) = shift {
         attrs.push_str(&format!(
             " baseline-shift=\"{shift}\" font-size=\"{:.2}\"",
-            fs * SCRIPT_FONT_RATIO
+            style.font_size * SCRIPT_FONT_RATIO
         ));
     }
+    attrs
+}
+
+/// One rich-text span as SVG: inline math tspans, or escaped text with styling attributes.
+fn span_markup(sp: &RichSpan, style: &TableStyle<'_>) -> String {
+    if let Some(latex) = &sp.math {
+        return presentlib_math::latex_to_inline_svg_tspans(latex, style.font_size);
+    }
+    let attrs = table_span_style_attrs(sp, style);
     if attrs.is_empty() {
         svg_escape(&sp.text)
     } else {

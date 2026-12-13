@@ -100,8 +100,22 @@ pub(super) fn label_visible(spec: &ChartSpec, s: &ChartSeries, idx: usize) -> bo
     }
 }
 
-/// A small data label centred on `(x, y)`.
-pub(super) fn value_label(x: f32, y: f32, v: f32, color: Color, theme: &Theme, out: &mut String) {
+/// A position in SVG user units.
+#[derive(Clone, Copy)]
+pub(super) struct Point {
+    pub(super) x: f32,
+    pub(super) y: f32,
+}
+
+impl Point {
+    pub(super) fn new(x: f32, y: f32) -> Self {
+        Self { x, y }
+    }
+}
+
+/// A small data label centred on `at`.
+pub(super) fn value_label(at: Point, v: f32, color: Color, theme: &Theme, out: &mut String) {
+    let Point { x, y } = at;
     out.push_str(&format!(
         "  <text x=\"{x:.2}\" y=\"{y:.2}\" text-anchor=\"middle\" dominant-baseline=\"central\" font-family=\"{}\" font-size=\"{SMALL_FONT}\" fill=\"{}\">{}</text>\n",
         xml_escape(&theme.body_font),
@@ -154,7 +168,8 @@ fn value_ticks(max_val: f32, axis: Option<&ChartAxis>, crowded: bool) -> Vec<(f3
 }
 
 /// One axis number, placed beside the axis.
-pub(super) fn tick_text(x: f32, y: f32, anchor: &str, text: &str, theme: &Theme, out: &mut String) {
+pub(super) fn tick_text(at: Point, anchor: &str, text: &str, theme: &Theme, out: &mut String) {
+    let Point { x, y } = at;
     let muted = theme.resolve_color("muted").unwrap_or(Color::DEFAULT_MUTED);
     out.push_str(&format!(
         "  <text x=\"{x:.2}\" y=\"{y:.2}\" text-anchor=\"{anchor}\" dominant-baseline=\"central\" font-family=\"{}\" font-size=\"{SMALL_FONT}\" fill=\"{}\">{text}</text>\n",
@@ -163,16 +178,27 @@ pub(super) fn tick_text(x: f32, y: f32, anchor: &str, text: &str, theme: &Theme,
     ));
 }
 
+/// A value axis to label: its maximum, definition and the side its numbers sit on.
+#[derive(Clone, Copy)]
+pub(super) struct TickAxis<'a> {
+    pub(super) max_val: f32,
+    pub(super) axis: Option<&'a ChartAxis>,
+    pub(super) side: TickSide,
+}
+
 /// Numbers along a value axis. `percent` labels the scale as 0..100%; a hidden axis draws none.
 pub(super) fn draw_value_ticks(
     plot: PlotArea,
-    max_val: f32,
-    axis: Option<&ChartAxis>,
-    side: TickSide,
+    ticks: TickAxis<'_>,
     percent: bool,
     theme: &Theme,
     out: &mut String,
 ) {
+    let TickAxis {
+        max_val,
+        axis,
+        side,
+    } = ticks;
     if axis.is_some_and(|a| !a.visible) {
         return;
     }
@@ -189,7 +215,7 @@ pub(super) fn draw_value_ticks(
             TickSide::Right => (x + w + 4.0, y + h - ratio * h, "start"),
             TickSide::Bottom => (x + ratio * w, y + h + 9.0, "middle"),
         };
-        tick_text(tx, ty, anchor, &text, theme, out);
+        tick_text(Point::new(tx, ty), anchor, &text, theme, out);
     }
 }
 
@@ -230,20 +256,38 @@ pub(super) fn category_sum(spec: &ChartSpec, idx: usize) -> f32 {
     spec.series.iter().map(|s| value_at(s, idx)).sum::<f32>()
 }
 
+/// How the series of a bar or column chart combine within one category.
+#[derive(Clone, Copy, PartialEq)]
+pub(super) enum Stacking {
+    Clustered,
+    Stacked,
+    Percent100,
+}
+
+impl Stacking {
+    /// Whether series segments are stacked (absolute or 100%).
+    pub(super) fn is_stacked(self) -> bool {
+        self != Self::Clustered
+    }
+
+    pub(super) fn is_percent(self) -> bool {
+        self == Self::Percent100
+    }
+}
+
 /// Axis maximum shared by the bar and column renderers.
 ///
 /// 100%-stacked charts always span `0..1`; stacked charts use the tallest stack; clustered charts
 /// use the largest single value. The result is at least 1.
-pub(super) fn bar_axis_max(spec: &ChartSpec, cats: usize, stacked: bool, pct100: bool) -> f32 {
-    if pct100 {
-        1.0
-    } else if stacked {
-        (0..cats)
+pub(super) fn bar_axis_max(spec: &ChartSpec, cats: usize, stacking: Stacking) -> f32 {
+    match stacking {
+        Stacking::Percent100 => 1.0,
+        Stacking::Stacked => (0..cats)
             .map(|c| category_sum(spec, c))
             .fold(0.0f32, f32::max)
-            .max(1.0)
-    } else {
-        spec.series
+            .max(1.0),
+        Stacking::Clustered => spec
+            .series
             .iter()
             .flat_map(|s| {
                 s.values.iter().enumerate().map(|(i, v)| {
@@ -252,18 +296,17 @@ pub(super) fn bar_axis_max(spec: &ChartSpec, cats: usize, stacked: bool, pct100:
                 })
             })
             .fold(0.0f32, f32::max)
-            .max(1.0)
+            .max(1.0),
     }
 }
 
-pub(super) fn draw_grid_and_baseline(
-    px: f32,
-    py: f32,
-    pw: f32,
-    ph: f32,
-    theme: &Theme,
-    out: &mut String,
-) {
+pub(super) fn draw_grid_and_baseline(plot: PlotArea, theme: &Theme, out: &mut String) {
+    let PlotArea {
+        x: px,
+        y: py,
+        w: pw,
+        h: ph,
+    } = plot;
     let border = theme
         .resolve_color("border")
         .unwrap_or(Color::DEFAULT_BORDER);
@@ -360,15 +403,35 @@ pub(super) fn fmt_num(v: f32) -> String {
     }
 }
 
+/// Value-axis maxima of the left and right (secondary) axes.
+#[derive(Clone, Copy)]
+pub(super) struct SideMaxes {
+    pub(super) left: f32,
+    pub(super) right: f32,
+}
+
+impl SideMaxes {
+    /// Both sides share the maximum `max`.
+    pub(super) fn shared(max: f32) -> Self {
+        Self {
+            left: max,
+            right: max,
+        }
+    }
+}
+
 pub(super) fn draw_trendlines_svg(
     spec: &ChartSpec,
     plot: PlotArea,
     cats: usize,
-    max_left: f32,
-    max_right: f32,
+    maxes: SideMaxes,
     theme: &Theme,
     out: &mut String,
 ) {
+    let SideMaxes {
+        left: max_left,
+        right: max_right,
+    } = maxes;
     let y_left = spec.axes.iter().find(|a| a.pos == AxisPos::Left);
     let y_right = spec.axes.iter().find(|a| a.pos == AxisPos::Right);
     for (s_idx, s) in spec.series.iter().enumerate() {

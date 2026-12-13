@@ -3,9 +3,78 @@
 use crate::parser::{MathNode, is_spaced_operator};
 use presentlib_ir::text::xml_escape;
 
+/// Script content (limits, exponents) is drawn at this fraction of the base size.
+const SCRIPT_SIZE_RATIO: f32 = 0.75;
+/// Extended big operators emitted as plain runs are enlarged by this factor.
+const EXTENDED_NARY_SCALE: f32 = 1.45;
+/// DrawingML `baseline` value (in 1/1000 %) of a fallback superscript run.
+const SUPERSCRIPT_BASELINE: i32 = 30000;
+/// DrawingML `baseline` value (in 1/1000 %) of a fallback subscript run.
+const SUBSCRIPT_BASELINE: i32 = -25000;
+
+/// Font size, color and weight inherited down the tree while emitting runs.
+#[derive(Clone, Copy)]
+struct RunStyle<'a> {
+    font_size_pt: f32,
+    color: &'a str,
+    bold: bool,
+}
+
+impl RunStyle<'_> {
+    fn scaled(self, ratio: f32) -> Self {
+        Self {
+            font_size_pt: self.font_size_pt * ratio,
+            ..self
+        }
+    }
+
+    fn bold(self) -> Self {
+        Self { bold: true, ..self }
+    }
+}
+
+/// Whether a run is typeset as math italic (OMML default) or as normal text.
+#[derive(Clone, Copy)]
+enum RunForm {
+    Italic,
+    Normal,
+}
+
+/// [`RunStyle`] plus the vertical offset used by DrawingML fallback runs.
+#[derive(Clone, Copy)]
+struct FallbackStyle<'a> {
+    run: RunStyle<'a>,
+    baseline: i32,
+}
+
+impl FallbackStyle<'_> {
+    fn bold(self) -> Self {
+        Self {
+            run: self.run.bold(),
+            ..self
+        }
+    }
+
+    fn at_baseline(self, baseline: i32) -> Self {
+        Self { baseline, ..self }
+    }
+}
+
+/// Which side of the base a group character sits on.
+#[derive(Clone, Copy)]
+enum GroupSide {
+    Top,
+    Bottom,
+}
+
 /// Emit a display-mode OMML `<a14:m><m:oMathPara><m:oMath>...</m:oMath></m:oMathPara></a14:m>` block.
 pub fn to_omml_display(node: &MathNode, font_size_pt: f32, color_hex: &str) -> String {
-    let inner = emit_node(node, font_size_pt, color_hex, false);
+    let style = RunStyle {
+        font_size_pt,
+        color: color_hex,
+        bold: false,
+    };
+    let inner = emit_node(node, style);
     format!(
         "<a14:m xmlns:a14=\"http://schemas.microsoft.com/office/drawing/2010/main\"><m:oMathPara xmlns:m=\"http://schemas.openxmlformats.org/officeDocument/2006/math\"><m:oMath>{inner}</m:oMath></m:oMathPara></a14:m>"
     )
@@ -14,9 +83,18 @@ pub fn to_omml_display(node: &MathNode, font_size_pt: f32, color_hex: &str) -> S
 /// Emit an inline OMML run wrapped in OOXML `<mc:AlternateContent>` (native `<a14:m><m:oMathPara><m:oMath>`
 /// for PowerPoint, with structured `<a:r>` DrawingML runs in `<mc:Fallback>` supporting sub/superscripts).
 pub fn to_omml_inline(node: &MathNode, font_size_pt: f32, color_hex: &str) -> String {
-    let inner = emit_node(node, font_size_pt, color_hex, false);
+    let style = RunStyle {
+        font_size_pt,
+        color: color_hex,
+        bold: false,
+    };
+    let inner = emit_node(node, style);
     let mut fallback_runs = String::new();
-    emit_fallback_runs(node, font_size_pt, color_hex, 0, false, &mut fallback_runs);
+    let fallback_style = FallbackStyle {
+        run: style,
+        baseline: 0,
+    };
+    emit_fallback_runs(node, fallback_style, &mut fallback_runs);
     if fallback_runs.is_empty() {
         let sz = (font_size_pt * 100.0).round() as i32;
         fallback_runs = format!(
@@ -28,23 +106,19 @@ pub fn to_omml_inline(node: &MathNode, font_size_pt: f32, color_hex: &str) -> St
     )
 }
 
-fn emit_fallback_run(
-    text: &str,
-    fs: f32,
-    clr: &str,
-    baseline: i32,
-    italic: bool,
-    bold: bool,
-    out: &mut String,
-) {
+fn emit_fallback_run(text: &str, form: RunForm, style: FallbackStyle<'_>, out: &mut String) {
     if text.is_empty() {
         return;
     }
-    let sz = (fs * 100.0).round() as i32;
-    let i = if italic { "1" } else { "0" };
-    let b = if bold { "1" } else { "0" };
-    let bl = if baseline != 0 {
-        format!(" baseline=\"{baseline}\"")
+    let sz = (style.run.font_size_pt * 100.0).round() as i32;
+    let clr = style.run.color;
+    let i = match form {
+        RunForm::Italic => "1",
+        RunForm::Normal => "0",
+    };
+    let b = if style.run.bold { "1" } else { "0" };
+    let bl = if style.baseline != 0 {
+        format!(" baseline=\"{}\"", style.baseline)
     } else {
         String::new()
     };
@@ -54,182 +128,176 @@ fn emit_fallback_run(
     ));
 }
 
-fn emit_fallback_runs(
-    node: &MathNode,
-    fs: f32,
-    clr: &str,
-    baseline: i32,
-    bold: bool,
-    out: &mut String,
-) {
+fn emit_fallback_runs(node: &MathNode, style: FallbackStyle<'_>, out: &mut String) {
     match node {
         MathNode::Row(items) => {
             for item in items {
-                emit_fallback_runs(item, fs, clr, baseline, bold, out);
+                emit_fallback_runs(item, style, out);
             }
         }
-        MathNode::Ident(s) => emit_fallback_run(s, fs, clr, baseline, true, bold, out),
+        MathNode::Ident(s) => emit_fallback_run(s, RunForm::Italic, style, out),
         MathNode::Number(s) | MathNode::Text(s) => {
-            emit_fallback_run(s, fs, clr, baseline, false, bold, out);
+            emit_fallback_run(s, RunForm::Normal, style, out);
         }
         MathNode::Operator(s) => {
             let pad = is_spaced_operator(s);
-            let txt = if pad && baseline == 0 {
+            let txt = if pad && style.baseline == 0 {
                 format!(" {s} ")
             } else {
                 s.clone()
             };
-            emit_fallback_run(&txt, fs, clr, baseline, false, bold, out);
+            emit_fallback_run(&txt, RunForm::Normal, style, out);
         }
-        MathNode::Bold(inner) => emit_fallback_runs(inner, fs, clr, baseline, true, out),
+        MathNode::Bold(inner) => emit_fallback_runs(inner, style.bold(), out),
         MathNode::Frac(n, d) => {
-            emit_fallback_runs(n, fs, clr, baseline, bold, out);
-            emit_fallback_run("/", fs, clr, baseline, false, bold, out);
-            emit_fallback_runs(d, fs, clr, baseline, bold, out);
+            emit_fallback_runs(n, style, out);
+            emit_fallback_run("/", RunForm::Normal, style, out);
+            emit_fallback_runs(d, style, out);
         }
         MathNode::Sqrt(r) => {
-            emit_fallback_run("√(", fs, clr, baseline, false, bold, out);
-            emit_fallback_runs(r, fs, clr, baseline, bold, out);
-            emit_fallback_run(")", fs, clr, baseline, false, bold, out);
+            emit_fallback_run("√(", RunForm::Normal, style, out);
+            emit_fallback_runs(r, style, out);
+            emit_fallback_run(")", RunForm::Normal, style, out);
         }
         MathNode::Sup(b, s) => {
-            emit_fallback_runs(b, fs, clr, baseline, bold, out);
-            emit_fallback_runs(s, fs, clr, 30000, bold, out);
+            emit_fallback_runs(b, style, out);
+            emit_fallback_runs(s, style.at_baseline(SUPERSCRIPT_BASELINE), out);
         }
         MathNode::Sub(b, s) => {
-            emit_fallback_runs(b, fs, clr, baseline, bold, out);
-            emit_fallback_runs(s, fs, clr, -25000, bold, out);
+            emit_fallback_runs(b, style, out);
+            emit_fallback_runs(s, style.at_baseline(SUBSCRIPT_BASELINE), out);
         }
         MathNode::SubSup { base, sub, sup } => {
-            emit_fallback_runs(base, fs, clr, baseline, bold, out);
-            emit_fallback_runs(sub, fs, clr, -25000, bold, out);
-            emit_fallback_runs(sup, fs, clr, 30000, bold, out);
+            emit_fallback_runs(base, style, out);
+            emit_fallback_runs(sub, style.at_baseline(SUBSCRIPT_BASELINE), out);
+            emit_fallback_runs(sup, style.at_baseline(SUPERSCRIPT_BASELINE), out);
         }
         MathNode::Nary { op, sub, sup, body } => {
-            emit_fallback_run(op, fs, clr, baseline, false, bold, out);
+            emit_fallback_run(op, RunForm::Normal, style, out);
             if let Some(sb) = sub {
-                emit_fallback_runs(sb, fs, clr, -25000, bold, out);
+                emit_fallback_runs(sb, style.at_baseline(SUBSCRIPT_BASELINE), out);
             }
             if let Some(sp) = sup {
-                emit_fallback_runs(sp, fs, clr, 30000, bold, out);
+                emit_fallback_runs(sp, style.at_baseline(SUPERSCRIPT_BASELINE), out);
             }
             if let Some(bd) = body {
-                emit_fallback_runs(bd, fs, clr, baseline, bold, out);
+                emit_fallback_runs(bd, style, out);
             }
         }
-        MathNode::GroupChr { expr, .. } => emit_fallback_runs(expr, fs, clr, baseline, bold, out),
+        MathNode::GroupChr { expr, .. } => emit_fallback_runs(expr, style, out),
         MathNode::Delim { left, right, inner } => {
-            emit_fallback_run(left, fs, clr, baseline, false, bold, out);
-            emit_fallback_runs(inner, fs, clr, baseline, bold, out);
-            emit_fallback_run(right, fs, clr, baseline, false, bold, out);
+            emit_fallback_run(left, RunForm::Normal, style, out);
+            emit_fallback_runs(inner, style, out);
+            emit_fallback_run(right, RunForm::Normal, style, out);
         }
         MathNode::Cases(_) | MathNode::Aligned(_) | MathNode::Matrix { .. } => {
             let txt = crate::svg::to_unicode_inline(node);
-            emit_fallback_run(&txt, fs, clr, baseline, true, bold, out);
+            emit_fallback_run(&txt, RunForm::Italic, style, out);
         }
     }
 }
 
-fn rpr_xml(font_size_pt: f32, color_hex: &str, bold: bool) -> String {
-    let sz = (font_size_pt * 100.0).round() as i32;
-    let b = if bold { " b=\"1\"" } else { "" };
+fn rpr_xml(style: RunStyle<'_>) -> String {
+    let sz = (style.font_size_pt * 100.0).round() as i32;
+    let color_hex = style.color;
+    let b = if style.bold { " b=\"1\"" } else { "" };
     format!(
         "<a:rPr lang=\"en-US\" sz=\"{sz}\"{b}><a:solidFill><a:srgbClr val=\"{color_hex}\"/></a:solidFill><a:latin typeface=\"Cambria Math\"/></a:rPr>"
     )
 }
 
-fn emit_run(text: &str, font_size_pt: f32, color_hex: &str, normal: bool, bold: bool) -> String {
-    let nor = if normal {
-        "<m:rPr><m:nor/></m:rPr>"
-    } else {
-        ""
+fn emit_run(text: &str, style: RunStyle<'_>, form: RunForm) -> String {
+    let nor = match form {
+        RunForm::Normal => "<m:rPr><m:nor/></m:rPr>",
+        RunForm::Italic => "",
     };
-    let rpr = rpr_xml(font_size_pt, color_hex, bold);
+    let rpr = rpr_xml(style);
     format!("<m:r>{nor}{rpr}<m:t>{}</m:t></m:r>", xml_escape(text))
 }
 
-fn emit_node(node: &MathNode, fs: f32, clr: &str, bold: bool) -> String {
+fn emit_node(node: &MathNode, style: RunStyle<'_>) -> String {
+    let script = style.scaled(SCRIPT_SIZE_RATIO);
     match node {
-        MathNode::Row(items) => items.iter().map(|n| emit_node(n, fs, clr, bold)).collect(),
-        MathNode::Ident(s) => emit_run(s, fs, clr, false, bold),
+        MathNode::Row(items) => items.iter().map(|n| emit_node(n, style)).collect(),
+        MathNode::Ident(s) => emit_run(s, style, RunForm::Italic),
         MathNode::Operator(s) => {
             let pad = is_spaced_operator(s);
             let txt = if pad { format!(" {s} ") } else { s.clone() };
-            emit_run(&txt, fs, clr, true, bold)
+            emit_run(&txt, style, RunForm::Normal)
         }
-        MathNode::Number(s) | MathNode::Text(s) => emit_run(s, fs, clr, true, bold),
-        MathNode::Bold(inner) => emit_node(inner, fs, clr, true),
+        MathNode::Number(s) | MathNode::Text(s) => emit_run(s, style, RunForm::Normal),
+        MathNode::Bold(inner) => emit_node(inner, style.bold()),
         MathNode::Frac(num, den) => format!(
             "<m:f><m:num>{}</m:num><m:den>{}</m:den></m:f>",
-            emit_node(num, fs, clr, bold),
-            emit_node(den, fs, clr, bold)
+            emit_node(num, style),
+            emit_node(den, style)
         ),
         MathNode::Sqrt(rad) => format!(
             "<m:rad><m:radPr><m:degHide m:val=\"1\"/></m:radPr><m:deg/><m:e>{}</m:e></m:rad>",
-            emit_node(rad, fs, clr, bold)
+            emit_node(rad, style)
         ),
         MathNode::Sup(base, sup) => format!(
             "<m:sSup><m:e>{}</m:e><m:sup>{}</m:sup></m:sSup>",
-            emit_node(base, fs, clr, bold),
-            emit_node(sup, fs * SCRIPT_SIZE_RATIO, clr, bold)
+            emit_node(base, style),
+            emit_node(sup, script)
         ),
         MathNode::Sub(base, sub) => format!(
             "<m:sSub><m:e>{}</m:e><m:sub>{}</m:sub></m:sSub>",
-            emit_node(base, fs, clr, bold),
-            emit_node(sub, fs * SCRIPT_SIZE_RATIO, clr, bold)
+            emit_node(base, style),
+            emit_node(sub, script)
         ),
         MathNode::SubSup { base, sub, sup } => format!(
             "<m:sSubSup><m:e>{}</m:e><m:sub>{}</m:sub><m:sup>{}</m:sup></m:sSubSup>",
-            emit_node(base, fs, clr, bold),
-            emit_node(sub, fs * SCRIPT_SIZE_RATIO, clr, bold),
-            emit_node(sup, fs * SCRIPT_SIZE_RATIO, clr, bold)
+            emit_node(base, style),
+            emit_node(sub, script),
+            emit_node(sup, script)
         ),
-        MathNode::Nary { op, sub, sup, body } => emit_nary(op, sub, sup, body, fs, clr, bold),
+        MathNode::Nary { op, sub, sup, body } => emit_nary(op, sub, sup, body, style),
         MathNode::GroupChr {
             chr,
             pos_bottom,
             expr,
             label,
-        } => emit_group_chr(*chr, *pos_bottom, expr, label.as_deref(), fs, clr, bold),
+        } => {
+            let side = if *pos_bottom {
+                GroupSide::Bottom
+            } else {
+                GroupSide::Top
+            };
+            emit_group_chr(*chr, side, expr, label.as_deref(), style)
+        }
         MathNode::Delim { left, right, inner } => format!(
             "<m:d><m:dPr><m:begChr m:val=\"{}\"/><m:endChr m:val=\"{}\"/></m:dPr><m:e>{}</m:e></m:d>",
             xml_escape(left),
             xml_escape(right),
-            emit_node(inner, fs, clr, bold)
+            emit_node(inner, style)
         ),
-        MathNode::Cases(rows) => emit_cases(rows, fs, clr, bold),
+        MathNode::Cases(rows) => emit_cases(rows, style),
         MathNode::Aligned(rows) => {
             let mut es = String::new();
             for row in rows {
                 let mut cell_xml = String::new();
                 for cell in row {
-                    cell_xml.push_str(&emit_node(cell, fs, clr, bold));
+                    cell_xml.push_str(&emit_node(cell, style));
                 }
                 es.push_str(&format!("<m:e>{cell_xml}</m:e>"));
             }
             format!("<m:eqArr>{es}</m:eqArr>")
         }
-        MathNode::Matrix { left, right, rows } => emit_matrix(left, right, rows, fs, clr, bold),
+        MathNode::Matrix { left, right, rows } => emit_matrix(left, right, rows, style),
     }
 }
-
-/// Script content (limits, exponents) is drawn at this fraction of the base size.
-const SCRIPT_SIZE_RATIO: f32 = 0.75;
-/// Extended big operators emitted as plain runs are enlarged by this factor.
-const EXTENDED_NARY_SCALE: f32 = 1.45;
 
 fn emit_nary(
     op: &str,
     sub: &Option<Box<MathNode>>,
     sup: &Option<Box<MathNode>>,
     body: &Option<Box<MathNode>>,
-    fs: f32,
-    clr: &str,
-    bold: bool,
+    style: RunStyle<'_>,
 ) -> String {
     let script_xml = |n: &Option<Box<MathNode>>| {
         n.as_deref()
-            .map(|n| emit_node(n, fs * SCRIPT_SIZE_RATIO, clr, bold))
+            .map(|n| emit_node(n, style.scaled(SCRIPT_SIZE_RATIO)))
             .unwrap_or_default()
     };
     let sub_xml = script_xml(sub);
@@ -247,8 +315,8 @@ fn emit_nary(
         };
         let body_xml = body
             .as_deref()
-            .map(|n| emit_node(n, fs, clr, bold))
-            .unwrap_or_else(|| emit_run("\u{200B}", fs, clr, true, bold));
+            .map(|n| emit_node(n, style))
+            .unwrap_or_else(|| emit_run("\u{200B}", style, RunForm::Normal));
         return format!(
             "<m:nary><m:naryPr><m:chr m:val=\"{}\"/><m:limLoc m:val=\"undOvr\"/>{sub_hide}{sup_hide}</m:naryPr><m:sub>{sub_xml}</m:sub><m:sup>{sup_xml}</m:sup><m:e>{body_xml}</m:e></m:nary>",
             xml_escape(op)
@@ -256,7 +324,7 @@ fn emit_nary(
     }
     // Extended big operators (⋁, ⋀, ⋃, ⋂, ⨁, ⨂) fail LibreOffice's <m:nary> whitelist;
     // emit stacked limits via <m:limLow>/<m:limUpp> for cross-renderer compatibility.
-    let mut base = emit_run(op, fs * EXTENDED_NARY_SCALE, clr, true, bold);
+    let mut base = emit_run(op, style.scaled(EXTENDED_NARY_SCALE), RunForm::Normal);
     if sub.is_some() {
         base = format!("<m:limLow><m:e>{base}</m:e><m:lim>{sub_xml}</m:lim></m:limLow>");
     }
@@ -265,43 +333,47 @@ fn emit_nary(
     }
     let body_xml = body
         .as_deref()
-        .map(|n| emit_node(n, fs, clr, bold))
+        .map(|n| emit_node(n, style))
         .unwrap_or_default();
     format!("{base}{body_xml}")
 }
 
 fn emit_group_chr(
     chr: char,
-    pos_bottom: bool,
+    side: GroupSide,
     expr: &MathNode,
     label: Option<&MathNode>,
-    fs: f32,
-    clr: &str,
-    bold: bool,
+    style: RunStyle<'_>,
 ) -> String {
-    let pos_val = if pos_bottom { "bot" } else { "top" };
+    let pos_val = match side {
+        GroupSide::Bottom => "bot",
+        GroupSide::Top => "top",
+    };
     let gc = format!(
         "<m:groupChr><m:groupChrPr><m:chr m:val=\"{chr}\"/><m:pos m:val=\"{pos_val}\"/></m:groupChrPr><m:e>{}</m:e></m:groupChr>",
-        emit_node(expr, fs, clr, bold)
+        emit_node(expr, style)
     );
     let Some(lbl) = label else {
         return gc;
     };
-    let lim = emit_node(lbl, fs * SCRIPT_SIZE_RATIO, clr, bold);
-    if pos_bottom {
-        format!("<m:limLow><m:e>{gc}</m:e><m:lim>{lim}</m:lim></m:limLow>")
-    } else {
-        format!("<m:limUpp><m:e>{gc}</m:e><m:lim>{lim}</m:lim></m:limUpp>")
+    let lim = emit_node(lbl, style.scaled(SCRIPT_SIZE_RATIO));
+    match side {
+        GroupSide::Bottom => {
+            format!("<m:limLow><m:e>{gc}</m:e><m:lim>{lim}</m:lim></m:limLow>")
+        }
+        GroupSide::Top => {
+            format!("<m:limUpp><m:e>{gc}</m:e><m:lim>{lim}</m:lim></m:limUpp>")
+        }
     }
 }
 
-fn emit_cases(rows: &[(MathNode, Option<MathNode>)], fs: f32, clr: &str, bold: bool) -> String {
+fn emit_cases(rows: &[(MathNode, Option<MathNode>)], style: RunStyle<'_>) -> String {
     let mut mrs = String::new();
     for (expr, cond) in rows {
-        let e_xml = emit_node(expr, fs, clr, bold);
+        let e_xml = emit_node(expr, style);
         let c_xml = cond
             .as_ref()
-            .map(|c| emit_node(c, fs, clr, bold))
+            .map(|c| emit_node(c, style))
             .unwrap_or_default();
         mrs.push_str(&format!(
             "<m:mr><m:e>{e_xml}</m:e><m:e>{c_xml}</m:e></m:mr>"
@@ -312,20 +384,13 @@ fn emit_cases(rows: &[(MathNode, Option<MathNode>)], fs: f32, clr: &str, bold: b
     )
 }
 
-fn emit_matrix(
-    left: &str,
-    right: &str,
-    rows: &[Vec<MathNode>],
-    fs: f32,
-    clr: &str,
-    bold: bool,
-) -> String {
+fn emit_matrix(left: &str, right: &str, rows: &[Vec<MathNode>], style: RunStyle<'_>) -> String {
     let cols = rows.iter().map(|r| r.len()).max().unwrap_or(1);
     let mut mrs = String::new();
     for row in rows {
         mrs.push_str("<m:mr>");
         for cell in row {
-            mrs.push_str(&format!("<m:e>{}</m:e>", emit_node(cell, fs, clr, bold)));
+            mrs.push_str(&format!("<m:e>{}</m:e>", emit_node(cell, style)));
         }
         mrs.push_str("</m:mr>");
     }
