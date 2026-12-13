@@ -1,7 +1,7 @@
 //! OOXML `.pptx` ZIP package reader and relationship resolver.
 
 use std::collections::HashMap;
-use std::io::{Cursor, Read};
+use std::io::Cursor;
 
 use presentlib_ir::units::EMU_PER_PT;
 use presentlib_ir::{DeckMetadata, SlideSection};
@@ -10,9 +10,7 @@ use zip::ZipArchive;
 use crate::DecompileError;
 use crate::xml_util::{XmlNode, parse_xml};
 
-const MAX_PART_BYTES: u64 = 64 * 1024 * 1024;
-const MAX_ARCHIVE_BYTES: u64 = 512 * 1024 * 1024;
-const MAX_PREALLOC_BYTES: usize = 4 * 1024 * 1024;
+use presentlib_ir::security::{MAX_ZIP_PART_BYTES, MAX_ZIP_TOTAL_BYTES, read_zip_part};
 
 #[derive(Debug, Clone)]
 pub struct Relationship {
@@ -34,7 +32,7 @@ impl<'a> PptxPackage<'a> {
         for index in 0..archive.len() {
             let part = archive.by_index(index)?;
             let size = part.size();
-            if size > MAX_PART_BYTES || size > MAX_ARCHIVE_BYTES.saturating_sub(total) {
+            if size > MAX_ZIP_PART_BYTES || size > MAX_ZIP_TOTAL_BYTES.saturating_sub(total) {
                 return Err(DecompileError::InvalidPptx(format!(
                     "ZIP decompression limit exceeded at {}",
                     part.name()
@@ -44,7 +42,7 @@ impl<'a> PptxPackage<'a> {
         }
         Ok(Self {
             archive,
-            remaining_bytes: MAX_ARCHIVE_BYTES,
+            remaining_bytes: MAX_ZIP_TOTAL_BYTES,
             read_failure: None,
         })
     }
@@ -55,21 +53,14 @@ impl<'a> PptxPackage<'a> {
             return None;
         }
         let file = self.archive.by_name(&normalized).ok()?;
-        let limit = MAX_PART_BYTES.min(self.remaining_bytes);
-        let prealloc = usize::try_from(file.size().min(limit))
-            .unwrap_or(MAX_PREALLOC_BYTES)
-            .min(MAX_PREALLOC_BYTES);
-        let mut buf = Vec::with_capacity(prealloc);
-        if let Err(error) = file.take(limit + 1).read_to_end(&mut buf) {
-            self.read_failure = Some(format!("failed to read ZIP part {normalized}: {error}"));
-            return None;
+        let size = file.size();
+        match read_zip_part(file, size, &mut self.remaining_bytes) {
+            Ok(bytes) => Some(bytes),
+            Err(error) => {
+                self.read_failure = Some(format!("failed to read ZIP part {normalized}: {error}"));
+                None
+            }
         }
-        if buf.len() as u64 > limit {
-            self.read_failure = Some(format!("ZIP decompression limit exceeded at {normalized}"));
-            return None;
-        }
-        self.remaining_bytes -= buf.len() as u64;
-        Some(buf)
     }
 
     /// Surface a failed optional-part read rather than silently producing a partial deck.

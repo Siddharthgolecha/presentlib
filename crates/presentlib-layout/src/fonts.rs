@@ -17,7 +17,7 @@ pub(crate) fn load_font_faces(
 
 #[cfg(not(target_arch = "wasm32"))]
 mod native {
-    use std::path::{Path, PathBuf};
+    use std::path::Path;
 
     use cosmic_text::FontSystem;
     use presentlib_ir::{Diagnostic, DiagnosticLevel, FontFaceRule, Weight};
@@ -50,7 +50,19 @@ mod native {
     ) -> Vec<LoadedFont> {
         let mut loaded = Vec::new();
         for rule in rules {
-            let path = font_face_path(rule, base_dir);
+            let path = match presentlib_ir::security::resolve_confined_path(
+                base_dir,
+                Path::new(&rule.src),
+            ) {
+                Ok(path) => path,
+                Err(err) => {
+                    diagnostics.push(font_warning(format!(
+                        "@font-face '{}' rejected '{}': {err}",
+                        rule.family, rule.src
+                    )));
+                    continue;
+                }
+            };
             let bytes = match std::fs::read(&path) {
                 Ok(bytes) => bytes,
                 Err(err) => {
@@ -68,13 +80,6 @@ mod native {
             push_unique_font(&mut loaded, rule, &path, bytes);
         }
         loaded
-    }
-
-    fn font_face_path(rule: &FontFaceRule, base_dir: Option<&Path>) -> PathBuf {
-        match base_dir {
-            Some(dir) => dir.join(&rule.src),
-            None => PathBuf::from(&rule.src),
-        }
     }
 
     fn font_warning(message: String) -> Diagnostic {

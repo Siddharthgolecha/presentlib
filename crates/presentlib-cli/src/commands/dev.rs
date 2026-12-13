@@ -3,10 +3,10 @@ use std::path::{Component, Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
-use axum::Router;
+use axum::{Extension, Router};
 use axum::extract::ws::{Message, WebSocket, WebSocketUpgrade};
 use axum::extract::{Path as AxumPath, State};
-use axum::http::{StatusCode, header};
+use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{Html, IntoResponse, Response};
 use axum::routing::get;
 use cosmic_text::FontSystem;
@@ -227,10 +227,9 @@ async fn serve(
 
     spawn_rebuild_task(&state, watcher, fs_rx);
 
-    let app = build_router(state);
-
     let addr: SocketAddr = format!("{host}:{port}").parse()?;
     let listener = tokio::net::TcpListener::bind(addr).await?;
+    let app = build_router(state).layer(Extension(listener.local_addr()?));
     println!("presentlib Studio running at http://{addr}");
     println!("watching {} for changes...", watch_dir.display());
     axum::serve(listener, app).await?;
@@ -375,6 +374,7 @@ async fn download_pptx_handler(State(state): State<Arc<AppState>>) -> Response {
                 .file_stem()
                 .and_then(|s| s.to_str())
                 .unwrap_or("deck");
+            let filename = safe_download_name(filename);
             (
                 [
                     (
@@ -395,7 +395,40 @@ async fn download_pptx_handler(State(state): State<Arc<AppState>>) -> Response {
     }
 }
 
-async fn ws_handler(ws: WebSocketUpgrade, State(state): State<Arc<AppState>>) -> Response {
+fn safe_download_name(name: &str) -> String {
+    let safe: String = name.chars().map(|c| {
+        if c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.' | ' ') {
+            c
+        } else {
+            '_'
+        }
+    }).collect();
+    if safe.trim_matches(['.', ' ']).is_empty() {
+        "deck".into()
+    } else {
+        safe
+    }
+}
+
+fn allowed_ws_origin(origin: &str, addr: SocketAddr) -> bool {
+    if origin == format!("http://{addr}") {
+        return true;
+    }
+    addr.ip().is_loopback()
+        && origin == format!("http://localhost:{}", addr.port())
+}
+
+async fn ws_handler(
+    ws: WebSocketUpgrade,
+    Extension(addr): Extension<SocketAddr>,
+    headers: HeaderMap,
+    State(state): State<Arc<AppState>>,
+) -> Response {
+    if let Some(origin) = headers.get(header::ORIGIN)
+        && !origin.to_str().is_ok_and(|value| allowed_ws_origin(value, addr))
+    {
+        return StatusCode::FORBIDDEN.into_response();
+    }
     ws.on_upgrade(|socket| handle_socket(socket, state))
 }
 
@@ -475,6 +508,17 @@ async fn asset_handler(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn rejects_cross_origin_websocket_and_unsafe_header_filename() {
+        let addr: SocketAddr = "127.0.0.1:3030".parse().unwrap();
+        assert!(allowed_ws_origin("http://127.0.0.1:3030", addr));
+        assert!(allowed_ws_origin("http://localhost:3030", addr));
+        assert!(!allowed_ws_origin("http://example.org:3030", addr));
+        assert!(!allowed_ws_origin("null", addr));
+        assert!(!allowed_ws_origin("http://localhost:3031", addr));
+        assert_eq!(safe_download_name("test\"\nname"), "test__name");
+    }
 
     /// Minimal HTTP/1.1 GET against `addr`, returning the raw response.
     async fn http_get(addr: SocketAddr, path: &str) -> String {

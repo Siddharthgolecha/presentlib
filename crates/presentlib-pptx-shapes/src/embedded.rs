@@ -69,11 +69,10 @@ pub fn emit_image(em: &mut SlideEmitter<'_>, ln: &LayoutNode, src: &str) {
         return;
     }
     if src.to_ascii_lowercase().ends_with(".svg") {
-        let path = match em.base_dir {
-            Some(dir) => dir.join(src),
-            None => std::path::PathBuf::from(src),
-        };
-        if let Ok(raw_svg) = std::fs::read_to_string(&path) {
+        if let Ok(path) = presentlib_ir::security::resolve_confined_path(
+            em.base_dir,
+            std::path::Path::new(src),
+        ) && let Ok(raw_svg) = std::fs::read_to_string(&path) {
             emit_svg(em, ln, &raw_svg);
             return;
         }
