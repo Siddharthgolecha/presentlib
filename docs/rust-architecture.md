@@ -150,8 +150,11 @@ cd crates/presentlib-py
 uvx maturin build --release
 ```
 
-### 3. WebAssembly (`npx` / Browser via wasm-pack)
+### 3. WebAssembly (browser playground)
 ```bash
-cd crates/presentlib-wasm
-wasm-pack build --target bundler --release
+rustup target add wasm32-unknown-unknown
+cargo install wasm-bindgen-cli --version "$(python3 scripts/wasm-bindgen-version.py)" --locked
+scripts/build-wasm.sh
+# Package at: playground/src/wasm/pkg/ (wasm-bindgen --target web), metadata in playground/public/build-info.json
 ```
+The script builds `presentlib-wasm` with the `wasm-release` profile, runs the exact-version `wasm-bindgen` CLI, then `wasm-opt` when binaryen is installed. Published builds must set `PLAYGROUND_DEBUG_HOOKS=0`. Toolchain, size accounting and tests are in [`playground-wasm-build.md`](playground-wasm-build.md).

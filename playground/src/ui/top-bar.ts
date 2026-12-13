@@ -146,6 +146,7 @@ export class TopBar {
     exportBtn.className = "btn-top btn-primary";
     exportBtn.setAttribute("aria-label", "Open export menu");
     exportBtn.title = "Export presentation (Ctrl/Cmd+Shift+E)";
+    exportBtn.setAttribute("data-testid", "export-menu");
     exportBtn.innerHTML = `<span>Export</span> <span style="font-size: 10px;">▼</span>`;
     exportBtn.addEventListener("click", (e) => {
       e.stopPropagation();

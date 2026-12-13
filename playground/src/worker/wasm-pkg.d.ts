@@ -16,12 +16,13 @@ declare module "*presentlib_wasm.js" {
     fonts(): string;
     compile(requestJson: string): string;
     compilePptx(requestJson: string): Uint8Array;
+    debugTrap?(): void;
     inspect(requestJson: string): string;
   }
 
-  export default function init(
-    input?: string | URL | Request | WebAssembly.Module | ArrayBuffer | Response
-  ): Promise<unknown>;
+  export default function init(input?: {
+    module_or_path?: string | URL | Request | WebAssembly.Module | ArrayBuffer | Response;
+  }): Promise<unknown>;
 }
 
 declare module "../wasm/pkg/presentlib_wasm.js" {
@@ -37,10 +38,11 @@ declare module "../wasm/pkg/presentlib_wasm.js" {
     fonts(): string;
     compile(requestJson: string): string;
     compilePptx(requestJson: string): Uint8Array;
+    debugTrap?(): void;
     inspect(requestJson: string): string;
   }
 
-  export default function init(
-    input?: string | URL | Request | WebAssembly.Module | ArrayBuffer | Response
-  ): Promise<unknown>;
+  export default function init(input?: {
+    module_or_path?: string | URL | Request | WebAssembly.Module | ArrayBuffer | Response;
+  }): Promise<unknown>;
 }

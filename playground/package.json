@@ -5,7 +5,10 @@
   "type": "module",
   "description": "Browser playground for presentlib, powered by the real Rust compiler compiled to WebAssembly.",
   "scripts": {
+    "fonts": "python3 ../scripts/build-web-fonts.py",
+    "predev": "npm run fonts",
     "dev": "vite",
+    "prebuild": "npm run fonts",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",

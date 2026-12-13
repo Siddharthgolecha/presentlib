@@ -12,7 +12,7 @@ import { applyTheme, parseThemePref, ThemePref } from "./lib/theme-pref";
 import { defaultProject, projectFromExample, checkProjectPath } from "./lib/project";
 import { createAutosaver, loadMeta, loadProject, saveMeta, saveProject } from "./lib/persistence";
 import { decodeShare } from "./lib/share";
-import { examples } from "../examples";
+import { defaultExampleId, examples } from "../examples";
 import { TopBar } from "./top-bar";
 import { NoticeBanner } from "./notice-banner";
 import { Splitter } from "./splitter";
@@ -401,7 +401,9 @@ export class PlaygroundApp {
 
     // 3. Fallback to loaded project from storage or default
     if (!initialProject) {
-      initialProject = (await loadProject()) ?? defaultProject();
+      initialProject =
+        (await loadProject()) ??
+        defaultProject(examples.find((e) => e.id === defaultExampleId) ?? examples[0]);
     }
 
     this.store.setState({

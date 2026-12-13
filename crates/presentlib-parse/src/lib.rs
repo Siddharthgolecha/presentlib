@@ -8,10 +8,15 @@ pub mod template;
 
 use std::path::Path;
 
-use presentlib_ir::Deck;
+use presentlib_ir::{AssetProvider, Deck};
 use thiserror::Error;
 
+pub use html::{MAX_ELEMENT_DEPTH, MarkupScan, ScannedElement, ScannedText, scan_markup};
 pub use template::{TemplateError, load_template, parse_template};
+
+/// Whether the QuickJS script engine (`<script>`, `p-for`, `p-if`, `{{ }}`, components) is built
+/// into this parser. It cannot be built for `wasm32-unknown-unknown`.
+pub const SCRIPT_ENGINE: bool = cfg!(feature = "script");
 
 #[derive(Debug, Error)]
 pub enum ParseError {
@@ -29,6 +34,13 @@ pub enum ParseError {
     },
     #[error("CSS parse error: {0}")]
     Css(String),
+    /// An error inside a file of an in-memory project ([`parse_deck_with_assets`]).
+    #[error("{path}: {source}")]
+    InFile {
+        path: String,
+        #[source]
+        source: Box<ParseError>,
+    },
     #[error("Template error: {0}")]
     Template(#[from] TemplateError),
     #[cfg(feature = "script")]
@@ -38,7 +50,23 @@ pub enum ParseError {
 
 /// Parse a slide deck from an HTML string with an optional base directory for `<link>` stylesheets.
 pub fn parse_deck_str(source: &str, base_dir: Option<&Path>) -> Result<Deck, ParseError> {
-    html::parse_deck(source, base_dir, None, None)
+    html::parse_deck(source, &html::Files::fs(base_dir), None, None)
+}
+
+/// Parse a slide deck whose files all live in a host-provided project (no filesystem).
+///
+/// `<link rel="stylesheet" href>`, `<include src>`, `<slide src>` and `<link rel="component">`
+/// are read from `assets` by project-relative path, resolved against the directory of `entry` (the project
+/// directory that contains the entry file, `""` for the root) and then against the directory of
+/// the including file. Paths that leave the project, and files that are missing or not UTF-8, give
+/// [`ParseError::Io`]. A `template` is an error here because corporate `.pptx` templates need the
+/// filesystem. [`parse_deck_str`] is unchanged.
+pub fn parse_deck_with_assets(
+    source: &str,
+    assets: &dyn AssetProvider,
+    entry: &str,
+) -> Result<Deck, ParseError> {
+    html::parse_deck(source, &html::Files::project(assets, entry), None, None)
 }
 
 /// Load and parse a slide deck from an `.html` file on disk.
@@ -55,7 +83,12 @@ pub fn parse_deck_file_with_template(
         path: path.display().to_string(),
         source,
     })?;
-    html::parse_deck(&content, path.parent(), template, Some(path))
+    html::parse_deck(
+        &content,
+        &html::Files::fs(path.parent()),
+        template,
+        Some(path),
+    )
 }
 
 #[cfg(test)]

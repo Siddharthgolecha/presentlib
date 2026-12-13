@@ -86,7 +86,7 @@ async function handleInit(req: Extract<WorkerRequest, { type: "init" }>): Promis
   try {
     wasmModule = await import("../wasm/pkg/presentlib_wasm.js");
     const wasmUrl = req.wasmUrl ?? new URL("../wasm/pkg/presentlib_wasm_bg.wasm", import.meta.url).href;
-    await wasmModule.default(wasmUrl);
+    await wasmModule.default({ module_or_path: wasmUrl });
     compiler = new wasmModule.Compiler();
 
     const buildInfoStr = wasmModule.Compiler.buildInfo();
@@ -238,6 +238,10 @@ function handleMessage(event: MessageEvent<WorkerRequest>): void {
           });
           return;
         }
+        // A genuine wasm abort (the module is built with the `debug-hooks` feature for the dev
+        // playground), so crash recovery is tested against a real trap and not a simulated one.
+        const hook = (compiler as unknown as { debugTrap?: () => void }).debugTrap;
+        if (typeof hook === "function") hook.call(compiler);
         throw new WebAssembly.RuntimeError("unreachable");
       }
 

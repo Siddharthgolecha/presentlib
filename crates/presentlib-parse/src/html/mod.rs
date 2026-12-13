@@ -10,6 +10,7 @@ use crate::template::load_template;
 
 mod chart;
 mod deck;
+mod files;
 mod includes;
 mod inline;
 mod lower;
@@ -19,28 +20,105 @@ mod tokenizer;
 mod util;
 
 use deck::{collect_deck_items, find_element_recursive, parse_transition_attr};
+pub(crate) use files::Files;
 #[cfg(feature = "script")]
 use includes::collect_linked_components;
 use includes::resolve_includes;
 use tokenizer::HtmlParser;
+pub use tokenizer::MAX_ELEMENT_DEPTH;
+
+/// One element found by [`scan_markup`].
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ScannedElement {
+    /// Lower-case tag name.
+    pub tag: String,
+    /// Attributes (names lower-case), sorted by name.
+    pub attrs: Vec<(String, String)>,
+    /// 1-based position of the `<`.
+    pub line: usize,
+    pub col: usize,
+}
+
+/// One run of ordinary text found by [`scan_markup`] (not raw bodies such as `<style>`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ScannedText {
+    pub text: String,
+    /// 1-based position of the first character.
+    pub line: usize,
+    pub col: usize,
+}
+
+/// What [`scan_markup`] found.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct MarkupScan {
+    /// Every element in document order.
+    pub elements: Vec<ScannedElement>,
+    /// Every ordinary text run in document order.
+    pub texts: Vec<ScannedText>,
+}
+
+/// Tokenize `source` as the real parser does and list its elements and text runs with positions.
+/// Comments and raw bodies (`<style>`, `<script>`, `<codeblock>`, `<math>`, `<svg>`, `<pre>`) are
+/// not searched. No file is read and nothing is expanded, so hosts can look for constructs the
+/// parser would otherwise ignore, such as `<script>` or `{{ }}` when the script engine is absent.
+///
+/// # Errors
+///
+/// The tokenizer's [`ParseError::Html`] for malformed markup.
+pub fn scan_markup(source: &str) -> Result<MarkupScan, ParseError> {
+    let mut parser = HtmlParser::new(source)
+        .with_max_depth(MAX_ELEMENT_DEPTH)
+        .with_text_log();
+    let nodes = parser.parse_nodes(None)?;
+    let mut scan = MarkupScan {
+        texts: parser
+            .take_text_log()
+            .into_iter()
+            .map(|(line, col, text)| ScannedText { text, line, col })
+            .collect(),
+        ..MarkupScan::default()
+    };
+    let mut pending: Vec<&DomNode> = nodes.iter().rev().collect();
+    while let Some(node) = pending.pop() {
+        let DomNode::Element(el) = node else {
+            continue;
+        };
+        let mut attrs: Vec<(String, String)> = el
+            .attrs
+            .iter()
+            .map(|(k, v)| (k.clone(), v.clone()))
+            .collect();
+        attrs.sort();
+        scan.elements.push(ScannedElement {
+            tag: el.tag.clone(),
+            attrs,
+            line: el.span.line,
+            col: el.span.col,
+        });
+        pending.extend(el.children.iter().rev());
+    }
+    Ok(scan)
+}
 
 pub fn parse_deck(
     source: &str,
-    base_dir: Option<&Path>,
+    files: &Files<'_>,
     template_override: Option<&Path>,
     source_file: Option<&Path>,
 ) -> Result<Deck, ParseError> {
-    let mut parser = source_file.map_or_else(
-        || HtmlParser::new(source),
-        |path| HtmlParser::from_file(source, path),
-    );
+    let mut parser = source_file
+        .map_or_else(
+            || HtmlParser::new(source),
+            |path| HtmlParser::from_file(source, path),
+        )
+        .with_max_depth(files.max_depth());
     let parsed_roots = parser.parse_nodes(None)?;
-    let raw_roots = resolve_includes(&parsed_roots, base_dir, 0)?;
+    let raw_roots = resolve_includes(&parsed_roots, files, 0)?;
     #[cfg(feature = "script")]
     let roots = {
         let mut preloaded = HtmlParser::new(presentlib_script::STDLIB_HTML).parse_nodes(None)?;
-        collect_linked_components(&raw_roots, base_dir, &mut preloaded)?;
-        presentlib_script::expand_dom_with_stdlib(&raw_roots, &preloaded, base_dir)?
+        collect_linked_components(&raw_roots, files, &mut preloaded)?;
+        presentlib_script::expand_dom_with_stdlib(&raw_roots, &preloaded, files.base_dir())?
     };
     #[cfg(not(feature = "script"))]
     let roots = raw_roots;
@@ -70,9 +148,10 @@ pub fn parse_deck(
     }
     apply_template(
         &mut deck,
-        base_dir,
+        files,
         template_override,
         deck_el.and_then(|el| el.attrs.get("template").map(String::as_str)),
+        deck_el.map(|el| (el.span.line, el.span.col)),
     )?;
     let elements_to_scan: &[DomNode] = match deck_el {
         Some(el) => &el.children,
@@ -84,7 +163,7 @@ pub fn parse_deck(
     let mut deck_footer: Vec<Node> = Vec::new();
     collect_deck_items(
         elements_to_scan,
-        base_dir,
+        files,
         &mut deck,
         &mut deck_header,
         &mut deck_footer,
@@ -95,14 +174,30 @@ pub fn parse_deck(
 
 fn apply_template(
     deck: &mut Deck,
-    base_dir: Option<&Path>,
+    files: &Files<'_>,
     template_override: Option<&Path>,
     template_attr: Option<&str>,
+    deck_position: Option<(usize, usize)>,
 ) -> Result<(), ParseError> {
     let template_attr = template_attr.map(str::trim).filter(|s| !s.is_empty());
     deck.template = template_override
         .map(|path| path.display().to_string())
         .or_else(|| template_attr.map(str::to_owned));
+    if files.is_project() {
+        // A project held in memory has no corporate template loader; say so instead of ignoring it.
+        if let Some(name) = &deck.template {
+            let (line, col) = deck_position.unwrap_or((0, 0));
+            return Err(ParseError::Html {
+                line,
+                col,
+                message: format!(
+                    "template '{name}' cannot be loaded: corporate .pptx templates are not supported for in-memory projects"
+                ),
+            });
+        }
+        return Ok(());
+    }
+    let base_dir = files.base_dir();
     #[cfg(not(target_arch = "wasm32"))]
     {
         let path = template_override.map(Path::to_path_buf).or_else(|| {

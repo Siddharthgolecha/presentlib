@@ -8,6 +8,7 @@ use presentlib_ir::{
 use crate::ParseError;
 use crate::css::parse_stylesheet;
 
+use super::files::Files;
 use super::inline::{collect_plain_text, collect_raw_text, extract_rich_paragraphs};
 use super::lower::{build_ir_node, lower_children, lower_node, parse_grid_columns};
 
@@ -27,14 +28,14 @@ pub(super) fn find_element_recursive<'a>(nodes: &'a [DomNode], tag: &str) -> Opt
 
 pub(super) fn collect_deck_items(
     nodes: &[DomNode],
-    base_dir: Option<&Path>,
+    files: &Files<'_>,
     deck: &mut Deck,
     deck_header: &mut Vec<Node>,
     deck_footer: &mut Vec<Node>,
 ) -> Result<(), ParseError> {
     for node in nodes {
         if let DomNode::Element(el) = node {
-            collect_deck_element(el, base_dir, deck, deck_header, deck_footer)?;
+            collect_deck_element(el, files, deck, deck_header, deck_footer)?;
         }
     }
     Ok(())
@@ -42,14 +43,14 @@ pub(super) fn collect_deck_items(
 
 fn collect_deck_element(
     el: &Element,
-    base_dir: Option<&Path>,
+    files: &Files<'_>,
     deck: &mut Deck,
     deck_header: &mut Vec<Node>,
     deck_footer: &mut Vec<Node>,
 ) -> Result<(), ParseError> {
     match el.tag.as_str() {
         "html" | "head" | "body" => {
-            collect_deck_items(&el.children, base_dir, deck, deck_header, deck_footer)?;
+            collect_deck_items(&el.children, files, deck, deck_header, deck_footer)?;
         }
         "title" => collect_deck_title(el, deck),
         "style" => {
@@ -57,7 +58,7 @@ fn collect_deck_element(
             deck.stylesheets.push(parse_stylesheet(&raw));
         }
         "link" => {
-            if let Some(sheet) = load_linked_stylesheet(el, base_dir)? {
+            if let Some(sheet) = load_linked_stylesheet(el, files)? {
                 deck.stylesheets.push(sheet);
             }
         }
@@ -73,7 +74,7 @@ fn collect_deck_element(
             }
         }
         "section" => {
-            collect_section(el, base_dir, deck, deck_header, deck_footer)?;
+            collect_section(el, files, deck, deck_header, deck_footer)?;
         }
         "slide" => {
             deck.slides.push(lower_slide(
@@ -99,7 +100,7 @@ fn collect_deck_title(el: &Element, deck: &mut Deck) {
 
 fn collect_section(
     el: &Element,
-    base_dir: Option<&Path>,
+    files: &Files<'_>,
     deck: &mut Deck,
     deck_header: &mut Vec<Node>,
     deck_footer: &mut Vec<Node>,
@@ -111,7 +112,7 @@ fn collect_section(
         .cloned()
         .unwrap_or_else(|| format!("Section {}", deck.sections.len() + 1));
     let start_slide = deck.slides.len();
-    collect_deck_items(&el.children, base_dir, deck, deck_header, deck_footer)?;
+    collect_deck_items(&el.children, files, deck, deck_header, deck_footer)?;
     let slide_count = deck.slides.len().saturating_sub(start_slide);
     if slide_count > 0 {
         deck.sections.push(SlideSection {
@@ -126,7 +127,7 @@ fn collect_section(
 /// Read and parse the stylesheet a `<link>` points at; `None` for non-stylesheet links.
 fn load_linked_stylesheet(
     el: &Element,
-    base_dir: Option<&Path>,
+    files: &Files<'_>,
 ) -> Result<Option<Stylesheet>, ParseError> {
     let rel = el
         .attrs
@@ -139,15 +140,8 @@ fn load_linked_stylesheet(
     let Some(href) = el.attrs.get("href") else {
         return Ok(None);
     };
-    let css_path = match base_dir {
-        Some(dir) => dir.join(href),
-        None => Path::new(href).to_path_buf(),
-    };
-    let content = std::fs::read_to_string(&css_path).map_err(|source| ParseError::Io {
-        path: css_path.display().to_string(),
-        source,
-    })?;
-    Ok(Some(parse_stylesheet(&content)))
+    let loaded = files.read(href)?;
+    Ok(Some(parse_stylesheet(&loaded.content)))
 }
 
 /// Lower a named `<layout>`; unnamed layouts yield `None`.

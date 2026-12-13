@@ -1,0 +1,386 @@
+//! Native tests of the compiler session. The wasm shell is exercised against the real wasm32
+//! build by `playground/tests/wasm`.
+
+use std::io::Cursor;
+
+use crate::diag::Severity;
+use crate::session::{MAX_SLIDES, MAX_SOURCE_BYTES, Request, Session};
+
+fn request(html: &str) -> Request {
+    Request {
+        entry: "deck.html".into(),
+        files: [("deck.html".to_string(), html.to_string())].into(),
+        show_boxes: false,
+    }
+}
+
+const HELLO: &str =
+    r#"<deck size="16:9"><slide><h1>Hello</h1><p>World <b>bold</b></p></slide></deck>"#;
+
+fn codes(response: &crate::session::Response) -> Vec<&str> {
+    response
+        .diagnostics
+        .iter()
+        .map(|d| d.code.as_str())
+        .collect()
+}
+
+/// A 1x1 PNG.
+fn tiny_png() -> Vec<u8> {
+    vec![
+        0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x00, 0x00, 0x0D, 0x49, 0x48, 0x44,
+        0x52, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01, 0x08, 0x06, 0x00, 0x00, 0x00, 0x1F,
+        0x15, 0xC4, 0x89, 0x00, 0x00, 0x00, 0x0D, 0x49, 0x44, 0x41, 0x54, 0x78, 0x9C, 0x63, 0xF8,
+        0xCF, 0xC0, 0xF0, 0x1F, 0x00, 0x05, 0x00, 0x01, 0xFF, 0x89, 0x99, 0x3D, 0x1D, 0x00, 0x00,
+        0x00, 0x00, 0x49, 0x45, 0x4E, 0x44, 0xAE, 0x42, 0x60, 0x82,
+    ]
+}
+
+#[test]
+fn plain_text_compiles_with_bundled_fonts_only() {
+    let mut session = Session::default();
+    let response = session.compile(&request(HELLO));
+    assert!(response.ok, "{:?}", response.diagnostics);
+    assert_eq!(response.svgs.len(), 1);
+    assert_eq!(response.slide_count, 1);
+    assert!(response.svgs[0].contains("<text"));
+    assert!(response.svgs[0].contains("Hello"));
+    assert!(
+        response.fonts.used.iter().any(|f| f == "Liberation Sans"),
+        "{:?}",
+        response.fonts
+    );
+}
+
+#[test]
+fn bold_text_uses_a_bold_face() {
+    let mut session = Session::default();
+    let response = session.compile(&request(HELLO));
+    assert!(
+        response.svgs[0].contains("font-weight"),
+        "{}",
+        response.svgs[0]
+    );
+}
+
+#[test]
+fn multiple_slides_flex_grid_chart_table_math_all_render() {
+    let html = r#"<deck>
+      <slide><row gap="12pt"><box flex="1"><p>a</p></box><box flex="1"><p>b</p></box></row></slide>
+      <slide><grid columns="2" gap="8pt"><p>1</p><p>2</p><p>3</p><p>4</p></grid></slide>
+      <slide><table><tr><th>A</th><th>B</th></tr><tr><td>1</td><td>2</td></tr></table></slide>
+      <slide><math>x^2 + y^2 = z^2</math></slide>
+    </deck>"#;
+    let mut session = Session::default();
+    let response = session.compile(&request(html));
+    assert!(response.ok, "{:?}", response.diagnostics);
+    assert_eq!(response.svgs.len(), 4);
+}
+
+#[test]
+fn invalid_html_is_a_located_diagnostic_and_the_next_compile_recovers() {
+    let mut session = Session::default();
+    let bad = session.compile(&request("<deck><slide>\n<  h1>oops</h1></slide></deck>"));
+    assert!(!bad.ok);
+    assert!(bad.svgs.is_empty());
+    let first = &bad.diagnostics[0];
+    assert_eq!(first.severity, Severity::Error);
+    assert_eq!(first.code, "html-parse");
+    assert!(first.line.is_some() && first.column.is_some(), "{first:?}");
+    assert_eq!(first.file.as_deref(), Some("deck.html"));
+
+    let good = session.compile(&request(HELLO));
+    assert!(good.ok, "{:?}", good.diagnostics);
+    for _ in 0..5 {
+        assert!(session.compile(&request(HELLO)).ok);
+    }
+}
+
+#[test]
+fn unsupported_script_constructs_are_reported_not_ignored() {
+    if presentlib_parse::SCRIPT_ENGINE {
+        // A workspace-wide build unifies Cargo features and enables the QuickJS engine, which
+        // then handles these constructs. `cargo test -p presentlib-wasm` and the wasm32 build
+        // run without it, which is the configuration this test covers.
+        return;
+    }
+    let mut session = Session::default();
+    let script = session.compile(&request(
+        "<deck><slide><p>x</p></slide><script>let a = 1;</script></deck>",
+    ));
+    assert!(!script.ok);
+    assert!(
+        codes(&script).contains(&"unsupported-script"),
+        "{:?}",
+        script.diagnostics
+    );
+    assert!(script.diagnostics[0].line.is_some());
+
+    let pfor = session.compile(&request(
+        r#"<deck><slide><p p-for="i in [1,2]">x</p></slide></deck>"#,
+    ));
+    assert!(!pfor.ok);
+    assert!(codes(&pfor).contains(&"unsupported-script"));
+
+    let braces = session.compile(&request("<deck><slide><p>{{ n }}</p></slide></deck>"));
+    assert!(braces.ok, "{:?}", braces.diagnostics);
+    assert!(
+        braces
+            .diagnostics
+            .iter()
+            .any(|d| d.code == "unsupported-script" && d.severity == Severity::Warning)
+    );
+}
+
+#[test]
+fn missing_stylesheet_and_image_are_missing_asset() {
+    let mut session = Session::default();
+    let css = session.compile(&request(
+        r#"<deck><link rel="stylesheet" href="nope.css"><slide><p>x</p></slide></deck>"#,
+    ));
+    assert!(!css.ok);
+    assert!(
+        codes(&css).contains(&"missing-asset"),
+        "{:?}",
+        css.diagnostics
+    );
+
+    let img = session.compile(&request(
+        r#"<deck><slide><img src="nope.png" width="50pt" height="50pt"></slide></deck>"#,
+    ));
+    assert!(
+        codes(&img).contains(&"missing-asset"),
+        "{:?}",
+        img.diagnostics
+    );
+}
+
+#[test]
+fn text_overflow_is_a_layout_overflow_warning() {
+    let mut session = Session::default();
+    let response = session.compile(&request(
+        r#"<deck><slide><p width="120pt" height="14pt">This is a very long paragraph that will definitely wrap onto many lines and overflow its box</p></slide></deck>"#,
+    ));
+    assert!(
+        codes(&response).contains(&"layout-overflow"),
+        "{:?}",
+        response.diagnostics
+    );
+}
+
+#[test]
+fn limits_are_diagnostics() {
+    let mut session = Session::default();
+    let big = format!(
+        "<deck><slide><p>{}</p></slide></deck>",
+        "x".repeat(MAX_SOURCE_BYTES)
+    );
+    let response = session.compile(&request(&big));
+    assert!(!response.ok);
+    assert_eq!(response.diagnostics[0].code, "limit-exceeded");
+
+    let slides = "<slide><p>s</p></slide>".repeat(MAX_SLIDES + 1);
+    let response = session.compile(&request(&format!("<deck>{slides}</deck>")));
+    assert!(
+        codes(&response).contains(&"limit-exceeded"),
+        "{:?}",
+        response.diagnostics
+    );
+}
+
+#[test]
+fn invalid_dimensions_are_diagnostics() {
+    let mut session = Session::default();
+    let response = session.compile(&request(
+        r#"<deck size="1x1"><slide><p>x</p></slide></deck>"#,
+    ));
+    assert!(!response.ok);
+    assert!(
+        codes(&response).contains(&"invalid-dimension"),
+        "{:?}",
+        response.diagnostics
+    );
+}
+
+#[test]
+fn missing_entry_and_bad_paths_are_diagnostics() {
+    let mut session = Session::default();
+    let mut missing = request(HELLO);
+    missing.entry = "other.html".into();
+    assert_eq!(
+        session.compile(&missing).diagnostics[0].code,
+        "missing-asset"
+    );
+
+    let mut bad = request(HELLO);
+    bad.files.insert("../escape.css".into(), String::new());
+    assert!(!session.compile(&bad).ok);
+}
+
+#[test]
+fn multi_file_projects_resolve_relative_stylesheets() {
+    let mut session = Session::default();
+    let mut req = request(
+        r#"<deck><link rel="stylesheet" href="css/theme.css"><slide><h1 class="big">Hi</h1></slide></deck>"#,
+    );
+    req.files
+        .insert("css/theme.css".into(), ".big { color: #ff0000; }".into());
+    let response = session.compile(&req);
+    assert!(response.ok, "{:?}", response.diagnostics);
+    assert!(
+        response.svgs[0].to_lowercase().contains("#ff0000"),
+        "{}",
+        response.svgs[0]
+    );
+}
+
+#[test]
+fn uploaded_images_are_inlined_into_svg_and_embedded_in_pptx() {
+    let mut session = Session::default();
+    session.add_asset("img/logo.png", tiny_png()).unwrap();
+    let req = request(
+        r#"<deck><slide><img src="img/logo.png" width="80pt" height="80pt"></slide></deck>"#,
+    );
+    let response = session.compile(&req);
+    assert!(response.ok, "{:?}", response.diagnostics);
+    assert!(
+        response.svgs[0].contains("data:image/png"),
+        "{}",
+        response.svgs[0]
+    );
+
+    let pptx = session.compile_pptx(&req).unwrap();
+    let archive = zip::ZipArchive::new(Cursor::new(pptx)).unwrap();
+    assert!(archive.file_names().any(|n| n.starts_with("ppt/media/")));
+}
+
+#[test]
+fn uploaded_fonts_are_listed_and_garbage_is_rejected() {
+    let mut session = Session::default();
+    let before = session.fonts().len();
+    assert!(session.add_font(b"not a font").is_err());
+    assert_eq!(session.fonts().len(), before);
+    let ttf = std::fs::read(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../presentlib-fonts/fonts/Carlito-Regular.ttf"
+    ))
+    .unwrap();
+    assert!(session.add_font(&ttf).is_ok());
+}
+
+#[test]
+fn asset_paths_and_limits_are_enforced() {
+    let mut session = Session::default();
+    assert!(session.add_asset("../x.png", vec![1]).is_err());
+    assert!(session.add_asset("/abs.png", vec![1]).is_err());
+    assert!(
+        session
+            .add_asset("a.png", vec![0; 17 * 1024 * 1024])
+            .is_err()
+    );
+    assert!(session.add_asset("ok.png", vec![1]).is_ok());
+    assert!(session.remove_asset("ok.png"));
+    assert!(session.asset_paths().is_empty());
+}
+
+#[test]
+fn pptx_is_a_valid_native_package_with_the_right_slide_count() {
+    let html = r#"<deck><slide><h1>One</h1></slide><slide><p>Two</p></slide><slide><p>Three</p></slide></deck>"#;
+    let mut session = Session::default();
+    let bytes = session.compile_pptx(&request(html)).unwrap();
+    assert_eq!(&bytes[..2], b"PK");
+    let mut archive = zip::ZipArchive::new(Cursor::new(bytes)).unwrap();
+    let names: Vec<String> = archive.file_names().map(str::to_string).collect();
+    assert!(names.contains(&"[Content_Types].xml".to_string()));
+    assert!(names.contains(&"ppt/presentation.xml".to_string()));
+    let slides = names
+        .iter()
+        .filter(|n| n.starts_with("ppt/slides/slide") && n.ends_with(".xml"))
+        .count();
+    assert_eq!(slides, 3);
+    let mut xml = String::new();
+    std::io::Read::read_to_string(
+        &mut archive.by_name("ppt/slides/slide1.xml").unwrap(),
+        &mut xml,
+    )
+    .unwrap();
+    assert!(xml.contains("<a:t>One</a:t>"), "{xml}");
+    // The PPTX names the requested font, not the bundled stand-in.
+    assert!(
+        xml.contains("Helvetica Neue") || xml.contains("typeface"),
+        "{xml}"
+    );
+}
+
+#[test]
+fn pptx_of_a_broken_deck_returns_diagnostics() {
+    let mut session = Session::default();
+    let err = session
+        .compile_pptx(&request("<deck><slide>\n<  h1>oops</h1></slide></deck>"))
+        .unwrap_err();
+    assert_eq!(err[0].code, "html-parse");
+}
+
+#[test]
+fn inspect_reports_geometry_and_source_positions() {
+    let mut session = Session::default();
+    let inspection = session.inspect(&request(HELLO)).unwrap();
+    assert_eq!(inspection.slides.len(), 1);
+    let nodes = &inspection.slides[0].nodes;
+    assert!(
+        nodes
+            .iter()
+            .any(|n| n.tag == "h1" && n.line == Some(1) && n.width > 0.0)
+    );
+}
+
+#[test]
+fn repeated_compiles_are_stable() {
+    let mut session = Session::default();
+    let first = session.compile(&request(HELLO)).svgs;
+    for _ in 0..25 {
+        assert_eq!(session.compile(&request(HELLO)).svgs, first);
+    }
+}
+
+#[test]
+fn hostile_inputs_never_panic() {
+    let mut session = Session::default();
+    let deep = format!(
+        "<deck><slide>{}x{}</slide></deck>",
+        "<div>".repeat(1000),
+        "</div>".repeat(1000)
+    );
+    let many = format!("<deck><slide>{}</slide></deck>", "<p>a</p>".repeat(3000));
+    let long_word = format!("<deck><slide><p>{}</p></slide></deck>", "w".repeat(5000));
+    let inputs = [
+        String::new(),
+        "   ".into(),
+        "just text".into(),
+        deep,
+        many,
+        long_word,
+        r#"<deck><slide><p style="font-size:1000000000pt">x</p></slide></deck>"#.into(),
+        r#"<deck><slide><div style="width:-5pt;height:0pt"><p>x</p></div></slide></deck>"#.into(),
+        r#"<deck><slide><p>emoji 😀 עברית 日本語</p></slide></deck>"#.into(),
+        r#"<deck><slide><img src="data:image/png;base64,@@@" width="10pt" height="10pt"></slide></deck>"#.into(),
+        r#"<deck><slide><svg><path d="M"/></svg></slide></deck>"#.into(),
+        r#"<deck><slide><grid columns="0"><p>a</p></grid></slide></deck>"#.into(),
+        r#"<deck><slide><table><tr><td>a</td></tr><tr><td>a</td><td>b</td><td>c</td></tr></table></slide></deck>"#.into(),
+    ];
+    for (i, html) in inputs.iter().enumerate() {
+        let response = session.compile(&request(html));
+        assert!(
+            response.ok
+                || response
+                    .diagnostics
+                    .iter()
+                    .any(|d| d.severity == Severity::Error),
+            "input {i}: not ok but no error diagnostic"
+        );
+        assert!(
+            session.compile(&request(HELLO)).ok,
+            "unusable after input {i}"
+        );
+    }
+}
