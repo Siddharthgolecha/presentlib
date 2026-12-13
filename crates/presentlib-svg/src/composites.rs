@@ -2,7 +2,7 @@
 
 use presentlib_ir::highlight::{CodePalette, TokenKind, highlight_code};
 use presentlib_ir::{Color, HAlign, RichSpan, TableBorder, TableCell, Theme, VAlign};
-use presentlib_layout::LayoutNode;
+use presentlib_layout::{LayoutNode, fit_table_row_heights, table_cell_rectangles_with_heights};
 
 use crate::escape::svg_escape;
 use crate::paint::svg_fill;
@@ -101,12 +101,18 @@ pub(crate) fn emit_table_svg(
         return;
     }
     let r = ln.rect;
-    let boxes = presentlib_layout::table_cell_rectangles(rows, params.col_widths, r);
+    let boxes = table_cell_rectangles_with_heights(
+        rows,
+        params.col_widths,
+        r,
+        &ln.table_row_heights_pt,
+    );
     let style = resolve_table_style(ln, params, theme);
 
-    let row_h = r.height / rows.len() as f32;
+    let heights = fit_table_row_heights(rows.len(), r.height, &ln.table_row_heights_pt);
+    let mut ry = r.y;
     for (r_idx, (row, cell_boxes)) in rows.iter().zip(&boxes).enumerate() {
-        let ry = r.y + r_idx as f32 * row_h;
+        let row_h = heights[r_idx];
         emit_table_row(row, cell_boxes, r_idx, ln, params.borders, &style, out);
         if params.borders == TableBorder::Horizontal {
             out.push_str(&format!(
@@ -118,6 +124,7 @@ pub(crate) fn emit_table_svg(
                 style.border.to_css()
             ));
         }
+        ry += row_h;
     }
 }
 
