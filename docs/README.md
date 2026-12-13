@@ -1,6 +1,14 @@
 # presentlib documentation
 
-presentlib compiles HTML + CSS + JS decks to native `.pptx`. Start with the [technical guide](guide/index.md) for complete decks and integrations, or choose a reference page below.
+**Presentations as code.** Open-source infrastructure for programmable presentations.
+
+Create. Compose. Compile.
+
+presentlib compiles slide-oriented HTML, supported CSS and optional build-time JavaScript into native, editable PowerPoint presentations and SVG previews. It is an experimental, early-development project; APIs, syntax and output may change or break. Pin tested versions and review generated slides.
+
+[Project vision](https://github.com/Siddharthgolecha/presentlib/blob/main/VISION.md) · [Real-world showcase](https://github.com/Siddharthgolecha/presentlib/tree/main/examples/showcase)
+
+ Start with the [technical guide](guide/index.md) for complete decks and integrations, or choose a reference page below.
 
 ## Which page do I read?
 
