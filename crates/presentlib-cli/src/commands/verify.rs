@@ -76,7 +76,9 @@ fn render_pdf_with_libreoffice(
     if !staged_pdf.is_file() {
         return Err("LibreOffice did not produce a PDF".into());
     }
-    let name = staged_pdf.file_name().ok_or("PDF output has no filename")?;
+    let name = staged_pdf
+        .file_name()
+        .ok_or("PDF output has no filename")?;
     std::fs::copy(&staged_pdf, out_dir.join(name))?;
     Ok(())
 }

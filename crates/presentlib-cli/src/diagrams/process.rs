@@ -164,12 +164,30 @@ fn stop(child: &mut Child) {
     // Windows has no Unix process groups. taskkill is best-effort: it can
     // fail for detached or inaccessible descendants, so still kill the child.
     #[cfg(windows)]
-    let _ = Command::new("taskkill.exe")
-        .args(["/T", "/F", "/PID", &child.id().to_string()])
+    stop_windows_tree(child.id());
+    let _ = child.kill();
+    let _ = child.wait();
+}
+
+#[cfg(windows)]
+fn stop_windows_tree(pid: u32) {
+    let Ok(mut killer) = Command::new("taskkill.exe")
+        .args(["/T", "/F", "/PID", &pid.to_string()])
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::null())
-        .status();
-    let _ = child.kill();
-    let _ = child.wait();
+        .spawn()
+    else {
+        return;
+    };
+    let start = Instant::now();
+    while start.elapsed() < Duration::from_secs(3) {
+        match killer.try_wait() {
+            Ok(Some(_)) => return,
+            Ok(None) => std::thread::sleep(Duration::from_millis(20)),
+            Err(_) => break,
+        }
+    }
+    let _ = killer.kill();
+    let _ = killer.wait();
 }

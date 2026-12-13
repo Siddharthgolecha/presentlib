@@ -32,7 +32,9 @@ pub(crate) fn resolve_safe_path(
     }
     // Resolve the real path as well as its lexical components. A deck-local
     // symlink must not grant access outside the deck's directory.
-    let base = base_dir.unwrap_or_else(|| Path::new("."));
+    let base = base_dir
+        .filter(|path| !path.as_os_str().is_empty())
+        .unwrap_or_else(|| Path::new("."));
     let canonical_base = base.canonicalize().map_err(|e| ScriptError::Io {
         path: base.display().to_string(),
         message: e.to_string(),
