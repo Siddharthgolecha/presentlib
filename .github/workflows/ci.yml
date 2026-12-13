@@ -17,8 +17,9 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+      # fonts-liberation: the native PDF export reads system fonts, and a bare runner has none.
       - name: Install native dependencies
-        run: sudo apt-get update && sudo apt-get install -y clang libclang-dev
+        run: sudo apt-get update && sudo apt-get install -y clang libclang-dev fonts-liberation
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: rustfmt, clippy
