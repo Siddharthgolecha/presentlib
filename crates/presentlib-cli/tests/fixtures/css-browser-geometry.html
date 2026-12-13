@@ -1,0 +1,23 @@
+<!doctype html>
+<deck>
+<style>
+html, body { margin: 0; padding: 0; }
+slide { display: flex; flex-direction: column; align-items: start; padding: 0; gap: 20pt; }
+#matrix { display: grid; width: 50vw; height: 120pt; grid-template-columns: minmax(60pt, 1fr) 2fr; grid-template-rows: calc(10pt * 4) 60pt; gap: 10pt 5%; grid-template-areas: "primary top" "primary bottom"; }
+[data-area="primary" i] { grid-area: primary; background: #317569; }
+#top { grid-area: top; background: #705631; }
+#bottom { grid-area: bottom; background: #573470; }
+#row { display: flex; width: 300pt; height: 40pt; gap: 0; }
+#row > shape { flex: 0 0 40pt; min-width: 0; height: 30pt; }
+#later { order: 2; margin-left: auto; background: #313f70; }
+#earlier { background: #703144; }
+</style>
+<slide>
+<grid id="matrix">
+  <shape id="primary" data-area="PRIMARY"></shape>
+  <shape id="top"></shape>
+  <shape id="bottom"></shape>
+</grid>
+<row id="row"><shape id="later"></shape><shape id="earlier"></shape></row>
+</slide>
+</deck>

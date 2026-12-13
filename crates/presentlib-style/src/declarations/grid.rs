@@ -1,69 +1,99 @@
 use presentlib_ir::Length;
 use presentlib_ir::units::parse_length;
 
-use crate::GridTrack;
+use crate::{GridArea, GridAreas, GridBreadth, GridLine, GridTrack};
 
-/// Parse a `grid-template-columns` value into tracks.
-///
-/// Accepts `fr` weights, bare numbers (weights), `auto` (one `fr`), lengths (`200pt`, `2in`,
-/// `10%`), `minmax(<min>, <max>)` (the max decides the track) and `repeat(N, <tracks>)`.
-/// Returns `None` when any track is not understood, so the declaration is ignored as a whole
-/// instead of silently producing the wrong number of columns.
+const MAX_TRACKS: usize = 1024;
+
 pub(super) fn parse_grid_template_columns(raw: &str) -> Option<Vec<GridTrack>> {
-    let tracks = parse_track_list(raw)?;
-    if tracks.is_empty() {
-        None
-    } else {
-        Some(tracks)
+    if raw.eq_ignore_ascii_case("none") {
+        return Some(Vec::new());
     }
+    let tracks = parse_track_list(raw, 0)?;
+    (!tracks.is_empty()).then_some(tracks)
 }
 
-fn parse_track_list(raw: &str) -> Option<Vec<GridTrack>> {
+fn parse_track_list(raw: &str, depth: usize) -> Option<Vec<GridTrack>> {
+    if depth >= 12 {
+        return None;
+    }
     let mut tracks = Vec::new();
     for token in split_top_level_whitespace(raw) {
-        if let Some(inner) = token
-            .strip_prefix("repeat(")
-            .and_then(|r| r.strip_suffix(')'))
-        {
+        if let Some(inner) = function(token, "repeat") {
             let (count, list) = inner.split_once(',')?;
             let count: usize = count.trim().parse().ok()?;
-            let repeated = parse_track_list(list)?;
-            for _ in 0..count.max(1) {
-                tracks.extend(repeated.iter().copied());
+            let repeated = parse_track_list(list, depth + 1)?;
+            let entries = count.checked_mul(repeated.len())?;
+            if count == 0 || repeated.is_empty() || entries > MAX_TRACKS - tracks.len() {
+                return None;
             }
-        } else if let Some(inner) = token
-            .strip_prefix("minmax(")
-            .and_then(|r| r.strip_suffix(')'))
-        {
-            let (_min, max) = inner.split_once(',')?;
-            tracks.push(parse_track(max.trim())?);
+            for _ in 0..count {
+                tracks.extend_from_slice(&repeated);
+            }
         } else {
+            if tracks.len() == MAX_TRACKS {
+                return None;
+            }
             tracks.push(parse_track(token)?);
         }
     }
     Some(tracks)
 }
 
+fn function<'a>(token: &'a str, name: &str) -> Option<&'a str> {
+    token
+        .strip_prefix(name)?
+        .strip_prefix('(')?
+        .strip_suffix(')')
+}
+
 fn parse_track(token: &str) -> Option<GridTrack> {
+    if let Some(inner) = function(token, "minmax") {
+        let (min, max) = inner.split_once(',')?;
+        let min = parse_breadth(min.trim())?;
+        let max = parse_breadth(max.trim())?;
+        if matches!(min, GridBreadth::Fr(_)) {
+            return None;
+        }
+        return Some(GridTrack::MinMax(min, max));
+    }
+    if let Ok(weight) = token.parse::<f32>() {
+        return nonnegative(weight).map(GridTrack::Fr);
+    }
+    Some(match parse_breadth(token)? {
+        GridBreadth::Auto => GridTrack::Fr(1.0), // PresentLib's legacy explicit auto track.
+        GridBreadth::MinContent => GridTrack::MinContent,
+        GridBreadth::MaxContent => GridTrack::MaxContent,
+        GridBreadth::Pt(v) => GridTrack::Pt(v),
+        GridBreadth::Percent(v) => GridTrack::Percent(v),
+        GridBreadth::Fr(v) => GridTrack::Fr(v),
+    })
+}
+
+fn nonnegative(num: f32) -> Option<f32> {
+    (num.is_finite() && num >= 0.0).then_some(num)
+}
+
+fn parse_breadth(token: &str) -> Option<GridBreadth> {
     let lower = token.to_ascii_lowercase();
-    if lower == "auto" {
-        return Some(GridTrack::Fr(1.0));
+    match lower.as_str() {
+        "auto" => return Some(GridBreadth::Auto),
+        "min-content" => return Some(GridBreadth::MinContent),
+        "max-content" => return Some(GridBreadth::MaxContent),
+        _ => {}
     }
     if let Some(weight) = lower.strip_suffix("fr") {
-        return weight.trim().parse().ok().map(GridTrack::Fr);
-    }
-    if let Ok(weight) = lower.parse::<f32>() {
-        return Some(GridTrack::Fr(weight));
+        return nonnegative(weight.parse().ok()?).map(GridBreadth::Fr);
     }
     match parse_length(&lower).ok()? {
-        Length::Pt(v) => Some(GridTrack::Pt(v)),
-        Length::Percent(p) => Some(GridTrack::Percent(p)),
-        Length::Auto => Some(GridTrack::Fr(1.0)),
+        Length::Pt(v) => nonnegative(v).map(GridBreadth::Pt),
+        Length::Percent(v) => nonnegative(v).map(GridBreadth::Percent),
+        Length::Auto => None,
     }
 }
 
 /// Split on whitespace that is not inside parentheses.
-fn split_top_level_whitespace(raw: &str) -> Vec<&str> {
+pub(super) fn split_top_level_whitespace(raw: &str) -> Vec<&str> {
     let mut parts = Vec::new();
     let mut depth = 0usize;
     let mut start = None;
@@ -73,8 +103,7 @@ fn split_top_level_whitespace(raw: &str) -> Vec<&str> {
             ')' => depth = depth.saturating_sub(1),
             _ => {}
         }
-        let is_space = ch.is_whitespace() && depth == 0;
-        match (start, is_space) {
+        match (start, ch.is_whitespace() && depth == 0) {
             (None, false) => start = Some(i),
             (Some(s), true) => {
                 parts.push(&raw[s..i]);
@@ -89,17 +118,108 @@ fn split_top_level_whitespace(raw: &str) -> Vec<&str> {
     parts
 }
 
-pub(super) fn parse_grid_column_span(raw: &str) -> Option<usize> {
+pub(super) fn parse_grid_line(raw: &str) -> Option<GridLine> {
     let lower = raw.trim().to_ascii_lowercase();
-    if let Some(idx) = lower.find("span") {
-        let rest = lower[idx + 4..].trim();
-        if let Some(num) = rest.split_whitespace().next()
-            && let Ok(n) = num.parse::<usize>()
+    let mut tokens = lower.split_ascii_whitespace();
+    let first = tokens.next()?;
+    let result = match first {
+        "auto" => GridLine::Auto,
+        "span" => {
+            let span = tokens.next()?.parse::<u16>().ok()?;
+            if span == 0 || usize::from(span) > MAX_TRACKS {
+                return None;
+            }
+            GridLine::Span(span)
+        }
+        _ => {
+            let line = first.parse::<i16>().ok()?;
+            if line == 0 || usize::from(line.unsigned_abs()) > MAX_TRACKS + 1 {
+                return None;
+            }
+            GridLine::Line(line)
+        }
+    };
+    tokens.next().is_none().then_some(result)
+}
+
+pub(super) fn parse_grid_placement(raw: &str) -> Option<[GridLine; 2]> {
+    let (start, end) = raw.split_once('/').unwrap_or((raw, "auto"));
+    Some([parse_grid_line(start)?, parse_grid_line(end)?])
+}
+
+pub(super) fn parse_grid_areas(mut raw: &str) -> Option<GridAreas> {
+    let mut matrix = Vec::<Vec<&str>>::new();
+    while !raw.trim_start().is_empty() {
+        raw = raw.trim_start();
+        let q = raw.chars().next()?;
+        if !matches!(q, '"' | '\'') {
+            return None;
+        }
+        let end = 1 + raw[1..].find(q)?;
+        let row: Vec<_> = raw[1..end].split_ascii_whitespace().collect();
+        if row.is_empty()
+            || row.len() > MAX_TRACKS
+            || matrix.len() == MAX_TRACKS
+            || matrix.first().is_some_and(|first| row.len() != first.len())
         {
-            return Some(n.max(1));
+            return None;
+        }
+        matrix.push(row);
+        raw = &raw[end + 1..];
+    }
+    let columns = matrix.first()?.len();
+    let mut bounds = std::collections::BTreeMap::new();
+    for (row_idx, row) in matrix.iter().enumerate() {
+        for (col_idx, name) in row.iter().copied().enumerate() {
+            if name.bytes().all(|b| b == b'.') {
+                continue;
+            }
+            if !grid_area_name(name) {
+                return None;
+            }
+            let (top, left, bottom, right, count) = bounds
+                .entry(name)
+                .or_insert((row_idx, col_idx, row_idx, col_idx, 0usize));
+            *top = (*top).min(row_idx);
+            *left = (*left).min(col_idx);
+            *bottom = (*bottom).max(row_idx);
+            *right = (*right).max(col_idx);
+            *count += 1;
         }
     }
-    None
+    let areas = bounds
+        .into_iter()
+        .map(|(name, (top, left, bottom, right, count))| {
+            if count != (bottom - top + 1) * (right - left + 1) {
+                return None;
+            }
+            let lines = |start, end| {
+                [
+                    GridLine::Line(start as i16 + 1),
+                    GridLine::Line(end as i16 + 2),
+                ]
+            };
+            Some(GridArea {
+                name: name.to_owned(),
+                row: lines(top, bottom),
+                column: lines(left, right),
+            })
+        })
+        .collect::<Option<_>>()?;
+    Some(GridAreas {
+        rows: matrix.len(),
+        columns,
+        areas,
+    })
+}
+
+pub(super) fn grid_area_name(name: &str) -> bool {
+    name.chars()
+        .next()
+        .is_some_and(|ch| ch.is_alphabetic() || ch == '_' || ch == '-')
+        && name
+            .chars()
+            .all(|ch| ch.is_alphanumeric() || ch == '-' || ch == '_')
 }
 
 #[cfg(test)]
@@ -132,13 +252,16 @@ mod tests {
         assert_eq!(parse_grid_template_columns("auto"), Some(vec![Fr(1.0)]));
         assert_eq!(
             parse_grid_template_columns("minmax(0, 2fr) 1fr"),
-            Some(vec![Fr(2.0), Fr(1.0)])
+            Some(vec![
+                GridTrack::MinMax(GridBreadth::Pt(0.0), GridBreadth::Fr(2.0)),
+                Fr(1.0)
+            ])
         );
     }
 
     #[test]
     fn unknown_tracks_reject_the_whole_declaration() {
-        assert_eq!(parse_grid_template_columns("1fr max-content"), None);
+        assert_eq!(parse_grid_template_columns("1fr unknown"), None);
         assert_eq!(
             parse_grid_template_columns("repeat(auto-fill, 100pt)"),
             None
@@ -147,9 +270,13 @@ mod tests {
     }
 
     #[test]
-    fn parses_grid_column_span() {
-        assert_eq!(parse_grid_column_span("span 3"), Some(3));
-        assert_eq!(parse_grid_column_span("span 0"), Some(1));
-        assert_eq!(parse_grid_column_span("1 / 3"), None);
+    fn parses_grid_lines_and_rectangular_areas() {
+        assert_eq!(
+            parse_grid_placement("2 / span 3"),
+            Some([GridLine::Line(2), GridLine::Span(3)])
+        );
+        assert_eq!(parse_grid_placement("span 0"), None);
+        assert!(parse_grid_areas(r#""a a" "a .""#).is_none());
+        assert!(parse_grid_areas(r#""a a" "b b""#).is_some());
     }
 }

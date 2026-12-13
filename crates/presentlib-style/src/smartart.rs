@@ -5,8 +5,8 @@ use presentlib_ir::{
     SmartArtDirection, SmartArtItem, SmartArtKind, SmartArtQuickStyle, SmartArtRole, SmartArtSpec,
 };
 
-use crate::cascade::{SiblingPos, StyleCtx};
-use crate::selectors::AncestorRef;
+use crate::cascade::StyleCtx;
+use crate::selectors::{AncestorRef, SiblingPos};
 use crate::{Background, ComputedStyle, StyledNode};
 
 /// Apply CSS-provided quick style / colour scheme defaults and style every item of an
@@ -38,28 +38,37 @@ fn style_smartart_items(
     parent_style: &ComputedStyle,
     cx: StyleCtx<'_>,
 ) {
-    let count = items.len();
-    for (idx, item) in items.iter_mut().enumerate() {
-        let mut synth = Node::new(
-            if item.tag.is_empty() {
-                "item"
-            } else {
-                item.tag.as_str()
-            },
-            NodeKind::Spacer,
-        );
-        synth.classes = item.classes.clone();
-        synth.inline_style = item.inline_style.clone();
-        synth.attrs = item.attrs.clone();
-        synth.id = item.attrs.get("id").cloned();
-
+    let siblings: Vec<Node> = items
+        .iter()
+        .map(|item| {
+            let mut node = Node::new(
+                if item.tag.is_empty() {
+                    "item"
+                } else {
+                    &item.tag
+                },
+                NodeKind::Spacer,
+            );
+            node.classes = item.classes.clone();
+            node.inline_style = item.inline_style.clone();
+            node.attrs = item.attrs.clone();
+            node.id = item.attrs.get("id").cloned();
+            node
+        })
+        .collect();
+    for (idx, (item, synth)) in items.iter_mut().zip(&siblings).enumerate() {
+        let pos = SiblingPos {
+            index: idx,
+            siblings: &siblings,
+        };
         let mut item_style = ComputedStyle::inherit_from(parent_style);
         let mut explicit_text_color = item.attrs.contains_key("color");
-        cx.cascade(
-            &synth,
+        let scoped = cx.cascade(
+            synth,
             ancestors,
-            SiblingPos { index: idx, count },
+            pos,
             &mut item_style,
+            parent_style.font_size,
             |decl: &Declaration| {
                 if decl.name.eq_ignore_ascii_case("color") {
                     explicit_text_color = true;
@@ -71,11 +80,11 @@ fn style_smartart_items(
 
         if !item.children.is_empty() {
             let mut child_anc = ancestors.to_vec();
-            child_anc.push(AncestorRef {
-                node: &synth,
-                sibling_index: idx,
-                sibling_count: count,
-            });
+            child_anc.push(AncestorRef { node: synth, pos });
+            let cx = StyleCtx {
+                vars: scoped.as_ref().unwrap_or(cx.vars),
+                ..cx
+            };
             style_smartart_items(&mut item.children, &child_anc, &item_style, cx);
         }
     }

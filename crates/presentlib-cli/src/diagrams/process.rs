@@ -5,7 +5,6 @@ use std::process::{Child, Command, ExitStatus, Stdio};
 use std::time::{Duration, Instant};
 
 const MAX_BYTES: u64 = 32 * 1024 * 1024;
-const TIMEOUT: Duration = Duration::from_secs(30);
 
 pub(super) fn read_limited(path: &Path) -> Result<Vec<u8>, String> {
     let mut bytes = Vec::new();
@@ -19,13 +18,19 @@ pub(super) fn read_limited(path: &Path) -> Result<Vec<u8>, String> {
 }
 
 /// Use temporary streams so neither a full pipe nor a descendant retaining a pipe can block us.
-pub(super) fn run(
+pub(crate) fn run(
     cmd: Command,
     work: &Path,
     input: Option<&[u8]>,
     output_file: Option<&Path>,
 ) -> Result<Vec<u8>, String> {
-    run_with_timeout(cmd, work, input, output_file, TIMEOUT)
+    run_with_timeout(
+        cmd,
+        work,
+        input,
+        output_file,
+        presentlib_ir::security::limits().diagram_timeout,
+    )
 }
 
 /// Where a renderer's streams are redirected, and which extra file must stay within the size limit.
@@ -44,7 +49,7 @@ impl Streams<'_> {
     }
 }
 
-fn run_with_timeout(
+pub(crate) fn run_with_timeout(
     mut cmd: Command,
     work: &Path,
     input: Option<&[u8]>,
@@ -161,6 +166,33 @@ fn stop(child: &mut Child) {
         .stdout(Stdio::null())
         .stderr(Stdio::null())
         .status();
+    // Windows has no Unix process groups. taskkill is best-effort: it can
+    // fail for detached or inaccessible descendants, so still kill the child.
+    #[cfg(windows)]
+    stop_windows_tree(child.id());
     let _ = child.kill();
     let _ = child.wait();
+}
+
+#[cfg(windows)]
+fn stop_windows_tree(pid: u32) {
+    let Ok(mut killer) = Command::new("taskkill.exe")
+        .args(["/T", "/F", "/PID", &pid.to_string()])
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()
+    else {
+        return;
+    };
+    let start = Instant::now();
+    while start.elapsed() < Duration::from_secs(3) {
+        match killer.try_wait() {
+            Ok(Some(_)) => return,
+            Ok(None) => std::thread::sleep(Duration::from_millis(20)),
+            Err(_) => break,
+        }
+    }
+    let _ = killer.kill();
+    let _ = killer.wait();
 }

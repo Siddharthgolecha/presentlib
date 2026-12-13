@@ -79,10 +79,12 @@ pub fn parse_deck_file_with_template(
     path: &Path,
     template: Option<&Path>,
 ) -> Result<Deck, ParseError> {
-    let content = std::fs::read_to_string(path).map_err(|source| ParseError::Io {
-        path: path.display().to_string(),
-        source,
-    })?;
+    let content = presentlib_ir::security::read_input(path)
+        .and_then(|bytes| presentlib_ir::security::asset_text(path, bytes))
+        .map_err(|source| ParseError::Io {
+            path: path.display().to_string(),
+            source,
+        })?;
     html::parse_deck(
         &content,
         &html::Files::fs(path.parent()),

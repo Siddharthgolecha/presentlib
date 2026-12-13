@@ -23,14 +23,19 @@ fn no_fill_el() -> El {
 }
 
 pub fn xfrm_xml(ln: &LayoutNode) -> String {
-    let x = pt_to_emu(ln.rect.x);
-    let y = pt_to_emu(ln.rect.y);
-    let cx = pt_to_emu(ln.rect.width.max(1.0));
-    let cy = pt_to_emu(ln.rect.height.max(1.0));
+    xfrm_xml_at(ln, ln.rect)
+}
+
+pub fn xfrm_xml_at(ln: &LayoutNode, rect: Rect) -> String {
+    let x = pt_to_emu(rect.x);
+    let y = pt_to_emu(rect.y);
+    let cx = pt_to_emu(rect.width.max(1.0));
+    let cy = pt_to_emu(rect.height.max(1.0));
     let rot = (ln.style.rotate_deg.abs() > 0.01)
         .then(|| (ln.style.rotate_deg * ANGLE_UNITS_PER_DEG).round() as i32);
     El::new("a:xfrm")
         .attr_opt("rot", rot)
+        .attr_opt("flipV", ln.style.flip_v.then_some(1))
         .child(El::new("a:off").attr("x", x).attr("y", y))
         .child(El::new("a:ext").attr("cx", cx).attr("cy", cy))
         .to_xml()
@@ -227,20 +232,82 @@ pub fn line_xml(style: &ComputedStyle) -> String {
 }
 
 pub fn effect_xml(style: &ComputedStyle) -> String {
-    let Some(sh) = style.box_shadow else {
+    if style.box_shadow.is_none() && style.inner_shadow.is_none() {
         return String::new();
+    }
+    let shadow = |tag, sh: presentlib_ir::Shadow| {
+        let direction = sh.y.atan2(sh.x).to_degrees().rem_euclid(360.0);
+        El::new(tag)
+            .attr("blurRad", pt_to_emu(sh.blur.max(0.0)))
+            .attr("dist", pt_to_emu(sh.x.hypot(sh.y)))
+            .attr("dir", (direction * ANGLE_UNITS_PER_DEG).round() as i32)
+            .child(color_el(sh.color, style.opacity))
     };
-    let blur = pt_to_emu(sh.blur.max(0.0));
-    let dist = pt_to_emu((sh.x * sh.x + sh.y * sh.y).sqrt());
-    let dir_deg = sh.y.atan2(sh.x).to_degrees().rem_euclid(360.0);
-    let dir = (dir_deg * ANGLE_UNITS_PER_DEG).round() as i32;
-    let shadow = El::new("a:outerShdw")
-        .attr("blurRad", blur)
-        .attr("dist", dist)
-        .attr("dir", dir)
-        .attr("algn", "tl")
-        .child(color_el(sh.color, style.opacity));
-    El::new("a:effectLst").child(shadow).to_xml()
+    El::new("a:effectLst")
+        .child_opt(style.inner_shadow.map(|sh| shadow("a:innerShdw", sh)))
+        .child_opt(
+            style
+                .box_shadow
+                .map(|sh| shadow("a:outerShdw", sh).attr("algn", "tl")),
+        )
+        .to_xml()
+}
+
+/// Write an editable custom geometry for CSS corner radii.
+pub fn rounded_custom_geom(style: &ComputedStyle, rect: Rect) -> Option<String> {
+    use presentlib_layout::{RoundedPathStep, rounded_path};
+
+    let local = Rect {
+        x: 0.0,
+        y: 0.0,
+        ..rect
+    };
+    let steps = rounded_path(local, style)?;
+    let w = pt_to_emu(rect.width.max(1.0));
+    let h = pt_to_emu(rect.height.max(1.0));
+    let point = |(x, y)| {
+        El::new("a:pt")
+            .attr("x", pt_to_emu(x))
+            .attr("y", pt_to_emu(y))
+    };
+    let path = El::new("a:path")
+        .attr("w", w)
+        .attr("h", h)
+        .children(steps.into_iter().map(|step| match step {
+            RoundedPathStep::Move(p) => El::new("a:moveTo").child(point(p)),
+            RoundedPathStep::Line(p) => El::new("a:lnTo").child(point(p)),
+            RoundedPathStep::Cubic(p1, p2, p3) => {
+                El::new("a:cubicBezTo").children([point(p1), point(p2), point(p3)])
+            }
+            RoundedPathStep::Close => El::new("a:close"),
+        }));
+    let connection_points = [
+        ("hc", "t", "16200000"),
+        ("l", "vc", "10800000"),
+        ("hc", "b", "5400000"),
+        ("r", "vc", "0"),
+    ];
+    let sites = El::new("a:cxnLst").children(connection_points.into_iter().map(|(x, y, angle)| {
+        El::new("a:cxn")
+            .attr("ang", angle)
+            .child(El::new("a:pos").attr("x", x).attr("y", y))
+    }));
+    Some(
+        El::new("a:custGeom")
+            .child(El::new("a:avLst"))
+            .child(El::new("a:gdLst"))
+            .child(El::new("a:ahLst"))
+            .child(sites)
+            .child(
+                El::new("a:rect")
+                    .attr("l", "l")
+                    .attr("t", "t")
+                    .attr("r", "r")
+                    .attr("b", "b"),
+            )
+            .child(El::new("a:pathLst").child(path))
+            .to_xml(),
+    )
 }
 
 pub fn prst_geom_xml(prst: &str, radius_pt: f32, width: f32, height: f32) -> String {

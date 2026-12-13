@@ -29,6 +29,53 @@ pub enum GridTrack {
     Pt(f32),
     /// A track that is this percentage of the grid's width.
     Percent(f32),
+    MinContent,
+    MaxContent,
+    MinMax(GridBreadth, GridBreadth),
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum GridBreadth {
+    Auto,
+    MinContent,
+    MaxContent,
+    Pt(f32),
+    Percent(f32),
+    Fr(f32),
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum GridLine {
+    #[default]
+    Auto,
+    Line(i16),
+    Span(u16),
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum GridFlow {
+    #[default]
+    Row,
+    Column,
+    RowDense,
+    ColumnDense,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct GridArea {
+    pub name: String,
+    pub row: [GridLine; 2],
+    pub column: [GridLine; 2],
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct GridAreas {
+    pub rows: usize,
+    pub columns: usize,
+    pub areas: Vec<GridArea>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -46,11 +93,14 @@ pub enum Display {
 pub enum FlexDirection {
     Row,
     Column,
+    RowReverse,
+    ColumnReverse,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Position {
+    Static,
     Relative,
     Absolute,
 }
@@ -136,10 +186,50 @@ pub enum TextDecoration {
     LineThrough,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum TransformOp {
+    Translate(Length, Length),
+    Scale(f32, f32),
+    Rotate(f32),
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ObjectFit {
+    Fill,
+    Contain,
+    Cover,
+    None,
+    ScaleDown,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum WhiteSpace {
+    Normal,
+    NoWrap,
+    Pre,
+    PreWrap,
+    PreLine,
+}
+
+impl WhiteSpace {
+    pub fn wraps(self) -> bool {
+        !matches!(self, Self::NoWrap | Self::Pre)
+    }
+
+    pub fn preserves_breaks(self) -> bool {
+        matches!(self, Self::Pre | Self::PreWrap | Self::PreLine)
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ComputedStyle {
     // Layout
     pub display: Display,
+    #[serde(default)]
+    pub explicit_block: bool,
     pub flex_direction: FlexDirection,
     pub flex_wrap: bool,
     pub flex_grow: f32,
@@ -152,6 +242,47 @@ pub struct ComputedStyle {
     pub grid_span: usize,
     #[serde(default)]
     pub grid_template_columns: Option<Vec<GridTrack>>,
+
+    #[serde(default)]
+    pub flex_wrap_reverse: bool,
+    #[serde(default)]
+    pub flex_basis: Option<Length>,
+    #[serde(default)]
+    pub order: i32,
+    #[serde(default)]
+    pub aspect_ratio: Option<f32>,
+    #[serde(default)]
+    pub content_box: bool,
+    #[serde(default)]
+    pub align_content: Option<Justify>,
+    #[serde(default)]
+    pub justify_items: Option<Align>,
+    #[serde(default)]
+    pub justify_self: Option<Align>,
+    #[serde(default)]
+    pub grid_template_rows: Option<Vec<GridTrack>>,
+    #[serde(default)]
+    pub grid_auto_rows: Vec<GridTrack>,
+    #[serde(default)]
+    pub grid_auto_columns: Vec<GridTrack>,
+    #[serde(default)]
+    pub grid_flow: GridFlow,
+    #[serde(default)]
+    pub grid_row: Option<[GridLine; 2]>,
+    #[serde(default)]
+    pub grid_column: Option<[GridLine; 2]>,
+    #[serde(default)]
+    pub grid_areas: GridAreas,
+    #[serde(default)]
+    pub grid_area: Option<String>,
+    #[serde(default)]
+    pub padding_lengths: [Option<Length>; 4],
+    #[serde(default)]
+    pub margin_lengths: [Option<Length>; 4],
+    #[serde(default)]
+    pub row_gap_percent: bool,
+    #[serde(default)]
+    pub column_gap_percent: bool,
 
     // Box model
     pub width: Length,
@@ -168,6 +299,8 @@ pub struct ComputedStyle {
     pub bottom: Option<Length>,
     pub left: Option<Length>,
     pub z_index: i32,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub generated_content: Option<String>,
 
     // Visual
     pub background: Option<Background>,
@@ -180,9 +313,25 @@ pub struct ComputedStyle {
     #[serde(default)]
     pub border_sides: BorderSides,
     pub border_radius: f32,
+    #[serde(default)]
+    pub corner_radii: [Option<[Length; 2]>; 4],
     pub box_shadow: Option<Shadow>,
+    #[serde(default)]
+    pub inner_shadow: Option<Shadow>,
     pub opacity: f32,
     pub rotate_deg: f32,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub transforms: Vec<TransformOp>,
+    #[serde(default)]
+    pub transform_origin: Option<[Length; 2]>,
+    #[serde(default)]
+    pub flip_v: bool,
+    #[serde(default)]
+    pub object_fit: Option<ObjectFit>,
+    #[serde(default)]
+    pub object_position: Option<[Length; 2]>,
+    #[serde(default)]
+    pub clip_inset: Option<[Length; 4]>,
     /// Optional CSS-triggered SmartArt conversion (e.g. `smartart: chevron;`).
     pub smartart: Option<String>,
     /// Optional CSS SmartArt QuickStyle (e.g. `smartart-style: gradient;`).
@@ -197,6 +346,10 @@ pub struct ComputedStyle {
     pub font_weight: Weight,
     pub italic: bool,
     pub line_height: f32,
+    #[serde(default)]
+    pub line_height_pt: Option<f32>,
+    #[serde(default)]
+    pub white_space: Option<WhiteSpace>,
     pub text_align: HAlign,
     pub vertical_align: VAlign,
     #[serde(default)]
@@ -208,6 +361,10 @@ pub struct ComputedStyle {
 }
 
 impl ComputedStyle {
+    pub fn line_height_at(&self, font_size: f32) -> f32 {
+        self.line_height_pt.unwrap_or(font_size * self.line_height)
+    }
+
     pub fn resolved_borders(&self) -> BorderSides {
         let base = if self.border_width > 0.0
             && let Some(color) = self.border_color
@@ -242,6 +399,8 @@ impl ComputedStyle {
                 font_weight: body.map(|b| b.weight).unwrap_or(Weight::Regular),
                 italic: false,
                 line_height: body.map(|b| b.line_height).unwrap_or(1.35),
+                line_height_pt: None,
+                white_space: None,
                 text_align: HAlign::Left,
                 vertical_align: VAlign::Top,
                 letter_spacing: 0.0,
@@ -261,6 +420,8 @@ impl ComputedStyle {
                 font_weight: parent.font_weight,
                 italic: parent.italic,
                 line_height: parent.line_height,
+                line_height_pt: parent.line_height_pt,
+                white_space: parent.white_space,
                 text_align: parent.text_align,
                 vertical_align: parent.vertical_align,
                 letter_spacing: parent.letter_spacing,
@@ -275,6 +436,7 @@ impl ComputedStyle {
     fn with_initial_non_typography(display: Display, typography: Typography) -> Self {
         Self {
             display,
+            explicit_block: false,
             flex_direction: FlexDirection::Column,
             flex_wrap: false,
             flex_grow: 0.0,
@@ -286,6 +448,26 @@ impl ComputedStyle {
             column_gap: 0.0,
             grid_span: 1,
             grid_template_columns: None,
+            flex_wrap_reverse: Default::default(),
+            flex_basis: Default::default(),
+            order: Default::default(),
+            aspect_ratio: Default::default(),
+            content_box: Default::default(),
+            align_content: Default::default(),
+            justify_items: Default::default(),
+            justify_self: Default::default(),
+            grid_template_rows: Default::default(),
+            grid_auto_rows: Default::default(),
+            grid_auto_columns: Default::default(),
+            grid_flow: Default::default(),
+            grid_row: Default::default(),
+            grid_column: Default::default(),
+            grid_areas: Default::default(),
+            grid_area: Default::default(),
+            padding_lengths: Default::default(),
+            margin_lengths: Default::default(),
+            row_gap_percent: Default::default(),
+            column_gap_percent: Default::default(),
             width: Length::Auto,
             height: Length::Auto,
             min_width: None,
@@ -300,6 +482,7 @@ impl ComputedStyle {
             bottom: None,
             left: None,
             z_index: 0,
+            generated_content: None,
             background: None,
             background_image: None,
             border_width: 0.0,
@@ -307,9 +490,17 @@ impl ComputedStyle {
             border_style: BorderStyle::Solid,
             border_sides: BorderSides::default(),
             border_radius: 0.0,
+            corner_radii: [None; 4],
             box_shadow: None,
+            inner_shadow: None,
             opacity: 1.0,
             rotate_deg: 0.0,
+            transforms: Vec::new(),
+            transform_origin: None,
+            flip_v: false,
+            object_fit: None,
+            object_position: None,
+            clip_inset: None,
             smartart: None,
             smartart_style: None,
             smartart_colors: None,
@@ -319,6 +510,8 @@ impl ComputedStyle {
             font_weight: typography.font_weight,
             italic: typography.italic,
             line_height: typography.line_height,
+            line_height_pt: typography.line_height_pt,
+            white_space: typography.white_space,
             text_align: typography.text_align,
             vertical_align: typography.vertical_align,
             letter_spacing: typography.letter_spacing,
@@ -336,6 +529,8 @@ struct Typography {
     font_weight: Weight,
     italic: bool,
     line_height: f32,
+    line_height_pt: Option<f32>,
+    white_space: Option<WhiteSpace>,
     text_align: HAlign,
     vertical_align: VAlign,
     letter_spacing: f32,

@@ -3,12 +3,12 @@ use std::path::{Component, Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
-use axum::Router;
 use axum::extract::ws::{Message, WebSocket, WebSocketUpgrade};
 use axum::extract::{Path as AxumPath, State};
-use axum::http::{StatusCode, header};
+use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{Html, IntoResponse, Response};
 use axum::routing::get;
+use axum::{Extension, Router};
 use cosmic_text::FontSystem;
 use notify::{EventKind, RecommendedWatcher, RecursiveMode, Watcher};
 use presentlib_ir::{Diagnostic, SlideSection};
@@ -48,6 +48,7 @@ pub struct StudioState {
 }
 
 struct AppState {
+    compile: Arc<presentlib_ir::security::CompileOptions>,
     input: PathBuf,
     extra_css: Vec<PathBuf>,
     template: Option<PathBuf>,
@@ -113,6 +114,7 @@ pub(crate) fn run(args: DevArgs) -> crate::pipeline::CliResult<std::process::Exi
         args.host,
         args.port,
         diagram_host,
+        presentlib_ir::security::compile_options(),
     ))?;
     Ok(std::process::ExitCode::SUCCESS)
 }
@@ -187,11 +189,13 @@ async fn serve(
     host: String,
     port: u16,
     diagram_host: DiagramHost,
+    compile: Arc<presentlib_ir::security::CompileOptions>,
 ) -> Result<(), Box<dyn std::error::Error>> {
     let font_system = FontSystem::new();
     let (tx, _) = broadcast::channel::<String>(16);
 
     let state = Arc::new(AppState {
+        compile,
         input: input.clone(),
         extra_css,
         template,
@@ -227,10 +231,9 @@ async fn serve(
 
     spawn_rebuild_task(&state, watcher, fs_rx);
 
-    let app = build_router(state);
-
     let addr: SocketAddr = format!("{host}:{port}").parse()?;
     let listener = tokio::net::TcpListener::bind(addr).await?;
+    let app = build_router(state).layer(Extension(listener.local_addr()?));
     println!("presentlib Studio running at http://{addr}");
     println!("watching {} for changes...", watch_dir.display());
     axum::serve(listener, app).await?;
@@ -241,10 +244,12 @@ async fn compile_once(state: &Arc<AppState>) -> StudioState {
     let t0 = Instant::now();
     state.latest.write().await.layout = None;
     let build_state = Arc::clone(state);
-    let result = tokio::task::spawn_blocking(move || build_revision(&build_state))
-        .await
-        .map_err(|err| err.to_string())
-        .and_then(|result| result);
+    let result = tokio::task::spawn_blocking(move || {
+        build_state.compile.run(|| build_revision(&build_state))
+    })
+    .await
+    .map_err(|err| err.to_string())
+    .and_then(|result| result);
     let build_ms = t0.elapsed().as_secs_f64() * 1000.0;
 
     let mut latest = state.latest.write().await;
@@ -363,8 +368,9 @@ async fn download_pptx_handler(State(state): State<Arc<AppState>>) -> Response {
             .into_response();
     };
     let input = state.input.clone();
+    let compile = Arc::clone(&state.compile);
     let bytes = tokio::task::spawn_blocking(move || {
-        render_pptx_bytes(&layout, input.parent()).map_err(|err| err.to_string())
+        compile.run(|| render_pptx_bytes(&layout, input.parent()).map_err(|err| err.to_string()))
     })
     .await
     .map_err(|err| err.to_string())
@@ -377,6 +383,7 @@ async fn download_pptx_handler(State(state): State<Arc<AppState>>) -> Response {
                 .file_stem()
                 .and_then(|s| s.to_str())
                 .unwrap_or("deck");
+            let filename = safe_download_name(filename);
             (
                 [
                     (
@@ -397,7 +404,44 @@ async fn download_pptx_handler(State(state): State<Arc<AppState>>) -> Response {
     }
 }
 
-async fn ws_handler(ws: WebSocketUpgrade, State(state): State<Arc<AppState>>) -> Response {
+fn safe_download_name(name: &str) -> String {
+    let safe: String = name
+        .chars()
+        .map(|c| {
+            if c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.' | ' ') {
+                c
+            } else {
+                '_'
+            }
+        })
+        .collect();
+    if safe.trim_matches(['.', ' ']).is_empty() {
+        "deck".into()
+    } else {
+        safe
+    }
+}
+
+fn allowed_ws_origin(origin: &str, addr: SocketAddr) -> bool {
+    if origin == format!("http://{addr}") {
+        return true;
+    }
+    addr.ip().is_loopback() && origin == format!("http://localhost:{}", addr.port())
+}
+
+async fn ws_handler(
+    ws: WebSocketUpgrade,
+    Extension(addr): Extension<SocketAddr>,
+    headers: HeaderMap,
+    State(state): State<Arc<AppState>>,
+) -> Response {
+    if let Some(origin) = headers.get(header::ORIGIN)
+        && !origin
+            .to_str()
+            .is_ok_and(|value| allowed_ws_origin(value, addr))
+    {
+        return StatusCode::FORBIDDEN.into_response();
+    }
     ws.on_upgrade(|socket| handle_socket(socket, state))
 }
 
@@ -451,32 +495,51 @@ async fn asset_handler(
         .parent()
         .filter(|p| !p.as_os_str().is_empty())
         .unwrap_or_else(|| Path::new("."));
-    let Ok(canonical_base) = std::fs::canonicalize(base_dir) else {
-        return StatusCode::NOT_FOUND.into_response();
-    };
-    let Ok(canonical) = std::fs::canonicalize(base_dir.join(rel_path)) else {
-        return StatusCode::NOT_FOUND.into_response();
-    };
-    if !canonical.starts_with(&canonical_base) || !canonical.is_file() {
-        return StatusCode::FORBIDDEN.into_response();
-    }
-
-    match std::fs::read(&canonical) {
-        Ok(bytes) => (
-            [
-                (header::CONTENT_TYPE, mime_for_path(&canonical)),
-                (header::CACHE_CONTROL, "no-cache"),
-            ],
-            bytes,
-        )
-            .into_response(),
-        Err(_) => StatusCode::NOT_FOUND.into_response(),
+    match state
+        .compile
+        .run(|| presentlib_ir::security::read_asset(Some(base_dir), rel_path))
+    {
+        Ok((path, bytes))
+            if presentlib_ir::security::validate_package_part(
+                path.to_str().unwrap_or(""),
+                &bytes,
+            ) =>
+        {
+            (
+                [
+                    (header::CONTENT_TYPE, mime_for_path(&path)),
+                    (header::CACHE_CONTROL, "no-cache"),
+                    (header::X_CONTENT_TYPE_OPTIONS, "nosniff"),
+                    (
+                        header::CONTENT_SECURITY_POLICY,
+                        "sandbox; default-src 'none'",
+                    ),
+                ],
+                bytes,
+            )
+                .into_response()
+        }
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+            StatusCode::NOT_FOUND.into_response()
+        }
+        _ => StatusCode::FORBIDDEN.into_response(),
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn rejects_cross_origin_websocket_and_unsafe_header_filename() {
+        let addr: SocketAddr = "127.0.0.1:3030".parse().unwrap();
+        assert!(allowed_ws_origin("http://127.0.0.1:3030", addr));
+        assert!(allowed_ws_origin("http://localhost:3030", addr));
+        assert!(!allowed_ws_origin("http://example.org:3030", addr));
+        assert!(!allowed_ws_origin("null", addr));
+        assert!(!allowed_ws_origin("http://localhost:3031", addr));
+        assert_eq!(safe_download_name("test\"\nname"), "test__name");
+    }
 
     /// Minimal HTTP/1.1 GET against `addr`, returning the raw response.
     async fn http_get(addr: SocketAddr, path: &str) -> String {
@@ -501,6 +564,7 @@ mod tests {
 
         let (tx, _) = broadcast::channel::<String>(4);
         let state = Arc::new(AppState {
+            compile: presentlib_ir::security::compile_options(),
             input: dir.join("deck.html"),
             extra_css: Vec::new(),
             template: None,
@@ -586,6 +650,7 @@ async fn studio_reuses_provider_output_and_recovers_after_a_source_error() {
         }).to_string()).unwrap();
     let (tx, _) = broadcast::channel::<String>(4);
     let state = Arc::new(AppState {
+        compile: presentlib_ir::security::compile_options(),
         input,
         extra_css: Vec::new(),
         template: None,

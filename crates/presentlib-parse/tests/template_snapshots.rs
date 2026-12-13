@@ -171,7 +171,6 @@ fn core_parts() -> Vec<(&'static str, Vec<u8>)> {
                 ("image", "../media/image3.PNG", false),
                 ("image", "../media/missing.png", false),
                 ("hyperlink", "https://example.com", true),
-                ("image", "../media/unused.png", true),
             ])),
         ),
     ]
@@ -293,4 +292,22 @@ fn template_packages_load_the_same_way() {
             .find_placeholder(Some("Title Slide"), "title")
             .is_some()
     );
+}
+
+#[test]
+fn template_rejects_external_resources_in_preserved_parts() {
+    let mut parts = core_parts();
+    let (_, relationships) = parts
+        .iter_mut()
+        .find(|(path, _)| *path == "ppt/slideMasters/_rels/slideMaster1.xml.rels")
+        .unwrap();
+    *relationships = text(rels(&[(
+        "image",
+        "https://example.invalid/asset.png",
+        true,
+    )]));
+    assert!(matches!(
+        parse_template(&zip(&parts)),
+        Err(presentlib_parse::TemplateError::Xml { .. })
+    ));
 }

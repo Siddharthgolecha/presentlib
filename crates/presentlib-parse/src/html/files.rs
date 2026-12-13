@@ -15,6 +15,7 @@ use crate::ParseError;
 #[derive(Clone)]
 pub(crate) struct Files<'a> {
     base_dir: Option<&'a Path>,
+    from: Option<PathBuf>,
     project: Option<&'a dyn AssetProvider>,
     /// Project-relative directory of the current file (project mode only; `""` is the root).
     dir: String,
@@ -25,6 +26,7 @@ pub(super) struct Loaded<'a> {
     pub(super) content: String,
     /// Path as shown in diagnostics (the filesystem path, or the normalised project path).
     pub(super) path: PathBuf,
+    base_dir: Option<&'a Path>,
     project: Option<&'a dyn AssetProvider>,
     dir: String,
 }
@@ -33,6 +35,7 @@ impl<'a> Files<'a> {
     pub(crate) fn fs(base_dir: Option<&'a Path>) -> Self {
         Self {
             base_dir,
+            from: None,
             project: None,
             dir: String::new(),
         }
@@ -42,6 +45,7 @@ impl<'a> Files<'a> {
     pub(crate) fn project(assets: &'a dyn AssetProvider, entry: &str) -> Self {
         Self {
             base_dir: None,
+            from: None,
             project: Some(assets),
             dir: parent_dir(&entry.replace('\\', "/")),
         }
@@ -52,7 +56,7 @@ impl<'a> Files<'a> {
         if self.is_project() {
             super::tokenizer::MAX_ELEMENT_DEPTH
         } else {
-            usize::MAX
+            128
         }
     }
 
@@ -70,16 +74,25 @@ impl<'a> Files<'a> {
         match self.project {
             Some(assets) => self.read_project(assets, src),
             None => {
-                let path = match self.base_dir {
-                    Some(dir) => dir.join(src),
-                    None => PathBuf::from(src),
-                };
-                let content = std::fs::read_to_string(&path).map_err(|source| ParseError::Io {
-                    path: path.display().to_string(),
+                let (path, bytes) = presentlib_ir::security::read_asset_from(
+                    self.base_dir,
+                    self.from.as_deref(),
+                    Path::new(src),
+                )
+                .map_err(|source| ParseError::Io {
+                    path: src.to_owned(),
                     source,
                 })?;
+                let content =
+                    presentlib_ir::security::asset_text(&path, bytes).map_err(|source| {
+                        ParseError::Io {
+                            path: path.display().to_string(),
+                            source,
+                        }
+                    })?;
                 Ok(Loaded {
                     content,
+                    base_dir: self.base_dir,
                     path,
                     project: None,
                     dir: String::new(),
@@ -111,6 +124,13 @@ impl<'a> Files<'a> {
                 "no such file in the project",
             ));
         };
+        if bytes.len() as u64 > presentlib_ir::security::limits().asset_bytes {
+            return Err(io_error(
+                &resolved,
+                io::ErrorKind::InvalidData,
+                "asset exceeds its configured byte limit",
+            ));
+        }
         let content = String::from_utf8(bytes).map_err(|_| {
             io_error(
                 &resolved,
@@ -120,6 +140,7 @@ impl<'a> Files<'a> {
         })?;
         Ok(Loaded {
             content,
+            base_dir: None,
             dir: parent_dir(&resolved),
             path: PathBuf::from(resolved),
             project: Some(assets),
@@ -128,15 +149,23 @@ impl<'a> Files<'a> {
 }
 
 impl<'a> Loaded<'a> {
+    pub(super) fn is_project(&self) -> bool {
+        self.project.is_some()
+    }
+
     /// The context for files this file refers to.
     pub(super) fn files(&self) -> Files<'_> {
         match self.project {
             Some(assets) => Files {
                 base_dir: None,
+                from: None,
                 project: Some(assets),
                 dir: self.dir.clone(),
             },
-            None => Files::fs(self.path.parent()),
+            None => Files {
+                from: self.path.parent().map(Path::to_path_buf),
+                ..Files::fs(self.base_dir)
+            },
         }
     }
 }

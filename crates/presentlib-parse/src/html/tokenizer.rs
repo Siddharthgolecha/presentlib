@@ -31,7 +31,7 @@ pub(super) const VOID_TAGS: &[&str] = &[
 
 /// Deepest element nesting accepted for in-memory projects ([`crate::parse_deck_with_assets`]).
 /// Every later stage recurses over the tree and a browser's WebAssembly stack is small, so
-/// unbounded nesting would overflow it. Filesystem parsing keeps its historical, unlimited depth.
+/// unbounded nesting would overflow it. Filesystem parsing uses the compiler policy’s HTML limit.
 pub const MAX_ELEMENT_DEPTH: usize = 100;
 
 pub(super) struct HtmlParser<'a> {
@@ -42,6 +42,7 @@ pub(super) struct HtmlParser<'a> {
     col: usize,
     depth: usize,
     max_depth: usize,
+    remaining: usize,
     /// Position of every ordinary text run, recorded only when a host asked for a scan.
     text_log: Option<Vec<(usize, usize, String)>>,
 }
@@ -55,7 +56,8 @@ impl<'a> HtmlParser<'a> {
             line: 1,
             col: 1,
             depth: 0,
-            max_depth: usize::MAX,
+            max_depth: presentlib_ir::security::limits().html_depth.min(128),
+            remaining: presentlib_ir::security::limits().html_nodes,
             text_log: None,
         }
     }
@@ -72,7 +74,7 @@ impl<'a> HtmlParser<'a> {
 
     /// Reject elements nested deeper than `max_depth` instead of recursing without bound.
     pub(super) fn with_max_depth(mut self, max_depth: usize) -> Self {
-        self.max_depth = max_depth;
+        self.max_depth = self.max_depth.min(max_depth);
         self
     }
 
@@ -162,7 +164,22 @@ impl<'a> HtmlParser<'a> {
                 }
                 continue;
             }
+            self.remaining = self
+                .remaining
+                .checked_sub(1)
+                .ok_or_else(|| ParseError::Html {
+                    line: self.line,
+                    col: self.col,
+                    message: "HTML input exceeds the configured node limit".into(),
+                })?;
             if self.starts_with("<") {
+                if self.depth >= self.max_depth {
+                    return Err(ParseError::Html {
+                        line: self.line,
+                        col: self.col,
+                        message: format!("HTML nesting exceeds {} levels", self.max_depth),
+                    });
+                }
                 let el = self.parse_element()?;
                 nodes.push(DomNode::Element(el));
             } else {

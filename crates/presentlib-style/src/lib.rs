@@ -2,8 +2,10 @@
 
 mod cascade;
 mod computed;
+mod css_math;
 mod deck;
 mod declarations;
+mod native_text;
 mod selectors;
 mod smartart;
 mod values;

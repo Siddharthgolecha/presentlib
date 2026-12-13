@@ -337,5 +337,54 @@ pub fn lint_html(html: &str) -> Result<String, JsValue> {
     }
 }
 
+fn session_with_assets(json: &str) -> Result<Session, JsValue> {
+    if json.len() as u64 > presentlib_ir::security::ResourceLimits::untrusted().input_bytes {
+        return Err(JsValue::from_str(
+            "virtual asset manifest exceeds the input limit",
+        ));
+    }
+    let assets: std::collections::BTreeMap<String, Vec<u8>> =
+        serde_json::from_str(json).map_err(|error| JsValue::from_str(&error.to_string()))?;
+    let mut session = Session::new(clock());
+    for (path, bytes) in assets {
+        session
+            .add_asset(&path, bytes)
+            .map_err(|error| JsValue::from_str(&error))?;
+    }
+    Ok(session)
+}
+
+/// Compile an SVG preview with project-relative assets supplied as a JSON byte map.
+#[wasm_bindgen]
+pub fn compile_to_svgs_with_assets(
+    html: &str,
+    show_boxes: bool,
+    assets_json: &str,
+) -> Result<String, JsValue> {
+    let mut request = single_file(html);
+    request.show_boxes = show_boxes;
+    let response = session_with_assets(assets_json)?.compile(&request);
+    if !response.ok {
+        return Err(first_error(&response.diagnostics));
+    }
+    serde_json::to_string(&response.svgs).map_err(|error| JsValue::from_str(&error.to_string()))
+}
+
+/// Compile a native PowerPoint deck with project-relative assets supplied as a JSON byte map.
+#[wasm_bindgen]
+pub fn compile_to_pptx_with_assets(html: &str, assets_json: &str) -> Result<Vec<u8>, JsValue> {
+    session_with_assets(assets_json)?
+        .compile_pptx(&single_file(html))
+        .map_err(|diagnostics| first_error(&diagnostics))
+}
+
+/// Lint HTML with project-relative assets supplied as a JSON byte map.
+#[wasm_bindgen]
+pub fn lint_html_with_assets(html: &str, assets_json: &str) -> Result<String, JsValue> {
+    session_with_assets(assets_json)?
+        .lint_core(&single_file(html))
+        .map_err(|diagnostics| first_error(&diagnostics))
+}
+
 #[cfg(test)]
 mod tests;

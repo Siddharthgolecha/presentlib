@@ -2,7 +2,7 @@
 
 use presentlib_ir::highlight::{CodePalette, TokenKind, highlight_code};
 use presentlib_ir::{Color, HAlign, RichSpan, TableBorder, TableCell, Theme, VAlign};
-use presentlib_layout::LayoutNode;
+use presentlib_layout::{LayoutNode, fit_table_row_heights, table_cell_rectangles_with_heights};
 
 use crate::escape::{FontCss, svg_escape};
 use crate::paint::svg_fill;
@@ -105,12 +105,14 @@ pub(crate) fn emit_table_svg(
         return;
     }
     let r = ln.rect;
-    let boxes = presentlib_layout::table_cell_rectangles(rows, params.col_widths, r);
+    let boxes =
+        table_cell_rectangles_with_heights(rows, params.col_widths, r, &ln.table_row_heights_pt);
     let style = resolve_table_style(ln, params, theme, font);
 
-    let row_h = r.height / rows.len() as f32;
+    let heights = fit_table_row_heights(rows.len(), r.height, &ln.table_row_heights_pt);
+    let mut ry = r.y;
     for (r_idx, (row, cell_boxes)) in rows.iter().zip(&boxes).enumerate() {
-        let ry = r.y + r_idx as f32 * row_h;
+        let row_h = heights[r_idx];
         emit_table_row(row, cell_boxes, r_idx, ln, params.borders, &style, out);
         if params.borders == TableBorder::Horizontal {
             out.push_str(&format!(
@@ -122,6 +124,7 @@ pub(crate) fn emit_table_svg(
                 style.border.to_css()
             ));
         }
+        ry += row_h;
     }
 }
 
@@ -532,6 +535,7 @@ pub(crate) fn emit_codeblock_svg(
 }
 
 fn table_span_style_attrs(sp: &RichSpan, style: &TableStyle<'_>) -> String {
+    let fs = sp.font_size.unwrap_or(style.font_size);
     let mut attrs = String::new();
     if let Some(b) = sp.bold {
         attrs.push_str(if b {
@@ -540,8 +544,12 @@ fn table_span_style_attrs(sp: &RichSpan, style: &TableStyle<'_>) -> String {
             " font-weight=\"400\""
         });
     }
-    if sp.italic == Some(true) {
-        attrs.push_str(" font-style=\"italic\"");
+    if let Some(italic) = sp.italic {
+        attrs.push_str(if italic {
+            " font-style=\"italic\""
+        } else {
+            " font-style=\"normal\""
+        });
     }
     let has_ul = sp.underline == Some(true) || sp.href.is_some();
     let has_strike = sp.strikethrough == Some(true);
@@ -557,6 +565,14 @@ fn table_span_style_attrs(sp: &RichSpan, style: &TableStyle<'_>) -> String {
             style.font.family(&style.theme.mono_font),
             (style.font_size * 0.92).max(6.0)
         ));
+    }
+    if !sp.code {
+        if let Some(family) = &sp.font_family {
+            attrs.push_str(&format!(" font-family=\"{}\"", svg_escape(family)));
+        }
+        if sp.font_size.is_some() && !sp.superscript && !sp.subscript {
+            attrs.push_str(&format!(" font-size=\"{fs:.2}\""));
+        }
     }
     if let Some(c) = sp
         .color
@@ -575,7 +591,7 @@ fn table_span_style_attrs(sp: &RichSpan, style: &TableStyle<'_>) -> String {
     if let Some(shift) = shift {
         attrs.push_str(&format!(
             " baseline-shift=\"{shift}\" font-size=\"{:.2}\"",
-            style.font_size * SCRIPT_FONT_RATIO
+            fs * SCRIPT_FONT_RATIO
         ));
     }
     attrs
@@ -584,7 +600,10 @@ fn table_span_style_attrs(sp: &RichSpan, style: &TableStyle<'_>) -> String {
 /// One rich-text span as SVG: inline math tspans, or escaped text with styling attributes.
 fn span_markup(sp: &RichSpan, style: &TableStyle<'_>) -> String {
     if let Some(latex) = &sp.math {
-        return presentlib_math::latex_to_inline_svg_tspans(latex, style.font_size);
+        return presentlib_math::latex_to_inline_svg_tspans(
+            latex,
+            sp.font_size.unwrap_or(style.font_size),
+        );
     }
     let attrs = table_span_style_attrs(sp, style);
     if attrs.is_empty() {

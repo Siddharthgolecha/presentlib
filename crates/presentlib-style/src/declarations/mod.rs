@@ -26,11 +26,16 @@ use smartart::apply_smartart_declaration;
 use text::apply_text_declaration;
 
 /// Apply one CSS declaration; unknown properties are ignored.
-pub(crate) fn apply_declaration(name: &str, value: &str, style: &mut ComputedStyle, theme: &Theme) {
+pub(crate) fn apply_declaration(
+    name: &str,
+    value: &str,
+    style: &mut ComputedStyle,
+    theme: &Theme,
+) -> bool {
     let v = value.trim();
-    let _handled = apply_layout_declaration(name, v, style)
+    apply_layout_declaration(name, v, style)
         || apply_box_model_declaration(name, v, style)
         || apply_decoration_declaration(name, v, style, theme)
         || apply_text_declaration(name, v, style, theme)
-        || apply_smartart_declaration(name, v, style);
+        || apply_smartart_declaration(name, v, style)
 }

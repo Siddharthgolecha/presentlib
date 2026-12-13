@@ -10,7 +10,7 @@ use crate::css::parse_declarations;
 
 use super::chart::{parse_callouts, parse_chart_spec};
 use super::inline::{
-    InlineCtx, collect_inline_spans, collect_raw_text, extract_rich_paragraphs, trim_spans,
+    collect_raw_text, extract_list_item_spans, extract_rich_paragraphs_with_source, source_siblings,
 };
 use super::smartart::parse_smartart_spec;
 use super::table::parse_and_flatten_table;
@@ -224,7 +224,7 @@ fn lower_text_element(el: &Element) -> Node {
         .map(|v| !v.eq_ignore_ascii_case("false"))
         .unwrap_or(true);
     let autofit = attr_flag(el, "autofit");
-    let paragraphs = extract_rich_paragraphs(&el.children);
+    let paragraphs = extract_rich_paragraphs_with_source(&el.children);
     build_ir_node(
         el,
         el.tag.as_str(),
@@ -274,7 +274,7 @@ fn lower_shape(el: &Element) -> Node {
         .get("kind")
         .or_else(|| el.attrs.get("shape"))
         .map_or(ShapeKind::Rect, |name| ShapeKind::from_html_name(name));
-    let paragraphs = extract_rich_paragraphs(&el.children);
+    let paragraphs = extract_rich_paragraphs_with_source(&el.children);
     let label = if paragraphs.is_empty() || (paragraphs.len() == 1 && paragraphs[0].is_empty()) {
         None
     } else {
@@ -728,31 +728,52 @@ pub(super) fn parse_grid_columns(raw: Option<&str>) -> Vec<f32> {
     }
 }
 
-pub(super) fn extract_bullet_items(nodes: &[DomNode]) -> Vec<BulletItem> {
-    let mut items = Vec::new();
-    for node in nodes {
-        if let DomNode::Element(el) = node
-            && el.tag == "li"
-        {
-            let mut spans = Vec::new();
-            let mut children = Vec::new();
-            for child in &el.children {
-                match child {
-                    DomNode::Element(sub) if sub.tag == "ul" || sub.tag == "ol" => {
-                        children.extend(extract_bullet_items(&sub.children));
-                    }
-                    _ => {
-                        let mut p = vec![Vec::new()];
-                        collect_inline_spans(child, InlineCtx::default(), &mut p);
-                        for mut para in p {
-                            spans.append(&mut para);
-                        }
-                    }
-                }
-            }
-            trim_spans(&mut spans);
-            items.push(BulletItem { spans, children });
-        }
-    }
-    items
+fn extract_bullet_items(nodes: &[DomNode]) -> Vec<BulletItem> {
+    extract_bullet_items_at(nodes, &[])
+}
+
+fn extract_bullet_items_at(
+    nodes: &[DomNode],
+    ancestors: &[presentlib_ir::SourceBranch],
+) -> Vec<BulletItem> {
+    use presentlib_ir::SourceBranch;
+
+    let siblings = source_siblings(nodes);
+    nodes
+        .iter()
+        .filter_map(|node| match node {
+            DomNode::Element(el) => Some(el),
+            _ => None,
+        })
+        .enumerate()
+        .filter(|(_, el)| el.tag == "li")
+        .map(|(index, el)| {
+            let mut path = ancestors.to_vec();
+            path.push(SourceBranch {
+                index,
+                siblings: siblings.clone(),
+            });
+            let nested_siblings = source_siblings(&el.children);
+            let children = el
+                .children
+                .iter()
+                .filter_map(|node| match node {
+                    DomNode::Element(sub) => Some(sub),
+                    _ => None,
+                })
+                .enumerate()
+                .filter(|(_, sub)| matches!(sub.tag.as_str(), "ul" | "ol"))
+                .flat_map(|(index, sub)| {
+                    let mut path = path.clone();
+                    path.push(SourceBranch {
+                        index,
+                        siblings: nested_siblings.clone(),
+                    });
+                    extract_bullet_items_at(&sub.children, &path)
+                })
+                .collect();
+            let spans = extract_list_item_spans(&el.children, path);
+            BulletItem { spans, children }
+        })
+        .collect()
 }

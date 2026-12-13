@@ -1,7 +1,5 @@
 //! Per-slide SVG rendering state and slide assembly.
 
-use std::path::Path;
-
 use cosmic_text::FontSystem;
 use presentlib_ir::{AssetSource, ImageFit, Theme};
 use presentlib_layout::{LayoutNode, LayoutSlide, LayoutTemplate, LoadedFont};
@@ -169,22 +167,12 @@ fn render_reused_slide(slide: &LayoutSlide, assets: AssetSource<'_>) -> String {
     let mut out = format!(
         "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"{w}pt\" height=\"{h}pt\" viewBox=\"0 0 {w} {h}\">"
     );
-    let preview = slide.root.node.attrs.get("preview").and_then(|path| {
-        let mime = match Path::new(path)
-            .extension()?
-            .to_str()?
-            .to_ascii_lowercase()
-            .as_str()
-        {
-            "png" => "image/png",
-            "jpg" | "jpeg" => "image/jpeg",
-            "webp" => "image/webp",
-            "svg" => "image/svg+xml",
-            _ => return None,
-        };
-        let contents = assets.read(path)?;
-        Some(format!("data:{mime};base64,{}", base64_encode(&contents)))
-    });
+    let preview = slide
+        .root
+        .node
+        .attrs
+        .get("preview")
+        .and_then(|path| assets.image_data_url(path));
     if let Some(preview) = preview {
         out.push_str(&format!(
             "<image width=\"{w}\" height=\"{h}\" preserveAspectRatio=\"xMidYMid meet\" href=\"{preview}\"/>"

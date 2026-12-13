@@ -13,8 +13,10 @@ use crate::diagnostics::collect_math_diagnostics;
 use crate::diagram::{
     DiagramOutput, DiagramOutputMode, DiagramProvider, DiagramRequest, load_diagram_source,
 };
-use crate::image::{ImageDimsCache, probe_image, resolve_image_src_rect};
-use crate::measure::{LayoutEnv, MeasureCtx};
+use crate::image::{
+    ImageDimsCache, fit_css_object, probe_image, probe_image_dims, resolve_image_src_rect,
+};
+use crate::measure::{LayoutEnv, MeasureCtx, required_table_row_heights};
 use crate::text::TextConstraints;
 use crate::{LayoutNode, PlaceholderMatch, Rect, text};
 
@@ -68,9 +70,25 @@ pub(crate) fn extract_layout_node(
     let rect = resolved_rect(tree, node_id, styled, origin, cx);
 
     check_slide_bounds(cx, styled, rect);
-    let effective_font_size = check_text_fit(cx, styled, rect);
+    let mut style = styled.style.clone();
+    if style.padding_lengths.iter().any(Option::is_some)
+        && let Ok(layout) = tree.layout(node_id)
+    {
+        let p = layout.padding;
+        style.padding = Spacing {
+            top: p.top,
+            right: p.right,
+            bottom: p.bottom,
+            left: p.left,
+        };
+    }
+    // Compare against the same fractional frame Taffy used to measure the text.
+    // Rounding an intrinsic width down can add a whole line during the fit check.
+    let text_layout = tree.unrounded_layout(node_id);
+    let effective_font_size = check_text_fit(cx, styled, text_layout);
     check_smartart(cx, styled, rect);
     warn_missing_assets(cx, styled);
+    let table_row_heights_pt = check_table_fit(cx, styled, rect);
 
     // Warn on unrecognized LaTeX commands in <math> and inline <m> spans
     collect_math_diagnostics(&styled.node, cx.slide_idx, cx.diagnostics);
@@ -84,12 +102,15 @@ pub(crate) fn extract_layout_node(
         );
     }
 
+    let (image_content_rect, image_src_rect) = image_geometry(cx, styled, rect, style.padding);
     LayoutNode {
         rect,
         node: styled.node.clone(),
-        style: styled.style.clone(),
+        style,
         effective_font_size,
-        image_src_rect: image_crop_rect(cx, styled, rect),
+        table_row_heights_pt,
+        image_src_rect,
+        image_content_rect,
         connector_points: None,
         connector_route: None,
         placeholder_match: match_placeholder(cx, styled),
@@ -124,18 +145,72 @@ fn resolved_rect(
     }
 }
 
-/// Source crop of an `<img>` node after applying its `fit` mode inside `rect`.
-fn image_crop_rect(cx: &mut ExtractCtx<'_>, styled: &StyledNode, rect: Rect) -> Option<[f32; 4]> {
+/// Resolve CSS object geometry or the existing HTML fit/crop behavior.
+fn image_geometry(
+    cx: &mut ExtractCtx<'_>,
+    styled: &StyledNode,
+    rect: Rect,
+    padding: Spacing,
+) -> (Option<Rect>, Option<[f32; 4]>) {
+    use presentlib_ir::{ImageFit, Length};
+    use presentlib_style::ObjectFit;
+
     let NodeKind::Image { src, fit, crop } = &styled.node.kind else {
-        return None;
+        return (None, None);
     };
-    resolve_image_src_rect(
-        src,
-        *fit,
-        *crop,
-        (rect.width, rect.height),
-        cx.env.assets,
-        cx.img_cache,
+    if styled.style.object_fit.is_some()
+        || styled.style.object_position.is_some()
+        || styled.style.clip_inset.is_some()
+    {
+        if let Some(dims) = probe_image_dims(src, cx.env.assets, cx.img_cache) {
+            let bounds = Rect {
+                x: rect.x + padding.left,
+                y: rect.y + padding.top,
+                width: (rect.width - padding.horizontal()).max(0.0),
+                height: (rect.height - padding.vertical()).max(0.0),
+            };
+            let fit = styled.style.object_fit.unwrap_or(match fit {
+                ImageFit::Contain => ObjectFit::Contain,
+                ImageFit::Cover => ObjectFit::Cover,
+                ImageFit::Stretch => ObjectFit::Fill,
+            });
+            let position = styled
+                .style
+                .object_position
+                .unwrap_or([Length::Percent(50.0); 2]);
+            let clip = if let Some(edges) = styled.style.clip_inset {
+                let [top, right, bottom, left] = std::array::from_fn(|i| {
+                    let base = if i % 2 == 0 { rect.height } else { rect.width };
+                    edges[i].resolve_pt(Some(base)).unwrap_or_default()
+                });
+                Rect {
+                    x: rect.x + left,
+                    y: rect.y + top,
+                    width: (rect.width - left - right).max(0.0),
+                    height: (rect.height - top - bottom).max(0.0),
+                }
+            } else {
+                rect
+            };
+            let (visible, crop) = fit_css_object(bounds, dims, *crop, fit, position, clip);
+            return (Some(visible), crop);
+        }
+        cx.diagnostic(
+            styled,
+            DiagnosticLevel::Advisory,
+            "CSS image fitting needs intrinsic image dimensions".into(),
+        );
+    }
+    (
+        None,
+        resolve_image_src_rect(
+            src,
+            *fit,
+            *crop,
+            (rect.width, rect.height),
+            cx.env.assets,
+            cx.img_cache,
+        ),
     )
 }
 
@@ -217,11 +292,19 @@ fn extract_children(
             }
         };
     }
-    tree.children(node_id)
-        .unwrap_or_default()
+    let Some(child_ids) = tree.children(node_id).ok() else {
+        return Vec::new();
+    };
+    let mut in_source_order: Vec<_> = crate::taffy_style::layout_child_order(styled)
         .into_iter()
-        .zip(styled.children.iter())
-        .map(|(cid, cstyled)| extract_layout_node(tree, cid, cstyled, (rect.x, rect.y), cx))
+        .zip(child_ids)
+        .collect();
+    in_source_order.sort_unstable_by_key(|&(index, _)| index);
+    in_source_order
+        .into_iter()
+        .map(|(index, cid)| {
+            extract_layout_node(tree, cid, &styled.children[index], (rect.x, rect.y), cx)
+        })
         .collect()
 }
 
@@ -241,6 +324,11 @@ fn render_diagram(
     let source = load_diagram_source(inline, src, cx.env.assets)?;
     if engine == "presentlib" {
         return compile_presentlib_diagram(&source, mode, styled, rect, cx.theme);
+    }
+    if !presentlib_ir::security::allows_external_diagrams() {
+        return Err(
+            "external diagram providers are disabled by the compiler security policy".into(),
+        );
     }
     let provider = cx
         .diagram_provider
@@ -543,8 +631,37 @@ fn check_slide_bounds(cx: &mut ExtractCtx<'_>, styled: &StyledNode, rect: Rect) 
     }
 }
 
+/// Measure native table row minima using the actual resolved frame width.
+fn check_table_fit(cx: &mut ExtractCtx<'_>, styled: &StyledNode, rect: Rect) -> Vec<f32> {
+    let NodeKind::Table {
+        rows, col_widths, ..
+    } = &styled.node.kind
+    else {
+        return Vec::new();
+    };
+    let heights = required_table_row_heights(
+        cx.font_system,
+        &styled.style,
+        rows,
+        col_widths,
+        rect.width,
+        cx.env.resolver,
+    );
+    let required: f32 = heights.iter().sum();
+    if required > rect.height + TEXT_OVERFLOW_TOLERANCE_PT {
+        cx.warn(
+            styled,
+            format!(
+                "<table> rows overflow box vertically (needs {required:.1}pt, has {:.1}pt)",
+                rect.height
+            ),
+        );
+    }
+    heights
+}
+
 /// Text overflow check and autofit. Returns the effective font size for the node.
-fn check_text_fit(cx: &mut ExtractCtx<'_>, styled: &StyledNode, rect: Rect) -> f32 {
+fn check_text_fit(cx: &mut ExtractCtx<'_>, styled: &StyledNode, layout: &Layout) -> f32 {
     let mut effective_font_size = styled.style.font_size;
     let NodeKind::Text {
         paragraphs,
@@ -555,8 +672,8 @@ fn check_text_fit(cx: &mut ExtractCtx<'_>, styled: &StyledNode, rect: Rect) -> f
     else {
         return effective_font_size;
     };
-    let inner_w = (rect.width - styled.style.padding.horizontal()).max(1.0);
-    let inner_h = (rect.height - styled.style.padding.vertical()).max(1.0);
+    let inner_w = (layout.size.width - layout.padding.left - layout.padding.right).max(1.0);
+    let inner_h = (layout.size.height - layout.padding.top - layout.padding.bottom).max(1.0);
     if *autofit {
         effective_font_size = text::autofit_font_size(
             cx.font_system,
@@ -567,18 +684,26 @@ fn check_text_fit(cx: &mut ExtractCtx<'_>, styled: &StyledNode, rect: Rect) -> f
             *wrap,
             cx.env.resolver,
         );
-    } else {
-        let (_, req_h) = text::measure_paragraphs(
+    }
+    {
+        let (req_w, req_h) = text::measure_paragraphs(
             cx.font_system,
             paragraphs,
             &styled.style,
             TextConstraints {
-                font_size_override: None,
+                font_size_override: Some(effective_font_size),
                 max_width_pt: Some(inner_w),
                 wrap: *wrap,
             },
             cx.env.resolver,
         );
+        if req_w > inner_w + TEXT_OVERFLOW_TOLERANCE_PT {
+            let message = format!(
+                "<{}> text overflows box horizontally (needs {:.1}pt, has {:.1}pt)",
+                styled.node.tag, req_w, inner_w
+            );
+            cx.warn(styled, message);
+        }
         if req_h > inner_h + TEXT_OVERFLOW_TOLERANCE_PT {
             let message = format!(
                 "<{}> text overflows box vertically (needs {:.1}pt, has {:.1}pt)",

@@ -139,6 +139,7 @@ pub fn from_core(diagnostic: &CoreDiagnostic, entry: &str) -> Diagnostic {
         DiagnosticLevel::Error => Severity::Error,
         DiagnosticLevel::Warning if code == "missing-font" => Severity::Info,
         DiagnosticLevel::Warning => Severity::Warning,
+        DiagnosticLevel::Advisory => Severity::Info,
     };
     let mut out = Diagnostic::new(severity, code, text).in_file(entry);
     if let Some(span) = diagnostic.span {

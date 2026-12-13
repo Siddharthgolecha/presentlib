@@ -31,6 +31,7 @@ jobs:
       - run: cargo test --workspace --locked
         env:
           PYO3_PYTHON: python3.12
+      - run: python3 -m unittest discover -s scripts -p 'test_update_versions.py' -v
       - run: cargo run --locked -p presentlib-cli -- build examples/hello.html -o "$RUNNER_TEMP/hello.pptx"
       # Type-check only (no codegen, no wasm-bindgen CLI): catches wasm-only breakage cheaply.
       # The full WebAssembly build and the browser tests live in playground.yml.

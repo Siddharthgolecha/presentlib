@@ -3,6 +3,7 @@ use std::collections::HashMap;
 use presentlib_ir::{Node, Theme};
 
 use super::apply_declaration;
+use crate::css_math::{ValueEnv, resolve_lengths};
 use crate::values::expand_vars;
 use crate::{ComputedStyle, Position};
 
@@ -11,10 +12,48 @@ pub(crate) fn apply_html_attrs(
     style: &mut ComputedStyle,
     vars: &HashMap<String, String>,
     theme: &Theme,
+    env: ValueEnv,
+    font_only: bool,
 ) {
     for (k, raw_v) in &node.attrs {
-        let v = expand_vars(raw_v, vars);
-        match k.as_str() {
+        if matches!(k.as_str(), "size" | "font-size") != font_only {
+            continue;
+        }
+        let Some(v) = expand_vars(raw_v, vars) else {
+            continue;
+        };
+        let v = if matches!(
+            k.as_str(),
+            "width"
+                | "height"
+                | "flex"
+                | "gap"
+                | "row-gap"
+                | "row_gap"
+                | "column-gap"
+                | "column_gap"
+                | "padding"
+                | "margin"
+                | "size"
+                | "font-size"
+                | "radius"
+                | "border-radius"
+                | "border"
+                | "border-width"
+                | "line-width"
+                | "x"
+                | "left"
+                | "y"
+                | "top"
+        ) {
+            let Some(resolved) = resolve_lengths(&v, env) else {
+                continue;
+            };
+            resolved
+        } else {
+            v
+        };
+        let _ = match k.as_str() {
             "width" => apply_declaration("width", &v, style, theme),
             "height" => apply_declaration("height", &v, style, theme),
             "flex" => apply_declaration("flex", &v, style, theme),
@@ -28,7 +67,9 @@ pub(crate) fn apply_html_attrs(
             "align-self" => apply_declaration("align-self", &v, style, theme),
             "bg" | "background" | "fill" => apply_declaration("background", &v, style, theme),
             "color" => apply_declaration("color", &v, style, theme),
-            "size" | "font-size" => apply_declaration("font-size", &v, style, theme),
+            "size" | "font-size" => {
+                apply_declaration("font-size", &env.resolve_font_percentage(v), style, theme)
+            }
             "weight" | "font-weight" => apply_declaration("font-weight", &v, style, theme),
             "font" | "font-family" => apply_declaration("font-family", &v, style, theme),
             "text-align" => apply_declaration("text-align", &v, style, theme),
@@ -41,17 +82,19 @@ pub(crate) fn apply_html_attrs(
             "span" => {
                 if let Ok(n) = v.trim().parse::<usize>() {
                     style.grid_span = n.max(1);
+                    style.grid_column = None;
                 }
+                true
             }
             "x" | "left" => {
                 style.position = Position::Absolute;
-                apply_declaration("left", &v, style, theme);
+                apply_declaration("left", &v, style, theme)
             }
             "y" | "top" => {
                 style.position = Position::Absolute;
-                apply_declaration("top", &v, style, theme);
+                apply_declaration("top", &v, style, theme)
             }
-            _ => {}
-        }
+            _ => false,
+        };
     }
 }

@@ -106,7 +106,13 @@ fn run_properties(style: &RunStyle<'_>, face: RunFace, extra: RunPropsExtra<'_>)
     if let Some(hl) = extra.highlight {
         rpr = rpr.child(El::new("a:highlight").raw(color_xml(hl, 1.0)));
     }
-    rpr = rpr.child(El::new("a:latin").attr("typeface", font_family));
+    // DrawingML selects a font by script. Carry the requested family for
+    // East Asian and complex-script runs as well as Latin; applications can
+    // still substitute a font if that family lacks the required glyphs.
+    rpr = rpr
+        .child(El::new("a:latin").attr("typeface", font_family))
+        .child(El::new("a:ea").attr("typeface", font_family))
+        .child(El::new("a:cs").attr("typeface", font_family));
     if let Some(rid) = extra.hyperlink_rid {
         rpr = rpr.child(
             El::new("a:hlinkClick")
@@ -153,7 +159,7 @@ fn hyperlink_rel(
     slide_targets: Option<&HashMap<String, usize>>,
     rels: &mut Vec<SlideRel>,
 ) -> (Option<String>, Option<&'static str>) {
-    let Some(href) = href else {
+    let Some(href) = href.filter(|href| presentlib_ir::security::safe_hyperlink(href)) else {
         return (None, None);
     };
     if href.trim_start().starts_with('#')
@@ -167,6 +173,9 @@ fn hyperlink_rel(
             false,
         );
         return (Some(rid), Some("ppaction://hlinksldjump"));
+    }
+    if href.starts_with('#') {
+        return (None, None);
     }
     let rid = add_rel(rels, office_rel_type("hyperlink"), href.to_string(), true);
     (Some(rid), None)
@@ -230,7 +239,7 @@ pub(crate) fn build_rich_run_xml(
     if let Some(latex) = &span.math {
         return presentlib_math::latex_to_omml_inline(
             latex,
-            style.font_size_pt,
+            span.font_size.unwrap_or(style.font_size_pt),
             &color.to_ooxml_hex(),
         );
     }
@@ -253,7 +262,7 @@ pub(crate) fn build_rich_run_xml(
             Some((style.font_size_pt * 0.92).max(6.0)),
         )
     } else {
-        (None, None)
+        (span.font_family.as_deref(), span.font_size)
     };
     let extra = RunPropsExtra {
         underline: span
@@ -302,7 +311,6 @@ pub(crate) fn build_tx_body(
     wrap: bool,
 ) -> String {
     let algn = paragraph_align(ln);
-    let ln_spc_pct = (ln.style.line_height * LINE_SPACING_UNITS).round() as i32;
 
     let mut tx_body = El::new("p:txBody")
         .child(body_pr(
@@ -322,7 +330,7 @@ pub(crate) fn build_tx_body(
         for para in paragraphs {
             let ppr = El::new("a:pPr")
                 .attr("algn", algn)
-                .child(line_spacing(ln_spc_pct));
+                .child(styled_line_spacing(&ln.style));
             let runs: String = para
                 .iter()
                 .map(|span| build_run_xml(em, span, ln))
@@ -331,6 +339,13 @@ pub(crate) fn build_tx_body(
         }
     }
     tx_body.to_xml()
+}
+
+pub(crate) fn styled_line_spacing(style: &presentlib_style::ComputedStyle) -> El {
+    if let Some(points) = style.line_height_pt {
+        return El::new("a:lnSpc").child(El::new("a:spcPts").attr("val", pt_to_hundredths(points)));
+    }
+    line_spacing((style.line_height * LINE_SPACING_UNITS).round() as i32)
 }
 
 /// `<a:lnSpc><a:spcPct val="…"/></a:lnSpc>`

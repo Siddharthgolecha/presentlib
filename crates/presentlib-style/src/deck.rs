@@ -1,16 +1,19 @@
 //! Deck-level styling: the styled tree types and the `style_deck` entry point.
 
+use std::cell::RefCell;
 use std::collections::HashMap;
 use std::sync::Arc;
 
 use presentlib_ir::{
-    Deck, DeckMetadata, FontFaceRule, Length, Node, NoteBlock, SlideSection, TemplatePackage,
-    Theme, Transition,
+    Deck, DeckMetadata, Diagnostic, FontFaceRule, Length, Node, NoteBlock, SlideSection,
+    TemplatePackage, Theme, Transition,
 };
 use serde::{Deserialize, Serialize};
 
-use crate::cascade::{SiblingPos, StyleCtx, style_node};
+use crate::cascade::{StyleCtx, style_node};
 use crate::computed::{Background, ComputedStyle, Position};
+use crate::selectors::SiblingPos;
+use crate::values::resolve_custom_properties;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct StyledNode {
@@ -54,6 +57,8 @@ pub struct StyledDeck {
     #[serde(default)]
     pub layouts: Vec<StyledLayout>,
     pub slides: Vec<StyledSlide>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub diagnostics: Vec<Diagnostic>,
 }
 
 /// Resolve CSS stylesheets, theme tokens, inline styles, and HTML attributes across an entire deck.
@@ -64,24 +69,70 @@ pub fn style_deck(deck: &Deck) -> StyledDeck {
     {
         tpl.apply_to_theme(&mut theme);
     }
-    let mut vars: HashMap<String, String> = HashMap::new();
-    let mut font_faces: Vec<FontFaceRule> = Vec::new();
+    let mut vars = HashMap::new();
+    let mut important = HashMap::new();
+    let mut font_faces = Vec::new();
+    let mut diagnostics = Vec::new();
     for sheet in &deck.stylesheets {
-        for (k, v) in &sheet.root_vars {
-            vars.insert(k.clone(), v.clone());
+        if sheet.root_rules.is_empty() {
+            vars.extend(sheet.root_vars.clone());
+        }
+        for rule in &sheet.root_rules {
+            if sheet
+                .sources
+                .get(rule.order)
+                .is_some_and(|src| !src.applies(deck.size.width_pt, deck.size.height_pt))
+            {
+                continue;
+            }
+            for decl in &rule.declarations {
+                let target = if decl.important {
+                    &mut important
+                } else {
+                    &mut vars
+                };
+                target.insert(decl.name.clone(), decl.value.clone());
+            }
         }
         font_faces.extend(sheet.font_faces.iter().cloned());
+        diagnostics.extend(sheet.diagnostics.iter().cloned());
     }
-    // Let CSS `:root` variables override theme fonts & palette colors everywhere
+    vars.extend(important);
+    let vars = resolve_custom_properties(&HashMap::new(), vars);
     theme.apply_css_vars(&vars);
+    let diagnostics = RefCell::new(diagnostics);
+    let source_nodes = crate::native_text::SourceNodes::default();
+    let has_generated = deck
+        .stylesheets
+        .iter()
+        .flat_map(|sheet| &sheet.rules)
+        .flat_map(|rule| &rule.selectors)
+        .any(|selector| {
+            let leaf = selector
+                .rest
+                .last()
+                .map_or(&selector.head, |(_, last)| last);
+            leaf.pseudos
+                .iter()
+                .any(|pseudo| matches!(pseudo, presentlib_ir::PseudoClass::Generated(_)))
+        });
 
     let root_default = ComputedStyle::root_default(&theme);
     let cx = StyleCtx {
         stylesheets: &deck.stylesheets,
         vars: &vars,
         theme: &theme,
+        viewport: deck.size,
+        root_font: root_default.font_size,
+        diagnostics: &diagnostics,
+        generated: None,
+        has_generated,
+        source_nodes: &source_nodes,
     };
-    let only_child = SiblingPos { index: 0, count: 1 };
+    let only_child = SiblingPos {
+        index: 0,
+        siblings: &[],
+    };
     let style_root = |root: &Node| {
         let mut styled = style_node(root, &[], only_child, &root_default, cx);
         styled.style.width = Length::Pt(deck.size.width_pt);
@@ -132,6 +183,7 @@ pub fn style_deck(deck: &Deck) -> StyledDeck {
         height_pt: deck.size.height_pt,
         layouts,
         slides,
+        diagnostics: diagnostics.into_inner(),
     }
 }
 

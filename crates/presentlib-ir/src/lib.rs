@@ -8,6 +8,7 @@ pub mod dom;
 pub mod fonts;
 pub mod highlight;
 pub mod icons;
+pub mod security;
 pub mod smartart;
 pub mod template;
 pub mod text;
@@ -41,8 +42,9 @@ pub use chart::{
 };
 
 pub use css::{
-    Combinator, ComplexSelector, CompoundSelector, Declaration, FontFaceRule, Gradient,
-    GradientKind, GradientStop, PseudoClass, Shadow, StyleRule, Stylesheet,
+    AttributeOperator, AttributeSelector, Combinator, ComplexSelector, CompoundSelector,
+    Declaration, FontFaceRule, GeneratedSide, Gradient, GradientKind, GradientStop, MediaTest,
+    PseudoClass, Shadow, StyleRule, StyleRuleSource, Stylesheet,
 };
 pub use document::{
     Align, Animation, AnimationKind, AnimationTrigger, ArrowHead, BulletItem, BulletMarker,
@@ -51,6 +53,7 @@ pub use document::{
     SlideLayoutDef, SlideSection, SlideSize, SourceSpan, TableBorder, TableCell, TableCellOverlay,
     TextField, Transition, TransitionKind, VAlign, ZoomKind,
 };
+pub use document::{SourceBranch, SourceElement};
 pub use dom::{RawElement, RawNode};
 pub use fonts::{FontResolver, GenericFamily, Resolution, ResolutionKind, WithLoadedFamilies};
 pub use smartart::{

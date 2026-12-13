@@ -29017,6 +29017,10 @@
       ]
     },
     {
+      "name": "align-content",
+      "description": "Aligns Grid tracks or wrapped Flexbox lines."
+    },
+    {
       "name": "align-items",
       "description": "Cross axis.",
       "values": [
@@ -29041,6 +29045,10 @@
         "start",
         "stretch"
       ]
+    },
+    {
+      "name": "aspect-ratio",
+      "description": "Used during layout."
     },
     {
       "name": "background",
@@ -29131,7 +29139,7 @@
     },
     {
       "name": "border-radius",
-      "description": "One value only.",
+      "description": "Rectangular shapes, text boxes, and picture geometry can retain independent corner radii.",
       "units": [
         "cm",
         "in",
@@ -29221,7 +29229,7 @@
     },
     {
       "name": "bottom",
-      "description": "Used with `position: absolute`.",
+      "description": "Applied to relative or absolute positioning.",
       "units": [
         "%",
         "cm",
@@ -29233,7 +29241,15 @@
     },
     {
       "name": "box-shadow",
-      "description": "Blur defaults to `8pt` and colour to `rgba(0,0,0,0.15)`. Spread and `inset` are not supported."
+      "description": "Each accepts offsets, optional blur and color, and zero spread. SVG uses filters and PowerPoint stores DrawingML effects."
+    },
+    {
+      "name": "box-sizing",
+      "description": "Applies to layout padding. PresentLib's decorative strokes are drawn over the box edge."
+    },
+    {
+      "name": "clip-path",
+      "description": "Rectangular insets use the native picture crop. Rounded and arbitrary clip paths are skipped."
     },
     {
       "name": "color",
@@ -29241,7 +29257,7 @@
     },
     {
       "name": "column-gap",
-      "description": "CSS property column-gap",
+      "description": "`gap` accepts one value or row and column values.",
       "units": [
         "cm",
         "in",
@@ -29263,7 +29279,11 @@
     },
     {
       "name": "flex",
-      "description": "The first number sets `flex-grow`. Other values in the shorthand are ignored."
+      "description": "A bare number retains PresentLib's legacy grow shorthand."
+    },
+    {
+      "name": "flex-basis",
+      "description": "CSS property flex-basis"
     },
     {
       "name": "flex-direction",
@@ -29272,6 +29292,10 @@
         "column",
         "row"
       ]
+    },
+    {
+      "name": "flex-flow",
+      "description": "Shorthand for `flex-direction` and `flex-wrap`."
     },
     {
       "name": "flex-grow",
@@ -29283,7 +29307,7 @@
     },
     {
       "name": "flex-wrap",
-      "description": "Any other value means no wrap.",
+      "description": "CSS property flex-wrap",
       "values": [
         "nowrap",
         "wrap"
@@ -29337,7 +29361,7 @@
     },
     {
       "name": "gap",
-      "description": "Absolute lengths only (no `%`).",
+      "description": "`gap` accepts one value or row and column values.",
       "units": [
         "cm",
         "in",
@@ -29347,18 +29371,62 @@
       ]
     },
     {
+      "name": "grid-area",
+      "description": "Areas must be rectangular."
+    },
+    {
+      "name": "grid-auto-columns",
+      "description": "Explicit `auto` retains the PresentLib shorthand for one fraction. In `minmax()`, `auto` is intrinsic."
+    },
+    {
+      "name": "grid-auto-flow",
+      "description": "Controls placement of otherwise unpositioned items."
+    },
+    {
+      "name": "grid-auto-rows",
+      "description": "Explicit `auto` retains the PresentLib shorthand for one fraction. In `minmax()`, `auto` is intrinsic."
+    },
+    {
       "name": "grid-column",
-      "description": "Minimum 1."
+      "description": "Negative indices count from the end of the explicit grid."
+    },
+    {
+      "name": "grid-column-end",
+      "description": "Negative indices count from the end of the explicit grid."
+    },
+    {
+      "name": "grid-column-start",
+      "description": "Negative indices count from the end of the explicit grid."
+    },
+    {
+      "name": "grid-row",
+      "description": "Negative indices count from the end of the explicit grid."
+    },
+    {
+      "name": "grid-row-end",
+      "description": "Negative indices count from the end of the explicit grid."
+    },
+    {
+      "name": "grid-row-start",
+      "description": "Negative indices count from the end of the explicit grid."
+    },
+    {
+      "name": "grid-template-areas",
+      "description": "Areas must be rectangular."
     },
     {
       "name": "grid-template-columns",
-      "description": "Applied when `display: grid`, which `<grid>` sets itself. Overrides the `columns` attribute. If any track is not understood (for example `max-content` or `repeat(auto-fill, ...)`), the whole declaration is ignored.",
+      "description": "Explicit `auto` retains the PresentLib shorthand for one fraction. In `minmax()`, `auto` is intrinsic.",
       "units": [
         "%",
         "fr",
         "pt",
         "px"
       ]
+    },
+    {
+      "name": "grid-template-rows",
+      "description": "Explicit `auto` retains the PresentLib shorthand for one fraction. In `minmax()`, `auto` is intrinsic."
     },
     {
       "name": "height",
@@ -29371,6 +29439,10 @@
         "pt",
         "px"
       ]
+    },
+    {
+      "name": "inset",
+      "description": "Applied to relative or absolute positioning."
     },
     {
       "name": "justify-content",
@@ -29387,8 +29459,16 @@
       ]
     },
     {
+      "name": "justify-items",
+      "description": "Grid inline-axis alignment."
+    },
+    {
+      "name": "justify-self",
+      "description": "Grid inline-axis alignment."
+    },
+    {
       "name": "left",
-      "description": "Used with `position: absolute`.",
+      "description": "Applied to relative or absolute positioning.",
       "units": [
         "%",
         "cm",
@@ -29411,11 +29491,11 @@
     },
     {
       "name": "line-height",
-      "description": "Lengths are not accepted. Inherited."
+      "description": "PowerPoint stores either proportional or point spacing. Inherited."
     },
     {
       "name": "margin",
-      "description": "Absolute lengths only.",
+      "description": "`margin` also accepts `auto`.",
       "units": [
         "cm",
         "in",
@@ -29517,12 +29597,24 @@
       ]
     },
     {
+      "name": "object-fit",
+      "description": "Uses native picture geometry and crop when the local image's intrinsic size can be read."
+    },
+    {
+      "name": "object-position",
+      "description": "Uses native picture geometry and crop when the local image's intrinsic size can be read."
+    },
+    {
       "name": "opacity",
       "description": "Applied to fills and lines."
     },
     {
+      "name": "order",
+      "description": "Flex/Grid placement. Source order breaks ties and remains the default PowerPoint object order."
+    },
+    {
       "name": "padding",
-      "description": "Absolute lengths only.",
+      "description": "`margin` also accepts `auto`.",
       "units": [
         "cm",
         "in",
@@ -29585,7 +29677,7 @@
     },
     {
       "name": "right",
-      "description": "Used with `position: absolute`.",
+      "description": "Applied to relative or absolute positioning.",
       "units": [
         "%",
         "cm",
@@ -29597,7 +29689,7 @@
     },
     {
       "name": "row-gap",
-      "description": "CSS property row-gap",
+      "description": "`gap` accepts one value or row and column values.",
       "units": [
         "cm",
         "in",
@@ -29741,7 +29833,7 @@
     },
     {
       "name": "top",
-      "description": "Used with `position: absolute`.",
+      "description": "Applied to relative or absolute positioning.",
       "units": [
         "%",
         "cm",
@@ -29753,10 +29845,14 @@
     },
     {
       "name": "transform",
-      "description": "The only supported transform.",
+      "description": "Translation can move a subtree. Rotation applies to supported leaf shapes and text. Scaling and flips apply to supported unlabelled shapes and pictures. Combinations that shear content are skipped.",
       "units": [
         "deg"
       ]
+    },
+    {
+      "name": "transform-origin",
+      "description": "Translation can move a subtree. Rotation applies to supported leaf shapes and text. Scaling and flips apply to supported unlabelled shapes and pictures. Combinations that shear content are skipped."
     },
     {
       "name": "vertical-align",
@@ -29767,6 +29863,10 @@
         "middle",
         "top"
       ]
+    },
+    {
+      "name": "white-space",
+      "description": "Native text boxes retain the text and explicit line breaks. Inherited."
     },
     {
       "name": "width",

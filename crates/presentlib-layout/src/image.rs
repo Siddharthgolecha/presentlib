@@ -3,7 +3,10 @@
 use std::collections::HashMap;
 use std::path::Path;
 
-use presentlib_ir::{AssetSource, ImageFit, is_external_reference};
+use presentlib_ir::{AssetSource, ImageFit, Length, is_external_reference};
+
+use crate::Rect;
+use presentlib_style::ObjectFit;
 
 /// What probing one `src` found.
 #[derive(Debug, Clone, Default)]
@@ -49,48 +52,21 @@ fn probe_uncached(src: &str, assets: AssetSource<'_>) -> ImageProbe {
     if src.is_empty() || is_external_reference(src) {
         return ImageProbe::default();
     }
-    match assets {
-        #[cfg(not(target_arch = "wasm32"))]
-        AssetSource::Dir(dir) => {
-            let path = dir.map_or_else(|| Path::new(src).to_path_buf(), |dir| dir.join(src));
-            let dims = image_dimensions(&path);
-            let error = dims
-                .is_none()
-                .then(|| std::fs::metadata(&path).err())
-                .flatten()
-                .map(|err| err.to_string());
-            ImageProbe { dims, error }
-        }
-        _ => match assets.try_read(src) {
-            Ok(bytes) => ImageProbe {
-                dims: image_dimensions_from_bytes(&bytes, src),
-                error: None,
-            },
-            Err(error) => ImageProbe {
-                dims: None,
-                error: Some(error),
-            },
+    match assets.try_read(src) {
+        Ok(bytes) => ImageProbe {
+            dims: image_dimensions_from_bytes(&bytes, src),
+            error: None,
+        },
+        Err(error) => ImageProbe {
+            dims: None,
+            error: Some(error),
         },
     }
 }
 
-/// Read the intrinsic dimensions of a local image without decoding its pixels.
-#[cfg(not(target_arch = "wasm32"))]
+/// Inspect an explicitly selected local image.
 pub fn image_dimensions(path: &Path) -> Option<(u32, u32)> {
-    image::image_dimensions(path)
-        .ok()
-        .or_else(|| read_gif_dimensions(path))
-        .or_else(|| read_svg_dimensions(path))
-}
-
-/// Read the intrinsic dimensions of a local image without decoding its pixels.
-///
-/// Reads the whole file because `wasm32-unknown-unknown` has no filesystem: this is `None` there
-/// unless a host provides one. Use [`image_dimensions_from_bytes`] with bytes from an
-/// [`presentlib_ir::AssetProvider`].
-#[cfg(target_arch = "wasm32")]
-pub fn image_dimensions(path: &Path) -> Option<(u32, u32)> {
-    let bytes = std::fs::read(path).ok()?;
+    let bytes = presentlib_ir::security::read_input(path).ok()?;
     image_dimensions_from_bytes(&bytes, &path.to_string_lossy())
 }
 
@@ -125,28 +101,10 @@ fn gif_dimensions(hdr: &[u8]) -> Option<(u32, u32)> {
     None
 }
 
-#[cfg(not(target_arch = "wasm32"))]
-fn read_gif_dimensions(path: &Path) -> Option<(u32, u32)> {
-    use std::io::Read;
-    let mut f = std::fs::File::open(path).ok()?;
-    let mut hdr = [0u8; GIF_HEADER_LEN];
-    f.read_exact(&mut hdr).ok()?;
-    gif_dimensions(&hdr)
-}
-
-#[cfg(not(target_arch = "wasm32"))]
-fn read_svg_dimensions(path: &Path) -> Option<(u32, u32)> {
-    if !path
-        .extension()
-        .and_then(|e| e.to_str())
-        .is_some_and(|e| e.eq_ignore_ascii_case("svg"))
-    {
+fn svg_view_box_dimensions(text: &str) -> Option<(u32, u32)> {
+    if !presentlib_ir::security::safe_svg(text) {
         return None;
     }
-    svg_view_box_dimensions(&std::fs::read_to_string(path).ok()?)
-}
-
-fn svg_view_box_dimensions(text: &str) -> Option<(u32, u32)> {
     let lower = text.to_ascii_lowercase();
     let vb_idx = lower.find("viewbox=")?;
     let rest = &text[vb_idx + 8..].trim_start();
@@ -208,6 +166,86 @@ pub(crate) fn resolve_image_src_rect(
         }
     }
     sr.iter().any(|&v| v > CROP_EPSILON).then_some(sr)
+}
+
+/// Resolve the intersection of a CSS-positioned image and its content box, with source crop.
+pub(crate) fn fit_css_object(
+    bounds: Rect,
+    (pixels_w, pixels_h): (u32, u32),
+    original_crop: Option<[f32; 4]>,
+    fit: ObjectFit,
+    position: [Length; 2],
+    clip: Rect,
+) -> (Rect, Option<[f32; 4]>) {
+    let original = original_crop.unwrap_or([0.0; 4]);
+    let (w, h) = cropped_pixel_size(pixels_w, pixels_h, original);
+    let (natural_w, natural_h) = (w * 0.75, h * 0.75);
+    let (scale_x, scale_y) = (bounds.width / natural_w, bounds.height / natural_h);
+    let contain = scale_x.min(scale_y);
+    let scale = match fit {
+        ObjectFit::Fill => None,
+        ObjectFit::Contain => Some(contain),
+        ObjectFit::Cover => Some(scale_x.max(scale_y)),
+        ObjectFit::None => Some(1.0),
+        ObjectFit::ScaleDown => Some(contain.min(1.0)),
+    };
+    let (width, height) = scale.map_or((bounds.width, bounds.height), |scale| {
+        (natural_w * scale, natural_h * scale)
+    });
+    if width <= 0.0 || height <= 0.0 {
+        return (
+            Rect {
+                width: 0.0,
+                height: 0.0,
+                ..bounds
+            },
+            None,
+        );
+    }
+    let x = bounds.x
+        + position[0]
+            .resolve_pt(Some(bounds.width - width))
+            .unwrap_or_default();
+    let y = bounds.y
+        + position[1]
+            .resolve_pt(Some(bounds.height - height))
+            .unwrap_or_default();
+    let left = x.max(bounds.x).max(clip.x);
+    let top = y.max(bounds.y).max(clip.y);
+    let right = (x + width)
+        .min(bounds.x + bounds.width)
+        .min(clip.x + clip.width);
+    let bottom = (y + height)
+        .min(bounds.y + bounds.height)
+        .min(clip.y + clip.height);
+    if right <= left || bottom <= top {
+        return (
+            Rect {
+                x: left,
+                y: top,
+                width: 0.0,
+                height: 0.0,
+            },
+            None,
+        );
+    }
+
+    let [t, r, b, l] = original;
+    let source_width = 1.0 - l - r;
+    let source_height = 1.0 - t - b;
+    let crop = [
+        t + source_height * (top - y) / height,
+        r + source_width * (x + width - right) / width,
+        b + source_height * (y + height - bottom) / height,
+        l + source_width * (left - x) / width,
+    ];
+    let visible = Rect {
+        x: left,
+        y: top,
+        width: right - left,
+        height: bottom - top,
+    };
+    (visible, crop.iter().any(|&v| v > 0.00001).then_some(crop))
 }
 
 #[cfg(test)]

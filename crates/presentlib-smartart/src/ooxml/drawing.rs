@@ -321,7 +321,11 @@ fn text_insets(shape: &DiagramShape) -> [i64; 4] {
 }
 
 fn diagram_shape(id: u32, shape: &DiagramShape, rels: &mut DrawingRels, theme: &Theme) -> El {
-    let shape_hlink = shape.href.as_deref().map(|href| rels.hyperlink_click(href));
+    let shape_hlink = shape
+        .href
+        .as_deref()
+        .filter(|href| !href.starts_with('#') && presentlib_ir::security::safe_hyperlink(href))
+        .map(|href| rels.hyperlink_click(href));
     let [left, right, top, bottom] = text_insets(shape);
     let body_pr = El::new("a:bodyPr")
         .attr("wrap", "square")
@@ -449,7 +453,11 @@ fn text_run(span: &RichSpan, style: &RunStyle<'_>, rels: &mut DrawingRels, theme
         .underline
         .unwrap_or(span.href.is_some())
         .then_some("sng");
-    let hyperlink = span.href.as_deref().map(|href| rels.hyperlink_click(href));
+    let hyperlink = span
+        .href
+        .as_deref()
+        .filter(|href| !href.starts_with('#') && presentlib_ir::security::safe_hyperlink(href))
+        .map(|href| rels.hyperlink_click(href));
     let r_pr = El::new("a:rPr")
         .attr("lang", LANG)
         .attr("sz", style.size)

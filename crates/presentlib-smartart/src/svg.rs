@@ -7,7 +7,6 @@ use std::path::Path;
 
 use presentlib_ir::{
     AssetSource, Color, FontResolver, HAlign, RichSpan, SmartArtSpec, Theme, VAlign,
-    is_external_reference,
 };
 
 use crate::layout::{
@@ -140,7 +139,9 @@ fn render_image_svg(
         ));
     }
 
-    let href = resolve_image_href(&img.src, assets);
+    let Some(href) = assets.image_data_url(&img.src) else {
+        return;
+    };
     out.push_str(&format!(
         "    <image x=\"{:.2}\" y=\"{:.2}\" width=\"{:.2}\" height=\"{:.2}\" href=\"{}\" preserveAspectRatio=\"xMidYMid slice\" clip-path=\"url(#{clip_id})\"/>\n",
         img.x,
@@ -149,30 +150,6 @@ fn render_image_svg(
         img.h,
         xml_escape(&href)
     ));
-}
-
-fn resolve_image_href(src: &str, assets: AssetSource<'_>) -> String {
-    if is_external_reference(src) {
-        return src.to_string();
-    }
-    if let Some(bytes) = assets.read(src) {
-        let mime = match Path::new(src)
-            .extension()
-            .and_then(|e| e.to_str())
-            .unwrap_or("png")
-            .to_ascii_lowercase()
-            .as_str()
-        {
-            "jpg" | "jpeg" => "image/jpeg",
-            "webp" => "image/webp",
-            "gif" => "image/gif",
-            "svg" => "image/svg+xml",
-            _ => "image/png",
-        };
-        let b64 = presentlib_ir::text::base64_encode(&bytes);
-        return format!("data:{mime};base64,{b64}");
-    }
-    src.to_string()
 }
 
 /// Head width of home-plate/chevron tips, as a fraction of the shape width (capped by height).
@@ -351,11 +328,15 @@ fn render_shape_geom_svg(
 ) {
     let paint = shape_paint_attrs(sh, defs, def_counter);
 
-    if let Some(ref href) = sh.href {
+    let href = sh
+        .href
+        .as_deref()
+        .filter(|href| presentlib_ir::security::safe_hyperlink(href));
+    if let Some(href) = href {
         out.push_str(&format!("    <a href=\"{}\">\n", xml_escape(href)));
     }
     push_geom_element(sh, &paint, out);
-    if sh.href.is_some() {
+    if href.is_some() {
         out.push_str("    </a>\n");
     }
 }
@@ -497,8 +478,12 @@ fn push_tspan(style: &StyledWord, text: &str, out: &mut String) {
         .color
         .map(|c| format!(" fill=\"{}\"", c.to_css()))
         .unwrap_or_default();
-    match style.href {
-        Some(ref href) => out.push_str(&format!(
+    match style
+        .href
+        .as_deref()
+        .filter(|href| presentlib_ir::security::safe_hyperlink(href))
+    {
+        Some(href) => out.push_str(&format!(
             "<a href=\"{}\"><tspan{fw}{fi}{fu}{fc}>{}</tspan></a>",
             xml_escape(href),
             xml_escape(text)

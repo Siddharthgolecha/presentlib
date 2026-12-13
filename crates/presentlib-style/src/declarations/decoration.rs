@@ -1,10 +1,10 @@
-use presentlib_ir::Theme;
-use presentlib_ir::units::parse_pt;
+use presentlib_ir::units::{parse_length, parse_pt};
+use presentlib_ir::{Length, Theme};
 
 use super::background::apply_background_declaration;
 use super::border::apply_border_declaration;
-use crate::ComputedStyle;
-use crate::values::parse_shadow;
+use crate::values::{function_end, parse_shadow, split_top_level_commas};
+use crate::{ComputedStyle, ObjectFit, TransformOp};
 
 /// Background, border, shadow, opacity and transform properties.
 pub(super) fn apply_decoration_declaration(
@@ -20,30 +20,221 @@ pub(super) fn apply_decoration_declaration(
     }
     match name {
         "border-radius" => {
-            if let Ok(pt) = parse_pt(v) {
+            if let Ok(pt) = parse_pt(v)
+                && pt.is_finite()
+                && pt >= 0.0
+            {
                 style.border_radius = pt;
+                style.corner_radii = [None; 4];
+            } else if let Some(radii) = parse_radii(v) {
+                style.border_radius = 0.0;
+                style.corner_radii = radii.map(Some);
+            } else {
+                return false;
             }
         }
+        "border-top-left-radius"
+        | "border-top-right-radius"
+        | "border-bottom-right-radius"
+        | "border-bottom-left-radius" => {
+            let index = match name {
+                "border-top-left-radius" => 0,
+                "border-top-right-radius" => 1,
+                "border-bottom-right-radius" => 2,
+                _ => 3,
+            };
+            let parts: Vec<_> = v.split_whitespace().collect();
+            let radius = match parts.as_slice() {
+                [one] => parse_radius(one).map(|radius| [radius; 2]),
+                [x, y] => parse_radius(x).zip(parse_radius(y)).map(|(x, y)| [x, y]),
+                _ => None,
+            };
+            let Some(radius) = radius else { return false };
+            style.corner_radii[index] = Some(radius);
+        }
         "box-shadow" => {
-            if v.eq_ignore_ascii_case("none") {
-                style.box_shadow = None;
-            } else if let Some(sh) = parse_shadow(v, theme) {
-                style.box_shadow = Some(sh);
+            let mut outer = None;
+            let mut inner = None;
+            if !v.eq_ignore_ascii_case("none") {
+                for entry in split_top_level_commas(v) {
+                    let Some((inset, shadow)) = parse_shadow(entry, theme) else {
+                        return false;
+                    };
+                    let layer = if inset { &mut inner } else { &mut outer };
+                    if layer.replace(shadow).is_some() {
+                        return false;
+                    }
+                }
             }
+            style.box_shadow = outer;
+            style.inner_shadow = inner;
         }
         "opacity" => {
             if let Ok(op) = v.parse::<f32>() {
                 style.opacity = op.clamp(0.0, 1.0);
             }
         }
-        "transform" => {
-            if let Some(inner) = v.strip_prefix("rotate(").and_then(|s| s.strip_suffix(')'))
-                && let Ok(deg) = inner.trim().trim_end_matches("deg").parse::<f32>()
+        "clip-path" => {
+            if v.eq_ignore_ascii_case("none") {
+                style.clip_inset = None;
+            } else if let Some(inset) = v
+                .strip_prefix("inset(")
+                .and_then(|args| args.strip_suffix(')'))
+                && let Some(edges) = expand_radii(inset)
             {
-                style.rotate_deg = deg;
+                style.clip_inset = Some(edges);
+            } else {
+                return false;
             }
+        }
+        "object-fit" => {
+            style.object_fit = Some(match v.to_ascii_lowercase().as_str() {
+                "fill" => ObjectFit::Fill,
+                "contain" => ObjectFit::Contain,
+                "cover" => ObjectFit::Cover,
+                "none" => ObjectFit::None,
+                "scale-down" => ObjectFit::ScaleDown,
+                _ => return false,
+            });
+        }
+        "object-position" => {
+            let Some(position) = parse_position(v) else {
+                return false;
+            };
+            style.object_position = Some(position);
+        }
+        "transform-origin" => {
+            let Some(origin) = parse_position(v) else {
+                return false;
+            };
+            style.transform_origin = Some(origin);
+        }
+        "transform" => {
+            let Some(transforms) = parse_transforms(v) else {
+                return false;
+            };
+            style.rotate_deg = if let [TransformOp::Rotate(degrees)] = transforms.as_slice() {
+                *degrees
+            } else {
+                0.0
+            };
+            style.transforms = transforms;
         }
         _ => return false,
     }
     true
+}
+
+pub(super) fn parse_position(value: &str) -> Option<[Length; 2]> {
+    let lower = value.to_ascii_lowercase();
+    let tokens: Vec<_> = lower.split_whitespace().collect();
+    let coordinate = |value: &str, start, end| {
+        if value == start {
+            Some(Length::Percent(0.0))
+        } else if value == end {
+            Some(Length::Percent(100.0))
+        } else if value == "center" {
+            Some(Length::Percent(50.0))
+        } else {
+            let length = parse_length(value).ok()?;
+            match length {
+                Length::Auto => None,
+                Length::Pt(n) | Length::Percent(n) => n.is_finite().then_some(length),
+            }
+        }
+    };
+    let (x, y) = match tokens.as_slice() {
+        [y @ ("top" | "bottom")] => ("center", *y),
+        [x] => (*x, "center"),
+        [y @ ("top" | "bottom"), x] | [y, x @ ("left" | "right")] | [x, y] => (*x, *y),
+        _ => return None,
+    };
+    Some([
+        coordinate(x, "left", "right")?,
+        coordinate(y, "top", "bottom")?,
+    ])
+}
+
+fn parse_transforms(mut value: &str) -> Option<Vec<TransformOp>> {
+    if value.eq_ignore_ascii_case("none") {
+        return Some(Vec::new());
+    }
+    let mut transforms = Vec::new();
+    while !value.trim_start().is_empty() {
+        value = value.trim_start();
+        let (function, args) = value.split_once('(')?;
+        let end = function_end(args)?;
+        let inputs: Vec<_> = args[..end].split(',').map(str::trim).collect();
+        transforms.push(parse_transform(&function.to_ascii_lowercase(), &inputs)?);
+        value = &args[end + 1..];
+    }
+    (!transforms.is_empty()).then_some(transforms)
+}
+
+fn parse_transform(function: &str, inputs: &[&str]) -> Option<TransformOp> {
+    let zero = Length::Pt(0.0);
+    let translation = |raw: &str| {
+        let length = parse_length(raw).ok()?;
+        matches!(length, Length::Pt(v) | Length::Percent(v) if v.is_finite()).then_some(length)
+    };
+    let scale = |raw: &str| {
+        let (raw, divisor) = raw.strip_suffix('%').map_or((raw, 1.0), |v| (v, 100.0));
+        let size = raw.parse::<f32>().ok()? / divisor;
+        (size.is_finite() && size != 0.0).then_some(size)
+    };
+    match (function, inputs) {
+        ("translate", [x]) | ("translatex", [x]) => {
+            Some(TransformOp::Translate(translation(x)?, zero))
+        }
+        ("translatey", [y]) => Some(TransformOp::Translate(zero, translation(y)?)),
+        ("translate", [x, y]) => Some(TransformOp::Translate(translation(x)?, translation(y)?)),
+        ("scale", [x]) => Some(TransformOp::Scale(scale(x)?, scale(x)?)),
+        ("scalex", [x]) => Some(TransformOp::Scale(scale(x)?, 1.0)),
+        ("scaley", [y]) => Some(TransformOp::Scale(1.0, scale(y)?)),
+        ("scale", [x, y]) => Some(TransformOp::Scale(scale(x)?, scale(y)?)),
+        ("rotate", [angle]) => {
+            let angle = angle.to_ascii_lowercase();
+            let (value, factor) = [
+                ("deg", 1.0),
+                ("turn", 360.0),
+                ("grad", 0.9),
+                ("rad", 180.0 / std::f32::consts::PI),
+            ]
+            .into_iter()
+            .find_map(|(unit, factor)| angle.strip_suffix(unit).map(|v| (v, factor)))
+            .unwrap_or((&angle, 1.0));
+            let degrees = value.parse::<f32>().ok()? * factor;
+            degrees.is_finite().then_some(TransformOp::Rotate(degrees))
+        }
+        _ => None,
+    }
+}
+
+fn parse_radius(raw: &str) -> Option<Length> {
+    let length = parse_length(raw).ok()?;
+    match length {
+        Length::Pt(v) | Length::Percent(v) => (v.is_finite() && v >= 0.0).then_some(length),
+        Length::Auto => None,
+    }
+}
+
+fn expand_radii(raw: &str) -> Option<[Length; 4]> {
+    let parts: Vec<_> = raw
+        .split_whitespace()
+        .map(parse_radius)
+        .collect::<Option<_>>()?;
+    Some(match parts.as_slice() {
+        [all] => [*all; 4],
+        [a, b] => [*a, *b, *a, *b],
+        [a, b, c] => [*a, *b, *c, *b],
+        [a, b, c, d] => [*a, *b, *c, *d],
+        _ => return None,
+    })
+}
+
+fn parse_radii(value: &str) -> Option<[[Length; 2]; 4]> {
+    let (x, y) = value.split_once('/').unwrap_or((value, value));
+    let x = expand_radii(x)?;
+    let y = expand_radii(y)?;
+    Some(std::array::from_fn(|i| [x[i], y[i]]))
 }

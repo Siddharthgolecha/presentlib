@@ -1,75 +1,139 @@
-use presentlib_ir::units::{parse_length, parse_pt, parse_spacing};
+use presentlib_ir::units::parse_length;
+use presentlib_ir::{Length, Spacing};
 
 use crate::{ComputedStyle, Position};
 
-/// Padding, margin, positioning and stacking properties.
-pub(super) fn apply_box_model_declaration(name: &str, v: &str, style: &mut ComputedStyle) -> bool {
-    match name {
-        "padding" => {
-            if let Ok(sp) = parse_spacing(v) {
-                style.padding = sp;
-            }
+pub(super) fn apply_box_model_declaration(
+    name: &str,
+    value: &str,
+    style: &mut ComputedStyle,
+) -> bool {
+    if let Some(side) = name.strip_prefix("padding") {
+        return apply_spacing(
+            side,
+            value,
+            &mut style.padding,
+            &mut style.padding_lengths,
+            false,
+        );
+    }
+    if let Some(side) = name.strip_prefix("margin") {
+        return apply_spacing(
+            side,
+            value,
+            &mut style.margin,
+            &mut style.margin_lengths,
+            true,
+        );
+    }
+    let target = match name {
+        "position" => {
+            style.position = match value.to_ascii_lowercase().as_str() {
+                "absolute" => Position::Absolute,
+                "relative" => Position::Relative,
+                "static" => Position::Static,
+                _ => return false,
+            };
+            return true;
         }
-        "padding-top" => {
-            if let Ok(pt) = parse_pt(v) {
-                style.padding.top = pt;
-            }
+        "inset" => {
+            let Some([top, right, bottom, left]) = shorthand_lengths(value, true) else {
+                return false;
+            };
+            style.top = Some(top);
+            style.right = Some(right);
+            style.bottom = Some(bottom);
+            style.left = Some(left);
+            return true;
         }
-        "padding-right" => {
-            if let Ok(pt) = parse_pt(v) {
-                style.padding.right = pt;
-            }
-        }
-        "padding-bottom" => {
-            if let Ok(pt) = parse_pt(v) {
-                style.padding.bottom = pt;
-            }
-        }
-        "padding-left" => {
-            if let Ok(pt) = parse_pt(v) {
-                style.padding.left = pt;
-            }
-        }
-        "margin" => {
-            if let Ok(sp) = parse_spacing(v) {
-                style.margin = sp;
-            }
-        }
-        "margin-top" => {
-            if let Ok(pt) = parse_pt(v) {
-                style.margin.top = pt;
-            }
-        }
-        "margin-right" => {
-            if let Ok(pt) = parse_pt(v) {
-                style.margin.right = pt;
-            }
-        }
-        "margin-bottom" => {
-            if let Ok(pt) = parse_pt(v) {
-                style.margin.bottom = pt;
-            }
-        }
-        "margin-left" => {
-            if let Ok(pt) = parse_pt(v) {
-                style.margin.left = pt;
-            }
-        }
-        "position" => match v.to_ascii_lowercase().as_str() {
-            "absolute" => style.position = Position::Absolute,
-            "relative" => style.position = Position::Relative,
-            _ => {}
-        },
-        "top" => style.top = parse_length(v).ok(),
-        "right" => style.right = parse_length(v).ok(),
-        "bottom" => style.bottom = parse_length(v).ok(),
-        "left" => style.left = parse_length(v).ok(),
+        "top" => &mut style.top,
+        "right" => &mut style.right,
+        "bottom" => &mut style.bottom,
+        "left" => &mut style.left,
         "z-index" => {
-            if let Ok(z) = v.parse::<i32>() {
+            if let Ok(z) = value.parse() {
                 style.z_index = z;
             }
+            return true;
         }
         _ => return false,
+    };
+    if let Some(length) = spacing_length(value, true) {
+        *target = Some(length);
     }
     true
+}
+
+fn spacing_length(value: &str, allow_negative_and_auto: bool) -> Option<Length> {
+    let length = parse_length(value).ok()?;
+    match length {
+        Length::Auto => allow_negative_and_auto.then_some(length),
+        Length::Pt(v) | Length::Percent(v) => {
+            (v.is_finite() && (allow_negative_and_auto || v >= 0.0)).then_some(length)
+        }
+    }
+}
+
+fn shorthand_lengths(value: &str, allow_negative_and_auto: bool) -> Option<[Length; 4]> {
+    let parts = value
+        .split_whitespace()
+        .map(|v| spacing_length(v, allow_negative_and_auto))
+        .collect::<Option<Vec<_>>>()?;
+    Some(match parts.as_slice() {
+        [all] => [*all; 4],
+        [v, h] => [*v, *h, *v, *h],
+        [t, h, b] => [*t, *h, *b, *h],
+        [t, r, b, l] => [*t, *r, *b, *l],
+        _ => return None,
+    })
+}
+
+fn apply_spacing(
+    side: &str,
+    value: &str,
+    points: &mut Spacing,
+    lengths: &mut [Option<Length>; 4],
+    margin: bool,
+) -> bool {
+    let point_sides = [
+        &mut points.top,
+        &mut points.right,
+        &mut points.bottom,
+        &mut points.left,
+    ];
+    if side.is_empty() {
+        let Some(expanded) = shorthand_lengths(value, margin) else {
+            return false;
+        };
+        for ((point, length), value) in point_sides.into_iter().zip(lengths).zip(expanded) {
+            set_spacing(point, length, value);
+        }
+        return true;
+    }
+
+    let index = match side {
+        "-top" => 0,
+        "-right" => 1,
+        "-bottom" => 2,
+        "-left" => 3,
+        _ => return false,
+    };
+    if let Some(length) = spacing_length(value, margin) {
+        let point = point_sides
+            .into_iter()
+            .nth(index)
+            .expect("valid edge index");
+        set_spacing(point, &mut lengths[index], length);
+    }
+    true
+}
+
+fn set_spacing(point: &mut f32, length: &mut Option<Length>, value: Length) {
+    if let Length::Pt(value) = value {
+        *point = value;
+        *length = None;
+    } else {
+        *point = 0.0;
+        *length = Some(value);
+    }
 }

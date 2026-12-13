@@ -79,15 +79,18 @@ fn extract_asset(
     ctx: &mut ParseContext<'_, '_>,
 ) -> Option<String> {
     let rel = scope.rels.get(rid)?;
+    if rel.external {
+        return None;
+    }
     let media_zip_path = resolve_rel_target(scope.slide_path, &rel.target);
     if let Some(existing) = ctx.asset_map.get(&media_zip_path) {
         return Some(existing.clone());
     }
     let bytes = ctx.pkg.read_bytes(&media_zip_path)?;
-    let ext = media_zip_path
-        .rsplit_once('.')
-        .map(|(_, e)| e.to_ascii_lowercase())
-        .unwrap_or_else(|| "png".into());
+    if !presentlib_ir::security::validate_package_part(&media_zip_path, &bytes) {
+        return None;
+    }
+    let ext = safe_media_extension(&media_zip_path);
     let idx = ctx.assets.len() + 1;
     let rel_path = format!("assets/image-{idx:02}.{ext}");
     ctx.assets.push(ExtractedAsset {
@@ -171,4 +174,26 @@ fn parse_image_style(
         style.border_radius_pt = rect.width.min(rect.height) * 0.5;
     }
     style
+}
+
+fn safe_media_extension(path: &str) -> String {
+    path.rsplit_once('.')
+        .map(|(_, ext)| ext)
+        .filter(|ext| {
+            !ext.is_empty() && ext.len() <= 16 && ext.bytes().all(|b| b.is_ascii_alphanumeric())
+        })
+        .unwrap_or("bin")
+        .to_ascii_lowercase()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn media_suffix_cannot_contain_path_separators() {
+        assert_eq!(safe_media_extension("ppt/media/image.PNG"), "png");
+        assert_eq!(safe_media_extension("ppt/media/a.x/secret"), "bin");
+        assert_eq!(safe_media_extension(r"ppt/media/a.x\secret"), "bin");
+    }
 }

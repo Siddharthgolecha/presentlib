@@ -219,11 +219,9 @@ impl FsAssets {
 impl AssetProvider for FsAssets {
     fn read(&self, path: &str) -> Option<Vec<u8>> {
         let key = normalize_asset_path(path)?;
-        let full = match &self.root {
-            Some(root) => root.join(key),
-            None => PathBuf::from(key),
-        };
-        std::fs::read(full).ok()
+        crate::security::read_asset(self.root.as_deref(), Path::new(&key))
+            .ok()
+            .map(|(_, bytes)| bytes)
     }
 }
 
@@ -271,24 +269,52 @@ impl<'a> AssetSource<'a> {
     /// File contents, or why they could not be read (for diagnostics).
     pub fn try_read(&self, src: &str) -> Result<Vec<u8>, String> {
         match self {
-            Self::Dir(dir) => {
-                let path = dir.map_or_else(|| PathBuf::from(src), |dir| dir.join(src));
-                std::fs::read(path).map_err(|err| err.to_string())
+            Self::Dir(dir) => crate::security::read_asset(*dir, Path::new(src))
+                .map(|(_, bytes)| bytes)
+                .map_err(|err| format!("{src}: {err}")),
+            Self::Provider(provider) => {
+                let path = normalize_asset_path(src)
+                    .ok_or_else(|| format!("invalid project asset '{src}'"))?;
+                let bytes = provider
+                    .read(&path)
+                    .ok_or_else(|| format!("'{src}' is not in the project assets"))?;
+                if bytes.len() as u64 > crate::security::limits().asset_bytes {
+                    return Err(format!("'{src}' exceeds the configured asset limit"));
+                }
+                Ok(bytes)
             }
-            Self::Provider(provider) => provider
-                .read(src)
-                .ok_or_else(|| format!("'{src}' is not in the project assets")),
         }
     }
 
-    /// Whether `src` names an existing asset, without reading it.
+    /// Whether the asset is available under the current policy.
     pub fn exists(&self, src: &str) -> bool {
+        self.try_read(src).is_ok()
+    }
+
+    /// Read a supported raster or self-contained vector image.
+    pub fn read_image(&self, src: &str) -> Option<(&'static str, Vec<u8>)> {
         match self {
-            Self::Dir(dir) => dir
-                .map_or_else(|| PathBuf::from(src), |dir| dir.join(src))
-                .is_file(),
-            Self::Provider(provider) => provider.exists(src),
+            Self::Dir(dir) => crate::security::read_image(*dir, src),
+            Self::Provider(_) if crate::security::safe_raster_data_url(src) => {
+                crate::security::read_image(None, src)
+            }
+            Self::Provider(_) => {
+                let bytes = self.read(src)?;
+                Some((crate::security::image_mime(Path::new(src), &bytes)?, bytes))
+            }
         }
+    }
+
+    /// An image URI suitable for emitted SVG.
+    pub fn image_data_url(&self, src: &str) -> Option<String> {
+        if let Self::Dir(dir) = self {
+            return crate::security::image_data_url(*dir, src);
+        }
+        let (mime, bytes) = self.read_image(src)?;
+        Some(format!(
+            "data:{mime};base64,{}",
+            crate::text::base64_encode(&bytes)
+        ))
     }
 
     /// File contents, or `None` when missing.

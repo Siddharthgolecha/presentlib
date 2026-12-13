@@ -71,7 +71,7 @@ impl SvgOptions {
 
 /// Render every slide in a `LayoutDeck` into standalone SVG strings.
 pub fn render_deck_svgs(deck: &LayoutDeck, opts: SvgOptions) -> Vec<String> {
-    let mut font_system = FontSystem::new();
+    let mut font_system = new_font_system(deck);
     render_deck_svgs_with_fonts(deck, &mut font_system, opts)
 }
 
@@ -94,7 +94,15 @@ pub fn render_deck_svgs_with_fonts(
 
 /// Rasterized slide thumbnails for native Zoom objects in PPTX.
 pub fn rasterize_zoom_previews(deck: &LayoutDeck, opts: &SvgOptions) -> Vec<Vec<u8>> {
-    zoom::rasterize(deck, &mut FontSystem::new(), opts)
+    zoom::rasterize(deck, &mut new_font_system(deck), opts)
+}
+
+fn new_font_system(deck: &LayoutDeck) -> FontSystem {
+    let mut fonts = FontSystem::new();
+    for font in &deck.loaded_fonts {
+        fonts.db_mut().load_font_data(font.bytes.clone());
+    }
+    fonts
 }
 
 /// Like [`rasterize_zoom_previews`], using the caller's `FontSystem` (and so its bundled fonts).
@@ -357,7 +365,7 @@ mod tests {
           </style>
           <slide padding="24pt" gap="12pt">
             <box class="rad" width="100pt" height="60pt"><p>Grad</p></box>
-            <img class="rnd" src="sample.png" width="80pt" height="60pt" />
+            <img class="rnd" src="assets/sample.png" width="80pt" height="60pt" />
             <svg width="40pt" height="40pt" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8" fill="#0F62FE"/></svg>
             <icon name="rocket" color="primary" width="24pt" height="24pt" />
             <video src="clip.mp4" width="160pt" height="90pt" />
@@ -367,7 +375,13 @@ mod tests {
         let deck = parse_deck_str(html, None).unwrap();
         let styled = style_deck(&deck);
         let laid = layout_deck(&styled);
-        let svgs = render_deck_svgs(&laid, SvgOptions::default());
+        let svgs = render_deck_svgs(
+            &laid,
+            SvgOptions {
+                base_dir: Some(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../examples")),
+                ..SvgOptions::default()
+            },
+        );
         let svg = &svgs[0];
         assert!(svg.contains("<radialGradient"));
         assert!(svg.contains("<clipPath"));

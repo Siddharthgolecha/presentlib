@@ -1,106 +1,362 @@
+use std::path::Path;
+
+use presentlib_ir::units::parse_pt;
 use presentlib_ir::{
-    Combinator, ComplexSelector, CompoundSelector, Declaration, FontFaceRule, PseudoClass,
-    StyleRule, Stylesheet, Weight,
+    AttributeOperator, AttributeSelector, Combinator, ComplexSelector, CompoundSelector,
+    Declaration, Diagnostic, DiagnosticLevel, FontFaceRule, GeneratedSide, MediaTest, PseudoClass,
+    SourceSpan, StyleRule, StyleRuleSource, Stylesheet, Weight,
 };
 
-/// Parse a CSS stylesheet string into a `Stylesheet` AST.
 pub fn parse_stylesheet(input: &str) -> Stylesheet {
-    let cleaned = strip_comments(input);
-    let mut sheet = Stylesheet::default();
-    let mut order = 0usize;
-
-    let bytes = cleaned.as_bytes();
-    let mut i = 0;
-    while i < bytes.len() {
-        // Skip whitespace
-        while i < bytes.len() && bytes[i].is_ascii_whitespace() {
-            i += 1;
-        }
-        if i >= bytes.len() {
-            break;
-        }
-
-        if bytes[i] == b'@' {
-            i = parse_at_rule(&cleaned, i, &mut sheet);
-            continue;
-        }
-
-        // Read selector prelude until '{'
-        let sel_start = i;
-        while i < bytes.len() && bytes[i] != b'{' {
-            i += 1;
-        }
-        if i >= bytes.len() {
-            break;
-        }
-        let prelude = cleaned[sel_start..i].trim();
-        let (block, next) = take_block(&cleaned, i + 1);
-        i = next;
-
-        let declarations = parse_declarations(block);
-        let selectors = parse_selector_list(prelude);
-        if selectors.is_empty() || declarations.is_empty() {
-            continue;
-        }
-
-        if add_rule(&mut sheet, selectors, declarations, order) {
-            order += 1;
-        }
-    }
-
-    sheet
+    parse_stylesheet_at(input, None, 1)
 }
 
-/// Parse the at-rule starting at `start` (`@font-face` is kept, others such as `@charset` and
-/// `@import` are skipped) and return the index just past it.
-fn parse_at_rule(css: &str, start: usize, sheet: &mut Stylesheet) -> usize {
-    let bytes = css.as_bytes();
-    let mut i = start;
-    while i < bytes.len() && bytes[i] != b';' && bytes[i] != b'{' {
-        i += 1;
-    }
-    let prelude = css[start..i].trim();
-    if i < bytes.len() && bytes[i] == b'{' {
-        let (block, next) = take_block(css, i + 1);
-        if prelude.eq_ignore_ascii_case("@font-face")
-            && let Some(ff) = parse_font_face(block)
-        {
-            sheet.font_faces.push(ff);
+/// Parse a linked stylesheet relative to the source file, or an embedded sheet at its HTML line.
+pub fn parse_stylesheet_at(input: &str, file: Option<&Path>, first_line: usize) -> Stylesheet {
+    parse_stylesheet_with_origin(input, file, first_line, false)
+}
+
+pub(crate) fn parse_project_stylesheet(input: &str, file: &Path) -> Stylesheet {
+    parse_stylesheet_with_origin(input, Some(file), 1, true)
+}
+
+fn parse_stylesheet_with_origin(
+    input: &str,
+    file: Option<&Path>,
+    first_line: usize,
+    project: bool,
+) -> Stylesheet {
+    let (cleaned, offsets) = strip_comments_with_offsets(input);
+    let mut parser = SheetParser {
+        css: &cleaned,
+        original: input,
+        offsets: &offsets,
+        base: file.and_then(|file| {
+            let dir = file.parent()?;
+            if project || presentlib_ir::security::is_virtual_asset(file) {
+                return Some(dir.to_path_buf());
+            }
+            std::path::absolute(if dir.as_os_str().is_empty() {
+                Path::new(".")
+            } else {
+                dir
+            })
+            .ok()
+        }),
+        first_line,
+        sheet: Stylesheet {
+            origin: file.map(|file| file.display().to_string()),
+            ..Default::default()
+        },
+    };
+    parser.parse_rules(&cleaned, &[]);
+    parser.sheet
+}
+
+struct SheetParser<'a> {
+    css: &'a str,
+    original: &'a str,
+    offsets: &'a [(usize, usize)],
+    base: Option<std::path::PathBuf>,
+    first_line: usize,
+    sheet: Stylesheet,
+}
+
+impl SheetParser<'_> {
+    fn parse_rules(&mut self, mut input: &str, media: &[Vec<Vec<MediaTest>>]) {
+        if media.len() > 16 {
+            self.notice(input, "CSS media nesting exceeds the supported depth");
+            return;
         }
-        next
+        while !input.trim_start().is_empty() {
+            input = input.trim_start();
+            let Some((end, delimiter)) = prelude_end(input) else {
+                self.notice(input, "incomplete CSS rule");
+                break;
+            };
+            let prelude = input[..end].trim_end();
+            if delimiter == ';' {
+                self.notice(input, format_args!("unsupported CSS rule `{prelude}`"));
+                input = &input[end + 1..];
+                continue;
+            }
+            let (block, rest) = take_block(input, end + 1);
+            if prelude.starts_with('@') {
+                self.parse_at_rule(input, prelude, block, media);
+            } else {
+                let selectors = parse_selector_list(prelude);
+                if selectors.is_empty() {
+                    self.notice(
+                        input,
+                        format_args!("unsupported or invalid CSS selector `{prelude}`"),
+                    );
+                } else {
+                    let mut declarations = parse_declarations(block);
+                    if let Some(base) = &self.base {
+                        for decl in &mut declarations {
+                            decl.value = resolve_urls(&decl.value, base);
+                        }
+                    }
+                    let source = StyleRuleSource {
+                        span: self.span(input),
+                        media: media.to_vec(),
+                    };
+                    self.add_rule(selectors, declarations, source);
+                }
+            }
+            input = &input[rest..];
+        }
+    }
+
+    fn parse_at_rule(
+        &mut self,
+        input: &str,
+        prelude: &str,
+        block: &str,
+        media: &[Vec<Vec<MediaTest>>],
+    ) {
+        let (keyword, argument) = prelude
+            .split_once(char::is_whitespace)
+            .unwrap_or((prelude, ""));
+        if keyword.eq_ignore_ascii_case("@media") {
+            if let Some(query) = parse_media(argument) {
+                let mut nested = media.to_vec();
+                nested.push(query);
+                self.parse_rules(block, &nested);
+            } else {
+                self.notice(
+                    input,
+                    format_args!("unsupported CSS media query `{argument}`"),
+                );
+            }
+        } else if prelude.eq_ignore_ascii_case("@font-face") && media.is_empty() {
+            if let Some(mut font) = parse_font_face(block) {
+                if let Some(base) = &self.base {
+                    font.src = resolve_path(&font.src, base);
+                }
+                self.sheet.font_faces.push(font);
+            } else {
+                self.notice(input, "invalid CSS @font-face rule");
+            }
+        } else {
+            self.notice(input, format_args!("unsupported CSS at-rule `{keyword}`"));
+        }
+    }
+
+    fn add_rule(
+        &mut self,
+        mut selectors: Vec<ComplexSelector>,
+        declarations: Vec<Declaration>,
+        source: StyleRuleSource,
+    ) {
+        if declarations.is_empty() {
+            return;
+        }
+        let order = self.sheet.sources.len();
+        if selectors.iter().any(ComplexSelector::is_root) {
+            let custom: Vec<_> = declarations
+                .iter()
+                .filter(|d| d.name.starts_with("--"))
+                .cloned()
+                .collect();
+            if source.media.is_empty() {
+                for decl in &custom {
+                    self.sheet
+                        .root_vars
+                        .insert(decl.name.clone(), decl.value.clone());
+                }
+            }
+            self.sheet.root_rules.push(StyleRule {
+                selectors: Vec::new(),
+                declarations: custom,
+                order,
+            });
+            selectors.retain(|sel| !sel.is_root());
+        }
+        self.sheet.sources.push(source);
+        if !selectors.is_empty() {
+            self.sheet.rules.push(StyleRule {
+                selectors,
+                declarations,
+                order,
+            });
+        }
+    }
+
+    fn span(&self, slice: &str) -> SourceSpan {
+        let offset = slice.as_ptr() as usize - self.css.as_ptr() as usize;
+        let i = self.offsets.partition_point(|(clean, _)| *clean <= offset);
+        let original_offset = self
+            .offsets
+            .get(i.wrapping_sub(1))
+            .map_or(offset, |&(clean, original)| original + offset - clean);
+        let prefix = &self.original[..original_offset];
+        SourceSpan {
+            line: self.first_line + prefix.bytes().filter(|b| *b == b'\n').count(),
+            col: prefix
+                .rsplit('\n')
+                .next()
+                .unwrap_or_default()
+                .chars()
+                .count()
+                + 1,
+        }
+    }
+
+    fn notice(&mut self, input: &str, message: impl std::fmt::Display) {
+        let span = self.span(input);
+        let message = if let Some(origin) = &self.sheet.origin {
+            format!("{origin}: {message}")
+        } else {
+            message.to_string()
+        };
+        self.sheet.diagnostics.push(Diagnostic {
+            level: DiagnosticLevel::Advisory,
+            slide: None,
+            node_id: None,
+            span: Some(span),
+            message,
+        });
+    }
+}
+
+fn prelude_end(value: &str) -> Option<(usize, char)> {
+    let mut quote = None;
+    let mut depth = 0usize;
+    for (index, ch) in value.char_indices() {
+        if let Some(end) = quote {
+            if ch == end {
+                quote = None;
+            }
+            continue;
+        }
+        match ch {
+            '\'' | '"' => quote = Some(ch),
+            '(' | '[' => depth += 1,
+            ')' | ']' => depth = depth.saturating_sub(1),
+            '{' | ';' if depth == 0 => return Some((index, ch)),
+            // An unclosed selector argument still ends at its block, allowing recovery.
+            '{' if !value.starts_with('@') => return Some((index, ch)),
+            _ => {}
+        }
+    }
+    None
+}
+
+fn parse_media(input: &str) -> Option<Vec<Vec<MediaTest>>> {
+    split_top_level(input, ',')
+        .into_iter()
+        .map(|branch| {
+            let branch = branch.trim().to_ascii_lowercase();
+            if branch == "all" || branch == "screen" {
+                return Some(Vec::new());
+            }
+            let mut branch = branch.as_str();
+            if let Some(rest) = branch
+                .strip_prefix("screen")
+                .or_else(|| branch.strip_prefix("all"))
+            {
+                branch = rest.trim_start().strip_prefix("and ")?.trim_start();
+            }
+            let mut tests = Vec::new();
+            loop {
+                let term = branch.strip_prefix('(')?;
+                let (term, rest) = term.split_once(')')?;
+                let (feature, value) = term.split_once(':')?;
+                let value = value.trim();
+                tests.push(match feature.trim() {
+                    "min-width" => MediaTest::MinWidth(media_length(value)?),
+                    "max-width" => MediaTest::MaxWidth(media_length(value)?),
+                    "width" => MediaTest::Width(media_length(value)?),
+                    "min-height" => MediaTest::MinHeight(media_length(value)?),
+                    "max-height" => MediaTest::MaxHeight(media_length(value)?),
+                    "height" => MediaTest::Height(media_length(value)?),
+                    "orientation" if value == "portrait" => MediaTest::Portrait(true),
+                    "orientation" if value == "landscape" => MediaTest::Portrait(false),
+                    _ => return None,
+                });
+                if rest.trim().is_empty() {
+                    return Some(tests);
+                }
+                branch = rest.trim_start().strip_prefix("and ")?.trim_start();
+            }
+        })
+        .collect()
+}
+
+fn media_length(value: &str) -> Option<f32> {
+    let points = parse_pt(value).ok()?;
+    (points.is_finite() && points >= 0.0).then_some(points)
+}
+
+fn resolve_path(path: &str, base: &Path) -> String {
+    if path.starts_with('#') || path.contains(':') || Path::new(path).is_absolute() {
+        path.to_owned()
     } else {
-        (i + 1).min(bytes.len())
+        base.join(path).to_string_lossy().into_owned()
     }
 }
 
-/// Record `:root` custom properties and push the remaining selectors as a rule.
-///
-/// Returns `true` when a rule was added (so the caller advances the source order).
-fn add_rule(
-    sheet: &mut Stylesheet,
-    selectors: Vec<ComplexSelector>,
-    declarations: Vec<Declaration>,
-    order: usize,
-) -> bool {
-    if selectors.iter().any(|s| s.is_root()) {
-        for decl in &declarations {
-            if decl.name.starts_with("--") {
-                sheet
-                    .root_vars
-                    .insert(decl.name.clone(), decl.value.clone());
+fn resolve_urls(value: &str, base: &Path) -> String {
+    let mut output = String::new();
+    let mut cursor = 0;
+    let mut iter = value.char_indices().peekable();
+    let mut quote = None;
+    let mut previous_ident = false;
+    while let Some((i, ch)) = iter.next() {
+        if let Some(end) = quote {
+            if ch == '\\' {
+                iter.next();
+            } else if ch == end {
+                quote = None;
+            }
+        } else if matches!(ch, '\'' | '"') {
+            quote = Some(ch);
+        } else if !previous_ident
+            && value
+                .get(i..i + 4)
+                .is_some_and(|s| s.eq_ignore_ascii_case("url("))
+            && let Some(end) = url_end(&value[i + 4..])
+        {
+            let end = i + 4 + end;
+            let raw = value[i + 4..end].trim();
+            let path = raw.trim_matches(['\'', '"']);
+            if !path.is_empty() && !path.contains(['\\', '"']) {
+                output.push_str(&value[cursor..i]);
+                output.push_str("url(\"");
+                output.push_str(&resolve_path(path, base));
+                output.push_str("\")");
+                cursor = end + 1;
+                while iter.peek().is_some_and(|(position, _)| *position <= end) {
+                    iter.next();
+                }
+                previous_ident = false;
+                continue;
             }
         }
+        previous_ident = is_ident_char(ch);
     }
-    let non_root: Vec<ComplexSelector> = selectors.into_iter().filter(|s| !s.is_root()).collect();
-    if non_root.is_empty() {
-        return false;
+    output.push_str(&value[cursor..]);
+    output
+}
+
+fn url_end(rest: &str) -> Option<usize> {
+    let mut chars = rest.char_indices();
+    let mut quote = None;
+    while let Some((i, ch)) = chars.next() {
+        if ch == '\\' {
+            chars.next();
+        } else if let Some(end) = quote {
+            if ch == end {
+                quote = None;
+            }
+        } else if matches!(ch, '\'' | '"') {
+            quote = Some(ch);
+        } else if ch == ')' {
+            return Some(i);
+        }
     }
-    sheet.rules.push(StyleRule {
-        selectors: non_root,
-        declarations,
-        order,
-    });
-    true
+    None
 }
 
 /// Read a `{ ... }` body whose opening brace precedes `start`, honouring nested braces.
@@ -108,23 +364,33 @@ fn add_rule(
 /// Returns the text between the braces and the index just past the closing brace (or the end of
 /// input when the block is unterminated).
 fn take_block(css: &str, start: usize) -> (&str, usize) {
-    let bytes = css.as_bytes();
-    let mut depth = 1usize;
-    let mut i = start;
-    while i < bytes.len() {
-        match bytes[i] {
-            b'{' => depth += 1,
-            b'}' => {
+    let mut depth = 1;
+    let mut quote = None;
+    let mut escape = false;
+    for (index, ch) in css[start..].char_indices() {
+        if let Some(end) = quote {
+            if escape {
+                escape = false;
+            } else if ch == '\\' {
+                escape = true;
+            } else if end == ch {
+                quote = None;
+            }
+            continue;
+        }
+        match ch {
+            '\'' | '"' => quote = Some(ch),
+            '{' => depth += 1,
+            '}' => {
                 depth -= 1;
                 if depth == 0 {
-                    return (&css[start..i], i + 1);
+                    return (&css[start..start + index], start + index + 1);
                 }
             }
             _ => {}
         }
-        i += 1;
     }
-    (&css[start..i], i)
+    (&css[start..], css.len())
 }
 
 fn parse_font_face(block: &str) -> Option<FontFaceRule> {
@@ -172,7 +438,7 @@ pub fn extract_css_url(raw: &str) -> Option<String> {
     let lower = raw.to_ascii_lowercase();
     let idx = lower.find("url(")?;
     let rest = &raw[idx + 4..];
-    let end = rest.find(')')?;
+    let end = url_end(rest)?;
     let inner = rest[..end]
         .trim()
         .trim_matches('"')
@@ -221,192 +487,380 @@ pub fn parse_declarations(block: &str) -> Vec<Declaration> {
 }
 
 fn parse_selector_list(input: &str) -> Vec<ComplexSelector> {
-    split_top_level(input, ',')
-        .into_iter()
-        .filter_map(|s| parse_complex_selector(s.trim()))
-        .collect()
+    parse_selector_group(input, 0, false).unwrap_or_default()
 }
 
-fn parse_complex_selector(input: &str) -> Option<ComplexSelector> {
-    if input.is_empty() {
-        return None;
-    }
-    assemble_complex_selector(tokenize_complex_selector(input))
-}
-
-/// Split a complex selector on whitespace and `>` combinators (outside parentheses).
-///
-/// Each part carries the combinator that precedes it (`None` for the first part).
-fn tokenize_complex_selector(input: &str) -> Vec<(Option<Combinator>, String)> {
-    let mut parts: Vec<(Option<Combinator>, String)> = Vec::new();
-    let mut current = String::new();
-    let mut pending_comb: Option<Combinator> = None;
-    let mut paren_depth = 0usize;
-
-    for ch in input.chars() {
-        match ch {
-            '(' => {
-                paren_depth += 1;
-                current.push(ch);
-            }
-            ')' => {
-                paren_depth = paren_depth.saturating_sub(1);
-                current.push(ch);
-            }
-            '>' if paren_depth == 0 => {
-                if !current.is_empty() {
-                    parts.push((pending_comb.take(), std::mem::take(&mut current)));
-                }
-                pending_comb = Some(Combinator::Child);
-            }
-            c if c.is_ascii_whitespace() && paren_depth == 0 => {
-                if !current.is_empty() {
-                    parts.push((pending_comb.take(), std::mem::take(&mut current)));
-                    pending_comb = Some(Combinator::Descendant);
-                }
-            }
-            _ => current.push(ch),
+fn parse_selector_group(
+    input: &str,
+    depth: usize,
+    forgiving: bool,
+) -> Option<Vec<ComplexSelector>> {
+    let mut selectors = Vec::new();
+    for raw in split_top_level(input, ',') {
+        match parse_complex_at_depth(raw.trim(), depth) {
+            Some(selector) => selectors.push(selector),
+            None if forgiving => {}
+            None => return None,
         }
     }
-    if !current.is_empty() {
-        parts.push((pending_comb.take(), current));
-    }
-    parts
+    (!selectors.is_empty()).then_some(selectors)
 }
 
-/// Parse each tokenized part as a compound selector and join them into a complex selector.
-fn assemble_complex_selector(parts: Vec<(Option<Combinator>, String)>) -> Option<ComplexSelector> {
-    let mut iter = parts.into_iter();
-    let (_, first_raw) = iter.next()?;
-    let head = parse_compound_selector(&first_raw)?;
-    let mut rest = Vec::new();
-    for (comb, raw) in iter {
-        let compound = parse_compound_selector(&raw)?;
-        rest.push((comb.unwrap_or(Combinator::Descendant), compound));
+#[cfg(test)]
+fn parse_complex_selector(input: &str) -> Option<ComplexSelector> {
+    parse_complex_at_depth(input, 0)
+}
+
+fn parse_complex_at_depth(input: &str, depth: usize) -> Option<ComplexSelector> {
+    if depth >= 24 {
+        return None;
+    }
+    let mut parts = tokenize_complex_selector(input)?.into_iter();
+    let (_, head) = parts.next()?;
+    let head = parse_compound_at_depth(head, depth)?;
+    let rest: Vec<_> = parts
+        .map(|(comb, raw)| Some((comb?, parse_compound_at_depth(raw, depth)?)))
+        .collect::<Option<_>>()?;
+    let generated = |selector: &CompoundSelector| {
+        selector
+            .pseudos
+            .iter()
+            .any(|pseudo| matches!(pseudo, PseudoClass::Generated(_)))
+    };
+    if !rest.is_empty()
+        && (generated(&head)
+            || rest[..rest.len() - 1]
+                .iter()
+                .any(|(_, selector)| generated(selector)))
+    {
+        return None;
     }
     Some(ComplexSelector { head, rest })
 }
 
-fn parse_compound_selector(input: &str) -> Option<CompoundSelector> {
-    if input.is_empty() {
+fn tokenize_complex_selector(input: &str) -> Option<Vec<(Option<Combinator>, &str)>> {
+    let mut parts = Vec::new();
+    let mut pending = None;
+    let mut start = None;
+    let mut closers = Vec::new();
+    let mut quote = None;
+    for (i, ch) in input.char_indices() {
+        if let Some(q) = quote {
+            if ch == q {
+                quote = None;
+            }
+            continue;
+        }
+        let explicit = match ch {
+            '>' => Some(Combinator::Child),
+            '+' => Some(Combinator::AdjacentSibling),
+            '~' => Some(Combinator::GeneralSibling),
+            _ => None,
+        };
+        if closers.is_empty() && (ch.is_ascii_whitespace() || explicit.is_some()) {
+            if let Some(begin) = start.take() {
+                parts.push((pending.take(), &input[begin..i]));
+                pending = Some(Combinator::Descendant);
+            }
+            if let Some(comb) = explicit {
+                if parts.is_empty() || pending != Some(Combinator::Descendant) {
+                    return None;
+                }
+                pending = Some(comb);
+            }
+            continue;
+        }
+        start.get_or_insert(i);
+        match ch {
+            '"' | '\'' if !closers.is_empty() => quote = Some(ch),
+            '(' => closers.push(')'),
+            '[' => closers.push(']'),
+            ')' | ']' if closers.pop() != Some(ch) => return None,
+            _ => {}
+        }
+    }
+    if quote.is_some() || !closers.is_empty() {
         return None;
     }
+    if let Some(begin) = start {
+        parts.push((pending, &input[begin..]));
+    } else if pending.is_some() && pending != Some(Combinator::Descendant) {
+        return None;
+    }
+    Some(parts)
+}
+
+#[cfg(test)]
+fn parse_compound_selector(input: &str) -> Option<CompoundSelector> {
+    parse_compound_at_depth(input, 0)
+}
+
+fn parse_compound_at_depth(input: &str, depth: usize) -> Option<CompoundSelector> {
     let mut sel = CompoundSelector::default();
     let chars: Vec<char> = input.chars().collect();
     let mut i = 0;
-
-    while i < chars.len() {
-        match chars[i] {
-            '.' => {
-                i += 1;
-                let cls = take_ident(&chars, &mut i);
-                if !cls.is_empty() {
-                    sel.classes.push(cls);
+    match chars.first().copied()? {
+        '*' => {
+            sel.tag = Some("*".into());
+            i += 1;
+        }
+        c if is_ident_char(c) => sel.tag = Some(take_ident(&chars, &mut i).to_ascii_lowercase()),
+        _ => {}
+    }
+    while let Some(&ch) = chars.get(i) {
+        i += 1;
+        match ch {
+            '.' | '#' => {
+                let ident = take_ident(&chars, &mut i);
+                if ident.is_empty() {
+                    return None;
+                }
+                if ch == '.' {
+                    sel.classes.push(ident);
+                } else if sel.id.replace(ident).is_some() {
+                    return None;
                 }
             }
-            '#' => {
-                i += 1;
-                let id = take_ident(&chars, &mut i);
-                if !id.is_empty() {
-                    sel.id = Some(id);
-                }
-            }
-            ':' => {
+            ':' if chars.get(i) == Some(&':') => {
                 i += 1;
                 let name = take_ident(&chars, &mut i);
-                let arg = take_paren_arg(&chars, &mut i);
+                if depth != 0 || i != chars.len() {
+                    return None;
+                }
+                let side = match name.to_ascii_lowercase().as_str() {
+                    "before" => GeneratedSide::Before,
+                    "after" => GeneratedSide::After,
+                    _ => return None,
+                };
+                sel.pseudos.push(PseudoClass::Generated(side));
+            }
+            ':' => {
+                let name = take_ident(&chars, &mut i);
+                let arg = if chars.get(i) == Some(&'(') {
+                    Some(take_selector_argument(&chars, &mut i, '(', ')')?)
+                } else {
+                    None
+                };
                 sel.pseudos
-                    .extend(parse_pseudo_class(&name, arg.as_deref()));
+                    .push(parse_pseudo_class(&name, arg.as_deref(), depth)?);
             }
-            '*' => {
-                sel.tag = Some("*".to_string());
-                i += 1;
+            '[' => {
+                i -= 1;
+                let arg = take_selector_argument(&chars, &mut i, '[', ']')?;
+                sel.pseudos
+                    .push(PseudoClass::Attribute(parse_attribute(&arg)?));
             }
-            c if is_ident_char(c) => {
-                let tag = take_ident(&chars, &mut i);
-                sel.tag = Some(tag.to_ascii_lowercase());
-            }
-            _ => {
-                i += 1;
-            }
+            _ => return None,
         }
     }
-
-    if sel.tag.is_none() && sel.id.is_none() && sel.classes.is_empty() && sel.pseudos.is_empty() {
-        None
-    } else {
-        Some(sel)
-    }
+    Some(sel)
 }
 
-/// Consume the run of identifier characters starting at `*i` and return it.
 fn take_ident(chars: &[char], i: &mut usize) -> String {
     let start = *i;
-    while *i < chars.len() && is_ident_char(chars[*i]) {
+    while chars.get(*i).is_some_and(|c| is_ident_char(*c)) {
         *i += 1;
     }
     chars[start..*i].iter().collect()
 }
 
-/// Consume a `(...)` argument at `*i`, if present, and return its text.
-///
-/// An unterminated argument runs to the end of the input.
-fn take_paren_arg(chars: &[char], i: &mut usize) -> Option<String> {
-    if *i >= chars.len() || chars[*i] != '(' {
-        return None;
-    }
+fn take_selector_argument(
+    chars: &[char],
+    i: &mut usize,
+    open: char,
+    close: char,
+) -> Option<String> {
     *i += 1;
     let start = *i;
-    while *i < chars.len() && chars[*i] != ')' {
+    let mut depth = 1;
+    let mut quote = None;
+    while let Some(&ch) = chars.get(*i) {
+        if let Some(q) = quote {
+            if ch == q {
+                quote = None;
+            }
+        } else if matches!(ch, '"' | '\'') {
+            quote = Some(ch);
+        } else if ch == open {
+            depth += 1;
+        } else if ch == close {
+            depth -= 1;
+            if depth == 0 {
+                let arg = chars[start..*i].iter().collect();
+                *i += 1;
+                return Some(arg);
+            }
+        }
         *i += 1;
     }
-    let arg: String = chars[start..*i].iter().collect();
-    if *i < chars.len() {
-        *i += 1;
-    }
-    Some(arg)
+    None
 }
 
-/// Map a pseudo-class name (and optional argument) to a supported `PseudoClass`.
-///
-/// Unsupported names and invalid `nth-child` arguments yield `None`.
-fn parse_pseudo_class(name: &str, arg: Option<&str>) -> Option<PseudoClass> {
-    match name.to_ascii_lowercase().as_str() {
-        "root" => Some(PseudoClass::Root),
-        "first-child" => Some(PseudoClass::FirstChild),
-        "last-child" => Some(PseudoClass::LastChild),
-        "nth-child" => arg
-            .and_then(|a| a.trim().parse::<usize>().ok())
-            .map(PseudoClass::NthChild),
+fn parse_attribute(raw: &str) -> Option<AttributeSelector> {
+    let raw = raw.trim();
+    let name_end = raw.find(|c| !is_ident_char(c)).unwrap_or(raw.len());
+    if name_end == 0 {
+        return None;
+    }
+    let mut selector = AttributeSelector {
+        name: raw[..name_end].to_ascii_lowercase(),
+        comparison: None,
+        ascii_insensitive: false,
+    };
+    let rest = raw[name_end..].trim_start();
+    if rest.is_empty() {
+        return Some(selector);
+    }
+    let (operator, rest) = [
+        ("=", AttributeOperator::Equals),
+        ("~=", AttributeOperator::Includes),
+        ("|=", AttributeOperator::DashMatch),
+        ("^=", AttributeOperator::Prefix),
+        ("$=", AttributeOperator::Suffix),
+        ("*=", AttributeOperator::Substring),
+    ]
+    .into_iter()
+    .find_map(|(token, op)| {
+        rest.strip_prefix(token)
+            .map(|value| (op, value.trim_start()))
+    })?;
+    let (value, flag) = match rest.chars().next()? {
+        q @ ('"' | '\'') => {
+            let end = rest[1..].find(q)? + 1;
+            (&rest[1..end], rest[end + 1..].trim())
+        }
+        _ => {
+            let end = rest.find(char::is_whitespace).unwrap_or(rest.len());
+            let value = &rest[..end];
+            if !value.chars().all(is_ident_char) {
+                return None;
+            }
+            (value, rest[end..].trim())
+        }
+    };
+    if flag.eq_ignore_ascii_case("i") {
+        selector.ascii_insensitive = true;
+    } else if !flag.is_empty() && !flag.eq_ignore_ascii_case("s") {
+        return None;
+    }
+    selector.comparison = Some((operator, value.into()));
+    Some(selector)
+}
+
+fn parse_pseudo_class(name: &str, arg: Option<&str>, depth: usize) -> Option<PseudoClass> {
+    match (name.to_ascii_lowercase().as_str(), arg) {
+        ("root", None) => Some(PseudoClass::Root),
+        ("first-child", None) => Some(PseudoClass::FirstChild),
+        ("last-child", None) => Some(PseudoClass::LastChild),
+        ("nth-child", Some(raw)) if raw.trim().parse::<usize>().is_ok() => {
+            Some(PseudoClass::NthChild(raw.trim().parse().ok()?))
+        }
+        (kind @ ("nth-child" | "nth-last-child"), Some(raw)) => {
+            let (step, offset) = parse_nth(raw)?;
+            Some(PseudoClass::NthFormula {
+                step,
+                offset,
+                from_end: kind == "nth-last-child",
+            })
+        }
+        ("is", Some(raw)) => Some(PseudoClass::Is(parse_selector_group(raw, depth + 1, true)?)),
+        ("not", Some(raw)) => Some(PseudoClass::Not(parse_selector_group(
+            raw,
+            depth + 1,
+            false,
+        )?)),
+        ("where", Some(raw)) => Some(PseudoClass::Where(parse_selector_group(
+            raw,
+            depth + 1,
+            true,
+        )?)),
         _ => None,
     }
 }
 
+fn parse_nth(raw: &str) -> Option<(i32, i32)> {
+    let raw = raw.trim().to_ascii_lowercase();
+    match raw.as_str() {
+        "odd" => return Some((2, 1)),
+        "even" => return Some((2, 0)),
+        _ => {}
+    }
+    let Some((step, offset)) = raw.split_once('n') else {
+        return Some((0, raw.parse().ok()?));
+    };
+    let step = match step {
+        "" | "+" => 1,
+        "-" => -1,
+        value => value.parse().ok()?,
+    };
+    let offset = offset.trim();
+    if offset.is_empty() {
+        return Some((step, 0));
+    }
+    let sign = match offset.as_bytes()[0] {
+        b'+' => 1,
+        b'-' => -1,
+        _ => return None,
+    };
+    let digits = offset[1..].trim();
+    if !digits.bytes().all(|c| c.is_ascii_digit()) {
+        return None;
+    }
+    Some((step, digits.parse::<i32>().ok()?.checked_mul(sign)?))
+}
+
 fn is_ident_char(c: char) -> bool {
-    c.is_ascii_alphanumeric() || c == '-' || c == '_'
+    c.is_alphanumeric() || c == '-' || c == '_'
 }
 
 fn strip_comments(input: &str) -> String {
+    strip_comments_with_offsets(input).0
+}
+
+fn strip_comments_with_offsets(input: &str) -> (String, Vec<(usize, usize)>) {
     let mut out = String::with_capacity(input.len());
-    let bytes = input.as_bytes();
-    let mut i = 0;
-    while i < bytes.len() {
-        if i + 1 < bytes.len() && bytes[i] == b'/' && bytes[i + 1] == b'*' {
-            i += 2;
-            while i + 1 < bytes.len() && !(bytes[i] == b'*' && bytes[i + 1] == b'/') {
-                i += 1;
-            }
-            i = (i + 2).min(bytes.len());
-        } else {
-            // `i` always sits on a char boundary, so a next char exists while `i < len`.
-            let Some(ch) = input[i..].chars().next() else {
-                break;
-            };
+    let mut offsets = Vec::new();
+    let mut chars = input.char_indices().peekable();
+    let mut quote = None;
+    while let Some((_, ch)) = chars.next() {
+        if let Some(end) = quote {
             out.push(ch);
-            i += ch.len_utf8();
+            if ch == '\\' {
+                if let Some((_, escaped)) = chars.next() {
+                    out.push(escaped);
+                }
+            } else if ch == end {
+                quote = None;
+            }
+        } else if matches!(ch, '\'' | '"') {
+            quote = Some(ch);
+            out.push(ch);
+        } else if ch == '/' && chars.peek().is_some_and(|(_, next)| *next == '*') {
+            let Some((_, star)) = chars.next() else { break };
+            debug_assert_eq!(star, '*');
+            while let Some((_, comment)) = chars.next() {
+                if comment == '*' && chars.peek().is_some_and(|(_, next)| *next == '/') {
+                    chars.next();
+                    break;
+                }
+            }
+            let previous = out.chars().next_back();
+            let next = chars.peek().map(|(_, next)| *next);
+            if previous.is_some_and(|c| is_ident_char(c) || c == '#')
+                && next.is_some_and(is_ident_char)
+            {
+                // An intervening comment terminates the token. Do not join two identifiers.
+                out.push('\u{1}');
+            }
+            offsets.push((
+                out.len(),
+                chars.peek().map_or(input.len(), |(offset, _)| *offset),
+            ));
+        } else {
+            out.push(ch);
         }
     }
-    out
+    (out, offsets)
 }
 
 fn split_top_level(input: &str, sep: char) -> Vec<&str> {
@@ -589,30 +1043,20 @@ mod tests {
     }
 
     #[test]
-    fn compound_selector_ignores_unsupported_or_invalid_pseudo_classes() {
-        assert_eq!(parse_compound_selector(":hover"), None);
-        assert_eq!(parse_compound_selector("a:hover"), Some(only_tag("a")));
-        assert_eq!(
-            parse_compound_selector("a:nth-child(odd)"),
-            Some(only_tag("a"))
-        );
-        assert_eq!(parse_compound_selector("a:nth-child"), Some(only_tag("a")));
-    }
-
-    #[test]
-    fn compound_selector_handles_unterminated_args_and_empty_input() {
-        assert_eq!(
-            parse_compound_selector("a:nth-child(2"),
-            Some(compound(
-                Some("a"),
-                None,
-                &[],
-                vec![PseudoClass::NthChild(2)]
-            ))
-        );
-        assert_eq!(parse_compound_selector(""), None);
-        assert_eq!(parse_compound_selector("."), None);
-        assert_eq!(parse_compound_selector("#"), None);
+    fn unsupported_syntax_cannot_weaken_a_selector() {
+        for selector in [
+            ":hover",
+            "a:hover",
+            "a::marker",
+            "a:nth-child",
+            "a:nth-child(2",
+            ".",
+            "#",
+            "",
+        ] {
+            assert_eq!(parse_compound_selector(selector), None, "{selector}");
+        }
+        assert!(parse_selector_list(".good, .bad:hover").is_empty());
     }
 
     #[test]
@@ -651,12 +1095,8 @@ mod tests {
             vec![(Combinator::Descendant, only_tag("a"))]
         );
 
-        let combinator_arg = parse_complex_selector("li:nth-child(2 > 3) a").unwrap();
-        assert_eq!(combinator_arg.head, only_tag("li"));
-        assert_eq!(
-            combinator_arg.rest,
-            vec![(Combinator::Descendant, only_tag("a"))]
-        );
+        assert!(parse_complex_selector("li:nth-child(2 > 3) a").is_none());
+        assert!(parse_complex_selector("li:not([title='a > b'], .example) + p").is_some());
     }
 
     #[test]

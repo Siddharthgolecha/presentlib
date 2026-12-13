@@ -6,7 +6,7 @@ use presentlib_ir::{
 };
 
 use crate::ParseError;
-use crate::css::parse_stylesheet;
+use crate::css::parse_stylesheet_at;
 
 use super::files::Files;
 use super::inline::{collect_plain_text, collect_raw_text, extract_rich_paragraphs};
@@ -55,7 +55,8 @@ fn collect_deck_element(
         "title" => collect_deck_title(el, deck),
         "style" => {
             let raw = collect_raw_text(&el.children);
-            deck.stylesheets.push(parse_stylesheet(&raw));
+            deck.stylesheets
+                .push(parse_stylesheet_at(&raw, None, el.span.line));
         }
         "link" => {
             if let Some(sheet) = load_linked_stylesheet(el, files)? {
@@ -141,7 +142,11 @@ fn load_linked_stylesheet(
         return Ok(None);
     };
     let loaded = files.read(href)?;
-    Ok(Some(parse_stylesheet(&loaded.content)))
+    Ok(Some(if loaded.is_project() {
+        crate::css::parse_project_stylesheet(&loaded.content, &loaded.path)
+    } else {
+        parse_stylesheet_at(&loaded.content, Some(&loaded.path), 1)
+    }))
 }
 
 /// Lower a named `<layout>`; unnamed layouts yield `None`.

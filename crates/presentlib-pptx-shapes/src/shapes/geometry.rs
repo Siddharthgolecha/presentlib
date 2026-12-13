@@ -9,8 +9,8 @@ use crate::text_body::build_tx_body;
 use presentlib_pptx_core::SlideEmitter;
 use presentlib_pptx_core::drawingml::{
     effect_xml, embed_background_fill, fill_or_none, line_xml, no_fill_xml, node_name,
-    object_properties, prst_geom_xml, shape_with_properties, solid_line_xml, sp_xml,
-    styled_line_xml, xfrm_xml,
+    object_properties, prst_geom_xml, rounded_custom_geom, shape_with_properties, solid_line_xml,
+    sp_xml, styled_line_xml, xfrm_xml,
 };
 
 /// Rotation (in 60000ths of a degree) that turns a right brace into an up-pointing brace.
@@ -22,12 +22,20 @@ const MIN_SHAPE_RADIUS_PT: f32 = 6.0;
 /// Stroke width (pt) for braces that define no border of their own.
 const BRACE_DEFAULT_STROKE_PT: f32 = 1.5;
 
-pub(super) fn rounded_or_rect(ln: &LayoutNode) -> &'static str {
-    if ln.style.border_radius > 0.0 {
-        "roundRect"
-    } else {
-        "rect"
-    }
+pub(super) fn box_geometry(ln: &LayoutNode) -> String {
+    rounded_custom_geom(&ln.style, ln.rect).unwrap_or_else(|| {
+        let preset = if ln.style.border_radius > 0.0 {
+            "roundRect"
+        } else {
+            "rect"
+        };
+        prst_geom_xml(
+            preset,
+            ln.style.border_radius,
+            ln.rect.width,
+            ln.rect.height,
+        )
+    })
 }
 
 fn is_brace(kind: ShapeKind) -> bool {
@@ -109,12 +117,7 @@ pub fn emit_box_shape(em: &mut SlideEmitter<'_>, id: u32, ln: &LayoutNode) {
     let sp_pr = format!(
         "{xfrm}{geom}{fill}{line}{eff}",
         xfrm = xfrm_xml(ln),
-        geom = prst_geom_xml(
-            rounded_or_rect(ln),
-            ln.style.border_radius,
-            ln.rect.width,
-            ln.rect.height
-        ),
+        geom = box_geometry(ln),
         fill = bg_img_fill.unwrap_or_else(|| fill_or_none(&ln.style)),
         line = line_xml(&ln.style),
         eff = effect_xml(&ln.style),
@@ -182,18 +185,33 @@ pub fn emit_geom_shape(
     let sp_pr = format!(
         "{xfrm}{geom}{fill}{line}{eff}",
         xfrm = geom_xfrm(ln, kind),
-        geom = prst_geom_xml(
-            preset_name(kind),
-            ln.style.border_radius.max(MIN_SHAPE_RADIUS_PT),
-            ln.rect.width,
-            ln.rect.height
-        ),
+        geom = if matches!(kind, ShapeKind::Rect | ShapeKind::Rounded)
+            && let Some(custom) = rounded_custom_geom(&ln.style, ln.rect)
+        {
+            custom
+        } else {
+            prst_geom_xml(
+                preset_name(kind),
+                ln.style.border_radius.max(MIN_SHAPE_RADIUS_PT),
+                ln.rect.width,
+                ln.rect.height,
+            )
+        },
         fill = geom_fill(ln, kind),
         line = geom_line(ln, kind),
         eff = effect_xml(&ln.style),
     );
     let body = label
-        .map(|paras| build_tx_body(em, ln, paras, true))
+        .map(|paras| {
+            build_tx_body(
+                em,
+                ln,
+                paras,
+                ln.style
+                    .white_space
+                    .is_none_or(presentlib_style::WhiteSpace::wraps),
+            )
+        })
         .unwrap_or_default();
     em.out.push_str(&shape_with_properties(
         object_properties(id, node_name(ln, "shape"), &ln.node),

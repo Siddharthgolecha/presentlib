@@ -8,7 +8,9 @@ use presentlib_pptx::write_pptx_file;
 use presentlib_svg::{SvgOptions, render_deck_svgs};
 
 use crate::diagrams::DiagramHost;
-use crate::pipeline::{CliResult, compile_layout_with, has_errors, print_diagnostics};
+use crate::pipeline::{
+    CliResult, compile_layout_with, has_errors, has_strict_diagnostics, print_diagnostics,
+};
 use presentlib_layout::{LayoutDeck, LayoutOptions};
 
 #[derive(Args)]
@@ -63,7 +65,7 @@ pub(crate) fn run(args: BuildArgs) -> CliResult<ExitCode> {
     )?;
 
     print_diagnostics(&laid.diagnostics);
-    if has_errors(&laid.diagnostics) || (args.strict && !laid.diagnostics.is_empty()) {
+    if has_errors(&laid.diagnostics) || (args.strict && has_strict_diagnostics(&laid.diagnostics)) {
         return Ok(ExitCode::FAILURE);
     }
 
@@ -110,17 +112,8 @@ fn check_reused_previews(laid: &LayoutDeck, base_dir: Option<&std::path::Path>) 
         let attrs = &slide.root.node.attrs;
         if let Some(source) = attrs.get("pptx") {
             let valid_preview = attrs.get("preview").is_some_and(|preview| {
-                let path = base_dir.join(preview);
-                path.is_file()
-                    && path
-                        .extension()
-                        .and_then(|ext| ext.to_str())
-                        .is_some_and(|ext| {
-                            matches!(
-                                ext.to_ascii_lowercase().as_str(),
-                                "png" | "jpg" | "jpeg" | "webp" | "svg"
-                            )
-                        })
+                presentlib_ir::security::image_data_url(Some(base_dir), preview)
+                    .is_some_and(|uri| uri.starts_with("data:"))
             });
             if !valid_preview {
                 let num = slide.index + 1;
@@ -165,7 +158,10 @@ mod output {
         for (index, svg) in svgs.iter().enumerate() {
             let mut options = resvg::usvg::Options::default();
             options.fontdb_mut().load_system_fonts();
-            options.resources_dir = asset_dir.map(Path::to_path_buf);
+            options.image_href_resolver.resolve_string = Box::new(move |href, opts| {
+                let (mime, bytes) = presentlib_ir::security::read_image(asset_dir, href)?;
+                resvg::usvg::ImageHrefResolver::default_data_resolver()(mime, bytes.into(), opts)
+            });
             let tree = resvg::usvg::Tree::from_str(svg, &options)?;
             let width = checked_dimension(tree.size().width(), scale)?;
             let height = checked_dimension(tree.size().height(), scale)?;
@@ -210,7 +206,10 @@ mod output {
         for ((slide, svg), page_ref) in deck.slides.iter().zip(svgs).zip(page_refs) {
             let mut options = svg2pdf::usvg::Options::default();
             options.fontdb_mut().load_system_fonts();
-            options.resources_dir = asset_dir.map(Path::to_path_buf);
+            options.image_href_resolver.resolve_string = Box::new(move |href, opts| {
+                let (mime, bytes) = presentlib_ir::security::read_image(asset_dir, href)?;
+                svg2pdf::usvg::ImageHrefResolver::default_data_resolver()(mime, bytes.into(), opts)
+            });
             let tree = svg2pdf::usvg::Tree::from_str(svg, &options)?;
             let (chunk, xobject_ref) =
                 svg2pdf::to_chunk(&tree, svg2pdf::ConversionOptions::default()).map_err(
@@ -247,6 +246,38 @@ mod output {
         std::fs::write(path, pdf.finish())?;
         println!("wrote {}", path.display());
         Ok(())
+    }
+
+    #[cfg(test)]
+    mod tests {
+        use super::*;
+
+        #[test]
+        fn image_paths_cannot_escape_asset_root() {
+            let temp = tempfile::tempdir().unwrap();
+            let root = temp.path().join("assets");
+            std::fs::create_dir(&root).unwrap();
+            std::fs::write(root.join("inside.png"), b"inside").unwrap();
+            let outside = temp.path().join("outside.png");
+            std::fs::write(&outside, b"outside").unwrap();
+            let root = root.canonicalize().unwrap();
+            assert!(
+                presentlib_ir::security::read_asset(Some(&root), Path::new("inside.png")).is_ok()
+            );
+            assert!(
+                presentlib_ir::security::read_asset(Some(&root), Path::new("../outside.png"))
+                    .is_err()
+            );
+            assert!(presentlib_ir::security::read_asset(Some(&root), &outside).is_err());
+            #[cfg(unix)]
+            {
+                std::os::unix::fs::symlink(&outside, root.join("link.png")).unwrap();
+                assert!(
+                    presentlib_ir::security::read_asset(Some(&root), Path::new("link.png"))
+                        .is_err()
+                );
+            }
+        }
     }
 }
 
@@ -292,7 +323,7 @@ mod tests {
         );
         assert_eq!(svg.len(), 2);
         assert!(svg[0].contains("Selectable text"));
-        assert!(svg[0].contains("assets/marker.png"));
+        assert!(svg[0].contains("data:image/png;base64,"));
 
         let baseline_dir = temp.path().join("png-1x");
         let png_dir = temp.path().join("png");
@@ -328,6 +359,29 @@ mod tests {
             pdf_text.contains("/Type /Font"),
             "text should remain represented by PDF font objects"
         );
+    }
+
+    #[test]
+    fn png_export_does_not_read_images_outside_asset_directory() {
+        let temp = tempdir().unwrap();
+        let assets = temp.path().join("assets");
+        std::fs::create_dir(&assets).unwrap();
+        ImageBuffer::from_pixel(2, 2, Rgba([255_u8, 0, 0, 255]))
+            .save(temp.path().join("private.png"))
+            .unwrap();
+        ImageBuffer::from_pixel(2, 2, Rgba([0_u8, 255, 0, 255]))
+            .save(assets.join("allowed.png"))
+            .unwrap();
+        let svg = r#"<svg xmlns="http://www.w3.org/2000/svg"
+          xmlns:xlink="http://www.w3.org/1999/xlink" width="40" height="20">
+          <image xlink:href="../private.png" width="20" height="20"/>
+          <image xlink:href="allowed.png" x="20" width="20" height="20"/>
+        </svg>"#;
+        let png_dir = temp.path().join("output");
+        write_pngs(&[svg.to_owned()], &png_dir, 1.0, Some(&assets)).unwrap();
+        let png = image::open(png_dir.join("slide-1.png")).unwrap().to_rgba8();
+        assert_eq!(png.get_pixel(10, 10)[3], 0);
+        assert_eq!(png.get_pixel(30, 10).0, [0, 255, 0, 255]);
     }
 
     #[test]

@@ -1,7 +1,9 @@
 //! Leaf-node intrinsic size measurement for Taffy.
 
 use cosmic_text::FontSystem;
-use presentlib_ir::{AssetSource, FontResolver, MediaKind, Node, NodeKind, RichSpan};
+use presentlib_ir::{
+    AssetSource, FontResolver, MediaKind, Node, NodeKind, RichSpan, TableCell, Weight,
+};
 use presentlib_style::ComputedStyle;
 use taffy::prelude::*;
 
@@ -21,6 +23,8 @@ const SMARTART_DEFAULT_WIDTH_PT: f32 = 560.0;
 const TABLE_DEFAULT_WIDTH_PT: f32 = 480.0;
 const TABLE_ROW_LINE_HEIGHT_RATIO: f32 = 1.45;
 const TABLE_ROW_PADDING_PT: f32 = 10.0;
+const MAX_TABLE_FONT_PT: f32 = 13.0;
+const DEFAULT_TABLE_CELL_PADDING: [f32; 4] = [3.0, 6.0, 3.0, 6.0];
 const CODEBLOCK_TITLE_HEIGHT_PT: f32 = 24.0;
 const CODEBLOCK_LINE_NUM_GUTTER_PT: f32 = 28.0;
 const CODEBLOCK_CHAR_WIDTH_RATIO: f32 = 0.62;
@@ -162,7 +166,16 @@ pub(crate) fn measure_leaf(
             CHART_DEFAULT_SIZE_PT.1,
         )),
         NodeKind::SmartArt(spec) => measure_smartart(&inputs, spec.kind.default_height_pt()),
-        NodeKind::Table { rows, .. } => measure_table(&inputs, &ctx.style, rows.len()),
+        NodeKind::Table {
+            rows, col_widths, ..
+        } => measure_table(
+            font_system,
+            &inputs,
+            &ctx.style,
+            rows,
+            col_widths,
+            env.resolver,
+        ),
         _ => inputs.unpadded((0.0, 0.0)),
     }
 }
@@ -320,15 +333,88 @@ fn measure_code_block(
 }
 
 /// Table: one estimated row height per row (at least one row).
-fn measure_table(inputs: &LeafInputs, style: &ComputedStyle, row_count: usize) -> Size<f32> {
-    let row_h = style.font_size * TABLE_ROW_LINE_HEIGHT_RATIO + TABLE_ROW_PADDING_PT;
-    let h = (row_count.max(1) as f32) * row_h;
+/// Minimum row heights measured with the native table's cell font and padding.
+/// Merged cells contribute their deficit across the rows they span.
+pub(crate) fn required_table_row_heights(
+    font_system: &mut FontSystem,
+    style: &ComputedStyle,
+    rows: &[Vec<TableCell>],
+    weights: &[f32],
+    width: f32,
+    resolver: Option<&dyn FontResolver>,
+) -> Vec<f32> {
+    let cols = rows.iter().map(Vec::len).max().unwrap_or(0);
+    let fractions = presentlib_ir::table_column_fractions(weights, cols);
+    let baseline = style.font_size * TABLE_ROW_LINE_HEIGHT_RATIO + TABLE_ROW_PADDING_PT;
+    let mut heights = vec![baseline.max(20.0); rows.len()];
+    let mut spans = Vec::new();
+    let mut cell_style = style.clone();
+    cell_style.font_size = style.font_size.min(MAX_TABLE_FONT_PT);
+    cell_style.line_height = style.line_height.max(1.2);
+    for (ri, row) in rows.iter().enumerate() {
+        for (ci, cell) in row.iter().enumerate() {
+            if cell.merged_h || cell.merged_v {
+                continue;
+            }
+            let colspan = cell.colspan.max(1).min(cols - ci);
+            let rowspan = cell.rowspan.max(1).min(rows.len() - ri);
+            let cell_width = width * fractions[ci..ci + colspan].iter().sum::<f32>();
+            let padding = cell.padding.unwrap_or(DEFAULT_TABLE_CELL_PADDING);
+            let available = (cell_width - padding[1] - padding[3]).max(1.0);
+            cell_style.font_weight = if cell.header {
+                Weight::Bold
+            } else {
+                Weight::Regular
+            };
+            let fallback;
+            let paragraphs = if cell.paragraphs.is_empty() {
+                fallback = vec![cell.spans.clone()];
+                &fallback
+            } else {
+                &cell.paragraphs
+            };
+            let (_, measured) = text::measure_paragraphs(
+                font_system,
+                paragraphs,
+                &cell_style,
+                TextConstraints::wrapping(Some(available)),
+                resolver,
+            );
+            let required = measured + padding[0] + padding[2];
+            if rowspan == 1 {
+                heights[ri] = heights[ri].max(required);
+            } else {
+                spans.push((ri, rowspan, required));
+            }
+        }
+    }
+    for (start, count, required) in spans {
+        let current: f32 = heights[start..start + count].iter().sum();
+        let extra = ((required - current) / count as f32).max(0.0);
+        for height in &mut heights[start..start + count] {
+            *height += extra;
+        }
+    }
+    heights
+}
+
+fn measure_table(
+    font_system: &mut FontSystem,
+    inputs: &LeafInputs,
+    style: &ComputedStyle,
+    rows: &[Vec<TableCell>],
+    weights: &[f32],
+    resolver: Option<&dyn FontResolver>,
+) -> Size<f32> {
+    let width = inputs
+        .known
+        .width
+        .unwrap_or(inputs.max_content_w.unwrap_or(TABLE_DEFAULT_WIDTH_PT) + inputs.pad_h);
+    let heights = required_table_row_heights(font_system, style, rows, weights, width, resolver);
+    let height = heights.iter().sum::<f32>();
     Size {
-        width: inputs
-            .known
-            .width
-            .unwrap_or(inputs.max_content_w.unwrap_or(TABLE_DEFAULT_WIDTH_PT) + inputs.pad_h),
-        height: inputs.known.height.unwrap_or(h + inputs.pad_v),
+        width,
+        height: inputs.known.height.unwrap_or(height + inputs.pad_v),
     }
 }
 

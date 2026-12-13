@@ -7,6 +7,29 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- Integrate the browser playground and its stateful compiler with the native CSS and compiler security changes.
+- Add compiler security profiles, configurable resource limits, and caller-supplied WASM assets.
+- Confine authored file reads to approved asset directories, require self-contained SVG resources, and validate imported PowerPoint relationships before copying package parts.
+- Include source line and column in Python layout diagnostics and CSS advisories when available.
+
+## [0.5.0-rc.1] - 2026-12-13
+
+### Added
+
+- Expand CSS selectors, scoped custom properties, slide-size media queries, relative units, and export-time Flexbox and Grid layout.
+- Export CSS-generated text, styled table cells, independent corner radii, shadows, supported 2D transforms, and picture crops as editable PowerPoint objects.
+- Report skipped CSS through advisory diagnostics and recover supported resolved geometry and text styles during decompile.
+
+### Changed
+
+- Unsupported selectors cause an ordinary selector list to be skipped. Decks that relied on partially matching an unsupported selector should update those rules.
+- Rust callers constructing CSS IR, computed styles, layout nodes, or rich text with struct literals should use the new fields or the available defaults. Exhaustive matches on affected enums need to cover the new variants.
+
+### Fixed
+
+- Detect custom-property cycles through every `var()` fallback, including fallbacks that are never selected.
+- Resolve percentage font sizes on HTML attributes against the inherited parent font size.
+
 ## [0.4.0] - 2026-12-13
 
 ### Added

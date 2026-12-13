@@ -4,7 +4,9 @@ mod pipeline;
 
 use std::process::ExitCode;
 
-use clap::{Parser, Subcommand};
+use clap::{Parser, Subcommand, ValueEnum};
+use presentlib_ir::security::{CompileOptions, SecurityPolicy};
+use std::path::PathBuf;
 
 use commands::{build, decompile, dev, init, inspect, lint, verify};
 use pipeline::CliResult;
@@ -16,8 +18,24 @@ use pipeline::CliResult;
     about = "HTML + CSS + JS compiler for native editable PowerPoint (.pptx) slides"
 )]
 struct Cli {
+    /// Bound deck-authored filesystem, script, and subprocess access.
+    #[arg(long, global = true, value_enum, default_value_t = Profile::TrustedLocal)]
+    security: Profile,
+    /// Additional host-approved local directory for trusted deck assets (repeatable).
+    #[arg(long, global = true)]
+    asset_root: Vec<PathBuf>,
+    /// Allow emitted SVG images to reference HTTP(S) resources when viewed.
+    #[arg(long, global = true)]
+    allow_network_images: bool,
     #[command(subcommand)]
     command: Commands,
+}
+
+#[derive(Clone, Copy, ValueEnum)]
+enum Profile {
+    TrustedLocal,
+    Restricted,
+    Untrusted,
 }
 
 #[derive(Subcommand)]
@@ -49,7 +67,22 @@ fn main() -> ExitCode {
 }
 
 fn run(cli: Cli) -> CliResult<ExitCode> {
-    match cli.command {
+    let mut security = match cli.security {
+        Profile::TrustedLocal => SecurityPolicy::trusted_local(),
+        Profile::Restricted => SecurityPolicy::restricted(),
+        Profile::Untrusted => SecurityPolicy::untrusted(),
+    };
+    for root in cli.asset_root {
+        security = security.with_external_asset_root(root)?;
+    }
+    if cli.allow_network_images {
+        security = security.with_network_image_references()?;
+    }
+    CompileOptions {
+        security,
+        ..CompileOptions::default()
+    }
+    .run(|| match cli.command {
         Commands::Dev(args) => dev::run(args),
         Commands::Build(args) => build::run(args),
         Commands::Lint(args) => lint::run(args),
@@ -57,5 +90,5 @@ fn run(cli: Cli) -> CliResult<ExitCode> {
         Commands::Init(args) => init::run(args),
         Commands::Verify(args) => verify::run(args),
         Commands::Decompile(args) => decompile::run(args),
-    }
+    })
 }

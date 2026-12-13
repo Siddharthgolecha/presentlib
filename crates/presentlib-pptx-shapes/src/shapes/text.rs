@@ -6,14 +6,14 @@ use presentlib_ir::{BulletItem, BulletMarker, RichSpan};
 use presentlib_layout::LayoutNode;
 use presentlib_xml::El;
 
-use crate::text_body::{body_pr, build_run_xml, build_tx_body, line_spacing};
+use crate::text_body::{body_pr, build_run_xml, build_tx_body, styled_line_spacing};
 use presentlib_pptx_core::SlideEmitter;
 use presentlib_pptx_core::drawingml::{
-    Insets, RECT_GEOM, effect_xml, fill_or_none, line_xml, node_name, prst_geom_xml, sp_xml,
+    Insets, RECT_GEOM, effect_xml, fill_or_none, line_xml, node_name, sp_xml,
     sp_xml_with_placeholder, xfrm_xml,
 };
 
-use super::geometry::{emit_side_borders, rounded_or_rect};
+use super::geometry::{box_geometry, emit_side_borders};
 
 /// A bullet list node's content and presentation.
 pub struct BulletList<'a> {
@@ -43,12 +43,7 @@ pub fn emit_text_shape(
     let sp_pr = format!(
         "{xfrm}{geom}{fill}{line}{eff}",
         xfrm = xfrm_xml(ln),
-        geom = prst_geom_xml(
-            rounded_or_rect(ln),
-            ln.style.border_radius,
-            ln.rect.width,
-            ln.rect.height
-        ),
+        geom = box_geometry(ln),
         fill = fill_or_none(&ln.style),
         line = line_xml(&ln.style),
         eff = effect_xml(&ln.style),
@@ -117,7 +112,6 @@ fn bullets_tx_body(em: &mut SlideEmitter<'_>, ln: &LayoutNode, list: &BulletList
     let mut flat: Vec<(usize, &[RichSpan])> = Vec::new();
     flatten_bullets(list.items, 0, &mut flat);
 
-    let ln_spc_pct = (ln.style.line_height * 100_000.0).round() as i32;
     let spc_aft = pt_to_hundredths(list.item_gap_pt);
 
     let mut tx_body = El::new("p:txBody")
@@ -128,7 +122,7 @@ fn bullets_tx_body(em: &mut SlideEmitter<'_>, ln: &LayoutNode, list: &BulletList
             .attr("lvl", depth)
             .attr("marL", pt_to_emu(list.indent_pt * (depth as f32 + 1.0)))
             .attr("indent", -pt_to_emu(list.indent_pt * 0.75))
-            .child(line_spacing(ln_spc_pct))
+            .child(styled_line_spacing(&ln.style))
             .child(El::new("a:spcAft").child(El::new("a:spcPts").attr("val", spc_aft)))
             .child(bullet_marker_el(list.marker));
         let runs: String = spans

@@ -5,6 +5,8 @@
 //! [`FontCatalog`] derived from it, and the in-memory binary assets. Text files travel in each
 //! request, so the session never holds stale source.
 
+use presentlib_ir::security::{CompileOptions, ResourceLimits, SecurityPolicy};
+
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
@@ -317,6 +319,14 @@ impl Session {
         request: &Request,
         want_svg: bool,
     ) -> Result<(Built, Vec<String>), Vec<Diagnostic>> {
+        untrusted_options().run(|| self.build_inner(request, want_svg))
+    }
+
+    fn build_inner(
+        &mut self,
+        request: &Request,
+        want_svg: bool,
+    ) -> Result<(Built, Vec<String>), Vec<Diagnostic>> {
         let entry = Self::validate(request)?;
         let source = request
             .files
@@ -442,7 +452,11 @@ impl Session {
     ///
     /// The diagnostics that stopped the build.
     pub fn compile_pptx(&mut self, request: &Request) -> Result<Vec<u8>, Vec<Diagnostic>> {
-        let (built, _) = self.build(request, false)?;
+        untrusted_options().run(|| self.compile_pptx_inner(request))
+    }
+
+    fn compile_pptx_inner(&mut self, request: &Request) -> Result<Vec<u8>, Vec<Diagnostic>> {
+        let (built, _) = self.build_inner(request, false)?;
         let mut diagnostics = built.diagnostics;
         if diagnostics.iter().any(|d| d.severity == Severity::Error) {
             diag::sort(&mut diagnostics);
@@ -602,5 +616,13 @@ fn kind_name(node: &Node) -> &'static str {
         NodeKind::Table { .. } => "table",
         _ if has_text(node) => "text",
         _ => "other",
+    }
+}
+
+fn untrusted_options() -> CompileOptions {
+    CompileOptions {
+        security: SecurityPolicy::untrusted(),
+        limits: ResourceLimits::untrusted(),
+        ..CompileOptions::default()
     }
 }

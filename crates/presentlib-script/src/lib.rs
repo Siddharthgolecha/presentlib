@@ -28,8 +28,10 @@ pub const STDLIB_HTML: &str = include_str!("stdlib.html");
 pub enum ScriptError {
     #[error("JavaScript error: {0}")]
     Js(String),
-    #[error("Script execution timed out (>500ms)")]
+    #[error("Script execution exceeded its time budget")]
     Timeout,
+    #[error("template expansion limit exceeded: {0}")]
+    ExpansionLimit(&'static str),
     #[error("I/O error loading '{path}': {message}")]
     Io { path: String, message: String },
     #[error("Invalid p-for syntax '{0}' (expected 'item in expr' or '(item, i) in expr')")]
@@ -83,6 +85,9 @@ pub fn expand_dom_with_stdlib(
     preloaded_components: &[RawNode],
     base_dir: Option<&Path>,
 ) -> Result<Vec<RawNode>, ScriptError> {
+    if !presentlib_ir::security::allows_scripts() {
+        return Ok(nodes.to_vec());
+    }
     let mut components: HashMap<String, RawElement> = HashMap::new();
     let mut preloaded_scripts: Vec<String> = Vec::new();
     collect_scripts_and_components(
@@ -114,6 +119,8 @@ pub fn expand_dom_with_stdlib(
             ctx: &ctx,
             timed_out: &timed_out,
             components: &components,
+            depth: std::cell::Cell::new(0),
+            remaining: std::cell::Cell::new(presentlib_ir::security::limits().template_nodes),
         };
         expander.expand_nodes(nodes, &empty_scope, None)
     })
@@ -135,6 +142,27 @@ mod tests {
             span: SourceSpan::default(),
             source_file: None,
         })
+    }
+
+    #[test]
+    fn recursive_components_and_oversized_arrays_fail_cleanly() {
+        let recursive = vec![
+            el(
+                "component",
+                &[("name", "recur")],
+                vec![el("recur", &[], vec![])],
+            ),
+            el("recur", &[], vec![]),
+        ];
+        assert!(matches!(
+            expand_dom(&recursive, None),
+            Err(ScriptError::ExpansionLimit(_))
+        ));
+        let array = vec![el("box", &[("p-for", "x in Array(501).fill(0)")], vec![])];
+        assert!(matches!(
+            expand_dom(&array, None),
+            Err(ScriptError::ExpansionLimit(_))
+        ));
     }
 
     #[test]

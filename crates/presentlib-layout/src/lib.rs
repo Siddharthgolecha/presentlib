@@ -1,6 +1,8 @@
 //! Taffy Flexbox/Grid layout engine + cosmic-text measurement + strict overflow linter.
 
 mod connectors;
+mod corners;
+pub use corners::{RoundedPathStep, rounded_path};
 mod zoom;
 pub use zoom::{contains_zoom, zoom_tiles};
 mod diagnostics;
@@ -11,6 +13,8 @@ mod image;
 mod measure;
 mod taffy_style;
 mod text;
+mod transform;
+pub use text::rich_span_attrs;
 
 use std::collections::HashMap;
 use std::path::Path;
@@ -49,16 +53,23 @@ pub fn table_cell_rectangles(
     weights: &[f32],
     rect: Rect,
 ) -> Vec<Vec<Option<Rect>>> {
+    table_cell_rectangles_with_heights(rows, weights, rect, &[])
+}
+
+/// Cell geometry using measured row heights, rescaled to the rendered frame.
+/// Empty or mismatched heights retain the legacy uniform geometry.
+pub fn table_cell_rectangles_with_heights(
+    rows: &[Vec<presentlib_ir::TableCell>],
+    weights: &[f32],
+    rect: Rect,
+    heights: &[f32],
+) -> Vec<Vec<Option<Rect>>> {
     let cols = rows.iter().map(Vec::len).max().unwrap_or(0);
     let fractions = presentlib_ir::table_column_fractions(weights, cols);
     let grid = TableGrid {
         origin: rect,
         widths: fractions.iter().map(|f| rect.width * *f).collect(),
-        row_h: if rows.is_empty() {
-            0.0
-        } else {
-            rect.height / rows.len() as f32
-        },
+        heights: fit_table_row_heights(rows.len(), rect.height, heights),
         cols,
         row_count: rows.len(),
     };
@@ -72,11 +83,29 @@ pub fn table_cell_rectangles(
         .collect()
 }
 
-/// Column widths and the uniform row height of a table laid out inside `origin`.
+/// Normalize the measured heights to a concrete frame. Surplus is spread evenly;
+/// if the table was explicitly constrained too tightly, preserve proportions and
+/// let the layout diagnostic report the unsatisfied minimum.
+pub fn fit_table_row_heights(count: usize, height: f32, required: &[f32]) -> Vec<f32> {
+    if count == 0 {
+        return Vec::new();
+    }
+    let total: f32 = required.iter().sum();
+    if required.len() != count || total <= 0.0 || !total.is_finite() {
+        return vec![height / count as f32; count];
+    }
+    if total > height {
+        return required.iter().map(|h| h * height / total).collect();
+    }
+    let extra = (height - total) / count as f32;
+    required.iter().map(|h| h + extra).collect()
+}
+
+/// Column widths and measured row heights of a table laid out inside `origin`.
 struct TableGrid {
     origin: Rect,
     widths: Vec<f32>,
-    row_h: f32,
+    heights: Vec<f32>,
     cols: usize,
     row_count: usize,
 }
@@ -92,9 +121,9 @@ impl TableGrid {
         let rs = cell.rowspan.max(1).min(self.row_count.saturating_sub(ri));
         Some(Rect {
             x: self.origin.x + self.widths[..ci].iter().sum::<f32>(),
-            y: self.origin.y + ri as f32 * self.row_h,
+            y: self.origin.y + self.heights[..ri].iter().sum::<f32>(),
             width: self.widths[ci..ci + cs].iter().sum(),
-            height: self.row_h * rs as f32,
+            height: self.heights[ri..ri + rs].iter().sum(),
         })
     }
 }
@@ -121,9 +150,15 @@ pub struct LayoutNode {
     pub node: Node,
     pub style: ComputedStyle,
     pub effective_font_size: f32,
+    /// Intrinsic native-table row heights in points, before fitting the table frame.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub table_row_heights_pt: Vec<f32>,
     /// Resolved `[top, right, bottom, left]` crop fractions (`0.0..1.0`) for `NodeKind::Image`.
     #[serde(default)]
     pub image_src_rect: Option<[f32; 4]>,
+    /// The visible picture rectangle when CSS object fitting or positioning is applied.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub image_content_rect: Option<Rect>,
     /// Resolved `(x1, y1, x2, y2)` endpoints in points for `NodeKind::Connector`.
     #[serde(default)]
     pub connector_points: Option<(f32, f32, f32, f32)>,
@@ -148,7 +183,9 @@ impl LayoutNode {
             node,
             style,
             effective_font_size,
+            table_row_heights_pt: Vec::new(),
             image_src_rect: None,
+            image_content_rect: None,
             connector_points: None,
             connector_route: None,
             placeholder_match: None,
@@ -277,7 +314,7 @@ fn layout_with_fonts(
     font_resolver: Option<&dyn FontResolver>,
     diagram_provider: Option<&dyn diagram::DiagramProvider>,
 ) -> LayoutDeck {
-    let mut diagnostics = Vec::new();
+    let mut diagnostics = styled.diagnostics.clone();
     let loaded_fonts = load_font_faces(&styled.font_faces, font_system, assets, &mut diagnostics);
     // Families the deck loaded through `@font-face` are installed even though the host's
     // resolver was built before layout and cannot know them.
@@ -455,7 +492,7 @@ impl LayoutPass<'_> {
             ),
         };
         let mut tree: TaffyTree<MeasureCtx> = TaffyTree::new();
-        let root_id = match build_taffy_node(&mut tree, root, false) {
+        let root_id = match build_taffy_node(&mut tree, root, false, None) {
             Ok(id) => id,
             Err(err) => return self.failed_layout(root, slide_idx, &err),
         };
@@ -502,7 +539,8 @@ impl LayoutPass<'_> {
         };
         let mut laid = extract_layout_node(&tree, root_id, root, origin, &mut cx);
 
-        let mut id_map: HashMap<String, Rect> = HashMap::new();
+        transform::resolve_transforms(&mut laid, slide_idx, self.diagnostics);
+        let mut id_map = HashMap::new();
         collect_id_rects(&laid, &mut id_map);
         resolve_connectors(&mut laid, &id_map, slide_idx, self.diagnostics);
         diagnose_attachments(&laid, slide_idx, self.diagnostics);

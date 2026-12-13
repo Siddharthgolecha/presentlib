@@ -480,6 +480,6 @@ Exit code `0`. `set -euo pipefail` makes the first failing command fail the job.
 - [API reference: diagnostics](../api-reference.md#diagnostics) lists the lint messages.
 - [HTML reference: accessibility metadata](../html-reference.md#accessibility-metadata)
 - [HTML reference: common mistakes](../html-reference.md#common-mistakes)
-- [CSS reference: not supported](../css-reference.md#not-supported)
+- [CSS reference: not supported](../css-reference.md#compatibility-and-editability)
 - Previous: [8. Integration](08-integration.md)
 - Next: [10. Cookbook](10-cookbook.md)

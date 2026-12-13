@@ -97,20 +97,13 @@ impl PackageParts {
     /// Like [`PackageParts::embed_media`], reading through any [`AssetSource`] (filesystem or an
     /// in-memory project).
     pub fn embed_media_from(&mut self, assets: AssetSource<'_>, src: &str) -> Option<String> {
-        let bytes = assets.read(src)?;
-        let ext = Path::new(src)
-            .extension()
-            .and_then(|e| e.to_str())
-            .unwrap_or("png")
-            .to_ascii_lowercase();
-        let idx = self.media_offset + self.media.len() + 1;
-        let target = format!("../media/image{idx}.{ext}");
-        self.media.push(MediaItem {
-            zip_path: format!("ppt/media/image{idx}.{ext}"),
-            ext,
-            bytes,
-        });
-        Some(target)
+        let (mime, bytes) = assets.read_image(src)?;
+        let ext = match mime {
+            "image/svg+xml" => "svg",
+            "image/jpeg" => "jpg",
+            mime => mime.strip_prefix("image/")?,
+        };
+        Some(self.embed_media_bytes(ext, bytes))
     }
 
     /// Register raw in-memory bytes as `ppt/media/imageN.ext` and return the slide-relative target.
@@ -144,6 +137,9 @@ impl PackageParts {
         prefix: &str,
     ) -> Option<(String, String)> {
         let bytes = assets.read(src)?;
+        if !presentlib_ir::security::validate_package_part(src, &bytes) {
+            return None;
+        }
         let ext = Path::new(src)
             .extension()
             .and_then(|e| e.to_str())

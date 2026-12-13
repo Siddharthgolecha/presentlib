@@ -13,9 +13,14 @@ pub(crate) type CliResult<T> = Result<T, Box<dyn std::error::Error>>;
 /// Parse extra `.css` / `.pcss` files and append them to the deck's stylesheets.
 pub(crate) fn append_extra_css(deck: &mut Deck, css_files: &[PathBuf]) -> CliResult<()> {
     for path in css_files {
-        let raw = std::fs::read_to_string(path)?;
+        let raw =
+            presentlib_ir::security::asset_text(path, presentlib_ir::security::read_input(path)?)?;
         deck.stylesheets
-            .push(presentlib_parse::css::parse_stylesheet(&raw));
+            .push(presentlib_parse::css::parse_stylesheet_at(
+                &raw,
+                Some(path),
+                1,
+            ));
     }
     Ok(())
 }
@@ -58,14 +63,20 @@ pub(crate) fn print_diagnostics(diags: &[Diagnostic]) {
         let loc = match (d.slide, d.span) {
             (Some(s), Some(sp)) => format!("slide {s} ({}:{})", sp.line, sp.col),
             (Some(s), None) => format!("slide {s}"),
+            (_, Some(sp)) => format!("{}:{}", sp.line, sp.col),
             _ => "deck".to_string(),
         };
         let level = match d.level {
+            DiagnosticLevel::Advisory => "advisory",
             DiagnosticLevel::Warning => "warning",
             DiagnosticLevel::Error => "error",
         };
         eprintln!("{level} [{loc}]: {}", d.message);
     }
+}
+
+pub(crate) fn has_strict_diagnostics(diags: &[Diagnostic]) -> bool {
+    diags.iter().any(|d| d.level != DiagnosticLevel::Advisory)
 }
 
 pub(crate) fn has_errors(diags: &[Diagnostic]) -> bool {

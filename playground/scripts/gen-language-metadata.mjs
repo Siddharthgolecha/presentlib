@@ -242,6 +242,18 @@ function extractRustCssProperties() {
     "apply_box_model_declaration",
   ]);
 
+  // The box model dispatches spacing properties by prefix and matches their suffixes separately.
+  const boxModel = readText("crates/presentlib-style/src/declarations/box_model.rs");
+  const spacingMatch = boxModel.match(/let index = match side \{([\s\S]*?)\n    \};/);
+  if (spacingMatch) {
+    for (const match of boxModel.matchAll(/name\.strip_prefix\("([a-z]+)"\)/g)) {
+      props.add(match[1]);
+      for (const suffix of spacingMatch[1].matchAll(/"(-[a-z]+)"\s*=>/g)) {
+        props.add(match[1] + suffix[1]);
+      }
+    }
+  }
+
   parseFnBlocks("crates/presentlib-style/src/declarations/decoration.rs", [
     "apply_decoration_declaration",
   ]);

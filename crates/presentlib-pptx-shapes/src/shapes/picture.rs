@@ -5,7 +5,8 @@ use presentlib_xml::El;
 
 use presentlib_pptx_core::SlideEmitter;
 use presentlib_pptx_core::drawingml::{
-    RECT_GEOM, node_name, nv_pr_with_placeholder, object_properties, prst_geom_xml, xfrm_xml,
+    RECT_GEOM, node_name, nv_pr_with_placeholder, object_properties, prst_geom_xml,
+    rounded_custom_geom, xfrm_xml_at,
 };
 
 /// Radius fraction of the shorter side above which a rounded picture is clipped to an ellipse.
@@ -32,15 +33,19 @@ fn picture_src_rect(ln: &LayoutNode) -> Option<El> {
 }
 
 fn picture_geom_xml(ln: &LayoutNode) -> String {
+    let rect = ln.image_content_rect.unwrap_or(ln.rect);
+    if let Some(custom) = rounded_custom_geom(&ln.style, rect) {
+        return custom;
+    }
     let r = ln.style.border_radius;
     if r <= 0.0 {
         return RECT_GEOM.to_string();
     }
-    let min_side = ln.rect.width.min(ln.rect.height).max(1.0);
+    let min_side = rect.width.min(rect.height).max(1.0);
     if r >= min_side * ELLIPSE_RADIUS_RATIO {
-        prst_geom_xml("ellipse", 0.0, ln.rect.width, ln.rect.height)
+        prst_geom_xml("ellipse", 0.0, rect.width, rect.height)
     } else {
-        prst_geom_xml("roundRect", r, ln.rect.width, ln.rect.height)
+        prst_geom_xml("roundRect", r, rect.width, rect.height)
     }
 }
 
@@ -55,7 +60,7 @@ fn emit_pic(em: &mut SlideEmitter<'_>, ln: &LayoutNode, content: PicContent<'_>)
         .child_opt(content.src_rect)
         .child(El::new("a:stretch").child(El::new("a:fillRect")));
     let sp_pr = El::new("p:spPr")
-        .raw(xfrm_xml(ln))
+        .raw(xfrm_xml_at(ln, ln.image_content_rect.unwrap_or(ln.rect)))
         .raw(picture_geom_xml(ln));
     let pic = El::new("p:pic")
         .child(nv_pic_pr)

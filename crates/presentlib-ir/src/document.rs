@@ -17,6 +17,7 @@ pub struct SourceSpan {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum DiagnosticLevel {
+    Advisory,
     Warning,
     Error,
 }
@@ -90,6 +91,7 @@ pub enum Justify {
     SpaceBetween,
     SpaceAround,
     SpaceEvenly,
+    Stretch,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -235,6 +237,21 @@ pub enum TextField {
     SlideCount,
 }
 
+/// Selector metadata for HTML elements that are lowered into a native text or table object.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct SourceElement {
+    pub tag: String,
+    pub attrs: HashMap<String, String>,
+    pub inline_style: Vec<Declaration>,
+    pub span: SourceSpan,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct SourceBranch {
+    pub index: usize,
+    pub siblings: Arc<[SourceElement]>,
+}
+
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
 pub struct RichSpan {
     pub text: String,
@@ -255,6 +272,14 @@ pub struct RichSpan {
     pub math: Option<String>,
     /// Dynamic slide field (`<slide-number />` or `<slide-count />`).
     pub field: Option<TextField>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub font_family: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub font_size: Option<f32>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub source_path: Vec<SourceBranch>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub source_text: Option<String>,
 }
 
 impl RichSpan {
@@ -286,6 +311,8 @@ fn default_span_one() -> usize {
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct TableCell {
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub source_path: Vec<SourceBranch>,
     pub spans: Vec<RichSpan>,
     /// Paragraph boundaries are retained for native table text bodies. `spans` remains the
     /// flattened compatibility view used by older serialized IR.
@@ -326,6 +353,7 @@ pub struct TableCell {
 impl Default for TableCell {
     fn default() -> Self {
         Self {
+            source_path: Vec::new(),
             spans: Vec::new(),
             paragraphs: Vec::new(),
             header: false,

@@ -74,10 +74,24 @@ pub fn parse_latex(input: &str) -> MathNode {
 
 /// Parse a LaTeX math string and also return any unrecognized `\command` names.
 pub fn parse_latex_with_diagnostics(input: &str) -> (MathNode, Vec<String>) {
+    match parse_latex_checked(input) {
+        Ok(parsed) => parsed,
+        Err(error) => (MathNode::Text(error.clone()), vec![error]),
+    }
+}
+
+/// Parse math with a recoverable error when recursive grammar limits are exceeded.
+/// The older infallible API returns an explicit placeholder in that case.
+pub fn parse_latex_checked(input: &str) -> Result<(MathNode, Vec<String>), String> {
     let mut p = Parser::new(input);
     let nodes = p.parse_sequence(&[]);
-    (flatten_row(nodes), p.unknown_commands)
+    if p.depth_exceeded {
+        return Err(format!("LaTeX recursion exceeds limit of {}", p.max_depth));
+    }
+    Ok((flatten_row(nodes), p.unknown_commands))
 }
+
+const MAX_MATH_DEPTH: usize = 64;
 
 fn flatten_row(mut nodes: Vec<MathNode>) -> MathNode {
     match nodes.pop() {
@@ -130,6 +144,9 @@ struct Parser<'a> {
     src: &'a str,
     pos: usize,
     unknown_commands: Vec<String>,
+    depth: usize,
+    depth_exceeded: bool,
+    max_depth: usize,
 }
 
 impl<'a> Parser<'a> {
@@ -138,6 +155,11 @@ impl<'a> Parser<'a> {
             src,
             pos: 0,
             unknown_commands: Vec::new(),
+            depth: 0,
+            depth_exceeded: false,
+            max_depth: presentlib_ir::security::limits()
+                .math_depth
+                .min(MAX_MATH_DEPTH),
         }
     }
 
@@ -221,7 +243,28 @@ impl<'a> Parser<'a> {
         })
     }
 
+    // Guard both recursive entry points: bare command arguments recurse via
+    // parse_atom, while n-ary operator bodies recurse via parse_scripted_atom.
+    fn enter(&mut self) -> bool {
+        if self.depth >= self.max_depth {
+            self.depth_exceeded = true;
+            self.pos = self.src.len();
+            return false;
+        }
+        self.depth += 1;
+        true
+    }
+
     fn parse_scripted_atom(&mut self) -> Option<MathNode> {
+        if !self.enter() {
+            return None;
+        }
+        let node = self.parse_scripted_atom_inner();
+        self.depth -= 1;
+        node
+    }
+
+    fn parse_scripted_atom_inner(&mut self) -> Option<MathNode> {
         let base = self.parse_atom()?;
         let (sub, sup) = self.parse_scripts();
 
@@ -282,6 +325,15 @@ impl<'a> Parser<'a> {
     }
 
     fn parse_atom(&mut self) -> Option<MathNode> {
+        if !self.enter() {
+            return None;
+        }
+        let node = self.parse_atom_inner();
+        self.depth -= 1;
+        node
+    }
+
+    fn parse_atom_inner(&mut self) -> Option<MathNode> {
         self.skip_ws();
         let ch = self.peek()?;
         match ch {
@@ -747,4 +799,26 @@ fn function_name(cmd: &str) -> Option<&'static str> {
         "exp" => "exp",
         _ => return None,
     })
+}
+
+#[cfg(test)]
+mod depth_tests {
+    use super::*;
+
+    #[test]
+    fn nested_groups_and_bare_commands_fail_cleanly() {
+        for input in [
+            format!("{}x{}", "{".repeat(256), "}".repeat(256)),
+            format!("{}x", r"\sqrt ".repeat(256)),
+            format!("{}x", r"\sum ".repeat(256)),
+            format!("{}x{}", r"\left(".repeat(256), r"\right)".repeat(256)),
+        ] {
+            assert!(parse_latex_checked(&input).is_err());
+        }
+    }
+
+    #[test]
+    fn ordinary_math_still_parses() {
+        assert!(parse_latex_checked(r"\frac{1}{\sqrt{x^2+1}}").is_ok());
+    }
 }
