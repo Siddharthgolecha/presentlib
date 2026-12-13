@@ -30,10 +30,24 @@ pub(crate) fn resolve_safe_path(
             });
         }
     }
-    Ok(match base_dir {
-        Some(dir) => dir.join(p),
-        None => p.to_path_buf(),
-    })
+    // Resolve the real path as well as its lexical components. A deck-local
+    // symlink must not grant access outside the deck's directory.
+    let base = base_dir.unwrap_or_else(|| Path::new("."));
+    let canonical_base = base.canonicalize().map_err(|e| ScriptError::Io {
+        path: base.display().to_string(),
+        message: e.to_string(),
+    })?;
+    let canonical = canonical_base.join(p).canonicalize().map_err(|e| ScriptError::Io {
+        path: rel.to_string(),
+        message: e.to_string(),
+    })?;
+    if !canonical.starts_with(&canonical_base) {
+        return Err(ScriptError::Io {
+            path: rel.to_string(),
+            message: "symlink target escapes the deck directory".to_string(),
+        });
+    }
+    Ok(canonical)
 }
 
 /// Source of a `<script>`: the file named by `src`, else its inline text (`None` when blank).

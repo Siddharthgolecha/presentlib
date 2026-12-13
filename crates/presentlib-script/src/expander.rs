@@ -7,7 +7,7 @@ use presentlib_ir::{RawElement, RawNode};
 use serde_json::{Map, Value};
 
 use crate::ScriptError;
-use crate::runtime::{eval_bool, eval_json};
+use crate::runtime::{eval_bool, eval_json, is_valid_js_ident};
 
 /// Upper bound for numeric `p-for` ranges (`p-for="i in 1000"`).
 const MAX_P_FOR_RANGE: u64 = 500;
@@ -200,8 +200,14 @@ fn parse_p_for(raw: &str) -> Result<(&str, Option<&str>, &str), ScriptError> {
             .filter(|s| !s.is_empty())
             .ok_or_else(|| ScriptError::InvalidFor(raw.to_string()))?;
         let idx = parts.next().filter(|s| !s.is_empty());
+        if !is_valid_js_ident(item)
+            || idx.is_some_and(|name| !is_valid_js_ident(name) || name == item)
+            || parts.next().is_some()
+        {
+            return Err(ScriptError::InvalidFor(raw.to_string()));
+        }
         Ok((item, idx, rhs))
-    } else if !lhs.is_empty() {
+    } else if is_valid_js_ident(lhs) {
         Ok((lhs, None, rhs))
     } else {
         Err(ScriptError::InvalidFor(raw.to_string()))
@@ -242,5 +248,18 @@ fn json_to_display(v: &Value) -> String {
         Value::Number(n) => n.to_string(),
         Value::String(s) => s.clone(),
         other => other.to_string(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn rejects_invalid_or_reserved_loop_bindings() {
+        for raw in ["class in items", "x-y in items", "(x, x) in items", "(x, i, j) in items"] {
+            assert!(parse_p_for(raw).is_err(), "{raw}");
+        }
+        assert!(parse_p_for("(item, i) in items").is_ok());
     }
 }

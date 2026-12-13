@@ -145,6 +145,8 @@ pub fn decompile_pptx_bytes(
         }
     }
 
+    pkg.check_read_failure()?;
+
     let inferred_slides: Vec<_> = parsed_slides
         .iter()
         .cloned()
