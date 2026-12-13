@@ -106,7 +106,13 @@ fn run_properties(style: &RunStyle<'_>, face: RunFace, extra: RunPropsExtra<'_>)
     if let Some(hl) = extra.highlight {
         rpr = rpr.child(El::new("a:highlight").raw(color_xml(hl, 1.0)));
     }
-    rpr = rpr.child(El::new("a:latin").attr("typeface", font_family));
+    // DrawingML selects a font by script. Carry the requested family for
+    // East Asian and complex-script runs as well as Latin; applications can
+    // still substitute a font if that family lacks the required glyphs.
+    rpr = rpr
+        .child(El::new("a:latin").attr("typeface", font_family))
+        .child(El::new("a:ea").attr("typeface", font_family))
+        .child(El::new("a:cs").attr("typeface", font_family));
     if let Some(rid) = extra.hyperlink_rid {
         rpr = rpr.child(
             El::new("a:hlinkClick")
@@ -153,7 +159,7 @@ fn hyperlink_rel(
     slide_targets: Option<&HashMap<String, usize>>,
     rels: &mut Vec<SlideRel>,
 ) -> (Option<String>, Option<&'static str>) {
-    let Some(href) = href else {
+    let Some(href) = href.filter(|href| presentlib_ir::security::safe_hyperlink(href)) else {
         return (None, None);
     };
     if href.trim_start().starts_with('#')
@@ -167,6 +173,9 @@ fn hyperlink_rel(
             false,
         );
         return (Some(rid), Some("ppaction://hlinksldjump"));
+    }
+    if href.starts_with('#') {
+        return (None, None);
     }
     let rid = add_rel(rels, office_rel_type("hyperlink"), href.to_string(), true);
     (Some(rid), None)

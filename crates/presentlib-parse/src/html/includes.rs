@@ -106,7 +106,7 @@ fn load_and_resolve_included_file(
     base_dir: Option<&Path>,
     depth: usize,
 ) -> Result<Vec<DomNode>, ParseError> {
-    let path = resolve_file_path(src, base_dir);
+    let path = resolve_file_path(src, base_dir)?;
     let content = std::fs::read_to_string(&path).map_err(|source| ParseError::Io {
         path: path.display().to_string(),
         source,
@@ -115,11 +115,13 @@ fn load_and_resolve_included_file(
     resolve_includes(&sub_nodes, path.parent(), depth + 1)
 }
 
-fn resolve_file_path(src: &str, base_dir: Option<&Path>) -> std::path::PathBuf {
-    match base_dir {
-        Some(dir) => dir.join(src),
-        None => Path::new(src).to_path_buf(),
-    }
+fn resolve_file_path(src: &str, base_dir: Option<&Path>) -> Result<std::path::PathBuf, ParseError> {
+    presentlib_ir::security::resolve_confined_path(base_dir, Path::new(src)).map_err(|source| {
+        ParseError::Io {
+            path: src.to_string(),
+            source,
+        }
+    })
 }
 
 #[cfg(feature = "script")]
@@ -138,7 +140,7 @@ pub(super) fn collect_linked_components(
             })
             && let Some(href) = el.attrs.get("href")
         {
-            let path = resolve_file_path(href, base_dir);
+            let path = resolve_file_path(href, base_dir)?;
             let content = std::fs::read_to_string(&path).map_err(|source| ParseError::Io {
                 path: path.display().to_string(),
                 source,

@@ -10,8 +10,6 @@ use crate::slide::{ElementPayload, ElementStyle, ParsedElement, ParsedSlide};
 
 /// Elements closer than this (pt) along an axis still belong to the same row/column band.
 const BAND_GAP_TOLERANCE_PT: f32 = 3.0;
-/// Gap (pt) assumed inside a reconstructed group or fallback column.
-const GROUP_GAP_PT: f32 = 4.0;
 const FALLBACK_COLUMN_GAP_PT: f32 = 8.0;
 /// Gap (pt) assumed for a grid whose first row has no measurable gaps.
 const DEFAULT_GRID_GAP_PT: f32 = 12.0;
@@ -76,7 +74,7 @@ pub struct InferredSlide {
 }
 
 pub fn reconstruct_slide(
-    slide: ParsedSlide,
+    mut slide: ParsedSlide,
     mode: LayoutMode,
     slide_w: f32,
     slide_h: f32,
@@ -96,6 +94,9 @@ pub fn reconstruct_slide(
             overlay_children,
         };
     }
+
+    // A plain, opaque, full-bleed first rectangle is equivalent to a slide fill.
+    promote_full_bleed_background(&mut slide, slide_w, slide_h);
 
     // Pass 1: Absorb elements enclosed by card-like background rectangles
     let absorbed = absorb_cards(&slide.elements);
@@ -140,6 +141,48 @@ pub fn reconstruct_slide(
         flow_children,
         overlay_children,
     }
+}
+
+/// Promote only a provably safe background: the bottommost opaque solid rectangle
+/// covers the complete slide and has no independent visible or interactive semantics.
+fn promote_full_bleed_background(slide: &mut ParsedSlide, width: f32, height: f32) {
+    let Some(first) = slide.elements.first() else {
+        return;
+    };
+    if width <= 0.0 || height <= 0.0 {
+        return;
+    }
+    let rect = first.rect;
+    let style = &first.style;
+    if !matches!(
+        &first.payload,
+        ElementPayload::Shape {
+            kind: ShapeKind::Rect,
+            text: None,
+        }
+    ) || rect.x > 0.0
+        || rect.y > 0.0
+        || rect.x + rect.width < width
+        || rect.y + rect.height < height
+        || style.opacity < 1.0
+        || style.rotate_deg != 0.0
+        || style.border_width_pt != 0.0
+        || style.border_radius_pt != 0.0
+        || style.box_shadow.is_some()
+        || style.connector_target
+        || style.alt.is_some()
+        || first.animate.is_some()
+    {
+        return;
+    }
+    let Some(presentlib_style::Background::Solid(color)) = &style.background else {
+        return;
+    };
+    if color.a < 1.0 {
+        return;
+    }
+    slide.background = style.background.clone();
+    slide.elements.remove(0);
 }
 
 /// Clusters flow nodes into top-level children, unwrapping a root `<col>` into its children and gap.
@@ -237,7 +280,7 @@ fn absorb_cards(elements: &[ParsedElement]) -> Vec<InferredNode> {
 fn group_node(el: &ParsedElement, children: &[ParsedElement]) -> InferredNode {
     let inner = absorb_cards(children);
     let (flow, overlapping) = separate_overlaps(inner);
-    let (mut kids, _) = cluster_flow(flow);
+    let (mut kids, gap) = cluster_flow(flow);
     kids.extend(into_absolute(overlapping));
     InferredNode {
         slide_rect: el.rect,
@@ -247,7 +290,7 @@ fn group_node(el: &ParsedElement, children: &[ParsedElement]) -> InferredNode {
             grouped: true,
             style: el.style.clone(),
             padding_pt: (0.0, 0.0, 0.0, 0.0),
-            gap_pt: GROUP_GAP_PT,
+            gap_pt: gap,
             children: kids,
         },
     }
@@ -625,4 +668,78 @@ fn union_rects(rects: impl Iterator<Item = Rect>) -> Option<Rect> {
         width: (max_x - min_x).max(0.0),
         height: (max_y - min_y).max(0.0),
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use presentlib_ir::Color;
+    use presentlib_style::Background;
+
+    fn rectangle(rect: Rect) -> ParsedElement {
+        ParsedElement {
+            spid: None,
+            name: None,
+            rect,
+            style: ElementStyle {
+                background: Some(Background::Solid(Color::WHITE)),
+                ..Default::default()
+            },
+            animate: None,
+            payload: ElementPayload::Shape {
+                kind: ShapeKind::Rect,
+                text: None,
+            },
+        }
+    }
+
+    fn slide(elements: Vec<ParsedElement>) -> ParsedSlide {
+        ParsedSlide {
+            index: 0,
+            name: None,
+            notes: None,
+            rich_notes: None,
+            background: None,
+            transition: None,
+            elements,
+        }
+    }
+
+    #[test]
+    fn full_bleed_bottom_rectangle_becomes_slide_background() {
+        let background = rectangle(Rect {
+            x: 0.0,
+            y: 0.0,
+            width: 960.0,
+            height: 540.0,
+        });
+        let content = rectangle(Rect {
+            x: 20.0,
+            y: 20.0,
+            width: 200.0,
+            height: 100.0,
+        });
+        let inferred = reconstruct_slide(
+            slide(vec![background, content]),
+            LayoutMode::Hybrid,
+            960.0,
+            540.0,
+        );
+        assert!(inferred.slide.background.is_some());
+        assert_eq!(inferred.flow_children.len(), 1);
+        assert!(inferred.overlay_children.is_empty());
+    }
+
+    #[test]
+    fn exact_mode_keeps_the_original_shape() {
+        let background = rectangle(Rect {
+            x: 0.0,
+            y: 0.0,
+            width: 960.0,
+            height: 540.0,
+        });
+        let inferred = reconstruct_slide(slide(vec![background]), LayoutMode::Exact, 960.0, 540.0);
+        assert!(inferred.slide.background.is_none());
+        assert_eq!(inferred.overlay_children.len(), 1);
+    }
 }

@@ -156,9 +156,10 @@ fn render_reused_slide(slide: &LayoutSlide, base_dir: Option<&std::path::Path>) 
         "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"{w}pt\" height=\"{h}pt\" viewBox=\"0 0 {w} {h}\">"
     );
     let preview = slide.root.node.attrs.get("preview").and_then(|path| {
-        let path = base_dir
-            .unwrap_or_else(|| std::path::Path::new("."))
-            .join(path);
+        let path = presentlib_ir::security::resolve_confined_path(
+            base_dir,
+            std::path::Path::new(path),
+        ).ok()?;
         let mime = match path.extension()?.to_str()?.to_ascii_lowercase().as_str() {
             "png" => "image/png",
             "jpg" | "jpeg" => "image/jpeg",

@@ -1,7 +1,7 @@
 //! Package parts and slide relationships accumulated while emitting slides.
 
 use std::collections::HashMap;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use presentlib_layout::LayoutSlide;
 use presentlib_xml::El;
@@ -90,10 +90,7 @@ impl PackageParts {
     /// Read a local image and register it as `ppt/media/imageN.ext`.
     /// Returns the slide-relative relationship target, or `None` if the file is unreadable.
     pub fn embed_media(&mut self, base_dir: Option<&Path>, src: &str) -> Option<String> {
-        let path = match base_dir {
-            Some(dir) => dir.join(src),
-            None => PathBuf::from(src),
-        };
+        let path = presentlib_ir::security::resolve_confined_path(base_dir, Path::new(src)).ok()?;
         let bytes = std::fs::read(&path).ok()?;
         let ext = path
             .extension()
@@ -130,10 +127,7 @@ impl PackageParts {
         src: &str,
         prefix: &str,
     ) -> Option<(String, String)> {
-        let path = match base_dir {
-            Some(dir) => dir.join(src),
-            None => PathBuf::from(src),
-        };
+        let path = presentlib_ir::security::resolve_confined_path(base_dir, Path::new(src)).ok()?;
         let bytes = std::fs::read(&path).ok()?;
         let ext = path
             .extension()

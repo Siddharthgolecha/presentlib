@@ -3,7 +3,19 @@
 use presentlib_ir::{Diagnostic, DiagnosticLevel, Node, NodeKind, RichSpan};
 
 fn check_latex_cmds(latex: &str, slide_idx: usize, node: &Node, diagnostics: &mut Vec<Diagnostic>) {
-    let (_, unknowns) = presentlib_math::parse_latex_with_diagnostics(latex);
+    let unknowns = match presentlib_math::parse_latex_checked(latex) {
+        Ok((_, unknowns)) => unknowns,
+        Err(message) => {
+            diagnostics.push(Diagnostic {
+                level: DiagnosticLevel::Error,
+                slide: Some(slide_idx + 1),
+                node_id: node.id.clone(),
+                span: node.span,
+                message,
+            });
+            return;
+        }
+    };
     for cmd in unknowns {
         diagnostics.push(Diagnostic {
             level: DiagnosticLevel::Warning,

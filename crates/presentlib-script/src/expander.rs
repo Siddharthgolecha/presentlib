@@ -1,5 +1,6 @@
 //! Recursive template expansion: `p-for`, `p-if`, `<component>`/`<slot>` and `{{ expr }}`.
 
+use std::cell::Cell;
 use std::collections::HashMap;
 use std::sync::atomic::AtomicBool;
 
@@ -7,16 +8,19 @@ use presentlib_ir::{RawElement, RawNode};
 use serde_json::{Map, Value};
 
 use crate::ScriptError;
-use crate::runtime::{eval_bool, eval_json};
+use crate::runtime::{eval_bool, eval_json, is_valid_js_ident};
 
 /// Upper bound for numeric `p-for` ranges (`p-for="i in 1000"`).
 const MAX_P_FOR_RANGE: u64 = 500;
+const MAX_EXPANSION_DEPTH: usize = 128;
 
 /// Shared state for the recursive template expansion.
 pub(crate) struct Expander<'a, 'js> {
     pub(crate) ctx: &'a rquickjs::Ctx<'js>,
     pub(crate) timed_out: &'a AtomicBool,
     pub(crate) components: &'a HashMap<String, RawElement>,
+    pub(crate) depth: Cell<usize>,
+    pub(crate) remaining: Cell<usize>,
 }
 
 impl Expander<'_, '_> {
@@ -26,8 +30,41 @@ impl Expander<'_, '_> {
         scope: &HashMap<String, Value>,
         slot_children: Option<&[RawNode]>,
     ) -> Result<Vec<RawNode>, ScriptError> {
+        if self.depth.get() >= MAX_EXPANSION_DEPTH {
+            return Err(ScriptError::ExpansionLimit("nesting depth"));
+        }
+        self.depth.set(self.depth.get() + 1);
+        let result = self.expand_nodes_inner(nodes, scope, slot_children);
+        self.depth.set(self.depth.get() - 1);
+        result
+    }
+
+    fn charge(&self, count: usize) -> Result<(), ScriptError> {
+        let remaining = self.remaining.get().checked_sub(count)
+            .ok_or(ScriptError::ExpansionLimit("node budget"))?;
+        self.remaining.set(remaining);
+        Ok(())
+    }
+
+    fn charge_tree(&self, nodes: &[RawNode]) -> Result<(), ScriptError> {
+        for node in nodes {
+            self.charge(1)?;
+            if let RawNode::Element(el) = node {
+                self.charge_tree(&el.children)?;
+            }
+        }
+        Ok(())
+    }
+
+    fn expand_nodes_inner(
+        &self,
+        nodes: &[RawNode],
+        scope: &HashMap<String, Value>,
+        slot_children: Option<&[RawNode]>,
+    ) -> Result<Vec<RawNode>, ScriptError> {
         let mut out = Vec::new();
         for node in nodes {
+            self.charge(1)?;
             match node {
                 RawNode::Text(t) => out.push(RawNode::Text(self.interpolate(t, scope)?)),
                 RawNode::Element(el) => self.expand_element(el, scope, slot_children, &mut out)?,
@@ -56,6 +93,7 @@ impl Expander<'_, '_> {
             // Outside a component body `<slot />` is the layout slot, so it falls through and stays.
             "slot" if slot_children.is_some() => {
                 if let Some(slot) = slot_children {
+                    self.charge_tree(slot)?;
                     out.extend(slot.iter().cloned());
                 }
                 return Ok(());
@@ -119,7 +157,12 @@ impl Expander<'_, '_> {
     ) -> Result<(), ScriptError> {
         let (item_var, idx_var, list_expr) = parse_p_for(for_expr)?;
         let items: Vec<Value> = match eval_json(list_expr, self.ctx, self.timed_out, scope)? {
-            Value::Array(arr) => arr,
+            Value::Array(arr) => {
+                if arr.len() > MAX_P_FOR_RANGE as usize {
+                    return Err(ScriptError::ExpansionLimit("p-for array length"));
+                }
+                arr
+            }
             Value::Number(n) => {
                 let count = n.as_u64().unwrap_or(0).min(MAX_P_FOR_RANGE);
                 (0..count).map(|k| Value::Number(k.into())).collect()
@@ -200,8 +243,14 @@ fn parse_p_for(raw: &str) -> Result<(&str, Option<&str>, &str), ScriptError> {
             .filter(|s| !s.is_empty())
             .ok_or_else(|| ScriptError::InvalidFor(raw.to_string()))?;
         let idx = parts.next().filter(|s| !s.is_empty());
+        if !is_valid_js_ident(item)
+            || idx.is_some_and(|name| !is_valid_js_ident(name) || name == item)
+            || parts.next().is_some()
+        {
+            return Err(ScriptError::InvalidFor(raw.to_string()));
+        }
         Ok((item, idx, rhs))
-    } else if !lhs.is_empty() {
+    } else if is_valid_js_ident(lhs) {
         Ok((lhs, None, rhs))
     } else {
         Err(ScriptError::InvalidFor(raw.to_string()))
@@ -242,5 +291,23 @@ fn json_to_display(v: &Value) -> String {
         Value::Number(n) => n.to_string(),
         Value::String(s) => s.clone(),
         other => other.to_string(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn rejects_invalid_or_reserved_loop_bindings() {
+        for raw in [
+            "class in items",
+            "x-y in items",
+            "(x, x) in items",
+            "(x, i, j) in items",
+        ] {
+            assert!(parse_p_for(raw).is_err(), "{raw}");
+        }
+        assert!(parse_p_for("(item, i) in items").is_ok());
     }
 }

@@ -6,7 +6,9 @@ use presentlib_ir::units::pt_to_emu;
 use presentlib_ir::{
     Color, HAlign, Node, NodeKind, ShapeKind, TableBorder, TableCell, TableCellOverlay, Theme,
 };
-use presentlib_layout::{LayoutNode, Rect, table_cell_rectangles};
+use presentlib_layout::{
+    LayoutNode, Rect, fit_table_row_heights, table_cell_rectangles_with_heights,
+};
 use presentlib_style::Background;
 use presentlib_xml::El;
 
@@ -19,8 +21,6 @@ const TABLE_URI: &str = "http://schemas.openxmlformats.org/drawingml/2006/table"
 /// Smallest table frame size (pt).
 const MIN_TABLE_WIDTH_PT: f32 = 40.0;
 const MIN_TABLE_HEIGHT_PT: f32 = 20.0;
-/// Smallest row height (pt).
-const MIN_ROW_HEIGHT_PT: f32 = 20.0;
 /// Largest cell font size (pt).
 const MAX_CELL_FONT_PT: f32 = 13.0;
 /// Cell border width in EMU (0.5pt).
@@ -329,10 +329,6 @@ impl TableFrame {
         }
     }
 
-    fn row_height(&self, row_count: usize) -> i64 {
-        (self.cy / row_count as i64).max(pt_to_emu(MIN_ROW_HEIGHT_PT))
-    }
-
     /// Table frames keep their own extent rules, so position them explicitly (pt).
     fn rect(&self, ln: &LayoutNode) -> Rect {
         Rect {
@@ -353,7 +349,12 @@ fn build_table(
 ) -> El {
     let rows = params.rows;
     let cols = rows.iter().map(|r| r.len()).max().unwrap_or(1);
-    let row_h = frame.row_height(rows.len());
+    let heights = fit_table_row_heights(
+        rows.len(),
+        frame.cy as f32 / presentlib_ir::units::EMU_PER_PT,
+        &ctx.ln.table_row_heights_pt,
+    );
+    let row_heights = column_widths_emu(&heights, rows.len(), frame.cy);
     let grid = El::new("a:tblGrid").children(
         column_widths_emu(params.col_widths, cols, frame.cx)
             .into_iter()
@@ -366,7 +367,11 @@ fn build_table(
         let cells: Vec<El> = (0..cols)
             .map(|c_idx| ctx.cell(row.get(c_idx), row_idx, &mut em.rels))
             .collect();
-        tbl = tbl.child(El::new("a:tr").attr("h", row_h).children(cells));
+        tbl = tbl.child(
+            El::new("a:tr")
+                .attr("h", row_heights[row_idx])
+                .children(cells),
+        );
     }
     tbl
 }
@@ -378,7 +383,12 @@ fn emit_table_overlays(
     params: &TableParams<'_>,
     frame_rect: Rect,
 ) {
-    let cell_rects = table_cell_rectangles(params.rows, params.col_widths, frame_rect);
+    let cell_rects = table_cell_rectangles_with_heights(
+        params.rows,
+        params.col_widths,
+        frame_rect,
+        &ln.table_row_heights_pt,
+    );
     for (ri, row) in params.rows.iter().enumerate() {
         for (ci, cell) in row.iter().enumerate() {
             let Some(rect) = cell_rects

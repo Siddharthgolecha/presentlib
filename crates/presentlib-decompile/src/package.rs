@@ -1,7 +1,7 @@
 //! OOXML `.pptx` ZIP package reader and relationship resolver.
 
 use std::collections::HashMap;
-use std::io::{Cursor, Read};
+use std::io::Cursor;
 
 use presentlib_ir::units::EMU_PER_PT;
 use presentlib_ir::{DeckMetadata, SlideSection};
@@ -9,6 +9,8 @@ use zip::ZipArchive;
 
 use crate::DecompileError;
 use crate::xml_util::{XmlNode, parse_xml};
+
+use presentlib_ir::security::{MAX_ZIP_PART_BYTES, MAX_ZIP_TOTAL_BYTES, read_zip_part};
 
 #[derive(Debug, Clone)]
 pub struct Relationship {
@@ -19,20 +21,54 @@ pub struct Relationship {
 
 pub struct PptxPackage<'a> {
     archive: ZipArchive<Cursor<&'a [u8]>>,
+    remaining_bytes: u64,
+    read_failure: Option<String>,
 }
 
 impl<'a> PptxPackage<'a> {
     pub fn open(bytes: &'a [u8]) -> Result<Self, DecompileError> {
-        let archive = ZipArchive::new(Cursor::new(bytes))?;
-        Ok(Self { archive })
+        let mut archive = ZipArchive::new(Cursor::new(bytes))?;
+        let mut total = 0_u64;
+        for index in 0..archive.len() {
+            let part = archive.by_index(index)?;
+            let size = part.size();
+            if size > MAX_ZIP_PART_BYTES || size > MAX_ZIP_TOTAL_BYTES.saturating_sub(total) {
+                return Err(DecompileError::InvalidPptx(format!(
+                    "ZIP decompression limit exceeded at {}",
+                    part.name()
+                )));
+            }
+            total += size;
+        }
+        Ok(Self {
+            archive,
+            remaining_bytes: MAX_ZIP_TOTAL_BYTES,
+            read_failure: None,
+        })
     }
 
     pub fn read_bytes(&mut self, path: &str) -> Option<Vec<u8>> {
         let normalized = normalize_zip_path(path);
-        let mut file = self.archive.by_name(&normalized).ok()?;
-        let mut buf = Vec::with_capacity(file.size() as usize);
-        file.read_to_end(&mut buf).ok()?;
-        Some(buf)
+        if self.read_failure.is_some() {
+            return None;
+        }
+        let file = self.archive.by_name(&normalized).ok()?;
+        let size = file.size();
+        match read_zip_part(file, size, &mut self.remaining_bytes) {
+            Ok(bytes) => Some(bytes),
+            Err(error) => {
+                self.read_failure = Some(format!("failed to read ZIP part {normalized}: {error}"));
+                None
+            }
+        }
+    }
+
+    /// Surface a failed optional-part read rather than silently producing a partial deck.
+    pub(crate) fn check_read_failure(&self) -> Result<(), DecompileError> {
+        match &self.read_failure {
+            Some(message) => Err(DecompileError::InvalidPptx(message.clone())),
+            None => Ok(()),
+        }
     }
 
     pub fn read_string(&mut self, path: &str) -> Option<String> {
@@ -239,4 +275,24 @@ pub fn normalize_zip_path(path: &str) -> String {
         }
     }
     parts.join("/")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::io::Write;
+
+    #[test]
+    fn aggregate_read_budget_is_enforced_and_reported() {
+        let mut writer = zip::ZipWriter::new(Cursor::new(Vec::new()));
+        let options = zip::write::SimpleFileOptions::default();
+        writer.start_file("part.xml", options).unwrap();
+        writer.write_all(b"abcdef").unwrap();
+        let bytes = writer.finish().unwrap().into_inner();
+
+        let mut package = PptxPackage::open(&bytes).unwrap();
+        package.remaining_bytes = 5;
+        assert!(package.read_bytes("part.xml").is_none());
+        assert!(package.check_read_failure().is_err());
+    }
 }

@@ -26,35 +26,46 @@ function loadJSON(relPath) {
 
 function loadCSV(relPath) {
   const raw = __presentlib_read_file(String(relPath));
-  const lines = raw.replace(/\r\n/g, "\n").split("\n").filter(l => l.trim().length > 0);
-  if (lines.length === 0) return [];
-  const parseLine = (line) => {
-    const out = [];
-    let cur = "";
-    let inQ = false;
-    for (let i = 0; i < line.length; i++) {
-      const ch = line[i];
-      if (ch === '"') {
-        if (inQ && line[i + 1] === '"') { cur += '"'; i++; }
-        else { inQ = !inQ; }
-      } else if (ch === ',' && !inQ) {
-        out.push(cur.trim());
-        cur = "";
-      } else {
-        cur += ch;
-      }
-    }
-    out.push(cur.trim());
-    return out;
+  const text = raw.replace(/^\uFEFF/, "").replace(/\r\n/g, "\n").replace(/\r/g, "\n");
+  const rows = [];
+  let row = [], cur = "", quoted = false, inQ = false, closed = false;
+  const finishField = () => {
+    row.push(quoted ? cur : cur.trim());
+    cur = ""; quoted = false; closed = false;
   };
-  const headers = parseLine(lines[0]);
-  return lines.slice(1).map(line => {
-    const cols = parseLine(line);
-    const obj = {};
+  const finishRow = () => {
+    finishField();
+    if (row.length > 1 || row[0] !== "") rows.push(row);
+    row = [];
+  };
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (inQ) {
+      if (ch === '"' && text[i + 1] === '"') { cur += '"'; i++; }
+      else if (ch === '"') { inQ = false; closed = true; }
+      else cur += ch;
+    } else if (ch === ',' || ch === '\n') {
+      if (ch === ',') finishField();
+      else finishRow();
+    } else if (closed) {
+      if (!/\s/.test(ch)) throw new Error("unexpected text after quoted CSV field");
+    } else if (ch === '"') {
+      if (cur.trim() !== "") throw new Error("unexpected quote in CSV field");
+      cur = ""; inQ = true; quoted = true;
+    } else {
+      cur += ch;
+    }
+  }
+  if (inQ) throw new Error("unterminated quoted CSV field");
+  if (row.length || cur.length || quoted) finishRow();
+  if (!rows.length) return [];
+  const headers = rows[0];
+  return rows.slice(1).map(cols => {
+    const obj = Object.create(null);
     for (let i = 0; i < headers.length; i++) {
       const v = cols[i] ?? "";
       const num = Number(v);
-      obj[headers[i]] = (v !== "" && !Number.isNaN(num)) ? num : v;
+      obj[headers[i]] = (v !== "" && Number.isFinite(num)) ? num : v;
     }
     return obj;
   });
@@ -127,15 +138,82 @@ pub(crate) fn run_scripts(
     })
 }
 
+/// ASCII identifiers used by the DSL. Reserved words and compiler helper names
+/// cannot be introduced as lexical bindings; they remain accessible through props.
+pub(crate) fn is_valid_js_ident(s: &str) -> bool {
+    let mut chars = s.chars();
+    matches!(chars.next(), Some(c) if c.is_ascii_alphabetic() || c == '_' || c == '$')
+        && chars.all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '$')
+        && !matches!(
+            s,
+            "await"
+                | "break"
+                | "case"
+                | "catch"
+                | "class"
+                | "const"
+                | "continue"
+                | "debugger"
+                | "default"
+                | "delete"
+                | "do"
+                | "else"
+                | "enum"
+                | "export"
+                | "extends"
+                | "false"
+                | "finally"
+                | "for"
+                | "function"
+                | "if"
+                | "implements"
+                | "import"
+                | "in"
+                | "instanceof"
+                | "interface"
+                | "let"
+                | "new"
+                | "null"
+                | "package"
+                | "private"
+                | "protected"
+                | "public"
+                | "return"
+                | "static"
+                | "super"
+                | "switch"
+                | "this"
+                | "throw"
+                | "true"
+                | "try"
+                | "typeof"
+                | "var"
+                | "void"
+                | "while"
+                | "with"
+                | "yield"
+                | "eval"
+                | "arguments"
+                | "__presentlib_scope"
+                | "__presentlib_stringify"
+        )
+}
+
 fn build_scoped_js(expr: &str, scope: &HashMap<String, Value>) -> String {
     if scope.is_empty() {
         return format!("JSON.stringify(({expr}) ?? null)");
     }
     let scope_json = serde_json::to_string(scope).unwrap_or_else(|_| "{}".to_string());
-    let destructure: Vec<&str> = scope.keys().map(|k| k.as_str()).collect();
+    let encoded = serde_json::to_string(&scope_json).unwrap_or_else(|_| "\"{}\"".to_string());
+    let mut destructure: Vec<&str> = scope
+        .keys()
+        .map(String::as_str)
+        .filter(|key| is_valid_js_ident(key))
+        .collect();
+    destructure.sort_unstable();
     let keys = destructure.join(", ");
     format!(
-        "((__s) => {{ const {{ {keys} }} = __s; return JSON.stringify(({expr}) ?? null); }})({scope_json})"
+        "((__presentlib_scope, __presentlib_stringify) => {{ const {{ {keys} }} = __presentlib_scope; return __presentlib_stringify(({expr}) ?? null); }})(JSON.parse({encoded}), JSON.stringify)"
     )
 }
 

@@ -6,6 +6,7 @@ pub mod document;
 pub mod dom;
 pub mod highlight;
 pub mod icons;
+pub mod security;
 pub mod smartart;
 pub mod template;
 pub mod text;

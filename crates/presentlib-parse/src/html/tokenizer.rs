@@ -6,6 +6,8 @@ use quick_xml::{Reader, events::Event};
 
 use crate::ParseError;
 
+const MAX_HTML_DEPTH: usize = 128;
+
 pub(super) const VOID_TAGS: &[&str] = &[
     "img",
     "image",
@@ -103,6 +105,14 @@ impl<'a> HtmlParser<'a> {
         &mut self,
         stop_tag: Option<&str>,
     ) -> Result<Vec<DomNode>, ParseError> {
+        self.parse_nodes_at_depth(stop_tag, 0)
+    }
+
+    fn parse_nodes_at_depth(
+        &mut self,
+        stop_tag: Option<&str>,
+        depth: usize,
+    ) -> Result<Vec<DomNode>, ParseError> {
         let mut nodes = Vec::new();
         while !self.is_eof() {
             if self.starts_with("<!--") {
@@ -135,7 +145,14 @@ impl<'a> HtmlParser<'a> {
                 continue;
             }
             if self.starts_with("<") {
-                let el = self.parse_element()?;
+                if depth >= MAX_HTML_DEPTH {
+                    return Err(ParseError::Html {
+                        line: self.line,
+                        col: self.col,
+                        message: format!("HTML nesting exceeds {MAX_HTML_DEPTH} elements"),
+                    });
+                }
+                let el = self.parse_element(depth + 1)?;
                 nodes.push(DomNode::Element(el));
             } else {
                 let text = self.read_text();
@@ -147,7 +164,7 @@ impl<'a> HtmlParser<'a> {
         Ok(nodes)
     }
 
-    fn parse_element(&mut self) -> Result<Element, ParseError> {
+    fn parse_element(&mut self, depth: usize) -> Result<Element, ParseError> {
         let element_start = self.pos;
         let span = SourceSpan {
             line: self.line,
@@ -168,7 +185,7 @@ impl<'a> HtmlParser<'a> {
         let children = if self_closing || VOID_TAGS.contains(&tag.as_str()) {
             Vec::new()
         } else {
-            self.parse_element_children(&tag, element_start, span)?
+            self.parse_element_children(&tag, element_start, span, depth)?
         };
 
         Ok(self.make_element(tag, attrs, children, span))
@@ -233,6 +250,7 @@ impl<'a> HtmlParser<'a> {
         tag: &str,
         element_start: usize,
         span: SourceSpan,
+        depth: usize,
     ) -> Result<Vec<DomNode>, ParseError> {
         // Preserve raw SVG markup, including nested viewports and XML comments.
         // Other raw-text elements use ordinary HTML closing-tag rules.
@@ -253,7 +271,7 @@ impl<'a> HtmlParser<'a> {
             return self.parse_pre_children();
         }
 
-        self.parse_nodes(Some(tag))
+        self.parse_nodes_at_depth(Some(tag), depth)
     }
 
     fn parse_pre_children(&mut self) -> Result<Vec<DomNode>, ParseError> {
@@ -436,4 +454,28 @@ pub(super) fn decode_entities(s: &str) -> String {
         .replace("&ndash;", "–")
         .replace("&ge;", "≥")
         .replace("&le;", "≤")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn rejects_excessively_nested_html() {
+        let src = format!(
+            "{}content{}",
+            "<box>".repeat(MAX_HTML_DEPTH + 1),
+            "</box>".repeat(MAX_HTML_DEPTH + 1)
+        );
+        assert!(matches!(
+            HtmlParser::new(&src).parse_nodes(None),
+            Err(ParseError::Html { message, .. }) if message.contains("nesting")
+        ));
+    }
+
+    #[test]
+    fn permits_ordinary_nested_html() {
+        let src = format!("{}text{}", "<box>".repeat(16), "</box>".repeat(16));
+        assert!(HtmlParser::new(&src).parse_nodes(None).is_ok());
+    }
 }

@@ -1,7 +1,7 @@
 //! `NodeKind` dispatch for SVG rendering.
 
 use presentlib_ir::{Color, ImageFit, MediaKind, NodeKind, TableCellOverlay};
-use presentlib_layout::{LayoutNode, table_cell_rectangles};
+use presentlib_layout::{LayoutNode, table_cell_rectangles_with_heights};
 use presentlib_style::{Background, Display};
 
 use crate::composites::{CodeBlockParams, TableParams, emit_codeblock_svg, emit_table_svg};
@@ -205,7 +205,8 @@ impl SvgRenderer<'_> {
             zebra: *zebra,
         };
         emit_table_svg(ln, &params, self.theme, &mut self.out);
-        let geometry = table_cell_rectangles(rows, col_widths, ln.rect);
+        let geometry =
+            table_cell_rectangles_with_heights(rows, col_widths, ln.rect, &ln.table_row_heights_pt);
         for (ri, row) in rows.iter().enumerate() {
             for (ci, cell) in row.iter().enumerate() {
                 let Some(rect) = geometry.get(ri).and_then(|r| r.get(ci)).copied().flatten() else {

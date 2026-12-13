@@ -30,9 +30,9 @@ pub(crate) fn resolve_safe_path(
             });
         }
     }
-    Ok(match base_dir {
-        Some(dir) => dir.join(p),
-        None => p.to_path_buf(),
+    presentlib_ir::security::resolve_confined_path(base_dir, p).map_err(|error| ScriptError::Io {
+        path: rel.to_string(),
+        message: error.to_string(),
     })
 }
 

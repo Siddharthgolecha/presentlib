@@ -505,7 +505,7 @@ fn fill_polygon(img: &mut RgbaImage, pts: &[(f32, f32)], c: Rgba<u8>) {
             }
         }
         x_intersections.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
-        for pair in x_intersections.chunks_exact(2) {
+        for pair in x_intersections.as_chunks::<2>().0 {
             let x0 = pair[0].floor().max(0.0) as i32;
             let x1 = pair[1].ceil().min(img.width() as f32 - 1.0) as i32;
             for px in x0..=x1 {
@@ -521,7 +521,11 @@ fn parse_points(raw: &str) -> Vec<(f32, f32)> {
         .filter(|s| !s.is_empty())
         .filter_map(|s| s.parse::<f32>().ok())
         .collect();
-    nums.chunks_exact(2).map(|c| (c[0], c[1])).collect()
+    nums.as_chunks::<2>()
+        .0
+        .iter()
+        .map(|c| (c[0], c[1]))
+        .collect()
 }
 
 /// Number of straight segments used to approximate each Bezier curve.

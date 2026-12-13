@@ -4,7 +4,7 @@ mod omml;
 mod parser;
 mod svg;
 
-pub use parser::{MathNode, parse_latex, parse_latex_with_diagnostics};
+pub use parser::{MathNode, parse_latex, parse_latex_checked, parse_latex_with_diagnostics};
 
 /// Measure a display LaTeX math expression in points `(width_pt, height_pt)`.
 pub fn measure_math(latex: &str, font_size_pt: f32) -> (f32, f32) {

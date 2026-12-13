@@ -14,7 +14,7 @@ use crate::diagram::{
     DiagramOutput, DiagramOutputMode, DiagramProvider, DiagramRequest, load_diagram_source,
 };
 use crate::image::{ImageDimsCache, fit_css_object, probe_image_dims, resolve_image_src_rect};
-use crate::measure::MeasureCtx;
+use crate::measure::{MeasureCtx, required_table_row_heights};
 use crate::text::TextConstraints;
 use crate::{LayoutNode, PlaceholderMatch, Rect, text};
 
@@ -82,6 +82,7 @@ pub(crate) fn extract_layout_node(
     }
     let effective_font_size = check_text_fit(cx, styled, rect, style.padding);
     check_smartart(cx, styled, rect);
+    let table_row_heights_pt = check_table_fit(cx, styled, rect);
 
     // Warn on unrecognized LaTeX commands in <math> and inline <m> spans
     collect_math_diagnostics(&styled.node, cx.slide_idx, cx.diagnostics);
@@ -101,6 +102,7 @@ pub(crate) fn extract_layout_node(
         node: styled.node.clone(),
         style,
         effective_font_size,
+        table_row_heights_pt,
         image_src_rect,
         image_content_rect,
         connector_points: None,
@@ -582,6 +584,29 @@ fn check_slide_bounds(cx: &mut ExtractCtx<'_>, styled: &StyledNode, rect: Rect) 
     }
 }
 
+/// Measure native table row minima using the actual resolved frame width.
+fn check_table_fit(cx: &mut ExtractCtx<'_>, styled: &StyledNode, rect: Rect) -> Vec<f32> {
+    let NodeKind::Table {
+        rows, col_widths, ..
+    } = &styled.node.kind
+    else {
+        return Vec::new();
+    };
+    let heights =
+        required_table_row_heights(cx.font_system, &styled.style, rows, col_widths, rect.width);
+    let required: f32 = heights.iter().sum();
+    if required > rect.height + TEXT_OVERFLOW_TOLERANCE_PT {
+        cx.warn(
+            styled,
+            format!(
+                "<table> rows overflow box vertically (needs {required:.1}pt, has {:.1}pt)",
+                rect.height
+            ),
+        );
+    }
+    heights
+}
+
 /// Text overflow check and autofit. Returns the effective font size for the node.
 fn check_text_fit(
     cx: &mut ExtractCtx<'_>,
@@ -610,17 +635,25 @@ fn check_text_fit(
             inner_h,
             *wrap,
         );
-    } else {
-        let (_, req_h) = text::measure_paragraphs(
+    }
+    {
+        let (req_w, req_h) = text::measure_paragraphs(
             cx.font_system,
             paragraphs,
             &styled.style,
             TextConstraints {
-                font_size_override: None,
+                font_size_override: Some(effective_font_size),
                 max_width_pt: Some(inner_w),
                 wrap: *wrap,
             },
         );
+        if req_w > inner_w + TEXT_OVERFLOW_TOLERANCE_PT {
+            let message = format!(
+                "<{}> text overflows box horizontally (needs {:.1}pt, has {:.1}pt)",
+                styled.node.tag, req_w, inner_w
+            );
+            cx.warn(styled, message);
+        }
         if req_h > inner_h + TEXT_OVERFLOW_TOLERANCE_PT {
             let message = format!(
                 "<{}> text overflows box vertically (needs {:.1}pt, has {:.1}pt)",

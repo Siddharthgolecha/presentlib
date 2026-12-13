@@ -30,6 +30,8 @@ pub enum ScriptError {
     Js(String),
     #[error("Script execution timed out (>500ms)")]
     Timeout,
+    #[error("template expansion limit exceeded: {0}")]
+    ExpansionLimit(&'static str),
     #[error("I/O error loading '{path}': {message}")]
     Io { path: String, message: String },
     #[error("Invalid p-for syntax '{0}' (expected 'item in expr' or '(item, i) in expr')")]
@@ -114,6 +116,8 @@ pub fn expand_dom_with_stdlib(
             ctx: &ctx,
             timed_out: &timed_out,
             components: &components,
+            depth: std::cell::Cell::new(0),
+            remaining: std::cell::Cell::new(100_000),
         };
         expander.expand_nodes(nodes, &empty_scope, None)
     })
@@ -135,6 +139,27 @@ mod tests {
             span: SourceSpan::default(),
             source_file: None,
         })
+    }
+
+    #[test]
+    fn recursive_components_and_oversized_arrays_fail_cleanly() {
+        let recursive = vec![
+            el("component", &[("name", "recur")], vec![el("recur", &[], vec![])]),
+            el("recur", &[], vec![]),
+        ];
+        assert!(matches!(
+            expand_dom(&recursive, None),
+            Err(ScriptError::ExpansionLimit(_))
+        ));
+        let array = vec![el(
+            "box",
+            &[("p-for", "x in Array(501).fill(0)")],
+            vec![],
+        )];
+        assert!(matches!(
+            expand_dom(&array, None),
+            Err(ScriptError::ExpansionLimit(_))
+        ));
     }
 
     #[test]

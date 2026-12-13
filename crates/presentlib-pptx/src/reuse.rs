@@ -75,10 +75,10 @@ impl ImportedSlides {
         for (index, slide) in deck.slides.iter().enumerate() {
             let attrs = &slide.root.node.attrs;
             if let Some(path) = attrs.get("pptx") {
-                let file = base_dir.unwrap_or_else(|| Path::new(".")).join(path);
-                let resolved = file.canonicalize().map_err(|err| {
-                    ImportError::new(format!("slide {}: {}: {err}", index + 1, file.display()))
-                })?;
+                let resolved = presentlib_ir::security::resolve_confined_path(
+                    base_dir, Path::new(path),
+                )
+                .map_err(|err| ImportError::new(format!("slide {}: {path}: {err}", index + 1)))?;
                 let number = attrs
                     .get("slide-number")
                     .and_then(|value| value.parse::<usize>().ok())
@@ -96,10 +96,11 @@ impl ImportedSlides {
             }
         }
         let mut imported = Self::default();
+        let mut remaining = presentlib_ir::security::MAX_ZIP_TOTAL_BYTES;
         let size = (pt_to_emu(deck.width_pt), pt_to_emu(deck.height_pt));
         for (path, slides) in &sources {
             imported
-                .copy_deck(path, slides, size)
+                .copy_deck(path, slides, size, &mut remaining)
                 .map_err(|error| ImportError::new(format!("{}: {error}", path.display())))?;
         }
         Ok(imported)
@@ -110,16 +111,17 @@ impl ImportedSlides {
         path: &Path,
         selections: &[(usize, usize)],
         size: (i64, i64),
+        remaining: &mut u64,
     ) -> Result<(), ImportError> {
         let file = File::open(path).map_err(|err| ImportError::new(err.to_string()))?;
         let mut zip = ZipArchive::new(file).map_err(|err| ImportError::new(err.to_string()))?;
-        let (source_size, ids) = presentation(&read_part(&mut zip, "ppt/presentation.xml")?)?;
+        let (source_size, ids) = presentation(&read_part(&mut zip, "ppt/presentation.xml", remaining)?)?;
         if source_size != size {
             return Err(ImportError::new(format!(
                 "source slide size {source_size:?} differs from destination {size:?} (EMU)"
             )));
         }
-        let rels = read_relationships(&mut zip, "ppt/presentation.xml")?;
+        let rels = read_relationships(&mut zip, "ppt/presentation.xml", remaining)?;
         let mut selected = Vec::new();
         for &(destination, number) in selections {
             let id = ids.get(number - 1).ok_or_else(|| {
@@ -137,7 +139,7 @@ impl ImportedSlides {
                 slide_path(destination),
             ));
         }
-        let types = ContentTypes::parse(&read_part(&mut zip, "[Content_Types].xml")?)?;
+        let types = ContentTypes::parse(&read_part(&mut zip, "[Content_Types].xml", remaining)?)?;
         let mut targets = BTreeMap::new();
         for (source, dest) in &selected {
             targets.entry(source.as_str()).or_insert(dest.as_str());
@@ -145,6 +147,8 @@ impl ImportedSlides {
         for (source, dest) in &selected {
             let mut graph = SlideGraph {
                 zip: &mut zip,
+                remaining,
+                depth: 0,
                 output: self,
                 types: &types,
                 known: BTreeMap::from([(source.clone(), dest.clone())]),
@@ -208,6 +212,8 @@ impl ImportedSlides {
 
 struct SlideGraph<'a, R: Read + Seek> {
     zip: &'a mut ZipArchive<R>,
+    remaining: &'a mut u64,
+    depth: usize,
     output: &'a mut ImportedSlides,
     types: &'a ContentTypes,
     known: BTreeMap<String, String>,
@@ -217,7 +223,7 @@ struct SlideGraph<'a, R: Read + Seek> {
 
 impl<R: Read + Seek> SlideGraph<'_, R> {
     fn copy(&mut self, source: &str, dest: &str) -> Result<(), ImportError> {
-        let mut blob = read_part(self.zip, source)?;
+        let mut blob = read_part(self.zip, source, self.remaining)?;
         if self.output.masters.contains(dest) {
             blob = xml::offset_layout_ids(&blob, &mut self.output.layout_ids)?;
         }
@@ -229,7 +235,7 @@ impl<R: Read + Seek> SlideGraph<'_, R> {
                 .ok_or_else(|| ImportError::new(format!("untyped package part {source}")))?;
             self.output.types.insert(dest.into(), mime.into());
         }
-        let mut rels = read_relationships(self.zip, source)?;
+        let mut rels = read_relationships(self.zip, source, self.remaining)?;
         for rel in &mut rels {
             if !rel.external() {
                 let old_target = resolve_target(source, &rel.target)?;
@@ -273,7 +279,13 @@ impl<R: Read + Seek> SlideGraph<'_, R> {
             self.output.notes_master = Some(dest.clone());
         }
         self.known.insert(source.into(), dest.clone());
-        self.copy(source, &dest)?;
+        if self.depth >= 64 {
+            return Err(ImportError::new("imported part graph nesting exceeds 64"));
+        }
+        self.depth += 1;
+        let result = self.copy(source, &dest);
+        self.depth -= 1;
+        result?;
         Ok(dest)
     }
 }
@@ -314,22 +326,26 @@ fn relationships_path(part: &str) -> String {
 fn read_relationships<R: Read + Seek>(
     zip: &mut ZipArchive<R>,
     part: &str,
+    remaining: &mut u64,
 ) -> Result<Vec<Relationship>, ImportError> {
     let path = relationships_path(part);
     if zip.index_for_name(&path).is_none() {
         return Ok(Vec::new());
     }
-    relationships(&read_part(zip, &path)?)
+    relationships(&read_part(zip, &path, remaining)?)
 }
 
-fn read_part<R: Read + Seek>(zip: &mut ZipArchive<R>, path: &str) -> Result<Vec<u8>, ImportError> {
-    let mut file = zip
+fn read_part<R: Read + Seek>(
+    zip: &mut ZipArchive<R>,
+    path: &str,
+    remaining: &mut u64,
+) -> Result<Vec<u8>, ImportError> {
+    let file = zip
         .by_name(path)
         .map_err(|error| ImportError::new(format!("{path}: {error}")))?;
-    let mut output = Vec::new();
-    file.read_to_end(&mut output)
-        .map_err(|error| ImportError::new(format!("{path}: {error}")))?;
-    Ok(output)
+    let size = file.size();
+    presentlib_ir::security::read_zip_part(file, size, remaining)
+        .map_err(|error| ImportError::new(format!("{path}: {error}")))
 }
 
 /// Resolve a relationship `target` against the directory of `part` into a package path.

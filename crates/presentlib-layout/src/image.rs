@@ -26,10 +26,7 @@ pub(crate) fn probe_image_dims(
     if src.is_empty() {
         return None;
     }
-    let path = match base_dir {
-        Some(dir) => dir.join(src),
-        None => Path::new(src).to_path_buf(),
-    };
+    let path = presentlib_ir::security::resolve_confined_path(base_dir, Path::new(src)).ok()?;
     if let Some(cached) = cache.get(&path) {
         return *cached;
     }

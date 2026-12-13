@@ -2,7 +2,7 @@
 //! ZIP passthrough. The resulting data types live in `presentlib-ir`.
 
 use std::collections::{HashMap, HashSet, VecDeque};
-use std::io::{Cursor, Read};
+use std::io::Cursor;
 use std::path::Path;
 
 use presentlib_ir::units::EMU_PER_PT;
@@ -78,15 +78,21 @@ type ZipEntries = HashMap<String, Vec<u8>>;
 fn read_archive_entries(bytes: &[u8]) -> Result<ZipEntries, TemplateError> {
     let mut archive = ZipArchive::new(Cursor::new(bytes))?;
     let mut entries = ZipEntries::new();
+    let mut remaining = presentlib_ir::security::MAX_ZIP_TOTAL_BYTES;
     for i in 0..archive.len() {
-        let mut f = archive.by_index(i)?;
+        let f = archive.by_index(i)?;
         if f.is_dir() {
             continue;
         }
         let name = normalize_zip_path(f.name());
-        let mut buf = Vec::with_capacity(f.size() as usize);
-        f.read_to_end(&mut buf)?;
-        entries.insert(name, buf);
+        let size = f.size();
+        let buf = presentlib_ir::security::read_zip_part(f, size, &mut remaining)?;
+        if entries.insert(name, buf).is_some() {
+            return Err(std::io::Error::new(
+                std::io::ErrorKind::InvalidData,
+                "duplicate template package part",
+            ).into());
+        }
     }
     Ok(entries)
 }
