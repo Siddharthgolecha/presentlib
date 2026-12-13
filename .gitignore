@@ -42,3 +42,4 @@ examples/*.png
 /playground/src/wasm/pkg/
 /playground/public/fonts/
 /playground/public/build-info.json
+/playground/src/styles/fonts.generated.css

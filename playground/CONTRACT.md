@@ -195,11 +195,26 @@ interface EditorHandle { view: EditorView; getDoc(): string; setDoc(doc: string)
 function createEditor(opts: EditorOptions): EditorHandle;
 ```
 
-## Sanitiser (`src/ui/sanitize-svg.ts`)
+## Sanitiser and preview rendering (`src/ui/lib/sanitize-svg.ts`)
 
-`sanitizeSvg(svg: string): { svg: string; removed: string[] }` is used for every compiler SVG before it
-reaches the DOM. Slides render via `<img src="blob:...">` or `data:` of the sanitised markup so scripts
-and external fetches cannot run even if sanitising misses something.
+`sanitizeSvg(svg: string): { svg: string; removed: string[] }` is applied to every compiler SVG before it
+reaches the DOM (allow-list of elements/attributes; no `script`, `foreignObject`, event handlers, `style`
+url()/@import, external `href`; only `#fragment` and `data:image/(png|jpeg|webp|gif|svg+xml)` hrefs).
+
+Why inline and not `<img>`: an SVG inside `<img>` cannot use the page's `@font-face`, so the preview would
+not use the bundled fonts the layout engine measured with. Inline SVG can. Defence in depth is therefore:
+allow-list sanitiser + a strict CSP meta tag on the page (`default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline';
+img-src 'self' data: blob:; font-src 'self'; worker-src 'self' blob:; connect-src 'self'; base-uri 'none'; form-action 'none'`;
+`wasm-unsafe-eval` for WebAssembly) + the compiler never emitting scripts. Downloaded SVG files are the
+sanitised markup; fonts are not embedded in them (documented).
+
+## Fonts in the page
+
+`scripts/build-web-fonts.py` (Rust fonts agent) converts the vendored TTFs to WOFF2 into
+`playground/public/fonts/` and writes `playground/src/styles/fonts.generated.css` (`@font-face` for every
+bundled family/weight/style, relative URLs). The compiler's SVG `font-family` is a stack whose first entry is
+the bundled family that layout actually used, followed by the requested family and a generic, so the
+preview text matches the measured layout exactly.
 
 ## Build outputs consumed by the app
 
