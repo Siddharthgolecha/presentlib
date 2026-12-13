@@ -75,10 +75,11 @@ impl ImportedSlides {
         for (index, slide) in deck.slides.iter().enumerate() {
             let attrs = &slide.root.node.attrs;
             if let Some(path) = attrs.get("pptx") {
-                let resolved = presentlib_ir::security::resolve_confined_path(
-                    base_dir, Path::new(path),
-                )
-                .map_err(|err| ImportError::new(format!("slide {}: {path}: {err}", index + 1)))?;
+                let resolved =
+                    presentlib_ir::security::resolve_confined_path(base_dir, Path::new(path))
+                        .map_err(|err| {
+                            ImportError::new(format!("slide {}: {path}: {err}", index + 1))
+                        })?;
                 let number = attrs
                     .get("slide-number")
                     .and_then(|value| value.parse::<usize>().ok())
@@ -115,7 +116,8 @@ impl ImportedSlides {
     ) -> Result<(), ImportError> {
         let file = File::open(path).map_err(|err| ImportError::new(err.to_string()))?;
         let mut zip = ZipArchive::new(file).map_err(|err| ImportError::new(err.to_string()))?;
-        let (source_size, ids) = presentation(&read_part(&mut zip, "ppt/presentation.xml", remaining)?)?;
+        let (source_size, ids) =
+            presentation(&read_part(&mut zip, "ppt/presentation.xml", remaining)?)?;
         if source_size != size {
             return Err(ImportError::new(format!(
                 "source slide size {source_size:?} differs from destination {size:?} (EMU)"

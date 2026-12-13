@@ -67,6 +67,73 @@ fn part(pptx: &[u8], name: &str) -> String {
 }
 
 #[test]
+fn svg_and_pptx_geometry_match_browser_reference() {
+    let html = include_str!("fixtures/css-browser-geometry.html");
+    let deck = parse_deck_str(html, None).unwrap();
+    let layout = layout_deck_with(&style_deck(&deck), LayoutOptions::default());
+    let pptx = render_pptx_bytes(&layout, None).unwrap();
+    let slide = part(&pptx, "ppt/slides/slide1.xml");
+    let doc = roxmltree::Document::parse(&slide).unwrap();
+    let svgs = render_deck_svgs(&layout, SvgOptions::default());
+    let svg = roxmltree::Document::parse(&svgs[0]).unwrap();
+
+    // Chrome at a 1280 × 720 CSS pixel viewport, converted to points and rounded to 0.01 pt.
+    let browser_bounds = [
+        ("primary", "#317569", [0.0, 0.0, 151.99, 109.99]),
+        ("top", "#705631", [175.99, 0.0, 304.01, 40.0]),
+        ("bottom", "#573470", [175.99, 49.99, 304.01, 60.0]),
+        ("later", "#313f70", [260.0, 139.99, 40.0, 30.0]),
+        ("earlier", "#703144", [0.0, 139.99, 40.0, 30.0]),
+    ];
+    let numeric = |element: roxmltree::Node<'_, '_>, name: &str| {
+        element.attribute(name).unwrap().parse::<f64>().unwrap()
+    };
+    for (name, fill, bounds) in browser_bounds {
+        let rect = svg
+            .descendants()
+            .find(|node| node.has_tag_name("rect") && node.attribute("fill") == Some(fill))
+            .unwrap();
+        let svg_bounds = ["x", "y", "width", "height"].map(|attr| numeric(rect, attr));
+        let shape = doc
+            .descendants()
+            .find(|node| {
+                node.has_tag_name("sp")
+                    && node.descendants().any(|property| {
+                        property.has_tag_name("cNvPr") && property.attribute("name") == Some(name)
+                    })
+            })
+            .unwrap();
+        let transform = shape
+            .descendants()
+            .find(|node| node.has_tag_name("xfrm"))
+            .unwrap();
+        let origin = transform
+            .children()
+            .find(|node| node.has_tag_name("off"))
+            .unwrap();
+        let size = transform
+            .children()
+            .find(|node| node.has_tag_name("ext"))
+            .unwrap();
+        let pptx_bounds = [
+            numeric(origin, "x"),
+            numeric(origin, "y"),
+            numeric(size, "cx"),
+            numeric(size, "cy"),
+        ]
+        .map(|emu| emu / 12700.0);
+        for (format, actual) in [("SVG", svg_bounds), ("PPTX", pptx_bounds)] {
+            for (coordinate, reference) in actual.into_iter().zip(bounds) {
+                assert!(
+                    (coordinate - reference).abs() <= 0.05,
+                    "{format} {name}: {actual:?}, browser: {bounds:?}"
+                );
+            }
+        }
+    }
+}
+
+#[test]
 fn static_css_resolves_to_objects_with_editable_text_and_geometry() {
     let deck = parse_deck_str(DECK, None).unwrap();
     let styled = style_deck(&deck);
@@ -205,6 +272,73 @@ fn css_picture_crop_and_connector_endpoints_remain_native() {
 }
 
 #[test]
+fn css_layout_preserves_native_group_children_and_animation_targets() {
+    let html = r##"
+      <deck><style>
+        slide { padding: 0; gap: 20pt }
+        group { display: flex; flex-direction: row; width: 240pt; height: 60pt;
+                transform: translate(15pt, 5pt) }
+        group > shape { flex: 0 0 60pt; height: 40pt; background: #168472 }
+        #first { order: 1; margin-left: -20pt; transform: rotate(10deg) }
+        chart, smartart { width: 260pt; height: 100pt }
+      </style><slide>
+        <group id="native-group">
+          <shape id="first" animate="fade">First in source</shape>
+          <shape id="second">Second in source</shape>
+        </group>
+        <chart kind="column" categories="Q1, Q2"><series name="Sales" values="10, 20"/></chart>
+        <smartart type="chevron"><item>Design</item><item>Build</item></smartart>
+      </slide></deck>
+    "##;
+    let deck = parse_deck_str(html, None).unwrap();
+    let layout = layout_deck_with(&style_deck(&deck), LayoutOptions::default());
+    let group = &layout.slides[0].root.children[0];
+    assert!(group.children[0].rect.x > group.children[1].rect.x);
+    assert!(layout.diagnostics.iter().any(|diagnostic| {
+        diagnostic.message.contains("reading order")
+            && diagnostic.level == presentlib_ir::DiagnosticLevel::Advisory
+    }));
+
+    let pptx = render_pptx_bytes(&layout, None).unwrap();
+    let xml = part(&pptx, "ppt/slides/slide1.xml");
+    let doc = roxmltree::Document::parse(&xml).unwrap();
+    let group = doc
+        .descendants()
+        .find(|node| node.has_tag_name("grpSp"))
+        .unwrap();
+    let shape_ids: Vec<_> = group
+        .children()
+        .filter(|node| node.has_tag_name("sp"))
+        .map(|shape| {
+            let properties = shape
+                .descendants()
+                .find(|node| node.has_tag_name("cNvPr"))
+                .unwrap();
+            (
+                properties.attribute("name").unwrap(),
+                properties.attribute("id").unwrap(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        shape_ids.iter().map(|(name, _)| *name).collect::<Vec<_>>(),
+        ["first", "second"]
+    );
+    assert!(doc.descendants().any(|node| {
+        node.has_tag_name("spTgt") && node.attribute("spid") == Some(shape_ids[0].1)
+    }));
+    assert!(doc.descendants().any(|node| node.has_tag_name((
+        "http://schemas.openxmlformats.org/drawingml/2006/chart",
+        "chart"
+    ))));
+    assert!(doc.descendants().any(|node| node.has_tag_name((
+        "http://schemas.openxmlformats.org/drawingml/2006/diagram",
+        "relIds"
+    ))));
+    assert!(!doc.descendants().any(|node| node.has_tag_name("pic")));
+}
+
+#[test]
 fn linked_css_uses_its_own_directory_and_advisories_pass_strict_mode() {
     let dir = tempfile::tempdir().unwrap();
     let styles = dir.path().join("styles");
@@ -244,6 +378,29 @@ fn linked_css_uses_its_own_directory_and_advisories_pass_strict_mode() {
         .path();
     let svg = std::fs::read_to_string(preview).unwrap();
     assert!(svg.contains("data:image/png;base64,"));
+}
+
+#[test]
+fn nested_includes_resolve_from_the_including_file_within_the_project() {
+    let dir = tempfile::tempdir().unwrap();
+    let project = dir.path().join("project");
+    let slides = project.join("slides");
+    std::fs::create_dir_all(&slides).unwrap();
+    std::fs::write(project.join("footer.html"), "<p>Project footer</p>").unwrap();
+    std::fs::write(
+        dir.path().join("outside.html"),
+        "<p>Outside the project</p>",
+    )
+    .unwrap();
+    let slide = slides.join("first.html");
+    let html = r#"<deck><slide src="slides/first.html"/></deck>"#;
+
+    std::fs::write(&slide, r#"<include src="../footer.html"/>"#).unwrap();
+    assert!(parse_deck_str(html, Some(&project)).is_ok());
+
+    std::fs::write(&slide, r#"<include src="../../outside.html"/>"#).unwrap();
+    let err = parse_deck_str(html, Some(&project)).unwrap_err();
+    assert!(err.to_string().contains("outside.html"));
 }
 
 #[test]

@@ -217,7 +217,7 @@ font-family: "Helvetica Neue";
 .s1-el-7 {
   width: 285pt;
   min-height: 366pt;
-  padding: 18pt 18pt 254pt 18pt;
+  padding: 18pt 18pt 235pt 18pt;
   gap: 8pt;
 }
 
@@ -525,7 +525,7 @@ font-family: "Helvetica Neue";
 .s1-el-7 {
   width: 285pt;
   min-height: 366pt;
-  padding: 18pt 18pt 254pt 18pt;
+  padding: 18pt 18pt 235pt 18pt;
   gap: 8pt;
 }
 
@@ -859,7 +859,7 @@ font-family: "Helvetica Neue";
   left: 54pt;
   top: 219pt;
   width: 249pt;
-  height: 39pt;
+  height: 58pt;
 }
 
 .s1-el-9 {

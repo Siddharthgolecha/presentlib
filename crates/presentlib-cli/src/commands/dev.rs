@@ -3,12 +3,12 @@ use std::path::{Component, Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
-use axum::{Extension, Router};
 use axum::extract::ws::{Message, WebSocket, WebSocketUpgrade};
 use axum::extract::{Path as AxumPath, State};
 use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{Html, IntoResponse, Response};
 use axum::routing::get;
+use axum::{Extension, Router};
 use cosmic_text::FontSystem;
 use notify::{EventKind, RecommendedWatcher, RecursiveMode, Watcher};
 use presentlib_ir::{Diagnostic, SlideSection};
@@ -396,13 +396,16 @@ async fn download_pptx_handler(State(state): State<Arc<AppState>>) -> Response {
 }
 
 fn safe_download_name(name: &str) -> String {
-    let safe: String = name.chars().map(|c| {
-        if c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.' | ' ') {
-            c
-        } else {
-            '_'
-        }
-    }).collect();
+    let safe: String = name
+        .chars()
+        .map(|c| {
+            if c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.' | ' ') {
+                c
+            } else {
+                '_'
+            }
+        })
+        .collect();
     if safe.trim_matches(['.', ' ']).is_empty() {
         "deck".into()
     } else {
@@ -414,8 +417,7 @@ fn allowed_ws_origin(origin: &str, addr: SocketAddr) -> bool {
     if origin == format!("http://{addr}") {
         return true;
     }
-    addr.ip().is_loopback()
-        && origin == format!("http://localhost:{}", addr.port())
+    addr.ip().is_loopback() && origin == format!("http://localhost:{}", addr.port())
 }
 
 async fn ws_handler(
@@ -425,7 +427,9 @@ async fn ws_handler(
     State(state): State<Arc<AppState>>,
 ) -> Response {
     if let Some(origin) = headers.get(header::ORIGIN)
-        && !origin.to_str().is_ok_and(|value| allowed_ws_origin(value, addr))
+        && !origin
+            .to_str()
+            .is_ok_and(|value| allowed_ws_origin(value, addr))
     {
         return StatusCode::FORBIDDEN.into_response();
     }
@@ -498,7 +502,10 @@ async fn asset_handler(
                 (header::CONTENT_TYPE, mime_for_path(&canonical)),
                 (header::CACHE_CONTROL, "no-cache"),
                 (header::X_CONTENT_TYPE_OPTIONS, "nosniff"),
-                (header::CONTENT_SECURITY_POLICY, "sandbox; default-src 'none'"),
+                (
+                    header::CONTENT_SECURITY_POLICY,
+                    "sandbox; default-src 'none'",
+                ),
             ],
             bytes,
         )

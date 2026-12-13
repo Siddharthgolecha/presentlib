@@ -193,8 +193,13 @@ pub fn decompile_pptx_file(
     std::fs::create_dir_all(output_dir)?;
     let output_dir = output_dir.canonicalize()?;
 
-    let deck_html_path = write_project_file(&output_dir, "deck.html", project.files.deck_html.as_bytes())?;
-    write_project_file(&output_dir, "styles.css", project.files.styles_css.as_bytes())?;
+    let deck_html_path =
+        write_project_file(&output_dir, "deck.html", project.files.deck_html.as_bytes())?;
+    write_project_file(
+        &output_dir,
+        "styles.css",
+        project.files.styles_css.as_bytes(),
+    )?;
 
     if let Some(ov) = &project.files.exact_overrides_css {
         write_project_file(&output_dir, "exact-overrides.css", ov.as_bytes())?;
@@ -262,9 +267,15 @@ mod tests {
 
     #[test]
     fn project_output_rejects_traversal() {
-        let root = std::env::temp_dir().join(format!("presentlib-output-path-{}", std::process::id()));
+        let root =
+            std::env::temp_dir().join(format!("presentlib-output-path-{}", std::process::id()));
         std::fs::create_dir_all(&root).unwrap();
-        for rel in ["../outside", "assets/../../outside", "/outside", r"assets\..\outside"] {
+        for rel in [
+            "../outside",
+            "assets/../../outside",
+            "/outside",
+            r"assets\..\outside",
+        ] {
             assert!(write_project_file(&root, rel, b"test").is_err());
         }
         assert!(write_project_file(&root, "assets/inside.bin", b"test").is_ok());

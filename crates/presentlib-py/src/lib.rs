@@ -24,18 +24,19 @@ fn layout_with_assets(deck: &Deck, base_dir: Option<&Path>) -> LayoutDeck {
 fn format_warnings(diags: &[presentlib_ir::Diagnostic]) -> Vec<String> {
     diags
         .iter()
-        .map(|d| match d.slide {
-            Some(s) => format!("[slide {s}] {}", d.message),
-            None => d.message.clone(),
+        .map(|d| match (d.slide, d.span) {
+            (Some(s), Some(span)) => {
+                format!("[slide {s} ({}:{})] {}", span.line, span.col, d.message)
+            }
+            (None, Some(span)) => format!("[{}:{}] {}", span.line, span.col, d.message),
+            (Some(s), None) => format!("[slide {s}] {}", d.message),
+            (None, None) => d.message.clone(),
         })
         .collect()
 }
 
 fn reject_layout_errors(diags: &[presentlib_ir::Diagnostic]) -> PyResult<()> {
-    if let Some(error) = diags
-        .iter()
-        .find(|d| d.level == presentlib_ir::DiagnosticLevel::Error)
-    {
+    if let Some(error) = diags.iter().find(|d| d.level == DiagnosticLevel::Error) {
         return Err(PyValueError::new_err(error.message.clone()));
     }
     Ok(())
@@ -107,7 +108,7 @@ fn render_svgs(html: &str, base_dir: Option<&str>, show_boxes: bool) -> PyResult
     ))
 }
 
-/// Lint an `.html` slide deck and return any overflow or out-of-bounds warnings.
+/// Lint an `.html` slide deck and return layout diagnostics and CSS advisories.
 #[pyfunction]
 fn lint_file(input_path: &str) -> PyResult<Vec<String>> {
     let deck =

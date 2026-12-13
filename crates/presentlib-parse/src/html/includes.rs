@@ -11,6 +11,14 @@ const MAX_INCLUDE_DEPTH: usize = 16;
 pub(super) fn resolve_includes(
     nodes: &[DomNode],
     base_dir: Option<&Path>,
+) -> Result<Vec<DomNode>, ParseError> {
+    resolve_nested_includes(nodes, base_dir, base_dir, 0)
+}
+
+fn resolve_nested_includes(
+    nodes: &[DomNode],
+    project_root: Option<&Path>,
+    base_dir: Option<&Path>,
     depth: usize,
 ) -> Result<Vec<DomNode>, ParseError> {
     if depth > MAX_INCLUDE_DEPTH {
@@ -26,7 +34,7 @@ pub(super) fn resolve_includes(
         match node {
             DomNode::Text(_) => out.push(node.clone()),
             DomNode::Element(el) => {
-                out.extend(resolve_element_includes(el, base_dir, depth)?);
+                out.extend(resolve_element_includes(el, project_root, base_dir, depth)?);
             }
         }
     }
@@ -35,20 +43,21 @@ pub(super) fn resolve_includes(
 
 fn resolve_element_includes(
     el: &Element,
+    project_root: Option<&Path>,
     base_dir: Option<&Path>,
     depth: usize,
 ) -> Result<Vec<DomNode>, ParseError> {
     if el.tag == "include"
         && let Some(src) = el.attrs.get("src")
     {
-        return load_and_resolve_included_file(src, base_dir, depth);
+        return load_and_resolve_included_file(src, project_root, base_dir, depth);
     }
     if el.tag == "slide"
         && let Some(src) = el.attrs.get("src")
     {
-        return resolve_slide_include(el, src, base_dir, depth);
+        return resolve_slide_include(el, src, project_root, base_dir, depth);
     }
-    let children = resolve_includes(&el.children, base_dir, depth)?;
+    let children = resolve_nested_includes(&el.children, project_root, base_dir, depth)?;
     Ok(vec![DomNode::Element(Element {
         tag: el.tag.clone(),
         attrs: el.attrs.clone(),
@@ -61,10 +70,11 @@ fn resolve_element_includes(
 fn resolve_slide_include(
     el: &Element,
     src: &str,
+    project_root: Option<&Path>,
     base_dir: Option<&Path>,
     depth: usize,
 ) -> Result<Vec<DomNode>, ParseError> {
-    let resolved = load_and_resolve_included_file(src, base_dir, depth)?;
+    let resolved = load_and_resolve_included_file(src, project_root, base_dir, depth)?;
     let has_slide_root = resolved
         .iter()
         .any(|n| matches!(n, DomNode::Element(e) if e.tag == "slide"));
@@ -103,18 +113,29 @@ fn merge_slide_attributes(resolved: Vec<DomNode>, el: &Element) -> Vec<DomNode> 
 
 fn load_and_resolve_included_file(
     src: &str,
+    project_root: Option<&Path>,
     base_dir: Option<&Path>,
     depth: usize,
 ) -> Result<Vec<DomNode>, ParseError> {
-    let path = resolve_file_path(src, base_dir)?;
+    let path = std::path::absolute(
+        base_dir
+            .filter(|p| !p.as_os_str().is_empty())
+            .unwrap_or(Path::new(".")),
+    )
+    .and_then(|dir| presentlib_ir::security::resolve_confined_path(project_root, &dir.join(src)))
+    .map_err(|source| ParseError::Io {
+        path: src.to_owned(),
+        source,
+    })?;
     let content = std::fs::read_to_string(&path).map_err(|source| ParseError::Io {
         path: path.display().to_string(),
         source,
     })?;
     let sub_nodes = HtmlParser::from_file(&content, &path).parse_nodes(None)?;
-    resolve_includes(&sub_nodes, path.parent(), depth + 1)
+    resolve_nested_includes(&sub_nodes, project_root, path.parent(), depth + 1)
 }
 
+#[cfg(feature = "script")]
 fn resolve_file_path(src: &str, base_dir: Option<&Path>) -> Result<std::path::PathBuf, ParseError> {
     presentlib_ir::security::resolve_confined_path(base_dir, Path::new(src)).map_err(|source| {
         ParseError::Io {

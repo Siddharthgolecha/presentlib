@@ -195,6 +195,8 @@ Declare variables in a `:root` rule:
 
 Grid columns and spans can also be set with HTML attributes: `<grid columns="3">` and `span="2"` on a child.
 
+A Flexbox line with automatic main-axis margins and positive free space can place items one gap closer to the start for each preceding item than a browser does. Use a zero main-axis gap on lines that rely on automatic margins for edge alignment.
+
 ### Box model and position
 
 | Property | Values | Notes |
@@ -308,15 +310,29 @@ See [`examples/smartart_gallery.css`](../examples/smartart_gallery.css).
 
 ## Compatibility and editability
 
-This table describes PresentLib's native deck pipeline against the [W3C CSS Snapshot](https://www.w3.org/TR/css/). CSS diagnostics are advisories. The existing `--strict` build and lint checks still act on layout warnings and errors.
+PresentLib 0.5 uses the [W3C CSS Snapshot](https://www.w3.org/TR/css/) as its compatibility baseline. The property and selector tables above list the accepted values. CSS diagnostics are advisories. The existing `--strict` checks still act on layout warnings and errors.
 
-| CSS area | SVG preview | PowerPoint and editability |
-|---|---|---|
-| Cascade, static selectors, variables, slide-size queries | Resolved while compiling | Resolved formatting is editable. Original selectors and layout rules are kept in the source deck. |
-| Grid, Flexbox, sizing, spacing, positioning | Taffy geometry | Native objects at fixed positions. Overlapping items with a CSS `order` override keep authored paint order unless `z-index` changes it. |
-| Inline text, generated content, white-space, and line height | SVG text and spans | Editable text runs. Font substitution or a later text edit can change PowerPoint wrapping. |
-| Native table selectors | Solid fills, text colors, and supported cell formatting | Native cells and merges. CSS layout and compositing on individual table cells are outside this support. |
-| Shapes, shadows, radii, picture fitting, and 2D transformations | SVG paths, crop, transforms, and shadow filters | Editable DrawingML shapes, effects, and picture crops. Per-corner curves use native paths. Scaling live text, general group rotation, and nonorthogonal transforms are skipped. |
-| Broader CSS | Unsupported features are skipped in shared CSS compilation | `:hover`, scroll behavior, browser runtime, arbitrary clipping and masks, filters and blending, multi-layer backgrounds, nonzero shadow spread, CSS animation and transitions, and general HTML flow. The deck's existing native PowerPoint animation and transition controls remain available. |
+| CSS feature | Applies to | SVG preview | PowerPoint and editability |
+|---|---|---|---|
+| Static selectors, `!important`, inheritance | Deck elements, supported text runs and table cells | Resolved styles | Editable resolved formatting |
+| Custom properties, `var()`, relative lengths, CSS math | Supported declarations on matching elements | Resolved values | Editable resolved formatting and positions |
+| `@media` with slide dimensions or orientation | Rules in the active stylesheet | Resolved at export | Editable objects at the authored slide size |
+| `@font-face` with local fonts | Text | Embedded font when readable | Editable text, with embedding subject to font permissions |
+| Flexbox, `order`, Grid tracks, named areas and auto-flow | Containers and layout items | Resolved positions | Native objects at fixed positions. Overlapping items with a CSS `order` override keep authored paint order unless `z-index` changes it. |
+| Sizing, spacing, `aspect-ratio`, `position`, and `z-index` | Layout boxes | Resolved geometry and paint order | Native positions and paint order |
+| `::before` / `::after` with strings or `attr()` | Text and layout containers | Text spans or text boxes | Editable runs or text boxes |
+| `white-space`, `line-height`, and inline typography | Text runs and paragraphs | Text spans and spacing | Editable text and paragraph spacing. Font substitution and later edits can change wrapping. |
+| Cell fills, text formatting, and structural selectors | Native tables and cells | Cell fills and formatted text | Editable cells and retained merges |
+| Item fills, borders, and text colour | Explicit SmartArt items | Styled items | Native SmartArt item styling |
+| Solid and single gradient backgrounds, `background-image` | Shape and box fills | SVG paint or clipped image | Native fill on an editable shape |
+| Border sides and independent corner radii | Boxes and supported shapes, text and picture outlines | Strokes and paths | Editable lines or freeform geometry |
+| One outer and one inset `box-shadow` with zero spread | Supported shapes and boxes | SVG filters | Native editable effects |
+| `opacity` | Fills and strokes | Paint alpha | Native paint transparency |
+| `object-fit`, `object-position`, rectangular `clip-path: inset()` | Pictures with known intrinsic dimensions | Positioned or clipped picture | Native editable picture crop |
+| `translate()`, supported `rotate()` / `scale()`, flips and origins | Supported shapes, text, pictures and translated subtrees | Transformed geometry | Editable transforms. Scaling live text, general group rotation and shear are skipped. |
+| `:has()`, `:hover`, and other browser states | Selectors | Skipped with an advisory | Objects retain their other supported styles |
+| `@import`, `@layer`, `@supports`, `@container`, `@keyframes` | Stylesheet rules | Skipped with an advisory | Supported rules still apply |
+| Layered backgrounds, filters, blending, masks, and arbitrary clips | Paint and compositing | Skipped with an advisory | Existing objects remain editable |
+| Browser flow, scrolling, CSS animations and transitions | Browser layout and runtime | Unsupported | Native deck animation and transition controls remain available |
 
 PowerPoint decompilation recovers supported resolved styles and geometry. It cannot reconstruct the originating CSS cascade, variable scopes, or layout rules from the slide.

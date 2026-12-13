@@ -91,7 +91,8 @@ fn read_archive_entries(bytes: &[u8]) -> Result<ZipEntries, TemplateError> {
             return Err(std::io::Error::new(
                 std::io::ErrorKind::InvalidData,
                 "duplicate template package part",
-            ).into());
+            )
+            .into());
         }
     }
     Ok(entries)

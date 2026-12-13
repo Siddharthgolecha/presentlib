@@ -336,7 +336,10 @@ fn render_shape_geom_svg(
 ) {
     let paint = shape_paint_attrs(sh, defs, def_counter);
 
-    let href = sh.href.as_deref().filter(|href| presentlib_ir::security::safe_hyperlink(href));
+    let href = sh
+        .href
+        .as_deref()
+        .filter(|href| presentlib_ir::security::safe_hyperlink(href));
     if let Some(href) = href {
         out.push_str(&format!("    <a href=\"{}\">\n", xml_escape(href)));
     }
@@ -483,7 +486,11 @@ fn push_tspan(style: &StyledWord, text: &str, out: &mut String) {
         .color
         .map(|c| format!(" fill=\"{}\"", c.to_css()))
         .unwrap_or_default();
-    match style.href.as_deref().filter(|href| presentlib_ir::security::safe_hyperlink(href)) {
+    match style
+        .href
+        .as_deref()
+        .filter(|href| presentlib_ir::security::safe_hyperlink(href))
+    {
         Some(href) => out.push_str(&format!(
             "<a href=\"{}\"><tspan{fw}{fi}{fu}{fc}>{}</tspan></a>",
             xml_escape(href),

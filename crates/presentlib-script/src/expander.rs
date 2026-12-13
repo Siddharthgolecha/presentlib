@@ -40,7 +40,10 @@ impl Expander<'_, '_> {
     }
 
     fn charge(&self, count: usize) -> Result<(), ScriptError> {
-        let remaining = self.remaining.get().checked_sub(count)
+        let remaining = self
+            .remaining
+            .get()
+            .checked_sub(count)
             .ok_or(ScriptError::ExpansionLimit("node budget"))?;
         self.remaining.set(remaining);
         Ok(())

@@ -72,14 +72,13 @@ pub fn emit_image(em: &mut SlideEmitter<'_>, ln: &LayoutNode, src: &str) {
         emit_picture(em, id, ln, &rid);
         return;
     }
-    if src.to_ascii_lowercase().ends_with(".svg") {
-        if let Ok(path) = presentlib_ir::security::resolve_confined_path(
-            em.base_dir,
-            std::path::Path::new(src),
-        ) && let Ok(raw_svg) = std::fs::read_to_string(&path) {
-            emit_svg(em, ln, &raw_svg);
-            return;
-        }
+    if src.to_ascii_lowercase().ends_with(".svg")
+        && let Ok(path) =
+            presentlib_ir::security::resolve_confined_path(em.base_dir, std::path::Path::new(src))
+        && let Ok(raw_svg) = std::fs::read_to_string(&path)
+    {
+        emit_svg(em, ln, &raw_svg);
+        return;
     }
     let Some(target) = em.parts.embed_media(em.base_dir, src) else {
         return;

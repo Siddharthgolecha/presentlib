@@ -35,7 +35,7 @@ pub fn parse_deck(
         |path| HtmlParser::from_file(source, path),
     );
     let parsed_roots = parser.parse_nodes(None)?;
-    let raw_roots = resolve_includes(&parsed_roots, base_dir, 0)?;
+    let raw_roots = resolve_includes(&parsed_roots, base_dir)?;
     #[cfg(feature = "script")]
     let roots = {
         let mut preloaded = HtmlParser::new(presentlib_script::STDLIB_HTML).parse_nodes(None)?;

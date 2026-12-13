@@ -41,11 +41,7 @@ pub const MAX_ZIP_PART_BYTES: u64 = 64 * 1024 * 1024;
 pub const MAX_ZIP_TOTAL_BYTES: u64 = 512 * 1024 * 1024;
 
 /// Shared decompressed-byte budget. Charge actual reads, not only ZIP metadata.
-pub fn read_zip_part(
-    reader: impl Read,
-    declared: u64,
-    remaining: &mut u64,
-) -> io::Result<Vec<u8>> {
+pub fn read_zip_part(reader: impl Read, declared: u64, remaining: &mut u64) -> io::Result<Vec<u8>> {
     let limit = MAX_ZIP_PART_BYTES.min(*remaining);
     if declared > limit {
         return Err(io::Error::new(

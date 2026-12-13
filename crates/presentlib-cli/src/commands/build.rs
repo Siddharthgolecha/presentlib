@@ -201,34 +201,6 @@ mod output {
         Ok(())
     }
 
-    #[cfg(test)]
-    mod tests {
-        use super::*;
-
-        #[test]
-        fn image_paths_cannot_escape_asset_root() {
-            let temp = tempfile::tempdir().unwrap();
-            let root = temp.path().join("assets");
-            std::fs::create_dir(&root).unwrap();
-            std::fs::write(root.join("inside.png"), b"inside").unwrap();
-            let outside = temp.path().join("outside.png");
-            std::fs::write(&outside, b"outside").unwrap();
-            let root = root.canonicalize().unwrap();
-            assert!(confined_image_path(&root, "inside.png").is_some());
-            assert_eq!(
-                canonical_asset_root(Some(Path::new(""))).unwrap(),
-                Path::new(".").canonicalize().unwrap()
-            );
-            assert!(confined_image_path(&root, "../outside.png").is_none());
-            assert!(confined_image_path(&root, outside.to_str().unwrap()).is_none());
-            #[cfg(unix)]
-            {
-                std::os::unix::fs::symlink(&outside, root.join("link.png")).unwrap();
-                assert!(confined_image_path(&root, "link.png").is_none());
-            }
-        }
-    }
-
     pub(super) fn checked_dimension(points: f32, scale: f32) -> CliResult<u32> {
         let pixels = points * scale;
         if !pixels.is_finite() || pixels < 1.0 || pixels.ceil() > 32_767.0 {
@@ -301,6 +273,34 @@ mod output {
         std::fs::write(path, pdf.finish())?;
         println!("wrote {}", path.display());
         Ok(())
+    }
+
+    #[cfg(test)]
+    mod tests {
+        use super::*;
+
+        #[test]
+        fn image_paths_cannot_escape_asset_root() {
+            let temp = tempfile::tempdir().unwrap();
+            let root = temp.path().join("assets");
+            std::fs::create_dir(&root).unwrap();
+            std::fs::write(root.join("inside.png"), b"inside").unwrap();
+            let outside = temp.path().join("outside.png");
+            std::fs::write(&outside, b"outside").unwrap();
+            let root = root.canonicalize().unwrap();
+            assert!(confined_image_path(&root, "inside.png").is_some());
+            assert_eq!(
+                canonical_asset_root(Some(Path::new(""))).unwrap(),
+                Path::new(".").canonicalize().unwrap()
+            );
+            assert!(confined_image_path(&root, "../outside.png").is_none());
+            assert!(confined_image_path(&root, outside.to_str().unwrap()).is_none());
+            #[cfg(unix)]
+            {
+                std::os::unix::fs::symlink(&outside, root.join("link.png")).unwrap();
+                assert!(confined_image_path(&root, "link.png").is_none());
+            }
+        }
     }
 }
 

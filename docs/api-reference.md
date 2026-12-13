@@ -157,10 +157,10 @@ problems = presentlib_rs.lint_file("deck.html")              # list[str]
 
 | Function | Returns | Description |
 |---|---|---|
-| `build_file(input_path: str, output_path: str, strict: bool = False)` | `list[str]` | Compile a file to a `.pptx` file. Returns the warnings. |
+| `build_file(input_path: str, output_path: str, strict: bool = False)` | `list[str]` | Compile a file to a `.pptx` file. Returns diagnostics, including CSS advisories. |
 | `build_str(html: str, base_dir: str \| None = None, strict: bool = False)` | `bytes` | Compile a string to `.pptx` bytes in memory. |
 | `render_svgs(html: str, base_dir: str \| None = None, show_boxes: bool = False)` | `list[str]` | One SVG string per slide. |
-| `lint_file(input_path: str)` | `list[str]` | Layout warnings for a file. |
+| `lint_file(input_path: str)` | `list[str]` | Layout diagnostics and CSS advisories. Strings include the line and column when available. Linked stylesheet advisories also name the stylesheet. |
 
 - `base_dir` is the directory used to resolve `<link>`, `<include>`, images, data files and scripts. Without it, relative paths resolve from the current working directory.
 - With `strict=True`, any warning raises `ValueError("strict layout check failed:\n...")` and no output is produced.
