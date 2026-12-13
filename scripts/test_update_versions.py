@@ -18,7 +18,8 @@ class PublicationTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             site = Path(tmp)
             original = (
-                '<html data-accent-color="blue"><nav class="sy-head-links"></nav>'
+                '<html data-accent-color="blue"><title>presentlib documentation documentation</title>'
+                '<nav class="sy-head-links"></nav>'
                 '<img class="light-logo" src="_static/logo.svg">'
                 '<img class="dark-logo" src="_static/logo.svg">'
                 '<article>Release-specific content.</article></html>'
@@ -49,6 +50,8 @@ class PublicationTests(unittest.TestCase):
                 folder = site / version
                 result = (folder / "index.html").read_text()
                 self.assertIn('data-accent-color="teal"', result)
+                self.assertIn('<title>presentlib documentation</title>', result)
+                self.assertNotIn('documentation documentation', result)
                 self.assertIn('src="_static/logo-dark.svg"', result)
                 self.assertIn('href="../index.html">Home', result)
                 self.assertEqual(result.count('data-presentlib-home='), 1)

@@ -185,6 +185,12 @@ jobs:
         with:
           name: docs-site
           path: site
+      - name: Render social preview PNG
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y librsvg2-bin
+          rsvg-convert -w 1280 -h 640 -o assets/branding/social-preview.png assets/branding/social-preview.svg
+          test -s assets/branding/social-preview.png
       - name: Publish
         env:
           VERSION: ${{ needs.build.outputs.version }}
