@@ -234,6 +234,8 @@ presentlib build examples/guide/09-quality-and-pitfalls/fixed.html --strict -o c
 
 These runs wrote the PNG and PDF files. Use the PDF for a static review, PNGs for a handout, and keep the `.pptx` for editing. The previews are presentlib's own rendering, not PowerPoint's: native chart layout, Zoom behaviour, transitions and media playback depend on the viewer.
 
+PNG and PDF export can use fonts loaded by the deck or installed on the host. If the requested family is unavailable, the renderer can use a bundled Liberation font and keep PDF text selectable.
+
 ## Text fit
 
 Lint flags text that does not fit its own box. Two attributes change how text behaves in a box:

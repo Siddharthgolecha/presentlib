@@ -7,30 +7,29 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-- Integrate the browser playground and its stateful compiler with the native CSS and compiler security changes.
-- Add compiler security profiles, configurable resource limits, and caller-supplied WASM assets.
-- Confine authored file reads to approved asset directories, require self-contained SVG resources, and validate imported PowerPoint relationships before copying package parts.
-- Include source line and column in Python layout diagnostics and CSS advisories when available.
-- Improve playground and PowerPoint consistency for horizontal and stacked-area charts, arrow shapes, and table borders. Build the launch roadmap from grouped editable shapes and text.
-- Share chart axis bounds, tick intervals, and gridlines across the browser preview and editable PowerPoint output. Exported value axes use the resolved bounds and intervals, which can be reset to automatic in PowerPoint.
-
-## [0.5.0-rc.1] - 2026-12-13
+## [0.5.0] - 2026-12-14
 
 ### Added
 
 - Expand CSS selectors, scoped custom properties, slide-size media queries, relative units, and export-time Flexbox and Grid layout.
 - Export CSS-generated text, styled table cells, independent corner radii, shadows, supported 2D transforms, and picture crops as editable PowerPoint objects.
-- Report skipped CSS through advisory diagnostics and recover supported resolved geometry and text styles during decompile.
+- Report skipped CSS through advisory diagnostics, include source locations in Python diagnostics, and recover supported resolved geometry and text styles during decompile.
+- Add a browser playground with a stateful WebAssembly compiler, bundled preview fonts, local project files, and editable PowerPoint export.
+- Add compiler security profiles, configurable resource limits, and caller-supplied WebAssembly assets.
 
 ### Changed
 
-- Unsupported selectors cause an ordinary selector list to be skipped. Decks that relied on partially matching an unsupported selector should update those rules.
-- Rust callers constructing CSS IR, computed styles, layout nodes, or rich text with struct literals should use the new fields or the available defaults. Exhaustive matches on affected enums need to cover the new variants.
+- Confine authored file reads to approved asset directories, require self-contained SVG resources, and validate imported PowerPoint relationships before copying package parts.
+- Use shared value-axis bounds, tick intervals, and gridlines in the browser preview and editable PowerPoint charts. Exported value axes retain these settings until they are reset to automatic in PowerPoint.
+- Unsupported selectors cause an ordinary selector list to be skipped. Update rules that previously relied on partially matching an unsupported selector.
+- Rust callers constructing CSS IR, computed styles, layout nodes, or rich text with struct literals should supply the new fields or use the available defaults. Exhaustive matches on affected enums need to cover the new variants.
 
 ### Fixed
 
 - Detect custom-property cycles through every `var()` fallback, including fallbacks that are never selected.
 - Resolve percentage font sizes on HTML attributes against the inherited parent font size.
+- Match horizontal bar order, stacked-area totals, arrow shapes, and table borders more closely across browser and PowerPoint output. The playground roadmap uses grouped editable shapes and text.
+- Use bundled fallback fonts in native PNG and PDF export when the requested font is unavailable, preserving selectable PDF text.
 
 ## [0.4.0] - 2026-12-13
 
@@ -169,7 +168,9 @@ Development snapshot included in the public v0.3.0 release.
 - `<connector>`, `<layout>`, merged table cells (`colspan`/`rowspan`), image `crop`, `dev` live-reloading Studio, `decompile` `.pptx` reverse-compiler, `lint`, `inspect`, and `verify` CLI commands, plus Python (`presentlib_rs`) and WebAssembly bindings.
 - Versioned mdBook + `cargo doc` documentation workflow.
 
-[Unreleased]: https://github.com/siddharthgolecha/presentlib/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/siddharthgolecha/presentlib/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/siddharthgolecha/presentlib/compare/v0.4.0...v0.5.0
+[0.4.0]: https://github.com/siddharthgolecha/presentlib/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/siddharthgolecha/presentlib/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/siddharthgolecha/presentlib/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/siddharthgolecha/presentlib/releases/tag/v0.1.0

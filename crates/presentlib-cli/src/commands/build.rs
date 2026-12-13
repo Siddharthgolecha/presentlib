@@ -97,7 +97,13 @@ pub(crate) fn run(args: BuildArgs) -> CliResult<ExitCode> {
         }
         let asset_dir = args.input.parent().map(PathBuf::from);
         if let Some(png_dir) = args.png {
-            write_pngs(&svgs, &png_dir, args.png_scale, asset_dir.as_deref())?;
+            write_pngs(
+                &svgs,
+                &png_dir,
+                args.png_scale,
+                asset_dir.as_deref(),
+                &laid.loaded_fonts,
+            )?;
         }
         if let Some(pdf_path) = args.pdf {
             write_pdf(&laid, &svgs, &pdf_path, asset_dir.as_deref())?;
@@ -144,7 +150,7 @@ fn validate_png_scale(scale: f32) -> CliResult<()> {
 mod output {
     use crate::pipeline::CliResult;
     use pdf_writer::{Content, Finish, Name, Pdf, Rect, Ref};
-    use presentlib_layout::LayoutDeck;
+    use presentlib_layout::{LayoutDeck, LoadedFont};
     use std::collections::HashMap;
     use std::path::Path;
 
@@ -153,15 +159,16 @@ mod output {
         dir: &Path,
         scale: f32,
         asset_dir: Option<&Path>,
+        loaded_fonts: &[LoadedFont],
     ) -> CliResult<()> {
         std::fs::create_dir_all(dir)?;
+        let mut options = resvg::usvg::Options::default();
+        load_export_fonts(options.fontdb_mut(), loaded_fonts);
+        options.image_href_resolver.resolve_string = Box::new(move |href, opts| {
+            let (mime, bytes) = presentlib_ir::security::read_image(asset_dir, href)?;
+            resvg::usvg::ImageHrefResolver::default_data_resolver()(mime, bytes.into(), opts)
+        });
         for (index, svg) in svgs.iter().enumerate() {
-            let mut options = resvg::usvg::Options::default();
-            options.fontdb_mut().load_system_fonts();
-            options.image_href_resolver.resolve_string = Box::new(move |href, opts| {
-                let (mime, bytes) = presentlib_ir::security::read_image(asset_dir, href)?;
-                resvg::usvg::ImageHrefResolver::default_data_resolver()(mime, bytes.into(), opts)
-            });
             let tree = resvg::usvg::Tree::from_str(svg, &options)?;
             let width = checked_dimension(tree.size().width(), scale)?;
             let height = checked_dimension(tree.size().height(), scale)?;
@@ -174,6 +181,24 @@ mod output {
             println!("wrote {}", path.display());
         }
         Ok(())
+    }
+
+    fn load_export_fonts(db: &mut resvg::usvg::fontdb::Database, loaded_fonts: &[LoadedFont]) {
+        use cosmic_text::fontdb::Family;
+
+        for font in loaded_fonts {
+            db.load_font_data(font.bytes.clone());
+        }
+        db.load_system_fonts();
+        let bundled = presentlib_fonts::bundled_database();
+        for face in bundled.faces().filter(|face| face.index == 0) {
+            bundled.with_face_data(face.id, |bytes, _| db.load_font_data(bytes.to_vec()));
+        }
+        // usvg attempts the generic serif family when the requested font is absent.
+        // Its default family names are unavailable on some platforms.
+        db.set_serif_family(bundled.family_name(&Family::Serif));
+        db.set_sans_serif_family(bundled.family_name(&Family::SansSerif));
+        db.set_monospace_family(bundled.family_name(&Family::Monospace));
     }
 
     pub(super) fn checked_dimension(points: f32, scale: f32) -> CliResult<u32> {
@@ -203,13 +228,13 @@ mod output {
         pdf.pages(pages_ref)
             .count(page_count)
             .kids(page_refs.iter().copied());
+        let mut options = svg2pdf::usvg::Options::default();
+        load_export_fonts(options.fontdb_mut(), &deck.loaded_fonts);
+        options.image_href_resolver.resolve_string = Box::new(move |href, opts| {
+            let (mime, bytes) = presentlib_ir::security::read_image(asset_dir, href)?;
+            svg2pdf::usvg::ImageHrefResolver::default_data_resolver()(mime, bytes.into(), opts)
+        });
         for ((slide, svg), page_ref) in deck.slides.iter().zip(svgs).zip(page_refs) {
-            let mut options = svg2pdf::usvg::Options::default();
-            options.fontdb_mut().load_system_fonts();
-            options.image_href_resolver.resolve_string = Box::new(move |href, opts| {
-                let (mime, bytes) = presentlib_ir::security::read_image(asset_dir, href)?;
-                svg2pdf::usvg::ImageHrefResolver::default_data_resolver()(mime, bytes.into(), opts)
-            });
             let tree = svg2pdf::usvg::Tree::from_str(svg, &options)?;
             let (chunk, xobject_ref) =
                 svg2pdf::to_chunk(&tree, svg2pdf::ConversionOptions::default()).map_err(
@@ -299,7 +324,7 @@ mod tests {
         let input = temp.path().join("deck.html");
         std::fs::write(&input, r#"
             <deck title="Direct export">
-              <slide><h1>Selectable text</h1><img src="assets/marker.png" width="24pt" height="24pt" /></slide>
+              <slide><h1 style="font-family: 'Presentlib Missing Release Test Font'">Selectable text</h1><img src="assets/marker.png" width="24pt" height="24pt" /></slide>
               <slide><h1>Second slide</h1><rect width="48pt" height="24pt" fill="red" /></slide>
             </deck>
         "#).unwrap();
@@ -327,8 +352,15 @@ mod tests {
 
         let baseline_dir = temp.path().join("png-1x");
         let png_dir = temp.path().join("png");
-        write_pngs(&svg, &baseline_dir, 1.0, Some(temp.path())).unwrap();
-        write_pngs(&svg, &png_dir, 2.0, Some(temp.path())).unwrap();
+        write_pngs(
+            &svg,
+            &baseline_dir,
+            1.0,
+            Some(temp.path()),
+            &deck.loaded_fonts,
+        )
+        .unwrap();
+        write_pngs(&svg, &png_dir, 2.0, Some(temp.path()), &deck.loaded_fonts).unwrap();
         for slide in 1..=2 {
             assert!(png_dir.join(format!("slide-{slide}.png")).is_file());
         }
@@ -359,6 +391,10 @@ mod tests {
             pdf_text.contains("/Type /Font"),
             "text should remain represented by PDF font objects"
         );
+        assert!(
+            pdf_text.contains("LiberationSerif"),
+            "the bundled serif fallback must render the unavailable font"
+        );
     }
 
     #[test]
@@ -378,7 +414,7 @@ mod tests {
           <image xlink:href="allowed.png" x="20" width="20" height="20"/>
         </svg>"#;
         let png_dir = temp.path().join("output");
-        write_pngs(&[svg.to_owned()], &png_dir, 1.0, Some(&assets)).unwrap();
+        write_pngs(&[svg.to_owned()], &png_dir, 1.0, Some(&assets), &[]).unwrap();
         let png = image::open(png_dir.join("slide-1.png")).unwrap().to_rgba8();
         assert_eq!(png.get_pixel(10, 10)[3], 0);
         assert_eq!(png.get_pixel(30, 10).0, [0, 255, 0, 255]);
