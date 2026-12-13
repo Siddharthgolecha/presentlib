@@ -57,6 +57,17 @@ At-rules other than `@font-face` (`@import`, `@media`, `@charset` and so on) are
 
 ## Cascade and inheritance
 
+```mermaid
+flowchart TD
+    A[1. Kind defaults] --> B[2. Stylesheet rules]
+    B --> C[3. HTML attributes]
+    C --> D[4. Inline style]
+    D --> E[5. Important stylesheet rules]
+    E --> F[6. Important inline style]
+    F --> G[Computed style]
+    P[Parent typography] -.->|inherited first| A
+```
+
 Declarations are applied in this order, and later steps win:
 
 1. Built-in defaults for the element kind (for example, rows are horizontal flex containers and `spacer` has `flex-grow: 1`).
@@ -95,6 +106,19 @@ A colour value can be:
 - `rgb(r, g, b)` or `rgba(r, g, b, a)` with `r g b` 0-255 and `a` 0-1.
 - `white`, `black`, `gray` (`grey`), `transparent`, `none`.
 - `var(--name)`.
+
+```mermaid
+flowchart LR
+    T[deck theme attribute] --> K[Theme tokens and fonts]
+    X[template pptx colours and fonts] --> K
+    R[root custom properties] -->|replace or add| K
+    K --> C[color, background, border values]
+    K --> F[font-family heading, body, mono]
+```
+
+![Preview of a slide styled by a theme stylesheet with a badge and three cards](images/reference/hello-theme.png)
+
+*Preview of [`examples/hello.html`](../examples/hello.html), slide 1. Its [`hello.css`](../examples/hello.css) sets `--accent`, `--surface`, `--border` and `--muted` in `:root` and uses them with `var()`. Previews approximate PowerPoint.*
 
 Token values depend on the deck theme (`<deck theme="default | plex | dark">`):
 

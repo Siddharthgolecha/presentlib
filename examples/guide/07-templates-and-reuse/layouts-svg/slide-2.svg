@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 540" width="960" height="540">
+  <defs>
+  </defs>
+  <rect x="0" y="0" width="960" height="540" fill="#ffffff"/>
+  <text x="374.00" y="46.20" text-anchor="start" font-family="IBM Plex Sans" font-size="12.00" font-weight="700" font-style="normal" fill="#161616">PLATFORM ARCHITECTURE REVIEW</text>
+  <text x="449.00" y="62.35" text-anchor="start" font-family="IBM Plex Sans" font-size="11.00" font-weight="400" font-style="normal" fill="#161616">Confidential</text>
+  <text x="420.00" y="483.50" text-anchor="start" font-family="IBM Plex Sans" font-size="10.00" font-weight="400" font-style="normal" fill="#161616">Core Infrastructure Group</text>
+  <text x="450.00" y="498.50" text-anchor="start" font-family="IBM Plex Sans" font-size="10.00" font-weight="400" font-style="normal" fill="#161616">Slide 2 / 2</text>
+  <text x="48.00" y="105.40" text-anchor="start" font-family="IBM Plex Sans" font-size="24.00" font-weight="700" font-style="normal" fill="#161616">Cluster Resource Utilization</text>
+  <text x="48.00" y="142.75" text-anchor="start" font-family="IBM Plex Sans" font-size="15.00" font-weight="400" font-style="normal" fill="#161616">Autoscaling thresholds stabilized cluster memory consumption during peak ingestion windows.</text>
+  <rect x="48.00" y="165.00" width="864.00" height="138.00" rx="4.00" fill="#f4f4f4" stroke="#e2e8f0" stroke-width="1.00"/>
+  <text x="66.00" y="194.90" text-anchor="start" font-family="IBM Plex Sans" font-size="14.00" font-weight="700" font-style="normal" fill="#161616">Key Operational Findings:</text>
+  <text x="66.00" y="224.90" font-family="IBM Plex Sans" font-size="14.00" fill="#161616">•</text>
+  <text x="82.00" y="224.90" font-family="IBM Plex Sans" font-size="14.00" font-weight="400" fill="#161616">Node memory headroom remained above 35% during synthetic load spikes.</text>
+  <text x="66.00" y="249.80" font-family="IBM Plex Sans" font-size="14.00" fill="#161616">•</text>
+  <text x="82.00" y="249.80" font-family="IBM Plex Sans" font-size="14.00" font-weight="400" fill="#161616">Worker pod restart frequency dropped from 12 per day to zero.</text>
+  <text x="66.00" y="274.70" font-family="IBM Plex Sans" font-size="14.00" fill="#161616">•</text>
+  <text x="82.00" y="274.70" font-family="IBM Plex Sans" font-size="14.00" font-weight="400" fill="#161616">Ingress gateway CPU throttles resolved by expanding horizontal pod autoscalers.</text>
+</svg>

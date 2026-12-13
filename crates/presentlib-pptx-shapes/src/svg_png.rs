@@ -45,6 +45,22 @@ enum Outline {
     Closed,
 }
 
+/// Axis-aligned rectangle in pixel coordinates.
+#[derive(Clone, Copy)]
+struct PixelRect {
+    x: f32,
+    y: f32,
+    w: f32,
+    h: f32,
+}
+
+/// Line width (in pixels) and colour used to stroke a line or outline.
+#[derive(Clone, Copy)]
+struct Pen {
+    width: f32,
+    color: Rgba<u8>,
+}
+
 /// Stroke, fill and stroke width (in pixels) used to draw one element.
 #[derive(Clone, Copy)]
 struct Paint {
@@ -94,11 +110,24 @@ impl RootStyle {
     }
 }
 
+/// Smallest SVG extent (pt) rasterized, so degenerate sizes still yield a visible image.
+const MIN_SVG_EXTENT_PT: f32 = 8.0;
+/// Fallback pixels per point; 2x keeps the PNG sharp on high-DPI displays.
+const FALLBACK_PX_PER_PT: f32 = 2.0;
+/// Lower bound (px) of a fallback PNG side, so tiny shapes stay legible.
+const MIN_FALLBACK_PX: f32 = 16.0;
+/// Upper bound (px) of a fallback PNG side, to cap memory and file size.
+const MAX_FALLBACK_PX: f32 = 512.0;
+
 /// Rasterize basic SVG geometry (`<rect>`, `<circle>`, `<ellipse>`, `<line>`, `<polyline>`,
 /// `<polygon>`, `<path>`) into an RGBA PNG for the OOXML `asvg:svgBlip` fallback image.
 pub fn rasterize_svg_fallback_png(svg: &str, width_pt: f32, height_pt: f32) -> Vec<u8> {
-    let w_px = (width_pt.max(8.0) * 2.0).round().clamp(16.0, 512.0) as u32;
-    let h_px = (height_pt.max(8.0) * 2.0).round().clamp(16.0, 512.0) as u32;
+    let w_px = (width_pt.max(MIN_SVG_EXTENT_PT) * FALLBACK_PX_PER_PT)
+        .round()
+        .clamp(MIN_FALLBACK_PX, MAX_FALLBACK_PX) as u32;
+    let h_px = (height_pt.max(MIN_SVG_EXTENT_PT) * FALLBACK_PX_PER_PT)
+        .round()
+        .clamp(MIN_FALLBACK_PX, MAX_FALLBACK_PX) as u32;
     let mut img = RgbaImage::new(w_px, h_px);
     let view = Viewport::new(svg, w_px, h_px);
     let mut root = RootStyle::new();
@@ -157,17 +186,25 @@ impl DrawContext<'_> {
         let rw = attr_f32(e, "width").unwrap_or(0.0) * self.view.scale;
         let rh = attr_f32(e, "height").unwrap_or(0.0) * self.view.scale;
         if let Some(fc) = self.paint.fill {
-            fill_rect(self.img, x, y, rw, rh, fc);
+            let rect = PixelRect { x, y, w: rw, h: rh };
+            fill_rect(self.img, rect, fc);
         }
-        if let Some(sc) = self.paint.stroke {
+        if let Some(pen) = self.pen() {
             stroke_poly(
                 self.img,
                 &[(x, y), (x + rw, y), (x + rw, y + rh), (x, y + rh)],
                 Outline::Closed,
-                self.paint.stroke_width,
-                sc,
+                pen,
             );
         }
+    }
+
+    /// The stroke pen, or `None` when the element has no stroke.
+    fn pen(&self) -> Option<Pen> {
+        self.paint.stroke.map(|color| Pen {
+            width: self.paint.stroke_width,
+            color,
+        })
     }
 
     fn draw_circle(&mut self, e: &BytesStart<'_>) {
@@ -189,9 +226,9 @@ impl DrawContext<'_> {
         if let Some(fc) = self.paint.fill {
             fill_ellipse(self.img, center, radii, fc);
         }
-        if let Some(sc) = self.paint.stroke {
+        if let Some(pen) = self.pen() {
             let pts = ellipse_points(center, radii, 32);
-            stroke_poly(self.img, &pts, Outline::Closed, self.paint.stroke_width, sc);
+            stroke_poly(self.img, &pts, Outline::Closed, pen);
         }
     }
 
@@ -204,8 +241,12 @@ impl DrawContext<'_> {
             self.view.tx(attr_f32(e, "x2").unwrap_or(0.0)),
             self.view.ty(attr_f32(e, "y2").unwrap_or(0.0)),
         );
-        if let Some(sc) = self.paint.stroke.or(self.paint.fill) {
-            draw_thick_line(self.img, p1, p2, self.paint.stroke_width, sc);
+        if let Some(color) = self.paint.stroke.or(self.paint.fill) {
+            let pen = Pen {
+                width: self.paint.stroke_width,
+                color,
+            };
+            draw_thick_line(self.img, p1, p2, pen);
         }
     }
 
@@ -238,11 +279,24 @@ impl DrawContext<'_> {
         {
             fill_polygon(self.img, pts, fc);
         }
-        if let Some(sc) = self.paint.stroke {
-            stroke_poly(self.img, pts, outline, self.paint.stroke_width, sc);
+        if let Some(pen) = self.pen() {
+            stroke_poly(self.img, pts, outline, pen);
         }
     }
 }
+
+/// Play-button circle radius as a fraction of the poster's shorter side.
+const PLAY_CIRCLE_RATIO: f32 = 0.22;
+/// Smallest play-button circle radius (px), so it stays visible on small posters.
+const PLAY_CIRCLE_MIN_PX: f32 = 12.0;
+/// Largest play-button circle radius (px), so it stays proportionate on large posters.
+const PLAY_CIRCLE_MAX_PX: f32 = 36.0;
+/// Triangle back edge offset left of the circle centre, as a fraction of the circle radius.
+const PLAY_TRI_BACK: f32 = 0.28;
+/// Triangle half-height, as a fraction of the circle radius.
+const PLAY_TRI_HALF_HEIGHT: f32 = 0.42;
+/// Triangle tip offset right of the circle centre, as a fraction of the circle radius.
+const PLAY_TRI_TIP: f32 = 0.48;
 
 /// Generate a crisp dark-slate play-button poster PNG for `<video>` / `<audio>` without a poster image.
 pub fn generate_media_poster_png(is_video: bool, width_pt: f32, height_pt: f32) -> Vec<u8> {
@@ -256,12 +310,12 @@ pub fn generate_media_poster_png(is_video: bool, width_pt: f32, height_pt: f32) 
     let mut img = RgbaImage::from_pixel(w, h, bg);
     let cx = w as f32 * 0.5;
     let cy = h as f32 * 0.5;
-    let r = (w.min(h) as f32 * 0.22).clamp(12.0, 36.0);
+    let r = (w.min(h) as f32 * PLAY_CIRCLE_RATIO).clamp(PLAY_CIRCLE_MIN_PX, PLAY_CIRCLE_MAX_PX);
     fill_ellipse(&mut img, (cx, cy), (r, r), Rgba([255, 255, 255, 45]));
     let tri = [
-        (cx - r * 0.28, cy - r * 0.42),
-        (cx + r * 0.48, cy),
-        (cx - r * 0.28, cy + r * 0.42),
+        (cx - r * PLAY_TRI_BACK, cy - r * PLAY_TRI_HALF_HEIGHT),
+        (cx + r * PLAY_TRI_TIP, cy),
+        (cx - r * PLAY_TRI_BACK, cy + r * PLAY_TRI_HALF_HEIGHT),
     ];
     fill_polygon(&mut img, &tri, Rgba([255, 255, 255, 235]));
     encode_png(&img)
@@ -352,7 +406,8 @@ fn blend_px(img: &mut RgbaImage, x: i32, y: i32, c: Rgba<u8>) {
     dst[3] = (out_a * 255.0).round().clamp(0.0, 255.0) as u8;
 }
 
-fn fill_rect(img: &mut RgbaImage, x: f32, y: f32, w: f32, h: f32, c: Rgba<u8>) {
+fn fill_rect(img: &mut RgbaImage, rect: PixelRect, c: Rgba<u8>) {
+    let PixelRect { x, y, w, h } = rect;
     let x0 = x.floor().max(0.0) as i32;
     let y0 = y.floor().max(0.0) as i32;
     let x1 = (x + w).ceil().min(img.width() as f32) as i32;
@@ -396,29 +451,29 @@ fn ellipse_points(center: (f32, f32), radii: (f32, f32), steps: usize) -> Vec<(f
         .collect()
 }
 
-fn draw_thick_line(img: &mut RgbaImage, p1: (f32, f32), p2: (f32, f32), sw: f32, c: Rgba<u8>) {
+fn draw_thick_line(img: &mut RgbaImage, p1: (f32, f32), p2: (f32, f32), pen: Pen) {
     let dx = p2.0 - p1.0;
     let dy = p2.1 - p1.1;
     let dist = (dx * dx + dy * dy).sqrt().max(1.0);
     let steps = (dist * 2.0).ceil() as usize;
-    let rad = (sw * 0.5).max(0.75);
+    let rad = (pen.width * 0.5).max(0.75);
     for i in 0..=steps {
         let t = i as f32 / steps as f32;
-        fill_ellipse(img, (p1.0 + dx * t, p1.1 + dy * t), (rad, rad), c);
+        fill_ellipse(img, (p1.0 + dx * t, p1.1 + dy * t), (rad, rad), pen.color);
     }
 }
 
-fn stroke_poly(img: &mut RgbaImage, pts: &[(f32, f32)], outline: Outline, sw: f32, c: Rgba<u8>) {
+fn stroke_poly(img: &mut RgbaImage, pts: &[(f32, f32)], outline: Outline, pen: Pen) {
     if pts.len() < 2 {
         return;
     }
     for w in pts.windows(2) {
-        draw_thick_line(img, w[0], w[1], sw, c);
+        draw_thick_line(img, w[0], w[1], pen);
     }
     if outline == Outline::Closed
         && let (Some(&first), Some(&last)) = (pts.first(), pts.last())
     {
-        draw_thick_line(img, last, first, sw, c);
+        draw_thick_line(img, last, first, pen);
     }
 }
 

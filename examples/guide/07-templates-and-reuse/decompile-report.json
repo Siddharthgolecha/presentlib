@@ -1,0 +1,55 @@
+{
+  "slide_count": 3,
+  "slide_size_pt": [
+    960.0,
+    540.0
+  ],
+  "stats": {
+    "text_boxes": 9,
+    "shapes": 1,
+    "images": 0,
+    "tables": 0,
+    "charts": 0,
+    "smartart": 0,
+    "groups": 0,
+    "transitions": 0,
+    "animations": 0
+  },
+  "warnings": [],
+  "roundtrip": {
+    "compile_ok": true,
+    "error": null,
+    "original_slides": 3,
+    "recompiled_slides": 3,
+    "recompiled_pptx_bytes": 10465,
+    "layout_warnings": [],
+    "overall_text_retention_pct": 100.0,
+    "overall_mean_pos_drift_pt": 0.76666665,
+    "per_slide": [
+      {
+        "slide": 1,
+        "original_elements": 2,
+        "recompiled_elements": 2,
+        "text_retention_pct": 100.0,
+        "mean_pos_drift_pt": 0.5,
+        "max_pos_drift_pt": 1.0
+      },
+      {
+        "slide": 2,
+        "original_elements": 3,
+        "recompiled_elements": 3,
+        "text_retention_pct": 100.0,
+        "mean_pos_drift_pt": 1.0,
+        "max_pos_drift_pt": 3.0
+      },
+      {
+        "slide": 3,
+        "original_elements": 5,
+        "recompiled_elements": 5,
+        "text_retention_pct": 100.0,
+        "mean_pos_drift_pt": 0.8,
+        "max_pos_drift_pt": 4.0
+      }
+    ]
+  }
+}

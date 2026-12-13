@@ -149,18 +149,33 @@ pub(super) fn build_drawing_xml(
     (drawing.to_document(), rels.into_xml())
 }
 
-fn xfrm(flip_v: bool, x: f32, y: f32, w: f32, h: f32) -> El {
+/// Position and size of a shape in points.
+#[derive(Clone, Copy)]
+struct Frame {
+    x: f32,
+    y: f32,
+    w: f32,
+    h: f32,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Flip {
+    None,
+    Vertical,
+}
+
+fn xfrm(flip: Flip, frame: Frame) -> El {
     El::new("a:xfrm")
-        .attr_opt("flipV", flip_v.then_some(1))
+        .attr_opt("flipV", (flip == Flip::Vertical).then_some(1))
         .child(
             El::new("a:off")
-                .attr("x", pt_to_emu(x))
-                .attr("y", pt_to_emu(y)),
+                .attr("x", pt_to_emu(frame.x))
+                .attr("y", pt_to_emu(frame.y)),
         )
         .child(
             El::new("a:ext")
-                .attr("cx", pt_to_emu(w.max(MIN_EXTENT_PT)))
-                .attr("cy", pt_to_emu(h.max(MIN_EXTENT_PT))),
+                .attr("cx", pt_to_emu(frame.w.max(MIN_EXTENT_PT)))
+                .attr("cy", pt_to_emu(frame.h.max(MIN_EXTENT_PT))),
         )
 }
 
@@ -215,11 +230,11 @@ fn shape_geometry(shape: &DiagramShape) -> El {
     }
 }
 
-fn is_flipped_vertically(geom: DiagramGeom) -> bool {
-    matches!(
-        geom,
-        DiagramGeom::InvertedTriangle | DiagramGeom::InvertedTrapezoid { .. }
-    )
+fn shape_flip(geom: DiagramGeom) -> Flip {
+    match geom {
+        DiagramGeom::InvertedTriangle | DiagramGeom::InvertedTrapezoid { .. } => Flip::Vertical,
+        _ => Flip::None,
+    }
 }
 
 fn shape_fill(shape: &DiagramShape) -> El {
@@ -318,11 +333,13 @@ fn diagram_shape(id: u32, shape: &DiagramShape, rels: &mut DrawingRels, theme: &
 
     let sp_pr = El::new("dsp:spPr")
         .child(xfrm(
-            is_flipped_vertically(shape.geom),
-            shape.x,
-            shape.y,
-            shape.w,
-            shape.h,
+            shape_flip(shape.geom),
+            Frame {
+                x: shape.x,
+                y: shape.y,
+                w: shape.w,
+                h: shape.h,
+            },
         ))
         .child(shape_geometry(shape))
         .child(shape_fill(shape))
@@ -461,7 +478,15 @@ fn picture_shape(id: u32, image: &DiagramImage, rid: &str) -> El {
         .child(El::new("a:blip").attr("r:embed", rid))
         .child(El::new("a:stretch").child(El::new("a:fillRect")));
     let sp_pr = El::new("dsp:spPr")
-        .child(xfrm(false, image.x, image.y, image.w, image.h))
+        .child(xfrm(
+            Flip::None,
+            Frame {
+                x: image.x,
+                y: image.y,
+                w: image.w,
+                h: image.h,
+            },
+        ))
         .child(geometry)
         .child(blip_fill)
         .child(El::new("a:ln").child(El::new("a:noFill")));
@@ -482,22 +507,24 @@ fn picture_shape(id: u32, image: &DiagramImage, rid: &str) -> El {
         .child(sp_pr)
 }
 
-fn connector_shape(id: u32, connector: &DiagramConnector) -> Option<El> {
-    if connector.points.len() < 2 {
-        return None;
-    }
+/// Axis-aligned bounds `(min_x, min_y, max_x, max_y)` of a point list.
+fn point_bounds(points: &[(f32, f32)]) -> (f32, f32, f32, f32) {
     let (mut min_x, mut min_y) = (f32::INFINITY, f32::INFINITY);
     let (mut max_x, mut max_y) = (f32::NEG_INFINITY, f32::NEG_INFINITY);
-    for &(px, py) in &connector.points {
+    for &(px, py) in points {
         min_x = min_x.min(px);
         min_y = min_y.min(py);
         max_x = max_x.max(px);
         max_y = max_y.max(py);
     }
-    let width = pt_to_emu((max_x - min_x).max(1.0));
-    let height = pt_to_emu((max_y - min_y).max(1.0));
+    (min_x, min_y, max_x, max_y)
+}
 
-    let path_commands = connector.points.iter().enumerate().map(|(idx, &(px, py))| {
+/// `<a:custGeom>` polyline through `points`, relative to `origin`, with a `(width, height)` EMU extent.
+fn polyline_geometry(points: &[(f32, f32)], origin: (f32, f32), extent: (i64, i64)) -> El {
+    let (min_x, min_y) = origin;
+    let (width, height) = extent;
+    let path_commands = points.iter().enumerate().map(|(idx, &(px, py))| {
         let point = El::new("a:pt")
             .attr("x", pt_to_emu(px - min_x))
             .attr("y", pt_to_emu(py - min_y));
@@ -509,7 +536,7 @@ fn connector_shape(id: u32, connector: &DiagramConnector) -> Option<El> {
         .attr("h", height)
         .attr("fill", "none")
         .children(path_commands);
-    let custom_geometry = El::new("a:custGeom")
+    El::new("a:custGeom")
         .child(El::new("a:avLst"))
         .child(El::new("a:gdLst"))
         .child(El::new("a:ahLst"))
@@ -521,21 +548,35 @@ fn connector_shape(id: u32, connector: &DiagramConnector) -> Option<El> {
                 .attr("r", "r")
                 .attr("b", "b"),
         )
-        .child(El::new("a:pathLst").child(path));
+        .child(El::new("a:pathLst").child(path))
+}
 
+fn connector_line(connector: &DiagramConnector) -> El {
     let tail_end = connector.arrow_end.then(|| {
         El::new("a:tailEnd")
             .attr("type", "triangle")
             .attr("w", "med")
             .attr("len", "med")
     });
-    let line = El::new("a:ln")
+    El::new("a:ln")
         .attr(
             "w",
             pt_to_emu(connector.width_pt.max(MIN_CONNECTOR_WIDTH_PT)),
         )
         .child(solid_fill(connector.color))
-        .child_opt(tail_end);
+        .child_opt(tail_end)
+}
+
+fn connector_shape(id: u32, connector: &DiagramConnector) -> Option<El> {
+    if connector.points.len() < 2 {
+        return None;
+    }
+    let (min_x, min_y, max_x, max_y) = point_bounds(&connector.points);
+    let width = pt_to_emu((max_x - min_x).max(1.0));
+    let height = pt_to_emu((max_y - min_y).max(1.0));
+
+    let custom_geometry = polyline_geometry(&connector.points, (min_x, min_y), (width, height));
+    let line = connector_line(connector);
 
     let transform = El::new("a:xfrm")
         .child(

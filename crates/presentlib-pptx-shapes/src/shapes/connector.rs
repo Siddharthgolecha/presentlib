@@ -2,7 +2,7 @@
 
 use presentlib_ir::units::{EMU_PER_PT, pt_to_emu, pt_to_hundredths};
 use presentlib_ir::{ArrowHead, Color, ConnectorRoute, ConnectorRouting};
-use presentlib_layout::LayoutNode;
+use presentlib_layout::{LayoutNode, Rect};
 use presentlib_xml::El;
 
 use presentlib_pptx_core::drawingml::{RECT_GEOM, color_xml, node_name, object_properties};
@@ -52,67 +52,60 @@ fn arrow_end(tag: &'static str, visible: bool) -> El {
     }
 }
 
-/// The `<a:ln>` stroke shared by straight and routed connectors.
-fn connector_line(ln: &LayoutNode, spec: &ConnectorSpec<'_>, clr: Color) -> El {
-    let stroke_pt = if ln.style.border_width > 0.0 {
-        ln.style.border_width
-    } else {
-        CONNECTOR_DEFAULT_STROKE_PT
-    };
-    El::new("a:ln")
-        .attr("w", pt_to_emu(stroke_pt))
-        .child(El::new("a:solidFill").raw(color_xml(clr, ln.style.opacity)))
-        .child_opt(
-            spec.dashed
-                .then(|| El::new("a:prstDash").attr("val", "dash")),
-        )
-        .child(arrow_end(
-            "a:headEnd",
-            matches!(spec.arrow, ArrowHead::Start | ArrowHead::Both),
-        ))
-        .child(arrow_end(
-            "a:tailEnd",
-            matches!(spec.arrow, ArrowHead::End | ArrowHead::Both),
-        ))
+/// What every connector emitter needs: the shape id, its node, presentation and resolved colour.
+struct ConnectorDraw<'a> {
+    id: u32,
+    ln: &'a LayoutNode,
+    spec: &'a ConnectorSpec<'a>,
+    color: Color,
 }
 
-/// A multi-point route as a freeform line: `<p:sp>` with an open `<a:custGeom>` path and no fill.
-fn emit_route_shape(
-    em: &mut SlideEmitter<'_>,
-    id: u32,
-    ln: &LayoutNode,
-    spec: &ConnectorSpec<'_>,
-    route: &ConnectorRoute,
-    clr: Color,
-) {
-    let min_x = route
-        .points
-        .iter()
-        .map(|p| p.0)
-        .fold(f32::INFINITY, f32::min);
-    let min_y = route
-        .points
-        .iter()
-        .map(|p| p.1)
-        .fold(f32::INFINITY, f32::min);
-    let max_x = route
-        .points
-        .iter()
-        .map(|p| p.0)
-        .fold(f32::NEG_INFINITY, f32::max);
-    let max_y = route
-        .points
-        .iter()
-        .map(|p| p.1)
-        .fold(f32::NEG_INFINITY, f32::max);
-    let cx = pt_to_emu(max_x - min_x);
-    let cy = pt_to_emu(max_y - min_y);
+impl ConnectorDraw<'_> {
+    /// The `<a:ln>` stroke shared by straight and routed connectors.
+    fn line(&self) -> El {
+        let stroke_pt = if self.ln.style.border_width > 0.0 {
+            self.ln.style.border_width
+        } else {
+            CONNECTOR_DEFAULT_STROKE_PT
+        };
+        El::new("a:ln")
+            .attr("w", pt_to_emu(stroke_pt))
+            .child(El::new("a:solidFill").raw(color_xml(self.color, self.ln.style.opacity)))
+            .child_opt(
+                self.spec
+                    .dashed
+                    .then(|| El::new("a:prstDash").attr("val", "dash")),
+            )
+            .child(arrow_end(
+                "a:headEnd",
+                matches!(self.spec.arrow, ArrowHead::Start | ArrowHead::Both),
+            ))
+            .child(arrow_end(
+                "a:tailEnd",
+                matches!(self.spec.arrow, ArrowHead::End | ArrowHead::Both),
+            ))
+    }
+}
 
+/// Smallest and largest coordinates of a route, as `(min_x, min_y, max_x, max_y)`.
+fn route_bounds(points: &[(f32, f32)]) -> (f32, f32, f32, f32) {
+    let xs = || points.iter().map(|p| p.0);
+    let ys = || points.iter().map(|p| p.1);
+    (
+        xs().fold(f32::INFINITY, f32::min),
+        ys().fold(f32::INFINITY, f32::min),
+        xs().fold(f32::NEG_INFINITY, f32::max),
+        ys().fold(f32::NEG_INFINITY, f32::max),
+    )
+}
+
+/// The open `<a:path>` of a route, with points relative to the route's top-left corner.
+fn route_path(points: &[(f32, f32)], (min_x, min_y): (f32, f32), (cx, cy): (i64, i64)) -> El {
     let mut path = El::new("a:path")
         .attr("w", cx)
         .attr("h", cy)
         .attr("fill", "none");
-    for (i, &(px, py)) in route.points.iter().enumerate() {
+    for (i, &(px, py)) in points.iter().enumerate() {
         let tag = if i == 0 { "a:moveTo" } else { "a:lnTo" };
         path = path.child(
             El::new(tag).child(
@@ -122,7 +115,11 @@ fn emit_route_shape(
             ),
         );
     }
-    let cust_geom = El::new("a:custGeom")
+    path
+}
+
+fn custom_geometry(path: El) -> El {
+    El::new("a:custGeom")
         .child(El::new("a:avLst"))
         .child(El::new("a:gdLst"))
         .child(El::new("a:ahLst"))
@@ -134,7 +131,14 @@ fn emit_route_shape(
                 .attr("r", "r")
                 .attr("b", "b"),
         )
-        .child(El::new("a:pathLst").child(path));
+        .child(El::new("a:pathLst").child(path))
+}
+
+/// A multi-point route as a freeform line: `<p:sp>` with an open `<a:custGeom>` path and no fill.
+fn emit_route_shape(em: &mut SlideEmitter<'_>, draw: &ConnectorDraw<'_>, route: &ConnectorRoute) {
+    let (min_x, min_y, max_x, max_y) = route_bounds(&route.points);
+    let extent = (pt_to_emu(max_x - min_x), pt_to_emu(max_y - min_y));
+    let path = route_path(&route.points, (min_x, min_y), extent);
     let sp_pr = El::new("p:spPr")
         .child(
             El::new("a:xfrm")
@@ -143,18 +147,18 @@ fn emit_route_shape(
                         .attr("x", pt_to_emu(min_x))
                         .attr("y", pt_to_emu(min_y)),
                 )
-                .child(El::new("a:ext").attr("cx", cx).attr("cy", cy)),
+                .child(El::new("a:ext").attr("cx", extent.0).attr("cy", extent.1)),
         )
-        .child(cust_geom)
+        .child(custom_geometry(path))
         .child(El::new("a:noFill"))
-        .child(connector_line(ln, spec, clr));
+        .child(draw.line());
     let sp = El::new("p:sp")
         .child(
             El::new("p:nvSpPr")
                 .child(
                     El::new("p:cNvPr")
-                        .attr("id", id)
-                        .attr("name", node_name(ln, "connector")),
+                        .attr("id", draw.id)
+                        .attr("name", node_name(draw.ln, "connector")),
                 )
                 .child(El::new("p:cNvSpPr"))
                 .child(El::new("p:nvPr")),
@@ -172,7 +176,12 @@ pub fn emit_connector_shape(
     let pts =
         ln.connector_points
             .unwrap_or((ln.rect.x, ln.rect.y, ln.rect.x + ln.rect.width, ln.rect.y));
-    let clr = connector_color(em, ln);
+    let draw = ConnectorDraw {
+        id,
+        ln,
+        spec,
+        color: connector_color(em, ln),
+    };
     let geometry = if ln.connector_route.is_none() || spec.start.is_some() || spec.end.is_some() {
         native_geometry(ln.connector_route.as_ref(), spec.routing)
     } else {
@@ -182,38 +191,34 @@ pub fn emit_connector_shape(
     if let Some(route) = ln.connector_route.as_ref().filter(|r| r.points.len() >= 2)
         && geometry.is_none()
     {
-        emit_route_shape(em, id, ln, spec, route, clr);
+        emit_route_shape(em, &draw, route);
     } else {
-        emit_native_connector_shape(em, id, ln, spec, pts, clr, geometry);
+        emit_native_connector_shape(em, &draw, pts, geometry);
     }
 
     if let Some(lbl) = spec.label
         && !lbl.trim().is_empty()
     {
-        let (mx, my) = ln
+        let midpoint = ln
             .connector_route
             .as_ref()
             .and_then(|r| r.label_at)
             .unwrap_or(((pts.0 + pts.2) * 0.5, (pts.1 + pts.3) * 0.5));
-        emit_connector_label(em, ln, lbl, mx, my, clr);
+        emit_connector_label(em, &draw, lbl, midpoint);
     }
 }
 
 fn emit_native_connector_shape(
     em: &mut SlideEmitter<'_>,
-    id: u32,
-    ln: &LayoutNode,
-    spec: &ConnectorSpec<'_>,
+    draw: &ConnectorDraw<'_>,
     (x1, y1, x2, y2): (f32, f32, f32, f32),
-    clr: Color,
     geometry: Option<(&'static str, Option<i32>)>,
 ) {
     let x = pt_to_emu(x1.min(x2));
     let y = pt_to_emu(y1.min(y2));
     let cx = pt_to_emu((x2 - x1).abs());
     let cy = pt_to_emu((y2 - y1).abs());
-    let (prst, adj) = geometry.unwrap_or_else(|| (connector_prst(spec.routing), None));
-    let line = connector_line(ln, spec, clr);
+    let (prst, adj) = geometry.unwrap_or_else(|| (connector_prst(draw.spec.routing), None));
     let xfrm = El::new("a:xfrm")
         .attr_opt("flipH", (x2 < x1).then_some(1))
         .attr_opt("flipV", (y2 < y1).then_some(1))
@@ -230,19 +235,23 @@ fn emit_native_connector_shape(
                         .attr("fmla", format!("val {value}"))
                 }))),
         )
-        .child(line);
+        .child(draw.line());
     let cxn_sp = El::new("p:cxnSp")
         .child(
             El::new("p:nvCxnSpPr")
-                .child(object_properties(id, node_name(ln, "connector"), &ln.node))
+                .child(object_properties(
+                    draw.id,
+                    node_name(draw.ln, "connector"),
+                    &draw.ln.node,
+                ))
                 .child(
                     El::new("p:cNvCxnSpPr")
-                        .child_opt(spec.start.map(|connection| {
+                        .child_opt(draw.spec.start.map(|connection| {
                             El::new("a:stCxn")
                                 .attr("id", connection.id)
                                 .attr("idx", connection.site)
                         }))
-                        .child_opt(spec.end.map(|connection| {
+                        .child_opt(draw.spec.end.map(|connection| {
                             El::new("a:endCxn")
                                 .attr("id", connection.id)
                                 .attr("idx", connection.site)
@@ -313,48 +322,59 @@ fn connector_color(em: &SlideEmitter<'_>, ln: &LayoutNode) -> Color {
     })
 }
 
-/// A small white text box centred on the connector's midpoint.
-fn emit_connector_label(
-    em: &mut SlideEmitter<'_>,
-    ln: &LayoutNode,
-    label: &str,
-    mx: f32,
-    my: f32,
-    clr: Color,
-) {
-    let lid = em.alloc_id();
-    let lw = (label.chars().count() as f32 * CONNECTOR_LABEL_CHAR_WIDTH_PT
+/// Label box (pt) of the given text, centred on `(mx, my)`.
+fn label_frame(label: &str, (mx, my): (f32, f32)) -> Rect {
+    let width = (label.chars().count() as f32 * CONNECTOR_LABEL_CHAR_WIDTH_PT
         + CONNECTOR_LABEL_PADDING_PT)
         .max(CONNECTOR_LABEL_MIN_WIDTH_PT);
-    let lh = CONNECTOR_LABEL_HEIGHT_PT;
-    let lx = pt_to_emu(mx - lw * 0.5);
-    let ly = pt_to_emu(my - lh * 0.5);
-    let sz = pt_to_hundredths(ln.style.font_size.min(CONNECTOR_LABEL_MAX_FONT_PT));
-    let inset = EMU_PER_PT as i64;
-    let sp_pr = El::new("p:spPr")
+    let height = CONNECTOR_LABEL_HEIGHT_PT;
+    Rect {
+        x: mx - width * 0.5,
+        y: my - height * 0.5,
+        width,
+        height,
+    }
+}
+
+/// `<p:spPr>` of the label box: white rectangle without an outline.
+fn label_shape_properties(frame: Rect) -> El {
+    El::new("p:spPr")
         .child(
             El::new("a:xfrm")
-                .child(El::new("a:off").attr("x", lx).attr("y", ly))
+                .child(
+                    El::new("a:off")
+                        .attr("x", pt_to_emu(frame.x))
+                        .attr("y", pt_to_emu(frame.y)),
+                )
                 .child(
                     El::new("a:ext")
-                        .attr("cx", pt_to_emu(lw))
-                        .attr("cy", pt_to_emu(lh)),
+                        .attr("cx", pt_to_emu(frame.width))
+                        .attr("cy", pt_to_emu(frame.height)),
                 ),
         )
         .raw(RECT_GEOM)
         .child(El::new("a:solidFill").child(El::new("a:srgbClr").attr("val", "FFFFFF")))
-        .child(El::new("a:ln").child(El::new("a:noFill")));
-    let run = El::new("a:r")
+        .child(El::new("a:ln").child(El::new("a:noFill")))
+}
+
+fn label_run(draw: &ConnectorDraw<'_>, label: &str) -> El {
+    let sz = pt_to_hundredths(draw.ln.style.font_size.min(CONNECTOR_LABEL_MAX_FONT_PT));
+    El::new("a:r")
         .child(
             El::new("a:rPr")
                 .attr("lang", "en-US")
                 .attr("sz", sz)
                 .attr("dirty", 0)
-                .child(El::new("a:solidFill").raw(color_xml(clr, 1.0)))
-                .child(El::new("a:latin").attr("typeface", &ln.style.font_family)),
+                .child(El::new("a:solidFill").raw(color_xml(draw.color, 1.0)))
+                .child(El::new("a:latin").attr("typeface", &draw.ln.style.font_family)),
         )
-        .child(El::new("a:t").text(label));
-    let tx_body = El::new("p:txBody")
+        .child(El::new("a:t").text(label))
+}
+
+/// `<p:txBody>` of the label box, centred with one-point side insets.
+fn label_tx_body(run: El) -> El {
+    let inset = EMU_PER_PT as i64;
+    El::new("p:txBody")
         .child(
             El::new("a:bodyPr")
                 .attr("lIns", inset)
@@ -368,19 +388,29 @@ fn emit_connector_label(
             El::new("a:p")
                 .child(El::new("a:pPr").attr("algn", "ctr"))
                 .child(run),
-        );
+        )
+}
+
+/// A small white text box centred on the connector's midpoint.
+fn emit_connector_label(
+    em: &mut SlideEmitter<'_>,
+    draw: &ConnectorDraw<'_>,
+    label: &str,
+    midpoint: (f32, f32),
+) {
+    let label_id = em.alloc_id();
     let sp = El::new("p:sp")
         .child(
             El::new("p:nvSpPr")
                 .child(
                     El::new("p:cNvPr")
-                        .attr("id", lid)
+                        .attr("id", label_id)
                         .attr("name", "conn-label"),
                 )
                 .child(El::new("p:cNvSpPr").attr("txBox", 1))
                 .child(El::new("p:nvPr")),
         )
-        .child(sp_pr)
-        .child(tx_body);
+        .child(label_shape_properties(label_frame(label, midpoint)))
+        .child(label_tx_body(label_run(draw, label)));
     em.out.push_str(&sp.to_xml());
 }

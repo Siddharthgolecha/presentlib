@@ -10,6 +10,24 @@ This chapter covers how to build upon existing presentation assets. You can inhe
 - [Edge cases and considerations](#edge-cases-and-considerations)
 - [See also](#see-also)
 
+The diagram shows how a template reaches the slides. The template supplies a theme and layouts, each layout has placeholders (slots), and a slide picks a layout and binds its elements to those placeholders.
+
+```mermaid
+flowchart LR
+  T[Template .pptx or .potx] --> Th[Theme colors and fonts]
+  T --> M[Slide masters]
+  M --> L1[Layout: Title Slide]
+  M --> L2[Layout: Content]
+  L1 --> P1[title and subTitle placeholders]
+  L2 --> P2[title and body placeholders]
+  P1 --> S1[Slide with layout Title Slide]
+  P2 --> S2[Slide with layout Content]
+  Th --> S1
+  Th --> S2
+```
+
+The layout names in the diagram are examples. A real template has its own layout names, which a slide selects with `layout="..."`.
+
 ## Corporate templates
 
 When building presentations for an organization, you often need to adhere to an existing corporate identity: exact color palettes, approved typography, logo placements, and predefined master layouts. Rather than recreating these styles manually in CSS, presentlib can ingest an existing `.pptx` or `.potx` template.
@@ -220,6 +238,10 @@ Consider a presentation where every slide requires an engineering header and foo
 
 Changes to header styling, border rules, or metadata placement now require editing only one `<layout>` block.
 
+![Preview of a slide that uses a deck-level layout with a fixed header and footer around a content slot](../images/guide/07-templates-and-reuse/layout-slide.png)
+
+*A slide from `layouts.html` rendered through the `branded-content` layout: the layout's header text above, the slide's own content in the slot, and the layout's footer with the slide number below. This is a preview rendered by presentlib, not a PowerPoint screenshot.*
+
 ### Template and layout exclusivity
 
 A deck cannot combine deck-level `<layout>` tags with an active corporate `.pptx` template. Corporate templates use native PowerPoint slide masters and layouts, whereas `<layout>` defines an internal HTML-based layout hierarchy.
@@ -266,6 +288,18 @@ presentlib supports direct slide reuse via the `pptx` and `slide-number` attribu
 ## Decompiling PowerPoint presentations
 
 presentlib includes a built-in decompiler that translates existing `.pptx` presentations into clean HTML, CSS, and asset files. This allows teams to migrate legacy PowerPoint decks into version-controlled presentlib projects.
+
+The decompile, edit and rebuild loop:
+
+```mermaid
+flowchart LR
+  A[Existing .pptx] -->|presentlib decompile| B[deck.html and styles.css]
+  B --> C[Edit HTML and CSS]
+  C -->|presentlib build --strict| D[New .pptx]
+  B -->|--verify-roundtrip| E[Report: text retention and position drift]
+  D --> F[Review preview]
+  F --> C
+```
 
 ### Decompile command and options
 
@@ -385,6 +419,10 @@ Compile the template to `.pptx` and generate SVG previews:
 ```bash
 presentlib build template-source.html --strict -o corporate-template.pptx --svg template-svg
 ```
+
+![Preview of the Standard Content slide from the template source deck, with a title, an intro line, and three bullets](../images/guide/07-templates-and-reuse/template-source-content.png)
+
+*The `Standard Content` slide of `template-source.html`, one of the three slides that become the template. This is a preview rendered by presentlib, not a PowerPoint screenshot. The consuming deck's slides are not previewed here because they need the generated `corporate-template.pptx`, and the preview does not draw template artwork reliably (see [chapter 10](10-cookbook.md#scenario-3-branded-deck-on-a-template)).*
 
 ### 2. Consuming deck with slide reuse
 

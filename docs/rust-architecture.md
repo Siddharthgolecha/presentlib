@@ -25,6 +25,44 @@
 | `presentlib-py` | PyO3 + `maturin` Python bindings (`presentlib_rs`) for `pip` / `uvx` |
 | `presentlib-wasm` | `wasm-bindgen` bindings for browser playgrounds and `npx` |
 
+## Dependency graph
+
+Each arrow points from a crate to a crate it depends on in its `[dependencies]` section. Every crate except `presentlib-xml` and `presentlib-ir` itself also depends on `presentlib-ir`, so `presentlib-ir` and its edges are left out. `presentlib-parse` reaches `presentlib-script` only through its optional `script` feature, which `presentlib-wasm` turns off.
+
+```mermaid
+flowchart TD
+    cli[presentlib-cli]
+    py[presentlib-py]
+    wasm[presentlib-wasm]
+    decompile[presentlib-decompile]
+    pptx[presentlib-pptx]
+    shapes[presentlib-pptx-shapes]
+    core[presentlib-pptx-core]
+    svg[presentlib-svg]
+    layout[presentlib-layout]
+    parse[presentlib-parse]
+    style[presentlib-style]
+    script[presentlib-script]
+    charts[presentlib-charts]
+    smartart[presentlib-smartart]
+    math[presentlib-math]
+    diagram[presentlib-diagram]
+    xml[presentlib-xml]
+
+    cli --> parse & style & layout & pptx & decompile & svg
+    py --> parse & style & layout & pptx & svg
+    wasm --> parse & style & layout & pptx & svg
+    decompile --> parse & style & layout & pptx
+    pptx --> core & shapes & svg & layout & style & xml
+    shapes --> core & charts & smartart & math & layout & style & xml
+    core --> layout & style & xml
+    svg --> charts & smartart & math & layout & style
+    layout --> style & math & smartart & diagram
+    parse -.->|optional script feature| script
+    charts --> xml
+    smartart --> xml
+```
+
 ## Layering
 
 Dependencies only point downward. A crate may depend on crates in lower layers, never on crates in its own layer or a higher one. Cargo rejects cycles, so the compiler enforces this between crates. Modules inside one crate are not checked, so keep their direction in mind too.

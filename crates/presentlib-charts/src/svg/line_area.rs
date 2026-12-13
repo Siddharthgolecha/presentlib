@@ -2,9 +2,9 @@ use presentlib_ir::text::xml_escape;
 use presentlib_ir::{AxisPos, ChartAxis, ChartKind, ChartSeries, ChartSpec, Color, Theme};
 
 use super::common::{
-    Frame, PlotArea, TickSide, category_count, draw_axis_titles, draw_grid_and_baseline,
-    draw_ref_lines_svg, draw_trendlines_svg, draw_value_ticks, error_amount, fmt_num,
-    label_visible, plot_rect,
+    Frame, PlotArea, SideMaxes, TickAxis, TickSide, category_count, draw_axis_titles,
+    draw_grid_and_baseline, draw_ref_lines_svg, draw_trendlines_svg, draw_value_ticks,
+    error_amount, fmt_num, label_visible, plot_rect,
 };
 use crate::math::map_axis_ratio;
 use crate::series_color;
@@ -54,12 +54,14 @@ pub(super) fn render_line_area(spec: &ChartSpec, frame: Frame, theme: &Theme, ou
         y_axis: spec.axes.iter().find(|a| a.pos == AxisPos::Left),
     };
 
-    draw_grid_and_baseline(px, py, pw, ph, theme, out);
+    draw_grid_and_baseline(plot, theme, out);
     draw_value_ticks(
         plot,
-        scale.max_val,
-        scale.y_axis,
-        TickSide::Left,
+        TickAxis {
+            max_val: scale.max_val,
+            axis: scale.y_axis,
+            side: TickSide::Left,
+        },
         false,
         theme,
         out,
@@ -79,8 +81,7 @@ pub(super) fn render_line_area(spec: &ChartSpec, frame: Frame, theme: &Theme, ou
         spec,
         plot,
         scale.cats,
-        scale.max_val,
-        scale.max_val,
+        SideMaxes::shared(scale.max_val),
         theme,
         out,
     );

@@ -4,6 +4,10 @@ use presentlib_ir::{ArrowHead, Color, ConnectorRouting, ShapeKind, Theme};
 
 use crate::{DiagramElement, DiagramElementKind, DiagramError, strip_prefix_ignore_case};
 
+/// A note is at most this wide, and at most this fraction of the diagram width.
+const NOTE_MAX_WIDTH_PT: f32 = 96.0;
+const NOTE_WIDTH_FRACTION: f32 = 0.28;
+
 #[derive(Debug, Clone)]
 struct Participant {
     label: String,
@@ -395,7 +399,7 @@ impl SequenceLayout {
         text: &str,
         y: f32,
     ) -> DiagramElement {
-        let nw = 96.0f32.min(self.width_pt * 0.28);
+        let nw = NOTE_MAX_WIDTH_PT.min(self.width_pt * NOTE_WIDTH_FRACTION);
         let nh = 24.0;
         let nx = if let Some(p2_idx) = p2 {
             (self.centers[p1] + self.centers[p2_idx]) * 0.5 - nw * 0.5

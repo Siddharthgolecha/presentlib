@@ -27,79 +27,10 @@ pub(super) fn svg_image(svg: String) -> Result<DiagramOutput, String> {
         return Err("SVG processing instructions are unsupported".into());
     }
     for node in root.descendants().filter(roxmltree::Node::is_element) {
-        let tag = node.tag_name();
-        if tag.namespace() != Some(SVG_NS)
-            || matches!(
-                tag.name(),
-                "foreignObject"
-                    | "script"
-                    | "animate"
-                    | "animateColor"
-                    | "animateMotion"
-                    | "animateTransform"
-                    | "set"
-                    | "discard"
-                    | "handler"
-            )
-        {
-            return Err(format!(
-                "SVG element {} does not have a portable static rendering",
-                tag.name()
-            ));
-        }
-        if tag.name() == "style" {
-            for text in node.children().filter_map(|child| child.text()) {
-                validate_css(text)?;
-            }
-        }
-        for attr in node.attributes() {
-            let name = attr.name().to_ascii_lowercase();
-            let value = attr.value();
-            if name.starts_with("on") || name == "base" {
-                return Err(format!("SVG attribute {name} is unsupported"));
-            }
-            if name == "href" {
-                let embedded = matches!(tag.name(), "image" | "feImage")
-                    && [
-                        "data:image/png;base64,",
-                        "data:image/jpeg;base64,",
-                        "data:image/webp;base64,",
-                    ]
-                    .iter()
-                    .any(|prefix| value.starts_with(prefix));
-                if !matches!(attr.namespace(), None | Some(XLINK_NS))
-                    || !(value.trim().starts_with('#') || embedded)
-                {
-                    return Err("SVG contains an external or unsupported reference".into());
-                }
-            }
-            if attr.namespace().is_none()
-                && (name == "style" || value.to_ascii_lowercase().contains("url"))
-            {
-                validate_css(value)?;
-            }
-        }
+        validate_element(node)?;
     }
-    let size = root
-        .attribute("viewBox")
-        .and_then(|view_box| {
-            let nums: Vec<f32> = view_box
-                .split(|c: char| c.is_ascii_whitespace() || c == ',')
-                .filter(|s| !s.is_empty())
-                .map(str::parse)
-                .collect::<Result<_, _>>()
-                .ok()?;
-            let [x, y, w, h] = *nums.as_slice() else {
-                return None;
-            };
-            (x.is_finite() && y.is_finite() && valid_size(w, h)).then_some((w, h))
-        })
-        .or_else(|| {
-            let width = svg_length(root.attribute("width")?)?;
-            let height = svg_length(root.attribute("height")?)?;
-            valid_size(width, height).then_some((width, height))
-        })
-        .ok_or("SVG needs a finite positive viewBox or width and height")?;
+    let size =
+        viewport_size(root).ok_or("SVG needs a finite positive viewBox or width and height")?;
     normalize_svg(
         &svg[root.range()],
         size,
@@ -107,9 +38,112 @@ pub(super) fn svg_image(svg: String) -> Result<DiagramOutput, String> {
     )
 }
 
+/// Reject elements, attributes and CSS that cannot be rendered statically and self-contained.
+fn validate_element(node: roxmltree::Node<'_, '_>) -> Result<(), String> {
+    let tag = node.tag_name();
+    if tag.namespace() != Some(SVG_NS) || is_dynamic_element(tag.name()) {
+        return Err(format!(
+            "SVG element {} does not have a portable static rendering",
+            tag.name()
+        ));
+    }
+    if tag.name() == "style" {
+        for text in node.children().filter_map(|child| child.text()) {
+            validate_css(text)?;
+        }
+    }
+    for attr in node.attributes() {
+        validate_attribute(tag.name(), &attr)?;
+    }
+    Ok(())
+}
+
+fn is_dynamic_element(name: &str) -> bool {
+    matches!(
+        name,
+        "foreignObject"
+            | "script"
+            | "animate"
+            | "animateColor"
+            | "animateMotion"
+            | "animateTransform"
+            | "set"
+            | "discard"
+            | "handler"
+    )
+}
+
+fn validate_attribute(tag_name: &str, attr: &roxmltree::Attribute<'_, '_>) -> Result<(), String> {
+    let name = attr.name().to_ascii_lowercase();
+    let value = attr.value();
+    if name.starts_with("on") || name == "base" {
+        return Err(format!("SVG attribute {name} is unsupported"));
+    }
+    if name == "href" && !is_local_reference(tag_name, attr) {
+        return Err("SVG contains an external or unsupported reference".into());
+    }
+    if attr.namespace().is_none() && (name == "style" || value.to_ascii_lowercase().contains("url"))
+    {
+        validate_css(value)?;
+    }
+    Ok(())
+}
+
+/// An `href` is allowed when it points inside the document or embeds a raster image.
+fn is_local_reference(tag_name: &str, attr: &roxmltree::Attribute<'_, '_>) -> bool {
+    let value = attr.value();
+    let embedded = matches!(tag_name, "image" | "feImage")
+        && [
+            "data:image/png;base64,",
+            "data:image/jpeg;base64,",
+            "data:image/webp;base64,",
+        ]
+        .iter()
+        .any(|prefix| value.starts_with(prefix));
+    matches!(attr.namespace(), None | Some(XLINK_NS)) && (value.trim().starts_with('#') || embedded)
+}
+
+/// Size from `viewBox`, falling back to `width`/`height`.
+fn viewport_size(root: roxmltree::Node<'_, '_>) -> Option<(f32, f32)> {
+    root.attribute("viewBox")
+        .and_then(view_box_size)
+        .or_else(|| {
+            let width = svg_length(root.attribute("width")?)?;
+            let height = svg_length(root.attribute("height")?)?;
+            valid_size(width, height).then_some((width, height))
+        })
+}
+
+fn view_box_size(view_box: &str) -> Option<(f32, f32)> {
+    let nums: Vec<f32> = view_box
+        .split(|c: char| c.is_ascii_whitespace() || c == ',')
+        .filter(|s| !s.is_empty())
+        .map(str::parse)
+        .collect::<Result<_, _>>()
+        .ok()?;
+    let [x, y, w, h] = *nums.as_slice() else {
+        return None;
+    };
+    (x.is_finite() && y.is_finite() && valid_size(w, h)).then_some((w, h))
+}
+
 fn normalize_svg(svg: &str, size: (f32, f32), has_text: bool) -> Result<DiagramOutput, String> {
     // Resolve CSS, transforms and fonts into vector geometry for viewers that only
     // implement part of SVG. Capture the same tree as PNG for older Office versions.
+    let options = parse_options(size, has_text)?;
+    let tree = usvg::Tree::from_str(svg, &options)
+        .map_err(|err| format!("could not normalize SVG: {err}"))?;
+    let (width, height) = (tree.size().width(), tree.size().height());
+    let png = rasterize_fallback(&tree)?;
+    Ok(DiagramOutput::Image {
+        width,
+        height,
+        svg: Some(tree.to_string(&usvg::WriteOptions::default())),
+        png,
+    })
+}
+
+fn parse_options(size: (f32, f32), has_text: bool) -> Result<usvg::Options<'static>, String> {
     let mut options = usvg::Options {
         default_size: usvg::Size::from_wh(size.0, size.1).ok_or("invalid SVG viewport")?,
         ..usvg::Options::default()
@@ -126,8 +160,10 @@ fn normalize_svg(svg: &str, size: (f32, f32), has_text: bool) -> Result<DiagramO
             return Err("vector text rendering requires local fonts".into());
         }
     }
-    let tree = usvg::Tree::from_str(svg, &options)
-        .map_err(|err| format!("could not normalize SVG: {err}"))?;
+    Ok(options)
+}
+
+fn rasterize_fallback(tree: &usvg::Tree) -> Result<Vec<u8>, String> {
     let (width, height) = (tree.size().width(), tree.size().height());
     let scale = (FALLBACK_TARGET_PX / width.max(height)).min(MAX_FALLBACK_SCALE);
     let mut bitmap = tiny_skia::Pixmap::new(
@@ -136,19 +172,13 @@ fn normalize_svg(svg: &str, size: (f32, f32), has_text: bool) -> Result<DiagramO
     )
     .ok_or("could not allocate SVG fallback bitmap")?;
     resvg::render(
-        &tree,
+        tree,
         tiny_skia::Transform::from_scale(scale, scale),
         &mut bitmap.as_mut(),
     );
-    let png = bitmap
+    bitmap
         .encode_png()
-        .map_err(|err| format!("could not encode SVG fallback: {err}"))?;
-    Ok(DiagramOutput::Image {
-        width,
-        height,
-        svg: Some(tree.to_string(&usvg::WriteOptions::default())),
-        png,
-    })
+        .map_err(|err| format!("could not encode SVG fallback: {err}"))
 }
 
 fn svg_length(value: &str) -> Option<f32> {

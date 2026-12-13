@@ -11,7 +11,27 @@ pub(super) fn parse_smartart_spec(
     el: &Element,
     override_kind: Option<SmartArtKind>,
 ) -> SmartArtSpec {
-    let kind = override_kind
+    let (x_axis, y_axis) = parse_axes_labels(el);
+    let gap_pt = el
+        .attrs
+        .get("gap")
+        .and_then(|s| presentlib_ir::units::parse_pt(s).ok());
+
+    SmartArtSpec {
+        kind: parse_kind(el, override_kind),
+        direction: parse_direction(el),
+        quick_style: parse_quick_style(el),
+        color_scheme: parse_color_scheme(el),
+        colors: parse_color_list(el),
+        gap_pt,
+        x_axis,
+        y_axis,
+        items: extract_smartart_items(&el.children),
+    }
+}
+
+fn parse_kind(el: &Element, override_kind: Option<SmartArtKind>) -> SmartArtKind {
+    override_kind
         .or_else(|| {
             el.attrs
                 .get("type")
@@ -19,31 +39,35 @@ pub(super) fn parse_smartart_spec(
                 .or_else(|| el.attrs.get("layout"))
                 .and_then(|s| SmartArtKind::parse(s))
         })
-        .unwrap_or(SmartArtKind::Chevron);
+        .unwrap_or(SmartArtKind::Chevron)
+}
 
-    let direction = el
-        .attrs
+fn parse_direction(el: &Element) -> SmartArtDirection {
+    el.attrs
         .get("direction")
         .or_else(|| el.attrs.get("dir"))
         .map(|s| SmartArtDirection::parse(s))
-        .unwrap_or_default();
+        .unwrap_or_default()
+}
 
-    let quick_style = el
-        .attrs
+fn parse_quick_style(el: &Element) -> SmartArtQuickStyle {
+    el.attrs
         .get("quick-style")
         .or_else(|| el.attrs.get("preset"))
         .and_then(|s| SmartArtQuickStyle::parse(s))
-        .unwrap_or_default();
+        .unwrap_or_default()
+}
 
-    let color_scheme = el
-        .attrs
+fn parse_color_scheme(el: &Element) -> SmartArtColorScheme {
+    el.attrs
         .get("color-scheme")
         .or_else(|| el.attrs.get("scheme"))
         .and_then(|s| SmartArtColorScheme::parse(s))
-        .unwrap_or_default();
+        .unwrap_or_default()
+}
 
-    let colors = el
-        .attrs
+fn parse_color_list(el: &Element) -> Vec<String> {
+    el.attrs
         .get("colors")
         .map(|s| {
             s.split(',')
@@ -51,13 +75,10 @@ pub(super) fn parse_smartart_spec(
                 .filter(|t| !t.is_empty())
                 .collect()
         })
-        .unwrap_or_default();
+        .unwrap_or_default()
+}
 
-    let gap_pt = el
-        .attrs
-        .get("gap")
-        .and_then(|s| presentlib_ir::units::parse_pt(s).ok());
-
+fn parse_axes_labels(el: &Element) -> (Option<String>, Option<String>) {
     let x_axis = el
         .attrs
         .get("x-axis")
@@ -68,20 +89,7 @@ pub(super) fn parse_smartart_spec(
         .get("y-axis")
         .or_else(|| el.attrs.get("left-label"))
         .cloned();
-
-    let items = extract_smartart_items(&el.children);
-
-    SmartArtSpec {
-        kind,
-        direction,
-        quick_style,
-        color_scheme,
-        colors,
-        gap_pt,
-        x_axis,
-        y_axis,
-        items,
-    }
+    (x_axis, y_axis)
 }
 
 pub(super) fn extract_smartart_items(nodes: &[DomNode]) -> Vec<SmartArtItem> {
@@ -118,30 +126,9 @@ pub(super) fn parse_smartart_item(el: &Element) -> SmartArtItem {
         .map(|s| parse_declarations(s))
         .unwrap_or_default();
 
-    let mut title: Vec<RichSpan> = el
-        .attrs
-        .get("title")
-        .or_else(|| el.attrs.get("label"))
-        .filter(|s| !s.trim().is_empty())
-        .map(|s| vec![RichSpan::plain(s.trim())])
-        .unwrap_or_default();
-
-    let role = if el.attrs.contains_key("assistant") {
-        SmartArtRole::Assistant
-    } else if let Some(r) = el.attrs.get("role") {
-        SmartArtRole::parse(r)
-    } else {
-        SmartArtRole::Node
-    };
-
-    let mut image = el
-        .attrs
-        .get("img")
-        .or_else(|| el.attrs.get("image"))
-        .or_else(|| el.attrs.get("src"))
-        .filter(|s| !s.trim().is_empty())
-        .cloned();
-
+    let mut title = parse_initial_title(el);
+    let mut image = parse_initial_image(el);
+    let role = parse_item_role(el);
     let href = el
         .attrs
         .get("href")
@@ -152,46 +139,10 @@ pub(super) fn parse_smartart_item(el: &Element) -> SmartArtItem {
     let mut children: Vec<SmartArtItem> = Vec::new();
 
     for ch in &el.children {
-        match ch {
-            DomNode::Element(cel) if cel.tag == "img" || cel.tag == "image" => {
-                if image.is_none()
-                    && let Some(src) = cel.attrs.get("src")
-                    && !src.trim().is_empty()
-                {
-                    image = Some(src.clone());
-                }
-            }
-            DomNode::Element(cel) if cel.tag == "item" || cel.tag == "li" => {
-                let sub = parse_smartart_item(cel);
-                if !sub.is_empty() {
-                    children.push(sub);
-                }
-            }
-            DomNode::Element(cel) if matches!(cel.tag.as_str(), "ul" | "ol" | "bullets") => {
-                children.extend(extract_smartart_items(&cel.children));
-            }
-            DomNode::Element(cel)
-                if title.is_empty()
-                    && matches!(
-                        cel.tag.as_str(),
-                        "h1" | "h2" | "h3" | "h4" | "h5" | "h6" | "title" | "header"
-                    ) =>
-            {
-                let paras = extract_rich_paragraphs(&cel.children);
-                if let Some(first) = paras.into_iter().next() {
-                    title = first;
-                }
-            }
-            other => body_nodes.push(other.clone()),
-        }
+        process_child_node(ch, &mut title, &mut image, &mut children, &mut body_nodes);
     }
 
-    let mut body = extract_rich_paragraphs(&body_nodes);
-    body.retain(|p| p.iter().any(|s| !s.text.trim().is_empty()));
-
-    if title.is_empty() && !body.is_empty() {
-        title = body.remove(0);
-    }
+    let (title, body) = finalize_title_and_body(title, &body_nodes);
 
     SmartArtItem {
         title,
@@ -210,4 +161,86 @@ pub(super) fn parse_smartart_item(el: &Element) -> SmartArtItem {
         inline_style,
         attrs: el.attrs.clone(),
     }
+}
+
+fn parse_initial_title(el: &Element) -> Vec<RichSpan> {
+    el.attrs
+        .get("title")
+        .or_else(|| el.attrs.get("label"))
+        .filter(|s| !s.trim().is_empty())
+        .map(|s| vec![RichSpan::plain(s.trim())])
+        .unwrap_or_default()
+}
+
+fn parse_initial_image(el: &Element) -> Option<String> {
+    el.attrs
+        .get("img")
+        .or_else(|| el.attrs.get("image"))
+        .or_else(|| el.attrs.get("src"))
+        .filter(|s| !s.trim().is_empty())
+        .cloned()
+}
+
+fn parse_item_role(el: &Element) -> SmartArtRole {
+    if el.attrs.contains_key("assistant") {
+        SmartArtRole::Assistant
+    } else if let Some(r) = el.attrs.get("role") {
+        SmartArtRole::parse(r)
+    } else {
+        SmartArtRole::Node
+    }
+}
+
+fn process_child_node(
+    ch: &DomNode,
+    title: &mut Vec<RichSpan>,
+    image: &mut Option<String>,
+    children: &mut Vec<SmartArtItem>,
+    body_nodes: &mut Vec<DomNode>,
+) {
+    match ch {
+        DomNode::Element(cel) if cel.tag == "img" || cel.tag == "image" => {
+            if image.is_none()
+                && let Some(src) = cel.attrs.get("src")
+                && !src.trim().is_empty()
+            {
+                *image = Some(src.clone());
+            }
+        }
+        DomNode::Element(cel) if cel.tag == "item" || cel.tag == "li" => {
+            let sub = parse_smartart_item(cel);
+            if !sub.is_empty() {
+                children.push(sub);
+            }
+        }
+        DomNode::Element(cel) if matches!(cel.tag.as_str(), "ul" | "ol" | "bullets") => {
+            children.extend(extract_smartart_items(&cel.children));
+        }
+        DomNode::Element(cel)
+            if title.is_empty()
+                && matches!(
+                    cel.tag.as_str(),
+                    "h1" | "h2" | "h3" | "h4" | "h5" | "h6" | "title" | "header"
+                ) =>
+        {
+            let paras = extract_rich_paragraphs(&cel.children);
+            if let Some(first) = paras.into_iter().next() {
+                *title = first;
+            }
+        }
+        other => body_nodes.push(other.clone()),
+    }
+}
+
+fn finalize_title_and_body(
+    mut title: Vec<RichSpan>,
+    body_nodes: &[DomNode],
+) -> (Vec<RichSpan>, Vec<Vec<RichSpan>>) {
+    let mut body = extract_rich_paragraphs(body_nodes);
+    body.retain(|p| p.iter().any(|s| !s.text.trim().is_empty()));
+
+    if title.is_empty() && !body.is_empty() {
+        title = body.remove(0);
+    }
+    (title, body)
 }

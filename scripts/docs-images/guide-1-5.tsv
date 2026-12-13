@@ -1,0 +1,25 @@
+# Guide chapters 1 to 5 image manifest
+# deck	slide	output	alt	flag (optional)
+examples/guide/01-getting-started/deck.html	1	guide/01-getting-started/first-deck-title.png	Preview of the title slide from the complete first deck showing an eyebrow, display heading and lead text
+examples/guide/01-getting-started/deck.html	2	guide/01-getting-started/first-deck-cards.png	Preview of the second slide from the complete first deck showing three summary cards in a three-column grid
+examples/guide/01-getting-started/deck-dark.html	2	guide/01-getting-started/deck-dark.png	Preview of the second slide rendered with the dark theme and 4:3 slide aspect ratio
+examples/guide/02-layout-and-styling/deck.html	1	guide/02-layout-and-styling/flex-layout.png	Preview of flex containers showing fixed width and proportional flex columns
+examples/guide/02-layout-and-styling/deck.html	2	guide/02-layout-and-styling/alignment.png	Preview of alignment and distribution showing align-items and justify-content
+examples/guide/02-layout-and-styling/deck.html	3	guide/02-layout-and-styling/grid-layout.png	Preview of grid layout showing four-column KPI metrics with spanning cards and minmax tracks
+examples/guide/02-layout-and-styling/deck.html	4	guide/02-layout-and-styling/stack-and-layers.png	Preview of stack layering and absolute positioning with z-index pins over a canvas
+examples/guide/02-layout-and-styling/deck.html	5	guide/02-layout-and-styling/visual-styling.png	Preview of visual styling showing linear and radial gradients, per-side accent borders, box shadows and rotated tags
+examples/guide/02-layout-and-styling/deck.html	1	guide/02-layout-and-styling/layout-boxes.png	Preview of flex layout rendered with dashed layout bounding boxes enabled	boxes
+examples/guide/03-content/deck.html	1	guide/03-content/rich-text.png	Preview of rich text and inline formatting showing bold, italic, code, marks, links and slide counters
+examples/guide/03-content/deck.html	3	guide/03-content/code-and-math.png	Preview of syntax-highlighted Rust code block with line numbers and LaTeX math formulas
+examples/guide/03-content/deck.html	4	guide/03-content/images-and-vectors.png	Preview of image fitting modes, cropping, circular avatars, SVG badges and icons
+examples/guide/03-content/deck.html	5	guide/03-content/shapes-and-connectors.png	Preview of native geometric shapes with labels and attached dynamic connectors
+examples/guide/03-content/deck.html	6	guide/03-content/mermaid-diagrams.png	Preview of a Mermaid flowchart rendered as native PowerPoint shapes and connectors
+examples/guide/03-content/deck.html	7	guide/03-content/manual-vs-mermaid.png	Preview of manual shapes compared side-by-side with a Mermaid diagram
+examples/guide/04-data-visualization/charts-tables.html	1	guide/04-data-visualization/column-and-line-charts.png	Preview of side-by-side native column and line charts with values, target reference line and callout
+examples/guide/04-data-visualization/charts-tables.html	2	guide/04-data-visualization/combo-and-trendlines.png	Preview of a dual-axis combo chart with column revenue, margin line and linear trendline
+examples/guide/04-data-visualization/charts-tables.html	5	guide/04-data-visualization/tables.png	Preview of native tables with horizontal borders, zebra striping, row spanning and custom header fills
+examples/guide/04-data-visualization/charts-tables.html	7	guide/04-data-visualization/in-cell-visuals.png	Preview of a native table with embedded data-bar and sparkline visual indicators
+examples/guide/04-data-visualization/smartart.html	1	guide/04-data-visualization/smartart-process.png	Preview of native SmartArt chevron and arrow process diagrams with custom quick styles
+examples/guide/04-data-visualization/operations-review.html	3	guide/04-data-visualization/waterfall-and-chartex.png	Preview of ChartEx waterfall chart showing starting, changes and ending headcount alongside funnel and treemap
+examples/guide/05-data-driven-decks/deck.html	1	guide/05-data-driven-decks/executive-summary.png	Preview of executive summary slide generated from sales data with regional KPI cards and status alerts
+examples/guide/05-data-driven-decks/deck.html	2	guide/05-data-driven-decks/dynamic-region-slide.png	Preview of dynamic regional performance slide generated automatically by p-for iteration over dataset

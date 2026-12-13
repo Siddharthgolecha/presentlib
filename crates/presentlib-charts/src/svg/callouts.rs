@@ -1,4 +1,4 @@
-use super::common::{Frame, bar_axis_max, category_count, error_amount, plot_rect};
+use super::common::{Frame, Stacking, bar_axis_max, category_count, error_amount, plot_rect};
 use crate::math::map_axis_ratio;
 use presentlib_ir::{AxisPos, ChartKind, ChartSpec, Theme, text::xml_escape};
 
@@ -38,7 +38,7 @@ fn positions(spec: &ChartSpec, frame: Frame) -> Vec<ChartCalloutGeometry<'_>> {
     let (x, y, w, h) = plot_rect(frame, spec, true);
     let cats = category_count(spec).max(1);
     let max = if spec.kind == ChartKind::Column {
-        bar_axis_max(spec, cats, false, false)
+        bar_axis_max(spec, cats, Stacking::Clustered)
     } else {
         spec.series
             .iter()

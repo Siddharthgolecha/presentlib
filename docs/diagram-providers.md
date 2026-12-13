@@ -12,6 +12,21 @@ Presentlib's default provider compiles flowcharts and sequence diagrams into edi
 </diagram>
 ```
 
+```mermaid
+flowchart TD
+    D[diagram element] --> E{engine attribute}
+    E -->|absent or presentlib| P[Built-in Rust engine: flowchart and sequence]
+    E -->|drawio| DR[draw.io Desktop, needs src and config path]
+    E -->|mermaid| M[Mermaid CLI mmdc, needs config path]
+    E -->|any other name| C[Custom provider registered under providers]
+    P --> N[Native PowerPoint shapes and connectors]
+    DR --> I[SVG or PNG image]
+    M --> I
+    C --> R{Response type}
+    R -->|svg or png| I
+    R -->|native| N
+```
+
 `src` is relative to the deck directory and supplies the entire source. Mermaid also accepts an inline block. Draw.io reads the first page of a local `.drawio` document. Diagrams scale uniformly inside the box allocated by the slide layout. Standalone browser WASM continues to use the default provider and reports an error when an external engine is selected.
 
 | `output` | SVG preview and PowerPoint |

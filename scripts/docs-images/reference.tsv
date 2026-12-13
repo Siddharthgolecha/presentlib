@@ -1,0 +1,5 @@
+examples/charts_gallery.html	1	reference/chart-gallery.png	Preview of a slide with six native charts: 100 percent stacked bar, area, doughnut, scatter, bubble and radar
+examples/smartart_gallery.html	1	reference/smartart-process.png	Preview of a slide with SmartArt process layouts in gradient, subtle and outline quick styles
+examples/guide/04-data-visualization/charts-tables.html	5	reference/tables.png	Preview of a slide with two native tables: a striped table with a footnote row and a table with merged cells
+examples/data_driven.html	1	reference/data-driven.png	Preview of a slide generated from metrics.csv with components, KPI cards and a chart
+examples/hello.html	1	reference/hello-theme.png	Preview of a slide styled by a theme stylesheet with a badge and three cards

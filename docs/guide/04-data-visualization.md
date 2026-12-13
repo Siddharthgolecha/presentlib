@@ -40,6 +40,24 @@ This is the smallest useful chart. `values` and `name` are a shorthand for a sin
 
 ## Choosing a form
 
+```mermaid
+flowchart TD
+  Start{What structured information do you want to show?}
+  
+  Start -->|Quantitative values| Quant{Do readers need exact numbers or visual trends?}
+  Quant -->|Exact numbers to look up| TabDecision{Need in-cell visual cues?}
+  TabDecision -->|Numbers only| TableNode[table: Clean structured tabular data]
+  TabDecision -->|Numbers with visual context| InCellNode[table with data-bar or sparkline: In-cell indicators]
+  
+  Quant -->|Trends, comparisons, or shares| ChartDecision{Specialized chart structure?}
+  ChartDecision -->|Standard trends or rankings| ChartNode[chart: Column, bar, line, combo, pie, or doughnut]
+  ChartDecision -->|Bridges, funnels, or hierarchical shares| ChartExNode[chart kind waterfall, funnel, or treemap]
+  
+  Start -->|Qualitative steps or relationships| Qual{Text-first structure or custom flow?}
+  Qual -->|Steps, hierarchies, cycles, matrices| SmartArtNode[smartart: Native SmartArt with Text Pane support]
+  Qual -->|Custom network or code-defined graph| DiagramNode[diagram with Mermaid or shape with connector]
+```
+
 | You want to show | Use | Why |
 |---|---|---|
 | A comparison, a trend or a share | `<chart>` | Position and length are read faster than numbers |
@@ -86,6 +104,9 @@ What each part does:
 - **Give the chart a size.** `flex="1"` in a `row` or `column` lets the chart fill the space left over. Without a size it has only its default size.
 - **`alt`** is the description that screen readers read. See [chapter 9](09-quality-and-pitfalls.md) for the accessibility lint.
 
+![Column and line charts preview](../images/guide/04-data-visualization/column-and-line-charts.png)
+*Slide preview rendered by presentlib, showing side-by-side native column and line charts with values, target reference line, and callout.*
+
 ## Combo charts, trendlines and error bars
 
 Two series with different units need two value axes. A `combo` chart gives each series its own `kind` and lets one series use the right-hand axis:
@@ -117,6 +138,9 @@ Plotted on a single axis, the margin line would sit flat at the bottom of the ch
 Custom error bars need one plus value and one minus value per point. `type="fixed" value="2"` and `type="percentage" value="10"` take a single amount. Ordinary column and line previews draw the bars.
 
 Running the build on `charts-tables.html` and reading the compiled chart parts confirms what reached the file. The combo slide contains a `linear` trendline with `dispRSqr` set to `1` and `dispEq` set to `0`. The polynomial trendline on the fourth slide has `order` `2` and `dispEq` `1`. The custom error bars compile to `errBarType` `both`.
+
+![Combo chart and trendline preview](../images/guide/04-data-visualization/combo-and-trendlines.png)
+*Slide preview rendered by presentlib, showing a dual-axis combo chart with revenue columns, gross margin line, and linear trendline.*
 
 ## Parts of a whole
 
@@ -185,6 +209,9 @@ Cells take `colspan`, `rowspan`, `bg`, `color`, `border-color` and `align`. The 
 - A cell holds inline markup in a single paragraph by default. For richer cells, the reference lists `col-widths="auto"`, `padding`, `valign`, per-side border colours and several `<p>` elements per cell.
 - Use a template expression in `bg` for a conditional fill computed at build time. The operations review uses `bg="{{ targetMet ? '#DCFCE7' : '#FEE2E2' }}"`.
 
+![Native tables preview](../images/guide/04-data-visualization/tables.png)
+*Slide preview rendered by presentlib, showing native tables with horizontal rules, zebra striping, row spanning, and custom header fills.*
+
 ## Before and after: a table against a chart
 
 The same three numbers are shown twice on the sixth slide of `charts-tables.html`:
@@ -233,6 +260,9 @@ A table can carry a visual in a cell:
 - **`<sparkline>`** draws a small line from comma-separated `values`.
 - The table stays native. The bars and sparklines are editable slide objects placed over the cells at build time. If you resize a cell in PowerPoint, move the visual by hand, or rebuild from source.
 - Keep the number visible. The example shows `91%` next to the bar, so the visual supports the value and does not replace it.
+
+![In-cell visuals preview](../images/guide/04-data-visualization/in-cell-visuals.png)
+*Slide preview rendered by presentlib, showing data bars and sparklines embedded within native table cells.*
 
 ## SmartArt
 
@@ -284,6 +314,9 @@ Layout names are case-insensitive and `_` counts as `-`. The full table with ali
 | Pyramid | `pyramid`, `inverted-pyramid`, `funnel` | Levels and conversion |
 | Relationship | `venn`, `converging`, `target`, `equation` | Overlaps and combinations |
 | Picture | `picture-strips`, `captioned-pictures`, `picture-accent` | Items with images |
+
+![SmartArt process layouts preview](../images/guide/04-data-visualization/smartart-process.png)
+*Slide preview rendered by presentlib, showing chevron, arrow process, and step diagrams in native SmartArt format.*
 
 The second and third slides of `smartart.html` show a hierarchy, a matrix, a cycle and a funnel:
 
@@ -361,6 +394,9 @@ Three kinds use `<item>` children instead of series:
 - Funnel and treemap values are nonnegative. A treemap uses `path="Group/Item"` to express the hierarchy and needs at least one positive value.
 - **Viewer compatibility.** These kinds compile to ChartEx parts. The built operations review contains `chartEx2.xml`, `chartEx3.xml` and `chartEx4.xml` with embedded workbooks. Recent PowerPoint versions show native charts with an embedded workbook, and earlier versions display a placeholder. Other viewers may not draw them. Check support in the viewer that will present the deck, and keep a standalone table or an ordinary bar chart as a fallback for reports that must open anywhere.
 - The SVG and PNG previews draw these three kinds as plain blocks that approximate the chart, with default colours and no styling. They are a layout check, not the final look.
+
+![ChartEx waterfall and advanced kinds preview](../images/guide/04-data-visualization/waterfall-and-chartex.png)
+*Slide preview rendered by presentlib, illustrating a ChartEx headcount waterfall chart alongside funnel and treemap layouts.*
 
 ## Full example: an operations review
 

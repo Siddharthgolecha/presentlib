@@ -198,8 +198,34 @@ fn shadow_filter_attr(
     format!(" filter=\"url(#{fid})\"")
 }
 
+/// Axis-aligned bounding box of a shape.
+#[derive(Clone, Copy)]
+struct Bounds {
+    x: f32,
+    y: f32,
+    w: f32,
+    h: f32,
+}
+
+fn right_arrow_vertices(b: Bounds) -> Vec<(f32, f32)> {
+    let Bounds { x, y, w, h } = b;
+    let shaft_h = h * ARROW_SHAFT_HEIGHT_RATIO;
+    let sy = y + (h - shaft_h) * 0.5;
+    let head_w = (w * ARROW_HEAD_WIDTH_RATIO).min(h * ARROW_HEAD_HEIGHT_CAP);
+    vec![
+        (x, sy),
+        (x + w - head_w, sy),
+        (x + w - head_w, y),
+        (x + w, y + h * 0.5),
+        (x + w - head_w, y + h),
+        (x + w - head_w, sy + shaft_h),
+        (x, sy + shaft_h),
+    ]
+}
+
 /// Polygon vertices for the non-rect geometries; `None` for rect/ellipse primitives.
-fn polygon_vertices(geom: DiagramGeom, x: f32, y: f32, w: f32, h: f32) -> Option<Vec<(f32, f32)>> {
+fn polygon_vertices(geom: DiagramGeom, b: Bounds) -> Option<Vec<(f32, f32)>> {
+    let Bounds { x, y, w, h } = b;
     let tip = (w * POINTER_TIP_WIDTH_RATIO).min(h * POINTER_TIP_HEIGHT_CAP);
     Some(match geom {
         DiagramGeom::Rect | DiagramGeom::RoundRect { .. } | DiagramGeom::Ellipse => return None,
@@ -238,29 +264,12 @@ fn polygon_vertices(geom: DiagramGeom, x: f32, y: f32, w: f32, h: f32) -> Option
                 (x + inset, y + h),
             ]
         }
-        DiagramGeom::RightArrow => {
-            let shaft_h = h * ARROW_SHAFT_HEIGHT_RATIO;
-            let sy = y + (h - shaft_h) * 0.5;
-            let head_w = (w * ARROW_HEAD_WIDTH_RATIO).min(h * ARROW_HEAD_HEIGHT_CAP);
-            vec![
-                (x, sy),
-                (x + w - head_w, sy),
-                (x + w - head_w, y),
-                (x + w, y + h * 0.5),
-                (x + w - head_w, y + h),
-                (x + w - head_w, sy + shaft_h),
-                (x, sy + shaft_h),
-            ]
-        }
+        DiagramGeom::RightArrow => right_arrow_vertices(b),
     })
 }
 
-fn render_shape_geom_svg(
-    sh: &DiagramShape,
-    defs: &mut String,
-    def_counter: &mut usize,
-    out: &mut String,
-) {
+/// Build the `fill`/`stroke`/`filter` attribute string, registering any needed `<defs>`.
+fn shape_paint_attrs(sh: &DiagramShape, defs: &mut String, def_counter: &mut usize) -> String {
     let fill = match sh.fill_gradient {
         Some((c1, c2)) => gradient_paint(c1, c2, defs, def_counter),
         None => sh.fill.to_css(),
@@ -278,43 +287,61 @@ fn render_shape_geom_svg(
         Some((sc, sw)) => format!(" stroke=\"{}\" stroke-width=\"{sw:.2}\"", sc.to_css()),
         None => " stroke=\"none\"".to_string(),
     };
-    let paint = format!("fill=\"{fill}\"{fill_op}{stroke_attr}{filter_attr}");
+    format!("fill=\"{fill}\"{fill_op}{stroke_attr}{filter_attr}")
+}
 
-    if let Some(ref href) = sh.href {
-        out.push_str(&format!("    <a href=\"{}\">\n", xml_escape(href)));
-    }
-
-    let (x, y, w, h) = (sh.x, sh.y, sh.w, sh.h);
-    if let Some(vertices) = polygon_vertices(sh.geom, x, y, w, h) {
+/// Emit the geometry element (`polygon`, `rect`, or `ellipse`) for a shape.
+fn push_geom_element(sh: &DiagramShape, paint: &str, out: &mut String) {
+    let bounds = Bounds {
+        x: sh.x,
+        y: sh.y,
+        w: sh.w,
+        h: sh.h,
+    };
+    if let Some(vertices) = polygon_vertices(sh.geom, bounds) {
         let pts = vertices
             .iter()
             .map(|(px, py)| format!("{px:.2},{py:.2}"))
             .collect::<Vec<_>>()
             .join(" ");
         out.push_str(&format!("    <polygon points=\"{pts}\" {paint}/>\n"));
-    } else {
-        match sh.geom {
-            DiagramGeom::RoundRect { radius_pt } => {
-                let r = radius_pt.min(w * 0.5).min(h * 0.5);
-                out.push_str(&format!(
-                    "    <rect x=\"{x:.2}\" y=\"{y:.2}\" width=\"{w:.2}\" height=\"{h:.2}\" rx=\"{r:.2}\" ry=\"{r:.2}\" {paint}/>\n"
-                ));
-            }
-            DiagramGeom::Ellipse => {
-                let cx = x + w * 0.5;
-                let cy = y + h * 0.5;
-                out.push_str(&format!(
-                    "    <ellipse cx=\"{cx:.2}\" cy=\"{cy:.2}\" rx=\"{:.2}\" ry=\"{:.2}\" {paint}/>\n",
-                    w * 0.5,
-                    h * 0.5
-                ));
-            }
-            _ => out.push_str(&format!(
-                "    <rect x=\"{x:.2}\" y=\"{y:.2}\" width=\"{w:.2}\" height=\"{h:.2}\" {paint}/>\n"
-            )),
-        }
+        return;
     }
+    let Bounds { x, y, w, h } = bounds;
+    match sh.geom {
+        DiagramGeom::RoundRect { radius_pt } => {
+            let r = radius_pt.min(w * 0.5).min(h * 0.5);
+            out.push_str(&format!(
+                "    <rect x=\"{x:.2}\" y=\"{y:.2}\" width=\"{w:.2}\" height=\"{h:.2}\" rx=\"{r:.2}\" ry=\"{r:.2}\" {paint}/>\n"
+            ));
+        }
+        DiagramGeom::Ellipse => {
+            let cx = x + w * 0.5;
+            let cy = y + h * 0.5;
+            out.push_str(&format!(
+                "    <ellipse cx=\"{cx:.2}\" cy=\"{cy:.2}\" rx=\"{:.2}\" ry=\"{:.2}\" {paint}/>\n",
+                w * 0.5,
+                h * 0.5
+            ));
+        }
+        _ => out.push_str(&format!(
+            "    <rect x=\"{x:.2}\" y=\"{y:.2}\" width=\"{w:.2}\" height=\"{h:.2}\" {paint}/>\n"
+        )),
+    }
+}
 
+fn render_shape_geom_svg(
+    sh: &DiagramShape,
+    defs: &mut String,
+    def_counter: &mut usize,
+    out: &mut String,
+) {
+    let paint = shape_paint_attrs(sh, defs, def_counter);
+
+    if let Some(ref href) = sh.href {
+        out.push_str(&format!("    <a href=\"{}\">\n", xml_escape(href)));
+    }
+    push_geom_element(sh, &paint, out);
     if sh.href.is_some() {
         out.push_str("    </a>\n");
     }
@@ -393,7 +420,8 @@ fn wrap_rich_spans(
     lines
 }
 
-fn render_shape_text_svg(sh: &DiagramShape, theme: &Theme, out: &mut String) {
+/// Wrapped title + body lines of a shape, each paired with its font size.
+fn collect_text_blocks(sh: &DiagramShape, theme: &Theme) -> Vec<(Vec<StyledWord>, f32)> {
     let usable_w = (sh.w - 2.0 * sh.pad_x).max(16.0);
     let mut blocks: Vec<(Vec<StyledWord>, f32)> = Vec::new();
 
@@ -407,78 +435,100 @@ fn render_shape_text_svg(sh: &DiagramShape, theme: &Theme, out: &mut String) {
             blocks.push((line, sh.font_size_pt));
         }
     }
+    blocks
+}
+
+fn text_start_y(sh: &DiagramShape, total_h: f32) -> f32 {
+    let top = match sh.v_align {
+        VAlign::Top => sh.y + sh.pad_y,
+        VAlign::Middle => sh.y + (sh.h - total_h) * 0.5,
+        VAlign::Bottom => sh.y + sh.h - sh.pad_y - total_h,
+    };
+    top + sh.text_offset_y
+}
+
+fn text_anchor(sh: &DiagramShape) -> (f32, &'static str) {
+    match sh.h_align {
+        HAlign::Left | HAlign::Justify => (sh.x + sh.pad_x + sh.text_offset_x, "start"),
+        HAlign::Center => (sh.x + sh.w * 0.5 + sh.text_offset_x, "middle"),
+        HAlign::Right => (sh.x + sh.w - sh.pad_x + sh.text_offset_x, "end"),
+    }
+}
+
+fn same_text_style(a: &StyledWord, b: &StyledWord) -> bool {
+    a.bold == b.bold
+        && a.italic == b.italic
+        && a.underline == b.underline
+        && a.color == b.color
+        && a.href == b.href
+}
+
+/// Emit one `<tspan>` (wrapped in `<a>` when linked) carrying `style`'s formatting.
+fn push_tspan(style: &StyledWord, text: &str, out: &mut String) {
+    let fw = if style.bold {
+        " font-weight=\"700\""
+    } else {
+        ""
+    };
+    let fi = if style.italic {
+        " font-style=\"italic\""
+    } else {
+        ""
+    };
+    let fu = if style.underline {
+        " text-decoration=\"underline\""
+    } else {
+        ""
+    };
+    let fc = style
+        .color
+        .map(|c| format!(" fill=\"{}\"", c.to_css()))
+        .unwrap_or_default();
+    match style.href {
+        Some(ref href) => out.push_str(&format!(
+            "<a href=\"{}\"><tspan{fw}{fi}{fu}{fc}>{}</tspan></a>",
+            xml_escape(href),
+            xml_escape(text)
+        )),
+        None => out.push_str(&format!(
+            "<tspan{fw}{fi}{fu}{fc}>{}</tspan>",
+            xml_escape(text)
+        )),
+    }
+}
+
+/// Coalesce adjacent words with identical style into single `<tspan>` runs.
+fn push_styled_runs(words: &[StyledWord], out: &mut String) {
+    let mut idx = 0usize;
+    while idx < words.len() {
+        let first = &words[idx];
+        let mut merged = first.text.clone();
+        idx += 1;
+        while idx < words.len() && same_text_style(&words[idx], first) {
+            merged.push_str(&words[idx].text);
+            idx += 1;
+        }
+        push_tspan(first, &merged, out);
+    }
+}
+
+fn render_shape_text_svg(sh: &DiagramShape, theme: &Theme, out: &mut String) {
+    let blocks = collect_text_blocks(sh, theme);
     if blocks.is_empty() {
         return;
     }
 
     let total_h: f32 = blocks.iter().map(|(_, fs)| fs * 1.25).sum();
-    let start_y = match sh.v_align {
-        VAlign::Top => sh.y + sh.pad_y,
-        VAlign::Middle => sh.y + (sh.h - total_h) * 0.5,
-        VAlign::Bottom => sh.y + sh.h - sh.pad_y - total_h,
-    } + sh.text_offset_y;
-    let (tx, anchor) = match sh.h_align {
-        HAlign::Left | HAlign::Justify => (sh.x + sh.pad_x + sh.text_offset_x, "start"),
-        HAlign::Center => (sh.x + sh.w * 0.5 + sh.text_offset_x, "middle"),
-        HAlign::Right => (sh.x + sh.w - sh.pad_x + sh.text_offset_x, "end"),
-    };
-
+    let (tx, anchor) = text_anchor(sh);
     let default_clr = sh.text_color.to_css();
     let ff = xml_escape(&sh.font_family);
-    let mut cur_y = start_y;
+    let mut cur_y = text_start_y(sh, total_h);
     for (words, fs) in blocks {
         let baseline = cur_y + fs * 0.92;
         out.push_str(&format!(
             "    <text x=\"{tx:.2}\" y=\"{baseline:.2}\" text-anchor=\"{anchor}\" xml:space=\"preserve\" font-family=\"{ff}, sans-serif\" font-size=\"{fs:.1}\" fill=\"{default_clr}\">"
         ));
-        // Coalesce adjacent words with identical style into single <tspan> runs
-        let mut idx = 0usize;
-        while idx < words.len() {
-            let w0 = &words[idx];
-            let mut merged = w0.text.clone();
-            idx += 1;
-            while idx < words.len() {
-                let wn = &words[idx];
-                if wn.bold == w0.bold
-                    && wn.italic == w0.italic
-                    && wn.underline == w0.underline
-                    && wn.color == w0.color
-                    && wn.href == w0.href
-                {
-                    merged.push_str(&wn.text);
-                    idx += 1;
-                } else {
-                    break;
-                }
-            }
-            let fw = if w0.bold { " font-weight=\"700\"" } else { "" };
-            let fi = if w0.italic {
-                " font-style=\"italic\""
-            } else {
-                ""
-            };
-            let fu = if w0.underline {
-                " text-decoration=\"underline\""
-            } else {
-                ""
-            };
-            let fc = w0
-                .color
-                .map(|c| format!(" fill=\"{}\"", c.to_css()))
-                .unwrap_or_default();
-            if let Some(ref href) = w0.href {
-                out.push_str(&format!(
-                    "<a href=\"{}\"><tspan{fw}{fi}{fu}{fc}>{}</tspan></a>",
-                    xml_escape(href),
-                    xml_escape(&merged)
-                ));
-            } else {
-                out.push_str(&format!(
-                    "<tspan{fw}{fi}{fu}{fc}>{}</tspan>",
-                    xml_escape(&merged)
-                ));
-            }
-        }
+        push_styled_runs(&words, out);
         out.push_str("</text>\n");
         cur_y += fs * 1.25;
     }

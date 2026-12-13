@@ -20,8 +20,17 @@ pub fn build_ooxml_chartex(
 ) -> Result<ChartPackage, ChartError> {
     spec.validate().map_err(ChartError::InvalidChartEx)?;
     let xlsx_bytes = build_chartex_workbook(spec)?;
+    Ok(ChartPackage {
+        chart_xml: chartex_chart_xml(spec, idx, title),
+        chart_rels_xml: chartex_rels_xml(idx),
+        xlsx_bytes,
+    })
+}
+
+/// The `cx:chartSpace` part: data references, title, series and axes.
+fn chartex_chart_xml(spec: &ChartExSpec, idx: usize, title: Option<&str>) -> String {
     let n = spec.entries.len();
-    let kind = match spec.kind {
+    let layout = match spec.kind {
         ChartExKind::Waterfall => "waterfall",
         ChartExKind::Funnel => "funnel",
         ChartExKind::Treemap => "treemap",
@@ -35,6 +44,21 @@ pub fn build_ooxml_chartex(
     } else {
         "val"
     };
+    let string_dims = category_levels_xml(spec, depth);
+    let values = value_points_xml(spec);
+    let subtotals = subtotal_indices_xml(spec);
+    let title_xml = chart_title_xml(title);
+    let series = chart_series_xml(spec.kind, layout, &value_col, idx, &subtotals);
+    let axes = chart_axes_xml(spec.kind);
+    format!(
+        r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<cx:chartSpace xmlns:cx="{CX}" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="{REL}"><cx:chartData><cx:externalData r:id="rId1"/><cx:data id="0"><cx:strDim type="cat"><cx:f>Sheet1!$A$2:${end_cat_col}${n_plus_1}</cx:f>{string_dims}</cx:strDim><cx:numDim type="{numeric_type}"><cx:f>Sheet1!${value_col}$2:${value_col}${n_plus_1}</cx:f><cx:lvl ptCount="{n}" formatCode="General">{values}</cx:lvl></cx:numDim></cx:data></cx:chartData><cx:chart>{title_xml}<cx:plotArea><cx:plotAreaRegion><cx:plotSurface/>{series}</cx:plotAreaRegion>{axes}</cx:plotArea></cx:chart></cx:chartSpace>"#
+    )
+}
+
+/// One `cx:lvl` of category labels per hierarchy level.
+fn category_levels_xml(spec: &ChartExSpec, depth: usize) -> String {
+    let n = spec.entries.len();
     let mut string_dims = String::new();
     for level in 0..depth {
         let labels = spec
@@ -48,30 +72,37 @@ pub fn build_ooxml_chartex(
             .collect::<String>();
         string_dims.push_str(&format!("<cx:lvl ptCount=\"{n}\">{labels}</cx:lvl>"));
     }
-    let values = spec
-        .entries
+    string_dims
+}
+
+fn value_points_xml(spec: &ChartExSpec) -> String {
+    spec.entries
         .iter()
         .enumerate()
         .map(|(i, e)| format!("<cx:pt idx=\"{i}\">{}</cx:pt>", e.value))
-        .collect::<String>();
-    let subtotals = spec
-        .entries
+        .collect()
+}
+
+/// Indices of the waterfall entries that are totals.
+fn subtotal_indices_xml(spec: &ChartExSpec) -> String {
+    spec.entries
         .iter()
         .enumerate()
         .filter(|(_, e)| spec.kind == ChartExKind::Waterfall && e.total)
         .map(|(i, _)| format!("<cx:idx val=\"{i}\"/>"))
-        .collect::<String>();
-    let title_xml = title
+        .collect()
+}
+
+fn chart_title_xml(title: Option<&str>) -> String {
+    title
         .filter(|value| !value.trim().is_empty())
         .map(|value| format!("<cx:title pos=\"t\" align=\"ctr\" overlay=\"0\"><cx:tx><cx:txData><cx:v>{}</cx:v></cx:txData></cx:tx></cx:title>", xml_escape(value)))
-        .unwrap_or_default();
-    let series = chart_series_xml(spec.kind, kind, &value_col, idx, &subtotals);
-    let axes = chart_axes_xml(spec.kind);
-    let chart_xml = format!(
-        r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<cx:chartSpace xmlns:cx="{CX}" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="{REL}"><cx:chartData><cx:externalData r:id="rId1"/><cx:data id="0"><cx:strDim type="cat"><cx:f>Sheet1!$A$2:${end_cat_col}${n_plus_1}</cx:f>{string_dims}</cx:strDim><cx:numDim type="{numeric_type}"><cx:f>Sheet1!${value_col}$2:${value_col}${n_plus_1}</cx:f><cx:lvl ptCount="{n}" formatCode="General">{values}</cx:lvl></cx:numDim></cx:data></cx:chartData><cx:chart>{title_xml}<cx:plotArea><cx:plotAreaRegion><cx:plotSurface/>{series}</cx:plotAreaRegion>{axes}</cx:plotArea></cx:chart></cx:chartSpace>"#
-    );
-    let chart_rels_xml = El::new("Relationships")
+        .unwrap_or_default()
+}
+
+/// Relationships from the chart part to its workbook, style and colour parts.
+fn chartex_rels_xml(idx: usize) -> String {
+    El::new("Relationships")
         .attr("xmlns", PKG_REL)
         .child(
             El::new("Relationship")
@@ -91,12 +122,7 @@ pub fn build_ooxml_chartex(
                 .attr("Type", format!("{STYLE_REL}/chartColorStyle"))
                 .attr("Target", format!("colors{idx}.xml")),
         )
-        .to_document();
-    Ok(ChartPackage {
-        chart_xml,
-        chart_rels_xml,
-        xlsx_bytes,
-    })
+        .to_document()
 }
 
 fn chart_series_xml(
@@ -240,88 +266,168 @@ pub fn render_chartex_svg(
     if spec.entries.is_empty() || w <= 0.0 || h <= 0.0 {
         return;
     }
-    let n = spec.entries.len();
+    let area = Area { x, y, w, h };
     if spec.kind == ChartExKind::Treemap {
-        let mut root = TreemapNode::default();
-        for e in &spec.entries {
-            let path = if e.path.is_empty() {
-                vec![e.label.as_str()]
-            } else {
-                e.path.iter().map(String::as_str).collect()
-            };
-            root.insert(&path, e.value.max(0.0), &e.label);
-        }
-        out.push_str("<g class=\"chartex treemap\">");
-        let palette = ["#4472C4", "#70AD47", "#ED7D31", "#8064A2", "#4BACC6"];
-        root.draw(x, y, w, h, 0, &palette, out);
-        out.push_str("</g>");
-        return;
+        render_treemap_svg(spec, area, out);
+    } else {
+        render_bars_svg(spec, area, out);
     }
-    let gap = 8.0;
-    let bw = ((w - gap * (n as f32 + 1.0)) / n as f32).max(0.0);
-    let mut min_level = 0.0_f32;
-    let mut max_level = 0.0_f32;
-    let mut level = 0.0_f32;
+}
+
+/// Rectangle a ChartEx preview is drawn into, in SVG user units.
+#[derive(Clone, Copy)]
+struct Area {
+    x: f32,
+    y: f32,
+    w: f32,
+    h: f32,
+}
+
+/// Horizontal space between waterfall bars.
+const BAR_GAP: f32 = 8.0;
+/// Smallest funnel bar width as a share of the full width.
+const FUNNEL_MIN_WIDTH_SHARE: f32 = 0.08;
+/// Lowest y offset of a bar label, from the top of the area.
+const BAR_LABEL_MIN_OFFSET: f32 = 12.0;
+const TOTAL_COLOR: &str = "#4472C4";
+const INCREASE_COLOR: &str = "#70AD47";
+const DECREASE_COLOR: &str = "#C0504D";
+const TREEMAP_PALETTE: [&str; 5] = ["#4472C4", "#70AD47", "#ED7D31", "#8064A2", "#4BACC6"];
+
+fn render_treemap_svg(spec: &ChartExSpec, area: Area, out: &mut String) {
+    let mut root = TreemapNode::default();
     for e in &spec.entries {
-        level = if e.total { e.value } else { level + e.value };
-        min_level = min_level.min(level);
-        max_level = max_level.max(level);
+        let path = if e.path.is_empty() {
+            vec![e.label.as_str()]
+        } else {
+            e.path.iter().map(String::as_str).collect()
+        };
+        root.insert(&path, e.value.max(0.0), &e.label);
     }
-    let span = (max_level - min_level).max(1.0);
+    out.push_str("<g class=\"chartex treemap\">");
+    root.draw(area.x, area.y, area.w, area.h, 0, &TREEMAP_PALETTE, out);
+    out.push_str("</g>");
+}
+
+/// Vertical scale of a waterfall: the highest running level and the span down to the lowest.
+struct LevelScale {
+    max_level: f32,
+    span: f32,
+}
+
+impl LevelScale {
+    fn of(spec: &ChartExSpec) -> Self {
+        let mut min_level = 0.0_f32;
+        let mut max_level = 0.0_f32;
+        let mut level = 0.0_f32;
+        for e in &spec.entries {
+            level = if e.total { e.value } else { level + e.value };
+            min_level = min_level.min(level);
+            max_level = max_level.max(level);
+        }
+        Self {
+            max_level,
+            span: (max_level - min_level).max(1.0),
+        }
+    }
+
+    /// Y coordinate of `level` inside `area`.
+    fn y_of(&self, area: Area, level: f32) -> f32 {
+        area.y + area.h * (self.max_level - level) / self.span
+    }
+}
+
+/// One drawn bar of a waterfall or funnel preview.
+struct Bar {
+    x: f32,
+    y: f32,
+    w: f32,
+    h: f32,
+    color: &'static str,
+}
+
+/// Waterfall bar of `e`, moving the running `cumulative` level past it.
+fn waterfall_bar(
+    e: &presentlib_ir::ChartExEntry,
+    cumulative: &mut f32,
+    area: Area,
+    scale: &LevelScale,
+) -> (f32, f32, &'static str) {
+    let (top, bottom, color) = if e.total {
+        *cumulative = e.value;
+        (e.value.max(0.0), e.value.min(0.0), TOTAL_COLOR)
+    } else {
+        let before = *cumulative;
+        *cumulative += e.value;
+        let color = if e.value < 0.0 {
+            DECREASE_COLOR
+        } else {
+            INCREASE_COLOR
+        };
+        (before.max(*cumulative), before.min(*cumulative), color)
+    };
+    (
+        scale.y_of(area, top),
+        area.h * (top - bottom) / scale.span,
+        color,
+    )
+}
+
+/// Width of the funnel bar of `e`, relative to the largest absolute value `max`.
+fn funnel_bar_width(e: &presentlib_ir::ChartExEntry, max: f32, area_w: f32) -> f32 {
+    area_w * (e.value.abs() / max).clamp(FUNNEL_MIN_WIDTH_SHARE, 1.0)
+}
+
+fn push_bar_svg(bar: &Bar, label: &str, area: Area, out: &mut String) {
+    let Bar { x, y, w, h, color } = *bar;
+    out.push_str(&format!("<rect x=\"{x:.2}\" y=\"{y:.2}\" width=\"{w:.2}\" height=\"{h:.2}\" fill=\"{color}\"/><text x=\"{:.2}\" y=\"{:.2}\" text-anchor=\"middle\">{}</text>",x+w/2.0,(y+h/2.0).max(area.y+BAR_LABEL_MIN_OFFSET),xml_escape(label)));
+}
+
+/// Dashed connector from the right edge of a waterfall bar back to the level it started from.
+fn push_waterfall_connector_svg(bar_right: f32, start_y: f32, out: &mut String) {
+    out.push_str(&format!("<line x1=\"{:.2}\" y1=\"{start_y:.2}\" x2=\"{:.2}\" y2=\"{start_y:.2}\" stroke=\"#777777\" stroke-dasharray=\"3,2\"/>",bar_right,bar_right+BAR_GAP));
+}
+
+/// Waterfall and funnel previews: one labelled bar per entry.
+fn render_bars_svg(spec: &ChartExSpec, area: Area, out: &mut String) {
+    let n = spec.entries.len();
+    let bar_w = ((area.w - BAR_GAP * (n as f32 + 1.0)) / n as f32).max(0.0);
+    let scale = LevelScale::of(spec);
+    let funnel_max = spec
+        .entries
+        .iter()
+        .map(|entry| entry.value.abs())
+        .fold(1.0_f32, f32::max);
     let mut cumulative = 0.0_f32;
     out.push_str(&format!("<g class=\"chartex {:?}\">", spec.kind));
     for (i, e) in spec.entries.iter().enumerate() {
-        let (yy, hh, color) = match spec.kind {
+        let bar = match spec.kind {
             ChartExKind::Waterfall => {
-                if e.total {
-                    cumulative = e.value;
-                    let top = e.value.max(0.0);
-                    let bottom = e.value.min(0.0);
-                    (
-                        y + h * (max_level - top) / span,
-                        h * (top - bottom) / span,
-                        "#4472C4",
-                    )
-                } else {
-                    let before = cumulative;
-                    cumulative += e.value;
-                    let top = before.max(cumulative);
-                    let bottom = before.min(cumulative);
-                    (
-                        y + h * (max_level - top) / span,
-                        h * (top - bottom) / span,
-                        if e.value < 0.0 { "#C0504D" } else { "#70AD47" },
-                    )
+                let (y, h, color) = waterfall_bar(e, &mut cumulative, area, &scale);
+                Bar {
+                    x: area.x + BAR_GAP + (bar_w + BAR_GAP) * i as f32,
+                    y,
+                    w: bar_w,
+                    h,
+                    color,
                 }
             }
-            ChartExKind::Funnel => (y + h * i as f32 / n as f32, h / n as f32 - 2.0, "#4472C4"),
+            ChartExKind::Funnel => {
+                let width = funnel_bar_width(e, funnel_max, area.w);
+                Bar {
+                    x: area.x + (area.w - width) / 2.0,
+                    y: area.y + area.h * i as f32 / n as f32,
+                    w: width,
+                    h: area.h / n as f32 - 2.0,
+                    color: TOTAL_COLOR,
+                }
+            }
             ChartExKind::Treemap => unreachable!(),
         };
-        let ww = if spec.kind == ChartExKind::Funnel {
-            let max = spec
-                .entries
-                .iter()
-                .map(|entry| entry.value.abs())
-                .fold(1.0_f32, f32::max);
-            let width = w * (e.value.abs() / max).clamp(0.08, 1.0);
-            x + (w - width) / 2.0
-        } else {
-            x + gap + (bw + gap) * i as f32
-        };
-        let width = if spec.kind == ChartExKind::Funnel {
-            let max = spec
-                .entries
-                .iter()
-                .map(|entry| entry.value.abs())
-                .fold(1.0_f32, f32::max);
-            w * (e.value.abs() / max).clamp(0.08, 1.0)
-        } else {
-            bw
-        };
-        out.push_str(&format!("<rect x=\"{ww:.2}\" y=\"{yy:.2}\" width=\"{width:.2}\" height=\"{hh:.2}\" fill=\"{color}\"/><text x=\"{:.2}\" y=\"{:.2}\" text-anchor=\"middle\">{}</text>",ww+width/2.0,(yy+hh/2.0).max(y+12.0),xml_escape(&e.label)));
+        push_bar_svg(&bar, &e.label, area, out);
         if spec.kind == ChartExKind::Waterfall && !e.total {
-            let before_y = y + h * (max_level - (cumulative - e.value)) / span;
-            out.push_str(&format!("<line x1=\"{:.2}\" y1=\"{before_y:.2}\" x2=\"{:.2}\" y2=\"{before_y:.2}\" stroke=\"#777777\" stroke-dasharray=\"3,2\"/>",ww+bw,ww+bw+gap));
+            let start_y = scale.y_of(area, cumulative - e.value);
+            push_waterfall_connector_svg(bar.x + bar_w, start_y, out);
         }
     }
     out.push_str("</g>");

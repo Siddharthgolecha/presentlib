@@ -60,12 +60,19 @@ pub(crate) fn rasterize(
         .collect()
 }
 
+/// Maximum thumbnail dimension (width or height) in points when rasterizing previews.
+const THUMBNAIL_MAX_DIM_PT: f32 = 480.0;
+const FALLBACK_CORNER_RADIUS: f32 = 6.0;
+const FALLBACK_TEXT_OFFSET_X: f32 = 8.0;
+const FALLBACK_TEXT_OFFSET_Y: f32 = 18.0;
+const FALLBACK_FONT_SIZE: f32 = 12.0;
+
 fn make_thumbnail(svg: &str, options: &usvg::Options<'_>) -> Vec<u8> {
     let Ok(tree) = usvg::Tree::from_str(svg, options) else {
         return Vec::new();
     };
     let size = tree.size();
-    let scale = 480.0 / size.width().max(size.height());
+    let scale = THUMBNAIL_MAX_DIM_PT / size.width().max(size.height());
     let w = (size.width() * scale).ceil().max(1.0) as u32;
     let h = (size.height() * scale).ceil().max(1.0) as u32;
     let Some(mut pixmap) = tiny_skia::Pixmap::new(w, h) else {
@@ -90,28 +97,32 @@ impl SvgRenderer<'_> {
     ) {
         self.out.push_str(&format!("<g{opacity}>"));
         for (target, tile) in targets.iter().zip(zoom_tiles(node.rect, targets.len())) {
-            let x = tile.x;
-            let y = tile.y;
-            let w = tile.width;
-            let h = tile.height;
-            let label = target.trim_start_matches("section:");
-            if let Some((slide, thumbnail)) =
-                self.zoom.and_then(|zoom| zoom_target(zoom, kind, target))
-                && !thumbnail.is_empty()
-            {
-                let title = svg_escape(label);
-                self.out.push_str(&format!(
-                    r##"<a href="#slide-{slide}"><title>{title}</title><image x="{x:.2}" y="{y:.2}" width="{w:.2}" height="{h:.2}" href="data:image/png;base64,{thumbnail}" preserveAspectRatio="xMidYMid meet"/></a>"##
-                ));
-            } else {
-                let label = svg_escape(label);
-                self.out.push_str(&format!(
-                    r##"<rect x="{x:.2}" y="{y:.2}" width="{w:.2}" height="{h:.2}" rx="6" fill="#eef3fa" stroke="#4778b8"/><text x="{:.2}" y="{:.2}" font-size="12" fill="#17365d">{label}</text>"##,
-                    x + 8.0, y + 18.0
-                ));
-            }
+            self.emit_zoom_tile(kind, target, tile);
         }
         self.out.push_str("</g>");
+    }
+
+    fn emit_zoom_tile(&mut self, kind: ZoomKind, target: &str, tile: presentlib_layout::Rect) {
+        let x = tile.x;
+        let y = tile.y;
+        let w = tile.width;
+        let h = tile.height;
+        let label = target.trim_start_matches("section:");
+        if let Some((slide, thumbnail)) = self.zoom.and_then(|zoom| zoom_target(zoom, kind, target))
+            && !thumbnail.is_empty()
+        {
+            let title = svg_escape(label);
+            self.out.push_str(&format!(
+                r##"<a href="#slide-{slide}"><title>{title}</title><image x="{x:.2}" y="{y:.2}" width="{w:.2}" height="{h:.2}" href="data:image/png;base64,{thumbnail}" preserveAspectRatio="xMidYMid meet"/></a>"##
+            ));
+        } else {
+            let label = svg_escape(label);
+            self.out.push_str(&format!(
+                r##"<rect x="{x:.2}" y="{y:.2}" width="{w:.2}" height="{h:.2}" rx="{FALLBACK_CORNER_RADIUS}" fill="#eef3fa" stroke="#4778b8"/><text x="{:.2}" y="{:.2}" font-size="{FALLBACK_FONT_SIZE}" fill="#17365d">{label}</text>"##,
+                x + FALLBACK_TEXT_OFFSET_X,
+                y + FALLBACK_TEXT_OFFSET_Y
+            ));
+        }
     }
 }
 

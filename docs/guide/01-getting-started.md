@@ -46,6 +46,18 @@ export PATH="$PWD/target/debug:$PATH"
 
 Then scaffold, preview, check and build:
 
+```mermaid
+flowchart TD
+  Init[presentlib init my-deck] --> Scaffold[Scaffold deck.html and theme.css]
+  Scaffold --> Dev[presentlib dev: Live Studio preview at port 3030]
+  Dev --> Edit[Edit HTML, CSS, or data files]
+  Edit --> Dev
+  Edit --> Lint[presentlib lint --strict: Validate bounds and layout]
+  Lint -->|Warnings found| Edit
+  Lint -->|Clean| Build[presentlib build --strict: Compile native deck]
+  Build --> Output[deck.pptx and optional SVG or PNG previews]
+```
+
 ```bash
 presentlib init my-deck                        # scaffold deck.html and theme.css
 presentlib dev my-deck/deck.html               # live preview, rebuilds on save
@@ -171,6 +183,12 @@ wrote team-update-preview/slide-1.svg
 wrote team-update-preview/slide-2.svg
 ```
 
+![Title slide preview](../images/guide/01-getting-started/first-deck-title.png)
+*Slide preview rendered by presentlib, showing the title slide with centered layout, display typography, and theme tokens.*
+
+![Summary cards slide preview](../images/guide/01-getting-started/first-deck-cards.png)
+*Slide preview rendered by presentlib, showing the three summary cards laid out in an equal-width three-column grid.*
+
 Open `team-update.pptx` in PowerPoint and edit a card's text. Each card is a native shape with native text, not a picture: the slide XML of the second slide contains 13 `<p:sp>` shapes, text runs such as `<a:t>Release cycle</a:t>`, and no `<p:pic>` element. Open the SVG files in a browser for a quick look at the layout. This chapter's output was checked through the SVG and PNG previews and a LibreOffice render. It was not opened in PowerPoint.
 
 ## Theme and slide size
@@ -220,6 +238,9 @@ Now make the same edit in both files: replace the card text with a longer senten
 The absolute version is not wrong: sometimes you want exact coordinates (chapter 2 covers `position: absolute` and `z-index`). It makes every content change a layout task, and the lint warning is what finds the problem.
 
 **Alternative 2: theme and size.** `deck.html` and `deck-dark.html` differ only in the `<deck>` line, and both pass strict lint. The same markup yields a light 16:9 deck and a dark 4:3 deck.
+
+![Dark theme 4:3 variant preview](../images/guide/01-getting-started/deck-dark.png)
+*Slide preview rendered by presentlib, showing the same markup automatically adapted to the dark theme and 4:3 slide aspect ratio.*
 
 ## Edge cases and important considerations
 

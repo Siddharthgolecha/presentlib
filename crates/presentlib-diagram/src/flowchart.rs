@@ -76,28 +76,26 @@ impl GraphBuilder {
         class_name: Option<&str>,
     ) -> usize {
         let cur_sg = self.subgraph_stack.last().copied();
+        let class_ovr = self.class_override(class_name);
         if let Some(&idx) = self.id_map.get(id) {
+            let node = &mut self.nodes[idx];
             if let Some(lbl) = label {
-                self.nodes[idx].label = lbl;
+                node.label = lbl;
             }
             if let Some(sh) = shape {
-                self.nodes[idx].shape = sh;
+                node.shape = sh;
             }
-            if self.nodes[idx].subgraph.is_none() {
-                self.nodes[idx].subgraph = cur_sg;
+            if node.subgraph.is_none() {
+                node.subgraph = cur_sg;
             }
-            if let Some(cn) = class_name
-                && let Some(ovr) = self.class_defs.get(cn)
-            {
-                apply_override(&mut self.nodes[idx].style, ovr);
+            if let Some(ovr) = &class_ovr {
+                apply_override(&mut node.style, ovr);
             }
             return idx;
         }
         let idx = self.nodes.len();
         let mut style = NodeStyleOverride::default();
-        if let Some(cn) = class_name
-            && let Some(ovr) = self.class_defs.get(cn)
-        {
+        if let Some(ovr) = &class_ovr {
             apply_override(&mut style, ovr);
         }
         self.nodes.push(FlowNode {
@@ -108,6 +106,11 @@ impl GraphBuilder {
         });
         self.id_map.insert(id.to_string(), idx);
         idx
+    }
+
+    /// Style override registered for `class_name` via `classDef`, if any.
+    fn class_override(&self, class_name: Option<&str>) -> Option<NodeStyleOverride> {
+        class_name.and_then(|cn| self.class_defs.get(cn)).cloned()
     }
 }
 
@@ -123,10 +126,10 @@ fn apply_override(dst: &mut NodeStyleOverride, src: &NodeStyleOverride) {
     }
 }
 
-pub(crate) fn parse_flowchart(lines: &[&str]) -> Result<FlowGraph, DiagramError> {
-    let header_tokens: Vec<&str> = lines[0].split_whitespace().collect();
-    let dir = match header_tokens
-        .get(1)
+fn parse_flow_dir(header: &str) -> FlowDir {
+    match header
+        .split_whitespace()
+        .nth(1)
         .map(|s| s.to_ascii_uppercase())
         .as_deref()
     {
@@ -134,81 +137,124 @@ pub(crate) fn parse_flowchart(lines: &[&str]) -> Result<FlowGraph, DiagramError>
         Some("RL") => FlowDir::RightLeft,
         Some("BT") => FlowDir::BottomTop,
         _ => FlowDir::TopDown,
-    };
+    }
+}
 
-    let mut b = GraphBuilder::new();
-    let mut edges = Vec::new();
-    let mut pending_node_styles: Vec<(String, NodeStyleOverride)> = Vec::new();
-    let mut pending_classes: Vec<(String, String)> = Vec::new();
+/// Title of a `subgraph` line body: the bracketed label if present, else the raw text.
+fn parse_subgraph_title(rest: &str) -> String {
+    match rest.split_once('[') {
+        Some((_, bracket)) => bracket.trim_end_matches(']').trim().to_string(),
+        None => rest.to_string(),
+    }
+}
 
+/// Mutable state accumulated while walking the lines of a flowchart.
+struct FlowParser {
+    b: GraphBuilder,
+    edges: Vec<FlowEdge>,
+    pending_node_styles: Vec<(String, NodeStyleOverride)>,
+    pending_classes: Vec<(String, String)>,
+}
+
+impl FlowParser {
+    fn new() -> Self {
+        Self {
+            b: GraphBuilder::new(),
+            edges: Vec::new(),
+            pending_node_styles: Vec::new(),
+            pending_classes: Vec::new(),
+        }
+    }
+
+    fn parse_line(&mut self, line: &str) {
+        if let Some(rest) = strip_prefix_ignore_case(line, "subgraph ") {
+            self.open_subgraph(rest.trim());
+        } else if line.eq_ignore_ascii_case("end") {
+            self.b.subgraph_stack.pop();
+        } else if strip_prefix_ignore_case(line, "direction ").is_some() {
+            // Per-subgraph direction is not supported; ignore.
+        } else if let Some(rest) = strip_prefix_ignore_case(line, "style ") {
+            self.add_node_style(rest);
+        } else if let Some(rest) = strip_prefix_ignore_case(line, "classdef ") {
+            self.add_class_def(rest);
+        } else if let Some(rest) = strip_prefix_ignore_case(line, "class ") {
+            self.add_class_assignment(rest);
+        } else {
+            // Split chained edges on the line: `A[x] -->|ok| B --> C`
+            let parsed = parse_edge_chain(line, &mut self.b);
+            self.edges.extend(parsed);
+        }
+    }
+
+    fn open_subgraph(&mut self, rest: &str) {
+        let sg_idx = self.b.subgraphs.len();
+        self.b.subgraphs.push(Subgraph {
+            title: parse_subgraph_title(rest),
+        });
+        self.b.subgraph_stack.push(sg_idx);
+    }
+
+    fn add_node_style(&mut self, rest: &str) {
+        if let Some((id, style_str)) = rest.trim().split_once(char::is_whitespace) {
+            self.pending_node_styles
+                .push((id.trim().to_string(), parse_style_kvs(style_str)));
+        }
+    }
+
+    fn add_class_def(&mut self, rest: &str) {
+        if let Some((cname, style_str)) = rest.trim().split_once(char::is_whitespace) {
+            self.b
+                .class_defs
+                .insert(cname.trim().to_string(), parse_style_kvs(style_str));
+        }
+    }
+
+    fn add_class_assignment(&mut self, rest: &str) {
+        if let Some((ids_str, cname)) = rest.trim().split_once(char::is_whitespace) {
+            for id in ids_str.split(',').map(str::trim).filter(|s| !s.is_empty()) {
+                self.pending_classes
+                    .push((id.to_string(), cname.trim().to_string()));
+            }
+        }
+    }
+
+    /// Apply deferred `class` assignments, then deferred `style` overrides, and build the graph.
+    fn finish(self, dir: FlowDir) -> FlowGraph {
+        let Self {
+            mut b,
+            edges,
+            pending_node_styles,
+            pending_classes,
+        } = self;
+        for (id, cname) in pending_classes {
+            if let (Some(&idx), Some(ovr)) = (b.id_map.get(&id), b.class_defs.get(&cname)) {
+                apply_override(&mut b.nodes[idx].style, ovr);
+            }
+        }
+        for (id, ovr) in pending_node_styles {
+            if let Some(&idx) = b.id_map.get(&id) {
+                apply_override(&mut b.nodes[idx].style, &ovr);
+            }
+        }
+        FlowGraph {
+            dir,
+            nodes: b.nodes,
+            edges,
+            subgraphs: b.subgraphs,
+        }
+    }
+}
+
+pub(crate) fn parse_flowchart(lines: &[&str]) -> Result<FlowGraph, DiagramError> {
+    let dir = parse_flow_dir(lines[0]);
+    let mut parser = FlowParser::new();
     for &raw_line in &lines[1..] {
         let line = raw_line.trim().trim_end_matches(';');
-        if line.is_empty() {
-            continue;
-        }
-        if let Some(rest) = strip_prefix_ignore_case(line, "subgraph ") {
-            let rest = rest.trim();
-            let title = if let Some((_, bracket)) = rest.split_once('[') {
-                bracket.trim_end_matches(']').trim().to_string()
-            } else {
-                rest.to_string()
-            };
-            let sg_idx = b.subgraphs.len();
-            b.subgraphs.push(Subgraph { title });
-            b.subgraph_stack.push(sg_idx);
-            continue;
-        }
-        if line.eq_ignore_ascii_case("end") {
-            b.subgraph_stack.pop();
-            continue;
-        }
-        if strip_prefix_ignore_case(line, "direction ").is_some() {
-            continue;
-        }
-        if let Some(rest) = strip_prefix_ignore_case(line, "style ") {
-            if let Some((id, style_str)) = rest.trim().split_once(char::is_whitespace) {
-                pending_node_styles.push((id.trim().to_string(), parse_style_kvs(style_str)));
-            }
-            continue;
-        }
-        if let Some(rest) = strip_prefix_ignore_case(line, "classdef ") {
-            if let Some((cname, style_str)) = rest.trim().split_once(char::is_whitespace) {
-                b.class_defs
-                    .insert(cname.trim().to_string(), parse_style_kvs(style_str));
-            }
-            continue;
-        }
-        if let Some(rest) = strip_prefix_ignore_case(line, "class ") {
-            if let Some((ids_str, cname)) = rest.trim().split_once(char::is_whitespace) {
-                for id in ids_str.split(',').map(str::trim).filter(|s| !s.is_empty()) {
-                    pending_classes.push((id.to_string(), cname.trim().to_string()));
-                }
-            }
-            continue;
-        }
-
-        // Split chained edges on the line: `A[x] -->|ok| B --> C`
-        let parsed = parse_edge_chain(line, &mut b);
-        edges.extend(parsed);
-    }
-
-    for (id, cname) in pending_classes {
-        if let (Some(&idx), Some(ovr)) = (b.id_map.get(&id), b.class_defs.get(&cname)) {
-            apply_override(&mut b.nodes[idx].style, ovr);
+        if !line.is_empty() {
+            parser.parse_line(line);
         }
     }
-    for (id, ovr) in pending_node_styles {
-        if let Some(&idx) = b.id_map.get(&id) {
-            apply_override(&mut b.nodes[idx].style, &ovr);
-        }
-    }
-
-    Ok(FlowGraph {
-        dir,
-        nodes: b.nodes,
-        edges,
-        subgraphs: b.subgraphs,
-    })
+    Ok(parser.finish(dir))
 }
 
 fn parse_style_kvs(s: &str) -> NodeStyleOverride {

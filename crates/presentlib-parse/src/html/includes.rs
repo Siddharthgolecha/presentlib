@@ -6,12 +6,14 @@ use crate::ParseError;
 
 use super::tokenizer::HtmlParser;
 
+const MAX_INCLUDE_DEPTH: usize = 16;
+
 pub(super) fn resolve_includes(
     nodes: &[DomNode],
     base_dir: Option<&Path>,
     depth: usize,
 ) -> Result<Vec<DomNode>, ParseError> {
-    if depth > 16 {
+    if depth > MAX_INCLUDE_DEPTH {
         return Err(ParseError::Html {
             line: 0,
             col: 0,
@@ -24,78 +26,100 @@ pub(super) fn resolve_includes(
         match node {
             DomNode::Text(_) => out.push(node.clone()),
             DomNode::Element(el) => {
-                if el.tag == "include"
-                    && let Some(src) = el.attrs.get("src")
-                {
-                    let path = match base_dir {
-                        Some(dir) => dir.join(src),
-                        None => Path::new(src).to_path_buf(),
-                    };
-                    let content =
-                        std::fs::read_to_string(&path).map_err(|source| ParseError::Io {
-                            path: path.display().to_string(),
-                            source,
-                        })?;
-                    let sub_nodes = HtmlParser::from_file(&content, &path).parse_nodes(None)?;
-                    let resolved = resolve_includes(&sub_nodes, path.parent(), depth + 1)?;
-                    out.extend(resolved);
-                    continue;
-                }
-                if el.tag == "slide"
-                    && let Some(src) = el.attrs.get("src")
-                {
-                    let path = match base_dir {
-                        Some(dir) => dir.join(src),
-                        None => Path::new(src).to_path_buf(),
-                    };
-                    let content =
-                        std::fs::read_to_string(&path).map_err(|source| ParseError::Io {
-                            path: path.display().to_string(),
-                            source,
-                        })?;
-                    let sub_nodes = HtmlParser::from_file(&content, &path).parse_nodes(None)?;
-                    let resolved = resolve_includes(&sub_nodes, path.parent(), depth + 1)?;
-                    let has_slide_root = resolved
-                        .iter()
-                        .any(|n| matches!(n, DomNode::Element(e) if e.tag == "slide"));
-                    if has_slide_root {
-                        for mut n in resolved {
-                            if let DomNode::Element(ref mut inner) = n
-                                && inner.tag == "slide"
-                            {
-                                for (k, v) in &el.attrs {
-                                    if k != "src" {
-                                        inner.attrs.entry(k.clone()).or_insert_with(|| v.clone());
-                                    }
-                                }
-                            }
-                            out.push(n);
-                        }
-                    } else {
-                        let mut attrs = el.attrs.clone();
-                        attrs.remove("src");
-                        out.push(DomNode::Element(Element {
-                            tag: "slide".to_string(),
-                            attrs,
-                            children: resolved,
-                            span: el.span,
-                            source_file: el.source_file.clone(),
-                        }));
-                    }
-                    continue;
-                }
-                let children = resolve_includes(&el.children, base_dir, depth)?;
-                out.push(DomNode::Element(Element {
-                    tag: el.tag.clone(),
-                    attrs: el.attrs.clone(),
-                    children,
-                    span: el.span,
-                    source_file: el.source_file.clone(),
-                }));
+                out.extend(resolve_element_includes(el, base_dir, depth)?);
             }
         }
     }
     Ok(out)
+}
+
+fn resolve_element_includes(
+    el: &Element,
+    base_dir: Option<&Path>,
+    depth: usize,
+) -> Result<Vec<DomNode>, ParseError> {
+    if el.tag == "include"
+        && let Some(src) = el.attrs.get("src")
+    {
+        return load_and_resolve_included_file(src, base_dir, depth);
+    }
+    if el.tag == "slide"
+        && let Some(src) = el.attrs.get("src")
+    {
+        return resolve_slide_include(el, src, base_dir, depth);
+    }
+    let children = resolve_includes(&el.children, base_dir, depth)?;
+    Ok(vec![DomNode::Element(Element {
+        tag: el.tag.clone(),
+        attrs: el.attrs.clone(),
+        children,
+        span: el.span,
+        source_file: el.source_file.clone(),
+    })])
+}
+
+fn resolve_slide_include(
+    el: &Element,
+    src: &str,
+    base_dir: Option<&Path>,
+    depth: usize,
+) -> Result<Vec<DomNode>, ParseError> {
+    let resolved = load_and_resolve_included_file(src, base_dir, depth)?;
+    let has_slide_root = resolved
+        .iter()
+        .any(|n| matches!(n, DomNode::Element(e) if e.tag == "slide"));
+
+    if has_slide_root {
+        Ok(merge_slide_attributes(resolved, el))
+    } else {
+        let mut attrs = el.attrs.clone();
+        attrs.remove("src");
+        Ok(vec![DomNode::Element(Element {
+            tag: "slide".to_string(),
+            attrs,
+            children: resolved,
+            span: el.span,
+            source_file: el.source_file.clone(),
+        })])
+    }
+}
+
+fn merge_slide_attributes(resolved: Vec<DomNode>, el: &Element) -> Vec<DomNode> {
+    let mut out = Vec::with_capacity(resolved.len());
+    for mut n in resolved {
+        if let DomNode::Element(ref mut inner) = n
+            && inner.tag == "slide"
+        {
+            for (k, v) in &el.attrs {
+                if k != "src" {
+                    inner.attrs.entry(k.clone()).or_insert_with(|| v.clone());
+                }
+            }
+        }
+        out.push(n);
+    }
+    out
+}
+
+fn load_and_resolve_included_file(
+    src: &str,
+    base_dir: Option<&Path>,
+    depth: usize,
+) -> Result<Vec<DomNode>, ParseError> {
+    let path = resolve_file_path(src, base_dir);
+    let content = std::fs::read_to_string(&path).map_err(|source| ParseError::Io {
+        path: path.display().to_string(),
+        source,
+    })?;
+    let sub_nodes = HtmlParser::from_file(&content, &path).parse_nodes(None)?;
+    resolve_includes(&sub_nodes, path.parent(), depth + 1)
+}
+
+fn resolve_file_path(src: &str, base_dir: Option<&Path>) -> std::path::PathBuf {
+    match base_dir {
+        Some(dir) => dir.join(src),
+        None => Path::new(src).to_path_buf(),
+    }
 }
 
 #[cfg(feature = "script")]
@@ -114,10 +138,7 @@ pub(super) fn collect_linked_components(
             })
             && let Some(href) = el.attrs.get("href")
         {
-            let path = match base_dir {
-                Some(dir) => dir.join(href),
-                None => Path::new(href).to_path_buf(),
-            };
+            let path = resolve_file_path(href, base_dir);
             let content = std::fs::read_to_string(&path).map_err(|source| ParseError::Io {
                 path: path.display().to_string(),
                 source,

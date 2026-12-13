@@ -4,7 +4,7 @@ use std::fmt::Write;
 
 use presentlib_ir::{
     AxisPos, ChartAxis, ChartKind, ChartSeries, ChartSpec, ErrorBarKind, LegendPos, SeriesKind,
-    TrendlineKind,
+    TrendlineKind, TrendlineSpec,
 };
 
 use super::format::{fmt_f, html_attr_escape, html_text_escape, join_floats};
@@ -123,18 +123,30 @@ fn push_chart_open_tag(spec: &ChartSpec, parts: &LeafParts, pad: &str, out: &mut
 }
 
 fn push_series(ser: &ChartSeries, pad: &str, out: &mut String) {
+    push_series_open_tag(ser, pad, out);
+    if ser.trendlines.is_empty() && ser.error_bars.is_none() {
+        putln!(out, "></series>");
+        return;
+    }
+    putln!(out, ">");
+    for tl in &ser.trendlines {
+        push_trendline(tl, pad, out);
+    }
+    if let Some(error_bars) = &ser.error_bars {
+        push_error_bars(error_bars, pad, out);
+    }
+    putln!(out, "{pad}  </series>");
+}
+
+/// Writes `<series ...` attributes without the closing `>`.
+fn push_series_open_tag(ser: &ChartSeries, pad: &str, out: &mut String) {
     put!(
         out,
         "{pad}  <series name=\"{}\"",
         html_attr_escape(&ser.name)
     );
     if let Some(kind) = ser.kind {
-        let k = match kind {
-            SeriesKind::Column => "column",
-            SeriesKind::Line => "line",
-            SeriesKind::Area => "area",
-        };
-        put!(out, " kind=\"{k}\"");
+        put!(out, " kind=\"{}\"", series_kind_name(kind));
     }
     if ser.secondary_axis {
         put!(out, " axis=\"right\"");
@@ -151,53 +163,57 @@ fn push_series(ser: &ChartSeries, pad: &str, out: &mut String) {
             put!(out, " {attr}=\"{}\"", join_floats(values));
         }
     }
-    if ser.trendlines.is_empty() && ser.error_bars.is_none() {
-        putln!(out, "></series>");
-    } else {
-        putln!(out, ">");
-        for tl in &ser.trendlines {
-            put!(out, "{pad}    <trendline");
-            match tl.kind {
-                TrendlineKind::Linear => {
-                    put!(out, " type=\"linear\"");
-                }
-                TrendlineKind::Exponential => {
-                    put!(out, " type=\"exponential\"");
-                }
-                TrendlineKind::Logarithmic => {
-                    put!(out, " type=\"logarithmic\"");
-                }
-                TrendlineKind::Polynomial(o) => {
-                    put!(out, " type=\"polynomial\" order=\"{o}\"");
-                }
-                TrendlineKind::Power => {
-                    put!(out, " type=\"power\"");
-                }
-                TrendlineKind::MovingAverage(p) => {
-                    put!(out, " type=\"moving-average\" period=\"{p}\"");
-                }
-            }
-            if let Some(c) = &tl.color {
-                put!(out, " color=\"{}\"", html_attr_escape(c));
-            }
-            if !tl.dashed {
-                put!(out, " dashed=\"false\"");
-            }
-            if let Some(lbl) = &tl.label {
-                put!(out, " label=\"{}\"", html_attr_escape(lbl));
-            }
-            if tl.display_eq {
-                put!(out, " display-eq=\"true\"");
-            }
-            if tl.display_r2 {
-                put!(out, " display-r2=\"true\"");
-            }
-            putln!(out, " />");
+}
+
+fn push_trendline(tl: &TrendlineSpec, pad: &str, out: &mut String) {
+    put!(out, "{pad}    <trendline");
+    push_trendline_type(tl.kind, out);
+    if let Some(c) = &tl.color {
+        put!(out, " color=\"{}\"", html_attr_escape(c));
+    }
+    if !tl.dashed {
+        put!(out, " dashed=\"false\"");
+    }
+    if let Some(lbl) = &tl.label {
+        put!(out, " label=\"{}\"", html_attr_escape(lbl));
+    }
+    if tl.display_eq {
+        put!(out, " display-eq=\"true\"");
+    }
+    if tl.display_r2 {
+        put!(out, " display-r2=\"true\"");
+    }
+    putln!(out, " />");
+}
+
+fn push_trendline_type(kind: TrendlineKind, out: &mut String) {
+    match kind {
+        TrendlineKind::Linear => {
+            put!(out, " type=\"linear\"");
         }
-        if let Some(error_bars) = &ser.error_bars {
-            push_error_bars(error_bars, pad, out);
+        TrendlineKind::Exponential => {
+            put!(out, " type=\"exponential\"");
         }
-        putln!(out, "{pad}  </series>");
+        TrendlineKind::Logarithmic => {
+            put!(out, " type=\"logarithmic\"");
+        }
+        TrendlineKind::Polynomial(o) => {
+            put!(out, " type=\"polynomial\" order=\"{o}\"");
+        }
+        TrendlineKind::Power => {
+            put!(out, " type=\"power\"");
+        }
+        TrendlineKind::MovingAverage(p) => {
+            put!(out, " type=\"moving-average\" period=\"{p}\"");
+        }
+    }
+}
+
+fn series_kind_name(kind: SeriesKind) -> &'static str {
+    match kind {
+        SeriesKind::Column => "column",
+        SeriesKind::Line => "line",
+        SeriesKind::Area => "area",
     }
 }
 

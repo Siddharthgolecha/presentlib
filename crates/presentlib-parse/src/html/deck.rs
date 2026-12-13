@@ -33,69 +33,92 @@ pub(super) fn collect_deck_items(
     deck_footer: &mut Vec<Node>,
 ) -> Result<(), ParseError> {
     for node in nodes {
-        let DomNode::Element(el) = node else {
-            continue;
-        };
-        match el.tag.as_str() {
-            "html" | "head" | "body" => {
-                collect_deck_items(&el.children, base_dir, deck, deck_header, deck_footer)?;
-            }
-            "title" => {
-                if deck.title.is_none() {
-                    let t = collect_plain_text(&el.children).trim().to_string();
-                    if !t.is_empty() {
-                        deck.title = Some(t);
-                    }
-                }
-            }
-            "style" => {
-                let raw = collect_raw_text(&el.children);
-                deck.stylesheets.push(parse_stylesheet(&raw));
-            }
-            "link" => {
-                if let Some(sheet) = load_linked_stylesheet(el, base_dir)? {
-                    deck.stylesheets.push(sheet);
-                }
-            }
-            "header" => {
-                deck_header.extend(lower_children(&el.children)?);
-            }
-            "footer" => {
-                deck_footer.extend(lower_children(&el.children)?);
-            }
-            "layout" => {
-                if let Some(layout) = lower_layout_def(el)? {
-                    deck.layouts.push(layout);
-                }
-            }
-            "section" => {
-                let sec_name = el
-                    .attrs
-                    .get("name")
-                    .or_else(|| el.attrs.get("title"))
-                    .cloned()
-                    .unwrap_or_else(|| format!("Section {}", deck.sections.len() + 1));
-                let start_slide = deck.slides.len();
-                collect_deck_items(&el.children, base_dir, deck, deck_header, deck_footer)?;
-                let slide_count = deck.slides.len().saturating_sub(start_slide);
-                if slide_count > 0 {
-                    deck.sections.push(SlideSection {
-                        name: sec_name,
-                        start_slide,
-                        slide_count,
-                    });
-                }
-            }
-            "slide" => {
-                deck.slides.push(lower_slide(
-                    el,
-                    deck_header,
-                    deck_footer,
-                    deck.default_transition,
-                )?);
-            }
-            _ => {}
+        if let DomNode::Element(el) = node {
+            collect_deck_element(el, base_dir, deck, deck_header, deck_footer)?;
         }
+    }
+    Ok(())
+}
+
+fn collect_deck_element(
+    el: &Element,
+    base_dir: Option<&Path>,
+    deck: &mut Deck,
+    deck_header: &mut Vec<Node>,
+    deck_footer: &mut Vec<Node>,
+) -> Result<(), ParseError> {
+    match el.tag.as_str() {
+        "html" | "head" | "body" => {
+            collect_deck_items(&el.children, base_dir, deck, deck_header, deck_footer)?;
+        }
+        "title" => collect_deck_title(el, deck),
+        "style" => {
+            let raw = collect_raw_text(&el.children);
+            deck.stylesheets.push(parse_stylesheet(&raw));
+        }
+        "link" => {
+            if let Some(sheet) = load_linked_stylesheet(el, base_dir)? {
+                deck.stylesheets.push(sheet);
+            }
+        }
+        "header" => {
+            deck_header.extend(lower_children(&el.children)?);
+        }
+        "footer" => {
+            deck_footer.extend(lower_children(&el.children)?);
+        }
+        "layout" => {
+            if let Some(layout) = lower_layout_def(el)? {
+                deck.layouts.push(layout);
+            }
+        }
+        "section" => {
+            collect_section(el, base_dir, deck, deck_header, deck_footer)?;
+        }
+        "slide" => {
+            deck.slides.push(lower_slide(
+                el,
+                deck_header,
+                deck_footer,
+                deck.default_transition,
+            )?);
+        }
+        _ => {}
+    }
+    Ok(())
+}
+
+fn collect_deck_title(el: &Element, deck: &mut Deck) {
+    if deck.title.is_none() {
+        let t = collect_plain_text(&el.children).trim().to_string();
+        if !t.is_empty() {
+            deck.title = Some(t);
+        }
+    }
+}
+
+fn collect_section(
+    el: &Element,
+    base_dir: Option<&Path>,
+    deck: &mut Deck,
+    deck_header: &mut Vec<Node>,
+    deck_footer: &mut Vec<Node>,
+) -> Result<(), ParseError> {
+    let sec_name = el
+        .attrs
+        .get("name")
+        .or_else(|| el.attrs.get("title"))
+        .cloned()
+        .unwrap_or_else(|| format!("Section {}", deck.sections.len() + 1));
+    let start_slide = deck.slides.len();
+    collect_deck_items(&el.children, base_dir, deck, deck_header, deck_footer)?;
+    let slide_count = deck.slides.len().saturating_sub(start_slide);
+    if slide_count > 0 {
+        deck.sections.push(SlideSection {
+            name: sec_name,
+            start_slide,
+            slide_count,
+        });
     }
     Ok(())
 }
@@ -221,6 +244,23 @@ pub(super) fn lower_slide(
         return lower_reused_slide(el);
     }
     let name = el.attrs.get("name").cloned();
+    let (notes, rich_notes) = resolve_slide_notes(el);
+    let children = lower_slide_children(el, deck_header, deck_footer)?;
+    let (slide_layout, kind) = resolve_slide_layout_and_kind(el, children);
+    let transition = resolve_slide_transition(el, default_transition);
+    let root = build_ir_node(el, "slide", kind);
+
+    Ok(Slide {
+        name,
+        notes,
+        rich_notes,
+        transition,
+        layout: slide_layout,
+        root,
+    })
+}
+
+fn resolve_slide_notes(el: &Element) -> (Option<String>, Option<Vec<NoteBlock>>) {
     let mut notes = el.attrs.get("notes").cloned();
     let mut rich_notes = notes.as_deref().map(|n| {
         vec![NoteBlock::Paragraph(vec![RichSpan {
@@ -228,14 +268,6 @@ pub(super) fn lower_slide(
             ..Default::default()
         }])]
     });
-    let no_master = el.attrs.contains_key("no-master");
-    let no_header = no_master || el.attrs.contains_key("no-header");
-    let no_footer = no_master || el.attrs.contains_key("no-footer");
-    let mut children = Vec::new();
-
-    if !no_header && !deck_header.is_empty() {
-        children.extend(deck_header.iter().cloned());
-    }
 
     for child in &el.children {
         if let DomNode::Element(c) = child
@@ -249,6 +281,30 @@ pub(super) fn lower_slide(
             } else {
                 Some(blocks)
             };
+        }
+    }
+
+    (notes, rich_notes)
+}
+
+fn lower_slide_children(
+    el: &Element,
+    deck_header: &[Node],
+    deck_footer: &[Node],
+) -> Result<Vec<Node>, ParseError> {
+    let no_master = el.attrs.contains_key("no-master");
+    let no_header = no_master || el.attrs.contains_key("no-header");
+    let no_footer = no_master || el.attrs.contains_key("no-footer");
+    let mut children = Vec::new();
+
+    if !no_header && !deck_header.is_empty() {
+        children.extend(deck_header.iter().cloned());
+    }
+
+    for child in &el.children {
+        if let DomNode::Element(c) = child
+            && c.tag == "notes"
+        {
             continue;
         }
         if let Some(node) = lower_node(child)? {
@@ -260,6 +316,10 @@ pub(super) fn lower_slide(
         children.extend(deck_footer.iter().cloned());
     }
 
+    Ok(children)
+}
+
+fn resolve_slide_layout_and_kind(el: &Element, children: Vec<Node>) -> (Option<String>, NodeKind) {
     let raw_layout = el.attrs.get("layout").map(|s| s.trim().to_string());
     let (container_mode, slide_layout) = match raw_layout.as_deref() {
         Some(l)
@@ -284,7 +344,14 @@ pub(super) fn lower_slide(
         _ => NodeKind::Column { children },
     };
 
-    let transition = match el
+    (slide_layout, kind)
+}
+
+fn resolve_slide_transition(
+    el: &Element,
+    default_transition: Option<Transition>,
+) -> Option<Transition> {
+    match el
         .attrs
         .get("transition")
         .map(|s| s.trim().to_ascii_lowercase())
@@ -292,17 +359,7 @@ pub(super) fn lower_slide(
         Some(ref t) if t == "none" => None,
         Some(_) => parse_transition_attr(el),
         None => default_transition,
-    };
-
-    let root = build_ir_node(el, "slide", kind);
-    Ok(Slide {
-        name,
-        notes,
-        rich_notes,
-        transition,
-        layout: slide_layout,
-        root,
-    })
+    }
 }
 
 fn lower_reused_slide(el: &Element) -> Result<Slide, ParseError> {
@@ -356,22 +413,10 @@ fn parse_rich_notes(nodes: &[DomNode]) -> Vec<NoteBlock> {
     let mut blocks = Vec::new();
     let mut inline_buf: Vec<DomNode> = Vec::new();
 
-    let flush_inline = |buf: &mut Vec<DomNode>, out: &mut Vec<NoteBlock>| {
-        if buf.is_empty() {
-            return;
-        }
-        for para in extract_rich_paragraphs(buf) {
-            if !para.is_empty() {
-                out.push(NoteBlock::Paragraph(para));
-            }
-        }
-        buf.clear();
-    };
-
     for node in nodes {
         match node {
             DomNode::Element(el) if matches!(el.tag.as_str(), "p" | "div" | "h1" | "h2" | "h3") => {
-                flush_inline(&mut inline_buf, &mut blocks);
+                flush_inline_notes(&mut inline_buf, &mut blocks);
                 for para in extract_rich_paragraphs(&el.children) {
                     if !para.is_empty() {
                         blocks.push(NoteBlock::Paragraph(para));
@@ -379,27 +424,47 @@ fn parse_rich_notes(nodes: &[DomNode]) -> Vec<NoteBlock> {
                 }
             }
             DomNode::Element(el) if matches!(el.tag.as_str(), "ul" | "ol" | "bullets") => {
-                flush_inline(&mut inline_buf, &mut blocks);
-                let ordered = el.tag == "ol";
-                let mut items = Vec::new();
-                for child in &el.children {
-                    if let DomNode::Element(li) = child
-                        && li.tag == "li"
-                    {
-                        for para in extract_rich_paragraphs(&li.children) {
-                            if !para.is_empty() {
-                                items.push(para);
-                            }
-                        }
-                    }
-                }
-                if !items.is_empty() {
-                    blocks.push(NoteBlock::List { ordered, items });
+                flush_inline_notes(&mut inline_buf, &mut blocks);
+                if let Some(list_block) = parse_note_list_element(el) {
+                    blocks.push(list_block);
                 }
             }
             other => inline_buf.push(other.clone()),
         }
     }
-    flush_inline(&mut inline_buf, &mut blocks);
+    flush_inline_notes(&mut inline_buf, &mut blocks);
     blocks
+}
+
+fn flush_inline_notes(buf: &mut Vec<DomNode>, out: &mut Vec<NoteBlock>) {
+    if buf.is_empty() {
+        return;
+    }
+    for para in extract_rich_paragraphs(buf) {
+        if !para.is_empty() {
+            out.push(NoteBlock::Paragraph(para));
+        }
+    }
+    buf.clear();
+}
+
+fn parse_note_list_element(el: &Element) -> Option<NoteBlock> {
+    let ordered = el.tag == "ol";
+    let mut items = Vec::new();
+    for child in &el.children {
+        if let DomNode::Element(li) = child
+            && li.tag == "li"
+        {
+            for para in extract_rich_paragraphs(&li.children) {
+                if !para.is_empty() {
+                    items.push(para);
+                }
+            }
+        }
+    }
+    if items.is_empty() {
+        None
+    } else {
+        Some(NoteBlock::List { ordered, items })
+    }
 }

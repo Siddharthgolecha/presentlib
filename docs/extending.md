@@ -9,6 +9,7 @@ Links point at files, not lines, so they survive edits. Search the file for the 
 ```mermaid
 flowchart LR
     A[HTML source] --> B[presentlib-parse]
+    B <-->|script feature| S[presentlib-script]
     B -->|Deck IR| C[presentlib-style]
     C -->|StyledDeck| D[presentlib-layout]
     D -->|LayoutDeck + diagnostics| E[presentlib-pptx]
@@ -30,6 +31,28 @@ flowchart LR
 Shared types live in [`presentlib-ir`](../crates/presentlib-ir/src/lib.rs): `Node` and `NodeKind` ([`document.rs`](../crates/presentlib-ir/src/document.rs)), `Diagnostic`, units, themes, SmartArt types and the raw DOM (`RawNode`, `RawElement`).
 
 Helper crates: `presentlib-charts`, `presentlib-math`, `presentlib-smartart` and `presentlib-diagram` are called by layout and the renderers. `presentlib-xml` holds the element builder shared by the OOXML writers.
+
+### Where a change goes
+
+Use this to find the crate for a change. Each branch ends at the section of this page with the steps.
+
+```mermaid
+flowchart TD
+    Q{What are you adding?}
+    Q -->|Tag that behaves like an existing one| A[lower_node arm in presentlib-parse]
+    Q -->|New kind of element| N[NodeKind in presentlib-ir]
+    Q -->|Attribute for one element| B[lower_node arm and NodeKind field]
+    Q -->|Attribute that is a CSS shortcut| H[apply_html_attrs in presentlib-style]
+    Q -->|CSS property| C[ComputedStyle and apply_declaration in presentlib-style]
+    N --> P[lower_node in presentlib-parse]
+    P --> K[apply_kind_defaults in presentlib-style]
+    K --> L[measure_leaf in presentlib-layout]
+    L --> R[presentlib-svg node match and presentlib-pptx-shapes emit_node]
+    R --> D[verify.rs in presentlib-decompile]
+    C --> U[Consumers: layout, pptx-core, svg, decompile]
+```
+
+Details: [alias](#alias-for-an-existing-kind), [new kind](#new-kind-of-element), [attribute](#new-attribute-on-an-existing-tag) and [CSS property](#add-a-css-property).
 
 ### Cascade order
 

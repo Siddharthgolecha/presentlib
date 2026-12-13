@@ -64,45 +64,15 @@ fn lower_text_node(text: &str) -> Option<Node> {
 }
 
 fn lower_element(el: &Element) -> Result<Option<Node>, ParseError> {
-    if el.tag == "smartart" {
-        let spec = parse_smartart_spec(el, None);
-        return Ok(Some(build_ir_node(
-            el,
-            "smartart",
-            NodeKind::SmartArt(spec),
-        )));
-    }
-    if let Some(sa_attr) = el.attrs.get("smartart")
-        && let Some(kind) = SmartArtKind::parse(sa_attr)
-    {
-        let spec = parse_smartart_spec(el, Some(kind));
-        return Ok(Some(build_ir_node(
-            el,
-            el.tag.as_str(),
-            NodeKind::SmartArt(spec),
-        )));
+    if let Some(node) = lower_smartart(el) {
+        return Ok(Some(node));
     }
     match el.tag.as_str() {
         "row" => lower_container(el, "row", |children| NodeKind::Row { children }),
         "col" | "column" => lower_container(el, "column", |children| NodeKind::Column { children }),
-        "grid" => {
-            let columns = parse_grid_columns(el.attrs.get("columns").map(|s| s.as_str()));
-            let children = lower_children(&el.children)?;
-            Ok(Some(build_ir_node(
-                el,
-                "grid",
-                NodeKind::Grid { columns, children },
-            )))
-        }
+        "grid" => lower_grid(el).map(Some),
         "stack" => lower_container(el, "stack", |children| NodeKind::Stack { children }),
-        "box" | "div" | "card" | "section" | "group" => {
-            let children = lower_children(&el.children)?;
-            let mut node = build_ir_node(el, el.tag.as_str(), NodeKind::Box { children });
-            if el.tag == "group" {
-                node.grouped = true;
-            }
-            Ok(Some(node))
-        }
+        "box" | "div" | "card" | "section" | "group" => lower_box(el).map(Some),
         "h1" | "h2" | "h3" | "p" | "text" | "span" | "subtitle" | "caption" => {
             Ok(Some(lower_text_element(el)))
         }
@@ -112,77 +82,116 @@ fn lower_element(el: &Element) -> Result<Option<Node>, ParseError> {
         "connector" => Ok(Some(lower_connector(el))),
         "hr" | "divider" => Ok(Some(lower_divider(el))),
         "spacer" => Ok(Some(build_ir_node(el, "spacer", NodeKind::Spacer))),
-        "math" => {
-            let latex = decode_entities(&collect_raw_text(&el.children))
-                .trim()
-                .to_string();
-            Ok(Some(build_ir_node(el, "math", NodeKind::Math { latex })))
-        }
+        "math" => Ok(Some(lower_math(el))),
         "codeblock" | "pre" => Ok(Some(lower_codeblock(el))),
-        "diagram" => {
-            let source = decode_entities(&collect_raw_text(&el.children));
-            Ok(Some(build_ir_node(
-                el,
-                "diagram",
-                NodeKind::Diagram { source },
-            )))
-        }
+        "diagram" => Ok(Some(lower_diagram(el))),
         "svg" => Ok(Some(lower_svg(el))),
         "icon" => Ok(Some(lower_icon(el))),
         "video" => Ok(Some(lower_media(el, MediaKind::Video))),
         "audio" => Ok(Some(lower_media(el, MediaKind::Audio))),
-        "chart" => {
-            let mut spec = parse_chart_spec(el);
-            parse_callouts(el, &mut spec)?;
-            Ok(Some(build_ir_node(el, "chart", NodeKind::Chart(spec))))
-        }
+        "chart" => lower_chart(el).map(Some),
         "table" => Ok(Some(lower_table(el))),
-        "zoom" => {
-            let kind = match el
-                .attrs
-                .get("type")
-                .map(|s| s.to_ascii_lowercase())
-                .as_deref()
-            {
-                Some("section") => ZoomKind::Section,
-                Some("summary") => ZoomKind::Summary,
-                _ if el
-                    .attrs
-                    .get("target")
-                    .is_some_and(|s| s.to_ascii_lowercase().starts_with("section:")) =>
-                {
-                    ZoomKind::Section
-                }
-                _ => ZoomKind::Slide,
-            };
-            let targets = if kind == ZoomKind::Summary {
-                el.children
-                    .iter()
-                    .filter_map(|n| match n {
-                        DomNode::Element(e) if e.tag == "zoom" => e.attrs.get("target").cloned(),
-                        _ => None,
-                    })
-                    .collect()
-            } else {
-                el.attrs.get("target").cloned().into_iter().collect()
-            };
-            Ok(Some(build_ir_node(
-                el,
-                "zoom",
-                NodeKind::Zoom {
-                    kind,
-                    targets,
-                    return_to_zoom: !attr_flag(el, "no-return-to-zoom"),
-                },
-            )))
-        }
+        "zoom" => Ok(Some(lower_zoom(el))),
         "style" | "script" | "notes" => Ok(None),
-        other => {
-            // Unknown container-like tag falls back to Box
-            let children = lower_children(&el.children)?;
-            Ok(Some(build_ir_node(el, other, NodeKind::Box { children })))
-        }
+        _ => lower_unknown(el).map(Some),
     }
+}
+
+/// A `<smartart>` element, or any element carrying a valid `smartart` attribute.
+fn lower_smartart(el: &Element) -> Option<Node> {
+    if el.tag == "smartart" {
+        let spec = parse_smartart_spec(el, None);
+        return Some(build_ir_node(el, "smartart", NodeKind::SmartArt(spec)));
+    }
+    let kind = SmartArtKind::parse(el.attrs.get("smartart")?)?;
+    let spec = parse_smartart_spec(el, Some(kind));
+    Some(build_ir_node(el, el.tag.as_str(), NodeKind::SmartArt(spec)))
+}
+
+fn lower_grid(el: &Element) -> Result<Node, ParseError> {
+    let columns = parse_grid_columns(el.attrs.get("columns").map(|s| s.as_str()));
+    let children = lower_children(&el.children)?;
+    Ok(build_ir_node(
+        el,
+        "grid",
+        NodeKind::Grid { columns, children },
+    ))
+}
+
+fn lower_box(el: &Element) -> Result<Node, ParseError> {
+    let children = lower_children(&el.children)?;
+    let mut node = build_ir_node(el, el.tag.as_str(), NodeKind::Box { children });
+    if el.tag == "group" {
+        node.grouped = true;
+    }
+    Ok(node)
+}
+
+fn lower_math(el: &Element) -> Node {
+    let latex = decode_entities(&collect_raw_text(&el.children))
+        .trim()
+        .to_string();
+    build_ir_node(el, "math", NodeKind::Math { latex })
+}
+
+fn lower_diagram(el: &Element) -> Node {
+    let source = decode_entities(&collect_raw_text(&el.children));
+    build_ir_node(el, "diagram", NodeKind::Diagram { source })
+}
+
+fn lower_chart(el: &Element) -> Result<Node, ParseError> {
+    let mut spec = parse_chart_spec(el);
+    parse_callouts(el, &mut spec)?;
+    Ok(build_ir_node(el, "chart", NodeKind::Chart(spec)))
+}
+
+fn zoom_kind(el: &Element) -> ZoomKind {
+    match attr_lowercase(el, "type").as_deref() {
+        Some("section") => ZoomKind::Section,
+        Some("summary") => ZoomKind::Summary,
+        _ if attr_lowercase(el, "target").is_some_and(|t| t.starts_with("section:")) => {
+            ZoomKind::Section
+        }
+        _ => ZoomKind::Slide,
+    }
+}
+
+fn zoom_targets(el: &Element, kind: ZoomKind) -> Vec<String> {
+    if kind == ZoomKind::Summary {
+        el.children
+            .iter()
+            .filter_map(|n| match n {
+                DomNode::Element(e) if e.tag == "zoom" => e.attrs.get("target").cloned(),
+                _ => None,
+            })
+            .collect()
+    } else {
+        el.attrs.get("target").cloned().into_iter().collect()
+    }
+}
+
+fn lower_zoom(el: &Element) -> Node {
+    let kind = zoom_kind(el);
+    let targets = zoom_targets(el, kind);
+    build_ir_node(
+        el,
+        "zoom",
+        NodeKind::Zoom {
+            kind,
+            targets,
+            return_to_zoom: !attr_flag(el, "no-return-to-zoom"),
+        },
+    )
+}
+
+/// Unknown container-like tag falls back to Box.
+fn lower_unknown(el: &Element) -> Result<Node, ParseError> {
+    let children = lower_children(&el.children)?;
+    Ok(build_ir_node(
+        el,
+        el.tag.as_str(),
+        NodeKind::Box { children },
+    ))
 }
 
 fn lower_container(

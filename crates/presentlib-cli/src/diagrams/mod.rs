@@ -79,92 +79,112 @@ impl DiagramHost {
         engine: &str,
         request: &DiagramRequest<'_>,
     ) -> Result<RenderedDiagram, String> {
-        let drawio = engine == "drawio";
         if request.output == DiagramOutputMode::Native {
             return Err(format!(
                 "{engine} supplies image output; use output=\"auto\" or \"svg\""
             ));
         }
-        let executable = (if drawio { &self.config.drawio } else { &self.config.mermaid })
-            .as_deref().ok_or_else(|| format!("configure {engine} in --diagram-config (see the diagram provider installation guide)"))?;
-        let work = tempfile::tempdir().map_err(|err| err.to_string())?;
-        let input = work.path().join(if drawio {
-            "diagram.drawio"
+        let kind = if engine == "drawio" {
+            BuiltinEngine::Drawio
         } else {
-            "diagram.mmd"
-        });
-        fs::write(&input, request.source).map_err(|err| err.to_string())?;
-        let dark = dark_background(request.theme.background);
-        let theme = if dark { "dark" } else { "light" };
-        let mermaid_json = work.path().join("mermaid.json");
-        if !drawio {
-            let config = serde_json::json!({
-                "htmlLabels": false,
-                "securityLevel": "strict",
-                "deterministicIds": true,
-                "deterministicIDSeed": "presentlib",
-                "theme": if dark { "dark" } else { "default" },
-            });
-            fs::write(&mermaid_json, config.to_string()).map_err(|err| err.to_string())?;
-        }
-        let export = |format: &str| -> Result<Vec<u8>, String> {
-            let output = work.path().join(format!("diagram.{format}"));
-            let mut cmd = self.command(executable);
-            if drawio {
-                cmd.args([
-                    "--export",
-                    "--format",
-                    format,
-                    "--page-index",
-                    "1",
-                    "--transparent",
-                    "--theme",
-                    theme,
-                    "--disable-update",
-                    "--no-silent-update",
-                ]);
-                if format == "svg" {
-                    cmd.arg("--embed-svg-images")
-                        .args(["--embed-svg-fonts", "false"]);
-                } else {
-                    let fitted_px = |pt: f32| (pt * 2.0).round().clamp(256.0, 2048.0).to_string();
-                    cmd.arg("--width")
-                        .arg(fitted_px(request.width_pt))
-                        .arg("--height")
-                        .arg(fitted_px(request.height_pt));
-                }
-                cmd.arg("--output").arg(&output).arg(&input);
-            } else {
-                cmd.arg("--input")
-                    .arg(&input)
-                    .arg("--output")
-                    .arg(&output)
-                    .arg("--configFile")
-                    .arg(&mermaid_json)
-                    .args(["--backgroundColor", "transparent"]);
-                if format == "png" {
-                    cmd.args(["--scale", "2"]);
-                }
-                if let Some(path) = &self.config.mermaid_puppeteer_config {
-                    cmd.arg("--puppeteerConfigFile").arg(self.dir.join(path));
-                }
-            }
-            process::run(cmd, work.path(), None, Some(&output))?;
-            process::read_limited(&output)
+            BuiltinEngine::Mermaid
         };
-        let svg = String::from_utf8(export("svg")?).map_err(|err| err.to_string())?;
-        let svg = if drawio {
-            strip_drawio_doctype(svg)
-        } else {
-            svg
+        let executable = self.builtin_executable(kind).ok_or_else(|| format!("configure {engine} in --diagram-config (see the diagram provider installation guide)"))?;
+        let work = tempfile::tempdir().map_err(|err| err.to_string())?;
+        let job = BuiltinJob::prepare(self, kind, executable, work.path(), request)?;
+        job.render_image(request.output)
+    }
+
+    fn builtin_executable(&self, kind: BuiltinEngine) -> Option<&Path> {
+        match kind {
+            BuiltinEngine::Drawio => self.config.drawio.as_deref(),
+            BuiltinEngine::Mermaid => self.config.mermaid.as_deref(),
+        }
+    }
+}
+
+#[derive(Clone, Copy, PartialEq)]
+enum BuiltinEngine {
+    Drawio,
+    Mermaid,
+}
+
+impl BuiltinEngine {
+    fn input_file_name(self) -> &'static str {
+        match self {
+            Self::Drawio => "diagram.drawio",
+            Self::Mermaid => "diagram.mmd",
+        }
+    }
+}
+
+/// One built-in engine invocation: the staged input plus everything needed to export it.
+struct BuiltinJob<'a> {
+    host: &'a DiagramHost,
+    engine: BuiltinEngine,
+    executable: &'a Path,
+    work: &'a Path,
+    input: PathBuf,
+    dark: bool,
+    width_pt: f32,
+    height_pt: f32,
+}
+
+impl<'a> BuiltinJob<'a> {
+    fn prepare(
+        host: &'a DiagramHost,
+        engine: BuiltinEngine,
+        executable: &'a Path,
+        work: &'a Path,
+        request: &DiagramRequest<'_>,
+    ) -> Result<Self, String> {
+        let input = work.join(engine.input_file_name());
+        fs::write(&input, request.source).map_err(|err| err.to_string())?;
+        let job = Self {
+            host,
+            engine,
+            executable,
+            work,
+            input,
+            dark: dark_background(request.theme.background),
+            width_pt: request.width_pt,
+            height_pt: request.height_pt,
+        };
+        if engine == BuiltinEngine::Mermaid {
+            job.write_mermaid_config()?;
+        }
+        Ok(job)
+    }
+
+    fn mermaid_config_path(&self) -> PathBuf {
+        self.work.join("mermaid.json")
+    }
+
+    fn write_mermaid_config(&self) -> Result<(), String> {
+        let config = serde_json::json!({
+            "htmlLabels": false,
+            "securityLevel": "strict",
+            "deterministicIds": true,
+            "deterministicIDSeed": "presentlib",
+            "theme": if self.dark { "dark" } else { "default" },
+        });
+        fs::write(self.mermaid_config_path(), config.to_string()).map_err(|err| err.to_string())
+    }
+
+    /// Prefer vector output; fall back to an engine-produced PNG when the mode allows it.
+    fn render_image(&self, mode: DiagramOutputMode) -> Result<RenderedDiagram, String> {
+        let svg = String::from_utf8(self.export("svg")?).map_err(|err| err.to_string())?;
+        let svg = match self.engine {
+            BuiltinEngine::Drawio => strip_drawio_doctype(svg),
+            BuiltinEngine::Mermaid => svg,
         };
         match media::svg_image(svg) {
             Ok(output) => Ok(RenderedDiagram {
                 output,
                 warning: None,
             }),
-            Err(reason) if request.output == DiagramOutputMode::Auto => {
-                let png = export("png").map_err(|err| {
+            Err(reason) if mode == DiagramOutputMode::Auto => {
+                let png = self.export("png").map_err(|err| {
                     format!("vector export failed ({reason}); PNG export failed: {err}")
                 })?;
                 Ok(RenderedDiagram {
@@ -177,6 +197,65 @@ impl DiagramHost {
             Err(reason) => Err(format!("vector output unavailable: {reason}")),
         }
     }
+
+    fn export(&self, format: &str) -> Result<Vec<u8>, String> {
+        let output = self.work.join(format!("diagram.{format}"));
+        let mut cmd = self.host.command(self.executable);
+        match self.engine {
+            BuiltinEngine::Drawio => self.add_drawio_args(&mut cmd, format, &output),
+            BuiltinEngine::Mermaid => self.add_mermaid_args(&mut cmd, format, &output),
+        }
+        process::run(cmd, self.work, None, Some(&output))?;
+        process::read_limited(&output)
+    }
+
+    fn add_drawio_args(&self, cmd: &mut Command, format: &str, output: &Path) {
+        let theme = if self.dark { "dark" } else { "light" };
+        cmd.args([
+            "--export",
+            "--format",
+            format,
+            "--page-index",
+            "1",
+            "--transparent",
+            "--theme",
+            theme,
+            "--disable-update",
+            "--no-silent-update",
+        ]);
+        if format == "svg" {
+            cmd.arg("--embed-svg-images")
+                .args(["--embed-svg-fonts", "false"]);
+        } else {
+            cmd.arg("--width")
+                .arg(drawio_fitted_px(self.width_pt))
+                .arg("--height")
+                .arg(drawio_fitted_px(self.height_pt));
+        }
+        cmd.arg("--output").arg(output).arg(&self.input);
+    }
+
+    fn add_mermaid_args(&self, cmd: &mut Command, format: &str, output: &Path) {
+        cmd.arg("--input")
+            .arg(&self.input)
+            .arg("--output")
+            .arg(output)
+            .arg("--configFile")
+            .arg(self.mermaid_config_path())
+            .args(["--backgroundColor", "transparent"]);
+        if format == "png" {
+            cmd.args(["--scale", "2"]);
+        }
+        if let Some(path) = &self.host.config.mermaid_puppeteer_config {
+            cmd.arg("--puppeteerConfigFile")
+                .arg(self.host.dir.join(path));
+        }
+    }
+}
+
+/// draw.io PNG export size in pixels for a viewport side in points.
+fn drawio_fitted_px(pt: f32) -> String {
+    (pt * 2.0).round().clamp(256.0, 2048.0).to_string()
 }
 
 impl DiagramProvider for DiagramHost {

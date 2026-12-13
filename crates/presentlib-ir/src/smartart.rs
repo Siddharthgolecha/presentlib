@@ -168,53 +168,10 @@ impl SmartArtKind {
     /// Map a Microsoft OfficeArt `loTypeId` URI back to a `SmartArtKind`.
     pub fn from_ooxml_uri(uri: &str) -> Option<Self> {
         let lower = uri.to_ascii_lowercase();
-        if lower.contains("chevron") {
-            Some(Self::Chevron)
-        } else if lower.contains("arrow4") || lower.contains("timeline") {
-            Some(Self::Timeline)
-        } else if lower.contains("process") || lower.contains("step") {
-            Some(Self::ArrowProcess)
-        } else if lower.contains("picturestrips") {
-            Some(Self::PictureStrips)
-        } else if lower.contains("captionedpictures") {
-            Some(Self::CaptionedPictures)
-        } else if lower.contains("pictureaccent") || lower.contains("picture") {
-            Some(Self::PictureAccent)
-        } else if lower.contains("hlist") || lower.contains("hprocess") {
-            Some(Self::HorizontalList)
-        } else if lower.contains("vlist5") || lower.contains("accent") {
-            Some(Self::AccentList)
-        } else if lower.contains("vlist") || lower.contains("list") {
-            Some(Self::VerticalList)
-        } else if lower.contains("hierarchy3") || lower.contains("hierarchy4") {
-            Some(Self::HorizontalHierarchy)
-        } else if lower.contains("orgchart") || lower.contains("hierarchy") {
-            Some(Self::OrgChart)
-        } else if lower.contains("radial") {
-            Some(Self::Radial)
-        } else if lower.contains("cycle") {
-            Some(Self::Cycle)
-        } else if lower.contains("matrix2") {
-            Some(Self::TitledMatrix)
-        } else if lower.contains("matrix") {
-            Some(Self::Matrix)
-        } else if lower.contains("funnel") {
-            Some(Self::Funnel)
-        } else if lower.contains("pyramid2") {
-            Some(Self::InvertedPyramid)
-        } else if lower.contains("pyramid") {
-            Some(Self::Pyramid)
-        } else if lower.contains("target") {
-            Some(Self::Target)
-        } else if lower.contains("equation") {
-            Some(Self::Equation)
-        } else if lower.contains("venn") {
-            Some(Self::Venn)
-        } else if lower.contains("arrow") || lower.contains("converg") {
-            Some(Self::Converging)
-        } else {
-            None
-        }
+        URI_MATCH_RULES
+            .iter()
+            .find(|rule| rule.needles.iter().any(|needle| lower.contains(needle)))
+            .map(|rule| rule.kind)
     }
 
     /// Default intrinsic height (in pt) when height is `auto`.
@@ -238,6 +195,104 @@ impl SmartArtKind {
         }
     }
 }
+
+/// A substring-match rule for [`SmartArtKind::from_ooxml_uri`]: the first rule (in order)
+/// with any needle contained in the lower-cased URI wins, so specific rules precede generic ones.
+struct UriMatchRule {
+    needles: &'static [&'static str],
+    kind: SmartArtKind,
+}
+
+const URI_MATCH_RULES: &[UriMatchRule] = &[
+    UriMatchRule {
+        needles: &["chevron"],
+        kind: SmartArtKind::Chevron,
+    },
+    UriMatchRule {
+        needles: &["arrow4", "timeline"],
+        kind: SmartArtKind::Timeline,
+    },
+    UriMatchRule {
+        needles: &["process", "step"],
+        kind: SmartArtKind::ArrowProcess,
+    },
+    UriMatchRule {
+        needles: &["picturestrips"],
+        kind: SmartArtKind::PictureStrips,
+    },
+    UriMatchRule {
+        needles: &["captionedpictures"],
+        kind: SmartArtKind::CaptionedPictures,
+    },
+    UriMatchRule {
+        needles: &["pictureaccent", "picture"],
+        kind: SmartArtKind::PictureAccent,
+    },
+    UriMatchRule {
+        needles: &["hlist", "hprocess"],
+        kind: SmartArtKind::HorizontalList,
+    },
+    UriMatchRule {
+        needles: &["vlist5", "accent"],
+        kind: SmartArtKind::AccentList,
+    },
+    UriMatchRule {
+        needles: &["vlist", "list"],
+        kind: SmartArtKind::VerticalList,
+    },
+    UriMatchRule {
+        needles: &["hierarchy3", "hierarchy4"],
+        kind: SmartArtKind::HorizontalHierarchy,
+    },
+    UriMatchRule {
+        needles: &["orgchart", "hierarchy"],
+        kind: SmartArtKind::OrgChart,
+    },
+    UriMatchRule {
+        needles: &["radial"],
+        kind: SmartArtKind::Radial,
+    },
+    UriMatchRule {
+        needles: &["cycle"],
+        kind: SmartArtKind::Cycle,
+    },
+    UriMatchRule {
+        needles: &["matrix2"],
+        kind: SmartArtKind::TitledMatrix,
+    },
+    UriMatchRule {
+        needles: &["matrix"],
+        kind: SmartArtKind::Matrix,
+    },
+    UriMatchRule {
+        needles: &["funnel"],
+        kind: SmartArtKind::Funnel,
+    },
+    UriMatchRule {
+        needles: &["pyramid2"],
+        kind: SmartArtKind::InvertedPyramid,
+    },
+    UriMatchRule {
+        needles: &["pyramid"],
+        kind: SmartArtKind::Pyramid,
+    },
+    UriMatchRule {
+        needles: &["target"],
+        kind: SmartArtKind::Target,
+    },
+    UriMatchRule {
+        needles: &["equation"],
+        kind: SmartArtKind::Equation,
+    },
+    UriMatchRule {
+        needles: &["venn"],
+        kind: SmartArtKind::Venn,
+    },
+    UriMatchRule {
+        needles: &["arrow", "converg"],
+        kind: SmartArtKind::Converging,
+    },
+];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]

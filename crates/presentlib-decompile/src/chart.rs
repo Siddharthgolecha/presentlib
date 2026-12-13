@@ -44,6 +44,20 @@ fn solid_fill_css(
         .map(|c| c.to_css())
 }
 
+/// Theme and color-map override used to resolve series colors.
+#[derive(Clone, Copy)]
+struct ColorScope<'a> {
+    theme: &'a PptxTheme,
+    clr_map_ovr: Option<&'a HashMap<String, String>>,
+}
+
+/// How a series is placed within the chart: its combo kind and whether it uses the right axis.
+#[derive(Clone, Copy)]
+struct SeriesPlacement {
+    kind: Option<SeriesKind>,
+    secondary_axis: bool,
+}
+
 pub fn parse_chart_space(
     root: &XmlNode,
     theme: &PptxTheme,
@@ -57,17 +71,11 @@ pub fn parse_chart_space(
     let plots = collect_plot_elements(plot_area);
     let (first_kind, first_el) = *plots.first()?;
 
-    let right_ax_ids: Vec<&str> = plot_area
-        .children_named("valAx")
-        .filter(|ax| ax.child("axPos").and_then(|p| p.attr("val")) == Some("r"))
-        .filter_map(|ax| ax.child("axId").and_then(|id| id.attr("val")))
-        .collect();
-
+    let right_ax_ids = right_value_axis_ids(plot_area);
     let is_combo = plots.len() > 1
-        || plots.iter().any(|(_, el)| {
-            el.children_named("axId")
-                .any(|id| id.attr("val").is_some_and(|v| right_ax_ids.contains(&v)))
-        });
+        || plots
+            .iter()
+            .any(|(_, el)| uses_right_axis(el, &right_ax_ids));
 
     let mut spec = ChartSpec {
         kind: if is_combo {
@@ -80,16 +88,50 @@ pub fn parse_chart_space(
         ..Default::default()
     };
     apply_plot_options(&mut spec, first_el);
+    let scope = ColorScope { theme, clr_map_ovr };
+    spec.series = collect_ordered_series(&mut spec, &plots, is_combo, &right_ax_ids, scope);
+    spec.legend = parse_legend(chart);
+    parse_axes(&mut spec, plot_area);
+    Some(spec)
+}
+
+fn right_value_axis_ids(plot_area: &XmlNode) -> Vec<&str> {
+    plot_area
+        .children_named("valAx")
+        .filter(|ax| ax.child("axPos").and_then(|p| p.attr("val")) == Some("r"))
+        .filter_map(|ax| ax.child("axId").and_then(|id| id.attr("val")))
+        .collect()
+}
+
+fn uses_right_axis(chart_el: &XmlNode, right_ax_ids: &[&str]) -> bool {
+    chart_el
+        .children_named("axId")
+        .any(|id| id.attr("val").is_some_and(|v| right_ax_ids.contains(&v)))
+}
+
+/// Series kind a plot contributes when the chart is a combo.
+fn combo_series_kind(plot_kind: ChartKind) -> SeriesKind {
+    match plot_kind {
+        ChartKind::Line => SeriesKind::Line,
+        ChartKind::Area | ChartKind::StackedArea => SeriesKind::Area,
+        _ => SeriesKind::Column,
+    }
+}
+
+/// Build the series of every plot, ordered by `c:order` (falling back to `c:idx`).
+fn collect_ordered_series(
+    spec: &mut ChartSpec,
+    plots: &[(ChartKind, &XmlNode)],
+    is_combo: bool,
+    right_ax_ids: &[&str],
+    scope: ColorScope<'_>,
+) -> Vec<ChartSeries> {
     let mut ordered_series: Vec<(usize, ChartSeries)> = Vec::new();
-    for (plot_kind, chart_el) in &plots {
-        let ser_kind = is_combo.then_some(match plot_kind {
-            ChartKind::Line => SeriesKind::Line,
-            ChartKind::Area | ChartKind::StackedArea => SeriesKind::Area,
-            _ => SeriesKind::Column,
-        });
-        let secondary = chart_el
-            .children_named("axId")
-            .any(|id| id.attr("val").is_some_and(|v| right_ax_ids.contains(&v)));
+    for (plot_kind, chart_el) in plots {
+        let placement = SeriesPlacement {
+            kind: is_combo.then(|| combo_series_kind(*plot_kind)),
+            secondary_axis: uses_right_axis(chart_el, right_ax_ids),
+        };
         for ser in chart_el.children_named("ser") {
             let order = ser
                 .child("order")
@@ -97,15 +139,12 @@ pub fn parse_chart_space(
                 .and_then(|n| n.attr_i64("val"))
                 .unwrap_or(ordered_series.len() as i64)
                 .max(0) as usize;
-            let s = build_series(&mut spec, ser, ser_kind, secondary, theme, clr_map_ovr);
-            ordered_series.push((order, s));
+            let series = build_series(spec, ser, placement, scope);
+            ordered_series.push((order, series));
         }
     }
     ordered_series.sort_by_key(|(ord, _)| *ord);
-    spec.series = ordered_series.into_iter().map(|(_, s)| s).collect();
-    spec.legend = parse_legend(chart);
-    parse_axes(&mut spec, plot_area);
-    Some(spec)
+    ordered_series.into_iter().map(|(_, s)| s).collect()
 }
 
 fn parse_error_bars(ser: &XmlNode) -> Option<ErrorBars> {
@@ -146,7 +185,29 @@ fn parse_error_bars(ser: &XmlNode) -> Option<ErrorBars> {
 /// Parse native MS-ODRAWXML ChartEx cached dimensions and waterfall subtotal indices.
 fn parse_chartex_space(root: &XmlNode) -> Option<ChartSpec> {
     let data = root.child("chartData")?.children_named("data").next()?;
-    let string_dim = data.child("strDim")?;
+    let labels = chartex_label_levels(data.child("strDim")?)?;
+    let values = chartex_values(data.child("numDim")?.child("lvl")?)?;
+    let layout = root
+        .child("chart")?
+        .child("plotArea")?
+        .child("plotAreaRegion")?
+        .child("series")?;
+    let kind = chartex_kind(layout.attr("layoutId")?)?;
+    let totals = chartex_subtotal_indices(layout);
+    let entries = values
+        .iter()
+        .enumerate()
+        .map(|(i, &value)| chartex_entry(i, value, &labels, &totals, kind))
+        .collect();
+    Some(ChartSpec {
+        title: chartex_title(root),
+        chart_ex: Some(ChartExSpec { kind, entries }),
+        ..Default::default()
+    })
+}
+
+/// One label vector per `<cx:lvl>`, indexed by point position.
+fn chartex_label_levels(string_dim: &XmlNode) -> Option<Vec<Vec<String>>> {
     let mut labels = Vec::new();
     for level in string_dim.children_named("lvl") {
         let mut vals = vec![String::new(); level.attr_i64("ptCount").unwrap_or(0).max(0) as usize];
@@ -158,7 +219,10 @@ fn parse_chartex_space(root: &XmlNode) -> Option<ChartSpec> {
         }
         labels.push(vals);
     }
-    let numeric = data.child("numDim")?.child("lvl")?;
+    Some(labels)
+}
+
+fn chartex_values(numeric: &XmlNode) -> Option<Vec<f32>> {
     let mut values = vec![0.0; numeric.attr_i64("ptCount").unwrap_or(0).max(0) as usize];
     for pt in numeric.children_named("pt") {
         let i = pt.attr_i64("idx")?.max(0) as usize;
@@ -166,62 +230,64 @@ fn parse_chartex_space(root: &XmlNode) -> Option<ChartSpec> {
             values[i] = pt.text_content().parse().ok()?;
         }
     }
-    let layout = root
-        .child("chart")?
-        .child("plotArea")?
-        .child("plotAreaRegion")?
-        .child("series")?;
-    let kind = match layout.attr("layoutId")? {
-        "waterfall" => ChartExKind::Waterfall,
-        "funnel" => ChartExKind::Funnel,
-        "treemap" => ChartExKind::Treemap,
-        _ => return None,
-    };
-    let title = root
-        .child("chart")
+    Some(values)
+}
+
+fn chartex_kind(layout_id: &str) -> Option<ChartExKind> {
+    match layout_id {
+        "waterfall" => Some(ChartExKind::Waterfall),
+        "funnel" => Some(ChartExKind::Funnel),
+        "treemap" => Some(ChartExKind::Treemap),
+        _ => None,
+    }
+}
+
+fn chartex_title(root: &XmlNode) -> Option<String> {
+    root.child("chart")
         .and_then(|chart| chart.child("title"))
         .and_then(|title| title.child("tx"))
         .and_then(|tx| tx.child("txData"))
         .and_then(|data| data.child("v"))
-        .map(XmlNode::text_content);
-    let totals: Vec<usize> = layout
+        .map(XmlNode::text_content)
+}
+
+fn chartex_subtotal_indices(layout: &XmlNode) -> Vec<usize> {
+    layout
         .child("layoutPr")
         .into_iter()
         .flat_map(|p| p.child("subtotals"))
         .flat_map(|s| s.children_named("idx"))
         .filter_map(|n| n.attr_i64("val").map(|v| v.max(0) as usize))
-        .collect();
-    let entries = values
+        .collect()
+}
+
+fn chartex_entry(
+    index: usize,
+    value: f32,
+    labels: &[Vec<String>],
+    totals: &[usize],
+    kind: ChartExKind,
+) -> ChartExEntry {
+    let path = labels
         .iter()
-        .enumerate()
-        .map(|(i, &value)| {
-            let path = labels
-                .iter()
-                .rev()
-                .filter_map(|level| level.get(i).cloned())
-                .filter(|s| !s.is_empty())
-                .collect::<Vec<_>>();
-            let label = path
-                .last()
-                .cloned()
-                .unwrap_or_else(|| format!("Item {}", i + 1));
-            ChartExEntry {
-                label,
-                value,
-                total: totals.contains(&i),
-                path: if kind == ChartExKind::Treemap {
-                    path
-                } else {
-                    Vec::new()
-                },
-            }
-        })
-        .collect();
-    Some(ChartSpec {
-        title,
-        chart_ex: Some(ChartExSpec { kind, entries }),
-        ..Default::default()
-    })
+        .rev()
+        .filter_map(|level| level.get(index).cloned())
+        .filter(|s| !s.is_empty())
+        .collect::<Vec<_>>();
+    let label = path
+        .last()
+        .cloned()
+        .unwrap_or_else(|| format!("Item {}", index + 1));
+    ChartExEntry {
+        label,
+        value,
+        total: totals.contains(&index),
+        path: if kind == ChartExKind::Treemap {
+            path
+        } else {
+            Vec::new()
+        },
+    }
 }
 
 /// Doughnut hole, bar gap, first pie slice angle and chart-level data labels.
@@ -252,11 +318,7 @@ fn apply_plot_options(spec: &mut ChartSpec, chart_el: &XmlNode) {
     }
 }
 
-fn parse_trendlines(
-    ser: &XmlNode,
-    theme: &PptxTheme,
-    clr_map_ovr: Option<&HashMap<String, String>>,
-) -> Vec<TrendlineSpec> {
+fn parse_trendlines(ser: &XmlNode, scope: ColorScope<'_>) -> Vec<TrendlineSpec> {
     ser.children_named("trendline")
         .map(|tl| {
             let order = tl
@@ -280,7 +342,7 @@ fn parse_trendlines(
             let ln = tl.child("spPr").and_then(|sp| sp.child("ln"));
             let color = ln
                 .and_then(|l| l.child("solidFill"))
-                .and_then(|sf| theme.resolve_color_with_map(sf, clr_map_ovr))
+                .and_then(|sf| scope.theme.resolve_color_with_map(sf, scope.clr_map_ovr))
                 .map(|c| c.to_css());
             let dashed = ln.is_none_or(|l| l.child("prstDash").is_some());
             TrendlineSpec {
@@ -301,11 +363,10 @@ fn parse_trendlines(
 fn build_series(
     spec: &mut ChartSpec,
     ser: &XmlNode,
-    kind: Option<SeriesKind>,
-    secondary_axis: bool,
-    theme: &PptxTheme,
-    clr_map_ovr: Option<&HashMap<String, String>>,
+    placement: SeriesPlacement,
+    scope: ColorScope<'_>,
 ) -> ChartSeries {
+    let ColorScope { theme, clr_map_ovr } = scope;
     if spec.categories.is_empty()
         && let Some(cat) = ser.child("cat")
     {
@@ -339,9 +400,9 @@ fn build_series(
         label_color: None,
         format: None,
         label_points: Vec::new(),
-        kind,
-        secondary_axis,
-        trendlines: parse_trendlines(ser, theme, clr_map_ovr),
+        kind: placement.kind,
+        secondary_axis: placement.secondary_axis,
+        trendlines: parse_trendlines(ser, scope),
         error_bars: parse_error_bars(ser),
     }
 }
