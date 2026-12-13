@@ -154,7 +154,18 @@ fn write_template_entries(
     pkg: &mut PackageWriter,
     template: &TemplatePackage,
 ) -> Result<(), PptxError> {
+    if !presentlib_ir::security::allows_filesystem_assets() {
+        return Err(PptxError::SlideImport(
+            "native PowerPoint templates are disabled by the compiler security policy".into(),
+        ));
+    }
     for entry in &template.preserved_entries {
+        if !presentlib_ir::security::validate_package_part(&entry.zip_path, &entry.bytes) {
+            return Err(PptxError::SlideImport(format!(
+                "{}: unsafe external relationships or SVG resources",
+                entry.zip_path
+            )));
+        }
         pkg.add_bytes(&entry.zip_path, &entry.bytes)?;
     }
     let has_table_styles = template

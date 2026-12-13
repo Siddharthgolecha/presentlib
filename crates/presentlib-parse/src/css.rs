@@ -18,7 +18,11 @@ pub fn parse_stylesheet_at(input: &str, file: Option<&Path>, first_line: usize) 
         css: &cleaned,
         original: input,
         offsets: &offsets,
-        base: file.and_then(Path::parent).and_then(|dir| {
+        base: file.and_then(|file| {
+            let dir = file.parent()?;
+            if presentlib_ir::security::is_virtual_asset(file) {
+                return Some(dir.to_path_buf());
+            }
             std::path::absolute(if dir.as_os_str().is_empty() {
                 Path::new(".")
             } else {

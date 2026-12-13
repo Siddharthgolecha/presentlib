@@ -155,20 +155,12 @@ fn render_reused_slide(slide: &LayoutSlide, base_dir: Option<&std::path::Path>) 
     let mut out = format!(
         "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"{w}pt\" height=\"{h}pt\" viewBox=\"0 0 {w} {h}\">"
     );
-    let preview = slide.root.node.attrs.get("preview").and_then(|path| {
-        let path =
-            presentlib_ir::security::resolve_confined_path(base_dir, std::path::Path::new(path))
-                .ok()?;
-        let mime = match path.extension()?.to_str()?.to_ascii_lowercase().as_str() {
-            "png" => "image/png",
-            "jpg" | "jpeg" => "image/jpeg",
-            "webp" => "image/webp",
-            "svg" => "image/svg+xml",
-            _ => return None,
-        };
-        let contents = std::fs::read(path).ok()?;
-        Some(format!("data:{mime};base64,{}", base64_encode(&contents)))
-    });
+    let preview = slide
+        .root
+        .node
+        .attrs
+        .get("preview")
+        .and_then(|path| presentlib_ir::security::image_data_url(base_dir, path));
     if let Some(preview) = preview {
         out.push_str(&format!(
             "<image width=\"{w}\" height=\"{h}\" preserveAspectRatio=\"xMidYMid meet\" href=\"{preview}\"/>"

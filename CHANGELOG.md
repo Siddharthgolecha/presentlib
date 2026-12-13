@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- Add compiler security profiles, configurable resource limits, and caller-supplied WASM assets.
+- Confine authored file reads to approved asset directories, require self-contained SVG resources, and validate imported PowerPoint relationships before copying package parts.
 - Include source line and column in Python layout diagnostics and CSS advisories when available.
 
 ## [0.5.0-rc.1] - 2026-12-13

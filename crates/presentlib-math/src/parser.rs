@@ -86,7 +86,7 @@ pub fn parse_latex_checked(input: &str) -> Result<(MathNode, Vec<String>), Strin
     let mut p = Parser::new(input);
     let nodes = p.parse_sequence(&[]);
     if p.depth_exceeded {
-        return Err(format!("LaTeX recursion exceeds limit of {MAX_MATH_DEPTH}"));
+        return Err(format!("LaTeX recursion exceeds limit of {}", p.max_depth));
     }
     Ok((flatten_row(nodes), p.unknown_commands))
 }
@@ -146,6 +146,7 @@ struct Parser<'a> {
     unknown_commands: Vec<String>,
     depth: usize,
     depth_exceeded: bool,
+    max_depth: usize,
 }
 
 impl<'a> Parser<'a> {
@@ -156,6 +157,9 @@ impl<'a> Parser<'a> {
             unknown_commands: Vec::new(),
             depth: 0,
             depth_exceeded: false,
+            max_depth: presentlib_ir::security::limits()
+                .math_depth
+                .min(MAX_MATH_DEPTH),
         }
     }
 
@@ -242,7 +246,7 @@ impl<'a> Parser<'a> {
     // Guard both recursive entry points: bare command arguments recurse via
     // parse_atom, while n-ary operator bodies recurse via parse_scripted_atom.
     fn enter(&mut self) -> bool {
-        if self.depth >= MAX_MATH_DEPTH {
+        if self.depth >= self.max_depth {
             self.depth_exceeded = true;
             self.pos = self.src.len();
             return false;

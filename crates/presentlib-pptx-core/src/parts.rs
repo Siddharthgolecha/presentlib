@@ -90,21 +90,13 @@ impl PackageParts {
     /// Read a local image and register it as `ppt/media/imageN.ext`.
     /// Returns the slide-relative relationship target, or `None` if the file is unreadable.
     pub fn embed_media(&mut self, base_dir: Option<&Path>, src: &str) -> Option<String> {
-        let path = presentlib_ir::security::resolve_confined_path(base_dir, Path::new(src)).ok()?;
-        let bytes = std::fs::read(&path).ok()?;
-        let ext = path
-            .extension()
-            .and_then(|e| e.to_str())
-            .unwrap_or("png")
-            .to_ascii_lowercase();
-        let idx = self.media_offset + self.media.len() + 1;
-        let target = format!("../media/image{idx}.{ext}");
-        self.media.push(MediaItem {
-            zip_path: format!("ppt/media/image{idx}.{ext}"),
-            ext,
-            bytes,
-        });
-        Some(target)
+        let (mime, bytes) = presentlib_ir::security::read_image(base_dir, src)?;
+        let ext = match mime {
+            "image/svg+xml" => "svg",
+            "image/jpeg" => "jpg",
+            mime => mime.strip_prefix("image/")?,
+        };
+        Some(self.embed_media_bytes(ext, bytes))
     }
 
     /// Register raw in-memory bytes as `ppt/media/imageN.ext` and return the slide-relative target.
@@ -127,8 +119,10 @@ impl PackageParts {
         src: &str,
         prefix: &str,
     ) -> Option<(String, String)> {
-        let path = presentlib_ir::security::resolve_confined_path(base_dir, Path::new(src)).ok()?;
-        let bytes = std::fs::read(&path).ok()?;
+        let (path, bytes) = presentlib_ir::security::read_asset(base_dir, Path::new(src)).ok()?;
+        if !presentlib_ir::security::validate_package_part(path.to_str()?, &bytes) {
+            return None;
+        }
         let ext = path
             .extension()
             .and_then(|e| e.to_str())

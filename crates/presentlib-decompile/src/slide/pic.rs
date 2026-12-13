@@ -79,11 +79,17 @@ fn extract_asset(
     ctx: &mut ParseContext<'_, '_>,
 ) -> Option<String> {
     let rel = scope.rels.get(rid)?;
+    if rel.external {
+        return None;
+    }
     let media_zip_path = resolve_rel_target(scope.slide_path, &rel.target);
     if let Some(existing) = ctx.asset_map.get(&media_zip_path) {
         return Some(existing.clone());
     }
     let bytes = ctx.pkg.read_bytes(&media_zip_path)?;
+    if !presentlib_ir::security::validate_package_part(&media_zip_path, &bytes) {
+        return None;
+    }
     let ext = safe_media_extension(&media_zip_path);
     let idx = ctx.assets.len() + 1;
     let rel_path = format!("assets/image-{idx:02}.{ext}");

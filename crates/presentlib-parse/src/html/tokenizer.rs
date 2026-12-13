@@ -37,6 +37,7 @@ pub(super) struct HtmlParser<'a> {
     pos: usize,
     line: usize,
     col: usize,
+    remaining: usize,
 }
 
 impl<'a> HtmlParser<'a> {
@@ -47,6 +48,7 @@ impl<'a> HtmlParser<'a> {
             pos: 0,
             line: 1,
             col: 1,
+            remaining: presentlib_ir::security::limits().html_nodes,
         }
     }
 
@@ -144,12 +146,23 @@ impl<'a> HtmlParser<'a> {
                 }
                 continue;
             }
+            self.remaining = self
+                .remaining
+                .checked_sub(1)
+                .ok_or_else(|| ParseError::Html {
+                    line: self.line,
+                    col: self.col,
+                    message: "HTML input exceeds the configured node limit".into(),
+                })?;
             if self.starts_with("<") {
-                if depth >= MAX_HTML_DEPTH {
+                let max_depth = presentlib_ir::security::limits()
+                    .html_depth
+                    .min(MAX_HTML_DEPTH);
+                if depth >= max_depth {
                     return Err(ParseError::Html {
                         line: self.line,
                         col: self.col,
-                        message: format!("HTML nesting exceeds {MAX_HTML_DEPTH} elements"),
+                        message: format!("HTML nesting exceeds {max_depth} elements"),
                     });
                 }
                 let el = self.parse_element(depth + 1)?;

@@ -181,6 +181,8 @@ impl SvgRenderer<'_> {
             .background_image
             .as_ref()
             .filter(|b| !b.src.is_empty())
+            && let Some(href) =
+                presentlib_ir::security::image_data_url(self.opts.base_dir.as_deref(), &bg_img.src)
         {
             self.def_counter += 1;
             let cid = format!("bgimg-clip-{}", self.def_counter);
@@ -205,7 +207,7 @@ impl SvgRenderer<'_> {
                 r.y,
                 r.width,
                 r.height,
-                svg_escape(&background_href(&bg_img.src))
+                svg_escape(&href)
             ));
         }
         self.emit_side_borders(ln, opacity_attr);
@@ -253,28 +255,4 @@ impl SvgRenderer<'_> {
             self.emit_rect(ln, opacity_attr);
         }
     }
-}
-
-fn background_href(source: &str) -> std::borrow::Cow<'_, str> {
-    let path = std::path::Path::new(source);
-    // File-backed CSS sheets resolve their URLs to absolute paths. Inline the image so
-    // standalone SVGs and Studio can read it even outside their output/asset directories.
-    if path.is_absolute()
-        && let Some(extension) = path.extension().and_then(std::ffi::OsStr::to_str)
-        && let Some(mime) = match extension.to_ascii_lowercase().as_str() {
-            "png" => Some("image/png"),
-            "jpg" | "jpeg" => Some("image/jpeg"),
-            "webp" => Some("image/webp"),
-            "gif" => Some("image/gif"),
-            "svg" => Some("image/svg+xml"),
-            _ => None,
-        }
-        && let Ok(bytes) = std::fs::read(path)
-    {
-        return std::borrow::Cow::Owned(format!(
-            "data:{mime};base64,{}",
-            presentlib_ir::text::base64_encode(&bytes)
-        ));
-    }
-    std::borrow::Cow::Borrowed(source)
 }

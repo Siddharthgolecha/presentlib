@@ -4,20 +4,17 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::time::{Duration, Instant};
+use std::time::Instant;
+
+use presentlib_ir::security::limits;
 
 use rquickjs::{Context, Function, Runtime};
 use serde_json::Value;
 
 use crate::ScriptError;
-use crate::sources::{normalize_exports, resolve_safe_path};
+use crate::sources::{normalize_exports, read_script_asset};
 
-/// Heap ceiling for the sandboxed QuickJS runtime.
-const JS_MEMORY_LIMIT_BYTES: usize = 32 * 1024 * 1024;
-/// Native stack ceiling for the sandboxed QuickJS runtime.
 const JS_MAX_STACK_BYTES: usize = 1024 * 1024;
-/// Wall-clock budget before a running script is interrupted.
-const JS_SCRIPT_TIMEOUT: Duration = Duration::from_millis(500);
 
 const JS_PRELUDE: &str = r#"
 function loadJSON(relPath) {
@@ -79,11 +76,12 @@ pub(crate) fn js_err(err: impl std::fmt::Display) -> ScriptError {
 /// A QuickJS runtime with memory, stack and wall-clock limits; `timed_out` is raised on timeout.
 pub(crate) fn build_runtime(timed_out: &Arc<AtomicBool>) -> Result<Runtime, ScriptError> {
     let runtime = Runtime::new().map_err(js_err)?;
-    runtime.set_memory_limit(JS_MEMORY_LIMIT_BYTES);
+    let limits = limits();
+    runtime.set_memory_limit(limits.script_heap_bytes.max(1));
     runtime.set_max_stack_size(JS_MAX_STACK_BYTES);
 
     let timed_out = Arc::clone(timed_out);
-    let deadline = Instant::now() + JS_SCRIPT_TIMEOUT;
+    let deadline = Instant::now() + limits.script_timeout;
     runtime.set_interrupt_handler(Some(Box::new(move || {
         let expired = Instant::now() > deadline;
         if expired {
@@ -105,11 +103,8 @@ pub(crate) fn install_prelude(
         let read_fn = Function::new(
             ctx.clone(),
             move |rel: String| -> rquickjs::Result<String> {
-                let path = resolve_safe_path(&rel, base_owned.as_deref()).map_err(|_| {
-                    rquickjs::Error::new_from_js_message("string", "path", "disallowed path")
-                })?;
-                std::fs::read_to_string(&path).map_err(|_| {
-                    rquickjs::Error::new_from_js_message("string", "file", "failed to read file")
+                read_script_asset(&rel, base_owned.as_deref()).map_err(|_| {
+                    rquickjs::Error::new_from_js_message("string", "file", "asset is unavailable")
                 })
             },
         )

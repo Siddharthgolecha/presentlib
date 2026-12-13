@@ -32,7 +32,7 @@ pub enum TemplateError {
 
 /// Read and parse a `.pptx` / `.potx` template from disk.
 pub fn load_template(path: &Path) -> Result<TemplatePackage, TemplateError> {
-    let bytes = std::fs::read(path).map_err(|source| TemplateError::Io {
+    let bytes = presentlib_ir::security::read_input(path).map_err(|source| TemplateError::Io {
         path: path.display().to_string(),
         source,
     })?;
@@ -51,6 +51,14 @@ pub fn parse_template(bytes: &[u8]) -> Result<TemplatePackage, TemplateError> {
 
     let keep = collect_preserved_parts(&entries);
     let (preserved_entries, max_media_index) = preserved_entries_of(&entries, &keep);
+    for entry in &preserved_entries {
+        if !presentlib_ir::security::validate_package_part(&entry.zip_path, &entry.bytes) {
+            return Err(TemplateError::Xml {
+                part: entry.zip_path.clone(),
+                message: "unsafe external relationships or SVG resources".into(),
+            });
+        }
+    }
 
     // Extra [Content_Types].xml entries for preserved parts
     let (extra_default_types, extra_override_types) = entry_text(&entries, "[Content_Types].xml")
@@ -78,7 +86,7 @@ type ZipEntries = HashMap<String, Vec<u8>>;
 fn read_archive_entries(bytes: &[u8]) -> Result<ZipEntries, TemplateError> {
     let mut archive = ZipArchive::new(Cursor::new(bytes))?;
     let mut entries = ZipEntries::new();
-    let mut remaining = presentlib_ir::security::MAX_ZIP_TOTAL_BYTES;
+    let mut remaining = presentlib_ir::security::limits().zip_total_bytes;
     for i in 0..archive.len() {
         let f = archive.by_index(i)?;
         if f.is_dir() {

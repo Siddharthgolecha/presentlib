@@ -2,6 +2,7 @@
 
 use std::path::Path;
 
+use presentlib_ir::security::{CompileOptions, SecurityPolicy};
 use presentlib_ir::{Deck, DiagnosticLevel};
 use presentlib_layout::{LayoutDeck, LayoutOptions, layout_deck_with};
 use presentlib_parse::{parse_deck_file, parse_deck_str};
@@ -44,8 +45,17 @@ fn reject_layout_errors(diags: &[presentlib_ir::Diagnostic]) -> PyResult<()> {
 
 /// Compile an `.html` slide deck on disk to a native `.pptx` file.
 #[pyfunction]
-#[pyo3(signature = (input_path, output_path, strict=false))]
-fn build_file(input_path: &str, output_path: &str, strict: bool) -> PyResult<Vec<String>> {
+#[pyo3(signature = (input_path, output_path, strict=false, *, security="trusted-local"))]
+fn build_file(
+    input_path: &str,
+    output_path: &str,
+    strict: bool,
+    security: &str,
+) -> PyResult<Vec<String>> {
+    options(security)?.run(|| build_file_inner(input_path, output_path, strict))
+}
+
+fn build_file_inner(input_path: &str, output_path: &str, strict: bool) -> PyResult<Vec<String>> {
     let in_p = Path::new(input_path);
     let out_p = Path::new(output_path);
     let deck = parse_deck_file(in_p).map_err(|e| PyValueError::new_err(e.to_string()))?;
@@ -70,8 +80,17 @@ fn build_file(input_path: &str, output_path: &str, strict: bool) -> PyResult<Vec
 
 /// Compile an HTML deck string directly into in-memory `.pptx` bytes.
 #[pyfunction]
-#[pyo3(signature = (html, base_dir=None, strict=false))]
-fn build_str(html: &str, base_dir: Option<&str>, strict: bool) -> PyResult<Vec<u8>> {
+#[pyo3(signature = (html, base_dir=None, strict=false, *, security="trusted-local"))]
+fn build_str(
+    html: &str,
+    base_dir: Option<&str>,
+    strict: bool,
+    security: &str,
+) -> PyResult<Vec<u8>> {
+    options(security)?.run(|| build_str_inner(html, base_dir, strict))
+}
+
+fn build_str_inner(html: &str, base_dir: Option<&str>, strict: bool) -> PyResult<Vec<u8>> {
     let base = base_dir.map(Path::new);
     let deck = parse_deck_str(html, base).map_err(|e| PyValueError::new_err(e.to_string()))?;
     let laid = layout_with_assets(&deck, base);
@@ -93,8 +112,21 @@ fn build_str(html: &str, base_dir: Option<&str>, strict: bool) -> PyResult<Vec<u
 
 /// Render an HTML deck string into per-slide SVG strings.
 #[pyfunction]
-#[pyo3(signature = (html, base_dir=None, show_boxes=false))]
-fn render_svgs(html: &str, base_dir: Option<&str>, show_boxes: bool) -> PyResult<Vec<String>> {
+#[pyo3(signature = (html, base_dir=None, show_boxes=false, *, security="trusted-local"))]
+fn render_svgs(
+    html: &str,
+    base_dir: Option<&str>,
+    show_boxes: bool,
+    security: &str,
+) -> PyResult<Vec<String>> {
+    options(security)?.run(|| render_svgs_inner(html, base_dir, show_boxes))
+}
+
+fn render_svgs_inner(
+    html: &str,
+    base_dir: Option<&str>,
+    show_boxes: bool,
+) -> PyResult<Vec<String>> {
     let base = base_dir.map(Path::new);
     let deck = parse_deck_str(html, base).map_err(|e| PyValueError::new_err(e.to_string()))?;
     let laid = layout_with_assets(&deck, base);
@@ -110,11 +142,33 @@ fn render_svgs(html: &str, base_dir: Option<&str>, show_boxes: bool) -> PyResult
 
 /// Lint an `.html` slide deck and return layout diagnostics and CSS advisories.
 #[pyfunction]
-fn lint_file(input_path: &str) -> PyResult<Vec<String>> {
+#[pyo3(signature = (input_path, *, security="trusted-local"))]
+fn lint_file(input_path: &str, security: &str) -> PyResult<Vec<String>> {
+    options(security)?.run(|| lint_file_inner(input_path))
+}
+
+fn lint_file_inner(input_path: &str) -> PyResult<Vec<String>> {
     let deck =
         parse_deck_file(Path::new(input_path)).map_err(|e| PyValueError::new_err(e.to_string()))?;
     let laid = layout_with_assets(&deck, Path::new(input_path).parent());
     Ok(format_warnings(&laid.diagnostics))
+}
+
+fn options(profile: &str) -> PyResult<CompileOptions> {
+    let security = match profile {
+        "trusted-local" => SecurityPolicy::trusted_local(),
+        "restricted" => SecurityPolicy::restricted(),
+        "untrusted" => SecurityPolicy::untrusted(),
+        _ => {
+            return Err(PyValueError::new_err(
+                "security must be trusted-local, restricted, or untrusted",
+            ));
+        }
+    };
+    Ok(CompileOptions {
+        security,
+        ..CompileOptions::default()
+    })
 }
 
 #[pymodule]

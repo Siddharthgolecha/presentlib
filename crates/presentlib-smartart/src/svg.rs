@@ -123,7 +123,9 @@ fn render_image_svg(
         ));
     }
 
-    let href = resolve_image_href(&img.src, base_dir);
+    let Some(href) = presentlib_ir::security::image_data_url(base_dir, &img.src) else {
+        return;
+    };
     out.push_str(&format!(
         "    <image x=\"{:.2}\" y=\"{:.2}\" width=\"{:.2}\" height=\"{:.2}\" href=\"{}\" preserveAspectRatio=\"xMidYMid slice\" clip-path=\"url(#{clip_id})\"/>\n",
         img.x,
@@ -132,32 +134,6 @@ fn render_image_svg(
         img.h,
         xml_escape(&href)
     ));
-}
-
-fn resolve_image_href(src: &str, base_dir: Option<&Path>) -> String {
-    if src.starts_with("data:") || src.starts_with("http://") || src.starts_with("https://") {
-        return src.to_string();
-    }
-    if let Ok(path) = presentlib_ir::security::resolve_confined_path(base_dir, Path::new(src))
-        && let Ok(bytes) = std::fs::read(&path)
-    {
-        let mime = match path
-            .extension()
-            .and_then(|e| e.to_str())
-            .unwrap_or("png")
-            .to_ascii_lowercase()
-            .as_str()
-        {
-            "jpg" | "jpeg" => "image/jpeg",
-            "webp" => "image/webp",
-            "gif" => "image/gif",
-            "svg" => "image/svg+xml",
-            _ => "image/png",
-        };
-        let b64 = presentlib_ir::text::base64_encode(&bytes);
-        return format!("data:{mime};base64,{b64}");
-    }
-    String::new()
 }
 
 /// Head width of home-plate/chevron tips, as a fraction of the shape width (capped by height).

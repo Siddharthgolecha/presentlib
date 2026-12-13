@@ -73,9 +73,9 @@ pub fn emit_image(em: &mut SlideEmitter<'_>, ln: &LayoutNode, src: &str) {
         return;
     }
     if src.to_ascii_lowercase().ends_with(".svg")
-        && let Ok(path) =
-            presentlib_ir::security::resolve_confined_path(em.base_dir, std::path::Path::new(src))
-        && let Ok(raw_svg) = std::fs::read_to_string(&path)
+        && let Ok((path, bytes)) =
+            presentlib_ir::security::read_asset(em.base_dir, std::path::Path::new(src))
+        && let Ok(raw_svg) = presentlib_ir::security::asset_text(&path, bytes)
     {
         emit_svg(em, ln, &raw_svg);
         return;
@@ -90,6 +90,9 @@ pub fn emit_image(em: &mut SlideEmitter<'_>, ln: &LayoutNode, src: &str) {
 
 /// Embed an inline `<svg>` as native `asvg:svgBlip` plus a pure-Rust rasterized PNG fallback.
 pub fn emit_svg(em: &mut SlideEmitter<'_>, ln: &LayoutNode, raw_svg: &str) {
+    if !presentlib_ir::security::safe_svg(raw_svg) {
+        return;
+    }
     let fallback = (ln.node.tag == "diagram-vector")
         .then(|| ln.node.attrs.get("fallback-png"))
         .flatten()

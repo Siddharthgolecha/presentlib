@@ -1,7 +1,23 @@
 //! Shared input validation and bounded reads for presentation compilation.
 
 use std::io::{self, Read};
-use std::path::{Path, PathBuf};
+
+mod assets;
+mod policy;
+mod xml;
+
+pub use assets::{
+    asset_text, image_data_url, is_virtual_asset, read_asset, read_asset_from, read_bounded,
+    read_image, read_input,
+};
+pub use policy::{
+    CompileOptions, ResourceLimits, SecurityPolicy, allows_external_diagrams,
+    allows_filesystem_assets, allows_scripts, compile_options, limits,
+};
+pub use xml::{
+    parse_safe_svg, safe_raster_data_url, safe_svg, validate_package_part,
+    validate_package_relationships,
+};
 
 /// Authored links may target a slide anchor or an explicit, approved URI scheme.
 pub fn safe_hyperlink(href: &str) -> bool {
@@ -20,29 +36,12 @@ pub fn safe_hyperlink(href: &str) -> bool {
             .any(|allowed| scheme.eq_ignore_ascii_case(allowed))
 }
 
-/// Resolve a regular file inside the canonical asset directory. This is not
-/// race-free containment against an attacker who can modify the filesystem.
-pub fn resolve_confined_path(base: Option<&Path>, path: &Path) -> io::Result<PathBuf> {
-    let root = base
-        .filter(|p| !p.as_os_str().is_empty())
-        .unwrap_or_else(|| Path::new("."))
-        .canonicalize()?;
-    let file = root.join(path).canonicalize()?;
-    if !file.starts_with(&root) || !file.is_file() {
-        return Err(io::Error::new(
-            io::ErrorKind::PermissionDenied,
-            "asset is not a regular file inside the project directory",
-        ));
-    }
-    Ok(file)
-}
-
 pub const MAX_ZIP_PART_BYTES: u64 = 64 * 1024 * 1024;
 pub const MAX_ZIP_TOTAL_BYTES: u64 = 512 * 1024 * 1024;
 
 /// Shared decompressed-byte budget. Charge actual reads, not only ZIP metadata.
 pub fn read_zip_part(reader: impl Read, declared: u64, remaining: &mut u64) -> io::Result<Vec<u8>> {
-    let limit = MAX_ZIP_PART_BYTES.min(*remaining);
+    let limit = limits().zip_part_bytes.min(*remaining);
     if declared > limit {
         return Err(io::Error::new(
             io::ErrorKind::InvalidData,
@@ -50,7 +49,9 @@ pub fn read_zip_part(reader: impl Read, declared: u64, remaining: &mut u64) -> i
         ));
     }
     let mut bytes = Vec::with_capacity(declared.min(4 * 1024 * 1024) as usize);
-    reader.take(limit + 1).read_to_end(&mut bytes)?;
+    reader
+        .take(limit.saturating_add(1))
+        .read_to_end(&mut bytes)?;
     if bytes.len() as u64 > limit {
         return Err(io::Error::new(
             io::ErrorKind::InvalidData,

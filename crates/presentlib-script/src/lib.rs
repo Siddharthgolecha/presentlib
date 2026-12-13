@@ -28,7 +28,7 @@ pub const STDLIB_HTML: &str = include_str!("stdlib.html");
 pub enum ScriptError {
     #[error("JavaScript error: {0}")]
     Js(String),
-    #[error("Script execution timed out (>500ms)")]
+    #[error("Script execution exceeded its time budget")]
     Timeout,
     #[error("template expansion limit exceeded: {0}")]
     ExpansionLimit(&'static str),
@@ -85,6 +85,9 @@ pub fn expand_dom_with_stdlib(
     preloaded_components: &[RawNode],
     base_dir: Option<&Path>,
 ) -> Result<Vec<RawNode>, ScriptError> {
+    if !presentlib_ir::security::allows_scripts() {
+        return Ok(nodes.to_vec());
+    }
     let mut components: HashMap<String, RawElement> = HashMap::new();
     let mut preloaded_scripts: Vec<String> = Vec::new();
     collect_scripts_and_components(
@@ -117,7 +120,7 @@ pub fn expand_dom_with_stdlib(
             timed_out: &timed_out,
             components: &components,
             depth: std::cell::Cell::new(0),
-            remaining: std::cell::Cell::new(100_000),
+            remaining: std::cell::Cell::new(presentlib_ir::security::limits().template_nodes),
         };
         expander.expand_nodes(nodes, &empty_scope, None)
     })

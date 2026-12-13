@@ -10,7 +10,7 @@ use zip::ZipArchive;
 use crate::DecompileError;
 use crate::xml_util::{XmlNode, parse_xml};
 
-use presentlib_ir::security::{MAX_ZIP_PART_BYTES, MAX_ZIP_TOTAL_BYTES, read_zip_part};
+use presentlib_ir::security::{limits, read_zip_part};
 
 #[derive(Debug, Clone)]
 pub struct Relationship {
@@ -29,10 +29,11 @@ impl<'a> PptxPackage<'a> {
     pub fn open(bytes: &'a [u8]) -> Result<Self, DecompileError> {
         let mut archive = ZipArchive::new(Cursor::new(bytes))?;
         let mut total = 0_u64;
+        let limits = limits();
         for index in 0..archive.len() {
             let part = archive.by_index(index)?;
             let size = part.size();
-            if size > MAX_ZIP_PART_BYTES || size > MAX_ZIP_TOTAL_BYTES.saturating_sub(total) {
+            if size > limits.zip_part_bytes || size > limits.zip_total_bytes.saturating_sub(total) {
                 return Err(DecompileError::InvalidPptx(format!(
                     "ZIP decompression limit exceeded at {}",
                     part.name()
@@ -42,7 +43,7 @@ impl<'a> PptxPackage<'a> {
         }
         Ok(Self {
             archive,
-            remaining_bytes: MAX_ZIP_TOTAL_BYTES,
+            remaining_bytes: limits.zip_total_bytes,
             read_failure: None,
         })
     }

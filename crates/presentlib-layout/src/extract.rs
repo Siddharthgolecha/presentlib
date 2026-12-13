@@ -283,6 +283,11 @@ fn render_diagram(
     if engine == "presentlib" {
         return compile_presentlib_diagram(&source, mode, styled, rect, cx.theme);
     }
+    if !presentlib_ir::security::allows_external_diagrams() {
+        return Err(
+            "external diagram providers are disabled by the compiler security policy".into(),
+        );
+    }
     let provider = cx
         .diagram_provider
         .ok_or("external diagram providers require a configured CLI or Studio host")?;

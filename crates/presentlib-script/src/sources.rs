@@ -1,16 +1,13 @@
 //! Locating script and component sources in a raw DOM, with sandboxed path resolution.
 
 use std::collections::HashMap;
-use std::path::{Component, Path, PathBuf};
+use std::path::{Component, Path};
 
 use presentlib_ir::{RawElement, RawNode};
 
 use crate::ScriptError;
 
-pub(crate) fn resolve_safe_path(
-    rel: &str,
-    base_dir: Option<&Path>,
-) -> Result<PathBuf, ScriptError> {
+pub(crate) fn read_script_asset(rel: &str, base_dir: Option<&Path>) -> Result<String, ScriptError> {
     let p = Path::new(rel);
     if p.is_absolute() {
         return Err(ScriptError::Io {
@@ -30,21 +27,18 @@ pub(crate) fn resolve_safe_path(
             });
         }
     }
-    presentlib_ir::security::resolve_confined_path(base_dir, p).map_err(|error| ScriptError::Io {
-        path: rel.to_string(),
-        message: error.to_string(),
-    })
+    presentlib_ir::security::read_asset(base_dir, p)
+        .and_then(|(path, bytes)| presentlib_ir::security::asset_text(&path, bytes))
+        .map_err(|error| ScriptError::Io {
+            path: rel.to_string(),
+            message: error.to_string(),
+        })
 }
 
 /// Source of a `<script>`: the file named by `src`, else its inline text (`None` when blank).
 fn script_source(el: &RawElement, base_dir: Option<&Path>) -> Result<Option<String>, ScriptError> {
     if let Some(src_attr) = el.attrs.get("src") {
-        let path = resolve_safe_path(src_attr, base_dir)?;
-        let code = std::fs::read_to_string(&path).map_err(|e| ScriptError::Io {
-            path: path.display().to_string(),
-            message: e.to_string(),
-        })?;
-        return Ok(Some(code));
+        return read_script_asset(src_attr, base_dir).map(Some);
     }
     let inline: String = el
         .children

@@ -48,6 +48,7 @@ pub struct StudioState {
 }
 
 struct AppState {
+    compile: Arc<presentlib_ir::security::CompileOptions>,
     input: PathBuf,
     extra_css: Vec<PathBuf>,
     template: Option<PathBuf>,
@@ -113,6 +114,7 @@ pub(crate) fn run(args: DevArgs) -> crate::pipeline::CliResult<std::process::Exi
         args.host,
         args.port,
         diagram_host,
+        presentlib_ir::security::compile_options(),
     ))?;
     Ok(std::process::ExitCode::SUCCESS)
 }
@@ -187,11 +189,13 @@ async fn serve(
     host: String,
     port: u16,
     diagram_host: DiagramHost,
+    compile: Arc<presentlib_ir::security::CompileOptions>,
 ) -> Result<(), Box<dyn std::error::Error>> {
     let font_system = FontSystem::new();
     let (tx, _) = broadcast::channel::<String>(16);
 
     let state = Arc::new(AppState {
+        compile,
         input: input.clone(),
         extra_css,
         template,
@@ -240,10 +244,12 @@ async fn compile_once(state: &Arc<AppState>) -> StudioState {
     let t0 = Instant::now();
     state.latest.write().await.layout = None;
     let build_state = Arc::clone(state);
-    let result = tokio::task::spawn_blocking(move || build_revision(&build_state))
-        .await
-        .map_err(|err| err.to_string())
-        .and_then(|result| result);
+    let result = tokio::task::spawn_blocking(move || {
+        build_state.compile.run(|| build_revision(&build_state))
+    })
+    .await
+    .map_err(|err| err.to_string())
+    .and_then(|result| result);
     let build_ms = t0.elapsed().as_secs_f64() * 1000.0;
 
     let mut latest = state.latest.write().await;
@@ -360,8 +366,9 @@ async fn download_pptx_handler(State(state): State<Arc<AppState>>) -> Response {
             .into_response();
     };
     let input = state.input.clone();
+    let compile = Arc::clone(&state.compile);
     let bytes = tokio::task::spawn_blocking(move || {
-        render_pptx_bytes(&layout, input.parent()).map_err(|err| err.to_string())
+        compile.run(|| render_pptx_bytes(&layout, input.parent()).map_err(|err| err.to_string()))
     })
     .await
     .map_err(|err| err.to_string())
@@ -486,31 +493,34 @@ async fn asset_handler(
         .parent()
         .filter(|p| !p.as_os_str().is_empty())
         .unwrap_or_else(|| Path::new("."));
-    let Ok(canonical_base) = std::fs::canonicalize(base_dir) else {
-        return StatusCode::NOT_FOUND.into_response();
-    };
-    let Ok(canonical) = std::fs::canonicalize(base_dir.join(rel_path)) else {
-        return StatusCode::NOT_FOUND.into_response();
-    };
-    if !canonical.starts_with(&canonical_base) || !canonical.is_file() {
-        return StatusCode::FORBIDDEN.into_response();
-    }
-
-    match std::fs::read(&canonical) {
-        Ok(bytes) => (
-            [
-                (header::CONTENT_TYPE, mime_for_path(&canonical)),
-                (header::CACHE_CONTROL, "no-cache"),
-                (header::X_CONTENT_TYPE_OPTIONS, "nosniff"),
-                (
-                    header::CONTENT_SECURITY_POLICY,
-                    "sandbox; default-src 'none'",
-                ),
-            ],
-            bytes,
-        )
-            .into_response(),
-        Err(_) => StatusCode::NOT_FOUND.into_response(),
+    match state
+        .compile
+        .run(|| presentlib_ir::security::read_asset(Some(base_dir), rel_path))
+    {
+        Ok((path, bytes))
+            if presentlib_ir::security::validate_package_part(
+                path.to_str().unwrap_or(""),
+                &bytes,
+            ) =>
+        {
+            (
+                [
+                    (header::CONTENT_TYPE, mime_for_path(&path)),
+                    (header::CACHE_CONTROL, "no-cache"),
+                    (header::X_CONTENT_TYPE_OPTIONS, "nosniff"),
+                    (
+                        header::CONTENT_SECURITY_POLICY,
+                        "sandbox; default-src 'none'",
+                    ),
+                ],
+                bytes,
+            )
+                .into_response()
+        }
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+            StatusCode::NOT_FOUND.into_response()
+        }
+        _ => StatusCode::FORBIDDEN.into_response(),
     }
 }
 
@@ -552,6 +562,7 @@ mod tests {
 
         let (tx, _) = broadcast::channel::<String>(4);
         let state = Arc::new(AppState {
+            compile: presentlib_ir::security::compile_options(),
             input: dir.join("deck.html"),
             extra_css: Vec::new(),
             template: None,
@@ -637,6 +648,7 @@ async fn studio_reuses_provider_output_and_recovers_after_a_source_error() {
         }).to_string()).unwrap();
     let (tx, _) = broadcast::channel::<String>(4);
     let state = Arc::new(AppState {
+        compile: presentlib_ir::security::compile_options(),
         input,
         extra_css: Vec::new(),
         template: None,

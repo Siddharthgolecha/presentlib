@@ -179,14 +179,46 @@ bindings and initialize the module before compiling.
 | `compile_to_pptx(html: string)` | `Uint8Array` | The `.pptx` file bytes. |
 | `lint_html(html: string)` | `string` | A JSON array of [diagnostics](#diagnostics). |
 
-Compilation errors are thrown as strings. A WebAssembly runtime trap is possible when the deck requires an unavailable font.
+Compilation errors are thrown as strings. The WASM bindings always apply the `untrusted` compiler profile.
 
 Limits of the WebAssembly build:
 
-- **Text layout.** The standalone build has no default font database. Ordinary text nodes such as headings and paragraphs can trap during layout. The chart-only deck in the integration guide works with the Node bindings.
+- **Text layout.** The standalone build has no default font database. For text, supply a font through the virtual assets map and point `@font-face` at it. A text deck without a usable font returns a layout error.
 
 - **No script engine.** `<script>`, `<component>`, `p-for`, `p-if` and `{{ }}` are not processed. Pre-expand the deck first if you need them.
-- **No file access.** Only the single HTML string is available and no base directory is set. A reference to a file (`<include src>`, `<slide src>`, `<link href>`) is read from the file system, which a browser build does not have, so expect an I/O error. Put CSS in a `<style>` block and avoid file references. Image paths cannot be resolved either. The same applies to `@font-face` files, `<deck template>`, `<video>`/`<audio>` and `<img src>`; `<icon>`, inline `<svg>` and `<diagram>` work because they need no files.
+- **Virtual assets.** The `compile_to_svgs_with_assets`, `compile_to_pptx_with_assets`, and `lint_html_with_assets` variants take an additional `assets_json` string. Pass a JSON object mapping project-relative paths to byte arrays. Linked stylesheets, includes and supported media resolve against that map. Native `.pptx` templates and slide imports are unavailable in this profile.
+
+## Compiler security profiles
+
+The CLI and Python default to `trusted-local`. Use `presentlib --security restricted build deck.html` or the `security="restricted"` keyword on Python methods for decks that can reference files in their project but should never run diagram providers. Use `untrusted` for static in-memory compilation of user-supplied input. The compiler still reads explicitly selected CLI and Python inputs and writes explicitly selected outputs under the caller's authority.
+
+| Profile | Authored assets | QuickJS templates | External diagram providers |
+|---|---|---|---|
+| `trusted-local` | Project directory and any host-approved `--asset-root` directories | Bounded runtime | Available when configured by the caller |
+| `restricted` | Project directory | Bounded runtime | Disabled |
+| `untrusted` | Host-supplied virtual assets | Disabled | Disabled |
+
+Native asset reads open a regular file relative to a directory handle. The host must control the project root and any additional asset roots. `--allow-network-images` in `trusted-local` can emit HTTP(S) image references for the SVG viewer to load. The compiler itself does not fetch them. Raw SVG assets must be passive and self-contained. Imported PowerPoint relationships may retain approved user-activated hyperlinks. The build rejects linked resources when copying the relationship would expose another file or network location.
+
+Rust applications can apply one policy throughout the synchronous pipeline:
+
+```rust,ignore
+use presentlib_ir::security::{CompileOptions, ResourceLimits, SecurityPolicy};
+
+let options = CompileOptions {
+    security: SecurityPolicy::untrusted(),
+    limits: ResourceLimits {
+        input_bytes: 2 * 1024 * 1024,
+        ..ResourceLimits::default()
+    },
+    ..CompileOptions::default()
+};
+let result = options.run(|| compile_deck(html));
+```
+
+Put `CompileOptions::run` inside the worker that parses, lays out and exports the deck. For untrusted or multi-tenant input, the host must provide isolation and enforce whole-job memory and time limits. Use a Web Worker with a deadline for browser compilation, and an OS-isolated process for native server compilation. The compiler limits cover individual inputs, archive parts, recursive parsing and template execution. They do not enforce an operating-system sandbox or a whole-job resource limit.
+
+The local defaults allow 64 MiB per input or asset, 64 MiB per expanded ZIP part, and 512 MiB per archive operation. HTML and template expansion are capped at 128 levels, LaTeX and imported relationship traversal at 64, and includes at 16. Template expansion processes up to 100,000 nodes and limits each `p-for` to 500 items. The untrusted profile lowers input to 8 MiB, assets and ZIP parts to 16 MiB, archives to 128 MiB, includes to eight levels, and HTML to 25,000 nodes.
 
 ## Diagnostics
 

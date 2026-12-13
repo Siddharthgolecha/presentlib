@@ -1,13 +1,10 @@
 //! Provider boundary for diagrams rendered after a slide has been laid out.
 
-use std::io::Read;
 use std::path::Path;
 
 pub use presentlib_diagram::{DiagramElement, DiagramElementKind};
 use presentlib_ir::Theme;
 use serde::{Deserialize, Serialize};
-
-const MAX_SOURCE: u64 = 16 * 1024 * 1024;
 
 /// Rendering requested by the deck author.
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq, Serialize)]
@@ -63,20 +60,16 @@ pub(crate) fn load_diagram_source<'a>(
     base_dir: Option<&Path>,
 ) -> Result<std::borrow::Cow<'a, str>, String> {
     let Some(src) = src else {
+        if inline.len() as u64 > presentlib_ir::security::limits().diagram_source_bytes {
+            return Err("diagram source exceeds its configured byte limit".into());
+        }
         return Ok(inline.into());
     };
     if !inline.trim().is_empty() {
         return Err("supply either src or inline source".into());
     }
-    let root = base_dir.ok_or("a file-based diagram needs a local deck directory")?;
-    let root = if root.as_os_str().is_empty() {
-        Path::new(".")
-    } else {
-        root
-    };
-    let root = root.canonicalize().map_err(|err| err.to_string())?;
-    let relative = Path::new(src);
-    if !relative.components().all(|part| {
+    let source_path = Path::new(src);
+    if !source_path.components().all(|part| {
         matches!(
             part,
             std::path::Component::Normal(_) | std::path::Component::CurDir
@@ -84,19 +77,12 @@ pub(crate) fn load_diagram_source<'a>(
     }) {
         return Err("diagram src must be relative to the deck directory".into());
     }
-    let file = root
-        .join(relative)
-        .canonicalize()
+    let (path, bytes) = presentlib_ir::security::read_asset(base_dir, source_path)
         .map_err(|err| format!("{src}: {err}"))?;
-    if !file.starts_with(&root) || !file.is_file() {
-        return Err("diagram src must be a local file inside the deck directory".into());
+    if bytes.len() as u64 > presentlib_ir::security::limits().diagram_source_bytes {
+        return Err("diagram source exceeds its configured byte limit".into());
     }
-    let mut source = String::new();
-    std::fs::File::open(file)
-        .and_then(|file| file.take(MAX_SOURCE + 1).read_to_string(&mut source))
-        .map_err(|err| format!("{src}: {err}"))?;
-    if source.len() as u64 > MAX_SOURCE {
-        return Err("diagram source exceeds 16 MiB".into());
-    }
+    let source =
+        presentlib_ir::security::asset_text(&path, bytes).map_err(|err| err.to_string())?;
     Ok(source.into())
 }

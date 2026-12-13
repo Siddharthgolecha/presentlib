@@ -17,7 +17,7 @@ keep ppt/slideLayouts/_rels/slideLayout2.xml.rels 236
 keep ppt/slideLayouts/slideLayout1.xml 566
 keep ppt/slideLayouts/slideLayout10.xml 391
 keep ppt/slideLayouts/slideLayout2.xml 601
-keep ppt/slideMasters/_rels/slideMaster1.xml.rels 824
+keep ppt/slideMasters/_rels/slideMaster1.xml.rels 667
 keep ppt/slideMasters/slideMaster1.xml 748
 keep ppt/tableStyles.xml 16
 keep ppt/theme/theme1.xml 649

@@ -140,15 +140,16 @@ fn load_linked_stylesheet(
     let Some(href) = el.attrs.get("href") else {
         return Ok(None);
     };
-    let css_path = presentlib_ir::security::resolve_confined_path(base_dir, Path::new(href))
+    let (css_path, bytes) = presentlib_ir::security::read_asset(base_dir, Path::new(href))
         .map_err(|source| ParseError::Io {
             path: href.to_string(),
             source,
         })?;
-    let content = std::fs::read_to_string(&css_path).map_err(|source| ParseError::Io {
-        path: css_path.display().to_string(),
-        source,
-    })?;
+    let content =
+        presentlib_ir::security::asset_text(&css_path, bytes).map_err(|source| ParseError::Io {
+            path: css_path.display().to_string(),
+            source,
+        })?;
     Ok(Some(parse_stylesheet_at(&content, Some(&css_path), 1)))
 }
 

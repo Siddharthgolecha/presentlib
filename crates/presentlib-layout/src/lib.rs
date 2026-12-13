@@ -291,27 +291,50 @@ fn layout_with_fonts(
 ) -> LayoutDeck {
     let mut diagnostics = styled.diagnostics.clone();
     let loaded_fonts = load_font_faces(&styled.font_faces, font_system, base_dir, &mut diagnostics);
-    let mut img_cache = ImageDimsCache::new();
-    let mut pass = LayoutPass {
-        styled,
-        font_system,
-        base_dir,
-        diagram_provider,
-        img_cache: &mut img_cache,
-        diagnostics: &mut diagnostics,
-    };
+    #[cfg(target_arch = "wasm32")]
+    let missing_fonts = font_system.db().faces().next().is_none()
+        && styled
+            .slides
+            .iter()
+            .map(|slide| &slide.root)
+            .chain(styled.layouts.iter().map(|layout| &layout.root))
+            .any(requires_font);
+    #[cfg(not(target_arch = "wasm32"))]
+    let missing_fonts = false;
 
-    let layouts: Vec<LayoutTemplate> = styled
-        .layouts
-        .iter()
-        .map(|lo| pass.layout_template(lo))
-        .collect();
-    let slides: Vec<LayoutSlide> = styled
-        .slides
-        .iter()
-        .enumerate()
-        .map(|(slide_idx, s)| pass.layout_slide(slide_idx, s, &layouts))
-        .collect();
+    let (layouts, slides) = if missing_fonts {
+        diagnostics.push(Diagnostic {
+            level: DiagnosticLevel::Error,
+            slide: None,
+            node_id: None,
+            span: None,
+            message: "text layout requires a usable font; supply a virtual font and declare it with @font-face".into(),
+        });
+        (Vec::new(), Vec::new())
+    } else {
+        let mut img_cache = ImageDimsCache::new();
+        let mut pass = LayoutPass {
+            styled,
+            font_system,
+            base_dir,
+            diagram_provider,
+            img_cache: &mut img_cache,
+            diagnostics: &mut diagnostics,
+        };
+
+        let layouts: Vec<LayoutTemplate> = styled
+            .layouts
+            .iter()
+            .map(|lo| pass.layout_template(lo))
+            .collect();
+        let slides: Vec<LayoutSlide> = styled
+            .slides
+            .iter()
+            .enumerate()
+            .map(|(slide_idx, s)| pass.layout_slide(slide_idx, s, &layouts))
+            .collect();
+        (layouts, slides)
+    };
 
     LayoutDeck {
         title: styled.title.clone(),
@@ -326,6 +349,20 @@ fn layout_with_fonts(
         slides,
         diagnostics,
     }
+}
+
+#[cfg(target_arch = "wasm32")]
+fn requires_font(node: &StyledNode) -> bool {
+    use presentlib_ir::NodeKind;
+
+    matches!(
+        &node.node.kind,
+        NodeKind::Text { .. }
+            | NodeKind::Bullets { .. }
+            | NodeKind::Shape { label: Some(_), .. }
+            | NodeKind::Table { .. }
+            | NodeKind::CodeBlock { .. }
+    ) || node.children.iter().any(requires_font)
 }
 
 /// Warning when a slide's `layout` names no usable layout; `None` when the reference is valid.

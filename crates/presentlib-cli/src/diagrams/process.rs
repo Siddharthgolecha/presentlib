@@ -5,7 +5,6 @@ use std::process::{Child, Command, ExitStatus, Stdio};
 use std::time::{Duration, Instant};
 
 const MAX_BYTES: u64 = 32 * 1024 * 1024;
-const TIMEOUT: Duration = Duration::from_secs(30);
 
 pub(super) fn read_limited(path: &Path) -> Result<Vec<u8>, String> {
     let mut bytes = Vec::new();
@@ -25,7 +24,13 @@ pub(crate) fn run(
     input: Option<&[u8]>,
     output_file: Option<&Path>,
 ) -> Result<Vec<u8>, String> {
-    run_with_timeout(cmd, work, input, output_file, TIMEOUT)
+    run_with_timeout(
+        cmd,
+        work,
+        input,
+        output_file,
+        presentlib_ir::security::limits().diagram_timeout,
+    )
 }
 
 /// Where a renderer's streams are redirected, and which extra file must stay within the size limit.

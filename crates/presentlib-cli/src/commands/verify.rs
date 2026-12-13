@@ -1,6 +1,5 @@
 use std::path::PathBuf;
 use std::process::{Command, ExitCode};
-use std::time::Duration;
 
 use clap::Args;
 use presentlib_layout::{LayoutOptions, layout_deck_with};
@@ -21,6 +20,11 @@ pub(crate) struct VerifyArgs {
 }
 
 pub(crate) fn run(args: VerifyArgs) -> CliResult<ExitCode> {
+    if !presentlib_ir::security::allows_external_diagrams() {
+        return Err(
+            "the compiler security profile disables external verification processes".into(),
+        );
+    }
     let dir = args
         .output
         .unwrap_or_else(|| parent_or_cwd(&args.input).join("verify"));
@@ -70,7 +74,7 @@ fn render_pdf_with_libreoffice(
         work.path(),
         None,
         Some(&staged_pdf),
-        Duration::from_secs(120),
+        presentlib_ir::security::limits().verifier_timeout,
     )
     .map_err(|error| format!("LibreOffice verification failed: {error}"))?;
     if !staged_pdf.is_file() {

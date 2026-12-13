@@ -3,8 +3,7 @@
 mod xml;
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::fs::File;
-use std::io::{Read, Seek};
+use std::io::{Cursor, Read, Seek};
 use std::path::{Path, PathBuf};
 
 use presentlib_ir::units::pt_to_emu;
@@ -75,11 +74,11 @@ impl ImportedSlides {
         for (index, slide) in deck.slides.iter().enumerate() {
             let attrs = &slide.root.node.attrs;
             if let Some(path) = attrs.get("pptx") {
-                let resolved =
-                    presentlib_ir::security::resolve_confined_path(base_dir, Path::new(path))
-                        .map_err(|err| {
-                            ImportError::new(format!("slide {}: {path}: {err}", index + 1))
-                        })?;
+                if !presentlib_ir::security::allows_filesystem_assets() {
+                    return Err(ImportError::new(
+                        "native PowerPoint slide import is disabled by the compiler security policy",
+                    ));
+                }
                 let number = attrs
                     .get("slide-number")
                     .and_then(|value| value.parse::<usize>().ok())
@@ -91,17 +90,19 @@ impl ImportedSlides {
                         ))
                     })?;
                 sources
-                    .entry(resolved)
+                    .entry(PathBuf::from(path))
                     .or_default()
                     .push((index + 1, number));
             }
         }
         let mut imported = Self::default();
-        let mut remaining = presentlib_ir::security::MAX_ZIP_TOTAL_BYTES;
+        let mut remaining = presentlib_ir::security::limits().zip_total_bytes;
         let size = (pt_to_emu(deck.width_pt), pt_to_emu(deck.height_pt));
         for (path, slides) in &sources {
+            let (_, bytes) = presentlib_ir::security::read_asset(base_dir, path)
+                .map_err(|error| ImportError::new(format!("{}: {error}", path.display())))?;
             imported
-                .copy_deck(path, slides, size, &mut remaining)
+                .copy_deck(&bytes, slides, size, &mut remaining)
                 .map_err(|error| ImportError::new(format!("{}: {error}", path.display())))?;
         }
         Ok(imported)
@@ -109,13 +110,13 @@ impl ImportedSlides {
 
     fn copy_deck(
         &mut self,
-        path: &Path,
+        bytes: &[u8],
         selections: &[(usize, usize)],
         size: (i64, i64),
         remaining: &mut u64,
     ) -> Result<(), ImportError> {
-        let file = File::open(path).map_err(|err| ImportError::new(err.to_string()))?;
-        let mut zip = ZipArchive::new(file).map_err(|err| ImportError::new(err.to_string()))?;
+        let mut zip =
+            ZipArchive::new(Cursor::new(bytes)).map_err(|err| ImportError::new(err.to_string()))?;
         let (source_size, ids) =
             presentation(&read_part(&mut zip, "ppt/presentation.xml", remaining)?)?;
         if source_size != size {
@@ -281,8 +282,11 @@ impl<R: Read + Seek> SlideGraph<'_, R> {
             self.output.notes_master = Some(dest.clone());
         }
         self.known.insert(source.into(), dest.clone());
-        if self.depth >= 64 {
-            return Err(ImportError::new("imported part graph nesting exceeds 64"));
+        let limit = presentlib_ir::security::limits().relationship_depth.min(64);
+        if self.depth >= limit {
+            return Err(ImportError::new(format!(
+                "imported part graph nesting exceeds {limit}"
+            )));
         }
         self.depth += 1;
         let result = self.copy(source, &dest);
@@ -346,8 +350,14 @@ fn read_part<R: Read + Seek>(
         .by_name(path)
         .map_err(|error| ImportError::new(format!("{path}: {error}")))?;
     let size = file.size();
-    presentlib_ir::security::read_zip_part(file, size, remaining)
-        .map_err(|error| ImportError::new(format!("{path}: {error}")))
+    let bytes = presentlib_ir::security::read_zip_part(file, size, remaining)
+        .map_err(|error| ImportError::new(format!("{path}: {error}")))?;
+    if !presentlib_ir::security::validate_package_part(path, &bytes) {
+        return Err(ImportError::new(format!(
+            "{path}: unsafe external relationships or SVG resources"
+        )));
+    }
+    Ok(bytes)
 }
 
 /// Resolve a relationship `target` against the directory of `part` into a package path.

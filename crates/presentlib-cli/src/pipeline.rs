@@ -13,7 +13,8 @@ pub(crate) type CliResult<T> = Result<T, Box<dyn std::error::Error>>;
 /// Parse extra `.css` / `.pcss` files and append them to the deck's stylesheets.
 pub(crate) fn append_extra_css(deck: &mut Deck, css_files: &[PathBuf]) -> CliResult<()> {
     for path in css_files {
-        let raw = std::fs::read_to_string(path)?;
+        let raw =
+            presentlib_ir::security::asset_text(path, presentlib_ir::security::read_input(path)?)?;
         deck.stylesheets
             .push(presentlib_parse::css::parse_stylesheet_at(
                 &raw,

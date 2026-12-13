@@ -187,7 +187,7 @@ pub fn decompile_pptx_file(
     output_dir: &Path,
     opts: &DecompileOptions,
 ) -> Result<DecompileReport, DecompileError> {
-    let bytes = std::fs::read(input)?;
+    let bytes = presentlib_ir::security::read_input(input)?;
     let mut project = decompile_pptx_bytes(&bytes, opts)?;
 
     std::fs::create_dir_all(output_dir)?;

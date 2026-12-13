@@ -26,73 +26,58 @@ pub(crate) fn probe_image_dims(
     if src.is_empty() {
         return None;
     }
-    let path = presentlib_ir::security::resolve_confined_path(base_dir, Path::new(src)).ok()?;
-    if let Some(cached) = cache.get(&path) {
-        return *cached;
+    let key = base_dir.unwrap_or_else(|| Path::new("")).join(src);
+    if let Some(dims) = cache.get(&key) {
+        return *dims;
     }
-    let dims = image_dimensions(&path);
-    cache.insert(path, dims);
+    let dims = presentlib_ir::security::read_image(base_dir, src).and_then(|(mime, bytes)| {
+        let kind = if mime == "image/svg+xml" {
+            Path::new("image.svg")
+        } else {
+            Path::new("")
+        };
+        dimensions_from_bytes(kind, &bytes)
+    });
+    cache.insert(key, dims);
     dims
 }
 
-/// Read the intrinsic dimensions of a local image without decoding its pixels.
-#[cfg(not(target_arch = "wasm32"))]
+/// Read the intrinsic dimensions of a host-selected image without decoding its pixels.
 pub fn image_dimensions(path: &Path) -> Option<(u32, u32)> {
-    image::image_dimensions(path)
+    let bytes = presentlib_ir::security::read_input(path).ok()?;
+    dimensions_from_bytes(path, &bytes)
+}
+
+fn dimensions_from_bytes(path: &Path, bytes: &[u8]) -> Option<(u32, u32)> {
+    image::ImageReader::new(std::io::Cursor::new(bytes))
+        .with_guessed_format()
+        .ok()?
+        .into_dimensions()
         .ok()
-        .or_else(|| read_gif_dimensions(path))
-        .or_else(|| read_svg_dimensions(path))
-}
-
-#[cfg(target_arch = "wasm32")]
-pub fn image_dimensions(_: &Path) -> Option<(u32, u32)> {
-    None
-}
-
-#[cfg(not(target_arch = "wasm32"))]
-fn read_gif_dimensions(path: &Path) -> Option<(u32, u32)> {
-    use std::io::Read;
-    let mut f = std::fs::File::open(path).ok()?;
-    let mut hdr = [0u8; 10];
-    f.read_exact(&mut hdr).ok()?;
-    if &hdr[..6] == b"GIF87a" || &hdr[..6] == b"GIF89a" {
-        let w = u16::from_le_bytes([hdr[6], hdr[7]]) as u32;
-        let h = u16::from_le_bytes([hdr[8], hdr[9]]) as u32;
-        if w > 0 && h > 0 {
-            return Some((w, h));
-        }
-    }
-    None
-}
-
-#[cfg(not(target_arch = "wasm32"))]
-fn read_svg_dimensions(path: &Path) -> Option<(u32, u32)> {
-    if !path
-        .extension()
-        .and_then(|e| e.to_str())
-        .is_some_and(|e| e.eq_ignore_ascii_case("svg"))
-    {
-        return None;
-    }
-    let text = std::fs::read_to_string(path).ok()?;
-    let lower = text.to_ascii_lowercase();
-    let vb_idx = lower.find("viewbox=")?;
-    let rest = &text[vb_idx + 8..].trim_start();
-    let quote = rest.chars().next()?;
-    let inner = rest.get(1..)?.split(quote).next()?;
-    let nums: Vec<f32> = inner
-        .split(|c: char| c.is_ascii_whitespace() || c == ',')
-        .filter(|s| !s.is_empty())
-        .filter_map(|s| s.parse::<f32>().ok())
-        .collect();
-    if nums.len() == 4 && nums[2] > 0.0 && nums[3] > 0.0 {
-        Some((
-            nums[2].round().max(1.0) as u32,
-            nums[3].round().max(1.0) as u32,
-        ))
-    } else {
-        None
-    }
+        .or_else(|| {
+            if !path.extension()?.to_str()?.eq_ignore_ascii_case("svg") {
+                return None;
+            }
+            let text = std::str::from_utf8(bytes).ok()?;
+            if !presentlib_ir::security::safe_svg(text) {
+                return None;
+            }
+            let lower = text.to_ascii_lowercase();
+            let idx = lower.find("viewbox=")?;
+            let rest = &text[idx + 8..].trim_start();
+            let quote = rest.chars().next()?;
+            let inner = rest.get(1..)?.split(quote).next()?;
+            let nums: Vec<f32> = inner
+                .split(|c: char| c.is_ascii_whitespace() || c == ',')
+                .filter_map(|s| s.parse().ok())
+                .collect();
+            (nums.len() == 4 && nums[2] > 0.0 && nums[3] > 0.0).then(|| {
+                (
+                    nums[2].round().max(1.0) as u32,
+                    nums[3].round().max(1.0) as u32,
+                )
+            })
+        })
 }
 
 /// Pixel size of an `iw`x`ih` image after applying `[top, right, bottom, left]` crop fractions.

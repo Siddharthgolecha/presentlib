@@ -301,6 +301,10 @@ impl SvgRenderer<'_> {
 
     /// Cropped or rounded images use an SVG `<clipPath>`.
     fn emit_image(&mut self, ln: &LayoutNode, src: &str, fit: ImageFit) {
+        let Some(src) = presentlib_ir::security::image_data_url(self.opts.base_dir.as_deref(), src)
+        else {
+            return;
+        };
         let r = ln.image_content_rect.unwrap_or(ln.rect);
         if r.width <= 0.0 || r.height <= 0.0 {
             return;
@@ -337,7 +341,7 @@ impl SvgRenderer<'_> {
             }
             self.out.push_str(&format!(
                 "  <image x=\"{ix:.2}\" y=\"{iy:.2}\" width=\"{full_w:.2}\" height=\"{full_h:.2}\" href=\"{}\" preserveAspectRatio=\"none\" clip-path=\"url(#{cid})\"/>\n",
-                svg_escape(src)
+                svg_escape(&src)
             ));
         } else if rx > 0.0 || corner.is_some() {
             self.def_counter += 1;
@@ -358,7 +362,7 @@ impl SvgRenderer<'_> {
                 r.y,
                 r.width,
                 r.height,
-                svg_escape(src),
+                svg_escape(&src),
                 image_preserve_aspect_ratio(fit)
             ));
         } else {
@@ -368,7 +372,7 @@ impl SvgRenderer<'_> {
                 r.y,
                 r.width,
                 r.height,
-                svg_escape(src),
+                svg_escape(&src),
                 image_preserve_aspect_ratio(fit)
             ));
         }
@@ -376,6 +380,9 @@ impl SvgRenderer<'_> {
 
     fn emit_inline_svg(&mut self, ln: &LayoutNode, raw_svg: &str, opacity: &str) {
         let r = ln.rect;
+        if !presentlib_ir::security::safe_svg(raw_svg) {
+            return;
+        }
         // Browsers render an SVG referenced by <image> in image mode, which
         // disables scripts and keeps authored markup outside Studio's DOM.
         let data = base64_encode(raw_svg.as_bytes());
@@ -409,10 +416,12 @@ impl SvgRenderer<'_> {
         opacity: &str,
     ) {
         let r = ln.rect;
-        if let Some(p) = poster {
+        if let Some(p) = poster.and_then(|src| {
+            presentlib_ir::security::image_data_url(self.opts.base_dir.as_deref(), src)
+        }) {
             self.out.push_str(&format!(
                 "  <image x=\"{:.2}\" y=\"{:.2}\" width=\"{:.2}\" height=\"{:.2}\" href=\"{}\" preserveAspectRatio=\"xMidYMid slice\"{opacity}/>\n",
-                r.x, r.y, r.width, r.height, svg_escape(p)
+                r.x, r.y, r.width, r.height, svg_escape(&p)
             ));
         } else {
             let fill = match kind {

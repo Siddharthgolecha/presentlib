@@ -1,3 +1,4 @@
+use std::cell::Cell;
 use std::path::Path;
 
 use presentlib_ir::{RawElement as Element, RawNode as DomNode};
@@ -6,13 +7,15 @@ use crate::ParseError;
 
 use super::tokenizer::HtmlParser;
 
-const MAX_INCLUDE_DEPTH: usize = 16;
+#[cfg(feature = "script")]
+use presentlib_ir::security::read_asset;
+use presentlib_ir::security::{asset_text, limits, read_asset_from};
 
 pub(super) fn resolve_includes(
     nodes: &[DomNode],
     base_dir: Option<&Path>,
 ) -> Result<Vec<DomNode>, ParseError> {
-    resolve_nested_includes(nodes, base_dir, base_dir, 0)
+    resolve_nested_includes(nodes, base_dir, None, 0, &Cell::new(limits().html_nodes))
 }
 
 fn resolve_nested_includes(
@@ -20,21 +23,38 @@ fn resolve_nested_includes(
     project_root: Option<&Path>,
     base_dir: Option<&Path>,
     depth: usize,
+    remaining: &Cell<usize>,
 ) -> Result<Vec<DomNode>, ParseError> {
-    if depth > MAX_INCLUDE_DEPTH {
+    let max_depth = limits().include_depth.min(16);
+    if depth > max_depth {
         return Err(ParseError::Html {
             line: 0,
             col: 0,
-            message: "maximum <include> nesting depth (16) exceeded — check for circular includes"
-                .to_string(),
+            message: format!("maximum <include> nesting depth ({max_depth}) exceeded"),
         });
     }
     let mut out = Vec::with_capacity(nodes.len());
     for node in nodes {
+        remaining.set(
+            remaining
+                .get()
+                .checked_sub(1)
+                .ok_or_else(|| ParseError::Html {
+                    line: 1,
+                    col: 1,
+                    message: "expanded HTML exceeds the configured node limit".into(),
+                })?,
+        );
         match node {
             DomNode::Text(_) => out.push(node.clone()),
             DomNode::Element(el) => {
-                out.extend(resolve_element_includes(el, project_root, base_dir, depth)?);
+                out.extend(resolve_element_includes(
+                    el,
+                    project_root,
+                    base_dir,
+                    depth,
+                    remaining,
+                )?);
             }
         }
     }
@@ -46,18 +66,19 @@ fn resolve_element_includes(
     project_root: Option<&Path>,
     base_dir: Option<&Path>,
     depth: usize,
+    remaining: &Cell<usize>,
 ) -> Result<Vec<DomNode>, ParseError> {
     if el.tag == "include"
         && let Some(src) = el.attrs.get("src")
     {
-        return load_and_resolve_included_file(src, project_root, base_dir, depth);
+        return load_and_resolve_included_file(src, project_root, base_dir, depth, remaining);
     }
     if el.tag == "slide"
         && let Some(src) = el.attrs.get("src")
     {
-        return resolve_slide_include(el, src, project_root, base_dir, depth);
+        return resolve_slide_include(el, src, project_root, base_dir, depth, remaining);
     }
-    let children = resolve_nested_includes(&el.children, project_root, base_dir, depth)?;
+    let children = resolve_nested_includes(&el.children, project_root, base_dir, depth, remaining)?;
     Ok(vec![DomNode::Element(Element {
         tag: el.tag.clone(),
         attrs: el.attrs.clone(),
@@ -73,8 +94,9 @@ fn resolve_slide_include(
     project_root: Option<&Path>,
     base_dir: Option<&Path>,
     depth: usize,
+    remaining: &Cell<usize>,
 ) -> Result<Vec<DomNode>, ParseError> {
-    let resolved = load_and_resolve_included_file(src, project_root, base_dir, depth)?;
+    let resolved = load_and_resolve_included_file(src, project_root, base_dir, depth, remaining)?;
     let has_slide_root = resolved
         .iter()
         .any(|n| matches!(n, DomNode::Element(e) if e.tag == "slide"));
@@ -116,33 +138,27 @@ fn load_and_resolve_included_file(
     project_root: Option<&Path>,
     base_dir: Option<&Path>,
     depth: usize,
+    remaining: &Cell<usize>,
 ) -> Result<Vec<DomNode>, ParseError> {
-    let path = std::path::absolute(
-        base_dir
-            .filter(|p| !p.as_os_str().is_empty())
-            .unwrap_or(Path::new(".")),
-    )
-    .and_then(|dir| presentlib_ir::security::resolve_confined_path(project_root, &dir.join(src)))
-    .map_err(|source| ParseError::Io {
-        path: src.to_owned(),
-        source,
-    })?;
-    let content = std::fs::read_to_string(&path).map_err(|source| ParseError::Io {
+    let (path, bytes) =
+        read_asset_from(project_root, base_dir, Path::new(src)).map_err(|source| {
+            ParseError::Io {
+                path: src.to_owned(),
+                source,
+            }
+        })?;
+    let content = asset_text(&path, bytes).map_err(|source| ParseError::Io {
         path: path.display().to_string(),
         source,
     })?;
     let sub_nodes = HtmlParser::from_file(&content, &path).parse_nodes(None)?;
-    resolve_nested_includes(&sub_nodes, project_root, path.parent(), depth + 1)
-}
-
-#[cfg(feature = "script")]
-fn resolve_file_path(src: &str, base_dir: Option<&Path>) -> Result<std::path::PathBuf, ParseError> {
-    presentlib_ir::security::resolve_confined_path(base_dir, Path::new(src)).map_err(|source| {
-        ParseError::Io {
-            path: src.to_string(),
-            source,
-        }
-    })
+    resolve_nested_includes(
+        &sub_nodes,
+        project_root,
+        path.parent(),
+        depth + 1,
+        remaining,
+    )
 }
 
 #[cfg(feature = "script")]
@@ -161,8 +177,12 @@ pub(super) fn collect_linked_components(
             })
             && let Some(href) = el.attrs.get("href")
         {
-            let path = resolve_file_path(href, base_dir)?;
-            let content = std::fs::read_to_string(&path).map_err(|source| ParseError::Io {
+            let (path, bytes) =
+                read_asset(base_dir, Path::new(href)).map_err(|source| ParseError::Io {
+                    path: href.to_owned(),
+                    source,
+                })?;
+            let content = asset_text(&path, bytes).map_err(|source| ParseError::Io {
                 path: path.display().to_string(),
                 source,
             })?;

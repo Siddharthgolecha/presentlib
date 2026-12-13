@@ -11,7 +11,6 @@ use crate::ScriptError;
 use crate::runtime::{eval_bool, eval_json, is_valid_js_ident};
 
 /// Upper bound for numeric `p-for` ranges (`p-for="i in 1000"`).
-const MAX_P_FOR_RANGE: u64 = 500;
 const MAX_EXPANSION_DEPTH: usize = 128;
 
 /// Shared state for the recursive template expansion.
@@ -30,7 +29,11 @@ impl Expander<'_, '_> {
         scope: &HashMap<String, Value>,
         slot_children: Option<&[RawNode]>,
     ) -> Result<Vec<RawNode>, ScriptError> {
-        if self.depth.get() >= MAX_EXPANSION_DEPTH {
+        if self.depth.get()
+            >= presentlib_ir::security::limits()
+                .template_depth
+                .min(MAX_EXPANSION_DEPTH)
+        {
             return Err(ScriptError::ExpansionLimit("nesting depth"));
         }
         self.depth.set(self.depth.get() + 1);
@@ -159,15 +162,16 @@ impl Expander<'_, '_> {
         out: &mut Vec<RawNode>,
     ) -> Result<(), ScriptError> {
         let (item_var, idx_var, list_expr) = parse_p_for(for_expr)?;
+        let limit = presentlib_ir::security::limits().template_iterations;
         let items: Vec<Value> = match eval_json(list_expr, self.ctx, self.timed_out, scope)? {
             Value::Array(arr) => {
-                if arr.len() > MAX_P_FOR_RANGE as usize {
+                if arr.len() as u64 > limit {
                     return Err(ScriptError::ExpansionLimit("p-for array length"));
                 }
                 arr
             }
             Value::Number(n) => {
-                let count = n.as_u64().unwrap_or(0).min(MAX_P_FOR_RANGE);
+                let count = n.as_u64().unwrap_or(0).min(limit);
                 (0..count).map(|k| Value::Number(k.into())).collect()
             }
             _ => Vec::new(),

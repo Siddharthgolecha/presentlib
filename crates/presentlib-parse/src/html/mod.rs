@@ -2,11 +2,12 @@ use std::path::Path;
 #[cfg(not(target_arch = "wasm32"))]
 use std::sync::Arc;
 
+use presentlib_ir::security;
 use presentlib_ir::{Deck, Node, RawNode as DomNode, SlideSize};
 
 use crate::ParseError;
 #[cfg(not(target_arch = "wasm32"))]
-use crate::template::load_template;
+use crate::template::{load_template, parse_template};
 
 mod chart;
 mod deck;
@@ -30,6 +31,13 @@ pub fn parse_deck(
     template_override: Option<&Path>,
     source_file: Option<&Path>,
 ) -> Result<Deck, ParseError> {
+    if source.len() as u64 > security::limits().input_bytes {
+        return Err(ParseError::Html {
+            line: 1,
+            col: 1,
+            message: "HTML input exceeds the configured byte limit".into(),
+        });
+    }
     let mut parser = source_file.map_or_else(
         || HtmlParser::new(source),
         |path| HtmlParser::from_file(source, path),
@@ -37,10 +45,12 @@ pub fn parse_deck(
     let parsed_roots = parser.parse_nodes(None)?;
     let raw_roots = resolve_includes(&parsed_roots, base_dir)?;
     #[cfg(feature = "script")]
-    let roots = {
+    let roots = if security::allows_scripts() {
         let mut preloaded = HtmlParser::new(presentlib_script::STDLIB_HTML).parse_nodes(None)?;
         collect_linked_components(&raw_roots, base_dir, &mut preloaded)?;
         presentlib_script::expand_dom_with_stdlib(&raw_roots, &preloaded, base_dir)?
+    } else {
+        raw_roots
     };
     #[cfg(not(feature = "script"))]
     let roots = raw_roots;
@@ -100,16 +110,35 @@ fn apply_template(
     template_attr: Option<&str>,
 ) -> Result<(), ParseError> {
     let template_attr = template_attr.map(str::trim).filter(|s| !s.is_empty());
+    if (template_override.is_some() || template_attr.is_some())
+        && !security::allows_filesystem_assets()
+    {
+        return Err(ParseError::Html {
+            line: 1,
+            col: 1,
+            message: "native PowerPoint templates are disabled by the compiler security policy"
+                .into(),
+        });
+    }
     deck.template = template_override
         .map(|path| path.display().to_string())
         .or_else(|| template_attr.map(str::to_owned));
     #[cfg(not(target_arch = "wasm32"))]
     {
-        let path = template_override.map(Path::to_path_buf).or_else(|| {
-            template_attr.map(|src| base_dir.unwrap_or_else(|| Path::new("")).join(src))
-        });
-        if let Some(path) = path {
-            let pkg = load_template(&path)?;
+        let pkg = if let Some(path) = template_override {
+            Some(load_template(path)?)
+        } else if let Some(src) = template_attr {
+            let (_, bytes) = security::read_asset(base_dir, Path::new(src)).map_err(|source| {
+                crate::TemplateError::Io {
+                    path: src.to_owned(),
+                    source,
+                }
+            })?;
+            Some(parse_template(&bytes)?)
+        } else {
+            None
+        };
+        if let Some(pkg) = pkg {
             if !deck.size_explicit {
                 deck.size = SlideSize {
                     width_pt: pkg.width_pt,
