@@ -1,0 +1,98 @@
+<!doctype html>
+<deck title="Acme Corp: Annual Review" author="Acme Corp" company="Acme Corp" theme="default" size="16:9">
+  <link rel="stylesheet" href="styles.css" />
+
+  <!-- Layouts: each wraps the slide body in <slot />. No .pptx template is needed. -->
+  <layout name="cover">
+    <row class="cover-wrap" flex="1">
+      <box class="cover-stripe" />
+      <column class="cover-body" justify="center" flex="1" gap="10pt">
+        <slot />
+      </column>
+    </row>
+  </layout>
+
+  <layout name="content">
+    <column flex="1">
+      <box class="band-top" />
+      <row class="lay-head">
+        <p class="lay-brand">ACME CORP</p>
+        <spacer />
+        <p class="lay-tag">Annual Review</p>
+      </row>
+      <divider class="lay-rule" />
+      <slot flex="1" />
+      <row class="lay-foot">
+        <p class="lay-foot-t">Confidential</p>
+        <spacer />
+        <p class="lay-foot-t">Slide <slide-number /> of <slide-count /></p>
+      </row>
+    </column>
+  </layout>
+
+  <layout name="section">
+    <row class="divider-wrap" flex="1">
+      <box class="divider-bar" />
+      <column class="cover-body" justify="center" flex="1" gap="6pt">
+        <slot />
+      </column>
+    </row>
+  </layout>
+
+  <slide name="Cover" layout="cover" class="mid" notes="The cover layout is a full-bleed brand panel with an accent stripe.">
+    <p class="cover-brand">ACME CORP</p>
+    <h1 class="cover-h">Annual Review 2026</h1>
+    <p class="subtitle-c">Growth, customers and priorities for the year ahead</p>
+    <p class="cover-meta">Executive team · Board meeting · March 2026</p>
+  </slide>
+
+  <slide name="Highlights" layout="content" class="content-pad">
+    <h1 class="title">Highlights of the year</h1>
+    <row gap="14pt">
+      <box class="card" flex="1"><p class="stat">$128M</p><p class="card-title">Revenue</p><p class="note">Up 14% on last year</p></box>
+      <box class="card" flex="1"><p class="stat-pos">+9 pts</p><p class="card-title">Operating margin</p><p class="note">Now 21% of revenue</p></box>
+      <box class="card" flex="1"><p class="stat">3,400</p><p class="card-title">Customers</p><p class="note">210 new logos in 2026</p></box>
+    </row>
+    <ul item-gap="6pt">
+      <li>Launched the platform in four new regions</li>
+      <li>Cut delivery time from 11 days to 6</li>
+      <li>Reached carbon-neutral operations at all sites</li>
+    </ul>
+  </slide>
+
+  <slide name="Section: Priorities" layout="section" class="mid">
+    <p class="section-n">02</p>
+    <h1 class="section-h">Priorities for 2027</h1>
+    <p class="note">Three bets that carry the plan</p>
+  </slide>
+
+  <slide name="Financials" layout="content" class="content-pad">
+    <h1 class="title">Revenue and segments</h1>
+    <row gap="16pt" flex="1" align="start">
+      <chart flex="3" kind="column" categories="2023, 2024, 2025, 2026" show-values="true"
+             alt="Revenue in millions of dollars: 82, 94, 112, 128.">
+        <series name="Revenue ($M)" color="primary" values="82, 94, 112, 128" />
+        <axis pos="left" min="0" max="150" />
+        <legend visible="false" />
+      </chart>
+      <table flex="2" borders="horizontal" header-fill="surface" col-widths="2, 1, 1">
+        <thead><tr><th>Segment</th><th align="right">2026</th><th align="right">Growth</th></tr></thead>
+        <tbody>
+          <tr><td>Platform</td><td align="right">$74M</td><td align="right" color="green">+17%</td></tr>
+          <tr><td>Services</td><td align="right">$38M</td><td align="right" color="green">+9%</td></tr>
+          <tr><td>Licences</td><td align="right">$16M</td><td align="right" color="red">-2%</td></tr>
+        </tbody>
+      </table>
+    </row>
+  </slide>
+
+  <slide name="Next steps" layout="content" class="content-pad">
+    <h1 class="title">Next steps</h1>
+    <grid columns="3" gap="14pt">
+      <box class="card"><p class="card-title">1. Expand</p><p class="note">Open three new regions and double the partner network.</p></box>
+      <box class="card"><p class="card-title">2. Simplify</p><p class="note">Merge two product lines and retire legacy tooling.</p></box>
+      <box class="card"><p class="card-title">3. Invest</p><p class="note">Grow the research team by 40 people.</p></box>
+    </grid>
+    <spacer />
+  </slide>
+</deck>

@@ -4,7 +4,6 @@ use presentlib_ir::{GradientKind, ImageFit};
 use presentlib_layout::LayoutNode;
 use presentlib_style::{Background, BorderStyle, ComputedStyle};
 
-use crate::escape::svg_escape;
 use crate::renderer::SvgRenderer;
 
 /// Whether a node paints a background or border of its own.
@@ -130,7 +129,7 @@ impl SvgRenderer<'_> {
                 r.y,
                 r.width,
                 r.height,
-                svg_escape(&bg_img.src)
+                self.href(&bg_img.src)
             ));
         }
         self.emit_side_borders(ln, opacity_attr);

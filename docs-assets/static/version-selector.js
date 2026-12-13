@@ -40,6 +40,11 @@
         if (!head || !manifest.versions || manifest.versions.length < 2) {
             return;
         }
+        // "playground" is not a documentation version: it is a separate key,
+        // present only once a playground has been published.
+        var playground = typeof manifest.playground === "string" && manifest.playground
+            ? new URL("../" + manifest.playground, bookRoot).href
+            : null;
         var wrapper = document.createElement("div");
         wrapper.className = "nav-versions";
 
@@ -65,6 +70,14 @@
             item.appendChild(link);
             list.appendChild(item);
         });
+        if (playground) {
+            var extra = document.createElement("li");
+            var pg = document.createElement("a");
+            pg.href = playground;
+            pg.textContent = "Playground (experimental)";
+            extra.appendChild(pg);
+            list.appendChild(extra);
+        }
         choices.appendChild(list);
         wrapper.appendChild(choices);
 

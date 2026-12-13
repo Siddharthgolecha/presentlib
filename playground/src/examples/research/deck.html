@@ -1,0 +1,123 @@
+<!doctype html>
+<deck title="Faster Convergence with Adaptive Step Sizes" author="A. Researcher" theme="default" size="16:9" transition="fade">
+  <link rel="stylesheet" href="styles.css" />
+
+  <footer>
+    <row align="center">
+      <caption color="muted">Adaptive step sizes · Workshop talk</caption>
+      <spacer />
+      <caption color="muted"><slide-number /> / <slide-count /></caption>
+    </row>
+  </footer>
+
+  <slide name="Title" class="cover" no-master transition="none"
+         notes="Thank the organisers. One sentence on the problem, one on the result.">
+    <p class="kicker">Workshop on Optimisation</p>
+    <h1 class="cover-title">Faster Convergence with Adaptive Step Sizes</h1>
+    <box class="cover-rule" />
+    <p class="authors">A. Researcher, B. Colleague and C. Advisor</p>
+    <p class="affil">Department of Computer Science, Example University</p>
+  </slide>
+
+  <slide name="Abstract" notes="Read the first sentence, then move straight to the contributions.">
+    <p class="kicker">Abstract</p>
+    <h1 class="title">What we show</h1>
+    <row gap="20pt" flex="1" align="start">
+      <column class="abstract" flex="3">
+        <p class="body">Gradient descent with a fixed step size is slow when the curvature of the objective varies. We propose a rule that adapts the step size from observed gradient changes and prove it converges at a faster rate on smooth convex problems.</p>
+        <p class="body">On four benchmark tasks it reaches the target loss in <b>38% fewer iterations</b> than tuned baselines, with no extra hyperparameters.</p>
+      </column>
+      <column flex="2" gap="8pt">
+        <box class="contrib"><p class="contrib-t">1. A simple rule</p><p class="note">One line of code on top of gradient descent.</p></box>
+        <box class="contrib"><p class="contrib-t">2. A proof</p><p class="note">Rate improves from 1/k to 1/k² under mild assumptions.</p></box>
+        <box class="contrib"><p class="contrib-t">3. Evidence</p><p class="note">Four tasks, five seeds each.</p></box>
+      </column>
+    </row>
+  </slide>
+
+  <slide name="Method" notes="Explain the update in words first, then show the formula.">
+    <p class="kicker">Method</p>
+    <h1 class="title">The adaptive update</h1>
+    <row gap="18pt" flex="1" align="start">
+      <column flex="1" gap="10pt">
+        <box class="eq-card">
+          <p class="eq-name">Gradient step</p>
+          <math>x_{k+1} = x_k - \eta_k \nabla f(x_k)</math>
+        </box>
+        <box class="eq-card">
+          <p class="eq-name">Adaptive step size</p>
+          <math>\eta_k = \frac{\| x_k - x_{k-1} \|}{2 \| \nabla f(x_k) - \nabla f(x_{k-1}) \|}</math>
+        </box>
+      </column>
+      <column flex="1" gap="10pt">
+        <box class="eq-card">
+          <p class="eq-name">Main result</p>
+          <math>f(x_k) - f^\star \leq \frac{C \, \| x_0 - x^\star \|^2}{k^2}</math>
+        </box>
+        <p class="note">Here <m>f^\star</m> is the optimal value and <m>C</m> depends only on the smoothness constant of <m>f</m>.</p>
+      </column>
+    </row>
+  </slide>
+
+  <slide name="Figures" notes="Left figure: the loss surface. Right figure: convergence curves. Point out the gap after iteration 20.">
+    <p class="kicker">Results</p>
+    <h1 class="title">Convergence on a quadratic benchmark</h1>
+    <row gap="18pt" flex="1" align="start">
+      <column class="figure" flex="1">
+        <svg width="300pt" height="190pt" viewBox="0 0 300 190" alt="Contour plot of a loss surface with a path of iterates converging to the minimum.">
+          <rect x="0" y="0" width="300" height="190" fill="#FFFFFF" />
+          <ellipse cx="150" cy="95" rx="130" ry="80" fill="none" stroke="#CBD2D9" stroke-width="2" />
+          <ellipse cx="150" cy="95" rx="95" ry="58" fill="none" stroke="#B0BAC5" stroke-width="2" />
+          <ellipse cx="150" cy="95" rx="60" ry="36" fill="none" stroke="#8D99A6" stroke-width="2" />
+          <ellipse cx="150" cy="95" rx="28" ry="16" fill="none" stroke="#616E7C" stroke-width="2" />
+          <polyline points="50,40 100,125 135,70 152,100 148,94" fill="none" stroke="#7A1F3D" stroke-width="3" />
+          <circle cx="50" cy="40" r="5" fill="#7A1F3D" />
+          <circle cx="150" cy="95" r="5" fill="#1F5FA8" />
+        </svg>
+        <p class="cap">Figure 1. Iterates (red) approach the minimum (blue).</p>
+      </column>
+      <column class="figure" flex="1">
+        <svg width="300pt" height="190pt" viewBox="0 0 300 190" alt="Two loss curves: the adaptive method falls faster than the fixed step baseline.">
+          <rect x="0" y="0" width="300" height="190" fill="#FFFFFF" />
+          <line x1="30" y1="160" x2="290" y2="160" stroke="#616E7C" stroke-width="2" />
+          <line x1="30" y1="160" x2="30" y2="10" stroke="#616E7C" stroke-width="2" />
+          <polyline points="30,20 70,70 110,100 150,120 190,134 230,144 290,152" fill="none" stroke="#9AA5B1" stroke-width="3" />
+          <polyline points="30,20 70,90 110,130 150,148 190,155 230,158 290,159" fill="none" stroke="#1F5FA8" stroke-width="3" />
+        </svg>
+        <p class="cap">Figure 2. Loss per iteration: adaptive (blue) versus fixed step (grey).</p>
+      </column>
+    </row>
+  </slide>
+
+  <slide name="Results table" notes="Highlight the last column. Every task improves, the largest gain is on the ill-conditioned problem.">
+    <p class="kicker">Results</p>
+    <h1 class="title">Iterations to reach the target loss</h1>
+    <table borders="horizontal" header-fill="surface" zebra col-widths="3, 2, 2, 2">
+      <thead><tr><th>Task</th><th align="right">Fixed step</th><th align="right">Adaptive</th><th align="right">Saved</th></tr></thead>
+      <tbody>
+        <tr><td>Least squares</td><td align="right">1,240</td><td align="right">810</td><td align="right" color="green">35%</td></tr>
+        <tr><td>Logistic regression</td><td align="right">2,030</td><td align="right">1,290</td><td align="right" color="green">36%</td></tr>
+        <tr><td>Ill-conditioned quadratic</td><td align="right">4,880</td><td align="right">2,610</td><td align="right" color="green">47%</td></tr>
+        <tr><td>Small neural network</td><td align="right">3,120</td><td align="right">2,040</td><td align="right" color="green">35%</td></tr>
+      </tbody>
+    </table>
+    <p class="note">Mean over five random seeds. Lower is better.</p>
+    <spacer />
+  </slide>
+
+  <slide name="References" notes="Leave this slide up during questions.">
+    <p class="kicker">References</p>
+    <h1 class="title">Selected references</h1>
+    <table borders="horizontal" header-fill="surface" col-widths="1, 6, 2">
+      <thead><tr><th>#</th><th>Reference</th><th>Venue</th></tr></thead>
+      <tbody>
+        <tr><td>[1]</td><td>Nesterov, Y. A method for solving the convex programming problem with convergence rate O(1/k²).</td><td>1983</td></tr>
+        <tr><td>[2]</td><td>Barzilai, J. and Borwein, J. Two-point step size gradient methods.</td><td>IMA J. Numer. Anal., 1988</td></tr>
+        <tr><td>[3]</td><td>Beck, A. and Teboulle, M. A fast iterative shrinkage-thresholding algorithm.</td><td>SIAM J. Imaging Sci., 2009</td></tr>
+        <tr><td>[4]</td><td>Malitsky, Y. and Mishchenko, K. Adaptive gradient descent without descent.</td><td>ICML, 2020</td></tr>
+      </tbody>
+    </table>
+    <p class="note">The references and figures in this example are illustrative.</p>
+    <spacer />
+  </slide>
+</deck>

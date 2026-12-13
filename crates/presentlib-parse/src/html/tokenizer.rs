@@ -29,12 +29,21 @@ pub(super) const VOID_TAGS: &[&str] = &[
 // Lenient HTML/Slide Tokenizer & Recursive-Descent Parser
 // ---------------------------------------------------------------------------
 
+/// Deepest element nesting accepted for in-memory projects ([`crate::parse_deck_with_assets`]).
+/// Every later stage recurses over the tree and a browser's WebAssembly stack is small, so
+/// unbounded nesting would overflow it. Filesystem parsing keeps its historical, unlimited depth.
+pub const MAX_ELEMENT_DEPTH: usize = 100;
+
 pub(super) struct HtmlParser<'a> {
     src: &'a str,
     source_file: Option<&'a Path>,
     pos: usize,
     line: usize,
     col: usize,
+    depth: usize,
+    max_depth: usize,
+    /// Position of every ordinary text run, recorded only when a host asked for a scan.
+    text_log: Option<Vec<(usize, usize, String)>>,
 }
 
 impl<'a> HtmlParser<'a> {
@@ -45,7 +54,26 @@ impl<'a> HtmlParser<'a> {
             pos: 0,
             line: 1,
             col: 1,
+            depth: 0,
+            max_depth: usize::MAX,
+            text_log: None,
         }
+    }
+
+    /// Record `(line, col, text)` of every ordinary text run (see [`Self::take_text_log`]).
+    pub(super) fn with_text_log(mut self) -> Self {
+        self.text_log = Some(Vec::new());
+        self
+    }
+
+    pub(super) fn take_text_log(&mut self) -> Vec<(usize, usize, String)> {
+        self.text_log.take().unwrap_or_default()
+    }
+
+    /// Reject elements nested deeper than `max_depth` instead of recursing without bound.
+    pub(super) fn with_max_depth(mut self, max_depth: usize) -> Self {
+        self.max_depth = max_depth;
+        self
     }
 
     pub(super) fn from_file(src: &'a str, source_file: &'a Path) -> Self {
@@ -138,8 +166,12 @@ impl<'a> HtmlParser<'a> {
                 let el = self.parse_element()?;
                 nodes.push(DomNode::Element(el));
             } else {
+                let (line, col) = (self.line, self.col);
                 let text = self.read_text();
                 if !text.is_empty() {
+                    if let Some(log) = &mut self.text_log {
+                        log.push((line, col, text.clone()));
+                    }
                     nodes.push(DomNode::Text(decode_entities(&text)));
                 }
             }
@@ -168,7 +200,20 @@ impl<'a> HtmlParser<'a> {
         let children = if self_closing || VOID_TAGS.contains(&tag.as_str()) {
             Vec::new()
         } else {
-            self.parse_element_children(&tag, element_start, span)?
+            if self.depth >= self.max_depth {
+                return Err(ParseError::Html {
+                    line: span.line,
+                    col: span.col,
+                    message: format!(
+                        "elements are nested more than {} levels deep",
+                        self.max_depth
+                    ),
+                });
+            }
+            self.depth += 1;
+            let children = self.parse_element_children(&tag, element_start, span);
+            self.depth -= 1;
+            children?
         };
 
         Ok(self.make_element(tag, attrs, children, span))

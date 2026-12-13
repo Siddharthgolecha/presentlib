@@ -43,6 +43,7 @@ fn render() -> Rendered {
             SvgOptions {
                 show_boxes,
                 base_dir: base_dir.map(PathBuf::from),
+                ..Default::default()
             },
         )
     };

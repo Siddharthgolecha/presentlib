@@ -71,6 +71,18 @@ pub(crate) struct ImportedSlides {
 
 impl ImportedSlides {
     pub fn load(deck: &LayoutDeck, base_dir: Option<&Path>) -> Result<Self, ImportError> {
+        #[cfg(target_arch = "wasm32")]
+        if let Some(index) = deck
+            .slides
+            .iter()
+            .position(|slide| slide.root.node.attrs.contains_key("pptx"))
+        {
+            let _ = base_dir;
+            return Err(ImportError::new(format!(
+                "slide {}: reusing slides from a .pptx file is not available in the browser build",
+                index + 1
+            )));
+        }
         let mut sources = BTreeMap::<PathBuf, Vec<(usize, usize)>>::new();
         for (index, slide) in deck.slides.iter().enumerate() {
             let attrs = &slide.root.node.attrs;

@@ -271,6 +271,7 @@ fn build_revision(state: &AppState) -> Result<StudioRevision, String> {
         LayoutOptions {
             base_dir,
             font_system: Some(&mut fonts),
+            ..Default::default()
         },
         Some(&state.diagram_host),
     )
@@ -296,6 +297,7 @@ fn build_revision(state: &AppState) -> Result<StudioRevision, String> {
             SvgOptions {
                 show_boxes,
                 base_dir: base_dir.map(PathBuf::from),
+                ..Default::default()
             },
         )
     };

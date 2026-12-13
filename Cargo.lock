@@ -1270,6 +1270,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "presentlib-fonts"
+version = "0.4.0"
+dependencies = [
+ "cosmic-text",
+ "presentlib-ir",
+ "serde",
+ "thiserror",
+]
+
+[[package]]
 name = "presentlib-ir"
 version = "0.4.0"
 dependencies = [
@@ -1315,6 +1325,7 @@ dependencies = [
 name = "presentlib-pptx"
 version = "0.4.0"
 dependencies = [
+ "cosmic-text",
  "presentlib-ir",
  "presentlib-layout",
  "presentlib-parse",
@@ -1416,14 +1427,18 @@ dependencies = [
 name = "presentlib-wasm"
 version = "0.4.0"
 dependencies = [
+ "cosmic-text",
+ "presentlib-fonts",
  "presentlib-ir",
  "presentlib-layout",
  "presentlib-parse",
  "presentlib-pptx",
  "presentlib-style",
  "presentlib-svg",
+ "serde",
  "serde_json",
  "wasm-bindgen",
+ "zip",
 ]
 
 [[package]]

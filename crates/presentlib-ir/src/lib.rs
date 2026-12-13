@@ -1,9 +1,11 @@
 //! Core intermediate representation (IR), units, themes, CSS AST, and diagnostics for presentlib.
 
+pub mod assets;
 pub mod chart;
 pub mod css;
 pub mod document;
 pub mod dom;
+pub mod fonts;
 pub mod highlight;
 pub mod icons;
 pub mod smartart;
@@ -28,6 +30,10 @@ pub fn table_column_fractions(weights: &[f32], cols: usize) -> Vec<f32> {
     values.into_iter().map(|v| v / sum).collect()
 }
 
+pub use assets::{
+    AssetError, AssetLimits, AssetProvider, AssetSource, FsAssets, MemoryAssets,
+    is_external_reference, normalize_asset_path, resolve_relative,
+};
 pub use chart::{
     AxisPos, AxisScale, ChartAxis, ChartCallout, ChartExEntry, ChartExKind, ChartExSpec, ChartKind,
     ChartLegend, ChartSeries, ChartSpec, DataLabels, ErrorBarKind, ErrorBars, LegendPos, PlotArea,
@@ -46,6 +52,7 @@ pub use document::{
     TextField, Transition, TransitionKind, VAlign, ZoomKind,
 };
 pub use dom::{RawElement, RawNode};
+pub use fonts::{FontResolver, GenericFamily, Resolution, ResolutionKind, WithLoadedFamilies};
 pub use smartart::{
     SmartArtColorScheme, SmartArtDirection, SmartArtItem, SmartArtKind, SmartArtQuickStyle,
     SmartArtRole, SmartArtSpec,

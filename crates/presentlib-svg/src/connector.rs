@@ -88,7 +88,7 @@ impl SvgRenderer<'_> {
                 self.out.push_str(&format!(
                     "  <text x=\"{lx:.2}\" y=\"{:.2}\" text-anchor=\"middle\" font-family=\"{}\" font-size=\"{CONNECTOR_LABEL_FONT_PT}\" fill=\"{clr_css}\" stroke=\"{halo}\" stroke-width=\"3\" stroke-linejoin=\"round\" paint-order=\"stroke\">{}</text>\n",
                     ly + CONNECTOR_LABEL_FONT_PT * 0.35,
-                    svg_escape(&self.theme.body_font),
+                    self.font_css().family(&self.theme.body_font),
                     svg_escape(lbl)
                 ));
                 return;
@@ -98,7 +98,7 @@ impl SvgRenderer<'_> {
             self.out.push_str(&format!(
                 "  <text x=\"{mx:.2}\" y=\"{:.2}\" text-anchor=\"middle\" font-family=\"{}\" font-size=\"{CONNECTOR_LABEL_FONT_PT}\" fill=\"{clr_css}\">{}</text>\n",
                 my - CONNECTOR_LABEL_GAP_PT,
-                svg_escape(&self.theme.body_font),
+                self.font_css().family(&self.theme.body_font),
                 svg_escape(lbl)
             ));
         }

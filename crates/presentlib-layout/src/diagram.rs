@@ -4,7 +4,7 @@ use std::io::Read;
 use std::path::Path;
 
 pub use presentlib_diagram::{DiagramElement, DiagramElementKind};
-use presentlib_ir::Theme;
+use presentlib_ir::{AssetSource, Theme};
 use serde::{Deserialize, Serialize};
 
 const MAX_SOURCE: u64 = 16 * 1024 * 1024;
@@ -60,7 +60,7 @@ pub trait DiagramProvider {
 pub(crate) fn load_diagram_source<'a>(
     inline: &'a str,
     src: Option<&str>,
-    base_dir: Option<&Path>,
+    assets: AssetSource<'_>,
 ) -> Result<std::borrow::Cow<'a, str>, String> {
     let Some(src) = src else {
         return Ok(inline.into());
@@ -68,6 +68,10 @@ pub(crate) fn load_diagram_source<'a>(
     if !inline.trim().is_empty() {
         return Err("supply either src or inline source".into());
     }
+    let base_dir = match assets {
+        AssetSource::Dir(dir) => dir,
+        AssetSource::Provider(_) => return load_provider_source(src, assets),
+    };
     let root = base_dir.ok_or("a file-based diagram needs a local deck directory")?;
     let root = if root.as_os_str().is_empty() {
         Path::new(".")
@@ -99,4 +103,21 @@ pub(crate) fn load_diagram_source<'a>(
         return Err("diagram source exceeds 16 MiB".into());
     }
     Ok(source.into())
+}
+
+/// A diagram source read from the host's asset provider (no filesystem, no canonicalisation: the
+/// provider already confines paths to the project).
+fn load_provider_source<'a>(
+    src: &str,
+    assets: AssetSource<'_>,
+) -> Result<std::borrow::Cow<'a, str>, String> {
+    let bytes = assets
+        .try_read(src)
+        .map_err(|err| format!("{src}: {err}"))?;
+    if bytes.len() as u64 > MAX_SOURCE {
+        return Err("diagram source exceeds 16 MiB".into());
+    }
+    String::from_utf8(bytes)
+        .map(Into::into)
+        .map_err(|_| format!("{src}: diagram source is not valid UTF-8"))
 }

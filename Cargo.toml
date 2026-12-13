@@ -2,6 +2,7 @@
 resolver = "2"
 members = [
     "crates/presentlib-ir",
+    "crates/presentlib-fonts",
     "crates/presentlib-xml",
     "crates/presentlib-charts",
     "crates/presentlib-smartart",
@@ -49,6 +50,7 @@ redundant_clone = "warn"
 
 [workspace.dependencies]
 presentlib-ir = { path = "crates/presentlib-ir" }
+presentlib-fonts = { path = "crates/presentlib-fonts" }
 presentlib-xml = { path = "crates/presentlib-xml" }
 presentlib-charts = { path = "crates/presentlib-charts" }
 presentlib-smartart = { path = "crates/presentlib-smartart" }
@@ -79,3 +81,14 @@ notify = "8"
 rquickjs = { version = "0.9", features = ["bindgen", "array-buffer"] }
 pyo3 = { version = "0.30", features = ["abi3-py310"] }
 wasm-bindgen = "0.2"
+
+# Used only by `scripts/build-wasm.sh` for the browser module. The native `release` profile is
+# untouched. `panic = "abort"` is also what `wasm32-unknown-unknown` does regardless: a panic
+# traps and the host restarts the module (see docs/playground-wasm.md).
+[profile.wasm-release]
+inherits = "release"
+opt-level = "z"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true

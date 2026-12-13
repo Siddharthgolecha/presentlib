@@ -1,12 +1,12 @@
 //! Leaf-node intrinsic size measurement for Taffy.
 
 use cosmic_text::FontSystem;
-use presentlib_ir::{MediaKind, Node, NodeKind, RichSpan};
+use presentlib_ir::{AssetSource, FontResolver, MediaKind, Node, NodeKind, RichSpan};
 use presentlib_style::ComputedStyle;
 use taffy::prelude::*;
 
 use crate::image::{ImageDimsCache, cropped_pixel_size, probe_image_dims};
-use crate::text::{self, TextConstraints};
+use crate::text::{self, BulletMetrics, TextConstraints};
 
 /// Intrinsic size of a divider along its non-thickness axis.
 const DIVIDER_LENGTH_PT: f32 = 20.0;
@@ -25,6 +25,13 @@ const CODEBLOCK_TITLE_HEIGHT_PT: f32 = 24.0;
 const CODEBLOCK_LINE_NUM_GUTTER_PT: f32 = 28.0;
 const CODEBLOCK_CHAR_WIDTH_RATIO: f32 = 0.62;
 const CODEBLOCK_MIN_WIDTH_PT: f32 = 160.0;
+
+/// Host services layout consults: where assets live and how font families resolve.
+#[derive(Clone, Copy, Default)]
+pub(crate) struct LayoutEnv<'a> {
+    pub(crate) assets: AssetSource<'a>,
+    pub(crate) resolver: Option<&'a dyn FontResolver>,
+}
 
 #[derive(Clone)]
 pub(crate) struct MeasureCtx {
@@ -85,16 +92,23 @@ pub(crate) fn measure_leaf(
     ctx: &MeasureCtx,
     known_dims: Size<Option<f32>>,
     available_space: Size<AvailableSpace>,
-    base_dir: Option<&std::path::Path>,
+    env: LayoutEnv<'_>,
     img_cache: &mut ImageDimsCache,
 ) -> Size<f32> {
     let inputs = LeafInputs::new(&ctx.style, known_dims, available_space);
+    let resolver = env.resolver;
     let max_content_w = inputs.max_content_w;
 
     match &ctx.node.kind {
         NodeKind::Text {
             paragraphs, wrap, ..
-        } => measure_text(font_system, &inputs, &ctx.style, paragraphs, *wrap),
+        } => measure_text(
+            font_system,
+            &inputs,
+            &ctx.style,
+            (paragraphs, *wrap),
+            resolver,
+        ),
         NodeKind::Bullets {
             items,
             marker,
@@ -105,19 +119,22 @@ pub(crate) fn measure_leaf(
             &inputs,
             &ctx.style,
             items,
-            *marker,
-            *indent_pt,
-            *item_gap_pt,
+            BulletMetrics {
+                marker: *marker,
+                indent_pt: *indent_pt,
+                item_gap_pt: *item_gap_pt,
+            },
+            resolver,
         ),
         NodeKind::Divider {
             vertical,
             thickness_pt,
         } => measure_divider(&inputs, *vertical, *thickness_pt),
         NodeKind::Shape { label, .. } => {
-            measure_shape(font_system, &inputs, &ctx.style, label.as_deref())
+            measure_shape(font_system, &inputs, &ctx.style, label.as_deref(), resolver)
         }
         NodeKind::Image { src, crop, .. } => {
-            measure_image(&inputs, src, *crop, base_dir, img_cache)
+            measure_image(&inputs, src, *crop, env.assets, img_cache)
         }
         NodeKind::Svg { view_box, .. } => measure_svg(&inputs, *view_box),
         NodeKind::Icon { .. } => inputs.unpadded((24.0, 24.0)),
@@ -154,8 +171,8 @@ fn measure_text(
     font_system: &mut FontSystem,
     inputs: &LeafInputs,
     style: &ComputedStyle,
-    paragraphs: &[Vec<RichSpan>],
-    wrap: bool,
+    (paragraphs, wrap): (&[Vec<RichSpan>], bool),
+    resolver: Option<&dyn FontResolver>,
 ) -> Size<f32> {
     let content = text::measure_paragraphs(
         font_system,
@@ -166,6 +183,7 @@ fn measure_text(
             max_width_pt: inputs.max_content_w,
             wrap,
         },
+        resolver,
     );
     inputs.padded(content)
 }
@@ -184,6 +202,7 @@ fn measure_shape(
     inputs: &LeafInputs,
     style: &ComputedStyle,
     label: Option<&[Vec<RichSpan>]>,
+    resolver: Option<&dyn FontResolver>,
 ) -> Size<f32> {
     let content = match label {
         Some(paras) => text::measure_paragraphs(
@@ -191,6 +210,7 @@ fn measure_shape(
             paras,
             style,
             TextConstraints::wrapping(inputs.max_content_w),
+            resolver,
         ),
         None => SHAPE_DEFAULT_SIZE_PT,
     };
@@ -246,18 +266,16 @@ fn measure_bullets(
     inputs: &LeafInputs,
     style: &ComputedStyle,
     items: &[presentlib_ir::BulletItem],
-    marker: presentlib_ir::BulletMarker,
-    indent_pt: f32,
-    item_gap_pt: f32,
+    bullets: BulletMetrics,
+    resolver: Option<&dyn FontResolver>,
 ) -> Size<f32> {
     let content = text::measure_bullets(
         font_system,
         items,
-        marker,
-        indent_pt,
-        item_gap_pt,
+        bullets,
         style,
         inputs.max_content_w,
+        resolver,
     );
     inputs.padded(content)
 }
@@ -318,10 +336,10 @@ fn measure_image(
     inputs: &LeafInputs,
     src: &str,
     crop: Option<[f32; 4]>,
-    base_dir: Option<&std::path::Path>,
+    assets: AssetSource<'_>,
     img_cache: &mut ImageDimsCache,
 ) -> Size<f32> {
-    let (nat_w, nat_h) = match probe_image_dims(src, base_dir, img_cache) {
+    let (nat_w, nat_h) = match probe_image_dims(src, assets, img_cache) {
         Some((iw, ih)) if iw > 0 && ih > 0 => {
             let (cw, ch) = cropped_pixel_size(iw, ih, crop.unwrap_or([0.0, 0.0, 0.0, 0.0]));
             (cw * IMAGE_PX_TO_PT, ch * IMAGE_PX_TO_PT)

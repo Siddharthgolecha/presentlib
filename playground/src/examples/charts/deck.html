@@ -1,0 +1,134 @@
+<!doctype html>
+<deck title="Native charts" theme="default" size="16:9">
+  <style>
+    :root { --accent: #0F62FE; }
+
+    slide { padding: 30pt 44pt; gap: 12pt; }
+
+    .kicker     { color: var(--accent); font-size: 11pt; font-weight: bold; letter-spacing: 1pt; text-transform: uppercase; }
+    .note       { color: muted; font-size: 12pt; }
+    .card       { background: surface; border: 1pt solid border; border-radius: 8pt; padding: 12pt; gap: 6pt; }
+    .card-title { font-size: 13pt; font-weight: bold; }
+    .center-num { font-size: 28pt; font-weight: bold; color: var(--accent); text-align: center; }
+  </style>
+
+  <slide name="Column and line">
+    <p class="kicker">Charts</p>
+    <h1>Compare categories, show a trend</h1>
+    <row gap="16pt" flex="1">
+      <column class="card" flex="1">
+        <p class="card-title">Revenue by quarter ($M)</p>
+        <chart kind="column" flex="1" categories="Q1, Q2, Q3, Q4" show-values="true"
+               alt="Revenue by quarter. 2026 is above 2025 in every quarter.">
+          <series name="2025" color="neutral" values="12, 18, 24, 31" />
+          <series name="2026" color="primary" values="15, 22, 29, 38" />
+          <legend pos="bottom" />
+        </chart>
+      </column>
+      <column class="card" flex="1">
+        <p class="card-title">Active users (thousands)</p>
+        <chart kind="line" flex="1" categories="Jan, Feb, Mar, Apr, May, Jun"
+               alt="Active users grow from 40 to 88 thousand and pass the target of 60 in April.">
+          <series name="Users" color="teal" values="40, 46, 55, 61, 74, 88" />
+          <axis pos="left" title="Users (k)" min="0" max="100" />
+          <ref-line axis="left" value="60" label="Target" color="red" />
+          <legend visible="false" />
+        </chart>
+      </column>
+    </row>
+  </slide>
+
+  <slide name="Pie and doughnut">
+    <p class="kicker">Charts</p>
+    <h1>Parts of a whole</h1>
+    <row gap="16pt" flex="1">
+      <column class="card" flex="1">
+        <p class="card-title">Revenue mix (pie)</p>
+        <chart kind="pie" flex="1" alt="Revenue mix: product 62 percent, services 25, licences 13.">
+          <series labels="Product, Services, Licences" colors="primary, purple, teal" values="62, 25, 13" show-values="true" label-color="white" />
+          <legend pos="right" />
+        </chart>
+      </column>
+      <column class="card" flex="1">
+        <p class="card-title">Revenue mix (doughnut)</p>
+        <stack flex="1">
+          <chart kind="doughnut" hole="65" alt="The same revenue mix as a doughnut chart.">
+            <series labels="Product, Services, Licences" colors="primary, purple, teal" values="62, 25, 13" />
+            <legend pos="bottom" />
+          </chart>
+          <column align="center" justify="center">
+            <p class="center-num">$38M</p>
+            <p class="note">Q4 total</p>
+          </column>
+        </stack>
+      </column>
+    </row>
+  </slide>
+
+  <slide name="Stacked and horizontal bars">
+    <p class="kicker">Charts</p>
+    <h1>Stacks and horizontal bars</h1>
+    <row gap="16pt" flex="1">
+      <column class="card" flex="1">
+        <p class="card-title">Effort by team (stacked bar)</p>
+        <chart kind="stacked-bar" flex="1" gap-width="60" alt="Effort by team split into build, fix and plan.">
+          <categories>Platform, Mobile, Data</categories>
+          <series name="Build" color="primary" values="8, 5, 6" />
+          <series name="Fix" color="orange" values="3, 4, 2" />
+          <series name="Plan" color="neutral" values="2, 2, 3" />
+          <datalabels visible="true" color="white" />
+          <legend pos="bottom" />
+        </chart>
+      </column>
+      <column class="card" flex="1">
+        <p class="card-title">Revenue by region (bar)</p>
+        <chart kind="bar" flex="1" categories="Americas, EMEA, APAC" show-values="true"
+               alt="Revenue by region in millions: Americas 4.8, EMEA 4.2, APAC 2.4.">
+          <series name="Revenue ($M)" color="primary" values="4.8, 4.2, 2.4" />
+          <legend visible="false" />
+        </chart>
+      </column>
+    </row>
+  </slide>
+
+  <slide name="Combo and trendline">
+    <p class="kicker">Charts</p>
+    <h1>Two scales on one chart</h1>
+    <p class="note">Revenue is columns on the left axis. Margin is a line on the right axis. The dashed line is a fitted trend.</p>
+    <chart flex="1" kind="combo" categories="Q1, Q2, Q3, Q4"
+           alt="Revenue grows from 42 to 96 million while gross margin rises from 51 to 63 percent.">
+      <series name="Revenue ($M)" kind="column" color="primary" values="42, 58, 74, 96" show-values="true">
+        <trendline type="linear" color="navy" />
+      </series>
+      <series name="Gross margin (%)" kind="line" axis="right" color="teal" values="51, 54, 59, 63" />
+      <axis pos="left" title="Revenue ($M)" />
+      <axis pos="right" title="Margin (%)" gridlines="false" />
+      <legend pos="bottom" />
+    </chart>
+  </slide>
+
+  <slide name="Scatter and area">
+    <p class="kicker">Charts</p>
+    <h1>Relationships and cumulative totals</h1>
+    <row gap="16pt" flex="1">
+      <column class="card" flex="1">
+        <p class="card-title">Spend versus signups (scatter)</p>
+        <chart kind="scatter" flex="1" alt="Signups rise with ad spend.">
+          <series name="Campaigns" color="purple" x="1, 2, 3, 4, 5, 6, 7" values="12, 19, 31, 38, 52, 58, 71" />
+          <axis pos="bottom" title="Spend ($k)" />
+          <axis pos="left" title="Signups" />
+          <legend visible="false" />
+        </chart>
+      </column>
+      <column class="card" flex="1">
+        <p class="card-title">Traffic by channel (stacked area)</p>
+        <chart kind="stacked-area" flex="1" categories="Jan, Feb, Mar, Apr, May, Jun"
+               alt="Organic and paid traffic both grow over six months.">
+          <series name="Organic" color="teal" values="20, 24, 28, 33, 39, 46" />
+          <series name="Paid" color="primary" values="10, 12, 15, 15, 18, 22" />
+          <legend pos="bottom" />
+        </chart>
+      </column>
+    </row>
+  </slide>
+</deck>

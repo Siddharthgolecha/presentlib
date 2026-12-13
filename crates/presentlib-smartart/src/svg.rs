@@ -5,7 +5,10 @@
 
 use std::path::Path;
 
-use presentlib_ir::{Color, HAlign, RichSpan, SmartArtSpec, Theme, VAlign};
+use presentlib_ir::{
+    AssetSource, Color, FontResolver, HAlign, RichSpan, SmartArtSpec, Theme, VAlign,
+    is_external_reference,
+};
 
 use crate::layout::{
     DiagramConnector, DiagramGeom, DiagramImage, DiagramShape, SmartArtLayoutResult,
@@ -22,7 +25,21 @@ pub struct SmartArtSvgParams<'a> {
     pub width: f32,
     pub height: f32,
     pub base_dir: Option<&'a Path>,
+    /// Where images come from. A provider takes precedence over `base_dir`; the default reads the
+    /// filesystem relative to `base_dir`.
+    pub assets: AssetSource<'a>,
+    /// When set, `font-family` becomes the resolver's stack `resolved, requested, generic`.
+    pub font_resolver: Option<&'a dyn FontResolver>,
     pub theme: &'a Theme,
+}
+
+impl<'a> SmartArtSvgParams<'a> {
+    fn asset_source(&self) -> AssetSource<'a> {
+        match self.assets {
+            AssetSource::Provider(_) => self.assets,
+            AssetSource::Dir(dir) => AssetSource::Dir(self.base_dir.or(dir)),
+        }
+    }
 }
 
 /// Render a laid-out SmartArt graphic into SVG elements positioned at `(x, y)`.
@@ -47,13 +64,13 @@ pub fn render_smartart_svg_with_params(
     for sh in &params.layout.shapes {
         render_shape_geom_svg(sh, defs, def_counter, out);
         if let Some(ref img) = sh.image {
-            render_image_svg(img, params.base_dir, defs, def_counter, out);
+            render_image_svg(img, params.asset_source(), defs, def_counter, out);
         }
     }
 
     // Pass 2: all rich text labels on top (keeps translucent Venn / Target labels crisp)
     for sh in &params.layout.shapes {
-        render_shape_text_svg(sh, params.theme, out);
+        render_shape_text_svg(sh, params.theme, params.font_resolver, out);
     }
 
     out.push_str("  </g>\n");
@@ -100,7 +117,7 @@ fn render_connector_svg(conn: &DiagramConnector, out: &mut String) {
 
 fn render_image_svg(
     img: &DiagramImage,
-    base_dir: Option<&Path>,
+    assets: AssetSource<'_>,
     defs: &mut String,
     def_counter: &mut usize,
     out: &mut String,
@@ -123,7 +140,7 @@ fn render_image_svg(
         ));
     }
 
-    let href = resolve_image_href(&img.src, base_dir);
+    let href = resolve_image_href(&img.src, assets);
     out.push_str(&format!(
         "    <image x=\"{:.2}\" y=\"{:.2}\" width=\"{:.2}\" height=\"{:.2}\" href=\"{}\" preserveAspectRatio=\"xMidYMid slice\" clip-path=\"url(#{clip_id})\"/>\n",
         img.x,
@@ -134,16 +151,12 @@ fn render_image_svg(
     ));
 }
 
-fn resolve_image_href(src: &str, base_dir: Option<&Path>) -> String {
-    if src.starts_with("data:") || src.starts_with("http://") || src.starts_with("https://") {
+fn resolve_image_href(src: &str, assets: AssetSource<'_>) -> String {
+    if is_external_reference(src) {
         return src.to_string();
     }
-    let path = match base_dir {
-        Some(dir) => dir.join(src),
-        None => Path::new(src).to_path_buf(),
-    };
-    if let Ok(bytes) = std::fs::read(&path) {
-        let mime = match path
+    if let Some(bytes) = assets.read(src) {
+        let mime = match Path::new(src)
             .extension()
             .and_then(|e| e.to_str())
             .unwrap_or("png")
@@ -512,7 +525,12 @@ fn push_styled_runs(words: &[StyledWord], out: &mut String) {
     }
 }
 
-fn render_shape_text_svg(sh: &DiagramShape, theme: &Theme, out: &mut String) {
+fn render_shape_text_svg(
+    sh: &DiagramShape,
+    theme: &Theme,
+    resolver: Option<&dyn FontResolver>,
+    out: &mut String,
+) {
     let blocks = collect_text_blocks(sh, theme);
     if blocks.is_empty() {
         return;
@@ -521,12 +539,15 @@ fn render_shape_text_svg(sh: &DiagramShape, theme: &Theme, out: &mut String) {
     let total_h: f32 = blocks.iter().map(|(_, fs)| fs * 1.25).sum();
     let (tx, anchor) = text_anchor(sh);
     let default_clr = sh.text_color.to_css();
-    let ff = xml_escape(&sh.font_family);
+    let ff = match resolver {
+        Some(resolver) => xml_escape(&resolver.resolve(&sh.font_family).css_stack()),
+        None => format!("{}, sans-serif", xml_escape(&sh.font_family)),
+    };
     let mut cur_y = text_start_y(sh, total_h);
     for (words, fs) in blocks {
         let baseline = cur_y + fs * 0.92;
         out.push_str(&format!(
-            "    <text x=\"{tx:.2}\" y=\"{baseline:.2}\" text-anchor=\"{anchor}\" xml:space=\"preserve\" font-family=\"{ff}, sans-serif\" font-size=\"{fs:.1}\" fill=\"{default_clr}\">"
+            "    <text x=\"{tx:.2}\" y=\"{baseline:.2}\" text-anchor=\"{anchor}\" xml:space=\"preserve\" font-family=\"{ff}\" font-size=\"{fs:.1}\" fill=\"{default_clr}\">"
         ));
         push_styled_runs(&words, out);
         out.push_str("</text>\n");

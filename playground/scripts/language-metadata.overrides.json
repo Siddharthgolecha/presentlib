@@ -1,0 +1,27 @@
+{
+  "$comment": "Explicit allow-list of known discrepancies between documentation tables and Rust source",
+  "docOnlyTags": [],
+  "rustOnlyTags": [
+    "chart-callout",
+    "data_table",
+    "entry",
+    "meta",
+    "plot_area",
+    "reference-line"
+  ],
+  "docOnlyCssProperties": [],
+  "rustOnlyCssProperties": [
+    "border-bottom-color",
+    "border-bottom-style",
+    "border-bottom-width",
+    "border-left-color",
+    "border-left-style",
+    "border-left-width",
+    "border-right-color",
+    "border-right-style",
+    "border-right-width",
+    "border-top-color",
+    "border-top-style",
+    "border-top-width"
+  ]
+}

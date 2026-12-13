@@ -33,3 +33,13 @@ examples/*.png
 
 # Local quality-testing decks (not tracked)
 /quality-testing/
+
+# Browser playground (generated)
+/playground/node_modules/
+/playground/dist/
+/playground/test-results/
+/playground/playwright-report/
+/playground/src/wasm/pkg/
+/playground/public/fonts/
+/playground/public/build-info.json
+/playground/src/styles/fonts.generated.css

@@ -1,11 +1,13 @@
 //! Per-slide SVG rendering state and slide assembly.
 
+use std::path::Path;
+
 use cosmic_text::FontSystem;
-use presentlib_ir::{ImageFit, Theme};
+use presentlib_ir::{AssetSource, ImageFit, Theme};
 use presentlib_layout::{LayoutNode, LayoutSlide, LayoutTemplate, LoadedFont};
 
 use crate::SvgOptions;
-use crate::escape::{base64_encode, svg_escape};
+use crate::escape::{FontCss, base64_encode, image_href, svg_escape};
 use crate::paint::svg_fill;
 
 /// Slide position within the deck, used by slide-number and slide-count text fields.
@@ -49,6 +51,18 @@ impl<'a> SvgRenderer<'a> {
         }
     }
 
+    /// Escaped `href` for a project image: a `data:` URI when an asset provider is set.
+    pub(crate) fn href(&self, src: &str) -> String {
+        image_href(src, self.opts.asset_source())
+    }
+
+    /// How this render prints and shapes font families (identity without a resolver).
+    pub(crate) fn font_css(&self) -> FontCss<'a> {
+        FontCss {
+            resolver: self.opts.font_resolver.as_deref(),
+        }
+    }
+
     fn emit_children(&mut self, children: &[LayoutNode]) {
         let mut ordered: Vec<&LayoutNode> = children.iter().collect();
         ordered.sort_by_key(|c| c.style.z_index);
@@ -71,7 +85,7 @@ pub(crate) struct RenderSlideInputs<'a> {
 pub(crate) fn render_slide(inputs: &RenderSlideInputs<'_>, font_system: &mut FontSystem) -> String {
     let slide = inputs.slide;
     if slide.root.node.attrs.contains_key("pptx") {
-        return render_reused_slide(slide, inputs.opts.base_dir.as_deref());
+        return render_reused_slide(slide, inputs.opts.asset_source());
     }
     let sctx = SlideCtx {
         slide_num: slide.index + 1,
@@ -132,7 +146,7 @@ pub(crate) fn render_slide(inputs: &RenderSlideInputs<'_>, font_system: &mut Fon
             "  <image x=\"0\" y=\"0\" width=\"{}\" height=\"{}\" href=\"{}\" preserveAspectRatio=\"{par}\"/>\n",
             slide.width_pt,
             slide.height_pt,
-            svg_escape(&bg_img.src)
+            r.href(&bg_img.src)
         ));
     }
 
@@ -150,23 +164,25 @@ pub(crate) fn render_slide(inputs: &RenderSlideInputs<'_>, font_system: &mut Fon
     )
 }
 
-fn render_reused_slide(slide: &LayoutSlide, base_dir: Option<&std::path::Path>) -> String {
+fn render_reused_slide(slide: &LayoutSlide, assets: AssetSource<'_>) -> String {
     let (w, h) = (slide.width_pt, slide.height_pt);
     let mut out = format!(
         "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"{w}pt\" height=\"{h}pt\" viewBox=\"0 0 {w} {h}\">"
     );
     let preview = slide.root.node.attrs.get("preview").and_then(|path| {
-        let path = base_dir
-            .unwrap_or_else(|| std::path::Path::new("."))
-            .join(path);
-        let mime = match path.extension()?.to_str()?.to_ascii_lowercase().as_str() {
+        let mime = match Path::new(path)
+            .extension()?
+            .to_str()?
+            .to_ascii_lowercase()
+            .as_str()
+        {
             "png" => "image/png",
             "jpg" | "jpeg" => "image/jpeg",
             "webp" => "image/webp",
             "svg" => "image/svg+xml",
             _ => return None,
         };
-        let contents = std::fs::read(path).ok()?;
+        let contents = assets.read(path)?;
         Some(format!("data:{mime};base64,{}", base64_encode(&contents)))
     });
     if let Some(preview) = preview {

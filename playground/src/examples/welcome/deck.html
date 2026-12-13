@@ -1,0 +1,76 @@
+<!doctype html>
+<deck title="Welcome to presentlib" author="presentlib" theme="default" size="16:9" transition="fade">
+  <link rel="stylesheet" href="styles.css" />
+
+  <slide name="Presentations as code" class="hero" no-master notes="Edit anything on the left and the preview updates as you type.">
+    <box class="orb orb-a" />
+    <box class="orb orb-b" />
+    <box class="ring" radius="999pt" />
+    <p class="eyebrow">presentlib playground</p>
+    <h1 class="hero-title">Presentations as code.</h1>
+    <row class="verbs">
+      <p class="verb">Create.</p>
+      <p class="verb">Compose.</p>
+      <p class="verb-last">Compile.</p>
+    </row>
+    <p class="hero-sub">Write HTML and CSS. Get a native, editable PowerPoint file. The compiler running in this page is the real Rust one, compiled to WebAssembly.</p>
+    <row class="pills">
+      <p class="pill">HTML + CSS</p>
+      <p class="pill">Flexbox and Grid</p>
+      <p class="pill">Native charts</p>
+      <p class="pill">Editable .pptx</p>
+    </row>
+  </slide>
+
+  <slide name="How it works" notes="Three steps: write markup, style it, compile it.">
+    <p class="kicker">How it works</p>
+    <h1 class="title">From markup to a real .pptx</h1>
+    <column gap="12pt" flex="1">
+      <box class="step">
+        <p class="step-n">01 · CREATE</p>
+        <p class="step-t">Write slides in HTML</p>
+        <p class="step-d">Use &lt;slide&gt;, &lt;row&gt;, &lt;grid&gt;, &lt;chart&gt;, &lt;table&gt; and friends. No drag and drop.</p>
+      </box>
+      <box class="step">
+        <p class="step-n">02 · COMPOSE</p>
+        <p class="step-t">Style and arrange with CSS</p>
+        <p class="step-d">Flexbox, grid, gradients and variables. Put styles in a separate file with a link tag.</p>
+      </box>
+      <box class="step">
+        <p class="step-n">03 · COMPILE</p>
+        <p class="step-t">Export editable PowerPoint</p>
+        <p class="step-d">Every text box, shape and chart stays native, so colleagues can keep editing in PowerPoint.</p>
+      </box>
+    </column>
+  </slide>
+
+  <slide name="Try it" notes="Open the Examples menu to explore charts, tables, math and full decks.">
+    <p class="kicker">Next steps</p>
+    <h1 class="title">Everything is native</h1>
+    <grid columns="3" gap="14pt" height="200pt">
+      <box class="feature">
+        <icon name="bar-chart-2" color="teal" width="34pt" height="34pt" decorative />
+        <p class="feature-t">Charts</p>
+        <p class="feature-d">Bar, line, pie, scatter and more as real PowerPoint charts.</p>
+      </box>
+      <box class="feature">
+        <icon name="layers" color="teal" width="34pt" height="34pt" decorative />
+        <p class="feature-t">Layout</p>
+        <p class="feature-d">Flexbox rows and columns, CSS grid and layered stacks.</p>
+      </box>
+      <box class="feature">
+        <icon name="file-text" color="teal" width="34pt" height="34pt" decorative />
+        <p class="feature-t">Math and code</p>
+        <p class="feature-d">LaTeX equations and highlighted code blocks.</p>
+      </box>
+    </grid>
+    <spacer />
+    <row class="cta">
+      <icon name="rocket" color="mint" width="28pt" height="28pt" decorative />
+      <column flex="1">
+        <p class="cta-t">Pick an example from the menu</p>
+        <p class="cta-d">Then change a colour, a number or a layout and watch the slide update.</p>
+      </column>
+    </row>
+  </slide>
+</deck>

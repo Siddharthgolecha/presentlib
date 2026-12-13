@@ -1,0 +1,68 @@
+<!doctype html>
+<deck title="Grid layout" theme="default" size="16:9">
+  <style>
+    :root { --accent: #0F62FE; --purple: #8A3FFC; --teal: #009D9A; }
+
+    slide { padding: 30pt 44pt; gap: 12pt; }
+
+    .kicker { color: var(--accent); font-size: 11pt; font-weight: bold; letter-spacing: 1pt; text-transform: uppercase; }
+    .note   { color: muted; font-size: 12pt; }
+
+    .cell   { background: surface; border: 1pt solid border; border-radius: 8pt; padding: 12pt; gap: 4pt; }
+    .kpi    { font-size: 28pt; font-weight: bold; color: var(--accent); }
+    .wide   { background: var(--accent); color: white; border-radius: 8pt; padding: 12pt; gap: 4pt; }
+
+    .adv    { display: grid; grid-template-columns: 1fr 2fr 1fr; gap: 12pt; }
+    .tile   { color: white; border-radius: 8pt; padding: 12pt; font-weight: bold; }
+    .t1 { background: var(--accent); }
+    .t2 { background: var(--purple); }
+    .t3 { background: var(--teal); }
+  </style>
+
+  <slide name="Equal columns">
+    <p class="kicker">Grid</p>
+    <h1>A dashboard in a three column grid</h1>
+    <grid columns="3" gap="12pt" flex="1">
+      <box class="cell"><p class="note">Revenue</p><p class="kpi">$4.8M</p><p class="note">+12% year over year</p></box>
+      <box class="cell"><p class="note">Customers</p><p class="kpi">1,204</p><p class="note">+86 this quarter</p></box>
+      <box class="cell"><p class="note">Churn</p><p class="kpi">1.9%</p><p class="note">Down from 2.4%</p></box>
+      <box class="cell"><p class="note">NPS</p><p class="kpi">54</p><p class="note">Target is 50</p></box>
+      <box class="cell"><p class="note">Tickets</p><p class="kpi">312</p><p class="note">Median reply 2 hours</p></box>
+      <box class="cell"><p class="note">Uptime</p><p class="kpi">99.98%</p><p class="note">Last 90 days</p></box>
+    </grid>
+  </slide>
+
+  <slide name="Spanning columns">
+    <p class="kicker">Grid</p>
+    <h1>Column spans</h1>
+    <p class="note">The first card uses <code>span="2"</code>. The last one spans all three columns.</p>
+    <grid columns="3" gap="12pt" flex="1">
+      <box class="wide" span="2"><h3 color="white">Featured, spans 2</h3><p color="white" size="12">Wider content gets more room.</p></box>
+      <box class="cell"><h3>Single</h3><p class="note">One column.</p></box>
+      <box class="cell"><h3>Single</h3><p class="note">One column.</p></box>
+      <box class="cell"><h3>Single</h3><p class="note">One column.</p></box>
+      <box class="cell"><h3>Single</h3><p class="note">One column.</p></box>
+      <box class="cell" span="3"><h3>Full width</h3><p class="note">span="3" fills the entire row.</p></box>
+    </grid>
+  </slide>
+
+  <slide name="Track sizes">
+    <p class="kicker">Grid</p>
+    <h1>Weights and CSS track lists</h1>
+    <p class="note"><code>columns="1 2 1"</code> gives weights. CSS <code>grid-template-columns</code> works too.</p>
+    <grid columns="1 2 1" gap="12pt" height="90pt">
+      <box class="tile t1">1 part</box>
+      <box class="tile t2">2 parts</box>
+      <box class="tile t3">1 part</box>
+    </grid>
+    <grid class="adv" height="90pt">
+      <box class="tile t1">1fr</box>
+      <box class="tile t2">2fr</box>
+      <box class="tile t3">1fr</box>
+    </grid>
+    <grid columns="2" gap="12pt" flex="1">
+      <box class="cell"><h3>Two equal columns</h3><p class="note">The default when only a count is given.</p></box>
+      <box class="cell"><h3>Rows grow with content</h3><p class="note">Each row is as tall as its tallest cell.</p></box>
+    </grid>
+  </slide>
+</deck>

@@ -4,7 +4,7 @@ use presentlib_ir::highlight::{CodePalette, TokenKind, highlight_code};
 use presentlib_ir::{Color, HAlign, RichSpan, TableBorder, TableCell, Theme, VAlign};
 use presentlib_layout::LayoutNode;
 
-use crate::escape::svg_escape;
+use crate::escape::{FontCss, svg_escape};
 use crate::paint::svg_fill;
 
 /// A table node's content and presentation.
@@ -27,6 +27,7 @@ const BORDER_WIDTH_PT: f32 = 0.75;
 /// Resolved colours and geometry shared by every cell of one table.
 struct TableStyle<'a> {
     theme: &'a Theme,
+    font: FontCss<'a>,
     border: Color,
     header_bg: Color,
     zebra_bg: Color,
@@ -46,9 +47,11 @@ fn resolve_table_style<'a>(
     ln: &LayoutNode,
     params: &TableParams<'a>,
     theme: &'a Theme,
+    font: FontCss<'a>,
 ) -> TableStyle<'a> {
     TableStyle {
         theme,
+        font,
         border: theme
             .resolve_color("border")
             .unwrap_or(Color::DEFAULT_BORDER),
@@ -94,6 +97,7 @@ pub(crate) fn emit_table_svg(
     ln: &LayoutNode,
     params: &TableParams<'_>,
     theme: &Theme,
+    font: FontCss<'_>,
     out: &mut String,
 ) {
     let rows = params.rows;
@@ -102,7 +106,7 @@ pub(crate) fn emit_table_svg(
     }
     let r = ln.rect;
     let boxes = presentlib_layout::table_cell_rectangles(rows, params.col_widths, r);
-    let style = resolve_table_style(ln, params, theme);
+    let style = resolve_table_style(ln, params, theme, font);
 
     let row_h = r.height / rows.len() as f32;
     for (r_idx, (row, cell_boxes)) in rows.iter().zip(&boxes).enumerate() {
@@ -382,7 +386,7 @@ fn emit_cell_text(
     };
     for (i, p) in paragraphs.iter().enumerate() {
         let inner: String = p.iter().map(|sp| span_markup(sp, style)).collect();
-        out.push_str(&format!("  <text x=\"{tx:.2}\" y=\"{:.2}\" text-anchor=\"{anchor}\" dominant-baseline=\"central\" font-family=\"{}\" font-size=\"{:.2}\" font-weight=\"{}\" fill=\"{}\">{inner}</text>\n", y0+i as f32*style.font_size*1.2, svg_escape(&ln.style.font_family), style.font_size, if cell.header {700} else {400}, color.to_css()));
+        out.push_str(&format!("  <text x=\"{tx:.2}\" y=\"{:.2}\" text-anchor=\"{anchor}\" dominant-baseline=\"central\" font-family=\"{}\" font-size=\"{:.2}\" font-weight=\"{}\" fill=\"{}\">{inner}</text>\n", y0+i as f32*style.font_size*1.2, style.font.family(&ln.style.font_family), style.font_size, if cell.header {700} else {400}, color.to_css()));
     }
 }
 
@@ -430,6 +434,7 @@ fn emit_codeblock_title(
     ln: &LayoutNode,
     title: &str,
     palette: &CodePalette,
+    font: FontCss<'_>,
     out: &mut String,
 ) -> f32 {
     let h = CODEBLOCK_TITLE_H_PT.min(r.height);
@@ -441,7 +446,7 @@ fn emit_codeblock_title(
         "  <text x=\"{:.2}\" y=\"{:.2}\" dominant-baseline=\"central\" font-family=\"{}\" font-size=\"10.0\" font-weight=\"700\" fill=\"{}\">{}</text>\n",
         r.x + ln.style.padding.left,
         r.y + h * 0.5,
-        svg_escape(&ln.style.font_family),
+        font.family(&ln.style.font_family),
         palette.title_text.to_css(),
         svg_escape(title)
     ));
@@ -472,6 +477,7 @@ pub(crate) fn emit_codeblock_svg(
     ln: &LayoutNode,
     params: &CodeBlockParams<'_>,
     theme: &Theme,
+    font: FontCss<'_>,
     defs: &mut String,
     def_counter: &mut usize,
     out: &mut String,
@@ -481,7 +487,7 @@ pub(crate) fn emit_codeblock_svg(
     emit_codeblock_frame(r, ln, &palette, defs, def_counter, out);
 
     let title_h = if let Some(title) = params.title {
-        emit_codeblock_title(r, ln, title, &palette, out)
+        emit_codeblock_title(r, ln, title, &palette, font, out)
     } else {
         0.0
     };
@@ -519,7 +525,7 @@ pub(crate) fn emit_codeblock_svg(
         let baseline_y = line_y + ln.effective_font_size * 0.85;
         out.push_str(&format!(
             "  <text x=\"{code_x:.2}\" y=\"{baseline_y:.2}\" xml:space=\"preserve\" font-family=\"{}\" font-size=\"{:.2}\">{line_markup}</text>\n",
-            svg_escape(&ln.style.font_family),
+            font.family(&ln.style.font_family),
             ln.effective_font_size,
         ));
     }
@@ -548,7 +554,7 @@ fn table_span_style_attrs(sp: &RichSpan, style: &TableStyle<'_>) -> String {
     if sp.code {
         attrs.push_str(&format!(
             " font-family=\"{}\" font-size=\"{:.2}\"",
-            svg_escape(&style.theme.mono_font),
+            style.font.family(&style.theme.mono_font),
             (style.font_size * 0.92).max(6.0)
         ));
     }

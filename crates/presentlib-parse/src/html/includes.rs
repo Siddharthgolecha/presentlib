@@ -1,16 +1,15 @@
-use std::path::Path;
-
 use presentlib_ir::{RawElement as Element, RawNode as DomNode};
 
 use crate::ParseError;
 
+use super::files::Files;
 use super::tokenizer::HtmlParser;
 
 const MAX_INCLUDE_DEPTH: usize = 16;
 
 pub(super) fn resolve_includes(
     nodes: &[DomNode],
-    base_dir: Option<&Path>,
+    files: &Files<'_>,
     depth: usize,
 ) -> Result<Vec<DomNode>, ParseError> {
     if depth > MAX_INCLUDE_DEPTH {
@@ -26,7 +25,7 @@ pub(super) fn resolve_includes(
         match node {
             DomNode::Text(_) => out.push(node.clone()),
             DomNode::Element(el) => {
-                out.extend(resolve_element_includes(el, base_dir, depth)?);
+                out.extend(resolve_element_includes(el, files, depth)?);
             }
         }
     }
@@ -35,20 +34,20 @@ pub(super) fn resolve_includes(
 
 fn resolve_element_includes(
     el: &Element,
-    base_dir: Option<&Path>,
+    files: &Files<'_>,
     depth: usize,
 ) -> Result<Vec<DomNode>, ParseError> {
     if el.tag == "include"
         && let Some(src) = el.attrs.get("src")
     {
-        return load_and_resolve_included_file(src, base_dir, depth);
+        return load_and_resolve_included_file(src, files, depth);
     }
     if el.tag == "slide"
         && let Some(src) = el.attrs.get("src")
     {
-        return resolve_slide_include(el, src, base_dir, depth);
+        return resolve_slide_include(el, src, files, depth);
     }
-    let children = resolve_includes(&el.children, base_dir, depth)?;
+    let children = resolve_includes(&el.children, files, depth)?;
     Ok(vec![DomNode::Element(Element {
         tag: el.tag.clone(),
         attrs: el.attrs.clone(),
@@ -61,10 +60,10 @@ fn resolve_element_includes(
 fn resolve_slide_include(
     el: &Element,
     src: &str,
-    base_dir: Option<&Path>,
+    files: &Files<'_>,
     depth: usize,
 ) -> Result<Vec<DomNode>, ParseError> {
-    let resolved = load_and_resolve_included_file(src, base_dir, depth)?;
+    let resolved = load_and_resolve_included_file(src, files, depth)?;
     let has_slide_root = resolved
         .iter()
         .any(|n| matches!(n, DomNode::Element(e) if e.tag == "slide"));
@@ -103,29 +102,34 @@ fn merge_slide_attributes(resolved: Vec<DomNode>, el: &Element) -> Vec<DomNode> 
 
 fn load_and_resolve_included_file(
     src: &str,
-    base_dir: Option<&Path>,
+    files: &Files<'_>,
     depth: usize,
 ) -> Result<Vec<DomNode>, ParseError> {
-    let path = resolve_file_path(src, base_dir);
-    let content = std::fs::read_to_string(&path).map_err(|source| ParseError::Io {
-        path: path.display().to_string(),
-        source,
-    })?;
-    let sub_nodes = HtmlParser::from_file(&content, &path).parse_nodes(None)?;
-    resolve_includes(&sub_nodes, path.parent(), depth + 1)
+    let loaded = files.read(src)?;
+    let sub_nodes = HtmlParser::from_file(&loaded.content, &loaded.path)
+        .with_max_depth(files.max_depth())
+        .parse_nodes(None)
+        .map_err(|error| in_file(error, &loaded.path, files.is_project()))?;
+    resolve_includes(&sub_nodes, &loaded.files(), depth + 1)
 }
 
-fn resolve_file_path(src: &str, base_dir: Option<&Path>) -> std::path::PathBuf {
-    match base_dir {
-        Some(dir) => dir.join(src),
-        None => Path::new(src).to_path_buf(),
+/// In project mode a markup error names the project file it is in, because a project has no other
+/// way to say which of its files the line number belongs to. Filesystem behaviour is unchanged.
+fn in_file(error: ParseError, path: &std::path::Path, project: bool) -> ParseError {
+    if project {
+        ParseError::InFile {
+            path: path.display().to_string(),
+            source: Box::new(error),
+        }
+    } else {
+        error
     }
 }
 
 #[cfg(feature = "script")]
 pub(super) fn collect_linked_components(
     nodes: &[DomNode],
-    base_dir: Option<&Path>,
+    files: &Files<'_>,
     out: &mut Vec<DomNode>,
 ) -> Result<(), ParseError> {
     for node in nodes {
@@ -138,15 +142,13 @@ pub(super) fn collect_linked_components(
             })
             && let Some(href) = el.attrs.get("href")
         {
-            let path = resolve_file_path(href, base_dir);
-            let content = std::fs::read_to_string(&path).map_err(|source| ParseError::Io {
-                path: path.display().to_string(),
-                source,
-            })?;
-            let parsed = HtmlParser::from_file(&content, &path).parse_nodes(None)?;
+            let loaded = files.read(href)?;
+            let parsed = HtmlParser::from_file(&loaded.content, &loaded.path)
+                .with_max_depth(files.max_depth())
+                .parse_nodes(None)?;
             out.extend(parsed);
         } else {
-            collect_linked_components(&el.children, base_dir, out)?;
+            collect_linked_components(&el.children, files, out)?;
         }
     }
     Ok(())

@@ -1,6 +1,8 @@
+use std::borrow::Cow;
+
 use cosmic_text::{Attrs, Buffer, Family, FontSystem, Metrics, Shaping, Style, Weight, Wrap};
 use presentlib_ir::text::flatten_bullets;
-use presentlib_ir::{BulletItem, BulletMarker, RichSpan};
+use presentlib_ir::{BulletItem, BulletMarker, FontResolver, RichSpan};
 use presentlib_style::ComputedStyle;
 
 /// Smallest font size (pt) the measurer will shape.
@@ -41,9 +43,21 @@ impl TextConstraints {
     }
 }
 
-fn base_attrs(style: &ComputedStyle) -> Attrs<'_> {
+/// The family text is shaped with: the requested one, or what `resolver` maps it to. The style
+/// itself keeps the requested name so PPTX output names the font PowerPoint users have.
+pub(crate) fn shaping_family<'a>(
+    style: &'a ComputedStyle,
+    resolver: Option<&dyn FontResolver>,
+) -> Cow<'a, str> {
+    match resolver {
+        Some(resolver) => Cow::Owned(resolver.resolve(&style.font_family).actual),
+        None => Cow::Borrowed(&style.font_family),
+    }
+}
+
+fn base_attrs<'a>(style: &ComputedStyle, family: &'a str) -> Attrs<'a> {
     Attrs::new()
-        .family(Family::Name(&style.font_family))
+        .family(Family::Name(family))
         .weight(Weight(style.font_weight.numeric()))
         .style(if style.italic {
             Style::Italic
@@ -73,6 +87,7 @@ fn shape_paragraph(
     style: &ComputedStyle,
     metrics: Metrics,
     constraints: &TextConstraints,
+    family: &str,
 ) -> (f32, usize) {
     let mut buffer = Buffer::new(font_system, metrics);
     buffer.set_wrap(
@@ -85,7 +100,7 @@ fn shape_paragraph(
     );
     buffer.set_size(font_system, constraints.max_width_pt, None);
 
-    let base = base_attrs(style);
+    let base = base_attrs(style, family);
     let transformed: Vec<String> = para
         .iter()
         .map(|span| style.text_transform.apply(&span.text))
@@ -118,6 +133,7 @@ pub fn measure_paragraphs(
     paragraphs: &[Vec<RichSpan>],
     style: &ComputedStyle,
     constraints: TextConstraints,
+    resolver: Option<&dyn FontResolver>,
 ) -> (f32, f32) {
     let font_size = constraints
         .font_size_override
@@ -130,6 +146,7 @@ pub fn measure_paragraphs(
     }
 
     let metrics = Metrics::new(font_size, line_height);
+    let family = shaping_family(style, resolver);
     let mut total_w = 0.0f32;
     let mut total_h = 0.0f32;
 
@@ -138,7 +155,8 @@ pub fn measure_paragraphs(
             total_h += line_height;
             continue;
         }
-        let (para_w, line_count) = shape_paragraph(font_system, para, style, metrics, &constraints);
+        let (para_w, line_count) =
+            shape_paragraph(font_system, para, style, metrics, &constraints, &family);
         total_w = total_w.max(para_w);
         total_h += line_count as f32 * line_height;
         if idx + 1 < paragraphs.len() {
@@ -152,16 +170,28 @@ pub fn measure_paragraphs(
     )
 }
 
+/// Marker and spacing of a bullet list.
+#[derive(Debug, Clone, Copy)]
+pub struct BulletMetrics {
+    pub marker: BulletMarker,
+    pub indent_pt: f32,
+    pub item_gap_pt: f32,
+}
+
 /// Measure a bullet list (including nested sub-bullets) at an optional max width.
 pub fn measure_bullets(
     font_system: &mut FontSystem,
     items: &[BulletItem],
-    marker: BulletMarker,
-    indent_pt: f32,
-    item_gap_pt: f32,
+    bullets: BulletMetrics,
     style: &ComputedStyle,
     max_width_pt: Option<f32>,
+    resolver: Option<&dyn FontResolver>,
 ) -> (f32, f32) {
+    let BulletMetrics {
+        marker,
+        indent_pt,
+        item_gap_pt,
+    } = bullets;
     let mut flat: Vec<(usize, &[RichSpan])> = Vec::new();
     flatten_bullets(items, 0, &mut flat);
     if flat.is_empty() {
@@ -179,7 +209,8 @@ pub fn measure_bullets(
         let left_indent = marker_pad + (*depth as f32) * indent_pt;
         let avail = max_width_pt.map(|w| (w - left_indent).max(MIN_BULLET_TEXT_WIDTH_PT));
         let constraints = TextConstraints::wrapping(avail);
-        let (w, h) = measure_paragraphs(font_system, &[spans.to_vec()], style, constraints);
+        let (w, h) =
+            measure_paragraphs(font_system, &[spans.to_vec()], style, constraints, resolver);
         total_w = total_w.max(w + left_indent);
         total_h += h;
         if idx + 1 < flat.len() {
@@ -197,13 +228,14 @@ pub fn autofit_font_size(
     max_width: f32,
     max_height: f32,
     wrap: bool,
+    resolver: Option<&dyn FontResolver>,
 ) -> f32 {
     let constraints = TextConstraints {
         font_size_override: None,
         max_width_pt: Some(max_width),
         wrap,
     };
-    let (_, h) = measure_paragraphs(font_system, paragraphs, style, constraints);
+    let (_, h) = measure_paragraphs(font_system, paragraphs, style, constraints, resolver);
     if h <= max_height {
         return style.font_size;
     }
@@ -215,7 +247,7 @@ pub fn autofit_font_size(
             font_size_override: Some(mid),
             ..constraints
         };
-        let (_, mh) = measure_paragraphs(font_system, paragraphs, style, trial);
+        let (_, mh) = measure_paragraphs(font_system, paragraphs, style, trial, resolver);
         if mh <= max_height {
             lo = mid;
         } else {

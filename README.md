@@ -9,6 +9,7 @@
 <p align="center"><b>Built in Rust. No headless browser required.</b></p>
 <p align="center">
   <a href="https://siddharthgolecha.github.io/presentlib/">Website</a> ·
+  <a href="https://siddharthgolecha.github.io/presentlib/playground/">Try it online</a> (experimental) ·
   <a href="https://siddharthgolecha.github.io/presentlib/dev/">Documentation</a> ·
   <a href="#quickstart">Quickstart</a> ·
   <a href="examples/showcase/README.md">Showcase</a> ·

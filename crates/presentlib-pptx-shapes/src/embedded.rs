@@ -68,17 +68,13 @@ pub fn emit_image(em: &mut SlideEmitter<'_>, ln: &LayoutNode, src: &str) {
         emit_picture(em, id, ln, &rid);
         return;
     }
-    if src.to_ascii_lowercase().ends_with(".svg") {
-        let path = match em.base_dir {
-            Some(dir) => dir.join(src),
-            None => std::path::PathBuf::from(src),
-        };
-        if let Ok(raw_svg) = std::fs::read_to_string(&path) {
-            emit_svg(em, ln, &raw_svg);
-            return;
-        }
+    if src.to_ascii_lowercase().ends_with(".svg")
+        && let Some(raw_svg) = em.assets.read_text(src)
+    {
+        emit_svg(em, ln, &raw_svg);
+        return;
     }
-    let Some(target) = em.parts.embed_media(em.base_dir, src) else {
+    let Some(target) = em.parts.embed_media_from(em.assets, src) else {
         return;
     };
     let rid = add_rel(&mut em.rels, office_rel_type("image"), target, false);
@@ -130,14 +126,16 @@ pub fn emit_media(em: &mut SlideEmitter<'_>, inputs: &MediaInputs<'_>) {
     if inputs.src.is_empty() {
         return;
     }
-    let Some((media_target, _ext)) = em.parts.embed_named_media(em.base_dir, inputs.src, "media")
+    let Some((media_target, _ext)) = em
+        .parts
+        .embed_named_media_from(em.assets, inputs.src, "media")
     else {
         return;
     };
     let is_video = inputs.kind == MediaKind::Video;
     let poster_target = inputs
         .poster
-        .and_then(|p| em.parts.embed_media(em.base_dir, p))
+        .and_then(|p| em.parts.embed_media_from(em.assets, p))
         .unwrap_or_else(|| {
             let bytes =
                 generate_media_poster_png(is_video, inputs.ln.rect.width, inputs.ln.rect.height);
@@ -242,7 +240,7 @@ pub fn emit_smartart(em: &mut SlideEmitter<'_>, ln: &LayoutNode, spec: &SmartArt
         .into_iter()
         .filter_map(|src| {
             em.parts
-                .embed_media(em.base_dir, &src)
+                .embed_media_from(em.assets, &src)
                 .map(|target| (src, target))
         })
         .collect();

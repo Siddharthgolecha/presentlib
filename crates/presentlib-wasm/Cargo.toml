@@ -3,15 +3,24 @@ name = "presentlib-wasm"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+description = "WebAssembly bindings: the playground Compiler session and the legacy compile_to_svgs/compile_to_pptx/lint_html exports."
+build = "build.rs"
 
 [lib]
 crate-type = ["cdylib", "rlib"]
+
+[features]
+# Adds `Compiler.debugTrap()`, which deliberately traps so end-to-end tests can exercise crash
+# recovery. Enabled by `scripts/build-wasm.sh` for the dev playground build only
+# (`PLAYGROUND_DEBUG_HOOKS=0` leaves it out); never enable it in a published package.
+debug-hooks = []
 
 [lints]
 workspace = true
 
 [dependencies]
 presentlib-ir.workspace = true
+presentlib-fonts.workspace = true
 # Raw path (not `workspace = true`): `default-features = false` drops the QuickJS `script`
 # feature, which cannot be built for the browser, and the workspace entry keeps defaults on.
 presentlib-parse = { path = "../presentlib-parse", default-features = false }
@@ -19,5 +28,10 @@ presentlib-style.workspace = true
 presentlib-layout.workspace = true
 presentlib-pptx.workspace = true
 presentlib-svg.workspace = true
+cosmic-text.workspace = true
+serde.workspace = true
 serde_json.workspace = true
 wasm-bindgen.workspace = true
+
+[dev-dependencies]
+zip.workspace = true

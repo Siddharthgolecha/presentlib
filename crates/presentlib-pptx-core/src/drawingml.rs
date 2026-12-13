@@ -1,11 +1,9 @@
 //! DrawingML fragment builders shared by every shape emitter.
 
-use std::path::Path;
-
 use crate::parts::{PackageParts, SlideRel, add_rel, office_rel_type};
 use presentlib_ir::units::pt_to_emu;
-use presentlib_ir::{Color, GradientKind, ImageFit};
-use presentlib_layout::{LayoutNode, PlaceholderMatch, Rect, image_dimensions};
+use presentlib_ir::{AssetSource, Color, GradientKind, ImageFit};
+use presentlib_layout::{LayoutNode, PlaceholderMatch, Rect, image_dimensions_from_bytes};
 use presentlib_style::{Background, BorderStyle, ComputedStyle};
 use presentlib_xml::El;
 
@@ -94,7 +92,7 @@ pub fn fill_xml(bg: &Background, opacity: f32) -> String {
 pub fn embed_background_fill(
     node: &LayoutNode,
     opacity: f32,
-    base_dir: Option<&Path>,
+    assets: AssetSource<'_>,
     parts: &mut PackageParts,
     rels: &mut Vec<SlideRel>,
 ) -> Option<String> {
@@ -103,13 +101,15 @@ pub fn embed_background_fill(
         .background_image
         .as_ref()
         .filter(|image| !image.src.is_empty())?;
-    let target = parts.embed_media(base_dir, &image.src)?;
+    let target = parts.embed_media_from(assets, &image.src)?;
     let rid = add_rel(rels, office_rel_type("image"), target, false);
     let dims = if image.fit == ImageFit::Stretch {
         None
     } else {
-        let path = base_dir.unwrap_or_else(|| Path::new("")).join(&image.src);
-        image_dimensions(&path)
+        parts
+            .media
+            .last()
+            .and_then(|item| image_dimensions_from_bytes(&item.bytes, &image.src))
     };
     Some(blip_fill_xml(&rid, image.fit, opacity, node.rect, dims))
 }

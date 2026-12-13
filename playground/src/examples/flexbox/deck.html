@@ -1,0 +1,80 @@
+<!doctype html>
+<deck title="Flexbox layout" theme="default" size="16:9">
+  <style>
+    :root { --accent: #0F62FE; --purple: #8A3FFC; --teal: #009D9A; }
+
+    slide { padding: 30pt 44pt; gap: 12pt; }
+
+    .kicker { color: var(--accent); font-size: 11pt; font-weight: bold; letter-spacing: 1pt; text-transform: uppercase; }
+    .note   { color: muted; font-size: 12pt; }
+    .label  { color: muted; font-size: 11pt; font-weight: bold; }
+
+    .tile      { color: white; border-radius: 6pt; padding: 12pt; gap: 2pt; }
+    .tile-fix  { background: var(--accent); width: 200pt; }
+    .tile-one  { background: var(--purple); flex: 1; }
+    .tile-two  { background: var(--teal); flex: 2; }
+
+    .lane   { background: surface; border: 1pt solid border; border-radius: 8pt; padding: 10pt; gap: 10pt; }
+    .chip   { background: var(--accent); color: white; border-radius: 12pt; padding: 5pt 14pt; font-size: 12pt; font-weight: bold; text-align: center; }
+    .chip-b { background: var(--purple); }
+    .chip-c { background: var(--teal); }
+
+    .sidebar { background: var(--accent); color: white; border-radius: 8pt; padding: 14pt; width: 190pt; gap: 6pt; }
+    .main    { background: surface; border: 1pt solid border; border-radius: 8pt; padding: 14pt; gap: 6pt; }
+  </style>
+
+  <slide name="Rows and flex-grow">
+    <p class="kicker">Flexbox</p>
+    <h1>Fixed and flexible widths</h1>
+    <p class="note">One tile has a fixed width. The other two share the remaining space 1 to 2.</p>
+    <row gap="12pt" height="110pt">
+      <box class="tile tile-fix"><h3 color="white">width: 200pt</h3><p color="white" size="12">Fixed size</p></box>
+      <box class="tile tile-one"><h3 color="white">flex: 1</h3><p color="white" size="12">One share</p></box>
+      <box class="tile tile-two"><h3 color="white">flex: 2</h3><p color="white" size="12">Two shares</p></box>
+    </row>
+    <p class="note">A spacer pushes the items on either side of it to opposite ends.</p>
+    <row class="lane" align="center">
+      <p class="chip">Left</p>
+      <spacer />
+      <p class="chip chip-b">Right</p>
+    </row>
+    <spacer />
+  </slide>
+
+  <slide name="Alignment and spacing">
+    <p class="kicker">Flexbox</p>
+    <h1>justify and align</h1>
+    <column gap="8pt" flex="1">
+      <p class="label">justify="start"</p>
+      <row class="lane" justify="start"><p class="chip">One</p><p class="chip chip-b">Two</p><p class="chip chip-c">Three</p></row>
+      <p class="label">justify="center"</p>
+      <row class="lane" justify="center"><p class="chip">One</p><p class="chip chip-b">Two</p><p class="chip chip-c">Three</p></row>
+      <p class="label">justify="space-between"</p>
+      <row class="lane" justify="space-between"><p class="chip">One</p><p class="chip chip-b">Two</p><p class="chip chip-c">Three</p></row>
+      <p class="label">justify="space-evenly"</p>
+      <row class="lane" justify="space-evenly"><p class="chip">One</p><p class="chip chip-b">Two</p><p class="chip chip-c">Three</p></row>
+      <spacer />
+    </column>
+  </slide>
+
+  <slide name="Nested layout">
+    <p class="kicker">Flexbox</p>
+    <h1>Rows inside columns inside rows</h1>
+    <row gap="14pt" flex="1">
+      <column class="sidebar">
+        <h3 color="white">Sidebar</h3>
+        <p color="white" size="12">Fixed width, full height.</p>
+      </column>
+      <column gap="14pt" flex="1">
+        <box class="main" flex="1">
+          <h3>Main area</h3>
+          <p class="note">This column grows to fill the remaining width and is split into two rows.</p>
+        </box>
+        <row gap="14pt" flex="1">
+          <box class="main" flex="1"><h3>Left card</h3><p class="note">flex: 1</p></box>
+          <box class="main" flex="1"><h3>Right card</h3><p class="note">flex: 1</p></box>
+        </row>
+      </column>
+    </row>
+  </slide>
+</deck>

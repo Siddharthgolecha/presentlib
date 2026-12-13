@@ -1,0 +1,389 @@
+{
+  "env": {
+    "date": "2026-12-13T16:14:36.053Z",
+    "cpu": "Apple M1 Pro",
+    "cores": 10,
+    "memoryGiB": 32,
+    "os": "darwin 27.2.0 arm64",
+    "node": "v25.9.0",
+    "rustc": "rustc 1.97.1 (8bab26f4f 2026-07-14)",
+    "wasmOpt": "wasm-opt version 134",
+    "wasmBindgen": "wasm-bindgen 0.2.130",
+    "commit": "f845188"
+  },
+  "sizes": {
+    "wasm": {
+      "raw": 6414996,
+      "gzip9": 3013639,
+      "brotli11": 2174103
+    },
+    "js": {
+      "index-BMs0Bx4g.js": {
+        "raw": 1131273,
+        "gzip9": 257187,
+        "brotli11": 214302
+      },
+      "presentlib_wasm-DykEygBU.js": {
+        "raw": 8452,
+        "gzip9": 2473,
+        "brotli11": 2211
+      },
+      "worker-Dqs5rY7m.js": {
+        "raw": 3735,
+        "gzip9": 1416,
+        "brotli11": 1227
+      }
+    },
+    "webFonts": {
+      "files": 20,
+      "raw": 1072320
+    }
+  },
+  "init": {
+    "instantiateMs": 5,
+    "firstCompilerMs": 3.9,
+    "totalMs": 9
+  },
+  "perExample": {
+    "charts": {
+      "slides": 5,
+      "ok": true,
+      "coldMs": 38.06,
+      "warm": {
+        "n": 30,
+        "min": 5.93,
+        "median": 6.57,
+        "p95": 10.8,
+        "max": 11.78
+      },
+      "pptx": {
+        "n": 10,
+        "min": 8.34,
+        "median": 9.05,
+        "p95": 18.41,
+        "max": 18.41
+      },
+      "pptxBytes": 38053
+    },
+    "code-blocks": {
+      "slides": 3,
+      "ok": true,
+      "coldMs": 2.56,
+      "warm": {
+        "n": 30,
+        "min": 1.61,
+        "median": 1.79,
+        "p95": 1.89,
+        "max": 1.97
+      },
+      "pptx": {
+        "n": 10,
+        "min": 2.89,
+        "median": 3.1,
+        "p95": 3.47,
+        "max": 3.47
+      },
+      "pptxBytes": 10934
+    },
+    "corporate": {
+      "slides": 5,
+      "ok": true,
+      "coldMs": 12.33,
+      "warm": {
+        "n": 30,
+        "min": 7.65,
+        "median": 8.07,
+        "p95": 8.31,
+        "max": 8.41
+      },
+      "pptx": {
+        "n": 10,
+        "min": 8.61,
+        "median": 9.01,
+        "p95": 9.35,
+        "max": 9.35
+      },
+      "pptxBytes": 19583
+    },
+    "dark-theme": {
+      "slides": 3,
+      "ok": true,
+      "coldMs": 3.89,
+      "warm": {
+        "n": 30,
+        "min": 3.33,
+        "median": 3.51,
+        "p95": 3.73,
+        "max": 3.75
+      },
+      "pptx": {
+        "n": 10,
+        "min": 4.1,
+        "median": 4.38,
+        "p95": 4.47,
+        "max": 4.47
+      },
+      "pptxBytes": 12898
+    },
+    "flexbox": {
+      "slides": 3,
+      "ok": true,
+      "coldMs": 6.79,
+      "warm": {
+        "n": 30,
+        "min": 6.67,
+        "median": 6.97,
+        "p95": 7.41,
+        "max": 7.73
+      },
+      "pptx": {
+        "n": 10,
+        "min": 7.2,
+        "median": 7.41,
+        "p95": 7.58,
+        "max": 7.58
+      },
+      "pptxBytes": 10363
+    },
+    "grid": {
+      "slides": 3,
+      "ok": true,
+      "coldMs": 9.11,
+      "warm": {
+        "n": 30,
+        "min": 8.65,
+        "median": 8.93,
+        "p95": 9.71,
+        "max": 9.87
+      },
+      "pptx": {
+        "n": 10,
+        "min": 9.01,
+        "median": 9.43,
+        "p95": 9.64,
+        "max": 9.64
+      },
+      "pptxBytes": 10633
+    },
+    "math": {
+      "slides": 3,
+      "ok": true,
+      "coldMs": 7.39,
+      "warm": {
+        "n": 30,
+        "min": 5.06,
+        "median": 5.36,
+        "p95": 5.64,
+        "max": 5.68
+      },
+      "pptx": {
+        "n": 10,
+        "min": 5.68,
+        "median": 5.92,
+        "p95": 6.78,
+        "max": 6.78
+      },
+      "pptxBytes": 11541
+    },
+    "multi-slide-deck": {
+      "slides": 7,
+      "ok": true,
+      "coldMs": 11.45,
+      "warm": {
+        "n": 30,
+        "min": 9.05,
+        "median": 9.51,
+        "p95": 9.83,
+        "max": 9.85
+      },
+      "pptx": {
+        "n": 10,
+        "min": 11.1,
+        "median": 11.46,
+        "p95": 11.87,
+        "max": 11.87
+      },
+      "pptxBytes": 31395
+    },
+    "research": {
+      "slides": 6,
+      "ok": true,
+      "coldMs": 16.96,
+      "warm": {
+        "n": 30,
+        "min": 15.18,
+        "median": 15.72,
+        "p95": 16.37,
+        "max": 16.61
+      },
+      "pptx": {
+        "n": 10,
+        "min": 40.31,
+        "median": 40.99,
+        "p95": 46.73,
+        "max": 46.73
+      },
+      "pptxBytes": 36110
+    },
+    "shapes-diagrams": {
+      "slides": 4,
+      "ok": true,
+      "coldMs": 6.34,
+      "warm": {
+        "n": 30,
+        "min": 3.7,
+        "median": 4,
+        "p95": 4.23,
+        "max": 4.33
+      },
+      "pptx": {
+        "n": 10,
+        "min": 4.38,
+        "median": 4.72,
+        "p95": 5.08,
+        "max": 5.08
+      },
+      "pptxBytes": 12966
+    },
+    "tables": {
+      "slides": 4,
+      "ok": true,
+      "coldMs": 3.53,
+      "warm": {
+        "n": 30,
+        "min": 3.19,
+        "median": 3.39,
+        "p95": 3.57,
+        "max": 3.59
+      },
+      "pptx": {
+        "n": 10,
+        "min": 4.29,
+        "median": 4.48,
+        "p95": 4.65,
+        "max": 4.65
+      },
+      "pptxBytes": 15142
+    },
+    "title-slide": {
+      "slides": 1,
+      "ok": true,
+      "coldMs": 1.17,
+      "warm": {
+        "n": 30,
+        "min": 0.99,
+        "median": 1.02,
+        "p95": 1.19,
+        "max": 1.23
+      },
+      "pptx": {
+        "n": 10,
+        "min": 1.35,
+        "median": 1.42,
+        "p95": 1.57,
+        "max": 1.57
+      },
+      "pptxBytes": 7720
+    },
+    "welcome": {
+      "slides": 3,
+      "ok": true,
+      "coldMs": 8.22,
+      "warm": {
+        "n": 30,
+        "min": 7.98,
+        "median": 8.36,
+        "p95": 8.79,
+        "max": 8.83
+      },
+      "pptx": {
+        "n": 10,
+        "min": 10.19,
+        "median": 10.64,
+        "p95": 10.96,
+        "max": 10.96
+      },
+      "pptxBytes": 18492
+    }
+  },
+  "scaling": {
+    "1": {
+      "ok": true,
+      "n": 10,
+      "min": 0.97,
+      "median": 1.01,
+      "p95": 1.2,
+      "max": 1.2,
+      "perSlideMs": 1.01
+    },
+    "10": {
+      "ok": true,
+      "n": 10,
+      "min": 9.35,
+      "median": 9.62,
+      "p95": 9.84,
+      "max": 9.84,
+      "perSlideMs": 0.96
+    },
+    "25": {
+      "ok": true,
+      "n": 10,
+      "min": 23.3,
+      "median": 23.53,
+      "p95": 23.86,
+      "max": 23.86,
+      "perSlideMs": 0.94
+    },
+    "50": {
+      "ok": true,
+      "n": 10,
+      "min": 46.35,
+      "median": 46.95,
+      "p95": 48.65,
+      "max": 48.65,
+      "perSlideMs": 0.94
+    },
+    "100": {
+      "ok": true,
+      "n": 10,
+      "min": 92.4,
+      "median": 92.93,
+      "p95": 94.06,
+      "max": 94.06,
+      "perSlideMs": 0.93
+    }
+  },
+  "memory": {
+    "startMiB": 9.94,
+    "endMiB": 9.94,
+    "repeat": 300,
+    "series": [
+      {
+        "compiles": 50,
+        "wasmMemoryMiB": 9.94
+      },
+      {
+        "compiles": 100,
+        "wasmMemoryMiB": 9.94
+      },
+      {
+        "compiles": 150,
+        "wasmMemoryMiB": 9.94
+      },
+      {
+        "compiles": 200,
+        "wasmMemoryMiB": 9.94
+      },
+      {
+        "compiles": 250,
+        "wasmMemoryMiB": 9.94
+      },
+      {
+        "compiles": 300,
+        "wasmMemoryMiB": 9.94
+      }
+    ],
+    "heapUsedMiB": 6.6,
+    "rssMiB": 145.6
+  }
+}

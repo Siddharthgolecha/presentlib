@@ -6,7 +6,7 @@ use presentlib_ir::{BulletItem, BulletMarker, Color, HAlign, RichSpan, TextField
 use presentlib_layout::LayoutNode;
 use presentlib_style::{TextDecoration, TextTransform};
 
-use crate::escape::svg_escape;
+use crate::escape::{FontCss, svg_escape};
 use crate::renderer::{SlideCtx, SvgRenderer};
 
 /// Font size scale applied to superscript and subscript spans.
@@ -102,7 +102,7 @@ fn span_highlight_color(span: &RichSpan, theme: &Theme) -> Option<Color> {
     None
 }
 
-fn span_style_attrs(span: &RichSpan, theme: &Theme, font_size: f32) -> String {
+fn span_style_attrs(span: &RichSpan, theme: &Theme, font: FontCss<'_>, font_size: f32) -> String {
     let mut attrs = String::new();
     if let Some(b) = span.bold {
         attrs.push_str(if b {
@@ -125,7 +125,7 @@ fn span_style_attrs(span: &RichSpan, theme: &Theme, font_size: f32) -> String {
     if span.code {
         attrs.push_str(&format!(
             " font-family=\"{}\" font-size=\"{:.2}\"",
-            svg_escape(&theme.mono_font),
+            font.family(&theme.mono_font),
             (font_size * 0.92).max(6.0)
         ));
     }
@@ -174,6 +174,7 @@ fn build_line_tspans(
     plain: &str,
     ln: &LayoutNode,
     theme: &Theme,
+    font: FontCss<'_>,
 ) -> String {
     let mut out = String::new();
     for (s_start, s_end, span) in spans_with_ranges {
@@ -182,7 +183,7 @@ fn build_line_tspans(
         if lo >= hi {
             continue;
         }
-        let mut attrs = span_style_attrs(span, theme, ln.effective_font_size);
+        let mut attrs = span_style_attrs(span, theme, font, ln.effective_font_size);
         if let Some(latex) = &span.math
             && lo == *s_start
             && hi == *s_end
@@ -288,6 +289,8 @@ impl SvgRenderer<'_> {
         config: LineShapeConfig,
     ) -> Vec<ShapedLine> {
         let font_size = ln.effective_font_size;
+        let font = self.font_css();
+        let family = font.shaping_family(&ln.style.font_family);
         let fs = &mut *self.font_system;
         let mut buf = Buffer::new(fs, Metrics::new(font_size, line_height(ln)));
         buf.set_wrap(
@@ -300,7 +303,7 @@ impl SvgRenderer<'_> {
         );
         buf.set_size(fs, Some(config.width), None);
         let mut attrs = Attrs::new()
-            .family(Family::Name(&ln.style.font_family))
+            .family(Family::Name(&family))
             .weight(Weight(ln.style.font_weight.numeric()));
         if config.italic {
             attrs = attrs.style(Style::Italic);
@@ -313,7 +316,7 @@ impl SvgRenderer<'_> {
             .map(|run| {
                 let range = run_byte_range(&run);
                 ShapedLine {
-                    markup: build_line_tspans(range, ranges, plain, ln, self.theme),
+                    markup: build_line_tspans(range, ranges, plain, ln, self.theme, font),
                     line_w: run.line_w,
                     highlights: collect_line_highlights(&run, ranges, self.theme),
                 }
@@ -392,7 +395,7 @@ impl SvgRenderer<'_> {
                 "  <text x=\"{:.2}\" y=\"{:.2}\" text-anchor=\"{anchor}\" font-family=\"{}\" font-size=\"{:.2}\" font-weight=\"{}\" font-style=\"{font_style}\" fill=\"{}\"{extra_text_attrs}>{}</text>\n",
                 text_x,
                 baseline_y,
-                svg_escape(&ln.style.font_family),
+                self.font_css().family(&ln.style.font_family),
                 font_size,
                 ln.style.font_weight.numeric(),
                 ln.style.color.to_css(),
@@ -421,7 +424,7 @@ impl SvgRenderer<'_> {
                     "  <text x=\"{:.2}\" y=\"{:.2}\" font-family=\"{}\" font-size=\"{:.2}\" fill=\"{}\">{}</text>\n",
                     bullet_x,
                     cur_y + font_size * BASELINE_FRACTION,
-                    svg_escape(&ln.style.font_family),
+                    self.font_css().family(&ln.style.font_family),
                     font_size,
                     ln.style.color.to_css(),
                     svg_escape(&prefix)
@@ -445,7 +448,7 @@ impl SvgRenderer<'_> {
                     "  <text x=\"{:.2}\" y=\"{:.2}\" font-family=\"{}\" font-size=\"{:.2}\" font-weight=\"{}\" fill=\"{}\"{extra_text_attrs}>{}</text>\n",
                     text_x,
                     baseline_y,
-                    svg_escape(&ln.style.font_family),
+                    self.font_css().family(&ln.style.font_family),
                     font_size,
                     ln.style.font_weight.numeric(),
                     ln.style.color.to_css(),

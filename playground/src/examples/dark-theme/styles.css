@@ -1,0 +1,21 @@
+/* Dark theme example: variables reshape the theme tokens, so text and charts follow automatically. */
+:root {
+  --font-heading: "Arial";
+  --font-body: "Arial";
+  --bg: #0B1220;
+  --accent: #5EEAD4;
+  --accent2: #A78BFA;
+}
+
+slide { padding: 34pt 52pt; gap: 12pt; background: #0B1220; }
+
+.kicker { color: #5EEAD4; font-size: 12pt; font-weight: bold; letter-spacing: 2pt; text-transform: uppercase; }
+.title  { color: #F8FAFC; font-size: 30pt; font-weight: bold; }
+.lead   { color: #94A3B8; font-size: 18pt; }
+.note   { color: #94A3B8; font-size: 13pt; }
+
+.glow  { background: linear-gradient(135deg, #1E293B 0%, #0F766E 140%); border-radius: 14pt; padding: 22pt; gap: 8pt; border: 1pt solid #334155; }
+.card  { background: #111A2E; border: 1pt solid #26344F; border-radius: 10pt; padding: 14pt; gap: 4pt; }
+.card-title { color: #F8FAFC; font-size: 16pt; font-weight: bold; }
+.big   { color: #5EEAD4; font-size: 36pt; font-weight: bold; }
+.big2  { color: #A78BFA; font-size: 36pt; font-weight: bold; }

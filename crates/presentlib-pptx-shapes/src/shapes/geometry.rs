@@ -105,7 +105,7 @@ fn geom_line(ln: &LayoutNode, kind: ShapeKind) -> String {
 
 pub fn emit_box_shape(em: &mut SlideEmitter<'_>, id: u32, ln: &LayoutNode) {
     let bg_img_fill =
-        embed_background_fill(ln, ln.style.opacity, em.base_dir, em.parts, &mut em.rels);
+        embed_background_fill(ln, ln.style.opacity, em.assets, em.parts, &mut em.rels);
     let sp_pr = format!(
         "{xfrm}{geom}{fill}{line}{eff}",
         xfrm = xfrm_xml(ln),

@@ -87,6 +87,7 @@ pub(crate) fn run(args: BuildArgs) -> CliResult<ExitCode> {
         let opts = SvgOptions {
             show_boxes: args.show_boxes,
             base_dir: args.input.parent().map(PathBuf::from),
+            ..Default::default()
         };
         let svgs = render_deck_svgs(&laid, opts);
         if let Some(svg_dir) = args.svg {

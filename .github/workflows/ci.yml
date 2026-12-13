@@ -22,6 +22,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: rustfmt, clippy
+          targets: wasm32-unknown-unknown
       - uses: Swatinem/rust-cache@v2
       - run: cargo fmt --all -- --check
       - run: cargo clippy --workspace --all-targets --locked -- -D warnings
@@ -31,3 +32,12 @@ jobs:
         env:
           PYO3_PYTHON: python3.12
       - run: cargo run --locked -p presentlib-cli -- build examples/hello.html -o "$RUNNER_TEMP/hello.pptx"
+      # Type-check only (no codegen, no wasm-bindgen CLI): catches wasm-only breakage cheaply.
+      # The full WebAssembly build and the browser tests live in playground.yml.
+      - run: cargo check --locked -p presentlib-wasm --target wasm32-unknown-unknown
+      # The editor's language metadata is generated from the compiler sources; fail on drift.
+      # Plain Node, no npm install, so this costs a few seconds.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node playground/scripts/gen-language-metadata.mjs --check
