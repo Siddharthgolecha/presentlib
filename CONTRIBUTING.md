@@ -1,5 +1,7 @@
 # Contributing
 
+presentlib is open-source infrastructure for programmable presentations. We welcome contributions that strengthen the shared compiler foundation and enable an ecosystem of tools. The project is experimental and interfaces may change; see [VISION.md](VISION.md) for our direction.
+
 Thanks for helping improve presentlib. For substantial changes, open an issue first so we can discuss scope. Small fixes and documentation improvements are welcome as pull requests.
 
 ## Set up
