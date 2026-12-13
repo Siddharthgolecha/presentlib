@@ -96,9 +96,9 @@ pub(super) fn build_combo_plot(spec: &ChartSpec, theme: &Theme) -> Vec<El> {
         .collect();
 
     charts.extend(build_ref_lines_overlay(spec, theme));
-    charts.extend(axes_els(spec, false));
+    charts.extend(axes_els(spec, theme));
     if has_secondary {
-        charts.extend(secondary_axes_els(spec));
+        charts.extend(secondary_axes_els(spec, theme));
     }
     charts
 }

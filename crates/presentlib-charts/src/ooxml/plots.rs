@@ -4,6 +4,8 @@
 use presentlib_ir::{ChartKind, ChartSeries, ChartSpec, Color, Theme};
 use presentlib_xml::El;
 
+use crate::axis::{is_horizontal_bar, xy_point_x};
+
 use super::axes::{axes_els, xy_axes_els};
 use super::elements::{
     CAT_AXIS_ID, MAX_GAP_WIDTH, VAL_AXIS_ID, no_fill_line, point, series_header, solid_fill, srgb,
@@ -50,13 +52,6 @@ pub(super) fn plot_chart_axes(
         .children(axis_ids_pair(cat_id, val_id))
 }
 
-pub(super) fn is_horizontal_bar(kind: ChartKind) -> bool {
-    matches!(
-        kind,
-        ChartKind::Bar | ChartKind::StackedBar | ChartKind::StackedBar100
-    )
-}
-
 pub(super) fn bar_grouping(kind: ChartKind) -> &'static str {
     match kind {
         ChartKind::StackedBar | ChartKind::StackedColumn => "stacked",
@@ -82,7 +77,7 @@ pub(super) fn build_bar_plot(spec: &ChartSpec, theme: &Theme) -> Vec<El> {
         build_category_series(spec, theme, false),
         trailing,
     );
-    plot_with_overlay_and_axes(chart, spec, theme, axes_els(spec, horizontal))
+    plot_with_overlay_and_axes(chart, spec, theme, axes_els(spec, theme))
 }
 
 pub(super) fn build_line_plot(spec: &ChartSpec, theme: &Theme) -> Vec<El> {
@@ -92,7 +87,7 @@ pub(super) fn build_line_plot(spec: &ChartSpec, theme: &Theme) -> Vec<El> {
         build_category_series(spec, theme, true),
         Vec::new(),
     );
-    plot_with_overlay_and_axes(chart, spec, theme, axes_els(spec, false))
+    plot_with_overlay_and_axes(chart, spec, theme, axes_els(spec, theme))
 }
 
 pub(super) fn build_area_plot(spec: &ChartSpec, theme: &Theme) -> Vec<El> {
@@ -107,7 +102,7 @@ pub(super) fn build_area_plot(spec: &ChartSpec, theme: &Theme) -> Vec<El> {
         build_category_series(spec, theme, false),
         Vec::new(),
     );
-    plot_with_overlay_and_axes(chart, spec, theme, axes_els(spec, false))
+    plot_with_overlay_and_axes(chart, spec, theme, axes_els(spec, theme))
 }
 
 fn data_table_el() -> El {
@@ -199,7 +194,7 @@ pub(super) fn build_radar_plot(spec: &ChartSpec, theme: &Theme) -> Vec<El> {
         Vec::new(),
     );
     let mut out = vec![chart];
-    out.extend(axes_els(spec, false));
+    out.extend(axes_els(spec, theme));
     out
 }
 
@@ -273,12 +268,10 @@ pub(super) fn build_radial_plot(spec: &ChartSpec, theme: &Theme) -> Vec<El> {
     ]
 }
 
-pub(super) fn xy_series_x(s: &ChartSeries) -> Vec<f32> {
-    if !s.x_values.is_empty() {
-        s.x_values.clone()
-    } else {
-        (1..=s.values.len()).map(|i| i as f32).collect()
-    }
+fn xy_series_x(series: &ChartSeries) -> Vec<f32> {
+    (0..series.values.len())
+        .map(|index| xy_point_x(series, index))
+        .collect()
 }
 
 pub(super) fn build_scatter_plot(spec: &ChartSpec, theme: &Theme) -> Vec<El> {
@@ -315,7 +308,7 @@ pub(super) fn build_scatter_plot(spec: &ChartSpec, theme: &Theme) -> Vec<El> {
         Vec::new(),
     );
     let mut out = vec![chart];
-    out.extend(xy_axes_els(spec));
+    out.extend(xy_axes_els(spec, theme));
     out
 }
 
@@ -357,6 +350,6 @@ pub(super) fn build_bubble_plot(spec: &ChartSpec, theme: &Theme) -> Vec<El> {
         vec![val_el("c:bubbleScale", 100)],
     );
     let mut out = vec![chart];
-    out.extend(xy_axes_els(spec));
+    out.extend(xy_axes_els(spec, theme));
     out
 }

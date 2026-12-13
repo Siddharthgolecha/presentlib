@@ -2,9 +2,11 @@ use presentlib_ir::text::xml_escape;
 use presentlib_ir::{AxisPos, ChartKind, ChartSpec, Color, Theme};
 
 use super::common::{
-    Frame, PlotArea, Stacking, TickAxis, TickSide, bar_axis_max, category_count, category_sum,
-    draw_axis_titles, draw_value_ticks, fmt_num, label_visible, title_rooms, value_at,
+    Frame, PlotArea, Stacking, TickSide, category_count, category_totals, draw_axis_titles,
+    draw_category_axis, draw_value_axis, fmt_num, label_visible, stack_segment, title_rooms,
+    value_at,
 };
+use crate::axis::ValueAxis;
 use crate::{contrasting_text, series_color};
 
 /// Geometry and mode shared by every row of a horizontal bar chart.
@@ -18,7 +20,7 @@ struct BarLayout {
     py: f32,
     row_slot: f32,
     categories: usize,
-    max_val: f32,
+    axis: ValueAxis,
     stacking: Stacking,
 }
 
@@ -66,31 +68,24 @@ pub(super) fn render_horizontal_bars(
         py: y + 8.0,
         row_slot: ph / cats as f32,
         categories: cats,
-        max_val: bar_axis_max(spec, cats, stacking),
+        axis: ValueAxis::resolve(spec, AxisPos::Bottom),
         stacking,
     };
 
-    for c_idx in 0..cats {
-        draw_row_label(spec, &layout, c_idx, theme, out);
-        draw_row_segments(spec, &layout, c_idx, theme, out);
-    }
     let plot = PlotArea {
         x: layout.px,
         y: layout.py,
         w: layout.pw,
         h: ph,
     };
-    draw_value_ticks(
-        plot,
-        TickAxis {
-            max_val: layout.max_val,
-            axis: spec.axes.iter().find(|a| a.pos == AxisPos::Bottom),
-            side: TickSide::Bottom,
-        },
-        stacking.is_percent(),
-        theme,
-        out,
-    );
+    draw_value_axis(plot, layout.axis, TickSide::Bottom, theme, out);
+    let show_categories = draw_category_axis(spec, plot, AxisPos::Left, layout.axis, theme, out);
+    for c_idx in 0..cats {
+        if show_categories {
+            draw_row_label(spec, &layout, c_idx, theme, out);
+        }
+        draw_row_segments(spec, &layout, c_idx, theme, out);
+    }
     draw_axis_titles(spec, frame, plot, theme, out);
 }
 
@@ -128,28 +123,26 @@ fn draw_row_segments(
     let bh = (layout.row_slot * 0.68).max(8.0);
     let by = ry + (layout.row_slot - bh) * 0.5;
     let series_count = spec.series.len().max(1) as f32;
-    let row_sum = category_sum(spec, c_idx).max(0.0001);
-    let mut cur_x = layout.px;
+    let totals = category_totals(spec, c_idx);
+    let mut ends = [0.0; 2];
     for (s_idx, s) in spec.series.iter().enumerate() {
         let v = value_at(s, c_idx);
-        if v <= 0.0 {
-            continue;
-        }
-        let bw = if layout.stacking.is_percent() {
-            (v / row_sum) * layout.pw
-        } else {
-            (v / layout.max_val) * layout.pw
-        };
-        let clr = series_color(spec, theme, s, s_idx);
-        let (sx, seg_y, seg_h) = if layout.stacking.is_stacked() {
-            (cur_x, by, bh)
+        let (start, end, seg_y, seg_h) = if layout.stacking.is_stacked() {
+            let (start, end) = stack_segment(v, &mut ends, totals, layout.stacking.is_percent());
+            (start, end, by, bh)
         } else {
             (
-                layout.px,
-                by + (s_idx as f32) * (bh / series_count),
+                0.0,
+                v,
+                by + s_idx as f32 * (bh / series_count),
                 (bh / series_count - 1.5).max(3.0),
             )
         };
+        let start = layout.axis.ratio(start);
+        let end = layout.axis.ratio(end);
+        let sx = layout.px + start.min(end) * layout.pw;
+        let bw = (end - start).abs() * layout.pw;
+        let clr = series_color(spec, theme, s, s_idx);
         out.push_str(&format!(
             "  <rect x=\"{sx:.2}\" y=\"{seg_y:.2}\" width=\"{bw:.2}\" height=\"{seg_h:.2}\" fill=\"{}\"/>\n",
             clr.to_css()
@@ -163,9 +156,6 @@ fn draw_row_segments(
                 contrasting_text(clr).to_css(),
                 fmt_num(v)
             ));
-        }
-        if layout.stacking.is_stacked() {
-            cur_x += bw;
         }
     }
 }

@@ -2,17 +2,18 @@ use presentlib_ir::text::xml_escape;
 use presentlib_ir::{AxisPos, ChartKind, ChartSpec, Color, Theme};
 
 use super::common::{
-    Frame, PlotArea, Point, SideMaxes, Stacking, TickAxis, TickSide, bar_axis_max, category_count,
-    category_sum, draw_axis_titles, draw_grid_and_baseline, draw_ref_lines_svg,
-    draw_trendlines_svg, draw_value_ticks, label_visible, plot_rect, value_at, value_label,
+    Frame, PlotArea, Point, Stacking, TickSide, category_count, category_totals, draw_axis_titles,
+    draw_category_axis, draw_ref_lines_svg, draw_trendlines_svg, draw_value_axis, label_visible,
+    plot_rect, stack_segment, value_at, value_label,
 };
+use crate::axis::ValueAxis;
 use crate::{contrasting_text, series_color};
 
 /// Geometry and mode shared by every category group of a column chart.
 struct ColumnLayout {
     plot: PlotArea,
     group_w: f32,
-    max_val: f32,
+    axis: ValueAxis,
     stacking: Stacking,
 }
 
@@ -33,22 +34,12 @@ pub(super) fn render_columns(spec: &ChartSpec, frame: Frame, theme: &Theme, out:
     let layout = ColumnLayout {
         plot,
         group_w: pw / cats as f32,
-        max_val: bar_axis_max(spec, cats, stacking),
+        axis: ValueAxis::resolve(spec, AxisPos::Left),
         stacking,
     };
 
-    draw_grid_and_baseline(plot, theme, out);
-    draw_value_ticks(
-        plot,
-        TickAxis {
-            max_val: layout.max_val,
-            axis: spec.axes.iter().find(|a| a.pos == AxisPos::Left),
-            side: TickSide::Left,
-        },
-        stacking.is_percent(),
-        theme,
-        out,
-    );
+    draw_value_axis(plot, layout.axis, TickSide::Left, theme, out);
+    let show_categories = draw_category_axis(spec, plot, AxisPos::Bottom, layout.axis, theme, out);
     draw_axis_titles(spec, frame, plot, theme, out);
     for c_idx in 0..cats {
         if stacking.is_stacked() {
@@ -56,17 +47,12 @@ pub(super) fn render_columns(spec: &ChartSpec, frame: Frame, theme: &Theme, out:
         } else {
             draw_clustered_group(spec, &layout, c_idx, theme, out);
         }
-        draw_category_label(spec, &layout, c_idx, theme, out);
+        if show_categories {
+            draw_category_label(spec, &layout, c_idx, theme, out);
+        }
     }
-    draw_trendlines_svg(
-        spec,
-        plot,
-        cats,
-        SideMaxes::shared(layout.max_val),
-        theme,
-        out,
-    );
-    draw_ref_lines_svg(spec, plot, layout.max_val, theme, out);
+    draw_trendlines_svg(spec, plot, cats, [layout.axis; 2], theme, out);
+    draw_ref_lines_svg(spec, plot, layout.axis, theme, out);
 }
 
 /// One category's stacked segments, growing upwards from the baseline.
@@ -86,19 +72,15 @@ fn draw_stacked_group(
     let group_w = layout.group_w;
     let bw = group_w * 0.62;
     let bx = px + c_idx as f32 * group_w + (group_w - bw) * 0.5;
-    let col_sum = category_sum(spec, c_idx).max(0.0001);
-    let mut cur_y = py + ph;
+    let totals = category_totals(spec, c_idx);
+    let mut ends = [0.0; 2];
     for (s_idx, s) in spec.series.iter().enumerate() {
         let v = value_at(s, c_idx);
-        if v <= 0.0 {
-            continue;
-        }
-        let bh = if layout.stacking.is_percent() {
-            (v / col_sum) * ph
-        } else {
-            (v / layout.max_val) * ph
-        };
-        cur_y -= bh;
+        let (start, end) = stack_segment(v, &mut ends, totals, layout.stacking.is_percent());
+        let start = layout.axis.ratio(start);
+        let end = layout.axis.ratio(end);
+        let bh = (end - start).abs() * ph;
+        let cur_y = py + (1.0 - end.max(start)) * ph;
         let clr = series_color(spec, theme, s, s_idx);
         out.push_str(&format!(
             "  <rect x=\"{bx:.2}\" y=\"{cur_y:.2}\" width=\"{bw:.2}\" height=\"{bh:.2}\" fill=\"{}\"/>\n",
@@ -136,19 +118,21 @@ fn draw_clustered_group(
     let bw = (group_w * 0.72) / spec.series.len().max(1) as f32;
     for (s_idx, s) in spec.series.iter().enumerate() {
         let v = value_at(s, c_idx);
-        let bh = (v / layout.max_val) * ph;
+        let start = layout.axis.ratio(0.0);
+        let end = layout.axis.ratio(v);
+        let top = py + (1.0 - end.max(start)) * ph;
+        let bh = (end - start).abs() * ph;
         let clr = series_color(spec, theme, s, s_idx);
         let rect_w = (bw - 2.0).max(2.0);
         let rect_x = gx + s_idx as f32 * bw;
         out.push_str(&format!(
-            "  <rect x=\"{rect_x:.2}\" y=\"{:.2}\" width=\"{rect_w:.2}\" height=\"{bh:.2}\" fill=\"{}\"/>\n",
-            py + ph - bh,
+            "  <rect x=\"{rect_x:.2}\" y=\"{top:.2}\" width=\"{rect_w:.2}\" height=\"{bh:.2}\" fill=\"{}\"/>\n",
             clr.to_css()
         ));
         if label_visible(spec, s, c_idx) {
             let text = theme.resolve_color("text").unwrap_or(Color::DEFAULT_TEXT);
             value_label(
-                Point::new(rect_x + rect_w * 0.5, (py + ph - bh - 7.0).max(py + 4.0)),
+                Point::new(rect_x + rect_w * 0.5, (top - 7.0).max(py + 4.0)),
                 v,
                 text,
                 theme,

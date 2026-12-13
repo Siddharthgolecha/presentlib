@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Confine authored file reads to approved asset directories, require self-contained SVG resources, and validate imported PowerPoint relationships before copying package parts.
 - Include source line and column in Python layout diagnostics and CSS advisories when available.
 - Improve playground and PowerPoint consistency for horizontal and stacked-area charts, arrow shapes, and table borders. Build the launch roadmap from grouped editable shapes and text.
+- Share chart axis bounds, tick intervals, and gridlines across the browser preview and editable PowerPoint output. Exported value axes use the resolved bounds and intervals, which can be reset to automatic in PowerPoint.
 
 ## [0.5.0-rc.1] - 2026-12-13
 

@@ -1,22 +1,6 @@
 //! Pure numeric helpers for chart rendering: axis scaling and trendline fitting.
 
-use presentlib_ir::{AxisScale, ChartAxis, TrendlineKind};
-
-/// Map `v` onto `0.0..=1.0` along an axis, honouring logarithmic scaling.
-pub(crate) fn map_axis_ratio(v: f32, max_val: f32, axis: Option<&ChartAxis>) -> f32 {
-    if let Some(ax) = axis
-        && ax.scale == AxisScale::Log
-    {
-        let base = ax.log_base.unwrap_or(10.0).max(1.01);
-        let min_v = ax.min.unwrap_or(1.0).max(1e-4);
-        let max_v = ax.max.unwrap_or(max_val).max(min_v * base);
-        let lv = v.max(min_v).log(base);
-        let lmin = min_v.log(base);
-        let lmax = max_v.log(base);
-        return ((lv - lmin) / (lmax - lmin).max(1e-4)).clamp(0.0, 1.0);
-    }
-    (v / max_val.max(1e-4)).clamp(0.0, 1.0)
-}
+use presentlib_ir::TrendlineKind;
 
 /// Ordinary least squares fit `y = m * x + b`, returned as `(m, b)`.
 fn ols_line(xs: &[f64], ys: &[f64]) -> (f64, f64) {
@@ -199,11 +183,5 @@ mod tests {
     fn moving_average_uses_trailing_window() {
         let pts = trendline_points(&[2.0, 4.0, 6.0], TrendlineKind::MovingAverage(2));
         assert_eq!(pts, vec![(0.0, 2.0), (1.0, 3.0), (2.0, 5.0)]);
-    }
-
-    #[test]
-    fn linear_axis_ratio_is_clamped() {
-        assert_eq!(map_axis_ratio(50.0, 100.0, None), 0.5);
-        assert_eq!(map_axis_ratio(500.0, 100.0, None), 1.0);
     }
 }

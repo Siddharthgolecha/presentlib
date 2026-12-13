@@ -1,7 +1,8 @@
 use presentlib_ir::text::xml_escape;
-use presentlib_ir::{AxisPos, AxisScale, ChartAxis, ChartSeries, ChartSpec, Color, Theme};
+use presentlib_ir::{AxisPos, ChartAxis, ChartSeries, ChartSpec, Color, Theme};
 
-use crate::math::{map_axis_ratio, trendline_points};
+use crate::axis::{ValueAxis, axis_grid_color, axis_line_color};
+use crate::math::trendline_points;
 use crate::series_color;
 
 /// Outer bounds of a chart in SVG user units.
@@ -132,49 +133,6 @@ pub(super) enum TickSide {
     Bottom,
 }
 
-/// Relative slack letting a log tick that equals the axis maximum survive `f32` rounding error
-/// from repeated multiplication by the base.
-const LOG_TICK_MAX_TOLERANCE: f32 = 1.0001;
-/// Most ticks a log axis is labelled with, so a wide range cannot crowd the axis.
-const MAX_LOG_TICKS: usize = 12;
-
-/// `(position ratio, value)` pairs along a value axis.
-///
-/// Linear axes are labelled at every quarter (every half when `crowded`); log axes at each power
-/// of the base between the axis minimum and maximum.
-fn value_ticks(
-    min_val: f32,
-    max_val: f32,
-    axis: Option<&ChartAxis>,
-    crowded: bool,
-) -> Vec<(f32, f32)> {
-    if let Some(ax) = axis
-        && ax.scale == AxisScale::Log
-    {
-        let base = ax.log_base.unwrap_or(10.0).max(1.01);
-        let min_v = ax.min.unwrap_or(1.0).max(1e-4);
-        let max_v = ax.max.unwrap_or(max_val).max(min_v * base);
-        let mut ticks = Vec::new();
-        let mut v = min_v;
-        while v <= max_v * LOG_TICK_MAX_TOLERANCE && ticks.len() < MAX_LOG_TICKS {
-            ticks.push((map_axis_ratio(v, max_val, axis), v));
-            v *= base;
-        }
-        if ticks.len() >= 2 {
-            return ticks;
-        }
-    }
-    let steps: &[f32] = if crowded {
-        &[0.0, 0.5, 1.0]
-    } else {
-        &[0.0, 0.25, 0.5, 0.75, 1.0]
-    };
-    steps
-        .iter()
-        .map(|r| (*r, min_val + (max_val - min_val) * r))
-        .collect()
-}
-
 /// One axis number, placed beside the axis.
 pub(super) fn tick_text(at: Point, anchor: &str, text: &str, theme: &Theme, out: &mut String) {
     let Point { x, y } = at;
@@ -186,93 +144,178 @@ pub(super) fn tick_text(at: Point, anchor: &str, text: &str, theme: &Theme, out:
     ));
 }
 
-/// A value axis to label: its maximum, definition and the side its numbers sit on.
-#[derive(Clone, Copy)]
-pub(super) struct TickAxis<'a> {
-    pub(super) max_val: f32,
-    pub(super) axis: Option<&'a ChartAxis>,
-    pub(super) side: TickSide,
-}
-
-/// Numbers along a value axis. `percent` labels the scale as 0..100%; a hidden axis draws none.
-pub(super) fn draw_value_ticks(
+/// Draw the axis line, labels, and marks at the values written to the native chart.
+pub(super) fn draw_value_axis(
     plot: PlotArea,
-    ticks: TickAxis<'_>,
-    percent: bool,
+    axis: ValueAxis,
+    side: TickSide,
     theme: &Theme,
     out: &mut String,
 ) {
-    draw_value_ticks_from(plot, ticks, 0.0, percent, theme, out);
-}
-
-pub(super) fn draw_value_ticks_from(
-    plot: PlotArea,
-    ticks: TickAxis<'_>,
-    min_val: f32,
-    percent: bool,
-    theme: &Theme,
-    out: &mut String,
-) {
-    let TickAxis {
-        max_val,
-        axis,
-        side,
-    } = ticks;
-    if axis.is_some_and(|a| !a.visible) {
+    if !axis.visible {
         return;
     }
     let PlotArea { x, y, w, h } = plot;
-    let extent = if side == TickSide::Bottom { w } else { h };
-    for (ratio, value) in value_ticks(min_val, max_val, axis, extent / 4.0 < 11.0) {
-        let text = if percent {
-            format!("{}%", fmt_num(value * 100.0))
+    let right = x + w;
+    let bottom = y + h;
+    let baseline = match side {
+        TickSide::Left => ((x, y), (x, bottom)),
+        TickSide::Right => ((right, y), (right, bottom)),
+        TickSide::Bottom => ((x, bottom), (right, bottom)),
+    };
+    let axis_color = axis_line_color(theme);
+    let grid_color = axis_grid_color(theme);
+    draw_rule(baseline, axis_color, 0.6, out);
+    for value in axis.major_values() {
+        let ratio = axis.ratio_f64(value);
+        if axis.gridlines {
+            let segment = if side == TickSide::Bottom {
+                let tx = x + ratio * w;
+                ((tx, y), (tx, bottom))
+            } else {
+                let ty = bottom - ratio * h;
+                ((x, ty), (right, ty))
+            };
+            draw_rule(segment, grid_color, 0.6, out);
+        }
+        let anchor = draw_axis_mark(plot, side, ratio, 4.0, axis_color, out);
+        let text = if axis.percent {
+            format!("{:.0}%", value * 100.0)
         } else {
-            fmt_num(value)
+            format_axis_number(value, axis)
         };
-        let (tx, ty, anchor) = match side {
-            TickSide::Left => (x - 4.0, y + h - ratio * h, "end"),
-            TickSide::Right => (x + w + 4.0, y + h - ratio * h, "start"),
-            TickSide::Bottom => (x + ratio * w, y + h + 9.0, "middle"),
+        let (point, alignment) = match side {
+            TickSide::Left => (Point::new(anchor.0 - 2.0, anchor.1), "end"),
+            TickSide::Right => (Point::new(anchor.0 + 2.0, anchor.1), "start"),
+            TickSide::Bottom => (Point::new(anchor.0, anchor.1 + 5.5), "middle"),
         };
-        tick_text(Point::new(tx, ty), anchor, &text, theme, out);
+        tick_text(point, alignment, &text, theme, out);
     }
+    for value in axis.minor_values() {
+        draw_axis_mark(plot, side, axis.ratio_f64(value), 2.0, axis_color, out);
+    }
+}
+
+fn draw_axis_mark(
+    plot: PlotArea,
+    side: TickSide,
+    ratio: f32,
+    length: f32,
+    color: Color,
+    out: &mut String,
+) -> (f32, f32) {
+    let bottom = plot.y + plot.h;
+    let coordinate = bottom - ratio * plot.h;
+    let (from, to) = match side {
+        TickSide::Left => ((plot.x, coordinate), (plot.x - length, coordinate)),
+        TickSide::Right => {
+            let right = plot.x + plot.w;
+            ((right, coordinate), (right + length, coordinate))
+        }
+        TickSide::Bottom => {
+            let x = plot.x + ratio * plot.w;
+            ((x, bottom), (x, bottom + length))
+        }
+    };
+    draw_rule((from, to), color, 0.6, out);
+    to
+}
+
+fn draw_rule(
+    ((x1, y1), (x2, y2)): ((f32, f32), (f32, f32)),
+    color: Color,
+    width: f32,
+    out: &mut String,
+) {
+    use std::fmt::Write;
+    let _ = writeln!(
+        out,
+        "  <line x1=\"{x1:.2}\" y1=\"{y1:.2}\" x2=\"{x2:.2}\" y2=\"{y2:.2}\" stroke=\"{}\" stroke-width=\"{width:.2}\"/>",
+        color.to_css()
+    );
+}
+
+fn format_axis_number(value: f64, axis: ValueAxis) -> String {
+    if value.abs() <= axis.major_unit * 1e-10 {
+        return "0".into();
+    }
+    if value.abs() >= 1e8 || value.abs() < 1e-5 {
+        return format!("{value:.3e}");
+    }
+    let precision = if axis.log_base.is_some() {
+        6
+    } else {
+        (2.0 - axis.major_unit.log10().floor()).clamp(0.0, 8.0) as usize
+    };
+    let text = format!("{value:.precision$}");
+    if text.contains('.') {
+        text.trim_end_matches('0').trim_end_matches('.').to_string()
+    } else {
+        text
+    }
+}
+
+/// Category axes have labels and a baseline, with no tick marks by default.
+pub(super) fn draw_category_axis(
+    spec: &ChartSpec,
+    plot: PlotArea,
+    pos: AxisPos,
+    value_axis: ValueAxis,
+    theme: &Theme,
+    out: &mut String,
+) -> bool {
+    if spec
+        .axes
+        .iter()
+        .find(|axis| axis.pos == pos)
+        .is_some_and(|axis| !axis.visible)
+    {
+        return false;
+    }
+    let fraction = value_axis.ratio(0.0);
+    let segment = if pos == AxisPos::Left {
+        let x = plot.x + fraction * plot.w;
+        ((x, plot.y), (x, plot.y + plot.h))
+    } else {
+        let y = plot.y + (1.0 - fraction) * plot.h;
+        ((plot.x, y), (plot.x + plot.w, y))
+    };
+    let color = axis_line_color(theme);
+    draw_rule(segment, color, 0.6, out);
+    true
 }
 
 /// Number of category slots: the longer of the category list and the longest series.
 pub(super) fn category_count(spec: &ChartSpec) -> usize {
-    spec.categories.len().max(
-        spec.series
-            .iter()
-            .map(|s| s.values.len())
-            .max()
-            .unwrap_or(1),
-    )
+    spec.categories
+        .len()
+        .max(
+            spec.series
+                .iter()
+                .map(|s| s.values.len())
+                .max()
+                .unwrap_or(1),
+        )
+        .max(1)
 }
 
-/// Value of series `s` at category `idx`, with missing and negative values read as zero.
-pub(super) fn value_at(s: &ChartSeries, idx: usize) -> f32 {
-    s.values.get(idx).copied().unwrap_or(0.0).max(0.0)
+/// Value of a series at a category, treating a missing value as zero.
+pub(super) fn value_at(series: &ChartSeries, index: usize) -> f32 {
+    series
+        .values
+        .get(index)
+        .copied()
+        .filter(|v| v.is_finite())
+        .unwrap_or_default()
 }
 
-pub(super) fn error_amount(s: &ChartSeries, idx: usize) -> (f32, f32) {
-    use presentlib_ir::ErrorBarKind;
-    match s.error_bars.as_ref().map(|bars| &bars.kind) {
-        Some(ErrorBarKind::Fixed { value }) => (*value, *value),
-        Some(ErrorBarKind::Percentage { value }) => {
-            let amount = s.values.get(idx).copied().unwrap_or_default().abs() * value / 100.0;
-            (amount, amount)
-        }
-        Some(ErrorBarKind::Custom { plus, minus }) => (
-            plus.get(idx).copied().unwrap_or_default(),
-            minus.get(idx).copied().unwrap_or_default(),
-        ),
-        None => (0.0, 0.0),
-    }
-}
-
-/// Sum of all series values at category `idx`.
-pub(super) fn category_sum(spec: &ChartSpec, idx: usize) -> f32 {
-    spec.series.iter().map(|s| value_at(s, idx)).sum::<f32>()
+/// Totals used to normalize positive and negative segments independently in a percent stack.
+pub(super) fn category_totals(spec: &ChartSpec, index: usize) -> [f32; 2] {
+    spec.series.iter().fold([0.0; 2], |mut totals, series| {
+        let value = value_at(series, index);
+        totals[usize::from(value >= 0.0)] += value.abs();
+        totals
+    })
 }
 
 /// How the series of a bar or column chart combine within one category.
@@ -294,56 +337,22 @@ impl Stacking {
     }
 }
 
-/// Axis maximum shared by the bar and column renderers.
-///
-/// 100%-stacked charts always span `0..1`; stacked charts use the tallest stack; clustered charts
-/// use the largest single value. The result is at least 1.
-pub(super) fn bar_axis_max(spec: &ChartSpec, cats: usize, stacking: Stacking) -> f32 {
-    match stacking {
-        Stacking::Percent100 => 1.0,
-        Stacking::Stacked => (0..cats)
-            .map(|c| category_sum(spec, c))
-            .fold(0.0f32, f32::max)
-            .max(1.0),
-        Stacking::Clustered => spec
-            .series
-            .iter()
-            .flat_map(|s| {
-                s.values.iter().enumerate().map(|(i, v)| {
-                    let (plus, _) = error_amount(s, i);
-                    *v + plus
-                })
-            })
-            .fold(0.0f32, f32::max)
-            .max(1.0),
-    }
-}
-
-pub(super) fn draw_grid_and_baseline(plot: PlotArea, theme: &Theme, out: &mut String) {
-    let PlotArea {
-        x: px,
-        y: py,
-        w: pw,
-        h: ph,
-    } = plot;
-    let border = theme
-        .resolve_color("border")
-        .unwrap_or(Color::DEFAULT_BORDER);
-    for step in 1..=3 {
-        let gy = py + ph * (step as f32 / 4.0);
-        out.push_str(&format!(
-            "  <line x1=\"{px:.2}\" y1=\"{gy:.2}\" x2=\"{:.2}\" y2=\"{gy:.2}\" stroke=\"{}\" stroke-width=\"0.6\" opacity=\"0.6\"/>\n",
-            px + pw,
-            border.to_css()
-        ));
-    }
-    out.push_str(&format!(
-        "  <line x1=\"{px:.2}\" y1=\"{:.2}\" x2=\"{:.2}\" y2=\"{:.2}\" stroke=\"{}\" stroke-width=\"1\"/>\n",
-        py + ph,
-        px + pw,
-        py + ph,
-        border.to_css()
-    ));
+/// Baseline and endpoint for a stacked segment, in value-axis units.
+pub(super) fn stack_segment(
+    value: f32,
+    ends: &mut [f32; 2],
+    totals: [f32; 2],
+    percent: bool,
+) -> (f32, f32) {
+    let side = usize::from(value >= 0.0);
+    let start = ends[side];
+    let increment = if percent && totals[side] > 0.0 {
+        value / totals[side]
+    } else {
+        value
+    };
+    ends[side] += increment;
+    (start, ends[side])
 }
 
 /// Plot rectangle (x, y, width, height) in SVG user units.
@@ -392,16 +401,15 @@ fn draw_ref_line_label(
 pub(super) fn draw_ref_lines_svg(
     spec: &ChartSpec,
     plot: PlotArea,
-    max_val: f32,
+    axis: ValueAxis,
     theme: &Theme,
     out: &mut String,
 ) {
-    let y_ax = spec.axes.iter().find(|a| a.pos == AxisPos::Left);
     for rl in &spec.ref_lines {
         if rl.axis != AxisPos::Left {
             continue;
         }
-        let ry = plot.y + plot.h - map_axis_ratio(rl.value, max_val, y_ax) * plot.h;
+        let ry = plot.y + plot.h - axis.ratio(rl.value) * plot.h;
         let clr = rl
             .color
             .as_deref()
@@ -422,47 +430,20 @@ pub(super) fn fmt_num(v: f32) -> String {
     }
 }
 
-/// Value-axis maxima of the left and right (secondary) axes.
-#[derive(Clone, Copy)]
-pub(super) struct SideMaxes {
-    pub(super) left: f32,
-    pub(super) right: f32,
-}
-
-impl SideMaxes {
-    /// Both sides share the maximum `max`.
-    pub(super) fn shared(max: f32) -> Self {
-        Self {
-            left: max,
-            right: max,
-        }
-    }
-}
-
 pub(super) fn draw_trendlines_svg(
     spec: &ChartSpec,
     plot: PlotArea,
     cats: usize,
-    maxes: SideMaxes,
+    axes: [ValueAxis; 2],
     theme: &Theme,
     out: &mut String,
 ) {
-    let SideMaxes {
-        left: max_left,
-        right: max_right,
-    } = maxes;
-    let y_left = spec.axes.iter().find(|a| a.pos == AxisPos::Left);
-    let y_right = spec.axes.iter().find(|a| a.pos == AxisPos::Right);
     for (s_idx, s) in spec.series.iter().enumerate() {
         if s.trendlines.is_empty() {
             continue;
         }
         let s_clr = series_color(spec, theme, s, s_idx);
-        let (mval, yax) = if s.secondary_axis {
-            (max_right, y_right)
-        } else {
-            (max_left, y_left)
-        };
+        let axis = axes[usize::from(s.secondary_axis)];
         for tl in &s.trendlines {
             let pts = trendline_points(&s.values, tl.kind);
             if pts.len() < 2 {
@@ -482,7 +463,7 @@ pub(super) fn draw_trendlines_svg(
                 .iter()
                 .map(|&(idx, val)| {
                     let cx = plot.x + ((idx + 0.5) / cats as f32) * plot.w;
-                    let cy = plot.y + plot.h - map_axis_ratio(val, mval, yax) * plot.h;
+                    let cy = plot.y + plot.h - axis.ratio(val) * plot.h;
                     format!("{cx:.2},{cy:.2}")
                 })
                 .collect::<Vec<_>>()

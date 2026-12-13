@@ -1,5 +1,5 @@
-use super::common::{Frame, Stacking, bar_axis_max, category_count, error_amount, plot_rect};
-use crate::math::map_axis_ratio;
+use super::common::{Frame, category_count, plot_rect};
+use crate::axis::ValueAxis;
 use presentlib_ir::{AxisPos, ChartKind, ChartSpec, Theme, text::xml_escape};
 
 /// Slide coordinates shared by the SVG callout and its native editable objects.
@@ -37,21 +37,8 @@ fn positions(spec: &ChartSpec, frame: Frame) -> Vec<ChartCalloutGeometry<'_>> {
     }
     let (x, y, w, h) = plot_rect(frame, spec, true);
     let cats = category_count(spec).max(1);
-    let max = if spec.kind == ChartKind::Column {
-        bar_axis_max(spec, cats, Stacking::Clustered)
-    } else {
-        spec.series
-            .iter()
-            .flat_map(|s| {
-                s.values
-                    .iter()
-                    .enumerate()
-                    .map(|(i, value)| *value + error_amount(s, i).0)
-            })
-            .fold(1.0_f32, f32::max)
-    };
     let group = w / cats as f32;
-    let axis = spec.axes.iter().find(|a| a.pos == AxisPos::Left);
+    let axis = ValueAxis::resolve(spec, AxisPos::Left);
     spec.callouts
         .iter()
         .filter_map(|callout| {
@@ -64,12 +51,7 @@ fn positions(spec: &ChartSpec, frame: Frame) -> Vec<ChartCalloutGeometry<'_>> {
             } else {
                 x + group * (callout.point as f32 + 0.5)
             };
-            let fraction = if spec.kind == ChartKind::Column {
-                value / max
-            } else {
-                map_axis_ratio(value, max, axis)
-            };
-            let py = y + h - fraction * h;
+            let py = y + h - axis.ratio(value) * h;
             Some(ChartCalloutGeometry {
                 from: (px, py),
                 label: (px + callout.dx, py + callout.dy),

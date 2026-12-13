@@ -2,6 +2,7 @@
 //! workbooks (for native PowerPoint "Edit Data"), and matching vector SVG renderers across all
 //! 14 standard PowerPoint chart kinds.
 
+mod axis;
 mod chartex;
 mod math;
 mod ooxml;
@@ -548,9 +549,51 @@ mod tests {
         spec.series[0].values[0] = -10.0;
         spec.series[1].values[0] = -5.0;
         let svg = svg_of(&spec);
-        assert!(svg.contains(">28</text>"));
-        assert!(svg.contains(">-15</text>"));
+        assert!(svg.contains(">30</text>"));
+        assert!(svg.contains(">-20</text>"));
         assert_eq!(svg.matches("<polygon").count(), 2);
+    }
+
+    #[test]
+    fn native_chart_and_preview_share_gridlines_ticks_and_axis_bounds() {
+        use presentlib_ir::{AxisPos, ChartAxis};
+
+        let mut spec = two_series_spec(ChartKind::Column);
+        spec.series[0].values = vec![12.0, 38.0];
+        let chart = build_ooxml_chart(&spec, 1, &Theme::default_theme())
+            .unwrap()
+            .chart_xml;
+        let svg = svg_of(&spec);
+        for xml in [
+            "<c:min val=\"0\"/>",
+            "<c:max val=\"40\"/>",
+            "<c:majorUnit val=\"10\"/>",
+            "<c:minorUnit val=\"2\"/>",
+            "<c:majorTickMark val=\"out\"/>",
+            "<c:minorTickMark val=\"out\"/>",
+            "<c:majorGridlines>",
+        ] {
+            assert!(chart.contains(xml), "missing {xml}");
+        }
+        assert!(svg.contains(">40</text>"));
+        assert!(svg.contains(">30</text>"));
+        assert!(!svg.contains(">38</text>"));
+
+        spec.axes = vec![ChartAxis {
+            pos: AxisPos::Left,
+            gridlines: false,
+            ..Default::default()
+        }];
+        let chart = build_ooxml_chart(&spec, 1, &Theme::default_theme())
+            .unwrap()
+            .chart_xml;
+        let no_grid = svg_of(&spec);
+        assert!(!chart.contains("c:majorGridlines"));
+        assert_eq!(
+            svg.matches("<line ").count(),
+            no_grid.matches("<line ").count() + 5
+        );
+        assert!(no_grid.contains(">40</text>"));
     }
 
     #[test]

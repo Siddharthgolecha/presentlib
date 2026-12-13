@@ -98,6 +98,8 @@ What each part does:
 - **`<series>`** carries `name`, `color` and `values`. A colour is a theme token (`primary`, `teal`, `neutral`) or a hex value, so the chart follows the deck theme.
 - **`<legend>`** takes `pos` (`bottom`, `top`, `left`, `right`) or `visible="false"`.
 - **`<axis>`** titles an axis and can set `min`, `max`, `scale="log"` and `gridlines`. `pos` is `left`, `bottom`, `top` or `right`.
+
+Presentlib uses the same value-axis scale and tick intervals in the preview and the exported chart. PowerPoint retains those bounds when you edit the chart data. In Format Axis, reset the bounds and units to automatic if you want PowerPoint to rescale the chart.
 - **`<ref-line>`** draws a horizontal (`axis="left"`) or vertical (`axis="bottom"`) reference at a value, with an optional `label`.
 - **`<callout>`** adds an editable label with a leader line at one point. `series` and `point` are zero-based, and `dx` and `dy` are offsets from the point. Here the callout marks April, which is point 3.
 - **Data labels** come from `show-values="true"`, or from a `<datalabels visible="true" color="white" />` child. The stacked bar on the third slide uses the child form. `show-percent`, `format`, `label-color` and per-series `label-points` refine them.

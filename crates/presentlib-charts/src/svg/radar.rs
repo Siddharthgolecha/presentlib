@@ -1,8 +1,9 @@
 use std::f32::consts::PI;
 
+use crate::axis::{ValueAxis, axis_grid_color};
 use crate::series_color;
 use presentlib_ir::text::xml_escape;
-use presentlib_ir::{ChartSpec, Color, Theme};
+use presentlib_ir::{AxisPos, ChartSpec, Color, Theme};
 
 use super::common::{Frame, category_count, value_at};
 
@@ -54,17 +55,18 @@ impl RadarWeb {
 
 pub(super) fn render_radar(spec: &ChartSpec, frame: Frame, theme: &Theme, out: &mut String) {
     let web = RadarWeb::new(spec, frame);
-    draw_rings(&web, theme, out);
+    let axis = ValueAxis::resolve(spec, AxisPos::Left);
+    if axis.gridlines {
+        draw_rings(&web, axis, theme, out);
+    }
     draw_spokes_and_labels(spec, &web, theme, out);
-    draw_series(spec, &web, theme, out);
+    draw_series(spec, &web, axis, theme, out);
 }
 
-fn draw_rings(web: &RadarWeb, theme: &Theme, out: &mut String) {
-    let border = theme
-        .resolve_color("border")
-        .unwrap_or(Color::DEFAULT_BORDER);
-    for ring in 1..=4 {
-        let r = web.radius * (ring as f32 / 4.0);
+fn draw_rings(web: &RadarWeb, axis: ValueAxis, theme: &Theme, out: &mut String) {
+    let border = axis_grid_color(theme);
+    for value in axis.major_values().skip(1) {
+        let r = web.radius * axis.ratio_f64(value);
         let pts = web.polygon_points(|_| r);
         out.push_str(&format!(
             "  <polygon points=\"{pts}\" fill=\"none\" stroke=\"{}\" stroke-width=\"0.75\"/>\n",
@@ -98,16 +100,10 @@ fn draw_spokes_and_labels(spec: &ChartSpec, web: &RadarWeb, theme: &Theme, out: 
     }
 }
 
-fn draw_series(spec: &ChartSpec, web: &RadarWeb, theme: &Theme, out: &mut String) {
-    let max_val = spec
-        .series
-        .iter()
-        .flat_map(|s| s.values.iter().copied())
-        .fold(0.0f32, f32::max)
-        .max(1.0);
+fn draw_series(spec: &ChartSpec, web: &RadarWeb, axis: ValueAxis, theme: &Theme, out: &mut String) {
     for (s_idx, s) in spec.series.iter().enumerate() {
         let clr = series_color(spec, theme, s, s_idx);
-        let pts = web.polygon_points(|i| (value_at(s, i) / max_val) * web.radius);
+        let pts = web.polygon_points(|i| axis.ratio(value_at(s, i)) * web.radius);
         out.push_str(&format!(
             "  <polygon points=\"{pts}\" fill=\"{}\" fill-opacity=\"0.22\" stroke=\"{}\" stroke-width=\"2\"/>\n",
             clr.to_css(),

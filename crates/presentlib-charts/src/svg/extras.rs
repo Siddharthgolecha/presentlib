@@ -1,7 +1,8 @@
 use presentlib_ir::text::xml_escape;
-use presentlib_ir::{ChartKind, ChartSpec, Color, Theme};
+use presentlib_ir::{AxisPos, ChartKind, ChartSpec, Color, Theme};
 
-use super::common::{Frame, Point, Stacking, category_count, error_amount, plot_rect};
+use super::common::{Frame, Point, category_count, plot_rect};
+use crate::axis::{ValueAxis, error_amount};
 
 /// Height of one data-table row.
 const DATA_TABLE_ROW_H: f32 = 14.0;
@@ -47,24 +48,6 @@ fn is_category_chart(kind: ChartKind) -> bool {
 /// Half-width of the end caps on two-sided error bars.
 const ERROR_BAR_CAP_HALF_WIDTH: f32 = 3.5;
 
-/// Value-axis maximum matching the native chart: the column renderer's axis, or (for lines) the
-/// largest value plus its upper error amount.
-fn error_bar_axis_max(spec: &ChartSpec, cats: usize) -> f32 {
-    if spec.kind == ChartKind::Column {
-        super::common::bar_axis_max(spec, cats, Stacking::Clustered)
-    } else {
-        spec.series
-            .iter()
-            .flat_map(|s| {
-                s.values
-                    .iter()
-                    .enumerate()
-                    .map(|(i, v)| *v + error_amount(s, i).0)
-            })
-            .fold(1.0f32, f32::max)
-    }
-}
-
 /// Horizontal centre of the error bar of point `point` of series `series_index`: the category
 /// centre for lines, the centre of the series' bar inside its clustered group for columns.
 fn error_bar_x(
@@ -94,7 +77,7 @@ fn draw_error_bars(spec: &ChartSpec, frame: Frame, theme: &Theme, out: &mut Stri
     }
     let (px, py, pw, ph) = plot_rect(frame, spec, true);
     let cats = category_count(spec).max(1);
-    let max = error_bar_axis_max(spec, cats);
+    let axis = ValueAxis::resolve(spec, AxisPos::Left);
     let stroke = theme
         .resolve_color("text")
         .unwrap_or(Color::DEFAULT_TEXT)
@@ -105,18 +88,14 @@ fn draw_error_bars(spec: &ChartSpec, frame: Frame, theme: &Theme, out: &mut Stri
             continue;
         };
         for (i, &v) in series.values.iter().enumerate() {
-            if i >= cats || !v.is_finite() || v < 0.0 {
+            if i >= cats || !v.is_finite() {
                 continue;
             }
             let (plus, minus) = error_amount(series, i);
             let x = error_bar_x(spec, px, group_w, s_idx, i);
-            let y = |value: f32| py + ph - (value / max) * ph;
+            let y = |value: f32| py + ph - axis.ratio(value) * ph;
             let top = y(v + plus);
-            let bottom = y(if bars.both_directions {
-                (v - minus).max(0.0)
-            } else {
-                v
-            });
+            let bottom = y(if bars.both_directions { v - minus } else { v });
             let cap = if bars.both_directions {
                 ERROR_BAR_CAP_HALF_WIDTH
             } else {
