@@ -1,6 +1,10 @@
 # presentlib documentation
 
-presentlib compiles HTML + CSS + JS decks to native `.pptx`. Start with the [technical guide](guide/index.md) for complete decks and integrations, or choose a reference page below.
+**Presentations as code.** Compile slide-oriented HTML, supported CSS and optional build-time JavaScript into native, editable PowerPoint presentations and SVG previews. The Rust compiler does not require a headless browser. It is an experimental, early-development project; APIs, syntax and output may change or break. Pin tested versions and review generated slides.
+
+[Project vision](https://github.com/Siddharthgolecha/presentlib/blob/main/VISION.md) · [Real-world showcase](https://github.com/Siddharthgolecha/presentlib/tree/main/examples/showcase)
+
+Start with the [technical guide](guide/index.md) for complete decks and integrations, or choose a reference page below.
 
 ## Which page do I read?
 
@@ -25,14 +29,14 @@ presentlib compiles HTML + CSS + JS decks to native `.pptx`. Start with the [tec
 | Page | Contents |
 |---|---|
 | [Technical guide](guide/index.md) | Runnable examples from a first deck to reporting, training, and programmatic integration |
-| [`html-reference.md`](html-reference.md) | Document structure, elements, attributes, tables, charts, SmartArt, common mistakes |
-| [`css-reference.md`](css-reference.md) | Selectors, cascade, units, colours and theme tokens, properties, SmartArt properties, unsupported features |
-| [`js-templates.md`](js-templates.md) | Scripts, `loadCSV`/`loadJSON`, `{{ }}`, `p-for`, `p-if`, components, sandbox limits, errors |
-| [`api-reference.md`](api-reference.md) | CLI commands and flags, Python `presentlib_rs`, WASM exports, diagnostics |
-| [`extending.md`](extending.md) | Pipeline map, steps to add tags and properties, diagnostics, tests, checklist |
-| [`rust-architecture.md`](rust-architecture.md) | Crate list and distribution targets |
-| [`rust-api.md`](rust-api.md) | Links to the generated `cargo doc` reference for every crate (published site only) |
-| [`llms.txt`](llms.txt) | Condensed prompt for LLMs |
+| [HTML reference](html-reference.md) | Document structure, elements, attributes, tables, charts, SmartArt, common mistakes |
+| [CSS reference](css-reference.md) | Selectors, cascade, units, colours and theme tokens, properties, SmartArt properties, unsupported features |
+| [JavaScript and templates](js-templates.md) | Scripts, `loadCSV`/`loadJSON`, `{{ }}`, `p-for`, `p-if`, components, sandbox limits, errors |
+| [API reference](api-reference.md) | CLI commands and flags, Python `presentlib_rs`, WASM exports, diagnostics |
+| [Extending presentlib](extending.md) | Pipeline map, steps to add tags and properties, diagnostics, tests, checklist |
+| [Rust architecture](rust-architecture.md) | Crate list and distribution targets |
+| [Rust API reference](rust-api.md) | Links to the generated `cargo doc` reference for every crate (published site only) |
+| [LLM reference](llms.txt) | Condensed prompt for LLMs |
 
 ## Conventions
 

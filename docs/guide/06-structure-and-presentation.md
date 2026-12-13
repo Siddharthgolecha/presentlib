@@ -34,6 +34,27 @@ The features in this chapter map to native PowerPoint objects, so they keep work
 | `animate` | A native animation timing tree |
 | `<zoom>` | A native PowerPoint Zoom object |
 
+The diagram shows how the source features reach the three people who use a deck: the editor, the presenter and the audience.
+
+```mermaid
+flowchart LR
+  Src[deck.html] --> Sec[section]
+  Src --> Hf[header, footer and slide numbers]
+  Src --> Nt[notes]
+  Src --> Lk[links and zoom]
+  Src --> Tr[transition and animate]
+  Sec --> Sorter[Sections in the slide sorter]
+  Hf --> Fields[Live number and count fields]
+  Nt --> Pane[Notes pane and Studio Present]
+  Lk --> Jump[Native slide jumps and Zoom objects]
+  Tr --> Show[Slide Show playback]
+  Sorter --> Editor[Editor]
+  Fields --> Audience[Audience]
+  Pane --> Presenter[Presenter]
+  Jump --> Audience
+  Show --> Audience
+```
+
 ## Minimal example
 
 Four attributes and elements cover most needs: a section, a footer with a live slide number, notes, and a link.
@@ -127,6 +148,10 @@ In `deck.html`, the `Title` slide uses `no-master`, the `Closing` slide uses `no
 | Content followed by `<spacer />` | `<spacer />` | 526 pt |
 
 End slides with a `<spacer />`, or give the content `flex="1"`, so the footer sits at the bottom. `deck.html` does both: the `Reveal` slide gives its row `flex="1"`, and the others end with `<spacer />`. The slides without either (`Title`) have no footer, so it does not matter there.
+
+![Preview of a slide with three links, a header, and a footer with a live slide number and count](../images/guide/06-structure-and-presentation/links-and-footer.png)
+
+*The `Agenda` slide of `deck.html`: the header text on top, and the footer with `Slide 2 of 5` at the bottom. This is a preview rendered by presentlib, not a PowerPoint screenshot.*
 
 ## Speaker notes
 
@@ -244,6 +269,21 @@ The trigger sets when each step starts relative to the previous one:
 
 The `Reveal` slide in `deck.html` shows all three. The first card appears on click (`clickEffect` in the timing tree), the second flies in after it (`afterEffect`), and the third zooms in with the second after a 300 ms delay (`withEffect`). The presenter clicks once and the whole sequence plays.
 
+```mermaid
+sequenceDiagram
+  participant P as Presenter
+  participant C1 as First card
+  participant C2 as Second card
+  participant C3 as Third card
+  P->>C1: click, on-click
+  C1-->>C2: after-previous, starts when the first step ends
+  C2-->>C3: with-previous, starts together with the second after a 300 ms delay
+```
+
+![Preview of a slide with three cards that are animated in PowerPoint, shown in their final state](../images/guide/06-structure-and-presentation/animated-cards.png)
+
+*The `Reveal` slide shows all three cards at once. This is a preview rendered by presentlib, not a PowerPoint screenshot, and the preview does not play animation.*
+
 Use animation to control pacing, for example to reveal a list one point at a time. Do not animate every box.
 
 ## Zoom navigation
@@ -282,6 +322,22 @@ Rules:
 
 For a simple text jump that does not need thumbnails, use a plain link: `<a href="#Escalation">Escalation</a>`.
 
+```mermaid
+flowchart TD
+  Agenda[Agenda slide]
+  Agenda --> Sum[Summary Zoom]
+  Agenda --> SecZ[Section Zoom: Hand off]
+  Agenda --> SlideZ[Slide Zoom: Escalation, no-return-to-zoom]
+  Sum --> Prep[Section Prepare]
+  Sum --> Hand[Section Hand off]
+  SecZ --> Esc[Escalation, first slide of Hand off]
+  SlideZ --> Esc
+  Prep --> Back[Return to Agenda by default]
+  Hand --> Back
+```
+
+No slide preview is shown for the Zoom example. The presentlib preview draws only small linked thumbnails, so it does not show how Zoom navigation behaves. Zoom navigation works in PowerPoint Slide Show mode.
+
 The deck also contains a flowchart `<diagram>` and notes. Move a flowchart node in PowerPoint to see the attached connectors follow it. See [chapter 3](03-content.md) for diagrams.
 
 ## Studio: Inspect and Present
@@ -300,6 +356,18 @@ By default, Studio listens on `http://127.0.0.1:3030`. Use `-p`/`--port` to chan
 | Present | Show the current slide, the next slide, speaker notes and a timer. Use the arrow keys to move and Escape to return to the editing view. |
 
 Group the slide list by section to move through a long deck quickly, and use Present to rehearse notes and timing.
+
+```mermaid
+flowchart LR
+  Files[Edit html, css, js, json or csv] --> Watch[Studio watches the deck directory]
+  Watch --> Rebuild[Rebuild the deck]
+  Rebuild -->|Error| Msg[Error shown in Studio]
+  Rebuild -->|Success| View[Updated preview]
+  View --> Inspect[Inspect: bounds, CSS, source location]
+  View --> Present[Present: current slide, next slide, notes, timer]
+  Msg --> Files
+  Inspect --> Files
+```
 
 What was checked here: the `dev` command started on a spare port, compiled `deck.html` (5 slides, 0 warnings), served a page that contains the Inspect and Present controls, and served `/api/download.pptx`. It was then stopped. The interactive behavior in the table was not exercised in a browser.
 
@@ -341,6 +409,10 @@ What was checked here: the `dev` command started on a spare port, compiled `deck
 | Speaker notes | none | On the first slide |
 
 The structure costs about a dozen lines and no layout work. Both versions pass `lint --strict` and `build --strict`.
+
+![Preview of the navigable onboarding deck with links to three slides and a slide number footer](../images/guide/06-structure-and-presentation/navigation-deck.png)
+
+*The first slide of `navigation-deck.html`: each list item is a native slide jump, and the footer shows `1 / 4`. This is a preview rendered by presentlib, not a PowerPoint screenshot.*
 
 ## Edge cases and important considerations
 

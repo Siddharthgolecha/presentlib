@@ -186,8 +186,7 @@ struct ShapedLine {
 
 /// `<tspan>` markup for the part of each span that falls on the line `[line_start, line_end)`.
 fn build_line_tspans(
-    line_start: usize,
-    line_end: usize,
+    (line_start, line_end): (usize, usize),
     spans_with_ranges: &[SpanRange<'_>],
     plain: &str,
     ln: &LayoutNode,
@@ -251,6 +250,51 @@ fn collect_line_highlights(
     rects
 }
 
+#[derive(Clone, Copy)]
+struct LineShapeConfig {
+    width: f32,
+    wrap: bool,
+    italic: bool,
+}
+
+fn emit_line_highlights(
+    out: &mut String,
+    highlights: &[(f32, f32, Color)],
+    left_x: f32,
+    top_y: f32,
+    font_size: f32,
+) {
+    for &(hx, hw, clr) in highlights {
+        out.push_str(&format!(
+            "  <rect x=\"{:.2}\" y=\"{:.2}\" width=\"{:.2}\" height=\"{:.2}\" rx=\"2\" fill=\"{}\"/>\n",
+            left_x + hx - 1.5,
+            top_y,
+            hw + 3.0,
+            font_size * 1.15,
+            clr.to_css()
+        ));
+    }
+}
+
+fn compute_vertical_start_y(ln: &LayoutNode, inner_h: f32, total_text_h: f32) -> f32 {
+    match ln.style.vertical_align {
+        VAlign::Middle => {
+            ln.rect.y + ln.style.padding.top + ((inner_h - total_text_h) / 2.0).max(0.0)
+        }
+        VAlign::Bottom => ln.rect.y + ln.style.padding.top + (inner_h - total_text_h).max(0.0),
+        VAlign::Top => ln.rect.y + ln.style.padding.top,
+    }
+}
+
+fn format_bullet_prefix(marker: BulletMarker, idx: usize) -> String {
+    match marker {
+        BulletMarker::Bullet => "•".to_string(),
+        BulletMarker::Dash => "–".to_string(),
+        BulletMarker::Number => format!("{}.", idx + 1),
+        BulletMarker::None => String::new(),
+    }
+}
+
 impl SvgRenderer<'_> {
     /// Shape `plain` at `width` and return one markup string per visual line.
     fn shape_lines(
@@ -258,19 +302,24 @@ impl SvgRenderer<'_> {
         ln: &LayoutNode,
         plain: &str,
         ranges: &[SpanRange<'_>],
-        width: f32,
-        wrap: bool,
-        italic: bool,
+        config: LineShapeConfig,
     ) -> Vec<ShapedLine> {
         let font_size = ln.effective_font_size;
         let fs = &mut *self.font_system;
         let mut buf = Buffer::new(fs, Metrics::new(font_size, line_height(ln)));
-        buf.set_wrap(fs, if wrap { Wrap::WordOrGlyph } else { Wrap::None });
-        buf.set_size(fs, Some(width), None);
+        buf.set_wrap(
+            fs,
+            if config.wrap {
+                Wrap::WordOrGlyph
+            } else {
+                Wrap::None
+            },
+        );
+        buf.set_size(fs, Some(config.width), None);
         let mut attrs = Attrs::new()
             .family(Family::Name(&ln.style.font_family))
             .weight(Weight(ln.style.font_weight.numeric()));
-        if italic {
+        if config.italic {
             attrs = attrs.style(Style::Italic);
         } else {
             attrs = attrs.style(Style::Normal);
@@ -293,14 +342,42 @@ impl SvgRenderer<'_> {
         buf.shape_until_scroll(fs, false);
         buf.layout_runs()
             .map(|run| {
-                let (ls, le) = run_byte_range(&run);
+                let range = run_byte_range(&run);
                 ShapedLine {
-                    markup: build_line_tspans(ls, le, ranges, plain, ln, self.theme),
+                    markup: build_line_tspans(range, ranges, plain, ln, self.theme),
                     line_w: run.line_w,
                     highlights: collect_line_highlights(&run, ranges, self.theme),
                 }
             })
             .collect()
+    }
+
+    fn shape_paragraph_lines(
+        &mut self,
+        ln: &LayoutNode,
+        paragraphs: &[Vec<RichSpan>],
+        inner_w: f32,
+        wrap: bool,
+    ) -> Vec<ShapedLine> {
+        let mut lines = Vec::new();
+        let config = LineShapeConfig {
+            width: inner_w,
+            wrap,
+            italic: ln.style.italic,
+        };
+        for para in paragraphs {
+            let (plain, ranges) = flatten_spans(para, self.sctx, ln.style.text_transform);
+            if plain.is_empty() {
+                lines.push(ShapedLine {
+                    markup: String::new(),
+                    line_w: 0.0,
+                    highlights: Vec::new(),
+                });
+                continue;
+            }
+            lines.extend(self.shape_lines(ln, &plain, &ranges, config));
+        }
+        lines
     }
 
     pub(crate) fn emit_paragraphs_svg(
@@ -321,28 +398,9 @@ impl SvgRenderer<'_> {
             _ => ("start", inner_x),
         };
 
-        let mut lines: Vec<ShapedLine> = Vec::new();
-        for para in paragraphs {
-            let (plain, ranges) = flatten_spans(para, self.sctx, ln.style.text_transform);
-            if plain.is_empty() {
-                lines.push(ShapedLine {
-                    markup: String::new(),
-                    line_w: 0.0,
-                    highlights: Vec::new(),
-                });
-                continue;
-            }
-            lines.extend(self.shape_lines(ln, &plain, &ranges, inner_w, wrap, ln.style.italic));
-        }
-
+        let lines = self.shape_paragraph_lines(ln, paragraphs, inner_w, wrap);
         let total_text_h = lines.len() as f32 * line_h;
-        let start_y = match ln.style.vertical_align {
-            VAlign::Middle => {
-                ln.rect.y + ln.style.padding.top + ((inner_h - total_text_h) / 2.0).max(0.0)
-            }
-            VAlign::Bottom => ln.rect.y + ln.style.padding.top + (inner_h - total_text_h).max(0.0),
-            VAlign::Top => ln.rect.y + ln.style.padding.top,
-        };
+        let start_y = compute_vertical_start_y(ln, inner_h, total_text_h);
 
         let font_style = if ln.style.italic { "italic" } else { "normal" };
         let extra_text_attrs = text_style_extra_attrs(ln);
@@ -353,16 +411,13 @@ impl SvgRenderer<'_> {
                 HAlign::Right => inner_x + (inner_w - line.line_w),
                 _ => inner_x,
             };
-            for &(hx, hw, clr) in &line.highlights {
-                self.out.push_str(&format!(
-                    "  <rect x=\"{:.2}\" y=\"{:.2}\" width=\"{:.2}\" height=\"{:.2}\" rx=\"2\" fill=\"{}\"/>\n",
-                    line_left_x + hx - 1.5,
-                    top_y,
-                    hw + 3.0,
-                    font_size * 1.15,
-                    clr.to_css()
-                ));
-            }
+            emit_line_highlights(
+                &mut self.out,
+                &line.highlights,
+                line_left_x,
+                top_y,
+                font_size,
+            );
             let baseline_y = top_y + font_size * BASELINE_FRACTION;
             self.out.push_str(&format!(
                 "  <text x=\"{:.2}\" y=\"{:.2}\" text-anchor=\"{anchor}\" font-family=\"{}\" font-size=\"{:.2}\" font-weight=\"{}\" font-style=\"{font_style}\" fill=\"{}\"{extra_text_attrs}>{}</text>\n",
@@ -391,12 +446,7 @@ impl SvgRenderer<'_> {
             let left_indent = list.indent_pt * (*depth as f32 + 1.0);
             let bullet_x = base_x + (*depth as f32) * list.indent_pt;
             let text_x = base_x + left_indent;
-            let prefix = match list.marker {
-                BulletMarker::Bullet => "•".to_string(),
-                BulletMarker::Dash => "–".to_string(),
-                BulletMarker::Number => format!("{}.", idx + 1),
-                BulletMarker::None => String::new(),
-            };
+            let prefix = format_bullet_prefix(list.marker, idx);
             if !prefix.is_empty() {
                 self.out.push_str(&format!(
                     "  <text x=\"{:.2}\" y=\"{:.2}\" font-family=\"{}\" font-size=\"{:.2}\" fill=\"{}\">{}</text>\n",
@@ -411,20 +461,16 @@ impl SvgRenderer<'_> {
 
             let (plain, ranges) = flatten_spans(spans, self.sctx, ln.style.text_transform);
             let width = (inner_w - left_indent).max(MIN_BULLET_WIDTH_PT);
-            let lines = self.shape_lines(ln, &plain, &ranges, width, true, false);
+            let config = LineShapeConfig {
+                width,
+                wrap: true,
+                italic: false,
+            };
+            let lines = self.shape_lines(ln, &plain, &ranges, config);
             let extra_text_attrs = text_style_extra_attrs(ln);
             for (line_count, line) in lines.iter().enumerate() {
                 let top_y = cur_y + (line_count as f32) * line_h;
-                for &(hx, hw, clr) in &line.highlights {
-                    self.out.push_str(&format!(
-                        "  <rect x=\"{:.2}\" y=\"{:.2}\" width=\"{:.2}\" height=\"{:.2}\" rx=\"2\" fill=\"{}\"/>\n",
-                        text_x + hx - 1.5,
-                        top_y,
-                        hw + 3.0,
-                        font_size * 1.15,
-                        clr.to_css()
-                    ));
-                }
+                emit_line_highlights(&mut self.out, &line.highlights, text_x, top_y, font_size);
                 let baseline_y = top_y + font_size * BASELINE_FRACTION;
                 self.out.push_str(&format!(
                     "  <text x=\"{:.2}\" y=\"{:.2}\" font-family=\"{}\" font-size=\"{:.2}\" font-weight=\"{}\" fill=\"{}\"{extra_text_attrs}>{}</text>\n",

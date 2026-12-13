@@ -9,7 +9,9 @@ use super::elements::{
     CAT_AXIS_ID, MAX_GAP_WIDTH, VAL_AXIS_ID, no_fill_line, point, series_header, solid_fill, srgb,
     val_el,
 };
-use super::series::{build_category_series, cat_ref_el, dlbls_el, num_ref_el, series_tx_ref};
+use super::series::{
+    ShowFlags, build_category_series, cat_ref_el, dlbls_el, num_ref_el, series_tx_ref,
+};
 use crate::{DEFAULT_BUBBLE_SIZE, category_label, resolve_palette, series_color, series_name};
 
 const REF_LINE_EMU: u32 = 19_050;
@@ -226,10 +228,12 @@ pub(super) fn radial_data_labels(
         .and_then(|c| theme.resolve_color(c))
         .or(Some(Color::WHITE));
     dlbls_el(
-        series
-            .and_then(|sr| sr.show_values)
-            .unwrap_or(spec.data_labels.visible),
-        spec.data_labels.show_percent,
+        ShowFlags {
+            value: series
+                .and_then(|sr| sr.show_values)
+                .unwrap_or(spec.data_labels.visible),
+            percent: spec.data_labels.show_percent,
+        },
         label_color,
         spec.data_labels.format.as_deref(),
         series.map(|sr| sr.label_points.as_slice()).unwrap_or(&[]),

@@ -41,25 +41,27 @@ fn rect_xfrm_xml(x: f32, y: f32, width: f32, height: f32) -> String {
         .to_xml()
 }
 
-fn code_run_el(
-    text: &str,
-    font_family: &str,
+/// Font, size, colour and emphasis of one code text run.
+struct RunStyle<'a> {
+    font_family: &'a str,
     font_size_pt: f32,
     color: Color,
     opacity: f32,
     bold: bool,
     italic: bool,
-) -> El {
+}
+
+fn code_run_el(text: &str, style: &RunStyle<'_>) -> El {
     El::new("a:r")
         .child(
             El::new("a:rPr")
                 .attr("lang", "en-US")
-                .attr("sz", pt_to_hundredths(font_size_pt))
-                .attr("b", u8::from(bold))
-                .attr("i", u8::from(italic))
+                .attr("sz", pt_to_hundredths(style.font_size_pt))
+                .attr("b", u8::from(style.bold))
+                .attr("i", u8::from(style.italic))
                 .attr("dirty", 0)
-                .child(El::new("a:solidFill").raw(color_xml(color, opacity)))
-                .child(El::new("a:latin").attr("typeface", font_family)),
+                .child(El::new("a:solidFill").raw(color_xml(style.color, style.opacity)))
+                .child(El::new("a:latin").attr("typeface", style.font_family)),
         )
         .child(El::new("a:t").attr("xml:space", "preserve").text(text))
 }
@@ -155,12 +157,14 @@ fn emit_title_bar(
                 .child(El::new("a:pPr").attr("algn", "l"))
                 .child(code_run_el(
                     title,
-                    &ln.style.font_family,
-                    10.0,
-                    palette.title_text,
-                    ln.style.opacity,
-                    true,
-                    false,
+                    &RunStyle {
+                        font_family: &ln.style.font_family,
+                        font_size_pt: 10.0,
+                        color: palette.title_text,
+                        opacity: ln.style.opacity,
+                        bold: true,
+                        italic: false,
+                    },
                 )),
         )
         .to_xml();
@@ -251,12 +255,14 @@ fn line_number_run(ln: &LayoutNode, palette: &CodePalette, number: usize, width:
     let num_str = format!("{number:>width$}  ");
     code_run_el(
         &num_str,
-        &ln.style.font_family,
-        ln.effective_font_size,
-        palette.line_num,
-        ln.style.opacity,
-        false,
-        false,
+        &RunStyle {
+            font_family: &ln.style.font_family,
+            font_size_pt: ln.effective_font_size,
+            color: palette.line_num,
+            opacity: ln.style.opacity,
+            bold: false,
+            italic: false,
+        },
     )
 }
 
@@ -275,17 +281,16 @@ fn append_token_runs(
         );
     }
     for tok in tokens {
-        let clr = palette.color_for(tok.kind);
-        let bold = tok.kind == TokenKind::Keyword;
-        let italic = tok.kind == TokenKind::Comment;
         p = p.child(code_run_el(
             tok.text,
-            &ln.style.font_family,
-            ln.effective_font_size,
-            clr,
-            ln.style.opacity,
-            bold,
-            italic,
+            &RunStyle {
+                font_family: &ln.style.font_family,
+                font_size_pt: ln.effective_font_size,
+                color: palette.color_for(tok.kind),
+                opacity: ln.style.opacity,
+                bold: tok.kind == TokenKind::Keyword,
+                italic: tok.kind == TokenKind::Comment,
+            },
         ));
     }
     p

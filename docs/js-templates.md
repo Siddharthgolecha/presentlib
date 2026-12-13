@@ -19,6 +19,16 @@ Related pages: [HTML Reference](html-reference.md), [CSS Reference](css-referenc
 
 Template expansion happens after `<include>` files are merged and before the deck is styled. It only runs when the deck contains at least one of: a `<script>`, a `<component>`, a use of a known component, a `p-for` or `p-if` attribute, or `{{ ... }}` in text or an attribute. Plain static decks skip the JavaScript engine entirely.
 
+```mermaid
+flowchart LR
+    A[HTML source] --> B[Parse and resolve include]
+    B --> C{Script, component, p-for, p-if or double braces?}
+    C -->|no| H[Style and layout]
+    C -->|yes| D[Run scripts in QuickJS and collect components]
+    D --> F[Expand p-for, p-if, components and slots, evaluating double-brace expressions]
+    F --> H
+```
+
 Expansion is available in the CLI and the Python module. **It is not available in the WebAssembly build** (`compile_to_svgs`, `compile_to_pptx`, `lint_html`). There, `<script>` is dropped, and `{{ ... }}` stays as literal text. See the [API Reference](api-reference.md#webassembly).
 
 ## Scripts
@@ -169,6 +179,17 @@ Source: `crates/presentlib-script/src/stdlib.html`.
 
 ## Sandbox
 
+```mermaid
+flowchart LR
+    subgraph Sandbox [QuickJS sandbox]
+        S[Scripts and expressions]
+    end
+    D[Data files inside the deck directory] -->|loadJSON, loadCSV, script src| S
+    S -->|expanded elements| O[Deck]
+    N[Network, timers, window, document, absolute paths, dotdot paths] -.->|not available| S
+```
+
+
 | Limit | Value |
 |---|---|
 | Memory | 32 MB |
@@ -183,6 +204,10 @@ Source: `crates/presentlib-script/src/stdlib.html`.
 ## Worked example
 
 Based on [`examples/data_driven.html`](../examples/data_driven.html) and [`examples/metrics.csv`](../examples/metrics.csv).
+
+![Preview of a slide generated from metrics.csv with components, KPI cards and a chart](images/reference/data-driven.png)
+
+*Preview of the slide this example produces. The three cards, the headline figures and the chart are all computed from `metrics.csv` at build time. Previews approximate PowerPoint.*
 
 ```html
 <!doctype html>

@@ -2,8 +2,8 @@ use presentlib_ir::text::xml_escape;
 use presentlib_ir::{AxisPos, ChartKind, ChartSpec, Color, Theme};
 
 use super::common::{
-    Frame, PlotArea, TickSide, bar_axis_max, category_count, category_sum, draw_axis_titles,
-    draw_value_ticks, fmt_num, label_visible, title_rooms, value_at,
+    Frame, PlotArea, Stacking, TickAxis, TickSide, bar_axis_max, category_count, category_sum,
+    draw_axis_titles, draw_value_ticks, fmt_num, label_visible, title_rooms, value_at,
 };
 use crate::{contrasting_text, series_color};
 
@@ -18,8 +18,7 @@ struct BarLayout {
     py: f32,
     row_slot: f32,
     max_val: f32,
-    stacked: bool,
-    pct100: bool,
+    stacking: Stacking,
 }
 
 pub(super) fn render_horizontal_bars(
@@ -47,17 +46,19 @@ pub(super) fn render_horizontal_bars(
     };
     // Room under the rows for the value numbers (14) and the value-axis title.
     let ph = (height - 30.0 - bottom_room).max(20.0);
-    let stacked = matches!(spec.kind, ChartKind::StackedBar | ChartKind::StackedBar100);
-    let pct100 = spec.kind == ChartKind::StackedBar100;
+    let stacking = match spec.kind {
+        ChartKind::StackedBar100 => Stacking::Percent100,
+        ChartKind::StackedBar => Stacking::Stacked,
+        _ => Stacking::Clustered,
+    };
     let layout = BarLayout {
         label_right: x + lbl_w,
         px: x + lbl_w + 6.0,
         pw: (width - lbl_w - 14.0).max(30.0),
         py: y + 8.0,
         row_slot: ph / cats as f32,
-        max_val: bar_axis_max(spec, cats, stacked, pct100),
-        stacked,
-        pct100,
+        max_val: bar_axis_max(spec, cats, stacking),
+        stacking,
     };
 
     for c_idx in 0..cats {
@@ -72,10 +73,12 @@ pub(super) fn render_horizontal_bars(
     };
     draw_value_ticks(
         plot,
-        layout.max_val,
-        spec.axes.iter().find(|a| a.pos == AxisPos::Bottom),
-        TickSide::Bottom,
-        pct100,
+        TickAxis {
+            max_val: layout.max_val,
+            axis: spec.axes.iter().find(|a| a.pos == AxisPos::Bottom),
+            side: TickSide::Bottom,
+        },
+        stacking.is_percent(),
         theme,
         out,
     );
@@ -123,13 +126,13 @@ fn draw_row_segments(
         if v <= 0.0 {
             continue;
         }
-        let bw = if layout.pct100 {
+        let bw = if layout.stacking.is_percent() {
             (v / row_sum) * layout.pw
         } else {
             (v / layout.max_val) * layout.pw
         };
         let clr = series_color(spec, theme, s, s_idx);
-        let (sx, seg_y, seg_h) = if layout.stacked {
+        let (sx, seg_y, seg_h) = if layout.stacking.is_stacked() {
             (cur_x, by, bh)
         } else {
             (
@@ -152,7 +155,7 @@ fn draw_row_segments(
                 fmt_num(v)
             ));
         }
-        if layout.stacked {
+        if layout.stacking.is_stacked() {
             cur_x += bw;
         }
     }

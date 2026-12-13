@@ -7,6 +7,17 @@ The CLI and Python compile HTML, CSS and build-time JavaScript. WebAssembly uses
 - [WebAssembly](#webassembly)
 - [Diagnostics](#diagnostics)
 
+```mermaid
+flowchart LR
+    S[HTML, CSS and JS source] --> CLI[CLI presentlib]
+    S --> PY[Python presentlib_rs]
+    S --> WA[WebAssembly]
+    CLI --> O1[pptx, svg, png, pdf, JSON, HTML]
+    PY --> O2[pptx bytes or file, svg strings, lint warnings]
+    WA --> O3[pptx bytes, svg JSON, diagnostics JSON]
+    WA -.->|no script engine, no files| X[Subset of the input language]
+```
+
 ## Command line
 
 The Rust binary is named `presentlib`. Build it with `cargo build --release -p presentlib-cli`. The binary is `target/release/presentlib`.
@@ -62,6 +73,15 @@ Starts the Studio at `http://127.0.0.1:3030`. It watches the deck's directory (r
 | `--diagram-config FILE` | none | Configure local diagram providers |
 | `--show-boxes` | off | Draw dashed layout boxes in the SVG files |
 | `--strict` | off | Exit with a failure and write nothing if there are any warnings |
+
+```mermaid
+flowchart LR
+    B[presentlib build] --> P[deck.pptx, always]
+    B -->|--svg DIR| S[slide-N.svg]
+    B -->|--png DIR| G[slide-N.png]
+    B -->|--pdf FILE| F[multi-page PDF]
+    S -.->|rasterised with --png-scale| G
+```
 
 Layout warnings are printed to stderr. On success it prints `wrote <file> (N slides in X ms)`.
 

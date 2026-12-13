@@ -7,7 +7,7 @@ Build with the config directory pointing here and the (link-rewritten) docs as s
 
 import re
 
-project = "presentlib documentation"
+project = "presentlib"
 copyright = "presentlib contributors"
 
 root_doc = "index"
@@ -26,7 +26,7 @@ html_logo = "static/logo.svg"
 html_js_files = ["version-selector.js"]
 html_theme_options = {
     "github_url": "https://github.com/Siddharthgolecha/presentlib",
-    "accent_color": "blue",
+    "accent_color": "teal",
     "globaltoc_expand_depth": 1,
 }
 

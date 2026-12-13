@@ -41,6 +41,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Split chart OOXML generation, QuickJS expansion, and style computation into smaller modules. Consolidated shared helpers for worksheet rows, connector endpoints, and presets.
 - Rewrote the user guide as ten chapters, from a first deck to templates, integration, quality checks and end-to-end recipes. Every chapter links to runnable examples in `examples/guide/`, and the README, documentation index and API reference now point at the new chapters. The `examples/v040/` decks moved into the guide as neutral examples.
+- Added Mermaid diagrams and slide preview images to the user guide and the reference pages. `scripts/render-docs-images.sh` regenerates the previews from `examples/`.
+- Added `scripts/build-legacy-docs.sh` and manual `docs.yml` inputs so the `v0.1.0` and `v0.2.0` docs can be rebuilt with the current Shibuya theme, and a published version can be rebuilt from a chosen ref.
 - Refactored long functions and duplicated helpers in the PPTX, layout, chart, and PPTX shape emitters into smaller named functions. No output changes.
 
 ### Fixed

@@ -43,6 +43,24 @@ presentlib reads a slide-oriented HTML dialect and compiles it to native `.pptx`
 </deck>
 ```
 
+How the elements nest. `<header>` and `<footer>` repeat on every slide, `<section>` groups slides without affecting layout, and everything below `<slide>` is laid out by the container elements.
+
+```mermaid
+flowchart TD
+    deck[deck]
+    deck --> head[style and link]
+    deck --> hf[header and footer]
+    deck --> lay[layout with slot]
+    deck --> sec[section]
+    deck --> slide[slide]
+    sec --> slide
+    slide --> notes[notes]
+    slide --> cont[row, col, grid, stack, box]
+    cont --> leaf[text, list, shape, img, icon]
+    cont --> rich[table, chart, smartart, diagram, math, codeblock]
+    cont --> cont
+```
+
 ### `<zoom>`
 
 Add a native PowerPoint Zoom navigation object inside a slide. A slide Zoom uses a slide name or 1-based slide number; a section Zoom uses a section name (or `section:Name`). Targets must resolve to exactly one existing slide or section. Zoom returns to its parent by default; `no-return-to-zoom` disables that behavior.
@@ -480,6 +498,10 @@ descriptions and conflicting attributes.
 </table>
 ```
 
+![Preview of a slide with two native tables: a striped table with a footnote row and a table with merged cells](images/reference/tables.png)
+
+*Preview of the "Tables" slide in [`examples/guide/04-data-visualization/charts-tables.html`](../examples/guide/04-data-visualization/charts-tables.html). The left table uses `zebra` and a `colspan` footnote row. The right table uses `header-fill="primary"` and a `rowspan` cell. Previews approximate PowerPoint.*
+
 | Attribute | Values | Default |
 |---|---|---|
 | `borders` | `all`, `none`. Any other value, including `horizontal`, gives horizontal rules. | horizontal |
@@ -509,6 +531,10 @@ after export.
   <legend pos="bottom" />
 </chart>
 ```
+
+![Preview of a slide with six native charts: 100 percent stacked bar, area, doughnut, scatter, bubble and radar](images/reference/chart-gallery.png)
+
+*Preview of [`examples/charts_gallery.html`](../examples/charts_gallery.html). Each chart is a native PowerPoint chart with an embedded workbook. Previews approximate PowerPoint.*
 
 ### `<chart>` attributes
 
@@ -573,6 +599,10 @@ reposition the callout as needed.
 ## SmartArt
 
 SmartArt produces native, editable PowerPoint SmartArt diagrams. There are three ways to author one. The same layouts, styles and items apply to all three.
+
+![Preview of a slide with SmartArt process layouts in gradient, subtle and outline quick styles](images/reference/smartart-process.png)
+
+*Preview of [`examples/smartart_gallery.html`](../examples/smartart_gallery.html), slide 1. It shows the three authoring forms below: a `<smartart>` element, a `smartart` attribute on a list and CSS-driven SmartArt. Previews approximate PowerPoint.*
 
 ### 1. Explicit element
 

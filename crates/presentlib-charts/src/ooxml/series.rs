@@ -13,20 +13,33 @@ const TRENDLINE_EMU: u32 = 19_050;
 /// Data-label font size in 1/100 pt.
 const DATA_LABEL_FONT_SZ: u32 = 1050;
 
-/// The `<c:show*>` flag group that ends every data-label block.
-pub(super) fn show_flags(show_val: bool, show_pct: bool) -> [El; 5] {
-    [
-        val_el("c:showLegendKey", 0),
-        val_el("c:showVal", flag(show_val)),
-        val_el("c:showCatName", 0),
-        val_el("c:showSerName", 0),
-        val_el("c:showPercent", flag(show_pct)),
-    ]
+/// Which of the `<c:show*>` data-label flags are switched on.
+#[derive(Clone, Copy)]
+pub(super) struct ShowFlags {
+    pub(super) value: bool,
+    pub(super) percent: bool,
+}
+
+impl ShowFlags {
+    const NONE: Self = Self {
+        value: false,
+        percent: false,
+    };
+
+    /// The `<c:show*>` flag group that ends every data-label block.
+    fn elements(self) -> [El; 5] {
+        [
+            val_el("c:showLegendKey", 0),
+            val_el("c:showVal", flag(self.value)),
+            val_el("c:showCatName", 0),
+            val_el("c:showSerName", 0),
+            val_el("c:showPercent", flag(self.percent)),
+        ]
+    }
 }
 
 pub(super) fn dlbls_el(
-    show_val: bool,
-    show_pct: bool,
+    show: ShowFlags,
     color: Option<Color>,
     fmt: Option<&str>,
     label_points: &[usize],
@@ -55,7 +68,11 @@ pub(super) fn dlbls_el(
 
     if !label_points.is_empty() {
         let per_point = label_points.iter().map(|&idx| {
-            let [legend_key, _, cat, ser, pct] = show_flags(true, show_pct);
+            let [legend_key, _, cat, ser, pct] = ShowFlags {
+                value: true,
+                ..show
+            }
+            .elements();
             El::new("c:dLbl")
                 .child(val_el("c:idx", idx))
                 .child_opt(num_fmt.clone())
@@ -70,12 +87,12 @@ pub(super) fn dlbls_el(
             .children(per_point)
             .child_opt(num_fmt)
             .child_opt(tx_pr)
-            .children(show_flags(false, false));
+            .children(ShowFlags::NONE.elements());
     }
     El::new("c:dLbls")
         .child_opt(num_fmt)
         .child_opt(tx_pr)
-        .children(show_flags(show_val, show_pct))
+        .children(show.elements())
 }
 
 pub(super) fn cat_ref_el(categories: &[String], count: usize) -> El {
@@ -196,8 +213,10 @@ pub(super) fn build_one_category_series(
         .or(spec.data_labels.color.as_deref())
         .and_then(|c| theme.resolve_color(c));
     let dlbls = dlbls_el(
-        s.show_values.unwrap_or(spec.data_labels.visible),
-        spec.data_labels.show_percent,
+        ShowFlags {
+            value: s.show_values.unwrap_or(spec.data_labels.visible),
+            percent: spec.data_labels.show_percent,
+        },
         lbl_clr,
         s.format.as_deref().or(spec.data_labels.format.as_deref()),
         &s.label_points,

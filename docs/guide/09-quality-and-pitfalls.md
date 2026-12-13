@@ -39,6 +39,19 @@ Commands below were run from the repository root with the CLI built from this re
 
 Run strict lint first, then look at a render. Use `inspect --layout` when you need coordinates.
 
+```mermaid
+flowchart LR
+  A[Edit deck] --> B[lint --strict --accessibility]
+  B -->|Warnings| A
+  B -->|Clean| C[build --strict]
+  C --> D[Look at --svg or --png preview]
+  D -->|Looks wrong| A
+  D -->|Looks right| E[verify with LibreOffice, optional]
+  E --> F[Open in PowerPoint and check]
+```
+
+Lint covers geometry and, with the flag, missing descriptions. The preview step stays in the sequence because the silent table below passes lint.
+
 ## Lint and strict mode
 
 Problem: a warning scrolls past in the terminal and the build still succeeds, so a bad deck gets published.
@@ -106,6 +119,10 @@ Three problems produce the four warnings above: the overflow, the out-of-bounds 
 
 Remove the fixed height, or use [`autofit`](#text-fit) when the box size is a design requirement.
 
+![Preview of the corrected overflow slide, where the paragraph grows to fit its text](../images/guide/09-quality-and-pitfalls/fixed-overflow.png)
+
+*The corrected slide from `fixed.html`: with no fixed height the card grows to hold both lines. This is a preview rendered by presentlib, not a PowerPoint screenshot.*
+
 ### Warned: a child wider than the slide
 
 ```html
@@ -165,6 +182,10 @@ presentlib build deck.html -o deck.pptx --svg preview/ --show-boxes
 ```
 
 The boxes show where layout placed things, which usually explains why two cards differ in height or why a footer is not at the bottom. [`accessibility.html`](../../examples/guide/09-quality-and-pitfalls/accessibility.html) was reviewed this way. The boxes showed that the first slide's chart is 240 pt tall and leaves the lower half of the slide empty, which is a design choice you can only see in a render. The boxes appear in the SVG and PNG output.
+
+![Preview with dashed layout boxes drawn around the title, chart, picture, and icon row](../images/guide/09-quality-and-pitfalls/show-boxes.png)
+
+*The first slide of `accessibility.html` built with `--show-boxes`: the dashed rectangles are the boxes layout computed. This is a preview rendered by presentlib, not a PowerPoint screenshot.*
 
 When you need numbers, dump the resolved layout as JSON:
 
@@ -254,7 +275,13 @@ Problem: a chart, an icon or a picture is read as nothing, or as noise, by a scr
 <image src="../../assets/badge.svg" width="32pt" height="32pt" decorative />
 ```
 
-The deck has a line chart, a picture, an icon and a SmartArt diagram with `alt`, and a divider line and a badge with `decorative`. The `alt` attribute is accepted on pictures, SVG, icons, shapes, charts, SmartArt and diagrams. The check:
+The deck has a line chart, a picture, an icon and a SmartArt diagram with `alt`, and a divider line and a badge with `decorative`. The `alt` attribute is accepted on pictures, SVG, icons, shapes, charts, SmartArt and diagrams.
+
+![Preview of a line chart, a picture, and an icon with a label, all given descriptions in the source](../images/guide/09-quality-and-pitfalls/accessible-visuals.png)
+
+*The chart, picture and icon on the first slide of `accessibility.html` each carry an `alt` in the source. The descriptions are not visible on the slide. This is a preview rendered by presentlib, not a PowerPoint screenshot.*
+
+The check:
 
 ```bash
 presentlib lint examples/guide/09-quality-and-pitfalls/accessibility.html --accessibility --strict

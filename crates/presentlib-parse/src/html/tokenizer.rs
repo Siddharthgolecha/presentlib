@@ -163,6 +163,34 @@ impl<'a> HtmlParser<'a> {
             });
         }
 
+        let (attrs, self_closing) = self.parse_attributes();
+
+        let children = if self_closing || VOID_TAGS.contains(&tag.as_str()) {
+            Vec::new()
+        } else {
+            self.parse_element_children(&tag, element_start, span)?
+        };
+
+        Ok(self.make_element(tag, attrs, children, span))
+    }
+
+    fn make_element(
+        &self,
+        tag: String,
+        attrs: HashMap<String, String>,
+        children: Vec<DomNode>,
+        span: SourceSpan,
+    ) -> Element {
+        Element {
+            tag,
+            attrs,
+            children,
+            span,
+            source_file: self.source_file.map(Path::to_path_buf),
+        }
+    }
+
+    fn parse_attributes(&mut self) -> (HashMap<String, String>, bool) {
         let mut attrs = HashMap::new();
         let mut self_closing = false;
 
@@ -197,56 +225,35 @@ impl<'a> HtmlParser<'a> {
             attrs.insert(name, value);
         }
 
-        if self_closing || VOID_TAGS.contains(&tag.as_str()) {
-            return Ok(Element {
-                tag,
-                attrs,
-                children: Vec::new(),
-                span,
-                source_file: self.source_file.map(Path::to_path_buf),
-            });
-        }
+        (attrs, self_closing)
+    }
 
+    fn parse_element_children(
+        &mut self,
+        tag: &str,
+        element_start: usize,
+        span: SourceSpan,
+    ) -> Result<Vec<DomNode>, ParseError> {
         // Preserve raw SVG markup, including nested viewports and XML comments.
         // Other raw-text elements use ordinary HTML closing-tag rules.
         if matches!(
-            tag.as_str(),
+            tag,
             "style" | "script" | "math" | "m" | "codeblock" | "svg" | "diagram"
         ) {
             let raw = if tag == "svg" {
                 self.read_svg_body(element_start, span)?
             } else {
-                self.read_raw_until_close(&tag)
+                self.read_raw_until_close(tag)
             };
-            return Ok(Element {
-                tag,
-                attrs,
-                children: vec![DomNode::Text(raw)],
-                span,
-                source_file: self.source_file.map(Path::to_path_buf),
-            });
+            return Ok(vec![DomNode::Text(raw)]);
         }
 
         // <pre> optionally wrapping a raw-text <code> element
         if tag == "pre" {
-            let children = self.parse_pre_children()?;
-            return Ok(Element {
-                tag,
-                attrs,
-                children,
-                span,
-                source_file: self.source_file.map(Path::to_path_buf),
-            });
+            return self.parse_pre_children();
         }
 
-        let children = self.parse_nodes(Some(&tag))?;
-        Ok(Element {
-            tag,
-            attrs,
-            children,
-            span,
-            source_file: self.source_file.map(Path::to_path_buf),
-        })
+        self.parse_nodes(Some(tag))
     }
 
     fn parse_pre_children(&mut self) -> Result<Vec<DomNode>, ParseError> {
@@ -254,72 +261,43 @@ impl<'a> HtmlParser<'a> {
         let save_line = self.line;
         let save_col = self.col;
         self.skip_ws();
-        let is_code_open = self.starts_with_ignore_ascii_case("<code")
-            && self.rest()[5..]
-                .chars()
-                .next()
-                .is_some_and(|c| c.is_whitespace() || c == '>' || c == '/');
-        if is_code_open {
-            let code_span = SourceSpan {
-                line: self.line,
-                col: self.col,
-            };
-            self.bump(); // '<'
-            let code_tag = self.read_ident().to_ascii_lowercase();
-            let mut code_attrs = HashMap::new();
-            let mut self_closing = false;
-            loop {
-                self.skip_ws();
-                if self.is_eof() {
-                    break;
-                }
-                if self.starts_with("/>") {
-                    self.bump();
-                    self.bump();
-                    self_closing = true;
-                    break;
-                }
-                if self.starts_with(">") {
-                    self.bump();
-                    break;
-                }
-                let name = self.read_attr_name().to_ascii_lowercase();
-                if name.is_empty() {
-                    self.bump();
-                    continue;
-                }
-                self.skip_ws();
-                let value = if self.starts_with("=") {
-                    self.bump();
-                    self.skip_ws();
-                    decode_entities(&self.read_attr_value())
-                } else {
-                    String::new()
-                };
-                code_attrs.insert(name, value);
-            }
-            let raw = if self_closing {
-                String::new()
-            } else {
-                self.read_raw_until_close(&code_tag)
-            };
-            self.skip_ws();
-            if self.starts_with_ignore_ascii_case("</pre") {
-                self.skip_until('>');
-            }
-            return Ok(vec![DomNode::Element(Element {
-                tag: code_tag,
-                attrs: code_attrs,
-                children: vec![DomNode::Text(raw)],
-                span: code_span,
-                source_file: self.source_file.map(Path::to_path_buf),
-            })]);
+        if self.is_at_code_tag() {
+            let code_el = self.parse_pre_wrapped_code();
+            return Ok(vec![DomNode::Element(code_el)]);
         }
         self.pos = save_pos;
         self.line = save_line;
         self.col = save_col;
         let raw = self.read_raw_until_close("pre");
         Ok(vec![DomNode::Text(raw)])
+    }
+
+    fn is_at_code_tag(&self) -> bool {
+        self.starts_with_ignore_ascii_case("<code")
+            && self.rest()[5..]
+                .chars()
+                .next()
+                .is_some_and(|c| c.is_whitespace() || c == '>' || c == '/')
+    }
+
+    fn parse_pre_wrapped_code(&mut self) -> Element {
+        let code_span = SourceSpan {
+            line: self.line,
+            col: self.col,
+        };
+        self.bump(); // '<'
+        let code_tag = self.read_ident().to_ascii_lowercase();
+        let (code_attrs, self_closing) = self.parse_attributes();
+        let raw = if self_closing {
+            String::new()
+        } else {
+            self.read_raw_until_close(&code_tag)
+        };
+        self.skip_ws();
+        if self.starts_with_ignore_ascii_case("</pre") {
+            self.skip_until('>');
+        }
+        self.make_element(code_tag, code_attrs, vec![DomNode::Text(raw)], code_span)
     }
 
     fn read_svg_body(

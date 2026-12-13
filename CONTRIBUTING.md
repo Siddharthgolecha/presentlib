@@ -1,5 +1,7 @@
 # Contributing
 
+presentlib is open-source infrastructure for programmable presentations. We welcome contributions that strengthen the shared compiler foundation and enable an ecosystem of tools. The project is experimental and interfaces may change; see [VISION.md](VISION.md) for our direction.
+
 Thanks for helping improve presentlib. For substantial changes, open an issue first so we can discuss scope. Small fixes and documentation improvements are welcome as pull requests.
 
 ## Set up
@@ -33,6 +35,12 @@ cargo doc --workspace --no-deps && cp -R target/doc /tmp/site/dev/api
 ```
 
 `.github/workflows/docs.yml` builds the docs on every pull request that touches `docs/`, `docs-assets/`, `scripts/`, `crates/`, `Cargo.toml` or `Cargo.lock`. It publishes to the `gh-pages` branch only from `main` (version `dev`) and from tags. Pushing a tag such as `v0.1.0` publishes that version and makes it the latest release, and older versions stay online. Each version's source links point at its own tag or commit. Tags must look like `vMAJOR.MINOR.PATCH`, optionally with a pre-release suffix (`v0.2.0-rc.1`).
+
+Three more things happen outside the normal flow:
+
+- **Rebuild an old release with the current theme.** `v0.1.0` and `v0.2.0` were published with mdBook. `scripts/build-legacy-docs.sh <tag> <out-dir>` exports the tag's `docs/`, generates `index.md` and the `toctree` from its `SUMMARY.md`, and builds it with the current `docs-assets/`. The page text stays as it was at the tag. For example, `scripts/build-legacy-docs.sh v0.2.0 /tmp/site/v0.2.0`. To publish, run the **Docs** workflow manually (Actions > Docs > Run workflow) and pick `legacy_tag`. It also rebuilds that tag's `cargo doc` output into `api/`, and only that version directory on `gh-pages` is replaced.
+- **Republish a version from another ref.** To add docs-only changes to an already tagged release (for example `v0.4.0`) without moving the tag, run the **Docs** workflow manually with `source_ref` set to the branch, tag or SHA to build (for example `release/v0.4.0`) and `version` set to the name to publish under (`v0.4.0`). Source links then point at the commit that was built.
+- **Regenerate slide images.** The slide previews under `docs/images/` are rendered from `examples/guide/*` by `scripts/render-docs-images.sh`. Run it after changing an example or the renderer, and commit the updated images.
 
 When you add or rename a page in `docs/`, add it to a `toctree` in `docs/index.md`, or it will not appear in the book.
 

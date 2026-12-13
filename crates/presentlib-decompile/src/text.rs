@@ -216,39 +216,63 @@ fn parse_run(
         return Some(span);
     };
 
-    if let Some(b) = rpr.attr("b") {
-        let is_bold = is_xml_true(b);
-        let first = *dominant.bold.get_or_insert(is_bold);
-        if is_bold != first {
-            span.bold = Some(is_bold);
-        }
+    apply_bold(&mut span, rpr, dominant);
+    apply_italic(&mut span, rpr, is_first_run, dominant);
+    apply_line_decorations(&mut span, rpr);
+    apply_run_typography(&mut span, rpr, dominant);
+    apply_highlight(&mut span, rpr, cx);
+    apply_color(&mut span, rpr, dominant, cx);
+    apply_baseline(&mut span, rpr);
+    span.href = resolve_hyperlink(rpr, cx.rels);
+    Some(span)
+}
+
+/// The first bold setting seen becomes the body default; later differences are per-span.
+fn apply_bold(span: &mut RichSpan, rpr: &XmlNode, dominant: &mut DominantStyle) {
+    let Some(b) = rpr.attr("b") else {
+        return;
+    };
+    let is_bold = is_xml_true(b);
+    let first = *dominant.bold.get_or_insert(is_bold);
+    if is_bold != first {
+        span.bold = Some(is_bold);
     }
-    if let Some(i) = rpr.attr("i") {
-        let is_italic = is_xml_true(i);
-        if !dominant.italic && is_first_run {
-            dominant.italic = is_italic;
-        }
-        if is_italic != dominant.italic {
-            span.italic = Some(is_italic);
-        }
+}
+
+fn apply_italic(
+    span: &mut RichSpan,
+    rpr: &XmlNode,
+    is_first_run: bool,
+    dominant: &mut DominantStyle,
+) {
+    let Some(i) = rpr.attr("i") else {
+        return;
+    };
+    let is_italic = is_xml_true(i);
+    if !dominant.italic && is_first_run {
+        dominant.italic = is_italic;
     }
+    if is_italic != dominant.italic {
+        span.italic = Some(is_italic);
+    }
+}
+
+fn apply_line_decorations(span: &mut RichSpan, rpr: &XmlNode) {
     if rpr.attr("u").is_some_and(|u| u != "none") {
         span.underline = Some(true);
     }
     if rpr.attr("strike").is_some_and(|s| s != "noStrike") {
         span.strikethrough = Some(true);
     }
+}
+
+/// Record body typography defaults, preserving differences on individual runs.
+fn apply_run_typography(span: &mut RichSpan, rpr: &XmlNode, dominant: &mut DominantStyle) {
     if dominant.letter_spacing_pt.is_none()
         && let Some(spc) = rpr.attr_f32("spc")
         && spc.abs() > 0.5
     {
         dominant.letter_spacing_pt = Some(spc / FONT_SIZE_UNITS_PER_PT);
-    }
-    if let Some(hl) = rpr
-        .child("highlight")
-        .and_then(|h| cx.theme.resolve_color_with_map(h, cx.clr_map_ovr))
-    {
-        span.highlight = Some(hl.to_css());
     }
     if let Some(size) = rpr.attr_f32("sz").map(|sz| sz / FONT_SIZE_UNITS_PER_PT)
         && *dominant.font_size_pt.get_or_insert(size) != size
@@ -262,23 +286,43 @@ fn parse_run(
             span.font_family = Some(family);
         }
     }
-    if let Some(color) = rpr
+}
+
+fn apply_highlight(span: &mut RichSpan, rpr: &XmlNode, cx: &RunContext<'_>) {
+    if let Some(hl) = rpr
+        .child("highlight")
+        .and_then(|h| cx.theme.resolve_color_with_map(h, cx.clr_map_ovr))
+    {
+        span.highlight = Some(hl.to_css());
+    }
+}
+
+/// The first fill color becomes the body default; later differences are per-span.
+fn apply_color(
+    span: &mut RichSpan,
+    rpr: &XmlNode,
+    dominant: &mut DominantStyle,
+    cx: &RunContext<'_>,
+) {
+    let Some(color) = rpr
         .child("solidFill")
         .and_then(|solid| cx.theme.resolve_color_with_map(solid, cx.clr_map_ovr))
-    {
-        if dominant.color.is_none() {
-            dominant.color = Some(color);
-        } else if dominant.color != Some(color) {
-            span.color = Some(color.to_css());
-        }
+    else {
+        return;
+    };
+    if dominant.color.is_none() {
+        dominant.color = Some(color);
+    } else if dominant.color != Some(color) {
+        span.color = Some(color.to_css());
     }
+}
+
+fn apply_baseline(span: &mut RichSpan, rpr: &XmlNode) {
     match rpr.attr_i64("baseline") {
         Some(bl) if bl > 0 => span.superscript = true,
         Some(bl) if bl < 0 => span.subscript = true,
         _ => {}
     }
-    span.href = resolve_hyperlink(rpr, cx.rels);
-    Some(span)
 }
 
 /// The `<a:latin typeface>` name, ignoring theme references such as `+mn-lt`.
@@ -330,46 +374,60 @@ pub fn parse_notes_blocks(
         let mut spans: Vec<RichSpan> = Vec::new();
         for child in p.children_elements() {
             match child.local_name.as_str() {
-                "r" => {
-                    let mut dummy = DominantStyle::default();
-                    if let Some(mut sp) = parse_run(child, def_rpr, false, &mut dummy, &cx) {
-                        if dummy.bold == Some(true) {
-                            sp.bold = Some(true);
-                        }
-                        if dummy.italic {
-                            sp.italic = Some(true);
-                        }
-                        spans.push(sp);
-                    }
-                }
+                "r" => spans.extend(parse_note_run(child, def_rpr, &cx)),
                 "br" => spans.push(RichSpan::plain("\n")),
                 _ => {}
             }
         }
-        if spans.iter().all(|s| s.text.trim().is_empty()) {
+        if is_blank(&spans) {
             continue;
         }
-        match bullet {
-            Some(marker) => {
-                let ordered = marker == BulletMarker::Number;
-                if let Some(NoteBlock::List {
-                    ordered: prev_ord,
-                    items,
-                }) = blocks.last_mut()
-                    && *prev_ord == ordered
-                {
-                    items.push(spans);
-                } else {
-                    blocks.push(NoteBlock::List {
-                        ordered,
-                        items: vec![spans],
-                    });
-                }
-            }
-            None => blocks.push(NoteBlock::Paragraph(spans)),
-        }
+        push_note_block(&mut blocks, bullet, spans);
     }
     blocks
+}
+
+/// Parse a notes run; with no body-level default, bold/italic are always explicit on the span.
+fn parse_note_run(
+    run: &XmlNode,
+    def_rpr: Option<&XmlNode>,
+    cx: &RunContext<'_>,
+) -> Option<RichSpan> {
+    let mut dummy = DominantStyle::default();
+    let mut span = parse_run(run, def_rpr, false, &mut dummy, cx)?;
+    if dummy.bold == Some(true) {
+        span.bold = Some(true);
+    }
+    if dummy.italic {
+        span.italic = Some(true);
+    }
+    Some(span)
+}
+
+/// Append a bulleted paragraph to the trailing list of the same kind, or start a new block.
+fn push_note_block(
+    blocks: &mut Vec<NoteBlock>,
+    bullet: Option<BulletMarker>,
+    spans: Vec<RichSpan>,
+) {
+    let Some(marker) = bullet else {
+        blocks.push(NoteBlock::Paragraph(spans));
+        return;
+    };
+    let ordered = marker == BulletMarker::Number;
+    if let Some(NoteBlock::List {
+        ordered: prev_ord,
+        items,
+    }) = blocks.last_mut()
+        && *prev_ord == ordered
+    {
+        items.push(spans);
+    } else {
+        blocks.push(NoteBlock::List {
+            ordered,
+            items: vec![spans],
+        });
+    }
 }
 
 /// Parse the runs, fields and line breaks of one `<a:p>`.
@@ -408,6 +466,9 @@ fn is_blank(paragraph: &[RichSpan]) -> bool {
     paragraph.iter().all(|s| s.text.trim().is_empty())
 }
 
+/// A bulleted paragraph before nesting: (indent level, marker, spans).
+type RawBullet = (usize, BulletMarker, Vec<RichSpan>);
+
 pub fn parse_text_body(
     tx_body: &XmlNode,
     theme: &PptxTheme,
@@ -422,7 +483,7 @@ pub fn parse_text_body(
     };
     let mut dominant = DominantStyle::default();
     let mut paragraphs: Vec<Vec<RichSpan>> = Vec::new();
-    let mut raw_bullets: Vec<(usize, BulletMarker, Vec<RichSpan>)> = Vec::new();
+    let mut raw_bullets: Vec<RawBullet> = Vec::new();
 
     for p in tx_body.children_named("p") {
         let props = ParagraphProps::parse(p.child("pPr"), &mut dominant);
@@ -435,14 +496,9 @@ pub fn parse_text_body(
         paragraphs.push(spans);
     }
 
-    // PowerPoint adds trailing empty paragraphs for cursor placement.
-    while paragraphs.len() > 1 && paragraphs.last().is_some_and(|p| is_blank(p)) {
-        paragraphs.pop();
-    }
+    drop_trailing_blank_paragraphs(&mut paragraphs);
 
-    let non_empty_para_count = paragraphs.iter().filter(|p| !is_blank(p)).count();
-    let is_bullets =
-        !raw_bullets.is_empty() && raw_bullets.len() * 2 >= non_empty_para_count.max(1);
+    let is_bullets = is_bullet_list(&raw_bullets, &paragraphs);
     let bullet_marker = raw_bullets
         .first()
         .map(|(_, m, _)| *m)
@@ -476,7 +532,20 @@ pub fn parse_text_body(
     }
 }
 
-fn build_bullet_tree(items: &[(usize, BulletMarker, Vec<RichSpan>)]) -> Vec<BulletItem> {
+/// PowerPoint adds trailing empty paragraphs for cursor placement.
+fn drop_trailing_blank_paragraphs(paragraphs: &mut Vec<Vec<RichSpan>>) {
+    while paragraphs.len() > 1 && paragraphs.last().is_some_and(|p| is_blank(p)) {
+        paragraphs.pop();
+    }
+}
+
+/// A body counts as a bullet list when at least half its non-empty paragraphs are bulleted.
+fn is_bullet_list(raw_bullets: &[RawBullet], paragraphs: &[Vec<RichSpan>]) -> bool {
+    let non_empty_para_count = paragraphs.iter().filter(|p| !is_blank(p)).count();
+    !raw_bullets.is_empty() && raw_bullets.len() * 2 >= non_empty_para_count.max(1)
+}
+
+fn build_bullet_tree(items: &[RawBullet]) -> Vec<BulletItem> {
     let mut roots: Vec<BulletItem> = Vec::new();
     for (lvl, _, spans) in items {
         let item = BulletItem {

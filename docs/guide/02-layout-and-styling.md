@@ -44,6 +44,15 @@ Layout is computed at build time using exact font metrics and standard Flexbox a
 
 Use `<row>` to lay out elements side-by-side, `<column>` (or `<col>`) for vertical stacks, and `<box>` for generic containers.
 
+```mermaid
+flowchart LR
+  subgraph Row[Row container with gap]
+    Col1[Fixed column: width 220pt]
+    Col2[Flex 1 column: 1 share of remaining space]
+    Col3[Flex 2 column: 2 shares of remaining space]
+  end
+```
+
 ### Minimal example
 
 ```html
@@ -77,6 +86,12 @@ Use `<row>` to lay out elements side-by-side, `<column>` (or `<col>`) for vertic
   <text class="note">Pushed to right boundary via &lt;spacer /&gt;</text>
 </row>
 ```
+
+![Flex containers and spacing preview](../images/guide/02-layout-and-styling/flex-layout.png)
+*Slide preview rendered by presentlib, showing fixed width and proportional flex columns alongside spacer element distribution.*
+
+![Flex layout with bounding boxes preview](../images/guide/02-layout-and-styling/layout-boxes.png)
+*Slide preview rendered by presentlib with layout bounding boxes enabled, illustrating computed box model boundaries.*
 
 ---
 
@@ -119,11 +134,28 @@ You can set alignment with HTML presentational attributes (`align`, `justify`) o
 - `justify-content: space-between` distributes shapes evenly across the available horizontal width.
 - `align-items: stretch` (the default) ensures sibling cards in a row match the height of the tallest card automatically.
 
+![Alignment and distribution preview](../images/guide/02-layout-and-styling/alignment.png)
+*Slide preview rendered by presentlib, demonstrating cross-axis alignment and main-axis justify-content spacing.*
+
 ---
 
 ## Grid layouts and track sizing
 
 The `<grid>` element creates a two-dimensional grid layout. You can configure grid tracks using the `columns` attribute or the CSS `grid-template-columns` property.
+
+```mermaid
+flowchart TD
+  subgraph Grid[2D Grid Container with gap]
+    subgraph Row1[Row 1]
+      K1[KPI Card 1: span 2 tracks]
+      K2[KPI Card 2: 1 track]
+      K3[KPI Card 3: 1 track]
+    end
+    subgraph Row2[Row 2]
+      K4[Full-width Summary Card: span 4 tracks]
+    end
+  end
+```
 
 ### Grid columns and track definitions
 
@@ -173,11 +205,27 @@ You can define track sizing in CSS with `fr` fraction weights, fixed lengths, pe
 - **Track functions:** `repeat(N, tracks)` repeats track patterns N times; `minmax(min, max)` uses the maximum size for initial track allocation.
 - **Fallback:** If an unsupported track token is provided (such as `auto-fill` or `max-content`), the declaration is ignored and the layout falls back to the HTML `columns` attribute, or 2 equal columns.
 
+![Grid layout preview](../images/guide/02-layout-and-styling/grid-layout.png)
+*Slide preview rendered by presentlib, showing four-column KPI metrics with spanning items and minmax tracks.*
+
 ---
 
 ## Layering with stack and absolute positioning
 
 When content requires overlapping elements, badges, or precise pin overlays, use `<stack>` and `position: absolute`.
+
+```mermaid
+flowchart TD
+  subgraph Stack[Stack: overlapping layers in document order]
+    Layer1[Base Layer: Hero Banner background]
+    Layer2[Foreground Layer: Featured Badge Pill]
+  end
+  subgraph Canvas[Relative Canvas: absolute coordinate offsets]
+    PinA[Pin A: left 8% top 16%]
+    PinB[Pin B: right 12% top 22%]
+    PinC[Pin C: left 32% top 58% z-index 2]
+  end
+```
 
 ### Stack containers
 
@@ -246,9 +294,23 @@ Set `position: relative` on a parent canvas container and `position: absolute` o
 - **`z-index`:** An integer that controls the stacking order of siblings in PPTX shape trees and SVG output.
 - **`opacity`:** A decimal value from `0` to `1` applied to shape fills, text, and borders.
 
+![Stack and absolute layering preview](../images/guide/02-layout-and-styling/stack-and-layers.png)
+*Slide preview rendered by presentlib, showing layered stack cards and absolutely positioned pins with z-index stacking.*
+
 ---
 
 ## Box model, sizing, and units
+
+```mermaid
+flowchart TD
+  subgraph Margin[Margin: Outer spacing around box]
+    subgraph Border[Border: Stroke style and width]
+      subgraph Padding[Padding: Inset between border and content]
+        Content[Content Area: Text, shapes, and nested containers]
+      end
+    end
+  end
+```
 
 ### Supported units
 
@@ -403,6 +465,9 @@ presentlib supports native linear and radial gradients that compile into vector 
 
 - `box-shadow` uses the format `x y [blur] [colour]`. The blur defaults to `8pt` and color to `rgba(0,0,0,0.15)` when omitted.
 - `transform: rotate(<n>deg)` rotates shapes and text containers in degrees.
+
+![Visual styling decorations preview](../images/guide/02-layout-and-styling/visual-styling.png)
+*Slide preview rendered by presentlib, demonstrating linear and radial gradients, accent borders, shadows, and 2D rotations.*
 
 ---
 

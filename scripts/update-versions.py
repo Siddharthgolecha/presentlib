@@ -1,124 +1,25 @@
 #!/usr/bin/env python3
-"""Register a docs version on the published site and refresh the root redirect.
+"""Update the version manifest, publish the landing page and synchronize branding.
 
 Usage: scripts/update-versions.py <site-dir> <version>
 
-<site-dir> is the root of the gh-pages checkout. <version> is either "dev" or a
-release tag such as "v0.1.0" (a directory of that name must already exist in
-<site-dir>). The script:
-
-  * adds <version> to <site-dir>/versions.json, creating the file if needed,
-  * orders versions as "dev" first, then releases newest first,
-  * marks the newest stable release as "latest" ("dev" if there is none),
-  * rewrites <site-dir>/index.html as a redirect to the latest version,
-  * creates <site-dir>/.nojekyll.
-
-versions.json looks like:
-
-    {"latest": "v0.1.0", "versions": ["dev", "v0.1.0"]}
-
-Only the Python standard library is used.
+Only generated website chrome is changed across existing documentation versions.
+Release content, version-specific links, source tags and Rust API output remain
+untouched. No third-party Python dependencies are required.
 """
 
+import html
 import json
+import os
 import re
+import shutil
 import sys
 from pathlib import Path
 
+ROOT = Path(__file__).resolve().parents[1]
+LANDING = ROOT / "docs-assets" / "landing" / "index.html"
+STATIC = ROOT / "docs-assets" / "static"
 VERSION_RE = re.compile(r"^v(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?$")
-
-REDIRECT = """<!DOCTYPE html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>presentlib documentation</title>
-<meta http-equiv="refresh" content="0; url={target}/">
-<link rel="canonical" href="{target}/">
-<link rel="icon" type="image/svg+xml" href="{target}/_static/favicon.svg">
-<style>
-  :root {{
-    --bg: #0b0f17;
-    --card-bg: #0f172a;
-    --border: #1e293b;
-    --text: #f1f5f9;
-    --text-muted: #94a3b8;
-    --accent: #3b82f6;
-  }}
-  @media (prefers-color-scheme: light) {{
-    :root {{
-      --bg: #f8fafc;
-      --card-bg: #ffffff;
-      --border: #e2e8f0;
-      --text: #0f172a;
-      --text-muted: #64748b;
-      --accent: #2563eb;
-    }}
-  }}
-  body {{
-    margin: 0;
-    min-height: 100vh;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-    background-color: var(--bg);
-    color: var(--text);
-  }}
-  .card {{
-    background: var(--card-bg);
-    border: 1px solid var(--border);
-    border-radius: 14px;
-    padding: 32px 40px;
-    text-align: center;
-    box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1);
-    max-width: 360px;
-  }}
-  .brand {{
-    font-size: 1.4rem;
-    font-weight: 700;
-    letter-spacing: -0.02em;
-    background: linear-gradient(135deg, #3b82f6 0%, #6366f1 100%);
-    -webkit-background-clip: text;
-    -webkit-text-fill-color: transparent;
-    margin-bottom: 8px;
-  }}
-  .message {{
-    font-size: 0.92rem;
-    color: var(--text-muted);
-    margin-bottom: 20px;
-  }}
-  .spinner {{
-    width: 28px;
-    height: 28px;
-    margin: 0 auto 16px auto;
-    border: 3px solid var(--border);
-    border-top-color: var(--accent);
-    border-radius: 50%;
-    animation: spin 0.8s linear infinite;
-  }}
-  @keyframes spin {{
-    to {{ transform: rotate(360deg); }}
-  }}
-  a {{
-    color: var(--accent);
-    text-decoration: none;
-    font-weight: 500;
-  }}
-  a:hover {{
-    text-decoration: underline;
-  }}
-</style>
-</head>
-<body>
-<div class="card">
-  <div class="spinner"></div>
-  <div class="brand">presentlib</div>
-  <div class="message">Redirecting to documentation (<a href="{target}/">{target}</a>)...</div>
-</div>
-</body>
-</html>
-"""
 
 
 def release_key(version):
@@ -138,6 +39,93 @@ def ordered(versions):
         (v for v in versions if VERSION_RE.match(v)), key=release_key, reverse=True
     )
     return (["dev"] if "dev" in versions else []) + releases
+
+
+
+def publish_branding(site, versions, latest):
+    """Refresh the landing page and Sphinx header assets in one publication."""
+    assets = site / "assets" / "landing"
+    assets.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(STATIC / "favicon.svg", assets / "favicon.svg")
+    social = ROOT / "assets" / "branding" / "social-preview.png"
+    if social.is_file():
+        shutil.copyfile(social, assets / "social-preview.png")
+    template = LANDING.read_text(encoding="utf-8")
+    # Prefer local, version-independent copies of the real compiled showcases.
+    # Older publishing refs may not have these examples; keep the original URLs
+    # in that case instead of creating broken local links.
+    for example in ("harbor", "clinic"):
+        relative = f"examples/showcase/{example}/images/slide-03.png"
+        source = ROOT / relative
+        if source.is_file():
+            name = f"{example}-slide-03.png"
+            shutil.copyfile(source, assets / name)
+            template = template.replace(
+                f"https://raw.githubusercontent.com/Siddharthgolecha/presentlib/main/{relative}",
+                f"assets/landing/{name}",
+            )
+    guide = "guide/01-getting-started.html"
+    if not (site / latest / guide).is_file():
+        guide = "api-reference.html" if (site / latest / "api-reference.html").is_file() else ""
+    archive = "".join(
+        f'<a href="{html.escape(v)}/">{html.escape(v)}</a>'
+        for v in versions if v not in (latest, "dev")
+    )
+    dev = '<a href="dev/">Dev docs ↗</a>' if "dev" in versions and latest != "dev" else ""
+    replacements = {
+        "@@LATEST@@": latest,
+        "@@LATEST_LABEL@@": "Dev docs" if latest == "dev" else f"Release docs · {latest}",
+        "@@GET_STARTED@@": f"{latest}/{guide}",
+        "@@ARCHIVE_LINKS@@": archive,
+        "@@DEV_LINK@@": dev,
+    }
+    for token, value in replacements.items():
+        template = template.replace(token, value)
+    if re.search(r"@@[A-Z_]+@@", template):
+        raise ValueError("unresolved landing-page placeholder")
+    (site / "index.html").write_text(template, encoding="utf-8")
+
+    for version in versions:
+        folder = site / version
+        static = folder / "_static"
+        # All currently published versions use Sphinx/Shibuya. Do not rewrite
+        # other documentation generators or any separately built Rust API docs.
+        if not (static / "shibuya.css").is_file():
+            continue
+        for name in ("logo.svg", "logo-dark.svg", "favicon.svg"):
+            shutil.copyfile(STATIC / name, static / name)
+        for page in folder.rglob("*.html"):
+            rel = page.relative_to(folder)
+            if rel.parts[0] in ("api", "_static", "_sources", "_images"):
+                continue
+            original = page.read_text(encoding="utf-8")
+            if 'data-accent-color=' not in original:
+                continue
+            updated = re.sub(
+                r'(<html\b[^>]*\bdata-accent-color=")[^"]+(")',
+                r'\g<1>teal\2', original, count=1,
+            )
+            # Fix the old Sphinx project-name duplication without changing page content.
+            updated = re.sub(
+                r'(<title>[^<]*)presentlib documentation documentation(</title>)',
+                r'\g<1>presentlib documentation\2', updated, count=1,
+            )
+            # Shibuya renders separate light/dark logo elements. Use explicit
+            # dark artwork so manual theme selection also changes the logo.
+            updated = re.sub(
+                r'(<img\b[^>]*\bclass="dark-logo"[^>]*\bsrc="[^"]*?/)logo\.svg(")',
+                r'\g<1>logo-dark.svg\2', updated, count=1,
+            )
+            # Keep Sphinx's brand link to the version index; add a separate
+            # project homepage link, relative to each document's depth.
+            nav = '<nav class="sy-head-links">'
+            if nav in updated and 'data-presentlib-home=' not in updated:
+                home = Path(os.path.relpath(site / "index.html", page.parent)).as_posix()
+                updated = updated.replace(
+                    nav, nav + f'<a data-presentlib-home="true" href="{html.escape(home)}">Home</a>', 1
+                )
+            if updated != original:
+                page.write_text(updated, encoding="utf-8")
 
 
 def main(argv):
@@ -168,7 +156,7 @@ def main(argv):
     manifest.write_text(
         json.dumps({"latest": latest, "versions": versions}, indent=2) + "\n"
     )
-    (site / "index.html").write_text(REDIRECT.format(target=latest))
+    publish_branding(site, versions, latest)
     (site / ".nojekyll").touch()
     print(f"versions: {', '.join(versions)}; latest: {latest}")
     return 0

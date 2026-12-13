@@ -21,6 +21,45 @@ All slides in this chapter come from [`examples/guide/03-content/deck.html`](../
 
 ## What becomes what
 
+```mermaid
+flowchart TD
+  subgraph HTML[HTML Source Elements]
+    T[Text: h1-h3, p, span, ul, ol]
+    C[Code: codeblock, pre code]
+    M[Math: math, m]
+    I[Images and Vectors: img, svg, icon]
+    S[Shapes and Flows: shape, connector, diagram]
+    A[Media: audio, video]
+  end
+
+  subgraph Compiler[presentlib Compiler]
+    Parser[HTML and CSS Parser] --> Layout[Box and Glyph Layout Engine]
+  end
+
+  subgraph PPTX[Native PowerPoint OpenXML]
+    PT[Native Text Frames and Formatted Runs]
+    PC[Syntax-Highlighted Code Shapes]
+    PM[Rendered LaTeX Equation Objects]
+    PI[Native Picture Shapes and asvg Vector Blips]
+    PS[Native Preset Shapes and Glued Connectors]
+    PA[Embedded Media Objects with Poster Frames]
+  end
+
+  T --> Parser
+  C --> Parser
+  M --> Parser
+  I --> Parser
+  S --> Parser
+  A --> Parser
+
+  Layout --> PT
+  Layout --> PC
+  Layout --> PM
+  Layout --> PI
+  Layout --> PS
+  Layout --> PA
+```
+
 When presentlib builds a `.pptx` presentation, it maps each HTML element to an OpenXML construct:
 
 | HTML Element | PowerPoint Representation | Editability |
@@ -81,6 +120,9 @@ Slide typography requires clear visual hierarchy, inline color accents, super/su
 - **Hyperlinks:** `href` values starting with `#` target slides by name (`#Code and math`) or 1-based index (`#slide-3`). Standard URLs create external hyperlinks.
 - **Slide counters:** `<slide-number />` and `<slide-count />` emit native PowerPoint field codes that dynamically display the current slide number and deck total.
 - **Fitting and wrapping:** By default, text wraps at the boundary of its container. Add `wrap="false"` to prevent line breaks, or `autofit` to automatically downscale font size when text exceeds its container bounds.
+
+![Rich text and inline typography preview](../images/guide/03-content/rich-text.png)
+*Slide preview rendered by presentlib, showing rich text runs, inline highlights, external hyperlinks, and dynamic slide counters.*
 
 ## Lists and nested levels
 
@@ -195,6 +237,9 @@ Mathematical formulas need to render crisply at any presentation scale with stan
 - **Inline math:** `<m>` renders mathematical expressions inline within running paragraph text.
 - **Raw text parsing:** Mathematical content is parsed as raw text, so backslashes (such as `\frac` or `\sum`) do not require double escaping.
 
+![Code blocks and mathematical formulas preview](../images/guide/03-content/code-and-math.png)
+*Slide preview rendered by presentlib, showing syntax-highlighted Rust code with line numbers alongside LaTeX display equations.*
+
 ## Images, fitting modes, and cropping
 
 ### Problem
@@ -276,6 +321,9 @@ Logos, icons, and custom vector diagrams must stay sharp when projected on high-
 - **Built-in icons:** `<icon>` provides access to roughly 80 built-in Lucide vector icons (such as `rocket`, `check-circle`, `bar-chart-2`, `server`, `database`, `shield`, `user`, `settings`).
 - **Icon styling:** Icons inherit the current text color by default or accept explicit `color`, `stroke-width` (default `2`), `width`, and `height`. Hyphens and underscores in icon names are interchangeable.
 
+![Images and vector graphics preview](../images/guide/03-content/images-and-vectors.png)
+*Slide preview rendered by presentlib, illustrating image cropping, rounded avatar masks, inline SVG vector graphics, and icon glyphs.*
+
 ## Native shapes and connectors
 
 ### Problem
@@ -309,6 +357,9 @@ Diagrams built from manual cards or flowchart boxes need connector lines that re
 - **Shape styling:** Style shapes with `bg` (fill color or gradient), `color` (label color), `line` (border width and color), `radius`, `text-align`, and `valign`. Shape text supports full inline formatting.
 - **Connectors:** `<connector />` joins shapes by element ID (`from="#id" to="#id"`). Cardinal attachments on supported shape types (rectangles, rounded rectangles, ellipses, diamonds, text boxes, and container boxes) link to native PowerPoint connection sites. If you move a shape in PowerPoint, attached connector lines follow automatically.
 - **Routing and arrows:** `routing` accepts `straight`, `elbow` (or `bent`), or `curved`. `arrow` accepts `end` (default), `start`, `both`, or `none`. Use `dashed` for dotted lines and `label="text"` to place a midpoint text label on the line.
+
+![Native geometric shapes and connectors preview](../images/guide/03-content/shapes-and-connectors.png)
+*Slide preview rendered by presentlib, showing native geometric shapes with labels linked by dynamic straight connectors.*
 
 ## Mermaid diagrams
 
@@ -368,6 +419,9 @@ Hand-coding shapes and connectors for large flowcharts or sequence diagrams beco
   - Notes: `Note right of A: text`, `Note left of A: text`, `Note over A,B: text`.
 - **Auto-scaling:** The diagram layout engine scales the generated diagram to fit the element box. Give the diagram `flex="1"` or an explicit `height`.
 
+![Mermaid flowchart and sequence diagram preview](../images/guide/03-content/mermaid-diagrams.png)
+*Slide preview rendered by presentlib, demonstrating declarative Mermaid flowchart and sequence diagrams compiled to native slide objects.*
+
 ## Before and after: Manual shapes vs. Mermaid diagrams
 
 Both manual shape composition and automated Mermaid diagrams have distinct advantages depending on whether you need pixel-level control or rapid declarative authoring.
@@ -409,6 +463,9 @@ Both manual shape composition and automated Mermaid diagrams have distinct advan
 | **Edge routing** | Explicit endpoints and attachment anchors | Automated cycle detection and obstacle routing |
 | **PowerPoint behavior** | Connectors stay glued when shapes are moved | Nodes are editable shapes; routes are preserved vector paths |
 | **Best suited for** | Custom step cards, UI mockups, tailored architecture diagrams | Process flows, state machines, sequence lifelines, decision trees |
+
+![Manual shapes versus Mermaid diagram preview](../images/guide/03-content/manual-vs-mermaid.png)
+*Slide preview rendered by presentlib, comparing manual shape and connector authoring against an automated declarative Mermaid diagram.*
 
 ## Embedded audio and video
 

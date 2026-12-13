@@ -1,16 +1,50 @@
-# presentlib
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/branding/wordmark-dark.svg">
+    <img src="assets/branding/wordmark-light.svg" alt="presentlib" width="360">
+  </picture>
+</p>
+<h1 align="center">Presentations as code.</h1>
+<p align="center">Compile HTML, CSS and optional build-time JavaScript into native, editable PowerPoint presentations.</p>
+<p align="center"><b>Built in Rust. No headless browser required.</b></p>
+<p align="center">
+  <a href="https://siddharthgolecha.github.io/presentlib/">Website</a> ·
+  <a href="https://siddharthgolecha.github.io/presentlib/dev/">Documentation</a> ·
+  <a href="#quickstart">Quickstart</a> ·
+  <a href="examples/showcase/README.md">Showcase</a> ·
+  <a href="docs/rust-architecture.md">Architecture</a> ·
+  <a href="VISION.md">Vision</a> ·
+  <a href="CONTRIBUTING.md">Contributing</a>
+</p>
 
-**presentlib** compiles slide-oriented **HTML + CSS** (with optional build-time JavaScript) into **native, editable `.pptx` files** and exact-layout SVG previews. Layout uses real Flexbox/Grid and glyph metrics, and charts, tables, shapes, math and SmartArt are emitted as native PowerPoint objects. It is a Rust workspace with a CLI, Python bindings and a WebAssembly build.
+presentlib is an open-source presentation compiler and toolkit for building presentations as software. It implements slide-oriented HTML and supported CSS with Flexbox and Grid, produces native PowerPoint objects where supported, and provides a modular Rust core, CLI, Python bindings and a limited WebAssembly build.
+
+## See what you can build
+
+These fictional case studies are actual generated decks, not promotional mockups. Preview images were rendered from PowerPoint files using LibreOffice; appearance can vary with fonts and PowerPoint.
+
+| Harbor Market — operating review | Clinic Access — service design |
+| --- | --- |
+| [![Harbor trend](examples/showcase/harbor/images/slide-03.png)](examples/showcase/harbor/deck.pptx) | [![Clinic journey](examples/showcase/clinic/images/slide-03.png)](examples/showcase/clinic/deck.pptx) |
+| [Source](examples/showcase/harbor/deck.html) · [PPTX](examples/showcase/harbor/deck.pptx) · [CSV](examples/showcase/harbor/metrics.csv) | [Source](examples/showcase/clinic/deck.html) · [PPTX](examples/showcase/clinic/deck.pptx) |
+
+[Explore the complete showcase](examples/showcase/README.md).
+
+> **Experimental (pre-1.0, started December 2026):** presentlib is in active development and not yet stable. APIs, supported syntax, behavior and generated output may change or break between releases. Pin a tested revision, review generated slides and report issues.
 
 ## Quickstart
 
 ```bash
-# Build the CLI (binary: target/release/presentlib)
+# Clone and build the CLI (requires a Rust toolchain and native build dependencies)
+git clone https://github.com/Siddharthgolecha/presentlib.git
+cd presentlib
 cargo build --release -p presentlib-cli
+export PATH="$PWD/target/release:$PATH"
 
 # Scaffold a starter deck, then preview it with live reload
 presentlib init my-deck
 presentlib dev my-deck/deck.html
+# Stop the preview server (Ctrl+C) before continuing, or use another terminal.
 
 # Check for overflow and out-of-bounds elements, then compile
 presentlib lint my-deck/deck.html --strict
@@ -30,7 +64,57 @@ A minimal deck:
 </deck>
 ```
 
-Other commands: `inspect` (dump the parsed deck as JSON), `verify` (render a PDF through LibreOffice), and `decompile` (turn an existing `.pptx` back into HTML and CSS). See the [API reference](docs/api-reference.md).
+Author → Preview → Validate → Compile → Present → Iterate
+
+See the [API reference](docs/api-reference.md) for installation details and command options.
+
+| Command | Purpose |
+| --- | --- |
+| `init` | Scaffold a project |
+| `dev` | Live preview |
+| `lint` | Check supported layout issues |
+| `inspect` | Inspect parsed or laid-out deck JSON |
+| `build` | Compile presentation |
+| `verify` | Build and render through LibreOffice |
+| `decompile` | Recover source-like artifacts |
+
+## What can you do today?
+
+- Compose reusable slide components and themes using supported HTML/CSS, Flexbox and Grid.
+- Connect CSV and JSON data and use build-time JavaScript (CLI and Python).
+- Generate editable PowerPoint charts, tables, shapes, equations and SmartArt where supported.
+- Preview with live reload, inspect layout geometry and lint in strict mode.
+- Compile PPTX and export SVG, PNG and PDF directly through the CLI; optional independent verification uses LibreOffice.
+- Decompile PPTX into source-like HTML, CSS and assets; fidelity varies.
+- Integrate via Rust crates, Python bindings and WebAssembly (a limited subset, without the script engine; see [WASM limitations](docs/api-reference.md#webassembly)).
+
+## Why I created presentlib
+
+I was frustrated with AI-generated presentations. Despite the progress in generative AI, I often found myself making slides manually because generated presentations lacked the quality and flexibility I wanted. That took a lot of time.
+
+Yet these same AI models were becoming remarkably capable of building sophisticated frontend interfaces. Why couldn't we bring those capabilities to presentations?
+
+Projects like [OpenUI](https://github.com/thesysdev/openui) and [A2UI](https://github.com/a2ui-project/a2ui) inspired me to explore a related idea: separating declarative composition from rendering. Rather than asking AI to manipulate PowerPoint objects directly or generate pictures of slides, why not let it express presentations in a language it already understands well — HTML and CSS — and build a compiler that translates supported constructs into native, editable presentation elements?
+
+That experiment became presentlib. The ambition goes beyond AI-generated slides: to make presentations first-class programmable artifacts and enable an open ecosystem of tools for creating, composing, validating and managing them.
+
+— Siddharth Golecha, creator of presentlib
+
+## Built as infrastructure
+
+![Compiler architecture](assets/branding/architecture.svg)
+
+Without relying on a headless browser for core compilation, the typed intermediate representation, parsing, styling, layout, native emitters and rendering backends live in a modular Rust workspace. Developers can build on shared infrastructure instead of independently implementing presentation generation. The source can live in Git alongside code and data, be validated in CI, and be rebuilt when inputs change. presentlib is not intended to replace visual editors; it provides a foundation on which better presentation tools can be built.
+
+[Architecture](docs/rust-architecture.md) · [Extending presentlib](docs/extending.md)
+
+## An ecosystem for presentations
+
+![Ecosystem vision](assets/branding/ecosystem.svg)
+
+presentlib's vision includes reusable components and design systems, visual editors, automated reporting, AI agents, language servers, slide-level review and collaboration tools, and additional rendering backends. These are potential directions, not shipped features or delivery commitments.
+
+Read [the vision](VISION.md) for the longer-term ambition.
 
 ## Documentation
 
@@ -48,7 +132,11 @@ The documentation is published at <https://siddharthgolecha.github.io/presentlib
 | [LLM cheat sheet](docs/llms.txt) | Compact prompt for generating decks |
 | [Changelog](CHANGELOG.md) | Release notes for every version |
 
-Follow the [technical guide](docs/guide/index.md) for complete examples from a first deck through reporting and programmatic integration. See the [real-world showcase](examples/showcase/README.md) for complete editable decks and images of every slide. Examples are also in [`examples/`](examples): the [guide examples](examples/guide), [`hello.html`](examples/hello.html), [`data_driven.html`](examples/data_driven.html), [`charts_gallery.html`](examples/charts_gallery.html), [`smartart_gallery.html`](examples/smartart_gallery.html) and [`multifile/`](examples/multifile/deck.html).
+Follow the [technical guide](docs/guide/index.md) for complete runnable examples and programmatic integrations.
+
+## Contributing
+
+Contributions across compilers, rendering, typography, design, developer tooling and AI-assisted workflows are welcome. Start with [CONTRIBUTING.md](CONTRIBUTING.md) and the [architecture guide](docs/rust-architecture.md). See [branding guidelines](BRANDING.md) for visual assets.
 
 ## Development
 
@@ -60,3 +148,4 @@ cargo check -p presentlib-wasm
 ## License
 
 [Apache License 2.0](LICENSE)
+

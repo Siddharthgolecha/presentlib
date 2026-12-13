@@ -65,94 +65,20 @@ pub fn write_pptx_file(
 /// Render a `LayoutDeck` into in-memory `.pptx` ZIP bytes.
 pub fn render_pptx_bytes(deck: &LayoutDeck, base_dir: Option<&Path>) -> Result<Vec<u8>, PptxError> {
     validate_zoom_targets(deck)?;
-    if deck.template_pkg.is_some()
-        && let Some(name) = deck
-            .slides
-            .iter()
-            .filter_map(|slide| slide.layout.as_deref())
-            .find(|name| deck.layouts.iter().any(|layout| layout.name == *name))
-    {
-        return Err(PptxError::IncompatibleLayout(name.to_string()));
-    }
+    reject_custom_layouts_with_template(deck)?;
 
-    let media_offset = deck
-        .template_pkg
-        .as_deref()
-        .map_or(0, |t| t.max_media_index);
-    let mut parts = PackageParts::with_media_offset(media_offset);
-    if deck
-        .slides
-        .iter()
-        .any(|slide| presentlib_layout::contains_zoom(&slide.root))
-        || deck
-            .layouts
-            .iter()
-            .any(|layout| presentlib_layout::contains_zoom(&layout.root))
-    {
-        parts.zoom_previews = presentlib_svg::rasterize_zoom_previews(
-            deck,
-            &presentlib_svg::SvgOptions {
-                base_dir: base_dir.map(Path::to_path_buf),
-                ..Default::default()
-            },
-        );
-        parts.zoom_sections = deck.sections.clone();
-    }
-    let slide_count = deck.slides.len();
+    let mut parts = new_package_parts(deck, base_dir);
     let slide_targets = build_slide_targets(&deck.slides);
 
-    let mut layout_num_by_name: HashMap<&str, usize> = HashMap::new();
-    let mut layouts: Vec<RenderedPart> = Vec::with_capacity(deck.layouts.len());
-    if deck.template_pkg.is_none() {
-        for (idx, template) in deck.layouts.iter().enumerate() {
-            layout_num_by_name.insert(&template.name, FIRST_CUSTOM_LAYOUT_NUM + idx);
-            layouts.push(render_layout(
-                LayoutRenderInputs {
-                    name: &template.name,
-                    root: &template.root,
-                    slide_count,
-                    theme: &deck.theme,
-                    base_dir,
-                    slide_targets: &slide_targets,
-                },
-                &mut parts,
-            ));
-        }
-    }
-
-    let slides: Vec<RenderedSlide> = deck
-        .slides
-        .iter()
-        .map(|slide| {
-            let layout_target = if let Some(tpl) = deck.template_pkg.as_deref() {
-                match tpl.resolve_slide_layout(slide.layout.as_deref()) {
-                    Some(l) => format!(
-                        "../{}",
-                        l.zip_path.strip_prefix("ppt/").unwrap_or(&l.zip_path)
-                    ),
-                    None => format!("../slideLayouts/slideLayout{BLANK_LAYOUT_NUM}.xml"),
-                }
-            } else {
-                let layout_num = slide
-                    .layout
-                    .as_deref()
-                    .and_then(|name| layout_num_by_name.get(name).copied())
-                    .unwrap_or(BLANK_LAYOUT_NUM);
-                format!("../slideLayouts/slideLayout{layout_num}.xml")
-            };
-            render_slide(
-                SlideRenderInputs {
-                    slide,
-                    slide_count,
-                    layout_rel_target: &layout_target,
-                    theme: &deck.theme,
-                    base_dir,
-                    slide_targets: &slide_targets,
-                },
-                &mut parts,
-            )
-        })
-        .collect();
+    let (layouts, layout_num_by_name) =
+        render_custom_layouts(deck, base_dir, &slide_targets, &mut parts);
+    let slides = render_slides(
+        deck,
+        base_dir,
+        &slide_targets,
+        &layout_num_by_name,
+        &mut parts,
+    );
 
     let imported = reuse::ImportedSlides::load(deck, base_dir)
         .map_err(|error| PptxError::SlideImport(error.to_string()))?;
@@ -170,6 +96,132 @@ pub fn render_pptx_bytes(deck: &LayoutDeck, base_dir: Option<&Path>) -> Result<V
         slides: &slides,
         parts: &parts,
     })
+}
+
+/// A corporate template supplies its own layouts, so slides naming an HTML layout are an error.
+fn reject_custom_layouts_with_template(deck: &LayoutDeck) -> Result<(), PptxError> {
+    if deck.template_pkg.is_none() {
+        return Ok(());
+    }
+    let conflicting = deck
+        .slides
+        .iter()
+        .filter_map(|slide| slide.layout.as_deref())
+        .find(|name| deck.layouts.iter().any(|layout| layout.name == *name));
+    match conflicting {
+        Some(name) => Err(PptxError::IncompatibleLayout(name.to_string())),
+        None => Ok(()),
+    }
+}
+
+fn new_package_parts(deck: &LayoutDeck, base_dir: Option<&Path>) -> PackageParts {
+    let media_offset = deck
+        .template_pkg
+        .as_deref()
+        .map_or(0, |t| t.max_media_index);
+    let mut parts = PackageParts::with_media_offset(media_offset);
+    if deck_contains_zoom(deck) {
+        parts.zoom_previews = presentlib_svg::rasterize_zoom_previews(
+            deck,
+            &presentlib_svg::SvgOptions {
+                base_dir: base_dir.map(Path::to_path_buf),
+                ..Default::default()
+            },
+        );
+        parts.zoom_sections = deck.sections.clone();
+    }
+    parts
+}
+
+fn deck_contains_zoom(deck: &LayoutDeck) -> bool {
+    deck.slides
+        .iter()
+        .any(|slide| presentlib_layout::contains_zoom(&slide.root))
+        || deck
+            .layouts
+            .iter()
+            .any(|layout| presentlib_layout::contains_zoom(&layout.root))
+}
+
+/// Render the deck's custom layouts and map each layout name to its `slideLayoutN` number.
+/// Template decks bring their own layouts, so nothing is rendered for them.
+fn render_custom_layouts<'a>(
+    deck: &'a LayoutDeck,
+    base_dir: Option<&Path>,
+    slide_targets: &HashMap<String, usize>,
+    parts: &mut PackageParts,
+) -> (Vec<RenderedPart>, HashMap<&'a str, usize>) {
+    let mut layout_num_by_name: HashMap<&str, usize> = HashMap::new();
+    let mut layouts: Vec<RenderedPart> = Vec::with_capacity(deck.layouts.len());
+    if deck.template_pkg.is_none() {
+        for (idx, template) in deck.layouts.iter().enumerate() {
+            layout_num_by_name.insert(&template.name, FIRST_CUSTOM_LAYOUT_NUM + idx);
+            layouts.push(render_layout(
+                LayoutRenderInputs {
+                    name: &template.name,
+                    root: &template.root,
+                    slide_count: deck.slides.len(),
+                    theme: &deck.theme,
+                    base_dir,
+                    slide_targets,
+                },
+                parts,
+            ));
+        }
+    }
+    (layouts, layout_num_by_name)
+}
+
+fn render_slides(
+    deck: &LayoutDeck,
+    base_dir: Option<&Path>,
+    slide_targets: &HashMap<String, usize>,
+    layout_num_by_name: &HashMap<&str, usize>,
+    parts: &mut PackageParts,
+) -> Vec<RenderedSlide> {
+    deck.slides
+        .iter()
+        .map(|slide| {
+            let layout_target = slide_layout_target(deck, slide, layout_num_by_name);
+            render_slide(
+                SlideRenderInputs {
+                    slide,
+                    slide_count: deck.slides.len(),
+                    layout_rel_target: &layout_target,
+                    theme: &deck.theme,
+                    base_dir,
+                    slide_targets,
+                },
+                parts,
+            )
+        })
+        .collect()
+}
+
+/// Relationship target (relative to `ppt/slides/`) of the layout a slide uses.
+fn slide_layout_target(
+    deck: &LayoutDeck,
+    slide: &LayoutSlide,
+    layout_num_by_name: &HashMap<&str, usize>,
+) -> String {
+    if let Some(template) = deck.template_pkg.as_deref() {
+        return match template.resolve_slide_layout(slide.layout.as_deref()) {
+            Some(layout) => format!(
+                "../{}",
+                layout
+                    .zip_path
+                    .strip_prefix("ppt/")
+                    .unwrap_or(&layout.zip_path)
+            ),
+            None => format!("../slideLayouts/slideLayout{BLANK_LAYOUT_NUM}.xml"),
+        };
+    }
+    let layout_num = slide
+        .layout
+        .as_deref()
+        .and_then(|name| layout_num_by_name.get(name).copied())
+        .unwrap_or(BLANK_LAYOUT_NUM);
+    format!("../slideLayouts/slideLayout{layout_num}.xml")
 }
 
 fn validate_zoom_targets(deck: &LayoutDeck) -> Result<(), PptxError> {
