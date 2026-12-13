@@ -83,9 +83,9 @@ function parseFontFaces(cssContent: string): ParsedFontFace[] {
 
 describe("Web Fonts Build & CSS Fidelity", () => {
   beforeAll(() => {
-    // Run the generator script before running assertions
+    // Run the generator script before running assertions. Subsetting 20 faces is slow on a cold CI runner.
     execFileSync("python3", [SCRIPT_PATH], { stdio: "pipe" });
-  });
+  }, 120_000);
 
   it("builds 20 WOFF2 files corresponding to all vendored TTFs", () => {
     const ttfFiles = (readdirSync(TTF_DIR) as string[]).filter((f: string) => f.endsWith(".ttf"));
