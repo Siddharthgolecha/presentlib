@@ -30,6 +30,43 @@ Plain static slide decks skip JavaScript initialization entirely.
 
 Template expansion is supported in the CLI and Python bindings. In WebAssembly builds (`presentlib-wasm`), `<script>` elements are stripped and `{{ ... }}` expressions remain as literal text.
 
+```mermaid
+flowchart TD
+  subgraph DataSources[External Data Files]
+    CSV[data/sales.csv]
+    JSON[data/meta.json]
+  end
+
+  subgraph ScriptStage[Script Execution & Transformation]
+    Script[deck script block: loadCSV and loadJSON]
+    Aggregate[JS Aggregations: filter, map, reduce, compute margins]
+  end
+
+  subgraph TemplateStage[Build-Time Template Expansion]
+    Interpolate[Expressions: evaluate double-brace values]
+    Directives[Directives: p-for loops and p-if conditions]
+    Components[Components: expand custom tags and default slots]
+  end
+
+  subgraph RenderStage[Compile and Emit]
+    DOM[Evaluated HTML and CSS DOM]
+    Compiler[Layout Engine and OpenXML Generator]
+    Slides[Native deck.pptx and slide previews]
+  end
+
+  CSV --> Script
+  JSON --> Script
+  Script --> Aggregate
+  Aggregate --> Interpolate
+  Aggregate --> Directives
+  Aggregate --> Components
+  Interpolate --> DOM
+  Directives --> DOM
+  Components --> DOM
+  DOM --> Compiler
+  Compiler --> Slides
+```
+
 ## Loading and shaping data
 
 Place `<script>` tags at the deck level to load datasets, validate inputs, and compute derived variables. All `<script>` blocks run in document order within a single shared global scope.
@@ -161,6 +198,9 @@ Applying `p-for` directly to a `<slide>` generates one complete slide per item i
 
 In the running example, three regions exist in `data/sales.csv`, producing three region slides between the executive summary and the highlights slide. Adding or removing regions in the CSV automatically scales the output deck without editing HTML markup.
 
+![Dynamic regional slide preview](../images/guide/05-data-driven-decks/dynamic-region-slide.png)
+*Slide preview rendered by presentlib, showing a regional performance slide generated dynamically via p-for loop over dataset rows.*
+
 ## Components and slots
 
 Define reusable markup templates with `<component>` and invoke them as custom HTML tags.
@@ -197,6 +237,9 @@ Component behavior and conventions:
 - **Attributes not forwarded:** Attributes like `class`, `id`, and `style` on a component call site are not forwarded to internal container elements automatically. Pass styling flags under explicit prop names (such as `alert` or `variant`) and map them to classes inside the component.
 - **External component files:** Components can be defined in separate files and imported using `<link rel="component" href="components.html">`. Local definitions override imported ones of the same name.
 - **Removal:** `<component>` definition blocks are removed from final slide output.
+
+![Executive summary slide preview](../images/guide/05-data-driven-decks/executive-summary.png)
+*Slide preview rendered by presentlib, showing executive summary KPI cards and alert borders generated from data and components.*
 
 ## Built-in components
 

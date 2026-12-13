@@ -10,6 +10,19 @@ The earlier chapters teach one feature family at a time. This chapter combines t
 
 Every scenario folder is self-contained. It copies nothing from other chapters, so you can copy a folder out of the repository and build it. All commands below run from the repository root with `presentlib` on `PATH`.
 
+```mermaid
+flowchart LR
+  subgraph S1[Scenario 1: Quarterly report]
+    A1[metrics.csv] --> A2[script derives figures] --> A3[charts, table and insights]
+  end
+  subgraph S2[Scenario 2: Pitch deck]
+    B1[Theme and components] --> B2[Diagram, chart and SmartArt] --> B3[Animation, transitions and notes]
+  end
+  subgraph S3[Scenario 3: Branded deck]
+    C1[template-source.html] --> C2[brand-template.pptx] --> C3[Slides bound to placeholders]
+  end
+```
+
 ## Scenario 1: Quarterly report from CSV
 
 **Problem.** A report is rebuilt every period from a spreadsheet export. Retyping figures, redrawing charts and re-checking totals by hand wastes time and introduces mismatches between slides.
@@ -49,6 +62,22 @@ presentlib build examples/guide/10-cookbook/quarterly-report/deck.html --strict 
 ```
 
 The script runs at build time. The `.pptx` contains no JavaScript, only the resulting text, native charts and table cells. Chart `categories` and `values` take comma-separated text, so the script joins arrays into strings.
+
+```mermaid
+flowchart LR
+  Csv[metrics.csv] -->|loadCSV| Rows[rows]
+  Rows --> Derived[growth, margin, best month, watch list]
+  Derived --> Text[Headline and insight cards]
+  Derived --> Chart[Native charts]
+  Derived --> Table[Table rows with p-for]
+  Text --> Pptx[report.pptx]
+  Chart --> Pptx
+  Table --> Pptx
+```
+
+![Preview of the trend slide of the quarterly report, a native column chart of revenue and cost](../images/guide/10-cookbook/quarterly-trend.png)
+
+*The trend slide of the quarterly report: revenue and cost columns for six months, produced from `metrics.csv`. This is a preview rendered by presentlib, not a PowerPoint screenshot.*
 
 ### What the example does and why it matters
 
@@ -128,6 +157,22 @@ presentlib build examples/guide/10-cookbook/pitch-deck/deck.html --strict \
   ...
 </smartart>
 ```
+
+```mermaid
+flowchart LR
+  P[Problem: three cards fade in] --> S[Solution: three benefit cards]
+  S --> A[Architecture: flowchart diagram]
+  A --> T[Traction: chart and stats]
+  T --> R[Roadmap: SmartArt]
+```
+
+![Preview of the pitch deck architecture slide, a flowchart drawn from text as shapes and connectors](../images/guide/10-cookbook/pitch-architecture.png)
+
+*The architecture slide of the pitch deck: a flowchart written as text and laid out by presentlib. This is a preview rendered by presentlib, not a PowerPoint screenshot.*
+
+![Preview of the pitch deck roadmap slide, a four-step chevron SmartArt](../images/guide/10-cookbook/pitch-roadmap.png)
+
+*The roadmap slide of the pitch deck: four chevron steps from native SmartArt. This is a preview rendered by presentlib, not a PowerPoint screenshot.*
 
 ### What the example does and why it matters
 
@@ -210,6 +255,16 @@ Why two steps. In this run, a deck-level `<layout name="Content">` was written t
 - Brand values for `accent1`, `accent5` and `accent6` in the theme, and `Georgia` and `Arial` as heading and body fonts.
 
 If you already have a corporate `.pptx` or `.potx`, skip this section and point `template=` at it.
+
+```mermaid
+flowchart LR
+  Src[template-source.html with three layout elements] -->|presentlib build| Base[base.pptx]
+  Base -->|make-template.py adds placeholders, colours and fonts| Tpl[brand-template.pptx]
+  Tpl -->|template attribute| Deck[deck.html]
+  Deck -->|presentlib build --strict| Out[Branded deck.pptx]
+```
+
+No slide preview is shown for this scenario. The generated template is not stored in the repository, and in this run the preview did not draw the template layout's artwork (see the edge cases below), so a preview would not show what PowerPoint shows.
 
 ### The content deck
 
