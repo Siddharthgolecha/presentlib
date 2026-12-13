@@ -257,7 +257,12 @@ mod tests {
 
     #[test]
     fn rejects_invalid_or_reserved_loop_bindings() {
-        for raw in ["class in items", "x-y in items", "(x, x) in items", "(x, i, j) in items"] {
+        for raw in [
+            "class in items",
+            "x-y in items",
+            "(x, x) in items",
+            "(x, i, j) in items",
+        ] {
             assert!(parse_p_for(raw).is_err(), "{raw}");
         }
         assert!(parse_p_for("(item, i) in items").is_ok());

@@ -101,12 +101,8 @@ pub(crate) fn emit_table_svg(
         return;
     }
     let r = ln.rect;
-    let boxes = table_cell_rectangles_with_heights(
-        rows,
-        params.col_widths,
-        r,
-        &ln.table_row_heights_pt,
-    );
+    let boxes =
+        table_cell_rectangles_with_heights(rows, params.col_widths, r, &ln.table_row_heights_pt);
     let style = resolve_table_style(ln, params, theme);
 
     let heights = fit_table_row_heights(rows.len(), r.height, &ln.table_row_heights_pt);

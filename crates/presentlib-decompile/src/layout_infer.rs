@@ -155,7 +155,7 @@ fn promote_full_bleed_background(slide: &mut ParsedSlide, width: f32, height: f3
     let rect = first.rect;
     let style = &first.style;
     if !matches!(
-        first.payload,
+        &first.payload,
         ElementPayload::Shape {
             kind: ShapeKind::Rect,
             text: None,
@@ -668,4 +668,79 @@ fn union_rects(rects: impl Iterator<Item = Rect>) -> Option<Rect> {
         width: (max_x - min_x).max(0.0),
         height: (max_y - min_y).max(0.0),
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use presentlib_ir::Color;
+    use presentlib_style::Background;
+
+    fn rectangle(rect: Rect) -> ParsedElement {
+        ParsedElement {
+            spid: None,
+            name: None,
+            rect,
+            style: ElementStyle {
+                background: Some(Background::Solid(Color::WHITE)),
+                ..Default::default()
+            },
+            animate: None,
+            payload: ElementPayload::Shape {
+                kind: ShapeKind::Rect,
+                text: None,
+            },
+        }
+    }
+
+    fn slide(elements: Vec<ParsedElement>) -> ParsedSlide {
+        ParsedSlide {
+            index: 0,
+            name: None,
+            notes: None,
+            rich_notes: None,
+            background: None,
+            transition: None,
+            elements,
+        }
+    }
+
+    #[test]
+    fn full_bleed_bottom_rectangle_becomes_slide_background() {
+        let background = rectangle(Rect {
+            x: 0.0,
+            y: 0.0,
+            width: 960.0,
+            height: 540.0,
+        });
+        let content = rectangle(Rect {
+            x: 20.0,
+            y: 20.0,
+            width: 200.0,
+            height: 100.0,
+        });
+        let inferred = reconstruct_slide(
+            slide(vec![background, content]),
+            LayoutMode::Hybrid,
+            960.0,
+            540.0,
+        );
+        assert!(inferred.slide.background.is_some());
+        assert_eq!(inferred.flow_children.len(), 1);
+        assert!(inferred.overlay_children.is_empty());
+    }
+
+    #[test]
+    fn exact_mode_keeps_the_original_shape() {
+        let background = rectangle(Rect {
+            x: 0.0,
+            y: 0.0,
+            width: 960.0,
+            height: 540.0,
+        });
+        let inferred =
+            reconstruct_slide(slide(vec![background]), LayoutMode::Exact, 960.0, 540.0);
+        assert!(inferred.slide.background.is_none());
+        assert_eq!(inferred.overlay_children.len(), 1);
+    }
 }

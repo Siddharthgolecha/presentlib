@@ -110,11 +110,35 @@ fn shape_paragraph(
     buffer.set_rich_text(font_system, rich, base, Shaping::Advanced);
     buffer.shape_until_scroll(font_system, false);
 
+    // cosmic-text 0.12 does not include tracking in its line breaker. Reflow
+    // positive tracking against the actual shaped line widths. Bound the work:
+    // if a glyph alone is too wide, the caller still sees overflow.
+    let mut result = tracked_extents(&buffer, style.letter_spacing);
+    if let Some(target) = wrap_width
+        && constraints.wrap
+        && style.letter_spacing > 0.01
+    {
+        let mut current = target;
+        for _ in 0..8 {
+            let excess = result.0 - target;
+            if excess <= 0.01 || current <= 1.0 {
+                break;
+            }
+            current = (current - excess).max(1.0);
+            buffer.set_size(font_system, Some(current), None);
+            buffer.shape_until_scroll(font_system, false);
+            result = tracked_extents(&buffer, style.letter_spacing);
+        }
+    }
+    result
+}
+
+fn tracked_extents(buffer: &Buffer, spacing: f32) -> (f32, usize) {
     let mut widest = 0.0f32;
     let mut line_count = 0usize;
     for run in buffer.layout_runs() {
-        let extra = if style.letter_spacing.abs() > 0.01 {
-            (run.glyphs.len().saturating_sub(1) as f32) * style.letter_spacing
+        let extra = if spacing.abs() > 0.01 {
+            (run.glyphs.len().saturating_sub(1) as f32) * spacing
         } else {
             0.0
         };
@@ -285,4 +309,27 @@ mod tests {
             5.0
         );
     }
+
+    #[test]
+    fn positive_tracking_reflows_wrapped_text() {
+        let mut fonts = FontSystem::new();
+        let mut style = ComputedStyle::root_default(&Theme::default());
+        style.font_size = 20.0;
+        let paragraphs = vec![vec![RichSpan::plain("AAA AAA AAA")]];
+        let (width, untracked_height) = measure_paragraphs(
+            &mut fonts,
+            &paragraphs,
+            &style,
+            TextConstraints::wrapping(None),
+        );
+        style.letter_spacing = 8.0;
+        let (_, tracked_height) = measure_paragraphs(
+            &mut fonts,
+            &paragraphs,
+            &style,
+            TextConstraints::wrapping(Some(width + 1.0)),
+        );
+        assert!(tracked_height > untracked_height);
+    }
+
 }

@@ -516,7 +516,8 @@ fn check_table_fit(cx: &mut ExtractCtx<'_>, styled: &StyledNode, rect: Rect) -> 
     else {
         return Vec::new();
     };
-    let heights = required_table_row_heights(cx.font_system, &styled.style, rows, col_widths, rect.width);
+    let heights =
+        required_table_row_heights(cx.font_system, &styled.style, rows, col_widths, rect.width);
     let required: f32 = heights.iter().sum();
     if required > rect.height + TEXT_OVERFLOW_TOLERANCE_PT {
         cx.warn(

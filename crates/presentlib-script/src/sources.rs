@@ -37,10 +37,13 @@ pub(crate) fn resolve_safe_path(
         path: base.display().to_string(),
         message: e.to_string(),
     })?;
-    let canonical = canonical_base.join(p).canonicalize().map_err(|e| ScriptError::Io {
-        path: rel.to_string(),
-        message: e.to_string(),
-    })?;
+    let canonical = canonical_base
+        .join(p)
+        .canonicalize()
+        .map_err(|e| ScriptError::Io {
+            path: rel.to_string(),
+            message: e.to_string(),
+        })?;
     if !canonical.starts_with(&canonical_base) {
         return Err(ScriptError::Io {
             path: rel.to_string(),
