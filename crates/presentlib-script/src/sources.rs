@@ -30,29 +30,10 @@ pub(crate) fn resolve_safe_path(
             });
         }
     }
-    // Resolve the real path as well as its lexical components. A deck-local
-    // symlink must not grant access outside the deck's directory.
-    let base = base_dir
-        .filter(|path| !path.as_os_str().is_empty())
-        .unwrap_or_else(|| Path::new("."));
-    let canonical_base = base.canonicalize().map_err(|e| ScriptError::Io {
-        path: base.display().to_string(),
-        message: e.to_string(),
-    })?;
-    let canonical = canonical_base
-        .join(p)
-        .canonicalize()
-        .map_err(|e| ScriptError::Io {
-            path: rel.to_string(),
-            message: e.to_string(),
-        })?;
-    if !canonical.starts_with(&canonical_base) {
-        return Err(ScriptError::Io {
-            path: rel.to_string(),
-            message: "symlink target escapes the deck directory".to_string(),
-        });
-    }
-    Ok(canonical)
+    presentlib_ir::security::resolve_confined_path(base_dir, p).map_err(|error| ScriptError::Io {
+        path: rel.to_string(),
+        message: error.to_string(),
+    })
 }
 
 /// Source of a `<script>`: the file named by `src`, else its inline text (`None` when blank).

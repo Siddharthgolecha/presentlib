@@ -142,6 +142,27 @@ mod tests {
     }
 
     #[test]
+    fn recursive_components_and_oversized_arrays_fail_cleanly() {
+        let recursive = vec![
+            el("component", &[("name", "recur")], vec![el("recur", &[], vec![])]),
+            el("recur", &[], vec![]),
+        ];
+        assert!(matches!(
+            expand_dom(&recursive, None),
+            Err(ScriptError::ExpansionLimit(_))
+        ));
+        let array = vec![el(
+            "box",
+            &[("p-for", "x in Array(501).fill(0)")],
+            vec![],
+        )];
+        assert!(matches!(
+            expand_dom(&array, None),
+            Err(ScriptError::ExpansionLimit(_))
+        ));
+    }
+
+    #[test]
     fn expands_script_p_for_p_if_and_component() {
         let dom = vec![
             el(

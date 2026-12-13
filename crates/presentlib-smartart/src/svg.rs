@@ -138,11 +138,9 @@ fn resolve_image_href(src: &str, base_dir: Option<&Path>) -> String {
     if src.starts_with("data:") || src.starts_with("http://") || src.starts_with("https://") {
         return src.to_string();
     }
-    let path = match base_dir {
-        Some(dir) => dir.join(src),
-        None => Path::new(src).to_path_buf(),
-    };
-    if let Ok(bytes) = std::fs::read(&path) {
+    if let Ok(path) = presentlib_ir::security::resolve_confined_path(base_dir, Path::new(src))
+        && let Ok(bytes) = std::fs::read(&path)
+    {
         let mime = match path
             .extension()
             .and_then(|e| e.to_str())
@@ -159,7 +157,7 @@ fn resolve_image_href(src: &str, base_dir: Option<&Path>) -> String {
         let b64 = presentlib_ir::text::base64_encode(&bytes);
         return format!("data:{mime};base64,{b64}");
     }
-    src.to_string()
+    String::new()
 }
 
 /// Head width of home-plate/chevron tips, as a fraction of the shape width (capped by height).
@@ -338,11 +336,12 @@ fn render_shape_geom_svg(
 ) {
     let paint = shape_paint_attrs(sh, defs, def_counter);
 
-    if let Some(ref href) = sh.href {
+    let href = sh.href.as_deref().filter(|href| presentlib_ir::security::safe_hyperlink(href));
+    if let Some(href) = href {
         out.push_str(&format!("    <a href=\"{}\">\n", xml_escape(href)));
     }
     push_geom_element(sh, &paint, out);
-    if sh.href.is_some() {
+    if href.is_some() {
         out.push_str("    </a>\n");
     }
 }
@@ -484,8 +483,8 @@ fn push_tspan(style: &StyledWord, text: &str, out: &mut String) {
         .color
         .map(|c| format!(" fill=\"{}\"", c.to_css()))
         .unwrap_or_default();
-    match style.href {
-        Some(ref href) => out.push_str(&format!(
+    match style.href.as_deref().filter(|href| presentlib_ir::security::safe_hyperlink(href)) {
+        Some(href) => out.push_str(&format!(
             "<a href=\"{}\"><tspan{fw}{fi}{fu}{fc}>{}</tspan></a>",
             xml_escape(href),
             xml_escape(text)

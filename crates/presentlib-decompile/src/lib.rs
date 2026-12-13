@@ -261,6 +261,17 @@ mod tests {
     use presentlib_style::style_deck;
 
     #[test]
+    fn project_output_rejects_traversal() {
+        let root = std::env::temp_dir().join(format!("presentlib-output-path-{}", std::process::id()));
+        std::fs::create_dir_all(&root).unwrap();
+        for rel in ["../outside", "assets/../../outside", "/outside", r"assets\..\outside"] {
+            assert!(write_project_file(&root, rel, b"test").is_err());
+        }
+        assert!(write_project_file(&root, "assets/inside.bin", b"test").is_ok());
+        std::fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[test]
     fn test_ooxml_color_resolution_and_modifiers() {
         let theme = PptxTheme::default();
         let xml = parse_xml(r#"<a:solidFill><a:schemeClr val="accent1"><a:lumMod val="50000"/></a:schemeClr></a:solidFill>"#).unwrap();

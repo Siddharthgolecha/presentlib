@@ -497,6 +497,8 @@ async fn asset_handler(
             [
                 (header::CONTENT_TYPE, mime_for_path(&canonical)),
                 (header::CACHE_CONTROL, "no-cache"),
+                (header::X_CONTENT_TYPE_OPTIONS, "nosniff"),
+                (header::CONTENT_SECURITY_POLICY, "sandbox; default-src 'none'"),
             ],
             bytes,
         )
