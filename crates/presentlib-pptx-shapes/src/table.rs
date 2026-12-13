@@ -6,7 +6,9 @@ use presentlib_ir::units::pt_to_emu;
 use presentlib_ir::{
     Color, HAlign, Node, NodeKind, ShapeKind, TableBorder, TableCell, TableCellOverlay, Theme,
 };
-use presentlib_layout::{LayoutNode, Rect, fit_table_row_heights, table_cell_rectangles_with_heights};
+use presentlib_layout::{
+    LayoutNode, Rect, fit_table_row_heights, table_cell_rectangles_with_heights,
+};
 use presentlib_style::Background;
 use presentlib_xml::El;
 
@@ -365,7 +367,11 @@ fn build_table(
         let cells: Vec<El> = (0..cols)
             .map(|c_idx| ctx.cell(row.get(c_idx), row_idx, &mut em.rels))
             .collect();
-        tbl = tbl.child(El::new("a:tr").attr("h", row_heights[row_idx]).children(cells));
+        tbl = tbl.child(
+            El::new("a:tr")
+                .attr("h", row_heights[row_idx])
+                .children(cells),
+        );
     }
     tbl
 }

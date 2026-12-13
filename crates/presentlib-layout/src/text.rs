@@ -270,7 +270,7 @@ mod tests {
     #[test]
     fn autofit_shrinks_when_single_line_is_too_wide() {
         let mut fonts = FontSystem::new();
-        let mut style = ComputedStyle::root_default(&Theme::default());
+        let mut style = ComputedStyle::root_default(&Theme::default_theme());
         style.font_size = 36.0;
         let paragraphs = vec![vec![RichSpan::plain("Wide heading")]];
         let (width, _) = measure_paragraphs(
@@ -301,7 +301,7 @@ mod tests {
     #[test]
     fn autofit_does_not_enlarge_text_below_the_search_floor() {
         let mut fonts = FontSystem::new();
-        let mut style = ComputedStyle::root_default(&Theme::default());
+        let mut style = ComputedStyle::root_default(&Theme::default_theme());
         style.font_size = 5.0;
         let paragraphs = vec![vec![RichSpan::plain("Cannot fit")]];
         assert_eq!(
@@ -313,7 +313,7 @@ mod tests {
     #[test]
     fn positive_tracking_reflows_wrapped_text() {
         let mut fonts = FontSystem::new();
-        let mut style = ComputedStyle::root_default(&Theme::default());
+        let mut style = ComputedStyle::root_default(&Theme::default_theme());
         style.font_size = 20.0;
         let paragraphs = vec![vec![RichSpan::plain("AAA AAA AAA")]];
         let (width, untracked_height) = measure_paragraphs(
@@ -331,5 +331,4 @@ mod tests {
         );
         assert!(tracked_height > untracked_height);
     }
-
 }
