@@ -110,6 +110,7 @@ impl SvgRenderer<'_> {
         // Computed up front (even for braces) because gradient fills register entries in `defs`.
         let fill = self.fill_or_none(ln);
         let stroke = stroke_attrs(&ln.style);
+        let opacity = &format!("{opacity}{}", self.shadow_filter(ln));
         let brace_path = match shape {
             ShapeKind::BraceLeft => Some(brace_left_path(r)),
             ShapeKind::BraceRight => Some(brace_right_path(r)),
@@ -127,6 +128,15 @@ impl SvgRenderer<'_> {
         }
 
         match shape {
+            ShapeKind::Rect | ShapeKind::Rounded
+                if ln.style.corner_radii.iter().any(Option::is_some) =>
+            {
+                if let Some(path) = crate::paint::corner_path(ln, r) {
+                    self.out.push_str(&format!(
+                        "  <path d=\"{path}\" fill=\"{fill}\"{stroke}{opacity}/>\n"
+                    ));
+                }
+            }
             ShapeKind::Ellipse | ShapeKind::Circle => {
                 self.out.push_str(&format!(
                     "  <ellipse cx=\"{:.2}\" cy=\"{:.2}\" rx=\"{:.2}\" ry=\"{:.2}\" fill=\"{fill}\"{stroke}{opacity}/>\n",

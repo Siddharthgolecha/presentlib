@@ -34,12 +34,20 @@ impl Color {
 
     pub fn from_hex(raw: &str) -> Option<Self> {
         let s = raw.trim().strip_prefix('#')?;
+        if !s.is_ascii() {
+            return None;
+        }
         match s.len() {
-            3 => {
+            3 | 4 => {
                 let r = u8::from_str_radix(&s[0..1], 16).ok()? * 17;
                 let g = u8::from_str_radix(&s[1..2], 16).ok()? * 17;
                 let b = u8::from_str_radix(&s[2..3], 16).ok()? * 17;
-                Some(Self::rgb(r, g, b))
+                let a = if s.len() == 4 {
+                    u8::from_str_radix(&s[3..4], 16).ok()? as f32 / 15.0
+                } else {
+                    1.0
+                };
+                Some(Self::rgba(r, g, b, a))
             }
             6 => {
                 let r = u8::from_str_radix(&s[0..2], 16).ok()?;

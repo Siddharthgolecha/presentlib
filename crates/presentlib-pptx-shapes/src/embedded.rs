@@ -55,7 +55,11 @@ fn smartart_style_ctx(ln: &LayoutNode) -> presentlib_smartart::SmartArtStyleCtx 
 
 /// Embed a local image and emit a `<p:pic>`; silently skipped when the file is unreadable.
 pub fn emit_image(em: &mut SlideEmitter<'_>, ln: &LayoutNode, src: &str) {
-    if src.is_empty() {
+    if src.is_empty()
+        || ln
+            .image_content_rect
+            .is_some_and(|rect| rect.width <= 0.0 || rect.height <= 0.0)
+    {
         return;
     }
     if ln.node.tag == "diagram-raster"

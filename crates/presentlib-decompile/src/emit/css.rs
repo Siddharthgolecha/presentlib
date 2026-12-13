@@ -115,24 +115,50 @@ pub(super) fn format_element_style_css(s: &ElementStyle) -> String {
             bc.to_css()
         );
     }
-    if s.border_radius_pt > MIN_BORDER_RADIUS_PT {
+    if let Some(radii) = &s.corner_radii_pt {
+        let axis = |horizontal| {
+            radii
+                .iter()
+                .map(|(x, y)| format!("{}pt", fmt_f(if horizontal { *x } else { *y })))
+                .collect::<Vec<_>>()
+                .join(" ")
+        };
+        putln!(out, "  border-radius: {} / {};", axis(true), axis(false));
+    } else if s.border_radius_pt > MIN_BORDER_RADIUS_PT {
         putln!(out, "  border-radius: {}pt;", fmt_f(s.border_radius_pt));
     }
-    if let Some(sh) = &s.box_shadow {
-        putln!(
-            out,
-            "  box-shadow: {}pt {}pt {}pt {};",
-            fmt_f(sh.x),
-            fmt_f(sh.y),
-            fmt_f(sh.blur),
-            sh.color.to_css()
-        );
+    let shadow = |s: presentlib_ir::Shadow| {
+        format!(
+            "{}pt {}pt {}pt {}",
+            fmt_f(s.x),
+            fmt_f(s.y),
+            fmt_f(s.blur),
+            s.color.to_css()
+        )
+    };
+    let layers: Vec<_> = s
+        .box_shadow
+        .map(shadow)
+        .into_iter()
+        .chain(
+            s.inner_shadow
+                .map(|layer| format!("inset {}", shadow(layer))),
+        )
+        .collect();
+    if !layers.is_empty() {
+        putln!(out, "  box-shadow: {};", layers.join(", "));
     }
     if (s.opacity - 1.0).abs() > OPACITY_EPSILON {
         putln!(out, "  opacity: {:.2};", s.opacity);
     }
-    if s.rotate_deg.abs() > MIN_ROTATION_DEG {
-        putln!(out, "  transform: rotate({}deg);", fmt_f(s.rotate_deg));
+    if s.rotate_deg.abs() > MIN_ROTATION_DEG || s.flip_h || s.flip_v {
+        let mut transform = format!("rotate({}deg)", fmt_f(s.rotate_deg));
+        if s.flip_h || s.flip_v {
+            let h = if s.flip_h { -1 } else { 1 };
+            let v = if s.flip_v { -1 } else { 1 };
+            write!(transform, " scale({h}, {v})").expect("writing into a string cannot fail");
+        }
+        putln!(out, "  transform: {};", transform);
     }
     out
 }
@@ -161,7 +187,18 @@ pub(super) fn format_text_style_css(tx: &ParsedTextBody) -> String {
     if let Some(va) = tx.vertical_align {
         putln!(out, "  vertical-align: {};", valign_name(va));
     }
-    if let Some(lh) = tx.line_height {
+    if tx
+        .paragraphs
+        .iter()
+        .flatten()
+        .any(|span| span.text.contains("  "))
+    {
+        let whitespace = if tx.wrap { "pre-wrap" } else { "pre" };
+        putln!(out, "  white-space: {};", whitespace);
+    }
+    if let Some(lh) = tx.line_height_pt {
+        putln!(out, "  line-height: {}pt;", fmt_f(lh));
+    } else if let Some(lh) = tx.line_height {
         putln!(out, "  line-height: {:.2};", lh);
     }
     if let Some(ls) = tx.letter_spacing_pt {

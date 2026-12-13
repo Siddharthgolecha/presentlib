@@ -23,6 +23,8 @@ pub(super) fn apply_background_declaration(
                 style.background = Some(Background::Gradient(grad));
             } else if let Some(c) = theme.resolve_color(v) {
                 style.background = Some(Background::Solid(c));
+            } else {
+                return false;
             }
         }
         "background-image" => {
@@ -30,13 +32,16 @@ pub(super) fn apply_background_declaration(
                 style.background_image = None;
             } else if let Some(src) = parse_css_url(v) {
                 set_background_image(style, src);
+            } else {
+                return false;
             }
         }
         "background-size" => {
             let fit = match v.to_ascii_lowercase().as_str() {
                 "contain" => ImageFit::Contain,
                 "stretch" | "100% 100%" => ImageFit::Stretch,
-                _ => ImageFit::Cover,
+                "cover" => ImageFit::Cover,
+                _ => return false,
             };
             if let Some(bg_img) = &mut style.background_image {
                 bg_img.fit = fit;

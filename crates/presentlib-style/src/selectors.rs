@@ -1,80 +1,100 @@
-//! Selector matching against a node and its ancestor chain.
+//! Selector matching against a node, its source siblings, and its ancestors.
 
-use presentlib_ir::{Combinator, ComplexSelector, CompoundSelector, Node, PseudoClass};
+use presentlib_ir::{
+    AttributeOperator, AttributeSelector, Combinator, ComplexSelector, CompoundSelector,
+    GeneratedSide, Node, PseudoClass,
+};
+
+#[derive(Clone, Copy)]
+pub(crate) struct SiblingPos<'a> {
+    pub(crate) index: usize,
+    pub(crate) siblings: &'a [Node],
+}
+
+impl SiblingPos<'_> {
+    fn count(self) -> usize {
+        self.siblings.len().max(1)
+    }
+}
 
 #[derive(Clone, Copy)]
 pub(crate) struct AncestorRef<'a> {
     pub(crate) node: &'a Node,
-    pub(crate) sibling_index: usize,
-    pub(crate) sibling_count: usize,
+    pub(crate) pos: SiblingPos<'a>,
 }
 
 pub(crate) fn matches_complex(
     sel: &ComplexSelector,
     node: &Node,
     ancestors: &[AncestorRef<'_>],
-    sibling_index: usize,
-    sibling_count: usize,
+    pos: SiblingPos<'_>,
 ) -> bool {
-    let mut chain: Vec<(Option<Combinator>, &CompoundSelector)> = Vec::new();
-    chain.push((None, &sel.head));
-    for (comb, comp) in &sel.rest {
-        chain.push((Some(*comb), comp));
-    }
-
-    let Some(&(last_combinator, last)) = chain.last() else {
-        return false;
-    };
-    if !matches_compound(last, node, sibling_index, sibling_count) {
-        return false;
-    }
-    if chain.len() == 1 {
-        return true;
-    }
-
-    matches_ancestors(&chain[..chain.len() - 1], last_combinator, ancestors)
+    matches_prefix(sel, sel.rest.len(), node, ancestors, pos, None)
 }
 
-fn matches_ancestors(
-    remaining: &[(Option<Combinator>, &CompoundSelector)],
-    combinator_to_child: Option<Combinator>,
+pub(crate) fn matches_generated(
+    sel: &ComplexSelector,
+    node: &Node,
     ancestors: &[AncestorRef<'_>],
+    pos: SiblingPos<'_>,
+    side: GeneratedSide,
 ) -> bool {
-    if remaining.is_empty() {
-        return true;
+    matches_prefix(sel, sel.rest.len(), node, ancestors, pos, Some(side))
+}
+
+fn matches_prefix(
+    sel: &ComplexSelector,
+    steps: usize,
+    node: &Node,
+    ancestors: &[AncestorRef<'_>],
+    pos: SiblingPos<'_>,
+    generated: Option<GeneratedSide>,
+) -> bool {
+    if steps == 0 {
+        return matches_compound(&sel.head, node, ancestors, pos, generated);
     }
-    if ancestors.is_empty() {
+    let (comb, target) = &sel.rest[steps - 1];
+    if !matches_compound(target, node, ancestors, pos, generated) {
         return false;
     }
-    let (prev_comb, target) = remaining[remaining.len() - 1];
-    match combinator_to_child.unwrap_or(Combinator::Descendant) {
-        Combinator::Child => {
-            let parent = ancestors[ancestors.len() - 1];
-            matches_compound(
-                target,
-                parent.node,
-                parent.sibling_index,
-                parent.sibling_count,
-            ) && matches_ancestors(
-                &remaining[..remaining.len() - 1],
-                prev_comb,
-                &ancestors[..ancestors.len() - 1],
+    match comb {
+        Combinator::Child => ancestors.split_last().is_some_and(|(parent, above)| {
+            matches_prefix(sel, steps - 1, parent.node, above, parent.pos, None)
+        }),
+        Combinator::Descendant => ancestors.iter().enumerate().rev().any(|(i, ancestor)| {
+            matches_prefix(
+                sel,
+                steps - 1,
+                ancestor.node,
+                &ancestors[..i],
+                ancestor.pos,
+                None,
             )
-        }
-        Combinator::Descendant => {
-            for idx in (0..ancestors.len()).rev() {
-                let anc = ancestors[idx];
-                if matches_compound(target, anc.node, anc.sibling_index, anc.sibling_count)
-                    && matches_ancestors(
-                        &remaining[..remaining.len() - 1],
-                        prev_comb,
-                        &ancestors[..idx],
+        }),
+        Combinator::AdjacentSibling | Combinator::GeneralSibling => {
+            let Some(prior) = pos.siblings.get(..pos.index) else {
+                return false;
+            };
+            let limit = if *comb == Combinator::AdjacentSibling {
+                1
+            } else {
+                prior.len()
+            };
+            prior
+                .iter()
+                .enumerate()
+                .rev()
+                .take(limit)
+                .any(|(index, sibling)| {
+                    matches_prefix(
+                        sel,
+                        steps - 1,
+                        sibling,
+                        ancestors,
+                        SiblingPos { index, ..pos },
+                        None,
                     )
-                {
-                    return true;
-                }
-            }
-            false
+                })
         }
     }
 }
@@ -82,44 +102,94 @@ fn matches_ancestors(
 fn matches_compound(
     sel: &CompoundSelector,
     node: &Node,
-    sibling_index: usize,
-    sibling_count: usize,
+    ancestors: &[AncestorRef<'_>],
+    pos: SiblingPos<'_>,
+    generated: Option<GeneratedSide>,
 ) -> bool {
-    if let Some(tag) = &sel.tag
-        && tag != "*"
-        && tag != &node.tag
+    if sel.pseudos.iter().find_map(|p| match p {
+        PseudoClass::Generated(side) => Some(*side),
+        _ => None,
+    }) != generated
     {
         return false;
     }
-    if let Some(id) = &sel.id
-        && node.id.as_deref() != Some(id.as_str())
+    if sel
+        .tag
+        .as_deref()
+        .is_some_and(|tag| tag != "*" && tag != node.tag)
+        || sel
+            .id
+            .as_deref()
+            .is_some_and(|id| node.id.as_deref() != Some(id))
+        || !sel.classes.iter().all(|class| node.classes.contains(class))
     {
         return false;
     }
-    for cls in &sel.classes {
-        if !node.classes.iter().any(|c| c == cls) {
-            return false;
+    sel.pseudos.iter().all(|pseudo| match pseudo {
+        // PresentLib reserves :root for deck theme variables.
+        PseudoClass::Root => false,
+        PseudoClass::Generated(_) => true,
+        PseudoClass::FirstChild => pos.index == 0,
+        PseudoClass::LastChild => pos.index + 1 == pos.count(),
+        PseudoClass::NthChild(n) => pos.index + 1 == *n,
+        PseudoClass::NthFormula {
+            step,
+            offset,
+            from_end,
+        } => {
+            let index = if *from_end {
+                pos.count() - pos.index
+            } else {
+                pos.index + 1
+            };
+            let delta = index as i64 - i64::from(*offset);
+            let step = i64::from(*step);
+            if step == 0 {
+                delta == 0
+            } else {
+                delta % step == 0 && delta / step >= 0
+            }
         }
+        PseudoClass::Attribute(test) => matches_attribute(test, node),
+        PseudoClass::Is(selectors) | PseudoClass::Where(selectors) => selectors
+            .iter()
+            .any(|s| matches_complex(s, node, ancestors, pos)),
+        PseudoClass::Not(selectors) => selectors
+            .iter()
+            .all(|s| !matches_complex(s, node, ancestors, pos)),
+    })
+}
+
+fn matches_attribute(test: &AttributeSelector, node: &Node) -> bool {
+    let Some(actual) = node.attrs.get(&test.name) else {
+        return false;
+    };
+    let Some((operator, expected)) = &test.comparison else {
+        return true;
+    };
+    if test.ascii_insensitive {
+        compare_attribute(
+            *operator,
+            &actual.to_ascii_lowercase(),
+            &expected.to_ascii_lowercase(),
+        )
+    } else {
+        compare_attribute(*operator, actual, expected)
     }
-    for pseudo in &sel.pseudos {
-        match pseudo {
-            PseudoClass::Root => return false,
-            PseudoClass::FirstChild => {
-                if sibling_index != 0 {
-                    return false;
-                }
-            }
-            PseudoClass::LastChild => {
-                if sibling_index + 1 != sibling_count {
-                    return false;
-                }
-            }
-            PseudoClass::NthChild(n) => {
-                if sibling_index + 1 != *n {
-                    return false;
-                }
-            }
+}
+
+fn compare_attribute(operator: AttributeOperator, actual: &str, expected: &str) -> bool {
+    match operator {
+        AttributeOperator::Equals => actual == expected,
+        AttributeOperator::Includes => actual.split_ascii_whitespace().any(|word| word == expected),
+        AttributeOperator::DashMatch => {
+            actual == expected
+                || actual
+                    .strip_prefix(expected)
+                    .is_some_and(|suffix| suffix.starts_with('-'))
         }
+        AttributeOperator::Prefix => !expected.is_empty() && actual.starts_with(expected),
+        AttributeOperator::Suffix => !expected.is_empty() && actual.ends_with(expected),
+        AttributeOperator::Substring => !expected.is_empty() && actual.contains(expected),
     }
-    true
 }

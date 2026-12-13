@@ -74,7 +74,9 @@ fn run_byte_range(run: &cosmic_text::LayoutRun<'_>) -> (usize, usize) {
 
 fn line_height(ln: &LayoutNode) -> f32 {
     let font_size = ln.effective_font_size;
-    (font_size * ln.style.line_height).max(font_size * MIN_LINE_HEIGHT_FACTOR)
+    ln.style
+        .line_height_at(font_size)
+        .max(font_size * MIN_LINE_HEIGHT_FACTOR)
 }
 
 fn span_highlight_color(span: &RichSpan, theme: &Theme) -> Option<Color> {
@@ -111,8 +113,12 @@ fn span_style_attrs(span: &RichSpan, theme: &Theme, font_size: f32) -> String {
             " font-weight=\"400\""
         });
     }
-    if span.italic == Some(true) {
-        attrs.push_str(" font-style=\"italic\"");
+    if let Some(italic) = span.italic {
+        attrs.push_str(if italic {
+            " font-style=\"italic\""
+        } else {
+            " font-style=\"normal\""
+        });
     }
     let has_ul = span.underline == Some(true) || span.href.is_some();
     let has_strike = span.strikethrough == Some(true);
@@ -128,6 +134,17 @@ fn span_style_attrs(span: &RichSpan, theme: &Theme, font_size: f32) -> String {
             svg_escape(&theme.mono_font),
             (font_size * 0.92).max(6.0)
         ));
+    }
+    if !span.code {
+        if let Some(family) = &span.font_family {
+            attrs.push_str(&format!(" font-family=\"{}\"", svg_escape(family)));
+        }
+        if let Some(size) = span.font_size
+            && !span.subscript
+            && !span.superscript
+        {
+            attrs.push_str(&format!(" font-size=\"{size:.2}\""));
+        }
     }
     if let Some(c) = span.color.as_deref().and_then(|t| theme.resolve_color(t)) {
         attrs.push_str(&format!(" fill=\"{}\"", c.to_css()));
@@ -258,7 +275,21 @@ impl SvgRenderer<'_> {
         } else {
             attrs = attrs.style(Style::Normal);
         }
-        buf.set_text(fs, plain, attrs, Shaping::Advanced);
+        if ranges
+            .iter()
+            .any(|(_, _, span)| span.font_size.is_some() || span.font_family.is_some())
+        {
+            let line_height = line_height(ln);
+            let spans = ranges.iter().map(|(start, end, span)| {
+                (
+                    &plain[*start..*end],
+                    presentlib_layout::rich_span_attrs(span, attrs, line_height),
+                )
+            });
+            buf.set_rich_text(fs, spans, attrs, Shaping::Advanced);
+        } else {
+            buf.set_text(fs, plain, attrs, Shaping::Advanced);
+        }
         buf.shape_until_scroll(fs, false);
         buf.layout_runs()
             .map(|run| {
@@ -413,6 +444,14 @@ impl SvgRenderer<'_> {
 
 fn text_style_extra_attrs(ln: &LayoutNode) -> String {
     let mut s = String::new();
+    if ln.style.white_space.is_some_and(|space| {
+        matches!(
+            space,
+            presentlib_style::WhiteSpace::Pre | presentlib_style::WhiteSpace::PreWrap
+        )
+    }) {
+        s.push_str(" xml:space=\"preserve\"");
+    }
     if ln.style.letter_spacing.abs() > 0.01 {
         s.push_str(&format!(
             " letter-spacing=\"{:.2}\"",

@@ -3,7 +3,10 @@
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
-use presentlib_ir::ImageFit;
+use presentlib_ir::{ImageFit, Length};
+use presentlib_style::ObjectFit;
+
+use crate::Rect;
 
 /// Cache of probed image dimensions keyed by resolved path.
 pub(crate) type ImageDimsCache = HashMap<PathBuf, Option<(u32, u32)>>;
@@ -136,4 +139,84 @@ pub(crate) fn resolve_image_src_rect(
         }
     }
     sr.iter().any(|&v| v > CROP_EPSILON).then_some(sr)
+}
+
+/// Resolve the intersection of a CSS-positioned image and its content box, with source crop.
+pub(crate) fn fit_css_object(
+    bounds: Rect,
+    (pixels_w, pixels_h): (u32, u32),
+    original_crop: Option<[f32; 4]>,
+    fit: ObjectFit,
+    position: [Length; 2],
+    clip: Rect,
+) -> (Rect, Option<[f32; 4]>) {
+    let original = original_crop.unwrap_or([0.0; 4]);
+    let (w, h) = cropped_pixel_size(pixels_w, pixels_h, original);
+    let (natural_w, natural_h) = (w * 0.75, h * 0.75);
+    let (scale_x, scale_y) = (bounds.width / natural_w, bounds.height / natural_h);
+    let contain = scale_x.min(scale_y);
+    let scale = match fit {
+        ObjectFit::Fill => None,
+        ObjectFit::Contain => Some(contain),
+        ObjectFit::Cover => Some(scale_x.max(scale_y)),
+        ObjectFit::None => Some(1.0),
+        ObjectFit::ScaleDown => Some(contain.min(1.0)),
+    };
+    let (width, height) = scale.map_or((bounds.width, bounds.height), |scale| {
+        (natural_w * scale, natural_h * scale)
+    });
+    if width <= 0.0 || height <= 0.0 {
+        return (
+            Rect {
+                width: 0.0,
+                height: 0.0,
+                ..bounds
+            },
+            None,
+        );
+    }
+    let x = bounds.x
+        + position[0]
+            .resolve_pt(Some(bounds.width - width))
+            .unwrap_or_default();
+    let y = bounds.y
+        + position[1]
+            .resolve_pt(Some(bounds.height - height))
+            .unwrap_or_default();
+    let left = x.max(bounds.x).max(clip.x);
+    let top = y.max(bounds.y).max(clip.y);
+    let right = (x + width)
+        .min(bounds.x + bounds.width)
+        .min(clip.x + clip.width);
+    let bottom = (y + height)
+        .min(bounds.y + bounds.height)
+        .min(clip.y + clip.height);
+    if right <= left || bottom <= top {
+        return (
+            Rect {
+                x: left,
+                y: top,
+                width: 0.0,
+                height: 0.0,
+            },
+            None,
+        );
+    }
+
+    let [t, r, b, l] = original;
+    let source_width = 1.0 - l - r;
+    let source_height = 1.0 - t - b;
+    let crop = [
+        t + source_height * (top - y) / height,
+        r + source_width * (x + width - right) / width,
+        b + source_height * (y + height - bottom) / height,
+        l + source_width * (left - x) / width,
+    ];
+    let visible = Rect {
+        x: left,
+        y: top,
+        width: right - left,
+        height: bottom - top,
+    };
+    (visible, crop.iter().any(|&v| v > 0.00001).then_some(crop))
 }

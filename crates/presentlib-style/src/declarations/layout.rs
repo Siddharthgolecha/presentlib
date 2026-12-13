@@ -1,8 +1,12 @@
-use presentlib_ir::units::{parse_length, parse_pt};
+use presentlib_ir::units::parse_length;
 
-use super::grid::{parse_grid_column_span, parse_grid_template_columns};
+use super::grid::{
+    grid_area_name, parse_grid_areas, parse_grid_line, parse_grid_placement,
+    parse_grid_template_columns, split_top_level_whitespace,
+};
 use crate::values::{parse_align, parse_justify};
-use crate::{ComputedStyle, Display, FlexDirection};
+use crate::{ComputedStyle, Display, FlexDirection, GridFlow, GridLine};
+use presentlib_ir::Length;
 
 /// Display, flex, alignment, gap and sizing properties.
 ///
@@ -17,35 +21,67 @@ pub(super) fn apply_layout_declaration(name: &str, v: &str, style: &mut Computed
 /// `display` and the flex/alignment properties.
 fn apply_flex_declaration(name: &str, v: &str, style: &mut ComputedStyle) -> bool {
     match name {
-        "display" => match v.to_ascii_lowercase().as_str() {
-            "flex" => style.display = Display::Flex,
-            "grid" => style.display = Display::Grid,
-            "stack" => style.display = Display::Stack,
-            "block" => style.display = Display::Block,
-            "none" => style.display = Display::None,
-            _ => {}
-        },
-        "flex-direction" => match v.to_ascii_lowercase().as_str() {
-            "row" => style.flex_direction = FlexDirection::Row,
-            "column" => style.flex_direction = FlexDirection::Column,
-            _ => {}
-        },
-        "flex-wrap" => {
-            style.flex_wrap = v.eq_ignore_ascii_case("wrap");
+        "display" => {
+            style.display = match v.to_ascii_lowercase().as_str() {
+                "flex" => Display::Flex,
+                "grid" => Display::Grid,
+                "stack" => Display::Stack,
+                "block" => Display::Block,
+                "none" => Display::None,
+                _ => return false,
+            };
+            style.explicit_block = style.display == Display::Block;
         }
-        "flex" => {
-            if let Ok(n) = v.split_whitespace().next().unwrap_or("").parse::<f32>() {
-                style.flex_grow = n;
+        "flex-direction" => {
+            let Some(direction) = flex_direction(v) else {
+                return false;
+            };
+            style.flex_direction = direction;
+        }
+        "flex-wrap" => {
+            let Some(wrap) = flex_wrap(v) else {
+                return false;
+            };
+            (style.flex_wrap, style.flex_wrap_reverse) = wrap;
+        }
+        "flex-flow" => {
+            let mut direction = None;
+            let mut wrap = None;
+            for value in v.split_whitespace() {
+                if let Some(item) = flex_direction(value)
+                    && direction.is_none()
+                {
+                    direction = Some(item);
+                } else if let Some(item) = flex_wrap(value)
+                    && wrap.is_none()
+                {
+                    wrap = Some(item);
+                } else {
+                    return false;
+                }
+            }
+            style.flex_direction = direction.unwrap_or(FlexDirection::Row);
+            (style.flex_wrap, style.flex_wrap_reverse) = wrap.unwrap_or_default();
+        }
+        "flex" => apply_flex_shorthand(v, style),
+        "flex-basis" => {
+            if let Some(basis) = parse_basis(v) {
+                style.flex_basis = Some(basis);
             }
         }
         "flex-grow" => {
-            if let Ok(n) = v.parse::<f32>() {
+            if let Some(n) = nonnegative_number(v) {
                 style.flex_grow = n;
             }
         }
         "flex-shrink" => {
-            if let Ok(n) = v.parse::<f32>() {
+            if let Some(n) = nonnegative_number(v) {
                 style.flex_shrink = n;
+            }
+        }
+        "order" => {
+            if let Ok(order) = v.parse() {
+                style.order = order;
             }
         }
         "align-items" => {
@@ -54,7 +90,14 @@ fn apply_flex_declaration(name: &str, v: &str, style: &mut ComputedStyle) -> boo
             }
         }
         "align-self" => {
-            style.align_self = parse_align(v);
+            set_alignment(v, &mut style.align_self);
+        }
+        "justify-items" => set_alignment(v, &mut style.justify_items),
+        "justify-self" => set_alignment(v, &mut style.justify_self),
+        "align-content" => {
+            if let Some(align) = parse_justify(v) {
+                style.align_content = Some(align);
+            }
         }
         "justify-content" => {
             if let Some(j) = parse_justify(v) {
@@ -66,31 +109,115 @@ fn apply_flex_declaration(name: &str, v: &str, style: &mut ComputedStyle) -> boo
     true
 }
 
-/// `gap`, `row-gap` and `column-gap`.
+fn flex_direction(value: &str) -> Option<FlexDirection> {
+    Some(match value.to_ascii_lowercase().as_str() {
+        "row" => FlexDirection::Row,
+        "column" => FlexDirection::Column,
+        "row-reverse" => FlexDirection::RowReverse,
+        "column-reverse" => FlexDirection::ColumnReverse,
+        _ => return None,
+    })
+}
+
+fn flex_wrap(value: &str) -> Option<(bool, bool)> {
+    Some(match value.to_ascii_lowercase().as_str() {
+        "nowrap" => (false, false),
+        "wrap" => (true, false),
+        "wrap-reverse" => (true, true),
+        _ => return None,
+    })
+}
+
+fn set_alignment(value: &str, target: &mut Option<presentlib_ir::Align>) {
+    if value.eq_ignore_ascii_case("auto") {
+        *target = None;
+    } else if let Some(align) = parse_align(value) {
+        *target = Some(align);
+    }
+}
+
+fn nonnegative_number(value: &str) -> Option<f32> {
+    let value: f32 = value.parse().ok()?;
+    (value.is_finite() && value >= 0.0).then_some(value)
+}
+
+fn parse_basis(value: &str) -> Option<Length> {
+    match parse_length(value).ok()? {
+        basis @ Length::Auto => Some(basis),
+        basis @ (Length::Pt(n) | Length::Percent(n)) => {
+            (n.is_finite() && n >= 0.0).then_some(basis)
+        }
+    }
+}
+
+fn apply_flex_shorthand(value: &str, style: &mut ComputedStyle) {
+    let parts = split_top_level_whitespace(value);
+    let parsed = match parts.as_slice() {
+        ["auto"] => Some((1.0, 1.0, Length::Auto)),
+        ["none"] => Some((0.0, 0.0, Length::Auto)),
+        ["initial"] => Some((0.0, 1.0, Length::Auto)),
+        [one] => {
+            if let Some(grow) = nonnegative_number(one) {
+                // Retain PresentLib's legacy zero-point basis and independent shrink setting.
+                style.flex_grow = grow;
+                style.flex_basis = None;
+                return;
+            }
+            parse_basis(one).map(|basis| (1.0, 1.0, basis))
+        }
+        [one, two] => nonnegative_number(one).and_then(|grow| {
+            if let Some(shrink) = nonnegative_number(two) {
+                Some((grow, shrink, Length::Percent(0.0)))
+            } else {
+                parse_basis(two).map(|basis| (grow, 1.0, basis))
+            }
+        }),
+        [grow, shrink, basis] => nonnegative_number(grow)
+            .zip(nonnegative_number(shrink))
+            .zip(parse_basis(basis))
+            .map(|((grow, shrink), basis)| (grow, shrink, basis)),
+        _ => None,
+    };
+    if let Some((grow, shrink, basis)) = parsed {
+        style.flex_grow = grow;
+        style.flex_shrink = shrink;
+        style.flex_basis = Some(basis);
+    }
+}
+
+fn gap(value: &str) -> Option<(f32, bool)> {
+    if value.eq_ignore_ascii_case("normal") {
+        return Some((0.0, false));
+    }
+    match parse_basis(value)? {
+        Length::Pt(v) => Some((v, false)),
+        Length::Percent(v) => Some((v, true)),
+        Length::Auto => None,
+    }
+}
+
 fn apply_gap_declaration(name: &str, v: &str, style: &mut ComputedStyle) -> bool {
     match name {
         "gap" => {
-            let parts: Vec<&str> = v.split_whitespace().collect();
-            if parts.len() == 1 {
-                if let Ok(pt) = parse_pt(parts[0]) {
-                    style.row_gap = pt;
-                    style.column_gap = pt;
-                }
-            } else if parts.len() >= 2
-                && let (Ok(rg), Ok(cg)) = (parse_pt(parts[0]), parse_pt(parts[1]))
-            {
-                style.row_gap = rg;
-                style.column_gap = cg;
+            let parts = split_top_level_whitespace(v);
+            let parsed = match parts.as_slice() {
+                [one] => gap(one).map(|g| (g, g)),
+                [row, column] => gap(row).zip(gap(column)),
+                _ => None,
+            };
+            if let Some((row, column)) = parsed {
+                (style.row_gap, style.row_gap_percent) = row;
+                (style.column_gap, style.column_gap_percent) = column;
             }
         }
         "row-gap" => {
-            if let Ok(pt) = parse_pt(v) {
-                style.row_gap = pt;
+            if let Some(row) = gap(v) {
+                (style.row_gap, style.row_gap_percent) = row;
             }
         }
         "column-gap" => {
-            if let Ok(pt) = parse_pt(v) {
-                style.column_gap = pt;
+            if let Some(column) = gap(v) {
+                (style.column_gap, style.column_gap_percent) = column;
             }
         }
         _ => return false,
@@ -111,26 +238,121 @@ fn apply_size_declaration(name: &str, v: &str, style: &mut ComputedStyle) -> boo
                 style.height = l;
             }
         }
-        "min-width" => style.min_width = parse_length(v).ok(),
-        "max-width" => style.max_width = parse_length(v).ok(),
-        "min-height" => style.min_height = parse_length(v).ok(),
-        "max-height" => style.max_height = parse_length(v).ok(),
+        "min-width" => set_size(v, &mut style.min_width),
+        "max-width" => set_size(v, &mut style.max_width),
+        "min-height" => set_size(v, &mut style.min_height),
+        "max-height" => set_size(v, &mut style.max_height),
+        "aspect-ratio" => {
+            let (w, h) = v.split_once('/').unwrap_or((v, "1"));
+            if v.eq_ignore_ascii_case("auto") {
+                style.aspect_ratio = None;
+            } else if let Some((w, h)) =
+                nonnegative_number(w.trim()).zip(nonnegative_number(h.trim()))
+                && w > 0.0
+                && h > 0.0
+                && (w / h).is_finite()
+            {
+                style.aspect_ratio = Some(w / h);
+            }
+        }
+        "box-sizing" => match v.to_ascii_lowercase().as_str() {
+            "border-box" => style.content_box = false,
+            "content-box" => style.content_box = true,
+            _ => {}
+        },
         _ => return false,
     }
     true
 }
 
-/// `grid-template-columns` and `grid-column`.
+fn set_size(value: &str, target: &mut Option<Length>) {
+    if let Some(size) = parse_basis(value) {
+        *target = Some(size);
+    }
+}
+
 fn apply_grid_declaration(name: &str, v: &str, style: &mut ComputedStyle) -> bool {
     match name {
-        "grid-template-columns" => {
-            if let Some(cols) = parse_grid_template_columns(v) {
-                style.grid_template_columns = Some(cols);
+        "grid-template-columns" | "grid-template-rows" | "grid-auto-columns" | "grid-auto-rows" => {
+            if let Some(tracks) = parse_grid_template_columns(v) {
+                match name {
+                    "grid-template-columns" => style.grid_template_columns = Some(tracks),
+                    "grid-template-rows" => style.grid_template_rows = Some(tracks),
+                    "grid-auto-columns" => style.grid_auto_columns = tracks,
+                    _ => style.grid_auto_rows = tracks,
+                }
             }
         }
-        "grid-column" => {
-            if let Some(span) = parse_grid_column_span(v) {
-                style.grid_span = span;
+        "grid-auto-flow" => match v
+            .to_ascii_lowercase()
+            .split_whitespace()
+            .collect::<Vec<_>>()
+            .as_slice()
+        {
+            ["row"] => style.grid_flow = GridFlow::Row,
+            ["column"] => style.grid_flow = GridFlow::Column,
+            ["dense"] | ["row", "dense"] | ["dense", "row"] => style.grid_flow = GridFlow::RowDense,
+            ["column", "dense"] | ["dense", "column"] => style.grid_flow = GridFlow::ColumnDense,
+            _ => {}
+        },
+        "grid-template-areas" => {
+            if v.eq_ignore_ascii_case("none") {
+                style.grid_areas = Default::default();
+            } else if let Some(areas) = parse_grid_areas(v) {
+                style.grid_areas = areas;
+            }
+        }
+        "grid-area" => {
+            if v.eq_ignore_ascii_case("auto") {
+                style.grid_area = None;
+                style.grid_row = Some([GridLine::Auto; 2]);
+                style.grid_column = Some([GridLine::Auto; 2]);
+            } else if grid_area_name(v) {
+                style.grid_area = Some(v.to_owned());
+                style.grid_row = None;
+                style.grid_column = None;
+            } else {
+                let parts: Vec<_> = v.split('/').map(parse_grid_line).collect();
+                let len = parts.len();
+                if len <= 4 {
+                    let mut lines = [GridLine::Auto; 4];
+                    let valid = lines.iter_mut().zip(parts).all(|(dest, value)| {
+                        if let Some(line) = value {
+                            *dest = line;
+                            true
+                        } else {
+                            false
+                        }
+                    });
+                    if valid {
+                        style.grid_area = None;
+                        style.grid_row = Some([lines[0], lines[2]]);
+                        style.grid_column = Some([lines[1], lines[3]]);
+                    }
+                }
+            }
+        }
+        "grid-row" | "grid-column" => {
+            if let Some(lines) = parse_grid_placement(v) {
+                if name == "grid-row" {
+                    style.grid_row = Some(lines);
+                } else {
+                    if let [GridLine::Span(n), GridLine::Auto] = lines {
+                        style.grid_span = usize::from(n);
+                    }
+                    style.grid_column = Some(lines);
+                }
+            }
+        }
+        "grid-row-start" | "grid-row-end" | "grid-column-start" | "grid-column-end" => {
+            if let Some(line) = parse_grid_line(v) {
+                let placement = if name.starts_with("grid-row") {
+                    &mut style.grid_row
+                } else {
+                    &mut style.grid_column
+                };
+                let index = usize::from(name.ends_with("-end"));
+                placement.get_or_insert([GridLine::Auto; 2])[index] = line;
             }
         }
         _ => return false,

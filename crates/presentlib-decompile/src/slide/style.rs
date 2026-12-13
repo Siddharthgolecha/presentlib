@@ -1,8 +1,9 @@
 use std::collections::HashMap;
 
-use presentlib_ir::units::EMU_PER_PT;
-use presentlib_ir::{Color, Shadow, ShapeKind};
-use presentlib_layout::Rect;
+use presentlib_ir::units::{EMU_PER_PT, pt_to_emu};
+use presentlib_ir::{Color, Length, Shadow, ShapeKind};
+use presentlib_layout::{Rect, RoundedPathStep, rounded_path};
+use presentlib_style::ComputedStyle;
 
 use super::types::ElementStyle;
 use crate::theme::PptxTheme;
@@ -18,10 +19,12 @@ pub(super) fn parse_shape_style(
         return style;
     };
 
-    if let Some(xfrm) = sp_pr.child("xfrm")
-        && let Some(rot) = xfrm.attr_f32("rot")
-    {
-        style.rotate_deg = rot / 60_000.0;
+    if let Some(xfrm) = sp_pr.child("xfrm") {
+        if let Some(rot) = xfrm.attr_f32("rot") {
+            style.rotate_deg = rot / 60_000.0;
+        }
+        style.flip_h = matches!(xfrm.attr("flipH"), Some("1" | "true"));
+        style.flip_v = matches!(xfrm.attr("flipV"), Some("1" | "true"));
     }
 
     style.background = theme.resolve_fill(sp_pr, clr_map_ovr);
@@ -43,33 +46,43 @@ pub(super) fn parse_shape_style(
         };
     }
 
-    if let Some(eff) = sp_pr.child("effectLst")
-        && let Some(shdw) = eff.child("outerShdw")
-    {
-        let blur_pt = shdw
-            .attr_i64("blurRad")
-            .map(|v| v as f32 / EMU_PER_PT)
-            .unwrap_or(6.0);
-        let dist_pt = shdw
-            .attr_i64("dist")
-            .map(|v| v as f32 / EMU_PER_PT)
-            .unwrap_or(2.0);
-        let dir_rad = shdw
-            .attr_f32("dir")
-            .map(|v| (v / 60_000.0).to_radians())
-            .unwrap_or(std::f32::consts::FRAC_PI_2);
-        let color = theme
-            .resolve_color_with_map(shdw, clr_map_ovr)
-            .unwrap_or_else(|| Color::rgba(0, 0, 0, 0.2));
-        style.box_shadow = Some(Shadow {
-            x: dist_pt * dir_rad.cos(),
-            y: dist_pt * dir_rad.sin(),
-            blur: blur_pt,
-            color,
-        });
+    if let Some(effects) = sp_pr.child("effectLst") {
+        style.box_shadow = effects
+            .child("outerShdw")
+            .map(|shadow| parse_shadow(shadow, theme, clr_map_ovr));
+        style.inner_shadow = effects
+            .child("innerShdw")
+            .map(|shadow| parse_shadow(shadow, theme, clr_map_ovr));
     }
-
     style
+}
+
+fn parse_shadow(
+    shadow: &XmlNode,
+    theme: &PptxTheme,
+    clr_ovr: Option<&HashMap<String, String>>,
+) -> Shadow {
+    let blur = shadow
+        .attr_i64("blurRad")
+        .map(|v| v as f32 / EMU_PER_PT)
+        .unwrap_or(6.0);
+    let distance = shadow
+        .attr_i64("dist")
+        .map(|v| v as f32 / EMU_PER_PT)
+        .unwrap_or(2.0);
+    let angle = shadow
+        .attr_f32("dir")
+        .map(|v| (v / 60_000.0).to_radians())
+        .unwrap_or(std::f32::consts::FRAC_PI_2);
+    let color = theme
+        .resolve_color_with_map(shadow, clr_ovr)
+        .unwrap_or_else(|| Color::rgba(0, 0, 0, 0.2));
+    Shadow {
+        x: distance * angle.cos(),
+        y: distance * angle.sin(),
+        blur,
+        color,
+    }
 }
 
 pub(super) fn detect_shape_kind(
@@ -80,8 +93,9 @@ pub(super) fn detect_shape_kind(
     let Some(sp_pr) = sp_pr else {
         return (ShapeKind::Rect, false);
     };
-    if sp_pr.child("custGeom").is_some() {
-        return (ShapeKind::Rect, true);
+    if let Some(custom) = sp_pr.child("custGeom") {
+        style.corner_radii_pt = read_rounded_path(custom, rect).map(Box::new);
+        return (ShapeKind::Rect, style.corner_radii_pt.is_none());
     }
     let Some(prst_geom) = sp_pr.child("prstGeom") else {
         return (ShapeKind::Rect, false);
@@ -117,4 +131,94 @@ pub(super) fn detect_shape_kind(
         _ => ShapeKind::Rect,
     };
     (kind, false)
+}
+
+/// Recognize the exact four-corner native shape emitted by PresentLib. Verify every path
+/// command against the forward path builder before treating arbitrary custom art as CSS.
+fn read_rounded_path(custom: &XmlNode, rect: Rect) -> Option<[(f32, f32); 4]> {
+    use crate::xml_util::XmlChild;
+
+    let mut paths = custom.child("pathLst")?.children_named("path");
+    let path = paths.next()?;
+    if paths.next().is_some() {
+        return None;
+    }
+    let width = path.attr_i64("w")?;
+    let height = path.attr_i64("h")?;
+    if width <= 0 || height <= 0 {
+        return None;
+    }
+    let steps: Vec<_> = path
+        .children
+        .iter()
+        .filter_map(|child| match child {
+            XmlChild::Element(el) => Some(el),
+            XmlChild::Text(_) => None,
+        })
+        .collect();
+    if steps.len() != 10 {
+        return None;
+    }
+    let end = |i: usize| point(steps[i].children_named("pt").last()?);
+    let raw = [
+        (end(0)?.0, end(7)?.1),
+        (width - end(1)?.0, end(2)?.1),
+        (width - end(4)?.0, height - end(3)?.1),
+        (end(5)?.0, height - end(6)?.1),
+    ];
+    if raw
+        .iter()
+        .any(|&(x, y)| x < 0 || y < 0 || x > width || y > height)
+    {
+        return None;
+    }
+    let mut computed = ComputedStyle::root_default(&presentlib_ir::Theme::default_theme());
+    computed.corner_radii = raw.map(|(x, y)| {
+        Some([
+            Length::Pt(x as f32 / EMU_PER_PT),
+            Length::Pt(y as f32 / EMU_PER_PT),
+        ])
+    });
+    let path_rect = Rect {
+        x: 0.0,
+        y: 0.0,
+        width: width as f32 / EMU_PER_PT,
+        height: height as f32 / EMU_PER_PT,
+    };
+    for (actual, expected) in steps.into_iter().zip(rounded_path(path_rect, &computed)?) {
+        let (name, coords) = match expected {
+            RoundedPathStep::Move(p) => ("moveTo", vec![p]),
+            RoundedPathStep::Line(p) => ("lnTo", vec![p]),
+            RoundedPathStep::Cubic(a, b, c) => ("cubicBezTo", vec![a, b, c]),
+            RoundedPathStep::Close => ("close", Vec::new()),
+        };
+        let actual_points = actual
+            .children_named("pt")
+            .map(point)
+            .collect::<Option<Vec<_>>>()?;
+        if actual.local_name != name
+            || coords.len() != actual_points.len()
+            || coords
+                .into_iter()
+                .zip(actual_points)
+                .any(|((x, y), (ax, ay))| {
+                    pt_to_emu(x).abs_diff(ax) > 2 || pt_to_emu(y).abs_diff(ay) > 2
+                })
+        {
+            return None;
+        }
+    }
+    Some(raw.map(|(x, y)| {
+        (
+            x as f32 / width as f32 * rect.width,
+            y as f32 / height as f32 * rect.height,
+        )
+    }))
+}
+
+fn point(node: &XmlNode) -> Option<(i64, i64)> {
+    // Bound coordinates before subtraction when comparing an authored custom path.
+    let x = node.attr_i64("x")?;
+    let y = node.attr_i64("y")?;
+    (x >= 0 && y >= 0).then_some((x, y))
 }

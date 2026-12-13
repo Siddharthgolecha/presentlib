@@ -8,7 +8,9 @@ use presentlib_pptx::write_pptx_file;
 use presentlib_svg::{SvgOptions, render_deck_svgs};
 
 use crate::diagrams::DiagramHost;
-use crate::pipeline::{CliResult, compile_layout_with, has_errors, print_diagnostics};
+use crate::pipeline::{
+    CliResult, compile_layout_with, has_errors, has_strict_diagnostics, print_diagnostics,
+};
 use presentlib_layout::{LayoutDeck, LayoutOptions};
 
 #[derive(Args)]
@@ -63,7 +65,7 @@ pub(crate) fn run(args: BuildArgs) -> CliResult<ExitCode> {
     )?;
 
     print_diagnostics(&laid.diagnostics);
-    if has_errors(&laid.diagnostics) || (args.strict && !laid.diagnostics.is_empty()) {
+    if has_errors(&laid.diagnostics) || (args.strict && has_strict_diagnostics(&laid.diagnostics)) {
         return Ok(ExitCode::FAILURE);
     }
 

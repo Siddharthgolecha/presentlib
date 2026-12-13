@@ -428,7 +428,7 @@ pub(crate) fn emit_codeblock_svg(
 
 /// One rich-text span as SVG: inline math tspans, or escaped text with styling attributes.
 fn span_markup(sp: &RichSpan, style: &TableStyle<'_>) -> String {
-    let fs = style.font_size;
+    let fs = sp.font_size.unwrap_or(style.font_size);
     if let Some(latex) = &sp.math {
         return presentlib_math::latex_to_inline_svg_tspans(latex, fs);
     }
@@ -440,8 +440,12 @@ fn span_markup(sp: &RichSpan, style: &TableStyle<'_>) -> String {
             " font-weight=\"400\""
         });
     }
-    if sp.italic == Some(true) {
-        attrs.push_str(" font-style=\"italic\"");
+    if let Some(italic) = sp.italic {
+        attrs.push_str(if italic {
+            " font-style=\"italic\""
+        } else {
+            " font-style=\"normal\""
+        });
     }
     let has_ul = sp.underline == Some(true) || sp.href.is_some();
     let has_strike = sp.strikethrough == Some(true);
@@ -457,6 +461,14 @@ fn span_markup(sp: &RichSpan, style: &TableStyle<'_>) -> String {
             svg_escape(&style.theme.mono_font),
             (fs * 0.92).max(6.0)
         ));
+    }
+    if !sp.code {
+        if let Some(family) = &sp.font_family {
+            attrs.push_str(&format!(" font-family=\"{}\"", svg_escape(family)));
+        }
+        if sp.font_size.is_some() && !sp.superscript && !sp.subscript {
+            attrs.push_str(&format!(" font-size=\"{fs:.2}\""));
+        }
     }
     if let Some(c) = sp
         .color

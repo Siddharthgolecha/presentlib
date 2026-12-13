@@ -1,6 +1,8 @@
 //! Taffy Flexbox/Grid layout engine + cosmic-text measurement + strict overflow linter.
 
 mod connectors;
+mod corners;
+pub use corners::{RoundedPathStep, rounded_path};
 mod zoom;
 pub use zoom::{contains_zoom, zoom_tiles};
 mod diagnostics;
@@ -11,6 +13,8 @@ mod image;
 mod measure;
 mod taffy_style;
 mod text;
+mod transform;
+pub use text::rich_span_attrs;
 
 use std::collections::HashMap;
 use std::path::Path;
@@ -123,6 +127,9 @@ pub struct LayoutNode {
     /// Resolved `[top, right, bottom, left]` crop fractions (`0.0..1.0`) for `NodeKind::Image`.
     #[serde(default)]
     pub image_src_rect: Option<[f32; 4]>,
+    /// The visible picture rectangle when CSS object fitting or positioning is applied.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub image_content_rect: Option<Rect>,
     /// Resolved `(x1, y1, x2, y2)` endpoints in points for `NodeKind::Connector`.
     #[serde(default)]
     pub connector_points: Option<(f32, f32, f32, f32)>,
@@ -148,6 +155,7 @@ impl LayoutNode {
             style,
             effective_font_size,
             image_src_rect: None,
+            image_content_rect: None,
             connector_points: None,
             connector_route: None,
             placeholder_match: None,
@@ -252,7 +260,7 @@ fn layout_with_fonts(
     base_dir: Option<&Path>,
     diagram_provider: Option<&dyn diagram::DiagramProvider>,
 ) -> LayoutDeck {
-    let mut diagnostics = Vec::new();
+    let mut diagnostics = styled.diagnostics.clone();
     let loaded_fonts = load_font_faces(&styled.font_faces, font_system, base_dir, &mut diagnostics);
     let mut img_cache = ImageDimsCache::new();
     let mut pass = LayoutPass {
@@ -420,7 +428,7 @@ impl LayoutPass<'_> {
             ),
         };
         let mut tree: TaffyTree<MeasureCtx> = TaffyTree::new();
-        let root_id = match build_taffy_node(&mut tree, root, false) {
+        let root_id = match build_taffy_node(&mut tree, root, false, None) {
             Ok(id) => id,
             Err(err) => return self.failed_layout(root, slide_idx, &err),
         };
@@ -467,7 +475,8 @@ impl LayoutPass<'_> {
         };
         let mut laid = extract_layout_node(&tree, root_id, root, origin, &mut cx);
 
-        let mut id_map: HashMap<String, Rect> = HashMap::new();
+        transform::resolve_transforms(&mut laid, slide_idx, self.diagnostics);
+        let mut id_map = HashMap::new();
         collect_id_rects(&laid, &mut id_map);
         resolve_connectors(&mut laid, &id_map, slide_idx, self.diagnostics);
         diagnose_attachments(&laid, slide_idx, self.diagnostics);

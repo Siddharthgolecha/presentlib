@@ -53,15 +53,21 @@ fn base_attrs(style: &ComputedStyle) -> Attrs<'_> {
 }
 
 /// Per-span overrides layered on top of the paragraph's base attributes.
-fn span_attrs<'a>(span: &RichSpan, base: Attrs<'a>) -> Attrs<'a> {
+pub fn rich_span_attrs<'a>(span: &'a RichSpan, base: Attrs<'a>, line_height: f32) -> Attrs<'a> {
     let mut attrs = base;
     match span.bold {
         Some(true) => attrs = attrs.weight(Weight::BOLD),
         Some(false) => attrs = attrs.weight(Weight::NORMAL),
         None => {}
     }
-    if span.italic == Some(true) {
-        attrs = attrs.style(Style::Italic);
+    if let Some(italic) = span.italic {
+        attrs = attrs.style(if italic { Style::Italic } else { Style::Normal });
+    }
+    if let Some(family) = &span.font_family {
+        attrs = attrs.family(Family::Name(family));
+    }
+    if let Some(size) = span.font_size {
+        attrs = attrs.metrics(Metrics::new(size.max(MIN_MEASURE_FONT_PT), line_height));
     }
     attrs
 }
@@ -93,7 +99,12 @@ fn shape_paragraph(
     let rich: Vec<(&str, Attrs<'_>)> = para
         .iter()
         .zip(&transformed)
-        .map(|(span, txt)| (txt.as_str(), span_attrs(span, base)))
+        .map(|(span, txt)| {
+            (
+                txt.as_str(),
+                rich_span_attrs(span, base, metrics.line_height),
+            )
+        })
         .collect();
     buffer.set_rich_text(font_system, rich, base, Shaping::Advanced);
     buffer.shape_until_scroll(font_system, false);
@@ -123,7 +134,9 @@ pub fn measure_paragraphs(
         .font_size_override
         .unwrap_or(style.font_size)
         .max(MIN_MEASURE_FONT_PT);
-    let line_height = (font_size * style.line_height).max(font_size * MIN_LINE_HEIGHT_RATIO);
+    let line_height = style
+        .line_height_at(font_size)
+        .max(font_size * MIN_LINE_HEIGHT_RATIO);
 
     if paragraphs.is_empty() {
         return (0.0, line_height);
@@ -141,7 +154,11 @@ pub fn measure_paragraphs(
         let (para_w, line_count) = shape_paragraph(font_system, para, style, metrics, &constraints);
         total_w = total_w.max(para_w);
         total_h += line_count as f32 * line_height;
-        if idx + 1 < paragraphs.len() {
+        if idx + 1 < paragraphs.len()
+            && !style
+                .white_space
+                .is_some_and(presentlib_style::WhiteSpace::preserves_breaks)
+        {
             total_h += font_size * PARAGRAPH_GAP_RATIO;
         }
     }

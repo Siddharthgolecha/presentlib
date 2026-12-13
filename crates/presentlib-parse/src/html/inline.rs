@@ -1,4 +1,8 @@
-use presentlib_ir::{RawNode as DomNode, RichSpan, TextField};
+use std::sync::Arc;
+
+use presentlib_ir::{
+    RawElement, RawNode as DomNode, RichSpan, SourceBranch, SourceElement, TextField,
+};
 
 use crate::css::parse_declarations;
 
@@ -16,24 +20,105 @@ pub(super) struct InlineCtx {
     href: Option<String>,
     superscript: bool,
     subscript: bool,
+    retain_source: bool,
+    source_path: Vec<SourceBranch>,
 }
 
 pub(super) fn extract_rich_paragraphs(nodes: &[DomNode]) -> Vec<Vec<RichSpan>> {
+    extract_paragraphs(nodes, false)
+}
+
+pub(super) fn extract_rich_paragraphs_with_source(nodes: &[DomNode]) -> Vec<Vec<RichSpan>> {
+    extract_paragraphs(nodes, true)
+}
+
+fn extract_paragraphs(nodes: &[DomNode], retain_source: bool) -> Vec<Vec<RichSpan>> {
     let mut paragraphs: Vec<Vec<RichSpan>> = vec![Vec::new()];
-    for node in nodes {
-        collect_inline_spans(node, InlineCtx::default(), &mut paragraphs);
-    }
+    let ctx = InlineCtx {
+        retain_source,
+        ..Default::default()
+    };
+    collect_inline_siblings(nodes, &ctx, &mut paragraphs, false);
     for p in &mut paragraphs {
-        trim_spans(p);
+        if retain_source {
+            trim_source_spans(p);
+        } else {
+            trim_spans(p);
+        }
     }
-    // Remove leading/trailing empty paragraphs if multiple exist
-    while paragraphs.len() > 1 && paragraphs.first().is_some_and(|p| p.is_empty()) {
+    while paragraphs.len() > 1 && paragraphs.first().is_some_and(Vec::is_empty) {
         paragraphs.remove(0);
     }
-    while paragraphs.len() > 1 && paragraphs.last().is_some_and(|p| p.is_empty()) {
+    while paragraphs.len() > 1 && paragraphs.last().is_some_and(Vec::is_empty) {
         paragraphs.pop();
     }
     paragraphs
+}
+
+pub(super) fn source_siblings(nodes: &[DomNode]) -> Arc<[SourceElement]> {
+    nodes
+        .iter()
+        .filter_map(|node| {
+            let DomNode::Element(element) = node else {
+                return None;
+            };
+            Some(SourceElement {
+                tag: element.tag.clone(),
+                attrs: element.attrs.clone(),
+                inline_style: element
+                    .attrs
+                    .get("style")
+                    .map_or_else(Vec::new, |style| parse_declarations(style)),
+                span: element.span,
+            })
+        })
+        .collect()
+}
+
+pub(super) fn extract_list_item_spans(
+    nodes: &[DomNode],
+    source_path: Vec<SourceBranch>,
+) -> Vec<RichSpan> {
+    let mut paragraphs = vec![Vec::new()];
+    let ctx = InlineCtx {
+        retain_source: true,
+        source_path,
+        ..Default::default()
+    };
+    collect_inline_siblings(nodes, &ctx, &mut paragraphs, true);
+    let mut spans = paragraphs.into_iter().flatten().collect();
+    trim_spans(&mut spans);
+    for span in &mut spans {
+        span.source_text = None;
+    }
+    spans
+}
+
+fn collect_inline_siblings(
+    nodes: &[DomNode],
+    ctx: &InlineCtx,
+    paragraphs: &mut Vec<Vec<RichSpan>>,
+    skip_lists: bool,
+) {
+    let siblings = ctx.retain_source.then(|| source_siblings(nodes));
+    let mut element_index = 0;
+    for node in nodes {
+        let source = if matches!(node, DomNode::Element(_)) {
+            let index = element_index;
+            element_index += 1;
+            siblings.as_ref().map(|siblings| SourceBranch {
+                index,
+                siblings: siblings.clone(),
+            })
+        } else {
+            None
+        };
+        if !(skip_lists
+            && matches!(node, DomNode::Element(el) if matches!(el.tag.as_str(), "ul" | "ol")))
+        {
+            collect_inline_span(node, ctx, source, paragraphs);
+        }
+    }
 }
 
 /// The paragraph currently being filled; starts one if none exists yet.
@@ -60,13 +145,15 @@ impl InlineCtx {
             href: self.href.clone(),
             superscript: self.superscript,
             subscript: self.subscript,
+            source_path: self.source_path.clone(),
             ..Default::default()
         }
     }
 
     /// Context for the children of `el`: this one plus the element's own formatting.
-    fn entering(&self, el: &presentlib_ir::RawElement) -> Self {
+    fn entering(&self, el: &RawElement, source: Option<SourceBranch>) -> Self {
         let mut next = self.clone();
+        next.source_path.extend(source);
         match el.tag.as_str() {
             "b" | "strong" => next.bold = Some(true),
             "i" | "em" => next.italic = Some(true),
@@ -98,7 +185,7 @@ impl InlineCtx {
 }
 
 /// Highlight colour of a `<mark>`: `bg`, `background`, then an inline `background[-color]`.
-fn mark_background(el: &presentlib_ir::RawElement) -> String {
+fn mark_background(el: &RawElement) -> String {
     let mut bg = el
         .attrs
         .get("bg")
@@ -116,52 +203,48 @@ fn mark_background(el: &presentlib_ir::RawElement) -> String {
     bg.unwrap_or_else(|| "mark".to_string())
 }
 
-pub(super) fn collect_inline_spans(
+fn collect_inline_span(
     node: &DomNode,
-    ctx: InlineCtx,
+    ctx: &InlineCtx,
+    source: Option<SourceBranch>,
     paragraphs: &mut Vec<Vec<RichSpan>>,
 ) {
     match node {
         DomNode::Text(raw) => {
             let collapsed = collapse_whitespace(raw);
             if !collapsed.is_empty() {
-                current_paragraph(paragraphs).push(ctx.span(collapsed));
+                let mut span = ctx.span(collapsed);
+                if ctx.retain_source {
+                    span.source_text = Some(raw.replace("\r\n", "\n").replace('\r', "\n"));
+                }
+                current_paragraph(paragraphs).push(span);
             }
         }
-        DomNode::Element(el) => match el.tag.as_str() {
-            "br" | "p" => {
-                if !current_paragraph(paragraphs).is_empty() {
-                    paragraphs.push(Vec::new());
-                }
-                if el.tag == "p" {
-                    let next = ctx.entering(el);
-                    for child in &el.children {
-                        collect_inline_spans(child, next.clone(), paragraphs);
-                    }
+        DomNode::Element(el) => {
+            let next = ctx.entering(el, source);
+            match el.tag.as_str() {
+                "br" | "p" => {
                     if !current_paragraph(paragraphs).is_empty() {
                         paragraphs.push(Vec::new());
                     }
+                    if el.tag == "p" {
+                        collect_inline_siblings(&el.children, &next, paragraphs, false);
+                        if !current_paragraph(paragraphs).is_empty() {
+                            paragraphs.push(Vec::new());
+                        }
+                    }
                 }
+                "m" => push_math_span(el, &next, paragraphs),
+                "slide-number" => push_field_span(TextField::SlideNumber, &next, paragraphs),
+                "slide-count" => push_field_span(TextField::SlideCount, &next, paragraphs),
+                _ => collect_inline_siblings(&el.children, &next, paragraphs, false),
             }
-            "m" => push_math_span(el, &ctx, paragraphs),
-            "slide-number" => push_field_span(TextField::SlideNumber, &ctx, paragraphs),
-            "slide-count" => push_field_span(TextField::SlideCount, &ctx, paragraphs),
-            _ => {
-                let next = ctx.entering(el);
-                for child in &el.children {
-                    collect_inline_spans(child, next.clone(), paragraphs);
-                }
-            }
-        },
+        }
     }
 }
 
 /// Inline `<m>` formula: an italic span that also records the LaTeX source.
-fn push_math_span(
-    el: &presentlib_ir::RawElement,
-    ctx: &InlineCtx,
-    paragraphs: &mut Vec<Vec<RichSpan>>,
-) {
+fn push_math_span(el: &RawElement, ctx: &InlineCtx, paragraphs: &mut Vec<Vec<RichSpan>>) {
     let latex = decode_entities(&collect_raw_text(&el.children))
         .trim()
         .to_string();
@@ -176,6 +259,7 @@ fn push_math_span(
         color: ctx.color.clone(),
         href: ctx.href.clone(),
         math: Some(latex),
+        source_path: ctx.source_path.clone(),
         ..Default::default()
     });
 }
@@ -203,6 +287,21 @@ pub(super) fn collapse_whitespace(raw: &str) -> String {
         }
     }
     out
+}
+
+fn trim_source_spans(spans: &mut [RichSpan]) {
+    for span in spans.iter_mut() {
+        span.text = span.text.trim_start().to_string();
+        if !span.text.is_empty() {
+            break;
+        }
+    }
+    for span in spans.iter_mut().rev() {
+        span.text = span.text.trim_end().to_string();
+        if !span.text.is_empty() {
+            break;
+        }
+    }
 }
 
 pub(super) fn trim_spans(spans: &mut Vec<RichSpan>) {

@@ -1,12 +1,12 @@
-examples/hello.html: len=54290 hash=23af41dbb9b6b718
-examples/v02_features.html: len=104128 hash=71642afad2cf24f4
-examples/v021_features.html: len=78886 hash=a75506e02f56da23
-examples/charts_gallery.html: len=56364 hash=e3290d9f568b2505
-examples/smartart_gallery.html: len=278263 hash=9eec816257b7d464
-examples/data_driven.html: len=50278 hash=c555c4494f8e1880
-examples/multifile/deck.html: len=46994 hash=fcddbb435a9414b8
+examples/hello.html: len=56229 hash=f05a26756bfdfe21
+examples/v02_features.html: len=105536 hash=ef32c524809f6475
+examples/v021_features.html: len=80096 hash=89934a4379c47ea7
+examples/charts_gallery.html: len=57819 hash=5353857a90d93f5a
+examples/smartart_gallery.html: len=279591 hash=98ec44cc027e036d
+examples/data_driven.html: len=51981 hash=4bdf1d968dfb1cc1
+examples/multifile/deck.html: len=49198 hash=61df3c16126f17ff
 crates/presentlib-cli/tests/fixtures/coverage/deck.html: len=116126 hash=e503c3cd2b9fec2b
-stress: len=85689 hash=c654463ce9120068
+stress: len=85957 hash=2dbdbc643e2be4a1
 empty: len=408 hash=438205cadd8d166b
 no deck: len=408 hash=438205cadd8d166b
 unclosed: len=2093 hash=619626738fbf1890

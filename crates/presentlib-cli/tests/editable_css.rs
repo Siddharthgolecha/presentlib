@@ -1,0 +1,258 @@
+use std::io::{Cursor, Read};
+use std::path::Path;
+
+use presentlib_layout::{LayoutOptions, layout_deck_with};
+use presentlib_parse::parse_deck_str;
+use presentlib_pptx::render_pptx_bytes;
+use presentlib_style::style_deck;
+use presentlib_svg::{SvgOptions, render_deck_svgs};
+
+const DECK: &str = r##"
+<deck>
+  <style>
+    slide { padding: 0; gap: 0; align-items: start }
+    :root { --theme-ink: #17428b }
+    @media (min-width: 900pt) and (orientation: landscape) {
+      .layout { --unit: 10pt; --accent: var(--theme-ink); width: 50vw }
+    }
+    @media (max-width: 750pt) { .layout { width: 80pt } }
+    .layout { display: grid; height: 150pt; grid-template-columns: minmax(80pt, 1fr) 2fr;
+              grid-template-rows: calc(var(--unit) * 4) 80pt;
+              grid-template-areas: "main badge" "main below"; gap: 10pt 2% }
+    .card { grid-area: main; font-size: 20pt; padding: 1em }
+    .card:not([data-level='BASE' i]) { width: 10pt }
+    .card:has(.missing), .card { width: 10pt }
+    .card::before { content: attr(data-label) " "; color: #981530 }
+    .card:where(#card) .tag { color: #ffeedd }
+    .card :is(.tag, .other):first-child { color: var(--accent, rgb(0, 0, 0)); font-size: 1.5em }
+    .tag + .tag { color: var(--missing, rgb(16, 27, 38)) }
+    .tag ~ .tag:nth-child(2n + 1) { color: #228833 }
+    .badge { grid-area: badge; width: 52pt; height: 30pt; background: #389575;
+             border-radius: 8pt 2pt 0 5pt / 4pt 2pt 0 5pt; box-shadow: 1pt 1pt 2pt #111, inset 1pt 1pt 2pt #444;
+             transform-origin: left top; transform: translateX(5pt) rotate(90deg) scale(-1, 1) }
+    .below { grid-area: below; font-size: 12pt; line-height: 18pt; white-space: pre-wrap }
+    .strip { width: 300pt; height: 50pt; display: flex }
+    .strip > shape { height: 35pt; min-width: 0; flex: 0 0 40pt }
+    #later { order: 2; margin-left: auto }
+    table { width: 300pt; height: 90pt; font-size: 12pt }
+    tbody > tr:nth-child(even) { background-color: #54a2da }
+    tbody > tr:nth-child(even) > td:first-child > span { color: #a5236f }
+    .card { backdrop-filter: blur(3pt) }
+  </style>
+  <slide>
+    <grid class="layout" id="layout">
+      <p id="card" class="card" data-level="base" data-label="Native"><span class="tag">Alpha</span><span class="tag">Beta</span><span class="tag">Gamma</span></p>
+      <shape id="badge" class="badge" type="rect"/>
+      <p id="below" class="below">first  line
+second line</p>
+    </grid>
+    <row class="strip"><shape id="later" type="rect"/><shape id="earlier" type="rect"/></row>
+    <table><tbody>
+      <tr><td colspan="2">Merged header</td></tr>
+      <tr><td><span>Native cell</span></td><td>Second</td></tr>
+    </tbody></table>
+  </slide>
+</deck>
+"##;
+
+fn part(pptx: &[u8], name: &str) -> String {
+    let mut archive = zip::ZipArchive::new(Cursor::new(pptx)).expect("PPTX package");
+    let mut xml = String::new();
+    archive
+        .by_name(name)
+        .unwrap()
+        .read_to_string(&mut xml)
+        .unwrap();
+    xml
+}
+
+#[test]
+fn static_css_resolves_to_objects_with_editable_text_and_geometry() {
+    let deck = parse_deck_str(DECK, None).unwrap();
+    let styled = style_deck(&deck);
+    let layout = layout_deck_with(&styled, LayoutOptions::default());
+    let root = &layout.slides[0].root;
+    let grid = &root.children[0];
+    let card = &grid.children[0];
+    let badge = &grid.children[1];
+    let white_space = &grid.children[2];
+    let strip = &root.children[1];
+
+    assert_eq!(grid.rect.width, 480.0);
+    assert!(
+        card.rect.width > 100.0,
+        "unsupported selector narrowed card"
+    );
+    assert_eq!(card.style.padding.left, 20.0);
+    assert_eq!(white_space.rect.y - grid.rect.y, 50.0);
+    assert_eq!(badge.rect.width, 52.0);
+    assert!(badge.style.flip_v);
+    assert_eq!(strip.children[0].node.id.as_deref(), Some("later"));
+    assert!(strip.children[0].rect.x > strip.children[1].rect.x);
+    assert_eq!(strip.children[1].rect.width, 40.0);
+    for expected in ["unsupported or invalid CSS selector", "backdrop-filter"] {
+        assert!(
+            layout.diagnostics.iter().any(|d| {
+                d.level == presentlib_ir::DiagnosticLevel::Advisory
+                    && d.span.is_some()
+                    && d.message.contains(expected)
+            }),
+            "missing advisory for {expected}: {:?}",
+            layout.diagnostics
+        );
+    }
+
+    let pptx = render_pptx_bytes(&layout, None).unwrap();
+    let slide = part(&pptx, "ppt/slides/slide1.xml");
+    for native in [
+        "Native ",
+        "<a:t>Alpha</a:t>",
+        "<a:t>Beta</a:t>",
+        "<a:t>Gamma</a:t>",
+        "val=\"17428B\"",
+        "val=\"101B26\"",
+        "val=\"228833\"",
+        "sz=\"3000\"",
+        "<a:custGeom>",
+        "<a:cubicBezTo>",
+        "<a:outerShdw",
+        "<a:innerShdw",
+        "flipV=\"1\"",
+        "rot=\"16200000\"",
+        "<a:spcPts val=\"1800\"",
+        "first  line",
+        "second line",
+        "<a:tbl>",
+        "gridSpan=\"2\"",
+        "val=\"54A2DA\"",
+        "val=\"A5236F\"",
+    ] {
+        assert!(slide.contains(native), "missing {native}: {slide}");
+    }
+    assert!(!slide.contains("<p:pic>"), "CSS generated a picture");
+    let project = presentlib_decompile::decompile_pptx_bytes(
+        &pptx,
+        &presentlib_decompile::DecompileOptions::default(),
+    )
+    .unwrap();
+    for expected in [
+        "border-radius: 8pt 2pt 0pt 5pt / 4pt 2pt 0pt 5pt",
+        "scale(1, -1)",
+        "inset 1pt 1pt 2pt",
+        "line-height: 18pt",
+    ] {
+        assert!(
+            project.files.styles_css.contains(expected),
+            "missing {expected} after decompiling: {}",
+            project.files.styles_css
+        );
+    }
+    let svg = &render_deck_svgs(&layout, SvgOptions::default())[0];
+    for expected in [
+        "#17428b",
+        "#101b26",
+        "#228833",
+        "<path",
+        "rotate(270.0000)",
+        "xml:space=\"preserve\"",
+    ] {
+        assert!(svg.contains(expected), "SVG missing {expected}: {svg}");
+    }
+}
+
+#[test]
+fn css_picture_crop_and_connector_endpoints_remain_native() {
+    let base = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples");
+    let html = r##"
+      <deck><style>
+        slide { padding: 0 }
+        #image { width: 40pt; height: 40pt; object-fit: cover; object-position: right bottom; clip-path: inset(5pt 0) }
+        #a { width: 80pt; height: 40pt; transform: translate(20pt, 0pt) rotate(90deg) }
+      </style><slide>
+        <image id="image" src="assets/sample.png" />
+        <shape id="a" type="rect" x="150pt" y="100pt" />
+        <shape id="b" type="rect" x="300pt" y="100pt" width="40pt" height="40pt" />
+        <connector from="#a" from-anchor="right" to="#b" to-anchor="left" />
+      </slide></deck>
+    "##;
+    let deck = parse_deck_str(html, Some(&base)).unwrap();
+    let layout = layout_deck_with(
+        &style_deck(&deck),
+        LayoutOptions {
+            base_dir: Some(&base),
+            ..Default::default()
+        },
+    );
+    let slide = &layout.slides[0].root;
+    let image = &slide.children[0];
+    let [top, right, bottom, left] = image.image_src_rect.expect("cover crop");
+    assert!(right.abs() < 0.00001 && left > 0.0);
+    assert!((top - 0.125).abs() < 0.00001 && (bottom - 0.125).abs() < 0.00001);
+    assert_eq!(image.image_content_rect.unwrap().height, 30.0);
+    let (sx, sy, _, _) = slide.children[3].connector_points.unwrap();
+    assert!((sx - 210.0).abs() < 0.001 && (sy - 160.0).abs() < 0.001);
+    let pptx = render_pptx_bytes(&layout, Some(&base)).unwrap();
+    let xml = part(&pptx, "ppt/slides/slide1.xml");
+    for native in [
+        "<p:pic>",
+        "<a:srcRect",
+        "<p:cxnSp>",
+        "<a:stCxn",
+        "<a:endCxn",
+    ] {
+        assert!(xml.contains(native), "missing native {native}");
+    }
+}
+
+#[test]
+fn linked_css_uses_its_own_directory_and_advisories_pass_strict_mode() {
+    let dir = tempfile::tempdir().unwrap();
+    let styles = dir.path().join("styles");
+    std::fs::create_dir(&styles).unwrap();
+    std::fs::copy(
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/assets/sample.png"),
+        styles.join("picture).png"),
+    )
+    .unwrap();
+    std::fs::write(
+        styles.join("deck.css"),
+        "/* line one\nline two */\n.card/**/.wide { background: url(\"picture).png\") }\n.card:hover { width: 1pt }\n.card { filter: invert(1) }",
+    ).unwrap();
+    let source = dir.path().join("deck.html");
+    std::fs::write(&source, r#"<deck><link rel="stylesheet" href="styles/deck.css"><slide><box class="card wide" width="160pt" height="90pt"/></slide></deck>"#).unwrap();
+    let output = dir.path().join("deck.pptx");
+    let previews = dir.path().join("svg");
+    let result = std::process::Command::new(env!("CARGO_BIN_EXE_presentlib"))
+        .args(["build", "--strict", "--svg"])
+        .arg(&previews)
+        .arg("-o")
+        .arg(&output)
+        .arg(&source)
+        .output()
+        .unwrap();
+    let stderr = String::from_utf8_lossy(&result.stderr);
+    assert!(result.status.success(), "{stderr}");
+    assert!(stderr.contains("advisory [4:1]") && stderr.contains("deck.css"));
+    assert!(stderr.contains("filter: invert(1)"));
+    let xml = part(&std::fs::read(output).unwrap(), "ppt/slides/slide1.xml");
+    assert!(xml.contains("<a:blipFill") && !xml.contains("<p:pic>"));
+    let preview = std::fs::read_dir(previews)
+        .unwrap()
+        .next()
+        .unwrap()
+        .unwrap()
+        .path();
+    let svg = std::fs::read_to_string(preview).unwrap();
+    assert!(svg.contains("data:image/png;base64,"));
+}
+
+#[test]
+fn html_percentage_font_size_uses_the_parent_after_an_earlier_css_rule() {
+    let source = r#"<deck><style>.child { font-size: 40pt }</style>
+        <slide><box style="font-size: 20pt"><p class="child" size="150%">Text</p></box></slide></deck>"#;
+    let deck = style_deck(&parse_deck_str(source, None).unwrap());
+    assert_eq!(
+        deck.slides[0].root.children[0].children[0].style.font_size,
+        30.0
+    );
+}

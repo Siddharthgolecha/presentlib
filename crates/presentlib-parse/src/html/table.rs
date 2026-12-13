@@ -1,15 +1,16 @@
 use presentlib_ir::{
-    HAlign, NodeKind, RawElement as Element, RawNode as DomNode, RichSpan, TableCell,
+    HAlign, NodeKind, RawElement as Element, RawNode as DomNode, RichSpan, SourceBranch, TableCell,
     TableCellOverlay, VAlign,
 };
 
 use crate::css::parse_declarations;
 
-use super::inline::extract_rich_paragraphs;
+use super::inline::{extract_rich_paragraphs_with_source, source_siblings};
 use super::util::parse_f32_list;
 
 #[derive(Clone)]
 pub(super) struct RawCell {
+    source_path: Vec<SourceBranch>,
     spans: Vec<RichSpan>,
     header: bool,
     align: Option<HAlign>,
@@ -35,6 +36,7 @@ impl RawCell {
     /// Empty filler cell for grid positions no source cell occupies.
     fn empty() -> Self {
         Self {
+            source_path: Vec::new(),
             spans: Vec::new(),
             header: false,
             align: None,
@@ -60,6 +62,7 @@ impl RawCell {
     /// Placeholder for a grid position covered by `self`'s col/row span.
     fn covered_placeholder(&self, covered_h: bool, covered_v: bool) -> Self {
         Self {
+            source_path: Vec::new(),
             spans: Vec::new(),
             header: self.header,
             align: self.align,
@@ -85,6 +88,7 @@ impl RawCell {
     /// Style-only cell for a nested-table cell, inheriting unset styles from its `parent`.
     fn inherit_from_parent(&self, parent: &RawCell) -> Self {
         Self {
+            source_path: self.source_path.clone(),
             spans: Vec::new(),
             header: self.header || parent.header,
             align: self.align.or(parent.align),
@@ -160,6 +164,10 @@ pub(super) fn lcm(a: usize, b: usize) -> usize {
 }
 
 pub(super) fn parse_raw_table(el: &Element) -> FlatTable {
+    parse_table_at(el, &[])
+}
+
+fn parse_table_at(el: &Element, source_path: &[SourceBranch]) -> FlatTable {
     let auto_widths = el
         .attrs
         .get("col-widths")
@@ -171,7 +179,7 @@ pub(super) fn parse_raw_table(el: &Element) -> FlatTable {
         .map(|s| parse_f32_list(s))
         .unwrap_or_default();
     let mut raw_rows: Vec<Vec<RawCell>> = Vec::new();
-    collect_raw_table_rows(&el.children, &mut raw_rows);
+    collect_raw_table_rows(&el.children, source_path, &mut raw_rows);
 
     let (grid, max_cols) = place_cells_in_grid(raw_rows);
     let n_cols = max_cols.max(1);
@@ -544,6 +552,7 @@ pub(super) fn parse_and_flatten_table(el: &Element) -> (Vec<Vec<TableCell>>, Vec
         .map(|row| {
             row.into_iter()
                 .map(|c| TableCell {
+                    source_path: c.source_path,
                     spans: c.spans,
                     header: c.header,
                     align: c.align,
@@ -569,31 +578,54 @@ pub(super) fn parse_and_flatten_table(el: &Element) -> (Vec<Vec<TableCell>>, Vec
     (rows, flat.col_widths)
 }
 
-pub(super) fn collect_raw_table_rows(nodes: &[DomNode], out: &mut Vec<Vec<RawCell>>) {
-    for node in nodes {
-        if let DomNode::Element(el) = node {
-            match el.tag.as_str() {
-                "thead" | "tbody" | "tfoot" => collect_raw_table_rows(&el.children, out),
-                "tr" => {
-                    let mut row = Vec::new();
-                    for cell_node in &el.children {
-                        if let DomNode::Element(ce) = cell_node
-                            && (ce.tag == "th" || ce.tag == "td")
-                        {
-                            row.push(parse_raw_cell(ce));
-                        }
-                    }
-                    if !row.is_empty() {
-                        out.push(row);
-                    }
+fn collect_raw_table_rows(
+    nodes: &[DomNode],
+    ancestors: &[SourceBranch],
+    out: &mut Vec<Vec<RawCell>>,
+) {
+    let siblings = source_siblings(nodes);
+    for (index, el) in nodes.iter().filter_map(as_element).enumerate() {
+        let mut source_path = ancestors.to_vec();
+        source_path.push(SourceBranch {
+            index,
+            siblings: siblings.clone(),
+        });
+        match el.tag.as_str() {
+            "thead" | "tbody" | "tfoot" => collect_raw_table_rows(&el.children, &source_path, out),
+            "tr" => {
+                let cells = source_siblings(&el.children);
+                let row: Vec<_> = el
+                    .children
+                    .iter()
+                    .filter_map(as_element)
+                    .enumerate()
+                    .filter(|(_, cell)| matches!(cell.tag.as_str(), "td" | "th"))
+                    .map(|(index, cell)| {
+                        let mut path = source_path.clone();
+                        path.push(SourceBranch {
+                            index,
+                            siblings: cells.clone(),
+                        });
+                        parse_raw_cell(cell, path)
+                    })
+                    .collect();
+                if !row.is_empty() {
+                    out.push(row);
                 }
-                _ => {}
             }
+            _ => {}
         }
     }
 }
 
-fn parse_raw_cell(ce: &Element) -> RawCell {
+fn as_element(node: &DomNode) -> Option<&Element> {
+    match node {
+        DomNode::Element(el) => Some(el),
+        DomNode::Text(_) => None,
+    }
+}
+
+fn parse_raw_cell(ce: &Element, source_path: Vec<SourceBranch>) -> RawCell {
     let header = ce.tag == "th";
     let align = ce
         .attrs
@@ -662,23 +694,26 @@ fn parse_raw_cell(ce: &Element) -> RawCell {
             }
         }
     }
-    let nested_el = ce.children.iter().find_map(|ch| {
-        if let DomNode::Element(ne) = ch
-            && ne.tag == "table"
-        {
-            Some(ne)
-        } else {
-            None
-        }
-    });
-    let (paragraphs, nested) = if let Some(ne) = nested_el {
-        (Vec::new(), Some(parse_raw_table(ne)))
+    let nested_el = ce
+        .children
+        .iter()
+        .filter_map(as_element)
+        .enumerate()
+        .find(|(_, el)| el.tag == "table");
+    let (paragraphs, nested) = if let Some((index, table)) = nested_el {
+        let mut path = source_path.clone();
+        path.push(SourceBranch {
+            index,
+            siblings: source_siblings(&ce.children),
+        });
+        (Vec::new(), Some(parse_table_at(table, &path)))
     } else {
-        (extract_rich_paragraphs(&ce.children), None)
+        (extract_rich_paragraphs_with_source(&ce.children), None)
     };
     let spans = paragraphs.iter().flatten().cloned().collect();
     let overlays = parse_cell_overlays(ce);
     RawCell {
+        source_path,
         spans,
         header,
         align,

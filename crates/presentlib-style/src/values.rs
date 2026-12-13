@@ -1,6 +1,6 @@
 //! Parsers for compound CSS values (alignment keywords, gradients, shadows) and `var()` expansion.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use presentlib_ir::units::parse_pt;
 use presentlib_ir::{Align, Color, Gradient, GradientKind, GradientStop, Justify, Shadow, Theme};
@@ -8,7 +8,7 @@ use presentlib_ir::{Align, Color, Gradient, GradientKind, GradientStop, Justify,
 /// Default blur radius (pt) when a `box-shadow` omits it.
 const DEFAULT_SHADOW_BLUR_PT: f32 = 8.0;
 /// Maximum nested `var()` substitutions expanded per value.
-const MAX_VAR_EXPANSIONS: usize = 5;
+const MAX_VAR_EXPANSIONS: usize = 32;
 
 pub(crate) fn parse_align(v: &str) -> Option<Align> {
     match v.trim().to_ascii_lowercase().as_str() {
@@ -29,6 +29,7 @@ pub(crate) fn parse_justify(v: &str) -> Option<Justify> {
         "space-between" => Some(Justify::SpaceBetween),
         "space-around" => Some(Justify::SpaceAround),
         "space-evenly" => Some(Justify::SpaceEvenly),
+        "stretch" | "normal" => Some(Justify::Stretch),
         _ => None,
     }
 }
@@ -157,25 +158,27 @@ fn parse_gradient_stops(color_parts: &[&str], theme: &Theme) -> Option<Vec<Gradi
     Some(stops)
 }
 
-pub(crate) fn parse_css_url(v: &str) -> Option<String> {
-    let trimmed = v.trim();
-    let lower = trimmed.to_ascii_lowercase();
-    let idx = lower.find("url(")?;
-    let rest = &trimmed[idx + 4..];
-    let end = rest.find(')')?;
-    let inner = rest[..end]
-        .trim()
-        .trim_matches('"')
-        .trim_matches('\'')
-        .trim();
-    if inner.is_empty() {
-        None
-    } else {
-        Some(inner.to_string())
+pub(crate) fn parse_css_url(value: &str) -> Option<String> {
+    let value = value.trim();
+    let start = value.get(..4)?;
+    if !start.eq_ignore_ascii_case("url(") {
+        return None;
     }
+    let rest = &value[4..];
+    let end = function_end(rest)?;
+    if !rest[end + 1..].trim().is_empty() {
+        return None;
+    }
+    let path = rest[..end].trim();
+    let path = if let Some(quote @ ('\'' | '"')) = path.chars().next() {
+        path.strip_prefix(quote)?.strip_suffix(quote)?
+    } else {
+        path
+    };
+    (!path.is_empty()).then(|| path.to_owned())
 }
 
-fn split_top_level_commas(input: &str) -> Vec<&str> {
+pub(crate) fn split_top_level_commas(input: &str) -> Vec<&str> {
     let mut out = Vec::new();
     let mut start = 0;
     let mut depth = 0usize;
@@ -225,72 +228,262 @@ fn split_top_level_ws(input: &str) -> Vec<&str> {
     out
 }
 
-pub(crate) fn parse_shadow(v: &str, theme: &Theme) -> Option<Shadow> {
-    let mut nums = Vec::new();
-    let mut color = Color::rgba(0, 0, 0, 0.15);
-    let mut i = 0;
-    let chars: Vec<char> = v.chars().collect();
-    let mut tokens = Vec::new();
-    while i < chars.len() {
-        while i < chars.len() && chars[i].is_whitespace() {
-            i += 1;
-        }
-        if i >= chars.len() {
-            break;
-        }
-        let start = i;
-        let mut paren = 0usize;
-        while i < chars.len() && (!chars[i].is_whitespace() || paren > 0) {
-            if chars[i] == '(' {
-                paren += 1;
-            } else if chars[i] == ')' {
-                paren = paren.saturating_sub(1);
-            }
-            i += 1;
-        }
-        tokens.push(chars[start..i].iter().collect::<String>());
-    }
-    for tok in tokens {
-        if let Ok(pt) = parse_pt(&tok) {
-            nums.push(pt);
-        } else if let Some(c) = theme.resolve_color(&tok) {
-            color = c;
+pub(crate) fn parse_shadow(value: &str, theme: &Theme) -> Option<(bool, Shadow)> {
+    let mut lengths = Vec::new();
+    let mut color = None;
+    let mut inset = false;
+    for token in split_top_level_ws(value) {
+        if token.eq_ignore_ascii_case("inset") && !inset {
+            inset = true;
+        } else if let Ok(points) = parse_pt(token)
+            && points.is_finite()
+        {
+            lengths.push(points);
+        } else if color.is_none() {
+            color = Some(theme.resolve_color(token)?);
+        } else {
+            return None;
         }
     }
-    if nums.len() >= 2 {
-        Some(Shadow {
-            x: nums[0],
-            y: nums[1],
-            blur: nums.get(2).copied().unwrap_or(DEFAULT_SHADOW_BLUR_PT),
-            color,
-        })
-    } else {
-        None
+    let (x, y, blur) = match lengths.as_slice() {
+        [x, y] => (*x, *y, DEFAULT_SHADOW_BLUR_PT),
+        [x, y, blur] if *blur >= 0.0 => (*x, *y, *blur),
+        [x, y, blur, spread] if *blur >= 0.0 && *spread == 0.0 => (*x, *y, *blur),
+        _ => return None,
+    };
+    Some((
+        inset,
+        Shadow {
+            x,
+            y,
+            blur,
+            color: color.unwrap_or(Color::rgba(0, 0, 0, 0.15)),
+        },
+    ))
+}
+
+pub(crate) fn expand_vars(input: &str, vars: &HashMap<String, String>) -> Option<String> {
+    substitute_vars(input, 0, &mut |name| vars.get(name).cloned())
+}
+
+pub(crate) fn resolve_custom_properties(
+    inherited: &HashMap<String, String>,
+    local: HashMap<String, String>,
+) -> HashMap<String, String> {
+    let mut resolver = VariableResolver {
+        inherited,
+        local: &local,
+        cache: HashMap::new(),
+        depth: 0,
+        cyclic: cyclic_variables(&local),
+    };
+    let mut resolved = inherited.clone();
+    for name in local.keys() {
+        if let Some(value) = resolver.resolve(name) {
+            resolved.insert(name.clone(), value);
+        } else {
+            resolved.remove(name);
+        }
+    }
+    resolved
+}
+
+struct VariableResolver<'a> {
+    inherited: &'a HashMap<String, String>,
+    local: &'a HashMap<String, String>,
+    cache: HashMap<String, Option<String>>,
+    depth: usize,
+    cyclic: HashSet<&'a str>,
+}
+
+impl VariableResolver<'_> {
+    fn resolve(&mut self, name: &str) -> Option<String> {
+        if let Some(cached) = self.cache.get(name) {
+            return cached.clone();
+        }
+        let Some(value) = self.local.get(name) else {
+            return self.inherited.get(name).cloned();
+        };
+        if self.cyclic.contains(name) || self.depth >= MAX_VAR_EXPANSIONS {
+            return None;
+        }
+        self.depth += 1;
+        let result = match value.as_str() {
+            "inherit" | "unset" => self.inherited.get(name).cloned(),
+            "initial" => None,
+            _ => substitute_vars(value, 0, &mut |dependency| self.resolve(dependency)),
+        };
+        self.depth -= 1;
+        self.cache.insert(name.to_owned(), result.clone());
+        result
     }
 }
 
-pub(crate) fn expand_vars(input: &str, vars: &HashMap<String, String>) -> String {
-    let mut out = input.to_string();
-    for _ in 0..MAX_VAR_EXPANSIONS {
-        let Some(start) = out.find("var(") else {
-            break;
-        };
-        let rest = &out[start + 4..];
-        let Some(end_rel) = rest.find(')') else {
-            break;
-        };
-        let inner = &rest[..end_rel];
-        let (var_name, fallback) = match inner.split_once(',') {
-            Some((n, fb)) => (n.trim(), Some(fb.trim())),
-            None => (inner.trim(), None),
-        };
-        let replacement = vars
-            .get(var_name)
-            .map(|s| s.as_str())
-            .or(fallback)
-            .unwrap_or("")
-            .to_string();
-        out.replace_range(start..start + 4 + end_rel + 1, &replacement);
+/// A custom property is invalid if it belongs to a cycle anywhere in the references,
+/// including references in fallbacks that substitution would never use.
+fn cyclic_variables(local: &HashMap<String, String>) -> HashSet<&str> {
+    let dependencies: HashMap<&str, Vec<&str>> = local
+        .iter()
+        .map(|(name, value)| {
+            let targets = std::iter::successors(Some(value.as_str()), |rest| {
+                variable_start(rest).map(|start| &rest[start + 4..])
+            })
+            .skip(1)
+            .filter_map(|arguments| {
+                let name = arguments[..arguments.find([',', ')'])?].trim();
+                local.contains_key(name).then_some(name)
+            })
+            .collect();
+            (name.as_str(), targets)
+        })
+        .collect();
+    let mut incoming: HashMap<&str, Vec<&str>> = HashMap::new();
+    for (&name, targets) in &dependencies {
+        for &target in targets {
+            incoming.entry(target).or_default().push(name);
+        }
     }
-    out
+
+    let mut ordered = Vec::with_capacity(local.len());
+    let mut visited = HashSet::new();
+    for &root in dependencies.keys() {
+        let mut work = vec![(root, false)];
+        while let Some((name, exiting)) = work.pop() {
+            if exiting {
+                ordered.push(name);
+            } else if visited.insert(name) {
+                work.push((name, true));
+                work.extend(dependencies[name].iter().map(|&next| (next, false)));
+            }
+        }
+    }
+
+    // A reverse traversal in decreasing finish order visits one strongly connected
+    // component at a time. Components with multiple vertices, or a self-edge, are cycles.
+    visited.clear();
+    let mut cyclic = HashSet::new();
+    for root in ordered.into_iter().rev() {
+        let mut component = Vec::new();
+        let mut work = vec![root];
+        while let Some(name) = work.pop() {
+            if visited.insert(name) {
+                component.push(name);
+                work.extend(incoming.get(name).into_iter().flatten().copied());
+            }
+        }
+        if component.len() > 1 || dependencies[root].contains(&root) {
+            cyclic.extend(component);
+        }
+    }
+    cyclic
+}
+
+fn substitute_vars(
+    mut input: &str,
+    depth: usize,
+    get: &mut impl FnMut(&str) -> Option<String>,
+) -> Option<String> {
+    if depth >= MAX_VAR_EXPANSIONS {
+        return None;
+    }
+    let mut output = String::new();
+    while let Some(start) = variable_start(input) {
+        output.push_str(&input[..start]);
+        let rest = &input[start + 4..];
+        let end = function_end(rest)?;
+        let (name, fallback) = rest[..end]
+            .split_once(',')
+            .map_or((&rest[..end], None), |(n, f)| (n, Some(f)));
+        let name = name.trim();
+        if !name.starts_with("--") || name.len() == 2 || name.chars().any(char::is_whitespace) {
+            return None;
+        }
+        let replacement = if let Some(value) = get(name) {
+            value
+        } else {
+            substitute_vars(fallback?.trim(), depth + 1, get)?
+        };
+        output.push_str(&replacement);
+        if output.len() > 64 * 1024 {
+            return None;
+        }
+        input = &rest[end + 1..];
+    }
+    output.push_str(input);
+    Some(output)
+}
+
+fn variable_start(input: &str) -> Option<usize> {
+    let mut chars = input.char_indices();
+    let mut quote = None;
+    let mut previous_ident = false;
+    while let Some((i, ch)) = chars.next() {
+        if let Some(end) = quote {
+            if ch == '\\' {
+                chars.next();
+            } else if ch == end {
+                quote = None;
+            }
+        } else if matches!(ch, '\'' | '"') {
+            quote = Some(ch);
+        } else if !previous_ident
+            && input
+                .get(i..i + 4)
+                .is_some_and(|v| v.eq_ignore_ascii_case("var("))
+        {
+            return Some(i);
+        }
+        previous_ident = ch.is_alphanumeric() || ch == '-' || ch == '_';
+    }
+    None
+}
+
+/// End of a CSS function's argument list, starting immediately after its opening parenthesis.
+pub(crate) fn function_end(input: &str) -> Option<usize> {
+    let mut depth = 0;
+    let mut quote = None;
+    let mut chars = input.char_indices();
+    while let Some((i, ch)) = chars.next() {
+        if let Some(end) = quote {
+            if ch == '\\' {
+                chars.next();
+            } else if ch == end {
+                quote = None;
+            }
+            continue;
+        }
+        match ch {
+            '\'' | '"' => quote = Some(ch),
+            '(' => depth += 1,
+            ')' if depth == 0 => return Some(i),
+            ')' => depth -= 1,
+            _ => {}
+        }
+    }
+    None
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn unused_fallbacks_still_contribute_variable_dependencies() {
+        let local = [
+            ("--base", "red"),
+            ("--cyclic", "var(--base, var(--peer, var(--branch)))"),
+            ("--peer", "var(--cyclic)"),
+            ("--branch", "var(--peer, green)"),
+            ("--usable", "var(--branch, blue)"),
+        ]
+        .into_iter()
+        .map(|(key, value)| (key.to_owned(), value.to_owned()))
+        .collect();
+        let resolved = resolve_custom_properties(&HashMap::new(), local);
+        assert_eq!(resolved["--base"], "red");
+        assert_eq!(resolved["--usable"], "blue");
+        assert!(!resolved.contains_key("--cyclic"));
+        assert!(!resolved.contains_key("--peer"));
+        assert!(!resolved.contains_key("--branch"));
+    }
 }

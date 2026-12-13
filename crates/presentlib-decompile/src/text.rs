@@ -23,6 +23,7 @@ pub struct ParsedTextBody {
     pub text_align: Option<HAlign>,
     pub vertical_align: Option<VAlign>,
     pub line_height: Option<f32>,
+    pub line_height_pt: Option<f32>,
     pub letter_spacing_pt: Option<f32>,
     pub padding_pt: (f32, f32, f32, f32), // top, right, bottom, left
     pub wrap: bool,
@@ -114,6 +115,7 @@ struct DominantStyle {
     color: Option<Color>,
     align: Option<HAlign>,
     line_height: Option<f32>,
+    line_height_pt: Option<f32>,
     letter_spacing_pt: Option<f32>,
 }
 
@@ -136,12 +138,18 @@ impl ParagraphProps {
         if dominant.align.is_none() {
             dominant.align = ppr.attr("algn").and_then(parse_alignment);
         }
-        if dominant.line_height.is_none() {
-            dominant.line_height = ppr
-                .child("lnSpc")
-                .and_then(|ln_spc| ln_spc.child("spcPct"))
-                .and_then(|spc_pct| spc_pct.attr_f32("val"))
+        if dominant.line_height.is_none()
+            && dominant.line_height_pt.is_none()
+            && let Some(spacing) = ppr.child("lnSpc")
+        {
+            dominant.line_height = spacing
+                .child("spcPct")
+                .and_then(|node| node.attr_f32("val"))
                 .map(|val| (val / SPC_PCT_UNITS).clamp(MIN_LINE_HEIGHT, MAX_LINE_HEIGHT));
+            dominant.line_height_pt = spacing
+                .child("spcPts")
+                .and_then(|node| node.attr_f32("val"))
+                .map(|val| val / FONT_SIZE_UNITS_PER_PT);
         }
         if let Some(lvl) = ppr.attr_i64("lvl") {
             props.level = lvl.max(0) as usize;
@@ -242,11 +250,17 @@ fn parse_run(
     {
         span.highlight = Some(hl.to_css());
     }
-    if dominant.font_size_pt.is_none() {
-        dominant.font_size_pt = rpr.attr_f32("sz").map(|sz| sz / FONT_SIZE_UNITS_PER_PT);
+    if let Some(size) = rpr.attr_f32("sz").map(|sz| sz / FONT_SIZE_UNITS_PER_PT)
+        && *dominant.font_size_pt.get_or_insert(size) != size
+    {
+        span.font_size = Some(size);
     }
-    if dominant.font_family.is_none() {
-        dominant.font_family = explicit_typeface(rpr);
+    if let Some(family) = explicit_typeface(rpr) {
+        if dominant.font_family.is_none() {
+            dominant.font_family = Some(family);
+        } else if dominant.font_family.as_deref() != Some(&family) {
+            span.font_family = Some(family);
+        }
     }
     if let Some(color) = rpr
         .child("solidFill")
@@ -454,6 +468,7 @@ pub fn parse_text_body(
         text_align: dominant.align,
         vertical_align: body.vertical_align,
         line_height: dominant.line_height,
+        line_height_pt: dominant.line_height_pt,
         letter_spacing_pt: dominant.letter_spacing_pt,
         padding_pt: body.padding_pt,
         wrap: body.wrap,

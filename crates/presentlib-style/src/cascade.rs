@@ -1,13 +1,18 @@
 //! The cascade: matching stylesheet rules, ordering declarations, and styling a node tree.
 
+use std::cell::RefCell;
 use std::collections::HashMap;
 
-use presentlib_ir::{Declaration, Node, NodeKind, Stylesheet, Theme};
+use presentlib_ir::{
+    Declaration, Diagnostic, DiagnosticLevel, GeneratedSide, Node, NodeKind, SlideSize, SourceSpan,
+    Stylesheet, Theme,
+};
 
+use crate::css_math::{ValueEnv, resolve_lengths};
 use crate::declarations::{apply_declaration, apply_html_attrs, apply_kind_defaults};
-use crate::selectors::{AncestorRef, matches_complex};
+use crate::selectors::{AncestorRef, SiblingPos, matches_complex, matches_generated};
 use crate::smartart::{lower_css_smartart, style_explicit_smartart};
-use crate::values::expand_vars;
+use crate::values::{expand_vars, resolve_custom_properties};
 use crate::{ComputedStyle, StyledNode};
 
 /// Read-only inputs shared by every node of one styling pass.
@@ -16,6 +21,12 @@ pub(crate) struct StyleCtx<'a> {
     pub(crate) stylesheets: &'a [Stylesheet],
     pub(crate) vars: &'a HashMap<String, String>,
     pub(crate) theme: &'a Theme,
+    pub(crate) viewport: SlideSize,
+    pub(crate) root_font: f32,
+    pub(crate) diagnostics: &'a RefCell<Vec<Diagnostic>>,
+    pub(crate) generated: Option<GeneratedSide>,
+    pub(crate) has_generated: bool,
+    pub(crate) source_nodes: &'a crate::native_text::SourceNodes,
 }
 
 /// A stylesheet declaration that matched a node, with its cascade ordering keys.
@@ -25,13 +36,18 @@ struct MatchedDecl<'a> {
     sheet_idx: usize,
     rule_order: usize,
     decl: &'a Declaration,
+    origin: Option<&'a str>,
+    span: Option<SourceSpan>,
 }
 
-/// Position of a node among its siblings, needed for structural pseudo-classes.
-#[derive(Clone, Copy)]
-pub(crate) struct SiblingPos {
-    pub(crate) index: usize,
-    pub(crate) count: usize,
+impl<'a> MatchedDecl<'a> {
+    fn source(&self) -> DeclarationSource<'a> {
+        DeclarationSource {
+            decl: self.decl,
+            origin: self.origin,
+            span: self.span,
+        }
+    }
 }
 
 impl StyleCtx<'_> {
@@ -41,14 +57,25 @@ impl StyleCtx<'_> {
         &self,
         node: &Node,
         ancestors: &[AncestorRef<'_>],
-        pos: SiblingPos,
+        pos: SiblingPos<'_>,
     ) -> Vec<MatchedDecl<'_>> {
         let mut matched = Vec::new();
         for (sheet_idx, sheet) in self.stylesheets.iter().enumerate() {
             for rule in &sheet.rules {
+                let source = sheet.sources.get(rule.order);
+                if source.is_some_and(|source| {
+                    !source.applies(self.viewport.width_pt, self.viewport.height_pt)
+                }) {
+                    continue;
+                }
                 let mut best_spec: Option<(u32, u32, u32)> = None;
                 for sel in &rule.selectors {
-                    if matches_complex(sel, node, ancestors, pos.index, pos.count) {
+                    let matches = if let Some(side) = self.generated {
+                        matches_generated(sel, node, ancestors, pos, side)
+                    } else {
+                        matches_complex(sel, node, ancestors, pos)
+                    };
+                    if matches {
                         let spec = sel.specificity();
                         if best_spec.is_none_or(|b| spec > b) {
                             best_spec = Some(spec);
@@ -63,6 +90,8 @@ impl StyleCtx<'_> {
                             sheet_idx,
                             rule_order: rule.order,
                             decl,
+                            origin: sheet.origin.as_deref(),
+                            span: source.map(|s| s.span),
                         });
                     }
                 }
@@ -72,51 +101,208 @@ impl StyleCtx<'_> {
         matched
     }
 
-    fn apply(&self, decl: &Declaration, style: &mut ComputedStyle) {
-        let expanded = expand_vars(&decl.value, self.vars);
-        apply_declaration(&decl.name, &expanded, style, self.theme);
+    fn apply(
+        &self,
+        entry: DeclarationSource<'_>,
+        node: &Node,
+        style: &mut ComputedStyle,
+        env: ValueEnv,
+        vars: &HashMap<String, String>,
+    ) -> bool {
+        let decl = entry.decl;
+        let mut value = expand_vars(&decl.value, vars);
+        if takes_lengths(&decl.name) {
+            value = value.and_then(|v| resolve_lengths(&v, env));
+        }
+        let Some(mut value) = value else {
+            self.notice(
+                entry,
+                format!(
+                    "unresolved or unsupported CSS value for `{}`: {}",
+                    decl.name, decl.value
+                ),
+            );
+            return false;
+        };
+        if decl.name == "font-size" {
+            value = env.resolve_font_percentage(value);
+        }
+        if decl.name == "content"
+            && self.generated.is_some()
+            && let Some(content) = crate::native_text::generated_value(&value, node)
+        {
+            style.generated_content = content;
+            return true;
+        }
+        if decl.name == "clip-path" && !matches!(node.kind, NodeKind::Image { .. }) {
+            self.notice(
+                entry,
+                "CSS clip-path is supported only for rectangular insets on images".into(),
+            );
+            return false;
+        }
+        if apply_declaration(&decl.name, &value, style, self.theme) {
+            return true;
+        }
+        self.notice(
+            entry,
+            format!(
+                "unsupported CSS declaration `{}: {}`",
+                decl.name, decl.value
+            ),
+        );
+        false
     }
 
-    /// Run the full cascade for `node` onto `style`, in CSS precedence order:
-    /// stylesheet rules, HTML presentational attributes, inline style, `!important` stylesheet
-    /// rules, then `!important` inline style. `on_declaration` observes every applied declaration.
+    fn notice(&self, entry: DeclarationSource<'_>, message: String) {
+        let message = if let Some(origin) = entry.origin {
+            format!("{origin}: {message}")
+        } else {
+            message
+        };
+        let notice = Diagnostic {
+            level: DiagnosticLevel::Advisory,
+            slide: None,
+            node_id: None,
+            span: entry.span,
+            message,
+        };
+        let mut diagnostics = self.diagnostics.borrow_mut();
+        if !diagnostics.contains(&notice) {
+            diagnostics.push(notice);
+        }
+    }
+
+    /// Cascade declarations in PresentLib precedence order. Return a new variable scope only
+    /// when the node declares a custom property.
     pub(crate) fn cascade(
         &self,
         node: &Node,
         ancestors: &[AncestorRef<'_>],
-        pos: SiblingPos,
+        pos: SiblingPos<'_>,
         style: &mut ComputedStyle,
+        inherited_font: f32,
         mut on_declaration: impl FnMut(&Declaration),
-    ) {
+    ) -> Option<HashMap<String, String>> {
         let matched = self.matching_declarations(node, ancestors, pos);
+        let inline = |decl| {
+            Some(DeclarationSource {
+                decl,
+                origin: None,
+                span: node.span,
+            })
+        };
+        let inline_styles = if self.generated.is_some() {
+            &[]
+        } else {
+            node.inline_style.as_slice()
+        };
+        let normal_rules = matched
+            .iter()
+            .filter(|m| !m.important)
+            .map(|m| Some(m.source()));
+        let important_rules = matched
+            .iter()
+            .filter(|m| m.important)
+            .map(|m| Some(m.source()));
+        let ordered: Vec<_> = normal_rules
+            .chain(std::iter::once(None)) // Presentational attributes.
+            .chain(inline_styles.iter().filter(|d| !d.important).map(inline))
+            .chain(important_rules)
+            .chain(inline_styles.iter().filter(|d| d.important).map(inline))
+            .collect();
+        let local: HashMap<_, _> = ordered
+            .iter()
+            .flatten()
+            .filter(|entry| entry.decl.name.starts_with("--"))
+            .map(|entry| (entry.decl.name.clone(), entry.decl.value.clone()))
+            .collect();
+        let scoped = (!local.is_empty()).then(|| resolve_custom_properties(self.vars, local));
+        let vars = scoped.as_ref().unwrap_or(self.vars);
 
-        for m in matched.iter().filter(|m| !m.important) {
-            on_declaration(m.decl);
-            self.apply(m.decl, style);
+        let mut env = ValueEnv {
+            font: inherited_font,
+            root_font: self.root_font,
+            viewport: self.viewport,
+        };
+        for font_only in [true, false] {
+            for item in &ordered {
+                if let Some(entry) = *item {
+                    let name = entry.decl.name.as_str();
+                    if !name.starts_with("--")
+                        && (name == "font-size") == font_only
+                        && self.apply(entry, node, style, env, vars)
+                    {
+                        on_declaration(entry.decl);
+                    }
+                } else if self.generated.is_none() {
+                    apply_html_attrs(node, style, vars, self.theme, env, font_only);
+                }
+            }
+            env.font = style.font_size;
         }
-
-        // HTML presentational attributes (e.g. gap="16pt", flex="1", align="center", bg="surface")
-        apply_html_attrs(node, style, self.vars, self.theme);
-
-        for decl in node.inline_style.iter().filter(|d| !d.important) {
-            on_declaration(decl);
-            self.apply(decl, style);
-        }
-        for m in matched.iter().filter(|m| m.important) {
-            on_declaration(m.decl);
-            self.apply(m.decl, style);
-        }
-        for decl in node.inline_style.iter().filter(|d| d.important) {
-            on_declaration(decl);
-            self.apply(decl, style);
-        }
+        scoped
     }
+}
+
+#[derive(Clone, Copy)]
+struct DeclarationSource<'a> {
+    decl: &'a Declaration,
+    origin: Option<&'a str>,
+    span: Option<SourceSpan>,
+}
+
+fn takes_lengths(name: &str) -> bool {
+    name.starts_with("grid-template-") && name != "grid-template-areas"
+        || matches!(
+            name,
+            "grid-auto-rows"
+                | "grid-auto-columns"
+                | "border"
+                | "border-radius"
+                | "border-width"
+                | "font-size"
+                | "line-height"
+                | "letter-spacing"
+                | "transform"
+                | "transform-origin"
+                | "box-shadow"
+                | "flex"
+                | "flex-basis"
+                | "gap"
+                | "row-gap"
+                | "column-gap"
+                | "width"
+                | "height"
+                | "min-width"
+                | "max-width"
+                | "min-height"
+                | "max-height"
+                | "inset"
+                | "top"
+                | "right"
+                | "bottom"
+                | "left"
+                | "padding"
+                | "margin"
+                | "background-size"
+                | "object-position"
+                | "clip-path"
+        )
+        || name.starts_with("padding-")
+        || name.starts_with("margin-")
+        || name.ends_with("-width")
+        || name.ends_with("-radius")
+        || matches!(
+            name,
+            "border-top" | "border-right" | "border-bottom" | "border-left"
+        )
 }
 
 pub(crate) fn style_node(
     node: &Node,
     ancestors: &[AncestorRef<'_>],
-    pos: SiblingPos,
+    pos: SiblingPos<'_>,
     parent_style: &ComputedStyle,
     cx: StyleCtx<'_>,
 ) -> StyledNode {
@@ -124,25 +310,34 @@ pub(crate) fn style_node(
 
     // Tag / node-kind defaults come first, then the cascade.
     apply_kind_defaults(node, &mut style, cx.theme);
-    cx.cascade(node, ancestors, pos, &mut style, |_| {});
+    let scoped = cx.cascade(
+        node,
+        ancestors,
+        pos,
+        &mut style,
+        parent_style.font_size,
+        |_| {},
+    );
+    let cx = StyleCtx {
+        vars: scoped.as_ref().unwrap_or(cx.vars),
+        ..cx
+    };
 
     // Recurse on children
     let mut next_ancestors = ancestors.to_vec();
-    next_ancestors.push(AncestorRef {
-        node,
-        sibling_index: pos.index,
-        sibling_count: pos.count,
-    });
+    next_ancestors.push(AncestorRef { node, pos });
     let raw_children = node.children();
-    let count = raw_children.len();
-    let styled_children: Vec<StyledNode> = raw_children
+    let mut styled_children: Vec<StyledNode> = raw_children
         .iter()
         .enumerate()
         .map(|(index, child)| {
             style_node(
                 child,
                 &next_ancestors,
-                SiblingPos { index, count },
+                SiblingPos {
+                    index,
+                    siblings: raw_children,
+                },
                 &style,
                 cx,
             )
@@ -150,6 +345,18 @@ pub(crate) fn style_node(
         .collect();
 
     let mut out_node = node.clone();
+    crate::native_text::style_native_text(&mut out_node.kind, &next_ancestors, &style, cx);
+    if cx.has_generated {
+        crate::native_text::insert_generated_text(
+            node,
+            ancestors,
+            pos,
+            &style,
+            cx,
+            &mut out_node.kind,
+            &mut styled_children,
+        );
+    }
 
     // Explicit <smartart> / smartart="..." nodes: resolve per-item classes & inline styles.
     if let NodeKind::SmartArt(ref mut spec) = out_node.kind {

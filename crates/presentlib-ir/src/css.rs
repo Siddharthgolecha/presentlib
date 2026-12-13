@@ -1,6 +1,7 @@
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 
+use crate::document::{Diagnostic, SourceSpan};
 use crate::theme::{Color, Weight};
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -44,6 +45,41 @@ pub enum PseudoClass {
     FirstChild,
     LastChild,
     NthChild(usize),
+    NthFormula {
+        step: i32,
+        offset: i32,
+        from_end: bool,
+    },
+    Attribute(AttributeSelector),
+    Is(Vec<ComplexSelector>),
+    Not(Vec<ComplexSelector>),
+    Where(Vec<ComplexSelector>),
+    Generated(GeneratedSide),
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum GeneratedSide {
+    Before,
+    After,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AttributeSelector {
+    pub name: String,
+    pub comparison: Option<(AttributeOperator, String)>,
+    pub ascii_insensitive: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum AttributeOperator {
+    Equals,
+    Includes,
+    DashMatch,
+    Prefix,
+    Suffix,
+    Substring,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
@@ -56,18 +92,36 @@ pub struct CompoundSelector {
 
 impl CompoundSelector {
     pub fn specificity(&self) -> (u32, u32, u32) {
-        let a = if self.id.is_some() { 1 } else { 0 };
-        let b = (self.classes.len() + self.pseudos.len()) as u32;
-        let c = if self.tag.as_deref().is_some_and(|t| t != "*") {
+        let mut a = if self.id.is_some() { 1 } else { 0 };
+        let mut b = self.classes.len() as u32;
+        let mut c = if self.tag.as_deref().is_some_and(|t| t != "*") {
             1
         } else {
             0
         };
+        for pseudo in &self.pseudos {
+            let (ids, classes, tags) = match pseudo {
+                PseudoClass::Where(_) => (0, 0, 0),
+                PseudoClass::Generated(_) => (0, 0, 1),
+                PseudoClass::Is(selectors) | PseudoClass::Not(selectors) => selectors
+                    .iter()
+                    .map(ComplexSelector::specificity)
+                    .max()
+                    .unwrap_or_default(),
+                _ => (0, 1, 0),
+            };
+            a += ids;
+            b += classes;
+            c += tags;
+        }
         (a, b, c)
     }
 
     pub fn is_root(&self) -> bool {
-        self.pseudos.contains(&PseudoClass::Root)
+        self.tag.is_none()
+            && self.id.is_none()
+            && self.classes.is_empty()
+            && self.pseudos == [PseudoClass::Root]
     }
 }
 
@@ -76,6 +130,8 @@ impl CompoundSelector {
 pub enum Combinator {
     Descendant,
     Child,
+    AdjacentSibling,
+    GeneralSibling,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -131,9 +187,60 @@ pub struct FontFaceRule {
     pub embed: bool,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum MediaTest {
+    MinWidth(f32),
+    MaxWidth(f32),
+    Width(f32),
+    MinHeight(f32),
+    MaxHeight(f32),
+    Height(f32),
+    Portrait(bool),
+}
+
+impl MediaTest {
+    pub fn matches(self, width: f32, height: f32) -> bool {
+        match self {
+            Self::MinWidth(v) => width >= v,
+            Self::MaxWidth(v) => width <= v,
+            Self::Width(v) => width == v,
+            Self::MinHeight(v) => height >= v,
+            Self::MaxHeight(v) => height <= v,
+            Self::Height(v) => height == v,
+            Self::Portrait(v) => (height >= width) == v,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct StyleRuleSource {
+    pub span: SourceSpan,
+    /// Each nested media query must match. Within a query, any comma-separated branch may match.
+    pub media: Vec<Vec<Vec<MediaTest>>>,
+}
+
+impl StyleRuleSource {
+    pub fn applies(&self, width: f32, height: f32) -> bool {
+        self.media.iter().all(|query| {
+            query
+                .iter()
+                .any(|branch| branch.iter().all(|test| test.matches(width, height)))
+        })
+    }
+}
+
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct Stylesheet {
     pub root_vars: HashMap<String, String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub root_rules: Vec<StyleRule>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub sources: Vec<StyleRuleSource>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub origin: Option<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub diagnostics: Vec<Diagnostic>,
     pub rules: Vec<StyleRule>,
     #[serde(default)]
     pub font_faces: Vec<FontFaceRule>,

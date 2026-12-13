@@ -2,13 +2,24 @@
 
 use std::path::Path;
 
-use presentlib_layout::layout_deck;
+use presentlib_ir::{Deck, DiagnosticLevel};
+use presentlib_layout::{LayoutDeck, LayoutOptions, layout_deck_with};
 use presentlib_parse::{parse_deck_file, parse_deck_str};
 use presentlib_pptx::{render_pptx_bytes, write_pptx_file};
 use presentlib_style::style_deck;
 use presentlib_svg::{SvgOptions, render_deck_svgs};
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
+
+fn layout_with_assets(deck: &Deck, base_dir: Option<&Path>) -> LayoutDeck {
+    layout_deck_with(
+        &style_deck(deck),
+        LayoutOptions {
+            base_dir,
+            ..Default::default()
+        },
+    )
+}
 
 fn format_warnings(diags: &[presentlib_ir::Diagnostic]) -> Vec<String> {
     diags
@@ -27,10 +38,14 @@ fn build_file(input_path: &str, output_path: &str, strict: bool) -> PyResult<Vec
     let in_p = Path::new(input_path);
     let out_p = Path::new(output_path);
     let deck = parse_deck_file(in_p).map_err(|e| PyValueError::new_err(e.to_string()))?;
-    let styled = style_deck(&deck);
-    let laid = layout_deck(&styled);
+    let laid = layout_with_assets(&deck, in_p.parent());
     let warnings = format_warnings(&laid.diagnostics);
-    if strict && !warnings.is_empty() {
+    if strict
+        && laid
+            .diagnostics
+            .iter()
+            .any(|d| d.level != DiagnosticLevel::Advisory)
+    {
         return Err(PyValueError::new_err(format!(
             "strict layout check failed:\n{}",
             warnings.join("\n")
@@ -47,10 +62,14 @@ fn build_file(input_path: &str, output_path: &str, strict: bool) -> PyResult<Vec
 fn build_str(html: &str, base_dir: Option<&str>, strict: bool) -> PyResult<Vec<u8>> {
     let base = base_dir.map(Path::new);
     let deck = parse_deck_str(html, base).map_err(|e| PyValueError::new_err(e.to_string()))?;
-    let styled = style_deck(&deck);
-    let laid = layout_deck(&styled);
+    let laid = layout_with_assets(&deck, base);
     let warnings = format_warnings(&laid.diagnostics);
-    if strict && !warnings.is_empty() {
+    if strict
+        && laid
+            .diagnostics
+            .iter()
+            .any(|d| d.level != DiagnosticLevel::Advisory)
+    {
         return Err(PyValueError::new_err(format!(
             "strict layout check failed:\n{}",
             warnings.join("\n")
@@ -65,13 +84,12 @@ fn build_str(html: &str, base_dir: Option<&str>, strict: bool) -> PyResult<Vec<u
 fn render_svgs(html: &str, base_dir: Option<&str>, show_boxes: bool) -> PyResult<Vec<String>> {
     let base = base_dir.map(Path::new);
     let deck = parse_deck_str(html, base).map_err(|e| PyValueError::new_err(e.to_string()))?;
-    let styled = style_deck(&deck);
-    let laid = layout_deck(&styled);
+    let laid = layout_with_assets(&deck, base);
     Ok(render_deck_svgs(
         &laid,
         SvgOptions {
             show_boxes,
-            ..Default::default()
+            base_dir: base.map(Path::to_path_buf),
         },
     ))
 }
@@ -81,8 +99,7 @@ fn render_svgs(html: &str, base_dir: Option<&str>, show_boxes: bool) -> PyResult
 fn lint_file(input_path: &str) -> PyResult<Vec<String>> {
     let deck =
         parse_deck_file(Path::new(input_path)).map_err(|e| PyValueError::new_err(e.to_string()))?;
-    let styled = style_deck(&deck);
-    let laid = layout_deck(&styled);
+    let laid = layout_with_assets(&deck, Path::new(input_path).parent());
     Ok(format_warnings(&laid.diagnostics))
 }
 

@@ -235,7 +235,7 @@ pub(crate) fn build_rich_run_xml(
     if let Some(latex) = &span.math {
         return presentlib_math::latex_to_omml_inline(
             latex,
-            style.font_size_pt,
+            span.font_size.unwrap_or(style.font_size_pt),
             &color.to_ooxml_hex(),
         );
     }
@@ -255,7 +255,7 @@ pub(crate) fn build_rich_run_xml(
             Some((style.font_size_pt * 0.92).max(6.0)),
         )
     } else {
-        (None, None)
+        (span.font_family.as_deref(), span.font_size)
     };
     let extra = RunPropsExtra {
         underline: span
@@ -304,7 +304,6 @@ pub(crate) fn build_tx_body(
     wrap: bool,
 ) -> String {
     let algn = paragraph_align(ln);
-    let ln_spc_pct = (ln.style.line_height * LINE_SPACING_UNITS).round() as i32;
 
     let mut tx_body = El::new("p:txBody")
         .child(body_pr(
@@ -324,7 +323,7 @@ pub(crate) fn build_tx_body(
         for para in paragraphs {
             let ppr = El::new("a:pPr")
                 .attr("algn", algn)
-                .child(line_spacing(ln_spc_pct));
+                .child(styled_line_spacing(&ln.style));
             let runs: String = para
                 .iter()
                 .map(|span| build_run_xml(em, span, ln))
@@ -333,6 +332,13 @@ pub(crate) fn build_tx_body(
         }
     }
     tx_body.to_xml()
+}
+
+pub(crate) fn styled_line_spacing(style: &presentlib_style::ComputedStyle) -> El {
+    if let Some(points) = style.line_height_pt {
+        return El::new("a:lnSpc").child(El::new("a:spcPts").attr("val", pt_to_hundredths(points)));
+    }
+    line_spacing((style.line_height * LINE_SPACING_UNITS).round() as i32)
 }
 
 /// `<a:lnSpc><a:spcPct val="…"/></a:lnSpc>`

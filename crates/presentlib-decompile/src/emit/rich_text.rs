@@ -75,6 +75,25 @@ fn format_span(s: &RichSpan) -> String {
     if let Some(c) = &s.color {
         inner = format!("<span color=\"{}\">{inner}</span>", html_attr_escape(c));
     }
+    let mut styles = Vec::new();
+    if let Some(family) = &s.font_family {
+        styles.push(format!("font-family: \"{}\"", family.replace('"', "")));
+    }
+    if let Some(size) = s.font_size {
+        styles.push(format!("font-size: {size}pt"));
+    }
+    if s.bold == Some(false) {
+        styles.push("font-weight: normal".to_owned());
+    }
+    if s.italic == Some(false) {
+        styles.push("font-style: normal".to_owned());
+    }
+    if !styles.is_empty() {
+        inner = format!(
+            "<span style=\"{}\">{inner}</span>",
+            html_attr_escape(&styles.join("; "))
+        );
+    }
     if let Some(href) = &s.href {
         inner = format!("<a href=\"{}\">{inner}</a>", html_attr_escape(href));
     }

@@ -12,9 +12,57 @@ const DANGLING_TARGET_OFFSET_PT: f32 = 20.0;
 /// Length (pt) of a connector with no resolvable end.
 const DANGLING_LENGTH_PT: f32 = 40.0;
 
-pub(crate) fn collect_id_rects(ln: &LayoutNode, map: &mut HashMap<String, Rect>) {
+#[derive(Clone, Copy)]
+pub(crate) struct AttachmentTarget {
+    rect: Rect,
+    rotate: f32,
+    flip_v: bool,
+}
+
+impl AttachmentTarget {
+    fn from_node(node: &LayoutNode) -> Self {
+        Self {
+            rect: node.image_content_rect.unwrap_or(node.rect),
+            rotate: node.style.rotate_deg,
+            flip_v: node.style.flip_v,
+        }
+    }
+
+    fn anchor(self, anchor: Option<&str>, other: Rect) -> (f32, f32) {
+        if self.rotate.abs() <= 0.01 && !self.flip_v {
+            return anchor_point(self.rect, anchor, other);
+        }
+        let cx = self.rect.x + self.rect.width / 2.0;
+        let cy = self.rect.y + self.rect.height / 2.0;
+        let dx = other.x + other.width / 2.0 - cx;
+        let dy = other.y + other.height / 2.0 - cy;
+        let (sin, cos) = self.rotate.to_radians().sin_cos();
+        let flip = if self.flip_v { -1.0 } else { 1.0 };
+        let local_other = Rect {
+            x: cx + dx * cos + dy * sin,
+            y: cy + (-dx * sin + dy * cos) * flip,
+            width: 0.0,
+            height: 0.0,
+        };
+        self.paint_point(anchor_point(self.rect, anchor, local_other))
+    }
+
+    fn paint_point(self, (x, y): (f32, f32)) -> (f32, f32) {
+        if self.rotate.abs() <= 0.01 && !self.flip_v {
+            return (x, y);
+        }
+        let cx = self.rect.x + self.rect.width / 2.0;
+        let cy = self.rect.y + self.rect.height / 2.0;
+        let dx = x - cx;
+        let dy = (y - cy) * if self.flip_v { -1.0 } else { 1.0 };
+        let (sin, cos) = self.rotate.to_radians().sin_cos();
+        (cx + dx * cos - dy * sin, cy + dx * sin + dy * cos)
+    }
+}
+
+pub(crate) fn collect_id_rects(ln: &LayoutNode, map: &mut HashMap<String, AttachmentTarget>) {
     if let Some(id) = &ln.node.id {
-        map.insert(id.clone(), ln.rect);
+        map.insert(id.clone(), AttachmentTarget::from_node(ln));
     }
     for c in &ln.children {
         collect_id_rects(c, map);
@@ -23,9 +71,7 @@ pub(crate) fn collect_id_rects(ln: &LayoutNode, map: &mut HashMap<String, Rect>)
 
 /// The DrawingML connection site at a cardinal point, for supported shape presets.
 pub fn native_connection_site(node: &LayoutNode, point: (f32, f32)) -> Option<u8> {
-    if node.style.rotate_deg.abs() > 0.01 {
-        return None;
-    }
+    let target = AttachmentTarget::from_node(node);
     let sites = match node.node.kind {
         NodeKind::Shape {
             shape: ShapeKind::Ellipse | ShapeKind::Circle,
@@ -44,7 +90,7 @@ pub fn native_connection_site(node: &LayoutNode, point: (f32, f32)) -> Option<u8
         | NodeKind::Stack { .. } => [0, 1, 2, 3],
         _ => return None,
     };
-    let r = node.rect;
+    let r = target.rect;
     let cx = r.x + r.width / 2.0;
     let cy = r.y + r.height / 2.0;
     let edges = [
@@ -55,6 +101,7 @@ pub fn native_connection_site(node: &LayoutNode, point: (f32, f32)) -> Option<u8
     ];
     edges
         .into_iter()
+        .map(|p| target.paint_point(p))
         .zip(sites)
         .find(|((x, y), _)| (x - point.0).abs() <= 0.06 && (y - point.1).abs() <= 0.06)
         .map(|(_, site)| site)
@@ -193,10 +240,10 @@ fn lookup_endpoint(
     reference: Option<&str>,
     attr: &str,
     connector: &Node,
-    id_map: &HashMap<String, Rect>,
+    id_map: &HashMap<String, AttachmentTarget>,
     slide_idx: usize,
     diagnostics: &mut Vec<Diagnostic>,
-) -> Option<Rect> {
+) -> Option<AttachmentTarget> {
     let id = reference?;
     let rect = id_map.get(id).copied();
     if rect.is_none() {
@@ -211,7 +258,7 @@ fn lookup_endpoint(
 struct ConnectorEnd<'a> {
     x: Option<f32>,
     y: Option<f32>,
-    rect: Option<Rect>,
+    target: Option<AttachmentTarget>,
     anchor: Option<&'a str>,
 }
 
@@ -244,16 +291,18 @@ fn warn_unsupported_anchors(
 
 /// Start point: explicit coordinates win, then the anchor on the `from` rect, then `fallback`.
 fn resolve_start(from: ConnectorEnd<'_>, to: ConnectorEnd<'_>, fallback: (f32, f32)) -> (f32, f32) {
-    match (from.x, from.y, from.rect) {
+    match (from.x, from.y, from.target) {
         (Some(px), Some(py), _) => (px, py),
         (_, _, Some(fr)) => {
-            let target = to.rect.unwrap_or(Rect {
-                x: to.x.unwrap_or(fr.x + fr.width + DANGLING_TARGET_OFFSET_PT),
-                y: to.y.unwrap_or(fr.y + fr.height * 0.5),
+            let target = to.target.map(|t| t.rect).unwrap_or(Rect {
+                x: to
+                    .x
+                    .unwrap_or(fr.rect.x + fr.rect.width + DANGLING_TARGET_OFFSET_PT),
+                y: to.y.unwrap_or(fr.rect.y + fr.rect.height * 0.5),
                 width: 0.0,
                 height: 0.0,
             });
-            anchor_point(fr, from.anchor, target)
+            fr.anchor(from.anchor, target)
         }
         _ => (from.x.unwrap_or(fallback.0), from.y.unwrap_or(fallback.1)),
     }
@@ -262,16 +311,16 @@ fn resolve_start(from: ConnectorEnd<'_>, to: ConnectorEnd<'_>, fallback: (f32, f
 /// End point: explicit coordinates win, then the anchor on the `to` rect, then a short
 /// horizontal stub from `start`.
 fn resolve_end(to: ConnectorEnd<'_>, from: ConnectorEnd<'_>, start: (f32, f32)) -> (f32, f32) {
-    match (to.x, to.y, to.rect) {
+    match (to.x, to.y, to.target) {
         (Some(px), Some(py), _) => (px, py),
         (_, _, Some(tr)) => {
-            let source = from.rect.unwrap_or(Rect {
+            let source = from.target.map(|t| t.rect).unwrap_or(Rect {
                 x: start.0,
                 y: start.1,
                 width: 0.0,
                 height: 0.0,
             });
-            anchor_point(tr, to.anchor, source)
+            tr.anchor(to.anchor, source)
         }
         _ => (
             to.x.unwrap_or(start.0 + DANGLING_LENGTH_PT),
@@ -282,7 +331,7 @@ fn resolve_end(to: ConnectorEnd<'_>, from: ConnectorEnd<'_>, start: (f32, f32)) 
 
 pub(crate) fn resolve_connectors(
     ln: &mut LayoutNode,
-    id_map: &HashMap<String, Rect>,
+    id_map: &HashMap<String, AttachmentTarget>,
     slide_idx: usize,
     diagnostics: &mut Vec<Diagnostic>,
 ) {
@@ -298,7 +347,7 @@ pub(crate) fn resolve_connectors(
 /// untouched.
 fn resolve_connector(
     ln: &mut LayoutNode,
-    id_map: &HashMap<String, Rect>,
+    id_map: &HashMap<String, AttachmentTarget>,
     slide_idx: usize,
     diagnostics: &mut Vec<Diagnostic>,
 ) {
@@ -337,7 +386,7 @@ fn resolve_connector(
     let from_end = ConnectorEnd {
         x: *x1,
         y: *y1,
-        rect: lookup_endpoint(
+        target: lookup_endpoint(
             from.as_deref(),
             "from",
             &ln.node,
@@ -350,7 +399,7 @@ fn resolve_connector(
     let to_end = ConnectorEnd {
         x: *x2,
         y: *y2,
-        rect: lookup_endpoint(
+        target: lookup_endpoint(
             to.as_deref(),
             "to",
             &ln.node,

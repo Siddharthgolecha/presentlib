@@ -1,6 +1,6 @@
 # CSS Reference
 
-presentlib supports a **subset** of CSS that maps onto PowerPoint. This page lists what is applied (`crates/presentlib-parse/src/css.rs`, `crates/presentlib-style/src/declarations/`). Anything not listed here is parsed and silently ignored, with no error or warning. For the elements you can style, see the [HTML Reference](html-reference.md).
+PresentLib resolves CSS while building a deck and emits editable PowerPoint text, shapes, pictures, and tables. The slide stores resolved geometry. Moving or editing a PowerPoint object does not rerun the deck's stylesheet. See the [HTML Reference](html-reference.md) for deck elements and the [compatibility table](#compatibility-and-editability) for output limits.
 
 - [Where styles come from](#where-styles-come-from)
 - [Selectors](#selectors)
@@ -10,7 +10,7 @@ presentlib supports a **subset** of CSS that maps onto PowerPoint. This page lis
 - [Custom properties and var()](#custom-properties-and-var)
 - [Properties](#properties)
 - [SmartArt properties](#smartart-properties)
-- [Not supported](#not-supported)
+- [Compatibility and editability](#compatibility-and-editability)
 
 ## Where styles come from
 
@@ -18,6 +18,8 @@ presentlib supports a **subset** of CSS that maps onto PowerPoint. This page lis
 2. Files passed with the CLI `--css` flag (applied after the deck's own sheets).
 3. HTML presentational attributes such as `gap="16pt"` and `bg="surface"` ([list](html-reference.md#attributes-on-every-element)).
 4. Inline `style="..."`.
+
+Relative `url()` values in linked stylesheets and CLI `--css` files resolve from that stylesheet's directory. Embedded styles continue to use the deck's asset directory. WASM supports embedded CSS and has no local filesystem for resolving linked CSS or loading local fonts and images.
 
 ```html
 <link rel="stylesheet" href="theme.css" />
@@ -32,9 +34,13 @@ presentlib supports a **subset** of CSS that maps onto PowerPoint. This page lis
 | Universal | `*` | Counts as no tag for specificity. |
 | Class | `.card` | Several allowed: `.card.wide`. |
 | ID | `#title` | |
-| Pseudo-classes | `:first-child`, `:last-child`, `:nth-child(3)` | `nth-child` takes a number only (counts from 1). |
+| Attribute | `[data-kind]`, `[data-kind="callout" i]` | Presence; operators `=`, `~=`, `\|=`, `^=`, `$=`, and `*=`. Supports `i` and `s` flags. |
+| Pseudo-classes | `:first-child`, `:last-child`, `:nth-child(2n + 1)`, `:nth-last-child(even)` | Structural selectors count source elements from 1, including original inline, list, and table siblings. |
+| Selector functions | `:is(...)`, `:not(...)`, `:where(...)` | Nested selector lists; `:where()` contributes no specificity. |
+| Generated text | `.card::before`, `.card::after` | `content` accepts quoted text, `attr(name)`, or `none`. Generates runs for text elements or text boxes for layout containers. |
 | Descendant | `slide .card p` | |
 | Child | `row > .card` | |
+| Adjacent / general sibling | `.label + p`, `.label ~ p` | Uses source order, including where Grid and Flexbox place items in a different order. |
 | List | `h1, h2` | |
 | `:root` | `:root { --accent: #0F62FE; }` | Only its `--custom` properties are used. Other declarations in a `:root` rule are discarded. |
 
@@ -51,9 +57,9 @@ presentlib supports a **subset** of CSS that maps onto PowerPoint. This page lis
 | the root of a deck `<layout>` | `layout` |
 | a `<slot />` inside a `<layout>` | `slot` |
 
-Unsupported selector features are not errors. Other pseudo-classes (`:hover`, `:not()`) are dropped and the rest of the selector still matches. Attribute selectors (`[x]`), `+` and `~` combinators and pseudo-elements are not supported.
+`:has()`, runtime states such as `:hover`, and pseudo-elements beyond `::before` and `::after` are unsupported. An unsupported selector in an ordinary selector list causes the rule to be skipped with a CSS advisory. `:is()` and `:where()` accept valid members of a mixed selector list.
 
-At-rules other than `@font-face` (`@import`, `@media`, `@charset` and so on) are skipped together with their blocks. `@import` is not followed. Use multiple `<link>` tags. See [`@font-face`](#font-face) for custom fonts.
+`@font-face` and slide-size `@media` rules are supported. Media queries accept `all` and `screen`, width and height (including `min-` and `max-`), and orientation. Dimensions use absolute units. Combine conditions with `and` and alternatives with commas. Media queries evaluate against the authored slide size. PresentLib reports skipped at-rules such as `@import`, `@layer`, `@supports`, `@container`, and `@keyframes`.
 
 ## Cascade and inheritance
 
@@ -68,7 +74,7 @@ Declarations are applied in this order, and later steps win:
 
 Specificity is `(ids, classes plus pseudo-classes, tags)` summed over the whole selector and compared in that order.
 
-**Inherited properties:** `color`, `font-family`, `font-size`, `font-weight`, `font-style`, `line-height`, `text-align`, `vertical-align`. Every other property starts from its default on each element and is not inherited.
+**Inherited properties:** `color`, `font-family`, `font-size`, `font-weight`, `font-style`, `line-height`, `white-space`, `text-align`, `vertical-align`, `letter-spacing`, `text-transform`, and `text-decoration`. Every other property starts from its default on each element and is not inherited.
 
 The slide root takes the theme background, and its width and height are fixed to the deck size.
 
@@ -80,18 +86,20 @@ The slide root takes the theme background, and its width and height are fixed to
 | `in` | Inches. |
 | `cm`, `mm` | Centimetres, millimetres. |
 | `px` | 0.75 pt (CSS reference pixel, 96 px = 1 in). |
-| `%` | Percentage. Only for `width`, `height`, `min-*`, `max-*`, `top`, `right`, `bottom`, `left`. |
+| `%` | Percentage for supported sizing, positioning, spacing, Grid tracks, and paint values. |
+| `em`, `rem` | Computed font size and the deck's default body font size. For `font-size`, `em` and percentages use the parent font size. |
+| `vw`, `vh`, `vmin`, `vmax` | One percent of the authored slide width, height, smaller side, or larger side. |
 | (none) | A bare number is points. |
 | `auto` | Automatic size. |
 
-A 16:9 slide is 960 x 540 pt. There is no `em`, `rem`, `vh`, `vw` or `calc()`. The `fr` unit is accepted in the `columns` attribute of `<grid>` and `<slide layout="grid">`, and in the CSS `grid-template-columns` property.
+A 16:9 slide is 960 × 540 pt. `calc()`, `min()`, `max()`, and `clamp()` resolve compatible numbers, lengths, or percentages. Expressions mixing a percentage with an absolute length are reported unless the values resolve to the same unit. The `fr` unit is available in Grid tracks and PresentLib's `columns` attribute.
 
 ## Colours and theme tokens
 
 A colour value can be:
 
 - A theme token: `primary`, `primary_light`, `purple`, `navy`, `teal`, `green`, `red`, `orange`, `neutral`, `text`, `muted`, `subtle`, `border`, `surface`, `background` (alias `bg`). Hyphens and underscores are interchangeable (`primary-light`).
-- A hex colour: `#rgb`, `#rrggbb`, `#rrggbbaa`.
+- A hex colour: `#rgb`, `#rgba`, `#rrggbb`, `#rrggbbaa`.
 - `rgb(r, g, b)` or `rgba(r, g, b, a)` with `r g b` 0-255 and `a` 0-1.
 - `white`, `black`, `gray` (`grey`), `transparent`, `none`.
 - `var(--name)`.
@@ -130,8 +138,8 @@ Declare variables in a `:root` rule:
 }
 ```
 
-- `var(--accent)` and `var(--accent, #000)` (with fallback) work in stylesheet values, inline styles and attribute values. The fallback ends at the first `)`, so a fallback that itself contains parentheses (for example `rgb(...)`) is not supported.
-- Only `:root` variables exist. Variables declared on other selectors are not read.
+- Custom properties cascade through matching selectors and inline declarations and inherit their computed values. Use `var(--accent, rgb(0, 0, 0))` or a nested fallback in CSS and presentational attributes.
+- Define deck-wide defaults in `:root`. Other selectors can override individual elements and their descendants.
 - **Theme overrides.** Variables also reshape the theme:
   - Fonts: `--font-heading` (or `--heading-font`), `--font-body` (`--body-font`, `--font-sans`), `--font-mono` (`--mono-font`).
   - Colours: any `--name` or `--color-name` whose value is a valid colour becomes a theme token `name`. After `--accent: #0F62FE`, you can write `color="accent"` in HTML. `--primary: #FF5500` replaces the `primary` token. `--bg` or `--background` also sets the slide background.
@@ -144,17 +152,22 @@ Declare variables in a `:root` rule:
 | Property | Values | Notes |
 |---|---|---|
 | `display` | `flex`, `grid`, `stack`, `block`, `none` | `none` hides the element in layout, SVG and PPTX output. |
-| `flex-direction` | `row`, `column` | |
-| `flex-wrap` | `wrap` | Any other value means no wrap. |
-| `flex` | number | The first number sets `flex-grow`. Other values in the shorthand are ignored. |
-| `flex-grow`, `flex-shrink` | number | |
+| `flex-direction` | `row`, `column`, `row-reverse`, `column-reverse` | |
+| `flex-flow` | Direction and wrapping | Shorthand for `flex-direction` and `flex-wrap`. |
+| `flex-wrap` | `nowrap`, `wrap`, `wrap-reverse` | |
+| `flex` | Grow, shrink, basis; `auto`, `none`, `initial` | A bare number retains PresentLib's legacy grow shorthand. |
+| `flex-grow`, `flex-shrink`, `flex-basis` | Nonnegative numbers for grow/shrink; length, percentage, or `auto` for basis | |
+| `order` | Integer | Flex/Grid placement. Source order breaks ties and remains the default PowerPoint object order. |
 | `align-items` | `start` (`flex-start`), `center`, `end` (`flex-end`), `stretch`, `baseline` | Cross axis. |
 | `align-self` | same as `align-items` | |
 | `justify-content` | `start` (`flex-start`), `center`, `end` (`flex-end`), `space-between`, `space-around`, `space-evenly` | Main axis. |
-| `gap` | one length, or two (`row column`) | Absolute lengths only (no `%`). |
-| `row-gap`, `column-gap` | length | |
-| `grid-template-columns` | tracks: `fr` weights or bare numbers (`1fr 2fr 1fr`), lengths and percentages (`200pt 1fr 25%`), `minmax(min, max)` (the max is used), `auto` (one `fr`), and `repeat(N, tracks)` | Applied when `display: grid`, which `<grid>` sets itself. Overrides the `columns` attribute. If any track is not understood (for example `max-content` or `repeat(auto-fill, ...)`), the whole declaration is ignored. |
-| `grid-column` | `span N` | Minimum 1. |
+| `align-content` | Like `justify-content`, plus `stretch` | Aligns Grid tracks or wrapped Flexbox lines. |
+| `justify-items`, `justify-self` | Like `align-items` and `align-self` | Grid inline-axis alignment. |
+| `gap`, `row-gap`, `column-gap` | Lengths or percentages | `gap` accepts one value or row and column values. |
+| `grid-template-columns`, `grid-template-rows`, `grid-auto-columns`, `grid-auto-rows` | Length, percentage, `fr`, intrinsic size, `minmax()`, or `repeat(N, tracks)` | Explicit `auto` retains the PresentLib shorthand for one fraction. In `minmax()`, `auto` is intrinsic. |
+| `grid-row`, `grid-column` and start/end longhands | Numbered lines, `span N`, `auto` | Negative indices count from the end of the explicit grid. |
+| `grid-template-areas`, `grid-area` | Quoted rows and area names, or numbered placement for `grid-area` | Areas must be rectangular. |
+| `grid-auto-flow` | `row`, `column`, optionally `dense` | Controls placement of otherwise unpositioned items. |
 
 Grid columns and spans can also be set with HTML attributes: `<grid columns="3">` and `span="2"` on a child.
 
@@ -164,11 +177,13 @@ Grid columns and spans can also be set with HTML attributes: `<grid columns="3">
 |---|---|---|
 | `width`, `height` | length, `%`, `auto` | |
 | `min-width`, `max-width`, `min-height`, `max-height` | length, `%` | |
-| `padding`, `margin` | 1 to 4 lengths (CSS shorthand order) | Absolute lengths only. |
-| `padding-top`, `padding-right`, `padding-bottom`, `padding-left` | length | |
-| `margin-top`, `margin-right`, `margin-bottom`, `margin-left` | length | |
-| `position` | `relative`, `absolute` | |
-| `top`, `right`, `bottom`, `left` | length, `%` | Used with `position: absolute`. |
+| `padding`, `margin` | 1 to 4 lengths or percentages | `margin` also accepts `auto`. |
+| `aspect-ratio` | Positive ratio, such as `16 / 9` | Used during layout. |
+| `box-sizing` | `border-box`, `content-box` | Applies to layout padding. PresentLib's decorative strokes are drawn over the box edge. |
+| `padding-top`, `padding-right`, `padding-bottom`, `padding-left` | Length or percentage | |
+| `margin-top`, `margin-right`, `margin-bottom`, `margin-left` | Length, percentage, or `auto` | |
+| `position` | `static`, `relative`, `absolute` | |
+| `top`, `right`, `bottom`, `left`, `inset` | Lengths or percentages | Applied to relative or absolute positioning. |
 | `z-index` | integer | Stable-sorts sibling paint order in PPTX and SVG. |
 
 ### Visual
@@ -183,10 +198,12 @@ Grid columns and spans can also be set with HTML attributes: `<grid columns="3">
 | `border-width` | length | |
 | `border-color` | colour | Sets the width to `1pt` if it was `0`. |
 | `border-top`, `border-right`, `border-bottom`, `border-left` | `none`, or width/style/colour shorthand (plus `-width`, `-color`, `-style` longhands) | Per-side borders render as crisp edge lines. |
-| `border-radius` | length | One value only. |
-| `box-shadow` | `none`, or `x y [blur] [colour]` | Blur defaults to `8pt` and colour to `rgba(0,0,0,0.15)`. Spread and `inset` are not supported. |
+| `border-radius`, `border-*-radius` | Lengths and percentages; elliptical shorthand with `/` | Rectangular shapes, text boxes, and picture geometry can retain independent corner radii. |
+| `box-shadow` | One outer shadow and optionally one `inset` shadow | Each accepts offsets, optional blur and color, and zero spread. SVG uses filters and PowerPoint stores DrawingML effects. |
 | `opacity` | `0` to `1` | Applied to fills and lines. |
-| `transform` | `rotate(<n>deg)` | The only supported transform. |
+| `transform`, `transform-origin` | 2D translate, rotate, scale, and flips | Translation can move a subtree. Rotation applies to supported leaf shapes and text. Scaling and flips apply to supported unlabelled shapes and pictures. Combinations that shear content are skipped. |
+| `clip-path` | `inset()` on images | Rectangular insets use the native picture crop. Rounded and arbitrary clip paths are skipped. |
+| `object-fit`, `object-position` | `fill`, `contain`, `cover`, `none`, `scale-down`; one or two position values | Uses native picture geometry and crop when the local image's intrinsic size can be read. |
 
 **Gradients:** `linear-gradient([angle,] stop, stop, ...)` and `radial-gradient([circle|ellipse] [at X% Y%,] stop, stop, ...)`.
 
@@ -224,7 +241,8 @@ Local `.ttf`/`.otf` files are loaded into the layout engine so text is measured 
 | `font-size` | length | A bare number is points. Inherited. |
 | `font-weight` | `light` (300), `normal`/`regular` (400), `medium` (500), `semibold` (600), `bold` (700, 800, 900) | Inherited. |
 | `font-style` | `italic` | Anything else clears italic. Inherited. |
-| `line-height` | number (a multiplier such as `1.35`) | Lengths are not accepted. Inherited. |
+| `line-height` | Multiplier, length, percentage, or `normal` | PowerPoint stores either proportional or point spacing. Inherited. |
+| `white-space` | `normal`, `nowrap`, `pre`, `pre-wrap`, `pre-line` | Native text boxes retain the text and explicit line breaks. Inherited. |
 | `text-align` | `left` (`start`), `center`, `right` (`end`), `justify` | Inherited. |
 | `vertical-align` | `top`, `middle` (`center`), `bottom` | Position of text inside its box. Inherited. |
 | `letter-spacing` | length (or `normal`) | Supports negative values. Inherited. |
@@ -264,16 +282,17 @@ A container (`row`, `column`, `grid`, `box`, `stack`) or a list (`ul`, `ol`, `bu
 
 See [`examples/smartart_gallery.css`](../examples/smartart_gallery.css).
 
-## Not supported
+## Compatibility and editability
 
-These are not applied. They are ignored without a warning:
+This table describes PresentLib's native deck pipeline against the [W3C CSS Snapshot](https://www.w3.org/TR/css/). CSS diagnostics are advisories. The existing `--strict` build and lint checks still act on layout warnings and errors.
 
-- `@media`, `@import`, `@keyframes`, `calc()`, `em`/`rem`/`vh`/`vw`
-- Attribute selectors, `+` and `~` combinators, pseudo-elements, `:hover` and `:not()`
-- Cascading custom properties (only `:root` variables)
-- `outline`
-- `white-space` (use the `wrap` attribute)
-- `font-weight` values other than those listed, `font-family` fallbacks
-- `transform` functions other than `rotate`, `filter`, `repeating-*-gradient`, `conic-gradient`, `background-repeat`/`-position`
+| CSS area | SVG preview | PowerPoint and editability |
+|---|---|---|
+| Cascade, static selectors, variables, slide-size queries | Resolved while compiling | Resolved formatting is editable. Original selectors and layout rules are kept in the source deck. |
+| Grid, Flexbox, sizing, spacing, positioning | Taffy geometry | Native objects at fixed positions. Overlapping items with a CSS `order` override keep authored paint order unless `z-index` changes it. |
+| Inline text, generated content, white-space, and line height | SVG text and spans | Editable text runs. Font substitution or a later text edit can change PowerPoint wrapping. |
+| Native table selectors | Solid fills, text colors, and supported cell formatting | Native cells and merges. CSS layout and compositing on individual table cells are outside this support. |
+| Shapes, shadows, radii, picture fitting, and 2D transformations | SVG paths, crop, transforms, and shadow filters | Editable DrawingML shapes, effects, and picture crops. Per-corner curves use native paths. Scaling live text, general group rotation, and nonorthogonal transforms are skipped. |
+| Broader CSS | Unsupported features are skipped in shared CSS compilation | `:hover`, scroll behavior, browser runtime, arbitrary clipping and masks, filters and blending, multi-layer backgrounds, nonzero shadow spread, CSS animation and transitions, and general HTML flow. The deck's existing native PowerPoint animation and transition controls remain available. |
 
-A property that is supported can still have an invalid value. Invalid values are skipped and the previous value stays in force.
+PowerPoint decompilation recovers supported resolved styles and geometry. It cannot reconstruct the originating CSS cascade, variable scopes, or layout rules from the slide.

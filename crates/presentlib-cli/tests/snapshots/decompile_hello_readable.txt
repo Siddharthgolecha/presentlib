@@ -35,10 +35,10 @@
       <col gap="12pt">
         <h2 class="txt-9 s2-el-22">Key Design Principles</h2>
         <ul class="txt-10 s2-el-23">
-          <li>Single public language: HTML + CSS + JS with zero YAML boilerplate.</li>
-          <li>Typed internal IR: Decouples parsing from layout and rendering backends.</li>
-          <li>Strict layout linting: Catches overflow and out-of-bounds boxes at compile time.</li>
-          <li>Zero external deps: One native Rust binary with embedded QuickJS and SVG preview.</li>
+          <li>Single public language:<span style="font-weight: normal"> HTML + CSS + JS with zero YAML boilerplate.</span></li>
+          <li>Typed internal IR:<span style="font-weight: normal"> Decouples parsing from layout and rendering backends.</span></li>
+          <li>Strict layout linting:<span style="font-weight: normal"> Catches overflow and out-of-bounds boxes at compile time.</span></li>
+          <li>Zero external deps:<span style="font-weight: normal"> One native Rust binary with embedded QuickJS and SVG preview.</span></li>
         </ul>
       </col>
       <box class="card-11 s2-el-24">
@@ -343,10 +343,10 @@ font-family: "Helvetica Neue";
       <col class="s2-el-21" gap="12pt">
         <h2 class="txt-9 s2-el-22">Key Design Principles</h2>
         <ul class="txt-10 s2-el-23">
-          <li>Single public language: HTML + CSS + JS with zero YAML boilerplate.</li>
-          <li>Typed internal IR: Decouples parsing from layout and rendering backends.</li>
-          <li>Strict layout linting: Catches overflow and out-of-bounds boxes at compile time.</li>
-          <li>Zero external deps: One native Rust binary with embedded QuickJS and SVG preview.</li>
+          <li>Single public language:<span style="font-weight: normal"> HTML + CSS + JS with zero YAML boilerplate.</span></li>
+          <li>Typed internal IR:<span style="font-weight: normal"> Decouples parsing from layout and rendering backends.</span></li>
+          <li>Strict layout linting:<span style="font-weight: normal"> Catches overflow and out-of-bounds boxes at compile time.</span></li>
+          <li>Zero external deps:<span style="font-weight: normal"> One native Rust binary with embedded QuickJS and SVG preview.</span></li>
         </ul>
       </col>
       <box class="card-11 s2-el-24">
@@ -641,10 +641,10 @@ font-family: "Helvetica Neue";
     <h1 class="txt-1 s2-el-17">Compiler Pipeline</h1>
     <h2 class="txt-9 s2-el-18">Key Design Principles</h2>
     <ul class="txt-10 s2-el-19">
-      <li>Single public language: HTML + CSS + JS with zero YAML boilerplate.</li>
-      <li>Typed internal IR: Decouples parsing from layout and rendering backends.</li>
-      <li>Strict layout linting: Catches overflow and out-of-bounds boxes at compile time.</li>
-      <li>Zero external deps: One native Rust binary with embedded QuickJS and SVG preview.</li>
+      <li>Single public language:<span style="font-weight: normal"> HTML + CSS + JS with zero YAML boilerplate.</span></li>
+      <li>Typed internal IR:<span style="font-weight: normal"> Decouples parsing from layout and rendering backends.</span></li>
+      <li>Strict layout linting:<span style="font-weight: normal"> Catches overflow and out-of-bounds boxes at compile time.</span></li>
+      <li>Zero external deps:<span style="font-weight: normal"> One native Rust binary with embedded QuickJS and SVG preview.</span></li>
     </ul>
     <shape kind="rounded" class="shp-11 s2-el-20"></shape>
     <h2 class="txt-12 s2-el-21">Single Binary</h2>

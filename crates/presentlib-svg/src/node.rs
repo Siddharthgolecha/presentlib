@@ -45,7 +45,21 @@ impl SvgRenderer<'_> {
         if let Some(start) = &semantics {
             self.out.push_str(start);
         }
+        let transformed = ln.style.rotate_deg.abs() > 0.01 || ln.style.flip_v;
+        if transformed {
+            let r = ln.image_content_rect.unwrap_or(ln.rect);
+            let cx = r.x + r.width / 2.0;
+            let cy = r.y + r.height / 2.0;
+            let flip = if ln.style.flip_v { -1 } else { 1 };
+            self.out.push_str(&format!(
+                r#"<g transform="translate({cx:.4} {cy:.4}) rotate({:.4}) scale(1 {flip}) translate({:.4} {:.4})">"#,
+                ln.style.rotate_deg, -cx, -cy,
+            ));
+        }
         self.emit_node_kind(ln, &opacity);
+        if transformed {
+            self.out.push_str("</g>");
+        }
         if semantics.is_some() {
             self.out.push_str("</g>");
         }
@@ -73,7 +87,13 @@ impl SvgRenderer<'_> {
             NodeKind::Shape { shape, label } => {
                 self.emit_shape(ln, *shape, opacity);
                 if let Some(paras) = label {
-                    self.emit_paragraphs_svg(ln, paras, true);
+                    self.emit_paragraphs_svg(
+                        ln,
+                        paras,
+                        ln.style
+                            .white_space
+                            .is_none_or(presentlib_style::WhiteSpace::wraps),
+                    );
                 }
             }
             NodeKind::Divider { .. } => self.emit_divider(ln),
@@ -280,12 +300,21 @@ impl SvgRenderer<'_> {
 
     /// Cropped or rounded images use an SVG `<clipPath>`.
     fn emit_image(&mut self, ln: &LayoutNode, src: &str, fit: ImageFit) {
-        let r = ln.rect;
+        let r = ln.image_content_rect.unwrap_or(ln.rect);
+        if r.width <= 0.0 || r.height <= 0.0 {
+            return;
+        }
+        let fit = if ln.image_content_rect.is_some() {
+            ImageFit::Stretch
+        } else {
+            fit
+        };
         let rx = if ln.style.border_radius > 0.0 {
             ln.style.border_radius.min(r.width.min(r.height) * 0.5)
         } else {
             0.0
         };
+        let corner = crate::paint::corner_path(ln, r);
         if let Some([t, cr, b, l]) = ln.image_src_rect {
             self.def_counter += 1;
             let cid = format!("img-clip-{}", self.def_counter);
@@ -295,21 +324,33 @@ impl SvgRenderer<'_> {
             let full_h = r.height / vis_h;
             let ix = r.x - l * full_w;
             let iy = r.y - t * full_h;
-            self.defs.push_str(&format!(
+            if let Some(path) = &corner {
+                self.defs.push_str(&format!(
+                    "    <clipPath id=\"{cid}\"><path d=\"{path}\"/></clipPath>\n"
+                ));
+            } else {
+                self.defs.push_str(&format!(
                 "    <clipPath id=\"{cid}\"><rect x=\"{:.2}\" y=\"{:.2}\" width=\"{:.2}\" height=\"{:.2}\" rx=\"{rx:.2}\"/></clipPath>\n",
                 r.x, r.y, r.width, r.height
             ));
+            }
             self.out.push_str(&format!(
                 "  <image x=\"{ix:.2}\" y=\"{iy:.2}\" width=\"{full_w:.2}\" height=\"{full_h:.2}\" href=\"{}\" preserveAspectRatio=\"none\" clip-path=\"url(#{cid})\"/>\n",
                 svg_escape(src)
             ));
-        } else if rx > 0.0 {
+        } else if rx > 0.0 || corner.is_some() {
             self.def_counter += 1;
             let cid = format!("img-clip-{}", self.def_counter);
-            self.defs.push_str(&format!(
+            if let Some(path) = &corner {
+                self.defs.push_str(&format!(
+                    "    <clipPath id=\"{cid}\"><path d=\"{path}\"/></clipPath>\n"
+                ));
+            } else {
+                self.defs.push_str(&format!(
                 "    <clipPath id=\"{cid}\"><rect x=\"{:.2}\" y=\"{:.2}\" width=\"{:.2}\" height=\"{:.2}\" rx=\"{rx:.2}\"/></clipPath>\n",
                 r.x, r.y, r.width, r.height
             ));
+            }
             self.out.push_str(&format!(
                 "  <image x=\"{:.2}\" y=\"{:.2}\" width=\"{:.2}\" height=\"{:.2}\" href=\"{}\" preserveAspectRatio=\"{}\" clip-path=\"url(#{cid})\"/>\n",
                 r.x,

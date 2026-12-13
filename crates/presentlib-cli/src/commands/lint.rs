@@ -5,7 +5,7 @@ use clap::Args;
 use presentlib_ir::{Diagnostic, DiagnosticLevel, NodeKind};
 use presentlib_layout::LayoutNode;
 
-use crate::pipeline::{CliResult, compile_layout, print_diagnostics};
+use crate::pipeline::{CliResult, compile_layout, has_strict_diagnostics, print_diagnostics};
 
 #[derive(Args)]
 pub(crate) struct LintArgs {
@@ -33,7 +33,7 @@ pub(crate) fn run(args: LintArgs) -> CliResult<ExitCode> {
         }
     }
     print_diagnostics(&laid.diagnostics);
-    if laid.diagnostics.is_empty() {
+    if !has_strict_diagnostics(&laid.diagnostics) {
         println!("ok: no layout warnings ({} slides)", laid.slides.len());
         return Ok(ExitCode::SUCCESS);
     }
