@@ -6,8 +6,8 @@
 #   <version>     "dev" or a release tag such as v0.1.0
 #   <remote-url>  git remote to push to (may embed credentials)
 #
-# Only <version>/ is replaced. versions.json, index.html and .nojekyll are
-# refreshed by scripts/update-versions.py. gh-pages is kept as a single commit
+# Only <version>/ technical content is replaced. scripts/update-versions.py
+# refreshes the landing page, manifest and branding across all Sphinx versions. gh-pages is kept as a single commit
 # (the new state amends the previous one) so rebuilding dev does not pile up
 # megabytes of rustdoc in history. Racing publishers are handled by
 # --force-with-lease plus a retry loop, which starts again from the new remote.
