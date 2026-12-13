@@ -125,7 +125,9 @@ fn read_ttf_os2_fstype(bytes: &[u8]) -> Option<u16> {
     let num_tables = usize::from(be_u16(bytes, SFNT_NUM_TABLES_OFFSET)?);
     bytes
         .get(SFNT_HEADER_LEN..)?
-        .chunks_exact(TABLE_RECORD_LEN)
+        .as_chunks::<TABLE_RECORD_LEN>()
+        .0
+        .iter()
         .take(num_tables)
         .filter(|record| record[..TABLE_TAG_LEN] == *OS2_TAG)
         .find_map(|record| {
