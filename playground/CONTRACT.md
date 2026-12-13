@@ -205,3 +205,36 @@ and external fetches cannot run even if sanitising misses something.
 
 `scripts/build-wasm.sh` writes `playground/src/wasm/pkg/` (wasm-bindgen `--target web` output, optimised)
 and `playground/public/build-info.json` (`{version, commit, dirty, builtAt, wasmBytes, wasmGzipBytes}`).
+
+## UI library modules (`src/ui/lib`, pure TS, unit-tested, no DOM beyond what is stated)
+
+```ts
+// sanitize-svg.ts  (DOMParser-free allow-list sanitiser; works in worker, node and browser)
+sanitizeSvg(svg: string): { svg: string; removed: string[] };
+svgToObjectUrl(svg: string): string;           // Blob URL of sanitised markup, type image/svg+xml
+
+// project.ts
+interface Project { name: string; entry: string; files: Record<string,string>; assets: Record<string,Uint8Array>;
+  exampleId: string | null; updatedAt: number; }
+// persistence.ts (IndexedDB, falls back to localStorage, falls back to memory; never throws)
+saveProject(p: Project): Promise<void>; loadProject(): Promise<Project | null>; clearProject(): Promise<void>;
+// share.ts  (explicit only; URL fragment `#p=<base64url(deflate(json))>`, max 8 KiB fragment)
+encodeShare(p: Pick<Project,"entry"|"files">): { url: string; bytes: number; fits: boolean };
+decodeShare(hash: string): Pick<Project,"entry"|"files"> | { error: string } | null;  // enforces size caps after inflate
+// archive.ts  (.zip via fflate; used for project export/import)
+exportProjectZip(p: Project): Uint8Array; importProjectZip(bytes: Uint8Array): Project | { error: string };
+// download.ts
+downloadBlob(name: string, data: Uint8Array | string, mime: string): void;
+```
+
+## Stable test IDs (`data-testid`) — UI shell must provide, e2e relies on
+
+`app`, `compiler-status` (text: `Loading compiler` / `Ready` / `Compiling` / `Recovering` / `Failed`),
+`compiler-version`, `editor` (CodeMirror root), `file-tab-<path>`, `preview` (current slide container),
+`preview-stale` (visible only when showing a stale preview), `slide-label` (`1 / 3`), `prev-slide`, `next-slide`,
+`thumb-<n>` (1-based), `zoom-in`, `zoom-out`, `zoom-fit`, `fullscreen`, `toggle-boxes`, `problems-count`,
+`problems-list`, `problem-item`, `examples-button`, `example-<id>`, `export-pptx`, `export-svg`,
+`export-svg-all`, `export-source`, `export-zip`, `import-file` (file input), `share`, `reset`, `theme-toggle`,
+`tab-editor`, `tab-preview` (mobile), `experimental-notice`.
+The page exposes `window.__presentlib = { ready: Promise, client: PresentlibClient }` for tests only
+(crash injection: `client.debugTrap()`; timeout injection: `client.debugHang()`).
