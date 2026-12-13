@@ -3,6 +3,7 @@
 mod animations;
 mod ooxml;
 mod package;
+mod reuse;
 mod slide;
 #[cfg(test)]
 mod snapshot_tests;
@@ -14,11 +15,14 @@ use std::fs::File;
 use std::io::Write;
 use std::path::Path;
 
-use presentlib_layout::LayoutDeck;
+use presentlib_ir::{NodeKind, ZoomKind};
+use presentlib_layout::{LayoutDeck, LayoutNode, LayoutSlide};
 use thiserror::Error;
 
 use crate::package::{PackageContents, write_package};
-use crate::slide::{RenderedPart, RenderedSlide, SlideRenderInputs, render_layout, render_slide};
+use crate::slide::{
+    LayoutRenderInputs, RenderedPart, RenderedSlide, SlideRenderInputs, render_layout, render_slide,
+};
 use presentlib_pptx_core::parts::{PackageParts, build_slide_targets};
 
 const DEFAULT_TITLE: &str = "presentlib Deck";
@@ -35,6 +39,10 @@ pub enum PptxError {
     Zip(#[from] zip::result::ZipError),
     #[error("HTML layout '{0}' cannot be used with a corporate template")]
     IncompatibleLayout(String),
+    #[error("could not reuse a slide: {0}")]
+    SlideImport(String),
+    #[error("invalid Zoom markup: {0}")]
+    InvalidZoom(String),
 }
 
 /// Write a `LayoutDeck` to a `.pptx` file on disk.
@@ -56,6 +64,7 @@ pub fn write_pptx_file(
 
 /// Render a `LayoutDeck` into in-memory `.pptx` ZIP bytes.
 pub fn render_pptx_bytes(deck: &LayoutDeck, base_dir: Option<&Path>) -> Result<Vec<u8>, PptxError> {
+    validate_zoom_targets(deck)?;
     if deck.template_pkg.is_some()
         && let Some(name) = deck
             .slides
@@ -71,6 +80,24 @@ pub fn render_pptx_bytes(deck: &LayoutDeck, base_dir: Option<&Path>) -> Result<V
         .as_deref()
         .map_or(0, |t| t.max_media_index);
     let mut parts = PackageParts::with_media_offset(media_offset);
+    if deck
+        .slides
+        .iter()
+        .any(|slide| presentlib_layout::contains_zoom(&slide.root))
+        || deck
+            .layouts
+            .iter()
+            .any(|layout| presentlib_layout::contains_zoom(&layout.root))
+    {
+        parts.zoom_previews = presentlib_svg::rasterize_zoom_previews(
+            deck,
+            &presentlib_svg::SvgOptions {
+                base_dir: base_dir.map(Path::to_path_buf),
+                ..Default::default()
+            },
+        );
+        parts.zoom_sections = deck.sections.clone();
+    }
     let slide_count = deck.slides.len();
     let slide_targets = build_slide_targets(&deck.slides);
 
@@ -80,13 +107,15 @@ pub fn render_pptx_bytes(deck: &LayoutDeck, base_dir: Option<&Path>) -> Result<V
         for (idx, template) in deck.layouts.iter().enumerate() {
             layout_num_by_name.insert(&template.name, FIRST_CUSTOM_LAYOUT_NUM + idx);
             layouts.push(render_layout(
-                &template.name,
-                &template.root,
-                slide_count,
-                &deck.theme,
-                base_dir,
+                LayoutRenderInputs {
+                    name: &template.name,
+                    root: &template.root,
+                    slide_count,
+                    theme: &deck.theme,
+                    base_dir,
+                    slide_targets: &slide_targets,
+                },
                 &mut parts,
-                &slide_targets,
             ));
         }
     }
@@ -125,7 +154,10 @@ pub fn render_pptx_bytes(deck: &LayoutDeck, base_dir: Option<&Path>) -> Result<V
         })
         .collect();
 
+    let imported = reuse::ImportedSlides::load(deck, base_dir)
+        .map_err(|error| PptxError::SlideImport(error.to_string()))?;
     write_package(&PackageContents {
+        imported: &imported,
         title: deck.title.as_deref().unwrap_or(DEFAULT_TITLE),
         metadata: &deck.metadata,
         sections: &deck.sections,
@@ -138,4 +170,84 @@ pub fn render_pptx_bytes(deck: &LayoutDeck, base_dir: Option<&Path>) -> Result<V
         slides: &slides,
         parts: &parts,
     })
+}
+
+fn validate_zoom_targets(deck: &LayoutDeck) -> Result<(), PptxError> {
+    for slide in &deck.slides {
+        validate_zoom_tree(&slide.root, deck)?;
+    }
+    for layout in &deck.layouts {
+        validate_zoom_tree(&layout.root, deck)?;
+    }
+    Ok(())
+}
+
+fn validate_zoom_tree(node: &LayoutNode, deck: &LayoutDeck) -> Result<(), PptxError> {
+    if let NodeKind::Zoom { kind, targets, .. } = &node.node.kind {
+        if targets.is_empty() {
+            return Err(PptxError::InvalidZoom("<zoom> requires target; summary Zoom requires nested <zoom target=\"section:Name\"/> entries".into()));
+        }
+        for target in targets {
+            match kind {
+                ZoomKind::Slide => {
+                    let key = target.trim().trim_start_matches('#').to_ascii_lowercase();
+                    let matches = deck
+                        .slides
+                        .iter()
+                        .filter(|slide| slide_matches_zoom_key(slide, &key))
+                        .count();
+                    require_single_zoom_match(matches, "slide", target)?;
+                }
+                ZoomKind::Section | ZoomKind::Summary => {
+                    let key = target
+                        .trim()
+                        .strip_prefix("section:")
+                        .unwrap_or(target.trim());
+                    let matches = deck
+                        .sections
+                        .iter()
+                        .filter(|section| section.name.trim().eq_ignore_ascii_case(key))
+                        .count();
+                    require_single_zoom_match(matches, "section", target)?;
+                }
+            }
+        }
+    }
+    for child in &node.children {
+        validate_zoom_tree(child, deck)?;
+    }
+    Ok(())
+}
+
+/// A slide is addressed by (case-insensitive) name, hyphenated name, number, `slide-N` or `slideN`.
+fn slide_matches_zoom_key(slide: &LayoutSlide, key: &str) -> bool {
+    let number = slide.index + 1;
+    let name = slide
+        .name
+        .as_deref()
+        .unwrap_or("")
+        .trim()
+        .to_ascii_lowercase();
+    name == key
+        || name.replace(' ', "-") == key
+        || number.to_string() == key
+        || format!("slide-{number}") == key
+        || format!("slide{number}") == key
+}
+
+/// `target_kind` is "slide" or "section"; exactly one match is required.
+fn require_single_zoom_match(
+    matches: usize,
+    target_kind: &str,
+    target: &str,
+) -> Result<(), PptxError> {
+    match matches {
+        0 => Err(PptxError::InvalidZoom(format!(
+            "{target_kind} target {target:?} was not found"
+        ))),
+        1 => Ok(()),
+        _ => Err(PptxError::InvalidZoom(format!(
+            "{target_kind} target {target:?} is ambiguous"
+        ))),
+    }
 }

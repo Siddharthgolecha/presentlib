@@ -1,0 +1,412 @@
+<!doctype html>
+<deck title="Layout and Styling Guide" theme="default" size="16:9">
+  <style>
+    :root {
+      --accent: #0F62FE;
+      --accent-purple: #8A3FFC;
+      --accent-teal: #009D9A;
+      --surface-raised: #FFFFFF;
+      --font-heading: "Helvetica Neue";
+      --font-body: "Helvetica Neue";
+    }
+
+    slide {
+      padding: 32pt 44pt;
+      gap: 14pt;
+    }
+
+    /* Typography helpers */
+    .kicker {
+      color: var(--accent);
+      font-size: 11pt;
+      font-weight: bold;
+      letter-spacing: 1pt;
+      text-transform: uppercase;
+    }
+
+    .note {
+      color: muted;
+      font-size: 12pt;
+    }
+
+    /* Card styling */
+    .card {
+      background: surface;
+      border: 1pt solid border;
+      border-radius: 8pt;
+      padding: 14pt;
+      gap: 6pt;
+    }
+
+    .card-shadow {
+      background: var(--surface-raised);
+      border: 1pt solid border;
+      border-radius: 8pt;
+      padding: 14pt;
+      box-shadow: 2pt 4pt 10pt rgba(0, 0, 0, 0.12);
+    }
+
+    .card-accent-border {
+      background: surface;
+      border-left: 4pt solid var(--accent);
+      border-radius: 4pt;
+      padding: 12pt 14pt;
+      gap: 4pt;
+    }
+
+    /* Slide 1: Flex row & column tiles */
+    .tile-fixed {
+      background: primary;
+      color: white;
+      border-radius: 6pt;
+      padding: 14pt;
+      width: 220pt;
+    }
+
+    .tile-flex1 {
+      background: var(--accent-purple);
+      color: white;
+      border-radius: 6pt;
+      padding: 14pt;
+      flex: 1;
+    }
+
+    .tile-flex2 {
+      background: var(--accent-teal);
+      color: white;
+      border-radius: 6pt;
+      padding: 14pt;
+      flex: 2;
+    }
+
+    /* Process row demonstration */
+    .process-row {
+      display: flex;
+      flex-direction: row;
+      align-items: center;
+      justify-content: space-between;
+      height: 60pt;
+      background: surface;
+      border-radius: 6pt;
+      padding: 0 16pt;
+    }
+
+    .process-row > shape {
+      background: primary;
+      color: white;
+      text-align: center;
+    }
+
+    /* Slide 2: Grid dashboard */
+    .kpi {
+      background: surface;
+      border: 1pt solid border;
+      border-radius: 8pt;
+      padding: 12pt 14pt;
+      gap: 4pt;
+    }
+
+    .kpi-num {
+      font-size: 28pt;
+      font-weight: bold;
+      color: var(--accent);
+    }
+
+    .grid-advanced {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr) minmax(120pt, 200pt);
+      gap: 12pt;
+    }
+
+    /* Slide 3: Stack & Absolute positioning */
+    .hero-banner {
+      background: linear-gradient(135deg, #0F62FE 0%, #8A3FFC 100%);
+      border-radius: 10pt;
+      padding: 24pt;
+      color: white;
+    }
+
+    .badge-pill {
+      position: absolute;
+      right: 18pt;
+      top: 18pt;
+      background: white;
+      color: var(--accent);
+      font-size: 11pt;
+      font-weight: bold;
+      padding: 4pt 12pt;
+      border-radius: 12pt;
+      box-shadow: 0 2pt 6pt rgba(0, 0, 0, 0.2);
+    }
+
+    .canvas-board {
+      position: relative;
+      flex: 1;
+      background: surface;
+      border: 1pt dashed border;
+      border-radius: 8pt;
+    }
+
+    .pin {
+      position: absolute;
+      background: var(--accent);
+      color: white;
+      font-size: 11pt;
+      padding: 6pt 10pt;
+      border-radius: 4pt;
+    }
+
+    .pin-top-left { left: 8%; top: 16%; }
+    .pin-top-right { right: 12%; top: 22%; }
+    .pin-foreground { left: 32%; top: 58%; z-index: 2; background: var(--accent-purple); }
+    .overlay-backdrop {
+      position: absolute;
+      left: 28%;
+      top: 50%;
+      width: 36%;
+      height: 38%;
+      background: primary;
+      opacity: 0.25;
+      border-radius: 6pt;
+      z-index: 1;
+    }
+
+    /* Slide 4: Gradients, borders, transforms */
+    .hero-linear {
+      background: linear-gradient(135deg, #0F62FE 0%, #8A3FFC 100%);
+      color: white;
+      border-radius: 8pt;
+      padding: 16pt;
+    }
+
+    .hero-radial {
+      background: radial-gradient(circle at 30% 30%, #3b82f6 0%, #0f62fe 60%, #002d9c 100%);
+      color: white;
+      border-radius: 8pt;
+      padding: 16pt;
+    }
+
+    .rotated-tag {
+      transform: rotate(-6deg);
+      background: var(--accent-teal);
+      color: white;
+      padding: 4pt 10pt;
+      border-radius: 4pt;
+      font-size: 10pt;
+      font-weight: bold;
+      width: 85pt;
+      text-align: center;
+    }
+
+    /* Slide 5: Comparison */
+    .compare-container {
+      gap: 16pt;
+    }
+
+    .compare-box {
+      background: surface;
+      border: 1pt solid border;
+      border-radius: 6pt;
+      padding: 10pt;
+      gap: 4pt;
+    }
+
+    .fixed-wrapper {
+      position: relative;
+      height: 180pt;
+      border: 1pt dashed border;
+      border-radius: 6pt;
+    }
+  </style>
+
+  <!-- Slide 1: Flex Containers and Space Sharing -->
+  <slide name="Flex Containers">
+    <p class="kicker">Flexbox Model</p>
+    <h1>Row, Column, Flex, and Gap</h1>
+    <p class="note">A <code>row</code> arranges children horizontally. Proportional <code>flex</code> shares remaining space after fixed widths.</p>
+
+    <row gap="14pt" flex="1">
+      <col class="tile-fixed" justify="center">
+        <h3 color="white">Fixed 220pt</h3>
+        <p color="white">Explicit width reserved first.</p>
+      </col>
+      <col class="tile-flex1" justify="center">
+        <h3 color="white">flex: 1</h3>
+        <p color="white">Takes 1 equal share of leftover space.</p>
+      </col>
+      <col class="tile-flex2" justify="center">
+        <h3 color="white">flex: 2</h3>
+        <p color="white">Takes 2 proportional shares.</p>
+      </col>
+    </row>
+
+    <row gap="10pt" align="center">
+      <text class="note">Pinned to left boundary</text>
+      <spacer />
+      <text class="note">Pushed to right boundary via &lt;spacer /&gt;</text>
+    </row>
+  </slide>
+
+  <!-- Slide 2: Alignment and Distribution -->
+  <slide name="Alignment and Distribution">
+    <p class="kicker">Flexbox Alignment</p>
+    <h1>Align-Items and Justify-Content</h1>
+
+    <grid columns="2" gap="14pt" flex="1">
+      <box class="card">
+        <h3>align-items: center & justify-content: space-between</h3>
+        <box class="process-row">
+          <shape kind="rect" width="80pt" height="36pt" valign="middle">Plan</shape>
+          <shape kind="rect" width="110pt" height="48pt" valign="middle">Develop</shape>
+          <shape kind="rect" width="90pt" height="40pt" valign="middle">Deliver</shape>
+        </box>
+      </box>
+
+      <box class="card">
+        <h3>align-items: flex-end</h3>
+        <row align="end" gap="12pt" height="60pt">
+          <shape kind="rect" bg="primary" width="40pt" height="24pt" />
+          <shape kind="rect" bg="purple" width="40pt" height="40pt" />
+          <shape kind="rect" bg="teal" width="40pt" height="56pt" />
+        </row>
+      </box>
+
+      <box class="card">
+        <h3>justify-content: center</h3>
+        <row justify="center" align="center" gap="12pt" height="60pt">
+          <shape kind="rounded" bg="primary" width="70pt" height="32pt" />
+          <shape kind="rounded" bg="purple" width="70pt" height="32pt" />
+        </row>
+      </box>
+
+      <box class="card">
+        <h3>align-items: stretch (Default)</h3>
+        <row gap="12pt" height="60pt">
+          <box bg="primary" flex="1" />
+          <box bg="purple" flex="1" />
+          <box bg="teal" flex="1" />
+        </row>
+      </box>
+    </grid>
+  </slide>
+
+  <!-- Slide 3: Grid Tracks, Spans, and Advanced Sizing -->
+  <slide name="Grid Layouts">
+    <p class="kicker">CSS Grid</p>
+    <h1>Tracks, Weights, Spans, and repeat()</h1>
+
+    <grid columns="4" gap="12pt" flex="1">
+      <box class="kpi" span="2">
+        <p class="note">Total Revenue (span="2")</p>
+        <p class="kpi-num">$14.2M</p>
+      </box>
+      <box class="kpi">
+        <p class="note">Active Accounts</p>
+        <p class="kpi-num">2,450</p>
+      </box>
+      <box class="kpi">
+        <p class="note">Retention Rate</p>
+        <p class="kpi-num">98.4%</p>
+      </box>
+      <box class="kpi" span="4">
+        <p class="note">span="4" spans the entire four-column width across the second row.</p>
+      </box>
+    </grid>
+
+    <box class="grid-advanced" height="85pt">
+      <box class="card" justify="center"><h3>Track 1 (1fr)</h3></box>
+      <box class="card" justify="center"><h3>Track 2 (1fr)</h3></box>
+      <box class="card" justify="center"><h3>minmax(120pt, 200pt)</h3></box>
+    </box>
+  </slide>
+
+  <!-- Slide 4: Stack Layering, Absolute Positioning, and Z-Index -->
+  <slide name="Layering and Absolute">
+    <p class="kicker">Stack & Absolute</p>
+    <h1>Overlays, Coordinates, and Z-Index</h1>
+    <p class="note"><code>&lt;stack&gt;</code> paints children in document order. Absolute positioning gives precision overlays.</p>
+
+    <grid columns="2" gap="14pt" flex="1">
+      <stack>
+        <box class="hero-banner" justify="center" gap="8pt">
+          <h2 color="white">Hero Banner Layer</h2>
+          <p color="white">Base container fills stack area.</p>
+        </box>
+        <text class="badge-pill" wrap="false">FEATURED</text>
+      </stack>
+
+      <box class="canvas-board">
+        <text class="pin pin-top-left" wrap="false">Pin A (8%, 16%)</text>
+        <text class="pin pin-top-right" wrap="false">Pin B (Right: 12%)</text>
+        <box class="overlay-backdrop"></box>
+        <text class="pin pin-foreground" wrap="false">Pin C (z-index: 2)</text>
+      </box>
+    </grid>
+  </slide>
+
+  <!-- Slide 5: Visual Styling, Gradients, Shadows, Transforms -->
+  <slide name="Visual Styling">
+    <p class="kicker">Visual Properties</p>
+    <h1>Gradients, Borders, Shadows, and Transforms</h1>
+
+    <row gap="14pt" flex="1">
+      <col class="hero-linear" flex="1" justify="space-between">
+        <box gap="4pt">
+          <h3 color="white">Linear Gradient</h3>
+          <p color="white">linear-gradient(135deg, ...)</p>
+        </box>
+        <box class="rotated-tag"><text color="white">ROTATE -6°</text></box>
+      </col>
+
+      <col class="hero-radial" flex="1" justify="center" gap="4pt">
+        <h3 color="white">Radial Gradient</h3>
+        <p color="white">radial-gradient(circle at 30% 30%, ...)</p>
+        <p color="white" size="10pt">Maps to PowerPoint circle path.</p>
+      </col>
+
+      <col class="card-shadow" flex="1" justify="space-between">
+        <box gap="4pt">
+          <h3>Box Shadow & Border</h3>
+          <p class="note">Soft drop shadow with box-shadow shorthand.</p>
+        </box>
+        <box class="card-accent-border">
+          <p><strong>border-left:</strong> 4pt accent</p>
+        </box>
+      </col>
+    </row>
+  </slide>
+
+  <!-- Slide 6: Before & After Comparison -->
+  <slide name="Before and After">
+    <p class="kicker">Workflow Comparison</p>
+    <h1>Flow Layout vs. Manual Coordinates</h1>
+
+    <row class="compare-container" flex="1">
+      <col class="compare-box" flex="1">
+        <h3>Flow Layout (Recommended)</h3>
+        <col gap="8pt" flex="1">
+          <box class="card"><p>Item 1: Overview and objectives.</p></box>
+          <box class="card"><p>Item 2: Extended detail paragraph that wraps onto multiple lines without requiring manual recalculation of sibling positions.</p></box>
+          <box class="card"><p>Item 3: Next steps and timeline.</p></box>
+        </col>
+        <p class="note">Boxes expand naturally. Subsequent items automatically shift down.</p>
+      </col>
+
+      <col class="compare-box" flex="1">
+        <h3>Fixed Coordinates (Manual Math)</h3>
+        <box class="fixed-wrapper">
+          <box class="card" style="position: absolute; left: 0; top: 0; width: 100%; height: 32pt;">
+            <p>Item 1: Overview and objectives.</p>
+          </box>
+          <box class="card" style="position: absolute; left: 0; top: 40pt; width: 100%; height: 56pt;">
+            <p>Item 2: Extended detail paragraph that wraps onto multiple lines.</p>
+          </box>
+          <box class="card" style="position: absolute; left: 0; top: 104pt; width: 100%; height: 32pt;">
+            <p>Item 3: Next steps and timeline.</p>
+          </box>
+        </box>
+        <p class="note">Editing item 2 requires recalculating its height and the top offset of item 3.</p>
+      </col>
+    </row>
+  </slide>
+</deck>

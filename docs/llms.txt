@@ -162,4 +162,4 @@ CSS: smartart, smartart-style, smartart-colors. Invalid values are ignored silen
   </slide>
 </deck>
 ```
-More examples: examples/hello.html, examples/data_driven.html, examples/charts_gallery.html, examples/smartart_gallery.html, examples/multifile/.
+More examples: examples/hello.html, examples/data_driven.html, examples/charts_gallery.html, examples/smartart_gallery.html, examples/multifile/, and the guide examples in examples/guide/ (one folder per chapter).

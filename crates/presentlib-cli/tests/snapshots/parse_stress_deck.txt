@@ -1859,12 +1859,37 @@
                   [
                     {
                       "align": null,
+                      "border_bottom": null,
                       "border_color": null,
+                      "border_left": null,
+                      "border_right": null,
+                      "border_top": null,
                       "colspan": 1,
                       "fill": null,
                       "header": true,
                       "merged_h": false,
                       "merged_v": false,
+                      "overlays": [],
+                      "padding": null,
+                      "paragraphs": [
+                        [
+                          {
+                            "bold": null,
+                            "code": false,
+                            "color": null,
+                            "field": null,
+                            "highlight": null,
+                            "href": null,
+                            "italic": null,
+                            "math": null,
+                            "strikethrough": null,
+                            "subscript": false,
+                            "superscript": false,
+                            "text": "A",
+                            "underline": null
+                          }
+                        ]
+                      ],
                       "rowspan": 1,
                       "spans": [
                         {
@@ -1883,16 +1908,42 @@
                           "underline": null
                         }
                       ],
-                      "text_color": null
+                      "text_color": null,
+                      "valign": null
                     },
                     {
                       "align": "right",
+                      "border_bottom": null,
                       "border_color": null,
+                      "border_left": null,
+                      "border_right": null,
+                      "border_top": null,
                       "colspan": 2,
                       "fill": null,
                       "header": true,
                       "merged_h": false,
                       "merged_v": false,
+                      "overlays": [],
+                      "padding": null,
+                      "paragraphs": [
+                        [
+                          {
+                            "bold": null,
+                            "code": false,
+                            "color": null,
+                            "field": null,
+                            "highlight": null,
+                            "href": null,
+                            "italic": null,
+                            "math": null,
+                            "strikethrough": null,
+                            "subscript": false,
+                            "superscript": false,
+                            "text": "B",
+                            "underline": null
+                          }
+                        ]
+                      ],
                       "rowspan": 1,
                       "spans": [
                         {
@@ -1911,30 +1962,64 @@
                           "underline": null
                         }
                       ],
-                      "text_color": null
+                      "text_color": null,
+                      "valign": null
                     },
                     {
                       "align": "right",
+                      "border_bottom": null,
                       "border_color": null,
+                      "border_left": null,
+                      "border_right": null,
+                      "border_top": null,
                       "colspan": 1,
                       "fill": null,
                       "header": true,
                       "merged_h": true,
                       "merged_v": false,
+                      "overlays": [],
+                      "padding": null,
+                      "paragraphs": [],
                       "rowspan": 1,
                       "spans": [],
-                      "text_color": null
+                      "text_color": null,
+                      "valign": null
                     }
                   ],
                   [
                     {
                       "align": null,
+                      "border_bottom": null,
                       "border_color": null,
+                      "border_left": null,
+                      "border_right": null,
+                      "border_top": null,
                       "colspan": 1,
                       "fill": null,
                       "header": false,
                       "merged_h": false,
                       "merged_v": false,
+                      "overlays": [],
+                      "padding": null,
+                      "paragraphs": [
+                        [
+                          {
+                            "bold": null,
+                            "code": false,
+                            "color": null,
+                            "field": null,
+                            "highlight": null,
+                            "href": null,
+                            "italic": null,
+                            "math": null,
+                            "strikethrough": null,
+                            "subscript": false,
+                            "superscript": false,
+                            "text": "1",
+                            "underline": null
+                          }
+                        ]
+                      ],
                       "rowspan": 2,
                       "spans": [
                         {
@@ -1953,16 +2038,57 @@
                           "underline": null
                         }
                       ],
-                      "text_color": null
+                      "text_color": null,
+                      "valign": null
                     },
                     {
                       "align": null,
+                      "border_bottom": null,
                       "border_color": null,
+                      "border_left": null,
+                      "border_right": null,
+                      "border_top": null,
                       "colspan": 1,
                       "fill": null,
                       "header": false,
                       "merged_h": false,
                       "merged_v": false,
+                      "overlays": [],
+                      "padding": null,
+                      "paragraphs": [
+                        [
+                          {
+                            "bold": true,
+                            "code": false,
+                            "color": null,
+                            "field": null,
+                            "highlight": null,
+                            "href": null,
+                            "italic": null,
+                            "math": null,
+                            "strikethrough": null,
+                            "subscript": false,
+                            "superscript": false,
+                            "text": "x",
+                            "underline": null
+                          },
+                          {
+                            "bold": null,
+                            "code": false,
+                            "color": null,
+                            "field": null,
+                            "highlight": null,
+                            "href": null,
+                            "italic": null,
+                            "math": null,
+                            "strikethrough": null,
+                            "subscript": false,
+                            "superscript": false,
+                            "text": " y",
+                            "underline": null
+                          }
+                        ]
+                      ],
                       "rowspan": 1,
                       "spans": [
                         {
@@ -1996,16 +2122,42 @@
                           "underline": null
                         }
                       ],
-                      "text_color": null
+                      "text_color": null,
+                      "valign": null
                     },
                     {
                       "align": null,
+                      "border_bottom": null,
                       "border_color": null,
+                      "border_left": null,
+                      "border_right": null,
+                      "border_top": null,
                       "colspan": 1,
                       "fill": "#eee",
                       "header": false,
                       "merged_h": false,
                       "merged_v": false,
+                      "overlays": [],
+                      "padding": null,
+                      "paragraphs": [
+                        [
+                          {
+                            "bold": null,
+                            "code": false,
+                            "color": null,
+                            "field": null,
+                            "highlight": null,
+                            "href": null,
+                            "italic": null,
+                            "math": null,
+                            "strikethrough": null,
+                            "subscript": false,
+                            "superscript": false,
+                            "text": "3",
+                            "underline": null
+                          }
+                        ]
+                      ],
                       "rowspan": 1,
                       "spans": [
                         {
@@ -2024,30 +2176,64 @@
                           "underline": null
                         }
                       ],
-                      "text_color": "red"
+                      "text_color": "red",
+                      "valign": null
                     }
                   ],
                   [
                     {
                       "align": null,
+                      "border_bottom": null,
                       "border_color": null,
+                      "border_left": null,
+                      "border_right": null,
+                      "border_top": null,
                       "colspan": 1,
                       "fill": null,
                       "header": false,
                       "merged_h": false,
                       "merged_v": true,
+                      "overlays": [],
+                      "padding": null,
+                      "paragraphs": [],
                       "rowspan": 1,
                       "spans": [],
-                      "text_color": null
+                      "text_color": null,
+                      "valign": null
                     },
                     {
                       "align": null,
+                      "border_bottom": null,
                       "border_color": null,
+                      "border_left": null,
+                      "border_right": null,
+                      "border_top": null,
                       "colspan": 1,
                       "fill": null,
                       "header": false,
                       "merged_h": false,
                       "merged_v": false,
+                      "overlays": [],
+                      "padding": null,
+                      "paragraphs": [
+                        [
+                          {
+                            "bold": null,
+                            "code": false,
+                            "color": null,
+                            "field": null,
+                            "highlight": null,
+                            "href": null,
+                            "italic": null,
+                            "math": null,
+                            "strikethrough": null,
+                            "subscript": false,
+                            "superscript": false,
+                            "text": "4",
+                            "underline": null
+                          }
+                        ]
+                      ],
                       "rowspan": 1,
                       "spans": [
                         {
@@ -2066,19 +2252,30 @@
                           "underline": null
                         }
                       ],
-                      "text_color": null
+                      "text_color": null,
+                      "valign": null
                     },
                     {
                       "align": null,
+                      "border_bottom": null,
                       "border_color": null,
+                      "border_left": null,
+                      "border_right": null,
+                      "border_top": null,
                       "colspan": 1,
                       "fill": null,
                       "header": false,
                       "merged_h": false,
                       "merged_v": false,
+                      "overlays": [],
+                      "padding": null,
+                      "paragraphs": [
+                        []
+                      ],
                       "rowspan": 1,
                       "spans": [],
-                      "text_color": null
+                      "text_color": null,
+                      "valign": null
                     }
                   ]
                 ],

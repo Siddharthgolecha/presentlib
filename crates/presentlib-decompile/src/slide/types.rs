@@ -1,6 +1,6 @@
 use presentlib_ir::{
-    Animation, ChartSpec, Color, ImageFit, MediaKind, NoteBlock, Shadow, ShapeKind, SmartArtSpec,
-    Transition,
+    Animation, ArrowHead, ChartSpec, Color, ConnectorRouting, ImageFit, MediaKind, NoteBlock,
+    Shadow, ShapeKind, SmartArtSpec, Transition,
 };
 use presentlib_layout::Rect;
 use presentlib_style::Background;
@@ -18,6 +18,9 @@ pub struct ElementStyle {
     pub box_shadow: Option<Shadow>,
     pub opacity: f32,
     pub rotate_deg: f32,
+    pub alt: Option<String>,
+    pub decorative: bool,
+    pub connector_target: bool,
 }
 
 impl Default for ElementStyle {
@@ -31,8 +34,27 @@ impl Default for ElementStyle {
             box_shadow: None,
             opacity: 1.0,
             rotate_deg: 0.0,
+            alt: None,
+            decorative: false,
+            connector_target: false,
         }
     }
+}
+
+#[derive(Debug, Clone)]
+pub struct ParsedConnector {
+    pub ends: [ConnectorEnd; 2],
+    pub routing: ConnectorRouting,
+    pub arrow: ArrowHead,
+    pub dashed: bool,
+}
+
+#[derive(Debug, Clone)]
+pub struct ConnectorEnd {
+    pub position: (f32, f32),
+    pub reference: Option<u32>,
+    pub site: Option<u8>,
+    pub anchor: Option<&'static str>,
 }
 
 #[derive(Debug, Clone)]
@@ -55,6 +77,7 @@ pub enum ElementPayload {
         vertical: bool,
         thickness_pt: f32,
     },
+    Connector(ParsedConnector),
     Table(ParsedTable),
     Chart(ChartSpec),
     SmartArt(SmartArtSpec),

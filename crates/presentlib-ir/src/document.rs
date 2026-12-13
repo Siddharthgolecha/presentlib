@@ -287,6 +287,10 @@ fn default_span_one() -> usize {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct TableCell {
     pub spans: Vec<RichSpan>,
+    /// Paragraph boundaries are retained for native table text bodies. `spans` remains the
+    /// flattened compatibility view used by older serialized IR.
+    #[serde(default)]
+    pub paragraphs: Vec<Vec<RichSpan>>,
     pub header: bool,
     pub align: Option<HAlign>,
     #[serde(default = "default_span_one")]
@@ -300,6 +304,20 @@ pub struct TableCell {
     #[serde(default)]
     pub border_color: Option<String>,
     #[serde(default)]
+    pub border_top: Option<String>,
+    #[serde(default)]
+    pub border_right: Option<String>,
+    #[serde(default)]
+    pub border_bottom: Option<String>,
+    #[serde(default)]
+    pub border_left: Option<String>,
+    #[serde(default)]
+    pub padding: Option<[f32; 4]>,
+    #[serde(default)]
+    pub valign: Option<VAlign>,
+    #[serde(default)]
+    pub overlays: Vec<TableCellOverlay>,
+    #[serde(default)]
     pub merged_h: bool,
     #[serde(default)]
     pub merged_v: bool,
@@ -309,6 +327,7 @@ impl Default for TableCell {
     fn default() -> Self {
         Self {
             spans: Vec::new(),
+            paragraphs: Vec::new(),
             header: false,
             align: None,
             colspan: 1,
@@ -316,10 +335,41 @@ impl Default for TableCell {
             fill: None,
             text_color: None,
             border_color: None,
+            border_top: None,
+            border_right: None,
+            border_bottom: None,
+            border_left: None,
+            padding: None,
+            valign: None,
+            overlays: Vec::new(),
             merged_h: false,
             merged_v: false,
         }
     }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum TableCellOverlay {
+    DataBar {
+        value: f32,
+        min: f32,
+        max: f32,
+        color: Option<String>,
+        track: Option<String>,
+    },
+    Sparkline {
+        values: Vec<f32>,
+        color: Option<String>,
+        width: f32,
+    },
+    Visual {
+        node: Box<Node>,
+    },
+    Shape {
+        shape: ShapeKind,
+        color: Option<String>,
+    },
 }
 
 fn default_stroke_width() -> f32 {
@@ -441,9 +491,24 @@ pub enum NodeKind {
         #[serde(default)]
         muted: bool,
     },
+    /// Native PowerPoint Zoom navigation. Summary zooms list section names in `targets`.
+    Zoom {
+        kind: ZoomKind,
+        targets: Vec<String>,
+        #[serde(default)]
+        return_to_zoom: bool,
+    },
     Diagram {
         source: String,
     },
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ZoomKind {
+    Slide,
+    Section,
+    Summary,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -531,6 +596,8 @@ pub struct Node {
     pub placeholder: Option<String>,
     pub animate: Option<Animation>,
     pub span: Option<SourceSpan>,
+    #[serde(skip)]
+    pub source_file: Option<std::path::PathBuf>,
     pub kind: NodeKind,
 }
 
@@ -546,6 +613,7 @@ impl Node {
             placeholder: None,
             animate: None,
             span: None,
+            source_file: None,
             kind,
         }
     }
@@ -570,6 +638,22 @@ impl Node {
             | NodeKind::Box { children } => Some(children),
             _ => None,
         }
+    }
+
+    /// Authored description for assistive technology.
+    pub fn alt_text(&self) -> Option<&str> {
+        self.attrs
+            .get("alt")
+            .map(|value| value.trim())
+            .filter(|value| !value.is_empty())
+    }
+
+    /// Whether this object is excluded from assistive reading order.
+    pub fn is_decorative(&self) -> bool {
+        self.attrs.get("decorative").is_some_and(|value| {
+            let value = value.trim();
+            value.is_empty() || value.eq_ignore_ascii_case("true") || value == "1"
+        })
     }
 
     pub fn length_attr(&self, key: &str) -> Option<Length> {

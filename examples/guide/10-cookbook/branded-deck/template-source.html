@@ -1,0 +1,15 @@
+<!doctype html>
+<!-- Source for brand-template.pptx. It only defines the layouts. make-template.py then
+     adds placeholders and brand colours to the generated file (see make-template.sh). -->
+<deck title="Brand template" theme="default" size="16:9">
+  <style>
+    .band { background: #0B6E69; height: 14pt; }
+    .rail { background: #E6F2F1; height: 6pt; }
+  </style>
+
+  <layout name="Title Slide"><box class="band" /><slot /></layout>
+  <layout name="Content"><box class="rail" /><slot /></layout>
+  <layout name="Two Content"><box class="rail" /><slot /></layout>
+
+  <slide layout="Content"><h1>Brand template</h1></slide>
+</deck>

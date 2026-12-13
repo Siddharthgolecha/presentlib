@@ -2,7 +2,7 @@
 
 use std::collections::HashMap;
 
-use presentlib_ir::{Color, TableBorder, TableCell};
+use presentlib_ir::{Color, TableBorder, TableCell, VAlign};
 
 use crate::package::Relationship;
 use crate::text::parse_text_body;
@@ -141,12 +141,33 @@ pub fn parse_table(
                 scan.scan_cell_props(tc_pr, r_idx, theme, clr_map_ovr, &mut row_fill);
             }
 
-            cells.push(TableCell {
+            let mut cell = TableCell {
                 spans,
+                align: parsed_tx.as_ref().and_then(|tx| tx.text_align),
                 header: r_idx == 0 && (first_row_header || scan.header_fill.is_some()),
-                align: parsed_tx.and_then(|tx| tx.text_align),
+                colspan: tc
+                    .attr_i64("gridSpan")
+                    .and_then(|n| usize::try_from(n).ok())
+                    .unwrap_or(1)
+                    .max(1),
+                rowspan: tc
+                    .attr_i64("rowSpan")
+                    .and_then(|n| usize::try_from(n).ok())
+                    .unwrap_or(1)
+                    .max(1),
+                merged_h: matches!(tc.attr("hMerge"), Some("1" | "true")),
+                merged_v: matches!(tc.attr("vMerge"), Some("1" | "true")),
                 ..Default::default()
-            });
+            };
+            if let Some(tx) = parsed_tx
+                && tx.paragraphs.len() > 1
+            {
+                cell.paragraphs = tx.paragraphs;
+            }
+            if let Some(tc_pr) = tc.child("tcPr") {
+                read_cell_style(&mut cell, tc_pr, theme, clr_map_ovr);
+            }
+            cells.push(cell);
         }
         row_fills.push(row_fill);
         rows.push(cells);
@@ -159,5 +180,43 @@ pub fn parse_table(
         zebra: detect_zebra(&row_fills),
         header_fill: scan.header_fill,
         font_size_pt: scan.font_size_pt,
+    }
+}
+
+fn read_cell_style(
+    cell: &mut TableCell,
+    props: &XmlNode,
+    theme: &PptxTheme,
+    map: Option<&HashMap<String, String>>,
+) {
+    let color = |el: &XmlNode| {
+        el.child("solidFill")
+            .and_then(|fill| theme.resolve_color_with_map(fill, map))
+            .map(|color| color.to_css())
+    };
+    let border = |side| props.child(side).and_then(color);
+    cell.fill = color(props);
+    cell.border_top = border("lnT");
+    cell.border_right = border("lnR");
+    cell.border_bottom = border("lnB");
+    cell.border_left = border("lnL");
+    cell.valign = match props.attr("anchor") {
+        Some("t") => Some(VAlign::Top),
+        Some("b") => Some(VAlign::Bottom),
+        _ => None,
+    };
+    let pad = |key, fallback| {
+        props
+            .attr_i64(key)
+            .map_or(fallback, |emu| emu as f32 / EMU_PER_PT)
+    };
+    let padding = [
+        pad("marT", 3.0),
+        pad("marR", 6.0),
+        pad("marB", 3.0),
+        pad("marL", 6.0),
+    ];
+    if padding != [3.0, 6.0, 3.0, 6.0] {
+        cell.padding = Some(padding);
     }
 }

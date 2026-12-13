@@ -2,7 +2,7 @@ use std::f32::consts::PI;
 
 use presentlib_ir::{Color, HAlign, RichSpan, SmartArtItem, VAlign};
 
-use super::builder::{LayoutBuilder, ShapeSpec, item_body_with_children};
+use super::builder::{ConnectorEnd, LayoutBuilder, ShapeSpec, item_body_with_children};
 use super::types::*;
 use crate::contrasting_text;
 
@@ -145,7 +145,7 @@ pub(super) fn layout_converging(b: &mut LayoutBuilder<'_>, w: f32, h: f32) {
                 vec![(left_w + 2.0, y + row_h * 0.5), (right_x - 3.0, target_cy)],
                 arrow_color,
                 1.75,
-                true,
+                ConnectorEnd::Arrow,
             );
         }
     }

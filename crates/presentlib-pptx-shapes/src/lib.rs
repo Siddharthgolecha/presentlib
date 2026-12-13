@@ -3,22 +3,26 @@
 //!
 //! [`emit_node`] is the single dispatch point over `NodeKind`.
 
+mod chart_callouts;
 mod charts;
 mod codeblock;
+mod connections;
 mod embedded;
 mod shapes;
 mod smartart;
 mod svg_png;
 mod table;
 mod text_body;
+mod zoom;
 
+pub use crate::connections::reserve_shape_ids;
 pub use crate::text_body::build_notes_tx_body;
 
 use presentlib_ir::units::pt_to_emu;
 use presentlib_ir::{Color, NodeKind};
 use presentlib_layout::LayoutNode;
 use presentlib_pptx_core::SlideEmitter;
-use presentlib_pptx_core::drawingml::{GROUP_CLOSE_XML, group_open_xml};
+use presentlib_pptx_core::drawingml::{GROUP_CLOSE_XML, group_with_properties, object_properties};
 use presentlib_style::{Background, Display};
 
 use crate::shapes::{BulletList, ConnectorSpec};
@@ -29,15 +33,25 @@ pub fn emit_node(em: &mut SlideEmitter<'_>, ln: &LayoutNode) {
     if ln.style.display == Display::None {
         return;
     }
+    let reserved = em.reserved_shape_id(ln);
     let first_id = em.next_id;
 
     emit_node_kind(em, ln);
 
     if let Some(anim) = ln.node.animate
-        && em.next_id > first_id
+        && (reserved.is_some() || em.next_id > first_id)
     {
-        em.animated.push((first_id, anim));
+        let target = if ln.node.grouped {
+            first_id
+        } else {
+            reserved.unwrap_or(first_id)
+        };
+        em.animated.push((target, anim));
     }
+}
+
+fn authored_id(em: &mut SlideEmitter<'_>, ln: &LayoutNode) -> u32 {
+    em.reserved_shape_id(ln).unwrap_or_else(|| em.alloc_id())
 }
 
 fn emit_node_kind(em: &mut SlideEmitter<'_>, ln: &LayoutNode) {
@@ -51,7 +65,7 @@ fn emit_node_kind(em: &mut SlideEmitter<'_>, ln: &LayoutNode) {
         NodeKind::Text {
             paragraphs, wrap, ..
         } => {
-            let id = em.alloc_id();
+            let id = authored_id(em, ln);
             shapes::emit_text_shape(em, id, ln, paragraphs, *wrap);
         }
         NodeKind::Bullets {
@@ -60,7 +74,7 @@ fn emit_node_kind(em: &mut SlideEmitter<'_>, ln: &LayoutNode) {
             indent_pt,
             item_gap_pt,
         } => {
-            let id = em.alloc_id();
+            let id = authored_id(em, ln);
             let list = BulletList {
                 items,
                 marker: *marker,
@@ -70,7 +84,7 @@ fn emit_node_kind(em: &mut SlideEmitter<'_>, ln: &LayoutNode) {
             shapes::emit_bullets_shape(em, id, ln, &list);
         }
         NodeKind::Shape { shape, label } => {
-            let id = em.alloc_id();
+            let id = authored_id(em, ln);
             shapes::emit_geom_shape(em, id, ln, *shape, label.as_deref());
         }
         NodeKind::Divider { .. } => emit_divider(em, ln),
@@ -83,13 +97,18 @@ fn emit_node_kind(em: &mut SlideEmitter<'_>, ln: &LayoutNode) {
         NodeKind::Connector { .. } => emit_connector_node(em, ln),
         NodeKind::Spacer => {}
         NodeKind::Math { latex } => {
-            let id = em.alloc_id();
+            let id = authored_id(em, ln);
             shapes::emit_math_shape(em, id, ln, latex);
         }
         NodeKind::CodeBlock { .. } => emit_code_block_node(em, ln),
         NodeKind::Chart(spec) => embedded::emit_chart(em, ln, spec),
         NodeKind::SmartArt(spec) => embedded::emit_smartart(em, ln, spec),
         NodeKind::Table { .. } => emit_table_node(em, ln),
+        NodeKind::Zoom {
+            kind,
+            targets,
+            return_to_zoom,
+        } => zoom::emit_zoom(em, ln, *kind, targets, *return_to_zoom),
     }
 }
 
@@ -130,12 +149,15 @@ fn emit_connector_node(em: &mut SlideEmitter<'_>, ln: &LayoutNode) {
     else {
         return;
     };
-    let id = em.alloc_id();
+    let id = authored_id(em, ln);
+    let [start, end] = em.connections(ln);
     let spec = ConnectorSpec {
         routing: *routing,
         arrow: *arrow,
         dashed: *dashed,
         label: label.as_deref(),
+        start,
+        end,
     };
     shapes::emit_connector_shape(em, id, ln, &spec);
 }
@@ -189,17 +211,16 @@ fn emit_container(em: &mut SlideEmitter<'_>, ln: &LayoutNode) {
     if ln.node.grouped {
         let gid = em.alloc_id();
         let name = ln.node.id.as_deref().unwrap_or(&ln.node.tag);
-        em.out.push_str(&group_open_xml(
-            gid,
-            name,
+        em.out.push_str(&group_with_properties(
+            object_properties(gid, name, &ln.node),
             pt_to_emu(ln.rect.x),
             pt_to_emu(ln.rect.y),
             pt_to_emu(ln.rect.width.max(1.0)),
             pt_to_emu(ln.rect.height.max(1.0)),
         ));
     }
-    if has_visible_box(ln) {
-        let id = em.alloc_id();
+    if has_visible_box(ln) || em.reserved_shape_id(ln).is_some() {
+        let id = authored_id(em, ln);
         shapes::emit_box_shape(em, id, ln);
     }
     let mut ordered: Vec<&LayoutNode> = ln.children.iter().collect();
@@ -214,17 +235,22 @@ fn emit_container(em: &mut SlideEmitter<'_>, ln: &LayoutNode) {
 
 /// A divider is a borderless box filled with the border colour.
 fn emit_divider(em: &mut SlideEmitter<'_>, ln: &LayoutNode) {
-    let id = em.alloc_id();
+    let id = authored_id(em, ln);
     let color = ln.style.border_color.unwrap_or_else(|| {
         em.theme
             .resolve_color("border")
             .unwrap_or(Color::DEFAULT_BORDER)
     });
+    let filled = divider_layout_node(ln, color);
+    shapes::emit_box_shape(em, id, &filled);
+}
+
+fn divider_layout_node(ln: &LayoutNode, color: Color) -> LayoutNode {
     let mut filled = ln.clone();
     filled.style.background = Some(Background::Solid(color));
     filled.style.border_width = 0.0;
     filled.style.border_sides = Default::default();
-    shapes::emit_box_shape(em, id, &filled);
+    filled
 }
 
 fn has_visible_box(ln: &LayoutNode) -> bool {

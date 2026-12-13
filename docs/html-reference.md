@@ -43,6 +43,26 @@ presentlib reads a slide-oriented HTML dialect and compiles it to native `.pptx`
 </deck>
 ```
 
+### `<zoom>`
+
+Add a native PowerPoint Zoom navigation object inside a slide. A slide Zoom uses a slide name or 1-based slide number; a section Zoom uses a section name (or `section:Name`). Targets must resolve to exactly one existing slide or section. Zoom returns to its parent by default; `no-return-to-zoom` disables that behavior.
+
+```html
+<zoom target="Deep dive" width="240pt" height="135pt" />
+<zoom type="section" target="Overview" width="240pt" height="135pt" />
+```
+
+A Summary Zoom is explicit: list the section targets as child `<zoom target="section:Name" />` entries. It does not implicitly include every section.
+
+```html
+<zoom type="summary" width="480pt" height="270pt">
+  <zoom target="section:Overview" />
+  <zoom target="section:Details" />
+</zoom>
+```
+
+The PPTX uses Microsoft's MS-PPTX section 2.2.15 `mc:AlternateContent` Zoom extensions and a linked picture fallback. The SVG preview shows linked thumbnails. In PowerPoint, the native objects support navigation and Return to Zoom.
+
 `<deck>` is optional and can sit inside `<html>`/`<body>`. Without it, top-level `<slide>`, `<style>` and `<link>` elements are used directly.
 
 ### `<deck>`
@@ -88,6 +108,17 @@ Wrap slides in `<section name="Part 1">...</section>` directly inside `<deck>` t
   </section>
 </deck>
 ```
+
+### Reuse slides from PowerPoint
+
+Use `<slide pptx="approved.pptx" slide-number="2" name="Policy" />` to reuse a
+one-based slide from a local presentation with the same page size. Source
+masters, layouts, media, notes, and editable objects come with the slide. If it
+links to another slide in that source deck, include the target slide as well.
+
+Supply `preview="policy.png"` to show an imported slide in Studio and export it
+to SVG, PNG, or PDF. The preview is only used for static rendering. SVG, PNG,
+JPEG, and WebP previews are supported.
 
 ### Templates
 
@@ -379,6 +410,12 @@ Connects two elements by `id` (`from="#a" to="#b"`) or explicit coordinates (`x1
 | `dashed` | bare or `true` | off |
 | `label` | midpoint text label | none |
 
+Cardinal attachments on supported rectangles, rounded rectangles, ellipses,
+diamonds, text boxes, and container boxes stay attached when you move their
+targets in PowerPoint. Layout warnings identify ambiguous IDs and unsupported
+attachment sites. Diagram routes that fit a PowerPoint connector preset can
+attach too. Other diagram routes retain their authored paths.
+
 ### `<hr>` / `<divider>`
 
 | Attribute | Values | Default |
@@ -420,6 +457,18 @@ Block LaTeX. The element text is the formula.
 | `highlight` (alias `highlight-lines`) | 1-based lines/ranges, e.g. `"2,4-6"` | none |
 | `theme` (alias `code-theme`) | `light`, `dark` | auto from deck theme |
 
+## Accessibility metadata
+
+Add `alt="description"` to an informative picture, SVG, icon, shape, chart,
+SmartArt object, or diagram. Use `decorative` for an object that carries no
+information. PowerPoint exposes these settings in its Reading Order pane, and
+the SVG preview carries the corresponding accessible label or hidden state.
+Giving a generated diagram accessibility metadata groups its native components
+so the description applies to the diagram as a whole.
+
+Run `presentlib lint deck.html --accessibility --strict` to check for missing
+descriptions and conflicting attributes.
+
 ## Tables
 
 ```html
@@ -439,6 +488,17 @@ Block LaTeX. The element text is the formula.
 | `col-widths` | comma-separated numbers | equal |
 
 Rows live in `tr` (optionally inside `thead`, `tbody`, `tfoot`). Cells are `th` (header) or `td`. Cells support `colspan`, `rowspan`, `bg` (fill), `color` (text color), `border-color`, and `align` (`left`, `center`, `right`). Cell content is inline markup in a single paragraph.
+
+For richer tables, use `col-widths="auto"`, cell `padding` and `valign`,
+per-side `border-top-color`, `border-right-color`, `border-bottom-color`, and
+`border-left-color` attributes, and multiple `<p>` elements in a cell.
+Use a template expression in `bg` to apply a conditional fill at build time.
+
+Place `<data-bar value="91" max="100" color="primary" />`, `<sparkline
+values="78,84,83,88,91" color="primary" />`, or a visual such as a shape,
+image, or chart inside a cell. The exported table remains native and the
+visuals are editable slide objects. Reposition a visual if you resize a cell
+after export.
 
 ## Charts
 
@@ -482,6 +542,33 @@ Rows live in `tr` (optionally inside `thead`, `tbody`, `tfoot`). Cells are `th` 
 | `<plot-area>` | `x`, `y`, `w`, `h` as fractions of the chart (defaults `0.08 0.08 0.84 0.82`). |
 
 Charts are native OOXML charts. The examples [`examples/charts_gallery.html`](../examples/charts_gallery.html) and [`examples/data_driven.html`](../examples/data_driven.html) show more variants.
+
+### Chart uncertainty and category data
+
+Inside a series, add `<error-bars type="fixed" value="2" />`,
+`<error-bars type="percentage" value="10" />`, or
+`<error-bars type="custom" plus="1,2" minus="0.5,1" />`.
+Custom values need one value per series point. Ordinary column and line
+previews draw the error bars. Add `<data-table />` to a category bar, column,
+line, or area chart to show series values under the plot. A data table requires
+one axis group and no per-series chart kind overrides.
+
+### Waterfall, funnel, and treemap
+
+Use `<chart kind="waterfall|funnel|treemap">` with `<item label="..." value="..." />`
+children. Mark a waterfall total or subtotal with `total`. Funnel and treemap
+values are nonnegative. For treemaps use `path="Group/Item"` to express
+hierarchy. A treemap needs at least one positive value. PowerPoint 2016 or
+later shows these as native charts with an embedded workbook. Earlier
+versions display a placeholder.
+
+### Chart callouts
+
+Add `<callout series="0" point="1" dx="12pt" dy="-20pt">Peak demand</callout>`
+inside an ordinary column or line chart. The series and point indexes are
+zero-based. Offsets are relative to the point. PowerPoint exports the leader
+and label as editable slide objects. If you change chart data in PowerPoint,
+reposition the callout as needed.
 
 ## SmartArt
 

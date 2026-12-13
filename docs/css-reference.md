@@ -1,6 +1,6 @@
 # CSS Reference
 
-presentlib supports a **subset** of CSS that maps onto PowerPoint. This page lists what is applied (`crates/presentlib-parse/src/css.rs`, `crates/presentlib-style/src/lib.rs`). Anything not listed here is parsed and silently ignored, with no error or warning. For the elements you can style, see the [HTML Reference](html-reference.md).
+presentlib supports a **subset** of CSS that maps onto PowerPoint. This page lists what is applied (`crates/presentlib-parse/src/css.rs`, `crates/presentlib-style/src/declarations/`). Anything not listed here is parsed and silently ignored, with no error or warning. For the elements you can style, see the [HTML Reference](html-reference.md).
 
 - [Where styles come from](#where-styles-come-from)
 - [Selectors](#selectors)

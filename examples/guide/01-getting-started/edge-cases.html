@@ -1,0 +1,22 @@
+<!doctype html>
+<!--
+  Intentionally sloppy deck. It passes `lint --strict` and `build --strict`
+  because every mistake below is silent. Compare the SVG preview with the
+  intent in each comment.
+-->
+<deck title="Silent mistakes" theme="midnight" size="widescreen">
+  <!-- theme="midnight" is unknown: the deck uses `default`.
+       size="widescreen" is invalid: the deck is 960 x 540 pt. -->
+
+  <slide name="Misplaced and misspelt" theme="dark" size="4:3">
+    <!-- theme and size on <slide> are ignored. -->
+    <style>h1 { color: red; }</style>
+    <!-- A <style> inside a <slide> is ignored: the title stays text-coloured. -->
+    <h1>Title</h1>
+    <h4>Not a supported heading</h4>
+    <!-- <h4> and <headr> become generic containers. Their text renders as body text. -->
+    <headr>Misspelt tag</headr>
+    <p align="center">align does not centre this text.</p>
+    <p text-align="center">text-align centres the text.</p>
+  </slide>
+</deck>

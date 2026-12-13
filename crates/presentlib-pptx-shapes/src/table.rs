@@ -3,8 +3,11 @@
 use std::collections::HashMap;
 
 use presentlib_ir::units::pt_to_emu;
-use presentlib_ir::{Color, HAlign, TableBorder, TableCell, Theme};
-use presentlib_layout::LayoutNode;
+use presentlib_ir::{
+    Color, HAlign, Node, NodeKind, ShapeKind, TableBorder, TableCell, TableCellOverlay, Theme,
+};
+use presentlib_layout::{LayoutNode, Rect, table_cell_rectangles};
+use presentlib_style::Background;
 use presentlib_xml::El;
 
 use crate::text_body::{RunStyle, build_rich_run_xml};
@@ -65,16 +68,16 @@ fn solid_fill(color: Color) -> El {
 
 /// Column widths in EMU, proportional to `weights` (equal when the count does not match).
 fn column_widths_emu(col_widths: &[f32], cols: usize, total_emu: i64) -> Vec<i64> {
-    let weights: Vec<f32> = if col_widths.len() == cols {
-        col_widths.to_vec()
-    } else {
-        vec![1.0; cols]
-    };
-    let w_sum: f32 = weights.iter().sum::<f32>().max(0.001);
-    weights
+    let fractions = presentlib_ir::table_column_fractions(col_widths, cols);
+    let mut out: Vec<i64> = fractions
         .iter()
-        .map(|w| ((total_emu as f64) * (*w as f64 / w_sum as f64)).round() as i64)
-        .collect()
+        .map(|w| ((total_emu as f64) * (*w as f64)).round() as i64)
+        .collect();
+    let correction = total_emu - out.iter().sum::<i64>();
+    if let Some(last) = out.last_mut() {
+        *last += correction;
+    }
+    out
 }
 
 fn border_line(tag: &'static str, color: Color) -> El {
@@ -83,17 +86,47 @@ fn border_line(tag: &'static str, color: Color) -> El {
         .child(solid_fill(color))
 }
 
-fn cell_borders(borders: TableBorder, color: Color) -> Vec<El> {
-    match borders {
-        TableBorder::All => vec![
-            border_line("a:lnL", color),
-            border_line("a:lnR", color),
-            border_line("a:lnT", color),
-            border_line("a:lnB", color),
-        ],
-        TableBorder::Horizontal => vec![border_line("a:lnB", color)],
-        TableBorder::None => Vec::new(),
+fn cell_borders(
+    borders: TableBorder,
+    color: Color,
+    cell: Option<&TableCell>,
+    theme: &Theme,
+) -> Vec<El> {
+    let line = |side: &'static str, value: Option<&str>| {
+        value
+            .and_then(|v| theme.resolve_color(v))
+            .map(|c| border_line(side, c))
+    };
+    let mut out = Vec::new();
+    for (name, value, enabled) in [
+        (
+            "a:lnL",
+            cell.and_then(|c| c.border_left.as_deref()),
+            borders == TableBorder::All,
+        ),
+        (
+            "a:lnR",
+            cell.and_then(|c| c.border_right.as_deref()),
+            borders == TableBorder::All,
+        ),
+        (
+            "a:lnT",
+            cell.and_then(|c| c.border_top.as_deref()),
+            borders == TableBorder::All,
+        ),
+        (
+            "a:lnB",
+            cell.and_then(|c| c.border_bottom.as_deref()),
+            borders != TableBorder::None,
+        ),
+    ] {
+        if let Some(e) = line(name, value) {
+            out.push(e);
+        } else if enabled {
+            out.push(border_line(name, color));
+        }
     }
+    out
 }
 
 /// Everything needed to render the cells of one table.
@@ -147,6 +180,76 @@ impl TableRenderCtx<'_> {
             .collect()
     }
 
+    fn cell_paragraphs(cell: Option<&TableCell>) -> Vec<Vec<presentlib_ir::RichSpan>> {
+        cell.map(|c| {
+            if !c.paragraphs.is_empty() {
+                c.paragraphs.clone()
+            } else {
+                vec![c.spans.clone()]
+            }
+        })
+        .unwrap_or_else(|| vec![Vec::new()])
+    }
+
+    fn cell_tx_body(
+        &self,
+        cell: Option<&TableCell>,
+        algn: &'static str,
+        spans_visible: bool,
+        is_header: bool,
+        rels: &mut Vec<SlideRel>,
+    ) -> El {
+        let paras = Self::cell_paragraphs(cell);
+        El::new("a:txBody")
+            .child(El::new("a:bodyPr"))
+            .child(El::new("a:lstStyle"))
+            .children(paras.iter().map(|para| {
+                let runs = match cell {
+                    Some(c) if spans_visible => self.cell_runs(
+                        &TableCell {
+                            spans: para.clone(),
+                            ..c.clone()
+                        },
+                        is_header,
+                        rels,
+                    ),
+                    _ => String::new(),
+                };
+                El::new("a:p")
+                    .child(El::new("a:pPr").attr("algn", algn))
+                    .raw(runs)
+            }))
+    }
+
+    fn cell_properties(
+        &self,
+        cell: Option<&TableCell>,
+        border_color: Color,
+        is_header: bool,
+        row_idx: usize,
+    ) -> El {
+        let pad = cell.and_then(|c| c.padding).unwrap_or([
+            CELL_MARGIN_Y_EMU as f32 / 12700.0,
+            CELL_MARGIN_X_EMU as f32 / 12700.0,
+            CELL_MARGIN_Y_EMU as f32 / 12700.0,
+            CELL_MARGIN_X_EMU as f32 / 12700.0,
+        ]);
+        let anchor = match cell.and_then(|c| c.valign) {
+            Some(presentlib_ir::VAlign::Top) => "t",
+            Some(presentlib_ir::VAlign::Bottom) => "b",
+            _ => "ctr",
+        };
+        let lines = cell_borders(self.borders, border_color, cell, self.theme);
+        El::new("a:tcPr")
+            .attr("marL", pt_to_emu(pad[3]))
+            .attr("marR", pt_to_emu(pad[1]))
+            .attr("marT", pt_to_emu(pad[0]))
+            .attr("marB", pt_to_emu(pad[2]))
+            .attr("anchor", anchor)
+            .children(lines)
+            .child(self.cell_fill(cell, is_header, row_idx))
+    }
+
     fn cell(&self, cell: Option<&TableCell>, row_idx: usize, rels: &mut Vec<SlideRel>) -> El {
         let merged_h = cell.is_some_and(|c| c.merged_h);
         let merged_v = cell.is_some_and(|c| c.merged_v);
@@ -164,26 +267,8 @@ impl TableRenderCtx<'_> {
             .and_then(|t| self.theme.resolve_color(t))
             .unwrap_or(self.palette.border);
 
-        let runs = match cell {
-            Some(c) if spans_visible => self.cell_runs(c, is_header, rels),
-            _ => String::new(),
-        };
-        let tx_body = El::new("a:txBody")
-            .child(El::new("a:bodyPr"))
-            .child(El::new("a:lstStyle"))
-            .child(
-                El::new("a:p")
-                    .child(El::new("a:pPr").attr("algn", algn))
-                    .raw(runs),
-            );
-        let tc_pr = El::new("a:tcPr")
-            .attr("marL", CELL_MARGIN_X_EMU)
-            .attr("marR", CELL_MARGIN_X_EMU)
-            .attr("marT", CELL_MARGIN_Y_EMU)
-            .attr("marB", CELL_MARGIN_Y_EMU)
-            .attr("anchor", "ctr")
-            .children(cell_borders(self.borders, border_color))
-            .child(self.cell_fill(cell, is_header, row_idx));
+        let tx_body = self.cell_tx_body(cell, algn, spans_visible, is_header, rels);
+        let tc_pr = self.cell_properties(cell, border_color, is_header, row_idx);
 
         El::new("a:tc")
             .attr_opt(
@@ -252,4 +337,216 @@ pub fn emit_table(em: &mut SlideEmitter<'_>, ln: &LayoutNode, params: &TablePara
         Some(locks),
         graphic_data,
     ));
+    let overlay_rect = Rect {
+        x: ln.rect.x,
+        y: ln.rect.y,
+        width: frame_cx as f32 / presentlib_ir::units::EMU_PER_PT,
+        height: frame_cy as f32 / presentlib_ir::units::EMU_PER_PT,
+    };
+    let cell_rects = table_cell_rectangles(rows, col_widths, overlay_rect);
+    for (ri, row) in rows.iter().enumerate() {
+        for (ci, cell) in row.iter().enumerate() {
+            let Some(rect) = cell_rects
+                .get(ri)
+                .and_then(|r| r.get(ci))
+                .copied()
+                .flatten()
+            else {
+                continue;
+            };
+            emit_cell_overlays(em, ln, cell, rect);
+        }
+    }
+}
+
+fn emit_overlay_shape(
+    em: &mut SlideEmitter<'_>,
+    parent: &LayoutNode,
+    rect: Rect,
+    shape: ShapeKind,
+    color: Color,
+    stroke: Option<f32>,
+    rotation: f32,
+) {
+    let mut ln = parent.clone();
+    ln.rect = rect;
+    ln.node = Node::new("table-overlay", NodeKind::Shape { shape, label: None });
+    ln.children.clear();
+    ln.style.background = if stroke.is_none() {
+        Some(Background::Solid(color))
+    } else {
+        None
+    };
+    ln.style.border_color = Some(color);
+    ln.style.border_width = stroke.unwrap_or(0.0);
+    ln.style.rotate_deg = rotation;
+    let id = em.alloc_id();
+    crate::shapes::emit_geom_shape(em, id, &ln, shape, None);
+}
+
+fn emit_cell_overlays(
+    em: &mut SlideEmitter<'_>,
+    parent: &LayoutNode,
+    cell: &TableCell,
+    rect: Rect,
+) {
+    let theme = em.theme;
+    let color = |spec: Option<&str>| {
+        spec.and_then(|s| theme.resolve_color(s))
+            .unwrap_or_else(|| {
+                theme
+                    .resolve_color("primary")
+                    .unwrap_or(Color::rgb(15, 98, 254))
+            })
+    };
+    for overlay in &cell.overlays {
+        match overlay {
+            TableCellOverlay::Visual { node } => emit_cell_visual(em, parent, node, rect),
+            TableCellOverlay::DataBar {
+                value,
+                min,
+                max,
+                color: authored,
+                track,
+            } => {
+                let pad = 3.0;
+                let track_width = (rect.width - 2.0 * pad).max(0.0);
+                let bar_rect = |w: f32| Rect {
+                    x: rect.x + pad,
+                    y: rect.y + rect.height * 0.35,
+                    width: w,
+                    height: rect.height * 0.3,
+                };
+                if let Some(track) = track.as_deref().and_then(|v| em.theme.resolve_color(v)) {
+                    emit_overlay_shape(
+                        em,
+                        parent,
+                        bar_rect(track_width),
+                        ShapeKind::Rect,
+                        track,
+                        None,
+                        0.0,
+                    );
+                }
+                let ratio = if max > min {
+                    ((*value - *min) / (*max - *min)).clamp(0.0, 1.0)
+                } else {
+                    0.0
+                };
+                emit_overlay_shape(
+                    em,
+                    parent,
+                    bar_rect(track_width * ratio),
+                    ShapeKind::Rect,
+                    color(authored.as_deref()),
+                    None,
+                    0.0,
+                );
+            }
+            TableCellOverlay::Sparkline {
+                values,
+                color: authored,
+                width,
+            } => {
+                emit_sparkline(em, parent, rect, values, color(authored.as_deref()), *width);
+            }
+            TableCellOverlay::Shape {
+                shape,
+                color: authored,
+            } => {
+                let inset = 0.2;
+                let shape_rect = Rect {
+                    x: rect.x + rect.width * inset,
+                    y: rect.y + rect.height * inset,
+                    width: rect.width * (1.0 - 2.0 * inset),
+                    height: rect.height * (1.0 - 2.0 * inset),
+                };
+                emit_overlay_shape(
+                    em,
+                    parent,
+                    shape_rect,
+                    *shape,
+                    color(authored.as_deref()),
+                    None,
+                    0.0,
+                );
+            }
+        }
+    }
+}
+
+fn emit_cell_visual(em: &mut SlideEmitter<'_>, parent: &LayoutNode, node: &Node, rect: Rect) {
+    let mut child = parent.clone();
+    child.rect = Rect {
+        x: rect.x + rect.width * 0.1,
+        y: rect.y + rect.height * 0.1,
+        width: rect.width * 0.8,
+        height: rect.height * 0.8,
+    };
+    child.node = node.clone();
+    child.children.clear();
+    let visual_fill = node
+        .attrs
+        .get("bg")
+        .map(String::as_str)
+        .or_else(|| node.attrs.get("background").map(String::as_str))
+        .or_else(|| {
+            matches!(&node.kind, NodeKind::Shape { .. })
+                .then(|| node.attrs.get("color").map(String::as_str))
+                .flatten()
+        })
+        .and_then(|s| em.theme.resolve_color(s));
+    child.style.background = visual_fill.map(Background::Solid);
+    if let Some(c) = node
+        .attrs
+        .get("color")
+        .and_then(|s| em.theme.resolve_color(s))
+    {
+        child.style.color = c;
+        child.style.border_color = Some(c);
+    }
+    crate::emit_node(em, &child);
+}
+
+fn emit_sparkline(
+    em: &mut SlideEmitter<'_>,
+    parent: &LayoutNode,
+    rect: Rect,
+    values: &[f32],
+    color: Color,
+    width: f32,
+) {
+    if values.len() < 2 {
+        return;
+    }
+    let lo = values.iter().copied().fold(f32::INFINITY, f32::min);
+    let hi = values.iter().copied().fold(f32::NEG_INFINITY, f32::max);
+    let span = (hi - lo).max(0.0001);
+    let px = 3.0_f32.min(rect.width * 0.5);
+    let py = 3.0_f32.min(rect.height * 0.5);
+    let point = |index: usize| {
+        (
+            rect.x + px + index as f32 * (rect.width - 2.0 * px) / (values.len() - 1) as f32,
+            rect.y + rect.height - py - (values[index] - lo) / span * (rect.height - 2.0 * py),
+        )
+    };
+    let mut line = parent.clone();
+    line.node = Node::new("table-sparkline", NodeKind::Spacer);
+    line.children.clear();
+    line.style.border_color = Some(color);
+    line.style.border_width = width.max(0.5);
+    let spec = crate::shapes::ConnectorSpec {
+        routing: presentlib_ir::ConnectorRouting::Straight,
+        arrow: presentlib_ir::ArrowHead::None,
+        dashed: false,
+        label: None,
+        start: None,
+        end: None,
+    };
+    for index in 1..values.len() {
+        let ((x1, y1), (x2, y2)) = (point(index - 1), point(index));
+        line.connector_points = Some((x1, y1, x2, y2));
+        let id = em.alloc_id();
+        crate::shapes::emit_connector_shape(em, id, &line, &spec);
+    }
 }

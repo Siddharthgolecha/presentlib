@@ -1,54 +1,69 @@
 # User guide
 
-This guide teaches presentlib through complete, runnable examples. It starts with the mental model and a first deck, and ends with end-to-end scenarios that combine most features. Every example lives in [`examples/guide/`](../../examples/guide) and was run through `presentlib lint --strict` and `presentlib build`.
+Build editable PowerPoint decks from HTML and CSS. This guide starts with a
+two-slide deck and works up to data-driven reports, corporate templates, and
+application integrations. Each chapter explains what an example does and why it
+matters, shows the key code inline, and links to the complete runnable source.
 
-The reference pages ([HTML](../html-reference.md), [CSS](../css-reference.md), [JS and templates](../js-templates.md), [API](../api-reference.md)) list every element, property and flag. This guide shows how the pieces fit together, which choices to make, and where the sharp edges are.
-
-## How to read this guide
-
-- **New to presentlib:** read chapters 1 to 4 in order, then pick what you need. Each chapter builds on the previous ones.
-- **Experienced, looking for a pattern:** jump to the chapter for the feature area. Each chapter ends with an edge-cases section and links to the matching reference page.
-- **Generating decks from data or from code:** read chapters 5 and 7, then the cookbook in chapter 9.
+If you are new to presentlib, read chapters 1 to 4 in order. For a recurring
+report, read chapters 5, 7 and 9, then follow a recipe in chapter 10. If you
+already know the basics, use chapter 9 to diagnose problems and chapter 8 to
+choose an interface (CLI, Python, Rust or WebAssembly).
 
 ## Chapters
 
 | Chapter | What you learn | Examples |
 |---|---|---|
-| [1. Getting started](01-getting-started.md) | The HTML+CSS to `.pptx` model, the CLI workflow, deck settings, themes and slide sizes | [`01-first-deck.html`](../../examples/guide/01-first-deck.html) |
-| [2. Layout and styling](02-layout-and-styling.md) | Flex, grid, stack and absolute layout, theme tokens, variables, gradients | [`02-layout.html`](../../examples/guide/02-layout.html) |
-| [3. Text, media and shapes](03-text-media-shapes.md) | Rich text, code, math, images, SVG, icons, shapes, connectors, diagrams, fonts | [`03-content.html`](../../examples/guide/03-content.html) |
-| [4. Data visualization](04-data-visualization.md) | Charts, trendlines, tables, SmartArt, and how to choose between them | [`04-charts-tables.html`](../../examples/guide/04-charts-tables.html), [`04-smartart.html`](../../examples/guide/04-smartart.html) |
-| [5. Data-driven decks](05-data-driven-decks.md) | CSV and JSON, expressions, loops, conditions, components | [`05-data-driven.html`](../../examples/guide/05-data-driven.html) |
-| [6. Structure and polish](06-structure-and-polish.md) | Sections, headers and footers, notes, links, transitions, animations, templates | [`06-polish.html`](../../examples/guide/06-polish.html) |
-| [7. Integration](07-integration.md) | Multi-file decks, Python, WebAssembly, `decompile` | [`07-multifile/`](../../examples/guide/07-multifile/deck.html), [`07-python.py`](../../examples/guide/07-python.py) |
-| [8. Quality and pitfalls](08-quality-and-pitfalls.md) | Lint, inspect, verify, silent failures, CI | [`08-pitfalls-broken.html`](../../examples/guide/08-pitfalls-broken.html), [`08-pitfalls-fixed.html`](../../examples/guide/08-pitfalls-fixed.html) |
-| [9. Cookbook](09-cookbook.md) | Complete pitch and quarterly-report decks | [`09-cookbook/`](../../examples/guide/09-cookbook) |
+| [1. Getting started](01-getting-started.md) | The HTML+CSS to `.pptx` model, the CLI workflow, deck settings, themes and slide sizes | [`01-getting-started/`](../../examples/guide/01-getting-started) |
+| [2. Layout and styling](02-layout-and-styling.md) | Flex, grid, stack and absolute layout, units, theme tokens, variables, gradients | [`02-layout-and-styling/`](../../examples/guide/02-layout-and-styling) |
+| [3. Content](03-content.md) | Text, code, math, images, SVG, icons, shapes, connectors, diagrams, audio and video, fonts | [`03-content/`](../../examples/guide/03-content) |
+| [4. Data visualization](04-data-visualization.md) | Charts, tables, in-cell visuals, SmartArt, ChartEx, choosing a form | [`04-data-visualization/`](../../examples/guide/04-data-visualization) |
+| [5. Data-driven decks](05-data-driven-decks.md) | CSV and JSON, expressions, loops, conditions, components | [`05-data-driven-decks/`](../../examples/guide/05-data-driven-decks) |
+| [6. Structure and presentation behavior](06-structure-and-presentation.md) | Sections, headers and footers, notes, links, transitions, animation, Zoom, Studio | [`06-structure-and-presentation/`](../../examples/guide/06-structure-and-presentation) |
+| [7. Templates and reuse](07-templates-and-reuse.md) | Corporate templates, placeholders, layouts, slide reuse, decompile | [`07-templates-and-reuse/`](../../examples/guide/07-templates-and-reuse) |
+| [8. Integration](08-integration.md) | Multi-file decks, Python, Rust, WebAssembly, diagram providers | [`08-integration/`](../../examples/guide/08-integration) |
+| [9. Quality, accessibility and pitfalls](09-quality-and-pitfalls.md) | Lint, previews, accessibility, verify, silent failures, CI | [`09-quality-and-pitfalls/`](../../examples/guide/09-quality-and-pitfalls) |
+| [10. Cookbook](10-cookbook.md) | Complete report, pitch and branded decks that combine the earlier chapters | [`10-cookbook/`](../../examples/guide/10-cookbook), [showcase](../../examples/showcase) |
 
 ## Running the examples
 
-Build the CLI once, then run any example from the repository root:
+From the repository root, build the CLI and add it to your shell's search path.
+Use a current Rust toolchain with Cargo.
 
 ```bash
-cargo build --release -p presentlib-cli
-presentlib dev examples/guide/01-first-deck.html                 # live preview
-presentlib lint examples/guide/01-first-deck.html --strict       # layout check
-presentlib build examples/guide/01-first-deck.html -o out.pptx   # compile
+cargo build --locked -p presentlib-cli
+export PATH="$PWD/target/debug:$PATH"
+presentlib lint examples/guide/01-getting-started/deck.html --strict
+presentlib build examples/guide/01-getting-started/deck.html --strict -o team-update.pptx
 ```
 
-Examples that read data or images use paths relative to the deck file, so run them in place and do not copy a single file out of its folder.
+Every example lives in a folder named after its chapter. The main file is
+`deck.html` unless the chapter says otherwise. Keep an example's data and
+assets in their original locations, because paths are relative. The two decks
+that use a corporate template (chapters 7 and 10) need the template `.pptx`
+generated first, because `.pptx` files are build output. Each chapter gives the
+script to run. Chapters that
+need extra tools (LibreOffice, draw.io, Mermaid CLI, Node.js, the Python
+module) say so and give separate setup commands. The chapter 9 broken deck is
+designed to fail strict lint so you can compare its diagnostics with the
+corrected deck.
 
-The only example that is meant to fail is [`08-pitfalls-broken.html`](../../examples/guide/08-pitfalls-broken.html). Chapter 8 explains why.
+For individual element options, see the [HTML reference](../html-reference.md),
+[CSS reference](../css-reference.md), [template reference](../js-templates.md),
+[diagram provider reference](../diagram-providers.md), or
+[API reference](../api-reference.md).
 
 ```{toctree}
 :hidden:
 
 01-getting-started
 02-layout-and-styling
-03-text-media-shapes
+03-content
 04-data-visualization
 05-data-driven-decks
-06-structure-and-polish
-07-integration
-08-quality-and-pitfalls
-09-cookbook
+06-structure-and-presentation
+07-templates-and-reuse
+08-integration
+09-quality-and-pitfalls
+10-cookbook
 ```

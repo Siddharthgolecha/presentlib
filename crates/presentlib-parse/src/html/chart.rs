@@ -1,7 +1,8 @@
 use presentlib_ir::{
-    AxisPos, AxisScale, ChartAxis, ChartKind, ChartLegend, ChartSeries, ChartSpec, DataLabels,
-    LegendPos, PlotArea, RawElement as Element, RawNode as DomNode, ReferenceLine, SeriesKind,
-    TrendlineKind, TrendlineSpec,
+    AxisPos, AxisScale, ChartAxis, ChartCallout, ChartExEntry, ChartExKind, ChartExSpec, ChartKind,
+    ChartLegend, ChartSeries, ChartSpec, DataLabels, ErrorBarKind, ErrorBars, LegendPos, PlotArea,
+    RawElement as Element, RawNode as DomNode, ReferenceLine, SeriesKind, TrendlineKind,
+    TrendlineSpec,
 };
 
 use super::inline::collect_plain_text;
@@ -44,14 +45,86 @@ fn attr_lowercase(el: &Element, key: &str) -> Option<String> {
 pub(super) fn parse_chart_spec(el: &Element) -> ChartSpec {
     let mut spec = parse_chart_attributes(el);
 
+    let cx_kind = match el
+        .attrs
+        .get("kind")
+        .or_else(|| el.attrs.get("chart-type"))
+        .map(|s| s.to_ascii_lowercase())
+        .as_deref()
+    {
+        Some("waterfall") => Some(ChartExKind::Waterfall),
+        Some("funnel") => Some(ChartExKind::Funnel),
+        Some("treemap") => Some(ChartExKind::Treemap),
+        _ => None,
+    };
+    if let Some(kind) = cx_kind {
+        spec.chart_ex = Some(ChartExSpec {
+            kind,
+            entries: Vec::new(),
+        });
+    }
+
     for child in &el.children {
         let DomNode::Element(ce) = child else {
             continue;
         };
+        if let Some(cx) = spec.chart_ex.as_mut() {
+            if ce.tag == "item" || ce.tag == "entry" {
+                let value = ce
+                    .attrs
+                    .get("value")
+                    .and_then(|v| v.parse::<f32>().ok())
+                    .unwrap_or(f32::NAN);
+                let path = ce
+                    .attrs
+                    .get("path")
+                    .map(|p| p.split('/').map(str::to_string).collect())
+                    .unwrap_or_default();
+                cx.entries.push(ChartExEntry {
+                    label: ce
+                        .attrs
+                        .get("label")
+                        .or_else(|| ce.attrs.get("name"))
+                        .cloned()
+                        .unwrap_or_default(),
+                    value,
+                    total: ce
+                        .attrs
+                        .get("total")
+                        .is_some_and(|v| v.is_empty() || v.eq_ignore_ascii_case("true")),
+                    path,
+                });
+                continue;
+            }
+            if ce.tag == "categories" {
+                continue;
+            }
+        }
         apply_chart_child(&mut spec, ce);
     }
 
     apply_values_shorthand(&mut spec, el);
+    if let Some(cx) = spec.chart_ex.as_mut()
+        && cx.entries.is_empty()
+    {
+        let values = el
+            .attrs
+            .get("values")
+            .map(|v| parse_f32_list(v))
+            .unwrap_or_default();
+        cx.entries = spec
+            .categories
+            .iter()
+            .cloned()
+            .zip(values)
+            .map(|(label, value)| ChartExEntry {
+                label,
+                value,
+                total: false,
+                path: Vec::new(),
+            })
+            .collect();
+    }
     spec
 }
 
@@ -141,6 +214,9 @@ fn apply_chart_child(spec: &mut ChartSpec, ce: &Element) {
         "legend" => apply_legend(spec, ce),
         "datalabels" | "data-labels" => apply_data_labels(spec, ce),
         "plot-area" | "plot_area" => spec.plot_area = Some(parse_plot_area(ce)),
+        "data-table" | "data_table" => {
+            spec.data_table = attr_not_false(ce, "visible").unwrap_or(true);
+        }
         _ => {}
     }
 }
@@ -189,11 +265,16 @@ fn apply_series(spec: &mut ChartSpec, ce: &Element) {
         )
     }) || attr_true(ce, "secondary-axis").unwrap_or(false);
     let mut trendlines = Vec::new();
+    let mut error_bars = None;
     for child in &ce.children {
         if let DomNode::Element(tl) = child
             && tl.tag == "trendline"
         {
             trendlines.push(parse_trendline(tl));
+        } else if let DomNode::Element(eb) = child
+            && eb.tag == "error-bars"
+        {
+            error_bars = parse_error_bars(eb);
         }
     }
     spec.series.push(ChartSeries {
@@ -209,7 +290,28 @@ fn apply_series(spec: &mut ChartSpec, ce: &Element) {
         kind,
         secondary_axis,
         trendlines,
+        error_bars,
     });
+}
+
+fn parse_error_bars(el: &Element) -> Option<ErrorBars> {
+    let kind = match attr_lowercase(el, "type").as_deref().unwrap_or("fixed") {
+        "fixed" | "fixed-value" => ErrorBarKind::Fixed {
+            value: attr_f32(el, "value")?,
+        },
+        "percentage" | "percent" => ErrorBarKind::Percentage {
+            value: attr_f32(el, "value")?,
+        },
+        "custom" => ErrorBarKind::Custom {
+            plus: parse_f32_list(attr_str(el, "plus")),
+            minus: parse_f32_list(attr_str(el, "minus")),
+        },
+        _ => return None,
+    };
+    Some(ErrorBars {
+        kind,
+        both_directions: !attr_str(el, "direction").eq_ignore_ascii_case("plus"),
+    })
 }
 
 fn parse_trendline(tl: &Element) -> TrendlineSpec {
@@ -353,4 +455,60 @@ fn apply_values_shorthand(spec: &mut ChartSpec, el: &Element) {
         label_points: Vec::new(),
         ..Default::default()
     });
+}
+
+pub(super) fn parse_callouts(el: &Element, spec: &mut ChartSpec) -> Result<(), crate::ParseError> {
+    for child in &el.children {
+        let DomNode::Element(callout) = child else {
+            continue;
+        };
+        if !matches!(callout.tag.as_str(), "callout" | "chart-callout") {
+            continue;
+        }
+        let error = |message: &str| crate::ParseError::Html {
+            line: callout.span.line,
+            col: callout.span.col,
+            message: message.into(),
+        };
+        if !spec.supports_callouts() {
+            return Err(error("callouts support ordinary column and line charts"));
+        }
+        let index = |key: &str| callout.attrs.get(key).and_then(|s| s.parse::<usize>().ok());
+        let series = index("series").unwrap_or(0);
+        let Some(point) = index("point") else {
+            return Err(error("a callout requires a zero-based point index"));
+        };
+        if callout.attrs.contains_key("series") && index("series").is_none()
+            || spec
+                .series
+                .get(series)
+                .and_then(|series| series.values.get(point))
+                .is_none()
+        {
+            return Err(error("callout series or point index is out of range"));
+        }
+        let distance = |key: &str, default: f32| {
+            let Some(raw) = callout.attrs.get(key) else {
+                return Ok(default);
+            };
+            raw.trim()
+                .trim_end_matches("pt")
+                .parse::<f32>()
+                .ok()
+                .filter(|v| v.is_finite())
+                .ok_or_else(|| error("callout offsets must be finite distances in points"))
+        };
+        let text = collect_plain_text(&callout.children).trim().to_string();
+        if text.is_empty() {
+            return Err(error("a callout requires a label"));
+        }
+        spec.callouts.push(ChartCallout {
+            series,
+            point,
+            dx: distance("dx", 16.0)?,
+            dy: distance("dy", -20.0)?,
+            text,
+        });
+    }
+    Ok(())
 }

@@ -1,0 +1,11 @@
+{
+  "drawio": "/Applications/draw.io.app/Contents/MacOS/draw.io",
+  "mermaid": "tools/node_modules/.bin/mmdc",
+  "mermaid_puppeteer_config": "tools/puppeteer.json",
+  "providers": {
+    "steps": {
+      "command": "node",
+      "args": ["steps.mjs"]
+    }
+  }
+}

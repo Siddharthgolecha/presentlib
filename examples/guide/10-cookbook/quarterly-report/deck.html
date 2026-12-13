@@ -1,0 +1,139 @@
+<!doctype html>
+<!-- Scenario 1: a half-year report built entirely from metrics.csv.
+     Replace the CSV, rebuild, and every number, chart, card and table row updates.
+     Build: presentlib build deck.html --strict -o report.pptx -->
+<deck title="Half-year report" author="Finance" company="Example Co" theme="default" size="16:9" transition="fade">
+  <style>
+    :root { --accent: #0F62FE; }
+
+    slide { padding: 30pt 44pt; gap: 12pt; }
+
+    .kicker { color: var(--accent); font-size: 11pt; font-weight: bold; letter-spacing: 1pt; text-transform: uppercase; }
+    .note   { color: muted; font-size: 12pt; }
+    .card   { background: surface; border: 1pt solid border; border-radius: 8pt; padding: 14pt; gap: 4pt; }
+    .big    { font-size: 30pt; font-weight: bold; }
+  </style>
+
+  <script>
+    // 1. Load the data once. Numeric cells become numbers.
+    export const rows = loadCSV("metrics.csv");
+
+    // 2. Derive everything else from the rows, so no figure is typed by hand.
+    const sum = (key) => rows.reduce((total, r) => total + r[key], 0);
+    const first = rows[0];
+    const last = rows[rows.length - 1];
+
+    // Chart attributes take comma-separated text.
+    export const months = rows.map(r => r.month).join(", ");
+    export const revenueSeries = rows.map(r => r.revenue).join(", ");
+    export const costSeries = rows.map(r => r.cost).join(", ");
+    export const customerSeries = rows.map(r => r.customers).join(", ");
+
+    export const totalRevenue = sum("revenue").toFixed(1);
+    export const margin = Math.round(((sum("revenue") - sum("cost")) / sum("revenue")) * 100);
+    export const growth = Math.round(((last.revenue - first.revenue) / first.revenue) * 100);
+    export const customersEnd = last.customers;
+    export const churnTotal = sum("churned");
+
+    // One row per month, with the derived columns computed once.
+    export const table = rows.map(r => ({
+      month: r.month,
+      revenue: r.revenue.toFixed(1),
+      cost: r.cost.toFixed(1),
+      margin: Math.round(((r.revenue - r.cost) / r.revenue) * 100),
+      churned: r.churned,
+    }));
+
+    // The best month and the months that need attention come from the data.
+    export const best = rows.reduce((a, b) => (b.revenue > a.revenue ? b : a));
+    export const churnLimit = 12;
+    export const watch = rows.filter(r => r.churned > churnLimit);
+  </script>
+
+  <!-- A reusable card. Props arrive as strings or numbers; the slot holds the use-site children. -->
+  <component name="insight">
+    <box class="card" flex="1">
+      <p class="kicker">{{ label }}</p>
+      <p class="big" color="{{ accent }}">{{ value }}</p>
+      <slot />
+    </box>
+  </component>
+
+  <footer>
+    <row align="center">
+      <caption color="muted">Half-year report</caption>
+      <spacer />
+      <caption color="muted"><slide-number /> / <slide-count /></caption>
+    </row>
+  </footer>
+
+  <section name="Summary">
+    <slide name="Summary">
+      <p class="kicker">{{ first.month }} to {{ last.month }}</p>
+      <h1>Revenue grew {{ growth }}% across the half</h1>
+      <row gap="16pt">
+        <stat value="${{ totalRevenue }}M" label="revenue" value-color="primary" />
+        <stat value="{{ margin }}%" label="operating margin" value-color="green" />
+        <stat value="{{ customersEnd }}" label="customers in {{ last.month }}" value-color="purple" />
+        <stat value="{{ churnTotal }}" label="customers lost" value-color="red" />
+      </row>
+      <p>Revenue peaked in <b>{{ best.month }}</b> at ${{ best.revenue }}M.</p>
+      <row gap="16pt">
+        <insight label="Best month" value="{{ best.month }}" accent="primary">
+          <p class="note">${{ best.revenue }}M revenue</p>
+        </insight>
+        <insight label="Months above the churn limit" value="{{ watch.length }}" accent="orange">
+          <p class="note" p-if="watch.length > 0">{{ watch.map(r => r.month).join(", ") }} lost more than {{ churnLimit }} customers.</p>
+          <p class="note" p-if="watch.length == 0">No month lost more than {{ churnLimit }} customers.</p>
+        </insight>
+      </row>
+      <spacer />
+      <notes>
+        <p>State the growth figure first, then the margin.</p>
+        <p>The churn cards come from the CSV. If the limit changes, edit churnLimit in the script.</p>
+      </notes>
+    </slide>
+  </section>
+
+  <section name="Trends">
+    <slide name="Revenue and cost">
+      <p class="kicker">Trend</p>
+      <h1>Revenue is pulling away from cost</h1>
+      <chart flex="1" kind="column" categories="{{ months }}" show-values="true"
+             alt="Column chart of monthly revenue against cost, {{ first.month }} to {{ last.month }}.">
+        <series name="Revenue ($M)" color="primary" values="{{ revenueSeries }}" />
+        <series name="Cost ($M)" color="neutral" values="{{ costSeries }}" />
+      </chart>
+    </slide>
+
+    <slide name="Customers">
+      <p class="kicker">Customers</p>
+      <h1>Customer base: {{ first.customers }} to {{ last.customers }}</h1>
+      <chart flex="1" kind="line" categories="{{ months }}"
+             alt="Line chart of customers, from {{ first.customers }} in {{ first.month }} to {{ last.customers }} in {{ last.month }}.">
+        <series name="Customers" color="purple" values="{{ customerSeries }}" />
+        <legend visible="false" />
+      </chart>
+    </slide>
+  </section>
+
+  <section name="Detail">
+    <slide name="Detail">
+      <p class="kicker">Detail</p>
+      <h1>Month by month</h1>
+      <table borders="horizontal" header-fill="surface" zebra col-widths="1, 1, 1, 1, 1">
+        <thead><tr><th>Month</th><th align="right">Revenue ($M)</th><th align="right">Cost ($M)</th><th align="right">Margin</th><th align="right">Churned</th></tr></thead>
+        <tbody>
+          <tr p-for="t in table">
+            <td>{{ t.month }}</td>
+            <td align="right">{{ t.revenue }}</td>
+            <td align="right">{{ t.cost }}</td>
+            <td align="right">{{ t.margin }}%</td>
+            <td align="right">{{ t.churned }}</td>
+          </tr>
+        </tbody>
+      </table>
+      <spacer />
+    </slide>
+  </section>
+</deck>

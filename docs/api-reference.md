@@ -1,6 +1,6 @@
 # API Reference
 
-Three ways to run presentlib: the command line, Python, and WebAssembly. All three compile the same HTML, CSS and JS decks. See the [HTML Reference](html-reference.md) for the input language.
+The CLI and Python compile HTML, CSS and build-time JavaScript. WebAssembly uses a subset of the input language. For complete examples, including the underlying Rust crates, see the [integration guide](guide/08-integration.md).
 
 - [Command line](#command-line)
 - [Python](#python)
@@ -21,7 +21,7 @@ presentlib build my-deck/deck.html --strict  # write my-deck/deck.pptx
 |---|---|
 | `init` | Create a starter project |
 | `dev` | Live-reloading SVG preview |
-| `build` | Compile to `.pptx`, optionally SVG |
+| `build` | Compile to `.pptx` and optionally export SVG, PNG or PDF |
 | `lint` | Check layout without writing output |
 | `inspect` | Dump the parsed or laid-out deck as JSON |
 | `verify` | Build, then render a PDF with LibreOffice |
@@ -56,6 +56,10 @@ Starts the Studio at `http://127.0.0.1:3030`. It watches the deck's directory (r
 | `--css FILE` | none | Extra stylesheet. Repeatable. |
 | `--template FILE` | none | Corporate `.pptx`/`.potx` template (see [Templates](html-reference.md#templates)) |
 | `--svg DIR` | none | Also write `slide-1.svg`, `slide-2.svg`, and so on |
+| `--png DIR` | none | Also write per-slide PNG files |
+| `--png-scale N` | `1` | Raster scale relative to 96 dpi |
+| `--pdf FILE` | none | Also write a multi-page PDF |
+| `--diagram-config FILE` | none | Configure local diagram providers |
 | `--show-boxes` | off | Draw dashed layout boxes in the SVG files |
 | `--strict` | off | Exit with a failure and write nothing if there are any warnings |
 
@@ -68,6 +72,7 @@ Layout warnings are printed to stderr. On success it prints `wrote <file> (N sli
 | `--css FILE` | Extra stylesheet. Repeatable. |
 | `--template FILE` | Corporate `.pptx`/`.potx` template. |
 | `--strict` | Exit with a failure if any warning is found |
+| `--accessibility` | Check that supported informative visuals have descriptions |
 
 Prints `ok: no layout warnings (N slides)` when clean. Without `--strict`, warnings do not change the exit code. Parse and script errors always fail.
 
@@ -144,21 +149,9 @@ problems = presentlib_rs.lint_file("deck.html")              # list[str]
 
 ## WebAssembly
 
-Build for bundlers with:
-
-```bash
-cd crates/presentlib-wasm
-wasm-pack build --target bundler --release
-```
-
-```js
-import init, { compile_to_svgs, compile_to_pptx, lint_html } from "./pkg/presentlib_wasm.js";
-
-await init(); // not needed with the bundler target
-const svgs = JSON.parse(compile_to_svgs(html, false));  // string[]
-const pptx = compile_to_pptx(html);                     // Uint8Array
-const diagnostics = JSON.parse(lint_html(html));        // Diagnostic[]
-```
+Follow the [runnable Node example](guide/08-integration.md#webassembly) to build
+the bindings and call the three exports. For browsers, generate the `web`
+bindings and initialize the module before compiling.
 
 | Function | Returns | Description |
 |---|---|---|
@@ -166,9 +159,11 @@ const diagnostics = JSON.parse(lint_html(html));        // Diagnostic[]
 | `compile_to_pptx(html: string)` | `Uint8Array` | The `.pptx` file bytes. |
 | `lint_html(html: string)` | `string` | A JSON array of [diagnostics](#diagnostics). |
 
-Errors are thrown as a string message.
+Compilation errors are thrown as strings. A WebAssembly runtime trap is possible when the deck requires an unavailable font.
 
 Limits of the WebAssembly build:
+
+- **Text layout.** The standalone build has no default font database. Ordinary text nodes such as headings and paragraphs can trap during layout. The chart-only deck in the integration guide works with the Node bindings.
 
 - **No script engine.** `<script>`, `<component>`, `p-for`, `p-if` and `{{ }}` are not processed. Pre-expand the deck first if you need them.
 - **No file access.** Only the single HTML string is available and no base directory is set. A reference to a file (`<include src>`, `<slide src>`, `<link href>`) is read from the file system, which a browser build does not have, so expect an I/O error. Put CSS in a `<style>` block and avoid file references. Image paths cannot be resolved either. The same applies to `@font-face` files, `<deck template>`, `<video>`/`<audio>` and `<img src>`; `<icon>`, inline `<svg>` and `<diagram>` work because they need no files.

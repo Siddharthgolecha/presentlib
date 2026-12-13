@@ -11,7 +11,7 @@ use presentlib_pptx_core::parts::{
     PackageParts, SlideCtx, SlideRel, add_rel, office_rel_type, relationships_xml,
 };
 use presentlib_pptx_core::{MediaTiming, SlideEmitter};
-use presentlib_pptx_shapes::{build_notes_tx_body, emit_node};
+use presentlib_pptx_shapes::{build_notes_tx_body, emit_node, reserve_shape_ids};
 use presentlib_xml::El;
 
 use crate::animations;
@@ -38,6 +38,7 @@ struct EmittedTree {
 
 /// Emit every child and hand back the accumulated shape tree and relationships.
 fn emit_tree(mut em: SlideEmitter<'_>, children: &[LayoutNode]) -> EmittedTree {
+    reserve_shape_ids(&mut em, children);
     let mut ordered: Vec<&LayoutNode> = children.iter().collect();
     ordered.sort_by_key(|c| c.style.z_index);
     for child in ordered {
@@ -60,32 +61,44 @@ fn first_rel(rel_name: &str, target: String) -> SlideRel {
     }
 }
 
+/// Everything needed to render one custom slide layout, except the shared package parts.
+pub(crate) struct LayoutRenderInputs<'a> {
+    pub name: &'a str,
+    pub root: &'a LayoutNode,
+    pub slide_count: usize,
+    pub theme: &'a Theme,
+    pub base_dir: Option<&'a Path>,
+    pub slide_targets: &'a HashMap<String, usize>,
+}
+
 /// Render a custom slide layout (`slideLayout2..N`); layout 1 is the built-in blank layout.
 pub(crate) fn render_layout(
-    name: &str,
-    root: &LayoutNode,
-    slide_count: usize,
-    theme: &Theme,
-    base_dir: Option<&Path>,
+    inputs: LayoutRenderInputs<'_>,
     parts: &mut PackageParts,
-    slide_targets: &HashMap<String, usize>,
 ) -> RenderedPart {
     let sctx = SlideCtx {
         slide_num: 1,
-        slide_count: slide_count.max(1),
+        slide_count: inputs.slide_count.max(1),
     };
     let master = first_rel(
         "slideMaster",
         "../slideMasters/slideMaster1.xml".to_string(),
     );
     let mut tree = emit_tree(
-        SlideEmitter::new(sctx, theme, base_dir, parts, slide_targets, master),
-        &root.children,
+        SlideEmitter::new(
+            sctx,
+            inputs.theme,
+            inputs.base_dir,
+            parts,
+            inputs.slide_targets,
+            master,
+        ),
+        &inputs.root.children,
     );
-    let bg_xml = render_background(root, base_dir, parts, &mut tree.rels);
+    let bg_xml = render_background(inputs.root, inputs.base_dir, parts, &mut tree.rels);
 
     RenderedPart {
-        xml: ooxml::custom_slide_layout_xml(name, &bg_xml, &tree.sp_tree),
+        xml: ooxml::custom_slide_layout_xml(inputs.name, &bg_xml, &tree.sp_tree),
         rels_xml: relationships_xml(&tree.rels),
     }
 }

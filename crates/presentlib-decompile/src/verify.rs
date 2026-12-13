@@ -168,7 +168,8 @@ fn collect_parsed_leaves(els: &[ParsedElement], rects: &mut Vec<Rect>, words: &m
             }
             ElementPayload::Image { .. }
             | ElementPayload::Media { .. }
-            | ElementPayload::Divider { .. } => {
+            | ElementPayload::Divider { .. }
+            | ElementPayload::Connector(_) => {
                 rects.push(el.rect);
             }
         }
@@ -258,6 +259,7 @@ fn collect_layout_leaves(node: &LayoutNode, rects: &mut Vec<Rect>, words: &mut V
         | NodeKind::Connector { .. } => {
             rects.push(node.rect);
         }
+        NodeKind::Zoom { .. } => rects.push(node.rect),
         NodeKind::Spacer => {}
     }
 }

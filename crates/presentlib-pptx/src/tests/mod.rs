@@ -140,6 +140,39 @@ fn emits_rich_math_and_sup_inside_table_cells() {
 }
 
 #[test]
+fn emits_styled_multi_paragraph_native_table_cells() {
+    let html = r##"<deck><slide><table col-widths="auto"><tr><td valign="top" padding="3pt 7pt" border-left-color="#ff0000"><p>First</p><p>Second</p></td><td>Other</td></tr></table></slide></deck>"##;
+    let s1 = read_entry(&mut render_archive(html), "ppt/slides/slide1.xml");
+    assert!(s1.contains("<a:tbl>"));
+    assert!(s1.contains("marL=\"88900\""));
+    assert!(s1.contains("anchor=\"t\""));
+    assert!(s1.matches("<a:p>").count() >= 2);
+    assert!(s1.contains("<a:lnL"));
+    assert!(s1.contains("First") && s1.contains("Second"));
+}
+
+#[test]
+fn table_overlays_and_build_time_conditional_fill_stay_editable() {
+    let html = r##"<deck><script>export const useGood = true;</script><slide><table col-widths="auto"><tr>
+      <td colspan="2" p-if="true" bg="{{ useGood ? '#ffeecc' : '#000000' }}">Conditional
+        <data-bar value="0.7" color="#0f62fe" track="#eeeeee"/>
+        <sparkline values="1,4,2,5" color="#ff0000"/>
+        <box><shape kind="ellipse" color="#00aa00"/></box>
+      </td><td p-if="false" bg="#000000">Not shown</td>
+    </tr></table></slide></deck>"##;
+    let s1 = read_entry(&mut render_archive(html), "ppt/slides/slide1.xml");
+    assert!(s1.contains("<a:tbl>"));
+    assert!(s1.contains("Conditional"));
+    assert!(!s1.contains("Not shown"));
+    assert!(s1.contains("FFEECC"));
+    assert!(s1.contains("<p:sp>"));
+    assert!(s1.matches("<p:sp>").count() >= 3);
+    assert!(s1.contains("<a:prstGeom prst=\"ellipse\""));
+    assert!(s1.matches("prst=\"straightConnector1\"").count() >= 3);
+    assert!(s1.contains("gridSpan=\"2\""));
+}
+
+#[test]
 fn emits_connectors_braces_and_image_src_rect() {
     let html = r##"
         <deck title="P1 Features">
@@ -393,6 +426,66 @@ fn emits_sections_rich_notes_and_metadata() {
 }
 
 #[test]
+fn emits_native_slide_section_and_summary_zooms_with_fallbacks() {
+    let html = r#"<deck>
+      <slide name="Contents"><zoom target="Deep dive" width="220pt" height="124pt"/><zoom type="section" target="Details"/></slide>
+      <section name="Overview"><slide name="Intro"><h1>Overview cover</h1></slide></section>
+      <section name="Details"><slide name="Deep dive"><h1>Details cover</h1></slide></section>
+      <slide name="Summary"><zoom type="summary"><zoom target="section:Overview"/><zoom target="section:Details"/></zoom></slide>
+    </deck>"#;
+    let mut archive = render_archive(html);
+    let contents = read_entry(&mut archive, "ppt/slides/slide1.xml");
+    assert!(contents.contains("mc:AlternateContent"));
+    assert!(contents.contains("pslz:sldZm"));
+    assert!(contents.contains("psez:sectionZm"));
+    assert!(contents.contains("p:pic"));
+    assert!(contents.contains("hlinksldjump"));
+    assert!(contents.contains("returnToParent=\"1\""));
+    let presentation = read_entry(&mut archive, "ppt/presentation.xml");
+    assert_eq!(presentation.matches(r#"name="Default Section""#).count(), 2);
+    for slide_id in 256..=259 {
+        assert_eq!(
+            presentation
+                .matches(&format!(r#"<p14:sldId id="{slide_id}"/>"#))
+                .count(),
+            1
+        );
+    }
+    let overview = "{00000001-0000-4000-8000-000000000001}";
+    let details = "{00000001-0000-4000-8000-000000000002}";
+    assert!(presentation.contains(&format!("name=\"Overview\" id=\"{overview}\"")));
+    assert!(presentation.contains(&format!("name=\"Details\" id=\"{details}\"")));
+    assert!(contents.contains(&format!("sectionId=\"{details}\"")));
+    let summary = read_entry(&mut archive, "ppt/slides/slide4.xml");
+    assert!(summary.contains("psuz:summaryZm"));
+    assert!(summary.contains("psuz:summaryZmObj"));
+    assert!(summary.contains("fixedLayout"));
+    assert!(summary.contains("<psuz:zmPr"));
+    assert!(summary.contains("<p166:blipFill>"));
+    assert_eq!(summary.matches("ppaction://hlinksldjump").count(), 2);
+    assert!(summary.contains(&format!("sectionId=\"{overview}\"")));
+    assert!(summary.contains(&format!("sectionId=\"{details}\"")));
+    assert!(archive.by_name("ppt/media/image1.png").is_ok());
+}
+
+#[test]
+fn rejects_missing_zoom_targets() {
+    let laid = lay_out(r#"<deck><slide><zoom target="Missing"/></slide></deck>"#);
+    assert!(matches!(
+        render_pptx_bytes(&laid, None),
+        Err(PptxError::InvalidZoom(_))
+    ));
+}
+
+#[test]
+fn default_export_has_no_zoom_parts_or_extensions() {
+    let mut archive = render_archive("<deck><slide><h1>Plain</h1></slide></deck>");
+    let slide = read_entry(&mut archive, "ppt/slides/slide1.xml");
+    assert!(!slide.contains("AlternateContent"));
+    assert!(archive.by_name("ppt/media/image1.png").is_err());
+}
+
+#[test]
 fn embeds_custom_fonts_and_respects_font_embed_none() {
     let html = r#"
         <deck title="Font Embed">
@@ -631,10 +724,38 @@ fn emits_mermaid_diagrams_as_native_shapes_and_connectors() {
     assert!(s1.contains("API Gateway"));
     assert!(s1.contains("HTTPS"));
     assert!(s1.contains("Token"));
+
+    let flowchart_shapes: Vec<_> = laid.slides[0].root.children[0]
+        .children
+        .iter()
+        .filter(|node| matches!(node.node.kind, NodeKind::Shape { .. }))
+        .collect();
+    assert_eq!(flowchart_shapes.len(), 3);
+    let center_y = |node: &LayoutNode| node.rect.y + node.rect.height / 2.0;
+    for node in &flowchart_shapes {
+        assert!((center_y(node) - center_y(flowchart_shapes[0])).abs() < 0.001);
+    }
+
+    for label in ["Client", "API Gateway", "Postgres"] {
+        let text = format!("<a:t>{label}</a:t>");
+        let shape = s1
+            .split("<p:sp>")
+            .filter_map(|part| part.split_once("</p:sp>"))
+            .map(|(shape, _)| shape)
+            .find(|shape| shape.contains(&text))
+            .unwrap_or_else(|| panic!("missing editable shape for {label}"));
+        assert!(shape.contains(r#"<a:pPr algn="ctr""#), "{label}");
+
+        let (_, body) = shape.split_once("<a:bodyPr").unwrap();
+        let body = body.split_once('>').unwrap().0;
+        assert!(body.contains(r#"anchor="ctr""#), "{label}");
+        let inset = |side| body.split_once(side).unwrap().1.split('"').next().unwrap();
+        assert_eq!(inset("tIns=\""), inset("bIns=\""), "{label}");
+    }
 }
 
-fn set_route(node: &mut presentlib_layout::LayoutNode, route: &presentlib_ir::ConnectorRoute) {
-    if matches!(node.node.kind, presentlib_ir::NodeKind::Connector { .. }) {
+fn set_route(node: &mut LayoutNode, route: &presentlib_ir::ConnectorRoute) {
+    if matches!(node.node.kind, NodeKind::Connector { .. }) {
         node.connector_route = Some(route.clone());
     }
     for child in &mut node.children {
@@ -699,4 +820,75 @@ fn routed_connector_without_width_keeps_a_valid_path() {
     let s1 = read_entry(&mut archive, "ppt/slides/slide1.xml");
     assert!(s1.contains("<a:ext cx=\"0\" cy=\"1016000\"/>"));
     assert!(s1.contains("<a:path w=\"0\" h=\"1016000\" fill=\"none\">"));
+}
+
+#[test]
+fn reuses_editable_slides_workbook_and_internal_link_in_destination_order() {
+    let temp = tempfile::tempdir().unwrap();
+    let source = lay_out(
+        r##"<deck>
+      <slide name="Original"><p>Source content <a href="#Target">Go</a></p>
+        <chart kind="column" height="200pt" categories="Q1,Q2"><series name="Sales" values="3,4" /></chart>
+        <notes>Imported notes.</notes>
+      </slide>
+      <slide name="Target"><p>Linked target</p></slide>
+    </deck>"##,
+    );
+    write_pptx_file(&source, &temp.path().join("source.pptx"), None).unwrap();
+    let destination = lay_out(
+        r#"<deck>
+      <slide pptx="source.pptx" slide-number="2" />
+      <slide><p>Generated content</p></slide>
+      <slide pptx="source.pptx" slide-number="1" />
+    </deck>"#,
+    );
+    let bytes = render_pptx_bytes(&destination, Some(temp.path())).unwrap();
+    let mut archive = open_zip(bytes);
+    assert!(read_entry(&mut archive, "ppt/slides/slide1.xml").contains("Linked target"));
+    assert!(read_entry(&mut archive, "ppt/slides/slide2.xml").contains("Generated content"));
+    assert!(read_entry(&mut archive, "ppt/slides/slide3.xml").contains("Source content"));
+    let rels = read_entry(&mut archive, "ppt/slides/_rels/slide3.xml.rels");
+    for target in [
+        r#"Target="slide1.xml""#,
+        r#"Target="../charts/reuse-slide3-chart1.xml""#,
+        r#"Target="../notesSlides/reuse-slide3-notesSlide1.xml""#,
+    ] {
+        assert!(rels.contains(target), "{rels}");
+    }
+    let types = read_entry(&mut archive, "[Content_Types].xml");
+    assert!(types.contains("/ppt/charts/reuse-slide3-chart1.xml"));
+    assert!(
+        archive
+            .by_name("ppt/embeddings/reuse-slide3-chart1.xlsx")
+            .is_ok()
+    );
+    let presentation = read_entry(&mut archive, "ppt/presentation.xml");
+    assert!(presentation.contains("rIdReuseMaster1"));
+    let presentation_rels = read_entry(&mut archive, "ppt/_rels/presentation.xml.rels");
+    assert!(presentation_rels.contains("slideMasters/reuse-slide3-slideMaster1.xml"));
+}
+
+#[test]
+fn reuse_reports_missing_link_target_and_mismatched_size() {
+    let temp = tempfile::tempdir().unwrap();
+    let source =
+        lay_out(r##"<deck><slide><p><a href="#slide-2">Next</a></p></slide><slide /></deck>"##);
+    write_pptx_file(&source, &temp.path().join("source.pptx"), None).unwrap();
+    for (destination, message) in [
+        (
+            r#"<deck><slide pptx="source.pptx" slide-number="1" /></deck>"#,
+            "requires importing that slide too",
+        ),
+        (
+            r#"<deck size="4:3"><slide pptx="source.pptx" slide-number="1" /></deck>"#,
+            "differs from destination",
+        ),
+    ] {
+        assert!(
+            render_pptx_bytes(&lay_out(destination), Some(temp.path()))
+                .unwrap_err()
+                .to_string()
+                .contains(message)
+        );
+    }
 }

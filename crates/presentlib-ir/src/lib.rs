@@ -12,9 +12,26 @@ pub mod text;
 pub mod theme;
 pub mod units;
 
+/// Resolve authored column weights into a shared normalized width vector. Invalid
+/// vectors retain the historical equal-column behavior.
+pub fn table_column_fractions(weights: &[f32], cols: usize) -> Vec<f32> {
+    if cols == 0 {
+        return Vec::new();
+    }
+    let valid = weights.len() == cols && weights.iter().all(|w| w.is_finite() && *w > 0.0);
+    let values: Vec<f32> = if valid {
+        weights.to_vec()
+    } else {
+        vec![1.0; cols]
+    };
+    let sum: f32 = values.iter().sum();
+    values.into_iter().map(|v| v / sum).collect()
+}
+
 pub use chart::{
-    AxisPos, AxisScale, ChartAxis, ChartKind, ChartLegend, ChartSeries, ChartSpec, DataLabels,
-    LegendPos, PlotArea, ReferenceLine, SeriesKind, TrendlineKind, TrendlineSpec,
+    AxisPos, AxisScale, ChartAxis, ChartCallout, ChartExEntry, ChartExKind, ChartExSpec, ChartKind,
+    ChartLegend, ChartSeries, ChartSpec, DataLabels, ErrorBarKind, ErrorBars, LegendPos, PlotArea,
+    ReferenceLine, SeriesKind, TrendlineKind, TrendlineSpec,
 };
 
 pub use css::{
@@ -25,8 +42,8 @@ pub use document::{
     Align, Animation, AnimationKind, AnimationTrigger, ArrowHead, BulletItem, BulletMarker,
     ConnectorRoute, ConnectorRouting, Deck, DeckMetadata, Diagnostic, DiagnosticLevel, Direction,
     HAlign, ImageFit, Justify, MediaKind, Node, NodeKind, NoteBlock, RichSpan, ShapeKind, Slide,
-    SlideLayoutDef, SlideSection, SlideSize, SourceSpan, TableBorder, TableCell, TextField,
-    Transition, TransitionKind, VAlign,
+    SlideLayoutDef, SlideSection, SlideSize, SourceSpan, TableBorder, TableCell, TableCellOverlay,
+    TextField, Transition, TransitionKind, VAlign, ZoomKind,
 };
 pub use dom::{RawElement, RawNode};
 pub use smartart::{

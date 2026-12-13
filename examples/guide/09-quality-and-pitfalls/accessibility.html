@@ -1,0 +1,49 @@
+<!doctype html>
+<!-- Informative visuals carry `alt`; decorative ones carry `decorative`.
+     Passes `presentlib lint accessibility.html --accessibility --strict`. -->
+<deck title="Accessible visuals" theme="default" size="16:9">
+  <style>
+    slide { padding: 30pt 44pt; gap: 14pt; }
+    .card { background: surface; border-radius: 8pt; padding: 12pt; }
+    .rule { height: 3pt; background: primary; }
+  </style>
+
+  <slide name="Informative">
+    <h1>Informative visuals describe the point</h1>
+    <row gap="16pt" flex="1">
+      <chart kind="line" categories="Jan, Feb, Mar, Apr, May" width="430pt" height="240pt"
+             alt="Weekly demand rises from 120 units in January to 310 units in May.">
+        <series name="Units" values="120, 160, 210, 260, 310" color="primary" />
+        <legend visible="false" />
+      </chart>
+      <column flex="1" gap="10pt">
+        <image src="../../assets/sample.png" width="150pt" height="100pt" fit="contain"
+               alt="Sample screenshot of the order dashboard." />
+        <row gap="8pt" align="center">
+          <icon name="check-circle" size="28pt" color="primary"
+                alt="Check mark: the shipment passed inspection." />
+          <p>Shipment passed inspection</p>
+        </row>
+      </column>
+    </row>
+  </slide>
+
+  <slide name="Decorative">
+    <h1>Decorative visuals stay out of the reading order</h1>
+    <!-- A divider line and a badge add no information, so they are decorative.
+         The badge is white, so it sits on a coloured box. -->
+    <box class="rule" decorative />
+    <row gap="12pt" align="center">
+      <box bg="primary" width="48pt" height="48pt" align="center" justify="center">
+        <image src="../../assets/badge.svg" width="32pt" height="32pt" decorative />
+      </box>
+      <p>The badge repeats the page style. The text carries the message.</p>
+    </row>
+    <smartart type="chevron" height="90pt"
+              alt="Three steps in order: collect, review, publish.">
+      <item title="Collect" />
+      <item title="Review" />
+      <item title="Publish" />
+    </smartart>
+  </slide>
+</deck>

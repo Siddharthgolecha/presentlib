@@ -1,6 +1,7 @@
 //! Shape emitters: boxes, preset geometry, text boxes, bullets, math, pictures and connectors.
 
 mod connector;
+pub(crate) use connector::connector_can_attach;
 mod geometry;
 mod picture;
 mod text;

@@ -1,0 +1,243 @@
+<!doctype html>
+<deck title="Content Primitives" theme="default" size="16:9">
+  <style>
+    :root {
+      --accent: #0F62FE;
+    }
+
+    slide {
+      padding: 30pt 44pt;
+      gap: 12pt;
+    }
+
+    .kicker {
+      color: var(--accent);
+      font-size: 11pt;
+      font-weight: bold;
+      letter-spacing: 1pt;
+      text-transform: uppercase;
+    }
+
+    .card {
+      background: surface;
+      border: 1pt solid border;
+      border-radius: 8pt;
+      padding: 14pt;
+      gap: 8pt;
+    }
+
+    .note {
+      color: muted;
+      font-size: 11pt;
+    }
+
+    .avatar {
+      border-radius: 999pt;
+    }
+
+    .rounded-pic {
+      border-radius: 12pt;
+    }
+
+    .step-box {
+      color: white;
+      text-align: center;
+      vertical-align: middle;
+      font-weight: bold;
+    }
+  </style>
+
+  <!-- Slide 1: Rich Text & Inline Formatting -->
+  <slide name="Text and inline formatting">
+    <p class="kicker">Typography</p>
+    <h1>Rich text and inline markup</h1>
+
+    <row gap="16pt" align="start">
+      <col class="card" flex="1">
+        <h3>Inline formatting elements</h3>
+        <p>Text supports <b>bold</b>, <i>italic</i>, <u>underline</u>, <s>strikethrough</s>, and <code>inline_code()</code>.</p>
+        <p>Highlights use <mark bg="#FFF1A8">custom background colors</mark>, and metrics take <sup>superscript</sup> or <sub>subscripts</sub>.</p>
+        <p>Runs support <span color="primary">theme color tokens</span> or <b color="#008060">direct hex values</b>.</p>
+        <p>Jump to <a href="#Code and math">slide 3</a> or open <a href="https://example.com">external documentation</a>.</p>
+      </col>
+
+      <col class="card" flex="1">
+        <h3>Text styles and slide counters</h3>
+        <p text-style="lead">Lead paragraphs provide emphasis above standard body copy.</p>
+        <p text-style="small">Small text works for disclaimers and secondary notes.</p>
+        <p text-style="caption">Captions provide muted annotations beneath figures.</p>
+        <p class="note">Slide <slide-number /> of <slide-count /> &mdash; counters update automatically.</p>
+      </col>
+    </row>
+  </slide>
+
+  <!-- Slide 2: Lists -->
+  <slide name="Lists">
+    <p class="kicker">Lists</p>
+    <h1>Bullet, numbered, and nested lists</h1>
+
+    <row gap="16pt" align="start">
+      <col class="card" flex="1">
+        <h3>Custom markers and spacing</h3>
+        <ul marker="dash" item-gap="6pt">
+          <li><b>Dash markers</b> with custom item spacing</li>
+          <li><b>HTML parsing</b> creates native text frames</li>
+          <li><b>Layout engine</b> computes exact boundaries</li>
+        </ul>
+        <p class="note">Marker options: <code>bullet</code>, <code>number</code>, <code>dash</code>, or <code>none</code>.</p>
+      </col>
+
+      <col class="card" flex="1">
+        <h3>Ordered and nested levels</h3>
+        <ol item-gap="4pt">
+          <li>Compile HTML template</li>
+          <li>Execute pipeline stages:
+            <ul marker="bullet" item-gap="3pt">
+              <li>Parse DOM and CSS cascade</li>
+              <li>Measure text and layout trees</li>
+            </ul>
+          </li>
+          <li>Package native OpenXML presentation</li>
+        </ol>
+      </col>
+    </row>
+  </slide>
+
+  <!-- Slide 3: Code and Math -->
+  <slide name="Code and math">
+    <p class="kicker">Technical notation</p>
+    <h1>Syntax-highlighted code and math</h1>
+
+    <row gap="16pt" align="start">
+      <codeblock flex="1" lang="rust" title="src/transform.rs" line-numbers highlight="3-4">
+        pub fn calculate_metrics(values: &[f64]) -> Summary {
+            let total: f64 = values.iter().sum();
+            let mean = total / values.len() as f64;
+            Summary { total, mean }
+        }
+      </codeblock>
+
+      <col class="card" flex="1" gap="10pt">
+        <h3>Equations from LaTeX</h3>
+        <p class="note">Display equation block:</p>
+        <math>\sigma = \sqrt{\frac{1}{N} \sum_{i=1}^{N} (x_i - \mu)^2}</math>
+        <p>Inline formula: calculate <m>E = mc^2</m> or slope <m>\frac{\Delta y}{\Delta x}</m> directly within body text.</p>
+      </col>
+    </row>
+  </slide>
+
+  <!-- Slide 4: Images, SVG, Icons -->
+  <slide name="Images and vectors">
+    <p class="kicker">Visual media</p>
+    <h1>Images, inline SVG, and icons</h1>
+
+    <row gap="16pt" flex="1" align="center">
+      <col class="card" flex="1" align="center">
+        <img class="avatar" src="assets/sample.png" fit="cover" width="100pt" height="100pt" />
+        <p class="note"><code>border-radius: 999pt</code></p>
+      </col>
+
+      <col class="card" flex="1" align="center">
+        <img class="rounded-pic" src="assets/sample.png" fit="cover" crop="10%, 10%, 10%, 10%" width="140pt" height="100pt" />
+        <p class="note"><code>crop="10%, 10%, 10%, 10%"</code></p>
+      </col>
+
+      <col class="card" flex="1" align="center">
+        <svg width="100pt" height="100pt" viewBox="0 0 24 24">
+          <circle cx="12" cy="12" r="10" fill="#0F62FE" />
+          <polygon points="10,8 16,12 10,16" fill="#ffffff" />
+        </svg>
+        <p class="note">Native SVG vector</p>
+      </col>
+
+      <col class="card" flex="1" align="center">
+        <row gap="12pt">
+          <icon name="rocket" color="primary" width="36pt" height="36pt" />
+          <icon name="check-circle" color="green" width="36pt" height="36pt" />
+          <icon name="bar-chart-2" color="purple" width="36pt" height="36pt" />
+        </row>
+        <p class="note">Lucide icon glyphs</p>
+      </col>
+    </row>
+  </slide>
+
+  <!-- Slide 5: Shapes and Connectors -->
+  <slide name="Shapes and connectors">
+    <p class="kicker">Geometric Primitives</p>
+    <h1>Native shapes and dynamic connectors</h1>
+
+    <row gap="30pt" align="center" justify="center" flex="1">
+      <shape id="step-plan"   kind="rounded" bg="navy"    class="step-box" width="140pt" height="60pt">1. Plan</shape>
+      <shape id="step-build"  kind="rounded" bg="primary" class="step-box" width="140pt" height="60pt">2. Build</shape>
+      <shape id="step-verify" kind="diamond" bg="purple"  class="step-box" width="140pt" height="80pt">3. Verify</shape>
+      <shape id="step-deploy" kind="ellipse" bg="teal"    class="step-box" width="140pt" height="60pt">4. Deploy</shape>
+    </row>
+
+    <connector from="#step-plan"   to="#step-build"  routing="straight" />
+    <connector from="#step-build"  to="#step-verify" routing="straight" />
+    <connector from="#step-verify" to="#step-deploy" routing="straight" label="passed" />
+
+    <p class="note">Connectors bind to shape IDs and preserve dynamic attachments in PowerPoint.</p>
+  </slide>
+
+  <!-- Slide 6: Mermaid Diagrams -->
+  <slide name="Mermaid diagrams">
+    <p class="kicker">Automated layout</p>
+    <h1>Mermaid flowcharts and sequences</h1>
+
+    <row gap="16pt" flex="1">
+      <col class="card" flex="1">
+        <diagram flex="1">
+          flowchart LR
+            In[Input HTML] --> Parser{Valid?}
+            Parser -->|yes| Layout[Layout Engine]
+            Parser -->|no| Warn[Lint Warning]
+            Layout --> Out[(Deck PPTX)]
+            style Out fill:#0F62FE,color:#FFFFFF
+        </diagram>
+      </col>
+
+      <col class="card" flex="1">
+        <diagram flex="1">
+          sequenceDiagram
+            participant User as Author
+            participant CLI as presentlib
+            User->>+CLI: build deck.html
+            Note over CLI: Parse & Layout
+            CLI-->>-User: output.pptx
+        </diagram>
+      </col>
+    </row>
+  </slide>
+
+  <!-- Slide 7: Comparison - Shapes vs Mermaid -->
+  <slide name="Manual vs automated diagrams">
+    <p class="kicker">Comparison</p>
+    <h1>Manual shapes vs. automated Mermaid diagrams</h1>
+
+    <row gap="16pt" flex="1">
+      <col class="card" flex="1">
+        <h3>Manual: &lt;shape&gt; + &lt;connector&gt;</h3>
+        <p class="note">Precise geometric placement with custom shape kinds and styling:</p>
+        <row gap="20pt" align="center" justify="center" flex="1">
+          <shape id="node-a" kind="rounded" bg="navy" class="step-box" width="110pt" height="48pt">Ingest</shape>
+          <shape id="node-b" kind="rounded" bg="primary" class="step-box" width="110pt" height="48pt">Process</shape>
+          <shape id="node-c" kind="ellipse" bg="teal" class="step-box" width="110pt" height="48pt">Store</shape>
+        </row>
+        <connector from="#node-a" to="#node-b" routing="straight" />
+        <connector from="#node-b" to="#node-c" routing="straight" />
+      </col>
+
+      <col class="card" flex="1">
+        <h3>Automated: &lt;diagram&gt;</h3>
+        <p class="note">Declarative graph text with automatic layout and edge routing:</p>
+        <diagram flex="1">
+          flowchart LR
+            A[Ingest] --> B[Process]
+            B --> C[(Store)]
+            style C fill:#009D9A,color:#FFFFFF
+        </diagram>
+      </col>
+    </row>
+  </slide>
+</deck>

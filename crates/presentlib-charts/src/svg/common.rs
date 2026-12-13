@@ -118,6 +118,12 @@ pub(super) enum TickSide {
     Bottom,
 }
 
+/// Relative slack letting a log tick that equals the axis maximum survive `f32` rounding error
+/// from repeated multiplication by the base.
+const LOG_TICK_MAX_TOLERANCE: f32 = 1.0001;
+/// Most ticks a log axis is labelled with, so a wide range cannot crowd the axis.
+const MAX_LOG_TICKS: usize = 12;
+
 /// `(position ratio, value)` pairs along a value axis.
 ///
 /// Linear axes are labelled at every quarter (every half when `crowded`); log axes at each power
@@ -131,7 +137,7 @@ fn value_ticks(max_val: f32, axis: Option<&ChartAxis>, crowded: bool) -> Vec<(f3
         let max_v = ax.max.unwrap_or(max_val).max(min_v * base);
         let mut ticks = Vec::new();
         let mut v = min_v;
-        while v <= max_v * 1.0001 && ticks.len() < 12 {
+        while v <= max_v * LOG_TICK_MAX_TOLERANCE && ticks.len() < MAX_LOG_TICKS {
             ticks.push((map_axis_ratio(v, max_val, axis), v));
             v *= base;
         }
@@ -203,6 +209,22 @@ pub(super) fn value_at(s: &ChartSeries, idx: usize) -> f32 {
     s.values.get(idx).copied().unwrap_or(0.0).max(0.0)
 }
 
+pub(super) fn error_amount(s: &ChartSeries, idx: usize) -> (f32, f32) {
+    use presentlib_ir::ErrorBarKind;
+    match s.error_bars.as_ref().map(|bars| &bars.kind) {
+        Some(ErrorBarKind::Fixed { value }) => (*value, *value),
+        Some(ErrorBarKind::Percentage { value }) => {
+            let amount = s.values.get(idx).copied().unwrap_or_default().abs() * value / 100.0;
+            (amount, amount)
+        }
+        Some(ErrorBarKind::Custom { plus, minus }) => (
+            plus.get(idx).copied().unwrap_or_default(),
+            minus.get(idx).copied().unwrap_or_default(),
+        ),
+        None => (0.0, 0.0),
+    }
+}
+
 /// Sum of all series values at category `idx`.
 pub(super) fn category_sum(spec: &ChartSpec, idx: usize) -> f32 {
     spec.series.iter().map(|s| value_at(s, idx)).sum::<f32>()
@@ -223,7 +245,12 @@ pub(super) fn bar_axis_max(spec: &ChartSpec, cats: usize, stacked: bool, pct100:
     } else {
         spec.series
             .iter()
-            .flat_map(|s| s.values.iter().copied())
+            .flat_map(|s| {
+                s.values.iter().enumerate().map(|(i, v)| {
+                    let (plus, _) = error_amount(s, i);
+                    *v + plus
+                })
+            })
             .fold(0.0f32, f32::max)
             .max(1.0)
     }
@@ -266,6 +293,40 @@ pub(super) struct PlotArea {
     pub(super) h: f32,
 }
 
+/// Horizontal reference line at height `ry` across the plot, in colour `color`.
+fn draw_ref_line(plot: PlotArea, ry: f32, color: Color, dashed: bool, out: &mut String) {
+    let dash = if dashed {
+        " stroke-dasharray=\"4,3\""
+    } else {
+        ""
+    };
+    out.push_str(&format!(
+        "  <line x1=\"{:.2}\" y1=\"{ry:.2}\" x2=\"{:.2}\" y2=\"{ry:.2}\" stroke=\"{}\" stroke-width=\"1.2\"{dash}/>\n",
+        plot.x,
+        plot.x + plot.w,
+        color.to_css()
+    ));
+}
+
+/// Label of the reference line at height `ry`, right-aligned just above the line.
+fn draw_ref_line_label(
+    plot: PlotArea,
+    ry: f32,
+    label: &str,
+    color: Color,
+    theme: &Theme,
+    out: &mut String,
+) {
+    out.push_str(&format!(
+        "  <text x=\"{:.2}\" y=\"{:.2}\" text-anchor=\"end\" font-family=\"{}\" font-size=\"8.5\" fill=\"{}\">{}</text>\n",
+        plot.x + plot.w - 2.0,
+        (ry - 3.0).max(plot.y + 8.0),
+        xml_escape(&theme.body_font),
+        color.to_css(),
+        xml_escape(label)
+    ));
+}
+
 pub(super) fn draw_ref_lines_svg(
     spec: &ChartSpec,
     plot: PlotArea,
@@ -273,42 +334,20 @@ pub(super) fn draw_ref_lines_svg(
     theme: &Theme,
     out: &mut String,
 ) {
-    let PlotArea {
-        x: px,
-        y: py,
-        w: pw,
-        h: ph,
-    } = plot;
     let y_ax = spec.axes.iter().find(|a| a.pos == AxisPos::Left);
     for rl in &spec.ref_lines {
         if rl.axis != AxisPos::Left {
             continue;
         }
-        let ry = py + ph - map_axis_ratio(rl.value, max_val, y_ax) * ph;
+        let ry = plot.y + plot.h - map_axis_ratio(rl.value, max_val, y_ax) * plot.h;
         let clr = rl
             .color
             .as_deref()
             .and_then(|c| theme.resolve_color(c))
             .unwrap_or(Color::DEFAULT_MUTED);
-        let dash = if rl.dashed {
-            " stroke-dasharray=\"4,3\""
-        } else {
-            ""
-        };
-        out.push_str(&format!(
-            "  <line x1=\"{px:.2}\" y1=\"{ry:.2}\" x2=\"{:.2}\" y2=\"{ry:.2}\" stroke=\"{}\" stroke-width=\"1.2\"{dash}/>\n",
-            px + pw,
-            clr.to_css()
-        ));
+        draw_ref_line(plot, ry, clr, rl.dashed, out);
         if let Some(lbl) = &rl.label {
-            out.push_str(&format!(
-                "  <text x=\"{:.2}\" y=\"{:.2}\" text-anchor=\"end\" font-family=\"{}\" font-size=\"8.5\" fill=\"{}\">{}</text>\n",
-                px + pw - 2.0,
-                (ry - 3.0).max(py + 8.0),
-                xml_escape(&theme.body_font),
-                clr.to_css(),
-                xml_escape(lbl)
-            ));
+            draw_ref_line_label(plot, ry, lbl, clr, theme, out);
         }
     }
 }

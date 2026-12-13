@@ -15,10 +15,25 @@ const TRIANGLE_PAD_Y_RATIO: f32 = 0.26;
 const TRAPEZOID_PAD_X_INSET_FACTOR: f32 = 0.55;
 const TRAPEZOID_PAD_X_BASE_FACTOR: f32 = 0.06;
 
+const MIN_SHAPE_SIZE_PT: f32 = 8.0;
+const MAX_BASE_FONT_SIZE_PT: f32 = 22.0;
+const MAX_BASE_TITLE_SIZE_PT: f32 = 24.0;
+const TITLE_FONT_SCALE_WITH_BODY: f32 = 1.1;
+
 const INLINE_IMAGE_HEIGHT_RATIO: f32 = 0.64;
 const INLINE_IMAGE_MIN_SIZE_PT: f32 = 18.0;
 const INLINE_IMAGE_MAX_SIZE_PT: f32 = 44.0;
 const INLINE_IMAGE_MAX_WIDTH_RATIO: f32 = 0.30;
+const INLINE_IMAGE_OFFSET_X_PT: f32 = 8.0;
+const INLINE_IMAGE_TEXT_GAP_PT: f32 = 6.0;
+const INLINE_IMAGE_CORNER_RADIUS_PT: f32 = 4.0;
+
+/// Whether a connector is drawn with an arrowhead at its last point.
+#[derive(Clone, Copy)]
+pub(super) enum ConnectorEnd {
+    Plain,
+    Arrow,
+}
 
 /// Geometry, paint, and text of one diagram shape, as passed to [`LayoutBuilder::push_shape`].
 pub(super) struct ShapeSpec {
@@ -142,17 +157,11 @@ impl<'a> LayoutBuilder<'a> {
             h_align,
             v_align,
         } = spec;
-        let w = w.max(8.0);
-        let h = h.max(8.0);
+        let w = w.max(MIN_SHAPE_SIZE_PT);
+        let h = h.max(MIN_SHAPE_SIZE_PT);
         let (pad_x, pad_y) = text_padding(geom, w, h);
 
-        let base_fs = self.style.font_size_pt.clamp(MIN_FONT_SIZE_PT, 22.0);
-        let has_body = !body.is_empty();
-        let base_title = if has_body {
-            (base_fs * 1.1).min(24.0)
-        } else {
-            base_fs
-        };
+        let (base_title, base_fs) = base_font_sizes(self.style.font_size_pt, !body.is_empty());
 
         let (title_size_pt, font_size_pt, overflowed) = autofit_text(
             &title,
@@ -233,7 +242,7 @@ impl<'a> LayoutBuilder<'a> {
             let size = (sh.h * INLINE_IMAGE_HEIGHT_RATIO)
                 .clamp(INLINE_IMAGE_MIN_SIZE_PT, INLINE_IMAGE_MAX_SIZE_PT)
                 .min(sh.w * INLINE_IMAGE_MAX_WIDTH_RATIO);
-            let ix = sh.x + 8.0;
+            let ix = sh.x + INLINE_IMAGE_OFFSET_X_PT;
             let iy = sh.y + (sh.h - size) * 0.5;
             sh.image = Some(DiagramImage {
                 src: src.clone(),
@@ -242,10 +251,14 @@ impl<'a> LayoutBuilder<'a> {
                 w: size,
                 h: size,
                 circular: circular_avatar,
-                radius_pt: if circular_avatar { size * 0.5 } else { 4.0 },
+                radius_pt: if circular_avatar {
+                    size * 0.5
+                } else {
+                    INLINE_IMAGE_CORNER_RADIUS_PT
+                },
             });
             // Shift text right of avatar
-            sh.text_offset_x += (size + 6.0) * 0.5;
+            sh.text_offset_x += (size + INLINE_IMAGE_TEXT_GAP_PT) * 0.5;
         }
     }
 
@@ -254,7 +267,7 @@ impl<'a> LayoutBuilder<'a> {
         points: Vec<(f32, f32)>,
         color: Color,
         width_pt: f32,
-        arrow_end: bool,
+        end: ConnectorEnd,
     ) {
         if points.len() < 2 {
             return;
@@ -265,9 +278,20 @@ impl<'a> LayoutBuilder<'a> {
             points,
             color,
             width_pt,
-            arrow_end,
+            arrow_end: matches!(end, ConnectorEnd::Arrow),
         });
     }
+}
+
+/// Compute base `(title_size_pt, body_size_pt)` from the style font size and whether body text is present.
+fn base_font_sizes(style_font_size_pt: f32, has_body: bool) -> (f32, f32) {
+    let base_fs = style_font_size_pt.clamp(MIN_FONT_SIZE_PT, MAX_BASE_FONT_SIZE_PT);
+    let base_title = if has_body {
+        (base_fs * TITLE_FONT_SCALE_WITH_BODY).min(MAX_BASE_TITLE_SIZE_PT)
+    } else {
+        base_fs
+    };
+    (base_title, base_fs)
 }
 
 /// Horizontal and vertical text inset for a shape of `w` x `h`, keeping text inside its geometry.

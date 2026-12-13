@@ -28,6 +28,7 @@ build/
 ~$*
 *\[Auto-saved\]*
 *.pptx
+!examples/showcase/*/deck.pptx
 examples/*.png
 
 # Local quality-testing decks (not tracked)

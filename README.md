@@ -48,7 +48,7 @@ The documentation is published at <https://siddharthgolecha.github.io/presentlib
 | [LLM cheat sheet](docs/llms.txt) | Compact prompt for generating decks |
 | [Changelog](CHANGELOG.md) | Release notes for every version |
 
-Examples are in [`examples/`](examples): [`hello.html`](examples/hello.html), [`v02_features.html`](examples/v02_features.html), [`v021_features.html`](examples/v021_features.html), [`data_driven.html`](examples/data_driven.html), [`charts_gallery.html`](examples/charts_gallery.html), [`smartart_gallery.html`](examples/smartart_gallery.html) and [`multifile/`](examples/multifile/deck.html).
+Follow the [technical guide](docs/guide/index.md) for complete examples from a first deck through reporting and programmatic integration. See the [real-world showcase](examples/showcase/README.md) for complete editable decks and images of every slide. Examples are also in [`examples/`](examples): the [guide examples](examples/guide), [`hello.html`](examples/hello.html), [`data_driven.html`](examples/data_driven.html), [`charts_gallery.html`](examples/charts_gallery.html), [`smartart_gallery.html`](examples/smartart_gallery.html) and [`multifile/`](examples/multifile/deck.html).
 
 ## Development
 

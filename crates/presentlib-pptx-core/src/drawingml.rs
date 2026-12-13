@@ -281,10 +281,46 @@ impl Insets {
     }
 }
 
+/// Nonvisual drawing properties for an authored object.
+pub fn object_properties(id: u32, name: &str, node: &presentlib_ir::Node) -> El {
+    let props = El::new("p:cNvPr").attr("id", id).attr("name", name);
+    if node.is_decorative() {
+        return props.child(
+            El::new("a:extLst").child(
+                El::new("a:ext")
+                    .attr("uri", "{C183D7F6-B498-43B3-948B-1728B52AA6E4}")
+                    .child(
+                        El::new("adec:decorative")
+                            .attr(
+                                "xmlns:adec",
+                                "http://schemas.microsoft.com/office/drawing/2017/decorative",
+                            )
+                            .attr("val", "1"),
+                    ),
+            ),
+        );
+    }
+    props.attr_opt("descr", node.alt_text())
+}
+
 /// `<p:graphicFrame>` placing `graphic_data` (`<a:graphicData>` content) at `rect`.
 pub fn graphic_frame_xml(
     id: u32,
     name: &str,
+    rect: Rect,
+    locks: Option<El>,
+    graphic_data: El,
+) -> String {
+    graphic_frame_with_properties(
+        El::new("p:cNvPr").attr("id", id).attr("name", name),
+        rect,
+        locks,
+        graphic_data,
+    )
+}
+
+pub fn graphic_frame_with_properties(
+    props: El,
     rect: Rect,
     locks: Option<El>,
     graphic_data: El,
@@ -294,7 +330,7 @@ pub fn graphic_frame_xml(
     let cx = pt_to_emu(rect.width.max(MIN_FRAME_EXTENT_PT));
     let cy = pt_to_emu(rect.height.max(MIN_FRAME_EXTENT_PT));
     let nv = El::new("p:nvGraphicFramePr")
-        .child(El::new("p:cNvPr").attr("id", id).attr("name", name))
+        .child(props)
         .child(El::new("p:cNvGraphicFramePr").child_opt(locks))
         .child(El::new("p:nvPr"));
     El::new("p:graphicFrame")
@@ -333,6 +369,22 @@ pub fn sp_xml_with_placeholder(
     sp_pr: &str,
     body: &str,
 ) -> String {
+    shape_with_properties(
+        El::new("p:cNvPr").attr("id", id).attr("name", name),
+        text_box,
+        placeholder,
+        sp_pr,
+        body,
+    )
+}
+
+pub fn shape_with_properties(
+    props: El,
+    text_box: bool,
+    placeholder: Option<&PlaceholderMatch>,
+    sp_pr: &str,
+    body: &str,
+) -> String {
     let mut c_nv_sp_pr = El::new("p:cNvSpPr");
     if text_box {
         c_nv_sp_pr = c_nv_sp_pr.attr("txBox", 1);
@@ -340,7 +392,7 @@ pub fn sp_xml_with_placeholder(
     El::new("p:sp")
         .child(
             El::new("p:nvSpPr")
-                .child(El::new("p:cNvPr").attr("id", id).attr("name", name))
+                .child(props)
                 .child(c_nv_sp_pr)
                 .child(nv_pr_with_placeholder(placeholder)),
         )
@@ -353,6 +405,16 @@ pub fn sp_xml_with_placeholder(
 ///
 /// The element is left unclosed; close it with [`GROUP_CLOSE_XML`].
 pub fn group_open_xml(id: u32, name: &str, x: i64, y: i64, cx: i64, cy: i64) -> String {
+    group_with_properties(
+        El::new("p:cNvPr").attr("id", id).attr("name", name),
+        x,
+        y,
+        cx,
+        cy,
+    )
+}
+
+pub fn group_with_properties(props: El, x: i64, y: i64, cx: i64, cy: i64) -> String {
     let off = || El::new("a:off").attr("x", x).attr("y", y);
     let ext = || El::new("a:ext").attr("cx", cx).attr("cy", cy);
     let xfrm = El::new("a:xfrm")
@@ -361,7 +423,7 @@ pub fn group_open_xml(id: u32, name: &str, x: i64, y: i64, cx: i64, cy: i64) -> 
         .child(El::new("a:chOff").attr("x", x).attr("y", y))
         .child(El::new("a:chExt").attr("cx", cx).attr("cy", cy));
     let nv = El::new("p:nvGrpSpPr")
-        .child(El::new("p:cNvPr").attr("id", id).attr("name", name))
+        .child(props)
         .child(El::new("p:cNvGrpSpPr"))
         .child(El::new("p:nvPr"));
     let open = El::new("p:grpSp")

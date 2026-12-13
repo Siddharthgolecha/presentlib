@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 540" width="960" height="540">
+  <defs>
+  </defs>
+  <rect x="0" y="0" width="960" height="540" fill="#ffffff"/>
+  <text x="60.00" y="71.80" text-anchor="start" font-family="IBM Plex Sans" font-size="28.00" font-weight="700" font-style="normal" fill="#161616">Data Governance Policy</text>
+  <text x="60.00" y="115.75" text-anchor="start" font-family="IBM Plex Sans" font-size="15.00" font-weight="400" font-style="normal" fill="#161616">This approved slide defines mandatory baseline requirements for all external client reporting and regulatory submissions.</text>
+  <rect x="60.00" y="139.00" width="840.00" height="124.00" rx="4.00" fill="#f4f4f4" stroke="#cbd5e1" stroke-width="1.00"/>
+  <text x="76.00" y="166.90" text-anchor="start" font-family="IBM Plex Sans" font-size="14.00" font-weight="700" font-style="normal" fill="#161616">Compliance Checklist:</text>
+  <text x="76.00" y="186.90" font-family="IBM Plex Sans" font-size="14.00" fill="#161616">•</text>
+  <text x="92.00" y="186.90" font-family="IBM Plex Sans" font-size="14.00" font-weight="400" fill="#161616">All financial figures must reconcile against the Q3 audited ledger.</text>
+  <text x="76.00" y="211.80" font-family="IBM Plex Sans" font-size="14.00" fill="#161616">•</text>
+  <text x="92.00" y="211.80" font-family="IBM Plex Sans" font-size="14.00" font-weight="400" fill="#161616">Confidential client identifiers must remain masked in shared decks.</text>
+  <text x="76.00" y="236.70" font-family="IBM Plex Sans" font-size="14.00" fill="#161616">•</text>
+  <text x="92.00" y="236.70" font-family="IBM Plex Sans" font-size="14.00" font-weight="400" fill="#161616">Exported deliverables must use approved corporate color tokens.</text>
+</svg>

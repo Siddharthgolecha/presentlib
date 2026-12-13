@@ -15,7 +15,7 @@ pub(super) fn emit_smartart(spec: &SmartArtSpec, parts: &LeafParts, out: &mut St
         "{pad}<smartart type=\"{}\"{}{}>",
         spec.kind.as_str(),
         parts.class_attr(),
-        parts.anim_attrs
+        parts.object_attrs
     );
     for item in &spec.items {
         emit_smartart_item(item, parts.indent + 1, out);

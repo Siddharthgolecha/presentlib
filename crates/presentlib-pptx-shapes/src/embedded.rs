@@ -12,7 +12,9 @@ use presentlib_pptx_core::parts::{
 };
 use presentlib_pptx_core::{MediaTiming, SlideEmitter};
 
-use crate::charts::chart_graphic_frame_xml;
+use presentlib_pptx_core::drawingml::object_properties;
+
+use crate::charts::{chart_graphic_frame_xml, chartex_graphic_frame_xml};
 use crate::shapes::{MediaPictureInputs, emit_media_picture, emit_picture, emit_svg_picture};
 use crate::smartart::{DiagramRelIds, smartart_graphic_frame_xml};
 use crate::svg_png::{generate_media_poster_png, rasterize_svg_fallback_png};
@@ -181,26 +183,44 @@ pub fn emit_media(em: &mut SlideEmitter<'_>, inputs: &MediaInputs<'_>) {
 /// Build a native chart part (with embedded workbook) and emit its graphic frame.
 pub fn emit_chart(em: &mut SlideEmitter<'_>, ln: &LayoutNode, spec: &ChartSpec) {
     let chart_idx = em.parts.charts.len() + 1;
-    let Ok(pkg) = presentlib_charts::build_ooxml_chart(spec, chart_idx, em.theme) else {
+    let is_chartex = spec.chart_ex.is_some();
+    let result = if let Some(cx) = &spec.chart_ex {
+        presentlib_charts::build_ooxml_chartex(cx, chart_idx, spec.title.as_deref())
+    } else {
+        presentlib_charts::build_ooxml_chart(spec, chart_idx, em.theme)
+    };
+    let Ok(pkg) = result else {
         return;
     };
+    let prefix = if is_chartex { "chartEx" } else { "chart" };
     em.parts.charts.push(ChartPart {
-        zip_path: format!("ppt/charts/chart{chart_idx}.xml"),
-        rels_zip_path: format!("ppt/charts/_rels/chart{chart_idx}.xml.rels"),
+        zip_path: format!("ppt/charts/{prefix}{chart_idx}.xml"),
+        rels_zip_path: format!("ppt/charts/_rels/{prefix}{chart_idx}.xml.rels"),
         xlsx_zip_path: format!("ppt/embeddings/chart{chart_idx}.xlsx"),
         xml: pkg.chart_xml,
         rels_xml: pkg.chart_rels_xml,
         xlsx_bytes: pkg.xlsx_bytes,
+        chartex_styles: is_chartex.then(presentlib_charts::build_chartex_styles),
     });
     let rid = add_rel(
         &mut em.rels,
-        office_rel_type("chart"),
-        format!("../charts/chart{chart_idx}.xml"),
+        if is_chartex {
+            "http://schemas.microsoft.com/office/2014/relationships/chartEx".into()
+        } else {
+            office_rel_type("chart")
+        },
+        format!("../charts/{prefix}{chart_idx}.xml"),
         false,
     );
     let cid = em.alloc_id();
-    em.out
-        .push_str(&chart_graphic_frame_xml(cid, "chart", ln.rect, &rid));
+    let props = object_properties(cid, "chart", &ln.node);
+    let frame = if is_chartex {
+        chartex_graphic_frame_xml(props, ln, &rid)
+    } else {
+        chart_graphic_frame_xml(props, ln.rect, &rid)
+    };
+    em.out.push_str(&frame);
+    crate::chart_callouts::emit(em, ln, spec);
 }
 
 /// Lay out a SmartArt diagram, register its five parts and emit its graphic frame.
@@ -217,12 +237,15 @@ pub fn emit_smartart(em: &mut SlideEmitter<'_>, ln: &LayoutNode, spec: &SmartArt
     let rids = add_diagram_rels(em, diagram_idx);
 
     // Embed any local images referenced by SmartArt items into ppt/media/.
-    let mut media_targets = HashMap::new();
-    for src in layout.image_sources() {
-        if let Some(target) = em.parts.embed_media(em.base_dir, &src) {
-            media_targets.insert(src, target);
-        }
-    }
+    let media_targets: HashMap<_, _> = layout
+        .image_sources()
+        .into_iter()
+        .filter_map(|src| {
+            em.parts
+                .embed_media(em.base_dir, &src)
+                .map(|target| (src, target))
+        })
+        .collect();
 
     let pkg = presentlib_smartart::build_ooxml_smartart(
         spec,
@@ -249,33 +272,40 @@ pub fn emit_smartart(em: &mut SlideEmitter<'_>, ln: &LayoutNode, spec: &SmartArt
         colors: &rids.colors,
     };
     em.out.push_str(&smartart_graphic_frame_xml(
-        gid,
-        &format!("SmartArt {diagram_idx}"),
+        object_properties(gid, &format!("SmartArt {diagram_idx}"), &ln.node),
         ln.rect,
         &frame_rids,
     ));
 }
 
+fn add_diagram_part_rel(em: &mut SlideEmitter<'_>, rel_type: String, target: String) -> String {
+    add_rel(&mut em.rels, rel_type, target, false)
+}
+
 fn add_diagram_rels(em: &mut SlideEmitter<'_>, idx: usize) -> DiagramRids {
-    let mut add = |rel_type: String, target: String| add_rel(&mut em.rels, rel_type, target, false);
     DiagramRids {
-        data: add(
+        data: add_diagram_part_rel(
+            em,
             office_rel_type("diagramData"),
             format!("../diagrams/data{idx}.xml"),
         ),
-        layout: add(
+        layout: add_diagram_part_rel(
+            em,
             office_rel_type("diagramLayout"),
             format!("../diagrams/layout{idx}.xml"),
         ),
-        quick_style: add(
+        quick_style: add_diagram_part_rel(
+            em,
             office_rel_type("diagramQuickStyle"),
             format!("../diagrams/quickStyle{idx}.xml"),
         ),
-        colors: add(
+        colors: add_diagram_part_rel(
+            em,
             office_rel_type("diagramColors"),
             format!("../diagrams/colors{idx}.xml"),
         ),
-        drawing: add(
+        drawing: add_diagram_part_rel(
+            em,
             diagram_drawing_rel_type(),
             format!("../diagrams/drawing{idx}.xml"),
         ),

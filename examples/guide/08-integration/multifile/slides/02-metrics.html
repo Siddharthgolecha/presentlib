@@ -1,0 +1,9 @@
+<p class="kicker">Results</p>
+<h1>{{ deckMeta.quarter }} metrics</h1>
+
+<grid columns="3" gap="16pt" align="start">
+  <metric-card p-for="m in metrics" label="{{ m.label }}" value="{{ m.value }}"
+               accent="{{ m.color }}" note="{{ m.note }}" />
+</grid>
+<spacer />
+<include src="../partials/source-note.html" />

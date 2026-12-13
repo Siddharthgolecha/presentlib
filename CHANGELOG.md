@@ -7,6 +7,33 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-13
+
+### Added
+
+- Attach connectors to native shapes and preserve supported attachments through decompile.
+- Export native alt text and decorative markers, with optional accessibility checks in `lint`.
+- Style individual table cells, size columns from content, and add editable data bars, sparklines, and visual overlays.
+- Export native chart error bars, chart data tables, and ChartEx waterfall, funnel, and treemap charts with editable workbook data. Add editable chart callouts.
+- Reuse same-size local PowerPoint slides with their native content and create Slide, Section, and Summary Zoom navigation.
+- Inspect slide objects and diagnostics in Studio, navigate by section, and rehearse with a presenter view and timer.
+- Export PNG previews and multi-page PDF directly from `build`.
+
+### Changed
+
+- Split chart OOXML generation, QuickJS expansion, and style computation into smaller modules. Consolidated shared helpers for worksheet rows, connector endpoints, and presets.
+- Rewrote the user guide as ten chapters, from a first deck to templates, integration, quality checks and end-to-end recipes. Every chapter links to runnable examples in `examples/guide/`, and the README, documentation index and API reference now point at the new chapters. The `examples/v040/` decks moved into the guide as neutral examples.
+- Refactored long functions and duplicated helpers in the PPTX, layout, chart, and PPTX shape emitters into smaller named functions. No output changes.
+
+### Fixed
+
+- Write chart data tables after the chart axes in PowerPoint files. Report an error when a table is requested on a combo chart, including a chart with a secondary axis.
+- Use the presentation’s section IDs for Section and Summary Zoom destinations. Include slides outside named sections in default sections so PowerPoint can navigate to the first named section.
+
+### Breaking Changes
+
+- Rust callers using struct literals should supply the new fields in `ChartSpec`, `ChartSeries`, and `TableCell`, or use their defaults where available. Exhaustive matches on `NodeKind` and `PptxError` need to handle the new Zoom and slide import cases.
+
 ## [0.3.0] - 2026-12-12
 
 This release includes the features and workspace changes recorded under the 0.2.1 development snapshot.

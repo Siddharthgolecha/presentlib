@@ -8,6 +8,12 @@ use roxmltree::Document;
 const SVG_NS: &str = "http://www.w3.org/2000/svg";
 const XLINK_NS: &str = "http://www.w3.org/1999/xlink";
 static FONTS: OnceLock<Arc<usvg::fontdb::Database>> = OnceLock::new();
+/// The PNG fallback is scaled so its longer side is about this many pixels, up to `MAX_FALLBACK_SCALE`.
+const FALLBACK_TARGET_PX: f32 = 1600.0;
+const MAX_FALLBACK_SCALE: f32 = 4.0;
+/// Limits applied when decoding renderer-supplied PNGs.
+const MAX_PNG_SIDE_PX: u32 = 8192;
+const MAX_PNG_ALLOC_BYTES: u64 = 256 * 1024 * 1024;
 
 /// Resolve viewport dimensions and check the complete asset before handing it to both emitters.
 /// Rejected assets can be rendered as PNG by the provider when the user allows raster output.
@@ -123,7 +129,7 @@ fn normalize_svg(svg: &str, size: (f32, f32), has_text: bool) -> Result<DiagramO
     let tree = usvg::Tree::from_str(svg, &options)
         .map_err(|err| format!("could not normalize SVG: {err}"))?;
     let (width, height) = (tree.size().width(), tree.size().height());
-    let scale = (1600.0 / width.max(height)).min(4.0);
+    let scale = (FALLBACK_TARGET_PX / width.max(height)).min(MAX_FALLBACK_SCALE);
     let mut bitmap = tiny_skia::Pixmap::new(
         (width * scale).ceil() as u32,
         (height * scale).ceil() as u32,
@@ -185,9 +191,9 @@ fn validate_css(css: &str) -> Result<(), String> {
 pub(super) fn png_image(bytes: &[u8]) -> Result<DiagramOutput, String> {
     let mut reader = image::ImageReader::with_format(Cursor::new(bytes), image::ImageFormat::Png);
     let mut limits = image::Limits::default();
-    limits.max_image_width = Some(8192);
-    limits.max_image_height = Some(8192);
-    limits.max_alloc = Some(256 * 1024 * 1024);
+    limits.max_image_width = Some(MAX_PNG_SIDE_PX);
+    limits.max_image_height = Some(MAX_PNG_SIDE_PX);
+    limits.max_alloc = Some(MAX_PNG_ALLOC_BYTES);
     reader.limits(limits);
     let image = reader
         .decode()

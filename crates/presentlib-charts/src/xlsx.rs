@@ -2,13 +2,13 @@
 
 use std::io::{Cursor, Write};
 
-use presentlib_ir::{ChartKind, ChartSpec};
+use presentlib_ir::{ChartKind, ChartSpec, ErrorBarKind};
 use zip::ZipWriter;
 use zip::write::SimpleFileOptions;
 
 use presentlib_ir::text::xml_escape;
 
-use crate::ChartError;
+use crate::{ChartError, DEFAULT_BUBBLE_SIZE, category_label, series_name};
 
 /// Convert 0-based column index to Excel column letters (`0 -> A`, `25 -> Z`, `26 -> AA`).
 pub fn col_letter(mut col: usize) -> String {
@@ -82,106 +82,138 @@ pub fn build_chart_xlsx(spec: &ChartSpec) -> Result<Vec<u8>, ChartError> {
     Ok(cursor.into_inner())
 }
 
+/// A1-style reference for the 0-based `col` and 1-based `row`.
+fn cell_ref(col: usize, row: usize) -> String {
+    format!("{}{}", col_letter(col), row)
+}
+
 fn inline_str_cell(col: usize, row: usize, text: &str) -> String {
-    let r = format!("{}{}", col_letter(col), row);
+    let r = cell_ref(col, row);
     format!(
         "<c r=\"{r}\" t=\"inlineStr\"><is><t>{}</t></is></c>",
         xml_escape(text)
     )
 }
 
-fn num_cell(col: usize, row: usize, val: f32) -> String {
-    let r = format!("{}{}", col_letter(col), row);
+/// Numeric `<c>` element at 0-based `col` and 1-based `row`.
+pub(crate) fn num_cell(col: usize, row: usize, val: f32) -> String {
+    let r = cell_ref(col, row);
     format!("<c r=\"{r}\"><v>{val}</v></c>")
 }
 
-fn build_sheet1_xml(spec: &ChartSpec) -> String {
-    let mut rows_xml = String::new();
+/// `<row>` element holding already-rendered `cells`.
+fn row_xml(row_num: usize, cells: &str) -> String {
+    format!("    <row r=\"{row_num}\">{cells}</row>\n")
+}
 
-    if matches!(spec.kind, ChartKind::Scatter | ChartKind::Bubble) {
-        // Row 1: headers — for each series, X, Y (and Size for Bubble)
-        let stride = if spec.kind == ChartKind::Bubble { 3 } else { 2 };
-        let mut r1 = String::from("    <row r=\"1\">");
-        for (s_idx, s) in spec.series.iter().enumerate() {
-            let base = s_idx * stride;
-            let name = if s.name.is_empty() {
-                format!("Series {}", s_idx + 1)
-            } else {
-                s.name.clone()
-            };
-            r1.push_str(&inline_str_cell(base, 1, &format!("{name} X")));
-            r1.push_str(&inline_str_cell(base + 1, 1, &name));
-            if stride == 3 {
-                r1.push_str(&inline_str_cell(base + 2, 1, &format!("{name} Size")));
-            }
-        }
-        r1.push_str("</row>\n");
-        rows_xml.push_str(&r1);
+/// Scatter/bubble layout: per series, columns X, Y (and Size for bubbles).
+fn scatter_rows_xml(spec: &ChartSpec) -> String {
+    let has_size = spec.kind == ChartKind::Bubble;
+    let stride = if has_size { 3 } else { 2 };
 
-        let max_pts = spec
-            .series
-            .iter()
-            .map(|s| s.values.len().max(s.x_values.len()))
-            .max()
-            .unwrap_or(0);
-        for i in 0..max_pts {
-            let row_num = i + 2;
-            let mut r = format!("    <row r=\"{row_num}\">");
-            for (s_idx, s) in spec.series.iter().enumerate() {
-                let base = s_idx * stride;
-                if let Some(&yv) = s.values.get(i) {
-                    let xv = s.x_values.get(i).copied().unwrap_or((i + 1) as f32);
-                    r.push_str(&num_cell(base, row_num, xv));
-                    r.push_str(&num_cell(base + 1, row_num, yv));
-                    if stride == 3 {
-                        let sv = s.sizes.get(i).copied().unwrap_or(10.0);
-                        r.push_str(&num_cell(base + 2, row_num, sv));
-                    }
-                }
-            }
-            r.push_str("</row>\n");
-            rows_xml.push_str(&r);
-        }
-    } else {
-        // Category-based charts: Col A = Category, Col B.. = Series values
-        let mut r1 = String::from("    <row r=\"1\">");
-        r1.push_str(&inline_str_cell(0, 1, "Category"));
-        for (s_idx, s) in spec.series.iter().enumerate() {
-            let name = if s.name.is_empty() {
-                format!("Series {}", s_idx + 1)
-            } else {
-                s.name.clone()
-            };
-            r1.push_str(&inline_str_cell(s_idx + 1, 1, &name));
-        }
-        r1.push_str("</row>\n");
-        rows_xml.push_str(&r1);
-
-        let max_rows = spec.categories.len().max(
-            spec.series
-                .iter()
-                .map(|s| s.values.len())
-                .max()
-                .unwrap_or(0),
-        );
-        for i in 0..max_rows {
-            let row_num = i + 2;
-            let mut r = format!("    <row r=\"{row_num}\">");
-            let cat = spec
-                .categories
-                .get(i)
-                .cloned()
-                .unwrap_or_else(|| format!("Item {}", i + 1));
-            r.push_str(&inline_str_cell(0, row_num, &cat));
-            for (s_idx, s) in spec.series.iter().enumerate() {
-                if let Some(&v) = s.values.get(i) {
-                    r.push_str(&num_cell(s_idx + 1, row_num, v));
-                }
-            }
-            r.push_str("</row>\n");
-            rows_xml.push_str(&r);
+    let mut header = String::new();
+    for (s_idx, s) in spec.series.iter().enumerate() {
+        let base = s_idx * stride;
+        let name = series_name(s, s_idx);
+        header.push_str(&inline_str_cell(base, 1, &format!("{name} X")));
+        header.push_str(&inline_str_cell(base + 1, 1, &name));
+        if has_size {
+            header.push_str(&inline_str_cell(base + 2, 1, &format!("{name} Size")));
         }
     }
+    let mut rows_xml = row_xml(1, &header);
+
+    let max_pts = spec
+        .series
+        .iter()
+        .map(|s| s.values.len().max(s.x_values.len()))
+        .max()
+        .unwrap_or(0);
+    for i in 0..max_pts {
+        let row_num = i + 2;
+        let mut cells = String::new();
+        for (s_idx, s) in spec.series.iter().enumerate() {
+            let base = s_idx * stride;
+            if let Some(&yv) = s.values.get(i) {
+                let xv = s.x_values.get(i).copied().unwrap_or((i + 1) as f32);
+                cells.push_str(&num_cell(base, row_num, xv));
+                cells.push_str(&num_cell(base + 1, row_num, yv));
+                if has_size {
+                    let sv = s.sizes.get(i).copied().unwrap_or(DEFAULT_BUBBLE_SIZE);
+                    cells.push_str(&num_cell(base + 2, row_num, sv));
+                }
+            }
+        }
+        rows_xml.push_str(&row_xml(row_num, &cells));
+    }
+    rows_xml
+}
+
+/// The first workbook column allocated to one series' custom error magnitudes.
+///
+/// Column 0 holds the categories and columns `1..=series_count` hold the series values; each
+/// series then owns a pair of columns (plus, minus) after those.
+pub(crate) fn custom_error_column(series_count: usize, series_index: usize) -> usize {
+    let first_error_column = series_count + 1;
+    first_error_column + series_index * 2
+}
+
+/// Category layout: column A holds the category, columns B.. hold the series values.
+fn category_rows_xml(spec: &ChartSpec) -> String {
+    let mut header = inline_str_cell(0, 1, "Category");
+    for (s_idx, s) in spec.series.iter().enumerate() {
+        header.push_str(&inline_str_cell(s_idx + 1, 1, &series_name(s, s_idx)));
+    }
+    for (i, series) in spec.series.iter().enumerate() {
+        if let Some(ErrorBarKind::Custom { .. }) = series.error_bars.as_ref().map(|bars| &bars.kind)
+        {
+            let col = custom_error_column(spec.series.len(), i);
+            let name = series_name(series, i);
+            header.push_str(&inline_str_cell(col, 1, &format!("{name} Error +")));
+            header.push_str(&inline_str_cell(col + 1, 1, &format!("{name} Error -")));
+        }
+    }
+    let mut rows_xml = row_xml(1, &header);
+
+    let max_rows = spec.categories.len().max(
+        spec.series
+            .iter()
+            .map(|s| s.values.len())
+            .max()
+            .unwrap_or(0),
+    );
+    for i in 0..max_rows {
+        let row_num = i + 2;
+        let mut cells = inline_str_cell(0, row_num, &category_label(&spec.categories, i));
+        for (s_idx, s) in spec.series.iter().enumerate() {
+            if let Some(&v) = s.values.get(i) {
+                cells.push_str(&num_cell(s_idx + 1, row_num, v));
+            }
+        }
+        for (s_idx, s) in spec.series.iter().enumerate() {
+            if let Some(ErrorBarKind::Custom { plus, minus }) =
+                s.error_bars.as_ref().map(|bars| &bars.kind)
+            {
+                let col = custom_error_column(spec.series.len(), s_idx);
+                if let Some(&v) = plus.get(i) {
+                    cells.push_str(&num_cell(col, row_num, v));
+                }
+                if let Some(&v) = minus.get(i) {
+                    cells.push_str(&num_cell(col + 1, row_num, v));
+                }
+            }
+        }
+        rows_xml.push_str(&row_xml(row_num, &cells));
+    }
+    rows_xml
+}
+
+fn build_sheet1_xml(spec: &ChartSpec) -> String {
+    let rows_xml = if matches!(spec.kind, ChartKind::Scatter | ChartKind::Bubble) {
+        scatter_rows_xml(spec)
+    } else {
+        category_rows_xml(spec)
+    };
 
     format!(
         r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>

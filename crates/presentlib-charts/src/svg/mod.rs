@@ -1,9 +1,12 @@
 //! Matching vector SVG renderer for all 14 standard PowerPoint chart kinds.
 
 mod bars;
+mod callouts;
+pub use callouts::{ChartCalloutGeometry, chart_callout_geometry};
 mod columns;
 mod combo;
 mod common;
+mod extras;
 mod legend;
 mod line_area;
 mod radar;
@@ -31,6 +34,10 @@ pub fn render_chart_svg(
     theme: &Theme,
     out: &mut String,
 ) {
+    if let Some(cx) = &spec.chart_ex {
+        crate::render_chartex_svg(cx, x, y, width, height, theme, out);
+        return;
+    }
     let frame = legend::draw_legend(
         spec,
         Frame {
@@ -42,31 +49,34 @@ pub fn render_chart_svg(
         theme,
         out,
     );
-    let is_combo = matches!(
-        spec.kind,
-        ChartKind::Combo | ChartKind::Column | ChartKind::Line | ChartKind::Area
-    ) && (spec.kind == ChartKind::Combo
-        || spec
-            .series
-            .iter()
-            .any(|s| s.kind.is_some() || s.secondary_axis));
-    if is_combo {
-        render_combo(spec, frame, theme, out);
-        return;
+    let table_frame = frame;
+    let chart_frame = frame_with_data_table(spec, frame);
+    if spec.uses_combo_plot() {
+        render_combo(spec, chart_frame, theme, out);
+    } else {
+        match spec.kind {
+            ChartKind::Pie | ChartKind::Doughnut => render_radial(spec, chart_frame, theme, out),
+            ChartKind::Scatter | ChartKind::Bubble => render_xy(spec, chart_frame, theme, out),
+            ChartKind::Radar => render_radar(spec, chart_frame, theme, out),
+            ChartKind::Bar | ChartKind::StackedBar | ChartKind::StackedBar100 => {
+                render_horizontal_bars(spec, chart_frame, theme, out);
+            }
+            ChartKind::Line | ChartKind::Area | ChartKind::StackedArea => {
+                render_line_area(spec, chart_frame, theme, out);
+            }
+            ChartKind::Column
+            | ChartKind::StackedColumn
+            | ChartKind::StackedColumn100
+            | ChartKind::Combo => render_columns(spec, chart_frame, theme, out),
+        }
     }
-    match spec.kind {
-        ChartKind::Pie | ChartKind::Doughnut => render_radial(spec, frame, theme, out),
-        ChartKind::Scatter | ChartKind::Bubble => render_xy(spec, frame, theme, out),
-        ChartKind::Radar => render_radar(spec, frame, theme, out),
-        ChartKind::Bar | ChartKind::StackedBar | ChartKind::StackedBar100 => {
-            render_horizontal_bars(spec, frame, theme, out);
-        }
-        ChartKind::Line | ChartKind::Area | ChartKind::StackedArea => {
-            render_line_area(spec, frame, theme, out);
-        }
-        ChartKind::Column
-        | ChartKind::StackedColumn
-        | ChartKind::StackedColumn100
-        | ChartKind::Combo => render_columns(spec, frame, theme, out),
+    extras::draw_extras(spec, chart_frame, table_frame, theme, out);
+    callouts::draw(spec, chart_frame, theme, out);
+}
+
+fn frame_with_data_table(spec: &ChartSpec, frame: Frame) -> Frame {
+    Frame {
+        height: (frame.height - extras::table_height(spec, frame)).max(40.0),
+        ..frame
     }
 }

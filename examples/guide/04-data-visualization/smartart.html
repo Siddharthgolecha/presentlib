@@ -1,0 +1,143 @@
+<!doctype html>
+<deck title="SmartArt" theme="default" size="16:9">
+  <style>
+    :root { --accent: #0F62FE; }
+
+    slide { padding: 30pt 44pt; gap: 12pt; }
+
+    .kicker { color: var(--accent); font-size: 11pt; font-weight: bold; letter-spacing: 1pt; text-transform: uppercase; }
+    .label  { font-size: 12pt; font-weight: bold; color: muted; }
+    .note   { color: muted; font-size: 12pt; }
+
+    /* CSS-driven SmartArt: the children of this row become the items. */
+    .css-steps { smartart: steps; smartart-style: outline; gap: 14pt; }
+
+    /* Per-item styling for explicit <item> elements. */
+    .highlight { background: #6929c4; color: #ffffff; }
+  </style>
+
+  <slide name="Three ways to author">
+    <p class="kicker">SmartArt</p>
+    <h1>One diagram, three spellings</h1>
+
+    <column gap="12pt" flex="1">
+      <p class="label">Explicit element, with one item styled by a class</p>
+      <smartart type="chevron" quick-style="gradient" height="95pt" alt="Three phases: discover, build, measure.">
+        <item title="1. Discover">Research <b>users</b></item>
+        <item title="2. Build" class="highlight">Ship a slice</item>
+        <item title="3. Measure">Check results</item>
+      </smartart>
+
+      <p class="label">Attribute on a list</p>
+      <ul smartart="arrow-process" quick-style="subtle" colors="navy, primary, purple, teal" height="95pt" alt="Four stages: parse, style, layout, emit.">
+        <li><b>Parse</b></li>
+        <li><b>Style</b></li>
+        <li><b>Layout</b></li>
+        <li><b>Emit</b></li>
+      </ul>
+
+      <p class="label">CSS rule on a container</p>
+      <row class="css-steps" height="95pt" alt="Three phases in sequence.">
+        <box><p>Phase 1</p></box>
+        <box><p>Phase 2</p></box>
+        <box><p>Phase 3</p></box>
+      </row>
+    </column>
+  </slide>
+
+  <slide name="Structure">
+    <p class="kicker">SmartArt</p>
+    <h1>Hierarchy and relationships</h1>
+
+    <row gap="20pt" flex="1">
+      <column flex="1" gap="6pt">
+        <p class="label">Org chart with an assistant</p>
+        <smartart type="org-chart" quick-style="elevated" flex="1" alt="Head of Product with an assistant, a design team and an engineering team.">
+          <item title="Head of Product">
+            <item title="Chief of Staff" role="assistant" />
+            <item title="Design">
+              <item title="Research" />
+              <item title="Systems" />
+            </item>
+            <item title="Engineering">
+              <item title="Web" />
+              <item title="Platform" />
+            </item>
+          </item>
+        </smartart>
+      </column>
+
+      <column flex="1" gap="6pt">
+        <p class="label">Titled matrix</p>
+        <smartart type="titled-matrix" x-axis="Effort" y-axis="Impact" flex="1" alt="Impact against effort matrix with four quadrants.">
+          <item title="Quick wins">Ship first</item>
+          <item title="Big bets">Plan a roadmap</item>
+          <item title="Fill-ins">Automate</item>
+          <item title="Defer">Cut scope</item>
+        </smartart>
+      </column>
+    </row>
+  </slide>
+
+  <slide name="Cycles, funnels and colour schemes">
+    <p class="kicker">SmartArt</p>
+    <h1>Cycles, funnels and colour schemes</h1>
+
+    <grid columns="2" gap="14pt" flex="1">
+      <column gap="6pt">
+        <p class="label">Cycle (default scheme)</p>
+        <smartart type="cycle" flex="1" alt="A four-step improvement cycle: plan, build, measure, learn.">
+          <item title="Plan" />
+          <item title="Build" />
+          <item title="Measure" />
+          <item title="Learn" />
+        </smartart>
+      </column>
+      <column gap="6pt">
+        <p class="label">Funnel (monochrome)</p>
+        <smartart type="funnel" color-scheme="monochrome" flex="1" alt="Conversion funnel from 10 thousand visitors to 210 paying customers.">
+          <item title="Visitors (10k)" />
+          <item title="Signups (2.4k)" />
+          <item title="Active (820)" />
+          <item title="Paid (210)" />
+        </smartart>
+      </column>
+    </grid>
+  </slide>
+
+  <slide name="Quick styles">
+    <p class="kicker">SmartArt</p>
+    <h1>One diagram, five quick styles</h1>
+    <p class="note">From the top: flat, subtle, elevated, outline with dark-outline colours, gradient with accent-gradient colours.</p>
+
+    <column gap="8pt" flex="1">
+      <smartart type="arrow-process" quick-style="flat" height="60pt" alt="Three-step process in the flat quick style.">
+        <item title="flat" /><item title="Build" /><item title="Ship" />
+      </smartart>
+      <smartart type="arrow-process" quick-style="subtle" height="60pt" alt="Three-step process in the subtle quick style.">
+        <item title="subtle" /><item title="Build" /><item title="Ship" />
+      </smartart>
+      <smartart type="arrow-process" quick-style="elevated" height="60pt" alt="Three-step process in the elevated quick style.">
+        <item title="elevated" /><item title="Build" /><item title="Ship" />
+      </smartart>
+      <smartart type="arrow-process" quick-style="outline" color-scheme="dark-outline" height="60pt" alt="Three-step process in the outline quick style.">
+        <item title="outline" /><item title="Build" /><item title="Ship" />
+      </smartart>
+      <smartart type="arrow-process" quick-style="gradient" color-scheme="accent-gradient" height="60pt" alt="Three-step process in the gradient quick style.">
+        <item title="gradient" /><item title="Build" /><item title="Ship" />
+      </smartart>
+    </column>
+  </slide>
+
+  <slide name="Picture layout">
+    <p class="kicker">SmartArt</p>
+    <h1>Picture layouts need images</h1>
+    <p class="note">Each item draws its <code>img</code>. An item without one is drawn as an empty tile.</p>
+
+    <smartart type="captioned-pictures" color-scheme="monochrome" quick-style="subtle" flex="1" alt="Three captioned pictures: dashboard, metrics, export.">
+      <item title="Dashboard" img="assets/sample.png">Native charts</item>
+      <item title="Metrics" img="assets/sample.png">Exact layout</item>
+      <item title="Export" img="assets/sample.png">Editable PPTX</item>
+    </smartart>
+  </slide>
+</deck>

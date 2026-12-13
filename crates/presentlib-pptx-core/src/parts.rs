@@ -21,6 +21,11 @@ pub fn diagram_drawing_rel_type() -> String {
     DIAGRAM_DRAWING_REL.to_string()
 }
 
+/// Stable identifier shared by the presentation's section list and section Zoom targets.
+pub fn section_guid(number: usize) -> String {
+    format!("{{00000001-0000-4000-8000-{number:012X}}}")
+}
+
 pub struct MediaItem {
     pub zip_path: String,
     pub ext: String,
@@ -34,6 +39,8 @@ pub struct ChartPart {
     pub xml: String,
     pub rels_xml: String,
     pub xlsx_bytes: Vec<u8>,
+    /// True for the Office 2016 ChartEx relationship/content type.
+    pub chartex_styles: Option<(String, String)>,
 }
 
 pub struct DiagramPart {
@@ -66,6 +73,9 @@ pub struct PackageParts {
     pub media: Vec<MediaItem>,
     pub charts: Vec<ChartPart>,
     pub diagrams: Vec<DiagramPart>,
+    /// One static PNG thumbnail per slide, rendered by presentlib-svg for native Zoom covers.
+    pub zoom_previews: Vec<Vec<u8>>,
+    pub zoom_sections: Vec<presentlib_ir::SlideSection>,
     pub media_offset: usize,
 }
 

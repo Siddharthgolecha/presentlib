@@ -2,13 +2,15 @@
 //! workbooks (for native PowerPoint "Edit Data"), and matching vector SVG renderers across all
 //! 14 standard PowerPoint chart kinds.
 
+mod chartex;
 mod math;
 mod ooxml;
 mod svg;
 mod xlsx;
 
+pub use chartex::{build_chartex_styles, build_ooxml_chartex, render_chartex_svg};
 pub use ooxml::build_ooxml_chart;
-pub use svg::render_chart_svg;
+pub use svg::{ChartCalloutGeometry, chart_callout_geometry, render_chart_svg};
 pub use xlsx::build_chart_xlsx;
 
 use presentlib_ir::{ChartSeries, ChartSpec, Color, Theme};
@@ -16,10 +18,14 @@ use thiserror::Error;
 
 #[derive(Debug, Error)]
 pub enum ChartError {
+    #[error("invalid ChartEx data: {0}")]
+    InvalidChartEx(String),
     #[error("I/O error: {0}")]
     Io(#[from] std::io::Error),
     #[error("ZIP error: {0}")]
     Zip(#[from] zip::result::ZipError),
+    #[error("invalid chart feature input: {0}")]
+    InvalidInput(String),
 }
 
 /// Complete OOXML chart payload ready to embed in a `.pptx` archive.
@@ -28,6 +34,26 @@ pub struct ChartPackage {
     pub chart_xml: String,
     pub chart_rels_xml: String,
     pub xlsx_bytes: Vec<u8>,
+}
+
+/// Bubble size used when a series defines none for a point.
+pub(crate) const DEFAULT_BUBBLE_SIZE: f32 = 10.0;
+
+/// Display name of series `idx`, falling back to `Series N`.
+pub(crate) fn series_name(s: &ChartSeries, idx: usize) -> String {
+    if s.name.is_empty() {
+        format!("Series {}", idx + 1)
+    } else {
+        s.name.clone()
+    }
+}
+
+/// Label of category `idx`, falling back to `Item N`.
+pub(crate) fn category_label(categories: &[String], idx: usize) -> String {
+    categories
+        .get(idx)
+        .cloned()
+        .unwrap_or_else(|| format!("Item {}", idx + 1))
 }
 
 const PALETTE: &[&str] = &[
@@ -67,9 +93,11 @@ pub(crate) fn contrasting_text(bg: Color) -> Color {
 
 #[cfg(test)]
 mod tests {
-    use std::io::Cursor;
+    use std::io::{Cursor, Read};
 
-    use presentlib_ir::{ChartKind, ChartSeries, ChartSpec, Theme};
+    use presentlib_ir::{
+        ChartKind, ChartSeries, ChartSpec, ErrorBarKind, ErrorBars, SeriesKind, Theme,
+    };
 
     use super::*;
 
@@ -152,6 +180,156 @@ mod tests {
         assert!(svg_out.contains("8902"));
         assert!(svg_out.contains("Threshold"));
         assert!(svg_out.contains("stroke-dasharray=\"4,3\""));
+    }
+
+    #[test]
+    fn emits_native_custom_error_bars_and_category_data_table() {
+        let spec = ChartSpec {
+            kind: ChartKind::Column,
+            categories: vec!["A".into(), "B".into()],
+            data_table: true,
+            series: vec![ChartSeries {
+                name: "Measured".into(),
+                values: vec![10.0, 12.0],
+                error_bars: Some(ErrorBars {
+                    kind: ErrorBarKind::Custom {
+                        plus: vec![1.0, 2.0],
+                        minus: vec![0.5, 1.5],
+                    },
+                    both_directions: true,
+                }),
+                ..Default::default()
+            }],
+            ..Default::default()
+        };
+        let pkg = build_ooxml_chart(&spec, 1, &Theme::default_theme()).unwrap();
+        assert!(pkg.chart_xml.contains("<c:errBars>"));
+        assert!(pkg.chart_xml.contains("<c:errValType val=\"cust\"/>"));
+        assert!(pkg.chart_xml.contains("<c:plus><c:numRef>"));
+        assert!(pkg.chart_xml.contains("<c:f>Sheet1!$C$2:$C$3</c:f>"));
+        assert!(pkg.chart_xml.contains("<c:f>Sheet1!$D$2:$D$3</c:f>"));
+        let table_pos = pkg.chart_xml.find("<c:dTable>").unwrap();
+        for axis in ["</c:catAx>", "</c:valAx>"] {
+            assert!(pkg.chart_xml.find(axis).unwrap() < table_pos);
+        }
+        let mut book = zip::ZipArchive::new(Cursor::new(pkg.xlsx_bytes)).unwrap();
+        let mut sheet = String::new();
+        book.by_name("xl/worksheets/sheet1.xml")
+            .unwrap()
+            .read_to_string(&mut sheet)
+            .unwrap();
+        assert!(sheet.contains("C2\"><v>1</v>"));
+        assert!(sheet.contains("D3\"><v>1.5</v>"));
+    }
+
+    #[test]
+    fn rejects_chart_data_tables_with_combo_series_or_axes() {
+        let mut spec = ChartSpec {
+            kind: ChartKind::Column,
+            categories: vec!["A".into(), "B".into()],
+            series: vec![ChartSeries {
+                values: vec![2.0, 3.0],
+                ..Default::default()
+            }],
+            data_table: true,
+            ..Default::default()
+        };
+        let theme = Theme::default_theme();
+        for (kind, series_kind, secondary_axis) in [
+            (ChartKind::Column, None, true),
+            (ChartKind::Column, Some(SeriesKind::Line), false),
+            (ChartKind::Combo, None, false),
+        ] {
+            spec.kind = kind;
+            spec.series[0].kind = series_kind;
+            spec.series[0].secondary_axis = secondary_axis;
+            assert!(matches!(
+                build_ooxml_chart(&spec, 1, &theme),
+                Err(ChartError::InvalidInput(message)) if message.contains("data-table is unsupported on combo charts")
+            ));
+        }
+    }
+
+    #[test]
+    fn rejects_malformed_custom_errors_and_unsupported_error_bar_kinds() {
+        let mut spec = ChartSpec {
+            kind: ChartKind::Column,
+            series: vec![ChartSeries {
+                values: vec![2.0, 3.0],
+                error_bars: Some(ErrorBars {
+                    kind: ErrorBarKind::Custom {
+                        plus: vec![0.5],
+                        minus: vec![0.5, 0.5],
+                    },
+                    both_directions: true,
+                }),
+                ..Default::default()
+            }],
+            ..Default::default()
+        };
+        assert!(matches!(
+            build_ooxml_chart(&spec, 1, &Theme::default_theme()),
+            Err(ChartError::InvalidInput(_))
+        ));
+        spec.kind = ChartKind::Pie;
+        assert!(matches!(
+            build_ooxml_chart(&spec, 1, &Theme::default_theme()),
+            Err(ChartError::InvalidInput(_))
+        ));
+    }
+
+    #[test]
+    fn svg_draws_error_bars_and_reserves_a_data_table() {
+        let spec = ChartSpec {
+            kind: ChartKind::Column,
+            categories: vec!["Alpha".into(), "Beta".into()],
+            data_table: true,
+            series: vec![ChartSeries {
+                name: "Samples".into(),
+                values: vec![8.0, 12.0],
+                error_bars: Some(ErrorBars {
+                    kind: ErrorBarKind::Fixed { value: 2.0 },
+                    both_directions: true,
+                }),
+                ..Default::default()
+            }],
+            ..Default::default()
+        };
+        let svg = svg_of(&spec);
+        assert!(svg.contains("class=\"chart-error-bar\""));
+        assert!(svg.contains("class=\"chart-data-table\""));
+        assert!(svg.contains(">Alpha</text>"));
+        assert!(svg.contains(">Samples</text>"));
+        assert!(svg.contains(">12</text>"));
+    }
+
+    #[test]
+    fn svg_error_bars_cover_fixed_percentage_and_custom_values() {
+        let mut spec = ChartSpec {
+            kind: ChartKind::Line,
+            categories: vec!["A".into(), "B".into()],
+            series: vec![ChartSeries {
+                name: "Observed".into(),
+                values: vec![8.0, 12.0],
+                ..Default::default()
+            }],
+            ..Default::default()
+        };
+        for kind in [
+            ErrorBarKind::Fixed { value: 1.0 },
+            ErrorBarKind::Percentage { value: 10.0 },
+            ErrorBarKind::Custom {
+                plus: vec![1.0, 2.0],
+                minus: vec![0.5, 1.0],
+            },
+        ] {
+            spec.series[0].error_bars = Some(ErrorBars {
+                kind,
+                both_directions: true,
+            });
+            let svg = svg_of(&spec);
+            assert_eq!(svg.matches("class=\"chart-error-bar\"").count(), 2);
+        }
     }
 
     #[test]
@@ -361,5 +539,101 @@ mod tests {
         let svg = svg_of(&two_series_spec(ChartKind::Bar));
         assert!(svg.contains(">20</text>"));
         assert!(svg.contains(">10</text>"));
+    }
+
+    #[test]
+    fn emits_native_chartex_layouts_with_editable_workbook_and_totals() {
+        use presentlib_ir::{ChartExEntry, ChartExKind, ChartExSpec};
+        for kind in [
+            ChartExKind::Waterfall,
+            ChartExKind::Funnel,
+            ChartExKind::Treemap,
+        ] {
+            let cx = ChartExSpec {
+                kind,
+                entries: vec![
+                    ChartExEntry {
+                        label: "Start".into(),
+                        value: 12.0,
+                        total: true,
+                        path: if kind == ChartExKind::Treemap {
+                            vec!["Parent".into(), "Start".into()]
+                        } else {
+                            Vec::new()
+                        },
+                    },
+                    ChartExEntry {
+                        label: "Change".into(),
+                        value: if kind == ChartExKind::Waterfall {
+                            -3.0
+                        } else {
+                            3.0
+                        },
+                        total: false,
+                        path: if kind == ChartExKind::Treemap {
+                            vec!["Parent".into(), "Change".into()]
+                        } else {
+                            Vec::new()
+                        },
+                    },
+                ],
+            };
+            let pkg = build_ooxml_chartex(&cx, 3, Some("Quarterly")).unwrap();
+            assert!(
+                pkg.chart_xml.contains(
+                    "xmlns:cx=\"http://schemas.microsoft.com/office/drawing/2014/chartex\""
+                )
+            );
+            assert!(pkg.chart_xml.contains(&format!(
+                "layoutId=\"{}\"",
+                match kind {
+                    ChartExKind::Waterfall => "waterfall",
+                    ChartExKind::Funnel => "funnel",
+                    ChartExKind::Treemap => "treemap",
+                }
+            )));
+            if kind == ChartExKind::Waterfall {
+                assert!(
+                    pkg.chart_xml
+                        .contains("<cx:subtotals><cx:idx val=\"0\"/></cx:subtotals>")
+                );
+            }
+            assert!(pkg.chart_xml.contains("<cx:pt idx=\"0\">Start</cx:pt>"));
+            assert!(pkg.chart_xml.contains("<cx:v>Quarterly</cx:v>"));
+            if kind == ChartExKind::Treemap {
+                assert!(pkg.chart_xml.contains("<cx:f>Sheet1!$A$2:$B$3</cx:f>"));
+                assert!(pkg.chart_xml.contains("<cx:f>Sheet1!$C$2:$C$3</cx:f>"));
+            } else {
+                assert!(
+                    pkg.chart_xml.contains("<cx:f>Sheet1!$A$2:$A$3</cx:f>"),
+                    "{}",
+                    pkg.chart_xml
+                );
+                assert!(pkg.chart_xml.contains("<cx:f>Sheet1!$B$2:$B$3</cx:f>"));
+            }
+            assert!(pkg.chart_rels_xml.contains("../embeddings/chart3.xlsx"));
+            let mut archive = zip::ZipArchive::new(Cursor::new(pkg.xlsx_bytes)).unwrap();
+            let mut sheet = String::new();
+            archive
+                .by_name("xl/worksheets/sheet1.xml")
+                .unwrap()
+                .read_to_string(&mut sheet)
+                .unwrap();
+            assert!(sheet.contains("<v>12</v>"));
+            if kind == ChartExKind::Treemap {
+                assert!(sheet.contains("Parent") && sheet.contains("Start"));
+            }
+            let mut svg = String::new();
+            render_chartex_svg(
+                &cx,
+                0.0,
+                0.0,
+                320.0,
+                180.0,
+                &Theme::default_theme(),
+                &mut svg,
+            );
+            assert!(svg.contains("<rect") && svg.contains("Start"));
+        }
     }
 }

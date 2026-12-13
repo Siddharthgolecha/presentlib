@@ -153,6 +153,16 @@ pub struct PlotArea {
     pub h: f32,
 }
 
+/// Editable label offset from a chart data point in points.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ChartCallout {
+    pub series: usize,
+    pub point: usize,
+    pub dx: f32,
+    pub dy: f32,
+    pub text: String,
+}
+
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct ChartSeries {
     pub name: String,
@@ -179,6 +189,24 @@ pub struct ChartSeries {
     /// Optional trendlines attached to this series.
     #[serde(default)]
     pub trendlines: Vec<TrendlineSpec>,
+    /// Optional native error bars (Cartesian charts only).
+    #[serde(default)]
+    pub error_bars: Option<ErrorBars>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum ErrorBarKind {
+    Fixed { value: f32 },
+    Percentage { value: f32 },
+    Custom { plus: Vec<f32>, minus: Vec<f32> },
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ErrorBars {
+    pub kind: ErrorBarKind,
+    #[serde(default = "default_true")]
+    pub both_directions: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -201,6 +229,42 @@ pub struct ChartSpec {
     pub plot_area: Option<PlotArea>,
     #[serde(default)]
     pub ref_lines: Vec<ReferenceLine>,
+    /// Native category chart data table. Supported by bar/column/line/area charts.
+    #[serde(default)]
+    pub data_table: bool,
+    #[serde(default)]
+    pub callouts: Vec<ChartCallout>,
+    /// Native Office ChartEx layout and data. Present only for waterfall, funnel, and treemap.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub chart_ex: Option<ChartExSpec>,
+}
+
+/// ChartEx uses a single value series and a layout-specific hierarchy of labeled entries.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ChartExKind {
+    Waterfall,
+    Funnel,
+    Treemap,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ChartExEntry {
+    pub label: String,
+    pub value: f32,
+    /// Waterfall only: mark this row as an explicit cumulative total/subtotal.
+    #[serde(default)]
+    pub total: bool,
+    /// Treemap only: slash-delimited parent path, such as `Group/Leaf`.
+    #[serde(default)]
+    pub path: Vec<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ChartExSpec {
+    pub kind: ChartExKind,
+    #[serde(default)]
+    pub entries: Vec<ChartExEntry>,
 }
 
 impl Default for ChartSpec {
@@ -219,6 +283,121 @@ impl Default for ChartSpec {
             data_labels: DataLabels::default(),
             plot_area: None,
             ref_lines: Vec::new(),
+            data_table: false,
+            callouts: Vec::new(),
+            chart_ex: None,
         }
+    }
+}
+
+impl ChartSpec {
+    /// Whether the chart uses the combo renderer, including implicit mixed series and axes.
+    pub fn uses_combo_plot(&self) -> bool {
+        match self.kind {
+            ChartKind::Combo => true,
+            ChartKind::Column | ChartKind::Line | ChartKind::Area => self
+                .series
+                .iter()
+                .any(|series| series.kind.is_some() || series.secondary_axis),
+            _ => false,
+        }
+    }
+
+    pub fn validate_native_features(&self) -> Result<(), String> {
+        if let Some(chart) = &self.chart_ex {
+            if self.data_table
+                || !self.callouts.is_empty()
+                || self.series.iter().any(|series| series.error_bars.is_some())
+            {
+                return Err(
+                    "ChartEx layouts do not support chart data tables, error bars, or callouts"
+                        .into(),
+                );
+            }
+            return chart.validate();
+        }
+        let category_chart = matches!(
+            self.kind,
+            ChartKind::Bar
+                | ChartKind::Column
+                | ChartKind::StackedBar
+                | ChartKind::StackedColumn
+                | ChartKind::StackedBar100
+                | ChartKind::StackedColumn100
+                | ChartKind::Line
+                | ChartKind::Area
+                | ChartKind::StackedArea
+        );
+        if self.data_table && self.uses_combo_plot() {
+            return Err(
+                "data-table is unsupported on combo charts, including charts with mixed series kinds or a secondary axis"
+                    .into(),
+            );
+        }
+        if self.data_table && !category_chart {
+            return Err(
+                "data-table is supported only on category bar, column, line, and area charts"
+                    .into(),
+            );
+        }
+        for (series_idx, series) in self.series.iter().enumerate() {
+            let Some(bars) = &series.error_bars else {
+                continue;
+            };
+            if !category_chart && self.kind != ChartKind::Combo {
+                return Err(format!(
+                    "error-bars are unsupported for {:?} charts (series {})",
+                    self.kind,
+                    series_idx + 1
+                ));
+            }
+            let valid = |v: &f32| v.is_finite() && *v >= 0.0;
+            let values_ok = match &bars.kind {
+                ErrorBarKind::Fixed { value } | ErrorBarKind::Percentage { value } => valid(value),
+                ErrorBarKind::Custom { plus, minus } => {
+                    plus.len() == series.values.len()
+                        && minus.len() == series.values.len()
+                        && plus.iter().all(valid)
+                        && minus.iter().all(valid)
+                }
+            };
+            if !values_ok {
+                return Err(format!(
+                    "error-bar values for series {} must be finite and nonnegative; custom plus/minus arrays must match the series value count",
+                    series_idx + 1
+                ));
+            }
+        }
+        Ok(())
+    }
+
+    pub fn supports_callouts(&self) -> bool {
+        self.chart_ex.is_none()
+            && matches!(self.kind, ChartKind::Column | ChartKind::Line)
+            && self
+                .series
+                .iter()
+                .all(|series| series.kind.is_none() && !series.secondary_axis)
+    }
+}
+
+impl ChartExSpec {
+    pub fn validate(&self) -> Result<(), String> {
+        if self.entries.is_empty() {
+            return Err("at least one ChartEx data entry is required".into());
+        }
+        if self.entries.iter().any(|entry| !entry.value.is_finite()) {
+            return Err("ChartEx values must be finite numbers".into());
+        }
+        if matches!(self.kind, ChartExKind::Funnel | ChartExKind::Treemap)
+            && self.entries.iter().any(|entry| entry.value < 0.0)
+        {
+            return Err("funnel and treemap values must be nonnegative".into());
+        }
+        if self.kind == ChartExKind::Treemap && self.entries.iter().all(|entry| entry.value == 0.0)
+        {
+            return Err("treemap values must have a positive total".into());
+        }
+        Ok(())
     }
 }

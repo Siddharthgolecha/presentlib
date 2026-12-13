@@ -8,12 +8,13 @@ mod paint;
 mod renderer;
 mod shapes;
 mod text;
+mod zoom;
 
 use std::path::PathBuf;
 
 use cosmic_text::FontSystem;
 use presentlib_ir::Theme;
-use presentlib_layout::{LayoutDeck, LayoutNode, LayoutSlide};
+use presentlib_layout::{LayoutDeck, LayoutNode, LayoutSlide, contains_zoom};
 use presentlib_smartart::SmartArtStyleCtx;
 
 use crate::renderer::{RenderSlideInputs, render_slide};
@@ -41,6 +42,26 @@ pub fn render_deck_svgs_with_fonts(
     font_system: &mut FontSystem,
     opts: SvgOptions,
 ) -> Vec<String> {
+    let needs_thumbnails = deck.slides.iter().any(|slide| contains_zoom(&slide.root))
+        || deck
+            .layouts
+            .iter()
+            .any(|layout| contains_zoom(&layout.root));
+    let previews = needs_thumbnails.then(|| zoom::previews(deck, font_system, &opts));
+    render_slides(deck, font_system, &opts, previews.as_ref())
+}
+
+/// Rasterized slide thumbnails for native Zoom objects in PPTX.
+pub fn rasterize_zoom_previews(deck: &LayoutDeck, opts: &SvgOptions) -> Vec<Vec<u8>> {
+    zoom::rasterize(deck, &mut FontSystem::new(), opts)
+}
+
+fn render_slides(
+    deck: &LayoutDeck,
+    font_system: &mut FontSystem,
+    opts: &SvgOptions,
+    zoom: Option<&zoom::ZoomPreviews<'_>>,
+) -> Vec<String> {
     let total = deck.slides.len();
     deck.slides
         .iter()
@@ -56,7 +77,8 @@ pub fn render_deck_svgs_with_fonts(
                     layout_tpl: tpl,
                     theme: &deck.theme,
                     loaded_fonts: &deck.loaded_fonts,
-                    opts: &opts,
+                    opts,
+                    zoom,
                 },
                 font_system,
             )
@@ -79,6 +101,7 @@ pub fn render_slide_svg(
             theme,
             loaded_fonts: &[],
             opts: &opts,
+            zoom: None,
         },
         font_system,
     )
@@ -131,6 +154,27 @@ mod tests {
         assert_eq!(svgs.len(), 1);
         assert!(svgs[0].contains("<svg"));
         assert!(svgs[0].contains("Hello SVG"));
+    }
+
+    #[test]
+    fn renders_table_overlays_with_build_time_conditional_cell() {
+        let html = r##"<deck><script>export const useGood = true;</script><slide><table col-widths="auto"><tr>
+          <td colspan="2" p-if="true" bg="{{ useGood ? '#ffeecc' : '#000000' }}">Conditional
+            <data-bar value="0.7" color="#0f62fe" track="#eeeeee"/>
+            <sparkline values="1,4,2,5" color="#ff0000"/>
+            <box><shape kind="ellipse" color="#00aa00"/></box>
+          </td><td p-if="false" bg="#000000">Not shown</td>
+        </tr></table></slide></deck>"##;
+        let deck = parse_deck_str(html, None).unwrap();
+        let laid = layout_deck(&style_deck(&deck));
+        let svg = &render_deck_svgs(&laid, SvgOptions::default())[0];
+        assert!(svg.contains("data-overlay=\"data-bar\""));
+        assert!(svg.contains("data-overlay=\"data-bar-track\""));
+        assert!(svg.contains("data-overlay=\"sparkline\""));
+        assert!(svg.contains("<ellipse cx="));
+        assert!(svg.contains("Conditional"));
+        assert!(!svg.contains("Not shown"));
+        assert!(svg.to_ascii_lowercase().contains("#ffeecc"));
     }
 
     #[test]

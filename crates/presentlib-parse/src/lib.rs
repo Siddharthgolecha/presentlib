@@ -38,7 +38,7 @@ pub enum ParseError {
 
 /// Parse a slide deck from an HTML string with an optional base directory for `<link>` stylesheets.
 pub fn parse_deck_str(source: &str, base_dir: Option<&Path>) -> Result<Deck, ParseError> {
-    html::parse_deck(source, base_dir, None)
+    html::parse_deck(source, base_dir, None, None)
 }
 
 /// Load and parse a slide deck from an `.html` file on disk.
@@ -55,7 +55,7 @@ pub fn parse_deck_file_with_template(
         path: path.display().to_string(),
         source,
     })?;
-    html::parse_deck(&content, path.parent(), template)
+    html::parse_deck(&content, path.parent(), template, Some(path))
 }
 
 #[cfg(test)]
@@ -166,6 +166,23 @@ mod tests {
         } else {
             panic!("expected chart node");
         }
+    }
+
+    #[test]
+    fn parses_custom_error_bars_and_data_table() {
+        let html = r#"<deck><slide><chart kind="column"><series name="A" values="3,4">
+          <error-bars type="custom" plus="0.4,0.5" minus="0.2,0.3" />
+        </series><data-table /></chart></slide></deck>"#;
+        let deck = parse_deck_str(html, None).unwrap();
+        let NodeKind::Chart(spec) = &deck.slides[0].root.children()[0].kind else {
+            panic!("expected chart node");
+        };
+        assert!(spec.data_table);
+        let bars = spec.series[0].error_bars.as_ref().unwrap();
+        assert!(matches!(
+            bars.kind,
+            presentlib_ir::ErrorBarKind::Custom { .. }
+        ));
     }
 
     #[test]

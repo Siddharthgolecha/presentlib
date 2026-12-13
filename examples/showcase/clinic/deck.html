@@ -1,0 +1,60 @@
+<!doctype html>
+<!-- Fictional service-design proposal; data is illustrative. -->
+<deck title="Clinic access | Service design" author="Access team" size="16:9" theme="default">
+<style>
+ slide { padding: 34pt 48pt; gap: 12pt; background: #FAF8F3; color: #243A55; }
+ h1 { font-size: 30pt; color: #243A55; }
+ h2 { font-size: 20pt; color: #243A55; }
+ p { font-size: 15pt; }
+ .label { font-size: 10pt; font-weight: bold; letter-spacing: 1pt; color: #C65B45; }
+ .muted { font-size: 11pt; color: #687685; }
+ .big { font-size: 43pt; font-weight: bold; color: #C65B45; }
+ .band { background: #E8EEF0; padding: 18pt; gap: 10pt; }
+ .dark { background: #243A55; color: #FFFFFF; }
+ .white { color: #FFFFFF; }
+</style>
+<slide name="Cover" class="dark" justify="center">
+ <p class="white" font-size="11">SERVICE DESIGN  /  2026</p><spacer height="26pt" />
+ <h1 class="white" font-size="43">A better first call.</h1>
+ <p class="white" font-size="21">Redesigning access to a neighborhood clinic</p>
+ <spacer height="65pt" />
+ <p class="white" font-size="11">A fictional proposal  /  for discussion</p>
+</slide>
+<slide name="Problem">
+ <p class="label">THE EXPERIENCE TODAY</p>
+ <h1>The wait starts before the visit.</h1>
+ <row gap="35pt" flex="1" align="center">
+  <column flex="3" gap="14pt"><p font-size="20">Patients call repeatedly for routine appointments. Staff spend the morning answering the same question: “Is there a slot?”</p><p class="muted">Illustrative baseline from a fictional two-week observation.</p></column>
+  <column class="band" flex="2" gap="10pt"><p class="big">18 min</p><p><b>median time to reach a person</b></p><p class="muted">Peak period, 8–10 a.m.</p></column>
+ </row>
+</slide>
+<slide name="Journey">
+ <p class="label">A SMALLER NUMBER OF HANDOFFS</p>
+ <h1>Give every request a clear next step.</h1>
+ <row gap="22pt" flex="1" align="center">
+  <column flex="1" gap="10pt"><p class="big">1</p><h2>Request</h2><p>Choose phone or online; state the reason in plain language.</p></column>
+  <column flex="1" gap="10pt"><p class="big">2</p><h2>Route</h2><p>A trained coordinator checks urgency and availability.</p></column>
+  <column flex="1" gap="10pt"><p class="big">3</p><h2>Confirm</h2><p>Receive a slot or a named follow-up time.</p></column>
+ </row>
+ <p class="muted">Urgent symptoms follow the clinic's established escalation protocol.</p>
+</slide>
+<slide name="Pilot">
+ <p class="label">PILOT DESIGN</p>
+ <h1>Test access, not just throughput.</h1>
+ <row gap="28pt" flex="1">
+  <column flex="3" gap="8pt"><p class="muted">MEDIAN MINUTES TO REACH THE TEAM</p>
+   <chart flex="1" kind="bar" categories="Baseline, Pilot target" show-values="true"><series name="Minutes" color="#5E8391" values="18, 8"/><legend visible="false"/></chart>
+  </column>
+  <column class="band" flex="2" gap="12pt"><h2>Guardrails</h2><p>Track abandoned calls and time to appointment alongside waiting time.</p><p>Review the experience with patients who do not use the internet.</p></column>
+ </row>
+</slide>
+<slide name="Measurement">
+ <p class="label">MEASUREMENT PLAN</p>
+ <h1>Four weeks, three questions.</h1>
+ <table borders="horizontal" header-fill="#E8EEF0" col-widths="2, 2, 2">
+  <thead><tr><th>Question</th><th>Measure</th><th>Review</th></tr></thead>
+  <tbody><tr><td>Can patients get through?</td><td>Wait and abandonment</td><td>Daily</td></tr><tr><td>Do they get the right care?</td><td>Routing rework</td><td>Weekly</td></tr><tr><td>Does it work for staff?</td><td>Workload and feedback</td><td>Weekly</td></tr></tbody>
+ </table>
+ <spacer/><p class="muted">The target is a hypothesis, not a measured result. No patient data is included.</p>
+</slide>
+</deck>

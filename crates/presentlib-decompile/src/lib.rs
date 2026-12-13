@@ -328,7 +328,13 @@ mod tests {
     <h1>Quarterly Results</h1>
     <chart kind="column" title="Revenue" show-values="true">
       <categories>Q1, Q2, Q3, Q4</categories>
-      <series name="2026" color="#0F62FE" values="10, 20, 35, 50"></series>
+      <series name="2026" color="#0F62FE" values="10, 20, 35, 50">
+        <error-bars type="custom" plus="1, 2, 3, 4" minus="0.5, 1, 1.5, 2" />
+      </series>
+      <series name="2025" values="8, 15, 20, 30">
+        <error-bars type="percentage" value="5" />
+      </series>
+      <data-table />
     </chart>
     <table borders="horizontal" header-fill="#0F62FE" zebra="true">
       <tr><th>Region</th><th>Sales</th></tr>
@@ -348,7 +354,93 @@ mod tests {
         assert_eq!(proj.report.stats.tables, 1);
         assert!(proj.files.data_js.is_some());
         assert!(proj.files.deck_html.contains("<chart"));
+        assert!(proj.files.deck_html.contains("<error-bars type=\"custom\""));
+        assert!(proj.files.deck_html.contains("plus=\"1,2,3,4\""));
+        assert!(proj.files.deck_html.contains("minus=\"0.5,1,1.5,2\""));
+        assert!(
+            proj.files
+                .deck_html
+                .contains("<error-bars type=\"percentage\" value=\"5\"")
+        );
+        assert!(proj.files.deck_html.contains("<data-table />"));
         assert!(proj.files.deck_html.contains("<table"));
+    }
+
+    #[test]
+    fn test_roundtrip_native_chartex_kinds_and_waterfall_totals() {
+        use std::io::Read;
+        let src = r##"<!doctype html><deck title="ChartEx"><slide name="Ex">
+          <chart kind="waterfall" title="Cash Flow"><item label="Opening" value="100" total="true"></item><item label="Gain" value="25"></item><item label="Closing" value="125" total="true"></item></chart>
+          <chart kind="funnel"><item label="Lead" value="100"></item><item label="Won" value="30"></item></chart>
+          <chart kind="treemap"><item label="A" value="3" path="Group/West/A"></item><item label="B" value="5" path="Group/B"></item></chart>
+        </slide></deck>"##;
+        let deck = parse_deck_str(src, None).unwrap();
+        let laid = layout_deck(&style_deck(&deck));
+        let pptx = render_pptx_bytes(&laid, None).unwrap();
+        let mut zip = zip::ZipArchive::new(std::io::Cursor::new(&pptx)).unwrap();
+        let mut types = String::new();
+        zip.by_name("[Content_Types].xml")
+            .unwrap()
+            .read_to_string(&mut types)
+            .unwrap();
+        assert_eq!(
+            types
+                .matches("application/vnd.ms-office.chartex+xml")
+                .count(),
+            3
+        );
+        for i in 1..=3 {
+            let mut xml = String::new();
+            zip.by_name(&format!("ppt/charts/chartEx{i}.xml"))
+                .unwrap()
+                .read_to_string(&mut xml)
+                .unwrap();
+            assert!(xml.contains("/chartex") && xml.contains("<cx:externalData"));
+            assert!(zip.by_name(&format!("ppt/charts/style{i}.xml")).is_ok());
+            assert!(zip.by_name(&format!("ppt/charts/colors{i}.xml")).is_ok());
+            if i == 3 {
+                assert!(xml.contains(r#"<cx:pt idx="0">West</cx:pt><cx:pt idx="1"></cx:pt>"#));
+                assert!(
+                    xml.contains(r#"<cx:pt idx="0">Group</cx:pt><cx:pt idx="1">Group</cx:pt>"#)
+                );
+            }
+            let mut workbook = Vec::new();
+            zip.by_name(&format!("ppt/embeddings/chart{i}.xlsx"))
+                .unwrap()
+                .read_to_end(&mut workbook)
+                .unwrap();
+            assert!(!workbook.is_empty());
+        }
+        let proj = decompile_pptx_bytes(
+            &pptx,
+            &DecompileOptions {
+                extract_data_js: false,
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        assert_eq!(proj.report.stats.charts, 3);
+        assert!(proj.files.deck_html.contains("kind=\"waterfall\""));
+        assert!(proj.files.deck_html.contains("title=\"Cash Flow\""));
+        assert!(proj.files.deck_html.contains("total=\"true\""));
+        assert!(proj.files.deck_html.contains("path=\"Group/West/A\""));
+        assert!(
+            proj.files.deck_html.contains("kind=\"funnel\"")
+                && proj.files.deck_html.contains("kind=\"treemap\"")
+        );
+
+        let source_dir =
+            std::env::temp_dir().join(format!("presentlib_chartex_rt_{}", std::process::id()));
+        std::fs::create_dir_all(&source_dir).unwrap();
+        std::fs::write(source_dir.join("styles.css"), &proj.files.styles_css).unwrap();
+        let rebuilt_deck = parse_deck_str(&proj.files.deck_html, Some(&source_dir)).unwrap();
+        let rebuilt_layout = layout_deck(&style_deck(&rebuilt_deck));
+        let rebuilt_pptx = render_pptx_bytes(&rebuilt_layout, None).unwrap();
+        let rebuilt = decompile_pptx_bytes(&rebuilt_pptx, &DecompileOptions::default()).unwrap();
+        assert_eq!(rebuilt.report.stats.charts, 3);
+        assert!(rebuilt.files.deck_html.contains("total=\"true\""));
+        assert!(rebuilt.files.deck_html.contains("path=\"Group/West/A\""));
+        std::fs::remove_dir_all(source_dir).unwrap();
     }
 
     #[test]

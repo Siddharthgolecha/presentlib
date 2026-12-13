@@ -2,7 +2,7 @@
 
 use std::fmt::Write;
 
-use presentlib_ir::{BulletMarker, ImageFit, MediaKind, ShapeKind};
+use presentlib_ir::{ArrowHead, BulletMarker, ConnectorRouting, ImageFit, MediaKind, ShapeKind};
 
 use super::EmitCtx;
 use super::chart::{emit_chart, format_chart_data_js};
@@ -14,14 +14,15 @@ use super::node::NodeSite;
 use super::rich_text::{emit_bullet_items, format_rich_paragraphs, infer_heading_tag};
 use super::smartart::emit_smartart;
 use super::table::emit_table_leaf;
-use crate::slide::{ElementPayload, ParsedElement};
+use crate::slide::ParsedConnector;
+use crate::slide::{ElementPayload, ElementStyle, ParsedElement};
 use crate::text::ParsedTextBody;
 
 /// Per-leaf output state: indent depth, accumulated class names, and animation attributes.
 pub(super) struct LeafParts {
     pub(super) indent: usize,
     pub(super) classes: Vec<String>,
-    pub(super) anim_attrs: String,
+    pub(super) object_attrs: String,
 }
 
 impl LeafParts {
@@ -41,6 +42,15 @@ impl LeafParts {
     }
 }
 
+pub(super) fn format_accessibility_attrs(style: &ElementStyle) -> String {
+    if style.decorative {
+        return " decorative".to_string();
+    }
+    style.alt.as_deref().map_or_else(String::new, |alt| {
+        format!(r#" alt="{}""#, html_attr_escape(alt))
+    })
+}
+
 pub(super) fn emit_leaf(
     el: &ParsedElement,
     site: &NodeSite<'_>,
@@ -53,7 +63,15 @@ pub(super) fn emit_leaf(
     let mut parts = LeafParts {
         indent: site.indent,
         classes,
-        anim_attrs: el.animate.map(format_animation_attrs).unwrap_or_default(),
+        object_attrs: format!(
+            "{}{}{}",
+            el.animate.map(format_animation_attrs).unwrap_or_default(),
+            format_accessibility_attrs(&el.style),
+            el.spid
+                .filter(|_| el.style.connector_target)
+                .map(|id| format!(r#" id="shape-{id}""#))
+                .unwrap_or_default()
+        ),
     };
 
     match &el.payload {
@@ -82,6 +100,7 @@ pub(super) fn emit_leaf(
             vertical,
             thickness_pt,
         } => emit_divider_leaf(el, *vertical, *thickness_pt, &mut parts, cx, out),
+        ElementPayload::Connector(connector) => emit_connector(el, connector, &parts, out),
         ElementPayload::Table(tbl) => emit_table_leaf(tbl, &mut parts, cx, out),
         ElementPayload::Chart(spec) => {
             if cx.opts.extract_data_js {
@@ -93,6 +112,47 @@ pub(super) fn emit_leaf(
         ElementPayload::SmartArt(spec) => emit_smartart(spec, &parts, out),
         ElementPayload::Group { .. } => {}
     }
+}
+
+fn emit_connector(
+    el: &ParsedElement,
+    connector: &ParsedConnector,
+    parts: &LeafParts,
+    out: &mut String,
+) {
+    let routing = match connector.routing {
+        ConnectorRouting::Straight => "straight",
+        ConnectorRouting::Elbow => "elbow",
+        ConnectorRouting::Curved => "curved",
+    };
+    let arrow = match connector.arrow {
+        ArrowHead::None => "none",
+        ArrowHead::Start => "start",
+        ArrowHead::End => "end",
+        ArrowHead::Both => "both",
+    };
+    let mut attrs = String::new();
+    for (index, (side, end)) in ["from", "to"].into_iter().zip(&connector.ends).enumerate() {
+        if let (Some(id), Some(anchor)) = (end.reference, end.anchor) {
+            put!(attrs, r##" {side}="#shape-{id}" {side}-anchor="{anchor}""##);
+        } else {
+            let (x, y) = (fmt_f(end.position.0), fmt_f(end.position.1));
+            let n = index + 1;
+            put!(attrs, r#" x{n}="{x}" y{n}="{y}""#);
+        }
+    }
+    if let Some(color) = el.style.border_color {
+        put!(attrs, r##" border-color="#{}""##, color.to_ooxml_hex());
+    }
+    if connector.dashed {
+        attrs.push_str(" dashed");
+    }
+    let pad = parts.pad();
+    let authored = &parts.object_attrs;
+    putln!(
+        out,
+        r#"{pad}<connector routing="{routing}" arrow="{arrow}"{attrs}{authored} />"#
+    );
 }
 
 /// Layout declarations (absolute rect, or intrinsic width/height) for a leaf element.
@@ -121,7 +181,7 @@ fn emit_text_leaf(
     css.push_str(&format_text_style_css(tx));
     parts.prepend_interned(cx, "txt", css);
     let cls_attr = parts.class_attr();
-    let anim_attrs = &parts.anim_attrs;
+    let object_attrs = &parts.object_attrs;
 
     if tx.is_bullets {
         let tag = if tx.bullet_marker == BulletMarker::Number {
@@ -134,7 +194,7 @@ fn emit_text_leaf(
         } else {
             ""
         };
-        putln!(out, "{pad}<{tag}{cls_attr}{marker_attr}{anim_attrs}>");
+        putln!(out, "{pad}<{tag}{cls_attr}{marker_attr}{object_attrs}>");
         emit_bullet_items(&tx.bullet_items, parts.indent + 1, out);
         putln!(out, "{pad}</{tag}>");
     } else {
@@ -144,7 +204,7 @@ fn emit_text_leaf(
         let body = format_rich_paragraphs(&tx.paragraphs);
         putln!(
             out,
-            "{pad}<{tag}{cls_attr}{wrap_attr}{autofit_attr}{anim_attrs}>{body}</{tag}>"
+            "{pad}<{tag}{cls_attr}{wrap_attr}{autofit_attr}{object_attrs}>{body}</{tag}>"
         );
     }
 }
@@ -164,14 +224,14 @@ fn emit_shape_leaf(
     }
     parts.prepend_interned(cx, "shp", css);
     let cls_attr = parts.class_attr();
-    let anim_attrs = &parts.anim_attrs;
+    let object_attrs = &parts.object_attrs;
     let kind_str = kind.html_name();
     let body = text
         .map(|tx| format_rich_paragraphs(&tx.paragraphs))
         .unwrap_or_default();
     putln!(
         out,
-        "{pad}<shape kind=\"{kind_str}\"{cls_attr}{anim_attrs}>{body}</shape>"
+        "{pad}<shape kind=\"{kind_str}\"{cls_attr}{object_attrs}>{body}</shape>"
     );
 }
 
@@ -195,7 +255,7 @@ fn emit_image_leaf(
         "{pad}<img src=\"{}\" fit=\"{fit_str}\"{}{} />",
         html_attr_escape(asset_rel_path),
         parts.class_attr(),
-        parts.anim_attrs
+        parts.object_attrs
     );
 }
 
@@ -222,7 +282,7 @@ fn emit_media_leaf(
         "{pad}<{tag} src=\"{}\"{poster_attr}{}{} />",
         html_attr_escape(asset_rel_path),
         parts.class_attr(),
-        parts.anim_attrs
+        parts.object_attrs
     );
 }
 
@@ -250,6 +310,6 @@ fn emit_divider_leaf(
         "{pad}<divider{orient} thickness=\"{}pt\"{}{} />",
         fmt_f(thickness_pt),
         parts.class_attr(),
-        parts.anim_attrs
+        parts.object_attrs
     );
 }

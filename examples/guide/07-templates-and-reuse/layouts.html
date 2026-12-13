@@ -1,0 +1,54 @@
+<!doctype html>
+<deck title="Platform Architecture Review" theme="plex" size="16:9">
+  <!-- Shared Layout Definition with Header, Slot, and Footer -->
+  <layout name="branded-content">
+    <box layout="column" flex="1" padding="36pt 48pt" gap="16pt">
+      <!-- Fixed Header -->
+      <box layout="row" justify="space-between" align-items="center" border-bottom="1pt solid #cbd5e1" padding-bottom="10pt">
+        <p style="font-size: 12pt; font-weight: bold; color: var(--primary);">PLATFORM ARCHITECTURE REVIEW</p>
+        <p style="font-size: 11pt; color: var(--muted);">Confidential</p>
+      </box>
+
+      <!-- Content Slot: Slide children are injected here -->
+      <slot flex="1" />
+
+      <!-- Fixed Footer -->
+      <box layout="row" justify="space-between" align-items="center" border-top="1pt solid #e2e8f0" padding-top="8pt">
+        <p style="font-size: 10pt; color: var(--muted);">Core Infrastructure Group</p>
+        <p style="font-size: 10pt; color: var(--muted);">Slide <slide-number /> / <slide-count /></p>
+      </box>
+    </box>
+  </layout>
+
+  <!-- Slide 1: Using the shared layout -->
+  <slide name="Service Mesh" layout="branded-content" gap="14pt">
+    <h2 style="font-size: 24pt; font-weight: bold; color: var(--primary);">Service Mesh Latency</h2>
+    <p style="font-size: 15pt; color: var(--text);">P99 round-trip latency decreased across distributed microservices following protocol buffers migration.</p>
+    <grid columns="2" gap="16pt" flex="1">
+      <box bg="surface" padding="16pt" border="1pt solid #e2e8f0" border-radius="4pt" gap="8pt">
+        <p style="font-size: 12pt; font-weight: bold; color: var(--muted);">BEFORE MIGRATION</p>
+        <p style="font-size: 26pt; font-weight: bold; color: #dc2626;">42.8 ms</p>
+        <p style="font-size: 12pt; color: var(--muted);">REST over JSON payload serialization overhead.</p>
+      </box>
+      <box bg="surface" padding="16pt" border="1pt solid #e2e8f0" border-radius="4pt" gap="8pt">
+        <p style="font-size: 12pt; font-weight: bold; color: var(--muted);">AFTER PROTOBUF</p>
+        <p style="font-size: 26pt; font-weight: bold; color: #16a34a;">14.2 ms</p>
+        <p style="font-size: 12pt; color: var(--muted);">Binary framing with persistent HTTP/2 connection pooling.</p>
+      </box>
+    </grid>
+  </slide>
+
+  <!-- Slide 2: Second slide reusing the same layout -->
+  <slide name="Capacity Planning" layout="branded-content" gap="14pt">
+    <h2 style="font-size: 24pt; font-weight: bold; color: var(--primary);">Cluster Resource Utilization</h2>
+    <p style="font-size: 15pt; color: var(--text);">Autoscaling thresholds stabilized cluster memory consumption during peak ingestion windows.</p>
+    <box bg="surface" padding="18pt" border="1pt solid #e2e8f0" border-radius="4pt" gap="10pt">
+      <p style="font-size: 14pt; font-weight: bold; color: var(--primary);">Key Operational Findings:</p>
+      <ul>
+        <li>Node memory headroom remained above 35% during synthetic load spikes.</li>
+        <li>Worker pod restart frequency dropped from 12 per day to zero.</li>
+        <li>Ingress gateway CPU throttles resolved by expanding horizontal pod autoscalers.</li>
+      </ul>
+    </box>
+  </slide>
+</deck>

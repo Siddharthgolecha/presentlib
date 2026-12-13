@@ -217,6 +217,9 @@ pub(super) fn lower_slide(
     deck_footer: &[Node],
     default_transition: Option<Transition>,
 ) -> Result<Slide, ParseError> {
+    if el.attrs.contains_key("pptx") {
+        return lower_reused_slide(el);
+    }
     let name = el.attrs.get("name").cloned();
     let mut notes = el.attrs.get("notes").cloned();
     let mut rich_notes = notes.as_deref().map(|n| {
@@ -299,6 +302,53 @@ pub(super) fn lower_slide(
         transition,
         layout: slide_layout,
         root,
+    })
+}
+
+fn lower_reused_slide(el: &Element) -> Result<Slide, ParseError> {
+    let error = |message: &str| ParseError::Html {
+        line: el.span.line,
+        col: el.span.col,
+        message: message.to_string(),
+    };
+    let path = Path::new(&el.attrs["pptx"]);
+    if !path
+        .extension()
+        .and_then(|ext| ext.to_str())
+        .is_some_and(|ext| ext.eq_ignore_ascii_case("pptx"))
+    {
+        return Err(error("pptx must be a local .pptx file"));
+    }
+    if !el
+        .attrs
+        .get("slide-number")
+        .and_then(|value| value.parse::<usize>().ok())
+        .is_some_and(|value| value > 0)
+    {
+        return Err(error(
+            "slide-number must be a positive integer on a reused slide",
+        ));
+    }
+    if el
+        .children
+        .iter()
+        .any(|node| !matches!(node, DomNode::Text(text) if text.trim().is_empty()))
+    {
+        return Err(error("a reused slide must be empty"));
+    }
+    Ok(Slide {
+        name: el.attrs.get("name").cloned(),
+        notes: None,
+        rich_notes: None,
+        transition: None,
+        layout: None,
+        root: build_ir_node(
+            el,
+            "slide",
+            NodeKind::Column {
+                children: Vec::new(),
+            },
+        ),
     })
 }
 

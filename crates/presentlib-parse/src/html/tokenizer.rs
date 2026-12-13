@@ -1,4 +1,5 @@
 use std::collections::HashMap;
+use std::path::Path;
 
 use presentlib_ir::{RawElement as Element, RawNode as DomNode, SourceSpan};
 use quick_xml::{Reader, events::Event};
@@ -30,6 +31,7 @@ pub(super) const VOID_TAGS: &[&str] = &[
 
 pub(super) struct HtmlParser<'a> {
     src: &'a str,
+    source_file: Option<&'a Path>,
     pos: usize,
     line: usize,
     col: usize,
@@ -39,9 +41,17 @@ impl<'a> HtmlParser<'a> {
     pub(super) fn new(src: &'a str) -> Self {
         Self {
             src,
+            source_file: None,
             pos: 0,
             line: 1,
             col: 1,
+        }
+    }
+
+    pub(super) fn from_file(src: &'a str, source_file: &'a Path) -> Self {
+        Self {
+            source_file: Some(source_file),
+            ..Self::new(src)
         }
     }
 
@@ -193,6 +203,7 @@ impl<'a> HtmlParser<'a> {
                 attrs,
                 children: Vec::new(),
                 span,
+                source_file: self.source_file.map(Path::to_path_buf),
             });
         }
 
@@ -212,6 +223,7 @@ impl<'a> HtmlParser<'a> {
                 attrs,
                 children: vec![DomNode::Text(raw)],
                 span,
+                source_file: self.source_file.map(Path::to_path_buf),
             });
         }
 
@@ -223,6 +235,7 @@ impl<'a> HtmlParser<'a> {
                 attrs,
                 children,
                 span,
+                source_file: self.source_file.map(Path::to_path_buf),
             });
         }
 
@@ -232,6 +245,7 @@ impl<'a> HtmlParser<'a> {
             attrs,
             children,
             span,
+            source_file: self.source_file.map(Path::to_path_buf),
         })
     }
 
@@ -298,6 +312,7 @@ impl<'a> HtmlParser<'a> {
                 attrs: code_attrs,
                 children: vec![DomNode::Text(raw)],
                 span: code_span,
+                source_file: self.source_file.map(Path::to_path_buf),
             })]);
         }
         self.pos = save_pos;

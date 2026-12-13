@@ -1,0 +1,8 @@
+{
+  "providers": {
+    "steps": {
+      "command": "node",
+      "args": ["steps.mjs"]
+    }
+  }
+}

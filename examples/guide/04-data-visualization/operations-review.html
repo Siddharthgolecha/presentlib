@@ -1,0 +1,54 @@
+<!doctype html>
+<deck title="Operations review">
+  <script>export const targetMet = true;</script>
+  <section name="Service">
+    <slide name="Service metrics" padding="30pt" gap="16pt">
+      <h1>Service metrics</h1>
+      <table col-widths="auto" borders="horizontal" width="850pt" height="150pt">
+        <thead><tr><th>Metric</th><th>Result</th><th>Achievement</th><th>Trend</th></tr></thead>
+        <tbody>
+          <tr>
+            <td valign="top" padding="6pt 10pt" border-left-color="primary"><p>Requests resolved</p><p>Within 24 hours</p></td>
+            <td bg="{{ targetMet ? '#DCFCE7' : '#FEE2E2' }}">91%</td>
+            <td><data-bar value="91" min="0" max="100" color="primary" track="#DBEAFE"/></td>
+            <td><sparkline values="78,84,83,88,91" color="primary"/></td>
+          </tr>
+        </tbody>
+      </table>
+      <chart kind="line" categories="Jan, Feb, Mar" width="700pt" height="210pt" alt="Demand rises from 20 to 29 cases.">
+        <series name="Demand" values="20,23,29">
+          <error-bars type="fixed" value="2" />
+        </series>
+        <data-table />
+        <callout series="0" point="2" dx="15pt" dy="-16pt">Peak demand</callout>
+      </chart>
+    </slide>
+  </section>
+  <section name="Budget">
+    <slide name="Budget bridge" padding="30pt" gap="16pt">
+      <h1>Budget bridge</h1>
+      <chart kind="waterfall" width="780pt" height="350pt" alt="Operating budget grows from 100 to 123.">
+        <item label="Opening" value="100" total />
+        <item label="New projects" value="30" />
+        <item label="Savings" value="-7" />
+        <item label="Closing" value="123" total />
+      </chart>
+    </slide>
+    <slide name="Intake and allocation" padding="30pt" gap="16pt">
+      <h1>Intake and allocation</h1>
+      <row gap="32pt">
+        <chart kind="funnel" width="400pt" height="330pt" alt="90 submissions narrowed to 15 accepted projects.">
+          <item label="Submitted" value="90" />
+          <item label="Reviewed" value="46" />
+          <item label="Accepted" value="15" />
+        </chart>
+        <chart kind="treemap" width="400pt" height="330pt" alt="Project allocations by team and activity.">
+          <item path="Operations/Automation" value="28" />
+          <item path="Operations/Support" value="18" />
+          <item path="Engineering/Data" value="25" />
+          <item path="Engineering/Systems" value="19" />
+        </chart>
+      </row>
+    </slide>
+  </section>
+</deck>
