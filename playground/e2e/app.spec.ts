@@ -189,6 +189,7 @@ async function setSourceAndUndo(page: import("@playwright/test").Page): Promise<
   await expect(page.getByTestId("preview")).toContainText("to undo");
   await page.keyboard.press("ControlOrMeta+z");
   await expect.poll(() => editorText(page)).not.toContain("to undo");
-  await page.keyboard.press("ControlOrMeta+Shift+z");
+  // A real browser reports "Z" while Shift is held; "z" would not match CodeMirror's Ctrl-Shift-z on Linux.
+  await page.keyboard.press("ControlOrMeta+Shift+Z");
   await expect.poll(() => editorText(page)).toContain("to undo");
 }
