@@ -46,3 +46,11 @@ When you add or rename a page in `docs/`, add it to a `toctree` in `docs/index.m
 For bugs, include a minimal deck or sample that you are allowed to share, the command used, the expected and actual behavior, and your environment. Avoid including private presentations or sensitive data.
 
 By submitting a contribution, you agree to license it under the [Apache License 2.0](LICENSE). Be respectful and follow the [code of conduct](CODE_OF_CONDUCT.md).
+
+## Release notes
+
+Update the version's section in [CHANGELOG.md](CHANGELOG.md) when preparing a release. The
+[Sync release notes](.github/workflows/release-notes.yml) workflow copies that section to the
+GitHub release when it is published or edited and checks published releases when the changelog
+changes on `main`. If the version has yet to appear on `main`, the workflow reads the changelog
+at the release tag.
