@@ -60,8 +60,11 @@ fn span_attrs<'a>(span: &RichSpan, base: Attrs<'a>) -> Attrs<'a> {
         Some(false) => attrs = attrs.weight(Weight::NORMAL),
         None => {}
     }
-    if span.italic == Some(true) {
-        attrs = attrs.style(Style::Italic);
+    if let Some(italic) = span.italic {
+        attrs = attrs.style(if italic { Style::Italic } else { Style::Normal });
+    }
+    if span.code {
+        attrs = attrs.family(Family::Monospace);
     }
     attrs
 }
@@ -83,7 +86,16 @@ fn shape_paragraph(
             Wrap::None
         },
     );
-    buffer.set_size(font_system, constraints.max_width_pt, None);
+    // Reserve the same width safety margin used in the returned measurement.
+    // Otherwise a wrapped line can fit in the shaper but overflow after padding.
+    let wrap_width = constraints.max_width_pt.map(|w| {
+        if constraints.wrap {
+            ((w - WIDTH_SAFETY_PAD_PT) / WIDTH_SAFETY_FACTOR).max(1.0)
+        } else {
+            w
+        }
+    });
+    buffer.set_size(font_system, wrap_width, None);
 
     let base = base_attrs(style);
     let transformed: Vec<String> = para
@@ -203,11 +215,12 @@ pub fn autofit_font_size(
         max_width_pt: Some(max_width),
         wrap,
     };
-    let (_, h) = measure_paragraphs(font_system, paragraphs, style, constraints);
-    if h <= max_height {
+    let fits = |w: f32, h: f32| w <= max_width && h <= max_height;
+    let (w, h) = measure_paragraphs(font_system, paragraphs, style, constraints);
+    if fits(w, h) {
         return style.font_size;
     }
-    let mut lo = AUTOFIT_MIN_FONT_PT;
+    let mut lo = AUTOFIT_MIN_FONT_PT.min(style.font_size);
     let mut hi = style.font_size;
     for _ in 0..AUTOFIT_SEARCH_STEPS {
         let mid = (lo + hi) * 0.5;
@@ -215,12 +228,68 @@ pub fn autofit_font_size(
             font_size_override: Some(mid),
             ..constraints
         };
-        let (_, mh) = measure_paragraphs(font_system, paragraphs, style, trial);
-        if mh <= max_height {
+        let (mw, mh) = measure_paragraphs(font_system, paragraphs, style, trial);
+        if fits(mw, mh) {
             lo = mid;
         } else {
             hi = mid;
         }
     }
     lo
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use presentlib_ir::Theme;
+
+    #[test]
+    fn autofit_shrinks_when_single_line_is_too_wide() {
+        let mut fonts = FontSystem::new();
+        let mut style = ComputedStyle::root_default(&Theme::default());
+        style.font_size = 36.0;
+        let paragraphs = vec![vec![RichSpan::plain("Wide heading")]];
+        let (width, _) = measure_paragraphs(
+            &mut fonts,
+            &paragraphs,
+            &style,
+            TextConstraints {
+                font_size_override: None,
+                max_width_pt: None,
+                wrap: false,
+            },
+        );
+        let fitted = autofit_font_size(
+            &mut fonts,
+            &paragraphs,
+            &style,
+            width * 0.7,
+            200.0,
+            false,
+        );
+        assert!(fitted < style.font_size);
+        let (measured, _) = measure_paragraphs(
+            &mut fonts,
+            &paragraphs,
+            &style,
+            TextConstraints {
+                font_size_override: Some(fitted),
+                max_width_pt: None,
+                wrap: false,
+            },
+        );
+        assert!(measured <= width * 0.7);
+    }
+
+    #[test]
+    fn autofit_does_not_enlarge_text_below_the_search_floor() {
+        let mut fonts = FontSystem::new();
+        let mut style = ComputedStyle::root_default(&Theme::default());
+        style.font_size = 5.0;
+        let paragraphs = vec![vec![RichSpan::plain("Cannot fit")]];
+        assert_eq!(
+            autofit_font_size(&mut fonts, &paragraphs, &style, 1.0, 1.0, false),
+            5.0
+        );
+    }
 }

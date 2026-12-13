@@ -529,17 +529,25 @@ fn check_text_fit(cx: &mut ExtractCtx<'_>, styled: &StyledNode, rect: Rect) -> f
             inner_h,
             *wrap,
         );
-    } else {
-        let (_, req_h) = text::measure_paragraphs(
+    }
+    {
+        let (req_w, req_h) = text::measure_paragraphs(
             cx.font_system,
             paragraphs,
             &styled.style,
             TextConstraints {
-                font_size_override: None,
+                font_size_override: Some(effective_font_size),
                 max_width_pt: Some(inner_w),
                 wrap: *wrap,
             },
         );
+        if req_w > inner_w + TEXT_OVERFLOW_TOLERANCE_PT {
+            let message = format!(
+                "<{}> text overflows box horizontally (needs {:.1}pt, has {:.1}pt)",
+                styled.node.tag, req_w, inner_w
+            );
+            cx.warn(styled, message);
+        }
         if req_h > inner_h + TEXT_OVERFLOW_TOLERANCE_PT {
             let message = format!(
                 "<{}> text overflows box vertically (needs {:.1}pt, has {:.1}pt)",

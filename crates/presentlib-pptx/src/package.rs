@@ -1,5 +1,6 @@
 //! ZIP package assembly for the `.pptx` archive.
 
+use std::collections::HashSet;
 use std::io::{Cursor, Write};
 
 use zip::ZipWriter;
@@ -35,6 +36,7 @@ pub(crate) struct PackageContents<'a> {
 struct PackageWriter {
     zip: ZipWriter<Cursor<Vec<u8>>>,
     opts: SimpleFileOptions,
+    written: HashSet<String>,
 }
 
 impl PackageWriter {
@@ -42,6 +44,7 @@ impl PackageWriter {
         Self {
             zip: ZipWriter::new(Cursor::new(Vec::new())),
             opts: SimpleFileOptions::default().compression_method(zip::CompressionMethod::Deflated),
+            written: HashSet::new(),
         }
     }
 
@@ -50,6 +53,11 @@ impl PackageWriter {
     }
 
     fn add_bytes(&mut self, path: &str, content: &[u8]) -> Result<(), PptxError> {
+        // A collision is not a safe deduplication opportunity: relationships may
+        // refer to different source parts with the same name.
+        if !self.written.insert(path.to_owned()) {
+            return Err(PptxError::DuplicatePart(path.to_owned()));
+        }
         self.zip.start_file(path, self.opts)?;
         self.zip.write_all(content)?;
         Ok(())
@@ -269,4 +277,38 @@ fn write_binary_parts(pkg: &mut PackageWriter, parts: &PackageParts) -> Result<(
         pkg.add_bytes(&m.zip_path, &m.bytes)?;
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn rejects_duplicate_parts_instead_of_silently_discarding_content() {
+        let mut writer = PackageWriter::new();
+        writer.add_bytes("ppt/media/image1.png", b"first").unwrap();
+        let error = writer
+            .add_bytes("ppt/media/image1.png", b"second")
+            .unwrap_err();
+        assert!(matches!(
+            error,
+            PptxError::DuplicatePart(path) if path == "ppt/media/image1.png"
+        ));
+    }
+
+    #[test]
+    fn distinct_parts_remain_independently_addressable() {
+        use std::io::Read;
+        let mut writer = PackageWriter::new();
+        writer.add_bytes("ppt/media/image1.png", b"first").unwrap();
+        writer.add_bytes("ppt/media/image2.png", b"second").unwrap();
+        let mut zip = zip::ZipArchive::new(Cursor::new(writer.finish().unwrap())).unwrap();
+        assert_eq!(zip.len(), 2);
+        let mut data = Vec::new();
+        zip.by_name("ppt/media/image2.png")
+            .unwrap()
+            .read_to_end(&mut data)
+            .unwrap();
+        assert_eq!(data, b"second");
+    }
 }

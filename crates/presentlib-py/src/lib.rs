@@ -20,6 +20,16 @@ fn format_warnings(diags: &[presentlib_ir::Diagnostic]) -> Vec<String> {
         .collect()
 }
 
+fn reject_layout_errors(diags: &[presentlib_ir::Diagnostic]) -> PyResult<()> {
+    if let Some(error) = diags
+        .iter()
+        .find(|d| d.level == presentlib_ir::DiagnosticLevel::Error)
+    {
+        return Err(PyValueError::new_err(error.message.clone()));
+    }
+    Ok(())
+}
+
 /// Compile an `.html` slide deck on disk to a native `.pptx` file.
 #[pyfunction]
 #[pyo3(signature = (input_path, output_path, strict=false))]
@@ -29,6 +39,7 @@ fn build_file(input_path: &str, output_path: &str, strict: bool) -> PyResult<Vec
     let deck = parse_deck_file(in_p).map_err(|e| PyValueError::new_err(e.to_string()))?;
     let styled = style_deck(&deck);
     let laid = layout_deck(&styled);
+    reject_layout_errors(&laid.diagnostics)?;
     let warnings = format_warnings(&laid.diagnostics);
     if strict && !warnings.is_empty() {
         return Err(PyValueError::new_err(format!(
@@ -49,6 +60,7 @@ fn build_str(html: &str, base_dir: Option<&str>, strict: bool) -> PyResult<Vec<u
     let deck = parse_deck_str(html, base).map_err(|e| PyValueError::new_err(e.to_string()))?;
     let styled = style_deck(&deck);
     let laid = layout_deck(&styled);
+    reject_layout_errors(&laid.diagnostics)?;
     let warnings = format_warnings(&laid.diagnostics);
     if strict && !warnings.is_empty() {
         return Err(PyValueError::new_err(format!(
@@ -67,6 +79,7 @@ fn render_svgs(html: &str, base_dir: Option<&str>, show_boxes: bool) -> PyResult
     let deck = parse_deck_str(html, base).map_err(|e| PyValueError::new_err(e.to_string()))?;
     let styled = style_deck(&deck);
     let laid = layout_deck(&styled);
+    reject_layout_errors(&laid.diagnostics)?;
     Ok(render_deck_svgs(
         &laid,
         SvgOptions {

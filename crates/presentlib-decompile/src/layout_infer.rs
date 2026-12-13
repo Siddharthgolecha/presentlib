@@ -10,8 +10,6 @@ use crate::slide::{ElementPayload, ElementStyle, ParsedElement, ParsedSlide};
 
 /// Elements closer than this (pt) along an axis still belong to the same row/column band.
 const BAND_GAP_TOLERANCE_PT: f32 = 3.0;
-/// Gap (pt) assumed inside a reconstructed group or fallback column.
-const GROUP_GAP_PT: f32 = 4.0;
 const FALLBACK_COLUMN_GAP_PT: f32 = 8.0;
 /// Gap (pt) assumed for a grid whose first row has no measurable gaps.
 const DEFAULT_GRID_GAP_PT: f32 = 12.0;
@@ -237,7 +235,7 @@ fn absorb_cards(elements: &[ParsedElement]) -> Vec<InferredNode> {
 fn group_node(el: &ParsedElement, children: &[ParsedElement]) -> InferredNode {
     let inner = absorb_cards(children);
     let (flow, overlapping) = separate_overlaps(inner);
-    let (mut kids, _) = cluster_flow(flow);
+    let (mut kids, gap) = cluster_flow(flow);
     kids.extend(into_absolute(overlapping));
     InferredNode {
         slide_rect: el.rect,
@@ -247,7 +245,7 @@ fn group_node(el: &ParsedElement, children: &[ParsedElement]) -> InferredNode {
             grouped: true,
             style: el.style.clone(),
             padding_pt: (0.0, 0.0, 0.0, 0.0),
-            gap_pt: GROUP_GAP_PT,
+            gap_pt: gap,
             children: kids,
         },
     }

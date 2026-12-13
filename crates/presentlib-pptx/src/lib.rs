@@ -37,6 +37,8 @@ pub enum PptxError {
     Io(#[from] std::io::Error),
     #[error("ZIP error: {0}")]
     Zip(#[from] zip::result::ZipError),
+    #[error("duplicate OOXML package part: {0}")]
+    DuplicatePart(String),
     #[error("HTML layout '{0}' cannot be used with a corporate template")]
     IncompatibleLayout(String),
     #[error("could not reuse a slide: {0}")]
