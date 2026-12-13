@@ -2,6 +2,7 @@
 resolver = "2"
 members = [
     "crates/presentlib-ir",
+    "crates/presentlib-fonts",
     "crates/presentlib-xml",
     "crates/presentlib-charts",
     "crates/presentlib-smartart",
@@ -49,6 +50,7 @@ redundant_clone = "warn"
 
 [workspace.dependencies]
 presentlib-ir = { path = "crates/presentlib-ir" }
+presentlib-fonts = { path = "crates/presentlib-fonts" }
 presentlib-xml = { path = "crates/presentlib-xml" }
 presentlib-charts = { path = "crates/presentlib-charts" }
 presentlib-smartart = { path = "crates/presentlib-smartart" }

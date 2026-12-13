@@ -4,7 +4,7 @@
 
 [Project vision](https://github.com/Siddharthgolecha/presentlib/blob/main/VISION.md) · [Real-world showcase](https://github.com/Siddharthgolecha/presentlib/tree/main/examples/showcase)
 
-Start with the [technical guide](guide/index.md) for complete decks and integrations, or choose a reference page below.
+Start with the [technical guide](guide/index.md) for complete decks and integrations, or choose a reference page below. To try presentlib without installing anything, use the experimental [online playground](playground.md).
 
 ## Which page do I read?
 
@@ -34,6 +34,8 @@ Start with the [technical guide](guide/index.md) for complete decks and integrat
 | [JavaScript and templates](js-templates.md) | Scripts, `loadCSV`/`loadJSON`, `{{ }}`, `p-for`, `p-if`, components, sandbox limits, errors |
 | [API reference](api-reference.md) | CLI commands and flags, Python `presentlib_rs`, WASM exports, diagnostics |
 | [Extending presentlib](extending.md) | Pipeline map, steps to add tags and properties, diagnostics, tests, checklist |
+| [Playground](playground.md) | The experimental in-browser editor: features, supported subset, preview versus PowerPoint, privacy, limits, deployment |
+| [Playground architecture](playground-architecture.md) | Layers, WebAssembly SDK, compiler sessions, workers, security, performance targets, roadmap |
 | [Rust architecture](rust-architecture.md) | Crate list and distribution targets |
 | [Rust API reference](rust-api.md) | Links to the generated `cargo doc` reference for every crate (published site only) |
 | [LLM reference](llms.txt) | Condensed prompt for LLMs |

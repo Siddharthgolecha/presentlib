@@ -1,0 +1,71 @@
+<!doctype html>
+<deck title="Math and equations" theme="default" size="16:9">
+  <style>
+    :root { --accent: #0F62FE; }
+
+    slide { padding: 30pt 44pt; gap: 12pt; }
+
+    .kicker { color: var(--accent); font-size: 11pt; font-weight: bold; letter-spacing: 1pt; text-transform: uppercase; }
+    .note   { color: muted; font-size: 13pt; }
+    .card   { background: surface; border: 1pt solid border; border-radius: 8pt; padding: 14pt; gap: 8pt; justify-content: center; }
+    .name   { font-size: 13pt; font-weight: bold; color: var(--accent); }
+  </style>
+
+  <slide name="Display equations">
+    <p class="kicker">Math</p>
+    <h1>LaTeX equations as native objects</h1>
+    <grid columns="2" gap="14pt" flex="1">
+      <box class="card">
+        <p class="name">Mass and energy</p>
+        <math>E = mc^2</math>
+      </box>
+      <box class="card">
+        <p class="name">Quadratic formula</p>
+        <math>x = \frac{-b \pm \sqrt{b^2 - 4ac}}{2a}</math>
+      </box>
+      <box class="card">
+        <p class="name">Standard deviation</p>
+        <math>\sigma = \sqrt{\frac{1}{N} \sum_{i=1}^{N} (x_i - \mu)^2}</math>
+      </box>
+      <box class="card">
+        <p class="name">Gaussian integral</p>
+        <math>\int_{-\infty}^{\infty} e^{-x^2} dx = \sqrt{\pi}</math>
+      </box>
+    </grid>
+  </slide>
+
+  <slide name="Inline math">
+    <p class="kicker">Math</p>
+    <h1>Formulas inside running text</h1>
+    <box class="card">
+      <p>The slope of a line is <m>\frac{\Delta y}{\Delta x}</m>, and the area of a circle of radius <m>r</m> is <m>\pi r^2</m>.</p>
+      <p>Euler showed that <m>e^{i\pi} + 1 = 0</m>, tying together five fundamental constants.</p>
+      <p>For large <m>n</m>, the harmonic number <m>H_n</m> grows like <m>\ln n + \gamma</m>.</p>
+    </box>
+    <p class="note">Use <code>&lt;m&gt;</code> inside any paragraph and <code>&lt;math&gt;</code> for a block on its own.</p>
+    <spacer />
+  </slide>
+
+  <slide name="Sums, limits and matrices">
+    <p class="kicker">Math</p>
+    <h1>Sums, limits and matrices</h1>
+    <grid columns="2" gap="14pt" flex="1">
+      <box class="card">
+        <p class="name">Basel problem</p>
+        <math>\sum_{n=1}^{\infty} \frac{1}{n^2} = \frac{\pi^2}{6}</math>
+      </box>
+      <box class="card">
+        <p class="name">A famous limit</p>
+        <math>\lim_{x \to 0} \frac{\sin x}{x} = 1</math>
+      </box>
+      <box class="card">
+        <p class="name">Rotation matrix</p>
+        <math>R(\theta) = \begin{pmatrix} \cos\theta & -\sin\theta \\ \sin\theta & \cos\theta \end{pmatrix}</math>
+      </box>
+      <box class="card">
+        <p class="name">Bayes' theorem</p>
+        <math>P(A \mid B) = \frac{P(B \mid A)\, P(A)}{P(B)}</math>
+      </box>
+    </grid>
+  </slide>
+</deck>

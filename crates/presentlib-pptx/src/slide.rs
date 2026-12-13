@@ -1,9 +1,8 @@
 //! Slide and slide-layout XML assembly.
 
 use std::collections::HashMap;
-use std::path::Path;
 
-use presentlib_ir::{Animation, NoteBlock, RichSpan, Theme};
+use presentlib_ir::{Animation, AssetSource, NoteBlock, RichSpan, Theme};
 use presentlib_layout::{LayoutNode, LayoutSlide};
 
 use presentlib_pptx_core::drawingml::{background_xml, embed_background_fill};
@@ -67,7 +66,7 @@ pub(crate) struct LayoutRenderInputs<'a> {
     pub root: &'a LayoutNode,
     pub slide_count: usize,
     pub theme: &'a Theme,
-    pub base_dir: Option<&'a Path>,
+    pub assets: AssetSource<'a>,
     pub slide_targets: &'a HashMap<String, usize>,
 }
 
@@ -88,14 +87,14 @@ pub(crate) fn render_layout(
         SlideEmitter::new(
             sctx,
             inputs.theme,
-            inputs.base_dir,
+            inputs.assets,
             parts,
             inputs.slide_targets,
             master,
         ),
         &inputs.root.children,
     );
-    let bg_xml = render_background(inputs.root, inputs.base_dir, parts, &mut tree.rels);
+    let bg_xml = render_background(inputs.root, inputs.assets, parts, &mut tree.rels);
 
     RenderedPart {
         xml: ooxml::custom_slide_layout_xml(inputs.name, &bg_xml, &tree.sp_tree),
@@ -108,7 +107,7 @@ pub(crate) struct SlideRenderInputs<'a> {
     pub slide_count: usize,
     pub layout_rel_target: &'a str,
     pub theme: &'a Theme,
-    pub base_dir: Option<&'a Path>,
+    pub assets: AssetSource<'a>,
     pub slide_targets: &'a HashMap<String, usize>,
 }
 
@@ -127,7 +126,7 @@ pub(crate) fn render_slide(
         SlideEmitter::new(
             sctx,
             inputs.theme,
-            inputs.base_dir,
+            inputs.assets,
             parts,
             inputs.slide_targets,
             layout_rel,
@@ -167,7 +166,7 @@ pub(crate) fn render_slide(
         }
     });
 
-    let bg_xml = render_background(&slide.root, inputs.base_dir, parts, &mut tree.rels);
+    let bg_xml = render_background(&slide.root, inputs.assets, parts, &mut tree.rels);
 
     let xml = ooxml::slide_document_xml(
         slide.name.as_deref(),
@@ -188,11 +187,11 @@ pub(crate) fn render_slide(
 
 fn render_background(
     root: &LayoutNode,
-    base_dir: Option<&Path>,
+    assets: AssetSource<'_>,
     parts: &mut PackageParts,
     rels: &mut Vec<SlideRel>,
 ) -> String {
-    if let Some(fill) = embed_background_fill(root, 1.0, base_dir, parts, rels) {
+    if let Some(fill) = embed_background_fill(root, 1.0, assets, parts, rels) {
         let bg_pr = El::new("p:bgPr").raw(fill).child(El::new("a:effectLst"));
         format!("    {}\n", El::new("p:bg").child(bg_pr))
     } else {

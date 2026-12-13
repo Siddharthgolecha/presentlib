@@ -1,8 +1,9 @@
 //! Package parts and slide relationships accumulated while emitting slides.
 
 use std::collections::HashMap;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
+use presentlib_ir::AssetSource;
 use presentlib_layout::LayoutSlide;
 use presentlib_xml::El;
 
@@ -90,12 +91,14 @@ impl PackageParts {
     /// Read a local image and register it as `ppt/media/imageN.ext`.
     /// Returns the slide-relative relationship target, or `None` if the file is unreadable.
     pub fn embed_media(&mut self, base_dir: Option<&Path>, src: &str) -> Option<String> {
-        let path = match base_dir {
-            Some(dir) => dir.join(src),
-            None => PathBuf::from(src),
-        };
-        let bytes = std::fs::read(&path).ok()?;
-        let ext = path
+        self.embed_media_from(AssetSource::Dir(base_dir), src)
+    }
+
+    /// Like [`PackageParts::embed_media`], reading through any [`AssetSource`] (filesystem or an
+    /// in-memory project).
+    pub fn embed_media_from(&mut self, assets: AssetSource<'_>, src: &str) -> Option<String> {
+        let bytes = assets.read(src)?;
+        let ext = Path::new(src)
             .extension()
             .and_then(|e| e.to_str())
             .unwrap_or("png")
@@ -130,12 +133,18 @@ impl PackageParts {
         src: &str,
         prefix: &str,
     ) -> Option<(String, String)> {
-        let path = match base_dir {
-            Some(dir) => dir.join(src),
-            None => PathBuf::from(src),
-        };
-        let bytes = std::fs::read(&path).ok()?;
-        let ext = path
+        self.embed_named_media_from(AssetSource::Dir(base_dir), src, prefix)
+    }
+
+    /// Like [`PackageParts::embed_named_media`], reading through any [`AssetSource`].
+    pub fn embed_named_media_from(
+        &mut self,
+        assets: AssetSource<'_>,
+        src: &str,
+        prefix: &str,
+    ) -> Option<(String, String)> {
+        let bytes = assets.read(src)?;
+        let ext = Path::new(src)
             .extension()
             .and_then(|e| e.to_str())
             .unwrap_or("bin")

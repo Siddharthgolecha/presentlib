@@ -88,7 +88,7 @@ export type CompileOutcome =
   | { kind: "error"; response?: CompileResponse; diagnostics: Diagnostic[]; requestId: number };
 
 export type WorkerRequest =
-  | { type: "init"; id: number; wasmUrl?: string }
+  | { type: "init"; id: number; wasmUrl?: string; debug?: boolean }
   | { type: "compile"; id: number; request: CompileRequest }
   | { type: "pptx"; id: number; request: CompileRequest }
   | { type: "addAsset"; id: number; path: string; bytes: ArrayBuffer }

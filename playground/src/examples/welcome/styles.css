@@ -1,0 +1,53 @@
+/* presentlib brand palette: ink #172D38, teal #159A91, mint #48D0BF, canvas #F7F9F8, slate #64748B */
+:root {
+  --ink: #172D38;
+  --teal: #159A91;
+  --mint: #48D0BF;
+  --canvas: #F7F9F8;
+  --slate: #64748B;
+  --primary: #159A91;
+  --text: #172D38;
+  --muted: #64748B;
+  --surface: #FFFFFF;
+  --border: #DCE5E3;
+  --background: #F7F9F8;
+}
+
+slide { padding: 40pt 56pt; gap: 14pt; }
+
+/* ---- Slide 1: hero ---- */
+slide.hero {
+  background: linear-gradient(135deg, #172D38 0%, #1F4450 60%, #159A91 135%);
+  padding: 56pt 64pt;
+  justify-content: center;
+  gap: 10pt;
+}
+.orb   { position: absolute; border-radius: 999pt; background: radial-gradient(circle at 35% 35%, #48D0BF 0%, #159A91 60%, #172D38 100%); }
+.orb-a { left: 640pt; top: 0pt; width: 320pt; height: 320pt; opacity: 0.55; }
+.orb-b { left: 790pt; top: 350pt; width: 170pt; height: 170pt; opacity: 0.35; }
+.ring  { position: absolute; left: 640pt; top: 230pt; width: 120pt; height: 120pt; border: 3pt solid #48D0BF; opacity: 0.45; }
+
+.eyebrow    { color: var(--mint); font-size: 13pt; font-weight: bold; letter-spacing: 3pt; text-transform: uppercase; }
+.hero-title { color: white; font-size: 54pt; font-weight: bold; }
+.verbs      { gap: 18pt; }
+.verb       { font-size: 32pt; font-weight: bold; color: #DCE5E3; }
+.verb-last  { font-size: 32pt; font-weight: bold; color: var(--mint); }
+.hero-sub   { color: #B8C7CC; font-size: 17pt; width: 560pt; }
+.pills      { gap: 10pt; }
+.pill       { vertical-align: middle; height: 28pt; background: rgba(72, 208, 191, 0.18); border: 1pt solid #48D0BF; border-radius: 14pt; color: #DFFBF6; font-size: 12pt; padding: 5pt 14pt; }
+
+/* ---- Slide 2: how it works ---- */
+.kicker { color: var(--teal); font-size: 12pt; font-weight: bold; letter-spacing: 2pt; text-transform: uppercase; }
+.title  { color: var(--ink); font-size: 30pt; font-weight: bold; }
+.step   { background: white; border: 1pt solid var(--border); border-left: 5pt solid var(--teal); border-radius: 8pt; padding: 12pt 16pt; gap: 3pt; }
+.step-n { color: var(--teal); font-size: 12pt; font-weight: bold; letter-spacing: 1pt; }
+.step-t { color: var(--ink); font-size: 20pt; font-weight: bold; }
+.step-d { color: var(--slate); font-size: 13pt; }
+
+/* ---- Slide 3: features ---- */
+.feature   { background: white; border: 1pt solid var(--border); border-radius: 10pt; padding: 14pt 16pt; gap: 5pt; }
+.feature-t { color: var(--ink); font-size: 22pt; font-weight: bold; }
+.feature-d { color: var(--slate); font-size: 15pt; }
+.cta       { background: var(--ink); border-radius: 10pt; padding: 14pt 20pt; gap: 14pt; align-items: center; }
+.cta-t     { color: white; font-size: 15pt; font-weight: bold; }
+.cta-d     { color: #B8C7CC; font-size: 12pt; }

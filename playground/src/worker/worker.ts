@@ -1,0 +1,288 @@
+import type {
+  BuildInfo,
+  CompileResponse,
+  Diagnostic,
+  FontInfo,
+  Inspection,
+  WorkerRequest,
+  WorkerResponse,
+} from "../sdk/types.js";
+
+type WasmModule = typeof import("../wasm/pkg/presentlib_wasm.js");
+type CompilerInstance = InstanceType<WasmModule["Compiler"]>;
+
+let wasmModule: WasmModule | null = null;
+let compiler: CompilerInstance | null = null;
+let isDead = false;
+let debugEnabled = false;
+
+function isDebugActive(initDebug?: boolean, wasmUrl?: string): boolean {
+  if (initDebug === true) return true;
+  if (typeof self !== "undefined" && self.name === "presentlib-debug") return true;
+  if (wasmUrl && (wasmUrl.includes("?debug") || wasmUrl.includes("&debug"))) return true;
+  return false;
+}
+
+function isTrapError(err: unknown): boolean {
+  if (typeof WebAssembly !== "undefined" && typeof WebAssembly.RuntimeError !== "undefined") {
+    if (err instanceof WebAssembly.RuntimeError) return true;
+  }
+  if (err && typeof err === "object") {
+    const errorObj = err as { name?: string; message?: string };
+    if (errorObj.name === "RuntimeError") return true;
+    const msg = String(errorObj.message || "").toLowerCase();
+    if (
+      msg.includes("unreachable") ||
+      msg.includes("out of memory") ||
+      msg.includes("oom") ||
+      msg.includes("memory access out of bounds") ||
+      msg.includes("table index out of bounds") ||
+      msg.includes("null function or function signature mismatch") ||
+      msg.includes("integer divide by zero") ||
+      msg.includes("invalid conversion to integer")
+    ) {
+      return true;
+    }
+  }
+  const str = String(err).toLowerCase();
+  return str.includes("unreachable") || str.includes("runtimeerror") || str.includes("out of memory");
+}
+
+function parseDiagnostics(err: unknown): Diagnostic[] | undefined {
+  if (typeof err === "string") {
+    try {
+      const parsed = JSON.parse(err);
+      if (Array.isArray(parsed)) {
+        return parsed as Diagnostic[];
+      }
+    } catch {
+      // not JSON
+    }
+  } else if (err && typeof err === "object" && "message" in err && typeof (err as { message: unknown }).message === "string") {
+    try {
+      const parsed = JSON.parse((err as { message: string }).message);
+      if (Array.isArray(parsed)) {
+        return parsed as Diagnostic[];
+      }
+    } catch {
+      // not JSON
+    }
+  }
+  return undefined;
+}
+
+function postResponse(response: WorkerResponse, transfer?: Transferable[]): void {
+  if (transfer && transfer.length > 0) {
+    self.postMessage(response, transfer);
+  } else {
+    self.postMessage(response);
+  }
+}
+
+async function handleInit(req: Extract<WorkerRequest, { type: "init" }>): Promise<void> {
+  const start = performance.now();
+  debugEnabled = isDebugActive(req.debug, req.wasmUrl);
+
+  try {
+    wasmModule = await import("../wasm/pkg/presentlib_wasm.js");
+    const wasmUrl = req.wasmUrl ?? new URL("../wasm/pkg/presentlib_wasm_bg.wasm", import.meta.url).href;
+    await wasmModule.default(wasmUrl);
+    compiler = new wasmModule.Compiler();
+
+    const buildInfoStr = wasmModule.Compiler.buildInfo();
+    const buildInfo: BuildInfo = JSON.parse(buildInfoStr);
+
+    const fontsStr = compiler.fonts();
+    const fonts: FontInfo[] = JSON.parse(fontsStr);
+
+    const initMs = performance.now() - start;
+    postResponse({
+      type: "ready",
+      id: req.id,
+      info: buildInfo,
+      fonts,
+      initMs,
+    });
+  } catch (err) {
+    isDead = true;
+    postResponse({
+      type: "failure",
+      id: req.id,
+      kind: "load",
+      message: err instanceof Error ? err.message : String(err),
+    });
+  }
+}
+
+function handleMessage(event: MessageEvent<WorkerRequest>): void {
+  const req = event.data;
+  if (!req || typeof req !== "object" || typeof req.id !== "number") {
+    return;
+  }
+
+  if (isDead) {
+    postResponse({
+      type: "failure",
+      id: req.id,
+      kind: "trap",
+      message: "Worker is dead after previous runtime trap",
+    });
+    return;
+  }
+
+  if (req.type === "init") {
+    void handleInit(req);
+    return;
+  }
+
+  if (!compiler) {
+    postResponse({
+      type: "failure",
+      id: req.id,
+      kind: "load",
+      message: "Compiler is not initialized. Send init request first.",
+    });
+    return;
+  }
+
+  try {
+    switch (req.type) {
+      case "compile": {
+        const start = performance.now();
+        const responseJson = compiler.compile(JSON.stringify(req.request));
+        const response: CompileResponse = JSON.parse(responseJson);
+        const elapsedMs = performance.now() - start;
+        postResponse({
+          type: "compiled",
+          id: req.id,
+          response,
+          elapsedMs,
+        });
+        break;
+      }
+
+      case "pptx": {
+        const bytes = compiler.compilePptx(JSON.stringify(req.request));
+        const copy = new Uint8Array(bytes.byteLength);
+        copy.set(bytes);
+        const buffer = copy.buffer as ArrayBuffer;
+        postResponse(
+          {
+            type: "pptx",
+            id: req.id,
+            bytes: buffer,
+            diagnostics: [],
+          },
+          [buffer]
+        );
+        break;
+      }
+
+      case "addAsset": {
+        compiler.addAsset(req.path, new Uint8Array(req.bytes));
+        postResponse({
+          type: "ok",
+          id: req.id,
+        });
+        break;
+      }
+
+      case "removeAsset": {
+        const removed = compiler.removeAsset(req.path);
+        postResponse({
+          type: "ok",
+          id: req.id,
+          data: removed,
+        });
+        break;
+      }
+
+      case "clearAssets": {
+        compiler.clearAssets();
+        postResponse({
+          type: "ok",
+          id: req.id,
+        });
+        break;
+      }
+
+      case "addFont": {
+        const fontsJson = compiler.addFont(new Uint8Array(req.bytes));
+        const fonts: FontInfo[] = JSON.parse(fontsJson);
+        postResponse({
+          type: "ok",
+          id: req.id,
+          data: fonts,
+        });
+        break;
+      }
+
+      case "inspect": {
+        const inspectJson = compiler.inspect(JSON.stringify(req.request));
+        const inspection: Inspection = JSON.parse(inspectJson);
+        postResponse({
+          type: "inspected",
+          id: req.id,
+          inspection,
+        });
+        break;
+      }
+
+      case "debugTrap": {
+        if (!debugEnabled) {
+          postResponse({
+            type: "failure",
+            id: req.id,
+            kind: "rejected",
+            message: "debugTrap is only permitted when debug mode is enabled",
+          });
+          return;
+        }
+        throw new WebAssembly.RuntimeError("unreachable");
+      }
+
+      case "debugHang": {
+        if (!debugEnabled) {
+          postResponse({
+            type: "failure",
+            id: req.id,
+            kind: "rejected",
+            message: "debugHang is only permitted when debug mode is enabled",
+          });
+          return;
+        }
+        // Intentional infinite busy loop for e2e timeout tests
+        while (true) {
+          // busy wait
+        }
+      }
+
+      default: {
+        const unknownReq = req as { type: string; id: number };
+        postResponse({
+          type: "failure",
+          id: unknownReq.id,
+          kind: "rejected",
+          message: `Unknown request type: ${unknownReq.type}`,
+        });
+        break;
+      }
+    }
+  } catch (err) {
+    const isTrap = isTrapError(err);
+    if (isTrap) {
+      isDead = true;
+    }
+    const diagnostics = parseDiagnostics(err);
+    const message = err instanceof Error ? err.message : String(err);
+    postResponse({
+      type: "failure",
+      id: req.id,
+      kind: isTrap ? "trap" : "rejected",
+      message,
+      ...(diagnostics ? { diagnostics } : {}),
+    });
+  }
+}
+
+self.addEventListener("message", handleMessage);

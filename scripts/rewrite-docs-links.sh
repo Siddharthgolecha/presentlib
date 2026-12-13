@@ -8,6 +8,7 @@
 # Those work on GitHub and in editors, but not in the published book. This
 # script rewrites them in the copy only; docs/ itself is never modified.
 #
+# (<top> is crates, examples, test-support, playground or scripts.)
 #   ../<path>.<ext>:LINE  ->  https://github.com/<slug>/blob/<ref>/<path>.<ext>#L<LINE>
 #   ../<path>.<ext>       ->  https://github.com/<slug>/blob/<ref>/<path>.<ext>
 #   ../<dir>              ->  https://github.com/<slug>/tree/<ref>/<dir>
@@ -61,9 +62,9 @@ rewrite() {
   local file=$1 tmp
   tmp=$(mktemp)
   sed -E \
-    -e "s@\]\((\.\./)+((crates|examples|test-support)/[^):]*):([0-9]+)\)@](${esc_base}/blob/${esc_ref}/\2#L\4)@g" \
-    -e "s@\]\((\.\./)+((crates|examples|test-support)/[^)]*\.[^)/]*)\)@](${esc_base}/blob/${esc_ref}/\2)@g" \
-    -e "s@\]\((\.\./)+((crates|examples|test-support)[^)]*)\)@](${esc_base}/tree/${esc_ref}/\2)@g" \
+    -e "s@\]\((\.\./)+((crates|examples|test-support|playground|scripts)/[^):]*):([0-9]+)\)@](${esc_base}/blob/${esc_ref}/\2#L\4)@g" \
+    -e "s@\]\((\.\./)+((crates|examples|test-support|playground|scripts)/[^)]*\.[^)/]*)\)@](${esc_base}/blob/${esc_ref}/\2)@g" \
+    -e "s@\]\((\.\./)+((crates|examples|test-support)[^)]*|(playground|scripts)(/[^)]*)?)\)@](${esc_base}/tree/${esc_ref}/\2)@g" \
     "$file" > "$tmp"
   cat "$tmp" > "$file"
   rm -f "$tmp"
@@ -75,7 +76,7 @@ done < <(find "$out" -type f -name '*.md' -print0)
 
 # Guide chapters use ../ for valid links to parent pages. Look for repository
 # paths that should have been rewritten.
-if leftover=$(grep -rnE '\]\((\.\./)+(crates|examples|test-support)(/|\))' "$out" --include='*.md'); then
+if leftover=$(grep -rnE '\]\((\.\./)+(crates|examples|test-support|playground|scripts)(/|\))' "$out" --include='*.md'); then
   echo "warning: links that still point outside docs/:" >&2
   echo "$leftover" >&2
 fi

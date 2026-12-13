@@ -1,0 +1,43 @@
+<!doctype html>
+<deck title="Dark theme" theme="dark" size="16:9">
+  <link rel="stylesheet" href="styles.css" />
+
+  <slide name="Hero">
+    <p class="kicker">Dark theme</p>
+    <h1 class="title">Ship in the dark</h1>
+    <box class="glow" flex="1" justify="center">
+      <p class="lead">Set <code>theme="dark"</code> on the deck, then refine colours in a stylesheet.</p>
+      <p class="note">Charts, tables and code blocks pick up the dark palette automatically.</p>
+    </box>
+  </slide>
+
+  <slide name="Metrics">
+    <p class="kicker">Dashboard</p>
+    <h1 class="title">Metrics on a dark canvas</h1>
+    <row gap="14pt">
+      <box class="card" flex="1"><p class="big">98.7%</p><p class="card-title">Uptime</p><p class="note">Last 30 days</p></box>
+      <box class="card" flex="1"><p class="big2">212 ms</p><p class="card-title">P95 latency</p><p class="note">Down 18%</p></box>
+      <box class="card" flex="1"><p class="big">4.8k</p><p class="card-title">Requests per minute</p><p class="note">Peak this week</p></box>
+    </row>
+    <chart flex="1" kind="line" categories="Mon, Tue, Wed, Thu, Fri, Sat, Sun"
+           alt="Requests per minute rise through the week and peak on Friday.">
+      <series name="Requests (k)" color="#5EEAD4" values="3.1, 3.4, 3.9, 4.2, 4.8, 3.6, 3.0" />
+      <series name="Errors (k)" color="#A78BFA" values="0.4, 0.3, 0.5, 0.3, 0.4, 0.2, 0.2" />
+      <legend pos="bottom" />
+    </chart>
+  </slide>
+
+  <slide name="Table">
+    <p class="kicker">Table</p>
+    <h1 class="title">Tables follow the theme</h1>
+    <table borders="horizontal" header-fill="surface" col-widths="2, 1, 1">
+      <thead><tr><th>Service</th><th align="right">Latency</th><th align="right">Status</th></tr></thead>
+      <tbody>
+        <tr><td>API gateway</td><td align="right">42 ms</td><td align="right" color="green">Healthy</td></tr>
+        <tr><td>Search</td><td align="right">118 ms</td><td align="right" color="green">Healthy</td></tr>
+        <tr><td>Exports</td><td align="right">640 ms</td><td align="right" color="orange">Degraded</td></tr>
+      </tbody>
+    </table>
+    <spacer />
+  </slide>
+</deck>

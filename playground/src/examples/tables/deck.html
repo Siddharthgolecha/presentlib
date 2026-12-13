@@ -1,0 +1,97 @@
+<!doctype html>
+<deck title="Native tables" theme="default" size="16:9">
+  <style>
+    :root { --accent: #0F62FE; }
+
+    slide { padding: 30pt 44pt; gap: 12pt; }
+
+    .kicker { color: var(--accent); font-size: 11pt; font-weight: bold; letter-spacing: 1pt; text-transform: uppercase; }
+    .note   { color: muted; font-size: 12pt; }
+  </style>
+
+  <slide name="Striped table">
+    <p class="kicker">Tables</p>
+    <h1>A table with a header, stripes and a footnote</h1>
+    <table borders="horizontal" header-fill="surface" zebra col-widths="2, 1, 1, 1">
+      <thead><tr><th>Region</th><th align="right">Revenue</th><th align="right">Growth</th><th align="right">Margin</th></tr></thead>
+      <tbody>
+        <tr><td>EMEA</td><td align="right">$4.2M</td><td align="right" color="green">+12%</td><td align="right">31%</td></tr>
+        <tr><td>APAC</td><td align="right">$2.4M</td><td align="right" color="green">+31%</td><td align="right">27%</td></tr>
+        <tr><td>Americas</td><td align="right">$4.8M</td><td align="right" color="red">-3%</td><td align="right">34%</td></tr>
+        <tr><td>Rest of world</td><td align="right">$0.9M</td><td align="right" color="green">+8%</td><td align="right">22%</td></tr>
+        <tr><td colspan="4" bg="surface"><i>Growth is year over year. Figures are unaudited.</i></td></tr>
+      </tbody>
+    </table>
+    <spacer />
+  </slide>
+
+  <slide name="Borders and merged cells">
+    <p class="kicker">Tables</p>
+    <h1>Full borders, filled header, merged cells</h1>
+    <row gap="16pt" flex="1" align="start">
+      <table flex="1" borders="all" header-fill="primary" col-widths="1, 1, 1">
+        <thead><tr><th color="white">Team</th><th color="white" align="center">H1</th><th color="white" align="center">H2</th></tr></thead>
+        <tbody>
+          <tr><td rowspan="2">Platform</td><td align="center">4</td><td align="center">6</td></tr>
+          <tr><td align="center">5</td><td align="center">7</td></tr>
+          <tr><td>Data</td><td align="center">3</td><td align="center">3</td></tr>
+        </tbody>
+      </table>
+      <table flex="1" borders="none" header-fill="navy" col-widths="2, 1">
+        <thead><tr><th color="white">Plan</th><th color="white" align="right">Price</th></tr></thead>
+        <tbody>
+          <tr><td>Starter</td><td align="right">$0</td></tr>
+          <tr><td>Team</td><td align="right">$12</td></tr>
+          <tr><td bg="surface"><b>Business</b></td><td bg="surface" align="right"><b>$29</b></td></tr>
+        </tbody>
+      </table>
+    </row>
+  </slide>
+
+  <slide name="In-cell visuals">
+    <p class="kicker">Tables</p>
+    <h1>Data bars and sparklines in cells</h1>
+    <table col-widths="2, 1, 2, 2" borders="horizontal" header-fill="surface" width="860pt" height="180pt">
+      <thead><tr><th>Team</th><th align="right">SLA met</th><th>Progress</th><th>Last five weeks</th></tr></thead>
+      <tbody>
+        <tr>
+          <td>Support</td><td align="right">91%</td>
+          <td><data-bar value="91" max="100" color="primary" track="#DBEAFE" /></td>
+          <td><sparkline values="78,84,83,88,91" color="primary" /></td>
+        </tr>
+        <tr>
+          <td>Billing</td><td align="right">84%</td>
+          <td><data-bar value="84" max="100" color="teal" track="#CCFBF1" /></td>
+          <td><sparkline values="90,88,86,85,84" color="teal" /></td>
+        </tr>
+        <tr>
+          <td>Onboarding</td><td align="right">72%</td>
+          <td><data-bar value="72" max="100" color="orange" track="#FFEDD5" /></td>
+          <td><sparkline values="60,64,70,69,72" color="orange" /></td>
+        </tr>
+      </tbody>
+    </table>
+    <spacer />
+  </slide>
+
+  <slide name="Table versus chart">
+    <p class="kicker">Before and after</p>
+    <h1>Same data, two readings</h1>
+    <p class="note">The table gives exact values. The chart shows at a glance that Americas and EMEA are similar and APAC is about half of either.</p>
+    <row gap="16pt" flex="1" align="start">
+      <table flex="1" borders="horizontal" header-fill="surface" col-widths="2, 1">
+        <thead><tr><th>Region</th><th align="right">Revenue ($M)</th></tr></thead>
+        <tbody>
+          <tr><td>EMEA</td><td align="right">4.2</td></tr>
+          <tr><td>APAC</td><td align="right">2.4</td></tr>
+          <tr><td>Americas</td><td align="right">4.8</td></tr>
+        </tbody>
+      </table>
+      <chart kind="bar" flex="1" height="200pt" categories="Americas, EMEA, APAC" show-values="true"
+             alt="Revenue by region in millions: Americas 4.8, EMEA 4.2, APAC 2.4.">
+        <series name="Revenue ($M)" color="primary" values="4.8, 4.2, 2.4" />
+        <legend visible="false" />
+      </chart>
+    </row>
+  </slide>
+</deck>

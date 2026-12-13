@@ -12,6 +12,7 @@ guide/index
 :hidden:
 :caption: Using presentlib
 
+playground
 html-reference
 diagram-providers
 css-reference
@@ -24,6 +25,7 @@ api-reference
 :caption: Contributing
 
 rust-architecture
+playground-architecture
 rust-api
 extending
 changelog

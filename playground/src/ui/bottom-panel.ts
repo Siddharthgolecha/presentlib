@@ -1,0 +1,261 @@
+/**
+ * playground/src/ui/bottom-panel.ts
+ *
+ * Collapsible bottom panel containing Problems list (with severity filters, jump to line)
+ * and Output tab (timings, font substitutions, sanitizer removals).
+ */
+
+import { AppStore } from "./state";
+import { Diagnostic } from "../sdk/types";
+import { sortDiagnostics, countBySeverity } from "./lib/diagnostics-view";
+
+export interface BottomPanelCallbacks {
+  onSelectProblem(diagnostic: Diagnostic): void;
+  onClose(): void;
+}
+
+export class BottomPanel {
+  readonly element: HTMLElement;
+  private readonly store: AppStore;
+  private readonly callbacks: BottomPanelCallbacks;
+
+  private problemsTabBtn!: HTMLElement;
+  private outputTabBtn!: HTMLElement;
+  private problemsContainer!: HTMLElement;
+  private outputContainer!: HTMLElement;
+  private problemsList!: HTMLElement;
+
+  constructor(store: AppStore, callbacks: BottomPanelCallbacks) {
+    this.store = store;
+    this.callbacks = callbacks;
+
+    this.element = document.createElement("div");
+    this.element.className = "bottom-panel collapsed";
+    this.element.setAttribute("role", "region");
+    this.element.setAttribute("aria-label", "Diagnostics and output panel");
+
+    this.initDOM();
+
+    this.store.subscribe((state) => {
+      this.update(state);
+    });
+  }
+
+  private initDOM(): void {
+    // Header with tabs and close button
+    const header = document.createElement("div");
+    header.className = "bottom-panel-header";
+
+    const tabsGroup = document.createElement("div");
+    tabsGroup.className = "bottom-panel-tabs";
+
+    this.problemsTabBtn = document.createElement("button");
+    this.problemsTabBtn.className = "bottom-panel-tab active";
+    this.problemsTabBtn.textContent = "Problems";
+    this.problemsTabBtn.addEventListener("click", () => {
+      this.store.setState({ bottomPanelTab: "problems" });
+    });
+    tabsGroup.appendChild(this.problemsTabBtn);
+
+    this.outputTabBtn = document.createElement("button");
+    this.outputTabBtn.className = "bottom-panel-tab";
+    this.outputTabBtn.textContent = "Output";
+    this.outputTabBtn.addEventListener("click", () => {
+      this.store.setState({ bottomPanelTab: "output" });
+    });
+    tabsGroup.appendChild(this.outputTabBtn);
+
+    header.appendChild(tabsGroup);
+
+    const closeBtn = document.createElement("button");
+    closeBtn.className = "btn-status";
+    closeBtn.innerHTML = "&times;";
+    closeBtn.title = "Close panel";
+    closeBtn.setAttribute("aria-label", "Close panel");
+    closeBtn.addEventListener("click", () => this.callbacks.onClose());
+    header.appendChild(closeBtn);
+
+    this.element.appendChild(header);
+
+    // Body container
+    const body = document.createElement("div");
+    body.className = "bottom-panel-body";
+
+    // 1. Problems Container
+    this.problemsContainer = document.createElement("div");
+    this.problemsContainer.className = "problems-panel";
+
+    const filterToolbar = document.createElement("div");
+    filterToolbar.className = "problems-toolbar";
+
+    const createFilterBtn = (filter: "all" | "error" | "warning" | "info", label: string) => {
+      const btn = document.createElement("button");
+      btn.className = `filter-btn ${this.store.getState().problemsFilter === filter ? "active" : ""}`;
+      btn.textContent = label;
+      btn.addEventListener("click", () => {
+        this.store.setState({ problemsFilter: filter });
+      });
+      return btn;
+    };
+
+    filterToolbar.appendChild(createFilterBtn("all", "All"));
+    filterToolbar.appendChild(createFilterBtn("error", "Errors"));
+    filterToolbar.appendChild(createFilterBtn("warning", "Warnings"));
+    filterToolbar.appendChild(createFilterBtn("info", "Info"));
+    this.problemsContainer.appendChild(filterToolbar);
+
+    this.problemsList = document.createElement("ul");
+    this.problemsList.className = "problems-list";
+    this.problemsList.setAttribute("data-testid", "problems-list");
+    this.problemsContainer.appendChild(this.problemsList);
+
+    body.appendChild(this.problemsContainer);
+
+    // 2. Output Container
+    this.outputContainer = document.createElement("div");
+    this.outputContainer.className = "output-panel";
+    this.outputContainer.style.display = "none";
+    body.appendChild(this.outputContainer);
+
+    this.element.appendChild(body);
+  }
+
+  private update(state: Readonly<import("./state").AppState>): void {
+    // Visibility
+    if (state.bottomPanelOpen) {
+      this.element.classList.remove("collapsed");
+    } else {
+      this.element.classList.add("collapsed");
+    }
+
+    // Active tab
+    if (state.bottomPanelTab === "problems") {
+      this.problemsTabBtn.classList.add("active");
+      this.outputTabBtn.classList.remove("active");
+      this.problemsContainer.style.display = "flex";
+      this.outputContainer.style.display = "none";
+    } else {
+      this.problemsTabBtn.classList.remove("active");
+      this.outputTabBtn.classList.add("active");
+      this.problemsContainer.style.display = "none";
+      this.outputContainer.style.display = "flex";
+    }
+
+    // Update Problems tab badge
+    const counts = countBySeverity(state.diagnostics);
+    this.problemsTabBtn.textContent = `Problems (${counts.total})`;
+
+    // Render problems list
+    this.renderProblems(state);
+
+    // Render output info
+    this.renderOutput(state);
+  }
+
+  private renderProblems(state: Readonly<import("./state").AppState>): void {
+    this.problemsList.innerHTML = "";
+
+    const sorted = sortDiagnostics(state.diagnostics);
+    const filtered = sorted.filter((d) => {
+      if (state.problemsFilter === "all") return true;
+      return d.severity === state.problemsFilter;
+    });
+
+    if (filtered.length === 0) {
+      const empty = document.createElement("div");
+      empty.className = "problems-empty";
+      empty.textContent = "No problems found";
+      this.problemsList.appendChild(empty);
+      return;
+    }
+
+    for (const diag of filtered) {
+      const item = document.createElement("li");
+      item.className = "problem-item";
+      item.setAttribute("data-testid", "problem-item");
+      item.setAttribute("tabindex", "0");
+      item.setAttribute("role", "button");
+
+      const badge = document.createElement("span");
+      badge.className = `problem-badge ${diag.severity}`;
+      badge.textContent = diag.severity;
+      item.appendChild(badge);
+
+      if (diag.file || diag.line !== null) {
+        const loc = document.createElement("span");
+        loc.className = "problem-location";
+        const fileStr = diag.file ?? state.project.entry;
+        const lineStr = diag.line !== null ? `:${diag.line}` : "";
+        const colStr = diag.column !== null ? `:${diag.column}` : "";
+        loc.textContent = `${fileStr}${lineStr}${colStr}`;
+        item.appendChild(loc);
+      }
+
+      const code = document.createElement("span");
+      code.className = "problem-code";
+      code.textContent = diag.code;
+      item.appendChild(code);
+
+      const msg = document.createElement("span");
+      msg.className = "problem-message";
+      msg.textContent = diag.message;
+      item.appendChild(msg);
+
+      item.addEventListener("click", () => {
+        this.callbacks.onSelectProblem(diag);
+      });
+
+      item.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          this.callbacks.onSelectProblem(diag);
+        }
+      });
+
+      this.problemsList.appendChild(item);
+    }
+  }
+
+  private renderOutput(state: Readonly<import("./state").AppState>): void {
+    const res = state.lastCompileResponse ?? state.lastSuccessfulResponse;
+
+    let html = `<div><div class="output-section-title">Build & Performance</div>`;
+    if (res && res.timings) {
+      html += `
+        <table class="output-table">
+          <thead><tr><th>Phase</th><th>Duration</th></tr></thead>
+          <tbody>
+            <tr><td>Parse</td><td>${res.timings.parseMs != null ? `${res.timings.parseMs.toFixed(1)} ms` : "—"}</td></tr>
+            <tr><td>Cascade & Style</td><td>${res.timings.styleMs != null ? `${res.timings.styleMs.toFixed(1)} ms` : "—"}</td></tr>
+            <tr><td>Layout</td><td>${res.timings.layoutMs != null ? `${res.timings.layoutMs.toFixed(1)} ms` : "—"}</td></tr>
+            <tr><td>SVG Generation</td><td>${res.timings.svgMs != null ? `${res.timings.svgMs.toFixed(1)} ms` : "—"}</td></tr>
+            <tr><td><strong>Total</strong></td><td><strong>${res.timings.totalMs != null ? `${res.timings.totalMs.toFixed(1)} ms` : "—"}</strong></td></tr>
+          </tbody>
+        </table>
+      `;
+    } else {
+      html += `<p style="color: var(--text-muted);">No compile timing data available.</p>`;
+    }
+    html += `</div>`;
+
+    if (res && res.fonts) {
+      html += `<div><div class="output-section-title">Font Analysis</div>`;
+      if (res.fonts.used && res.fonts.used.length > 0) {
+        html += `<p><strong>Used fonts:</strong> ${res.fonts.used.join(", ")}</p>`;
+      }
+      if (res.fonts.substituted && res.fonts.substituted.length > 0) {
+        html += `<table class="output-table" style="margin-top: 6px;">
+          <thead><tr><th>Requested Family</th><th>Bundled Substitute</th></tr></thead>
+          <tbody>
+            ${res.fonts.substituted.map((s) => `<tr><td>${s.requested}</td><td>${s.actual}</td></tr>`).join("")}
+          </tbody>
+        </table>`;
+      } else {
+        html += `<p style="color: var(--text-muted); margin-top: 4px;">No font substitutions required.</p>`;
+      }
+      html += `</div>`;
+    }
+
+    this.outputContainer.innerHTML = html;
+  }
+}

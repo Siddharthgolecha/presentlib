@@ -1,0 +1,66 @@
+<!doctype html>
+<deck title="Code blocks" theme="default" size="16:9">
+  <style>
+    :root { --accent: #0F62FE; }
+
+    slide { padding: 30pt 44pt; gap: 12pt; }
+
+    .kicker { color: var(--accent); font-size: 11pt; font-weight: bold; letter-spacing: 1pt; text-transform: uppercase; }
+    .note   { color: muted; font-size: 12pt; }
+  </style>
+
+  <slide name="Rust with highlights">
+    <p class="kicker">Code</p>
+    <h1>Syntax-highlighted code</h1>
+    <p class="note">Code blocks are editable PowerPoint shapes, not screenshots. Use <code>highlight</code> to call out lines.</p>
+    <codeblock lang="rust" title="src/main.rs" line-numbers highlight="3-4">
+      fn main() {
+          let values = vec![3.0, 5.0, 8.0];
+          let total: f64 = values.iter().sum();
+          let mean = total / values.len() as f64;
+          println!("mean = {mean:.2}");
+      }
+    </codeblock>
+    <spacer />
+  </slide>
+
+  <slide name="Two languages">
+    <p class="kicker">Code</p>
+    <h1>Python and JSON side by side</h1>
+    <row gap="16pt" flex="1" align="start">
+      <codeblock flex="1" lang="python" title="analyse.py">
+        def mean(values):
+            return sum(values) / len(values)
+
+        scores = [72, 88, 95]
+        print(mean(scores))
+      </codeblock>
+      <codeblock flex="1" lang="json" title="config.json">
+        {
+          "name": "demo",
+          "retries": 3,
+          "features": ["charts", "math"]
+        }
+      </codeblock>
+    </row>
+  </slide>
+
+  <slide name="Light and dark">
+    <p class="kicker">Code</p>
+    <h1>Light and dark themes</h1>
+    <row gap="16pt" flex="1" align="start">
+      <codeblock flex="1" lang="typescript" title="light" theme="light">
+        const add = (a: number, b: number) => a + b;
+        export default add;
+      </codeblock>
+      <codeblock flex="1" lang="typescript" title="dark" theme="dark">
+        const add = (a: number, b: number) => a + b;
+        export default add;
+      </codeblock>
+    </row>
+    <codeblock lang="bash" title="terminal">
+      presentlib build deck.html -o deck.pptx
+    </codeblock>
+    <spacer />
+  </slide>
+</deck>

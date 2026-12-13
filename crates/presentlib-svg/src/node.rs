@@ -184,7 +184,7 @@ impl SvgRenderer<'_> {
             header_fill: header_fill.as_deref(),
             zebra: *zebra,
         };
-        emit_table_svg(ln, &params, self.theme, &mut self.out);
+        emit_table_svg(ln, &params, self.theme, self.font_css(), &mut self.out);
         let geometry = table_cell_rectangles(rows, col_widths, ln.rect);
         for (ri, row) in rows.iter().enumerate() {
             for (ci, cell) in row.iter().enumerate() {
@@ -228,6 +228,7 @@ impl SvgRenderer<'_> {
             ln,
             params,
             self.theme,
+            self.font_css(),
             &mut self.defs,
             &mut self.def_counter,
             &mut self.out,
@@ -235,13 +236,23 @@ impl SvgRenderer<'_> {
     }
 
     fn emit_chart(&mut self, ln: &LayoutNode, spec: &presentlib_ir::ChartSpec) {
+        // Charts print `theme.body_font` as-is, so give them the resolved stack.
+        let resolved;
+        let theme = if let Some(resolver) = self.opts.font_resolver.as_deref() {
+            let mut themed = self.theme.clone();
+            themed.body_font = resolver.resolve(&themed.body_font).css_stack();
+            resolved = themed;
+            &resolved
+        } else {
+            self.theme
+        };
         presentlib_charts::render_chart_svg(
             spec,
             ln.rect.x,
             ln.rect.y,
             ln.rect.width,
             ln.rect.height,
-            self.theme,
+            theme,
             &mut self.out,
         );
     }
@@ -301,7 +312,7 @@ impl SvgRenderer<'_> {
             ));
             self.out.push_str(&format!(
                 "  <image x=\"{ix:.2}\" y=\"{iy:.2}\" width=\"{full_w:.2}\" height=\"{full_h:.2}\" href=\"{}\" preserveAspectRatio=\"none\" clip-path=\"url(#{cid})\"/>\n",
-                svg_escape(src)
+                self.href(src)
             ));
         } else if rx > 0.0 {
             self.def_counter += 1;
@@ -316,7 +327,7 @@ impl SvgRenderer<'_> {
                 r.y,
                 r.width,
                 r.height,
-                svg_escape(src),
+                self.href(src),
                 image_preserve_aspect_ratio(fit)
             ));
         } else {
@@ -326,7 +337,7 @@ impl SvgRenderer<'_> {
                 r.y,
                 r.width,
                 r.height,
-                svg_escape(src),
+                self.href(src),
                 image_preserve_aspect_ratio(fit)
             ));
         }
@@ -370,7 +381,7 @@ impl SvgRenderer<'_> {
         if let Some(p) = poster {
             self.out.push_str(&format!(
                 "  <image x=\"{:.2}\" y=\"{:.2}\" width=\"{:.2}\" height=\"{:.2}\" href=\"{}\" preserveAspectRatio=\"xMidYMid slice\"{opacity}/>\n",
-                r.x, r.y, r.width, r.height, svg_escape(p)
+                r.x, r.y, r.width, r.height, self.href(p)
             ));
         } else {
             let fill = match kind {
@@ -442,6 +453,8 @@ impl SvgRenderer<'_> {
                 width: ln.rect.width,
                 height: ln.rect.height,
                 base_dir: self.opts.base_dir.as_deref(),
+                assets: self.opts.asset_source(),
+                font_resolver: self.opts.font_resolver.as_deref(),
                 theme: self.theme,
             },
             &mut self.defs,

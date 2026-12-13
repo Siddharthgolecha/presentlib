@@ -7,11 +7,9 @@
 pub mod drawingml;
 pub mod parts;
 
-use std::collections::HashMap;
-use std::path::Path;
-
-use presentlib_ir::{Animation, Theme};
+use presentlib_ir::{Animation, AssetSource, Theme};
 use presentlib_layout::LayoutNode;
+use std::collections::HashMap;
 
 use crate::parts::{PackageParts, SlideCtx, SlideRel};
 
@@ -37,7 +35,7 @@ pub struct Connection {
 pub struct SlideEmitter<'a> {
     pub sctx: SlideCtx,
     pub theme: &'a Theme,
-    pub base_dir: Option<&'a Path>,
+    pub assets: AssetSource<'a>,
     pub parts: &'a mut PackageParts,
     pub slide_targets: &'a HashMap<String, usize>,
     shape_ids: HashMap<*const LayoutNode, u32>,
@@ -53,7 +51,7 @@ impl<'a> SlideEmitter<'a> {
     pub fn new(
         sctx: SlideCtx,
         theme: &'a Theme,
-        base_dir: Option<&'a Path>,
+        assets: AssetSource<'a>,
         parts: &'a mut PackageParts,
         slide_targets: &'a HashMap<String, usize>,
         first_rel: SlideRel,
@@ -61,7 +59,7 @@ impl<'a> SlideEmitter<'a> {
         Self {
             sctx,
             theme,
-            base_dir,
+            assets,
             parts,
             slide_targets,
             shape_ids: HashMap::new(),

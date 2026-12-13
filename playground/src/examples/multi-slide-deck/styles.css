@@ -1,0 +1,25 @@
+/* Product launch talk: shared styles for deck.html */
+:root {
+  --accent: #0F62FE;
+  --accent-dark: #002D9C;
+  --ink: #161616;
+}
+
+slide { padding: 34pt 52pt; gap: 12pt; }
+
+.kicker { color: var(--accent); font-size: 12pt; font-weight: bold; letter-spacing: 1pt; text-transform: uppercase; }
+.lead   { font-size: 20pt; color: muted; }
+.note   { color: muted; font-size: 13pt; }
+
+.card       { background: surface; border: 1pt solid border; border-radius: 10pt; padding: 14pt; gap: 5pt; }
+.card-title { font-size: 16pt; font-weight: bold; }
+.big        { font-size: 40pt; font-weight: bold; color: var(--accent); }
+
+/* Title and closing slides */
+.cover   { background: linear-gradient(135deg, #002D9C 0%, #0F62FE 100%); justify-content: center; padding: 56pt 72pt; gap: 14pt; }
+.cover h1, .cover p { color: white; }
+.cover-kicker { color: #A6C8FF; font-size: 13pt; font-weight: bold; letter-spacing: 2pt; text-transform: uppercase; }
+.cover-sub    { font-size: 20pt; color: #D0E2FF; }
+
+.quote      { font-size: 26pt; font-weight: bold; color: var(--ink); }
+.quote-by   { font-size: 14pt; color: muted; }

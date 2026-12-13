@@ -1,0 +1,107 @@
+<!doctype html>
+<deck title="Northwind Notes: launch talk" author="Alex Rivera" company="Northwind" theme="default" size="16:9" transition="fade">
+  <link rel="stylesheet" href="styles.css" />
+
+  <footer>
+    <row align="center">
+      <caption color="muted">Northwind Notes launch</caption>
+      <spacer />
+      <caption color="muted"><slide-number /> / <slide-count /></caption>
+    </row>
+  </footer>
+
+  <section name="Opening">
+    <slide name="Title" class="cover" no-master transition="none"
+           notes="Welcome everyone. Introduce yourself in one sentence, then state the goal: ten minutes, one decision.">
+      <p class="cover-kicker">Product launch</p>
+      <h1 text-style="display">Northwind Notes is ready to ship</h1>
+      <p class="cover-sub">What we built, what it did for beta users, and what we need to launch.</p>
+    </slide>
+
+    <slide name="Agenda" notes="Keep this slide under thirty seconds. The links jump to the matching slide.">
+      <p class="kicker">Agenda</p>
+      <h1>Four things in ten minutes</h1>
+      <ol item-gap="8pt">
+        <li><a href="#Problem">The problem we set out to solve</a></li>
+        <li><a href="#Results">What beta users told us</a></li>
+        <li><a href="#Roadmap">Where we go next</a></li>
+        <li><a href="#Decision">The decision we need today</a></li>
+      </ol>
+      <spacer />
+    </slide>
+  </section>
+
+  <section name="Story">
+    <slide name="Problem" transition="push" transition-dir="left"
+           notes="Pause after the numbers. Ask the room how many of them have lost a note this month.">
+      <p class="kicker">The problem</p>
+      <h1>Meeting notes get lost</h1>
+      <row gap="14pt" flex="1" align="start">
+        <box class="card" flex="1">
+          <p class="big">5</p>
+          <p class="card-title">apps per team</p>
+          <p class="note">Notes live in docs, chat, email, paper and slides.</p>
+        </box>
+        <box class="card" flex="1">
+          <p class="big">22 min</p>
+          <p class="card-title">to find one decision</p>
+          <p class="note">Searching old threads costs the whole team time.</p>
+        </box>
+        <box class="card" flex="1">
+          <p class="big">1 in 4</p>
+          <p class="card-title">actions forgotten</p>
+          <p class="note">Follow-ups are written down but never seen again.</p>
+        </box>
+      </row>
+    </slide>
+
+    <slide name="Results" transition="push" transition-dir="left"
+           notes="Walk through the chart left to right. The key point: weekly active teams doubled after the search release in April.">
+      <p class="kicker">Beta results</p>
+      <h1>Usage doubled after search shipped</h1>
+      <row gap="20pt" flex="1">
+        <chart flex="2" kind="column" categories="Jan, Feb, Mar, Apr, May, Jun" show-values="true"
+               alt="Weekly active teams grow from 12 in January to 58 in June.">
+          <series name="Weekly active teams" color="primary" values="12, 15, 21, 33, 46, 58" />
+          <legend visible="false" />
+        </chart>
+        <column flex="1" gap="12pt" justify="center">
+          <box class="card"><p class="big">58</p><p class="note">active teams in June</p></box>
+          <box class="card"><p class="big">4.6</p><p class="note">average rating out of 5</p></box>
+        </column>
+      </row>
+    </slide>
+
+    <slide name="Quote" transition="fade"
+           notes="Read the quote slowly. Do not add commentary, let it land.">
+      <p class="kicker">In their words</p>
+      <spacer />
+      <p class="quote">“I stopped asking what we decided last week. I just search for it.”</p>
+      <p class="quote-by">Priya, engineering manager, beta customer</p>
+      <spacer />
+    </slide>
+  </section>
+
+  <section name="Next">
+    <slide name="Roadmap" transition="wipe" transition-dir="right"
+           notes="Three phases. Spend most of the time on the first one, it is the one we are asking about.">
+      <p class="kicker">Roadmap</p>
+      <h1>From launch to scale</h1>
+      <smartart type="chevron" quick-style="gradient" color-scheme="colorful" height="130pt"
+                alt="Roadmap in four steps: launch, integrations, mobile, enterprise.">
+        <item title="July: Launch">Public release</item>
+        <item title="Q3: Integrate">Calendar and chat</item>
+        <item title="Q4: Mobile">iOS and Android</item>
+        <item title="Q1: Enterprise">SSO and audit log</item>
+      </smartart>
+      <spacer />
+    </slide>
+
+    <slide name="Decision" class="cover" no-master transition="fade"
+           notes="State the ask, then stop talking. Wait for questions.">
+      <p class="cover-kicker">The decision</p>
+      <h1 text-style="display">Approve the July launch</h1>
+      <p class="cover-sub">Two engineers for support, one designer for onboarding, and a go on the 8th.</p>
+    </slide>
+  </section>
+</deck>

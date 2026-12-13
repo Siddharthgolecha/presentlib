@@ -107,6 +107,7 @@ fn render_deck_manifest(deck_name: &str) -> String {
         SvgOptions {
             show_boxes: false,
             base_dir: base_dir.map(PathBuf::from),
+            ..Default::default()
         },
     );
     for (i, svg) in svgs.iter().enumerate() {
@@ -188,6 +189,7 @@ fn example_decks_compile_without_errors() {
             SvgOptions {
                 show_boxes: false,
                 base_dir: base_dir.map(PathBuf::from),
+                ..Default::default()
             },
         );
         assert!(!svgs.is_empty(), "{deck_name} produced no SVG slides");

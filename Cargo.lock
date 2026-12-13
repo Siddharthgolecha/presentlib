@@ -1270,6 +1270,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "presentlib-fonts"
+version = "0.4.0"
+dependencies = [
+ "cosmic-text",
+ "presentlib-ir",
+ "serde",
+ "thiserror",
+]
+
+[[package]]
 name = "presentlib-ir"
 version = "0.4.0"
 dependencies = [
@@ -1315,6 +1325,7 @@ dependencies = [
 name = "presentlib-pptx"
 version = "0.4.0"
 dependencies = [
+ "cosmic-text",
  "presentlib-ir",
  "presentlib-layout",
  "presentlib-parse",

@@ -17,10 +17,11 @@ use std::path::Path;
 use std::sync::Arc;
 
 use cosmic_text::FontSystem;
-pub use image::image_dimensions;
+pub use image::{image_dimensions, image_dimensions_from_bytes};
 use presentlib_ir::{
-    ConnectorRoute, DeckMetadata, Diagnostic, DiagnosticLevel, Node, NoteBlock, SlideSection,
-    TemplatePackage, Theme, Transition, Weight,
+    AssetProvider, AssetSource, ConnectorRoute, DeckMetadata, Diagnostic, DiagnosticLevel,
+    FontResolver, Node, NoteBlock, SlideSection, TemplatePackage, Theme, Transition, Weight,
+    WithLoadedFamilies,
 };
 use presentlib_style::{ComputedStyle, StyledDeck, StyledLayout, StyledNode, StyledSlide};
 use serde::{Deserialize, Serialize};
@@ -29,9 +30,9 @@ use taffy::prelude::*;
 pub use connectors::native_connection_site;
 use connectors::{collect_id_rects, diagnose_attachments, resolve_connectors};
 use extract::{ExtractCtx, extract_layout_node};
-use fonts::load_font_faces;
+use fonts::{load_font_faces, warn_substituted_fonts};
 use image::ImageDimsCache;
-use measure::{MeasureCtx, measure_leaf};
+use measure::{LayoutEnv, MeasureCtx, measure_leaf};
 use taffy_style::build_taffy_node;
 
 #[derive(Debug, Clone, Copy, PartialEq, Default, Serialize, Deserialize)]
@@ -211,6 +212,9 @@ pub struct LayoutDeck {
 }
 
 /// Optional inputs for [`layout_deck_with`].
+///
+/// With every field `None` the behaviour is exactly the historical one: system fonts, assets read
+/// from the filesystem relative to the current directory.
 #[derive(Default)]
 pub struct LayoutOptions<'a> {
     /// Directory used to resolve relative image paths when reading intrinsic image dimensions.
@@ -218,6 +222,15 @@ pub struct LayoutOptions<'a> {
     /// Reuse an existing font database (e.g. for sub-5ms incremental rebuilds); a fresh one is
     /// created when `None`.
     pub font_system: Option<&'a mut FontSystem>,
+    /// Where images, `@font-face` files and file-based diagrams come from. When set it replaces
+    /// `base_dir`, so a compiler without a filesystem (the browser build) can lay out a project
+    /// held in memory.
+    pub assets: Option<&'a dyn AssetProvider>,
+    /// Maps requested font families onto installed ones before shaping (see
+    /// `presentlib-fonts`). When set, a `missing-font` warning is emitted for each substituted
+    /// family. Build it from the same [`FontSystem`] passed as `font_system`, and pass the same
+    /// resolver to the SVG renderer so both use identical families.
+    pub font_resolver: Option<&'a dyn FontResolver>,
 }
 
 /// Resolve exact `(x, y, width, height)` in points for every node in the deck, and emit layout diagnostics.
@@ -239,26 +252,45 @@ pub fn layout_deck_with_diagram_provider(
     let LayoutOptions {
         base_dir,
         font_system,
+        assets,
+        font_resolver,
     } = options;
+    let assets = AssetSource::new(base_dir, assets);
     match font_system {
-        Some(font_system) => layout_with_fonts(styled, font_system, base_dir, diagram_provider),
-        None => layout_with_fonts(styled, &mut FontSystem::new(), base_dir, diagram_provider),
+        Some(font_system) => {
+            layout_with_fonts(styled, font_system, assets, font_resolver, diagram_provider)
+        }
+        None => layout_with_fonts(
+            styled,
+            &mut FontSystem::new(),
+            assets,
+            font_resolver,
+            diagram_provider,
+        ),
     }
 }
 
 fn layout_with_fonts(
     styled: &StyledDeck,
     font_system: &mut FontSystem,
-    base_dir: Option<&Path>,
+    assets: AssetSource<'_>,
+    font_resolver: Option<&dyn FontResolver>,
     diagram_provider: Option<&dyn diagram::DiagramProvider>,
 ) -> LayoutDeck {
     let mut diagnostics = Vec::new();
-    let loaded_fonts = load_font_faces(&styled.font_faces, font_system, base_dir, &mut diagnostics);
+    let loaded_fonts = load_font_faces(&styled.font_faces, font_system, assets, &mut diagnostics);
+    // Families the deck loaded through `@font-face` are installed even though the host's
+    // resolver was built before layout and cannot know them.
+    let loaded_families = font_resolver
+        .map(|inner| WithLoadedFamilies::new(inner, loaded_fonts.iter().map(|f| &f.family)));
+    let resolver = loaded_families
+        .as_ref()
+        .map(|families| families as &dyn FontResolver);
     let mut img_cache = ImageDimsCache::new();
     let mut pass = LayoutPass {
         styled,
         font_system,
-        base_dir,
+        env: LayoutEnv { assets, resolver },
         diagram_provider,
         img_cache: &mut img_cache,
         diagnostics: &mut diagnostics,
@@ -275,6 +307,9 @@ fn layout_with_fonts(
         .enumerate()
         .map(|(slide_idx, s)| pass.layout_slide(slide_idx, s, &layouts))
         .collect();
+    if let Some(resolver) = resolver {
+        warn_substituted_fonts(styled, resolver, &mut diagnostics);
+    }
 
     LayoutDeck {
         title: styled.title.clone(),
@@ -315,7 +350,7 @@ fn layout_reference_message(
 struct LayoutPass<'a> {
     styled: &'a StyledDeck,
     font_system: &'a mut FontSystem,
-    base_dir: Option<&'a Path>,
+    env: LayoutEnv<'a>,
     diagram_provider: Option<&'a dyn diagram::DiagramProvider>,
     img_cache: &'a mut ImageDimsCache,
     diagnostics: &'a mut Vec<Diagnostic>,
@@ -429,7 +464,7 @@ impl LayoutPass<'_> {
             height: AvailableSpace::Definite(height),
         };
         let font_system = &mut *self.font_system;
-        let base_dir = self.base_dir;
+        let env = self.env;
         let img_cache = &mut *self.img_cache;
         let computed = tree.compute_layout_with_measure(
             root_id,
@@ -443,7 +478,7 @@ impl LayoutPass<'_> {
                     ctx,
                     known_dims,
                     available_space,
-                    base_dir,
+                    env,
                     img_cache,
                 )
             },
@@ -460,7 +495,7 @@ impl LayoutPass<'_> {
             theme: &self.styled.theme,
             template_pkg: self.styled.template_pkg.as_deref(),
             slide_layout,
-            base_dir: self.base_dir,
+            env: self.env,
             diagram_provider: self.diagram_provider,
             img_cache: &mut *self.img_cache,
             diagnostics: &mut *self.diagnostics,

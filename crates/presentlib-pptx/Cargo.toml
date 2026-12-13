@@ -15,6 +15,7 @@ presentlib-style.workspace = true
 presentlib-pptx-core.workspace = true
 presentlib-pptx-shapes.workspace = true
 presentlib-svg.workspace = true
+cosmic-text.workspace = true
 zip.workspace = true
 quick-xml.workspace = true
 thiserror.workspace = true

@@ -10,10 +10,12 @@ mod shapes;
 mod text;
 mod zoom;
 
+use std::fmt;
 use std::path::PathBuf;
+use std::sync::Arc;
 
 use cosmic_text::FontSystem;
-use presentlib_ir::Theme;
+use presentlib_ir::{AssetProvider, AssetSource, FontResolver, Theme};
 use presentlib_layout::{LayoutDeck, LayoutNode, LayoutSlide, contains_zoom};
 use presentlib_smartart::SmartArtStyleCtx;
 
@@ -22,12 +24,49 @@ use crate::renderer::{RenderSlideInputs, render_slide};
 /// Corner radius (pt) SmartArt shapes use when the node does not set one.
 const SMARTART_DEFAULT_RADIUS_PT: f32 = 6.0;
 
+/// A shared, owned [`AssetProvider`] for [`SvgOptions::assets`]. Cheap to clone.
+#[derive(Clone)]
+pub struct SharedAssets(pub Arc<dyn AssetProvider>);
+
+impl SharedAssets {
+    pub fn new(provider: impl AssetProvider + 'static) -> Self {
+        Self(Arc::new(provider))
+    }
+}
+
+impl fmt::Debug for SharedAssets {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("SharedAssets(..)")
+    }
+}
+
+/// Options for rendering SVG. The default reproduces the historical output exactly.
+///
+/// To render a deck laid out with a font resolver, set the **same** resolver in
+/// [`font_resolver`](Self::font_resolver) that was given to layout: every `font-family` then
+/// becomes the stack `resolved family, requested family, generic`, and text is measured against
+/// the resolved family.
 #[derive(Debug, Clone, Default)]
 pub struct SvgOptions {
     /// Draw dashed layout bounding-box overlays and tag names for debugging.
     pub show_boxes: bool,
     /// Optional base directory for resolving relative image paths in SmartArt & images.
     pub base_dir: Option<PathBuf>,
+    /// Maps requested font families onto installed ones (see `presentlib-fonts`). `None` prints
+    /// the requested family unchanged.
+    pub font_resolver: Option<Arc<dyn FontResolver>>,
+    /// Where project images and reused-slide previews come from instead of `base_dir`. Images are
+    /// inlined as `data:` URIs because a browser cannot open project paths.
+    pub assets: Option<SharedAssets>,
+}
+
+impl SvgOptions {
+    pub(crate) fn asset_source(&self) -> AssetSource<'_> {
+        match &self.assets {
+            Some(shared) => AssetSource::Provider(shared.0.as_ref()),
+            None => AssetSource::Dir(self.base_dir.as_deref()),
+        }
+    }
 }
 
 /// Render every slide in a `LayoutDeck` into standalone SVG strings.
@@ -37,6 +76,8 @@ pub fn render_deck_svgs(deck: &LayoutDeck, opts: SvgOptions) -> Vec<String> {
 }
 
 /// Like [`render_deck_svgs`], reusing an existing `cosmic_text::FontSystem` for sub-5ms rebuilds.
+///
+/// Pass the same `FontSystem` that laid the deck out so the preview wraps and measures the same.
 pub fn render_deck_svgs_with_fonts(
     deck: &LayoutDeck,
     font_system: &mut FontSystem,
@@ -54,6 +95,15 @@ pub fn render_deck_svgs_with_fonts(
 /// Rasterized slide thumbnails for native Zoom objects in PPTX.
 pub fn rasterize_zoom_previews(deck: &LayoutDeck, opts: &SvgOptions) -> Vec<Vec<u8>> {
     zoom::rasterize(deck, &mut FontSystem::new(), opts)
+}
+
+/// Like [`rasterize_zoom_previews`], using the caller's `FontSystem` (and so its bundled fonts).
+pub fn rasterize_zoom_previews_with_fonts(
+    deck: &LayoutDeck,
+    font_system: &mut FontSystem,
+    opts: &SvgOptions,
+) -> Vec<Vec<u8>> {
+    zoom::rasterize(deck, font_system, opts)
 }
 
 fn render_slides(

@@ -1,0 +1,85 @@
+<!doctype html>
+<deck title="Shapes and diagrams" theme="default" size="16:9">
+  <style>
+    :root { --accent: #0F62FE; }
+
+    slide { padding: 30pt 44pt; gap: 12pt; }
+
+    .kicker { color: var(--accent); font-size: 11pt; font-weight: bold; letter-spacing: 1pt; text-transform: uppercase; }
+    .note   { color: muted; font-size: 12pt; }
+    .card   { background: surface; border: 1pt solid border; border-radius: 8pt; padding: 12pt; gap: 6pt; }
+    .step   { color: white; font-weight: bold; text-align: center; font-size: 13pt; }
+  </style>
+
+  <slide name="Shapes">
+    <p class="kicker">Shapes</p>
+    <h1>Native shapes</h1>
+    <p class="note">Every <code>&lt;shape&gt;</code> becomes an editable PowerPoint shape. Choose the geometry with <code>kind</code>.</p>
+    <grid columns="4" gap="14pt" flex="1">
+      <column align="center" gap="6pt"><shape kind="rect" bg="primary" width="110pt" height="60pt" class="step" valign="middle">rect</shape></column>
+      <column align="center" gap="6pt"><shape kind="rounded" bg="purple" width="110pt" height="60pt" class="step" valign="middle">rounded</shape></column>
+      <column align="center" gap="6pt"><shape kind="ellipse" bg="teal" width="110pt" height="60pt" class="step" valign="middle">ellipse</shape></column>
+      <column align="center" gap="6pt"><shape kind="diamond" bg="navy" width="110pt" height="70pt" class="step" valign="middle">diamond</shape></column>
+      <column align="center" gap="6pt"><shape kind="chevron" bg="primary" width="120pt" height="60pt" class="step" valign="middle">chevron</shape></column>
+      <column align="center" gap="6pt"><shape kind="pentagon" bg="orange" width="120pt" height="60pt" class="step" valign="middle">pentagon</shape></column>
+      <column align="center" gap="6pt"><shape kind="triangle" bg="red" width="90pt" height="70pt" class="step" valign="bottom">tri</shape></column>
+      <column align="center" gap="6pt"><shape kind="arrow" bg="green" width="120pt" height="60pt" class="step" valign="middle">arrow</shape></column>
+    </grid>
+  </slide>
+
+  <slide name="Connectors">
+    <p class="kicker">Connectors</p>
+    <h1>Shapes joined by connectors</h1>
+    <row gap="40pt" align="center" justify="center" flex="1">
+      <shape id="step-plan"   kind="rounded" bg="navy"    class="step" width="140pt" height="60pt" valign="middle">1. Plan</shape>
+      <shape id="step-build"  kind="rounded" bg="primary" class="step" width="140pt" height="60pt" valign="middle">2. Build</shape>
+      <shape id="step-verify" kind="diamond" bg="purple"  class="step" width="140pt" height="80pt" valign="middle">3. Verify</shape>
+      <shape id="step-deploy" kind="ellipse" bg="teal"    class="step" width="140pt" height="60pt" valign="middle">4. Deploy</shape>
+    </row>
+    <connector from="#step-plan"   to="#step-build"  routing="straight" />
+    <connector from="#step-build"  to="#step-verify" routing="straight" />
+    <connector from="#step-verify" to="#step-deploy" routing="straight" label="passed" />
+    <p class="note">Connectors attach to shape ids, so they follow the shapes when you move them in PowerPoint.</p>
+  </slide>
+
+  <slide name="Flowchart diagram">
+    <p class="kicker">Diagrams</p>
+    <h1>A flowchart from text</h1>
+    <p class="note">The <code>&lt;diagram&gt;</code> element lays out Mermaid-style flowcharts as native shapes and connectors.</p>
+    <diagram flex="1" alt="Flowchart: a request reaches a gateway. Valid requests go to the service and database, invalid ones return an error.">
+      flowchart LR
+        A[Client] -->|HTTPS| B{Gateway}
+        B -->|valid| C[Service]
+        B -->|invalid| E[Error page]
+        C --> D[(Database)]
+        style D fill:#0F62FE,color:#FFFFFF
+    </diagram>
+  </slide>
+
+  <slide name="Sequence diagram">
+    <p class="kicker">Diagrams</p>
+    <h1>A sequence diagram from text</h1>
+    <row gap="16pt" flex="1">
+      <box class="card" flex="1">
+        <diagram flex="1" alt="Sequence: the author builds a deck, the compiler parses and lays it out, then returns a pptx.">
+          sequenceDiagram
+            participant U as Author
+            participant C as Compiler
+            U->>+C: compile deck.html
+            Note over C: parse, layout
+            C-->>-U: deck.pptx
+        </diagram>
+      </box>
+      <box class="card" flex="1">
+        <diagram flex="1" alt="Flowchart of a three step process inside a titled group.">
+          flowchart TD
+            subgraph Pipeline
+              P[Parse] --> L[Layout]
+              L --> E[Export]
+            end
+            E --> O[(Output)]
+        </diagram>
+      </box>
+    </row>
+  </slide>
+</deck>

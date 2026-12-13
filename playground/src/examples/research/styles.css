@@ -1,0 +1,38 @@
+/* Research talk styles */
+:root {
+  --ink: #1F2933;
+  --accent: #7A1F3D;
+  --blue: #1F5FA8;
+  --muted: #616E7C;
+  --rule: #CBD2D9;
+  --paper: #FFFFFF;
+}
+
+slide { padding: 32pt 52pt; gap: 10pt; }
+
+h1, h2 { font-family: "Georgia"; }
+
+.kicker { color: var(--accent); font-size: 11pt; font-weight: bold; letter-spacing: 2pt; text-transform: uppercase; }
+.title  { color: var(--ink); font-size: 28pt; font-weight: bold; font-family: "Georgia"; }
+.body   { font-size: 15pt; color: var(--ink); }
+.note   { font-size: 12pt; color: var(--muted); }
+.cap    { font-size: 11pt; color: var(--muted); font-style: italic; }
+
+/* Title slide */
+.cover       { justify-content: center; gap: 10pt; padding: 48pt 64pt; }
+.cover-title { font-size: 36pt; font-weight: bold; font-family: "Georgia"; color: var(--ink); }
+.cover-rule  { width: 80pt; height: 4pt; background: var(--accent); }
+.authors     { font-size: 16pt; color: var(--ink); }
+.affil       { font-size: 13pt; color: var(--muted); }
+
+/* Abstract */
+.abstract   { border-left: 4pt solid var(--accent); padding: 6pt 16pt; gap: 8pt; }
+.contrib    { background: #F5F7FA; border: 1pt solid var(--rule); border-radius: 6pt; padding: 12pt; gap: 4pt; }
+.contrib-t  { color: var(--accent); font-size: 14pt; font-weight: bold; }
+
+/* Figures */
+.figure     { background: #FBFBFC; border: 1pt solid var(--rule); border-radius: 6pt; padding: 10pt; gap: 6pt; align-items: center; }
+
+/* Equations */
+.eq-card    { background: #F5F7FA; border: 1pt solid var(--rule); border-radius: 6pt; padding: 12pt; gap: 6pt; justify-content: center; }
+.eq-name    { color: var(--blue); font-size: 13pt; font-weight: bold; }

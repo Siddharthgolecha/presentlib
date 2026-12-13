@@ -1,0 +1,22 @@
+[package]
+name = "presentlib-fonts"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Bundled metric-compatible fonts, a predictable family alias table and a font-database builder for hosts without system fonts (WebAssembly)."
+include = ["src/**", "fonts/**", "FONTS.md", "tools/**", "Cargo.toml"]
+
+[features]
+default = ["bundled"]
+# Embed the vendored Liberation / Carlito / Caladea faces (about 2.9 MB) with `include_bytes!`.
+# Native hosts with system fonts can opt out with `default-features = false`.
+bundled = []
+
+[lints]
+workspace = true
+
+[dependencies]
+presentlib-ir.workspace = true
+cosmic-text.workspace = true
+serde.workspace = true
+thiserror.workspace = true

@@ -1,0 +1,46 @@
+/* Corporate deck: brand tokens, layouts and content styles */
+:root {
+  --primary: #0B3D91;
+  --accent: #E8A200;
+  --ink: #1B2430;
+  --muted: #5B6677;
+  --surface: #F3F5F9;
+  --border: #D8DEE8;
+}
+
+slide { padding: 0; }
+
+/* Layout roots. Each layout wraps the slide content in its <slot />. */
+layout { padding: 0; gap: 0; }
+
+.band-top   { height: 8pt; background: var(--primary); }
+.lay-head   { padding: 14pt 48pt 0 48pt; align-items: center; }
+.lay-brand  { color: var(--primary); font-size: 12pt; font-weight: bold; letter-spacing: 2pt; }
+.lay-tag    { color: var(--muted); font-size: 11pt; }
+.lay-rule   { margin: 8pt 48pt 0 48pt; width: 864pt; }
+.lay-foot   { padding: 0 48pt 12pt 48pt; align-items: center; }
+.lay-foot-t { color: var(--muted); font-size: 10pt; }
+
+.cover-wrap  { background: var(--primary); }
+.cover-stripe { width: 14pt; background: var(--accent); }
+.cover-body  { padding: 0 56pt; }
+.cover-brand { color: var(--accent); font-size: 14pt; font-weight: bold; letter-spacing: 3pt; }
+
+.divider-wrap { background: var(--surface); }
+.divider-bar  { width: 10pt; background: var(--primary); }
+
+/* Slide content */
+.mid         { justify-content: center; gap: 10pt; }
+.content-pad { padding: 8pt 48pt 8pt 48pt; gap: 12pt; }
+.title       { color: var(--primary); font-size: 28pt; font-weight: bold; }
+.subtitle-c  { color: #C9D6EE; font-size: 20pt; }
+.cover-h     { color: white; font-size: 44pt; font-weight: bold; }
+.cover-meta  { color: #C9D6EE; font-size: 14pt; }
+.section-n   { color: var(--accent); font-size: 40pt; font-weight: bold; }
+.section-h   { color: var(--primary); font-size: 34pt; font-weight: bold; }
+
+.card       { background: var(--surface); border: 1pt solid var(--border); border-radius: 6pt; padding: 14pt; gap: 4pt; }
+.card-title { color: var(--primary); font-size: 16pt; font-weight: bold; }
+.note       { color: var(--muted); font-size: 13pt; }
+.stat       { color: var(--primary); font-size: 34pt; font-weight: bold; }
+.stat-pos   { color: #198038; font-size: 34pt; font-weight: bold; }

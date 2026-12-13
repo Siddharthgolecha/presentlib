@@ -42,7 +42,7 @@ pub(crate) fn rasterize(
 ) -> Vec<Vec<u8>> {
     let clean = SvgOptions {
         show_boxes: false,
-        base_dir: opts.base_dir.clone(),
+        ..opts.clone()
     };
     let slides = render_slides(deck, fonts, &clean, None);
     let mut options = usvg::Options {
@@ -54,10 +54,26 @@ pub(crate) fn rasterize(
     }
     #[cfg(not(target_arch = "wasm32"))]
     options.fontdb_mut().load_system_fonts();
+    if opts.font_resolver.is_some() {
+        share_fonts(fonts, options.fontdb_mut());
+    }
     slides
         .iter()
         .map(|svg| make_thumbnail(svg, &options))
         .collect()
+}
+
+/// Copy every face of the layout `FontSystem` into the rasterizer's database, so thumbnails use
+/// the same bundled and user fonts as layout, and make the generic families resolve to them.
+fn share_fonts(fonts: &FontSystem, target: &mut usvg::fontdb::Database) {
+    use cosmic_text::fontdb::Family;
+    let source = fonts.db();
+    for face in source.faces().filter(|face| face.index == 0) {
+        source.with_face_data(face.id, |data, _| target.load_font_data(data.to_vec()));
+    }
+    target.set_sans_serif_family(source.family_name(&Family::SansSerif));
+    target.set_serif_family(source.family_name(&Family::Serif));
+    target.set_monospace_family(source.family_name(&Family::Monospace));
 }
 
 /// Maximum thumbnail dimension (width or height) in points when rasterizing previews.

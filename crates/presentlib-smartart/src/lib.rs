@@ -297,6 +297,8 @@ mod tests {
                     width: 640.0,
                     height: 260.0,
                     base_dir: None,
+                    assets: presentlib_ir::AssetSource::default(),
+                    font_resolver: None,
                     theme: &theme,
                 },
                 &mut defs,

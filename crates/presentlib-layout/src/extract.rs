@@ -13,8 +13,8 @@ use crate::diagnostics::collect_math_diagnostics;
 use crate::diagram::{
     DiagramOutput, DiagramOutputMode, DiagramProvider, DiagramRequest, load_diagram_source,
 };
-use crate::image::{ImageDimsCache, resolve_image_src_rect};
-use crate::measure::MeasureCtx;
+use crate::image::{ImageDimsCache, probe_image, resolve_image_src_rect};
+use crate::measure::{LayoutEnv, MeasureCtx};
 use crate::text::TextConstraints;
 use crate::{LayoutNode, PlaceholderMatch, Rect, text};
 
@@ -36,7 +36,7 @@ pub(crate) struct ExtractCtx<'a> {
     pub(crate) theme: &'a Theme,
     pub(crate) template_pkg: Option<&'a TemplatePackage>,
     pub(crate) slide_layout: Option<&'a str>,
-    pub(crate) base_dir: Option<&'a std::path::Path>,
+    pub(crate) env: LayoutEnv<'a>,
     pub(crate) diagram_provider: Option<&'a dyn DiagramProvider>,
     pub(crate) img_cache: &'a mut ImageDimsCache,
     pub(crate) diagnostics: &'a mut Vec<Diagnostic>,
@@ -70,6 +70,7 @@ pub(crate) fn extract_layout_node(
     check_slide_bounds(cx, styled, rect);
     let effective_font_size = check_text_fit(cx, styled, rect);
     check_smartart(cx, styled, rect);
+    warn_missing_assets(cx, styled);
 
     // Warn on unrecognized LaTeX commands in <math> and inline <m> spans
     collect_math_diagnostics(&styled.node, cx.slide_idx, cx.diagnostics);
@@ -133,9 +134,45 @@ fn image_crop_rect(cx: &mut ExtractCtx<'_>, styled: &StyledNode, rect: Rect) -> 
         *fit,
         *crop,
         (rect.width, rect.height),
-        cx.base_dir,
+        cx.env.assets,
         cx.img_cache,
     )
+}
+
+/// Warn (`missing-asset:`) when an `<img>`, a background image, or a media source cannot be read
+/// from the project. Inline `data:` URIs and URLs are never read, so they never warn.
+fn warn_missing_assets(cx: &mut ExtractCtx<'_>, styled: &StyledNode) {
+    let mut sources: Vec<(&str, &str)> = Vec::new();
+    match &styled.node.kind {
+        NodeKind::Image { src, .. } => sources.push(("image", src)),
+        NodeKind::Media { src, poster, .. } => {
+            sources.push(("media", src));
+            if let Some(poster) = poster {
+                sources.push(("poster image", poster));
+            }
+        }
+        _ => {}
+    }
+    if let Some(bg) = &styled.style.background_image {
+        sources.push(("background image", &bg.src));
+    }
+    for (what, src) in sources {
+        if src.is_empty() || presentlib_ir::is_external_reference(src) {
+            continue;
+        }
+        let error = match what {
+            "media" | "poster image" => {
+                (!cx.env.assets.exists(src)).then(|| format!("'{src}' is not in the project"))
+            }
+            _ => probe_image(src, cx.env.assets, cx.img_cache).error.clone(),
+        };
+        if let Some(error) = error {
+            cx.warn(
+                styled,
+                format!("missing-asset: {what} '{src}' could not be read: {error}"),
+            );
+        }
+    }
 }
 
 /// The corporate-template placeholder this node binds to, if it names one.
@@ -201,7 +238,7 @@ fn render_diagram(
     if engine == "drawio" && src.is_none() {
         return Err("draw.io requires src pointing to a local .drawio file".into());
     }
-    let source = load_diagram_source(inline, src, cx.base_dir)?;
+    let source = load_diagram_source(inline, src, cx.env.assets)?;
     if engine == "presentlib" {
         return compile_presentlib_diagram(&source, mode, styled, rect, cx.theme);
     }
@@ -528,6 +565,7 @@ fn check_text_fit(cx: &mut ExtractCtx<'_>, styled: &StyledNode, rect: Rect) -> f
             inner_w,
             inner_h,
             *wrap,
+            cx.env.resolver,
         );
     } else {
         let (_, req_h) = text::measure_paragraphs(
@@ -539,6 +577,7 @@ fn check_text_fit(cx: &mut ExtractCtx<'_>, styled: &StyledNode, rect: Rect) -> f
                 max_width_pt: Some(inner_w),
                 wrap: *wrap,
             },
+            cx.env.resolver,
         );
         if req_h > inner_h + TEXT_OVERFLOW_TOLERANCE_PT {
             let message = format!(

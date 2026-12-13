@@ -15,7 +15,8 @@ use std::fs::File;
 use std::io::Write;
 use std::path::Path;
 
-use presentlib_ir::{NodeKind, ZoomKind};
+use cosmic_text::FontSystem;
+use presentlib_ir::{AssetProvider, AssetSource, NodeKind, ZoomKind};
 use presentlib_layout::{LayoutDeck, LayoutNode, LayoutSlide};
 use thiserror::Error;
 
@@ -63,18 +64,76 @@ pub fn write_pptx_file(
 }
 
 /// Render a `LayoutDeck` into in-memory `.pptx` ZIP bytes.
+///
+/// Images and media are read from the filesystem relative to `base_dir`.
 pub fn render_pptx_bytes(deck: &LayoutDeck, base_dir: Option<&Path>) -> Result<Vec<u8>, PptxError> {
+    render_pptx_bytes_with_assets(deck, base_dir, None)
+}
+
+/// Like [`render_pptx_bytes`], reading images and media from `assets` instead of the filesystem
+/// when a provider is given (the browser build). Without one it is identical to
+/// [`render_pptx_bytes`].
+///
+/// Text keeps the *requested* font family (`<a:latin typeface>`), whatever resolver was used for
+/// layout and preview: PowerPoint users have the requested font, not the bundled stand-in.
+/// Reusing slides from other `.pptx` files needs the filesystem and fails with
+/// [`PptxError::SlideImport`] on `wasm32`.
+pub fn render_pptx_bytes_with_assets(
+    deck: &LayoutDeck,
+    base_dir: Option<&Path>,
+    assets: Option<&dyn AssetProvider>,
+) -> Result<Vec<u8>, PptxError> {
+    render_pptx_bytes_with(
+        deck,
+        PptxOptions {
+            base_dir,
+            assets,
+            ..Default::default()
+        },
+    )
+}
+
+/// Inputs for [`render_pptx_bytes_with`].
+#[derive(Default)]
+pub struct PptxOptions<'a> {
+    /// Directory images and media are read from when `assets` is `None`.
+    pub base_dir: Option<&'a Path>,
+    /// Reads images and media from memory instead of the filesystem.
+    pub assets: Option<&'a dyn AssetProvider>,
+    /// Font database used to rasterize native Zoom thumbnails. Pass the one layout used: a
+    /// fresh `FontSystem` has no fonts on `wasm32`.
+    pub font_system: Option<&'a mut FontSystem>,
+    /// SVG options for those thumbnails (set `font_resolver` to the layout's resolver).
+    /// `base_dir` here is replaced by [`PptxOptions::base_dir`] when that is set.
+    pub zoom_svg: presentlib_svg::SvgOptions,
+}
+
+/// Render a `LayoutDeck` into `.pptx` bytes with explicit [`PptxOptions`].
+pub fn render_pptx_bytes_with(
+    deck: &LayoutDeck,
+    options: PptxOptions<'_>,
+) -> Result<Vec<u8>, PptxError> {
     validate_zoom_targets(deck)?;
     reject_custom_layouts_with_template(deck)?;
 
-    let mut parts = new_package_parts(deck, base_dir);
+    let PptxOptions {
+        base_dir,
+        assets,
+        font_system,
+        mut zoom_svg,
+    } = options;
+    let source = AssetSource::new(base_dir, assets);
+    if base_dir.is_some() {
+        zoom_svg.base_dir = base_dir.map(Path::to_path_buf);
+    }
+    let mut parts = new_package_parts(deck, &zoom_svg, font_system);
     let slide_targets = build_slide_targets(&deck.slides);
 
     let (layouts, layout_num_by_name) =
-        render_custom_layouts(deck, base_dir, &slide_targets, &mut parts);
+        render_custom_layouts(deck, source, &slide_targets, &mut parts);
     let slides = render_slides(
         deck,
-        base_dir,
+        source,
         &slide_targets,
         &layout_num_by_name,
         &mut parts,
@@ -114,20 +173,23 @@ fn reject_custom_layouts_with_template(deck: &LayoutDeck) -> Result<(), PptxErro
     }
 }
 
-fn new_package_parts(deck: &LayoutDeck, base_dir: Option<&Path>) -> PackageParts {
+fn new_package_parts(
+    deck: &LayoutDeck,
+    zoom_svg: &presentlib_svg::SvgOptions,
+    font_system: Option<&mut FontSystem>,
+) -> PackageParts {
     let media_offset = deck
         .template_pkg
         .as_deref()
         .map_or(0, |t| t.max_media_index);
     let mut parts = PackageParts::with_media_offset(media_offset);
     if deck_contains_zoom(deck) {
-        parts.zoom_previews = presentlib_svg::rasterize_zoom_previews(
-            deck,
-            &presentlib_svg::SvgOptions {
-                base_dir: base_dir.map(Path::to_path_buf),
-                ..Default::default()
-            },
-        );
+        parts.zoom_previews = match font_system {
+            Some(font_system) => {
+                presentlib_svg::rasterize_zoom_previews_with_fonts(deck, font_system, zoom_svg)
+            }
+            None => presentlib_svg::rasterize_zoom_previews(deck, zoom_svg),
+        };
         parts.zoom_sections = deck.sections.clone();
     }
     parts
@@ -147,7 +209,7 @@ fn deck_contains_zoom(deck: &LayoutDeck) -> bool {
 /// Template decks bring their own layouts, so nothing is rendered for them.
 fn render_custom_layouts<'a>(
     deck: &'a LayoutDeck,
-    base_dir: Option<&Path>,
+    assets: AssetSource<'_>,
     slide_targets: &HashMap<String, usize>,
     parts: &mut PackageParts,
 ) -> (Vec<RenderedPart>, HashMap<&'a str, usize>) {
@@ -162,7 +224,7 @@ fn render_custom_layouts<'a>(
                     root: &template.root,
                     slide_count: deck.slides.len(),
                     theme: &deck.theme,
-                    base_dir,
+                    assets,
                     slide_targets,
                 },
                 parts,
@@ -174,7 +236,7 @@ fn render_custom_layouts<'a>(
 
 fn render_slides(
     deck: &LayoutDeck,
-    base_dir: Option<&Path>,
+    assets: AssetSource<'_>,
     slide_targets: &HashMap<String, usize>,
     layout_num_by_name: &HashMap<&str, usize>,
     parts: &mut PackageParts,
@@ -189,7 +251,7 @@ fn render_slides(
                     slide_count: deck.slides.len(),
                     layout_rel_target: &layout_target,
                     theme: &deck.theme,
-                    base_dir,
+                    assets,
                     slide_targets,
                 },
                 parts,

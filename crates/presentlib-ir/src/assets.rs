@@ -9,7 +9,8 @@
 //! single place that decides what a path means, so every provider rejects the same escapes.
 
 use std::collections::BTreeMap;
-use std::path::PathBuf;
+use std::fmt;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use thiserror::Error;
@@ -226,9 +227,109 @@ impl AssetProvider for FsAssets {
     }
 }
 
+/// Where a compiler stage reads project files from.
+///
+/// `Dir` is the historical behaviour (the filesystem, relative to an optional directory) and is
+/// byte-identical to what the stages did before providers existed. `Provider` reads
+/// project-relative paths from a host-supplied [`AssetProvider`], which is how browsers and tests
+/// compile without a filesystem.
+#[derive(Clone, Copy)]
+pub enum AssetSource<'a> {
+    Dir(Option<&'a Path>),
+    Provider(&'a dyn AssetProvider),
+}
+
+impl Default for AssetSource<'_> {
+    fn default() -> Self {
+        Self::Dir(None)
+    }
+}
+
+impl fmt::Debug for AssetSource<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Dir(dir) => f.debug_tuple("Dir").field(dir).finish(),
+            Self::Provider(_) => f.write_str("Provider(..)"),
+        }
+    }
+}
+
+impl<'a> AssetSource<'a> {
+    /// A provider when one is supplied, else the filesystem relative to `base_dir`.
+    pub fn new(base_dir: Option<&'a Path>, provider: Option<&'a dyn AssetProvider>) -> Self {
+        provider.map_or(Self::Dir(base_dir), Self::Provider)
+    }
+
+    /// The filesystem directory, when this source is not a provider.
+    pub fn base_dir(&self) -> Option<&'a Path> {
+        match self {
+            Self::Dir(dir) => *dir,
+            Self::Provider(_) => None,
+        }
+    }
+
+    /// File contents, or why they could not be read (for diagnostics).
+    pub fn try_read(&self, src: &str) -> Result<Vec<u8>, String> {
+        match self {
+            Self::Dir(dir) => {
+                let path = dir.map_or_else(|| PathBuf::from(src), |dir| dir.join(src));
+                std::fs::read(path).map_err(|err| err.to_string())
+            }
+            Self::Provider(provider) => provider
+                .read(src)
+                .ok_or_else(|| format!("'{src}' is not in the project assets")),
+        }
+    }
+
+    /// Whether `src` names an existing asset, without reading it.
+    pub fn exists(&self, src: &str) -> bool {
+        match self {
+            Self::Dir(dir) => dir
+                .map_or_else(|| PathBuf::from(src), |dir| dir.join(src))
+                .is_file(),
+            Self::Provider(provider) => provider.exists(src),
+        }
+    }
+
+    /// File contents, or `None` when missing.
+    pub fn read(&self, src: &str) -> Option<Vec<u8>> {
+        self.try_read(src).ok()
+    }
+
+    /// UTF-8 text contents, or `None` when missing or not text.
+    pub fn read_text(&self, src: &str) -> Option<String> {
+        String::from_utf8(self.read(src)?).ok()
+    }
+}
+
+/// Whether `src` is a reference the compiler never reads from the project (inline data or a URL).
+pub fn is_external_reference(src: &str) -> bool {
+    src.starts_with("data:") || src.starts_with("http://") || src.starts_with("https://")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn asset_source_reads_from_provider_and_directory() {
+        let mut assets = MemoryAssets::new();
+        assets.insert("img/a.png", vec![1, 2]).unwrap();
+        let source = AssetSource::new(None, Some(&assets));
+        assert_eq!(source.read("img/a.png"), Some(vec![1, 2]));
+        assert!(
+            source
+                .try_read("missing.png")
+                .unwrap_err()
+                .contains("missing.png")
+        );
+        assert_eq!(
+            AssetSource::Dir(None).read("/definitely/not/here.png"),
+            None
+        );
+        assert!(is_external_reference("data:image/png;base64,AA"));
+        assert!(!is_external_reference("img/a.png"));
+    }
 
     #[test]
     fn normalises_relative_paths() {

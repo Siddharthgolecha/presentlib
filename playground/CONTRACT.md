@@ -104,19 +104,22 @@ Every message has `id: number`. The client owns request ids; the worker echoes t
 
 ```ts
 type WorkerRequest =
-  | { type: "init"; id; wasmUrl?: string }
+  | { type: "init"; id; wasmUrl?: string; debug?: boolean }
   | { type: "compile"; id; request: CompileRequest }
   | { type: "pptx"; id; request: CompileRequest }
   | { type: "addAsset"; id; path: string; bytes: ArrayBuffer }   // transferred
   | { type: "removeAsset"; id; path: string }
   | { type: "clearAssets"; id }
   | { type: "addFont"; id; bytes: ArrayBuffer }                  // transferred
-  | { type: "inspect"; id; request: CompileRequest };
+  | { type: "inspect"; id; request: CompileRequest }
+  | { type: "debugTrap"; id }
+  | { type: "debugHang"; id };
 
 type WorkerResponse =
   | { type: "ready"; id; info: BuildInfo; fonts: FontInfo[]; initMs: number }
   | { type: "compiled"; id; response: CompileResponse; elapsedMs: number }
   | { type: "pptx"; id; bytes: ArrayBuffer; diagnostics: Diagnostic[] }   // transferred
+  | { type: "inspected"; id; inspection: Inspection }
   | { type: "ok"; id; data?: unknown }
   | { type: "failure"; id; kind: "load" | "trap" | "rejected"; message: string; diagnostics?: Diagnostic[] };
 ```
