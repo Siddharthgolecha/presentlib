@@ -199,7 +199,7 @@ fn build_line_tspans(
             attrs.push_str(&shift);
         }
         let tspan = wrap_in_tspan(&attrs, &svg_escape(&plain[lo..hi]));
-        if let Some(href) = &span.href {
+        if let Some(href) = span.href.as_deref().filter(|href| presentlib_ir::security::safe_hyperlink(href)) {
             out.push_str(&format!("<a href=\"{}\">{tspan}</a>", svg_escape(href)));
         } else {
             out.push_str(&tspan);

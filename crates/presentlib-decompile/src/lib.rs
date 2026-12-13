@@ -191,30 +191,22 @@ pub fn decompile_pptx_file(
     let mut project = decompile_pptx_bytes(&bytes, opts)?;
 
     std::fs::create_dir_all(output_dir)?;
+    let output_dir = output_dir.canonicalize()?;
 
-    let deck_html_path = output_dir.join("deck.html");
-    std::fs::write(&deck_html_path, &project.files.deck_html)?;
-    std::fs::write(output_dir.join("styles.css"), &project.files.styles_css)?;
+    let deck_html_path = write_project_file(&output_dir, "deck.html", project.files.deck_html.as_bytes())?;
+    write_project_file(&output_dir, "styles.css", project.files.styles_css.as_bytes())?;
 
     if let Some(ov) = &project.files.exact_overrides_css {
-        std::fs::write(output_dir.join("exact-overrides.css"), ov)?;
+        write_project_file(&output_dir, "exact-overrides.css", ov.as_bytes())?;
     }
     if let Some(js) = &project.files.data_js {
-        std::fs::write(output_dir.join("data.js"), js)?;
+        write_project_file(&output_dir, "data.js", js.as_bytes())?;
     }
     for (rel, html) in &project.files.slide_files {
-        let p = output_dir.join(rel);
-        if let Some(parent) = p.parent() {
-            std::fs::create_dir_all(parent)?;
-        }
-        std::fs::write(p, html)?;
+        write_project_file(&output_dir, rel, html.as_bytes())?;
     }
     for asset in &project.assets {
-        let p = output_dir.join(&asset.rel_path);
-        if let Some(parent) = p.parent() {
-            std::fs::create_dir_all(parent)?;
-        }
-        std::fs::write(p, &asset.bytes)?;
+        write_project_file(&output_dir, &asset.rel_path, &asset.bytes)?;
     }
 
     if opts.verify_roundtrip {
@@ -222,6 +214,41 @@ pub fn decompile_pptx_file(
     }
 
     Ok(project.report)
+}
+
+/// Write only normal relative components; reject pre-existing symlink targets
+/// and symlink directories before creating or writing files.
+fn write_project_file(
+    root: &Path,
+    rel: &str,
+    bytes: &[u8],
+) -> Result<std::path::PathBuf, DecompileError> {
+    use std::path::Component;
+    let invalid = || DecompileError::InvalidPptx(format!("unsafe output path {rel:?}"));
+    if rel.is_empty() || rel.contains('\\') || rel.contains(':') {
+        return Err(invalid());
+    }
+    let mut parts = Path::new(rel).components().peekable();
+    let mut path = root.to_path_buf();
+    while let Some(component) = parts.next() {
+        let Component::Normal(name) = component else {
+            return Err(invalid());
+        };
+        path.push(name);
+        match std::fs::symlink_metadata(&path) {
+            Ok(meta) if meta.file_type().is_symlink() => return Err(invalid()),
+            Ok(meta) if parts.peek().is_some() && !meta.is_dir() => return Err(invalid()),
+            Ok(_) => {}
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+                if parts.peek().is_some() {
+                    std::fs::create_dir(&path)?;
+                }
+            }
+            Err(error) => return Err(error.into()),
+        }
+    }
+    std::fs::write(&path, bytes)?;
+    Ok(path)
 }
 
 #[cfg(test)]
