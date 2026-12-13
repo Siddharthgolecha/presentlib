@@ -133,24 +133,33 @@ compiler's output can do to the page, and in what the page can be made to send e
 - **Privacy.** There is no analytics or upload path. Sharing is a URL fragment the user copies, with a
   size cap that is enforced again after decompression.
 
-The full security review and tests are tracked in `docs/playground-security.md` (see CONTRACT.md,
-"Ownership"); this page only summarises the design.
+The full threat model and the tests that back it are in [Playground security](playground-security.md);
+this page only summarises the design.
 
-## Performance targets
+(performance-measured)=
+## Performance
 
-These are targets for the work, not measurements of a shipped build. Measured numbers and the
-benchmark harness live under `playground/bench/` (see CONTRACT.md, "Ownership"); `build-info.json`
-reports `wasmBytes` and `wasmGzipBytes` for each build.
+Measured with `playground/bench/bench.mjs` in Node against the real release WebAssembly package.
+Environment: Apple M1 Pro (10 cores, 32 GiB), macOS (darwin 27.2.0 arm64), Node v25.9.0, rustc 1.97.1,
+wasm-opt 134, wasm-bindgen 0.2.130, commit `f845188`, 30 warm iterations, machine otherwise idle.
+Raw output: `playground/bench/results.json`. Numbers from other machines and from browsers will
+differ; browser timings add worker start-up and `postMessage` copies, and are not included here.
 
-| Area | Target |
+| Area | Measured |
 | --- | --- |
-| Time to a first preview on a cold load | A few seconds on a mid-range laptop, dominated by downloading and compiling the WebAssembly module |
-| Recompile after an edit (typical deck) | Fast enough to feel live: well under a second including the debounce |
-| Editor responsiveness during a compile | Never blocked: compilation is off the main thread |
-| Transfer size | Tracked per build as gzip bytes of the module; regressions are visible in `build-info.json` |
-| Memory | Bounded by the asset and layout-node limits |
+| Module size | 6,265 KiB raw, 2,943 KiB gzip -9, 2,123 KiB brotli -11 (fonts are 2,844 KiB of the raw size) |
+| App JavaScript | 1,105 KiB raw, 251 KiB gzip (mostly CodeMirror and the PPTX inspector/zip code) |
+| Preview fonts (lazy, per face) | 20 WOFF2 files, 1,047 KiB in total |
+| Initialisation (instantiate + first `Compiler`, fonts included) | about 9 ms |
+| Cold compile of an example | 1 to 38 ms (the chart deck is the slowest at 38 ms, everything else is under 17 ms) |
+| Warm compile to SVG | 1.0 to 15.7 ms per example; the 3-slide welcome deck takes 8.4 ms |
+| Warm compile to PPTX | 1.4 to 41 ms; the research deck is the outlier |
+| Multi-slide scaling | about 0.95 ms per slide, linear (100 slides: 93 ms) |
+| Memory over 300 compiles | WebAssembly linear memory flat at 9.94 MiB |
 
-If a target is missed, the order of remedies is: smaller module (`wasm-opt`, features off), fewer
+Reading these numbers: compilation is not the bottleneck. Download and instantiating the module
+dominate the first preview, and the 350 ms edit debounce dominates the later ones. The remedies, in
+order, if that changes: a smaller module (font subsetting or a lazily fetched font pack), fewer
 re-layouts per keystroke (debounce, supersede), then incremental compilation (see below).
 
 ## Deployment shape

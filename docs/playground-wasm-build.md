@@ -65,20 +65,32 @@ playground. **A published build must set `PLAYGROUND_DEBUG_HOOKS=0`.** Check `fe
 
 ## Size accounting
 
-Measured by `scripts/build-wasm.sh` (it prints the same table). Numbers below are filled in by whoever
-runs the build; none have been measured yet.
+Measured by `scripts/build-wasm.sh` (it prints the same table and writes it to `build-info.json`).
+Release variant (`PLAYGROUND_DEBUG_HOOKS=0`, `features: []`), commit `f845188`, `wasm-release`
+profile, rustc 1.97.1, wasm-bindgen 0.2.130, wasm-opt 134, Apple M1 Pro, macOS (darwin 27.2.0 arm64).
 
 | Stage | Bytes | Size |
-| --- | --- | --- |
-| `wasm-bindgen` output (before `wasm-opt`) | measured: TBD | measured: TBD |
-| After `wasm-opt -Oz` (shipped) | measured: TBD | measured: TBD |
-| gzip -9 | measured: TBD | measured: TBD |
-| brotli -11 | measured: TBD | measured: TBD |
+| --- | ---: | ---: |
+| `wasm-bindgen` output (before `wasm-opt`) | 7,136,182 | 6,969 KiB |
+| After `wasm-opt -Oz` (shipped) | 6,414,996 | 6,265 KiB |
+| gzip -9 | 3,013,639 | 2,943 KiB |
+| brotli -11 | 2,174,103 | 2,123 KiB |
 
 | Contribution | Size |
-| --- | --- |
-| Bundled fonts (Liberation, Carlito, Caladea) embedded in the module | measured: TBD |
-| Compiler code (parse, style, layout, PPTX, SVG, charts) | measured: TBD |
+| --- | ---: |
+| Bundled fonts (20 faces of Liberation Sans/Serif/Mono, Carlito, Caladea), raw TTF in the module | 2,912,224 B (2,844 KiB) |
+| Everything else (parse, style, layout, PPTX, SVG, charts), by subtraction | about 3,503,000 B (3,421 KiB) |
+
+The fonts are roughly 45 % of the raw module. They compress less than code, so their share of the
+download is similar. Candidate reductions that were **not** done: subsetting the fonts (would break
+user text outside the subset), compressing the font blobs inside the module, and splitting the
+fonts into a lazily fetched second asset. Each trades correctness or complexity for bytes; revisit
+if the cold-load time becomes a problem. GitHub Pages serves the `.wasm` compressed (gzip), so the
+practical download is about 2.9 MiB.
+
+The measured compile and initialisation times are in `playground/bench/results.json` (generate
+with `node bench/bench.mjs --json bench/results.json`) and summarised in
+[Performance targets](playground-architecture.md#performance-measured).
 
 ## Run the WebAssembly tests
 

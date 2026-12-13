@@ -351,18 +351,16 @@ export class DialogManager {
         if (f) {
           const bytes = await readFileAsBytes(f);
           if (bytes) {
-            if (f.name.endsWith(".ttf") || f.name.endsWith(".otf")) {
-              try {
+            try {
+              if (f.name.endsWith(".ttf") || f.name.endsWith(".otf")) {
                 await this.client.addFont(bytes);
-              } catch {
-                // ignore
-              }
-            } else {
-              try {
+              } else {
                 await this.client.addAsset(f.name, bytes);
-              } catch {
-                // ignore
               }
+            } catch (err) {
+              const reason = err instanceof Error ? err.message : String(err);
+              this.toast.show({ message: `Could not add "${f.name}": ${reason}`, type: "error" });
+              continue;
             }
             const s = this.store.getState();
             const nextAssets = { ...s.project.assets, [f.name]: bytes };

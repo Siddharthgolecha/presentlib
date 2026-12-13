@@ -314,12 +314,12 @@ For a browser, generate bindings with `wasm-bindgen --target web`, serve the fil
 
 | Limit | Consequence |
 |---|---|
-| No default font database | Ordinary text nodes such as headings and paragraphs can trap during layout. A chart-only deck works. |
+| Bundled fonts only | There is no operating-system font database. Layout and SVG use the bundled Liberation, Carlito and Caladea families, and other family names fall back to one of them. See [Playground fonts](../playground-fonts.md). |
 | No script engine | `<script>`, `<component>`, `p-for`, `p-if` and `{{ }}` are not processed. Expand the deck first. |
-| No file access and no base directory | `<include src>`, `<slide src>`, `<link href>`, `<img src>`, `@font-face` files, `<deck template>`, `<video>` and `<audio>` do not work. `<icon>`, inline `<svg>` and `<diagram>` need no files and work. |
+| No file access and no base directory | The three functions read no files, so `<include src>`, `<slide src>`, `<link href>`, `<img src>`, `@font-face` files, `<deck template>`, `<video>` and `<audio>` do not work. `<icon>`, inline `<svg>` and `<diagram>` need no files and work. The stateful `Compiler` session accepts files and images in memory instead; see [Playground architecture](../playground-architecture.md). |
 | External diagram engines | Not available. The default diagram provider is used and selecting another engine reports an error. |
 
-Compilation errors are thrown as strings. A runtime trap is possible when the deck needs an unavailable font. Run `lint_html` before compiling and treat any returned diagnostic as a stop, as the example does.
+Compilation errors are thrown as strings. Run `lint_html` before compiling and treat any returned diagnostic as a stop, as the example does. The [browser playground](../playground.md) shows the same compiler with structured diagnostics.
 
 ### Alternative: expand with the CLI, compile in the browser
 
@@ -459,7 +459,7 @@ Choose by the question you are asking:
 - **Silent missing images.** A wrong image path in an included file embedded nothing and produced no lint warning in this run.
 - **`strict` message.** In Python the exception text starts `strict layout check failed:`, followed by the warnings.
 - **Bytes are the whole file.** `build_str` returns a complete `.pptx`. There is no streaming.
-- **WebAssembly traps.** A deck with ordinary text can trap at runtime. Test with the chart-only pattern or use another interface.
+- **WebAssembly failures.** Foreseeable failures are errors or diagnostics, not traps. A trap is still possible for a compiler bug. Run the module in a Web Worker so that a crash can be recovered by restarting it, as the playground does.
 - **Provider limits.** 30 seconds per call and 32 MiB of output.
 
 ## See also

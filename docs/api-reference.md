@@ -169,24 +169,29 @@ problems = presentlib_rs.lint_file("deck.html")              # list[str]
 
 ## WebAssembly
 
-Follow the [runnable Node example](guide/08-integration.md#webassembly) to build
-the bindings and call the three exports. For browsers, generate the `web`
-bindings and initialize the module before compiling.
+The [browser playground](playground.md) runs this build. Follow the
+[runnable Node example](guide/08-integration.md#webassembly) to build the bindings and call the
+exports. For browsers, generate the `web` bindings and initialize the module before compiling; the
+playground's worker (`playground/src/worker/worker.ts`) is a complete example, and
+[Playground architecture](playground-architecture.md) describes the session API.
 
 | Function | Returns | Description |
 |---|---|---|
 | `compile_to_svgs(html: string, show_boxes: boolean)` | `string` | A JSON array of SVG strings, one per slide. |
 | `compile_to_pptx(html: string)` | `Uint8Array` | The `.pptx` file bytes. |
 | `lint_html(html: string)` | `string` | A JSON array of [diagnostics](#diagnostics). |
+| `new Compiler()` | `Compiler` | A stateful session. It builds the bundled font database once and reuses it for every compile. |
 
-Compilation errors are thrown as strings. A WebAssembly runtime trap is possible when the deck requires an unavailable font.
+The three functions keep their signatures. They now use the bundled fonts, so ordinary headings and
+paragraphs lay out in the standalone build, and compilation errors are thrown as strings. The
+`Compiler` session adds structured diagnostics, uploaded fonts and images, multiple source files and
+resource limits; its methods are documented in [Playground architecture](playground-architecture.md).
 
 Limits of the WebAssembly build:
 
-- **Text layout.** The standalone build has no default font database. Ordinary text nodes such as headings and paragraphs can trap during layout. The chart-only deck in the integration guide works with the Node bindings.
-
-- **No script engine.** `<script>`, `<component>`, `p-for`, `p-if` and `{{ }}` are not processed. Pre-expand the deck first if you need them.
-- **No file access.** Only the single HTML string is available and no base directory is set. A reference to a file (`<include src>`, `<slide src>`, `<link href>`) is read from the file system, which a browser build does not have, so expect an I/O error. Put CSS in a `<style>` block and avoid file references. Image paths cannot be resolved either. The same applies to `@font-face` files, `<deck template>`, `<video>`/`<audio>` and `<img src>`; `<icon>`, inline `<svg>` and `<diagram>` work because they need no files.
+- **Fonts.** Layout and SVG use only the bundled, open-licensed fonts (Liberation, Carlito, Caladea) plus fonts you add to the session; the browser has no operating-system font database. Other family names fall back predictably to a bundled face. See [Playground fonts](playground-fonts.md) for the fallback table and for how PowerPoint substitutes fonts.
+- **No script engine.** `<script>`, `<component>`, `p-for`, `p-if` and `{{ }}` are not processed and produce an `unsupported-script` diagnostic. Pre-expand the deck first if you need them. [Playground architecture](playground-architecture.md) describes the plan for scripting.
+- **No file system.** There is no base directory. File references (`<include src>`, `<slide src>`, `<link href>`, `<img src>`, `@font-face`) resolve against the files and assets given to the session, not the disk. A missing file is a `missing-asset` diagnostic. `<video>` and `<audio>` need files that a browser session cannot supply.
 
 ## Diagnostics
 

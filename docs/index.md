@@ -26,6 +26,9 @@ api-reference
 
 rust-architecture
 playground-architecture
+playground-security
+playground-fonts
+playground-wasm-build
 rust-api
 extending
 changelog

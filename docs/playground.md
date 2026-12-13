@@ -135,14 +135,35 @@ A compile that runs longer than 10 seconds is stopped: the worker is restarted, 
 are re-registered, and a `compile-timeout` diagnostic is shown. A WebAssembly trap is handled the
 same way and shows `internal-panic`. Your text is never lost in either case.
 
+
+The compiler stops at 100 nested elements with an `html-parse` error. The editor has a lower
+practical limit of its own: at around 20 000 nested elements the syntax highlighter overflows the
+browser's call stack, so the edit never reaches the compiler and the preview stays on the last good
+version. Nothing is lost and undo restores the editor. This is a known limitation of the editor
+library, not of the compiler.
+
+
+
 ## Keyboard shortcuts
 
-These shortcuts are defined by the editor. Further shortcuts of the page itself (slide navigation,
-export, fullscreen) are listed in the app.
+Page shortcuts work everywhere on the page. The editor adds its own, listed second. Press `?` outside
+the editor to open the shortcut list in the app.
 
 | Keys | Action |
 | --- | --- |
-| `Ctrl`/`Cmd` + `S` | Save (the editor calls the page's save handler instead of the browser's) |
+| `Ctrl`/`Cmd` + `Enter` | Compile now, without waiting for the debounce |
+| `Ctrl`/`Cmd` + `S` | Save the project to browser storage |
+| `Ctrl`/`Cmd` + `K` | Open the examples |
+| `Ctrl`/`Cmd` + `Shift` + `E` | Open the export menu |
+| `Alt` + `←`, `Alt` + `→` | Previous, next slide |
+| `Alt` + `=`, `Alt` + `-`, `Alt` + `0` | Zoom in, zoom out, fit to window |
+| `?` | Show the shortcut list (when not typing in a field) |
+| `←`, `→`, `Page Up`, `Page Down`, `Space`, `Home`, `End` | Navigate slides while the preview has focus |
+
+Editor shortcuts:
+
+| Keys | Action |
+| --- | --- |
 | `Ctrl`/`Cmd` + `Z`, `Ctrl`/`Cmd` + `Shift` + `Z` | Undo, redo |
 | `Ctrl`/`Cmd` + `F` | Search in the file |
 | `Ctrl` + `Space` | Open completion |
