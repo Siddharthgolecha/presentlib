@@ -23,3 +23,8 @@ slide { padding: 34pt 52pt; gap: 12pt; }
 
 .quote      { font-size: 26pt; font-weight: bold; color: var(--ink); }
 .quote-by   { font-size: 14pt; color: muted; }
+
+.milestone { justify-content: center; align-items: center; gap: 3pt; }
+.milestone-first { padding-right: 36pt; }
+.milestone p { color: white; font-size: 13pt; }
+.milestone .milestone-title { font-size: 16pt; font-weight: bold; }

@@ -124,6 +124,9 @@ fn cell_borders(
             out.push(e);
         } else if enabled {
             out.push(border_line(name, color));
+        } else {
+            // An omitted edge inherits the PowerPoint table style's border.
+            out.push(El::new(name).child(El::new("a:noFill")));
         }
     }
     out

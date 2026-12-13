@@ -147,8 +147,17 @@ fn emits_styled_multi_paragraph_native_table_cells() {
     assert!(s1.contains("marL=\"88900\""));
     assert!(s1.contains("anchor=\"t\""));
     assert!(s1.matches("<a:p>").count() >= 2);
-    assert!(s1.contains("<a:lnL"));
+    assert!(s1.contains("<a:lnL w=\""));
     assert!(s1.contains("First") && s1.contains("Second"));
+}
+
+#[test]
+fn suppresses_inherited_borders_on_borderless_native_tables() {
+    let html = r#"<deck><slide><table borders="none"><tr><td>One</td></tr></table></slide></deck>"#;
+    let slide = read_entry(&mut render_archive(html), "ppt/slides/slide1.xml");
+    for edge in ["lnL", "lnR", "lnT", "lnB"] {
+        assert!(slide.contains(&format!("<a:{edge}><a:noFill/></a:{edge}>")));
+    }
 }
 
 #[test]

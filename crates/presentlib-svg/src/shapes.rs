@@ -39,6 +39,40 @@ fn triangle_points(r: Rect) -> String {
     ])
 }
 
+fn pointed_shape_points(r: Rect, kind: ShapeKind) -> String {
+    let left = r.x;
+    let right = r.x + r.width;
+    let top = r.y;
+    let bottom = r.y + r.height;
+    let mid = top + r.height * 0.5;
+    // The DrawingML presets use half of the short side for the default tip depth.
+    let tip = r.width.min(r.height) * 0.5;
+    let shoulder = right - tip;
+    if kind == ShapeKind::Arrow {
+        let half_shaft = r.height * 0.25;
+        return polygon_points(&[
+            (left, mid - half_shaft),
+            (shoulder, mid - half_shaft),
+            (shoulder, top),
+            (right, mid),
+            (shoulder, bottom),
+            (shoulder, mid + half_shaft),
+            (left, mid + half_shaft),
+        ]);
+    }
+    let mut points = vec![
+        (left, top),
+        (shoulder, top),
+        (right, mid),
+        (shoulder, bottom),
+        (left, bottom),
+    ];
+    if kind == ShapeKind::Chevron {
+        points.push((left + tip, mid));
+    }
+    polygon_points(&points)
+}
+
 /// Path for a brace opening to the left (`{`) — the open side faces `x = r.x`.
 fn brace_left_path(r: Rect) -> String {
     let x_r = r.x + r.width;
@@ -148,6 +182,9 @@ impl SvgRenderer<'_> {
             }
             ShapeKind::Diamond => self.emit_polygon(&diamond_points(r), &fill, &stroke, opacity),
             ShapeKind::Triangle => self.emit_polygon(&triangle_points(r), &fill, &stroke, opacity),
+            ShapeKind::Chevron | ShapeKind::Pentagon | ShapeKind::Arrow => {
+                self.emit_polygon(&pointed_shape_points(r, shape), &fill, &stroke, opacity);
+            }
             _ => {
                 let rx = if shape == ShapeKind::Rounded {
                     ln.style.border_radius.max(MIN_ROUNDED_RADIUS_PT)

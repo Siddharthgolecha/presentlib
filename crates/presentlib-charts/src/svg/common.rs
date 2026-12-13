@@ -142,7 +142,12 @@ const MAX_LOG_TICKS: usize = 12;
 ///
 /// Linear axes are labelled at every quarter (every half when `crowded`); log axes at each power
 /// of the base between the axis minimum and maximum.
-fn value_ticks(max_val: f32, axis: Option<&ChartAxis>, crowded: bool) -> Vec<(f32, f32)> {
+fn value_ticks(
+    min_val: f32,
+    max_val: f32,
+    axis: Option<&ChartAxis>,
+    crowded: bool,
+) -> Vec<(f32, f32)> {
     if let Some(ax) = axis
         && ax.scale == AxisScale::Log
     {
@@ -164,7 +169,10 @@ fn value_ticks(max_val: f32, axis: Option<&ChartAxis>, crowded: bool) -> Vec<(f3
     } else {
         &[0.0, 0.25, 0.5, 0.75, 1.0]
     };
-    steps.iter().map(|r| (*r, max_val * r)).collect()
+    steps
+        .iter()
+        .map(|r| (*r, min_val + (max_val - min_val) * r))
+        .collect()
 }
 
 /// One axis number, placed beside the axis.
@@ -194,6 +202,17 @@ pub(super) fn draw_value_ticks(
     theme: &Theme,
     out: &mut String,
 ) {
+    draw_value_ticks_from(plot, ticks, 0.0, percent, theme, out);
+}
+
+pub(super) fn draw_value_ticks_from(
+    plot: PlotArea,
+    ticks: TickAxis<'_>,
+    min_val: f32,
+    percent: bool,
+    theme: &Theme,
+    out: &mut String,
+) {
     let TickAxis {
         max_val,
         axis,
@@ -204,7 +223,7 @@ pub(super) fn draw_value_ticks(
     }
     let PlotArea { x, y, w, h } = plot;
     let extent = if side == TickSide::Bottom { w } else { h };
-    for (ratio, value) in value_ticks(max_val, axis, extent / 4.0 < 11.0) {
+    for (ratio, value) in value_ticks(min_val, max_val, axis, extent / 4.0 < 11.0) {
         let text = if percent {
             format!("{}%", fmt_num(value * 100.0))
         } else {

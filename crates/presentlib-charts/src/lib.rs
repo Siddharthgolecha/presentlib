@@ -539,6 +539,18 @@ mod tests {
         let svg = svg_of(&two_series_spec(ChartKind::Bar));
         assert!(svg.contains(">20</text>"));
         assert!(svg.contains(">10</text>"));
+        assert!(text_y(&svg, "Q1") > text_y(&svg, "Q2"));
+    }
+
+    #[test]
+    fn stacked_area_uses_cumulative_values_on_each_side_of_zero() {
+        let mut spec = two_series_spec(ChartKind::StackedArea);
+        spec.series[0].values[0] = -10.0;
+        spec.series[1].values[0] = -5.0;
+        let svg = svg_of(&spec);
+        assert!(svg.contains(">28</text>"));
+        assert!(svg.contains(">-15</text>"));
+        assert_eq!(svg.matches("<polygon").count(), 2);
     }
 
     #[test]

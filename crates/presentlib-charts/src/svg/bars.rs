@@ -17,8 +17,16 @@ struct BarLayout {
     /// Top edge of the first row.
     py: f32,
     row_slot: f32,
+    categories: usize,
     max_val: f32,
     stacking: Stacking,
+}
+
+impl BarLayout {
+    fn row_top(&self, category: usize) -> f32 {
+        // The native category axis starts with the first category at the bottom.
+        self.py + (self.categories - 1 - category) as f32 * self.row_slot
+    }
 }
 
 pub(super) fn render_horizontal_bars(
@@ -57,6 +65,7 @@ pub(super) fn render_horizontal_bars(
         pw: (width - lbl_w - 14.0).max(30.0),
         py: y + 8.0,
         row_slot: ph / cats as f32,
+        categories: cats,
         max_val: bar_axis_max(spec, cats, stacking),
         stacking,
     };
@@ -96,7 +105,7 @@ fn draw_row_label(
         return;
     };
     let text_clr = theme.resolve_color("text").unwrap_or(Color::DEFAULT_TEXT);
-    let ry = layout.py + c_idx as f32 * layout.row_slot;
+    let ry = layout.row_top(c_idx);
     out.push_str(&format!(
         "  <text x=\"{:.2}\" y=\"{:.2}\" text-anchor=\"end\" dominant-baseline=\"central\" font-family=\"{}\" font-size=\"10.5\" fill=\"{}\">{}</text>\n",
         layout.label_right,
@@ -115,7 +124,7 @@ fn draw_row_segments(
     theme: &Theme,
     out: &mut String,
 ) {
-    let ry = layout.py + c_idx as f32 * layout.row_slot;
+    let ry = layout.row_top(c_idx);
     let bh = (layout.row_slot * 0.68).max(8.0);
     let by = ry + (layout.row_slot - bh) * 0.5;
     let series_count = spec.series.len().max(1) as f32;

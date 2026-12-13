@@ -84,16 +84,39 @@
 
   <section name="Next">
     <slide name="Roadmap" transition="wipe" transition-dir="right"
-           notes="Three phases. Spend most of the time on the first one, it is the one we are asking about.">
+           notes="Four phases. Spend most of the time on the launch phase, which is the one we are asking about.">
       <p class="kicker">Roadmap</p>
       <h1>From launch to scale</h1>
-      <smartart type="chevron" quick-style="gradient" color-scheme="colorful" height="130pt"
-                alt="Roadmap in four steps: launch, integrations, mobile, enterprise.">
-        <item title="July: Launch">Public release</item>
-        <item title="Q3: Integrate">Calendar and chat</item>
-        <item title="Q4: Mobile">iOS and Android</item>
-        <item title="Q1: Enterprise">SSO and audit log</item>
-      </smartart>
+      <row height="92pt" gap="6pt">
+        <stack flex="1" group>
+          <shape kind="pentagon" bg="primary" decorative />
+          <column class="milestone milestone-first">
+            <p class="milestone-title">July: Launch</p>
+            <p>Public release</p>
+          </column>
+        </stack>
+        <stack flex="1" group>
+          <shape kind="chevron" bg="#702ED1" decorative />
+          <column class="milestone">
+            <p class="milestone-title">Q3: Integrate</p>
+            <p>Calendar and chat</p>
+          </column>
+        </stack>
+        <stack flex="1" group>
+          <shape kind="chevron" bg="#007D79" decorative />
+          <column class="milestone">
+            <p class="milestone-title">Q4: Mobile</p>
+            <p>iOS and Android</p>
+          </column>
+        </stack>
+        <stack flex="1" group>
+          <shape kind="chevron" bg="navy" decorative />
+          <column class="milestone">
+            <p class="milestone-title">Q1: Enterprise</p>
+            <p>SSO and audit log</p>
+          </column>
+        </stack>
+      </row>
       <spacer />
     </slide>
 
