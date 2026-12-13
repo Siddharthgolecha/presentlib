@@ -50,6 +50,17 @@ if [ ! -f "$build/build-info.json" ]; then
   echo "error: $build/build-info.json is missing (written by scripts/build-wasm.sh)" >&2
   exit 2
 fi
+# Test-only hooks (`debug-hooks`, which adds Compiler.debugTrap()) must never reach users. The release
+# variant is built with PLAYGROUND_DEBUG_HOOKS=0 and records an empty feature list.
+if ! python3 - "$build/build-info.json" <<'PY'
+import json, sys
+features = json.load(open(sys.argv[1])).get("features")
+if features != []:
+    sys.exit(f"error: build-info.json lists compiler features {features!r}; only a release build (features: []) may be published")
+PY
+then
+  exit 2
+fi
 # The site is served from a sub-path, so every URL must be relative.
 if grep -Eq '(src|href)="/[^/]' "$build/index.html"; then
   echo "error: $build/index.html uses root-absolute URLs; build with base './'" >&2

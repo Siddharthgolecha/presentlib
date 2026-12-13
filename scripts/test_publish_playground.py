@@ -60,7 +60,7 @@ def make_docs_build(base, version):
     return Path(base)
 
 
-def make_playground_build(base, marker="one", wasm=True, info=True, absolute=False):
+def make_playground_build(base, marker="one", wasm=True, info=True, absolute=False, features=()):
     folder = Path(base)
     (folder / "assets").mkdir(parents=True)
     prefix = "/" if absolute else "./"
@@ -71,7 +71,9 @@ def make_playground_build(base, marker="one", wasm=True, info=True, absolute=Fal
     if wasm:
         (folder / "assets" / "presentlib_wasm_bg.wasm").write_bytes(b"\0asm\1\0\0\0")
     if info:
-        (folder / "build-info.json").write_text(json.dumps({"version": "0.0.0", "commit": marker}))
+        (folder / "build-info.json").write_text(
+            json.dumps({"version": "0.0.0", "commit": marker, "features": list(features)})
+        )
     return folder
 
 
@@ -208,6 +210,7 @@ class IsolationTests(GitPagesTestCase):
             "no-wasm": dict(wasm=False),
             "no-build-info": dict(info=False),
             "absolute-urls": dict(absolute=True),
+            "debug-hooks": dict(features=["debug-hooks"]),
         }
         for name, options in cases.items():
             dist = make_playground_build(self.tmp / name, name, **options)

@@ -138,7 +138,25 @@ test.describe("diagnostics and recovery", () => {
 });
 
 test.describe("worker crash and timeout", () => {
+  // CI builds two compiler variants. `debug` has Compiler.debugTrap() (feature `debug-hooks`) and is
+  // used to crash the real module; `release` is what gets published and must not have it.
+  const releaseVariant = process.env.PLAYGROUND_VARIANT === "release";
+
+  test("the release build has no way to trap the compiler, even with ?debug", async ({ page }) => {
+    test.skip(!releaseVariant, "only meaningful for the release variant");
+    await openApp(page, "?debug");
+    const info = await (await page.request.get("./build-info.json")).json();
+    expect(info.features).toEqual([]);
+    await page.evaluate(() => (window as unknown as { __presentlib: { client: { debugTrap(): Promise<void> } } }).__presentlib.client.debugTrap());
+    await page.waitForTimeout(800);
+    await expect(page.locator(".toast", { hasText: "Compiler restarted" })).toHaveCount(0);
+    await expect(page.getByTestId("compiler-status")).toContainText("Ready");
+    await setSource(page, deck(["<h1>still alive</h1>"]));
+    await expect(page.getByTestId("preview")).toContainText("still alive");
+  });
+
   test("a real wasm trap restarts the worker and the next compile succeeds", async ({ page }) => {
+    test.skip(releaseVariant, "needs the debug-hooks build");
     await openApp(page, "?debug");
     await page.evaluate(() => (window as unknown as { __presentlib: { client: { debugTrap(): Promise<void> } } }).__presentlib.client.debugTrap());
     await expect(page.locator(".toast", { hasText: "Compiler restarted" })).toBeVisible({ timeout: 30_000 });

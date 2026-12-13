@@ -6,6 +6,12 @@ name: Playground
 #   e2e      Playwright (chromium, firefox, webkit) against the built dist served under /presentlib/playground/
 #   publish  push to main only, after wasm, web and e2e passed: scripts/publish-playground.sh -> playground/ on gh-pages
 #
+# Two variants of the compiler are built and tested, and only one is ever published:
+#   release  PLAYGROUND_DEBUG_HOOKS=0. No `Compiler.debugTrap()` in the binary. This is what gets published.
+#   debug    PLAYGROUND_DEBUG_HOOKS=1. Adds debugTrap so the e2e suite can crash the real WebAssembly module and
+#            prove the worker recovers. Never published.
+# The e2e job runs the whole suite against both. Against `release` it also asserts the hooks are absent.
+#
 # Pull requests run wasm, web and e2e but never publish. Nothing links to the playground until
 # a publish has put playground/index.html on gh-pages (scripts/update-versions.py renders the
 # landing-page link and the docs header links only then), so a failing build can never expose it.
@@ -39,8 +45,16 @@ env:
   PLAYGROUND_BASE: /presentlib/playground/
 jobs:
   wasm:
-    name: WebAssembly build
+    name: WebAssembly build (${{ matrix.variant }})
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - variant: release
+            debug_hooks: '0'
+          - variant: debug
+            debug_hooks: '1'
     steps:
       - uses: actions/checkout@v4
         env:
@@ -53,7 +67,7 @@ jobs:
           targets: wasm32-unknown-unknown
       - uses: Swatinem/rust-cache@v2
         with:
-          shared-key: playground-wasm
+          shared-key: playground-wasm-${{ matrix.variant }}
       - name: Work out the wasm-bindgen version pinned in Cargo.lock
         id: bindgen
         run: echo "version=$(python3 scripts/wasm-bindgen-version.py)" >> "$GITHUB_OUTPUT"
@@ -76,21 +90,41 @@ jobs:
           sudo apt-get install -y binaryen
           wasm-opt --version
       - name: Build the WebAssembly package
+        env:
+          PLAYGROUND_DEBUG_HOOKS: ${{ matrix.debug_hooks }}
         run: scripts/build-wasm.sh
+      - name: Check the variant contains what it should
+        run: |
+          python3 - <<'PY'
+          import json, sys
+          info = json.load(open("playground/public/build-info.json"))
+          want = ["debug-hooks"] if "${{ matrix.variant }}" == "debug" else []
+          if info["features"] != want:
+              sys.exit(f"::error::{info['features']!r} != {want!r} for the ${{ matrix.variant }} variant")
+          PY
+          if [ "${{ matrix.variant }}" = "release" ]; then
+            if grep -q debugTrap playground/src/wasm/pkg/presentlib_wasm.js playground/src/wasm/pkg/presentlib_wasm.d.ts; then
+              echo "::error::the release bindings export debugTrap"; exit 1
+            fi
+          fi
       # The artifact is rooted at the common ancestor of the two paths (playground/), so downloading
       # it into playground/ restores src/wasm/pkg and public/build-info.json.
       - uses: actions/upload-artifact@v4
         with:
-          name: playground-wasm
+          name: playground-wasm-${{ matrix.variant }}
           path: |
             playground/src/wasm/pkg
             playground/public/build-info.json
           if-no-files-found: error
           retention-days: 7
   web:
-    name: Typecheck, unit tests, build
+    name: Typecheck, unit tests, build (${{ matrix.variant }})
     needs: wasm
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: [release, debug]
     steps:
       - uses: actions/checkout@v4
         env:
@@ -102,7 +136,7 @@ jobs:
           cache-dependency-path: playground/package-lock.json
       - uses: actions/download-artifact@v4
         with:
-          name: playground-wasm
+          name: playground-wasm-${{ matrix.variant }}
           path: playground
       - run: npm ci
         working-directory: playground
@@ -125,14 +159,20 @@ jobs:
           fi
       - uses: actions/upload-artifact@v4
         with:
-          name: playground-dist
+          name: playground-dist-${{ matrix.variant }}
           path: playground/dist
           if-no-files-found: error
           retention-days: 7
   e2e:
-    name: Browser tests
+    name: Browser tests (${{ matrix.variant }})
     needs: web
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: [release, debug]
+    env:
+      PLAYGROUND_VARIANT: ${{ matrix.variant }}
     defaults:
       run:
         working-directory: playground
@@ -147,7 +187,7 @@ jobs:
           cache-dependency-path: playground/package-lock.json
       - uses: actions/download-artifact@v4
         with:
-          name: playground-dist
+          name: playground-dist-${{ matrix.variant }}
           path: playground/dist
       - run: npm ci
       - name: Work out the Playwright version
@@ -171,7 +211,7 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: playwright-report
+          name: playwright-report-${{ matrix.variant }}
           path: |
             playground/playwright-report
             playground/test-results
@@ -197,9 +237,10 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+      # Only the release variant is ever published (no debug hooks in the binary).
       - uses: actions/download-artifact@v4
         with:
-          name: playground-dist
+          name: playground-dist-release
           path: playground-dist
       - name: Publish
         env:
