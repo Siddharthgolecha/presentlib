@@ -47,6 +47,9 @@ def publish_branding(site, versions, latest):
     assets = site / "assets" / "landing"
     assets.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(STATIC / "favicon.svg", assets / "favicon.svg")
+    social = ROOT / "assets" / "branding" / "social-preview.png"
+    if social.is_file():
+        shutil.copyfile(social, assets / "social-preview.png")
     template = LANDING.read_text(encoding="utf-8")
     # Prefer local, version-independent copies of the real compiled showcases.
     # Older publishing refs may not have these examples; keep the original URLs
@@ -101,6 +104,11 @@ def publish_branding(site, versions, latest):
             updated = re.sub(
                 r'(<html\b[^>]*\bdata-accent-color=")[^"]+(")',
                 r'\g<1>teal\2', original, count=1,
+            )
+            # Fix the old Sphinx project-name duplication without changing page content.
+            updated = re.sub(
+                r'(<title>[^<]*)presentlib documentation documentation(</title>)',
+                r'\g<1>presentlib documentation\2', updated, count=1,
             )
             # Shibuya renders separate light/dark logo elements. Use explicit
             # dark artwork so manual theme selection also changes the logo.

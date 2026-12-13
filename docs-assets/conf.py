@@ -7,7 +7,7 @@ Build with the config directory pointing here and the (link-rewritten) docs as s
 
 import re
 
-project = "presentlib documentation"
+project = "presentlib"
 copyright = "presentlib contributors"
 
 root_doc = "index"
