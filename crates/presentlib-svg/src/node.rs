@@ -28,6 +28,22 @@ fn image_preserve_aspect_ratio(fit: ImageFit) -> &'static str {
     }
 }
 
+/// Numerical parameters and thresholds for `<meter>` widget rendering.
+struct MeterParams {
+    value: f32,
+    min: f32,
+    max: f32,
+    low: Option<f32>,
+    high: Option<f32>,
+    optimum: Option<f32>,
+}
+
+impl MeterParams {
+    fn ratio(&self) -> f32 {
+        ((self.value - self.min) / (self.max - self.min).max(1e-6)).clamp(0.0, 1.0)
+    }
+}
+
 impl SvgRenderer<'_> {
     pub(crate) fn emit_node(&mut self, ln: &LayoutNode) {
         if ln.style.display == Display::None {
@@ -144,7 +160,17 @@ impl SvgRenderer<'_> {
                 low,
                 high,
                 optimum,
-            } => self.emit_meter_svg(ln, *value, *min, *max, *low, *high, *optimum, opacity),
+            } => {
+                let params = MeterParams {
+                    value: *value,
+                    min: *min,
+                    max: *max,
+                    low: *low,
+                    high: *high,
+                    optimum: *optimum,
+                };
+                self.emit_meter_svg(ln, &params, opacity);
+            }
             NodeKind::Checkbox { checked, label } => {
                 self.emit_checkbox_svg(ln, *checked, label, opacity);
             }
@@ -154,38 +180,17 @@ impl SvgRenderer<'_> {
         }
     }
 
-    fn emit_progress_svg(&mut self, ln: &LayoutNode, value: Option<f32>, max: f32, opacity: &str) {
-        let ratio = value
-            .map(|v| (v / max.max(1e-6)).clamp(0.0, 1.0))
-            .unwrap_or(0.35);
-        let fill = ln
-            .style
-            .accent_color
-            .or_else(|| self.theme.resolve_color("primary"))
-            .unwrap_or(Color::DEFAULT_PRIMARY);
-        let track = match &ln.style.background {
+    fn resolve_bar_track_color(&self, ln: &LayoutNode) -> Color {
+        match &ln.style.background {
             Some(Background::Solid(c)) => *c,
             _ => self
                 .theme
                 .resolve_color("surface")
                 .unwrap_or(Color::rgb(230, 233, 238)),
-        };
-        self.emit_bar_widget_svg(ln, ratio, track, fill, opacity);
+        }
     }
 
-    #[allow(clippy::too_many_arguments)]
-    fn emit_meter_svg(
-        &mut self,
-        ln: &LayoutNode,
-        value: f32,
-        min: f32,
-        max: f32,
-        low: Option<f32>,
-        high: Option<f32>,
-        optimum: Option<f32>,
-        opacity: &str,
-    ) {
-        let ratio = ((value - min) / (max - min).max(1e-6)).clamp(0.0, 1.0);
+    fn resolve_meter_color(&self, params: &MeterParams) -> Color {
         let green = self
             .theme
             .resolve_color("green")
@@ -198,10 +203,10 @@ impl SvgRenderer<'_> {
             .theme
             .resolve_color("red")
             .unwrap_or(Color::rgb(218, 30, 40));
-        let in_low = low.is_some_and(|l| value < l);
-        let in_high = high.is_some_and(|h| value > h);
-        let fill = ln.style.accent_color.unwrap_or_else(|| match optimum {
-            Some(opt) if low.is_some_and(|l| opt < l) => {
+        let in_low = params.low.is_some_and(|l| params.value < l);
+        let in_high = params.high.is_some_and(|h| params.value > h);
+        match params.optimum {
+            Some(opt) if params.low.is_some_and(|l| opt < l) => {
                 if in_low {
                     green
                 } else if in_high {
@@ -210,7 +215,7 @@ impl SvgRenderer<'_> {
                     orange
                 }
             }
-            Some(opt) if high.is_some_and(|h| opt > h) => {
+            Some(opt) if params.high.is_some_and(|h| opt > h) => {
                 if in_high {
                     green
                 } else if in_low {
@@ -226,14 +231,29 @@ impl SvgRenderer<'_> {
                     green
                 }
             }
-        });
-        let track = match &ln.style.background {
-            Some(Background::Solid(c)) => *c,
-            _ => self
-                .theme
-                .resolve_color("surface")
-                .unwrap_or(Color::rgb(230, 233, 238)),
-        };
+        }
+    }
+
+    fn emit_progress_svg(&mut self, ln: &LayoutNode, value: Option<f32>, max: f32, opacity: &str) {
+        let ratio = value
+            .map(|v| (v / max.max(1e-6)).clamp(0.0, 1.0))
+            .unwrap_or(0.35);
+        let fill = ln
+            .style
+            .accent_color
+            .or_else(|| self.theme.resolve_color("primary"))
+            .unwrap_or(Color::DEFAULT_PRIMARY);
+        let track = self.resolve_bar_track_color(ln);
+        self.emit_bar_widget_svg(ln, ratio, track, fill, opacity);
+    }
+
+    fn emit_meter_svg(&mut self, ln: &LayoutNode, params: &MeterParams, opacity: &str) {
+        let ratio = params.ratio();
+        let fill = ln
+            .style
+            .accent_color
+            .unwrap_or_else(|| self.resolve_meter_color(params));
+        let track = self.resolve_bar_track_color(ln);
         self.emit_bar_widget_svg(ln, ratio, track, fill, opacity);
     }
 
@@ -803,5 +823,69 @@ impl SvgRenderer<'_> {
             "  <rect x=\"{:.2}\" y=\"{:.2}\" width=\"{:.2}\" height=\"{:.2}\" fill=\"none\" stroke=\"{DEBUG_BOX_STROKE}\" stroke-width=\"0.75\" stroke-dasharray=\"3,2\" opacity=\"0.6\"/>\n",
             r.x, r.y, r.width, r.height
         ));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use presentlib_layout::layout_deck;
+    use presentlib_parse::parse_deck_str;
+    use presentlib_style::style_deck;
+
+    #[test]
+    fn meter_ratio_calculation_and_clamping() {
+        let params = MeterParams {
+            value: 75.0,
+            min: 0.0,
+            max: 100.0,
+            low: Some(25.0),
+            high: Some(75.0),
+            optimum: Some(50.0),
+        };
+        assert!((params.ratio() - 0.75).abs() < 1e-5);
+
+        let over = MeterParams {
+            value: 150.0,
+            min: 0.0,
+            max: 100.0,
+            low: None,
+            high: None,
+            optimum: None,
+        };
+        assert!((over.ratio() - 1.0).abs() < 1e-5);
+
+        let under = MeterParams {
+            value: -10.0,
+            min: 0.0,
+            max: 100.0,
+            low: None,
+            high: None,
+            optimum: None,
+        };
+        assert!((under.ratio() - 0.0).abs() < 1e-5);
+    }
+
+    #[test]
+    fn renders_meter_and_progress_widgets_to_svg() {
+        let html = r#"
+        <deck>
+          <slide>
+            <progress value="50" max="100" />
+            <meter value="80" min="0" max="100" low="30" high="70" optimum="90" />
+            <meter value="20" min="0" max="100" low="30" high="70" optimum="10" />
+            <meter value="85" min="0" max="100" low="30" high="70" optimum="10" />
+          </slide>
+        </deck>
+        "#;
+        let deck = parse_deck_str(html, None).unwrap();
+        let laid = layout_deck(&style_deck(&deck));
+        let svgs = crate::render_deck_svgs(&laid, crate::SvgOptions::default());
+        assert_eq!(svgs.len(), 1);
+        let svg = &svgs[0];
+        assert!(svg.contains("<rect"));
+        // Resolved theme green (#198038) and red (#fa4d56)
+        assert!(svg.to_ascii_lowercase().contains("#198038"));
+        assert!(svg.to_ascii_lowercase().contains("#fa4d56"));
     }
 }

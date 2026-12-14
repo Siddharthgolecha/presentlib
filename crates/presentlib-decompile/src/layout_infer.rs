@@ -27,6 +27,7 @@ const GRID_COLUMN_ALIGN_TOLERANCE_PT: f32 = 10.0;
 /// Recursion limit for nested row/column clustering.
 const MAX_CLUSTER_DEPTH: usize = 6;
 
+// `Box` variant embeds `ElementStyle` inline for direct layout/style emission without extra heap indirection.
 #[allow(clippy::large_enum_variant)]
 #[derive(Debug, Clone)]
 pub enum InferredKind {

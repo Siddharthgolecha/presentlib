@@ -227,16 +227,25 @@ fn resolved_corner_radii(ln: &LayoutNode) -> [(f32, f32); 4] {
     radii
 }
 
-#[allow(clippy::too_many_arguments)]
-fn border_strip_geom(
+/// Shape of one solid border strip: its edge, thickness `t`, length `len`, and
+/// the two corner radius pairs at the strip's start (`c1`) and end (`c2`).
+#[derive(Clone, Copy)]
+struct StripSpec {
     edge: EdgeSide,
     t: f32,
     len: f32,
-    w_pt: f32,
-    h_pt: f32,
     c1: (f32, f32),
     c2: (f32, f32),
-) -> String {
+}
+
+fn border_strip_geom(spec: StripSpec, w_pt: f32, h_pt: f32) -> String {
+    let StripSpec {
+        edge,
+        t,
+        len,
+        c1,
+        c2,
+    } = spec;
     let (u1, v1) = c1;
     let (u2, v2) = c2;
     let has_c1 = u1 > 0.0 && v1 > 0.0;
@@ -327,21 +336,16 @@ fn border_strip_geom(
         .to_xml()
 }
 
-#[allow(clippy::too_many_arguments)]
 fn emit_solid_border_strip(
     em: &mut SlideEmitter<'_>,
     ln: &LayoutNode,
     side: BorderSide,
-    edge: EdgeSide,
     strip: Rect,
-    t: f32,
-    len: f32,
-    c1: (f32, f32),
-    c2: (f32, f32),
+    spec: StripSpec,
 ) {
     let sid = em.alloc_id();
     let xfrm = xfrm_xml_at(ln, strip);
-    let geom = border_strip_geom(edge, t, len, strip.width, strip.height, c1, c2);
+    let geom = border_strip_geom(spec, strip.width, strip.height);
     let fill = format!(
         "<a:solidFill>{}</a:solidFill>",
         color_xml(side.color, ln.style.opacity)
@@ -472,7 +476,14 @@ pub fn emit_side_borders(em: &mut SlideEmitter<'_>, ln: &LayoutNode) {
                     height: r.height,
                 },
             };
-            emit_solid_border_strip(em, ln, side, edge, strip, t, len.max(0.5), c1, c2);
+            let spec = StripSpec {
+                edge,
+                t,
+                len: len.max(0.5),
+                c1,
+                c2,
+            };
+            emit_solid_border_strip(em, ln, side, strip, spec);
         } else {
             emit_line_border_edge(em, ln, side, cxn_rect);
         }

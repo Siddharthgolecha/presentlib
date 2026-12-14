@@ -116,18 +116,22 @@ fn draw_entry(entry: &Entry, label: &str, x: f32, y: f32, theme: &Theme, out: &m
 /// Greedy left-to-right rows of entries that fit `max_width`.
 fn wrap_rows(entries: &[Entry], max_width: f32) -> Vec<Vec<usize>> {
     let entry_width = |e: &Entry| SWATCH + SWATCH_GAP + text_width(&e.label);
-    let mut rows: Vec<Vec<usize>> = vec![Vec::new()];
+    let mut rows = Vec::new();
+    let mut current_row = Vec::new();
     let mut used = 0.0;
     for (i, e) in entries.iter().enumerate() {
         let w = entry_width(e);
         let needed = if used == 0.0 { w } else { used + ENTRY_GAP + w };
         if needed > max_width && used > 0.0 {
-            rows.push(Vec::new());
+            rows.push(std::mem::take(&mut current_row));
             used = w;
         } else {
             used = needed;
         }
-        rows.last_mut().expect("at least one row").push(i);
+        current_row.push(i);
+    }
+    if !current_row.is_empty() {
+        rows.push(current_row);
     }
     rows
 }

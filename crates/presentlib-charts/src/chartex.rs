@@ -309,7 +309,7 @@ fn render_treemap_svg(spec: &ChartExSpec, area: Area, out: &mut String) {
         root.insert(&path, finite_entry_value(e.value).max(0.0), &e.label);
     }
     out.push_str("<g class=\"chartex treemap\">");
-    root.draw(area.x, area.y, area.w, area.h, 0, &TREEMAP_PALETTE, out);
+    root.draw(area, 0, &TREEMAP_PALETTE, out);
     out.push_str("</g>");
 }
 
@@ -456,17 +456,8 @@ impl TreemapNode {
         cur.label = Some(label.to_string());
     }
 
-    #[allow(clippy::too_many_arguments)] // recursive partitioning carries rectangle and depth state
-    fn draw(
-        &self,
-        x: f32,
-        y: f32,
-        w: f32,
-        h: f32,
-        depth: usize,
-        colors: &[&str],
-        out: &mut String,
-    ) {
+    fn draw(&self, area: Area, depth: usize, colors: &[&str], out: &mut String) {
+        let Area { x, y, w, h } = area;
         if depth > presentlib_ir::MAX_TREEMAP_DEPTH {
             return;
         }
@@ -498,15 +489,27 @@ impl TreemapNode {
                 r
             };
             if child.children.is_empty() {
-                child.draw(cx, cy, cw, ch, depth, colors, out);
+                child.draw(
+                    Area {
+                        x: cx,
+                        y: cy,
+                        w: cw,
+                        h: ch,
+                    },
+                    depth,
+                    colors,
+                    out,
+                );
             } else {
                 out.push_str(&format!("<rect x=\"{cx:.2}\" y=\"{cy:.2}\" width=\"{cw:.2}\" height=\"{ch:.2}\" fill=\"{}\" stroke=\"white\"/><text x=\"{:.2}\" y=\"{:.2}\">{}</text>", colors[depth%colors.len()],cx+4.0,cy+13.0,xml_escape(name)));
                 let inset = 14.0_f32.min((ch * 0.25).max(0.0));
                 child.draw(
-                    cx + 2.0,
-                    cy + inset,
-                    (cw - 4.0).max(0.0),
-                    (ch - inset - 2.0).max(0.0),
+                    Area {
+                        x: cx + 2.0,
+                        y: cy + inset,
+                        w: (cw - 4.0).max(0.0),
+                        h: (ch - inset - 2.0).max(0.0),
+                    },
                     depth + 1,
                     colors,
                     out,

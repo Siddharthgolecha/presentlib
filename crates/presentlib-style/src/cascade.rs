@@ -174,18 +174,13 @@ impl StyleCtx<'_> {
         }
     }
 
-    /// Cascade declarations in PresentLib precedence order. Return a new variable scope only
-    /// when the node declares a custom property.
-    pub(crate) fn cascade<'a>(
-        &'a self,
-        node: &Node,
-        ancestors: &[AncestorRef<'_>],
-        pos: SiblingPos<'_>,
-        style: &mut ComputedStyle,
-        inherited_font: f32,
-        mut on_declaration: impl FnMut(&Declaration),
-    ) -> Option<VarScope<'a>> {
-        let matched = self.matching_declarations(node, ancestors, pos);
+    /// Declarations in application order. `None` marks where presentational HTML attributes
+    /// apply: after normal rules, before inline styles.
+    fn ordered_declarations<'d>(
+        &self,
+        node: &'d Node,
+        matched: &[MatchedDecl<'d>],
+    ) -> Vec<Option<DeclarationSource<'d>>> {
         let inline = |decl| {
             Some(DeclarationSource {
                 decl,
@@ -206,28 +201,46 @@ impl StyleCtx<'_> {
             .iter()
             .filter(|m| m.important)
             .map(|m| Some(m.source()));
-        let ordered: Vec<_> = normal_rules
+        normal_rules
             .chain(std::iter::once(None)) // Presentational attributes.
             .chain(inline_styles.iter().filter(|d| !d.important).map(inline))
             .chain(important_rules)
             .chain(inline_styles.iter().filter(|d| d.important).map(inline))
-            .collect();
+            .collect()
+    }
+
+    /// A new variable scope when any ordered declaration is a custom property.
+    fn scoped_vars<'a>(
+        &'a self,
+        ordered: &[Option<DeclarationSource<'_>>],
+    ) -> Option<VarScope<'a>> {
         let local: HashMap<_, _> = ordered
             .iter()
             .flatten()
             .filter(|entry| entry.decl.name.starts_with("--"))
             .map(|entry| (entry.decl.name.clone(), entry.decl.value.clone()))
             .collect();
-        let scoped = (!local.is_empty()).then(|| resolve_custom_properties(self.vars, local));
-        let vars = scoped.as_ref().unwrap_or(self.vars);
+        (!local.is_empty()).then(|| resolve_custom_properties(self.vars, local))
+    }
 
+    /// Apply `ordered` in two passes: `font-size` first, so `em` lengths in the second pass
+    /// resolve against the node's own font size.
+    fn apply_ordered(
+        &self,
+        ordered: &[Option<DeclarationSource<'_>>],
+        node: &Node,
+        style: &mut ComputedStyle,
+        inherited_font: f32,
+        vars: &VarScope<'_>,
+        mut on_declaration: impl FnMut(&Declaration),
+    ) {
         let mut env = ValueEnv {
             font: inherited_font,
             root_font: self.root_font,
             viewport: self.viewport,
         };
         for font_only in [true, false] {
-            for item in &ordered {
+            for item in ordered {
                 if let Some(entry) = *item {
                     let name = entry.decl.name.as_str();
                     if !name.starts_with("--")
@@ -242,6 +255,24 @@ impl StyleCtx<'_> {
             }
             env.font = style.font_size;
         }
+    }
+
+    /// Cascade declarations in PresentLib precedence order. Return a new variable scope only
+    /// when the node declares a custom property.
+    pub(crate) fn cascade<'a>(
+        &'a self,
+        node: &Node,
+        ancestors: &[AncestorRef<'_>],
+        pos: SiblingPos<'_>,
+        style: &mut ComputedStyle,
+        inherited_font: f32,
+        on_declaration: impl FnMut(&Declaration),
+    ) -> Option<VarScope<'a>> {
+        let matched = self.matching_declarations(node, ancestors, pos);
+        let ordered = self.ordered_declarations(node, &matched);
+        let scoped = self.scoped_vars(&ordered);
+        let vars = scoped.as_ref().unwrap_or(self.vars);
+        self.apply_ordered(&ordered, node, style, inherited_font, vars, on_declaration);
         scoped
     }
 }
