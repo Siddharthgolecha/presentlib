@@ -28,7 +28,7 @@ jobs:
       - run: cargo clippy --workspace --all-targets --locked -- -D warnings
         env:
           PYO3_PYTHON: python3.12
-      - run: cargo test --workspace --locked
+      - run: cargo test --workspace --locked --no-fail-fast
         env:
           PYO3_PYTHON: python3.12
       - run: python3 -m unittest discover -s scripts -p 'test_update_versions.py' -v
