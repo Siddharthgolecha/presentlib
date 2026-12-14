@@ -1,4 +1,4 @@
-use super::{CodeToken, TokenKind, is_ident_cont, is_ident_start};
+use super::{CodeToken, TokenKind, is_ident_cont, is_ident_start, push_plain_char};
 
 pub(super) fn tokenize_html<'a>(src: &'a str) -> Vec<CodeToken<'a>> {
     let mut i = 0;
@@ -111,15 +111,4 @@ fn lex_inside_tag<'a>(src: &'a str, i: usize, out: &mut Vec<CodeToken<'a>>) -> (
         return (i + 1, true);
     }
     (push_plain_char(src, i, out), true)
-}
-
-/// Emit the single character at `i` as plain text.
-fn push_plain_char<'a>(src: &'a str, i: usize, out: &mut Vec<CodeToken<'a>>) -> usize {
-    let ch = src[i..].chars().next().expect("non-empty");
-    let next = i + ch.len_utf8();
-    out.push(CodeToken {
-        kind: TokenKind::Plain,
-        text: &src[i..next],
-    });
-    next
 }

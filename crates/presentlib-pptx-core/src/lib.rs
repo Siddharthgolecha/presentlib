@@ -34,6 +34,14 @@ pub struct Connection {
     pub site: u8,
 }
 
+/// Read-only inputs shared by every shape of one slide (or slide layout).
+pub struct EmitterInputs<'a> {
+    pub sctx: SlideCtx,
+    pub theme: &'a Theme,
+    pub assets: AssetSource<'a>,
+    pub slide_targets: &'a HashMap<String, usize>,
+}
+
 /// Mutable state threaded through the emission of one slide (or slide layout).
 pub struct SlideEmitter<'a> {
     pub sctx: SlideCtx,
@@ -54,19 +62,16 @@ pub struct SlideEmitter<'a> {
 
 impl<'a> SlideEmitter<'a> {
     pub fn new(
-        sctx: SlideCtx,
-        theme: &'a Theme,
-        assets: AssetSource<'a>,
+        inputs: EmitterInputs<'a>,
         parts: &'a mut PackageParts,
-        slide_targets: &'a HashMap<String, usize>,
         first_rel: SlideRel,
     ) -> Self {
         Self {
-            sctx,
-            theme,
-            assets,
+            sctx: inputs.sctx,
+            theme: inputs.theme,
+            assets: inputs.assets,
             parts,
-            slide_targets,
+            slide_targets: inputs.slide_targets,
             shape_ids: HashMap::new(),
             connector_sites: HashMap::new(),
             rels: vec![first_rel],

@@ -136,7 +136,12 @@ pub fn render_svg_box(params: &MathBoxParams<'_>, out: &mut String) {
 }
 
 /// `<text>` element; `extra_attrs` is inserted between `font-size` and `fill`.
-fn text_el(x: f32, baseline_y: f32, fs: f32, attrs: &str, color: &str, text: &str) -> String {
+fn text_el(
+    (x, baseline_y): (f32, f32),
+    fs: f32,
+    attrs: &str,
+    (color, text): (&str, &str),
+) -> String {
     format!(
         "  <text x=\"{x:.2}\" y=\"{baseline_y:.2}\" font-family=\"{FONT_FAMILY}\" font-size=\"{fs:.2}\"{attrs} fill=\"{}\">{}</text>\n",
         xml_escape(color),
@@ -144,7 +149,7 @@ fn text_el(x: f32, baseline_y: f32, fs: f32, attrs: &str, color: &str, text: &st
     )
 }
 
-fn stroke_line(x1: f32, y1: f32, x2: f32, y2: f32, color: &str, width: f32) -> String {
+fn stroke_line((x1, y1): (f32, f32), (x2, y2): (f32, f32), color: &str, width: f32) -> String {
     format!(
         "  <line x1=\"{x1:.2}\" y1=\"{y1:.2}\" x2=\"{x2:.2}\" y2=\"{y2:.2}\" stroke=\"{}\" stroke-width=\"{width}\"/>\n",
         xml_escape(color)
@@ -158,25 +163,36 @@ fn emit_svg(node: &MathNode, cur: DrawCursor<'_>, out: &mut String) {
         MathNode::Number(s) | MathNode::Text(s) => emit_plain_text(s, cur, out),
         MathNode::Operator(s) => emit_operator(s, cur, out),
         MathNode::Bold(inner) => emit_svg(inner, cur.bold(), out),
-        MathNode::Frac(num, den) => emit_frac(node, num, den, cur, out),
+        MathNode::Frac(num, den) => emit_frac(node, (num, den), cur, out),
         MathNode::Sqrt(rad) => emit_sqrt(rad, cur, out),
-        MathNode::Sup(base, sup) => emit_scripted(base, None, Some(&**sup), cur, out),
-        MathNode::Sub(base, sub) => emit_scripted(base, Some(&**sub), None, cur, out),
+        MathNode::Sup(base, sup) => emit_scripted(base, (None, Some(&**sup)), cur, out),
+        MathNode::Sub(base, sub) => emit_scripted(base, (Some(&**sub), None), cur, out),
         MathNode::SubSup { base, sub, sup } => {
-            emit_scripted(base, Some(&**sub), Some(&**sup), cur, out);
+            emit_scripted(base, (Some(&**sub), Some(&**sup)), cur, out);
         }
-        MathNode::Nary { op, sub, sup, body } => emit_nary(op, sub, sup, body, cur, out),
+        MathNode::Nary { op, sub, sup, body } => {
+            emit_nary(NaryNodes { op, sub, sup, body }, cur, out);
+        }
         MathNode::GroupChr {
             pos_bottom,
             expr,
             label,
             ..
-        } => emit_group(node, *pos_bottom, expr, label.as_deref(), cur, out),
-        MathNode::Delim { left, right, inner } => emit_delim(left, right, inner, cur, out),
+        } => emit_group(
+            GroupNode {
+                node,
+                pos_bottom: *pos_bottom,
+                expr,
+                label: label.as_deref(),
+            },
+            cur,
+            out,
+        ),
+        MathNode::Delim { left, right, inner } => emit_delim((left, right), inner, cur, out),
         MathNode::Cases(rows) => emit_cases(rows, cur, out),
         MathNode::Aligned(rows) => emit_aligned(rows, cur, out),
         MathNode::Matrix { left, right, rows } => {
-            emit_matrix(!left.is_empty(), !right.is_empty(), rows, cur, out);
+            emit_matrix((!left.is_empty(), !right.is_empty()), rows, cur, out);
         }
     }
 }
@@ -195,24 +211,20 @@ fn emit_ident(text: &str, cur: DrawCursor<'_>, out: &mut String) {
         cur.paint.weight()
     );
     out.push_str(&text_el(
-        cur.x,
-        cur.baseline_y,
+        (cur.x, cur.baseline_y),
         cur.fs,
         &attrs,
-        cur.paint.color,
-        text,
+        (cur.paint.color, text),
     ));
 }
 
 fn emit_plain_text(text: &str, cur: DrawCursor<'_>, out: &mut String) {
     let attrs = format!(" font-weight=\"{}\"", cur.paint.weight());
     out.push_str(&text_el(
-        cur.x,
-        cur.baseline_y,
+        (cur.x, cur.baseline_y),
         cur.fs,
         &attrs,
-        cur.paint.color,
-        text,
+        (cur.paint.color, text),
     ));
 }
 
@@ -224,20 +236,17 @@ fn emit_operator(op: &str, cur: DrawCursor<'_>, out: &mut String) {
     };
     let attrs = format!(" font-weight=\"{}\"", cur.paint.weight());
     out.push_str(&text_el(
-        ox,
-        cur.baseline_y,
+        (ox, cur.baseline_y),
         cur.fs,
         &attrs,
-        cur.paint.color,
-        op,
+        (cur.paint.color, op),
     ));
 }
 
 /// Base followed by its optional superscript, then its optional subscript.
 fn emit_scripted(
     base: &MathNode,
-    sub: Option<&MathNode>,
-    sup: Option<&MathNode>,
+    (sub, sup): (Option<&MathNode>, Option<&MathNode>),
     cur: DrawCursor<'_>,
     out: &mut String,
 ) {
@@ -274,8 +283,7 @@ fn emit_subscript(sub: &MathNode, cur: DrawCursor<'_>, out: &mut String) {
 
 fn emit_frac(
     node: &MathNode,
-    num: &MathNode,
-    den: &MathNode,
+    (num, den): (&MathNode, &MathNode),
     cur: DrawCursor<'_>,
     out: &mut String,
 ) {
@@ -285,10 +293,8 @@ fn emit_frac(
     let db = measure_node(den, script_fs);
     let bar_y = cur.baseline_y - cur.fs * FRAC_BAR_RISE_RATIO;
     out.push_str(&stroke_line(
-        cur.x + FRAC_BAR_INSET_PT,
-        bar_y,
-        cur.x + whole.width - FRAC_BAR_INSET_PT,
-        bar_y,
+        (cur.x + FRAC_BAR_INSET_PT, bar_y),
+        (cur.x + whole.width - FRAC_BAR_INSET_PT, bar_y),
         cur.paint.color,
         1.0,
     ));
@@ -336,14 +342,15 @@ fn emit_sqrt(rad: &MathNode, cur: DrawCursor<'_>, out: &mut String) {
     emit_svg(rad, cur.at(rx + SQRT_RADICAND_PAD_PT, baseline_y), out);
 }
 
-fn emit_nary(
-    op: &str,
-    sub: &Option<Box<MathNode>>,
-    sup: &Option<Box<MathNode>>,
-    body: &Option<Box<MathNode>>,
-    cur: DrawCursor<'_>,
-    out: &mut String,
-) {
+struct NaryNodes<'a> {
+    op: &'a str,
+    sub: &'a Option<Box<MathNode>>,
+    sup: &'a Option<Box<MathNode>>,
+    body: &'a Option<Box<MathNode>>,
+}
+
+fn emit_nary(nary: NaryNodes<'_>, cur: DrawCursor<'_>, out: &mut String) {
+    let NaryNodes { op, sub, sup, body } = nary;
     let limit_fs = cur.fs * NARY_LIMIT_SCALE;
     let core_w = nary_core_width(sub, sup, cur.fs);
     let cx = cur.x + core_w * 0.5;
@@ -393,14 +400,20 @@ impl BraceSide {
     }
 }
 
-fn emit_group(
-    node: &MathNode,
+struct GroupNode<'a> {
+    node: &'a MathNode,
     pos_bottom: bool,
-    expr: &MathNode,
-    label: Option<&MathNode>,
-    cur: DrawCursor<'_>,
-    out: &mut String,
-) {
+    expr: &'a MathNode,
+    label: Option<&'a MathNode>,
+}
+
+fn emit_group(grp: GroupNode<'_>, cur: DrawCursor<'_>, out: &mut String) {
+    let GroupNode {
+        node,
+        pos_bottom,
+        expr,
+        label,
+    } = grp;
     let whole = measure_node(node, cur.fs);
     let eb = measure_node(expr, cur.fs);
     let ex = cur.x + (whole.width - eb.width) * 0.5;
@@ -443,18 +456,21 @@ fn emit_group(
     }
 }
 
-fn emit_delim(left: &str, right: &str, inner: &MathNode, cur: DrawCursor<'_>, out: &mut String) {
+fn emit_delim(
+    (left, right): (&str, &str),
+    inner: &MathNode,
+    cur: DrawCursor<'_>,
+    out: &mut String,
+) {
     let inner_box = measure_node(inner, cur.fs);
     let glyph_fs = cur.fs * DELIM_GLYPH_SCALE;
     let mut cx = cur.x;
     if !left.is_empty() {
         out.push_str(&text_el(
-            cx,
-            cur.baseline_y,
+            (cx, cur.baseline_y),
             glyph_fs,
             "",
-            cur.paint.color,
-            left,
+            (cur.paint.color, left),
         ));
         cx += cur.fs * DELIM_ADVANCE_RATIO;
     }
@@ -462,12 +478,10 @@ fn emit_delim(left: &str, right: &str, inner: &MathNode, cur: DrawCursor<'_>, ou
     cx += inner_box.width;
     if !right.is_empty() {
         out.push_str(&text_el(
-            cx,
-            cur.baseline_y,
+            (cx, cur.baseline_y),
             glyph_fs,
             "",
-            cur.paint.color,
-            right,
+            (cur.paint.color, right),
         ));
     }
 }
@@ -562,8 +576,7 @@ fn emit_aligned(rows: &[Vec<MathNode>], cur: DrawCursor<'_>, out: &mut String) {
 }
 
 fn emit_matrix(
-    has_left: bool,
-    has_right: bool,
+    (has_left, has_right): (bool, bool),
     rows: &[Vec<MathNode>],
     cur: DrawCursor<'_>,
     out: &mut String,
@@ -574,10 +587,8 @@ fn emit_matrix(
     if has_left {
         let bar_x = cur.x + MATRIX_LEFT_BAR_PT;
         out.push_str(&stroke_line(
-            bar_x,
-            top_y,
-            bar_x,
-            bot_y,
+            (bar_x, top_y),
+            (bar_x, bot_y),
             cur.paint.color,
             MATRIX_STROKE_PT,
         ));
@@ -602,10 +613,8 @@ fn emit_matrix(
             + metrics.inner_width(cur.fs)
             + MATRIX_RIGHT_BAR_GAP_PT;
         out.push_str(&stroke_line(
-            rx,
-            top_y,
-            rx,
-            bot_y,
+            (rx, top_y),
+            (rx, bot_y),
             cur.paint.color,
             MATRIX_STROKE_PT,
         ));

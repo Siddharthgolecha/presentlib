@@ -4,7 +4,7 @@ use super::super::Rect;
 use super::super::coords::{align_tracks, assign_cross};
 use super::super::layered::LayeredGraph;
 use super::super::ports::outline_depth;
-use super::gaps::{GapPlan, bands, plan_gaps, slots};
+use super::gaps::{GapPlan, GapPlanInputs, bands, plan_gaps, slots};
 use super::geometry::{Geometry, LabelSpot, RoutedEdge, geometry_cost, simplify};
 use super::sizing::{
     chain_crosses, flow_cross, label_sizes, layer_index, node_cross_sizes, node_flow_sizes,
@@ -37,9 +37,9 @@ impl Axes {
 
 /// Direction of the flow on the page.
 #[derive(Clone, Copy)]
-struct Orientation {
-    horizontal: bool,
-    reversed: bool,
+pub(in crate::layout) struct Orientation {
+    pub(in crate::layout) horizontal: bool,
+    pub(in crate::layout) reversed: bool,
 }
 
 /// The inputs shared by every candidate placement of one graph.
@@ -57,8 +57,7 @@ pub(in crate::layout) fn build_geometry(
     graph: &FlowGraph,
     layered: &LayeredGraph,
     node_sizes: &[(f32, f32)],
-    horizontal: bool,
-    reversed: bool,
+    orientation: Orientation,
 ) -> Geometry {
     let labels = label_sizes(graph, layered);
     let inputs = Inputs {
@@ -66,13 +65,10 @@ pub(in crate::layout) fn build_geometry(
         layered,
         node_sizes,
         labels: &labels,
-        orientation: Orientation {
-            horizontal,
-            reversed,
-        },
+        orientation,
     };
-    let cross_size = node_cross_sizes(layered, node_sizes, &labels, horizontal);
-    let min_dist = |a, b| track_distance(layered, &cross_size, horizontal, a, b);
+    let cross_size = node_cross_sizes(layered, node_sizes, &labels, orientation.horizontal);
+    let min_dist = |a, b| track_distance(layered, &cross_size, orientation.horizontal, (a, b));
     let (up, down) = layered.adjacency();
     let preferred = assign_cross(&layered.layers, &up, &down, min_dist);
     let tracks: Vec<(bool, Vec<_>)> = layered
@@ -102,17 +98,26 @@ pub(in crate::layout) fn build_geometry(
         &preferred,
         &min_dist,
     );
-    [preferred, longest, shortest]
-        .iter()
-        .map(|pos| geometry_for_positions(inputs, pos))
-        .min_by(|a, b| {
-            let (a_bends, a_detours, a_area) = geometry_cost(a);
-            let (b_bends, b_detours, b_area) = geometry_cost(b);
-            (a_bends, a_detours)
-                .cmp(&(b_bends, b_detours))
-                .then(a_area.total_cmp(&b_area))
-        })
-        .expect("there is at least one placement")
+    let candidates = [
+        geometry_for_positions(inputs, &preferred),
+        geometry_for_positions(inputs, &longest),
+        geometry_for_positions(inputs, &shortest),
+    ];
+    let cmp = |a: &Geometry, b: &Geometry| {
+        let (a_bends, a_detours, a_area) = geometry_cost(a);
+        let (b_bends, b_detours, b_area) = geometry_cost(b);
+        (a_bends, a_detours)
+            .cmp(&(b_bends, b_detours))
+            .then(a_area.total_cmp(&b_area))
+    };
+    let [first, rest @ ..] = candidates;
+    rest.into_iter().fold(first, |best, next| {
+        if cmp(&next, &best).is_lt() {
+            next
+        } else {
+            best
+        }
+    })
 }
 
 fn geometry_for_positions(inputs: Inputs<'_>, pos: &[f32]) -> Geometry {
@@ -129,7 +134,14 @@ fn geometry_for_positions(inputs: Inputs<'_>, pos: &[f32]) -> Geometry {
     let flow_size = node_flow_sizes(layered, node_sizes, horizontal);
     let xs = chain_crosses(layered, pos);
     let layer_of = layer_index(layered);
-    let gaps = plan_gaps(layered, &xs, labels, &layer_of, horizontal, pos);
+    let gaps = plan_gaps(&GapPlanInputs {
+        layered,
+        xs: &xs,
+        labels,
+        layer_of: &layer_of,
+        horizontal,
+        pos,
+    });
     let (start, thick) = bands(layered, &flow_size, &gaps.gaps, horizontal);
     let total_flow = start.last().zip(thick.last()).map_or(0.0, |(s, t)| s + t);
     let plan = Plan {

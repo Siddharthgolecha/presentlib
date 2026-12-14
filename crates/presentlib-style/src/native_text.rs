@@ -10,7 +10,7 @@ use presentlib_ir::{
 };
 
 use crate::cascade::StyleCtx;
-use crate::selectors::{AncestorRef, SiblingPos};
+use crate::selectors::{AncestorRef, NodeSite, SiblingPos};
 use crate::{
     Background, ComputedStyle, Display, ListStyleType, StyledNode, TextDecoration, WhiteSpace,
 };
@@ -174,9 +174,11 @@ fn style_synthetic_child_text(
     let mut style = ComputedStyle::inherit_from(base);
     let mut set = TextOverrides::default();
     let scoped = cx.cascade(
-        &siblings[0],
-        ancestors,
-        pos,
+        NodeSite {
+            node: &siblings[0],
+            ancestors,
+            pos,
+        },
         &mut style,
         base.font_size,
         |decl| {
@@ -228,14 +230,24 @@ fn synthetic_node(src: &SourceElement) -> Node {
     node
 }
 
-fn visit_path<'a, Output>(
-    path: &[SourceBranch],
-    ancestors: &[AncestorRef<'a>],
-    base: &ComputedStyle,
+struct PathCursor<'a> {
+    ancestors: &'a [AncestorRef<'a>],
+    base: &'a ComputedStyle,
     cx: StyleCtx<'a>,
     overrides: TextOverrides,
+}
+
+fn visit_path<'a, Output>(
+    path: &[SourceBranch],
+    cursor: PathCursor<'a>,
     done: impl FnOnce(&[AncestorRef<'_>], &ComputedStyle, StyleCtx<'_>, TextOverrides, bool) -> Output,
 ) -> Output {
+    let PathCursor {
+        ancestors,
+        base,
+        cx,
+        mut overrides,
+    } = cursor;
     let Some((branch, remaining)) = path.split_first() else {
         return done(ancestors, base, cx, overrides, false);
     };
@@ -248,15 +260,23 @@ fn visit_path<'a, Output>(
         siblings: &siblings,
     };
     let mut style = ComputedStyle::inherit_from(base);
-    let mut overrides = overrides;
     let mut own_fill = node.attrs.contains_key("background") || node.attrs.contains_key("bg");
     if node.attrs.contains_key("color") {
         overrides.color = true;
     }
-    let scope = cx.cascade(node, ancestors, pos, &mut style, base.font_size, |decl| {
-        own_fill |= matches!(decl.name.as_str(), "background" | "background-color");
-        overrides.record(&decl.name);
-    });
+    let scope = cx.cascade(
+        NodeSite {
+            node,
+            ancestors,
+            pos,
+        },
+        &mut style,
+        base.font_size,
+        |decl| {
+            own_fill |= matches!(decl.name.as_str(), "background" | "background-color");
+            overrides.record(&decl.name);
+        },
+    );
     if own_fill {
         overrides.fill = true;
         if style.background.is_some() {
@@ -272,7 +292,16 @@ fn visit_path<'a, Output>(
     if style.display == Display::None {
         return done(&chain, &style, cx, overrides, true);
     }
-    visit_path(remaining, &chain, &style, cx, overrides, done)
+    visit_path(
+        remaining,
+        PathCursor {
+            ancestors: &chain,
+            base: &style,
+            cx,
+            overrides,
+        },
+        done,
+    )
 }
 
 fn style_cell(
@@ -284,10 +313,12 @@ fn style_cell(
     let path = std::mem::take(&mut cell.source_path);
     visit_path(
         &path,
-        ancestors,
-        base,
-        cx,
-        TextOverrides::default(),
+        PathCursor {
+            ancestors,
+            base,
+            cx,
+            overrides: TextOverrides::default(),
+        },
         |chain, style, cx, set, _hidden| {
             if set.fill {
                 cell.fill = Some(solid_color(&set.paint).unwrap_or_else(transparent));
@@ -379,10 +410,12 @@ fn apply_spans(
         let path = std::mem::take(&mut span.source_path);
         visit_path(
             &path,
-            ancestors,
-            base,
-            cx,
-            set.clone(),
+            PathCursor {
+                ancestors,
+                base,
+                cx,
+                overrides: set.clone(),
+            },
             |_, style, _, applied, hidden| {
                 if hidden {
                     return false;
@@ -430,9 +463,7 @@ fn apply_spans(
 }
 
 pub(crate) fn insert_generated_text(
-    node: &Node,
-    ancestors: &[AncestorRef<'_>],
-    pos: SiblingPos<'_>,
+    site: NodeSite<'_>,
     base: &ComputedStyle,
     cx: StyleCtx<'_>,
     kind: &mut NodeKind,
@@ -458,7 +489,7 @@ pub(crate) fn insert_generated_text(
             ..cx
         };
         let mut style = ComputedStyle::inherit_from(base);
-        gen_cx.cascade(node, ancestors, pos, &mut style, base.font_size, |_| {});
+        gen_cx.cascade(site, &mut style, base.font_size, |_| {});
         let Some(text) = style.generated_content.take() else {
             continue;
         };
@@ -471,47 +502,57 @@ pub(crate) fn insert_generated_text(
         }
         cx.generated_bytes.set(next_bytes);
         let before = side == GeneratedSide::Before;
-        if let NodeKind::Text { paragraphs, .. } = kind {
-            let span = RichSpan {
-                text,
-                color: Some(style.color.to_css()),
-                font_family: Some(style.font_family),
-                font_size: Some(style.font_size),
-                bold: Some(style.font_weight.numeric() >= 700),
-                italic: Some(style.italic),
-                underline: Some(style.text_decoration == TextDecoration::Underline),
-                strikethrough: Some(style.text_decoration == TextDecoration::LineThrough),
-                ..Default::default()
-            };
-            if before {
-                if paragraphs.is_empty() {
-                    paragraphs.push(Vec::new());
-                }
-                paragraphs[0].insert(0, span);
-            } else if let Some(last) = paragraphs.last_mut() {
-                last.push(span);
-            } else {
-                paragraphs.push(vec![span]);
+        append_generated_content(kind, children, text, style, before);
+    }
+}
+
+fn append_generated_content(
+    kind: &mut NodeKind,
+    children: &mut Vec<StyledNode>,
+    text: String,
+    style: ComputedStyle,
+    before: bool,
+) {
+    if let NodeKind::Text { paragraphs, .. } = kind {
+        let span = RichSpan {
+            text,
+            color: Some(style.color.to_css()),
+            font_family: Some(style.font_family),
+            font_size: Some(style.font_size),
+            bold: Some(style.font_weight.numeric() >= 700),
+            italic: Some(style.italic),
+            underline: Some(style.text_decoration == TextDecoration::Underline),
+            strikethrough: Some(style.text_decoration == TextDecoration::LineThrough),
+            ..Default::default()
+        };
+        if before {
+            if paragraphs.is_empty() {
+                paragraphs.push(Vec::new());
             }
+            paragraphs[0].insert(0, span);
+        } else if let Some(last) = paragraphs.last_mut() {
+            last.push(span);
         } else {
-            let generated = StyledNode {
-                node: Node::new(
-                    if before { "before" } else { "after" },
-                    NodeKind::Text {
-                        paragraphs: vec![vec![RichSpan::plain(text)]],
-                        text_style: None,
-                        wrap: style.white_space.is_none_or(WhiteSpace::wraps),
-                        autofit: false,
-                    },
-                ),
-                style,
-                children: Vec::new(),
-            };
-            if before {
-                children.insert(0, generated);
-            } else {
-                children.push(generated);
-            }
+            paragraphs.push(vec![span]);
+        }
+    } else {
+        let generated = StyledNode {
+            node: Node::new(
+                if before { "before" } else { "after" },
+                NodeKind::Text {
+                    paragraphs: vec![vec![RichSpan::plain(text)]],
+                    text_style: None,
+                    wrap: style.white_space.is_none_or(WhiteSpace::wraps),
+                    autofit: false,
+                },
+            ),
+            style,
+            children: Vec::new(),
+        };
+        if before {
+            children.insert(0, generated);
+        } else {
+            children.push(generated);
         }
     }
 }

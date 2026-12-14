@@ -91,7 +91,12 @@ impl DiagramHost {
         };
         let executable = self.builtin_executable(kind).ok_or_else(|| format!("configure {engine} in --diagram-config (see the diagram provider installation guide)"))?;
         let work = tempfile::tempdir().map_err(|err| err.to_string())?;
-        let job = BuiltinJob::prepare(self, kind, executable, work.path(), request)?;
+        let target = BuiltinTarget {
+            engine: kind,
+            executable,
+            work: work.path(),
+        };
+        let job = BuiltinJob::prepare(self, target, request)?;
         job.render_image(request.output)
     }
 
@@ -118,6 +123,14 @@ impl BuiltinEngine {
     }
 }
 
+/// Which built-in engine to run, and where its executable and scratch directory are.
+#[derive(Clone, Copy)]
+struct BuiltinTarget<'a> {
+    engine: BuiltinEngine,
+    executable: &'a Path,
+    work: &'a Path,
+}
+
 /// One built-in engine invocation: the staged input plus everything needed to export it.
 struct BuiltinJob<'a> {
     host: &'a DiagramHost,
@@ -133,11 +146,14 @@ struct BuiltinJob<'a> {
 impl<'a> BuiltinJob<'a> {
     fn prepare(
         host: &'a DiagramHost,
-        engine: BuiltinEngine,
-        executable: &'a Path,
-        work: &'a Path,
+        target: BuiltinTarget<'a>,
         request: &DiagramRequest<'_>,
     ) -> Result<Self, String> {
+        let BuiltinTarget {
+            engine,
+            executable,
+            work,
+        } = target;
         let input = work.join(engine.input_file_name());
         fs::write(&input, request.source).map_err(|err| err.to_string())?;
         let job = Self {
@@ -205,7 +221,12 @@ impl<'a> BuiltinJob<'a> {
             BuiltinEngine::Drawio => self.add_drawio_args(&mut cmd, format, &output),
             BuiltinEngine::Mermaid => self.add_mermaid_args(&mut cmd, format, &output),
         }
-        process::run(cmd, self.work, None, Some(&output))?;
+        let invocation = process::Invocation {
+            work: self.work,
+            input: None,
+            output_file: Some(&output),
+        };
+        process::run(cmd, invocation)?;
         process::read_limited(&output)
     }
 
@@ -274,7 +295,12 @@ impl DiagramProvider for DiagramHost {
         cmd.args(&provider.args).current_dir(&self.dir);
         let work = tempfile::tempdir().map_err(|err| err.to_string())?;
         let input = serde_json::to_vec(request).map_err(|err| err.to_string())?;
-        let output = process::run(cmd, work.path(), Some(&input), None)?;
+        let invocation = process::Invocation {
+            work: work.path(),
+            input: Some(&input),
+            output_file: None,
+        };
+        let output = process::run(cmd, invocation)?;
         protocol::decode(&output, request)
     }
 }

@@ -153,12 +153,25 @@ pub(crate) fn cropped_pixel_size(iw: u32, ih: u32, crop: [f32; 4]) -> (f32, f32)
     (cw, ch)
 }
 
+/// How an HTML `<img>` is fitted into its box: the fit mode and its explicit source crop.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct ImageFitting {
+    pub fit: ImageFit,
+    pub crop: Option<[f32; 4]>,
+}
+
+/// CSS `object-fit` / `object-position` of an image.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct ObjectPlacement {
+    pub fit: ObjectFit,
+    pub position: [Length; 2],
+}
+
 /// Resolve the `[top, right, bottom, left]` source crop for an image laid out in a
 /// `width`x`height` box, centre-cropping further when `fit` is [`ImageFit::Cover`].
 pub(crate) fn resolve_image_src_rect(
     src: &str,
-    fit: ImageFit,
-    crop: Option<[f32; 4]>,
+    ImageFitting { fit, crop }: ImageFitting,
     (width, height): (f32, f32),
     assets: AssetSource<'_>,
     cache: &mut ImageDimsCache,
@@ -192,11 +205,10 @@ pub(crate) fn resolve_image_src_rect(
 /// Resolve the intersection of a CSS-positioned image and its content box, with source crop.
 pub(crate) fn fit_css_object(
     bounds: Rect,
+    clip: Rect,
     (pixels_w, pixels_h): (u32, u32),
     original_crop: Option<[f32; 4]>,
-    fit: ObjectFit,
-    position: [Length; 2],
-    clip: Rect,
+    ObjectPlacement { fit, position }: ObjectPlacement,
 ) -> (Rect, Option<[f32; 4]>) {
     let original = original_crop.unwrap_or([0.0; 4]);
     let (w, h) = cropped_pixel_size(pixels_w, pixels_h, original);

@@ -1,7 +1,7 @@
 //! DrawingML fragment builders shared by every shape emitter.
 
 use crate::parts::{PackageParts, SlideRel, add_rel, office_rel_type};
-use presentlib_ir::units::pt_to_emu;
+use presentlib_ir::units::{OOXML_ANGLE_UNITS_PER_DEG, OOXML_PCT_UNITS, pt_to_emu};
 use presentlib_ir::{AssetSource, Color, GradientKind, ImageFit};
 use presentlib_layout::{LayoutNode, PlaceholderMatch, Rect, image_dimensions_from_bytes};
 use presentlib_style::{Background, BorderStyle, ComputedStyle};
@@ -13,9 +13,9 @@ pub const MIN_FRAME_EXTENT_PT: f32 = 10.0;
 /// Alpha below which a color is treated as fully opaque.
 const OPAQUE_EPSILON: f32 = 0.005;
 /// DrawingML angle unit: 60,000ths of a degree.
-const ANGLE_UNITS_PER_DEG: f32 = 60_000.0;
+const ANGLE_UNITS_PER_DEG: f32 = OOXML_ANGLE_UNITS_PER_DEG;
 /// DrawingML percentage unit: 100,000ths.
-const PCT_UNITS: f32 = 100_000.0;
+const PCT_UNITS: f32 = OOXML_PCT_UNITS;
 
 /// `<a:noFill/>`
 fn no_fill_el() -> El {
@@ -422,22 +422,10 @@ pub fn nv_pr_with_placeholder(placeholder: Option<&PlaceholderMatch>) -> El {
 
 /// A complete `<p:sp>` element. `body` is a pre-rendered `<p:txBody>` (or empty).
 pub fn sp_xml(id: u32, name: &str, text_box: bool, sp_pr: &str, body: &str) -> String {
-    sp_xml_with_placeholder(id, name, text_box, None, sp_pr, body)
-}
-
-/// Like [`sp_xml`], emitting `<p:ph .../>` inside `<p:nvPr>` when `placeholder` is `Some`.
-pub fn sp_xml_with_placeholder(
-    id: u32,
-    name: &str,
-    text_box: bool,
-    placeholder: Option<&PlaceholderMatch>,
-    sp_pr: &str,
-    body: &str,
-) -> String {
     shape_with_properties(
         El::new("p:cNvPr").attr("id", id).attr("name", name),
         text_box,
-        placeholder,
+        None,
         sp_pr,
         body,
     )
@@ -466,19 +454,21 @@ pub fn shape_with_properties(
         .to_xml()
 }
 
-/// Opening tag of a `<p:grpSp>` whose child coordinate space equals its own extents.
+/// Opening tag of a `<p:grpSp>` spanning `rect`, whose child coordinate space equals its own
+/// extents.
 ///
 /// The element is left unclosed; close it with [`GROUP_CLOSE_XML`].
-pub fn group_open_xml(id: u32, name: &str, x: i64, y: i64, cx: i64, cy: i64) -> String {
+pub fn group_open_for_rect(props: El, rect: Rect) -> String {
     group_with_properties(
-        El::new("p:cNvPr").attr("id", id).attr("name", name),
-        x,
-        y,
-        cx,
-        cy,
+        props,
+        pt_to_emu(rect.x),
+        pt_to_emu(rect.y),
+        pt_to_emu(rect.width.max(1.0)),
+        pt_to_emu(rect.height.max(1.0)),
     )
 }
 
+/// Like [`group_open_for_rect`], with the group's extents given in EMU.
 pub fn group_with_properties(props: El, x: i64, y: i64, cx: i64, cy: i64) -> String {
     let off = || El::new("a:off").attr("x", x).attr("y", y);
     let ext = || El::new("a:ext").attr("cx", cx).attr("cy", cy);
@@ -501,7 +491,7 @@ pub fn group_with_properties(props: El, x: i64, y: i64, cx: i64, cy: i64) -> Str
         .to_string()
 }
 
-/// Closing tag matching [`group_open_xml`].
+/// Closing tag matching [`group_open_for_rect`] and [`group_with_properties`].
 pub const GROUP_CLOSE_XML: &str = "</p:grpSp>";
 
 /// `<a:prstGeom>` for a plain rectangle.

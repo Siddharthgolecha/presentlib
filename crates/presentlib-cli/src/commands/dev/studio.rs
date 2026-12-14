@@ -1,0 +1,187 @@
+//! Studio preview state: compiling the deck into the payload sent to the browser.
+
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, PoisonError};
+use std::time::Instant;
+
+use cosmic_text::FontSystem;
+use presentlib_ir::{Diagnostic, SlideSection};
+use presentlib_layout::{LayoutDeck, LayoutOptions};
+use presentlib_svg::{SvgOptions, render_deck_svgs_with_fonts};
+use serde::Serialize;
+
+use super::AppState;
+use crate::commands::dev_inspect::{self, InspectObject};
+use crate::pipeline::{DeckSource, compile_layout_with, has_errors};
+
+#[derive(Debug, Clone, Serialize)]
+pub struct SlidePayload {
+    pub index: usize,
+    pub name: Option<String>,
+    pub notes: Option<String>,
+    pub svg: String,
+    pub svg_boxes: String,
+    objects: Vec<InspectObject>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct StudioState {
+    pub title: Option<String>,
+    pub width_pt: f32,
+    pub height_pt: f32,
+    pub build_ms: f64,
+    pub error: Option<String>,
+    pub diagnostics: Vec<Diagnostic>,
+    pub slides: Vec<SlidePayload>,
+    pub sections: Vec<SlideSection>,
+}
+
+impl StudioState {
+    /// Slide count, build time and warning count, as printed after each compile.
+    pub(super) fn summary(&self) -> String {
+        format!(
+            "{} slides in {:.1}ms, {} warnings",
+            self.slides.len(),
+            self.build_ms,
+            self.diagnostics.len()
+        )
+    }
+}
+
+pub(super) struct StudioRevision {
+    pub(super) preview: StudioState,
+    pub(super) layout: Option<Arc<LayoutDeck>>,
+}
+
+impl Default for StudioRevision {
+    fn default() -> Self {
+        Self {
+            preview: StudioState {
+                title: None,
+                width_pt: 960.0,
+                height_pt: 540.0,
+                build_ms: 0.0,
+                error: None,
+                diagnostics: Vec::new(),
+                slides: Vec::new(),
+                sections: Vec::new(),
+            },
+            layout: None,
+        }
+    }
+}
+
+pub(super) async fn compile_once(state: &Arc<AppState>) -> StudioState {
+    let t0 = Instant::now();
+    state.latest.write().await.layout = None;
+    let build_state = Arc::clone(state);
+    let result = tokio::task::spawn_blocking(move || {
+        build_state.compile.run(|| build_revision(&build_state))
+    })
+    .await
+    .map_err(|err| err.to_string())
+    .and_then(|result| result);
+    let build_ms = t0.elapsed().as_secs_f64() * 1000.0;
+
+    let mut latest = state.latest.write().await;
+    match result {
+        Ok(revision) => *latest = revision,
+        Err(err) => {
+            latest.preview.error = Some(err);
+        }
+    }
+    latest.preview.build_ms = build_ms;
+    latest.preview.clone()
+}
+
+fn build_revision(state: &AppState) -> Result<StudioRevision, String> {
+    let mut fonts = state
+        .font_system
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner);
+    let base_dir = state.input.parent();
+    let laid = compile_layout_with(
+        DeckSource {
+            input: &state.input,
+            extra_css: &state.extra_css,
+            template: state.template.as_deref(),
+        },
+        LayoutOptions {
+            base_dir,
+            font_system: Some(&mut fonts),
+            ..Default::default()
+        },
+        Some(&state.diagram_host),
+    )
+    .map_err(|err| err.to_string())?;
+    if has_errors(&laid.diagnostics) {
+        return Err(error_messages(&laid.diagnostics));
+    }
+    let slides = slide_payloads(&laid, &mut fonts, base_dir);
+    Ok(StudioRevision {
+        preview: StudioState {
+            title: laid.title.clone(),
+            width_pt: laid.width_pt,
+            height_pt: laid.height_pt,
+            build_ms: 0.0,
+            error: None,
+            diagnostics: laid.diagnostics.clone(),
+            sections: laid.sections.clone(),
+            slides,
+        },
+        layout: Some(Arc::new(laid)),
+    })
+}
+
+/// One error per line, prefixed with its slide number when it has one.
+fn error_messages(diagnostics: &[Diagnostic]) -> String {
+    diagnostics
+        .iter()
+        .filter(|d| d.level == presentlib_ir::DiagnosticLevel::Error)
+        .map(|d| {
+            d.slide.map_or_else(
+                || d.message.clone(),
+                |n| format!("slide {n}: {}", d.message),
+            )
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+fn slide_payloads(
+    laid: &LayoutDeck,
+    fonts: &mut FontSystem,
+    base_dir: Option<&Path>,
+) -> Vec<SlidePayload> {
+    let svgs = render_svgs(laid, fonts, base_dir, false);
+    let svgs_boxes = render_svgs(laid, fonts, base_dir, true);
+    laid.slides
+        .iter()
+        .zip(svgs.into_iter().zip(svgs_boxes))
+        .map(|(s, (svg, svg_boxes))| SlidePayload {
+            index: s.index,
+            name: s.name.clone(),
+            notes: s.notes.clone(),
+            svg,
+            svg_boxes,
+            objects: dev_inspect::objects(&s.root, base_dir),
+        })
+        .collect()
+}
+
+fn render_svgs(
+    laid: &LayoutDeck,
+    fonts: &mut FontSystem,
+    base_dir: Option<&Path>,
+    show_boxes: bool,
+) -> Vec<String> {
+    render_deck_svgs_with_fonts(
+        laid,
+        fonts,
+        SvgOptions {
+            show_boxes,
+            base_dir: base_dir.map(PathBuf::from),
+            ..Default::default()
+        },
+    )
+}

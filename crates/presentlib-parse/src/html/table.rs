@@ -523,12 +523,13 @@ fn expand_nested_tables(norm_grid: Vec<Vec<RawCell>>, base_widths: Vec<f32>) -> 
             let span_c: usize = (c..(c + cell.colspan).min(n_cols))
                 .map(|cc| plan.col_mult[cc])
                 .sum();
-            let origin = (plan.row_off[r], plan.col_off[c]);
+            let region = CellRegion {
+                origin: (plan.row_off[r], plan.col_off[c]),
+                span: (span_r, span_c),
+            };
             match &cell.nested {
-                Some(sub) => {
-                    place_nested_cells(&mut exp_grid, &plan, origin, (span_r, span_c), cell, sub);
-                }
-                None => place_spanned_cell(&mut exp_grid, &plan, origin, (span_r, span_c), cell),
+                Some(sub) => place_nested_cells(&mut exp_grid, &plan, region, cell, sub),
+                None => place_spanned_cell(&mut exp_grid, &plan, region, cell),
             }
         }
     }
@@ -571,15 +572,22 @@ fn expanded_col_widths(grid: &[Vec<RawCell>], base_widths: &[f32], col_mult: &[u
     exp_widths
 }
 
-/// Inline a nested table's cells into the expanded grid at `origin`.
+#[derive(Clone, Copy)]
+struct CellRegion {
+    origin: (usize, usize),
+    span: (usize, usize),
+}
+
+/// Inline a nested table's cells into the expanded grid at `region.origin`.
 fn place_nested_cells(
     exp_grid: &mut [Vec<Option<RawCell>>],
     plan: &ExpansionPlan,
-    (r0, c0): (usize, usize),
-    (span_r, span_c): (usize, usize),
+    region: CellRegion,
     parent: &RawCell,
     sub: &FlatTable,
 ) {
+    let (r0, c0) = region.origin;
+    let (span_r, span_c) = region.span;
     let r_scale = (span_r / sub.row_count()).max(1);
     let c_scale = (span_c / sub.col_count()).max(1);
     for (sr, srow) in sub.grid.iter().enumerate() {
@@ -623,10 +631,11 @@ fn place_nested_cells(
 fn place_spanned_cell(
     exp_grid: &mut [Vec<Option<RawCell>>],
     plan: &ExpansionPlan,
-    (r0, c0): (usize, usize),
-    (span_r, span_c): (usize, usize),
+    region: CellRegion,
     cell: &RawCell,
 ) {
+    let (r0, c0) = region.origin;
+    let (span_r, span_c) = region.span;
     for dr in 0..span_r {
         for dc in 0..span_c {
             let tr = r0 + dr;

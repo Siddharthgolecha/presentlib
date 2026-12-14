@@ -3,9 +3,9 @@ use presentlib_ir::{
 };
 
 use super::MIN_FONT_SIZE_PT;
-use super::text_fit::autofit_text;
+use super::text_fit::{AutofitBox, autofit_text};
 use super::types::*;
-use crate::{deterministic_guid, resolve_item_color};
+use crate::{ItemColorQuery, deterministic_guid, resolve_item_color};
 
 const CHEVRON_PAD_X_WIDTH_RATIO: f32 = 0.14;
 const CHEVRON_PAD_X_HEIGHT_RATIO: f32 = 0.45;
@@ -114,11 +114,13 @@ impl<'a> LayoutBuilder<'a> {
     pub(super) fn item_fill(&self, item: &SmartArtItem, idx: usize, total: usize) -> Color {
         resolve_item_color(
             self.theme,
-            self.spec.color_scheme,
-            item.fill,
-            &self.spec.colors,
-            idx,
-            total,
+            ItemColorQuery {
+                scheme: self.spec.color_scheme,
+                explicit: item.fill,
+                spec_colors: &self.spec.colors,
+                idx,
+                total,
+            },
         )
     }
 
@@ -134,11 +136,13 @@ impl<'a> LayoutBuilder<'a> {
         } else if self.spec.color_scheme == SmartArtColorScheme::DarkOutline {
             let base = resolve_item_color(
                 self.theme,
-                SmartArtColorScheme::Colorful,
-                item.fill,
-                &self.spec.colors,
-                idx,
-                total,
+                ItemColorQuery {
+                    scheme: SmartArtColorScheme::Colorful,
+                    explicit: item.fill,
+                    spec_colors: &self.spec.colors,
+                    idx,
+                    total,
+                },
             );
             Some((base, 1.75))
         } else {
@@ -172,10 +176,12 @@ impl<'a> LayoutBuilder<'a> {
         let (title_size_pt, font_size_pt, overflowed) = autofit_text(
             &title,
             &body,
-            w - 2.0 * pad_x,
-            h - 2.0 * pad_y,
-            base_title,
-            base_fs,
+            AutofitBox {
+                usable_w: w - 2.0 * pad_x,
+                usable_h: h - 2.0 * pad_y,
+                base_title_pt: base_title,
+                base_body_pt: base_fs,
+            },
         );
 
         if overflowed {

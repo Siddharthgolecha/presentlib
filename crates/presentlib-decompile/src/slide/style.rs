@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 
-use presentlib_ir::units::{EMU_PER_PT, pt_to_emu};
+use presentlib_ir::units::{EMU_PER_PT, OOXML_ANGLE_UNITS_PER_DEG, OOXML_PCT_UNITS, pt_to_emu};
 use presentlib_ir::{Color, Length, Shadow, ShapeKind};
 use presentlib_layout::{Rect, RoundedPathStep, rounded_path};
 use presentlib_style::ComputedStyle;
@@ -21,7 +21,7 @@ pub(super) fn parse_shape_style(
 
     if let Some(xfrm) = sp_pr.child("xfrm") {
         if let Some(rot) = xfrm.attr_f32("rot") {
-            style.rotate_deg = rot / 60_000.0;
+            style.rotate_deg = rot / OOXML_ANGLE_UNITS_PER_DEG;
         }
         style.flip_h = matches!(xfrm.attr("flipH"), Some("1" | "true"));
         style.flip_v = matches!(xfrm.attr("flipV"), Some("1" | "true"));
@@ -72,7 +72,7 @@ fn parse_shadow(
         .unwrap_or(2.0);
     let angle = shadow
         .attr_f32("dir")
-        .map(|v| (v / 60_000.0).to_radians())
+        .map(|v| (v / OOXML_ANGLE_UNITS_PER_DEG).to_radians())
         .unwrap_or(std::f32::consts::FRAC_PI_2);
     let color = theme
         .resolve_color_with_map(shadow, clr_ovr)
@@ -112,7 +112,7 @@ pub(super) fn detect_shape_kind(
                 .and_then(|v| v.trim().parse::<f32>().ok())
                 .unwrap_or(16_667.0);
             let min_dim = rect.width.min(rect.height).max(1.0);
-            style.border_radius_pt = ((adj / 100_000.0) * min_dim).clamp(0.0, min_dim * 0.5);
+            style.border_radius_pt = ((adj / OOXML_PCT_UNITS) * min_dim).clamp(0.0, min_dim * 0.5);
             ShapeKind::Rounded
         }
         "ellipse" => {
@@ -136,8 +136,6 @@ pub(super) fn detect_shape_kind(
 /// Recognize the exact four-corner native shape emitted by PresentLib. Verify every path
 /// command against the forward path builder before treating arbitrary custom art as CSS.
 fn read_rounded_path(custom: &XmlNode, rect: Rect) -> Option<[(f32, f32); 4]> {
-    use crate::xml_util::XmlChild;
-
     let mut paths = custom.child("pathLst")?.children_named("path");
     let path = paths.next()?;
     if paths.next().is_some() {
@@ -148,17 +146,24 @@ fn read_rounded_path(custom: &XmlNode, rect: Rect) -> Option<[(f32, f32); 4]> {
     if width <= 0 || height <= 0 {
         return None;
     }
-    let steps: Vec<_> = path
-        .children
-        .iter()
-        .filter_map(|child| match child {
-            XmlChild::Element(el) => Some(el),
-            XmlChild::Text(_) => None,
-        })
-        .collect();
+    let steps: Vec<_> = path.children_elements().collect();
     if steps.len() != 10 {
         return None;
     }
+    let raw = corner_radii_emu(&steps, width, height)?;
+    if !path_matches_forward_builder(&steps, raw, (width, height))? {
+        return None;
+    }
+    Some(raw.map(|(x, y)| {
+        (
+            x as f32 / width as f32 * rect.width,
+            y as f32 / height as f32 * rect.height,
+        )
+    }))
+}
+
+/// The four corner radii (EMU) encoded by the path's step end points, or `None` when out of range.
+fn corner_radii_emu(steps: &[&XmlNode], width: i64, height: i64) -> Option<[(i64, i64); 4]> {
     let end = |i: usize| point(steps[i].children_named("pt").last()?);
     let raw = [
         (end(0)?.0, end(7)?.1),
@@ -166,12 +171,20 @@ fn read_rounded_path(custom: &XmlNode, rect: Rect) -> Option<[(f32, f32); 4]> {
         (width - end(4)?.0, height - end(3)?.1),
         (end(5)?.0, height - end(6)?.1),
     ];
-    if raw
+    let in_range = raw
         .iter()
-        .any(|&(x, y)| x < 0 || y < 0 || x > width || y > height)
-    {
-        return None;
-    }
+        .all(|&(x, y)| x >= 0 && y >= 0 && x <= width && y <= height);
+    in_range.then_some(raw)
+}
+
+/// Whether every authored step equals the step the forward path builder emits for `raw`.
+///
+/// `None` means a step had unparsable points (not a recognised path); `Some(false)` is a mismatch.
+fn path_matches_forward_builder(
+    steps: &[&XmlNode],
+    raw: [(i64, i64); 4],
+    (width, height): (i64, i64),
+) -> Option<bool> {
     let mut computed = ComputedStyle::root_default(&presentlib_ir::Theme::default_theme());
     computed.corner_radii = raw.map(|(x, y)| {
         Some([
@@ -185,7 +198,7 @@ fn read_rounded_path(custom: &XmlNode, rect: Rect) -> Option<[(f32, f32); 4]> {
         width: width as f32 / EMU_PER_PT,
         height: height as f32 / EMU_PER_PT,
     };
-    for (actual, expected) in steps.into_iter().zip(rounded_path(path_rect, &computed)?) {
+    for (actual, expected) in steps.iter().zip(rounded_path(path_rect, &computed)?) {
         let (name, coords) = match expected {
             RoundedPathStep::Move(p) => ("moveTo", vec![p]),
             RoundedPathStep::Line(p) => ("lnTo", vec![p]),
@@ -196,24 +209,18 @@ fn read_rounded_path(custom: &XmlNode, rect: Rect) -> Option<[(f32, f32); 4]> {
             .children_named("pt")
             .map(point)
             .collect::<Option<Vec<_>>>()?;
-        if actual.local_name != name
-            || coords.len() != actual_points.len()
-            || coords
+        let points_match = coords.len() == actual_points.len()
+            && coords
                 .into_iter()
                 .zip(actual_points)
-                .any(|((x, y), (ax, ay))| {
-                    pt_to_emu(x).abs_diff(ax) > 2 || pt_to_emu(y).abs_diff(ay) > 2
-                })
-        {
-            return None;
+                .all(|((x, y), (ax, ay))| {
+                    pt_to_emu(x).abs_diff(ax) <= 2 && pt_to_emu(y).abs_diff(ay) <= 2
+                });
+        if actual.local_name != name || !points_match {
+            return Some(false);
         }
     }
-    Some(raw.map(|(x, y)| {
-        (
-            x as f32 / width as f32 * rect.width,
-            y as f32 / height as f32 * rect.height,
-        )
-    }))
+    Some(true)
 }
 
 fn point(node: &XmlNode) -> Option<(i64, i64)> {

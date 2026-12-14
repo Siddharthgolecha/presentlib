@@ -25,6 +25,14 @@ pub(crate) fn append_extra_css(deck: &mut Deck, css_files: &[PathBuf]) -> CliRes
     Ok(())
 }
 
+/// The files a deck is compiled from: the deck itself, extra stylesheets and an optional template.
+#[derive(Clone, Copy)]
+pub(crate) struct DeckSource<'a> {
+    pub(crate) input: &'a Path,
+    pub(crate) extra_css: &'a [PathBuf],
+    pub(crate) template: Option<&'a Path>,
+}
+
 /// Parse `input`, apply `extra_css` and optional `template`, then style and lay out the deck.
 pub(crate) fn compile_layout(
     input: &Path,
@@ -32,9 +40,11 @@ pub(crate) fn compile_layout(
     template: Option<&Path>,
 ) -> CliResult<LayoutDeck> {
     compile_layout_with(
-        input,
-        extra_css,
-        template,
+        DeckSource {
+            input,
+            extra_css,
+            template,
+        },
         LayoutOptions {
             base_dir: input.parent(),
             ..Default::default()
@@ -44,14 +54,12 @@ pub(crate) fn compile_layout(
 }
 
 pub(crate) fn compile_layout_with(
-    input: &Path,
-    extra_css: &[PathBuf],
-    template: Option<&Path>,
+    source: DeckSource<'_>,
     options: LayoutOptions<'_>,
     provider: Option<&dyn DiagramProvider>,
 ) -> CliResult<LayoutDeck> {
-    let mut deck = parse_deck_file_with_template(input, template)?;
-    append_extra_css(&mut deck, extra_css)?;
+    let mut deck = parse_deck_file_with_template(source.input, source.template)?;
+    append_extra_css(&mut deck, source.extra_css)?;
     let styled = style_deck(&deck);
     Ok(layout_deck_with_diagram_provider(
         &styled, options, provider,

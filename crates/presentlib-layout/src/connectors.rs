@@ -2,9 +2,10 @@
 
 use std::collections::HashMap;
 
-use presentlib_ir::{Diagnostic, DiagnosticLevel, Node, NodeKind, ShapeKind};
+use presentlib_ir::{Node, NodeKind, ShapeKind};
 use presentlib_style::Display;
 
+use crate::diagnostics::SlideDiagnostics;
 use crate::{LayoutNode, Rect};
 
 /// Gap (pt) between the source box and the implied target when a connector has no `to`.
@@ -107,32 +108,12 @@ pub fn native_connection_site(node: &LayoutNode, point: (f32, f32)) -> Option<u8
         .map(|(_, site)| site)
 }
 
-/// Push a warning attributed to `connector` on slide `slide_idx` (zero-based).
-fn push_connector_warning(
-    connector: &Node,
-    slide_idx: usize,
-    message: String,
-    diagnostics: &mut Vec<Diagnostic>,
-) {
-    diagnostics.push(Diagnostic {
-        level: DiagnosticLevel::Warning,
-        slide: Some(slide_idx + 1),
-        node_id: connector.id.clone(),
-        span: connector.span,
-        message,
-    });
-}
-
-pub(crate) fn diagnose_attachments(
-    root: &LayoutNode,
-    slide_idx: usize,
-    diagnostics: &mut Vec<Diagnostic>,
-) {
+pub(crate) fn diagnose_attachments(root: &LayoutNode, diag: &mut SlideDiagnostics<'_>) {
     let mut targets = HashMap::new();
     let mut connectors = Vec::new();
     collect_attachments(root, &mut targets, &mut connectors);
     for connector in connectors {
-        diagnose_connector_attachments(connector, &targets, slide_idx, diagnostics);
+        diagnose_connector_attachments(connector, &targets, diag);
     }
 }
 
@@ -141,8 +122,7 @@ pub(crate) fn diagnose_attachments(
 fn diagnose_connector_attachments(
     connector: &LayoutNode,
     targets: &HashMap<&str, Option<&LayoutNode>>,
-    slide_idx: usize,
-    diagnostics: &mut Vec<Diagnostic>,
+    diag: &mut SlideDiagnostics<'_>,
 ) {
     let NodeKind::Connector {
         from,
@@ -175,9 +155,10 @@ fn diagnose_connector_attachments(
                 .and_then(|node| native_connection_site(node, point))
                 .is_none()
         {
-            let message =
-                format!("<connector> {side}='#{name}' cannot attach to a unique native shape site");
-            push_connector_warning(&connector.node, slide_idx, message, diagnostics);
+            diag.warn(
+                &connector.node,
+                format!("<connector> {side}='#{name}' cannot attach to a unique native shape site"),
+            );
         }
     }
 }
@@ -241,14 +222,15 @@ fn lookup_endpoint(
     attr: &str,
     connector: &Node,
     id_map: &HashMap<String, AttachmentTarget>,
-    slide_idx: usize,
-    diagnostics: &mut Vec<Diagnostic>,
+    diag: &mut SlideDiagnostics<'_>,
 ) -> Option<AttachmentTarget> {
     let id = reference?;
     let rect = id_map.get(id).copied();
     if rect.is_none() {
-        let message = format!("<connector> references missing {attr}='#{id}'");
-        push_connector_warning(connector, slide_idx, message, diagnostics);
+        diag.warn(
+            connector,
+            format!("<connector> references missing {attr}='#{id}'"),
+        );
     }
     rect
 }
@@ -274,17 +256,18 @@ fn warn_unsupported_anchors(
     connector: &Node,
     from_anchor: Option<&str>,
     to_anchor: Option<&str>,
-    slide_idx: usize,
-    diagnostics: &mut Vec<Diagnostic>,
+    diag: &mut SlideDiagnostics<'_>,
 ) {
     for (which, anchor) in [("from", from_anchor), ("to", to_anchor)] {
         if let Some(anchor) = anchor
             && !is_supported_anchor(anchor)
         {
-            let message = format!(
-                "<connector> has unsupported {which} anchor '{anchor}'; using automatic side selection"
+            diag.warn(
+                connector,
+                format!(
+                    "<connector> has unsupported {which} anchor '{anchor}'; using automatic side selection"
+                ),
             );
-            push_connector_warning(connector, slide_idx, message, diagnostics);
         }
     }
 }
@@ -332,14 +315,13 @@ fn resolve_end(to: ConnectorEnd<'_>, from: ConnectorEnd<'_>, start: (f32, f32)) 
 pub(crate) fn resolve_connectors(
     ln: &mut LayoutNode,
     id_map: &HashMap<String, AttachmentTarget>,
-    slide_idx: usize,
-    diagnostics: &mut Vec<Diagnostic>,
+    diag: &mut SlideDiagnostics<'_>,
 ) {
     if ln.connector_points.is_none() {
-        resolve_connector(ln, id_map, slide_idx, diagnostics);
+        resolve_connector(ln, id_map, diag);
     }
     for c in &mut ln.children {
-        resolve_connectors(c, id_map, slide_idx, diagnostics);
+        resolve_connectors(c, id_map, diag);
     }
 }
 
@@ -348,8 +330,7 @@ pub(crate) fn resolve_connectors(
 fn resolve_connector(
     ln: &mut LayoutNode,
     id_map: &HashMap<String, AttachmentTarget>,
-    slide_idx: usize,
-    diagnostics: &mut Vec<Diagnostic>,
+    diag: &mut SlideDiagnostics<'_>,
 ) {
     let NodeKind::Connector {
         from,
@@ -365,48 +346,28 @@ fn resolve_connector(
     else {
         return;
     };
-    warn_unsupported_anchors(
-        &ln.node,
-        from_anchor.as_deref(),
-        to_anchor.as_deref(),
-        slide_idx,
-        diagnostics,
-    );
+    warn_unsupported_anchors(&ln.node, from_anchor.as_deref(), to_anchor.as_deref(), diag);
     if ln
         .connector_route
         .as_ref()
         .is_some_and(|r| r.points.len() > 2)
         && (from.is_some() || to.is_some())
     {
-        let message =
-            "<connector> uses a custom multi-point route; native shape attachments are unavailable"
-                .into();
-        push_connector_warning(&ln.node, slide_idx, message, diagnostics);
+        diag.warn(
+            &ln.node,
+            "<connector> uses a custom multi-point route; native shape attachments are unavailable",
+        );
     }
     let from_end = ConnectorEnd {
         x: *x1,
         y: *y1,
-        target: lookup_endpoint(
-            from.as_deref(),
-            "from",
-            &ln.node,
-            id_map,
-            slide_idx,
-            diagnostics,
-        ),
+        target: lookup_endpoint(from.as_deref(), "from", &ln.node, id_map, diag),
         anchor: from_anchor.as_deref(),
     };
     let to_end = ConnectorEnd {
         x: *x2,
         y: *y2,
-        target: lookup_endpoint(
-            to.as_deref(),
-            "to",
-            &ln.node,
-            id_map,
-            slide_idx,
-            diagnostics,
-        ),
+        target: lookup_endpoint(to.as_deref(), "to", &ln.node, id_map, diag),
         anchor: to_anchor.as_deref(),
     };
     let (rx1, ry1) = resolve_start(from_end, to_end, (ln.rect.x, ln.rect.y));

@@ -64,24 +64,38 @@ pub fn highlight_code<'a>(code: &'a str, lang: Option<&str>) -> Vec<Vec<CodeToke
 }
 
 fn split_tokens_by_line<'a>(tokens: &[CodeToken<'a>]) -> Vec<Vec<CodeToken<'a>>> {
-    let mut lines: Vec<Vec<CodeToken<'a>>> = vec![Vec::new()];
+    let mut lines: Vec<Vec<CodeToken<'a>>> = Vec::new();
+    let mut cur_line: Vec<CodeToken<'a>> = Vec::new();
     for tok in tokens {
         let mut rest = tok.text;
         while let Some(idx) = rest.find('\n') {
             let before = &rest[..idx];
             let before = before.strip_suffix('\r').unwrap_or(before);
             if !before.is_empty() {
-                push_merged(lines.last_mut().expect("non-empty lines"), tok.kind, before);
+                push_merged(&mut cur_line, tok.kind, before);
             }
-            lines.push(Vec::new());
+            lines.push(std::mem::take(&mut cur_line));
             rest = &rest[idx + 1..];
         }
         let tail = rest.strip_suffix('\r').unwrap_or(rest);
         if !tail.is_empty() {
-            push_merged(lines.last_mut().expect("non-empty lines"), tok.kind, tail);
+            push_merged(&mut cur_line, tok.kind, tail);
         }
     }
+    lines.push(cur_line);
     lines
+}
+
+pub(super) fn push_plain_char<'a>(src: &'a str, i: usize, out: &mut Vec<CodeToken<'a>>) -> usize {
+    let Some(ch) = src.get(i..).and_then(|s| s.chars().next()) else {
+        return src.len();
+    };
+    let next = i + ch.len_utf8();
+    out.push(CodeToken {
+        kind: TokenKind::Plain,
+        text: &src[i..next],
+    });
+    next
 }
 
 fn push_merged<'a>(line: &mut Vec<CodeToken<'a>>, kind: TokenKind, text: &'a str) {

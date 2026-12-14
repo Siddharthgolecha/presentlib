@@ -23,6 +23,13 @@ pub(crate) struct Expander<'a, 'js> {
     pub(crate) remaining_bytes: Cell<u64>,
 }
 
+/// Execution frame carrying current scope and slot children for template expansion.
+#[derive(Clone, Copy)]
+struct ExpansionFrame<'a> {
+    scope: &'a HashMap<String, Value>,
+    slot_children: Option<&'a [RawNode]>,
+}
+
 impl Expander<'_, '_> {
     pub(crate) fn expand_nodes(
         &self,
@@ -37,8 +44,12 @@ impl Expander<'_, '_> {
         {
             return Err(ScriptError::ExpansionLimit("nesting depth"));
         }
+        let frame = ExpansionFrame {
+            scope,
+            slot_children,
+        };
         self.depth.set(self.depth.get() + 1);
-        let result = self.expand_nodes_inner(nodes, scope, slot_children);
+        let result = self.expand_nodes_inner(nodes, frame);
         self.depth.set(self.depth.get() - 1);
         result
     }
@@ -87,18 +98,17 @@ impl Expander<'_, '_> {
     fn expand_nodes_inner(
         &self,
         nodes: &[RawNode],
-        scope: &HashMap<String, Value>,
-        slot_children: Option<&[RawNode]>,
+        frame: ExpansionFrame<'_>,
     ) -> Result<Vec<RawNode>, ScriptError> {
         let mut out = Vec::new();
         for node in nodes {
             self.charge(1)?;
             match node {
                 RawNode::Text(t) => {
-                    let expanded = self.interpolate(t, scope)?;
+                    let expanded = self.interpolate(t, frame.scope)?;
                     out.push(RawNode::Text(expanded));
                 }
-                RawNode::Element(el) => self.expand_element(el, scope, slot_children, &mut out)?,
+                RawNode::Element(el) => self.expand_element(el, frame, &mut out)?,
             }
         }
         Ok(out)
@@ -109,24 +119,29 @@ impl Expander<'_, '_> {
         text: &str,
         scope: &HashMap<String, Value>,
     ) -> Result<String, ScriptError> {
-        interpolate_str(text, self.ctx, self.timed_out, scope, &self.remaining_bytes)
+        let ctx = InterpolationContext {
+            ctx: self.ctx,
+            timed_out: self.timed_out,
+            scope,
+            remaining_bytes: &self.remaining_bytes,
+        };
+        interpolate_str(text, &ctx)
     }
 
     fn expand_element(
         &self,
         el: &RawElement,
-        scope: &HashMap<String, Value>,
-        slot_children: Option<&[RawNode]>,
+        frame: ExpansionFrame<'_>,
         out: &mut Vec<RawNode>,
     ) -> Result<(), ScriptError> {
         match el.tag.as_str() {
             "script" | "component" | "template" => return Ok(()),
             // Outside a component body `<slot />` is the layout slot, so it falls through and stays.
-            "slot" if slot_children.is_some() => {
-                if let Some(slot) = slot_children {
+            "slot" if frame.slot_children.is_some() => {
+                if let Some(slot) = frame.slot_children {
                     let matched = select_slot_nodes(slot, el.attrs.get("name").map(String::as_str));
                     if matched.is_empty() && !el.children.is_empty() {
-                        let fallback = self.expand_nodes(&el.children, scope, None)?;
+                        let fallback = self.expand_nodes(&el.children, frame.scope, None)?;
                         out.extend(fallback);
                     } else {
                         self.charge_tree(&matched, self.depth.get())?;
@@ -147,17 +162,17 @@ impl Expander<'_, '_> {
         }
 
         if let Some(for_expr) = el.attrs.get("p-for") {
-            return self.expand_for(el, for_expr, scope, slot_children, out);
+            return self.expand_for(el, for_expr, frame, out);
         }
         if let Some(if_expr) = el.attrs.get("p-if")
-            && !eval_bool(if_expr, self.ctx, self.timed_out, scope)?
+            && !eval_bool(if_expr, self.ctx, self.timed_out, frame.scope)?
         {
             return Ok(());
         }
 
-        let attrs = self.interpolate_attrs(el, scope)?;
+        let attrs = self.interpolate_attrs(el, frame.scope)?;
         if let Some(comp_def) = self.components.get(&el.tag) {
-            out.extend(self.expand_component(comp_def, el, &attrs, scope, slot_children)?);
+            out.extend(self.expand_component(comp_def, el, &attrs, frame)?);
             return Ok(());
         }
 
@@ -175,7 +190,7 @@ impl Expander<'_, '_> {
         } else {
             &el.children
         };
-        let children = self.expand_nodes(children, scope, slot_children)?;
+        let children = self.expand_nodes(children, frame.scope, frame.slot_children)?;
         out.push(RawNode::Element(RawElement {
             tag: el.tag.clone(),
             attrs,
@@ -191,13 +206,12 @@ impl Expander<'_, '_> {
         &self,
         el: &RawElement,
         for_expr: &str,
-        scope: &HashMap<String, Value>,
-        slot_children: Option<&[RawNode]>,
+        frame: ExpansionFrame<'_>,
         out: &mut Vec<RawNode>,
     ) -> Result<(), ScriptError> {
         let (item_var, idx_var, list_expr) = parse_p_for(for_expr)?;
         let limit = presentlib_ir::security::limits().template_iterations;
-        let items: Vec<Value> = match eval_json(list_expr, self.ctx, self.timed_out, scope)? {
+        let items: Vec<Value> = match eval_json(list_expr, self.ctx, self.timed_out, frame.scope)? {
             Value::Array(arr) => {
                 if arr.len() as u64 > limit {
                     return Err(ScriptError::ExpansionLimit("p-for array length"));
@@ -215,12 +229,12 @@ impl Expander<'_, '_> {
         template.attrs.remove("p-for");
         let template = [RawNode::Element(template)];
         for (idx, item) in items.into_iter().enumerate() {
-            let mut child_scope = scope.clone();
+            let mut child_scope = frame.scope.clone();
             child_scope.insert(item_var.to_string(), item);
             if let Some(iv) = idx_var {
                 child_scope.insert(iv.to_string(), Value::Number((idx as u64).into()));
             }
-            out.extend(self.expand_nodes(&template, &child_scope, slot_children)?);
+            out.extend(self.expand_nodes(&template, &child_scope, frame.slot_children)?);
         }
         Ok(())
     }
@@ -248,10 +262,9 @@ impl Expander<'_, '_> {
         comp_def: &RawElement,
         el: &RawElement,
         attrs: &HashMap<String, String>,
-        scope: &HashMap<String, Value>,
-        slot_children: Option<&[RawNode]>,
+        frame: ExpansionFrame<'_>,
     ) -> Result<Vec<RawNode>, ScriptError> {
-        let mut comp_scope = scope.clone();
+        let mut comp_scope = frame.scope.clone();
         let mut props_map = Map::new();
         for (k, v) in attrs {
             let value = v
@@ -265,7 +278,7 @@ impl Expander<'_, '_> {
             comp_scope.insert(prop_key, value);
         }
         comp_scope.insert("props".to_string(), Value::Object(props_map));
-        let expanded_slot = self.expand_nodes(&el.children, scope, slot_children)?;
+        let expanded_slot = self.expand_nodes(&el.children, frame.scope, frame.slot_children)?;
         let mut expanded =
             self.expand_nodes(&comp_def.children, &comp_scope, Some(&expanded_slot))?;
         forward_component_attrs(attrs, &mut expanded);
@@ -387,38 +400,39 @@ fn charge_remaining_bytes(remaining_bytes: &Cell<u64>, bytes: usize) -> Result<(
     Ok(())
 }
 
-fn interpolate_str(
-    input: &str,
-    ctx: &rquickjs::Ctx<'_>,
-    timed_out: &AtomicBool,
-    scope: &HashMap<String, Value>,
-    remaining_bytes: &Cell<u64>,
-) -> Result<String, ScriptError> {
+struct InterpolationContext<'a, 'js> {
+    ctx: &'a rquickjs::Ctx<'js>,
+    timed_out: &'a AtomicBool,
+    scope: &'a HashMap<String, Value>,
+    remaining_bytes: &'a Cell<u64>,
+}
+
+fn interpolate_str(input: &str, ctx: &InterpolationContext<'_, '_>) -> Result<String, ScriptError> {
     if !input.contains("{{") {
-        charge_remaining_bytes(remaining_bytes, input.len())?;
+        charge_remaining_bytes(ctx.remaining_bytes, input.len())?;
         return Ok(input.to_string());
     }
     let mut out = String::with_capacity(input.len().min(4096));
     let mut rest = input;
     while let Some(start) = rest.find("{{") {
         let lit = &rest[..start];
-        charge_remaining_bytes(remaining_bytes, lit.len())?;
+        charge_remaining_bytes(ctx.remaining_bytes, lit.len())?;
         out.push_str(lit);
         let after = &rest[start + 2..];
         let Some(end) = after.find("}}") else {
             let tail = &rest[start..];
-            charge_remaining_bytes(remaining_bytes, tail.len())?;
+            charge_remaining_bytes(ctx.remaining_bytes, tail.len())?;
             out.push_str(tail);
             return Ok(out);
         };
         let expr = after[..end].trim();
-        let val = eval_json(expr, ctx, timed_out, scope)?;
+        let val = eval_json(expr, ctx.ctx, ctx.timed_out, ctx.scope)?;
         let display = json_to_display(&val);
-        charge_remaining_bytes(remaining_bytes, display.len())?;
+        charge_remaining_bytes(ctx.remaining_bytes, display.len())?;
         out.push_str(&display);
         rest = &after[end + 2..];
     }
-    charge_remaining_bytes(remaining_bytes, rest.len())?;
+    charge_remaining_bytes(ctx.remaining_bytes, rest.len())?;
     out.push_str(rest);
     Ok(out)
 }

@@ -51,34 +51,54 @@ fn format_span(s: &RichSpan) -> String {
     if s.text == "\n" {
         return "<br />".to_string();
     }
-    let mut inner = html_text_escape(&s.text);
-    if s.superscript {
-        inner = format!("<sup>{inner}</sup>");
-    }
-    if s.subscript {
-        inner = format!("<sub>{inner}</sub>");
-    }
-    if s.code {
-        inner = format!("<code>{inner}</code>");
-    }
-    if s.underline == Some(true) {
-        inner = format!("<u>{inner}</u>");
-    }
-    if s.strikethrough == Some(true) {
-        inner = format!("<s>{inner}</s>");
-    }
+    let mut inner = wrap_script_and_decorations(s, html_text_escape(&s.text));
     if let Some(hl) = &s.highlight {
         inner = format!("<mark bg=\"{}\">{inner}</mark>", html_attr_escape(hl));
     }
-    if s.italic == Some(true) {
-        inner = format!("<i>{inner}</i>");
-    }
-    if s.bold == Some(true) {
-        inner = format!("<b>{inner}</b>");
-    }
+    inner = wrap_emphasis(s, inner);
     if let Some(c) = &s.color {
         inner = format!("<span color=\"{}\">{inner}</span>", html_attr_escape(c));
     }
+    if let Some(styles) = inline_style_declarations(s) {
+        inner = format!(
+            "<span style=\"{}\">{inner}</span>",
+            html_attr_escape(&styles)
+        );
+    }
+    if let Some(href) = &s.href {
+        inner = format!("<a href=\"{}\">{inner}</a>", html_attr_escape(href));
+    }
+    inner
+}
+
+/// `<sup>`, `<sub>`, `<code>`, `<u>` and `<s>` wrappers, innermost first.
+fn wrap_script_and_decorations(s: &RichSpan, text: String) -> String {
+    let wrappers = [
+        (s.superscript, "sup"),
+        (s.subscript, "sub"),
+        (s.code, "code"),
+        (s.underline == Some(true), "u"),
+        (s.strikethrough == Some(true), "s"),
+    ];
+    wrap_tags(text, &wrappers)
+}
+
+/// `<i>` and `<b>` wrappers, innermost first.
+fn wrap_emphasis(s: &RichSpan, text: String) -> String {
+    let wrappers = [(s.italic == Some(true), "i"), (s.bold == Some(true), "b")];
+    wrap_tags(text, &wrappers)
+}
+
+/// Wraps `text` in each enabled `(enabled, tag)` pair, in order.
+fn wrap_tags(text: String, wrappers: &[(bool, &str)]) -> String {
+    wrappers
+        .iter()
+        .filter(|(enabled, _)| *enabled)
+        .fold(text, |inner, (_, tag)| format!("<{tag}>{inner}</{tag}>"))
+}
+
+/// Font and weight/style resets of a span as `;`-joined CSS declarations, if any.
+fn inline_style_declarations(s: &RichSpan) -> Option<String> {
     let mut styles = Vec::new();
     if let Some(family) = &s.font_family {
         styles.push(format!("font-family: \"{}\"", css_escape(family)));
@@ -92,16 +112,7 @@ fn format_span(s: &RichSpan) -> String {
     if s.italic == Some(false) {
         styles.push("font-style: normal".to_owned());
     }
-    if !styles.is_empty() {
-        inner = format!(
-            "<span style=\"{}\">{inner}</span>",
-            html_attr_escape(&styles.join("; "))
-        );
-    }
-    if let Some(href) = &s.href {
-        inner = format!("<a href=\"{}\">{inner}</a>", html_attr_escape(href));
-    }
-    inner
+    (!styles.is_empty()).then(|| styles.join("; "))
 }
 
 /// Pick `h1`/`h2`/`h3` for large bold text, otherwise `p`.

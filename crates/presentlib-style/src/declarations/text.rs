@@ -10,6 +10,13 @@ pub(super) fn apply_text_declaration(
     style: &mut ComputedStyle,
     theme: &Theme,
 ) -> bool {
+    apply_font_declaration(name, v, style, theme)
+        || apply_alignment_declaration(name, v, style)
+        || apply_text_effect_declaration(name, v, style)
+}
+
+/// Colour, font face, size, weight, style and line height.
+fn apply_font_declaration(name: &str, v: &str, style: &mut ComputedStyle, theme: &Theme) -> bool {
     match name {
         "color" => {
             if let Some(c) = theme.resolve_color(v) {
@@ -20,20 +27,7 @@ pub(super) fn apply_text_declaration(
             let primary = v.split(',').next().unwrap_or(v);
             style.font_family = theme.resolve_font(primary);
         }
-        "font-size" => {
-            let Ok(length) = parse_length(v) else {
-                return false;
-            };
-            let point_size = match length {
-                Length::Pt(pt) => pt,
-                Length::Percent(pct) => style.font_size * pct / 100.0,
-                Length::Auto => return false,
-            };
-            if !point_size.is_finite() || point_size < 0.0 {
-                return false;
-            }
-            style.font_size = point_size.min(10_000.0);
-        }
+        "font-size" => return apply_font_size(v, style),
         "font-weight" => {
             if let Some(w) = Weight::parse(v) {
                 style.font_weight = w;
@@ -42,39 +36,56 @@ pub(super) fn apply_text_declaration(
         "font-style" => {
             style.italic = v.eq_ignore_ascii_case("italic");
         }
-        "line-height" => {
-            if let Ok(multiplier) = v.parse::<f32>()
-                && multiplier.is_finite()
-                && multiplier >= 0.0
-            {
-                style.line_height = multiplier.min(10_000.0);
-                style.line_height_pt = None;
-            } else if v.eq_ignore_ascii_case("normal") {
-                style.line_height = 1.35;
-                style.line_height_pt = None;
-            } else {
-                let Ok(length) = parse_length(v) else {
-                    return false;
-                };
-                let Some(points) = length.resolve_pt(Some(style.font_size)) else {
-                    return false;
-                };
-                if !points.is_finite() || points < 0.0 {
-                    return false;
-                }
-                style.line_height_pt = Some(points.min(10_000.0));
-            }
+        "line-height" => return apply_line_height(v, style),
+        _ => return false,
+    }
+    true
+}
+
+fn apply_font_size(v: &str, style: &mut ComputedStyle) -> bool {
+    let Ok(length) = parse_length(v) else {
+        return false;
+    };
+    let point_size = match length {
+        Length::Pt(pt) => pt,
+        Length::Percent(pct) => style.font_size * pct / 100.0,
+        Length::Auto => return false,
+    };
+    if !point_size.is_finite() || point_size < 0.0 {
+        return false;
+    }
+    style.font_size = point_size.min(10_000.0);
+    true
+}
+
+fn apply_line_height(v: &str, style: &mut ComputedStyle) -> bool {
+    if let Ok(multiplier) = v.parse::<f32>()
+        && multiplier.is_finite()
+        && multiplier >= 0.0
+    {
+        style.line_height = multiplier.min(10_000.0);
+        style.line_height_pt = None;
+    } else if v.eq_ignore_ascii_case("normal") {
+        style.line_height = 1.35;
+        style.line_height_pt = None;
+    } else {
+        let Ok(length) = parse_length(v) else {
+            return false;
+        };
+        let Some(points) = length.resolve_pt(Some(style.font_size)) else {
+            return false;
+        };
+        if !points.is_finite() || points < 0.0 {
+            return false;
         }
-        "white-space" => {
-            style.white_space = Some(match v.to_ascii_lowercase().as_str() {
-                "normal" => WhiteSpace::Normal,
-                "nowrap" => WhiteSpace::NoWrap,
-                "pre" => WhiteSpace::Pre,
-                "pre-wrap" => WhiteSpace::PreWrap,
-                "pre-line" => WhiteSpace::PreLine,
-                _ => return false,
-            });
-        }
+        style.line_height_pt = Some(points.min(10_000.0));
+    }
+    true
+}
+
+/// Horizontal and vertical alignment and text direction.
+fn apply_alignment_declaration(name: &str, v: &str, style: &mut ComputedStyle) -> bool {
+    match name {
         "text-align" => match v.to_ascii_lowercase().as_str() {
             "left" | "start" => style.text_align = HAlign::Left,
             "center" => style.text_align = HAlign::Center,
@@ -88,6 +99,32 @@ pub(super) fn apply_text_declaration(
             "bottom" => style.vertical_align = VAlign::Bottom,
             _ => {}
         },
+        "direction" => match v.to_ascii_lowercase().as_str() {
+            "ltr" => style.dir = TextDir::Ltr,
+            "rtl" => {
+                style.dir = TextDir::Rtl;
+                style.text_align = HAlign::Right;
+            }
+            _ => return false,
+        },
+        _ => return false,
+    }
+    true
+}
+
+/// White space, letter spacing, transform, decoration and list style.
+fn apply_text_effect_declaration(name: &str, v: &str, style: &mut ComputedStyle) -> bool {
+    match name {
+        "white-space" => {
+            style.white_space = Some(match v.to_ascii_lowercase().as_str() {
+                "normal" => WhiteSpace::Normal,
+                "nowrap" => WhiteSpace::NoWrap,
+                "pre" => WhiteSpace::Pre,
+                "pre-wrap" => WhiteSpace::PreWrap,
+                "pre-line" => WhiteSpace::PreLine,
+                _ => return false,
+            });
+        }
         "letter-spacing" => {
             if v.eq_ignore_ascii_case("normal") {
                 style.letter_spacing = 0.0;
@@ -109,14 +146,6 @@ pub(super) fn apply_text_declaration(
             "underline" => style.text_decoration = TextDecoration::Underline,
             "line-through" => style.text_decoration = TextDecoration::LineThrough,
             _ => {}
-        },
-        "direction" => match v.to_ascii_lowercase().as_str() {
-            "ltr" => style.dir = TextDir::Ltr,
-            "rtl" => {
-                style.dir = TextDir::Rtl;
-                style.text_align = HAlign::Right;
-            }
-            _ => return false,
         },
         "list-style-type" | "list-style" => return apply_list_style(v, style),
         _ => return false,

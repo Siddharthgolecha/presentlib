@@ -24,7 +24,7 @@ const SLIDE_NUMBER_FIELD_ID: &str = "{B6F15528-F159-4107-2D40-2645B0B1B221}";
 const SUPERSCRIPT_BASELINE: i32 = 30_000;
 const SUBSCRIPT_BASELINE: i32 = -25_000;
 /// Line spacing is stored in 1/100,000ths of the line height.
-const LINE_SPACING_UNITS: f32 = 100_000.0;
+const LINE_SPACING_UNITS: f32 = presentlib_ir::units::OOXML_PCT_UNITS;
 
 /// Defaults a run inherits from the shape (or table cell) that contains it.
 pub(crate) struct RunStyle<'a> {

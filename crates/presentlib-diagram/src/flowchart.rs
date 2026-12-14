@@ -52,6 +52,13 @@ pub(crate) struct FlowGraph {
     pub subgraphs: Vec<Subgraph>,
 }
 
+struct NodeSpec<'a> {
+    id: &'a str,
+    label: Option<String>,
+    shape: Option<ShapeKind>,
+    class_name: Option<&'a str>,
+}
+
 struct GraphBuilder {
     nodes: Vec<FlowNode>,
     id_map: HashMap<String, usize>,
@@ -71,21 +78,15 @@ impl GraphBuilder {
         }
     }
 
-    fn ensure_node(
-        &mut self,
-        id: &str,
-        label: Option<String>,
-        shape: Option<ShapeKind>,
-        class_name: Option<&str>,
-    ) -> Result<usize, DiagramError> {
+    fn ensure_node(&mut self, spec: NodeSpec<'_>) -> Result<usize, DiagramError> {
         let cur_sg = self.subgraph_stack.last().copied();
-        let class_ovr = self.class_override(class_name);
-        if let Some(&idx) = self.id_map.get(id) {
+        let class_ovr = self.class_override(spec.class_name);
+        if let Some(&idx) = self.id_map.get(spec.id) {
             let node = &mut self.nodes[idx];
-            if let Some(lbl) = label {
+            if let Some(lbl) = spec.label {
                 node.label = lbl;
             }
-            if let Some(sh) = shape {
+            if let Some(sh) = spec.shape {
                 node.shape = sh;
             }
             if node.subgraph.is_none() {
@@ -105,12 +106,12 @@ impl GraphBuilder {
             apply_override(&mut style, ovr);
         }
         self.nodes.push(FlowNode {
-            label: label.unwrap_or_else(|| id.to_string()),
-            shape: shape.unwrap_or(ShapeKind::Rounded),
+            label: spec.label.unwrap_or_else(|| spec.id.to_string()),
+            shape: spec.shape.unwrap_or(ShapeKind::Rounded),
             subgraph: cur_sg,
             style,
         });
-        self.id_map.insert(id.to_string(), idx);
+        self.id_map.insert(spec.id.to_string(), idx);
         Ok(idx)
     }
 
@@ -494,7 +495,13 @@ fn parse_single_node(tok: &str, b: &mut GraphBuilder) -> Result<Option<usize>, D
     if id.is_empty() {
         return Ok(None);
     }
-    b.ensure_node(id, label, shape, class_name).map(Some)
+    b.ensure_node(NodeSpec {
+        id,
+        label,
+        shape,
+        class_name,
+    })
+    .map(Some)
 }
 
 fn parse_node_shape_label(rest: &str) -> (String, ShapeKind) {

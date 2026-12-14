@@ -170,47 +170,74 @@ pub(super) fn draw_value_axis(
     if !axis.visible {
         return;
     }
+    draw_rule(
+        axis_baseline(plot, side),
+        axis_line_color(theme),
+        0.6,
+        GridlineDash::Solid,
+        out,
+    );
+    draw_major_ticks(plot, axis, side, theme, out);
+    draw_minor_ticks(plot, axis, side, theme, out);
+}
+
+fn axis_baseline(plot: PlotArea, side: TickSide) -> ((f32, f32), (f32, f32)) {
     let PlotArea { x, y, w, h } = plot;
     let right = x + w;
     let bottom = y + h;
-    let baseline = match side {
+    match side {
         TickSide::Left => ((x, y), (x, bottom)),
         TickSide::Right => ((right, y), (right, bottom)),
         TickSide::Bottom => ((x, bottom), (right, bottom)),
-    };
+    }
+}
+
+/// Gridline across the plot at `ratio` along the value axis.
+fn gridline_segment(plot: PlotArea, side: TickSide, ratio: f32) -> ((f32, f32), (f32, f32)) {
+    let PlotArea { x, y, w, h } = plot;
+    let right = x + w;
+    let bottom = y + h;
+    if side == TickSide::Bottom {
+        let tx = x + ratio * w;
+        ((tx, y), (tx, bottom))
+    } else {
+        let ty = bottom - ratio * h;
+        ((x, ty), (right, ty))
+    }
+}
+
+fn major_grid_color(axis: ValueAxis, theme: &Theme) -> Color {
+    axis.major_grid_color
+        .unwrap_or_else(|| axis_grid_color(theme))
+}
+
+/// Major gridlines, tick marks and number labels.
+fn draw_major_ticks(
+    plot: PlotArea,
+    axis: ValueAxis,
+    side: TickSide,
+    theme: &Theme,
+    out: &mut String,
+) {
     let axis_color = axis_line_color(theme);
-    let major_grid_color = axis
-        .major_grid_color
-        .unwrap_or_else(|| axis_grid_color(theme));
-    let minor_grid_color = axis.minor_grid_color.unwrap_or(major_grid_color);
-    draw_rule(baseline, axis_color, 0.6, GridlineDash::Solid, out);
+    let grid_color = major_grid_color(axis, theme);
+    let tick = Tick {
+        length: 4.0,
+        mark: axis.major_tick_mark,
+        color: axis_color,
+    };
     for value in axis.major_values() {
         let ratio = axis.ratio_f64(value);
         if axis.gridlines {
-            let segment = if side == TickSide::Bottom {
-                let tx = x + ratio * w;
-                ((tx, y), (tx, bottom))
-            } else {
-                let ty = bottom - ratio * h;
-                ((x, ty), (right, ty))
-            };
             draw_rule(
-                segment,
-                major_grid_color,
+                gridline_segment(plot, side, ratio),
+                grid_color,
                 axis.major_grid_width_pt,
                 axis.major_grid_dash,
                 out,
             );
         }
-        let anchor = draw_axis_mark(
-            plot,
-            side,
-            ratio,
-            4.0,
-            axis.major_tick_mark,
-            axis_color,
-            out,
-        );
+        let anchor = draw_axis_mark(plot, side, ratio, tick, out);
         let text = if axis.percent {
             format!("{:.0}%", value * 100.0)
         } else {
@@ -223,45 +250,59 @@ pub(super) fn draw_value_axis(
         };
         tick_text(point, alignment, &text, theme, out);
     }
+}
+
+/// Minor gridlines and tick marks.
+fn draw_minor_ticks(
+    plot: PlotArea,
+    axis: ValueAxis,
+    side: TickSide,
+    theme: &Theme,
+    out: &mut String,
+) {
+    let grid_color = axis
+        .minor_grid_color
+        .unwrap_or_else(|| major_grid_color(axis, theme));
+    let tick = Tick {
+        length: 2.0,
+        mark: axis.minor_tick_mark,
+        color: axis_line_color(theme),
+    };
     for value in axis.minor_values() {
         let ratio = axis.ratio_f64(value);
         if axis.minor_gridlines {
-            let segment = if side == TickSide::Bottom {
-                let tx = x + ratio * w;
-                ((tx, y), (tx, bottom))
-            } else {
-                let ty = bottom - ratio * h;
-                ((x, ty), (right, ty))
-            };
             draw_rule(
-                segment,
-                minor_grid_color,
+                gridline_segment(plot, side, ratio),
+                grid_color,
                 axis.minor_grid_width_pt,
                 axis.minor_grid_dash,
                 out,
             );
         }
-        draw_axis_mark(
-            plot,
-            side,
-            ratio,
-            2.0,
-            axis.minor_tick_mark,
-            axis_color,
-            out,
-        );
+        draw_axis_mark(plot, side, ratio, tick, out);
     }
+}
+
+/// Length, style and colour of one axis tick mark.
+#[derive(Clone, Copy)]
+struct Tick {
+    length: f32,
+    mark: TickMark,
+    color: Color,
 }
 
 fn draw_axis_mark(
     plot: PlotArea,
     side: TickSide,
     ratio: f32,
-    length: f32,
-    mark: TickMark,
-    color: Color,
+    tick: Tick,
     out: &mut String,
 ) -> (f32, f32) {
+    let Tick {
+        length,
+        mark,
+        color,
+    } = tick;
     let bottom = plot.y + plot.h;
     let coordinate = bottom - ratio * plot.h;
     let (base, outer, inner) = match side {
@@ -332,23 +373,23 @@ fn format_axis_number(value: f64, axis: ValueAxis) -> String {
     }
 }
 
-/// Category axes have labels and a baseline, with no tick marks by default.
+/// Whether the category axis at `pos` is shown (it is unless explicitly hidden).
+pub(super) fn category_axis_visible(spec: &ChartSpec, pos: AxisPos) -> bool {
+    !spec
+        .axes
+        .iter()
+        .find(|axis| axis.pos == pos)
+        .is_some_and(|axis| !axis.visible)
+}
+
+/// Category axes have a baseline crossing the value axis at zero, with no tick marks by default.
 pub(super) fn draw_category_axis(
-    spec: &ChartSpec,
     plot: PlotArea,
     pos: AxisPos,
     value_axis: ValueAxis,
     theme: &Theme,
     out: &mut String,
-) -> bool {
-    if spec
-        .axes
-        .iter()
-        .find(|axis| axis.pos == pos)
-        .is_some_and(|axis| !axis.visible)
-    {
-        return false;
-    }
+) {
     let fraction = value_axis.ratio(0.0);
     let segment = if pos == AxisPos::Left {
         let x = plot.x + fraction * plot.w;
@@ -359,7 +400,6 @@ pub(super) fn draw_category_axis(
     };
     let color = axis_line_color(theme);
     draw_rule(segment, color, 0.6, GridlineDash::Solid, out);
-    true
 }
 
 /// Number of category slots: the longer of the category list and the longest series.
@@ -441,36 +481,44 @@ pub(super) struct PlotArea {
     pub(super) h: f32,
 }
 
-/// Horizontal reference line at height `ry` across the plot, in colour `color`.
-fn draw_ref_line(plot: PlotArea, ry: f32, color: Color, dashed: bool, out: &mut String) {
+/// Where a reference line sits (height `y`) and how it looks.
+#[derive(Clone, Copy)]
+struct RefMark {
+    y: f32,
+    color: Color,
+    dashed: bool,
+}
+
+/// Horizontal reference line across the plot.
+fn draw_ref_line(plot: PlotArea, mark: RefMark, out: &mut String) {
+    let RefMark { y, color, dashed } = mark;
     let dash = if dashed {
         " stroke-dasharray=\"4,3\""
     } else {
         ""
     };
     out.push_str(&format!(
-        "  <line x1=\"{:.2}\" y1=\"{ry:.2}\" x2=\"{:.2}\" y2=\"{ry:.2}\" stroke=\"{}\" stroke-width=\"1.2\"{dash}/>\n",
+        "  <line x1=\"{:.2}\" y1=\"{y:.2}\" x2=\"{:.2}\" y2=\"{y:.2}\" stroke=\"{}\" stroke-width=\"1.2\"{dash}/>\n",
         plot.x,
         plot.x + plot.w,
         color.to_css()
     ));
 }
 
-/// Label of the reference line at height `ry`, right-aligned just above the line.
+/// Label of a reference line, right-aligned just above the line.
 fn draw_ref_line_label(
     plot: PlotArea,
-    ry: f32,
+    mark: RefMark,
     label: &str,
-    color: Color,
     theme: &Theme,
     out: &mut String,
 ) {
     out.push_str(&format!(
         "  <text x=\"{:.2}\" y=\"{:.2}\" text-anchor=\"end\" font-family=\"{}\" font-size=\"8.5\" fill=\"{}\">{}</text>\n",
         plot.x + plot.w - 2.0,
-        (ry - 3.0).max(plot.y + 8.0),
+        (mark.y - 3.0).max(plot.y + 8.0),
         xml_escape(&theme.body_font),
-        color.to_css(),
+        mark.color.to_css(),
         xml_escape(label)
     ));
 }
@@ -486,15 +534,18 @@ pub(super) fn draw_ref_lines_svg(
         if rl.axis != AxisPos::Left {
             continue;
         }
-        let ry = plot.y + plot.h - axis.ratio(rl.value) * plot.h;
-        let clr = rl
-            .color
-            .as_deref()
-            .and_then(|c| theme.resolve_color(c))
-            .unwrap_or(Color::DEFAULT_MUTED);
-        draw_ref_line(plot, ry, clr, rl.dashed, out);
+        let mark = RefMark {
+            y: plot.y + plot.h - axis.ratio(rl.value) * plot.h,
+            color: rl
+                .color
+                .as_deref()
+                .and_then(|c| theme.resolve_color(c))
+                .unwrap_or(Color::DEFAULT_MUTED),
+            dashed: rl.dashed,
+        };
+        draw_ref_line(plot, mark, out);
         if let Some(lbl) = &rl.label {
-            draw_ref_line_label(plot, ry, lbl, clr, theme, out);
+            draw_ref_line_label(plot, mark, lbl, theme, out);
         }
     }
 }
@@ -507,14 +558,21 @@ pub(super) fn fmt_num(v: f32) -> String {
     }
 }
 
+/// Plot geometry and value axes (primary, secondary) trendlines are drawn against.
+#[derive(Clone, Copy)]
+pub(super) struct TrendScale {
+    pub(super) plot: PlotArea,
+    pub(super) cats: usize,
+    pub(super) axes: [ValueAxis; 2],
+}
+
 pub(super) fn draw_trendlines_svg(
     spec: &ChartSpec,
-    plot: PlotArea,
-    cats: usize,
-    axes: [ValueAxis; 2],
+    scale: TrendScale,
     theme: &Theme,
     out: &mut String,
 ) {
+    let TrendScale { plot, cats, axes } = scale;
     for (s_idx, s) in spec.series.iter().enumerate() {
         if s.trendlines.is_empty() {
             continue;

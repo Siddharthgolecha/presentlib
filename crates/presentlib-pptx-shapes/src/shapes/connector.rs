@@ -282,7 +282,7 @@ fn native_geometry(
         let fraction = (bend - x1) / (x2 - x1);
         (0.0..=1.0)
             .contains(&fraction)
-            .then(|| (fraction * 100_000.0).round() as i32)
+            .then(|| (fraction * presentlib_ir::units::OOXML_PCT_UNITS).round() as i32)
     };
     match (routing, route.points.as_slice()) {
         // 2-point straight connector.

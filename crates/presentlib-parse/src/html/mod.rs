@@ -3,7 +3,7 @@ use std::path::Path;
 use std::sync::Arc;
 
 use presentlib_ir::security;
-use presentlib_ir::{Deck, Node, RawNode as DomNode, SlideSize};
+use presentlib_ir::{Deck, Node, RawElement as DomElement, RawNode as DomNode, SlideSize};
 
 use crate::ParseError;
 #[cfg(not(target_arch = "wasm32"))]
@@ -109,6 +109,36 @@ pub fn parse_deck(
     template_override: Option<&Path>,
     source_file: Option<&Path>,
 ) -> Result<Deck, ParseError> {
+    let roots = expand_source_roots(source, files, source_file)?;
+    let mut deck = Deck::default();
+
+    let deck_el = find_element_recursive(&roots, "deck");
+    populate_deck_metadata(&mut deck, deck_el, &roots);
+    apply_template(&mut deck, files, template_override, deck_el)?;
+
+    let elements_to_scan: &[DomNode] = match deck_el {
+        Some(el) => &el.children,
+        None => &roots,
+    };
+
+    let mut deck_header: Vec<Node> = Vec::new();
+    let mut deck_footer: Vec<Node> = Vec::new();
+    collect_deck_items(
+        elements_to_scan,
+        files,
+        &mut deck,
+        &mut deck_header,
+        &mut deck_footer,
+    )?;
+
+    Ok(deck)
+}
+
+fn expand_source_roots(
+    source: &str,
+    files: &Files<'_>,
+    source_file: Option<&Path>,
+) -> Result<Vec<DomNode>, ParseError> {
     if source.len() as u64 > security::limits().input_bytes {
         return Err(ParseError::Html {
             line: 1,
@@ -134,11 +164,10 @@ pub fn parse_deck(
     };
     #[cfg(not(feature = "script"))]
     let roots = components::expand_static_components(&raw_roots)?;
+    Ok(roots)
+}
 
-    let mut deck = Deck::default();
-
-    // Find <deck> element (either at top level or inside <html>/<body>)
-    let deck_el = find_element_recursive(&roots, "deck");
+fn populate_deck_metadata(deck: &mut Deck, deck_el: Option<&DomElement>, roots: &[DomNode]) {
     if let Some(el) = deck_el {
         if let Some(title) = el.attrs.get("title") {
             deck.title = Some(title.clone());
@@ -164,7 +193,7 @@ pub fn parse_deck(
             .and_then(|d| presentlib_ir::TextDir::parse(d));
     }
     if (deck.lang.is_none() || deck.dir.is_none())
-        && let Some(html_el) = find_element_recursive(&roots, "html")
+        && let Some(html_el) = find_element_recursive(roots, "html")
     {
         if deck.lang.is_none() {
             deck.lang = html_el.attrs.get("lang").cloned();
@@ -176,40 +205,18 @@ pub fn parse_deck(
                 .and_then(|d| presentlib_ir::TextDir::parse(d));
         }
     }
-    apply_template(
-        &mut deck,
-        files,
-        template_override,
-        deck_el.and_then(|el| el.attrs.get("template").map(String::as_str)),
-        deck_el.map(|el| (el.span.line, el.span.col)),
-    )?;
-    let elements_to_scan: &[DomNode] = match deck_el {
-        Some(el) => &el.children,
-        None => &roots,
-    };
-
-    // Collect <style>, <link rel="stylesheet">, deck-level <header>/<footer>, and <slide>
-    let mut deck_header: Vec<Node> = Vec::new();
-    let mut deck_footer: Vec<Node> = Vec::new();
-    collect_deck_items(
-        elements_to_scan,
-        files,
-        &mut deck,
-        &mut deck_header,
-        &mut deck_footer,
-    )?;
-
-    Ok(deck)
 }
 
 fn apply_template(
     deck: &mut Deck,
     files: &Files<'_>,
     template_override: Option<&Path>,
-    template_attr: Option<&str>,
-    deck_position: Option<(usize, usize)>,
+    deck_el: Option<&DomElement>,
 ) -> Result<(), ParseError> {
-    let template_attr = template_attr.map(str::trim).filter(|s| !s.is_empty());
+    let template_attr = deck_el
+        .and_then(|el| el.attrs.get("template").map(String::as_str))
+        .map(str::trim)
+        .filter(|s| !s.is_empty());
     if (template_override.is_some() || template_attr.is_some())
         && !files.is_project()
         && !security::allows_filesystem_assets()
@@ -227,7 +234,9 @@ fn apply_template(
     if files.is_project() {
         // A project held in memory has no corporate template loader; say so instead of ignoring it.
         if let Some(name) = &deck.template {
-            let (line, col) = deck_position.unwrap_or((0, 0));
+            let (line, col) = deck_el
+                .map(|el| (el.span.line, el.span.col))
+                .unwrap_or((0, 0));
             return Err(ParseError::Html {
                 line,
                 col,

@@ -2,14 +2,15 @@ use std::path::PathBuf;
 use std::process::ExitCode;
 use std::time::Instant;
 
-use crate::commands::build::output::{write_pdf, write_pngs};
+use crate::commands::build::output::{PngExport, write_pdf, write_pngs};
 use clap::Args;
 use presentlib_pptx::write_pptx_file;
 use presentlib_svg::{SvgOptions, render_deck_svgs};
 
 use crate::diagrams::DiagramHost;
 use crate::pipeline::{
-    CliResult, compile_layout_with, has_errors, has_strict_diagnostics, print_diagnostics,
+    CliResult, DeckSource, compile_layout_with, has_errors, has_strict_diagnostics,
+    print_diagnostics,
 };
 use presentlib_layout::{LayoutDeck, LayoutOptions};
 
@@ -54,9 +55,11 @@ pub(crate) fn run(args: BuildArgs) -> CliResult<ExitCode> {
     validate_png_scale(args.png_scale)?;
     let host = DiagramHost::load(args.diagram_config.as_deref())?;
     let laid = compile_layout_with(
-        &args.input,
-        &args.css,
-        args.template.as_deref(),
+        DeckSource {
+            input: &args.input,
+            extra_css: &args.css,
+            template: args.template.as_deref(),
+        },
         LayoutOptions {
             base_dir: args.input.parent(),
             ..Default::default()
@@ -97,13 +100,12 @@ pub(crate) fn run(args: BuildArgs) -> CliResult<ExitCode> {
         }
         let asset_dir = args.input.parent().map(PathBuf::from);
         if let Some(png_dir) = args.png {
-            write_pngs(
-                &svgs,
-                &png_dir,
-                args.png_scale,
-                asset_dir.as_deref(),
-                &laid.loaded_fonts,
-            )?;
+            let export = PngExport {
+                scale: args.png_scale,
+                asset_dir: asset_dir.as_deref(),
+                loaded_fonts: &laid.loaded_fonts,
+            };
+            write_pngs(&svgs, &png_dir, export)?;
         }
         if let Some(pdf_path) = args.pdf {
             write_pdf(&laid, &svgs, &pdf_path, asset_dir.as_deref())?;
@@ -166,13 +168,20 @@ pub(crate) mod output {
         true
     }
 
-    pub(super) fn write_pngs(
-        svgs: &[String],
-        dir: &Path,
-        scale: f32,
-        asset_dir: Option<&Path>,
-        loaded_fonts: &[LoadedFont],
-    ) -> CliResult<()> {
+    /// How slides are rasterised: the scale, where relative images come from, and extra fonts.
+    #[derive(Clone, Copy)]
+    pub(super) struct PngExport<'a> {
+        pub(super) scale: f32,
+        pub(super) asset_dir: Option<&'a Path>,
+        pub(super) loaded_fonts: &'a [LoadedFont],
+    }
+
+    pub(super) fn write_pngs(svgs: &[String], dir: &Path, export: PngExport<'_>) -> CliResult<()> {
+        let PngExport {
+            scale,
+            asset_dir,
+            loaded_fonts,
+        } = export;
         std::fs::create_dir_all(dir)?;
         let mut options = resvg::usvg::Options::default();
         load_export_fonts(options.fontdb_mut(), loaded_fonts);
@@ -402,9 +411,11 @@ mod tests {
             </deck>
         "#).unwrap();
         let deck = compile_layout_with(
-            &input,
-            &[],
-            None,
+            DeckSource {
+                input: &input,
+                extra_css: &[],
+                template: None,
+            },
             LayoutOptions {
                 base_dir: Some(temp.path()),
                 ..Default::default()
@@ -425,15 +436,13 @@ mod tests {
 
         let baseline_dir = temp.path().join("png-1x");
         let png_dir = temp.path().join("png");
-        write_pngs(
-            &svg,
-            &baseline_dir,
-            1.0,
-            Some(temp.path()),
-            &deck.loaded_fonts,
-        )
-        .unwrap();
-        write_pngs(&svg, &png_dir, 2.0, Some(temp.path()), &deck.loaded_fonts).unwrap();
+        let export = |scale| PngExport {
+            scale,
+            asset_dir: Some(temp.path()),
+            loaded_fonts: &deck.loaded_fonts,
+        };
+        write_pngs(&svg, &baseline_dir, export(1.0)).unwrap();
+        write_pngs(&svg, &png_dir, export(2.0)).unwrap();
         for slide in 1..=2 {
             assert!(png_dir.join(format!("slide-{slide}.png")).is_file());
         }
@@ -487,7 +496,12 @@ mod tests {
           <image xlink:href="allowed.png" x="20" width="20" height="20"/>
         </svg>"#;
         let png_dir = temp.path().join("output");
-        write_pngs(&[svg.to_owned()], &png_dir, 1.0, Some(&assets), &[]).unwrap();
+        let export = PngExport {
+            scale: 1.0,
+            asset_dir: Some(&assets),
+            loaded_fonts: &[],
+        };
+        write_pngs(&[svg.to_owned()], &png_dir, export).unwrap();
         let png = image::open(png_dir.join("slide-1.png")).unwrap().to_rgba8();
         assert_eq!(png.get_pixel(10, 10)[3], 0);
         assert_eq!(png.get_pixel(30, 10).0, [0, 255, 0, 255]);
@@ -502,6 +516,11 @@ mod tests {
         let temp = tempdir().unwrap();
         let input = temp.path().join("broken.html");
         std::fs::write(&input, [0xff, 0xfe, 0xfd]).unwrap();
-        assert!(compile_layout_with(&input, &[], None, LayoutOptions::default(), None).is_err());
+        let source = DeckSource {
+            input: &input,
+            extra_css: &[],
+            template: None,
+        };
+        assert!(compile_layout_with(source, LayoutOptions::default(), None).is_err());
     }
 }

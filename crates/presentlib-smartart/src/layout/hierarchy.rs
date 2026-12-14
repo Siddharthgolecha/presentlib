@@ -133,21 +133,48 @@ pub(super) fn layout_org_chart(b: &mut LayoutBuilder<'_>, w: f32, h: f32) {
     for root in &b.spec.items {
         let r_leaves = subtree_leaves(root);
         let r_span = w * (r_leaves as f32 / total_leaves as f32);
-        place_subtree(b, &params, root, 0, cur_x, r_span);
+        place_subtree(
+            b,
+            &params,
+            root,
+            SubtreeBand {
+                depth_idx: 0,
+                start: cur_x,
+                span: r_span,
+            },
+        );
         cur_x += r_span;
     }
 }
 
-/// Place `item` and its subtree inside the horizontal band `[x0, x0 + span_w)`.
+#[derive(Clone, Copy)]
+struct SubtreeBand {
+    depth_idx: usize,
+    start: f32,
+    span: f32,
+}
+
+#[derive(Clone, Copy)]
+struct ManagerAnchor {
+    fill: Color,
+    cx: f32,
+    bottom: f32,
+    box_w: f32,
+}
+
+/// Place `item` and its subtree inside the horizontal band `[start, start + span)`.
 /// Returns `(center_x, top_y)` of the placed node for the parent's connector.
 fn place_subtree(
     b: &mut LayoutBuilder<'_>,
     p: &OrgChartParams,
     item: &SmartArtItem,
-    depth_idx: usize,
-    x0: f32,
-    span_w: f32,
+    band: SubtreeBand,
 ) -> (f32, f32) {
+    let SubtreeBand {
+        depth_idx,
+        start: x0,
+        span: span_w,
+    } = band;
     let y = (depth_idx as f32) * (p.level_h + p.v_gap);
     let box_w = (span_w - p.h_gap)
         .clamp(ORG_NODE_WIDTH_MIN_PT, ORG_NODE_WIDTH_MAX_PT)
@@ -183,10 +210,13 @@ fn place_subtree(
         b,
         p,
         &assistants,
-        depth_idx,
-        fill,
-        (x0, span_w),
-        (parent_cx, parent_bottom, box_w),
+        band,
+        ManagerAnchor {
+            fill,
+            cx: parent_cx,
+            bottom: parent_bottom,
+            box_w,
+        },
     );
 
     let regs = regular_children(item);
@@ -203,7 +233,16 @@ fn place_subtree(
         for child in regs {
             let c_leaves = subtree_leaves(child);
             let c_span = span_w * (c_leaves as f32 / leaves as f32);
-            let (child_cx, child_top) = place_subtree(b, p, child, depth_idx + 1, cur_x, c_span);
+            let (child_cx, child_top) = place_subtree(
+                b,
+                p,
+                child,
+                SubtreeBand {
+                    depth_idx: depth_idx + 1,
+                    start: cur_x,
+                    span: c_span,
+                },
+            );
             b.push_connector(
                 vec![
                     (parent_cx, parent_bottom),
@@ -226,11 +265,20 @@ fn place_assistants(
     b: &mut LayoutBuilder<'_>,
     p: &OrgChartParams,
     assistants: &[&SmartArtItem],
-    depth_idx: usize,
-    manager_fill: Color,
-    (x0, span_w): (f32, f32),
-    (parent_cx, parent_bottom, box_w): (f32, f32, f32),
+    band: SubtreeBand,
+    manager: ManagerAnchor,
 ) {
+    let SubtreeBand {
+        depth_idx,
+        start: x0,
+        span: span_w,
+    } = band;
+    let ManagerAnchor {
+        fill: manager_fill,
+        cx: parent_cx,
+        bottom: parent_bottom,
+        box_w,
+    } = manager;
     let asst_h = (p.v_gap * ASST_HEIGHT_RATIO).clamp(ASST_HEIGHT_MIN_PT, ASST_HEIGHT_MAX_PT);
     let asst_w = (box_w * ASST_WIDTH_RATIO).clamp(ASST_WIDTH_MIN_PT, ASST_WIDTH_MAX_PT);
     let trunk_asst_y = parent_bottom + p.v_gap * ASST_TRUNK_OFFSET_RATIO;
@@ -305,21 +353,33 @@ pub(super) fn layout_horizontal_hierarchy(b: &mut LayoutBuilder<'_>, w: f32, h: 
     for root in &b.spec.items {
         let r_leaves = subtree_leaves(root);
         let r_span = h * (r_leaves as f32 / total_leaves as f32);
-        place_h(b, &params, root, 0, cur_y, r_span);
+        place_h(
+            b,
+            &params,
+            root,
+            SubtreeBand {
+                depth_idx: 0,
+                start: cur_y,
+                span: r_span,
+            },
+        );
         cur_y += r_span;
     }
 }
 
-/// Place `item` and its subtree inside the vertical band `[y0, y0 + span_h)`.
+/// Place `item` and its subtree inside the vertical band `[start, start + span)`.
 /// Returns `(left_x, center_y)` of the placed node for the parent's connector.
 fn place_h(
     b: &mut LayoutBuilder<'_>,
     p: &HorizontalHierarchyParams,
     item: &SmartArtItem,
-    depth_idx: usize,
-    y0: f32,
-    span_h: f32,
+    band: SubtreeBand,
 ) -> (f32, f32) {
+    let SubtreeBand {
+        depth_idx,
+        start: y0,
+        span: span_h,
+    } = band;
     let x = (depth_idx as f32) * (p.col_w + p.h_gap);
     let box_h = (span_h - p.v_gap)
         .clamp(HORIZ_NODE_HEIGHT_MIN_PT, HORIZ_NODE_HEIGHT_MAX_PT)
@@ -357,7 +417,16 @@ fn place_h(
         for child in regs {
             let c_leaves = subtree_leaves(child);
             let c_span = span_h * (c_leaves as f32 / leaves as f32);
-            let (child_left, child_cy) = place_h(b, p, child, depth_idx + 1, cur_y, c_span);
+            let (child_left, child_cy) = place_h(
+                b,
+                p,
+                child,
+                SubtreeBand {
+                    depth_idx: depth_idx + 1,
+                    start: cur_y,
+                    span: c_span,
+                },
+            );
             b.push_connector(
                 vec![
                     (parent_right, parent_cy),

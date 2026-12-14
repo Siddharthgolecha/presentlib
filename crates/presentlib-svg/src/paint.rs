@@ -94,20 +94,52 @@ pub(crate) fn corner_path(ln: &LayoutNode, rect: presentlib_layout::Rect) -> Opt
     use std::fmt::Write;
     let mut path = String::new();
     for step in rounded_path(rect, &ln.style)? {
-        match step {
+        let _ = match step {
             RoundedPathStep::Move((x, y)) => write!(&mut path, "M{x:.4},{y:.4}"),
             RoundedPathStep::Line((x, y)) => write!(&mut path, " L{x:.4},{y:.4}"),
             RoundedPathStep::Cubic((x1, y1), (x2, y2), (x, y)) => {
                 write!(&mut path, " C{x1:.4},{y1:.4} {x2:.4},{y2:.4} {x:.4},{y:.4}")
             }
             RoundedPathStep::Close => write!(&mut path, " Z"),
-        }
-        .expect("writing into a string cannot fail");
+        };
     }
     Some(path)
 }
 
+/// The SVG `preserveAspectRatio` value that realises an image `fit`.
+pub(crate) fn preserve_aspect_ratio(fit: ImageFit) -> &'static str {
+    match fit {
+        ImageFit::Stretch => "none",
+        ImageFit::Cover => "xMidYMid slice",
+        ImageFit::Contain => "xMidYMid meet",
+    }
+}
+
 impl SvgRenderer<'_> {
+    /// Register a `<clipPath>` named `{prefix}-{n}` and return its id. It follows `corner` (a
+    /// per-corner rounded path) when given, else a rectangle of `rect` rounded by `rx`.
+    pub(crate) fn add_clip_path(
+        &mut self,
+        prefix: &str,
+        rect: presentlib_layout::Rect,
+        rx: f32,
+        corner: Option<&str>,
+    ) -> String {
+        self.def_counter += 1;
+        let cid = format!("{prefix}-{}", self.def_counter);
+        if let Some(path) = corner {
+            self.defs.push_str(&format!(
+                "    <clipPath id=\"{cid}\"><path d=\"{path}\"/></clipPath>\n"
+            ));
+        } else {
+            self.defs.push_str(&format!(
+                "    <clipPath id=\"{cid}\"><rect x=\"{:.2}\" y=\"{:.2}\" width=\"{:.2}\" height=\"{:.2}\" rx=\"{rx:.2}\"/></clipPath>\n",
+                rect.x, rect.y, rect.width, rect.height
+            ));
+        }
+        cid
+    }
+
     /// Fill paint for the node's background, or `none`.
     pub(crate) fn fill_or_none(&mut self, ln: &LayoutNode) -> String {
         ln.style
@@ -162,21 +194,35 @@ impl SvgRenderer<'_> {
                 extent.max(shadow.blur * 2.0 + shadow.x.abs().max(shadow.y.abs()))
             })
             .min(MAX_SHADOW_SPREAD_PT);
-        write!(&mut self.defs,
+        let _ = write!(
+            &mut self.defs,
             "<filter id=\"{id}\" filterUnits=\"userSpaceOnUse\" x=\"{:.4}\" y=\"{:.4}\" width=\"{:.4}\" height=\"{:.4}\">",
-            rect.x - spread, rect.y - spread, rect.width + 2.0 * spread, rect.height + 2.0 * spread
-        ).expect("writing into a string cannot fail");
+            rect.x - spread,
+            rect.y - spread,
+            rect.width + 2.0 * spread,
+            rect.height + 2.0 * spread
+        );
         if let Some(shadow) = outer {
-            write!(&mut self.defs,
+            let _ = write!(
+                &mut self.defs,
                 "<feGaussianBlur in=\"SourceAlpha\" stdDeviation=\"{:.4}\"/><feOffset dx=\"{:.4}\" dy=\"{:.4}\" result=\"outerMask\"/><feFlood flood-color=\"#{}\" flood-opacity=\"{:.4}\"/><feComposite in2=\"outerMask\" operator=\"in\" result=\"outer\"/>",
-                shadow.blur / 2.0, shadow.x, shadow.y, shadow.color.to_ooxml_hex(), shadow.color.a
-            ).expect("writing into a string cannot fail");
+                shadow.blur / 2.0,
+                shadow.x,
+                shadow.y,
+                shadow.color.to_ooxml_hex(),
+                shadow.color.a
+            );
         }
         if let Some(shadow) = inner {
-            write!(&mut self.defs,
+            let _ = write!(
+                &mut self.defs,
                 "<feGaussianBlur in=\"SourceAlpha\" stdDeviation=\"{:.4}\"/><feOffset dx=\"{:.4}\" dy=\"{:.4}\" result=\"shifted\"/><feComposite in=\"SourceAlpha\" in2=\"shifted\" operator=\"out\" result=\"innerMask\"/><feFlood flood-color=\"#{}\" flood-opacity=\"{:.4}\"/><feComposite in2=\"innerMask\" operator=\"in\" result=\"inner\"/>",
-                shadow.blur / 2.0, shadow.x, shadow.y, shadow.color.to_ooxml_hex(), shadow.color.a
-            ).expect("writing into a string cannot fail");
+                shadow.blur / 2.0,
+                shadow.x,
+                shadow.y,
+                shadow.color.to_ooxml_hex(),
+                shadow.color.a
+            );
         }
         self.defs.push_str("<feMerge>");
         if outer.is_some() {
@@ -213,23 +259,9 @@ impl SvgRenderer<'_> {
             .filter(|b| !b.src.is_empty())
             && let Some(href) = self.opts.asset_source().image_data_url(&bg_img.src)
         {
-            self.def_counter += 1;
-            let cid = format!("bgimg-clip-{}", self.def_counter);
-            if let Some(path) = &corner {
-                self.defs.push_str(&format!(
-                    "    <clipPath id=\"{cid}\"><path d=\"{path}\"/></clipPath>\n"
-                ));
-            } else {
-                self.defs.push_str(&format!(
-                "    <clipPath id=\"{cid}\"><rect x=\"{:.2}\" y=\"{:.2}\" width=\"{:.2}\" height=\"{:.2}\" rx=\"{:.2}\"/></clipPath>\n",
-                r.x, r.y, r.width, r.height, ln.style.border_radius
-            ));
-            }
-            let par = match bg_img.fit {
-                ImageFit::Stretch => "none",
-                ImageFit::Cover => "xMidYMid slice",
-                ImageFit::Contain => "xMidYMid meet",
-            };
+            let cid =
+                self.add_clip_path("bgimg-clip", r, ln.style.border_radius, corner.as_deref());
+            let par = preserve_aspect_ratio(bg_img.fit);
             self.out.push_str(&format!(
                 "  <image x=\"{:.2}\" y=\"{:.2}\" width=\"{:.2}\" height=\"{:.2}\" href=\"{}\" preserveAspectRatio=\"{par}\" clip-path=\"url(#{cid})\"{opacity_attr}/>\n",
                 r.x,

@@ -9,8 +9,10 @@ use presentlib_ir::{
 };
 
 use crate::css_math::{ValueEnv, resolve_lengths};
-use crate::declarations::{apply_declaration, apply_html_attrs, apply_kind_defaults};
-use crate::selectors::{AncestorRef, SiblingPos, matches_complex, matches_generated};
+use crate::declarations::{
+    AttrContext, CascadePass, apply_declaration, apply_html_attrs, apply_kind_defaults,
+};
+use crate::selectors::{AncestorRef, NodeSite, SiblingPos, matches_complex, matches_generated};
 use crate::smartart::{lower_css_smartart, style_explicit_smartart};
 use crate::values::{VarScope, expand_vars, resolve_custom_properties};
 use crate::{ComputedStyle, StyledNode};
@@ -51,15 +53,18 @@ impl<'a> MatchedDecl<'a> {
     }
 }
 
+/// What one cascade run applies declarations to.
+#[derive(Clone, Copy)]
+struct CascadeInput<'a> {
+    node: &'a Node,
+    vars: &'a VarScope<'a>,
+    inherited_font: f32,
+}
+
 impl StyleCtx<'_> {
-    /// Collect declarations of every rule matching `node`, sorted by
+    /// Collect declarations of every rule matching the node at `site`, sorted by
     /// `(important, specificity, sheet_idx, rule_order)`.
-    fn matching_declarations(
-        &self,
-        node: &Node,
-        ancestors: &[AncestorRef<'_>],
-        pos: SiblingPos<'_>,
-    ) -> Vec<MatchedDecl<'_>> {
+    fn matching_declarations(&self, site: NodeSite<'_>) -> Vec<MatchedDecl<'_>> {
         let mut matched = Vec::new();
         for (sheet_idx, sheet) in self.stylesheets.iter().enumerate() {
             for rule in &sheet.rules {
@@ -72,9 +77,9 @@ impl StyleCtx<'_> {
                 let mut best_spec: Option<(u32, u32, u32)> = None;
                 for sel in &rule.selectors {
                     let matches = if let Some(side) = self.generated {
-                        matches_generated(sel, node, ancestors, pos, side)
+                        matches_generated(sel, site, side)
                     } else {
-                        matches_complex(sel, node, ancestors, pos)
+                        matches_complex(sel, site)
                     };
                     if matches {
                         let spec = sel.specificity();
@@ -107,11 +112,11 @@ impl StyleCtx<'_> {
         entry: DeclarationSource<'_>,
         node: &Node,
         style: &mut ComputedStyle,
-        env: ValueEnv,
-        vars: &VarScope<'_>,
+        cx: AttrContext<'_>,
     ) -> bool {
         let decl = entry.decl;
-        let mut value = expand_vars(&decl.value, vars);
+        let env = cx.env;
+        let mut value = expand_vars(&decl.value, cx.vars);
         if takes_lengths(&decl.name) {
             value = value.and_then(|v| resolve_lengths(&v, env));
         }
@@ -142,7 +147,7 @@ impl StyleCtx<'_> {
             );
             return false;
         }
-        if apply_declaration(&decl.name, &value, style, self.theme) {
+        if apply_declaration(&decl.name, &value, style, cx.theme) {
             return true;
         }
         self.notice(
@@ -228,29 +233,32 @@ impl StyleCtx<'_> {
     fn apply_ordered(
         &self,
         ordered: &[Option<DeclarationSource<'_>>],
-        node: &Node,
+        input: CascadeInput<'_>,
         style: &mut ComputedStyle,
-        inherited_font: f32,
-        vars: &VarScope<'_>,
         mut on_declaration: impl FnMut(&Declaration),
     ) {
         let mut env = ValueEnv {
-            font: inherited_font,
+            font: input.inherited_font,
             root_font: self.root_font,
             viewport: self.viewport,
         };
-        for font_only in [true, false] {
+        for pass in [CascadePass::FontSize, CascadePass::Remaining] {
+            let attr_cx = AttrContext {
+                vars: input.vars,
+                theme: self.theme,
+                env,
+            };
             for item in ordered {
                 if let Some(entry) = *item {
                     let name = entry.decl.name.as_str();
                     if !name.starts_with("--")
-                        && (name == "font-size") == font_only
-                        && self.apply(entry, node, style, env, vars)
+                        && pass.includes(name == "font-size")
+                        && self.apply(entry, input.node, style, attr_cx)
                     {
                         on_declaration(entry.decl);
                     }
                 } else if self.generated.is_none() {
-                    apply_html_attrs(node, style, vars, self.theme, env, font_only);
+                    apply_html_attrs(input.node, style, attr_cx, pass);
                 }
             }
             env.font = style.font_size;
@@ -261,18 +269,20 @@ impl StyleCtx<'_> {
     /// when the node declares a custom property.
     pub(crate) fn cascade<'a>(
         &'a self,
-        node: &Node,
-        ancestors: &[AncestorRef<'_>],
-        pos: SiblingPos<'_>,
+        site: NodeSite<'_>,
         style: &mut ComputedStyle,
         inherited_font: f32,
         on_declaration: impl FnMut(&Declaration),
     ) -> Option<VarScope<'a>> {
-        let matched = self.matching_declarations(node, ancestors, pos);
-        let ordered = self.ordered_declarations(node, &matched);
+        let matched = self.matching_declarations(site);
+        let ordered = self.ordered_declarations(site.node, &matched);
         let scoped = self.scoped_vars(&ordered);
-        let vars = scoped.as_ref().unwrap_or(self.vars);
-        self.apply_ordered(&ordered, node, style, inherited_font, vars, on_declaration);
+        let input = CascadeInput {
+            node: site.node,
+            vars: scoped.as_ref().unwrap_or(self.vars),
+            inherited_font,
+        };
+        self.apply_ordered(&ordered, input, style, on_declaration);
         scoped
     }
 }
@@ -342,51 +352,26 @@ pub(crate) fn style_node(
 
     // Tag / node-kind defaults come first, then the cascade.
     apply_kind_defaults(node, &mut style, cx.theme);
-    let scoped = cx.cascade(
+    let site = NodeSite {
         node,
         ancestors,
         pos,
-        &mut style,
-        parent_style.font_size,
-        |_| {},
-    );
+    };
+    let scoped = cx.cascade(site, &mut style, parent_style.font_size, |_| {});
     let cx = StyleCtx {
         vars: scoped.as_ref().unwrap_or(cx.vars),
         ..cx
     };
 
-    // Recurse on children
     let mut next_ancestors = ancestors.to_vec();
     next_ancestors.push(AncestorRef { node, pos });
-    let raw_children = node.children();
-    let mut styled_children: Vec<StyledNode> = raw_children
-        .iter()
-        .enumerate()
-        .map(|(index, child)| {
-            style_node(
-                child,
-                &next_ancestors,
-                SiblingPos {
-                    index,
-                    siblings: raw_children,
-                },
-                &style,
-                cx,
-            )
-        })
-        .collect();
+    let mut styled_children = style_children(node, &next_ancestors, &style, cx);
 
     let mut out_node = node.clone();
-    if let NodeKind::Chart(spec) = &mut out_node.kind {
-        apply_css_gridline_vars(spec, cx.vars);
-        style_chart_axes(spec, &next_ancestors, style.font_size, cx);
-    }
-    crate::native_text::style_native_text(&mut out_node.kind, &next_ancestors, &style, cx);
+    style_own_content(&mut out_node.kind, &next_ancestors, &style, cx);
     if cx.has_generated {
         crate::native_text::insert_generated_text(
-            node,
-            ancestors,
-            pos,
+            site,
             &style,
             cx,
             &mut out_node.kind,
@@ -397,21 +382,13 @@ pub(crate) fn style_node(
     // Explicit <smartart> / smartart="..." nodes: resolve per-item classes & inline styles.
     if let NodeKind::SmartArt(ref mut spec) = out_node.kind {
         style_explicit_smartart(spec, &style, &next_ancestors, cx);
-        return StyledNode {
-            node: out_node,
-            style,
-            children: Vec::new(),
-        };
+        return childless(out_node, style);
     }
 
     // CSS-driven SmartArt lowering (e.g. `.pipeline { smartart: chevron; }`)
     if let Some(kind) = lower_css_smartart(&out_node, &style, &styled_children) {
         out_node.kind = kind;
-        return StyledNode {
-            node: out_node,
-            style,
-            children: Vec::new(),
-        };
+        return childless(out_node, style);
     }
 
     StyledNode {
@@ -419,6 +396,49 @@ pub(crate) fn style_node(
         style,
         children: styled_children,
     }
+}
+
+fn childless(node: Node, style: ComputedStyle) -> StyledNode {
+    StyledNode {
+        node,
+        style,
+        children: Vec::new(),
+    }
+}
+
+/// Style every child of `node`; `ancestors` already ends with `node`.
+fn style_children(
+    node: &Node,
+    ancestors: &[AncestorRef<'_>],
+    style: &ComputedStyle,
+    cx: StyleCtx<'_>,
+) -> Vec<StyledNode> {
+    let raw_children = node.children();
+    raw_children
+        .iter()
+        .enumerate()
+        .map(|(index, child)| {
+            let pos = SiblingPos {
+                index,
+                siblings: raw_children,
+            };
+            style_node(child, ancestors, pos, style, cx)
+        })
+        .collect()
+}
+
+/// Style the content a node carries itself: chart axes and native text runs.
+fn style_own_content(
+    kind: &mut NodeKind,
+    ancestors: &[AncestorRef<'_>],
+    style: &ComputedStyle,
+    cx: StyleCtx<'_>,
+) {
+    if let NodeKind::Chart(spec) = kind {
+        apply_css_gridline_vars(spec, cx.vars);
+        style_chart_axes(spec, ancestors, style.font_size, cx);
+    }
+    crate::native_text::style_native_text(kind, ancestors, style, cx);
 }
 
 fn apply_css_gridline_vars(spec: &mut presentlib_ir::ChartSpec, vars: &VarScope<'_>) {
@@ -549,7 +569,12 @@ fn resolve_axis_rule_styles(
         index: 0,
         siblings: std::slice::from_ref(syn_axis),
     };
-    let matched = cx.matching_declarations(syn_axis, ancestors, pos);
+    let site = NodeSite {
+        node: syn_axis,
+        ancestors,
+        pos,
+    };
+    let matched = cx.matching_declarations(site);
     let mut major = presentlib_ir::GridlineStyle::default();
     let mut minor = presentlib_ir::GridlineStyle::default();
     for entry in matched {

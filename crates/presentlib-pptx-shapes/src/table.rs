@@ -271,10 +271,10 @@ impl TableRenderCtx<'_> {
     fn cell_properties(&self, view: &CellView<'_>, border_color: Color, row_idx: usize) -> El {
         let cell = view.cell;
         let pad = cell.and_then(|c| c.padding).unwrap_or([
-            CELL_MARGIN_Y_EMU as f32 / 12700.0,
-            CELL_MARGIN_X_EMU as f32 / 12700.0,
-            CELL_MARGIN_Y_EMU as f32 / 12700.0,
-            CELL_MARGIN_X_EMU as f32 / 12700.0,
+            CELL_MARGIN_Y_EMU as f32 / presentlib_ir::units::EMU_PER_PT,
+            CELL_MARGIN_X_EMU as f32 / presentlib_ir::units::EMU_PER_PT,
+            CELL_MARGIN_Y_EMU as f32 / presentlib_ir::units::EMU_PER_PT,
+            CELL_MARGIN_X_EMU as f32 / presentlib_ir::units::EMU_PER_PT,
         ]);
         let anchor = match cell.and_then(|c| c.valign) {
             Some(presentlib_ir::VAlign::Top) => "t",
@@ -592,8 +592,12 @@ fn emit_cell_overlays(
                 color,
                 width,
             } => {
-                let color = overlay_color(theme, color.as_deref());
-                emit_sparkline(em, parent, rect, values, color, *width);
+                let sparkline = Sparkline {
+                    values,
+                    color: overlay_color(theme, color.as_deref()),
+                    width: *width,
+                };
+                emit_sparkline(em, parent, rect, &sparkline);
             }
             TableCellOverlay::Shape { shape, color } => {
                 let color = overlay_color(theme, color.as_deref());
@@ -636,14 +640,23 @@ fn emit_cell_visual(em: &mut SlideEmitter<'_>, parent: &LayoutNode, node: &Node,
     crate::emit_node(em, &child);
 }
 
+struct Sparkline<'a> {
+    values: &'a [f32],
+    color: Color,
+    width: f32,
+}
+
 fn emit_sparkline(
     em: &mut SlideEmitter<'_>,
     parent: &LayoutNode,
     rect: Rect,
-    values: &[f32],
-    color: Color,
-    width: f32,
+    sparkline: &Sparkline<'_>,
 ) {
+    let Sparkline {
+        values,
+        color,
+        width,
+    } = *sparkline;
     if values.len() < 2 {
         return;
     }

@@ -8,7 +8,7 @@ use presentlib_ir::{
     SeriesKind, TickMark, TrendlineKind, TrendlineSpec,
 };
 
-use crate::theme::PptxTheme;
+use crate::theme::{ColorScope, PptxTheme};
 use crate::xml_util::XmlNode;
 
 /// Rendering-relevant `<c:*>` boolean: `1` or `true` (any case).
@@ -44,11 +44,18 @@ fn solid_fill_css(
         .map(|c| c.to_css())
 }
 
-/// Theme and color-map override used to resolve series colors.
+/// Whether the chart is a combo and which axis ids belong to the right-hand value axis.
 #[derive(Clone, Copy)]
-struct ColorScope<'a> {
-    theme: &'a PptxTheme,
-    clr_map_ovr: Option<&'a HashMap<String, String>>,
+struct AxisLayout<'a> {
+    is_combo: bool,
+    right_ax_ids: &'a [&'a str],
+}
+
+/// Label levels, waterfall subtotal indices and kind shared by every ChartEx entry.
+struct ChartExColumns<'a> {
+    labels: &'a [Vec<String>],
+    totals: &'a [usize],
+    kind: ChartExKind,
 }
 
 /// How a series is placed within the chart: its combo kind and whether it uses the right axis.
@@ -89,7 +96,11 @@ pub fn parse_chart_space(
     };
     apply_plot_options(&mut spec, first_el);
     let scope = ColorScope { theme, clr_map_ovr };
-    spec.series = collect_ordered_series(&mut spec, &plots, is_combo, &right_ax_ids, scope);
+    let axes = AxisLayout {
+        is_combo,
+        right_ax_ids: &right_ax_ids,
+    };
+    spec.series = collect_ordered_series(&mut spec, &plots, axes, scope);
     spec.legend = parse_legend(chart);
     parse_axes(&mut spec, plot_area);
     Some(spec)
@@ -122,15 +133,14 @@ fn combo_series_kind(plot_kind: ChartKind) -> SeriesKind {
 fn collect_ordered_series(
     spec: &mut ChartSpec,
     plots: &[(ChartKind, &XmlNode)],
-    is_combo: bool,
-    right_ax_ids: &[&str],
+    axes: AxisLayout<'_>,
     scope: ColorScope<'_>,
 ) -> Vec<ChartSeries> {
     let mut ordered_series: Vec<(usize, ChartSeries)> = Vec::new();
     for (plot_kind, chart_el) in plots {
         let placement = SeriesPlacement {
-            kind: is_combo.then(|| combo_series_kind(*plot_kind)),
-            secondary_axis: uses_right_axis(chart_el, right_ax_ids),
+            kind: axes.is_combo.then(|| combo_series_kind(*plot_kind)),
+            secondary_axis: uses_right_axis(chart_el, axes.right_ax_ids),
         };
         for ser in chart_el.children_named("ser") {
             let order = ser
@@ -194,10 +204,15 @@ fn parse_chartex_space(root: &XmlNode) -> Option<ChartSpec> {
         .child("series")?;
     let kind = chartex_kind(layout.attr("layoutId")?)?;
     let totals = chartex_subtotal_indices(layout);
+    let columns = ChartExColumns {
+        labels: &labels,
+        totals: &totals,
+        kind,
+    };
     let entries = values
         .iter()
         .enumerate()
-        .map(|(i, &value)| chartex_entry(i, value, &labels, &totals, kind))
+        .map(|(i, &value)| chartex_entry(i, value, &columns))
         .collect();
     Some(ChartSpec {
         title: chartex_title(root),
@@ -273,14 +288,9 @@ fn chartex_subtotal_indices(layout: &XmlNode) -> Vec<usize> {
         .collect()
 }
 
-fn chartex_entry(
-    index: usize,
-    value: f32,
-    labels: &[Vec<String>],
-    totals: &[usize],
-    kind: ChartExKind,
-) -> ChartExEntry {
-    let path = labels
+fn chartex_entry(index: usize, value: f32, columns: &ChartExColumns<'_>) -> ChartExEntry {
+    let path = columns
+        .labels
         .iter()
         .rev()
         .filter_map(|level| level.get(index).cloned())
@@ -293,8 +303,8 @@ fn chartex_entry(
     ChartExEntry {
         label,
         value,
-        total: totals.contains(&index),
-        path: if kind == ChartExKind::Treemap {
+        total: columns.totals.contains(&index),
+        path: if columns.kind == ChartExKind::Treemap {
             path
         } else {
             Vec::new()

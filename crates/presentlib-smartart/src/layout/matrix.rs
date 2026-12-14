@@ -94,6 +94,44 @@ pub(super) fn layout_titled_matrix(b: &mut LayoutBuilder<'_>, w: f32, h: f32) {
         });
     }
     let gap = b.gap(8.0);
+    let (ox, oy) = push_matrix_axes(b, w, h, gap);
+
+    let gw = (w - ox).max(40.0);
+    let gh = (h - oy).max(40.0);
+    let cell_w = (gw - gap) * 0.5;
+    let cell_h = (gh - gap) * 0.5;
+    let total = b.spec.items.len().min(4);
+
+    for (i, item) in b.spec.items.iter().take(4).enumerate() {
+        let col = (i % 2) as f32;
+        let row = (i / 2) as f32;
+        let x = ox + col * (cell_w + gap);
+        let y = oy + row * (cell_h + gap);
+        let fill = b.item_fill(item, i, total);
+        let tc = item.text_color.unwrap_or_else(|| contrasting_text(fill));
+        b.push_shape(ShapeSpec {
+            name: format!("Quadrant {}", i + 1),
+            geom: DiagramGeom::RoundRect {
+                radius_pt: b.radius(item),
+            },
+            x,
+            y,
+            w: cell_w,
+            h: cell_h,
+            fill,
+            fill_opacity: 1.0,
+            stroke: b.item_stroke(item, i, total, None),
+            title: item.title.clone(),
+            body: item_body_with_children(item),
+            text_color: tc,
+            h_align: HAlign::Center,
+            v_align: VAlign::Middle,
+        });
+        b.attach_item_extras(item, false);
+    }
+}
+
+fn push_matrix_axes(b: &mut LayoutBuilder<'_>, w: f32, h: f32, gap: f32) -> (f32, f32) {
     let y_bar_w = if b.spec.y_axis.is_some() { 54.0 } else { 0.0 };
     let x_bar_h = if b.spec.x_axis.is_some() { 24.0 } else { 0.0 };
     let ox = if y_bar_w > 0.0 { y_bar_w + gap } else { 0.0 };
@@ -132,38 +170,5 @@ pub(super) fn layout_titled_matrix(b: &mut LayoutBuilder<'_>, w: f32, h: f32) {
             sh.pad_x = 2.0;
         }
     }
-
-    let gw = (w - ox).max(40.0);
-    let gh = (h - oy).max(40.0);
-    let cell_w = (gw - gap) * 0.5;
-    let cell_h = (gh - gap) * 0.5;
-    let total = b.spec.items.len().min(4);
-
-    for (i, item) in b.spec.items.iter().take(4).enumerate() {
-        let col = (i % 2) as f32;
-        let row = (i / 2) as f32;
-        let x = ox + col * (cell_w + gap);
-        let y = oy + row * (cell_h + gap);
-        let fill = b.item_fill(item, i, total);
-        let tc = item.text_color.unwrap_or_else(|| contrasting_text(fill));
-        b.push_shape(ShapeSpec {
-            name: format!("Quadrant {}", i + 1),
-            geom: DiagramGeom::RoundRect {
-                radius_pt: b.radius(item),
-            },
-            x,
-            y,
-            w: cell_w,
-            h: cell_h,
-            fill,
-            fill_opacity: 1.0,
-            stroke: b.item_stroke(item, i, total, None),
-            title: item.title.clone(),
-            body: item_body_with_children(item),
-            text_color: tc,
-            h_align: HAlign::Center,
-            v_align: VAlign::Middle,
-        });
-        b.attach_item_extras(item, false);
-    }
+    (ox, oy)
 }

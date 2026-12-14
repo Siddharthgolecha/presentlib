@@ -55,13 +55,7 @@ impl<'a> Scanner<'a> {
             return end;
         }
         // Whitespace / UTF-8 / punctuation: one character at a time.
-        let ch = self.src[i..].chars().next().expect("non-empty");
-        let end = i + ch.len_utf8();
-        out.push(CodeToken {
-            kind: TokenKind::Plain,
-            text: &self.src[i..end],
-        });
-        end
+        super::push_plain_char(self.src, i, out)
     }
 
     /// The first rule that matches at `i`, in priority order.

@@ -3,7 +3,7 @@
 use presentlib_ir::text::xml_escape;
 use presentlib_ir::{ChartKind, ChartSpec, Color, LegendPos, Theme};
 
-use super::common::Frame;
+use super::common::{Frame, Point};
 use crate::{resolve_palette, series_color};
 
 const FONT_SIZE: f32 = 9.0;
@@ -87,7 +87,8 @@ fn truncate(label: &str, max_width: f32) -> String {
     format!("{kept}…")
 }
 
-fn draw_entry(entry: &Entry, label: &str, x: f32, y: f32, theme: &Theme, out: &mut String) {
+fn draw_entry(entry: &Entry, label: &str, at: Point, theme: &Theme, out: &mut String) {
+    let Point { x, y } = at;
     let text = theme.resolve_color("text").unwrap_or(Color::DEFAULT_TEXT);
     if entry.dashed_line {
         let mid_y = y + ROW_HEIGHT * 0.5;
@@ -180,7 +181,7 @@ fn draw_row_legend(
         let mut x = (frame.x + (frame.width - row_width) * 0.5).max(frame.x + EDGE_PAD);
         let y = top + EDGE_PAD * 0.5 + r as f32 * ROW_HEIGHT;
         for (&i, w) in row.iter().zip(&widths) {
-            draw_entry(&entries[i], &entries[i].label, x, y, theme, out);
+            draw_entry(&entries[i], &entries[i].label, Point::new(x, y), theme, out);
             x += w + ENTRY_GAP;
         }
     }
@@ -221,14 +222,8 @@ fn draw_column_legend(
     let top = (frame.y + (frame.height - block_height) * 0.5).max(frame.y);
     for (i, entry) in entries.iter().enumerate() {
         let label = truncate(&entry.label, label_width);
-        draw_entry(
-            entry,
-            &label,
-            left + EDGE_PAD,
-            top + i as f32 * ROW_HEIGHT,
-            theme,
-            out,
-        );
+        let at = Point::new(left + EDGE_PAD, top + i as f32 * ROW_HEIGHT);
+        draw_entry(entry, &label, at, theme, out);
     }
     if spec.legend.pos == LegendPos::Left {
         Frame {

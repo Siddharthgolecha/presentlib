@@ -101,7 +101,11 @@ pub(super) fn align_tracks<'a>(
         }
     }
 
-    let (order, next) = block_order(&block, &constraints).expect("aligned blocks are feasible");
+    let (order, next) = block_order(&block, &constraints).unwrap_or_else(|| {
+        let identity: Vec<usize> = (0..preferred.len()).collect();
+        block_order(&identity, &constraints)
+            .unwrap_or_else(|| (identity, vec![Vec::new(); preferred.len()]))
+    });
     let mut desired = vec![0.0; preferred.len()];
     let mut count = vec![0; preferred.len()];
     for (&group, &p) in block.iter().zip(preferred) {
@@ -303,5 +307,13 @@ mod tests {
         let (up, down) = adjacency(2, &[]);
         let pos = assign_cross(&[vec![0, 1]], &up, &down, gap_10);
         assert!((pos[1] - pos[0] - 10.0).abs() < 1e-3);
+    }
+
+    #[test]
+    fn cyclic_constraints_fall_back_without_panic() {
+        // Direct cycle in constraints: 0 -> 1 and 1 -> 0
+        let constraints = vec![(0, 1, 10.0), (1, 0, 10.0)];
+        let block = vec![0, 1];
+        assert!(block_order(&block, &constraints).is_none());
     }
 }

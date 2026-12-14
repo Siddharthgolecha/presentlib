@@ -126,8 +126,6 @@ pub(super) fn parse_smartart_item(el: &Element) -> SmartArtItem {
         .map(|s| parse_declarations(s))
         .unwrap_or_default();
 
-    let mut title = parse_initial_title(el);
-    let mut image = parse_initial_image(el);
     let role = parse_item_role(el);
     let href = el
         .attrs
@@ -135,14 +133,11 @@ pub(super) fn parse_smartart_item(el: &Element) -> SmartArtItem {
         .filter(|s| !s.trim().is_empty())
         .cloned();
 
-    let mut body_nodes: Vec<DomNode> = Vec::new();
-    let mut children: Vec<SmartArtItem> = Vec::new();
-
+    let mut collector = SmartArtItemCollector::new(el);
     for ch in &el.children {
-        process_child_node(ch, &mut title, &mut image, &mut children, &mut body_nodes);
+        collector.process_child(ch);
     }
-
-    let (title, body) = finalize_title_and_body(title, &body_nodes);
+    let (title, body, children, image) = collector.finish();
 
     SmartArtItem {
         title,
@@ -160,6 +155,71 @@ pub(super) fn parse_smartart_item(el: &Element) -> SmartArtItem {
         classes,
         inline_style,
         attrs: el.attrs.clone(),
+    }
+}
+
+struct SmartArtItemCollector {
+    title: Vec<RichSpan>,
+    image: Option<String>,
+    children: Vec<SmartArtItem>,
+    body_nodes: Vec<DomNode>,
+}
+
+impl SmartArtItemCollector {
+    fn new(el: &Element) -> Self {
+        Self {
+            title: parse_initial_title(el),
+            image: parse_initial_image(el),
+            children: Vec::new(),
+            body_nodes: Vec::new(),
+        }
+    }
+
+    fn process_child(&mut self, ch: &DomNode) {
+        match ch {
+            DomNode::Element(cel) if cel.tag == "img" || cel.tag == "image" => {
+                if self.image.is_none()
+                    && let Some(src) = cel.attrs.get("src")
+                    && !src.trim().is_empty()
+                {
+                    self.image = Some(src.clone());
+                }
+            }
+            DomNode::Element(cel) if cel.tag == "item" || cel.tag == "li" => {
+                let sub = parse_smartart_item(cel);
+                if !sub.is_empty() {
+                    self.children.push(sub);
+                }
+            }
+            DomNode::Element(cel) if matches!(cel.tag.as_str(), "ul" | "ol" | "bullets") => {
+                self.children.extend(extract_smartart_items(&cel.children));
+            }
+            DomNode::Element(cel)
+                if self.title.is_empty()
+                    && matches!(
+                        cel.tag.as_str(),
+                        "h1" | "h2" | "h3" | "h4" | "h5" | "h6" | "title" | "header"
+                    ) =>
+            {
+                let paras = extract_rich_paragraphs(&cel.children);
+                if let Some(first) = paras.into_iter().next() {
+                    self.title = first;
+                }
+            }
+            other => self.body_nodes.push(other.clone()),
+        }
+    }
+
+    fn finish(
+        self,
+    ) -> (
+        Vec<RichSpan>,
+        Vec<Vec<RichSpan>>,
+        Vec<SmartArtItem>,
+        Option<String>,
+    ) {
+        let (title, body) = finalize_title_and_body(self.title, &self.body_nodes);
+        (title, body, self.children, self.image)
     }
 }
 
@@ -188,47 +248,6 @@ fn parse_item_role(el: &Element) -> SmartArtRole {
         SmartArtRole::parse(r)
     } else {
         SmartArtRole::Node
-    }
-}
-
-fn process_child_node(
-    ch: &DomNode,
-    title: &mut Vec<RichSpan>,
-    image: &mut Option<String>,
-    children: &mut Vec<SmartArtItem>,
-    body_nodes: &mut Vec<DomNode>,
-) {
-    match ch {
-        DomNode::Element(cel) if cel.tag == "img" || cel.tag == "image" => {
-            if image.is_none()
-                && let Some(src) = cel.attrs.get("src")
-                && !src.trim().is_empty()
-            {
-                *image = Some(src.clone());
-            }
-        }
-        DomNode::Element(cel) if cel.tag == "item" || cel.tag == "li" => {
-            let sub = parse_smartart_item(cel);
-            if !sub.is_empty() {
-                children.push(sub);
-            }
-        }
-        DomNode::Element(cel) if matches!(cel.tag.as_str(), "ul" | "ol" | "bullets") => {
-            children.extend(extract_smartart_items(&cel.children));
-        }
-        DomNode::Element(cel)
-            if title.is_empty()
-                && matches!(
-                    cel.tag.as_str(),
-                    "h1" | "h2" | "h3" | "h4" | "h5" | "h6" | "title" | "header"
-                ) =>
-        {
-            let paras = extract_rich_paragraphs(&cel.children);
-            if let Some(first) = paras.into_iter().next() {
-                *title = first;
-            }
-        }
-        other => body_nodes.push(other.clone()),
     }
 }
 

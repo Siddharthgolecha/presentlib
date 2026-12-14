@@ -9,7 +9,7 @@ use presentlib_pptx_core::drawingml::{background_xml, embed_background_fill};
 use presentlib_pptx_core::parts::{
     PackageParts, SlideCtx, SlideRel, add_rel, office_rel_type, relationships_xml,
 };
-use presentlib_pptx_core::{MediaTiming, SlideEmitter};
+use presentlib_pptx_core::{EmitterInputs, MediaTiming, SlideEmitter};
 use presentlib_pptx_shapes::{build_notes_tx_body, emit_node, reserve_shape_ids};
 use presentlib_xml::El;
 
@@ -85,11 +85,13 @@ pub(crate) fn render_layout(
     );
     let mut tree = emit_tree(
         SlideEmitter::new(
-            sctx,
-            inputs.theme,
-            inputs.assets,
+            EmitterInputs {
+                sctx,
+                theme: inputs.theme,
+                assets: inputs.assets,
+                slide_targets: inputs.slide_targets,
+            },
             parts,
-            inputs.slide_targets,
             master,
         ),
         &inputs.root.children,
@@ -124,11 +126,13 @@ pub(crate) fn render_slide(
     let layout_rel = first_rel("slideLayout", inputs.layout_rel_target.to_string());
     let mut tree = emit_tree(
         SlideEmitter::new(
-            sctx,
-            inputs.theme,
-            inputs.assets,
+            EmitterInputs {
+                sctx,
+                theme: inputs.theme,
+                assets: inputs.assets,
+                slide_targets: inputs.slide_targets,
+            },
             parts,
-            inputs.slide_targets,
             layout_rel,
         ),
         &slide.root.children,

@@ -4,10 +4,8 @@ use presentlib_ir::{ChartKind, ChartSeries, ChartSpec, SeriesKind, Theme};
 use presentlib_xml::El;
 
 use super::axes::{axes_els, secondary_axes_els};
-use super::elements::{
-    CAT_AXIS_2_ID, CAT_AXIS_ID, MAX_GAP_WIDTH, VAL_AXIS_2_ID, VAL_AXIS_ID, val_el,
-};
-use super::plots::{build_ref_lines_overlay, plot_chart_axes};
+use super::elements::{CAT_AXIS_2_ID, MAX_GAP_WIDTH, VAL_AXIS_2_ID, val_el};
+use super::plots::{AxisIds, build_ref_lines_overlay, plot_chart_axes};
 use super::series::build_one_category_series;
 
 pub(super) fn effective_series_kind(spec: &ChartSpec, s: &ChartSeries) -> SeriesKind {
@@ -50,10 +48,13 @@ pub(super) fn combo_bucket_chart(
     if bucket.is_empty() {
         return None;
     }
-    let (cat_id, val_id) = if secondary {
-        (CAT_AXIS_2_ID, VAL_AXIS_2_ID)
+    let axes = if secondary {
+        AxisIds {
+            cat: CAT_AXIS_2_ID,
+            val: VAL_AXIS_2_ID,
+        }
     } else {
-        (CAT_AXIS_ID, VAL_AXIS_ID)
+        AxisIds::PRIMARY
     };
     let chart = match kind {
         SeriesKind::Column => plot_chart_axes(
@@ -65,24 +66,21 @@ pub(super) fn combo_bucket_chart(
             ],
             bucket,
             vec![val_el("c:gapWidth", spec.gap_width.min(MAX_GAP_WIDTH))],
-            cat_id,
-            val_id,
+            axes,
         ),
         SeriesKind::Area => plot_chart_axes(
             "c:areaChart",
             vec![val_el("c:grouping", "standard"), val_el("c:varyColors", 0)],
             bucket,
             Vec::new(),
-            cat_id,
-            val_id,
+            axes,
         ),
         SeriesKind::Line => plot_chart_axes(
             "c:lineChart",
             vec![val_el("c:grouping", "standard"), val_el("c:varyColors", 0)],
             bucket,
             Vec::new(),
-            cat_id,
-            val_id,
+            axes,
         ),
     };
     Some(chart)

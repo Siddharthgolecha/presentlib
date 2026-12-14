@@ -11,33 +11,30 @@ mod extract;
 mod fonts;
 mod image;
 mod measure;
+mod pass;
+mod table_geometry;
 mod taffy_style;
 mod text;
 mod transform;
+pub use table_geometry::{
+    fit_table_row_heights, table_cell_rectangles, table_cell_rectangles_with_heights,
+};
 pub use text::rich_span_attrs;
 
-use std::collections::HashMap;
 use std::path::Path;
 use std::sync::Arc;
 
 use cosmic_text::FontSystem;
 pub use image::{image_dimensions, image_dimensions_from_bytes};
 use presentlib_ir::{
-    AssetProvider, AssetSource, ConnectorRoute, DeckMetadata, Diagnostic, DiagnosticLevel,
-    FontResolver, Node, NoteBlock, SlideSection, TemplatePackage, Theme, Transition, Weight,
-    WithLoadedFamilies,
+    AssetProvider, AssetSource, ConnectorRoute, DeckMetadata, Diagnostic, FontResolver, Node,
+    NoteBlock, SlideSection, TemplatePackage, Theme, Transition, Weight,
 };
-use presentlib_style::{ComputedStyle, StyledDeck, StyledLayout, StyledNode, StyledSlide};
+use presentlib_style::{ComputedStyle, StyledDeck};
 use serde::{Deserialize, Serialize};
-use taffy::prelude::*;
 
 pub use connectors::native_connection_site;
-use connectors::{collect_id_rects, diagnose_attachments, resolve_connectors};
-use extract::{ExtractCtx, extract_layout_node};
-use fonts::{load_font_faces, warn_substituted_fonts};
-use image::ImageDimsCache;
-use measure::{LayoutEnv, MeasureCtx, measure_leaf};
-use taffy_style::build_taffy_node;
+use pass::layout_with_fonts;
 
 #[derive(Debug, Clone, Copy, PartialEq, Default, Serialize, Deserialize)]
 pub struct Rect {
@@ -45,87 +42,6 @@ pub struct Rect {
     pub y: f32,
     pub width: f32,
     pub height: f32,
-}
-
-/// Resolved geometry of a visible native table cell. Covered merge placeholders are `None`.
-pub fn table_cell_rectangles(
-    rows: &[Vec<presentlib_ir::TableCell>],
-    weights: &[f32],
-    rect: Rect,
-) -> Vec<Vec<Option<Rect>>> {
-    table_cell_rectangles_with_heights(rows, weights, rect, &[])
-}
-
-/// Cell geometry using measured row heights, rescaled to the rendered frame.
-/// Empty or mismatched heights retain the legacy uniform geometry.
-pub fn table_cell_rectangles_with_heights(
-    rows: &[Vec<presentlib_ir::TableCell>],
-    weights: &[f32],
-    rect: Rect,
-    heights: &[f32],
-) -> Vec<Vec<Option<Rect>>> {
-    let cols = rows.iter().map(Vec::len).max().unwrap_or(0);
-    let fractions = presentlib_ir::table_column_fractions(weights, cols);
-    let grid = TableGrid {
-        origin: rect,
-        widths: fractions.iter().map(|f| rect.width * *f).collect(),
-        heights: fit_table_row_heights(rows.len(), rect.height, heights),
-        cols,
-        row_count: rows.len(),
-    };
-    rows.iter()
-        .enumerate()
-        .map(|(ri, row)| {
-            (0..cols)
-                .map(|ci| grid.cell_rect(row.get(ci)?, ri, ci))
-                .collect()
-        })
-        .collect()
-}
-
-/// Normalize the measured heights to a concrete frame. Surplus is spread evenly;
-/// if the table was explicitly constrained too tightly, preserve proportions and
-/// let the layout diagnostic report the unsatisfied minimum.
-pub fn fit_table_row_heights(count: usize, height: f32, required: &[f32]) -> Vec<f32> {
-    if count == 0 {
-        return Vec::new();
-    }
-    let total: f32 = required.iter().sum();
-    if required.len() != count || total <= 0.0 || !total.is_finite() {
-        return vec![height / count as f32; count];
-    }
-    if total > height {
-        return required.iter().map(|h| h * height / total).collect();
-    }
-    let extra = (height - total) / count as f32;
-    required.iter().map(|h| h + extra).collect()
-}
-
-/// Column widths and measured row heights of a table laid out inside `origin`.
-struct TableGrid {
-    origin: Rect,
-    widths: Vec<f32>,
-    heights: Vec<f32>,
-    cols: usize,
-    row_count: usize,
-}
-
-impl TableGrid {
-    /// Rectangle of the cell at (`ri`, `ci`), spanning its clamped colspan and rowspan.
-    /// Merge placeholders have no rectangle of their own.
-    fn cell_rect(&self, cell: &presentlib_ir::TableCell, ri: usize, ci: usize) -> Option<Rect> {
-        if cell.merged_h || cell.merged_v {
-            return None;
-        }
-        let cs = cell.colspan.max(1).min(self.cols.saturating_sub(ci));
-        let rs = cell.rowspan.max(1).min(self.row_count.saturating_sub(ri));
-        Some(Rect {
-            x: self.origin.x + self.widths[..ci].iter().sum::<f32>(),
-            y: self.origin.y + self.heights[..ri].iter().sum::<f32>(),
-            width: self.widths[ci..ci + cs].iter().sum(),
-            height: self.heights[ri..ri + rs].iter().sum(),
-        })
-    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -201,16 +117,6 @@ pub struct LayoutTemplate {
     /// Rectangle of the layout's first `<slot />`, where slide content is laid out.
     #[serde(default)]
     pub slot: Option<Rect>,
-}
-
-/// Rectangles of every `<slot>` node under `node`, in document order.
-fn collect_slot_rects(node: &LayoutNode, out: &mut Vec<(Rect, Option<String>)>) {
-    if node.node.tag == "slot" {
-        out.push((node.rect, node.node.id.clone()));
-    }
-    for child in &node.children {
-        collect_slot_rects(child, out);
-    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -307,272 +213,13 @@ pub fn layout_deck_with_diagram_provider(
     }
 }
 
-fn layout_with_fonts(
-    styled: &StyledDeck,
-    font_system: &mut FontSystem,
-    assets: AssetSource<'_>,
-    font_resolver: Option<&dyn FontResolver>,
-    diagram_provider: Option<&dyn diagram::DiagramProvider>,
-) -> LayoutDeck {
-    let mut diagnostics = styled.diagnostics.clone();
-    let loaded_fonts = load_font_faces(&styled.font_faces, font_system, assets, &mut diagnostics);
-    // Families the deck loaded through `@font-face` are installed even though the host's
-    // resolver was built before layout and cannot know them.
-    let loaded_families = font_resolver
-        .map(|inner| WithLoadedFamilies::new(inner, loaded_fonts.iter().map(|f| &f.family)));
-    let resolver = loaded_families
-        .as_ref()
-        .map(|families| families as &dyn FontResolver);
-    let mut img_cache = ImageDimsCache::new();
-    let mut pass = LayoutPass {
-        styled,
-        font_system,
-        env: LayoutEnv { assets, resolver },
-        diagram_provider,
-        img_cache: &mut img_cache,
-        diagnostics: &mut diagnostics,
-    };
-
-    let layouts: Vec<LayoutTemplate> = styled
-        .layouts
-        .iter()
-        .map(|lo| pass.layout_template(lo))
-        .collect();
-    let slides: Vec<LayoutSlide> = styled
-        .slides
-        .iter()
-        .enumerate()
-        .map(|(slide_idx, s)| pass.layout_slide(slide_idx, s, &layouts))
-        .collect();
-    if let Some(resolver) = resolver {
-        warn_substituted_fonts(styled, resolver, &mut diagnostics);
-    }
-
-    LayoutDeck {
-        title: styled.title.clone(),
-        metadata: styled.metadata.clone(),
-        sections: styled.sections.clone(),
-        loaded_fonts,
-        template_pkg: styled.template_pkg.clone(),
-        theme: styled.theme.clone(),
-        width_pt: styled.width_pt,
-        height_pt: styled.height_pt,
-        layouts,
-        slides,
-        diagnostics,
-    }
-}
-
-/// Warning when a slide's `layout` names no usable layout; `None` when the reference is valid.
-fn layout_reference_message(
-    styled: &StyledDeck,
-    html_layouts: &[LayoutTemplate],
-    layout_name: &str,
-) -> Option<String> {
-    let matches_html_layout = html_layouts.iter().any(|l| l.name == layout_name);
-    let template = styled.template_pkg.as_ref();
-    let matches_tpl_layout = template.is_some_and(|tpl| tpl.find_layout(layout_name).is_some());
-    if matches_html_layout && template.is_some() {
-        Some(format!(
-            "HTML layout '{layout_name}' cannot be used with a corporate template"
-        ))
-    } else if !matches_html_layout && !matches_tpl_layout {
-        Some(format!("<slide> references unknown layout '{layout_name}'"))
-    } else {
-        None
-    }
-}
-
-/// Shared state for laying out every slide and template of one deck.
-struct LayoutPass<'a> {
-    styled: &'a StyledDeck,
-    font_system: &'a mut FontSystem,
-    env: LayoutEnv<'a>,
-    diagram_provider: Option<&'a dyn diagram::DiagramProvider>,
-    img_cache: &'a mut ImageDimsCache,
-    diagnostics: &'a mut Vec<Diagnostic>,
-}
-
-impl LayoutPass<'_> {
-    /// Lay out one HTML `<layout>` and locate its `<slot />`, warning about extra slots.
-    fn layout_template(&mut self, lo: &StyledLayout) -> LayoutTemplate {
-        let root = self.layout_tree(&lo.root, 0, None, None);
-        let mut slots = Vec::new();
-        collect_slot_rects(&root, &mut slots);
-        if slots.len() > 1 {
-            self.diagnostics.push(Diagnostic {
-                level: DiagnosticLevel::Warning,
-                slide: None,
-                node_id: slots[1].1.clone(),
-                span: None,
-                message: format!(
-                    "layout '{}' has {} <slot /> elements; only the first receives slide content",
-                    lo.name,
-                    slots.len()
-                ),
-            });
-        }
-        let slot = slots
-            .first()
-            .map(|(rect, _)| *rect)
-            .filter(|r| r.width > 0.0 && r.height > 0.0);
-        LayoutTemplate {
-            name: lo.name.clone(),
-            root,
-            slot,
-        }
-    }
-
-    /// Lay out one slide, inside its HTML layout's slot when it names one.
-    fn layout_slide(
-        &mut self,
-        slide_idx: usize,
-        s: &StyledSlide,
-        layouts: &[LayoutTemplate],
-    ) -> LayoutSlide {
-        let styled = self.styled;
-        let layout_warning = s
-            .layout
-            .as_deref()
-            .and_then(|name| layout_reference_message(styled, layouts, name));
-        if let Some(message) = layout_warning {
-            self.diagnostics.push(Diagnostic {
-                level: DiagnosticLevel::Warning,
-                slide: Some(slide_idx + 1),
-                node_id: s.root.node.id.clone(),
-                span: s.root.node.span,
-                message,
-            });
-        }
-        let slot = s
-            .layout
-            .as_deref()
-            .filter(|_| styled.template_pkg.is_none())
-            .and_then(|name| layouts.iter().find(|l| l.name == name))
-            .and_then(|l| l.slot);
-        let root = self.layout_tree(&s.root, slide_idx, s.layout.as_deref(), slot);
-        LayoutSlide {
-            index: slide_idx,
-            name: s.name.clone(),
-            notes: s.notes.clone(),
-            rich_notes: s.rich_notes.clone(),
-            transition: s.transition,
-            layout: s.layout.clone(),
-            width_pt: styled.width_pt,
-            height_pt: styled.height_pt,
-            root,
-        }
-    }
-
-    /// Run Taffy over one styled tree, extract absolute rects, and resolve connectors.
-    ///
-    /// With `frame`, the root is sized to that rectangle and positioned at its top-left, instead
-    /// of filling the page. Slides use this to sit inside their layout's `<slot />`.
-    fn layout_tree(
-        &mut self,
-        root: &StyledNode,
-        slide_idx: usize,
-        slide_layout: Option<&str>,
-        frame: Option<Rect>,
-    ) -> LayoutNode {
-        let framed;
-        let (root, origin, width, height) = match frame {
-            Some(f) => {
-                let mut copy = root.clone();
-                copy.style.width = presentlib_ir::Length::Pt(f.width);
-                copy.style.height = presentlib_ir::Length::Pt(f.height);
-                framed = copy;
-                (&framed, (f.x, f.y), f.width, f.height)
-            }
-            None => (
-                root,
-                (0.0, 0.0),
-                self.styled.width_pt,
-                self.styled.height_pt,
-            ),
-        };
-        let mut tree: TaffyTree<MeasureCtx> = TaffyTree::new();
-        let root_id = match build_taffy_node(&mut tree, root, false, None) {
-            Ok(id) => id,
-            Err(err) => return self.failed_layout(root, slide_idx, &err),
-        };
-        let avail = Size {
-            width: AvailableSpace::Definite(width),
-            height: AvailableSpace::Definite(height),
-        };
-        let font_system = &mut *self.font_system;
-        let env = self.env;
-        let img_cache = &mut *self.img_cache;
-        let computed = tree.compute_layout_with_measure(
-            root_id,
-            avail,
-            |known_dims, available_space, _node_id, ctx, _style| {
-                let Some(ctx) = ctx else {
-                    return Size::ZERO;
-                };
-                measure_leaf(
-                    font_system,
-                    ctx,
-                    known_dims,
-                    available_space,
-                    env,
-                    img_cache,
-                )
-            },
-        );
-        if let Err(err) = computed {
-            return self.failed_layout(root, slide_idx, &err);
-        }
-
-        let mut cx = ExtractCtx {
-            font_system: &mut *self.font_system,
-            slide_idx,
-            slide_w: self.styled.width_pt,
-            slide_h: self.styled.height_pt,
-            theme: &self.styled.theme,
-            template_pkg: self.styled.template_pkg.as_deref(),
-            slide_layout,
-            env: self.env,
-            diagram_provider: self.diagram_provider,
-            img_cache: &mut *self.img_cache,
-            diagnostics: &mut *self.diagnostics,
-        };
-        let mut laid = extract_layout_node(&tree, root_id, root, origin, &mut cx);
-
-        transform::resolve_transforms(&mut laid, slide_idx, self.diagnostics);
-        let mut id_map = HashMap::new();
-        collect_id_rects(&laid, &mut id_map);
-        resolve_connectors(&mut laid, &id_map, slide_idx, self.diagnostics);
-        diagnose_attachments(&laid, slide_idx, self.diagnostics);
-        laid
-    }
-
-    /// Report a Taffy failure and fall back to an empty, zero-sized node for the slide root.
-    fn failed_layout(
-        &mut self,
-        root: &StyledNode,
-        slide_idx: usize,
-        err: &taffy::TaffyError,
-    ) -> LayoutNode {
-        self.diagnostics.push(Diagnostic {
-            level: DiagnosticLevel::Error,
-            slide: Some(slide_idx + 1),
-            node_id: root.node.id.clone(),
-            span: root.node.span,
-            message: format!("layout failed: {err}"),
-        });
-        LayoutNode::leaf(
-            Rect::default(),
-            root.node.clone(),
-            root.style.clone(),
-            root.style.font_size,
-        )
-    }
-}
-
 #[cfg(test)]
 mod tests {
+    use std::collections::HashMap;
+
     use super::*;
+    use crate::connectors::resolve_connectors;
+    use crate::diagnostics::SlideDiagnostics;
     use presentlib_parse::parse_deck_str;
     use presentlib_style::style_deck;
 
@@ -686,7 +333,11 @@ mod tests {
 
         let id_map = HashMap::new();
         let mut diagnostics = Vec::new();
-        resolve_connectors(&mut parent, &id_map, 0, &mut diagnostics);
+        resolve_connectors(
+            &mut parent,
+            &id_map,
+            &mut SlideDiagnostics::new(0, &mut diagnostics),
+        );
 
         // Parent should retain its original connector points
         assert_eq!(parent.connector_points, Some((100.0, 100.0, 200.0, 200.0)));
