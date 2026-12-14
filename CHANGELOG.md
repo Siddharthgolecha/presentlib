@@ -5,7 +5,7 @@ All notable changes to **presentlib** are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.6.0] - 2026-12-14
 
 ### Added
 
@@ -16,6 +16,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **CSS companion support for HTML5 & charts:** Added `accent-color`, `background`/`border-radius` styling on `<progress>`, `<meter>`, and `<input type="checkbox">`; `list-style-type` / `list-style` on `<ol>`/`<ul>`; CSS `direction: rtl|ltr`; `caption-side: top|bottom` plus CSS cascades onto `<table><caption>`, `<fieldset><legend>`, and checkbox `<label>`; HTML5 pseudo-classes (`:checked`, `:link`, `:dir(...)`, `:lang(...)`); and real stylesheet rule matching on chart `<axis>` selectors (`chart axis[pos="left"] { gridline-color; gridline-width; gridline-dash; }`).
 - **Native chart axis controls, autoscaling & visual parity:** Extend `<axis>` with `major-interval`, `minor-interval`, `tick-direction`, `minor-tick-direction`, separate `major-gridlines`/`minor-gridlines`, CSS gridline color/width/dash styling (`--gridline-*` / inline axis style), and explicit `autoscale="locked|auto"` (allowing PowerPoint to rescale after Edit Data in `auto` mode while preserving `v0.5.0` locked parity by default). Align `<plot-area>`, horizontal-bar outside data labels, pie/doughnut sizing, series marker styles (`marker="..."`), and combo trendline legend entries across browser SVG and PowerPoint.
 - **Decompiler recovery:** Recover shape/picture hyperlinks and tooltips (`<a href title>`), `lang`, `dir="rtl"`, `<ol type start>`, and explicit `<axis>` intervals, tick directions, and gridlines from `.pptx` files.
+
+### Changed
+
+- **Clean-code workspace refactor:** Split oversized modules (`presentlib-parse/src/html/lower/`, `presentlib-decompile/src/layout_infer/`, `presentlib-svg/src/table/`, `presentlib-layout/src/extract/`, `presentlib-cli/src/commands/dev/`), shortened long/multi-argument functions with crate-private parameter structs across all crates, eliminated production `expect`/`unreachable!` sites, and consolidated shared OOXML unit constants (`OOXML_ANGLE_UNITS_PER_DEG`, `OOXML_PCT_UNITS`) in `presentlib-ir::units`. No output changes.
 
 ### Security
 
