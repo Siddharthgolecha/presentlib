@@ -325,7 +325,7 @@ See [`examples/smartart_gallery.css`](../examples/smartart_gallery.css).
 
 ## Compatibility and editability
 
-PresentLib 0.5 uses the [W3C CSS Snapshot](https://www.w3.org/TR/css/) as its compatibility baseline. The property and selector tables above list the accepted values. CSS diagnostics are advisories. The existing `--strict` checks still act on layout warnings and errors.
+PresentLib 0.6 uses the [W3C CSS Snapshot](https://www.w3.org/TR/css/) as its compatibility baseline. The property and selector tables above list the accepted values. CSS diagnostics are advisories. The existing `--strict` checks still act on layout warnings and errors.
 
 | CSS feature | Applies to | SVG preview | PowerPoint and editability |
 |---|---|---|---|

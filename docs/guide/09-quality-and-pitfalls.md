@@ -376,13 +376,13 @@ Each row was verified by building a pair of minimal decks, one with the construc
 | A CSS name as an attribute: `box-shadow="…"`, `min-width="…"` | Ignored. Output identical to leaving it out. | A stylesheet or `style="..."` |
 | A misspelt attribute (`widht="300pt"`) | Ignored | Check the spelling against the [HTML reference](../html-reference.md) |
 | `**bold**`, `{color:text}` | Printed literally | `<b>` and `color` |
-| `<legend>` outside a `<chart>` | Generic container | Use it inside `<chart>` only |
+| `<legend>` outside a `<chart>` or `<fieldset>` | Generic container | Use it inside `<chart>` or `<fieldset>` |
 
 ### Misspelt or unsupported tags
 
 | You write | What happens | Do this instead |
 |---|---|---|
-| `<headr>`, `<h4>` | Generic container. The text still shows. | A supported element from the [element index](../html-reference.md) |
+| `<headr>`, `<custom-typo>` | Generic container. Standard HTML tags that are unsupported emit an `Advisory` diagnostic with line/column. | A supported element from the [element index](../html-reference.md) |
 | `<icon name="no-such-icon">` | Renders nothing (an `alt` still creates an empty labelled group) | A built-in icon name |
 
 ### Internal selector names
