@@ -273,7 +273,7 @@ pub fn register_review_extensions(registry: &mut ExtensionRegistry) -> Result<()
                 tag: tag.into(),
                 attrs: Default::default(),
                 children: vec![RawNode::Text(text)],
-                span: element.span.clone(),
+                span: element.span,
                 source_file: element.source_file.clone(),
             }));
         }

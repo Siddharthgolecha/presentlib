@@ -250,7 +250,7 @@ pub(super) fn collect_native_advisories(
             node_id: node.id.clone(),
             span: node.span,
             message,
-        })
+        });
     };
     if node.attrs.contains_key("p-extension") {
         report(format!(
@@ -314,7 +314,10 @@ pub(super) fn collect_native_advisories(
             .attrs
             .get("text-writing")
             .is_some_and(|v| v == "stacked")
-        || matches!(node.kind, NodeKind::Bullets { .. }) && node.attrs.contains_key("text-columns")
+        || matches!(node.kind, NodeKind::Bullets { .. })
+            && ["text-columns", "text-writing"]
+                .iter()
+                .any(|key| node.attrs.contains_key(*key))
     {
         report("this native text setting is approximated in static preview".into());
     }

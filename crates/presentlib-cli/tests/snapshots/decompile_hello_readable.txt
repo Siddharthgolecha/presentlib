@@ -4,7 +4,7 @@
   <link rel="stylesheet" href="styles.css" />
 
   <slide class="slide-1" name="Overview">
-    <row gap="175pt">
+    <row gap="179pt">
       <h1 class="txt-1 s1-el-2">HTML + CSS for Native PowerPoint</h1>
       <p class="txt-2 s1-el-3" wrap="false">RUST v1 ALPHA</p>
     </row>
@@ -198,11 +198,11 @@ font-family: "Helvetica Neue";
 }
 
 .s1-el-2 {
-  width: 584pt;
+  width: 579pt;
 }
 
 .s1-el-3 {
-  width: 129pt;
+  width: 130pt;
 }
 
 .s1-el-4 {
@@ -217,7 +217,7 @@ font-family: "Helvetica Neue";
 .s1-el-7 {
   width: 285pt;
   min-height: 366pt;
-  padding: 18pt 18pt 235pt 18pt;
+  padding: 18pt 18pt 254pt 18pt;
   gap: 8pt;
 }
 
@@ -312,7 +312,7 @@ font-family: "Helvetica Neue";
   <link rel="stylesheet" href="exact-overrides.css" />
 
   <slide class="slide-1" name="Overview">
-    <row class="s1-el-1" gap="175pt">
+    <row class="s1-el-1" gap="179pt">
       <h1 class="txt-1 s1-el-2">HTML + CSS for Native PowerPoint</h1>
       <p class="txt-2 s1-el-3" wrap="false">RUST v1 ALPHA</p>
     </row>
@@ -506,11 +506,11 @@ font-family: "Helvetica Neue";
 }
 
 .s1-el-2 {
-  width: 584pt;
+  width: 579pt;
 }
 
 .s1-el-3 {
-  width: 129pt;
+  width: 130pt;
 }
 
 .s1-el-4 {
@@ -525,7 +525,7 @@ font-family: "Helvetica Neue";
 .s1-el-7 {
   width: 285pt;
   min-height: 366pt;
-  padding: 18pt 18pt 235pt 18pt;
+  padding: 18pt 18pt 254pt 18pt;
   gap: 8pt;
 }
 
@@ -802,15 +802,15 @@ font-family: "Helvetica Neue";
   position: absolute;
   left: 36pt;
   top: 28pt;
-  width: 584pt;
+  width: 579pt;
   height: 42pt;
 }
 
 .s1-el-2 {
   position: absolute;
-  left: 795pt;
+  left: 794pt;
   top: 33pt;
-  width: 129pt;
+  width: 130pt;
   height: 32pt;
 }
 
@@ -859,7 +859,7 @@ font-family: "Helvetica Neue";
   left: 54pt;
   top: 219pt;
   width: 249pt;
-  height: 58pt;
+  height: 39pt;
 }
 
 .s1-el-9 {

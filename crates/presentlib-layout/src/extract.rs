@@ -267,15 +267,7 @@ fn match_placeholder(cx: &mut ExtractCtx<'_>, styled: &StyledNode) -> Option<Pla
             return None;
         }
     };
-    let compatible = match ph.ph_type.as_deref() {
-        Some("chart") => matches!(styled.node.kind, NodeKind::Chart(_)),
-        Some("tbl") => matches!(styled.node.kind, NodeKind::Table { .. }),
-        Some("pic") => matches!(styled.node.kind, NodeKind::Image { .. }),
-        Some("media") => matches!(styled.node.kind, NodeKind::Media { .. }),
-        Some("ftr" | "hdr" | "dt" | "sldNum") => matches!(styled.node.kind, NodeKind::Text { .. }),
-        _ => true,
-    };
-    if !compatible {
+    if !ph.accepts(&styled.node.kind) {
         cx.warn(
             styled,
             format!(

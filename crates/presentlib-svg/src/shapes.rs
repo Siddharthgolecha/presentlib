@@ -170,7 +170,13 @@ impl SvgRenderer<'_> {
         match shape {
             ShapeKind::Rect | ShapeKind::Rounded
                 if ln.style.corner_radii.iter().any(Option::is_some)
-                    && !ln.node.attrs.contains_key("corner-adjustment") =>
+                    && (shape != ShapeKind::Rounded
+                        || presentlib_ir::native_shape::preset_adjustment(
+                            &ln.node.attrs,
+                            "corner-adjustment",
+                            50.0,
+                        )
+                        .is_none()) =>
             {
                 if let Some(path) = crate::paint::corner_path(ln, r) {
                     self.out.push_str(&format!(

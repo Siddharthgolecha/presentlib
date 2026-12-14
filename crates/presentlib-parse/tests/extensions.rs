@@ -58,4 +58,15 @@ fn extension_calls_lower_and_transform_before_styles() {
     .to_string();
     assert!(error.contains("<deck>:2:1"), "{error}");
     assert!(error.contains("missing.provider"), "{error}");
+    let invalid = parse_deck_str_with_options(
+        r#"<deck><script>presentlib.call("sales.double", {amount: NaN})</script><slide/></deck>"#,
+        None,
+        &options,
+    )
+    .unwrap_err()
+    .to_string();
+    assert!(
+        invalid.contains("requires JSON-compatible arguments"),
+        "{invalid}"
+    );
 }

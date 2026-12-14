@@ -22,7 +22,15 @@ globalThis.presentlib = (() => {
   const parse = JSON.parse;
   const stringify = JSON.stringify;
   const execute = (provider, name, args) => {
-    const response = parse(invoke(provider, String(name), stringify(args)));
+    if (typeof name !== "string") throw new TypeError("expected an extension name");
+    const json = stringify(args, (_, value) => {
+      if (value === null || typeof value === "string" || typeof value === "boolean"
+          || typeof value === "object" || (typeof value === "number" && Number.isFinite(value))) {
+        return value;
+      }
+      throw new TypeError("extension '" + name + "' requires JSON-compatible arguments");
+    });
+    const response = parse(invoke(provider, name, json));
     if (!response.ok) throw new Error(response.error);
     return response.value;
   };

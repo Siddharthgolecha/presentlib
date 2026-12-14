@@ -20,6 +20,21 @@ pub struct TemplatePlaceholder {
     pub height_pt: f32,
 }
 
+impl TemplatePlaceholder {
+    /// Whether the emitter can preserve this placeholder on the authored object.
+    pub fn accepts(&self, kind: &crate::NodeKind) -> bool {
+        use crate::NodeKind;
+        match self.ph_type.as_deref() {
+            Some("chart") => matches!(kind, NodeKind::Chart(_)),
+            Some("tbl") => matches!(kind, NodeKind::Table { .. }),
+            Some("pic") => matches!(kind, NodeKind::Image { .. }),
+            Some("media") => matches!(kind, NodeKind::Media { .. }),
+            Some("ftr" | "hdr" | "dt" | "sldNum") => matches!(kind, NodeKind::Text { .. }),
+            _ => true,
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct TemplateSlideLayout {
     pub name: String,

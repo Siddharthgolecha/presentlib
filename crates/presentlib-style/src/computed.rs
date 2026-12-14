@@ -150,11 +150,7 @@ impl BorderSides {
             let Some(accent) = sides[i] else {
                 continue;
             };
-            let others = [
-                sides[(i + 1) % 4],
-                sides[(i + 2) % 4],
-                sides[(i + 3) % 4],
-            ];
+            let others = [sides[(i + 1) % 4], sides[(i + 2) % 4], sides[(i + 3) % 4]];
             if let Some(base) = others[0]
                 && others[1] == Some(base)
                 && others[2] == Some(base)

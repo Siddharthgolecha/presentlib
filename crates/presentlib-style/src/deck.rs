@@ -186,6 +186,7 @@ fn apply_template_placeholders(
 ) {
     if let Some(spec) = node.node.placeholder.as_deref()
         && let Some(ph) = tpl.find_placeholder(layout_name, spec)
+        && ph.accepts(&node.node.kind)
     {
         node.style.position = Position::Absolute;
         if node.style.left.is_none() {

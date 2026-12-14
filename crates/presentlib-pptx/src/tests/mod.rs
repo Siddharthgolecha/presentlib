@@ -580,6 +580,49 @@ fn corporate_defaults_use_the_layout_that_supplies_the_placeholders() {
 }
 
 #[test]
+fn corporate_chart_table_and_media_keep_their_native_placeholder_ids() {
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::write(dir.path().join("video.mp4"), b"test media bytes").unwrap();
+    let html = r#"<deck><slide show-master-artwork="false">
+        <chart placeholder="chart" kind="column" categories="Q1,Q2">
+          <series name="Orders" values="9,12" />
+        </chart>
+        <table placeholder="table"><tr><td>Q4</td><td>12</td></tr></table>
+        <video placeholder="media" src="video.mp4"/>
+        <p placeholder="chart">Invalid chart binding stays in flow</p>
+      </slide></deck>"#;
+    let mut deck = parse_deck_str(html, Some(dir.path())).unwrap();
+    let bytes = template_fixture::corporate_template_bytes_with_slots(&["chart", "tbl", "media"]);
+    deck.template_pkg = Some(std::sync::Arc::new(
+        presentlib_parse::parse_template(&bytes).unwrap(),
+    ));
+    let styled = style_deck(&deck);
+    assert_ne!(
+        styled.slides[0].root.children[3].style.position,
+        presentlib_style::Position::Absolute
+    );
+    let laid = presentlib_layout::layout_deck_with(
+        &styled,
+        presentlib_layout::LayoutOptions {
+            base_dir: Some(dir.path()),
+            ..Default::default()
+        },
+    );
+    assert!(
+        laid.diagnostics
+            .iter()
+            .any(|d| d.message.contains("is incompatible with <p>"))
+    );
+    let mut archive = open_zip(render_pptx_bytes(&laid, Some(dir.path())).unwrap());
+    let xml = read_entry(&mut archive, "ppt/slides/slide1.xml");
+    for (kind, index) in [("chart", 3), ("tbl", 4), ("media", 5)] {
+        let marker = format!(r#"<p:ph type="{kind}" idx="{index}"/>"#);
+        assert_eq!(xml.matches(&marker).count(), 1, "{marker}");
+    }
+    assert!(xml.contains(r#"showMasterSp="0""#));
+}
+
+#[test]
 fn corporate_export_reports_incompatible_html_layouts() {
     let mut deck = parse_deck_str(
         r#"<deck><layout name="Local"><p>Branding</p><slot/></layout>
@@ -949,130 +992,133 @@ fn reuse_rejects_svg_payload_hidden_behind_non_svg_extension() {
 }
 
 #[derive(Debug, Default)]
-struct CxnEdge {
+struct BorderShapeInfo {
+    name: String,
     in_group: bool,
     prst: String,
+    custom_geom: bool,
+    dashed: bool,
     cx: Option<i64>,
     cy: Option<i64>,
     line_w: Option<i64>,
-    color: String,
+    line_no_fill: bool,
+    line_color: String,
+    fill_color: String,
 }
 
-fn collect_border_edges(xml: &str) -> (usize, usize, Vec<CxnEdge>) {
+fn xml_attr(e: &quick_xml::events::BytesStart<'_>, key: &[u8]) -> Option<String> {
+    e.attributes()
+        .flatten()
+        .find(|a| a.key.as_ref() == key)
+        .and_then(|a| a.unescape_value().ok().map(|s| s.into_owned()))
+}
+
+fn inspect_grouped_borders(xml: &str) -> (usize, Vec<BorderShapeInfo>, Vec<BorderShapeInfo>) {
     use quick_xml::Reader;
     use quick_xml::events::Event;
 
     #[derive(Default)]
-    struct ActiveCxn {
-        name: String,
-        in_group: bool,
-        prst: String,
-        cx: Option<i64>,
-        cy: Option<i64>,
-        line_w: Option<i64>,
-        color: String,
+    struct Active {
+        is_cxn: bool,
+        in_ln: bool,
+        in_solid_fill: bool,
+        info: BorderShapeInfo,
     }
 
     let mut reader = Reader::from_str(xml);
     let mut stack: Vec<String> = Vec::new();
     let mut max_group_depth = 0usize;
-    let mut group_card_shapes = 0usize;
-    let mut loose_border_sp = 0usize;
-    let mut edges = Vec::new();
-    let mut cur_cxn: Option<ActiveCxn> = None;
-
-    let attr = |e: &quick_xml::events::BytesStart<'_>, key: &[u8]| -> Option<String> {
-        e.attributes()
-            .flatten()
-            .find(|a| a.key.as_ref() == key)
-            .and_then(|a| a.unescape_value().ok().map(|s| s.into_owned()))
-    };
+    let mut loose_borders = 0usize;
+    let mut sp_shapes = Vec::new();
+    let mut cxn_shapes = Vec::new();
+    let mut active: Option<Active> = None;
 
     loop {
-        match reader.read_event().unwrap() {
+        let ev = reader.read_event().unwrap();
+        let is_start = matches!(ev, Event::Start(_));
+        match ev {
             Event::Eof => break,
-            Event::Start(e) => {
+            Event::Start(e) | Event::Empty(e) => {
                 let tag = String::from_utf8_lossy(e.name().as_ref()).into_owned();
                 let grp_depth = stack.iter().filter(|t| *t == "p:grpSp").count();
-                if tag == "p:grpSp" {
+                if tag == "p:grpSp" && is_start {
                     max_group_depth = max_group_depth.max(grp_depth + 1);
-                } else if tag == "p:sp" && grp_depth >= 1 {
-                    group_card_shapes += 1;
-                } else if tag == "p:cxnSp" {
-                    cur_cxn = Some(ActiveCxn {
-                        in_group: grp_depth >= 1,
+                } else if (tag == "p:sp" || tag == "p:cxnSp") && grp_depth >= 1 && is_start {
+                    active = Some(Active {
+                        is_cxn: tag == "p:cxnSp",
+                        info: BorderShapeInfo {
+                            in_group: true,
+                            ..Default::default()
+                        },
                         ..Default::default()
                     });
-                } else if let Some(c) = cur_cxn.as_mut() {
+                } else if let Some(a) = active.as_mut() {
                     match tag.as_str() {
-                        "p:cNvPr" => c.name = attr(&e, b"name").unwrap_or_default(),
-                        "a:prstGeom" => c.prst = attr(&e, b"prst").unwrap_or_default(),
-                        "a:ext" => {
-                            c.cx = attr(&e, b"cx").and_then(|v| v.parse().ok());
-                            c.cy = attr(&e, b"cy").and_then(|v| v.parse().ok());
+                        "p:cNvPr" => a.info.name = xml_attr(&e, b"name").unwrap_or_default(),
+                        "a:prstGeom" => a.info.prst = xml_attr(&e, b"prst").unwrap_or_default(),
+                        "a:custGeom" => a.info.custom_geom = true,
+                        "a:ln" if is_start => {
+                            a.in_ln = true;
+                            a.info.line_w = xml_attr(&e, b"w").and_then(|v| v.parse().ok());
                         }
-                        "a:ln" => c.line_w = attr(&e, b"w").and_then(|v| v.parse().ok()),
-                        "a:srgbClr" => c.color = attr(&e, b"val").unwrap_or_default(),
+                        "a:ln" => a.info.line_w = xml_attr(&e, b"w").and_then(|v| v.parse().ok()),
+                        "a:solidFill" if is_start => a.in_solid_fill = true,
+                        "a:noFill" if a.in_ln => a.info.line_no_fill = true,
+                        "a:prstDash" if a.in_ln => a.info.dashed = true,
+                        "a:ext" if stack.last().is_some_and(|p| p == "a:xfrm") => {
+                            a.info.cx = xml_attr(&e, b"cx").and_then(|v| v.parse().ok());
+                            a.info.cy = xml_attr(&e, b"cy").and_then(|v| v.parse().ok());
+                        }
+                        "a:srgbClr" if a.in_solid_fill => {
+                            let val = xml_attr(&e, b"val").unwrap_or_default();
+                            *(if a.in_ln {
+                                &mut a.info.line_color
+                            } else {
+                                &mut a.info.fill_color
+                            }) = val;
+                        }
                         _ => {}
                     }
                 } else if tag == "p:cNvPr"
                     && grp_depth == 0
-                    && stack.last().is_some_and(|p| p == "p:nvSpPr")
-                    && attr(&e, b"name").as_deref() == Some("border-side")
+                    && xml_attr(&e, b"name").as_deref() == Some("border-side")
                 {
-                    loose_border_sp += 1;
+                    loose_borders += 1;
                 }
-                stack.push(tag);
-            }
-            Event::Empty(e) => {
-                let tag = String::from_utf8_lossy(e.name().as_ref()).into_owned();
-                let grp_depth = stack.iter().filter(|t| *t == "p:grpSp").count();
-                if let Some(c) = cur_cxn.as_mut() {
-                    match tag.as_str() {
-                        "p:cNvPr" => c.name = attr(&e, b"name").unwrap_or_default(),
-                        "a:prstGeom" => c.prst = attr(&e, b"prst").unwrap_or_default(),
-                        "a:ext" => {
-                            c.cx = attr(&e, b"cx").and_then(|v| v.parse().ok());
-                            c.cy = attr(&e, b"cy").and_then(|v| v.parse().ok());
-                        }
-                        "a:ln" => c.line_w = attr(&e, b"w").and_then(|v| v.parse().ok()),
-                        "a:srgbClr" => c.color = attr(&e, b"val").unwrap_or_default(),
-                        _ => {}
-                    }
-                } else if tag == "p:cNvPr"
-                    && grp_depth == 0
-                    && stack.last().is_some_and(|p| p == "p:nvSpPr")
-                    && attr(&e, b"name").as_deref() == Some("border-side")
-                {
-                    loose_border_sp += 1;
+                if is_start {
+                    stack.push(tag);
                 }
             }
             Event::End(e) => {
                 let tag = String::from_utf8_lossy(e.name().as_ref()).into_owned();
                 stack.pop();
-                if tag == "p:cxnSp"
-                    && let Some(c) = cur_cxn.take()
-                    && c.name == "border-side"
+                if let Some(a) = active.as_mut() {
+                    a.in_ln &= tag != "a:ln";
+                    a.in_solid_fill &= tag != "a:solidFill";
+                }
+                if (tag == "p:sp" || tag == "p:cxnSp")
+                    && let Some(a) = active.take()
                 {
-                    edges.push(CxnEdge {
-                        in_group: c.in_group,
-                        prst: c.prst,
-                        cx: c.cx,
-                        cy: c.cy,
-                        line_w: c.line_w,
-                        color: c.color,
-                    });
+                    let dst = if a.is_cxn {
+                        &mut cxn_shapes
+                    } else {
+                        &mut sp_shapes
+                    };
+                    dst.push(a.info);
                 }
             }
             _ => {}
         }
     }
-    assert_eq!(loose_border_sp, 0, "no border-side <p:sp> outside group");
-    (max_group_depth, group_card_shapes, edges)
+    assert_eq!(
+        loose_borders, 0,
+        "no border-side elements outside <p:grpSp>"
+    );
+    (max_group_depth, sp_shapes, cxn_shapes)
 }
 
 #[test]
-fn side_borders_group_with_card_as_native_line_connectors() {
+fn side_borders_use_native_outline_and_filled_rounded_accent_strip() {
     let html = r#"
         <deck>
           <style>
@@ -1092,34 +1138,48 @@ fn side_borders_group_with_card_as_native_line_connectors() {
         </deck>
     "#;
     let s1 = read_entry(&mut render_archive(html), "ppt/slides/slide1.xml");
-    let (max_depth, group_cards, edges) = collect_border_edges(&s1);
+    let (max_depth, sps, cxns) = inspect_grouped_borders(&s1);
+    assert_eq!(max_depth, 1, "card and accent strip share one <p:grpSp>");
     assert_eq!(
-        max_depth, 1,
-        "card and its side borders share one <p:grpSp>"
+        cxns.len(),
+        0,
+        "solid card borders emit zero line connectors"
     );
-    assert_eq!(group_cards, 1, "group wraps the rounded card shape");
-    assert_eq!(edges.len(), 4, "all four side borders are <p:cxnSp>");
-    assert!(edges.iter().all(|e| e.in_group && e.prst == "line"));
-
-    let teal_left = edges
-        .iter()
-        .filter(|e| e.color == "159A91")
-        .collect::<Vec<_>>();
-    assert_eq!(teal_left.len(), 1);
-    assert_eq!(teal_left[0].line_w, Some(63_500));
-    assert_eq!(teal_left[0].cx, Some(0));
-    assert!(teal_left[0].cy.is_some_and(|cy| cy > 0));
-
-    let gray_horiz = edges
-        .iter()
-        .filter(|e| e.color == "DCE5E3" && e.cy == Some(0))
-        .collect::<Vec<_>>();
-    assert_eq!(gray_horiz.len(), 2);
-    assert!(
-        gray_horiz
-            .iter()
-            .all(|e| e.line_w == Some(12_700) && e.cx.is_some_and(|cx| cx > 0))
+    assert_eq!(
+        sps.len(),
+        2,
+        "group holds rounded card + 1 filled accent strip"
     );
+
+    let card = sps.iter().find(|s| s.name != "border-side").unwrap();
+    assert!(card.in_group);
+    assert_eq!(card.prst, "roundRect");
+    assert_eq!(card.line_w, Some(12_700));
+    assert_eq!(card.line_color, "DCE5E3");
+
+    let strip = sps.iter().find(|s| s.name == "border-side").unwrap();
+    assert!(strip.in_group);
+    assert!(strip.custom_geom);
+    assert!(strip.line_no_fill);
+    assert_eq!(strip.fill_color, "159A91");
+    assert_eq!(strip.cx, Some(63_500));
+    assert_eq!(strip.cy, Some(1_270_000));
+
+    let dashed_html = r#"
+        <deck>
+          <style>
+            .dashed-bottom { width: 300pt; height: 60pt; border-bottom: 1.5pt dashed #333333; }
+          </style>
+          <slide>
+            <box class="dashed-bottom"><p>Dashed side</p></box>
+          </slide>
+        </deck>
+    "#;
+    let dashed_s1 = read_entry(&mut render_archive(dashed_html), "ppt/slides/slide1.xml");
+    let (dashed_depth, _, dashed_cxns) = inspect_grouped_borders(&dashed_s1);
+    assert_eq!(dashed_depth, 1);
+    assert_eq!(dashed_cxns.len(), 1);
+    assert!(dashed_cxns[0].in_group && dashed_cxns[0].prst == "line" && dashed_cxns[0].dashed);
 
     let grouped_html = r#"
         <deck>
@@ -1139,11 +1199,11 @@ fn side_borders_group_with_card_as_native_line_connectors() {
         </deck>
     "#;
     let grouped_s1 = read_entry(&mut render_archive(grouped_html), "ppt/slides/slide1.xml");
-    let (grouped_depth, _, grouped_edges) = collect_border_edges(&grouped_s1);
+    let (grouped_depth, grouped_sps, grouped_cxns) = inspect_grouped_borders(&grouped_s1);
     assert_eq!(
         grouped_depth, 1,
         "already-grouped box must not nest <p:grpSp>"
     );
-    assert_eq!(grouped_edges.len(), 4);
-    assert!(grouped_edges.iter().all(|e| e.in_group));
+    assert_eq!(grouped_sps.len(), 2);
+    assert_eq!(grouped_cxns.len(), 0);
 }
