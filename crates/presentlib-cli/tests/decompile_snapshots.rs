@@ -12,6 +12,7 @@ use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 
 use presentlib_decompile::{DecompileOptions, LayoutMode, decompile_pptx_bytes};
+use presentlib_fonts::{FontCatalog, bundled_font_system};
 use presentlib_layout::{LayoutOptions, layout_deck_with};
 use presentlib_parse::parse_deck_file;
 use presentlib_pptx::render_pptx_bytes;
@@ -55,10 +56,15 @@ fn build_pptx(path: &Path) -> Vec<u8> {
     let deck = parse_deck_file(path).expect("deck parses");
     let styled = style_deck(&deck);
     let base_dir = path.parent();
+    // The snapshots include positions derived from shaping. Use the same fonts on every host.
+    let mut fonts = bundled_font_system();
+    let catalog = FontCatalog::from_font_system(&fonts);
     let laid = layout_deck_with(
         &styled,
         LayoutOptions {
             base_dir,
+            font_system: Some(&mut fonts),
+            font_resolver: Some(&catalog),
             ..Default::default()
         },
     );
