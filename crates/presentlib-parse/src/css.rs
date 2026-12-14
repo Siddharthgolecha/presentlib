@@ -495,8 +495,12 @@ fn parse_selector_group(
     depth: usize,
     forgiving: bool,
 ) -> Option<Vec<ComplexSelector>> {
+    const MAX_SELECTOR_BRANCHES: usize = 32;
     let mut selectors = Vec::new();
     for raw in split_top_level(input, ',') {
+        if depth > 0 && selectors.len() >= MAX_SELECTOR_BRANCHES {
+            return (!forgiving).then_some(selectors).filter(|_| false);
+        }
         match parse_complex_at_depth(raw.trim(), depth) {
             Some(selector) => selectors.push(selector),
             None if forgiving => {}
@@ -539,6 +543,7 @@ fn parse_complex_at_depth(input: &str, depth: usize) -> Option<ComplexSelector> 
 }
 
 fn tokenize_complex_selector(input: &str) -> Option<Vec<(Option<Combinator>, &str)>> {
+    const MAX_SELECTOR_SEGMENTS: usize = 32;
     let mut parts = Vec::new();
     let mut pending = None;
     let mut start = None;
@@ -559,6 +564,9 @@ fn tokenize_complex_selector(input: &str) -> Option<Vec<(Option<Combinator>, &st
         };
         if closers.is_empty() && (ch.is_ascii_whitespace() || explicit.is_some()) {
             if let Some(begin) = start.take() {
+                if parts.len() >= MAX_SELECTOR_SEGMENTS {
+                    return None;
+                }
                 parts.push((pending.take(), &input[begin..i]));
                 pending = Some(Combinator::Descendant);
             }
@@ -583,6 +591,9 @@ fn tokenize_complex_selector(input: &str) -> Option<Vec<(Option<Combinator>, &st
         return None;
     }
     if let Some(begin) = start {
+        if parts.len() >= MAX_SELECTOR_SEGMENTS {
+            return None;
+        }
         parts.push((pending, &input[begin..]));
     } else if pending.is_some() && pending != Some(Combinator::Descendant) {
         return None;
@@ -752,6 +763,13 @@ fn parse_pseudo_class(name: &str, arg: Option<&str>, depth: usize) -> Option<Pse
         ("root", None) => Some(PseudoClass::Root),
         ("first-child", None) => Some(PseudoClass::FirstChild),
         ("last-child", None) => Some(PseudoClass::LastChild),
+        ("checked", None) => Some(PseudoClass::Checked),
+        ("link", None) => Some(PseudoClass::Link),
+        ("dir", Some(raw)) => presentlib_ir::TextDir::parse(raw).map(PseudoClass::Dir),
+        ("lang", Some(raw)) => {
+            let lang = raw.trim().trim_matches('"').trim_matches('\'').trim();
+            (!lang.is_empty()).then(|| PseudoClass::Lang(lang.to_ascii_lowercase()))
+        }
         ("nth-child", Some(raw)) if raw.trim().parse::<usize>().is_ok() => {
             Some(PseudoClass::NthChild(raw.trim().parse().ok()?))
         }

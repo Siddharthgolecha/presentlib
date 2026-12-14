@@ -25,6 +25,8 @@ pub struct ElementStyle {
     pub alt: Option<String>,
     pub decorative: bool,
     pub connector_target: bool,
+    pub href: Option<String>,
+    pub tooltip: Option<String>,
 }
 
 impl Default for ElementStyle {
@@ -45,6 +47,8 @@ impl Default for ElementStyle {
             alt: None,
             decorative: false,
             connector_target: false,
+            href: None,
+            tooltip: None,
         }
     }
 }

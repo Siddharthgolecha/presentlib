@@ -5,7 +5,10 @@
 //! slot for its label, which makes label space a normal part of ordering and placement.
 
 use super::layering::{DagEdge, acyclic_edges, assign_layers};
+use crate::DiagramError;
 use crate::flowchart::FlowGraph;
+
+const MAX_LAYERED_NODES: usize = 8_192;
 
 /// The layered path of one flowchart edge, from its lower layer to its higher layer.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -30,7 +33,7 @@ pub(super) struct LayeredGraph {
 }
 
 impl LayeredGraph {
-    pub(super) fn build(graph: &FlowGraph) -> Self {
+    pub(super) fn build(graph: &FlowGraph) -> Result<Self, DiagramError> {
         let n_real = graph.nodes.len();
         let dag = acyclic_edges(graph);
         let layer_of: Vec<usize> = assign_layers(n_real, &dag)
@@ -47,6 +50,10 @@ impl LayeredGraph {
         let mut chains = Vec::with_capacity(dag.len());
         let mut dummy_chain = Vec::new();
         for e in &dag {
+            let dummies = (layer_of[e.to] - layer_of[e.from]).saturating_sub(1);
+            if n_real + dummy_chain.len() + dummies > MAX_LAYERED_NODES {
+                return Err(DiagramError::LimitExceeded("layered node"));
+            }
             let labeled = graph.edges[e.edge]
                 .label
                 .as_deref()
@@ -60,12 +67,12 @@ impl LayeredGraph {
             );
             chains.push(chain);
         }
-        Self {
+        Ok(Self {
             n_real,
             layers,
             chains,
             dummy_chain,
-        }
+        })
     }
 
     pub(super) fn node_count(&self) -> usize {
@@ -129,7 +136,7 @@ mod tests {
 
     fn build(source: &str) -> LayeredGraph {
         let lines: Vec<&str> = source.lines().collect();
-        LayeredGraph::build(&parse_flowchart(&lines).unwrap())
+        LayeredGraph::build(&parse_flowchart(&lines).unwrap()).unwrap()
     }
 
     fn layer_of(g: &LayeredGraph, node: usize) -> usize {

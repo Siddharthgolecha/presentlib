@@ -9,7 +9,7 @@ import { AppStore, DEFAULT_SPLIT_RATIO, calculateZoomIn, calculateZoomOut } from
 import { PresentlibClient } from "../sdk/client";
 import { debounce } from "../sdk/debounce";
 import { applyTheme, parseThemePref, ThemePref } from "./lib/theme-pref";
-import { defaultProject, projectFromExample, checkProjectPath } from "./lib/project";
+import { checkAddTextFile, defaultProject, projectFromExample, checkProjectPath } from "./lib/project";
 import { createAutosaver, loadMeta, loadProject, saveMeta, saveProject } from "./lib/persistence";
 import { decodeShare } from "./lib/share";
 import { defaultExampleId, examples } from "../examples";
@@ -52,7 +52,8 @@ export class PlaygroundApp {
     this.toast = new ToastManager(document.body); // not `root`: initDOM() clears root
 
     // Check debug query param
-    const isDebug = typeof window !== "undefined" && window.location.search.includes("debug");
+    const isDebug =
+      typeof window !== "undefined" && new URLSearchParams(window.location.search).has("debug");
     this.client = new PresentlibClient({ debug: isDebug });
     this.dialogs = new DialogManager(this.store, this.client, this.toast);
 
@@ -171,11 +172,16 @@ export class PlaygroundApp {
           placeholder: "styles.css",
           onConfirm: (name) => {
             const state = this.store.getState();
-            if (state.project.files[name] !== undefined) {
+            if (Object.hasOwn(state.project.files, name)) {
               this.toast.show({ message: `File ${name} already exists`, type: "warning" });
               return;
             }
             const initialDoc = name.endsWith(".css") ? "/* Stylesheet */\n" : "<slide>\n  <h1>New Slide</h1>\n</slide>\n";
+            const limitProblem = checkAddTextFile(state.project, name, initialDoc);
+            if (limitProblem) {
+              this.toast.show({ message: limitProblem, type: "error" });
+              return;
+            }
             const nextFiles = { ...state.project.files, [name]: initialDoc };
             const nextProject = { ...state.project, files: nextFiles, updatedAt: Date.now() };
             this.store.setState({ project: nextProject, activeFile: name });

@@ -258,6 +258,25 @@ fn push_axis(ax: &ChartAxis, pad: &str, out: &mut String) {
     if let Some(mx) = ax.max {
         put!(out, " max=\"{}\"", fmt_f(mx));
     }
+    if let Some(mu) = ax.major_unit {
+        put!(out, " major-interval=\"{}\"", fmt_f(mu));
+    }
+    if let Some(miu) = ax.minor_unit {
+        put!(out, " minor-interval=\"{}\"", fmt_f(miu));
+    }
+    if let Some(tm) = ax.major_tick_mark
+        && tm != presentlib_ir::TickMark::None
+    {
+        put!(out, " tick-direction=\"{}\"", tm.html_name());
+    }
+    if let Some(mtm) = ax.minor_tick_mark
+        && mtm != presentlib_ir::TickMark::None
+    {
+        put!(out, " minor-tick-direction=\"{}\"", mtm.html_name());
+    }
+    if ax.minor_gridlines == Some(true) {
+        put!(out, " minor-gridlines=\"true\"");
+    }
     putln!(out, "></axis>");
 }
 

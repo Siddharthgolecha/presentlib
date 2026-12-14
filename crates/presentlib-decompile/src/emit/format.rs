@@ -38,15 +38,25 @@ pub(super) fn html_text_escape(s: &str) -> String {
         .replace("{{", "&#123;&#123;")
 }
 
-pub(super) fn html_attr_escape(s: &str) -> String {
+pub(crate) fn html_attr_escape(s: &str) -> String {
     s.replace('&', "&amp;")
         .replace('"', "&quot;")
         .replace('<', "&lt;")
         .replace('>', "&gt;")
+        .replace("{{", "&#123;&#123;")
 }
 
-pub(super) fn css_escape(s: &str) -> String {
-    s.replace('\\', "\\\\").replace('"', "\\\"")
+pub(crate) fn css_escape(s: &str) -> String {
+    let mut out = String::with_capacity(s.len());
+    for ch in s.chars() {
+        match ch {
+            '\0' | '\n' | '\r' | '\x0c' => out.push(' '),
+            '\\' => out.push_str("\\\\"),
+            '"' => out.push_str("\\\""),
+            _ => out.push(ch),
+        }
+    }
+    out
 }
 
 /// ` class="a b"`, or an empty string when there are no classes.

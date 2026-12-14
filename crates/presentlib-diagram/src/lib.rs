@@ -16,6 +16,8 @@ pub enum DiagramError {
     Empty,
     #[error("unsupported or unrecognized diagram header: '{0}'")]
     UnsupportedHeader(String),
+    #[error("diagram exceeds {0} limit")]
+    LimitExceeded(&'static str),
 }
 
 #[derive(Debug, Clone)]
@@ -65,6 +67,19 @@ pub fn compile_diagram(
     height_pt: f32,
     theme: &Theme,
 ) -> Result<Vec<DiagramElement>, DiagramError> {
+    if source.len() as u64 > presentlib_ir::security::limits().diagram_source_bytes {
+        return Err(DiagramError::LimitExceeded("source byte"));
+    }
+    let width_pt = if width_pt.is_finite() {
+        width_pt.clamp(1.0, 10_000.0)
+    } else {
+        640.0
+    };
+    let height_pt = if height_pt.is_finite() {
+        height_pt.clamp(1.0, 10_000.0)
+    } else {
+        360.0
+    };
     let lines: Vec<&str> = source
         .lines()
         .map(str::trim)
@@ -76,7 +91,7 @@ pub fn compile_diagram(
     let lower = first.to_ascii_lowercase();
     if lower.starts_with("flowchart") || lower.starts_with("graph") {
         let graph = flowchart::parse_flowchart(&lines)?;
-        Ok(layout::layout_flowchart(&graph, width_pt, height_pt, theme))
+        layout::layout_flowchart(&graph, width_pt, height_pt, theme)
     } else if lower.starts_with("sequencediagram") {
         let seq = sequence::parse_sequence(&lines)?;
         Ok(sequence::layout_sequence(&seq, width_pt, height_pt, theme))
@@ -151,5 +166,38 @@ mod tests {
             &e.kind,
             DiagramElementKind::Shape { label: Some(l), .. } if l == "Verify JWT"
         )));
+    }
+
+    #[test]
+    fn enforces_node_edge_and_dummy_limits_without_stack_overflow() {
+        let theme = Theme::default_theme();
+
+        // 1. Deep linear chain exercising iterative DFS without stack overflow and node cap
+        let mut chain = String::from("flowchart TD\n");
+        for i in 0..500 {
+            chain.push_str(&format!("N{i}-->N{}\n", i + 1));
+        }
+        assert!(compile_diagram(&chain, 640.0, 360.0, &theme).is_ok());
+
+        for i in 500..600 {
+            chain.push_str(&format!("N{i}-->N{}\n", i + 1));
+        }
+        assert!(matches!(
+            compile_diagram(&chain, 640.0, 360.0, &theme),
+            Err(DiagramError::LimitExceeded("node"))
+        ));
+
+        // 2. Cartesian edge amplification hits edge cap
+        let lhs: Vec<String> = (0..50).map(|i| format!("A{i}")).collect();
+        let rhs: Vec<String> = (0..50).map(|i| format!("B{i}")).collect();
+        let cartesian = format!(
+            "flowchart TD\n{} --> {}\n",
+            lhs.join(" & "),
+            rhs.join(" & ")
+        );
+        assert!(matches!(
+            compile_diagram(&cartesian, 640.0, 360.0, &theme),
+            Err(DiagramError::LimitExceeded("edge"))
+        ));
     }
 }

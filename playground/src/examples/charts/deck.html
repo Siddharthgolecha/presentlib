@@ -10,6 +10,7 @@
     .card       { background: surface; border: 1pt solid border; border-radius: 8pt; padding: 12pt; gap: 6pt; }
     .card-title { font-size: 13pt; font-weight: bold; }
     .center-num { font-size: 28pt; font-weight: bold; color: var(--accent); text-align: center; }
+    chart axis[pos="left"] { gridline-color: #CBD5E1; gridline-dash: dashed; }
   </style>
 
   <slide name="Column and line">
@@ -100,8 +101,8 @@
       <series name="Revenue ($M)" kind="column" color="primary" values="42, 58, 74, 96" show-values="true">
         <trendline type="linear" color="navy" />
       </series>
-      <series name="Gross margin (%)" kind="line" axis="right" color="teal" values="51, 54, 59, 63" />
-      <axis pos="left" title="Revenue ($M)" />
+      <series name="Gross margin (%)" kind="line" axis="right" color="teal" marker="diamond" values="51, 54, 59, 63" />
+      <axis pos="left" title="Revenue ($M)" min="0" max="100" major-interval="25" tick-direction="cross" />
       <axis pos="right" title="Margin (%)" gridlines="false" />
       <legend pos="bottom" />
     </chart>

@@ -186,7 +186,7 @@ pub fn validate_package_relationships(bytes: &[u8]) -> bool {
                         Some(mode) if mode.eq_ignore_ascii_case("external") => {
                             safe_package_hyperlink(kind, target)
                         }
-                        None | Some("Internal") => safe_internal_target(target),
+                        None | Some("Internal") => safe_internal_relationship(kind, target),
                         _ => false,
                     })
         })
@@ -201,28 +201,62 @@ fn safe_package_hyperlink(kind: &str, target: &str) -> bool {
         && safe_hyperlink(target)
 }
 
+fn safe_internal_relationship(kind: &str, target: &str) -> bool {
+    let lower = kind.to_ascii_lowercase();
+    !lower.contains("vbaproject")
+        && !lower.contains("vbadata")
+        && !lower.contains("activex")
+        && !lower.contains("/control")
+        && !lower.contains("oleobject")
+        && !lower.contains("attachedtoolbars")
+        && !lower.contains("customxml")
+        && safe_internal_target(target)
+}
+
 fn safe_internal_target(target: &str) -> bool {
+    let bytes = target.as_bytes();
+    let bad_percent = bytes.iter().enumerate().any(|(i, &b)| {
+        b == b'%'
+            && match bytes
+                .get(i + 1)
+                .zip(bytes.get(i + 2))
+                .and_then(|(&h, &l)| (h as char).to_digit(16).zip((l as char).to_digit(16)))
+            {
+                Some((high, low)) => {
+                    matches!((high << 4) | low, 0..=31 | 37 | 47 | 58 | 92 | 127)
+                }
+                None => true,
+            }
+    });
     !target.is_empty()
         && !target.starts_with("//")
         && !target.contains([':', '\\'])
         && !target.chars().any(char::is_control)
-        && !target.as_bytes().windows(3).any(|bytes| {
-            bytes[0] == b'%'
-                && match (bytes[1] as char)
-                    .to_digit(16)
-                    .zip((bytes[2] as char).to_digit(16))
-                {
-                    Some((high, low)) => {
-                        matches!((high << 4) | low, 0..=31 | 37 | 47 | 58 | 92 | 127)
-                    }
-                    None => true,
-                }
-        })
+        && !bad_percent
+}
+
+fn is_forbidden_active_part(path: &str) -> bool {
+    path.contains("vbaproject")
+        || path.contains("activex")
+        || path.contains("oleobject")
+        || path.ends_with(".bin")
+        || path.ends_with(".vba")
+        || path.ends_with(".ocx")
+        || path.ends_with(".exe")
+        || path.ends_with(".dll")
+        || path.ends_with(".js")
+        || path.ends_with(".mjs")
+        || path.ends_with(".html")
+        || path.ends_with(".htm")
+        || path.ends_with(".xhtml")
 }
 
 /// Validate package parts whose content can carry executable or external references.
 pub fn validate_package_part(path: &str, bytes: &[u8]) -> bool {
     let path = path.to_ascii_lowercase();
+    if is_forbidden_active_part(&path) {
+        return false;
+    }
     if path.ends_with(".rels") {
         validate_package_relationships(bytes)
     } else if path.ends_with(".svgz") {
@@ -232,6 +266,35 @@ pub fn validate_package_part(path: &str, bytes: &[u8]) -> bool {
     } else {
         true
     }
+}
+
+fn is_forbidden_mime(mime: &str) -> bool {
+    mime.contains("vba")
+        || mime.contains("activex")
+        || mime.contains("oleobject")
+        || mime.contains("macroenabled")
+        || mime.contains("javascript")
+        || mime.contains("ecmascript")
+        || mime.contains("text/html")
+        || mime.contains("application/xhtml")
+}
+
+/// Validate a package part by both path and declared OPC MIME type.
+pub fn validate_package_part_with_mime(path: &str, mime: Option<&str>, bytes: &[u8]) -> bool {
+    if !validate_package_part(path, bytes) {
+        return false;
+    }
+    let Some(mime) = mime else {
+        return true;
+    };
+    let lower = mime.to_ascii_lowercase();
+    if is_forbidden_mime(&lower) {
+        return false;
+    }
+    if lower.contains("svg") {
+        return std::str::from_utf8(bytes).is_ok_and(safe_svg);
+    }
+    true
 }
 
 #[cfg(test)]
@@ -272,6 +335,19 @@ mod tests {
         ));
         assert!(!validate_package_relationships(
             relationship(image, "https://example.invalid/logo.png", "External").as_bytes()
+        ));
+        let vba = "http://schemas.microsoft.com/office/2006/relationships/vbaProject";
+        assert!(!validate_package_relationships(
+            relationship(vba, "../vbaProject.bin", "Internal").as_bytes()
+        ));
+        assert!(!validate_package_relationships(
+            relationship(image, "../media/pic.png%", "Internal").as_bytes()
+        ));
+        assert!(!validate_package_part("ppt/vbaProject.bin", b"MZ"));
+        assert!(!validate_package_part("ppt/activeX/activeX1.xml", b"<x/>"));
+        assert!(!validate_package_part(
+            "ppt/embeddings/oleObject1.bin",
+            b"OLE"
         ));
     }
 }

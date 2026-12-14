@@ -2,7 +2,7 @@
 
 use presentlib_ir::text::xml_escape;
 
-use super::measure::{MathBox, MatrixMetrics, aligned_row_height, measure_node, nary_core_width};
+use super::measure::{MathBox, MatrixMetrics, measure_node, nary_core_width};
 use super::{AXIS_DEPTH_RATIO, COLUMN_GAP_RATIO, ROW_GAP_RATIO, SCRIPT_SCALE};
 use crate::parser::{MathNode, is_spaced_operator};
 
@@ -138,14 +138,16 @@ pub fn render_svg_box(params: &MathBoxParams<'_>, out: &mut String) {
 /// `<text>` element; `extra_attrs` is inserted between `font-size` and `fill`.
 fn text_el(x: f32, baseline_y: f32, fs: f32, attrs: &str, color: &str, text: &str) -> String {
     format!(
-        "  <text x=\"{x:.2}\" y=\"{baseline_y:.2}\" font-family=\"{FONT_FAMILY}\" font-size=\"{fs:.2}\"{attrs} fill=\"{color}\">{}</text>\n",
+        "  <text x=\"{x:.2}\" y=\"{baseline_y:.2}\" font-family=\"{FONT_FAMILY}\" font-size=\"{fs:.2}\"{attrs} fill=\"{}\">{}</text>\n",
+        xml_escape(color),
         xml_escape(text)
     )
 }
 
 fn stroke_line(x1: f32, y1: f32, x2: f32, y2: f32, color: &str, width: f32) -> String {
     format!(
-        "  <line x1=\"{x1:.2}\" y1=\"{y1:.2}\" x2=\"{x2:.2}\" y2=\"{y2:.2}\" stroke=\"{color}\" stroke-width=\"{width}\"/>\n"
+        "  <line x1=\"{x1:.2}\" y1=\"{y1:.2}\" x2=\"{x2:.2}\" y2=\"{y2:.2}\" stroke=\"{}\" stroke-width=\"{width}\"/>\n",
+        xml_escape(color)
     )
 }
 
@@ -329,7 +331,7 @@ fn emit_sqrt(rad: &MathNode, cur: DrawCursor<'_>, out: &mut String) {
         top_y,
         rx + rb.width + SQRT_BAR_OVERHANG_PT,
         top_y,
-        paint.color,
+        xml_escape(paint.color),
     ));
     emit_svg(rad, cur.at(rx + SQRT_RADICAND_PAD_PT, baseline_y), out);
 }
@@ -349,7 +351,7 @@ fn emit_nary(
         "  <text x=\"{cx:.2}\" y=\"{:.2}\" text-anchor=\"middle\" font-family=\"{FONT_FAMILY}\" font-size=\"{:.2}\" fill=\"{}\">{}</text>\n",
         cur.baseline_y + cur.fs * NARY_GLYPH_DROP_RATIO,
         cur.fs * NARY_GLYPH_SCALE,
-        cur.paint.color,
+        xml_escape(cur.paint.color),
         xml_escape(op)
     ));
     if let Some(upper) = sup {
@@ -426,7 +428,7 @@ fn emit_group(
         tip_y + dir * GROUP_BRACE_TIP_PT,
         brace_mx + corner,
         brace_x2 - corner,
-        cur.paint.color,
+        xml_escape(cur.paint.color),
     ));
 
     if let Some(lbl) = label {
@@ -508,7 +510,7 @@ fn emit_cases(rows: &[(MathNode, Option<MathNode>)], cur: DrawCursor<'_>, out: &
         bx - 4.0, bx - 4.0, mid_y + 5.0,
         bx - 4.0, bot_y - 6.0,
         bx - 4.0,
-        paint.color,
+        xml_escape(paint.color),
     ));
 
     let mut cur_y = top_y;
@@ -531,12 +533,16 @@ fn emit_aligned(rows: &[Vec<MathNode>], cur: DrawCursor<'_>, out: &mut String) {
     let mut row_metrics = Vec::with_capacity(rows.len());
     let mut total_h = 0.0f32;
     for (idx, row) in rows.iter().enumerate() {
-        let row_h = aligned_row_height(row, fs);
-        let ascent = row
-            .iter()
-            .map(|c| measure_node(c, fs).ascent)
-            .fold(fs * ALIGNED_DEFAULT_ASCENT_RATIO, f32::max);
-        row_metrics.push((row_h, ascent));
+        let mut row_h = fs;
+        let mut ascent = fs * ALIGNED_DEFAULT_ASCENT_RATIO;
+        let mut cell_widths = Vec::with_capacity(row.len());
+        for c in row {
+            let b = measure_node(c, fs);
+            row_h = row_h.max(b.height());
+            ascent = ascent.max(b.ascent);
+            cell_widths.push(b.width);
+        }
+        row_metrics.push((row_h, ascent, cell_widths));
         let gap = if idx + 1 < rows.len() {
             fs * ROW_GAP_RATIO
         } else {
@@ -545,11 +551,11 @@ fn emit_aligned(rows: &[Vec<MathNode>], cur: DrawCursor<'_>, out: &mut String) {
         total_h += row_h + gap;
     }
     let mut cur_y = baseline_y - fs * AXIS_DEPTH_RATIO - total_h * 0.5;
-    for (row, (row_h, ascent)) in rows.iter().zip(row_metrics) {
+    for (row, (row_h, ascent, cell_widths)) in rows.iter().zip(row_metrics) {
         let mut cx = x + ALIGNED_INSET_PT;
-        for cell in row {
+        for (cell, cell_w) in row.iter().zip(cell_widths) {
             emit_svg(cell, cur.at(cx, cur_y + ascent), out);
-            cx += measure_node(cell, fs).width;
+            cx += cell_w;
         }
         cur_y += row_h + fs * ROW_GAP_RATIO;
     }
@@ -577,10 +583,13 @@ fn emit_matrix(
         ));
     }
     let mut cur_y = top_y;
-    for (row, row_h) in rows.iter().zip(&metrics.row_heights) {
+    for ((row, row_h), row_boxes) in rows
+        .iter()
+        .zip(&metrics.row_heights)
+        .zip(&metrics.cell_boxes)
+    {
         let mut cx = cur.x + cur.fs * MATRIX_CELL_X_RATIO;
-        for (c_idx, cell) in row.iter().enumerate() {
-            let cb = measure_node(cell, cur.fs);
+        for (c_idx, (cell, cb)) in row.iter().zip(row_boxes).enumerate() {
             let cell_x = cx + (metrics.col_widths[c_idx] - cb.width) * 0.5;
             emit_svg(cell, cur.at(cell_x, cur_y + cb.ascent), out);
             cx += metrics.col_widths[c_idx] + cur.fs * COLUMN_GAP_RATIO;

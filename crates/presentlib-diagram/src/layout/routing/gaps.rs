@@ -210,8 +210,8 @@ pub(super) fn assign_channels(pieces: &[Piece]) -> (Vec<Option<usize>>, usize) {
             if let Some(node) = node {
                 let key = (node, outgoing, p.reversed);
                 if let Some(other) = ports.insert(key, i) {
-                    let group = bundle_root(&parent, other);
-                    let root = bundle_root(&parent, i);
+                    let group = bundle_root(&mut parent, other);
+                    let root = bundle_root(&mut parent, i);
                     parent[group] = root;
                 }
             }
@@ -219,7 +219,10 @@ pub(super) fn assign_channels(pieces: &[Piece]) -> (Vec<Option<usize>>, usize) {
     }
     let mut by_group = BTreeMap::<_, Vec<_>>::new();
     for (i, _) in pieces.iter().enumerate().filter(|(_, p)| p.from != p.to) {
-        by_group.entry(bundle_root(&parent, i)).or_default().push(i);
+        by_group
+            .entry(bundle_root(&mut parent, i))
+            .or_default()
+            .push(i);
     }
     let mut bundles: Vec<_> = by_group
         .into_values()
@@ -260,11 +263,17 @@ pub(super) fn assign_channels(pieces: &[Piece]) -> (Vec<Option<usize>>, usize) {
     (assigned, channels.len())
 }
 
-fn bundle_root(parent: &[usize], mut i: usize) -> usize {
-    while parent[i] != i {
-        i = parent[i];
+fn bundle_root(parent: &mut [usize], mut i: usize) -> usize {
+    let mut root = i;
+    while parent[root] != root {
+        root = parent[root];
     }
-    i
+    while parent[i] != root {
+        let next = parent[i];
+        parent[i] = root;
+        i = next;
+    }
+    root
 }
 
 /// Flow start and thickness of every layer. Even layers hold nodes, odd ones are gaps.

@@ -50,6 +50,31 @@ pub(super) fn parse_sp_tree_children(
                     .flat_map(XmlNode::children_elements)
                     .filter_map(|ext| ext.child("decorative"))
                     .any(|decorative| matches!(decorative.attr("val"), Some("1" | "true")));
+                if let Some(hlink) = props.child("hlinkClick") {
+                    element.style.tooltip = hlink
+                        .attr("tooltip")
+                        .filter(|t| !t.trim().is_empty())
+                        .map(String::from);
+                    if let Some(rid) = hlink.attr("id")
+                        && let Some(rel) = scope.rels.get(rid)
+                    {
+                        if rel.rel_type.ends_with("/hyperlink")
+                            && presentlib_ir::security::safe_hyperlink(&rel.target)
+                        {
+                            element.style.href = Some(rel.target.clone());
+                        } else if rel.rel_type.ends_with("/slide")
+                            && let Some(num) = rel
+                                .target
+                                .rsplit('/')
+                                .next()
+                                .and_then(|f| f.strip_prefix("slide"))
+                                .and_then(|f| f.strip_suffix(".xml"))
+                                .and_then(|n| n.parse::<usize>().ok())
+                        {
+                            element.style.href = Some(format!("#slide-{num}"));
+                        }
+                    }
+                }
             }
             out.push(element);
         }

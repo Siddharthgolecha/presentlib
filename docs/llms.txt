@@ -32,19 +32,20 @@ Rich notes: `<notes>` inside a slide accepts p, ul/ol/li and b i u s code mark a
 Multi-file: `<include src="x.html" />`, `<slide src="slides/02.html" name="X" />`, `<link rel="component" href="c.html" />`.
 
 ## Elements
-Containers: row (horizontal), col/column (vertical), grid columns="3"|"1 2 1", stack (overlap), box/div/card/section, group (PowerPoint group).
-Text: h1 h2 h3 p text span subtitle caption. Attrs: text-style, wrap="false", autofit.
-Inline (inside text): b strong i em u s del code mark sup sub, a href (URL or `#slide-N` / `#SlideName`), br, m (inline LaTeX), slide-number, slide-count. Colour: color="primary" on an inline element.
-Lists: ul ol bullets > li (nest ul in li). Attrs: marker=bullet|number|dash|none, indent, item-gap.
+Containers: row (horizontal), col/column (vertical), grid columns="3"|"1 2 1", stack (overlap), box/div/card/section, group (PowerPoint group), plus semantic HTML5 landmarks (header, footer, main, article, aside, nav, address, figure, blockquote, dl).
+Text: h1 h2 h3 h4 h5 h6 p text span subtitle caption figcaption dt dd cite time. Attrs: text-style, wrap="false", autofit, lang, dir=ltr|rtl, hidden, aria-label, aria-hidden.
+Inline (inside text): b strong i em u ins s del code samp kbd small var abbr q time wbr mark sup sub, a href (URL or `#slide-N` / `#SlideName`, optional title), br, m (inline LaTeX), slide-number, slide-count. Block-level `<a href title>` wraps cards/shapes/images with native `a:hlinkClick`.
+Lists: ul ol bullets > li (nest ul in li). Attrs: marker=bullet|number|dash|none, type=1|a|A|i|I, start=N, reversed, li value=N, indent, item-gap.
+Widgets: `<progress value max>`, `<meter value min max low high optimum>`, `<fieldset><legend>...</legend>...</fieldset>`, `<input type="checkbox" checked />` / `<label>`, `<picture><source srcset type /><img /></picture>`.
 shape kind=rect|rounded|ellipse|circle|chevron|pentagon|arrow|triangle|diamond|line|brace-left|brace-right|brace-up|brace-down (children are the label).
 img src= fit=contain|cover|stretch crop= (a `.svg` src embeds a native vector). svg (inline SVG markup). icon name= (built-in Lucide icon). video/audio src= poster=. hr/divider thickness= orientation=vertical. connector from= to= routing=straight|elbow|curved arrow=end|start|both|none dashed label=. spacer. math (LaTeX text).
 codeblock (or `<pre><code class="language-...">`): lang= title= line-numbers highlight="2,4-6" theme=light|dark.
 diagram: Mermaid subset as raw text, compiled to native shapes. `flowchart LR|TD` (A[box] B{diamond} C[(db)] -->, -.->, ==>, -->|label|, subgraph...end, style id fill:#hex) and `sequenceDiagram` (participant, ->>, -->>, Note over A,B: text). Other Mermaid types and loop/alt/opt are not supported. Give it height="220pt" or flex.
-table borders=all|none (default horizontal rules) header-fill= zebra col-widths="2,1,1" > thead/tbody > tr > th|td (colspan= rowspan= align=left|center|right).
+table borders=all|none (default horizontal rules) header-fill= zebra col-widths="2,1,1" > <caption> / <colgroup><col width=.../></colgroup> / thead/tbody/tfoot > tr > th|td (colspan= rowspan= align=left|center|right scope=col|row).
 chart kind=column|bar|stacked_column|stacked_bar|stacked_column_100|stacked_bar_100|line|area|stacked_area|pie|doughnut|scatter|bubble|radar|combo
   attrs: title categories="a, b" colors="..." values="..." show-values show-percent show-legend="false" format hole gap-width first-angle
-  children: <series name kind=column|line|area axis=right color values x sizes label-points> <trendline type=linear|exponential|logarithmic|polynomial|power|moving-average order period color dashed display-eq display-r2 /> <axis pos title min max gridlines scale=log log-base> <ref-line axis value label color dashed> <legend pos=bottom|top|left|right> <datalabels> <plot-area x y w h>
-smartart (see below). Any other tag becomes a generic container (no error).
+  children: <series name kind=column|line|area axis=right color values x sizes marker=none|circle|square|diamond|triangle|auto label-points> <trendline type=linear|exponential|logarithmic|polynomial|power|moving-average order period color dashed label display-eq display-r2 /> <axis pos title min max major-interval minor-interval tick-direction=none|inside|outside|cross minor-tick-direction major-gridlines minor-gridlines autoscale=locked|auto scale=log log-base gridline-color gridline-width gridline-dash> <ref-line axis value label color dashed> <legend pos=bottom|top|left|right> <datalabels> <plot-area x y w h>
+smartart (see below). Any unrecognized HTML tag becomes a generic container with a non-fatal advisory diagnostic.
 Every element: id class style, animate=appear|fade|fly-in|wipe|zoom|float-in|split|fade-out|disappear|pulse|grow animate-trigger=on-click|with-previous|after-previous animate-delay= animate-dir=left|right|up|down animate-order animate-duration, group.
 Transitions on `<slide>`/`<deck>`: transition=fade|push|wipe|cut|zoom|morph|split|reveal|cover|none transition-dir=left|right|up|down transition-duration=.
 
@@ -56,18 +57,19 @@ span=grid column span, x y=absolute position. Precedence: stylesheet < attribute
 Only these attributes work. Other properties (min-width, box-shadow, display, transform, ...) must go in CSS or style="...".
 
 ## CSS
-Selectors: tag, *, .class, #id, descendant, a > b, lists, :first-child :last-child :nth-child(n), :root (variables only).
+Selectors: tag, *, .class, #id, attribute [...], descendant, a > b, +, ~, lists, :first-child :last-child :nth-child(n) :checked :link :dir(rtl|ltr) :lang(xx) :is() :not() :where(), ::before/::after, :root (variables only).
 Selectors use internal tag names: col -> column, img -> image, hr -> divider.
-Units: pt (native), px (0.75pt), in, cm, mm, %, bare number = pt. No em/rem/vh/calc(). fr only in grid `columns` and `grid-template-columns`.
+Units: pt (native), px (0.75pt), in, cm, mm, %, em, rem, vw, vh, vmin, vmax, calc()/min()/max()/clamp(), bare number = pt. fr only in grid `columns` and `grid-template-columns`.
 Colours: theme tokens (primary primary_light purple navy teal green red orange neutral text muted subtle border surface background),
   #hex, rgb()/rgba(), white black gray transparent, var(--x). `:root { --brand: #f50 }` makes the token `brand` usable everywhere.
 Layout: display(flex|grid|stack|block|none) flex-direction flex-wrap flex flex-grow flex-shrink align-items align-self justify-content gap row-gap column-gap grid-template-columns grid-column(span N)
 Box: width height min-/max-width/height padding(+ -top/-right/-bottom/-left) margin(+ -top/-right/-bottom/-left) position(relative|absolute) top right bottom left z-index
-Visual: background (colour, linear-gradient(...), radial-gradient(...) or url(...)) background-image: url("f.png") + background-size(cover|contain|stretch) border (width style colour) border-style(solid|dashed|dotted) border-width border-color border-top/right/bottom/left(-width/-color/-style) border-radius box-shadow(x y blur colour) opacity transform: rotate(Ndeg)
-Text (inherited): color font-family font-size font-weight(light normal medium semibold bold) font-style(italic) line-height(number) text-align vertical-align letter-spacing text-transform(uppercase|lowercase|capitalize|none) text-decoration(underline|line-through|none)
+Visual: background (colour, linear-gradient(...), radial-gradient(...) or url(...)) background-image: url("f.png") + background-size(cover|contain|stretch) border (width style colour) border-style(solid|dashed|dotted) border-width border-color border-top/right/bottom/left(-width/-color/-style) border-radius box-shadow(x y blur colour) opacity transform: rotate(Ndeg) accent-color (progress/checkbox fill) caption-side(top|bottom)
+Text (inherited): color font-family font-size font-weight(light normal medium semibold bold) font-style(italic) line-height(number) white-space text-align vertical-align letter-spacing text-transform(uppercase|lowercase|capitalize|none) text-decoration(underline|line-through|none) direction(ltr|rtl) list-style-type(none|disc|dash|decimal|lower-alpha|upper-alpha|lower-roman|upper-roman)
+Chart gridlines (`chart axis { ... }`): gridline-color gridline-width gridline-dash(solid|dashed|dotted) minor-gridline-color minor-gridline-width minor-gridline-dash.
 `@font-face { font-family; src: url(x.ttf); font-embed: auto|none }` loads and embeds local fonts (not in WASM).
-Not supported: @media, @import, calc, em/rem, attribute selectors.
-Unknown properties, pseudo-classes and values are ignored silently. Check with lint and inspect.
+Static `<component name="...">` / `<template id="...">` (with `class`/`id`/`style`/`data-*`/`aria-*` forwarding and named `<slot name="...">`) work everywhere including WASM without QuickJS.
+Unknown properties and unsupported HTML tags emit non-fatal advisory diagnostics. Check with lint and inspect.
 
 ## Templates and JS (build time only; not available in WASM/playground)
 ```html
@@ -86,7 +88,7 @@ Unknown properties, pseudo-classes and values are ignored silently. Check with l
 - Component attrs become props: `label` and `props.label`. Hyphens become underscores (`value-color` -> `value_color`).
 - BUG: never use a JS reserved word as an attribute on a component use site (class, for, default, new, if, return, var). It fails randomly with
   `invalid destructuring target` or reads as empty. Use another name: `<kpi variant="hot">` and `<box class="{{ variant }}">` inside.
-- class/id/style on a component use site are not forwarded to the output.
+- Static `<component name="...">` and `<template id="...">` (without `p-for`/`p-if`/`{{ }}`) also expand in WASM, forwarding `class`, `id`, `style`, `data-*`, and `aria-*` onto single-root outputs and supporting named `<slot name="...">` with fallback content.
 - Built-in components: stat(value label detail layout value_color value_size label_size), callout(value title; slot=body),
   legend-item(color marker; slot=label), process-step(kind color title; slot=body).
 - Limits: 500 ms total, 32 MB. `<script>` inside a <component> is not run. Inline **bold** / {color:text} markup does not exist in HTML. Use <b> and color=.

@@ -292,4 +292,12 @@ mod tests {
         assert!(CodePalette::for_theme(&light, Some("dark")).is_dark);
         assert!(!CodePalette::for_theme(&dark, Some("light")).is_dark);
     }
+
+    #[test]
+    fn multibyte_utf8_in_html_comments_and_python_triple_strings_does_not_panic() {
+        let html = "<!-- € 🎉 café --><div>ok</div>";
+        assert_eq!(joined(&highlight_code(html, Some("html"))), html);
+        let py = "s = \"\"\"€ 🎉 \\€ café\"\"\"\nt = '''€ 🎉'''";
+        assert_eq!(joined(&highlight_code(py, Some("python"))), py);
+    }
 }

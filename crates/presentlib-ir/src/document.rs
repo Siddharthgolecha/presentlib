@@ -54,6 +54,12 @@ impl SlideSize {
             other => {
                 if let Some((w, h)) = other.split_once('x')
                     && let (Ok(w), Ok(h)) = (w.trim().parse::<f32>(), h.trim().parse::<f32>())
+                    && w.is_finite()
+                    && h.is_finite()
+                    && w > 0.0
+                    && h > 0.0
+                    && w <= 5000.0
+                    && h <= 5000.0
                 {
                     return Self {
                         width_pt: w,
@@ -221,6 +227,82 @@ pub enum ImageFit {
     Stretch,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum TextDir {
+    #[default]
+    Ltr,
+    Rtl,
+}
+
+impl TextDir {
+    pub fn parse(raw: &str) -> Option<Self> {
+        match raw.trim().to_ascii_lowercase().as_str() {
+            "ltr" => Some(Self::Ltr),
+            "rtl" => Some(Self::Rtl),
+            _ => None,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum OrderedListType {
+    #[default]
+    Decimal,
+    LowerAlpha,
+    UpperAlpha,
+    LowerRoman,
+    UpperRoman,
+}
+
+impl OrderedListType {
+    pub fn parse_html_type(raw: &str) -> Option<Self> {
+        match raw.trim() {
+            "1" => Some(Self::Decimal),
+            "a" => Some(Self::LowerAlpha),
+            "A" => Some(Self::UpperAlpha),
+            "i" => Some(Self::LowerRoman),
+            "I" => Some(Self::UpperRoman),
+            _ => None,
+        }
+    }
+
+    pub fn html_type(self) -> &'static str {
+        match self {
+            Self::Decimal => "1",
+            Self::LowerAlpha => "a",
+            Self::UpperAlpha => "A",
+            Self::LowerRoman => "i",
+            Self::UpperRoman => "I",
+        }
+    }
+
+    pub fn ooxml_autonum_type(self) -> &'static str {
+        match self {
+            Self::Decimal => "arabicPeriod",
+            Self::LowerAlpha => "alphaLcPeriod",
+            Self::UpperAlpha => "alphaUcPeriod",
+            Self::LowerRoman => "romanLcPeriod",
+            Self::UpperRoman => "romanUcPeriod",
+        }
+    }
+
+    pub fn from_ooxml_autonum(raw: &str) -> Self {
+        match raw {
+            "alphaLcPeriod" | "alphaLcParenR" | "alphaLcParenBoth" => Self::LowerAlpha,
+            "alphaUcPeriod" | "alphaUcParenR" | "alphaUcParenBoth" => Self::UpperAlpha,
+            "romanLcPeriod" | "romanLcParenR" | "romanLcParenBoth" => Self::LowerRoman,
+            "romanUcPeriod" | "romanUcParenR" | "romanUcParenBoth" => Self::UpperRoman,
+            _ => Self::Decimal,
+        }
+    }
+}
+
+fn default_list_start() -> i32 {
+    1
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum BulletMarker {
@@ -280,6 +362,18 @@ pub struct RichSpan {
     pub source_path: Vec<SourceBranch>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub source_text: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub lang: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tooltip: Option<String>,
+    #[serde(default)]
+    pub small: bool,
+    #[serde(default)]
+    pub kbd: bool,
+    #[serde(default)]
+    pub ins: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub abbr: Option<String>,
 }
 
 impl RichSpan {
@@ -295,6 +389,8 @@ impl RichSpan {
 pub struct BulletItem {
     pub spans: Vec<RichSpan>,
     pub children: Vec<BulletItem>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub value: Option<i32>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -442,6 +538,12 @@ pub enum NodeKind {
         marker: BulletMarker,
         indent_pt: f32,
         item_gap_pt: f32,
+        #[serde(default = "default_list_start")]
+        start: i32,
+        #[serde(default)]
+        reversed: bool,
+        #[serde(default)]
+        list_type: OrderedListType,
     },
     Shape {
         shape: ShapeKind,
@@ -496,6 +598,10 @@ pub enum NodeKind {
         borders: TableBorder,
         header_fill: Option<String>,
         zebra: bool,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        caption: Option<Vec<Vec<RichSpan>>>,
+        #[serde(default)]
+        footer_row_count: usize,
     },
     Svg {
         raw_svg: String,
@@ -528,6 +634,30 @@ pub enum NodeKind {
     },
     Diagram {
         source: String,
+    },
+    /// Native HTML5 `<progress value max>` rendered as grouped editable shapes.
+    Progress {
+        value: Option<f32>,
+        max: f32,
+    },
+    /// Native HTML5 `<meter value min max low high optimum>` rendered as grouped editable shapes.
+    Meter {
+        value: f32,
+        min: f32,
+        max: f32,
+        low: Option<f32>,
+        high: Option<f32>,
+        optimum: Option<f32>,
+    },
+    /// Native HTML5 `<input type="checkbox">` rendered as editable box + checkmark + optional label.
+    Checkbox {
+        checked: bool,
+        label: Vec<RichSpan>,
+    },
+    /// Native HTML5 `<fieldset>` with optional `<legend>` frame.
+    Fieldset {
+        legend: Option<Vec<RichSpan>>,
+        children: Vec<Node>,
     },
 }
 
@@ -626,6 +756,16 @@ pub struct Node {
     pub span: Option<SourceSpan>,
     #[serde(skip)]
     pub source_file: Option<std::path::PathBuf>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub href: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tooltip: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub lang: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub dir: Option<TextDir>,
+    #[serde(default)]
+    pub hidden: bool,
     pub kind: NodeKind,
 }
 
@@ -642,6 +782,11 @@ impl Node {
             animate: None,
             span: None,
             source_file: None,
+            href: None,
+            tooltip: None,
+            lang: None,
+            dir: None,
+            hidden: false,
             kind,
         }
     }
@@ -652,7 +797,8 @@ impl Node {
             | NodeKind::Column { children }
             | NodeKind::Grid { children, .. }
             | NodeKind::Stack { children }
-            | NodeKind::Box { children } => children,
+            | NodeKind::Box { children }
+            | NodeKind::Fieldset { children, .. } => children,
             _ => &[],
         }
     }
@@ -663,25 +809,32 @@ impl Node {
             | NodeKind::Column { children }
             | NodeKind::Grid { children, .. }
             | NodeKind::Stack { children }
-            | NodeKind::Box { children } => Some(children),
+            | NodeKind::Box { children }
+            | NodeKind::Fieldset { children, .. } => Some(children),
             _ => None,
         }
     }
 
-    /// Authored description for assistive technology.
+    /// Authored description for assistive technology (`alt` or `aria-label`).
     pub fn alt_text(&self) -> Option<&str> {
         self.attrs
             .get("alt")
+            .or_else(|| self.attrs.get("aria-label"))
             .map(|value| value.trim())
             .filter(|value| !value.is_empty())
     }
 
-    /// Whether this object is excluded from assistive reading order.
+    /// Whether this object is excluded from assistive reading order (`decorative` or `aria-hidden="true"`).
     pub fn is_decorative(&self) -> bool {
-        self.attrs.get("decorative").is_some_and(|value| {
+        let decorative = self.attrs.get("decorative").is_some_and(|value| {
             let value = value.trim();
             value.is_empty() || value.eq_ignore_ascii_case("true") || value == "1"
-        })
+        });
+        let aria_hidden = self.attrs.get("aria-hidden").is_some_and(|value| {
+            let value = value.trim();
+            value.eq_ignore_ascii_case("true") || value == "1"
+        });
+        decorative || aria_hidden
     }
 
     pub fn length_attr(&self, key: &str) -> Option<Length> {
@@ -772,6 +925,12 @@ pub struct Deck {
     pub layouts: Vec<SlideLayoutDef>,
     #[serde(default)]
     pub default_transition: Option<Transition>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub lang: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub dir: Option<TextDir>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub diagnostics: Vec<Diagnostic>,
     pub slides: Vec<Slide>,
 }
 
@@ -788,6 +947,8 @@ impl PartialEq for Deck {
             && self.stylesheets == other.stylesheets
             && self.layouts == other.layouts
             && self.default_transition == other.default_transition
+            && self.lang == other.lang
+            && self.dir == other.dir
             && self.slides == other.slides
     }
 }
@@ -807,6 +968,9 @@ impl Default for Deck {
             stylesheets: Vec::new(),
             layouts: Vec::new(),
             default_transition: None,
+            lang: None,
+            dir: None,
+            diagnostics: Vec::new(),
             slides: Vec::new(),
         }
     }

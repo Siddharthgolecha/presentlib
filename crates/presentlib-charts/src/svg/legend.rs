@@ -19,17 +19,20 @@ const MAX_SIDE_SHARE: f32 = 0.4;
 struct Entry {
     label: String,
     color: Color,
+    dashed_line: bool,
 }
 
-/// Whether the `.pptx` chart shows a legend: visible, with several series or pie/doughnut slices.
+/// Whether the `.pptx` chart shows a legend: visible, with several series, trendlines, or pie/doughnut slices.
 fn is_shown(spec: &ChartSpec) -> bool {
+    let has_trendline = spec.series.iter().any(|s| !s.trendlines.is_empty());
     spec.legend.visible
         && (spec.series.len() > 1
+            || has_trendline
             || (matches!(spec.kind, ChartKind::Pie | ChartKind::Doughnut)
                 && !spec.categories.is_empty()))
 }
 
-/// Pie and doughnut charts list slices (categories); every other chart lists series.
+/// Pie and doughnut charts list slices (categories); every other chart lists series and trendlines.
 fn entries(spec: &ChartSpec, theme: &Theme) -> Vec<Entry> {
     if matches!(spec.kind, ChartKind::Pie | ChartKind::Doughnut) {
         return spec
@@ -39,17 +42,36 @@ fn entries(spec: &ChartSpec, theme: &Theme) -> Vec<Entry> {
             .map(|(i, name)| Entry {
                 label: name.clone(),
                 color: resolve_palette(theme, spec.colors.get(i).map(|c| c.as_str()), i),
+                dashed_line: false,
             })
             .collect();
     }
-    spec.series
-        .iter()
-        .enumerate()
-        .map(|(i, s)| Entry {
+    let mut list = Vec::new();
+    for (i, s) in spec.series.iter().enumerate() {
+        let base_color = series_color(spec, theme, s, i);
+        list.push(Entry {
             label: s.name.clone(),
-            color: series_color(spec, theme, s, i),
-        })
-        .collect()
+            color: base_color,
+            dashed_line: false,
+        });
+        for tl in &s.trendlines {
+            let tl_color = tl
+                .color
+                .as_deref()
+                .and_then(|c| theme.resolve_color(c))
+                .unwrap_or(base_color);
+            let label = tl
+                .label
+                .clone()
+                .unwrap_or_else(|| format!("Trendline ({})", s.name));
+            list.push(Entry {
+                label,
+                color: tl_color,
+                dashed_line: tl.dashed,
+            });
+        }
+    }
+    list
 }
 
 fn text_width(label: &str) -> f32 {
@@ -67,11 +89,20 @@ fn truncate(label: &str, max_width: f32) -> String {
 
 fn draw_entry(entry: &Entry, label: &str, x: f32, y: f32, theme: &Theme, out: &mut String) {
     let text = theme.resolve_color("text").unwrap_or(Color::DEFAULT_TEXT);
-    out.push_str(&format!(
-        "  <rect x=\"{x:.2}\" y=\"{:.2}\" width=\"{SWATCH:.2}\" height=\"{SWATCH:.2}\" fill=\"{}\"/>\n",
-        y + (ROW_HEIGHT - SWATCH) * 0.5,
-        entry.color.to_css()
-    ));
+    if entry.dashed_line {
+        let mid_y = y + ROW_HEIGHT * 0.5;
+        out.push_str(&format!(
+            "  <line x1=\"{x:.2}\" y1=\"{mid_y:.2}\" x2=\"{:.2}\" y2=\"{mid_y:.2}\" stroke=\"{}\" stroke-width=\"1.5\" stroke-dasharray=\"3 2\"/>\n",
+            x + SWATCH,
+            entry.color.to_css()
+        ));
+    } else {
+        out.push_str(&format!(
+            "  <rect x=\"{x:.2}\" y=\"{:.2}\" width=\"{SWATCH:.2}\" height=\"{SWATCH:.2}\" fill=\"{}\"/>\n",
+            y + (ROW_HEIGHT - SWATCH) * 0.5,
+            entry.color.to_css()
+        ));
+    }
     out.push_str(&format!(
         "  <text x=\"{:.2}\" y=\"{:.2}\" dominant-baseline=\"central\" font-family=\"{}\" font-size=\"{FONT_SIZE}\" fill=\"{}\">{}</text>\n",
         x + SWATCH + SWATCH_GAP,

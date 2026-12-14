@@ -49,11 +49,24 @@ pub(crate) fn rasterize(
         resources_dir: opts.base_dir.clone(),
         ..Default::default()
     };
+    options.image_href_resolver.resolve_string = Box::new(|_, _| None);
+    let default_data = usvg::ImageHrefResolver::default_data_resolver();
+    options.image_href_resolver.resolve_data = Box::new(move |mime, data, opts| {
+        const MAX_ZOOM_RASTER_PIXELS: u64 = 16_777_216;
+        if let Some((w, h)) = presentlib_layout::image_dimensions_from_bytes(&data, "")
+            && u64::from(w).saturating_mul(u64::from(h)) > MAX_ZOOM_RASTER_PIXELS
+        {
+            return None;
+        }
+        default_data(mime, data, opts)
+    });
     for font in &deck.loaded_fonts {
         options.fontdb_mut().load_font_data(font.bytes.clone());
     }
     #[cfg(not(target_arch = "wasm32"))]
-    options.fontdb_mut().load_system_fonts();
+    if presentlib_ir::security::allows_filesystem_assets() {
+        options.fontdb_mut().load_system_fonts();
+    }
     if opts.font_resolver.is_some() {
         share_fonts(fonts, options.fontdb_mut());
     }

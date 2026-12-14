@@ -97,9 +97,11 @@ What each part does:
 - **Data is text.** `categories` and `values` are comma-separated strings. This is what makes charts easy to drive from a script ([chapter 5](05-data-driven-decks.md)).
 - **`<series>`** carries `name`, `color` and `values`. A colour is a theme token (`primary`, `teal`, `neutral`) or a hex value, so the chart follows the deck theme.
 - **`<legend>`** takes `pos` (`bottom`, `top`, `left`, `right`) or `visible="false"`.
-- **`<axis>`** titles an axis and can set `min`, `max`, `scale="log"` and `gridlines`. `pos` is `left`, `bottom`, `top` or `right`.
+- **`<axis>`** titles an axis and controls bounds and appearance: `pos` (`left`, `bottom`, `top`, `right`), `min`, `max`, `scale="log"`, `major-interval`, `minor-interval`, `tick-direction` (`none`, `inside`, `outside`, `cross`), `minor-tick-direction`, `major-gridlines`, `minor-gridlines`, and `autoscale` (`locked` default vs `auto`).
+- **Styling gridlines with CSS:** Rules targeting `chart axis[pos="left"]` accept `gridline-color`, `gridline-width`, and `gridline-dash` (`solid`, `dashed`, `dotted`) plus `minor-gridline-*` equivalents, updating both the browser preview and the editable PowerPoint chart.
 
-Presentlib uses the same value-axis scale and tick intervals in the preview and the exported chart. PowerPoint retains those bounds when you edit the chart data. In Format Axis, reset the bounds and units to automatic if you want PowerPoint to rescale the chart.
+Presentlib uses the same value-axis scale and tick intervals in the preview and the exported chart by default (`autoscale="locked"`), so PowerPoint retains those bounds when you edit the chart data. Set `autoscale="auto"` on `<axis>` to leave unauthored bounds and intervals automatic in PowerPoint so charts rescale dynamically after **Edit Data** (note that in `auto` mode PowerPoint may choose a different scale from the browser preview).
+- **`<series marker="...">`** supports `none`, `circle`, `square`, `diamond`, `triangle`, and `auto` for line and combo series, and `<plot-area x y w h>` lets you tune plot margins explicitly.
 - **`<ref-line>`** draws a horizontal (`axis="left"`) or vertical (`axis="bottom"`) reference at a value, with an optional `label`.
 - **`<callout>`** adds an editable label with a leader line at one point. `series` and `point` are zero-based, and `dx` and `dy` are offsets from the point. Here the callout marks April, which is point 3.
 - **Data labels** come from `show-values="true"`, or from a `<datalabels visible="true" color="white" />` child. The stacked bar on the third slide uses the child form. `show-percent`, `format`, `label-color` and per-series `label-points` refine them.

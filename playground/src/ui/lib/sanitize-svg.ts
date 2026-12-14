@@ -361,17 +361,6 @@ function stripCssComments(s: string): string {
   return s.replace(/\/\*[\s\S]*?(?:\*\/|$)/g, "");
 }
 
-function cssUnescape(s: string): string {
-  if (s.indexOf("\\") < 0) {
-    return s;
-  }
-  return s.replace(
-    /\\(?:([0-9a-fA-F]{1,6})[ \t\n\r\f]?|([\s\S]))/g,
-    (_m, hex: string | undefined, ch: string | undefined) =>
-      hex !== undefined ? codePointToString(parseInt(hex, 16)) : (ch ?? ""),
-  );
-}
-
 function isWs(c: number): boolean {
   return c === 32 || c === 9 || c === 10 || c === 13 || c === 12;
 }
@@ -422,15 +411,10 @@ function functionNames(s: string): string[] {
  * comment/escape normalisation so `u\72l(` and `url/**\/(` cannot hide anything.
  */
 function valueIsSafe(value: string): boolean {
-  if (value.length > MAX_VALUE_LEN) {
+  if (value.length > MAX_VALUE_LEN || value.indexOf("/*") >= 0 || value.indexOf("\\") >= 0) {
     return false;
   }
-  let v = value;
-  if (v.indexOf("/*") >= 0 || v.indexOf("\\") >= 0) {
-    v = stripCssComments(v);
-    v = cssUnescape(v);
-    v = stripCssComments(v);
-  }
+  const v = value;
   // eslint-disable-next-line no-control-regex
   const compact = v.replace(/[\s\u0000-\u0020]+/g, "").toLowerCase();
   if (

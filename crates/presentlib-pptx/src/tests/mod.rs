@@ -901,3 +901,249 @@ fn reuse_reports_missing_link_target_and_mismatched_size() {
         );
     }
 }
+
+#[test]
+fn reuse_rejects_svg_payload_hidden_behind_non_svg_extension() {
+    let temp = tempfile::tempdir().unwrap();
+    let base_bytes =
+        render_pptx_bytes(&lay_out("<deck><slide><p>hi</p></slide></deck>"), None).unwrap();
+    let src_path = temp.path().join("sneaky.pptx");
+
+    // Rewrite slide1 to reference `../media/icon.xml` typed as `image/svg+xml` containing `<script>`
+    let mut reader = zip::ZipArchive::new(Cursor::new(base_bytes)).unwrap();
+    let file = File::create(&src_path).unwrap();
+    let mut writer = zip::ZipWriter::new(file);
+    let opts = zip::write::SimpleFileOptions::default();
+    for i in 0..reader.len() {
+        let mut entry = reader.by_index(i).unwrap();
+        let name = entry.name().to_string();
+        let mut content = Vec::new();
+        entry.read_to_end(&mut content).unwrap();
+        if name == "[Content_Types].xml" {
+            let s = String::from_utf8(content).unwrap().replace(
+                "</Types>",
+                r#"<Override PartName="/ppt/media/icon.xml" ContentType="image/svg+xml"/></Types>"#,
+            );
+            content = s.into_bytes();
+        } else if name == "ppt/slides/_rels/slide1.xml.rels" {
+            let s = String::from_utf8(content).unwrap().replace(
+                "</Relationships>",
+                r#"<Relationship Id="rId99" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="../media/icon.xml"/></Relationships>"#,
+            );
+            content = s.into_bytes();
+        }
+        writer.start_file(name, opts).unwrap();
+        Write::write_all(&mut writer, &content).unwrap();
+    }
+    writer.start_file("ppt/media/icon.xml", opts).unwrap();
+    Write::write_all(
+        &mut writer,
+        br#"<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>"#,
+    )
+    .unwrap();
+    writer.finish().unwrap();
+
+    let dst = lay_out(r#"<deck><slide pptx="sneaky.pptx" slide-number="1" /></deck>"#);
+    let err = render_pptx_bytes(&dst, Some(temp.path())).unwrap_err();
+    assert!(err.to_string().contains("MIME type") || err.to_string().contains("SVG"));
+}
+
+#[derive(Debug, Default)]
+struct CxnEdge {
+    in_group: bool,
+    prst: String,
+    cx: Option<i64>,
+    cy: Option<i64>,
+    line_w: Option<i64>,
+    color: String,
+}
+
+fn collect_border_edges(xml: &str) -> (usize, usize, Vec<CxnEdge>) {
+    use quick_xml::Reader;
+    use quick_xml::events::Event;
+
+    #[derive(Default)]
+    struct ActiveCxn {
+        name: String,
+        in_group: bool,
+        prst: String,
+        cx: Option<i64>,
+        cy: Option<i64>,
+        line_w: Option<i64>,
+        color: String,
+    }
+
+    let mut reader = Reader::from_str(xml);
+    let mut stack: Vec<String> = Vec::new();
+    let mut max_group_depth = 0usize;
+    let mut group_card_shapes = 0usize;
+    let mut loose_border_sp = 0usize;
+    let mut edges = Vec::new();
+    let mut cur_cxn: Option<ActiveCxn> = None;
+
+    let attr = |e: &quick_xml::events::BytesStart<'_>, key: &[u8]| -> Option<String> {
+        e.attributes()
+            .flatten()
+            .find(|a| a.key.as_ref() == key)
+            .and_then(|a| a.unescape_value().ok().map(|s| s.into_owned()))
+    };
+
+    loop {
+        match reader.read_event().unwrap() {
+            Event::Eof => break,
+            Event::Start(e) => {
+                let tag = String::from_utf8_lossy(e.name().as_ref()).into_owned();
+                let grp_depth = stack.iter().filter(|t| *t == "p:grpSp").count();
+                if tag == "p:grpSp" {
+                    max_group_depth = max_group_depth.max(grp_depth + 1);
+                } else if tag == "p:sp" && grp_depth >= 1 {
+                    group_card_shapes += 1;
+                } else if tag == "p:cxnSp" {
+                    cur_cxn = Some(ActiveCxn {
+                        in_group: grp_depth >= 1,
+                        ..Default::default()
+                    });
+                } else if let Some(c) = cur_cxn.as_mut() {
+                    match tag.as_str() {
+                        "p:cNvPr" => c.name = attr(&e, b"name").unwrap_or_default(),
+                        "a:prstGeom" => c.prst = attr(&e, b"prst").unwrap_or_default(),
+                        "a:ext" => {
+                            c.cx = attr(&e, b"cx").and_then(|v| v.parse().ok());
+                            c.cy = attr(&e, b"cy").and_then(|v| v.parse().ok());
+                        }
+                        "a:ln" => c.line_w = attr(&e, b"w").and_then(|v| v.parse().ok()),
+                        "a:srgbClr" => c.color = attr(&e, b"val").unwrap_or_default(),
+                        _ => {}
+                    }
+                } else if tag == "p:cNvPr"
+                    && grp_depth == 0
+                    && stack.last().is_some_and(|p| p == "p:nvSpPr")
+                    && attr(&e, b"name").as_deref() == Some("border-side")
+                {
+                    loose_border_sp += 1;
+                }
+                stack.push(tag);
+            }
+            Event::Empty(e) => {
+                let tag = String::from_utf8_lossy(e.name().as_ref()).into_owned();
+                let grp_depth = stack.iter().filter(|t| *t == "p:grpSp").count();
+                if let Some(c) = cur_cxn.as_mut() {
+                    match tag.as_str() {
+                        "p:cNvPr" => c.name = attr(&e, b"name").unwrap_or_default(),
+                        "a:prstGeom" => c.prst = attr(&e, b"prst").unwrap_or_default(),
+                        "a:ext" => {
+                            c.cx = attr(&e, b"cx").and_then(|v| v.parse().ok());
+                            c.cy = attr(&e, b"cy").and_then(|v| v.parse().ok());
+                        }
+                        "a:ln" => c.line_w = attr(&e, b"w").and_then(|v| v.parse().ok()),
+                        "a:srgbClr" => c.color = attr(&e, b"val").unwrap_or_default(),
+                        _ => {}
+                    }
+                } else if tag == "p:cNvPr"
+                    && grp_depth == 0
+                    && stack.last().is_some_and(|p| p == "p:nvSpPr")
+                    && attr(&e, b"name").as_deref() == Some("border-side")
+                {
+                    loose_border_sp += 1;
+                }
+            }
+            Event::End(e) => {
+                let tag = String::from_utf8_lossy(e.name().as_ref()).into_owned();
+                stack.pop();
+                if tag == "p:cxnSp"
+                    && let Some(c) = cur_cxn.take()
+                    && c.name == "border-side"
+                {
+                    edges.push(CxnEdge {
+                        in_group: c.in_group,
+                        prst: c.prst,
+                        cx: c.cx,
+                        cy: c.cy,
+                        line_w: c.line_w,
+                        color: c.color,
+                    });
+                }
+            }
+            _ => {}
+        }
+    }
+    assert_eq!(loose_border_sp, 0, "no border-side <p:sp> outside group");
+    (max_group_depth, group_card_shapes, edges)
+}
+
+#[test]
+fn side_borders_group_with_card_as_native_line_connectors() {
+    let html = r#"
+        <deck>
+          <style>
+            .step {
+              width: 400pt;
+              height: 100pt;
+              background: white;
+              border: 1pt solid #DCE5E3;
+              border-left: 5pt solid #159A91;
+              border-radius: 8pt;
+              padding: 12pt 16pt;
+            }
+          </style>
+          <slide>
+            <box class="step"><p>Write slides in HTML</p></box>
+          </slide>
+        </deck>
+    "#;
+    let s1 = read_entry(&mut render_archive(html), "ppt/slides/slide1.xml");
+    let (max_depth, group_cards, edges) = collect_border_edges(&s1);
+    assert_eq!(
+        max_depth, 1,
+        "card and its side borders share one <p:grpSp>"
+    );
+    assert_eq!(group_cards, 1, "group wraps the rounded card shape");
+    assert_eq!(edges.len(), 4, "all four side borders are <p:cxnSp>");
+    assert!(edges.iter().all(|e| e.in_group && e.prst == "line"));
+
+    let teal_left = edges
+        .iter()
+        .filter(|e| e.color == "159A91")
+        .collect::<Vec<_>>();
+    assert_eq!(teal_left.len(), 1);
+    assert_eq!(teal_left[0].line_w, Some(63_500));
+    assert_eq!(teal_left[0].cx, Some(0));
+    assert!(teal_left[0].cy.is_some_and(|cy| cy > 0));
+
+    let gray_horiz = edges
+        .iter()
+        .filter(|e| e.color == "DCE5E3" && e.cy == Some(0))
+        .collect::<Vec<_>>();
+    assert_eq!(gray_horiz.len(), 2);
+    assert!(
+        gray_horiz
+            .iter()
+            .all(|e| e.line_w == Some(12_700) && e.cx.is_some_and(|cx| cx > 0))
+    );
+
+    let grouped_html = r#"
+        <deck>
+          <style>
+            .step {
+              width: 400pt;
+              height: 100pt;
+              background: white;
+              border: 1pt solid #DCE5E3;
+              border-left: 5pt solid #159A91;
+              border-radius: 8pt;
+            }
+          </style>
+          <slide>
+            <box grouped class="step"><p>Grouped card</p></box>
+          </slide>
+        </deck>
+    "#;
+    let grouped_s1 = read_entry(&mut render_archive(grouped_html), "ppt/slides/slide1.xml");
+    let (grouped_depth, _, grouped_edges) = collect_border_edges(&grouped_s1);
+    assert_eq!(
+        grouped_depth, 1,
+        "already-grouped box must not nest <p:grpSp>"
+    );
+    assert_eq!(grouped_edges.len(), 4);
+    assert!(grouped_edges.iter().all(|e| e.in_group));
+}

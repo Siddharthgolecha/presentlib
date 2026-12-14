@@ -35,6 +35,19 @@ impl SvgRenderer<'_> {
         }
         let opacity = opacity_attr(ln);
 
+        let link_href = ln
+            .node
+            .href
+            .as_deref()
+            .filter(|h| presentlib_ir::security::safe_hyperlink(h));
+        if let Some(href) = link_href {
+            self.out
+                .push_str(&format!(r#"<a href="{}">"#, svg_escape(href)));
+            if let Some(title) = ln.node.tooltip.as_deref() {
+                self.out
+                    .push_str(&format!("<title>{}</title>", svg_escape(title)));
+            }
+        }
         let semantics = if ln.node.is_decorative() {
             Some(String::from(r#"<g aria-hidden="true">"#))
         } else {
@@ -62,6 +75,9 @@ impl SvgRenderer<'_> {
         }
         if semantics.is_some() {
             self.out.push_str("</g>");
+        }
+        if link_href.is_some() {
+            self.out.push_str("</a>");
         }
 
         if self.opts.show_boxes && ln.node.tag != "spacer" {
@@ -120,6 +136,243 @@ impl SvgRenderer<'_> {
             NodeKind::SmartArt(spec) => self.emit_smartart(ln, spec),
             NodeKind::Table { .. } => self.emit_table_node(ln),
             NodeKind::Zoom { kind, targets, .. } => self.emit_zoom(ln, *kind, targets, opacity),
+            NodeKind::Progress { value, max } => self.emit_progress_svg(ln, *value, *max, opacity),
+            NodeKind::Meter {
+                value,
+                min,
+                max,
+                low,
+                high,
+                optimum,
+            } => self.emit_meter_svg(ln, *value, *min, *max, *low, *high, *optimum, opacity),
+            NodeKind::Checkbox { checked, label } => {
+                self.emit_checkbox_svg(ln, *checked, label, opacity);
+            }
+            NodeKind::Fieldset { legend, .. } => {
+                self.emit_fieldset_svg(ln, legend.as_deref(), opacity);
+            }
+        }
+    }
+
+    fn emit_progress_svg(&mut self, ln: &LayoutNode, value: Option<f32>, max: f32, opacity: &str) {
+        let ratio = value
+            .map(|v| (v / max.max(1e-6)).clamp(0.0, 1.0))
+            .unwrap_or(0.35);
+        let fill = ln
+            .style
+            .accent_color
+            .or_else(|| self.theme.resolve_color("primary"))
+            .unwrap_or(Color::DEFAULT_PRIMARY);
+        let track = match &ln.style.background {
+            Some(Background::Solid(c)) => *c,
+            _ => self
+                .theme
+                .resolve_color("surface")
+                .unwrap_or(Color::rgb(230, 233, 238)),
+        };
+        self.emit_bar_widget_svg(ln, ratio, track, fill, opacity);
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn emit_meter_svg(
+        &mut self,
+        ln: &LayoutNode,
+        value: f32,
+        min: f32,
+        max: f32,
+        low: Option<f32>,
+        high: Option<f32>,
+        optimum: Option<f32>,
+        opacity: &str,
+    ) {
+        let ratio = ((value - min) / (max - min).max(1e-6)).clamp(0.0, 1.0);
+        let green = self
+            .theme
+            .resolve_color("green")
+            .unwrap_or(Color::rgb(25, 128, 56));
+        let orange = self
+            .theme
+            .resolve_color("orange")
+            .unwrap_or(Color::rgb(255, 131, 43));
+        let red = self
+            .theme
+            .resolve_color("red")
+            .unwrap_or(Color::rgb(218, 30, 40));
+        let in_low = low.is_some_and(|l| value < l);
+        let in_high = high.is_some_and(|h| value > h);
+        let fill = ln.style.accent_color.unwrap_or_else(|| match optimum {
+            Some(opt) if low.is_some_and(|l| opt < l) => {
+                if in_low {
+                    green
+                } else if in_high {
+                    red
+                } else {
+                    orange
+                }
+            }
+            Some(opt) if high.is_some_and(|h| opt > h) => {
+                if in_high {
+                    green
+                } else if in_low {
+                    red
+                } else {
+                    orange
+                }
+            }
+            _ => {
+                if in_low || in_high {
+                    orange
+                } else {
+                    green
+                }
+            }
+        });
+        let track = match &ln.style.background {
+            Some(Background::Solid(c)) => *c,
+            _ => self
+                .theme
+                .resolve_color("surface")
+                .unwrap_or(Color::rgb(230, 233, 238)),
+        };
+        self.emit_bar_widget_svg(ln, ratio, track, fill, opacity);
+    }
+
+    fn emit_bar_widget_svg(
+        &mut self,
+        ln: &LayoutNode,
+        ratio: f32,
+        track: Color,
+        fill: Color,
+        opacity: &str,
+    ) {
+        let r = ln.rect;
+        let rx = if ln.style.border_radius > 0.0 {
+            ln.style.border_radius.min(r.height * 0.5)
+        } else {
+            (r.height * 0.5).min(6.0)
+        };
+        self.out.push_str(&format!(
+            r#"<rect x="{:.2}" y="{:.2}" width="{:.2}" height="{:.2}" rx="{rx:.2}" fill="{}"{opacity}/>"#,
+            r.x,
+            r.y,
+            r.width.max(1.0),
+            r.height.max(1.0),
+            track.to_css(),
+        ));
+        let fw = r.width * ratio;
+        if fw > 0.5 {
+            self.out.push_str(&format!(
+                r#"<rect x="{:.2}" y="{:.2}" width="{:.2}" height="{:.2}" rx="{rx:.2}" fill="{}"{opacity}/>"#,
+                r.x,
+                r.y,
+                fw,
+                r.height.max(1.0),
+                fill.to_css(),
+            ));
+        }
+    }
+
+    fn emit_checkbox_svg(
+        &mut self,
+        ln: &LayoutNode,
+        checked: bool,
+        label: &[presentlib_ir::RichSpan],
+        opacity: &str,
+    ) {
+        let r = ln.rect;
+        let box_size = 12.0f32.min(r.height.max(8.0));
+        let box_y = r.y + ((r.height - box_size) / 2.0).max(0.0);
+        let primary = ln
+            .style
+            .accent_color
+            .or_else(|| self.theme.resolve_color("primary"))
+            .unwrap_or(Color::DEFAULT_PRIMARY);
+        let border = self
+            .theme
+            .resolve_color("border")
+            .unwrap_or(Color::DEFAULT_BORDER);
+        let rx = if ln.style.border_radius > 0.0 {
+            ln.style.border_radius.min(box_size * 0.5)
+        } else {
+            2.2
+        };
+        let fill = if checked {
+            primary.to_css()
+        } else {
+            self.theme.background.to_css()
+        };
+        let stroke = if checked {
+            primary.to_css()
+        } else {
+            border.to_css()
+        };
+        self.out.push_str(&format!(
+            r#"<rect x="{:.2}" y="{:.2}" width="{box_size:.2}" height="{box_size:.2}" rx="{rx:.2}" fill="{fill}" stroke="{stroke}" stroke-width="1.2"{opacity}/>"#,
+            r.x, box_y
+        ));
+        if checked {
+            self.out.push_str(&format!(
+                r##"<text x="{:.2}" y="{:.2}" font-size="9" font-weight="700" fill="#FFFFFF" text-anchor="middle" dominant-baseline="central">✓</text>"##,
+                r.x + box_size * 0.5,
+                box_y + box_size * 0.52,
+            ));
+        }
+        if !label.is_empty() {
+            let mut lbl_ln = ln.clone();
+            lbl_ln.rect.x = r.x + box_size + 6.0;
+            lbl_ln.rect.width = (r.width - box_size - 6.0).max(10.0);
+            let paras = [label.to_vec()];
+            self.emit_paragraphs_svg(&lbl_ln, &paras, true);
+        }
+    }
+
+    fn emit_fieldset_svg(
+        &mut self,
+        ln: &LayoutNode,
+        legend: Option<&[presentlib_ir::RichSpan]>,
+        opacity: &str,
+    ) {
+        let r = ln.rect;
+        let y_off = if legend.is_some() { 6.0 } else { 0.0 };
+        let border = ln
+            .style
+            .border_color
+            .or_else(|| self.theme.resolve_color("border"))
+            .unwrap_or(Color::DEFAULT_BORDER);
+        let bw = if ln.style.border_width > 0.0 {
+            ln.style.border_width
+        } else {
+            1.0
+        };
+        self.out.push_str(&format!(
+            r#"<rect x="{:.2}" y="{:.2}" width="{:.2}" height="{:.2}" rx="4" fill="none" stroke="{}" stroke-width="{bw:.2}"{opacity}/>"#,
+            r.x,
+            r.y + y_off,
+            r.width.max(1.0),
+            (r.height - y_off).max(1.0),
+            border.to_css(),
+        ));
+        if let Some(spans) = legend
+            && !spans.is_empty()
+        {
+            let text_len: usize = spans.iter().map(|s| s.text.chars().count()).sum();
+            let lw = ((text_len as f32) * 7.2 + 12.0).clamp(32.0, (r.width - 20.0).max(32.0));
+            self.out.push_str(&format!(
+                r#"<rect x="{:.2}" y="{:.2}" width="{lw:.2}" height="14" fill="{}"/>"#,
+                r.x + 10.0,
+                r.y,
+                self.theme.background.to_css(),
+            ));
+            let mut leg_ln = ln.clone();
+            leg_ln.rect.x = r.x + 14.0;
+            leg_ln.rect.y = r.y;
+            leg_ln.rect.width = lw - 8.0;
+            leg_ln.rect.height = 14.0;
+            let paras = [spans.to_vec()];
+            self.emit_paragraphs_svg(&leg_ln, &paras, false);
+        }
+        for child in &ln.children {
+            self.emit_node(child);
         }
     }
 
@@ -129,6 +382,7 @@ impl SvgRenderer<'_> {
             marker,
             indent_pt,
             item_gap_pt,
+            ..
         } = &ln.node.kind
         else {
             return;
@@ -193,10 +447,21 @@ impl SvgRenderer<'_> {
             borders,
             header_fill,
             zebra,
+            caption,
+            ..
         } = &ln.node.kind
         else {
             return;
         };
+        let mut table_ln = ln.clone();
+        let has_caption = caption.as_ref().is_some_and(|p| !p.is_empty());
+        let caption_bottom = ln.style.caption_side == presentlib_style::CaptionSide::Bottom;
+        if has_caption {
+            if !caption_bottom {
+                table_ln.rect.y += 22.0;
+            }
+            table_ln.rect.height = (table_ln.rect.height - 22.0).max(20.0);
+        }
         let params = TableParams {
             rows,
             col_widths,
@@ -204,9 +469,30 @@ impl SvgRenderer<'_> {
             header_fill: header_fill.as_deref(),
             zebra: *zebra,
         };
-        emit_table_svg(ln, &params, self.theme, self.font_css(), &mut self.out);
-        let geometry =
-            table_cell_rectangles_with_heights(rows, col_widths, ln.rect, &ln.table_row_heights_pt);
+        emit_table_svg(
+            &table_ln,
+            &params,
+            self.theme,
+            self.font_css(),
+            &mut self.out,
+        );
+        if let Some(cap_paras) = caption
+            && !cap_paras.is_empty()
+        {
+            let mut cap_ln = ln.clone();
+            cap_ln.rect.height = 18.0;
+            if caption_bottom {
+                cap_ln.rect.y = table_ln.rect.y + table_ln.rect.height + 4.0;
+            }
+            cap_ln.style.font_size = (ln.style.font_size * 0.85).max(10.0);
+            self.emit_paragraphs_svg(&cap_ln, cap_paras, true);
+        }
+        let geometry = table_cell_rectangles_with_heights(
+            rows,
+            col_widths,
+            table_ln.rect,
+            &table_ln.table_row_heights_pt,
+        );
         for (ri, row) in rows.iter().enumerate() {
             for (ci, cell) in row.iter().enumerate() {
                 let Some(rect) = geometry.get(ri).and_then(|r| r.get(ci)).copied().flatten() else {

@@ -54,21 +54,46 @@ pub(super) fn render_horizontal_bars(
     } else {
         (width * 0.25).clamp(64.0, 110.0)
     };
-    // Room under the rows for the value numbers (14) and the value-axis title.
-    let ph = (height - 30.0 - bottom_room).max(20.0);
+    let has_outside_labels = !matches!(spec.kind, ChartKind::StackedBar | ChartKind::StackedBar100)
+        && (spec.data_labels.visible
+            || spec
+                .series
+                .iter()
+                .any(|s| s.show_values == Some(true) || !s.label_points.is_empty()));
+    let right_pad = if has_outside_labels { 28.0 } else { 14.0 };
+    let (px, py, pw, ph) = if let Some(pa) = spec.plot_area
+        && pa.x.is_finite()
+        && pa.y.is_finite()
+        && pa.w.is_finite()
+        && pa.h.is_finite()
+    {
+        (
+            frame.x + frame.width * pa.x.clamp(0.0, 0.9),
+            frame.y + frame.height * pa.y.clamp(0.0, 0.9),
+            (frame.width * pa.w.clamp(0.05, 1.0)).max(30.0),
+            (frame.height * pa.h.clamp(0.05, 1.0)).max(20.0),
+        )
+    } else {
+        (
+            x + lbl_w + 6.0,
+            y + 8.0,
+            (width - lbl_w - right_pad).max(30.0),
+            (height - 30.0 - bottom_room).max(20.0),
+        )
+    };
     let stacking = match spec.kind {
         ChartKind::StackedBar100 => Stacking::Percent100,
         ChartKind::StackedBar => Stacking::Stacked,
         _ => Stacking::Clustered,
     };
     let layout = BarLayout {
-        label_right: x + lbl_w,
-        px: x + lbl_w + 6.0,
-        pw: (width - lbl_w - 14.0).max(30.0),
-        py: y + 8.0,
+        label_right: (px - 6.0).max(x),
+        px,
+        pw,
+        py,
         row_slot: ph / cats as f32,
         categories: cats,
-        axis: ValueAxis::resolve(spec, AxisPos::Bottom),
+        axis: ValueAxis::resolve_with_theme(spec, AxisPos::Bottom, Some(theme)),
         stacking,
     };
 
@@ -147,15 +172,39 @@ fn draw_row_segments(
             "  <rect x=\"{sx:.2}\" y=\"{seg_y:.2}\" width=\"{bw:.2}\" height=\"{seg_h:.2}\" fill=\"{}\"/>\n",
             clr.to_css()
         ));
-        if label_visible(spec, s, c_idx) && bw >= 20.0 {
-            out.push_str(&format!(
-                "  <text x=\"{:.2}\" y=\"{:.2}\" text-anchor=\"middle\" dominant-baseline=\"central\" font-family=\"{}\" font-size=\"9.5\" fill=\"{}\">{}</text>\n",
-                sx + bw * 0.5,
-                seg_y + seg_h * 0.5,
-                xml_escape(&theme.body_font),
-                contrasting_text(clr).to_css(),
-                fmt_num(v)
-            ));
+        if label_visible(spec, s, c_idx) {
+            if layout.stacking.is_stacked() {
+                if bw >= 20.0 {
+                    out.push_str(&format!(
+                        "  <text x=\"{:.2}\" y=\"{:.2}\" text-anchor=\"middle\" dominant-baseline=\"central\" font-family=\"{}\" font-size=\"9.5\" fill=\"{}\">{}</text>\n",
+                        sx + bw * 0.5,
+                        seg_y + seg_h * 0.5,
+                        xml_escape(&theme.body_font),
+                        contrasting_text(clr).to_css(),
+                        fmt_num(v)
+                    ));
+                }
+            } else {
+                // Match PowerPoint clustered horizontal bar data labels (`outEnd`): outside the bar end.
+                let text_clr = s
+                    .label_color
+                    .as_deref()
+                    .or(spec.data_labels.color.as_deref())
+                    .and_then(|c| theme.resolve_color(c))
+                    .unwrap_or_else(|| theme.resolve_color("text").unwrap_or(Color::DEFAULT_TEXT));
+                let (lx, anchor) = if v < 0.0 {
+                    (sx - 4.0, "end")
+                } else {
+                    (sx + bw + 4.0, "start")
+                };
+                out.push_str(&format!(
+                    "  <text x=\"{lx:.2}\" y=\"{:.2}\" text-anchor=\"{anchor}\" dominant-baseline=\"central\" font-family=\"{}\" font-size=\"9.5\" fill=\"{}\">{}</text>\n",
+                    seg_y + seg_h * 0.5,
+                    xml_escape(&theme.body_font),
+                    text_clr.to_css(),
+                    fmt_num(v)
+                ));
+            }
         }
     }
 }

@@ -1,6 +1,7 @@
 //! Category, value, XY and secondary axis elements.
 
-use presentlib_ir::{AxisPos, ChartAxis, ChartSpec, Color, Theme};
+use presentlib_ir::units::pt_to_emu;
+use presentlib_ir::{AxisAutoscale, AxisPos, ChartAxis, ChartSpec, Color, GridlineDash, Theme};
 use presentlib_xml::El;
 
 use crate::axis::{ValueAxis, axis_grid_color, axis_line_color, is_horizontal_bar};
@@ -64,27 +65,74 @@ fn line_style(color: Color) -> El {
     El::new("c:spPr").child(El::new("a:ln").attr("w", 7620).child(solid_fill(color)))
 }
 
+fn gridline_sp_pr(color: Color, width_pt: f32, dash: GridlineDash) -> El {
+    let mut ln = El::new("a:ln")
+        .attr("w", pt_to_emu(width_pt.max(0.25)))
+        .child(solid_fill(color));
+    if dash != GridlineDash::Solid {
+        ln = ln.child(El::new("a:prstDash").attr("val", dash.ooxml_val()));
+    }
+    El::new("c:spPr").child(ln)
+}
+
 fn category_axis(id: u32, pos: AxisPos, axis: Option<&ChartAxis>) -> El {
+    let major_tick = axis
+        .and_then(|a| a.major_tick_mark)
+        .map_or("none", |t| t.ooxml_val());
+    let minor_tick = axis
+        .and_then(|a| a.minor_tick_mark)
+        .map_or("none", |t| t.ooxml_val());
     El::new("c:catAx")
         .child(val_el("c:axId", id))
         .child(El::new("c:scaling").child(orientation()))
         .child(val_el("c:delete", is_deleted(axis)))
         .child(val_el("c:axPos", axis_pos_code(pos)))
         .child_opt(axis_title_el(axis))
-        .child(val_el("c:majorTickMark", "none"))
-        .child(val_el("c:minorTickMark", "none"))
+        .child(val_el("c:majorTickMark", major_tick))
+        .child(val_el("c:minorTickMark", minor_tick))
 }
 
 fn value_axis(spec: &ChartSpec, theme: &Theme, pos: AxisPos, id: u32, cross_id: u32) -> El {
-    let axis = ValueAxis::resolve(spec, pos);
+    let axis = ValueAxis::resolve_with_theme(spec, pos, Some(theme));
+    let (emit_max, emit_min, emit_major_unit, emit_minor_unit) =
+        if axis.autoscale == AxisAutoscale::Auto {
+            (
+                axis.authored_max,
+                axis.authored_min,
+                axis.authored_major_unit,
+                axis.authored_minor_unit,
+            )
+        } else {
+            (
+                Some(axis.max),
+                Some(axis.min),
+                axis.log_base.is_none().then_some(axis.major_unit),
+                axis.log_base.is_none().then_some(axis.minor_unit()),
+            )
+        };
     let scaling = El::new("c:scaling")
         .child_opt(axis.log_base.map(|base| val_el("c:logBase", base)))
         .child(orientation())
-        .child(val_el("c:max", axis.max))
-        .child(val_el("c:min", axis.min));
-    let grid = axis
-        .gridlines
-        .then(|| El::new("c:majorGridlines").child(line_style(axis_grid_color(theme))));
+        .child_opt(emit_max.map(|v| val_el("c:max", v)))
+        .child_opt(emit_min.map(|v| val_el("c:min", v)));
+    let major_grid_color = axis
+        .major_grid_color
+        .unwrap_or_else(|| axis_grid_color(theme));
+    let grid = axis.gridlines.then(|| {
+        El::new("c:majorGridlines").child(gridline_sp_pr(
+            major_grid_color,
+            axis.major_grid_width_pt,
+            axis.major_grid_dash,
+        ))
+    });
+    let minor_grid_color = axis.minor_grid_color.unwrap_or(major_grid_color);
+    let minor_grid = axis.minor_gridlines.then(|| {
+        El::new("c:minorGridlines").child(gridline_sp_pr(
+            minor_grid_color,
+            axis.minor_grid_width_pt,
+            axis.minor_grid_dash,
+        ))
+    });
     let percent_format = axis.percent.then(|| {
         El::new("c:numFmt")
             .attr("formatCode", "0%")
@@ -96,17 +144,11 @@ fn value_axis(spec: &ChartSpec, theme: &Theme, pos: AxisPos, id: u32, cross_id: 
         .child(val_el("c:delete", flag(!axis.visible)))
         .child(val_el("c:axPos", axis_pos_code(pos)))
         .child_opt(grid)
+        .child_opt(minor_grid)
         .child_opt(axis_title_el(find_axis(&spec.axes, pos)))
         .child_opt(percent_format)
-        .child(val_el("c:majorTickMark", "out"))
-        .child(val_el(
-            "c:minorTickMark",
-            if axis.log_base.is_some() {
-                "none"
-            } else {
-                "out"
-            },
-        ));
+        .child(val_el("c:majorTickMark", axis.major_tick_mark.ooxml_val()))
+        .child(val_el("c:minorTickMark", axis.minor_tick_mark.ooxml_val()));
     let val = if pos == AxisPos::Right {
         val.child(val_el("c:tickLblPos", "nextTo"))
             .child(line_style(axis_line_color(theme)))
@@ -115,16 +157,8 @@ fn value_axis(spec: &ChartSpec, theme: &Theme, pos: AxisPos, id: u32, cross_id: 
     } else {
         axis_tail(val, cross_id, theme)
     };
-    val.child_opt(
-        axis.log_base
-            .is_none()
-            .then(|| val_el("c:majorUnit", axis.major_unit)),
-    )
-    .child_opt(
-        axis.log_base
-            .is_none()
-            .then(|| val_el("c:minorUnit", axis.minor_unit())),
-    )
+    val.child_opt(emit_major_unit.map(|u| val_el("c:majorUnit", u)))
+        .child_opt(emit_minor_unit.map(|u| val_el("c:minorUnit", u)))
 }
 
 pub(super) fn axes_els(spec: &ChartSpec, theme: &Theme) -> Vec<El> {

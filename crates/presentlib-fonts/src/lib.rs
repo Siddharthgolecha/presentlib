@@ -62,6 +62,8 @@ pub use presentlib_ir::{FontResolver, GenericFamily, Resolution, ResolutionKind}
 
 /// Largest accepted user font file.
 pub const MAX_USER_FONT_BYTES: usize = 16 * 1024 * 1024;
+/// Cumulative byte limit across all distinct user font files in a font system.
+pub const MAX_USER_FONT_TOTAL_BYTES: usize = 64 * 1024 * 1024;
 /// Most faces a host may add with [`add_user_font`].
 pub const MAX_USER_FACES: usize = 64;
 
@@ -203,6 +205,14 @@ pub fn add_user_font(
             limit: MAX_USER_FACES,
         });
     }
+    let existing_bytes = total_user_font_bytes(db);
+    let next_total = existing_bytes.saturating_add(bytes.len());
+    if next_total > MAX_USER_FONT_TOTAL_BYTES {
+        return Err(FontError::TooLarge {
+            size: next_total,
+            limit: MAX_USER_FONT_TOTAL_BYTES,
+        });
+    }
 
     let db = font_system.db_mut();
     for face in &incoming {
@@ -217,6 +227,23 @@ pub fn add_user_font(
     }
     db.load_font_source(Source::Binary(Arc::new(bytes.to_vec())));
     Ok(provided)
+}
+
+fn total_user_font_bytes(db: &Database) -> usize {
+    let mut seen_ptrs = std::collections::HashSet::new();
+    let mut total = 0usize;
+    for face in db.faces() {
+        if source_of(&face.source) != FaceSource::User {
+            continue;
+        }
+        if let Source::Binary(data) = &face.source {
+            let slice = (**data).as_ref();
+            if seen_ptrs.insert(slice.as_ptr() as usize) {
+                total = total.saturating_add(slice.len());
+            }
+        }
+    }
+    total
 }
 
 fn describe(info: &FaceInfo, source: FaceSource, bytes: usize) -> FontFace {
@@ -255,6 +282,14 @@ fn validate_font_bytes(bytes: &[u8]) -> Result<(), FontError> {
         return Err(FontError::UnsupportedContainer);
     }
     let count = ttf_parser::fonts_in_collection(bytes).unwrap_or(1);
+    if count == 0 {
+        return Err(FontError::NotAFont("no readable face".to_string()));
+    }
+    if count as usize > MAX_USER_FACES {
+        return Err(FontError::TooManyFaces {
+            limit: MAX_USER_FACES,
+        });
+    }
     for index in 0..count {
         ttf_parser::Face::parse(bytes, index)
             .map_err(|err| FontError::NotAFont(err.to_string()))?;

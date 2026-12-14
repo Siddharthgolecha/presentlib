@@ -71,11 +71,21 @@ impl ResourceLimits {
         let ceiling = Self::untrusted();
         self.input_bytes = self.input_bytes.min(ceiling.input_bytes);
         self.asset_bytes = self.asset_bytes.min(ceiling.asset_bytes);
+        self.html_depth = self.html_depth.min(ceiling.html_depth);
         self.html_nodes = self.html_nodes.min(ceiling.html_nodes);
+        self.math_depth = self.math_depth.min(ceiling.math_depth);
         self.include_depth = self.include_depth.min(ceiling.include_depth);
+        self.template_depth = self.template_depth.min(ceiling.template_depth);
+        self.template_nodes = self.template_nodes.min(ceiling.template_nodes);
+        self.template_iterations = self.template_iterations.min(ceiling.template_iterations);
         self.zip_part_bytes = self.zip_part_bytes.min(ceiling.zip_part_bytes);
         self.zip_total_bytes = self.zip_total_bytes.min(ceiling.zip_total_bytes);
+        self.relationship_depth = self.relationship_depth.min(ceiling.relationship_depth);
         self.diagram_source_bytes = self.diagram_source_bytes.min(ceiling.diagram_source_bytes);
+        self.diagram_timeout = self.diagram_timeout.min(ceiling.diagram_timeout);
+        self.verifier_timeout = self.verifier_timeout.min(ceiling.verifier_timeout);
+        self.script_timeout = self.script_timeout.min(ceiling.script_timeout);
+        self.script_heap_bytes = self.script_heap_bytes.min(ceiling.script_heap_bytes);
     }
 }
 
@@ -115,6 +125,18 @@ impl SecurityPolicy {
             scripts: false,
             ..Self::restricted()
         }
+    }
+
+    /// Return a policy copy with template scripts disabled.
+    pub fn without_scripts(mut self) -> Self {
+        self.scripts = false;
+        self
+    }
+
+    /// Return a policy copy with external diagram providers disabled.
+    pub fn without_external_diagrams(mut self) -> Self {
+        self.external_diagrams = false;
+        self
     }
 
     /// Allow HTTP(S) image references in exported SVGs for a trusted local project.

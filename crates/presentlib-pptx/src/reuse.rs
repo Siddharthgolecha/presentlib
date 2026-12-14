@@ -129,6 +129,12 @@ impl ImportedSlides {
     ) -> Result<(), ImportError> {
         let mut zip =
             ZipArchive::new(Cursor::new(bytes)).map_err(|err| ImportError::new(err.to_string()))?;
+        if zip.len() > MAX_REUSE_ZIP_ENTRIES {
+            return Err(ImportError::new(format!(
+                "source deck has too many ZIP entries ({} > {MAX_REUSE_ZIP_ENTRIES})",
+                zip.len()
+            )));
+        }
         let (source_size, ids) =
             presentation(&read_part(&mut zip, "ppt/presentation.xml", remaining)?)?;
         if source_size != size {
@@ -225,6 +231,9 @@ impl ImportedSlides {
     }
 }
 
+const MAX_REUSE_ZIP_ENTRIES: usize = 10_000;
+const MAX_REUSE_OUTPUT_PARTS: usize = 10_000;
+
 struct SlideGraph<'a, R: Read + Seek> {
     zip: &'a mut ZipArchive<R>,
     remaining: &'a mut u64,
@@ -238,16 +247,31 @@ struct SlideGraph<'a, R: Read + Seek> {
 
 impl<R: Read + Seek> SlideGraph<'_, R> {
     fn copy(&mut self, source: &str, dest: &str) -> Result<(), ImportError> {
+        if self.output.parts.len() >= MAX_REUSE_OUTPUT_PARTS {
+            return Err(ImportError::new(format!(
+                "imported slides exceed maximum of {MAX_REUSE_OUTPUT_PARTS} output parts"
+            )));
+        }
         let mut blob = read_part(self.zip, source, self.remaining)?;
+        let mime = if !source.starts_with("ppt/slides/") {
+            let m = self
+                .types
+                .for_part(source)
+                .ok_or_else(|| ImportError::new(format!("untyped package part {source}")))?;
+            Some(m)
+        } else {
+            None
+        };
+        if !presentlib_ir::security::validate_package_part_with_mime(source, mime, &blob) {
+            return Err(ImportError::new(format!(
+                "{source}: unsafe external relationships, MIME type, or SVG resources"
+            )));
+        }
         if self.output.masters.contains(dest) {
             blob = xml::offset_layout_ids(&blob, &mut self.output.layout_ids)?;
         }
         self.output.parts.insert(dest.into(), blob);
-        if !source.starts_with("ppt/slides/") {
-            let mime = self
-                .types
-                .for_part(source)
-                .ok_or_else(|| ImportError::new(format!("untyped package part {source}")))?;
+        if let Some(mime) = mime {
             self.output.types.insert(dest.into(), mime.into());
         }
         let mut rels = read_relationships(self.zip, source, self.remaining)?;

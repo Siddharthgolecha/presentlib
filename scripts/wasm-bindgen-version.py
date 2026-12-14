@@ -13,7 +13,9 @@ import re
 import sys
 from pathlib import Path
 
-PACKAGE = re.compile(r'\[\[package\]\]\nname = "wasm-bindgen"\nversion = "([^"]+)"')
+PACKAGE = re.compile(
+    r'\[\[package\]\]\nname = "wasm-bindgen"\nversion = "([0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z.-]+)?)"'
+)
 
 
 def pinned_version(text):

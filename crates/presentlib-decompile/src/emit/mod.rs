@@ -30,7 +30,7 @@ macro_rules! putln {
 mod chart;
 mod css;
 mod deck;
-mod format;
+pub(crate) mod format;
 mod leaf;
 mod node;
 mod rich_text;
@@ -134,4 +134,9 @@ pub fn emit_project(inputs: &ProjectEmitInputs<'_>) -> EmittedFiles {
         data_js,
         slide_files,
     }
+}
+
+#[cfg(test)]
+pub(crate) fn rich_text_preview(spans: &[presentlib_ir::RichSpan]) -> String {
+    rich_text::format_rich_spans(spans)
 }

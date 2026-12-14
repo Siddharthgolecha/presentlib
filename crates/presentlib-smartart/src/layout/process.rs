@@ -177,12 +177,11 @@ pub(super) fn layout_timeline(b: &mut LayoutBuilder<'_>, w: f32, h: f32) {
     );
 
     let step_x = (w - 32.0) / (n as f32);
+    let max_w = ((w / n as f32) * TIMELINE_CARD_MAX_WIDTH_RATIO).max(20.0);
+    let min_w = TIMELINE_CARD_MIN_WIDTH_PT.min(max_w);
     let card_w = (step_x * TIMELINE_CARD_WIDTH_FACTOR)
-        .clamp(
-            TIMELINE_CARD_MIN_WIDTH_PT,
-            (w / n as f32) * TIMELINE_CARD_MAX_WIDTH_RATIO,
-        )
-        .min(w - 16.0);
+        .clamp(min_w, max_w)
+        .min((w - 16.0).max(20.0));
     let card_h = (h * TIMELINE_CARD_HEIGHT_RATIO)
         .clamp(TIMELINE_CARD_MIN_HEIGHT_PT, TIMELINE_CARD_MAX_HEIGHT_PT);
     let dot_r = 7.0;

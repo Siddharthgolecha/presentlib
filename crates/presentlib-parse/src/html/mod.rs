@@ -9,7 +9,9 @@ use crate::ParseError;
 #[cfg(not(target_arch = "wasm32"))]
 use crate::template::{load_template, parse_template};
 
+mod advisories;
 mod chart;
+mod components;
 mod deck;
 mod files;
 mod includes;
@@ -128,10 +130,10 @@ pub fn parse_deck(
         collect_linked_components(&raw_roots, files, &mut preloaded)?;
         presentlib_script::expand_dom_with_stdlib(&raw_roots, &preloaded, files.base_dir())?
     } else {
-        raw_roots
+        components::expand_static_components(&raw_roots)?
     };
     #[cfg(not(feature = "script"))]
-    let roots = raw_roots;
+    let roots = components::expand_static_components(&raw_roots)?;
 
     let mut deck = Deck::default();
 
@@ -155,6 +157,24 @@ pub fn parse_deck(
         deck.metadata.description = el.attrs.get("description").cloned();
         deck.metadata.keywords = el.attrs.get("keywords").cloned();
         deck.default_transition = parse_transition_attr(el);
+        deck.lang = el.attrs.get("lang").cloned();
+        deck.dir = el
+            .attrs
+            .get("dir")
+            .and_then(|d| presentlib_ir::TextDir::parse(d));
+    }
+    if (deck.lang.is_none() || deck.dir.is_none())
+        && let Some(html_el) = find_element_recursive(&roots, "html")
+    {
+        if deck.lang.is_none() {
+            deck.lang = html_el.attrs.get("lang").cloned();
+        }
+        if deck.dir.is_none() {
+            deck.dir = html_el
+                .attrs
+                .get("dir")
+                .and_then(|d| presentlib_ir::TextDir::parse(d));
+        }
     }
     apply_template(
         &mut deck,

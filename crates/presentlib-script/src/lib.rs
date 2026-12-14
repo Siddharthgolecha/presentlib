@@ -115,12 +115,14 @@ pub fn expand_dom_with_stdlib(
     // Pass 2: recursively expand p-for, p-if, <component>, and {{ expr }}
     let empty_scope = HashMap::new();
     context.with(|ctx| {
+        let limits = presentlib_ir::security::limits();
         let expander = Expander {
             ctx: &ctx,
             timed_out: &timed_out,
             components: &components,
             depth: std::cell::Cell::new(0),
-            remaining: std::cell::Cell::new(presentlib_ir::security::limits().template_nodes),
+            remaining: std::cell::Cell::new(limits.template_nodes),
+            remaining_bytes: std::cell::Cell::new(limits.input_bytes),
         };
         expander.expand_nodes(nodes, &empty_scope, None)
     })

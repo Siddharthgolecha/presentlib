@@ -4,7 +4,7 @@ use std::fmt::Write;
 
 use presentlib_ir::{BulletItem, RichSpan};
 
-use super::format::{html_attr_escape, html_text_escape, indent_pad};
+use super::format::{css_escape, html_attr_escape, html_text_escape, indent_pad};
 use crate::text::ParsedTextBody;
 
 /// Default body font size (pt) assumed when a text body carries none.
@@ -39,7 +39,11 @@ pub(super) fn format_rich_paragraphs(paragraphs: &[Vec<RichSpan>]) -> String {
 }
 
 pub(super) fn format_rich_spans(spans: &[RichSpan]) -> String {
-    spans.iter().map(format_span).collect()
+    spans
+        .iter()
+        .map(format_span)
+        .collect::<String>()
+        .replace("{{", "&#123;&#123;")
 }
 
 /// Wrap a span's text in the inline tags its formatting calls for (innermost first).
@@ -77,7 +81,7 @@ fn format_span(s: &RichSpan) -> String {
     }
     let mut styles = Vec::new();
     if let Some(family) = &s.font_family {
-        styles.push(format!("font-family: \"{}\"", family.replace('"', "")));
+        styles.push(format!("font-family: \"{}\"", css_escape(family)));
     }
     if let Some(size) = s.font_size {
         styles.push(format!("font-size: {size}pt"));

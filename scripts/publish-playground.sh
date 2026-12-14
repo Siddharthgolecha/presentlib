@@ -75,7 +75,12 @@ apply_playground() {
   rm -rf "${SITE:?}/playground"
   mkdir -p "$SITE/playground"
   cp -R "$build"/. "$SITE/playground/"
-  printf '{\n  "channel": "dev",\n  "source": "%s"\n}\n' "$source_ref" > "$SITE/playground/publication.json"
+  python3 - "$SITE/playground/publication.json" "$source_ref" <<'PY'
+import json, sys
+with open(sys.argv[1], "w", encoding="utf-8") as fh:
+    json.dump({"channel": "dev", "source": sys.argv[2]}, fh, indent=2)
+    fh.write("\n")
+PY
   python3 "$here/update-versions.py" "$SITE"
 }
 

@@ -28,6 +28,17 @@ pub struct PptxPackage<'a> {
 impl<'a> PptxPackage<'a> {
     pub fn open(bytes: &'a [u8]) -> Result<Self, DecompileError> {
         let mut archive = ZipArchive::new(Cursor::new(bytes))?;
+        let max_entries = if presentlib_ir::security::allows_filesystem_assets() {
+            10_000
+        } else {
+            4_096
+        };
+        if archive.len() > max_entries {
+            return Err(DecompileError::InvalidPptx(format!(
+                "ZIP entry count {} exceeds limit ({max_entries})",
+                archive.len()
+            )));
+        }
         let mut total = 0_u64;
         let limits = limits();
         for index in 0..archive.len() {
@@ -196,6 +207,7 @@ impl<'a> PptxPackage<'a> {
 
     /// Returns `(slide_width_pt, slide_height_pt, ordered_slide_paths)`.
     pub fn read_presentation_info(&mut self) -> Result<(f32, f32, Vec<String>), DecompileError> {
+        const MAX_SLIDE_PATHS: usize = 1_000;
         let pres = self
             .read_xml("ppt/presentation.xml")?
             .ok_or_else(|| DecompileError::InvalidPptx("missing ppt/presentation.xml".into()))?;
@@ -216,6 +228,11 @@ impl<'a> PptxPackage<'a> {
                 if let Some(rid) = sld_id.attr("r:id").or_else(|| sld_id.attr("id"))
                     && let Some(rel) = rels.get(rid)
                 {
+                    if slide_paths.len() >= MAX_SLIDE_PATHS {
+                        return Err(DecompileError::InvalidPptx(format!(
+                            "presentation exceeds maximum of {MAX_SLIDE_PATHS} slides"
+                        )));
+                    }
                     slide_paths.push(resolve_rel_target("ppt/presentation.xml", &rel.target));
                 }
             }
@@ -236,7 +253,11 @@ impl<'a> PptxPackage<'a> {
                 }
             }
             found.sort_by_key(|(n, _)| *n);
-            slide_paths = found.into_iter().map(|(_, p)| p).collect();
+            slide_paths = found
+                .into_iter()
+                .take(MAX_SLIDE_PATHS)
+                .map(|(_, p)| p)
+                .collect();
         }
 
         Ok((width_pt, height_pt, slide_paths))

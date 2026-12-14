@@ -279,20 +279,19 @@ fn measure_cases(rows: &[(MathNode, Option<MathNode>)], fs: f32) -> MathBox {
     MathBox::centred_block(width, total_h, fs)
 }
 
-/// Height of an aligned row (at least one font height).
-pub(super) fn aligned_row_height(row: &[MathNode], fs: f32) -> f32 {
-    row.iter()
-        .map(|c| measure_node(c, fs).height())
-        .fold(fs, f32::max)
-}
-
 fn measure_aligned(rows: &[Vec<MathNode>], fs: f32) -> MathBox {
     let mut max_w = 0.0f32;
     let mut total_h = 0.0f32;
     for (idx, row) in rows.iter().enumerate() {
-        let row_w: f32 = row.iter().map(|c| measure_node(c, fs).width).sum();
+        let mut row_w = 0.0f32;
+        let mut row_h = fs;
+        for c in row {
+            let b = measure_node(c, fs);
+            row_w += b.width;
+            row_h = row_h.max(b.height());
+        }
         max_w = max_w.max(row_w);
-        total_h += aligned_row_height(row, fs) + row_gap(idx, rows.len(), fs);
+        total_h += row_h + row_gap(idx, rows.len(), fs);
     }
     MathBox::centred_block(max_w + BLOCK_PAD_PT, total_h, fs)
 }
@@ -301,6 +300,7 @@ fn measure_aligned(rows: &[Vec<MathNode>], fs: f32) -> MathBox {
 pub(super) struct MatrixMetrics {
     pub col_widths: Vec<f32>,
     pub row_heights: Vec<f32>,
+    pub cell_boxes: Vec<Vec<MathBox>>,
     pub total_height: f32,
 }
 
@@ -309,20 +309,25 @@ impl MatrixMetrics {
         let cols = rows.iter().map(|r| r.len()).max().unwrap_or(1);
         let mut col_widths = vec![0.0f32; cols];
         let mut row_heights = Vec::with_capacity(rows.len());
+        let mut cell_boxes = Vec::with_capacity(rows.len());
         let mut total_height = 0.0f32;
         for (r_idx, row) in rows.iter().enumerate() {
             let mut row_h = fs;
+            let mut row_boxes = Vec::with_capacity(row.len());
             for (c_idx, cell) in row.iter().enumerate() {
                 let b = measure_node(cell, fs);
                 col_widths[c_idx] = col_widths[c_idx].max(b.width);
                 row_h = row_h.max(b.height());
+                row_boxes.push(b);
             }
             row_heights.push(row_h);
+            cell_boxes.push(row_boxes);
             total_height += row_h + row_gap(r_idx, rows.len(), fs);
         }
         Self {
             col_widths,
             row_heights,
+            cell_boxes,
             total_height,
         }
     }

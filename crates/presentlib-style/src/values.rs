@@ -254,22 +254,55 @@ pub(crate) fn parse_shadow(value: &str, theme: &Theme) -> Option<(bool, Shadow)>
     Some((
         inset,
         Shadow {
-            x,
-            y,
-            blur,
+            x: x.clamp(-512.0, 512.0),
+            y: y.clamp(-512.0, 512.0),
+            blur: blur.clamp(0.0, 256.0),
             color: color.unwrap_or(Color::rgba(0, 0, 0, 0.15)),
         },
     ))
 }
 
-pub(crate) fn expand_vars(input: &str, vars: &HashMap<String, String>) -> Option<String> {
-    substitute_vars(input, 0, &mut |name| vars.get(name).cloned())
+const MAX_CUSTOM_PROP_BYTES: usize = 1024 * 1024;
+
+#[derive(Debug)]
+pub(crate) struct VarScope<'a> {
+    parent: Option<&'a VarScope<'a>>,
+    local: HashMap<String, Option<String>>,
+    total_bytes: usize,
 }
 
-pub(crate) fn resolve_custom_properties(
-    inherited: &HashMap<String, String>,
+impl<'a> VarScope<'a> {
+    pub(crate) fn empty() -> Self {
+        Self {
+            parent: None,
+            local: HashMap::new(),
+            total_bytes: 0,
+        }
+    }
+
+    pub(crate) fn get(&self, name: &str) -> Option<&str> {
+        if let Some(entry) = self.local.get(name) {
+            return entry.as_deref();
+        }
+        self.parent.and_then(|parent| parent.get(name))
+    }
+
+    pub(crate) fn into_present_map(self) -> HashMap<String, String> {
+        self.local
+            .into_iter()
+            .filter_map(|(k, v)| v.map(|val| (k, val)))
+            .collect()
+    }
+}
+
+pub(crate) fn expand_vars(input: &str, vars: &VarScope<'_>) -> Option<String> {
+    substitute_vars(input, 0, &mut |name| vars.get(name).map(str::to_owned))
+}
+
+pub(crate) fn resolve_custom_properties<'a>(
+    inherited: &'a VarScope<'a>,
     local: HashMap<String, String>,
-) -> HashMap<String, String> {
+) -> VarScope<'a> {
     let mut resolver = VariableResolver {
         inherited,
         local: &local,
@@ -277,19 +310,29 @@ pub(crate) fn resolve_custom_properties(
         depth: 0,
         cyclic: cyclic_variables(&local),
     };
-    let mut resolved = inherited.clone();
+    let mut resolved = HashMap::with_capacity(local.len());
+    let mut total_bytes = inherited.total_bytes;
     for name in local.keys() {
-        if let Some(value) = resolver.resolve(name) {
-            resolved.insert(name.clone(), value);
-        } else {
-            resolved.remove(name);
-        }
+        let value = resolver.resolve(name).and_then(|v| {
+            let added = name.len().saturating_add(v.len());
+            if total_bytes.saturating_add(added) > MAX_CUSTOM_PROP_BYTES {
+                None
+            } else {
+                total_bytes += added;
+                Some(v)
+            }
+        });
+        resolved.insert(name.clone(), value);
     }
-    resolved
+    VarScope {
+        parent: Some(inherited),
+        local: resolved,
+        total_bytes,
+    }
 }
 
 struct VariableResolver<'a> {
-    inherited: &'a HashMap<String, String>,
+    inherited: &'a VarScope<'a>,
     local: &'a HashMap<String, String>,
     cache: HashMap<String, Option<String>>,
     depth: usize,
@@ -302,14 +345,14 @@ impl VariableResolver<'_> {
             return cached.clone();
         }
         let Some(value) = self.local.get(name) else {
-            return self.inherited.get(name).cloned();
+            return self.inherited.get(name).map(str::to_owned);
         };
         if self.cyclic.contains(name) || self.depth >= MAX_VAR_EXPANSIONS {
             return None;
         }
         self.depth += 1;
         let result = match value.as_str() {
-            "inherit" | "unset" => self.inherited.get(name).cloned(),
+            "inherit" | "unset" => self.inherited.get(name).map(str::to_owned),
             "initial" => None,
             _ => substitute_vars(value, 0, &mut |dependency| self.resolve(dependency)),
         };
@@ -479,11 +522,12 @@ mod tests {
         .into_iter()
         .map(|(key, value)| (key.to_owned(), value.to_owned()))
         .collect();
-        let resolved = resolve_custom_properties(&HashMap::new(), local);
-        assert_eq!(resolved["--base"], "red");
-        assert_eq!(resolved["--usable"], "blue");
-        assert!(!resolved.contains_key("--cyclic"));
-        assert!(!resolved.contains_key("--peer"));
-        assert!(!resolved.contains_key("--branch"));
+        let empty = VarScope::empty();
+        let resolved = resolve_custom_properties(&empty, local);
+        assert_eq!(resolved.get("--base"), Some("red"));
+        assert_eq!(resolved.get("--usable"), Some("blue"));
+        assert_eq!(resolved.get("--cyclic"), None);
+        assert_eq!(resolved.get("--peer"), None);
+        assert_eq!(resolved.get("--branch"), None);
     }
 }

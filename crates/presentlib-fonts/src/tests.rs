@@ -174,3 +174,27 @@ fn shaping_with_bundled_fonts_produces_glyphs() {
     let glyphs: usize = buffer.layout_runs().map(|run| run.glyphs.len()).sum();
     assert_eq!(glyphs, "Hello Привет Γειά".chars().count());
 }
+
+#[test]
+fn rejects_crafted_ttcf_with_excessive_face_count_and_enforces_total_byte_cap() {
+    let mut ttc = Vec::new();
+    ttc.extend_from_slice(b"ttcf");
+    ttc.extend_from_slice(&0x0001_0000u32.to_be_bytes());
+    ttc.extend_from_slice(&100_000u32.to_be_bytes());
+    ttc.resize(64, 0);
+
+    let mut fonts = bundled_font_system();
+    let err = add_user_font(&mut fonts, &ttc).unwrap_err();
+    assert!(matches!(
+        err,
+        FontError::TooManyFaces {
+            limit: MAX_USER_FACES
+        }
+    ));
+    const {
+        assert!(
+            MAX_USER_FONT_TOTAL_BYTES >= MAX_USER_FONT_BYTES,
+            "cumulative budget covers at least one max-size font"
+        );
+    }
+}

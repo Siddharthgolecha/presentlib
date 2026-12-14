@@ -435,9 +435,17 @@ impl Theme {
         add("h1", heading, 28.0, Weight::Bold, text, 1.2);
         add("h2", heading, 20.0, Weight::SemiBold, text, 1.25);
         add("h3", heading, 16.0, Weight::SemiBold, text, 1.25);
+        add("h4", heading, 14.5, Weight::SemiBold, text, 1.3);
+        add("h5", heading, 13.0, Weight::SemiBold, muted, 1.3);
+        add("h6", heading, 11.5, Weight::SemiBold, muted, 1.3);
         add("subtitle", body, 18.0, Weight::Regular, muted, 1.3);
         add("lead", body, 16.0, Weight::Regular, text, 1.35);
         add("body", body, 14.0, Weight::Regular, text, 1.35);
+        add("blockquote", body, 14.0, Weight::Regular, muted, 1.4);
+        add("figcaption", body, 11.0, Weight::Regular, muted, 1.25);
+        add("dt", heading, 14.0, Weight::SemiBold, text, 1.3);
+        add("dd", body, 13.5, Weight::Regular, muted, 1.35);
+        add("legend", heading, 12.0, Weight::SemiBold, text, 1.2);
         add("small", body, 12.0, Weight::Regular, muted, 1.3);
         add("caption", body, 10.5, Weight::Regular, muted, 1.25);
         add("label", body, 11.0, Weight::SemiBold, muted, 1.2);

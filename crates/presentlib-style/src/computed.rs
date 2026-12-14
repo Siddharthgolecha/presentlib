@@ -1,8 +1,8 @@
 //! Computed-style value types and the per-node `ComputedStyle` record.
 
 use presentlib_ir::{
-    Align, Color, Gradient, HAlign, ImageFit, Justify, Length, Shadow, Spacing, Theme, VAlign,
-    Weight,
+    Align, Color, Gradient, HAlign, ImageFit, Justify, Length, Shadow, Spacing, TextDir, Theme,
+    VAlign, Weight,
 };
 use serde::{Deserialize, Serialize};
 
@@ -137,6 +137,35 @@ impl BorderSides {
     pub fn is_uniform(&self) -> bool {
         self.top == self.right && self.top == self.bottom && self.top == self.left
     }
+
+    /// Returns a border that can be emitted natively on the shape outline (`<a:ln>`),
+    /// either because all 4 sides match or because 3 sides match and the 4th is a
+    /// solid accent edge at least as wide as the base border.
+    pub fn shared_base_border(&self) -> Option<BorderSide> {
+        if self.is_uniform() {
+            return self.top;
+        }
+        let sides = [self.top, self.right, self.bottom, self.left];
+        for i in 0..4 {
+            let Some(accent) = sides[i] else {
+                continue;
+            };
+            let others = [
+                sides[(i + 1) % 4],
+                sides[(i + 2) % 4],
+                sides[(i + 3) % 4],
+            ];
+            if let Some(base) = others[0]
+                && others[1] == Some(base)
+                && others[2] == Some(base)
+                && accent.style == BorderStyle::Solid
+                && accent.width >= base.width
+            {
+                return Some(base);
+            }
+        }
+        None
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
@@ -175,6 +204,27 @@ impl TextTransform {
             }
         }
     }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum CaptionSide {
+    #[default]
+    Top,
+    Bottom,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ListStyleType {
+    None,
+    Disc,
+    Dash,
+    Decimal,
+    LowerAlpha,
+    UpperAlpha,
+    LowerRoman,
+    UpperRoman,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
@@ -358,6 +408,24 @@ pub struct ComputedStyle {
     pub text_transform: TextTransform,
     #[serde(default)]
     pub text_decoration: TextDecoration,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub lang: Option<String>,
+    #[serde(default, skip_serializing_if = "is_default_dir")]
+    pub dir: TextDir,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub accent_color: Option<Color>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub list_style_type: Option<ListStyleType>,
+    #[serde(default, skip_serializing_if = "is_default_caption_side")]
+    pub caption_side: CaptionSide,
+}
+
+fn is_default_dir(dir: &TextDir) -> bool {
+    *dir == TextDir::Ltr
+}
+
+fn is_default_caption_side(side: &CaptionSide) -> bool {
+    *side == CaptionSide::Top
 }
 
 impl ComputedStyle {
@@ -407,6 +475,11 @@ impl ComputedStyle {
                 text_transform: TextTransform::None,
                 text_decoration: TextDecoration::None,
             },
+            None,
+            TextDir::Ltr,
+            None,
+            None,
+            CaptionSide::Top,
         )
     }
 
@@ -428,12 +501,25 @@ impl ComputedStyle {
                 text_transform: parent.text_transform,
                 text_decoration: parent.text_decoration,
             },
+            parent.lang.clone(),
+            parent.dir,
+            parent.accent_color,
+            parent.list_style_type,
+            parent.caption_side,
         )
     }
 
     /// Initial values for every non-inherited property, combined with the given
     /// display mode and typography.
-    fn with_initial_non_typography(display: Display, typography: Typography) -> Self {
+    fn with_initial_non_typography(
+        display: Display,
+        typography: Typography,
+        lang: Option<String>,
+        dir: TextDir,
+        accent_color: Option<Color>,
+        list_style_type: Option<ListStyleType>,
+        caption_side: CaptionSide,
+    ) -> Self {
         Self {
             display,
             explicit_block: false,
@@ -517,6 +603,11 @@ impl ComputedStyle {
             letter_spacing: typography.letter_spacing,
             text_transform: typography.text_transform,
             text_decoration: typography.text_decoration,
+            lang,
+            dir,
+            accent_color,
+            list_style_type,
+            caption_side,
         }
     }
 }

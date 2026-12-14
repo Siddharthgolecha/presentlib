@@ -1,8 +1,17 @@
-use presentlib_ir::{Align, Length, Node, NodeKind, Spacing, Theme};
+use presentlib_ir::{Align, Color, HAlign, Length, Node, NodeKind, Spacing, TextDir, Theme};
 
-use crate::{ComputedStyle, Display, FlexDirection};
+use crate::{BorderSide, BorderStyle, ComputedStyle, Display, FlexDirection};
 
 pub(crate) fn apply_kind_defaults(node: &Node, style: &mut ComputedStyle, theme: &Theme) {
+    if let Some(lang) = &node.lang {
+        style.lang = Some(lang.clone());
+    }
+    if let Some(dir) = node.dir {
+        style.dir = dir;
+        if dir == TextDir::Rtl {
+            style.text_align = HAlign::Right;
+        }
+    }
     match &node.kind {
         NodeKind::Row { .. } => {
             style.display = Display::Flex;
@@ -24,6 +33,23 @@ pub(crate) fn apply_kind_defaults(node: &Node, style: &mut ComputedStyle, theme:
         NodeKind::Box { .. } => {
             style.display = Display::Flex;
             style.flex_direction = FlexDirection::Column;
+            apply_semantic_box_defaults(node.tag.as_str(), style, theme);
+        }
+        NodeKind::Fieldset { .. } => {
+            style.display = Display::Flex;
+            style.flex_direction = FlexDirection::Column;
+            style.row_gap = 6.0;
+            style.padding = Spacing {
+                top: 16.0,
+                right: 12.0,
+                bottom: 12.0,
+                left: 12.0,
+            };
+            style.border_width = 1.0;
+            style.border_color = theme
+                .resolve_color("border")
+                .or(Some(Color::DEFAULT_BORDER));
+            style.border_radius = 4.0;
         }
         NodeKind::Spacer => {
             style.flex_grow = 1.0;
@@ -37,6 +63,11 @@ pub(crate) fn apply_kind_defaults(node: &Node, style: &mut ComputedStyle, theme:
                 style.font_weight = ts.weight;
                 style.color = ts.color;
                 style.line_height = ts.line_height;
+            }
+            if matches!(node.tag.as_str(), "cite" | "address") {
+                style.italic = true;
+            } else if node.tag == "dd" {
+                style.margin.left = 16.0;
             }
         }
         NodeKind::Divider { vertical, .. } => {
@@ -55,6 +86,41 @@ pub(crate) fn apply_kind_defaults(node: &Node, style: &mut ComputedStyle, theme:
             style.line_height = 1.4;
             style.padding = Spacing::all(12.0);
             style.border_radius = 6.0;
+        }
+        _ => {}
+    }
+    if node.hidden {
+        style.display = Display::None;
+    }
+}
+
+fn apply_semantic_box_defaults(tag: &str, style: &mut ComputedStyle, theme: &Theme) {
+    match tag {
+        "blockquote" => {
+            style.padding = Spacing {
+                top: 8.0,
+                right: 12.0,
+                bottom: 8.0,
+                left: 14.0,
+            };
+            style.row_gap = 6.0;
+            style.border_sides.left = Some(BorderSide {
+                width: 3.0,
+                style: BorderStyle::Solid,
+                color: theme
+                    .resolve_color("primary")
+                    .unwrap_or(Color::DEFAULT_PRIMARY),
+            });
+            style.italic = true;
+        }
+        "figure" => {
+            style.row_gap = 6.0;
+        }
+        "dl" => {
+            style.row_gap = 4.0;
+        }
+        "address" => {
+            style.italic = true;
         }
         _ => {}
     }

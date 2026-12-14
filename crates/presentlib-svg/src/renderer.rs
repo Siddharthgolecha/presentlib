@@ -80,6 +80,20 @@ pub(crate) struct RenderSlideInputs<'a> {
     pub zoom: Option<&'a crate::zoom::ZoomPreviews<'a>>,
 }
 
+fn css_string_escape(s: &str) -> String {
+    let mut out = String::with_capacity(s.len());
+    for ch in s.chars() {
+        match ch {
+            '\0' | '\n' | '\r' | '\x0c' => out.push(' '),
+            '\\' => out.push_str("\\\\"),
+            '\'' => out.push_str("\\'"),
+            '"' => out.push_str("\\\""),
+            _ => out.push(ch),
+        }
+    }
+    out
+}
+
 pub(crate) fn render_slide(inputs: &RenderSlideInputs<'_>, font_system: &mut FontSystem) -> String {
     let slide = inputs.slide;
     if slide.root.node.attrs.contains_key("pptx") {
@@ -109,7 +123,7 @@ pub(crate) fn render_slide(inputs: &RenderSlideInputs<'_>, font_system: &mut Fon
             let b64 = base64_encode(&f.bytes);
             r.defs.push_str(&format!(
                 "      @font-face {{ font-family: '{}'; src: url('data:{mime};base64,{b64}') format('{format}'); font-weight: {}; font-style: {style}; }}\n",
-                svg_escape(&f.family),
+                svg_escape(&css_string_escape(&f.family)),
                 f.weight.numeric(),
             ));
         }
@@ -175,7 +189,8 @@ fn render_reused_slide(slide: &LayoutSlide, assets: AssetSource<'_>) -> String {
         .and_then(|path| assets.image_data_url(path));
     if let Some(preview) = preview {
         out.push_str(&format!(
-            "<image width=\"{w}\" height=\"{h}\" preserveAspectRatio=\"xMidYMid meet\" href=\"{preview}\"/>"
+            "<image width=\"{w}\" height=\"{h}\" preserveAspectRatio=\"xMidYMid meet\" href=\"{}\"/>",
+            svg_escape(&preview),
         ));
     } else {
         let name = svg_escape(slide.name.as_deref().unwrap_or("Imported PowerPoint slide"));

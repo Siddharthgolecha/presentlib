@@ -67,6 +67,10 @@ pub(crate) fn collect_scripts_and_components(
             if let Some(name) = el.attrs.get("name") {
                 components.insert(name.to_ascii_lowercase(), el.clone());
             }
+        } else if el.tag == "template" {
+            if let Some(name) = el.attrs.get("id").or_else(|| el.attrs.get("name")) {
+                components.insert(name.to_ascii_lowercase(), el.clone());
+            }
         } else {
             collect_scripts_and_components(&el.children, base_dir, scripts, components)?;
         }

@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 
-use crate::document::{Diagnostic, SourceSpan};
+use crate::document::{Diagnostic, SourceSpan, TextDir};
 use crate::theme::{Color, Weight};
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -55,6 +55,10 @@ pub enum PseudoClass {
     Not(Vec<ComplexSelector>),
     Where(Vec<ComplexSelector>),
     Generated(GeneratedSide),
+    Checked,
+    Link,
+    Dir(TextDir),
+    Lang(String),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

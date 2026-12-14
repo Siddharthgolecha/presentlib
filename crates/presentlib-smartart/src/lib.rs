@@ -18,6 +18,8 @@ pub use layout::{
 pub use ooxml::build_ooxml_smartart;
 pub use svg::{SmartArtSvgParams, render_smartart_svg_with_params};
 
+pub(crate) const MAX_SMARTART_DEPTH: usize = 64;
+
 use presentlib_ir::{Color, SmartArtColorScheme, Theme};
 
 /// Complete 5-part (+ optional `drawingN.xml.rels`) OOXML SmartArt payload ready to embed in `.pptx`.
@@ -335,5 +337,55 @@ mod tests {
                 .iter()
                 .any(|d| d.message.contains("2x2 Matrix"))
         );
+    }
+
+    #[test]
+    fn deep_hierarchy_and_many_timeline_items_do_not_crash() {
+        let theme = Theme::default_theme();
+        let style = SmartArtStyleCtx::from_theme(&theme);
+
+        // 1. Timeline with many items on a compact box
+        let timeline = SmartArtSpec {
+            kind: SmartArtKind::Timeline,
+            gap_pt: Some(f32::INFINITY),
+            items: (0..25)
+                .map(|i| SmartArtItem {
+                    title: vec![RichSpan::plain(format!("M{i}"))],
+                    ..Default::default()
+                })
+                .collect(),
+            ..Default::default()
+        };
+        let tl_res = compute_layout(&timeline, 320.0, 200.0, &style, &theme);
+        assert!(!tl_res.shapes.is_empty());
+        assert!(
+            tl_res
+                .shapes
+                .iter()
+                .all(|s| s.x.is_finite() && s.w.is_finite())
+        );
+
+        // 2. Deep hierarchy exceeding MAX_SMARTART_DEPTH stops cleanly without stack overflow
+        let mut leaf = SmartArtItem {
+            title: vec![RichSpan::plain("leaf".to_string())],
+            ..Default::default()
+        };
+        for d in 0..120 {
+            leaf = SmartArtItem {
+                title: vec![RichSpan::plain(format!("lvl{d}"))],
+                children: vec![leaf],
+                ..Default::default()
+            };
+        }
+        let org = SmartArtSpec {
+            kind: SmartArtKind::OrgChart,
+            items: vec![leaf],
+            ..Default::default()
+        };
+        let org_res = compute_layout(&org, 640.0, 360.0, &style, &theme);
+        assert_eq!(org_res.shapes.len(), MAX_SMARTART_DEPTH);
+        let media = HashMap::new();
+        let pkg = build_ooxml_smartart(&org, &org_res, "rId1", &media, &theme);
+        assert!(pkg.data_xml.contains("<dgm:pt"));
     }
 }

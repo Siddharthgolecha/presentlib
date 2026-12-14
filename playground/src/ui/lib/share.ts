@@ -63,7 +63,12 @@ export function encodeShare(p: ShareContent, base: string = currentPageUrl()): S
   };
 }
 
-class CapExceeded extends Error {}
+class CapExceeded extends Error {
+  constructor() {
+    super("Decompressed size exceeded cap");
+    this.name = "CapExceeded";
+  }
+}
 
 /** Inflate raw deflate data, failing as soon as the output would exceed `cap` bytes. */
 export function inflateCapped(data: Uint8Array, cap: number): Uint8Array {

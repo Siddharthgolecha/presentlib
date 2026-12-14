@@ -136,15 +136,20 @@ impl PackageParts {
         src: &str,
         prefix: &str,
     ) -> Option<(String, String)> {
+        let ext = Path::new(src)
+            .extension()
+            .and_then(|e| e.to_str())
+            .map(str::to_ascii_lowercase)
+            .filter(|e| {
+                matches!(
+                    e.as_str(),
+                    "mp4" | "webm" | "mov" | "m4v" | "mp3" | "wav" | "m4a" | "ogg" | "aac"
+                )
+            })?;
         let bytes = assets.read(src)?;
         if !presentlib_ir::security::validate_package_part(src, &bytes) {
             return None;
         }
-        let ext = Path::new(src)
-            .extension()
-            .and_then(|e| e.to_str())
-            .unwrap_or("bin")
-            .to_ascii_lowercase();
         let idx = self.media_offset + self.media.len() + 1;
         let target = format!("../media/{prefix}{idx}.{ext}");
         self.media.push(MediaItem {

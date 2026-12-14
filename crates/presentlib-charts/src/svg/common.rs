@@ -1,5 +1,7 @@
 use presentlib_ir::text::xml_escape;
-use presentlib_ir::{AxisPos, ChartAxis, ChartSeries, ChartSpec, Color, Theme};
+use presentlib_ir::{
+    AxisPos, ChartAxis, ChartSeries, ChartSpec, Color, GridlineDash, Theme, TickMark,
+};
 
 use crate::axis::{ValueAxis, axis_grid_color, axis_line_color};
 use crate::math::trendline_points;
@@ -36,6 +38,19 @@ fn title_room(spec: &ChartSpec, pos: AxisPos, with_titles: bool) -> f32 {
 /// Plot rectangle `(x, y, width, height)` inside `frame`, leaving room for axis numbers, a
 /// secondary axis and (when `with_titles`) the axis titles.
 pub(super) fn plot_rect(frame: Frame, spec: &ChartSpec, with_titles: bool) -> (f32, f32, f32, f32) {
+    if let Some(pa) = spec.plot_area
+        && pa.x.is_finite()
+        && pa.y.is_finite()
+        && pa.w.is_finite()
+        && pa.h.is_finite()
+    {
+        return (
+            frame.x + frame.width * pa.x.clamp(0.0, 0.9),
+            frame.y + frame.height * pa.y.clamp(0.0, 0.9),
+            (frame.width * pa.w.clamp(0.05, 1.0)).max(20.0),
+            (frame.height * pa.h.clamp(0.05, 1.0)).max(20.0),
+        );
+    }
     let secondary = spec.series.iter().any(|s| s.secondary_axis);
     let pad_l = 30.0 + title_room(spec, AxisPos::Left, with_titles);
     let pad_r =
@@ -164,8 +179,11 @@ pub(super) fn draw_value_axis(
         TickSide::Bottom => ((x, bottom), (right, bottom)),
     };
     let axis_color = axis_line_color(theme);
-    let grid_color = axis_grid_color(theme);
-    draw_rule(baseline, axis_color, 0.6, out);
+    let major_grid_color = axis
+        .major_grid_color
+        .unwrap_or_else(|| axis_grid_color(theme));
+    let minor_grid_color = axis.minor_grid_color.unwrap_or(major_grid_color);
+    draw_rule(baseline, axis_color, 0.6, GridlineDash::Solid, out);
     for value in axis.major_values() {
         let ratio = axis.ratio_f64(value);
         if axis.gridlines {
@@ -176,9 +194,23 @@ pub(super) fn draw_value_axis(
                 let ty = bottom - ratio * h;
                 ((x, ty), (right, ty))
             };
-            draw_rule(segment, grid_color, 0.6, out);
+            draw_rule(
+                segment,
+                major_grid_color,
+                axis.major_grid_width_pt,
+                axis.major_grid_dash,
+                out,
+            );
         }
-        let anchor = draw_axis_mark(plot, side, ratio, 4.0, axis_color, out);
+        let anchor = draw_axis_mark(
+            plot,
+            side,
+            ratio,
+            4.0,
+            axis.major_tick_mark,
+            axis_color,
+            out,
+        );
         let text = if axis.percent {
             format!("{:.0}%", value * 100.0)
         } else {
@@ -192,7 +224,32 @@ pub(super) fn draw_value_axis(
         tick_text(point, alignment, &text, theme, out);
     }
     for value in axis.minor_values() {
-        draw_axis_mark(plot, side, axis.ratio_f64(value), 2.0, axis_color, out);
+        let ratio = axis.ratio_f64(value);
+        if axis.minor_gridlines {
+            let segment = if side == TickSide::Bottom {
+                let tx = x + ratio * w;
+                ((tx, y), (tx, bottom))
+            } else {
+                let ty = bottom - ratio * h;
+                ((x, ty), (right, ty))
+            };
+            draw_rule(
+                segment,
+                minor_grid_color,
+                axis.minor_grid_width_pt,
+                axis.minor_grid_dash,
+                out,
+            );
+        }
+        draw_axis_mark(
+            plot,
+            side,
+            ratio,
+            2.0,
+            axis.minor_tick_mark,
+            axis_color,
+            out,
+        );
     }
 }
 
@@ -201,36 +258,56 @@ fn draw_axis_mark(
     side: TickSide,
     ratio: f32,
     length: f32,
+    mark: TickMark,
     color: Color,
     out: &mut String,
 ) -> (f32, f32) {
     let bottom = plot.y + plot.h;
     let coordinate = bottom - ratio * plot.h;
-    let (from, to) = match side {
-        TickSide::Left => ((plot.x, coordinate), (plot.x - length, coordinate)),
+    let (base, outer, inner) = match side {
+        TickSide::Left => (
+            (plot.x, coordinate),
+            (plot.x - length, coordinate),
+            (plot.x + length, coordinate),
+        ),
         TickSide::Right => {
             let right = plot.x + plot.w;
-            ((right, coordinate), (right + length, coordinate))
+            (
+                (right, coordinate),
+                (right + length, coordinate),
+                (right - length, coordinate),
+            )
         }
         TickSide::Bottom => {
             let x = plot.x + ratio * plot.w;
-            ((x, bottom), (x, bottom + length))
+            ((x, bottom), (x, bottom + length), (x, bottom - length))
         }
     };
-    draw_rule((from, to), color, 0.6, out);
-    to
+    match mark {
+        TickMark::None => {}
+        TickMark::Outside => draw_rule((base, outer), color, 0.6, GridlineDash::Solid, out),
+        TickMark::Inside => draw_rule((base, inner), color, 0.6, GridlineDash::Solid, out),
+        TickMark::Cross => draw_rule((inner, outer), color, 0.6, GridlineDash::Solid, out),
+    }
+    outer
 }
 
 fn draw_rule(
     ((x1, y1), (x2, y2)): ((f32, f32), (f32, f32)),
     color: Color,
     width: f32,
+    dash: GridlineDash,
     out: &mut String,
 ) {
     use std::fmt::Write;
+    let dash_attr = match dash {
+        GridlineDash::Solid => "",
+        GridlineDash::Dashed => " stroke-dasharray=\"4 3\"",
+        GridlineDash::Dotted => " stroke-dasharray=\"1.5 2\"",
+    };
     let _ = writeln!(
         out,
-        "  <line x1=\"{x1:.2}\" y1=\"{y1:.2}\" x2=\"{x2:.2}\" y2=\"{y2:.2}\" stroke=\"{}\" stroke-width=\"{width:.2}\"/>",
+        "  <line x1=\"{x1:.2}\" y1=\"{y1:.2}\" x2=\"{x2:.2}\" y2=\"{y2:.2}\" stroke=\"{}\" stroke-width=\"{width:.2}\"{dash_attr}/>",
         color.to_css()
     );
 }
@@ -281,7 +358,7 @@ pub(super) fn draw_category_axis(
         ((plot.x, y), (plot.x + plot.w, y))
     };
     let color = axis_line_color(theme);
-    draw_rule(segment, color, 0.6, out);
+    draw_rule(segment, color, 0.6, GridlineDash::Solid, out);
     true
 }
 

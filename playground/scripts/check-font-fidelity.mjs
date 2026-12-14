@@ -48,10 +48,10 @@ const FAMILIES_AND_FACES = [
  */
 function getExpectedMetrics() {
   const pyCode = `
-import json, glob, os
+import json, os, sys
 from fontTools.ttLib import TTFont
 
-ttf_dir = "${TTF_DIR}"
+ttf_dir = sys.argv[1]
 samples = ${JSON.stringify(SAMPLES)}
 faces = ${JSON.stringify(FAMILIES_AND_FACES)}
 
@@ -78,7 +78,7 @@ for face in faces:
 print(json.dumps(results))
 `;
 
-  const output = execFileSync("python3", ["-c", pyCode], { encoding: "utf-8" });
+  const output = execFileSync("python3", ["-c", pyCode, TTF_DIR], { encoding: "utf-8" });
   return JSON.parse(output);
 }
 

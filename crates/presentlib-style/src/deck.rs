@@ -1,6 +1,6 @@
 //! Deck-level styling: the styled tree types and the `style_deck` entry point.
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::sync::Arc;
 
@@ -72,7 +72,7 @@ pub fn style_deck(deck: &Deck) -> StyledDeck {
     let mut vars = HashMap::new();
     let mut important = HashMap::new();
     let mut font_faces = Vec::new();
-    let mut diagnostics = Vec::new();
+    let mut diagnostics = deck.diagnostics.clone();
     for sheet in &deck.stylesheets {
         if sheet.root_rules.is_empty() {
             vars.extend(sheet.root_vars.clone());
@@ -98,35 +98,27 @@ pub fn style_deck(deck: &Deck) -> StyledDeck {
         diagnostics.extend(sheet.diagnostics.iter().cloned());
     }
     vars.extend(important);
-    let vars = resolve_custom_properties(&HashMap::new(), vars);
-    theme.apply_css_vars(&vars);
+    let empty_vars = crate::values::VarScope::empty();
+    let root_scope = resolve_custom_properties(&empty_vars, vars);
+    let root_vars = root_scope.into_present_map();
+    theme.apply_css_vars(&root_vars);
+    let root_scope = resolve_custom_properties(&empty_vars, root_vars);
     let diagnostics = RefCell::new(diagnostics);
+    let generated_bytes = Cell::new(0usize);
     let source_nodes = crate::native_text::SourceNodes::default();
-    let has_generated = deck
-        .stylesheets
-        .iter()
-        .flat_map(|sheet| &sheet.rules)
-        .flat_map(|rule| &rule.selectors)
-        .any(|selector| {
-            let leaf = selector
-                .rest
-                .last()
-                .map_or(&selector.head, |(_, last)| last);
-            leaf.pseudos
-                .iter()
-                .any(|pseudo| matches!(pseudo, presentlib_ir::PseudoClass::Generated(_)))
-        });
+    let has_generated = has_generated_rules(&deck.stylesheets);
 
-    let root_default = ComputedStyle::root_default(&theme);
+    let root_default = root_default_for_deck(deck, &theme);
     let cx = StyleCtx {
         stylesheets: &deck.stylesheets,
-        vars: &vars,
+        vars: &root_scope,
         theme: &theme,
         viewport: deck.size,
         root_font: root_default.font_size,
         diagnostics: &diagnostics,
         generated: None,
         has_generated,
+        generated_bytes: &generated_bytes,
         source_nodes: &source_nodes,
     };
     let only_child = SiblingPos {
@@ -212,4 +204,32 @@ fn apply_template_placeholders(
     for child in &mut node.children {
         apply_template_placeholders(child, layout_name, tpl);
     }
+}
+
+fn has_generated_rules(stylesheets: &[presentlib_ir::Stylesheet]) -> bool {
+    stylesheets
+        .iter()
+        .flat_map(|sheet| &sheet.rules)
+        .flat_map(|rule| &rule.selectors)
+        .any(|selector| {
+            let leaf = selector
+                .rest
+                .last()
+                .map_or(&selector.head, |(_, last)| last);
+            leaf.pseudos
+                .iter()
+                .any(|pseudo| matches!(pseudo, presentlib_ir::PseudoClass::Generated(_)))
+        })
+}
+
+fn root_default_for_deck(deck: &Deck, theme: &Theme) -> ComputedStyle {
+    let mut style = ComputedStyle::root_default(theme);
+    style.lang.clone_from(&deck.lang);
+    if let Some(dir) = deck.dir {
+        style.dir = dir;
+        if dir == presentlib_ir::TextDir::Rtl {
+            style.text_align = presentlib_ir::HAlign::Right;
+        }
+    }
+    style
 }

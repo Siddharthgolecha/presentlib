@@ -80,6 +80,7 @@ pub fn image_dimensions_from_bytes(bytes: &[u8], name: &str) -> Option<(u32, u32
         .ok()
         .and_then(|reader| reader.into_dimensions().ok())
         .or_else(|| gif_dimensions(bytes))
+        .or_else(|| png_dimensions(bytes))
         .or_else(|| {
             name.to_ascii_lowercase()
                 .ends_with(".svg")
@@ -87,6 +88,21 @@ pub fn image_dimensions_from_bytes(bytes: &[u8], name: &str) -> Option<(u32, u32
                 .flatten()
                 .and_then(svg_view_box_dimensions)
         })
+}
+
+fn png_dimensions(hdr: &[u8]) -> Option<(u32, u32)> {
+    const PNG_SIG: &[u8; 8] = b"\x89PNG\r\n\x1a\n";
+    let hdr = hdr.get(..24)?;
+    if &hdr[..8] != PNG_SIG || &hdr[12..16] != b"IHDR" {
+        return None;
+    }
+    let chunk_len = u32::from_be_bytes([hdr[8], hdr[9], hdr[10], hdr[11]]);
+    if chunk_len < 13 {
+        return None;
+    }
+    let w = u32::from_be_bytes([hdr[16], hdr[17], hdr[18], hdr[19]]);
+    let h = u32::from_be_bytes([hdr[20], hdr[21], hdr[22], hdr[23]]);
+    Some((w, h))
 }
 
 fn gif_dimensions(hdr: &[u8]) -> Option<(u32, u32)> {
@@ -115,7 +131,12 @@ fn svg_view_box_dimensions(text: &str) -> Option<(u32, u32)> {
         .filter(|s| !s.is_empty())
         .filter_map(|s| s.parse::<f32>().ok())
         .collect();
-    if nums.len() == 4 && nums[2] > 0.0 && nums[3] > 0.0 {
+    if nums.len() == 4
+        && nums[2].is_finite()
+        && nums[3].is_finite()
+        && nums[2] > 0.0
+        && nums[3] > 0.0
+    {
         Some((
             nums[2].round().max(1.0) as u32,
             nums[3].round().max(1.0) as u32,

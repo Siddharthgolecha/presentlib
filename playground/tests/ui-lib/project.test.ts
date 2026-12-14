@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import type { ExampleProject } from "../../src/sdk/types";
 import {
   LIMITS,
+  checkAddAssetFile,
+  checkAddTextFile,
   checkProjectPath,
   defaultProject,
   isTextPath,
@@ -75,7 +77,7 @@ describe("checkProjectPath", () => {
     expect(checkProjectPath(p)).toBeNull();
   });
 
-  it.each(["", "../x", "/abs", "./a", "a//b", "a/./b", "a\\b", "a/../b", "C:/x", "http://x", "project.json", "a/__proto__/b", "x".repeat(300)])(
+  it.each(["", "../x", "/abs", "./a", "a//b", "a/./b", "a\\b", "a/../b", "C:/x", "http://x", "project.json", "a/__proto__/b", "constructor", "a/prototype/b", "x".repeat(300)])(
     "rejects %j",
     (p) => {
       expect(checkProjectPath(p)).not.toBeNull();
@@ -188,5 +190,24 @@ describe("validateProject", () => {
     const many: Record<string, Uint8Array> = {};
     for (let i = 0; i <= LIMITS.maxAssets; i++) many[`a${i}.bin`] = new Uint8Array(0);
     expect(err({ ...base(), assets: many })).toMatch(/Too many assets/);
+  });
+
+  it("checkAddTextFile and checkAddAssetFile enforce aggregate project budgets", () => {
+    const p = base();
+    const nearLimit = "a".repeat(LIMITS.maxTextBytes - 10);
+    p.files["deck.html"] = nearLimit;
+    expect(checkAddTextFile(p, "extra.html", "x".repeat(20))).toMatch(/2 MiB/);
+    expect(checkAddTextFile(p, "extra.html", "ok")).toBeNull();
+
+    for (let i = 1; i < LIMITS.maxTextFiles; i++) {
+      p.files[`s${i}.html`] = "x";
+    }
+    expect(checkAddTextFile(p, "overflow.html", "x")).toMatch(/Too many text files/);
+
+    p.assets["a.png"] = new Uint8Array(LIMITS.maxAssetBytes);
+    p.assets["b.png"] = new Uint8Array(LIMITS.maxAssetBytes);
+    p.assets["c.png"] = new Uint8Array(LIMITS.maxAssetBytes);
+    p.assets["d.png"] = new Uint8Array(LIMITS.maxAssetBytes);
+    expect(checkAddAssetFile(p, "e.png", new Uint8Array(1))).toMatch(/64 MiB/);
   });
 });

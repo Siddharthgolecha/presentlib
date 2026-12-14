@@ -53,11 +53,9 @@ impl<'a> Files<'a> {
 
     /// Deepest element nesting the parser accepts for this source of files.
     pub(super) fn max_depth(&self) -> usize {
-        if self.is_project() {
-            super::tokenizer::MAX_ELEMENT_DEPTH
-        } else {
-            128
-        }
+        presentlib_ir::security::limits()
+            .html_depth
+            .min(super::tokenizer::MAX_ELEMENT_DEPTH)
     }
 
     /// The filesystem directory, `None` in project mode.

@@ -90,7 +90,7 @@ fn extract_asset(
     if !presentlib_ir::security::validate_package_part(&media_zip_path, &bytes) {
         return None;
     }
-    let ext = safe_media_extension(&media_zip_path);
+    let ext = safe_media_extension(&media_zip_path)?;
     let idx = ctx.assets.len() + 1;
     let rel_path = format!("assets/image-{idx:02}.{ext}");
     ctx.assets.push(ExtractedAsset {
@@ -176,14 +176,34 @@ fn parse_image_style(
     style
 }
 
-fn safe_media_extension(path: &str) -> String {
-    path.rsplit_once('.')
-        .map(|(_, ext)| ext)
-        .filter(|ext| {
-            !ext.is_empty() && ext.len() <= 16 && ext.bytes().all(|b| b.is_ascii_alphanumeric())
-        })
-        .unwrap_or("bin")
-        .to_ascii_lowercase()
+fn safe_media_extension(path: &str) -> Option<String> {
+    let ext = path
+        .rsplit_once('.')
+        .map(|(_, ext)| ext.to_ascii_lowercase())?;
+    matches!(
+        ext.as_str(),
+        "png"
+            | "jpg"
+            | "jpeg"
+            | "gif"
+            | "webp"
+            | "bmp"
+            | "tif"
+            | "tiff"
+            | "svg"
+            | "emf"
+            | "wmf"
+            | "mp4"
+            | "webm"
+            | "mov"
+            | "m4v"
+            | "mp3"
+            | "wav"
+            | "m4a"
+            | "ogg"
+            | "aac"
+    )
+    .then_some(ext)
 }
 
 #[cfg(test)]
@@ -192,8 +212,12 @@ mod tests {
 
     #[test]
     fn media_suffix_cannot_contain_path_separators() {
-        assert_eq!(safe_media_extension("ppt/media/image.PNG"), "png");
-        assert_eq!(safe_media_extension("ppt/media/a.x/secret"), "bin");
-        assert_eq!(safe_media_extension(r"ppt/media/a.x\secret"), "bin");
+        assert_eq!(
+            safe_media_extension("ppt/media/image.PNG").as_deref(),
+            Some("png")
+        );
+        assert_eq!(safe_media_extension("ppt/media/a.x/secret"), None);
+        assert_eq!(safe_media_extension(r"ppt/media/a.x\secret"), None);
+        assert_eq!(safe_media_extension("ppt/media/payload.html"), None);
     }
 }

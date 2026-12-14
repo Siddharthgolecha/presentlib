@@ -43,12 +43,19 @@ impl LeafParts {
 }
 
 pub(super) fn format_accessibility_attrs(style: &ElementStyle) -> String {
+    let mut out = String::new();
     if style.decorative {
-        return " decorative".to_string();
+        out.push_str(" decorative");
+    } else if let Some(alt) = style.alt.as_deref() {
+        let _ = write!(out, r#" alt="{}""#, html_attr_escape(alt));
     }
-    style.alt.as_deref().map_or_else(String::new, |alt| {
-        format!(r#" alt="{}""#, html_attr_escape(alt))
-    })
+    if let Some(href) = style.href.as_deref() {
+        let _ = write!(out, r#" href="{}""#, html_attr_escape(href));
+    }
+    if let Some(title) = style.tooltip.as_deref() {
+        let _ = write!(out, r#" title="{}""#, html_attr_escape(title));
+    }
+    out
 }
 
 pub(super) fn emit_leaf(
@@ -183,6 +190,14 @@ fn emit_text_leaf(
     let cls_attr = parts.class_attr();
     let object_attrs = &parts.object_attrs;
 
+    let mut lang_dir = String::new();
+    if tx.rtl {
+        lang_dir.push_str(" dir=\"rtl\"");
+    }
+    if let Some(lang) = tx.lang.as_deref() {
+        let _ = write!(lang_dir, " lang=\"{}\"", html_attr_escape(lang));
+    }
+
     if tx.is_bullets {
         let tag = if tx.bullet_marker == BulletMarker::Number {
             "ol"
@@ -194,7 +209,19 @@ fn emit_text_leaf(
         } else {
             ""
         };
-        putln!(out, "{pad}<{tag}{cls_attr}{marker_attr}{object_attrs}>");
+        let mut ol_attrs = String::new();
+        if tx.bullet_marker == BulletMarker::Number {
+            if tx.list_type != presentlib_ir::OrderedListType::Decimal {
+                let _ = write!(ol_attrs, " type=\"{}\"", tx.list_type.html_type());
+            }
+            if tx.list_start != 1 {
+                let _ = write!(ol_attrs, " start=\"{}\"", tx.list_start);
+            }
+        }
+        putln!(
+            out,
+            "{pad}<{tag}{cls_attr}{marker_attr}{ol_attrs}{lang_dir}{object_attrs}>"
+        );
         emit_bullet_items(&tx.bullet_items, parts.indent + 1, out);
         putln!(out, "{pad}</{tag}>");
     } else {
@@ -204,7 +231,7 @@ fn emit_text_leaf(
         let body = format_rich_paragraphs(&tx.paragraphs);
         putln!(
             out,
-            "{pad}<{tag}{cls_attr}{wrap_attr}{autofit_attr}{object_attrs}>{body}</{tag}>"
+            "{pad}<{tag}{cls_attr}{wrap_attr}{autofit_attr}{lang_dir}{object_attrs}>{body}</{tag}>"
         );
     }
 }

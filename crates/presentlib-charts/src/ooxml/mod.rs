@@ -77,12 +77,17 @@ fn manual_layout(x: &str, y: &str, w: &str, h: &str) -> El {
 // ---------------------------------------------------------------------------
 
 fn plot_area_layout(spec: &ChartSpec) -> Option<El> {
-    if let Some(pa) = spec.plot_area {
+    if let Some(pa) = spec.plot_area
+        && pa.x.is_finite()
+        && pa.y.is_finite()
+        && pa.w.is_finite()
+        && pa.h.is_finite()
+    {
         return Some(manual_layout(
-            &format!("{:.4}", pa.x),
-            &format!("{:.4}", pa.y),
-            &format!("{:.4}", pa.w),
-            &format!("{:.4}", pa.h),
+            &format!("{:.4}", pa.x.clamp(0.0, 1.0)),
+            &format!("{:.4}", pa.y.clamp(0.0, 1.0)),
+            &format!("{:.4}", pa.w.clamp(0.01, 1.0)),
+            &format!("{:.4}", pa.h.clamp(0.01, 1.0)),
         ));
     }
     let is_radial = matches!(spec.kind, ChartKind::Doughnut | ChartKind::Pie);

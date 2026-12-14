@@ -77,22 +77,30 @@ pub(super) fn assign_layers(n: usize, edges: &[DagEdge]) -> Vec<usize> {
     layer
 }
 
-/// Depth-first search that records every edge pointing back to a node still on the stack.
+/// Iterative depth-first search recording edges pointing back to an active ancestor.
 fn mark_back_edges(
-    u: usize,
+    start: usize,
     adj: &[Vec<(usize, usize)>],
     state: &mut [u8],
     back: &mut HashSet<usize>,
 ) {
-    state[u] = 1;
-    for &(v, ei) in &adj[u] {
-        if state[v] == 1 {
-            back.insert(ei);
-        } else if state[v] == 0 {
-            mark_back_edges(v, adj, state, back);
+    state[start] = 1;
+    let mut stack = vec![(start, 0usize)];
+    while let Some((u, idx)) = stack.last_mut() {
+        let u = *u;
+        if let Some(&(v, ei)) = adj[u].get(*idx) {
+            *idx += 1;
+            if state[v] == 1 {
+                back.insert(ei);
+            } else if state[v] == 0 {
+                state[v] = 1;
+                stack.push((v, 0));
+            }
+        } else {
+            state[u] = 2;
+            stack.pop();
         }
     }
-    state[u] = 2;
 }
 
 fn find_back_edges(n: usize, edges: &[FlowEdge]) -> HashSet<usize> {

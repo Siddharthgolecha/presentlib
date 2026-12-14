@@ -152,11 +152,11 @@ impl<'a> Scanner<'a> {
             return None;
         }
         let len = self.bytes.len();
-        let quote = &self.src[i..i + 3];
+        let quote = &self.bytes[i..i + 3];
         let mut end = i + 3;
-        while end + 3 <= len && &self.src[end..end + 3] != quote {
+        while end + 3 <= len && &self.bytes[end..end + 3] != quote {
             if self.bytes[end] == b'\\' && end + 1 < len {
-                end += 2;
+                end += 1 + self.src[end + 1..].chars().next().map_or(0, char::len_utf8);
             } else {
                 end += 1;
             }
@@ -176,7 +176,7 @@ impl<'a> Scanner<'a> {
         let mut end = i + 1;
         while end < len {
             if self.bytes[end] == b'\\' && end + 1 < len {
-                end += 2;
+                end += 1 + self.src[end + 1..].chars().next().map_or(0, char::len_utf8);
             } else if self.bytes[end] == b {
                 end += 1;
                 break;

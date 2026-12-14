@@ -2,7 +2,9 @@
 
 use std::collections::HashMap;
 
-use presentlib_ir::{BulletItem, BulletMarker, Color, HAlign, NoteBlock, RichSpan, VAlign, Weight};
+use presentlib_ir::{
+    BulletItem, BulletMarker, Color, HAlign, NoteBlock, OrderedListType, RichSpan, VAlign, Weight,
+};
 
 use crate::package::Relationship;
 use crate::theme::PptxTheme;
@@ -14,7 +16,11 @@ pub struct ParsedTextBody {
     pub paragraphs: Vec<Vec<RichSpan>>,
     pub is_bullets: bool,
     pub bullet_marker: BulletMarker,
+    pub list_type: OrderedListType,
+    pub list_start: i32,
     pub bullet_items: Vec<BulletItem>,
+    pub rtl: bool,
+    pub lang: Option<String>,
     pub font_family: Option<String>,
     pub font_size_pt: Option<f32>,
     pub font_weight: Option<Weight>,
@@ -336,7 +342,9 @@ fn resolve_hyperlink(rpr: &XmlNode, rels: &HashMap<String, Relationship>) -> Opt
     let rid = hlink.attr("r:id").or_else(|| hlink.attr("id"))?;
     let rel = rels.get(rid)?;
     if rel.external {
-        return Some(rel.target.clone());
+        return (rel.rel_type.ends_with("/hyperlink")
+            && presentlib_ir::security::safe_hyperlink(&rel.target))
+        .then(|| rel.target.clone());
     }
     if hlink
         .attr("action")
@@ -509,11 +517,42 @@ pub fn parse_text_body(
         Vec::new()
     };
 
+    let rtl = tx_body
+        .children_named("p")
+        .filter_map(|p| p.child("pPr"))
+        .any(|ppr| ppr.attr("rtl").is_some_and(is_xml_true));
+    let lang = tx_body
+        .children_named("p")
+        .flat_map(|p| p.children_named("r"))
+        .filter_map(|r| r.child("rPr"))
+        .filter_map(|rpr| rpr.attr("lang"))
+        .find(|l| !l.eq_ignore_ascii_case("en-US") && !l.trim().is_empty())
+        .map(String::from);
+    let (list_type, list_start) = tx_body
+        .children_named("p")
+        .filter_map(|p| p.child("pPr"))
+        .filter_map(|ppr| ppr.child("buAutoNum"))
+        .next()
+        .map_or((OrderedListType::Decimal, 1), |auto| {
+            let lt = auto.attr("type").map_or(
+                OrderedListType::Decimal,
+                OrderedListType::from_ooxml_autonum,
+            );
+            let st = auto
+                .attr("startAt")
+                .and_then(|s| s.parse::<i32>().ok())
+                .unwrap_or(1);
+            (lt, st)
+        });
     ParsedTextBody {
         paragraphs,
         is_bullets,
         bullet_marker,
+        list_type,
+        list_start,
         bullet_items,
+        rtl,
+        lang,
         font_family: dominant.font_family,
         font_size_pt: dominant.font_size_pt,
         font_weight: dominant
@@ -551,6 +590,7 @@ fn build_bullet_tree(items: &[RawBullet]) -> Vec<BulletItem> {
         let item = BulletItem {
             spans: spans.clone(),
             children: Vec::new(),
+            value: None,
         };
         if *lvl == 0 || roots.is_empty() {
             roots.push(item);

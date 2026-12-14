@@ -96,8 +96,18 @@ fn css_family(name: &str) -> String {
     if bare {
         name.to_string()
     } else {
-        let escaped = name.replace('\\', "\\\\").replace('"', "\\\"");
-        format!("\"{escaped}\"")
+        let mut escaped = String::with_capacity(name.len() + 2);
+        escaped.push('"');
+        for ch in name.chars() {
+            match ch {
+                '\0' | '\n' | '\r' | '\x0c' => escaped.push(' '),
+                '\\' => escaped.push_str("\\\\"),
+                '"' => escaped.push_str("\\\""),
+                _ => escaped.push(ch),
+            }
+        }
+        escaped.push('"');
+        escaped
     }
 }
 

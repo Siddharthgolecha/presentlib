@@ -119,8 +119,37 @@ impl SvgRenderer<'_> {
 
     pub(crate) fn shadow_filter(&mut self, ln: &LayoutNode) -> String {
         use std::fmt::Write;
-        let (outer, inner) = (ln.style.box_shadow, ln.style.inner_shadow);
-        if outer.is_none() && inner.is_none() {
+        const MAX_SHADOW_BLUR_PT: f32 = 256.0;
+        const MAX_SHADOW_OFFSET_PT: f32 = 512.0;
+        const MAX_SHADOW_SPREAD_PT: f32 = 512.0;
+        let clamp_shadow = |mut s: presentlib_ir::Shadow| {
+            s.blur = if s.blur.is_finite() {
+                s.blur.clamp(0.0, MAX_SHADOW_BLUR_PT)
+            } else {
+                0.0
+            };
+            s.x = if s.x.is_finite() {
+                s.x.clamp(-MAX_SHADOW_OFFSET_PT, MAX_SHADOW_OFFSET_PT)
+            } else {
+                0.0
+            };
+            s.y = if s.y.is_finite() {
+                s.y.clamp(-MAX_SHADOW_OFFSET_PT, MAX_SHADOW_OFFSET_PT)
+            } else {
+                0.0
+            };
+            s
+        };
+        let (outer, inner) = (
+            ln.style.box_shadow.map(clamp_shadow),
+            ln.style.inner_shadow.map(clamp_shadow),
+        );
+        if (outer.is_none() && inner.is_none())
+            || !ln.rect.x.is_finite()
+            || !ln.rect.y.is_finite()
+            || !ln.rect.width.is_finite()
+            || !ln.rect.height.is_finite()
+        {
             return String::new();
         }
         self.def_counter += 1;
@@ -131,7 +160,8 @@ impl SvgRenderer<'_> {
             .flatten()
             .fold(0.0_f32, |extent, shadow| {
                 extent.max(shadow.blur * 2.0 + shadow.x.abs().max(shadow.y.abs()))
-            });
+            })
+            .min(MAX_SHADOW_SPREAD_PT);
         write!(&mut self.defs,
             "<filter id=\"{id}\" filterUnits=\"userSpaceOnUse\" x=\"{:.4}\" y=\"{:.4}\" width=\"{:.4}\" height=\"{:.4}\">",
             rect.x - spread, rect.y - spread, rect.width + 2.0 * spread, rect.height + 2.0 * spread

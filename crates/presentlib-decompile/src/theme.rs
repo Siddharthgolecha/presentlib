@@ -354,7 +354,7 @@ fn parse_color_node_raw(parent: &XmlNode) -> Option<Color> {
 
 pub fn parse_hex6(s: &str) -> Option<Color> {
     let hex = s.trim().trim_start_matches('#');
-    if hex.len() != 6 {
+    if !hex.is_ascii() || hex.len() != 6 {
         return None;
     }
     let r = u8::from_str_radix(&hex[0..2], 16).ok()?;

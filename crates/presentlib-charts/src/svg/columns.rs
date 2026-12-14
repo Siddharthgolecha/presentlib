@@ -34,7 +34,7 @@ pub(super) fn render_columns(spec: &ChartSpec, frame: Frame, theme: &Theme, out:
     let layout = ColumnLayout {
         plot,
         group_w: pw / cats as f32,
-        axis: ValueAxis::resolve(spec, AxisPos::Left),
+        axis: ValueAxis::resolve_with_theme(spec, AxisPos::Left, Some(theme)),
         stacking,
     };
 

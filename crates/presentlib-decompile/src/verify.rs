@@ -38,7 +38,10 @@ pub struct RoundTripReport {
 }
 
 pub fn verify_roundtrip(deck_html_path: &Path, original_slides: &[ParsedSlide]) -> RoundTripReport {
-    let deck = match parse_deck_file(deck_html_path) {
+    let base = presentlib_ir::security::compile_options();
+    let mut opts = (*base).clone();
+    opts.security = opts.security.without_scripts().without_external_diagrams();
+    let deck = match opts.run(|| parse_deck_file(deck_html_path)) {
         Ok(d) => d,
         Err(e) => {
             return failed_report(
@@ -229,10 +232,23 @@ fn collect_layout_leaves(node: &LayoutNode, rects: &mut Vec<Rect>, words: &mut V
         | NodeKind::Media { .. }
         | NodeKind::Divider { .. }
         | NodeKind::Math { .. }
-        | NodeKind::Connector { .. } => {
+        | NodeKind::Connector { .. }
+        | NodeKind::Zoom { .. }
+        | NodeKind::Progress { .. }
+        | NodeKind::Meter { .. } => {
             rects.push(node.rect);
         }
-        NodeKind::Zoom { .. } => rects.push(node.rect),
+        NodeKind::Checkbox { label, .. } => {
+            rects.push(node.rect);
+            push_span_words(label, words);
+        }
+        NodeKind::Fieldset { legend, .. } => {
+            rects.push(node.rect);
+            if let Some(spans) = legend {
+                push_span_words(spans, words);
+            }
+            collect_child_leaves(node, rects, words);
+        }
         NodeKind::Spacer => {}
     }
 }

@@ -1,8 +1,9 @@
 use presentlib_ir::text::xml_escape_with_apos;
 use presentlib_ir::{
     Animation, AnimationKind, AnimationTrigger, ArrowHead, BulletItem, BulletMarker,
-    ConnectorRouting, Direction, ImageFit, MediaKind, Node, NodeKind, RawElement as Element,
-    RawNode as DomNode, RichSpan, ShapeKind, SmartArtKind, TableBorder, ZoomKind,
+    ConnectorRouting, Direction, ImageFit, MediaKind, Node, NodeKind, OrderedListType,
+    RawElement as Element, RawNode as DomNode, RichSpan, ShapeKind, SmartArtKind, TableBorder,
+    TextDir, ZoomKind,
 };
 
 use crate::ParseError;
@@ -72,13 +73,22 @@ fn lower_element(el: &Element) -> Result<Option<Node>, ParseError> {
         "col" | "column" => lower_container(el, "column", |children| NodeKind::Column { children }),
         "grid" => lower_grid(el).map(Some),
         "stack" => lower_container(el, "stack", |children| NodeKind::Stack { children }),
-        "box" | "div" | "card" | "section" | "group" => lower_box(el).map(Some),
-        "h1" | "h2" | "h3" | "p" | "text" | "span" | "subtitle" | "caption" => {
+        "box" | "div" | "card" | "section" | "group" | "header" | "footer" | "main" | "article"
+        | "aside" | "nav" | "figure" | "blockquote" | "dl" | "address" => lower_box(el).map(Some),
+        "h1" | "h2" | "h3" | "h4" | "h5" | "h6" | "p" | "text" | "span" | "subtitle"
+        | "caption" | "figcaption" | "dt" | "dd" | "cite" | "time" => {
             Ok(Some(lower_text_element(el)))
         }
+        "a" => lower_anchor(el),
         "ul" | "ol" | "bullets" => Ok(Some(lower_bullets(el))),
         "shape" => Ok(Some(lower_shape(el))),
         "img" | "image" => Ok(Some(lower_image(el))),
+        "picture" => Ok(Some(lower_picture(el))),
+        "progress" => Ok(Some(lower_progress(el))),
+        "meter" => Ok(Some(lower_meter(el))),
+        "fieldset" => lower_fieldset(el).map(Some),
+        "input" => Ok(lower_input(el)),
+        "label" => lower_label(el),
         "connector" => Ok(Some(lower_connector(el))),
         "hr" | "divider" => Ok(Some(lower_divider(el))),
         "spacer" => Ok(Some(build_ir_node(el, "spacer", NodeKind::Spacer))),
@@ -208,8 +218,14 @@ fn lower_text_element(el: &Element) -> Node {
         "h1" => "h1",
         "h2" => "h2",
         "h3" => "h3",
+        "h4" => "h4",
+        "h5" => "h5",
+        "h6" => "h6",
         "subtitle" => "subtitle",
         "caption" => "caption",
+        "figcaption" => "figcaption",
+        "dt" => "dt",
+        "dd" => "dd",
         _ => "body",
     };
     let text_style = el
@@ -256,6 +272,21 @@ fn lower_bullets(el: &Element) -> Node {
         .and_then(|s| presentlib_ir::units::parse_pt(s).ok())
         .unwrap_or(DEFAULT_BULLET_ITEM_GAP_PT);
     let items = extract_bullet_items(&el.children);
+    let start = el
+        .attrs
+        .get("start")
+        .and_then(|s| s.trim().parse::<i32>().ok())
+        .unwrap_or(1);
+    let reversed = el.attrs.contains_key("reversed")
+        && !el
+            .attrs
+            .get("reversed")
+            .is_some_and(|v| v.eq_ignore_ascii_case("false"));
+    let list_type = el
+        .attrs
+        .get("type")
+        .and_then(|t| OrderedListType::parse_html_type(t))
+        .unwrap_or(OrderedListType::Decimal);
     build_ir_node(
         el,
         el.tag.as_str(),
@@ -264,8 +295,286 @@ fn lower_bullets(el: &Element) -> Node {
             marker,
             indent_pt,
             item_gap_pt,
+            start,
+            reversed,
+            list_type,
         },
     )
+}
+
+fn lower_anchor(el: &Element) -> Result<Option<Node>, ParseError> {
+    let has_block_child = el.children.iter().any(|child| {
+        matches!(
+            child,
+            DomNode::Element(c)
+                if !matches!(
+                    c.tag.as_str(),
+                    "b" | "strong"
+                        | "i"
+                        | "em"
+                        | "u"
+                        | "s"
+                        | "del"
+                        | "ins"
+                        | "code"
+                        | "mark"
+                        | "sup"
+                        | "sub"
+                        | "small"
+                        | "kbd"
+                        | "samp"
+                        | "var"
+                        | "abbr"
+                        | "cite"
+                        | "q"
+                        | "time"
+                        | "wbr"
+                        | "br"
+                        | "span"
+                        | "m"
+                        | "slide-number"
+                        | "slide-count"
+                )
+        )
+    });
+    let mut node = if has_block_child {
+        let children = lower_children(&el.children)?;
+        build_ir_node(el, "a", NodeKind::Box { children })
+    } else {
+        lower_text_element(el)
+    };
+    node.href = el.attrs.get("href").cloned();
+    if let Some(title) = el.attrs.get("title") {
+        node.tooltip = Some(title.clone());
+    }
+    Ok(Some(node))
+}
+
+fn lower_picture(el: &Element) -> Node {
+    let fallback_img = el.children.iter().find_map(|c| match c {
+        DomNode::Element(child) if matches!(child.tag.as_str(), "img" | "image") => Some(child),
+        _ => None,
+    });
+    let source_src = el.children.iter().find_map(|c| {
+        let DomNode::Element(child) = c else {
+            return None;
+        };
+        if child.tag != "source" {
+            return None;
+        }
+        let mime = child
+            .attrs
+            .get("type")
+            .map(|s| s.to_ascii_lowercase())
+            .unwrap_or_default();
+        let supported_mime = mime.is_empty()
+            || matches!(
+                mime.as_str(),
+                "image/svg+xml" | "image/png" | "image/jpeg" | "image/jpg" | "image/webp"
+            );
+        if !supported_mime {
+            return None;
+        }
+        child
+            .attrs
+            .get("srcset")
+            .or_else(|| child.attrs.get("src"))
+            .and_then(|s| s.split(',').next())
+            .and_then(|entry| entry.split_whitespace().next())
+            .filter(|s| !s.is_empty())
+            .map(ToString::to_string)
+    });
+    let src = source_src
+        .or_else(|| fallback_img.and_then(|img| img.attrs.get("src").cloned()))
+        .or_else(|| el.attrs.get("src").cloned())
+        .unwrap_or_default();
+    let img_el = fallback_img.unwrap_or(el);
+    let fit = match attr_lowercase(img_el, "fit")
+        .or_else(|| attr_lowercase(el, "fit"))
+        .as_deref()
+    {
+        Some("cover") => ImageFit::Cover,
+        Some("stretch") => ImageFit::Stretch,
+        _ => ImageFit::Contain,
+    };
+    let crop = img_el
+        .attrs
+        .get("crop")
+        .or_else(|| el.attrs.get("crop"))
+        .and_then(|s| parse_crop_rect(s));
+    let mut node = build_ir_node(el, "image", NodeKind::Image { src, fit, crop });
+    if node.alt_text().is_none()
+        && let Some(alt) = fallback_img.and_then(|img| img.attrs.get("alt"))
+    {
+        node.attrs.insert("alt".to_string(), alt.clone());
+    }
+    node
+}
+
+fn lower_progress(el: &Element) -> Node {
+    let max = el
+        .attrs
+        .get("max")
+        .and_then(|s| s.trim().parse::<f32>().ok())
+        .filter(|v| v.is_finite() && *v > 0.0)
+        .unwrap_or(1.0);
+    let value = el
+        .attrs
+        .get("value")
+        .and_then(|s| s.trim().parse::<f32>().ok())
+        .filter(|v| v.is_finite())
+        .map(|v| v.clamp(0.0, max));
+    build_ir_node(el, "progress", NodeKind::Progress { value, max })
+}
+
+fn lower_meter(el: &Element) -> Node {
+    let min = el
+        .attrs
+        .get("min")
+        .and_then(|s| s.trim().parse::<f32>().ok())
+        .filter(|v| v.is_finite())
+        .unwrap_or(0.0);
+    let max = el
+        .attrs
+        .get("max")
+        .and_then(|s| s.trim().parse::<f32>().ok())
+        .filter(|v| v.is_finite() && *v > min)
+        .unwrap_or_else(|| (min + 1.0).max(1.0));
+    let value = el
+        .attrs
+        .get("value")
+        .and_then(|s| s.trim().parse::<f32>().ok())
+        .filter(|v| v.is_finite())
+        .unwrap_or(min)
+        .clamp(min, max);
+    let low = el
+        .attrs
+        .get("low")
+        .and_then(|s| s.trim().parse::<f32>().ok())
+        .filter(|v| v.is_finite());
+    let high = el
+        .attrs
+        .get("high")
+        .and_then(|s| s.trim().parse::<f32>().ok())
+        .filter(|v| v.is_finite());
+    let optimum = el
+        .attrs
+        .get("optimum")
+        .and_then(|s| s.trim().parse::<f32>().ok())
+        .filter(|v| v.is_finite());
+    build_ir_node(
+        el,
+        "meter",
+        NodeKind::Meter {
+            value,
+            min,
+            max,
+            low,
+            high,
+            optimum,
+        },
+    )
+}
+
+fn lower_fieldset(el: &Element) -> Result<Node, ParseError> {
+    let mut legend = None;
+    let mut child_nodes = Vec::new();
+    for child in &el.children {
+        if legend.is_none()
+            && let DomNode::Element(ce) = child
+            && ce.tag == "legend"
+        {
+            let spans: Vec<RichSpan> = extract_rich_paragraphs_with_source(&ce.children)
+                .into_iter()
+                .flatten()
+                .collect();
+            if !spans.is_empty() {
+                legend = Some(spans);
+            }
+            continue;
+        }
+        if let Some(node) = lower_node(child)? {
+            child_nodes.push(node);
+        }
+    }
+    Ok(build_ir_node(
+        el,
+        "fieldset",
+        NodeKind::Fieldset {
+            legend,
+            children: child_nodes,
+        },
+    ))
+}
+
+fn lower_input(el: &Element) -> Option<Node> {
+    let kind = el
+        .attrs
+        .get("type")
+        .map(|s| s.to_ascii_lowercase())
+        .unwrap_or_else(|| "text".to_string());
+    if kind == "checkbox" {
+        let checked = el.attrs.contains_key("checked")
+            && !el
+                .attrs
+                .get("checked")
+                .is_some_and(|v| v.eq_ignore_ascii_case("false"));
+        let label = el
+            .attrs
+            .get("label")
+            .map(|t| vec![RichSpan::plain(t)])
+            .unwrap_or_default();
+        return Some(build_ir_node(
+            el,
+            "input",
+            NodeKind::Checkbox { checked, label },
+        ));
+    }
+    Some(build_ir_node(
+        el,
+        "input",
+        NodeKind::Box {
+            children: Vec::new(),
+        },
+    ))
+}
+
+fn lower_label(el: &Element) -> Result<Option<Node>, ParseError> {
+    let checkbox = el.children.iter().find_map(|c| match c {
+        DomNode::Element(ce)
+            if ce.tag == "input"
+                && ce
+                    .attrs
+                    .get("type")
+                    .is_some_and(|t| t.eq_ignore_ascii_case("checkbox")) =>
+        {
+            Some(ce)
+        }
+        _ => None,
+    });
+    if let Some(cb) = checkbox {
+        let checked = cb.attrs.contains_key("checked")
+            && !cb
+                .attrs
+                .get("checked")
+                .is_some_and(|v| v.eq_ignore_ascii_case("false"));
+        let label_nodes: Vec<DomNode> = el
+            .children
+            .iter()
+            .filter(|c| !matches!(c, DomNode::Element(ce) if ce.tag == "input"))
+            .cloned()
+            .collect();
+        let label: Vec<RichSpan> = extract_rich_paragraphs_with_source(&label_nodes)
+            .into_iter()
+            .flatten()
+            .collect();
+        return Ok(Some(build_ir_node(
+            el,
+            "label",
+            NodeKind::Checkbox { checked, label },
+        )));
+    }
+    Ok(Some(lower_text_element(el)))
 }
 
 fn lower_shape(el: &Element) -> Node {
@@ -300,7 +609,7 @@ fn lower_svg(el: &Element) -> Node {
         let nums: Vec<f32> = vb
             .split(|c: char| c.is_ascii_whitespace() || c == ',')
             .filter(|s| !s.is_empty())
-            .filter_map(|s| s.parse::<f32>().ok())
+            .filter_map(|s| s.parse::<f32>().ok().filter(|v| v.is_finite()))
             .collect();
         (nums.len() == 4).then(|| [nums[0], nums[1], nums[2], nums[3]])
     });
@@ -470,12 +779,18 @@ fn extract_code_lang(el: &Element) -> Option<String> {
 fn parse_highlight_lines(raw: &str) -> Vec<usize> {
     let mut lines = Vec::new();
     for part in raw.split(',').map(str::trim).filter(|s| !s.is_empty()) {
+        if lines.len() >= 1000 {
+            break;
+        }
         if let Some((a, b)) = part.split_once('-')
             && let (Ok(start), Ok(end)) = (a.trim().parse::<usize>(), b.trim().parse::<usize>())
             && start > 0
             && end >= start
         {
-            for n in start..=end.min(start + 500) {
+            for n in start..=end.min(start.saturating_add(500)) {
+                if lines.len() >= 1000 {
+                    break;
+                }
                 if !lines.contains(&n) {
                     lines.push(n);
                 }
@@ -492,16 +807,15 @@ fn parse_highlight_lines(raw: &str) -> Vec<usize> {
 
 fn dedent_code(raw: &str) -> String {
     let normalized = raw.replace("\r\n", "\n");
-    let mut lines: Vec<&str> = normalized.split('\n').collect();
-    while lines.first().is_some_and(|l| l.trim().is_empty()) {
-        lines.remove(0);
-    }
-    while lines.last().is_some_and(|l| l.trim().is_empty()) {
-        lines.pop();
-    }
-    if lines.is_empty() {
+    let lines: Vec<&str> = normalized.split('\n').collect();
+    let Some(start) = lines.iter().position(|l| !l.trim().is_empty()) else {
         return String::new();
-    }
+    };
+    let end = lines
+        .iter()
+        .rposition(|l| !l.trim().is_empty())
+        .unwrap_or(start);
+    let lines = &lines[start..=end];
     let min_indent = lines
         .iter()
         .filter(|l| !l.trim().is_empty())
@@ -509,7 +823,8 @@ fn dedent_code(raw: &str) -> String {
         .min()
         .unwrap_or(0);
     lines
-        .into_iter()
+        .iter()
+        .copied()
         .map(|l| {
             if l.len() >= min_indent && !l.trim().is_empty() {
                 &l[min_indent..]
@@ -552,16 +867,18 @@ fn lower_table(el: &Element) -> Node {
         .or_else(|| el.attrs.get("header_fill"))
         .cloned();
     let zebra = attr_flag(el, "zebra");
-    let (rows, col_widths) = parse_and_flatten_table(el);
+    let parsed = parse_and_flatten_table(el);
     build_ir_node(
         el,
         "table",
         NodeKind::Table {
-            rows,
-            col_widths,
+            rows: parsed.rows,
+            col_widths: parsed.col_widths,
             borders,
             header_fill,
             zebra,
+            caption: parsed.caption,
+            footer_row_count: parsed.footer_row_count,
         },
     )
 }
@@ -636,6 +953,15 @@ pub(super) fn build_ir_node(el: &Element, tag: &str, kind: NodeKind) -> Node {
         animate: parse_animation(el),
         span: Some(el.span),
         source_file: el.source_file.clone(),
+        href: el.attrs.get("href").cloned(),
+        tooltip: el.attrs.get("title").cloned(),
+        lang: el.attrs.get("lang").cloned(),
+        dir: el.attrs.get("dir").and_then(|d| TextDir::parse(d)),
+        hidden: el.attrs.contains_key("hidden")
+            && !el
+                .attrs
+                .get("hidden")
+                .is_some_and(|v| v.eq_ignore_ascii_case("false")),
         kind,
     };
     if matches!(node.kind, NodeKind::Diagram { .. })
@@ -709,17 +1035,20 @@ fn parse_animation(el: &Element) -> Option<Animation> {
 }
 
 pub(super) fn parse_grid_columns(raw: Option<&str>) -> Vec<f32> {
+    const MAX_GRID_COLS: usize = 1024;
     let Some(s) = raw else {
         return vec![1.0, 1.0];
     };
     let trimmed = s.trim();
     if let Ok(count) = trimmed.parse::<usize>() {
-        return vec![1.0; count.max(1)];
+        return vec![1.0; count.clamp(1, MAX_GRID_COLS)];
     }
     let parts: Vec<f32> = trimmed
         .split(|c: char| c.is_ascii_whitespace() || c == ',')
         .filter(|p| !p.is_empty())
         .filter_map(|p| p.trim_end_matches("fr").parse::<f32>().ok())
+        .filter(|w| w.is_finite() && *w > 0.0)
+        .take(MAX_GRID_COLS)
         .collect();
     if parts.is_empty() {
         vec![1.0, 1.0]
@@ -773,7 +1102,15 @@ fn extract_bullet_items_at(
                 })
                 .collect();
             let spans = extract_list_item_spans(&el.children, path);
-            BulletItem { spans, children }
+            let value = el
+                .attrs
+                .get("value")
+                .and_then(|s| s.trim().parse::<i32>().ok());
+            BulletItem {
+                spans,
+                children,
+                value,
+            }
         })
         .collect()
 }
