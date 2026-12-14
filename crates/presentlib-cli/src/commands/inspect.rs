@@ -28,16 +28,21 @@ pub(crate) fn run(args: InspectArgs) -> CliResult<ExitCode> {
         parse_deck_file_with_options(&args.input, &native_host_options(args.template.as_deref()))?;
     if args.native {
         let templates = deck.template_pkg.as_ref().map(|package| &package.layouts);
-        let mut features = std::collections::BTreeMap::new();
-        for slide in &deck.slides {
-            super::native_report::count_authored(&slide.root, &mut features);
-        }
+        let laid = layout_deck_with(
+            &style_deck(&deck),
+            LayoutOptions {
+                base_dir: args.input.parent(),
+                ..Default::default()
+            },
+        );
+        let features = super::native_report::authored_features(&laid);
         println!(
             "{}",
             serde_json::to_string_pretty(&serde_json::json!({
                 "template_layouts": templates,
-                "authored_native_attributes": features,
-                "diagnostics": deck.diagnostics,
+                "authored_native_attributes": super::native_report::count_authored(&features),
+                "features": features,
+                "diagnostics": laid.diagnostics,
             }))?
         );
     } else if args.layout {

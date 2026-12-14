@@ -53,7 +53,7 @@ pub(crate) fn run(args: VerifyArgs) -> CliResult<ExitCode> {
     let pptx_path = dir.join(format!("{}.pptx", file_stem_or_deck(&args.input)));
     write_pptx_file(&laid, &pptx_path, args.input.parent())?;
     if args.native {
-        let report = super::native_report::check(&pptx_path, laid.diagnostics)?;
+        let report = super::native_report::check(&pptx_path, laid)?;
         if args.json {
             println!("{}", serde_json::to_string_pretty(&report)?);
         } else {

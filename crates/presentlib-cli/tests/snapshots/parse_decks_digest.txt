@@ -6,7 +6,7 @@ examples/smartart_gallery.html: len=305536 hash=161b4893864692cd
 examples/data_driven.html: len=55931 hash=5d13a95e8b7d99b4
 examples/multifile/deck.html: len=53641 hash=5889d0822dc4953e
 crates/presentlib-cli/tests/fixtures/coverage/deck.html: len=126290 hash=5d98fb681dd6cc00
-stress: len=96646 hash=62dc9e0d0c5273ed
+stress: len=97190 hash=0ab1aa8745a33778
 empty: len=408 hash=438205cadd8d166b
 no deck: len=408 hash=438205cadd8d166b
 unclosed: len=2259 hash=5d6a073d7e2a331d

@@ -242,7 +242,7 @@ pub(super) fn collect_native_advisories(
     slide: usize,
     out: &mut Vec<Diagnostic>,
 ) {
-    use presentlib_ir::{AnimationTrigger, Diagnostic, DiagnosticLevel, NodeKind, ShapeKind};
+    use presentlib_ir::native_feature::{Support, group_overrides_trigger, support};
     let mut report = |message| {
         out.push(Diagnostic {
             level: DiagnosticLevel::Advisory,
@@ -258,68 +258,29 @@ pub(super) fn collect_native_advisories(
             node.tag
         ));
     }
-    for (attribute, kind, limit) in [
-        ("corner-adjustment", ShapeKind::Rounded, 50.0),
-        ("tip-adjustment", ShapeKind::Chevron, 100.0),
-        ("shaft-adjustment", ShapeKind::Arrow, 100.0),
-    ] {
-        if node.attrs.contains_key(attribute) {
-            let matches_kind = match &node.kind {
-                NodeKind::Shape { shape, .. } => {
-                    *shape == kind || (attribute == "tip-adjustment" && *shape == ShapeKind::Arrow)
-                }
-                _ => false,
-            };
-            if !matches_kind
-                || presentlib_ir::native_shape::preset_adjustment(&node.attrs, attribute, limit)
-                    .is_none()
-            {
+    let mut attributes: Vec<_> = node.attrs.iter().collect();
+    attributes.sort_unstable_by_key(|(name, _)| name.as_str());
+    for (name, value) in attributes {
+        match support(node, name, value) {
+            Some(Support::Unsupported) => {
                 report(format!(
-                    "invalid '{attribute}' for this shape; expected a supported preset and 0%–{limit}%"
+                    "unsupported native control '{name}={value}' on <{}>",
+                    node.tag
                 ));
             }
+            Some(Support::Approximated) if name.starts_with("animate") => {
+                report(format!(
+                    "'{name}' plays in PowerPoint; static previews show all objects"
+                ));
+            }
+            Some(Support::Approximated) => {
+                report(format!("'{name}' is approximated in static preview"));
+            }
+            _ => {}
         }
     }
-    if let Some(value) = node.attrs.get("animate-by") {
-        let compatible = value == "paragraph"
-            && node.animate.is_some()
-            && !node.grouped
-            && matches!(node.kind, NodeKind::Text { .. } | NodeKind::Bullets { .. });
-        if compatible {
-            report(
-                "paragraph animation plays in PowerPoint; static previews show all paragraphs"
-                    .into(),
-            );
-        } else {
-            report(
-                "animate-by='paragraph' requires an animated, ungrouped text or list shape".into(),
-            );
-        }
-    }
-    if node.attrs.contains_key("animate-group") {
-        if node
-            .animate
-            .is_none_or(|animation| animation.trigger == AnimationTrigger::AfterPrevious)
-        {
-            report("animate-group requires an animation and takes precedence over after-previous timing".into());
-        } else {
-            report(
-                "named animation groups play in PowerPoint; static previews show all objects"
-                    .into(),
-            );
-        }
-    }
-    if node.attrs.contains_key("tab-stops")
-        || node
-            .attrs
-            .get("text-writing")
-            .is_some_and(|v| v == "stacked")
-        || matches!(node.kind, NodeKind::Bullets { .. })
-            && ["text-columns", "text-writing"]
-                .iter()
-                .any(|key| node.attrs.contains_key(*key))
-    {
-        report("this native text setting is approximated in static preview".into());
+    if group_overrides_trigger(node) {
+        report("animate-group takes precedence over after-previous timing".into());
     }
     for child in node.children() {
         collect_native_advisories(child, slide, out);

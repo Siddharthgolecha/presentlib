@@ -784,8 +784,13 @@ Run `presentlib lint deck.html --strict` to catch text overflow and elements out
 | Preset shapes | Set `corner-adjustment` on rounded rectangles up to 50%, `tip-adjustment` on chevrons and block arrows, and `shaft-adjustment` on block arrows up to 100%. Use a percentage. |
 | Connectors | Set `line-cap="butt|round|square"` and `line-join="miter|round|bevel"`. `arrow-start` and `arrow-end` accept `none`, `triangle`, `stealth`, `diamond`, `oval`, or `open`. Add `-width` or `-length` with `small`, `medium`, or `large`. |
 
-`presentlib verify --native deck.html` checks emitted slide XML and compares
-feature counts after a decompile and rebuild. Add `--json` for machine readable
-output. The report catches count differences and includes decompiler warnings.
-Play the exported presentation in PowerPoint to check timing, editing, and
-native text flow.
+Use `presentlib inspect --native deck.html` to list authored native controls
+with their slide, element, source position, and support status. An
+`approximated` control has a static preview that differs from native PowerPoint
+behavior. Unsupported values produce an advisory.
+
+`presentlib verify --native deck.html` adds matching slide XML occurrences and
+marks signatures retained or lost after a decompile and rebuild. Add `--json`
+for machine readable output. This comparison counts matching XML signatures on
+the same slide, so identical settings on different objects can share evidence.
+Inspect the native PowerPoint slideshow for timing, editing, and text flow.

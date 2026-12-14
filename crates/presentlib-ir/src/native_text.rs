@@ -1,0 +1,102 @@
+//! Shared geometry for native text box controls and the static preview.
+
+use std::collections::HashMap;
+
+pub fn points(value: &str, min: f32, max: f32) -> Option<f32> {
+    let value = value.trim();
+    let pt = value.strip_suffix("pt").unwrap_or(value).parse().ok()?;
+    (min..=max).contains(&pt).then_some(pt)
+}
+
+pub fn column_count(value: &str) -> Option<usize> {
+    value.parse().ok().filter(|n| (1..=16).contains(n))
+}
+
+pub fn writing_mode(value: &str) -> Option<&'static str> {
+    match value {
+        "vertical" => Some("vert"),
+        "vertical-270" => Some("vert270"),
+        "stacked" => Some("wordArtVert"),
+        _ => None,
+    }
+}
+
+/// Parse a complete tab list. Reject a malformed setting instead of applying part of it.
+pub fn tab_stops(value: &str) -> Option<Vec<(f32, &'static str)>> {
+    let mut stops = Vec::new();
+    for stop in value.split(',') {
+        if stops.len() >= 32 {
+            return None;
+        }
+        let (pos, align) = stop.trim().split_once(':').unwrap_or((stop, "left"));
+        let align = match align.trim() {
+            "left" => "l",
+            "center" => "ctr",
+            "right" => "r",
+            "decimal" => "dec",
+            _ => return None,
+        };
+        stops.push((points(pos, 0.0, 4000.0)?, align));
+    }
+    stops.sort_by(|a, b| a.0.total_cmp(&b.0));
+    stops.dedup_by(|a, b| a.0 == b.0);
+    Some(stops)
+}
+
+pub fn numbering_scheme(value: &str) -> Option<&'static str> {
+    match value {
+        "decimal" => Some("arabicPeriod"),
+        "decimal-paren" => Some("arabicParenR"),
+        "lower-alpha" => Some("alphaLcPeriod"),
+        "upper-alpha" => Some("alphaUcPeriod"),
+        "lower-roman" => Some("romanLcPeriod"),
+        "upper-roman" => Some("romanUcPeriod"),
+        _ => None,
+    }
+}
+
+#[derive(Debug, Clone, Copy)]
+pub struct TextFlow {
+    pub columns: usize,
+    pub gap: f32,
+    pub margin: f32,
+    pub indent: f32,
+    pub rotation: Option<i32>,
+}
+
+impl TextFlow {
+    pub fn from_attrs(attrs: &HashMap<String, String>) -> Self {
+        let length =
+            |name: &str, min, max| attrs.get(name).and_then(|value| points(value, min, max));
+        Self {
+            columns: attrs
+                .get("text-columns")
+                .and_then(|v| column_count(v))
+                .unwrap_or(1),
+            gap: length("text-column-gap", 0.0, 1000.0).unwrap_or_default(),
+            margin: length("paragraph-margin", 0.0, 1000.0).unwrap_or_default(),
+            indent: length("first-line-indent", -1000.0, 1000.0)
+                .or_else(|| length("hanging-indent", 0.0, 1000.0).map(|value| -value))
+                .unwrap_or_default(),
+            rotation: match attrs.get("text-writing").and_then(|v| writing_mode(v)) {
+                Some("vert") => Some(90),
+                Some("vert270") => Some(-90),
+                _ => None,
+            },
+        }
+    }
+
+    /// Width of one column, after reserving paragraph margin and column gutters.
+    pub fn column_width(self, body_width: f32) -> f32 {
+        (body_width - self.margin - (self.columns - 1) as f32 * self.gap) / self.columns as f32
+    }
+
+    /// Capacity of a column in whole lines. Keep at least one line for overflow rendering.
+    pub fn lines_per_column(self, height: f32, line_height: f32) -> usize {
+        if self.columns == 1 {
+            usize::MAX
+        } else {
+            (height / line_height).max(1.0) as usize
+        }
+    }
+}

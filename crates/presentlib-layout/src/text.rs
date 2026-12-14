@@ -174,6 +174,13 @@ fn tracked_extents(buffer: &Buffer, spacing: f32) -> (f32, usize) {
 }
 
 /// Measure rich-text paragraphs, returning `(width_pt, height_pt)`.
+pub(crate) fn measured_line_height(style: &ComputedStyle, font_size: f32) -> f32 {
+    let font_size = font_size.max(MIN_MEASURE_FONT_PT);
+    style
+        .line_height_at(font_size)
+        .max(font_size * MIN_LINE_HEIGHT_RATIO)
+}
+
 pub fn measure_paragraphs(
     font_system: &mut FontSystem,
     paragraphs: &[Vec<RichSpan>],
@@ -185,9 +192,7 @@ pub fn measure_paragraphs(
         .font_size_override
         .unwrap_or(style.font_size)
         .max(MIN_MEASURE_FONT_PT);
-    let line_height = style
-        .line_height_at(font_size)
-        .max(font_size * MIN_LINE_HEIGHT_RATIO);
+    let line_height = measured_line_height(style, font_size);
 
     if paragraphs.is_empty() {
         return (0.0, line_height);
@@ -272,24 +277,41 @@ pub fn measure_bullets(
     (total_w, total_h)
 }
 
-/// Binary-search a smaller font size so text fits within `(max_width, max_height)`.
-pub fn autofit_font_size(
+pub(crate) struct TextFitBounds {
+    pub width: f32,
+    pub height: f32,
+    pub columns: usize,
+    pub wrap: bool,
+}
+
+impl TextFitBounds {
+    pub fn available_height(&self, style: &ComputedStyle, font_size: f32) -> f32 {
+        if self.columns == 1 {
+            return self.height;
+        }
+        let line_height = measured_line_height(style, font_size);
+        (self.height / line_height).floor() * line_height * self.columns as f32
+    }
+}
+
+/// Find a smaller font size using the same column capacity as overflow validation.
+pub(crate) fn autofit_columns(
     font_system: &mut FontSystem,
     paragraphs: &[Vec<RichSpan>],
     style: &ComputedStyle,
-    max_width: f32,
-    max_height: f32,
-    wrap: bool,
+    bounds: &TextFitBounds,
     resolver: Option<&dyn FontResolver>,
 ) -> f32 {
     let constraints = TextConstraints {
         font_size_override: None,
-        max_width_pt: Some(max_width),
-        wrap,
+        max_width_pt: Some(bounds.width),
+        wrap: bounds.wrap,
     };
-    let fits = |w: f32, h: f32| w <= max_width && h <= max_height;
+    let fits = |w: f32, h: f32, font_size| {
+        w <= bounds.width && h <= bounds.available_height(style, font_size)
+    };
     let (w, h) = measure_paragraphs(font_system, paragraphs, style, constraints, resolver);
-    if fits(w, h) {
+    if fits(w, h, style.font_size) {
         return style.font_size;
     }
     let mut lo = AUTOFIT_MIN_FONT_PT.min(style.font_size);
@@ -301,7 +323,7 @@ pub fn autofit_font_size(
             ..constraints
         };
         let (mw, mh) = measure_paragraphs(font_system, paragraphs, style, trial, resolver);
-        if fits(mw, mh) {
+        if fits(mw, mh, mid) {
             lo = mid;
         } else {
             hi = mid;
@@ -332,13 +354,16 @@ mod tests {
             },
             None,
         );
-        let fitted = autofit_font_size(
+        let fitted = autofit_columns(
             &mut fonts,
             &paragraphs,
             &style,
-            width * 0.7,
-            200.0,
-            false,
+            &TextFitBounds {
+                width: width * 0.7,
+                height: 200.0,
+                wrap: false,
+                columns: 1,
+            },
             None,
         );
         assert!(fitted < style.font_size);
@@ -363,7 +388,18 @@ mod tests {
         style.font_size = 5.0;
         let paragraphs = vec![vec![RichSpan::plain("Cannot fit")]];
         assert_eq!(
-            autofit_font_size(&mut fonts, &paragraphs, &style, 1.0, 1.0, false, None),
+            autofit_columns(
+                &mut fonts,
+                &paragraphs,
+                &style,
+                &TextFitBounds {
+                    width: 1.0,
+                    height: 1.0,
+                    wrap: false,
+                    columns: 1
+                },
+                None
+            ),
             5.0
         );
     }

@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Measure native text boxes against individual column widths and whole-line capacity. Diagnose unsupported native controls and report authored settings, preview support, and matching package changes after a decompile and rebuild.
 - Add a native Rust compiler extension registry with synchronous JavaScript functions and data providers, custom element lowering, and ordered compiler transforms. Include a quarterly review example for the stock native hosts and a custom Rust host.
 - Export native paragraph indents, tabs, list markers, text columns, vertical text, paragraph animation, and named click groups. Add two effects and editable preset shape and connector adjustments.
 - Resolve inherited template placeholders through each layout’s master relationship, add chart and table placeholder binding, and expose native inspection and package round-trip reporting.

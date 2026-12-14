@@ -686,25 +686,65 @@ fn check_table_fit(cx: &mut ExtractCtx<'_>, styled: &StyledNode, rect: Rect) -> 
 /// Text overflow check and autofit. Returns the effective font size for the node.
 fn check_text_fit(cx: &mut ExtractCtx<'_>, styled: &StyledNode, layout: &Layout) -> f32 {
     let mut effective_font_size = styled.style.font_size;
-    let NodeKind::Text {
-        paragraphs,
-        wrap,
-        autofit,
-        ..
-    } = &styled.node.kind
-    else {
-        return effective_font_size;
+    let flow = presentlib_ir::native_text::TextFlow::from_attrs(&styled.node.attrs);
+    let native_flow =
+        flow.columns > 1 || flow.rotation.is_some() || flow.margin != 0.0 || flow.indent != 0.0;
+    let list_rows;
+    let (paragraphs, wrap, autofit) = match &styled.node.kind {
+        NodeKind::Text {
+            paragraphs,
+            wrap,
+            autofit,
+            ..
+        } => (paragraphs, *wrap, *autofit),
+        NodeKind::Shape {
+            label: Some(label), ..
+        } if native_flow => (
+            label,
+            styled
+                .style
+                .white_space
+                .is_none_or(presentlib_style::WhiteSpace::wraps),
+            false,
+        ),
+        NodeKind::Bullets { items, .. } if native_flow => {
+            let mut flat = Vec::new();
+            presentlib_ir::text::flatten_bullets(items, 0, &mut flat);
+            list_rows = flat.into_iter().map(|(_, spans)| spans.to_vec()).collect();
+            (&list_rows, true, false)
+        }
+        _ => return effective_font_size,
     };
-    let inner_w = (layout.size.width - layout.padding.left - layout.padding.right).max(1.0);
-    let inner_h = (layout.size.height - layout.padding.top - layout.padding.bottom).max(1.0);
-    if *autofit {
-        effective_font_size = text::autofit_font_size(
+    let body_w = (layout.size.width - layout.padding.left - layout.padding.right).max(1.0);
+    let body_h = (layout.size.height - layout.padding.top - layout.padding.bottom).max(1.0);
+    let (body_w, inner_h) = if flow.rotation.is_some() {
+        (body_h, body_w)
+    } else {
+        (body_w, body_h)
+    };
+    let column_w = flow.column_width(body_w);
+    if column_w <= 0.0 {
+        cx.warn(
+            styled,
+            format!(
+                "<{}> paragraph margins and column gaps leave no space for text",
+                styled.node.tag
+            ),
+        );
+    }
+    let inner_w = (column_w - flow.indent.max(0.0)).max(1.0);
+    let bounds = text::TextFitBounds {
+        width: inner_w,
+        height: inner_h,
+        columns: flow.columns,
+        wrap,
+    };
+    if autofit {
+        effective_font_size = text::autofit_columns(
             cx.font_system,
             paragraphs,
             &styled.style,
-            inner_w,
-            inner_h,
-            *wrap,
+            &bounds,
             cx.env.resolver,
         );
     }
@@ -716,7 +756,7 @@ fn check_text_fit(cx: &mut ExtractCtx<'_>, styled: &StyledNode, layout: &Layout)
             TextConstraints {
                 font_size_override: Some(effective_font_size),
                 max_width_pt: Some(inner_w),
-                wrap: *wrap,
+                wrap,
             },
             cx.env.resolver,
         );
@@ -727,10 +767,11 @@ fn check_text_fit(cx: &mut ExtractCtx<'_>, styled: &StyledNode, layout: &Layout)
             );
             cx.warn(styled, message);
         }
-        if req_h > inner_h + TEXT_OVERFLOW_TOLERANCE_PT {
+        let available_height = bounds.available_height(&styled.style, effective_font_size);
+        if req_h > available_height + TEXT_OVERFLOW_TOLERANCE_PT {
             let message = format!(
                 "<{}> text overflows box vertically (needs {:.1}pt, has {:.1}pt)",
-                styled.node.tag, req_h, inner_h
+                styled.node.tag, req_h, available_height
             );
             cx.warn(styled, message);
         }
