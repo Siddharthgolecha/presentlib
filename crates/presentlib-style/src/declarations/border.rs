@@ -18,8 +18,10 @@ pub(super) fn apply_border_declaration(
             }
         }
         "border-width" => {
-            if let Ok(pt) = parse_pt(v) {
-                style.border_width = pt;
+            if let Ok(pt) = parse_pt(v)
+                && pt.is_finite()
+            {
+                style.border_width = pt.clamp(-10_000.0, 10_000.0);
             }
         }
         "border-color" => {
@@ -46,8 +48,10 @@ fn apply_border_shorthand(v: &str, style: &mut ComputedStyle, theme: &Theme) {
     for tok in v.split_whitespace() {
         if let Some(bs) = parse_border_style(tok) {
             style.border_style = bs;
-        } else if let Ok(pt) = parse_pt(tok) {
-            style.border_width = pt;
+        } else if let Ok(pt) = parse_pt(tok)
+            && pt.is_finite()
+        {
+            style.border_width = pt.clamp(-10_000.0, 10_000.0);
         } else if let Some(c) = theme.resolve_color(tok) {
             style.border_color = Some(c);
         }
@@ -110,8 +114,10 @@ fn apply_side_declaration(name: &str, v: &str, style: &mut ComputedStyle, theme:
     match property {
         SideProperty::Shorthand => apply_side_shorthand(slot, v, fallback, theme),
         SideProperty::Width => {
-            if let Ok(pt) = parse_pt(v) {
-                ensure_side(slot, fallback).width = pt;
+            if let Ok(pt) = parse_pt(v)
+                && pt.is_finite()
+            {
+                ensure_side(slot, fallback).width = pt.clamp(-10_000.0, 10_000.0);
             }
         }
         SideProperty::Color => {
@@ -178,8 +184,10 @@ fn apply_side_shorthand(
     for tok in v.split_whitespace() {
         if let Some(bs) = parse_border_style(tok) {
             side.style = bs;
-        } else if let Ok(pt) = parse_pt(tok) {
-            side.width = pt;
+        } else if let Ok(pt) = parse_pt(tok)
+            && pt.is_finite()
+        {
+            side.width = pt.clamp(-10_000.0, 10_000.0);
         } else if let Some(c) = theme.resolve_color(tok) {
             side.color = c;
         }

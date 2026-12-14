@@ -4,8 +4,9 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
 use axum::extract::ws::{Message, WebSocket, WebSocketUpgrade};
-use axum::extract::{Path as AxumPath, State};
+use axum::extract::{Path as AxumPath, Request, State};
 use axum::http::{HeaderMap, StatusCode, header};
+use axum::middleware::{self, Next};
 use axum::response::{Html, IntoResponse, Response};
 use axum::routing::get;
 use axum::{Extension, Router};
@@ -191,7 +192,11 @@ async fn serve(
     diagram_host: DiagramHost,
     compile: Arc<presentlib_ir::security::CompileOptions>,
 ) -> Result<(), Box<dyn std::error::Error>> {
-    let font_system = FontSystem::new();
+    let font_system = if compile.run(presentlib_ir::security::allows_filesystem_assets) {
+        FontSystem::new()
+    } else {
+        presentlib_fonts::bundled_font_system()
+    };
     let (tx, _) = broadcast::channel::<String>(16);
 
     let state = Arc::new(AppState {
@@ -233,7 +238,8 @@ async fn serve(
 
     let addr: SocketAddr = format!("{host}:{port}").parse()?;
     let listener = tokio::net::TcpListener::bind(addr).await?;
-    let app = build_router(state).layer(Extension(listener.local_addr()?));
+    let local_addr = listener.local_addr()?;
+    let app = build_router(state, local_addr);
     println!("presentlib Studio running at http://{addr}");
     println!("watching {} for changes...", watch_dir.display());
     axum::serve(listener, app).await?;
@@ -336,7 +342,7 @@ fn build_revision(state: &AppState) -> Result<StudioRevision, String> {
     })
 }
 
-fn build_router(state: Arc<AppState>) -> Router {
+fn build_router(state: Arc<AppState>, addr: SocketAddr) -> Router {
     Router::new()
         .route("/", get(index_handler))
         .route("/api/state", get(state_handler))
@@ -344,16 +350,64 @@ fn build_router(state: Arc<AppState>) -> Router {
         .route("/ws", get(ws_handler))
         .route("/{*path}", get(asset_handler))
         .with_state(state)
+        .layer(middleware::from_fn(validate_host_header))
+        .layer(Extension(addr))
 }
 
-async fn index_handler() -> Html<&'static str> {
-    Html(STUDIO_HTML)
+fn allowed_host_header(host: &str, addr: SocketAddr) -> bool {
+    let port = addr.port();
+    if addr.ip().is_loopback() {
+        host.eq_ignore_ascii_case(&format!("127.0.0.1:{port}"))
+            || host.eq_ignore_ascii_case(&format!("localhost:{port}"))
+            || host.eq_ignore_ascii_case(&format!("[::1]:{port}"))
+    } else {
+        host.eq_ignore_ascii_case(&addr.to_string())
+    }
+}
+
+async fn validate_host_header(
+    Extension(addr): Extension<SocketAddr>,
+    req: Request,
+    next: Next,
+) -> Response {
+    let valid = req
+        .headers()
+        .get(header::HOST)
+        .and_then(|v| v.to_str().ok())
+        .is_some_and(|host| allowed_host_header(host, addr));
+    if !valid {
+        return StatusCode::FORBIDDEN.into_response();
+    }
+    next.run(req).await
+}
+
+async fn index_handler() -> Response {
+    (
+        [
+            (header::X_CONTENT_TYPE_OPTIONS, "nosniff"),
+            (header::X_FRAME_OPTIONS, "DENY"),
+            (
+                header::CONTENT_SECURITY_POLICY,
+                "frame-ancestors 'none'; object-src 'none'; base-uri 'none'",
+            ),
+        ],
+        Html(STUDIO_HTML),
+    )
+        .into_response()
 }
 
 async fn state_handler(State(state): State<Arc<AppState>>) -> Response {
     let current = state.latest.read().await.preview.clone();
     match serde_json::to_string(&current) {
-        Ok(json) => ([(header::CONTENT_TYPE, "application/json")], json).into_response(),
+        Ok(json) => (
+            [
+                (header::CONTENT_TYPE, "application/json"),
+                (header::X_CONTENT_TYPE_OPTIONS, "nosniff"),
+                (header::CACHE_CONTROL, "no-store"),
+            ],
+            json,
+        )
+            .into_response(),
         Err(e) => (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()).into_response(),
     }
 }
@@ -395,6 +449,8 @@ async fn download_pptx_handler(State(state): State<Arc<AppState>>) -> Response {
                         header::CONTENT_DISPOSITION,
                         format!("attachment; filename=\"{filename}.pptx\""),
                     ),
+                    (header::X_CONTENT_TYPE_OPTIONS, "nosniff".to_string()),
+                    (header::CACHE_CONTROL, "no-store".to_string()),
                 ],
                 data,
             )
@@ -423,10 +479,10 @@ fn safe_download_name(name: &str) -> String {
 }
 
 fn allowed_ws_origin(origin: &str, addr: SocketAddr) -> bool {
-    if origin == format!("http://{addr}") {
-        return true;
-    }
-    addr.ip().is_loopback() && origin == format!("http://localhost:{}", addr.port())
+    let Some(host) = origin.strip_prefix("http://") else {
+        return false;
+    };
+    allowed_host_header(host, addr)
 }
 
 async fn ws_handler(
@@ -454,24 +510,34 @@ async fn handle_socket(mut socket: WebSocket, state: Arc<AppState>) {
     }
 }
 
-fn mime_for_path(path: &Path) -> &'static str {
-    match path
-        .extension()
-        .and_then(|e| e.to_str())
-        .map(|s| s.to_ascii_lowercase())
-        .as_deref()
-    {
-        Some("png") => "image/png",
-        Some("jpg") | Some("jpeg") => "image/jpeg",
-        Some("gif") => "image/gif",
-        Some("webp") => "image/webp",
-        Some("svg") => "image/svg+xml",
-        Some("css") => "text/css; charset=utf-8",
-        Some("woff2") => "font/woff2",
-        Some("ttf") => "font/ttf",
-        Some("otf") => "font/otf",
-        _ => "application/octet-stream",
-    }
+fn mime_for_path(path: &Path) -> Option<&'static str> {
+    Some(
+        match path
+            .extension()
+            .and_then(|e| e.to_str())
+            .map(|s| s.to_ascii_lowercase())
+            .as_deref()
+        {
+            Some("png") => "image/png",
+            Some("jpg") | Some("jpeg") => "image/jpeg",
+            Some("gif") => "image/gif",
+            Some("webp") => "image/webp",
+            Some("svg") => "image/svg+xml",
+            Some("css") => "text/css; charset=utf-8",
+            Some("woff2") => "font/woff2",
+            Some("ttf") => "font/ttf",
+            Some("otf") => "font/otf",
+            _ => return None,
+        },
+    )
+}
+
+fn has_hidden_component(path: &Path) -> bool {
+    path.components().any(|c| match c {
+        Component::Normal(s) => s.to_str().is_some_and(|name| name.starts_with('.')),
+        Component::ParentDir | Component::RootDir | Component::Prefix(_) => true,
+        Component::CurDir => false,
+    })
 }
 
 async fn asset_handler(
@@ -479,14 +545,7 @@ async fn asset_handler(
     State(state): State<Arc<AppState>>,
 ) -> Response {
     let rel_path = Path::new(&rel);
-    if rel.is_empty()
-        || rel_path.components().any(|c| {
-            matches!(
-                c,
-                Component::ParentDir | Component::RootDir | Component::Prefix(_)
-            )
-        })
-    {
+    if rel.is_empty() || has_hidden_component(rel_path) {
         return StatusCode::FORBIDDEN.into_response();
     }
 
@@ -505,9 +564,12 @@ async fn asset_handler(
                 &bytes,
             ) =>
         {
+            let Some(mime) = mime_for_path(&path) else {
+                return StatusCode::FORBIDDEN.into_response();
+            };
             (
                 [
-                    (header::CONTENT_TYPE, mime_for_path(&path)),
+                    (header::CONTENT_TYPE, mime),
                     (header::CACHE_CONTROL, "no-cache"),
                     (header::X_CONTENT_TYPE_OPTIONS, "nosniff"),
                     (
@@ -542,14 +604,18 @@ mod tests {
     }
 
     /// Minimal HTTP/1.1 GET against `addr`, returning the raw response.
-    async fn http_get(addr: SocketAddr, path: &str) -> String {
+    async fn http_get_with_host(addr: SocketAddr, path: &str, host: &str) -> String {
         use tokio::io::{AsyncReadExt, AsyncWriteExt};
         let mut stream = tokio::net::TcpStream::connect(addr).await.unwrap();
-        let req = format!("GET {path} HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\n\r\n");
+        let req = format!("GET {path} HTTP/1.1\r\nHost: {host}\r\nConnection: close\r\n\r\n");
         stream.write_all(req.as_bytes()).await.unwrap();
         let mut buf = Vec::new();
         stream.read_to_end(&mut buf).await.unwrap();
         String::from_utf8_lossy(&buf).to_string()
+    }
+
+    async fn http_get(addr: SocketAddr, path: &str) -> String {
+        http_get_with_host(addr, path, &addr.to_string()).await
     }
 
     #[tokio::test]
@@ -607,12 +673,18 @@ mod tests {
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let addr = listener.local_addr().unwrap();
         let server = tokio::spawn(async move {
-            let _ = axum::serve(listener, build_router(state)).await;
+            let _ = axum::serve(listener, build_router(state, addr)).await;
         });
 
         let index_http = http_get(addr, "/").await;
         assert!(index_http.starts_with("HTTP/1.1 200 OK"), "{index_http}");
         assert!(index_http.contains("presentlib Studio"));
+        assert!(
+            index_http
+                .to_ascii_lowercase()
+                .contains("x-frame-options: deny"),
+            "{index_http}"
+        );
 
         let asset_http = http_get(addr, "/assets/sample.png").await;
         assert!(asset_http.starts_with("HTTP/1.1 200 OK"), "{asset_http}");
@@ -622,6 +694,17 @@ mod tests {
                 .contains("content-type: image/png"),
             "{asset_http}"
         );
+
+        // Reject DNS rebinding Host headers, dotfiles, and non-asset extensions
+        let rebind = http_get_with_host(addr, "/api/state", "evil.example:3030").await;
+        assert!(rebind.starts_with("HTTP/1.1 403"), "{rebind}");
+
+        std::fs::write(dir.join(".env"), "SECRET=1").unwrap();
+        std::fs::write(dir.join("notes.txt"), "private").unwrap();
+        let dotfile = http_get(addr, "/.env").await;
+        assert!(dotfile.starts_with("HTTP/1.1 403"), "{dotfile}");
+        let non_asset = http_get(addr, "/notes.txt").await;
+        assert!(non_asset.starts_with("HTTP/1.1 403"), "{non_asset}");
 
         server.abort();
         let _ = std::fs::remove_dir_all(&dir);
@@ -702,4 +785,14 @@ async fn studio_reuses_provider_output_and_recovers_after_a_source_error() {
             .count(),
         3
     );
+}
+
+#[test]
+fn allowed_ws_origin_matches_loopback_hosts_only() {
+    let addr: SocketAddr = "127.0.0.1:4173".parse().unwrap();
+    assert!(allowed_ws_origin("http://127.0.0.1:4173", addr));
+    assert!(allowed_ws_origin("http://localhost:4173", addr));
+    assert!(allowed_ws_origin("http://[::1]:4173", addr));
+    assert!(!allowed_ws_origin("http://evil.example:4173", addr));
+    assert!(!allowed_ws_origin("http://localhost:9999", addr));
 }

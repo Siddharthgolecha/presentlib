@@ -42,7 +42,7 @@ pub(super) fn build_data_xml(
         layout_uri,
     ));
 
-    model.add_items(&spec.items, &doc_id);
+    model.add_items(&spec.items, &doc_id, 0);
 
     let shape_count = layout.shapes.len();
     for (idx, shape) in layout.shapes.iter().enumerate() {
@@ -168,7 +168,10 @@ impl<'a> DataModel<'a> {
         deterministic_guid(self.salt, self.seq)
     }
 
-    fn add_items(&mut self, items: &[SmartArtItem], parent_id: &str) {
+    fn add_items(&mut self, items: &[SmartArtItem], parent_id: &str, depth: usize) {
+        if depth >= crate::MAX_SMARTART_DEPTH {
+            return;
+        }
         for (ord, item) in items.iter().enumerate() {
             let node_id = self.alloc_id();
             let par_trans_id = self.alloc_id();
@@ -192,7 +195,7 @@ impl<'a> DataModel<'a> {
                     .attr("sibTransId", &sib_trans_id),
             );
 
-            self.add_items(&item.children, &node_id);
+            self.add_items(&item.children, &node_id, depth + 1);
         }
     }
 

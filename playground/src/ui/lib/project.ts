@@ -75,6 +75,8 @@ export function normalizeAssetPath(path: string): string | null {
  * `..`, `\`, empty segments), not reserved, not absurdly long, and not a prototype-poisoning key.
  * Returns an error message or `null` when valid.
  */
+const RESERVED_SEGMENTS = new Set(["__proto__", "constructor", "prototype"]);
+
 export function checkProjectPath(path: string): string | null {
   const normalised = normalizeAssetPath(path);
   if (normalised === null) {
@@ -86,7 +88,7 @@ export function checkProjectPath(path: string): string | null {
   if (path.length > LIMITS.maxPathLength) {
     return `"${show(path.slice(0, 40))}…" is longer than ${LIMITS.maxPathLength} characters`;
   }
-  if (path.split("/").includes("__proto__")) {
+  if (path.split("/").some((seg) => RESERVED_SEGMENTS.has(seg))) {
     return `"${show(path)}" uses a reserved name`;
   }
   if (path === MANIFEST_PATH) {
@@ -223,4 +225,43 @@ export function validateProject(p: unknown): ValidationResult {
     ok: true,
     project: { name, entry, files: outFiles, assets: outAssets, exampleId, updatedAt },
   };
+}
+
+/** Validate aggregate project text file count & byte limits before adding/replacing `path`. */
+export function checkAddTextFile(project: Project, path: string, content: string): string | null {
+  const pathProblem = checkProjectPath(path);
+  if (pathProblem) return pathProblem;
+  const existingKeys = Object.keys(project.files);
+  if (!Object.hasOwn(project.files, path) && existingKeys.length >= LIMITS.maxTextFiles) {
+    return `Too many text files (max ${LIMITS.maxTextFiles})`;
+  }
+  let totalBytes = utf8Length(content);
+  for (const [k, v] of Object.entries(project.files)) {
+    if (k !== path) totalBytes += utf8Length(v);
+  }
+  if (totalBytes > LIMITS.maxTextBytes) {
+    return `Total text files exceed ${LIMITS.maxTextBytes / (1024 * 1024)} MiB limit`;
+  }
+  return null;
+}
+
+/** Validate aggregate project asset count & byte limits before adding/replacing `path`. */
+export function checkAddAssetFile(project: Project, path: string, bytes: Uint8Array): string | null {
+  const pathProblem = checkProjectPath(path);
+  if (pathProblem) return pathProblem;
+  const existingKeys = Object.keys(project.assets);
+  if (!Object.hasOwn(project.assets, path) && existingKeys.length >= LIMITS.maxAssets) {
+    return `Too many assets (max ${LIMITS.maxAssets})`;
+  }
+  if (bytes.length > LIMITS.maxAssetBytes) {
+    return `${show(path)} exceeds ${LIMITS.maxAssetBytes / (1024 * 1024)} MiB per-asset limit`;
+  }
+  let totalBytes = bytes.length;
+  for (const [k, v] of Object.entries(project.assets)) {
+    if (k !== path) totalBytes += v.length;
+  }
+  if (totalBytes > LIMITS.maxAssetTotalBytes) {
+    return `Total assets exceed ${LIMITS.maxAssetTotalBytes / (1024 * 1024)} MiB limit`;
+  }
+  return null;
 }

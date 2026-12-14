@@ -192,13 +192,17 @@ impl Session {
     }
 
     /// The request's files layered over the registered assets (request text wins).
-    fn project(&self, request: &Request) -> MemoryAssets {
+    fn project(&self, request: &Request) -> Result<MemoryAssets, Vec<Diagnostic>> {
         let mut project = self.assets.clone();
         for (path, text) in &request.files {
-            // `validate` already checked paths and sizes, so a failure here cannot happen.
-            let _ = project.insert(path, text.clone().into_bytes());
+            if let Err(err) = project.insert(path, text.clone().into_bytes()) {
+                return Err(vec![Diagnostic::error(
+                    "limit-exceeded",
+                    format!("could not stage '{path}': {err}"),
+                )]);
+            }
         }
-        project
+        Ok(project)
     }
 
     /// Request-level limits and path checks, without looking at the entry file.
@@ -341,7 +345,7 @@ impl Session {
             return Err(diagnostics);
         }
 
-        let project = self.project(request);
+        let project = self.project(request)?;
         let mut mark = self.now();
         let total_start = mark;
 
@@ -362,7 +366,24 @@ impl Session {
                 ),
             ));
         }
-        let nodes: usize = deck.slides.iter().map(|s| count_nodes(&s.root)).sum();
+        let layout_nodes: usize = deck
+            .layouts
+            .iter()
+            .fold(0usize, |acc, l| acc.saturating_add(count_nodes(&l.root)));
+        let slide_nodes: usize = deck.slides.iter().fold(0usize, |acc, s| {
+            let layout_extra = s
+                .layout
+                .as_deref()
+                .and_then(|name| {
+                    deck.layouts
+                        .iter()
+                        .find(|l| l.name.eq_ignore_ascii_case(name))
+                })
+                .map_or(0, |l| count_nodes(&l.root));
+            acc.saturating_add(count_nodes(&s.root))
+                .saturating_add(layout_extra)
+        });
+        let nodes = layout_nodes.saturating_add(slide_nodes);
         if nodes > MAX_NODES {
             diagnostics.push(Diagnostic::error(
                 "limit-exceeded",
@@ -462,7 +483,7 @@ impl Session {
             diag::sort(&mut diagnostics);
             return Err(diagnostics);
         }
-        let project = self.project(request);
+        let project = self.project(request)?;
         let zoom_svg = SvgOptions {
             font_resolver: Some(Arc::new(self.catalog.clone())),
             assets: Some(SharedAssets::new(project.clone())),

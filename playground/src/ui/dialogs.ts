@@ -10,10 +10,11 @@ import { encodeShare } from "./lib/share";
 import { examples } from "../examples";
 import { exportProjectZip, importProjectZip } from "./lib/archive";
 import { downloadBlob, readFileAsBytes } from "./lib/download";
+import { utf8Length } from "./lib/encoding";
 import { zipSync, strToU8 } from "fflate";
 import { sanitizeSvg } from "./lib/sanitize-svg";
 import { ToastManager } from "./toast";
-import { checkProjectPath, isTextPath, defaultProject, projectFromExample } from "./lib/project";
+import { LIMITS, checkAddAssetFile, checkProjectPath, isTextPath, defaultProject, projectFromExample } from "./lib/project";
 
 export class DialogManager {
   private readonly store: AppStore;
@@ -349,8 +350,19 @@ export class DialogManager {
       for (let i = 0; i < files.length; i++) {
         const f = files[i];
         if (f) {
+          const problem = checkProjectPath(f.name);
+          if (problem) {
+            this.toast.show({ message: `Could not add "${f.name}": ${problem}`, type: "error" });
+            continue;
+          }
           const bytes = await readFileAsBytes(f);
           if (bytes) {
+            const curAssets = this.store.getState().project.assets;
+            const assetProblem = checkAddAssetFile({ ...this.store.getState().project, assets: curAssets }, f.name, bytes);
+            if (assetProblem) {
+              this.toast.show({ message: `Could not add "${f.name}": ${assetProblem}`, type: "error" });
+              continue;
+            }
             try {
               if (f.name.endsWith(".ttf") || f.name.endsWith(".otf")) {
                 await this.client.addFont(bytes);
@@ -390,38 +402,54 @@ export class DialogManager {
       const table = document.createElement("table");
       table.className = "output-table";
       table.style.marginTop = "12px";
-      table.innerHTML = `
-        <thead><tr><th>Path</th><th>Size</th><th>Action</th></tr></thead>
-        <tbody>
-          ${paths
-            .map((p) => {
-              const b = assets[p];
-              const sizeStr = b ? `${Math.round(b.length / 1024)} KiB` : "0 KiB";
-              return `<tr>
-                <td><code>${p}</code></td>
-                <td>${sizeStr}</td>
-                <td><button class="btn-status remove-asset-btn" data-path="${p}" style="color: var(--color-error); cursor: pointer;">Remove</button></td>
-              </tr>`;
-            })
-            .join("")}
-        </tbody>
-      `;
 
-      table.querySelectorAll(".remove-asset-btn").forEach((btn) => {
-        btn.addEventListener("click", async (e) => {
-          const path = (e.currentTarget as HTMLElement).getAttribute("data-path");
-          if (!path) return;
-          await this.client.removeAsset(path);
+      const thead = document.createElement("thead");
+      const headRow = document.createElement("tr");
+      for (const heading of ["Path", "Size", "Action"]) {
+        const th = document.createElement("th");
+        th.textContent = heading;
+        headRow.appendChild(th);
+      }
+      thead.appendChild(headRow);
+      table.appendChild(thead);
+
+      const tbody = document.createElement("tbody");
+      for (const p of paths) {
+        const b = Object.hasOwn(assets, p) ? assets[p] : undefined;
+        const sizeStr = b ? `${Math.round(b.length / 1024)} KiB` : "0 KiB";
+        const tr = document.createElement("tr");
+
+        const tdPath = document.createElement("td");
+        const code = document.createElement("code");
+        code.textContent = p;
+        tdPath.appendChild(code);
+
+        const tdSize = document.createElement("td");
+        tdSize.textContent = sizeStr;
+
+        const tdAction = document.createElement("td");
+        const btn = document.createElement("button");
+        btn.className = "btn-status remove-asset-btn";
+        btn.setAttribute("data-path", p);
+        btn.style.color = "var(--color-error)";
+        btn.style.cursor = "pointer";
+        btn.textContent = "Remove";
+        btn.addEventListener("click", async () => {
+          await this.client.removeAsset(p);
           const s = this.store.getState();
           const nextAssets = { ...s.project.assets };
-          delete nextAssets[path];
+          delete nextAssets[p];
           const nextProject = { ...s.project, assets: nextAssets, updatedAt: Date.now() };
           this.store.setState({ project: nextProject });
           backdrop.remove();
           this.showAssetsModal();
         });
-      });
+        tdAction.appendChild(btn);
 
+        tr.append(tdPath, tdSize, tdAction);
+        tbody.appendChild(tr);
+      }
+      table.appendChild(tbody);
       body.appendChild(table);
     }
 
@@ -564,12 +592,20 @@ export class DialogManager {
     }
 
     if (isTextPath(name)) {
-      const decoder = new TextDecoder("utf-8");
+      if (bytes.length > LIMITS.maxTextBytes) {
+        this.toast.show({ message: `${name} exceeds 2 MiB limit`, type: "error" });
+        return;
+      }
+      const decoder = new TextDecoder("utf-8", { fatal: true });
       let text: string;
       try {
         text = decoder.decode(bytes);
       } catch {
         this.toast.show({ message: "Invalid UTF-8 text file", type: "error" });
+        return;
+      }
+      if (utf8Length(text) > LIMITS.maxTextBytes) {
+        this.toast.show({ message: `${name} exceeds 2 MiB limit`, type: "error" });
         return;
       }
 

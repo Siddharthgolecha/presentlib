@@ -19,22 +19,33 @@ pub(super) fn assistant_children(item: &SmartArtItem) -> Vec<&SmartArtItem> {
 }
 
 pub(super) fn subtree_leaves(item: &SmartArtItem) -> usize {
+    subtree_leaves_at(item, 0)
+}
+
+fn subtree_leaves_at(item: &SmartArtItem, depth: usize) -> usize {
     let regs = regular_children(item);
-    if regs.is_empty() {
+    if regs.is_empty() || depth >= crate::MAX_SMARTART_DEPTH {
         1
     } else {
-        regs.iter().map(|c| subtree_leaves(c)).sum()
+        regs.iter().map(|c| subtree_leaves_at(c, depth + 1)).sum()
     }
 }
 
 pub(super) fn tree_depth(items: &[SmartArtItem]) -> usize {
+    tree_depth_at(items, 0)
+}
+
+fn tree_depth_at(items: &[SmartArtItem], depth: usize) -> usize {
+    if depth >= crate::MAX_SMARTART_DEPTH {
+        return 0;
+    }
     items
         .iter()
         .map(|it| {
             let regs = regular_children(it);
             let child_d = regs
                 .iter()
-                .map(|c| tree_depth(std::slice::from_ref(*c)))
+                .map(|c| tree_depth_at(std::slice::from_ref(*c), depth + 1))
                 .max()
                 .unwrap_or(0);
             1 + child_d
@@ -44,9 +55,16 @@ pub(super) fn tree_depth(items: &[SmartArtItem]) -> usize {
 }
 
 pub(super) fn has_any_assistants(items: &[SmartArtItem]) -> bool {
-    items
-        .iter()
-        .any(|it| !assistant_children(it).is_empty() || has_any_assistants(&it.children))
+    has_any_assistants_at(items, 0)
+}
+
+fn has_any_assistants_at(items: &[SmartArtItem], depth: usize) -> bool {
+    if depth >= crate::MAX_SMARTART_DEPTH {
+        return false;
+    }
+    items.iter().any(|it| {
+        !assistant_children(it).is_empty() || has_any_assistants_at(&it.children, depth + 1)
+    })
 }
 
 const CONNECTOR_WIDTH_PT: f32 = 1.5;
@@ -172,7 +190,7 @@ fn place_subtree(
     );
 
     let regs = regular_children(item);
-    if !regs.is_empty() {
+    if !regs.is_empty() && depth_idx + 1 < crate::MAX_SMARTART_DEPTH {
         let leaves: usize = regs.iter().map(|c| subtree_leaves(c)).sum::<usize>().max(1);
         let mut cur_x = x0;
         let mid_y = parent_bottom
@@ -332,7 +350,7 @@ fn place_h(
     let parent_right = x + p.col_w;
     let parent_cy = y + box_h * 0.5;
     let regs = regular_children(item);
-    if !regs.is_empty() {
+    if !regs.is_empty() && depth_idx + 1 < crate::MAX_SMARTART_DEPTH {
         let leaves: usize = regs.iter().map(|c| subtree_leaves(c)).sum::<usize>().max(1);
         let mut cur_y = y0;
         let mid_x = parent_right + p.h_gap * 0.5;

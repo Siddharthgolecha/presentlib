@@ -2,7 +2,7 @@
 
 use presentlib_ir::{
     AttributeOperator, AttributeSelector, Combinator, ComplexSelector, CompoundSelector,
-    GeneratedSide, Node, PseudoClass,
+    GeneratedSide, Node, NodeKind, PseudoClass, TextDir,
 };
 
 #[derive(Clone, Copy)]
@@ -23,13 +23,16 @@ pub(crate) struct AncestorRef<'a> {
     pub(crate) pos: SiblingPos<'a>,
 }
 
+const MAX_SELECTOR_STEPS: usize = 4096;
+
 pub(crate) fn matches_complex(
     sel: &ComplexSelector,
     node: &Node,
     ancestors: &[AncestorRef<'_>],
     pos: SiblingPos<'_>,
 ) -> bool {
-    matches_prefix(sel, sel.rest.len(), node, ancestors, pos, None)
+    let mut budget = MAX_SELECTOR_STEPS;
+    matches_prefix(sel, sel.rest.len(), node, ancestors, pos, None, &mut budget)
 }
 
 pub(crate) fn matches_generated(
@@ -39,7 +42,16 @@ pub(crate) fn matches_generated(
     pos: SiblingPos<'_>,
     side: GeneratedSide,
 ) -> bool {
-    matches_prefix(sel, sel.rest.len(), node, ancestors, pos, Some(side))
+    let mut budget = MAX_SELECTOR_STEPS;
+    matches_prefix(
+        sel,
+        sel.rest.len(),
+        node,
+        ancestors,
+        pos,
+        Some(side),
+        &mut budget,
+    )
 }
 
 fn matches_prefix(
@@ -49,17 +61,22 @@ fn matches_prefix(
     ancestors: &[AncestorRef<'_>],
     pos: SiblingPos<'_>,
     generated: Option<GeneratedSide>,
+    budget: &mut usize,
 ) -> bool {
+    let Some(next) = budget.checked_sub(1) else {
+        return false;
+    };
+    *budget = next;
     if steps == 0 {
-        return matches_compound(&sel.head, node, ancestors, pos, generated);
+        return matches_compound(&sel.head, node, ancestors, pos, generated, budget);
     }
     let (comb, target) = &sel.rest[steps - 1];
-    if !matches_compound(target, node, ancestors, pos, generated) {
+    if !matches_compound(target, node, ancestors, pos, generated, budget) {
         return false;
     }
     match comb {
         Combinator::Child => ancestors.split_last().is_some_and(|(parent, above)| {
-            matches_prefix(sel, steps - 1, parent.node, above, parent.pos, None)
+            matches_prefix(sel, steps - 1, parent.node, above, parent.pos, None, budget)
         }),
         Combinator::Descendant => ancestors.iter().enumerate().rev().any(|(i, ancestor)| {
             matches_prefix(
@@ -69,6 +86,7 @@ fn matches_prefix(
                 &ancestors[..i],
                 ancestor.pos,
                 None,
+                budget,
             )
         }),
         Combinator::AdjacentSibling | Combinator::GeneralSibling => {
@@ -93,6 +111,7 @@ fn matches_prefix(
                         ancestors,
                         SiblingPos { index, ..pos },
                         None,
+                        budget,
                     )
                 })
         }
@@ -105,6 +124,7 @@ fn matches_compound(
     ancestors: &[AncestorRef<'_>],
     pos: SiblingPos<'_>,
     generated: Option<GeneratedSide>,
+    budget: &mut usize,
 ) -> bool {
     if sel.pseudos.iter().find_map(|p| match p {
         PseudoClass::Generated(side) => Some(*side),
@@ -153,10 +173,29 @@ fn matches_compound(
         PseudoClass::Attribute(test) => matches_attribute(test, node),
         PseudoClass::Is(selectors) | PseudoClass::Where(selectors) => selectors
             .iter()
-            .any(|s| matches_complex(s, node, ancestors, pos)),
+            .any(|s| matches_prefix(s, s.rest.len(), node, ancestors, pos, None, budget)),
         PseudoClass::Not(selectors) => selectors
             .iter()
-            .all(|s| !matches_complex(s, node, ancestors, pos)),
+            .all(|s| !matches_prefix(s, s.rest.len(), node, ancestors, pos, None, budget)),
+        PseudoClass::Checked => matches!(node.kind, NodeKind::Checkbox { checked: true, .. }),
+        PseudoClass::Link => node.href.is_some(),
+        PseudoClass::Dir(expected) => {
+            let resolved = node
+                .dir
+                .or_else(|| ancestors.iter().rev().find_map(|a| a.node.dir))
+                .unwrap_or(TextDir::Ltr);
+            resolved == *expected
+        }
+        PseudoClass::Lang(prefix) => {
+            let actual = node
+                .lang
+                .as_deref()
+                .or_else(|| ancestors.iter().rev().find_map(|a| a.node.lang.as_deref()));
+            actual.is_some_and(|raw| {
+                let lower = raw.trim().to_ascii_lowercase();
+                lower == *prefix || lower.starts_with(&format!("{prefix}-"))
+            })
+        }
     })
 }
 

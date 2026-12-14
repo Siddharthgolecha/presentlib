@@ -118,6 +118,7 @@ pub(crate) fn measure_leaf(
             marker,
             indent_pt,
             item_gap_pt,
+            ..
         } => measure_bullets(
             font_system,
             &inputs,
@@ -251,10 +252,12 @@ fn measure_smartart(inputs: &LeafInputs, default_height_pt: f32) -> Size<f32> {
 /// Natural size of an inline SVG, scaled to whichever dimension Taffy already knows.
 fn measure_svg(inputs: &LeafInputs, view_box: Option<[f32; 4]>) -> Size<f32> {
     let nat = match view_box {
-        Some([_, _, w, h]) if w > 0.0 && h > 0.0 => (w, h),
+        Some([_, _, w, h]) if w.is_finite() && h.is_finite() && w > 0.0 && h > 0.0 => (w, h),
         _ => (120.0, 120.0),
     };
-    match (inputs.known.width, inputs.known.height) {
+    let known_w = inputs.known.width.filter(|w| w.is_finite() && *w >= 0.0);
+    let known_h = inputs.known.height.filter(|h| h.is_finite() && *h >= 0.0);
+    match (known_w, known_h) {
         (Some(w), Some(h)) => Size {
             width: w,
             height: h,

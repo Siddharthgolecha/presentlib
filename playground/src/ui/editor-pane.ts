@@ -7,9 +7,8 @@
 import { AppStore } from "./state";
 import { createEditor, EditorHandle } from "../editor";
 import { PresentlibClient } from "../sdk/client";
-import { checkProjectPath, extensionOf, isTextPath, LIMITS } from "./lib/project";
+import { checkAddAssetFile, checkAddTextFile, checkProjectPath, extensionOf, isTextPath } from "./lib/project";
 import { readFileAsBytes } from "./lib/download";
-import { utf8Length } from "./lib/encoding";
 import { ToastManager } from "./toast";
 
 export interface EditorPaneCallbacks {
@@ -115,7 +114,9 @@ export class EditorPane {
 
   private initEditor(): void {
     const state = this.store.getState();
-    const doc = state.project.files[state.activeFile] ?? "";
+    const doc = Object.hasOwn(state.project.files, state.activeFile)
+      ? state.project.files[state.activeFile]!
+      : "";
     this.currentLanguage = state.activeFile.endsWith(".css") ? "css" : "html";
 
     this.editorHandle = createEditor({
@@ -192,7 +193,7 @@ export class EditorPane {
 
   private switchFile(path: string): void {
     const state = this.store.getState();
-    const doc = state.project.files[path] ?? "";
+    const doc = Object.hasOwn(state.project.files, path) ? state.project.files[path]! : "";
     this.store.setState({ activeFile: path });
 
     if (!this.editorHandle) return;
@@ -227,7 +228,9 @@ export class EditorPane {
 
   private updateEditorDoc(state: Readonly<import("./state").AppState>): void {
     if (!this.editorHandle) return;
-    const targetDoc = state.project.files[state.activeFile] ?? "";
+    const targetDoc = Object.hasOwn(state.project.files, state.activeFile)
+      ? state.project.files[state.activeFile]!
+      : "";
     if (this.editorHandle.getDoc() !== targetDoc) {
       this.isUpdatingDoc = true;
       this.editorHandle.setDoc(targetDoc);
@@ -246,7 +249,11 @@ export class EditorPane {
   }
 
   revealLine(line: number, column?: number, file?: string): void {
-    if (file && file !== this.store.getState().activeFile && this.store.getState().project.files[file] !== undefined) {
+    if (
+      file &&
+      file !== this.store.getState().activeFile &&
+      Object.hasOwn(this.store.getState().project.files, file)
+    ) {
       this.switchFile(file);
     }
     if (this.editorHandle) {
@@ -319,18 +326,13 @@ export class EditorPane {
         return;
       }
 
-      if (utf8Length(text) > LIMITS.maxTextBytes) {
-        this.toast.show({ message: `${name} exceeds 2 MiB limit`, type: "error" });
-        return;
-      }
-
-      const problem = checkProjectPath(name);
-      if (problem) {
-        this.toast.show({ message: problem, type: "error" });
-        return;
-      }
-
       const state = this.store.getState();
+      const limitProblem = checkAddTextFile(state.project, name, text);
+      if (limitProblem) {
+        this.toast.show({ message: limitProblem, type: "error" });
+        return;
+      }
+
       const nextFiles = { ...state.project.files, [name]: text };
       const nextProject = { ...state.project, files: nextFiles, updatedAt: Date.now() };
       this.store.setState({ project: nextProject, activeFile: name });
@@ -350,9 +352,19 @@ export class EditorPane {
     }
 
     if (ext === "ttf" || ext === "otf") {
+      const problem = checkProjectPath(name);
+      if (problem) {
+        this.toast.show({ message: problem, type: "error" });
+        return;
+      }
       const bytes = await readFileAsBytes(file);
       if (!bytes) {
         this.toast.show({ message: `Could not read font ${name}`, type: "error" });
+        return;
+      }
+      const assetProblem = checkAddAssetFile(this.store.getState().project, name, bytes);
+      if (assetProblem) {
+        this.toast.show({ message: assetProblem, type: "error" });
         return;
       }
       try {
@@ -384,14 +396,9 @@ export class EditorPane {
         this.toast.show({ message: `Could not read asset ${name}`, type: "error" });
         return;
       }
-      if (bytes.length > LIMITS.maxAssetBytes) {
-        this.toast.show({ message: `Asset ${name} is over 16 MiB limit`, type: "error" });
-        return;
-      }
-
-      const problem = checkProjectPath(name);
-      if (problem) {
-        this.toast.show({ message: problem, type: "error" });
+      const assetProblem = checkAddAssetFile(this.store.getState().project, name, bytes);
+      if (assetProblem) {
+        this.toast.show({ message: assetProblem, type: "error" });
         return;
       }
 

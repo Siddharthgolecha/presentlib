@@ -1,6 +1,6 @@
 //! The cascade: matching stylesheet rules, ordering declarations, and styling a node tree.
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 
 use presentlib_ir::{
@@ -12,20 +12,21 @@ use crate::css_math::{ValueEnv, resolve_lengths};
 use crate::declarations::{apply_declaration, apply_html_attrs, apply_kind_defaults};
 use crate::selectors::{AncestorRef, SiblingPos, matches_complex, matches_generated};
 use crate::smartart::{lower_css_smartart, style_explicit_smartart};
-use crate::values::{expand_vars, resolve_custom_properties};
+use crate::values::{VarScope, expand_vars, resolve_custom_properties};
 use crate::{ComputedStyle, StyledNode};
 
 /// Read-only inputs shared by every node of one styling pass.
 #[derive(Clone, Copy)]
 pub(crate) struct StyleCtx<'a> {
     pub(crate) stylesheets: &'a [Stylesheet],
-    pub(crate) vars: &'a HashMap<String, String>,
+    pub(crate) vars: &'a VarScope<'a>,
     pub(crate) theme: &'a Theme,
     pub(crate) viewport: SlideSize,
     pub(crate) root_font: f32,
     pub(crate) diagnostics: &'a RefCell<Vec<Diagnostic>>,
     pub(crate) generated: Option<GeneratedSide>,
     pub(crate) has_generated: bool,
+    pub(crate) generated_bytes: &'a Cell<usize>,
     pub(crate) source_nodes: &'a crate::native_text::SourceNodes,
 }
 
@@ -107,7 +108,7 @@ impl StyleCtx<'_> {
         node: &Node,
         style: &mut ComputedStyle,
         env: ValueEnv,
-        vars: &HashMap<String, String>,
+        vars: &VarScope<'_>,
     ) -> bool {
         let decl = entry.decl;
         let mut value = expand_vars(&decl.value, vars);
@@ -175,15 +176,15 @@ impl StyleCtx<'_> {
 
     /// Cascade declarations in PresentLib precedence order. Return a new variable scope only
     /// when the node declares a custom property.
-    pub(crate) fn cascade(
-        &self,
+    pub(crate) fn cascade<'a>(
+        &'a self,
         node: &Node,
         ancestors: &[AncestorRef<'_>],
         pos: SiblingPos<'_>,
         style: &mut ComputedStyle,
         inherited_font: f32,
         mut on_declaration: impl FnMut(&Declaration),
-    ) -> Option<HashMap<String, String>> {
+    ) -> Option<VarScope<'a>> {
         let matched = self.matching_declarations(node, ancestors, pos);
         let inline = |decl| {
             Some(DeclarationSource {
@@ -345,6 +346,10 @@ pub(crate) fn style_node(
         .collect();
 
     let mut out_node = node.clone();
+    if let NodeKind::Chart(spec) = &mut out_node.kind {
+        apply_css_gridline_vars(spec, cx.vars);
+        style_chart_axes(spec, &next_ancestors, style.font_size, cx);
+    }
     crate::native_text::style_native_text(&mut out_node.kind, &next_ancestors, &style, cx);
     if cx.has_generated {
         crate::native_text::insert_generated_text(
@@ -383,4 +388,170 @@ pub(crate) fn style_node(
         style,
         children: styled_children,
     }
+}
+
+fn apply_css_gridline_vars(spec: &mut presentlib_ir::ChartSpec, vars: &VarScope<'_>) {
+    let mut major = presentlib_ir::GridlineStyle::default();
+    let mut minor = presentlib_ir::GridlineStyle::default();
+    if let Some(c) = vars.get("--gridline-color") {
+        major.color = Some(c.trim().to_string());
+    }
+    if let Some(w) = vars
+        .get("--gridline-width")
+        .and_then(|s| presentlib_ir::units::parse_pt(s).ok())
+    {
+        major.width_pt = Some(w);
+    }
+    if let Some(d) = vars
+        .get("--gridline-dash")
+        .and_then(presentlib_ir::GridlineDash::parse)
+    {
+        major.dash = Some(d);
+    }
+    if let Some(c) = vars.get("--minor-gridline-color") {
+        minor.color = Some(c.trim().to_string());
+    }
+    if let Some(w) = vars
+        .get("--minor-gridline-width")
+        .and_then(|s| presentlib_ir::units::parse_pt(s).ok())
+    {
+        minor.width_pt = Some(w);
+    }
+    if let Some(d) = vars
+        .get("--minor-gridline-dash")
+        .and_then(presentlib_ir::GridlineDash::parse)
+    {
+        minor.dash = Some(d);
+    }
+    if major == presentlib_ir::GridlineStyle::default()
+        && minor == presentlib_ir::GridlineStyle::default()
+    {
+        return;
+    }
+    if spec.axes.is_empty() {
+        spec.axes.push(presentlib_ir::ChartAxis::default());
+    }
+    for axis in &mut spec.axes {
+        merge_gridline_style(&mut axis.gridline_style, &major);
+        merge_gridline_style(&mut axis.minor_gridline_style, &minor);
+    }
+}
+
+fn merge_gridline_style(
+    slot: &mut Option<presentlib_ir::GridlineStyle>,
+    incoming: &presentlib_ir::GridlineStyle,
+) {
+    if *incoming == presentlib_ir::GridlineStyle::default() {
+        return;
+    }
+    let target = slot.get_or_insert_with(Default::default);
+    if target.color.is_none() {
+        target.color.clone_from(&incoming.color);
+    }
+    if target.width_pt.is_none() {
+        target.width_pt = incoming.width_pt;
+    }
+    if target.dash.is_none() {
+        target.dash = incoming.dash;
+    }
+}
+
+fn style_chart_axes(
+    spec: &mut presentlib_ir::ChartSpec,
+    ancestors: &[AncestorRef<'_>],
+    inherited_font: f32,
+    cx: StyleCtx<'_>,
+) {
+    let env = ValueEnv {
+        font: inherited_font,
+        root_font: cx.root_font,
+        viewport: cx.viewport,
+    };
+    if spec.axes.is_empty() {
+        let mut syn = Node::new("axis", NodeKind::Spacer);
+        syn.attrs.insert("pos".into(), "left".into());
+        let (major, minor) = resolve_axis_rule_styles(&syn, ancestors, env, cx);
+        if major != presentlib_ir::GridlineStyle::default()
+            || minor != presentlib_ir::GridlineStyle::default()
+        {
+            let mut ax = presentlib_ir::ChartAxis::default();
+            merge_gridline_style(&mut ax.gridline_style, &major);
+            merge_gridline_style(&mut ax.minor_gridline_style, &minor);
+            spec.axes.push(ax);
+        }
+        return;
+    }
+    for axis in &mut spec.axes {
+        let mut syn = Node::new("axis", NodeKind::Spacer);
+        if let Some(src) = &axis.source {
+            syn.attrs = src.attrs.clone();
+            syn.id = src.attrs.get("id").cloned();
+            if let Some(classes) = src.attrs.get("class") {
+                syn.classes = classes
+                    .split_ascii_whitespace()
+                    .map(str::to_owned)
+                    .collect();
+            }
+            syn.span = Some(src.span);
+        } else {
+            let pos = match axis.pos {
+                presentlib_ir::AxisPos::Left => "left",
+                presentlib_ir::AxisPos::Right => "right",
+                presentlib_ir::AxisPos::Bottom => "bottom",
+                presentlib_ir::AxisPos::Top => "top",
+            };
+            syn.attrs.insert("pos".into(), pos.into());
+        }
+        let (major, minor) = resolve_axis_rule_styles(&syn, ancestors, env, cx);
+        merge_gridline_style(&mut axis.gridline_style, &major);
+        merge_gridline_style(&mut axis.minor_gridline_style, &minor);
+    }
+}
+
+fn resolve_axis_rule_styles(
+    syn_axis: &Node,
+    ancestors: &[AncestorRef<'_>],
+    env: ValueEnv,
+    cx: StyleCtx<'_>,
+) -> (presentlib_ir::GridlineStyle, presentlib_ir::GridlineStyle) {
+    let pos = SiblingPos {
+        index: 0,
+        siblings: std::slice::from_ref(syn_axis),
+    };
+    let matched = cx.matching_declarations(syn_axis, ancestors, pos);
+    let mut major = presentlib_ir::GridlineStyle::default();
+    let mut minor = presentlib_ir::GridlineStyle::default();
+    for entry in matched {
+        let name = entry.decl.name.as_str();
+        let Some(val) = expand_vars(&entry.decl.value, cx.vars) else {
+            continue;
+        };
+        let resolved = resolve_lengths(&val, env).unwrap_or(val);
+        match name {
+            "gridline-color" => major.color = Some(resolved.trim().to_string()),
+            "gridline-width" => {
+                if let Ok(pt) = presentlib_ir::units::parse_pt(&resolved) {
+                    major.width_pt = Some(pt);
+                }
+            }
+            "gridline-dash" => {
+                if let Some(d) = presentlib_ir::GridlineDash::parse(&resolved) {
+                    major.dash = Some(d);
+                }
+            }
+            "minor-gridline-color" => minor.color = Some(resolved.trim().to_string()),
+            "minor-gridline-width" => {
+                if let Ok(pt) = presentlib_ir::units::parse_pt(&resolved) {
+                    minor.width_pt = Some(pt);
+                }
+            }
+            "minor-gridline-dash" => {
+                if let Some(d) = presentlib_ir::GridlineDash::parse(&resolved) {
+                    minor.dash = Some(d);
+                }
+            }
+            _ => {}
+        }
+    }
+    (major, minor)
 }

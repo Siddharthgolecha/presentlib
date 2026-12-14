@@ -31,6 +31,10 @@ version=$2
 remote=$3
 message=${4:-"docs: publish $version"}
 
+if ! [[ "$version" =~ ^dev$|^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+  echo "error: invalid version '$version' (expected 'dev' or vMAJOR.MINOR.PATCH[-pre])" >&2
+  exit 2
+fi
 if [ "$version" = playground ]; then
   echo "error: 'playground' is reserved for scripts/publish-playground.sh" >&2
   exit 2

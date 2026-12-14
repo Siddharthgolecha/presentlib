@@ -1,13 +1,16 @@
-use std::path::Path;
+use std::collections::HashSet;
+use std::path::{Path, PathBuf};
 
 use presentlib_ir::{
     Deck, Direction, Node, NodeKind, NoteBlock, RawElement as Element, RawNode as DomNode,
     RichSpan, Slide, SlideLayoutDef, SlideSection, Stylesheet, Transition, TransitionKind,
+    security,
 };
 
 use crate::ParseError;
 use crate::css::parse_stylesheet_at;
 
+use super::advisories::collect_html_advisories;
 use super::files::Files;
 use super::inline::{collect_plain_text, collect_raw_text, extract_rich_paragraphs};
 use super::lower::{build_ir_node, lower_children, lower_node, parse_grid_columns};
@@ -26,6 +29,16 @@ pub(super) fn find_element_recursive<'a>(nodes: &'a [DomNode], tag: &str) -> Opt
     None
 }
 
+struct DeckCollectCtx<'a> {
+    files: &'a Files<'a>,
+    deck: &'a mut Deck,
+    deck_header: &'a mut Vec<Node>,
+    deck_footer: &'a mut Vec<Node>,
+    seen_stylesheets: HashSet<PathBuf>,
+    lowered_nodes: usize,
+    lowered_bytes: u64,
+}
+
 pub(super) fn collect_deck_items(
     nodes: &[DomNode],
     files: &Files<'_>,
@@ -33,57 +46,161 @@ pub(super) fn collect_deck_items(
     deck_header: &mut Vec<Node>,
     deck_footer: &mut Vec<Node>,
 ) -> Result<(), ParseError> {
+    let mut ctx = DeckCollectCtx {
+        files,
+        deck,
+        deck_header,
+        deck_footer,
+        seen_stylesheets: HashSet::new(),
+        lowered_nodes: 0,
+        lowered_bytes: 0,
+    };
+    collect_deck_nodes(nodes, &mut ctx)
+}
+
+fn collect_deck_nodes(nodes: &[DomNode], ctx: &mut DeckCollectCtx<'_>) -> Result<(), ParseError> {
     for node in nodes {
         if let DomNode::Element(el) = node {
-            collect_deck_element(el, files, deck, deck_header, deck_footer)?;
+            collect_deck_element(el, ctx)?;
         }
     }
     Ok(())
 }
 
-fn collect_deck_element(
+fn count_nodes(nodes: &[Node]) -> usize {
+    nodes.iter().map(|n| 1 + count_nodes(n.children())).sum()
+}
+
+fn spans_bytes(spans: &[RichSpan]) -> u64 {
+    spans.iter().map(|s| s.text.len() as u64).sum()
+}
+
+fn paragraphs_bytes(paragraphs: &[Vec<RichSpan>]) -> u64 {
+    paragraphs.iter().map(|p| spans_bytes(p)).sum()
+}
+
+fn estimate_kind_bytes(kind: &NodeKind) -> u64 {
+    match kind {
+        NodeKind::Row { children }
+        | NodeKind::Column { children }
+        | NodeKind::Grid { children, .. }
+        | NodeKind::Stack { children }
+        | NodeKind::Box { children }
+        | NodeKind::Fieldset { children, .. } => children.iter().map(estimate_node_bytes).sum(),
+        NodeKind::Text { paragraphs, .. } => paragraphs_bytes(paragraphs),
+        NodeKind::Shape { label, .. } => label.as_deref().map_or(0, paragraphs_bytes),
+        NodeKind::CodeBlock { code, title, .. } => {
+            code.len() as u64 + title.as_deref().map_or(0, str::len) as u64
+        }
+        NodeKind::Math { latex } => latex.len() as u64,
+        NodeKind::Svg { raw_svg, .. } => raw_svg.len() as u64,
+        NodeKind::Diagram { source } => source.len() as u64,
+        NodeKind::Image { src, .. } | NodeKind::Media { src, .. } => src.len() as u64,
+        NodeKind::Table { rows, caption, .. } => {
+            let cells: u64 = rows
+                .iter()
+                .flatten()
+                .map(|cell| paragraphs_bytes(&cell.paragraphs))
+                .sum();
+            cells + caption.as_deref().map_or(0, paragraphs_bytes)
+        }
+        NodeKind::Checkbox { label, .. } => spans_bytes(label),
+        _ => 0,
+    }
+}
+
+fn estimate_node_bytes(node: &Node) -> u64 {
+    let attrs: u64 = node
+        .attrs
+        .iter()
+        .map(|(k, v)| (k.len() + v.len()) as u64)
+        .sum();
+    let inline: u64 = node
+        .inline_style
+        .iter()
+        .map(|d| (d.name.len() + d.value.len()) as u64)
+        .sum();
+    let classes: u64 = node.classes.iter().map(|c| c.len() as u64).sum();
+    (node.tag.len() as u64)
+        .saturating_add(attrs)
+        .saturating_add(inline)
+        .saturating_add(classes)
+        .saturating_add(estimate_kind_bytes(&node.kind))
+}
+
+fn charge_lowered_budget(
+    ctx: &mut DeckCollectCtx<'_>,
+    root: &Node,
     el: &Element,
-    files: &Files<'_>,
-    deck: &mut Deck,
-    deck_header: &mut Vec<Node>,
-    deck_footer: &mut Vec<Node>,
 ) -> Result<(), ParseError> {
+    let max_bytes = security::limits()
+        .input_bytes
+        .saturating_mul(4)
+        .max(8 * 1024 * 1024);
+    ctx.lowered_nodes = ctx
+        .lowered_nodes
+        .saturating_add(count_nodes(root.children()) + 1);
+    ctx.lowered_bytes = ctx.lowered_bytes.saturating_add(estimate_node_bytes(root));
+    if ctx.lowered_nodes > security::limits().html_nodes {
+        return Err(ParseError::Html {
+            line: el.span.line,
+            col: el.span.col,
+            message: "lowered deck exceeds the configured node limit".into(),
+        });
+    }
+    if ctx.lowered_bytes > max_bytes {
+        return Err(ParseError::Html {
+            line: el.span.line,
+            col: el.span.col,
+            message: "lowered deck exceeds the configured byte limit".into(),
+        });
+    }
+    Ok(())
+}
+
+fn collect_deck_element(el: &Element, ctx: &mut DeckCollectCtx<'_>) -> Result<(), ParseError> {
     match el.tag.as_str() {
         "html" | "head" | "body" => {
-            collect_deck_items(&el.children, files, deck, deck_header, deck_footer)?;
+            collect_deck_nodes(&el.children, ctx)?;
         }
-        "title" => collect_deck_title(el, deck),
+        "title" => collect_deck_title(el, ctx.deck),
         "style" => {
             let raw = collect_raw_text(&el.children);
-            deck.stylesheets
+            ctx.deck
+                .stylesheets
                 .push(parse_stylesheet_at(&raw, None, el.span.line));
         }
         "link" => {
-            if let Some(sheet) = load_linked_stylesheet(el, files)? {
-                deck.stylesheets.push(sheet);
+            if let Some(sheet) = load_linked_stylesheet(el, ctx.files, &mut ctx.seen_stylesheets)? {
+                ctx.deck.stylesheets.push(sheet);
             }
         }
         "header" => {
-            deck_header.extend(lower_children(&el.children)?);
+            ctx.deck_header.extend(lower_children(&el.children)?);
         }
         "footer" => {
-            deck_footer.extend(lower_children(&el.children)?);
+            ctx.deck_footer.extend(lower_children(&el.children)?);
         }
         "layout" => {
             if let Some(layout) = lower_layout_def(el)? {
-                deck.layouts.push(layout);
+                charge_lowered_budget(ctx, &layout.root, el)?;
+                ctx.deck.layouts.push(layout);
             }
         }
         "section" => {
-            collect_section(el, files, deck, deck_header, deck_footer)?;
+            collect_section(el, ctx)?;
         }
         "slide" => {
-            deck.slides.push(lower_slide(
+            let slide_idx = ctx.deck.slides.len();
+            collect_html_advisories(&el.children, Some(slide_idx), &mut ctx.deck.diagnostics);
+            let slide = lower_slide(
                 el,
-                deck_header,
-                deck_footer,
-                deck.default_transition,
-            )?);
+                ctx.deck_header,
+                ctx.deck_footer,
+                ctx.deck.default_transition,
+            )?;
+            charge_lowered_budget(ctx, &slide.root, el)?;
+            ctx.deck.slides.push(slide);
         }
         _ => {}
     }
@@ -99,24 +216,18 @@ fn collect_deck_title(el: &Element, deck: &mut Deck) {
     }
 }
 
-fn collect_section(
-    el: &Element,
-    files: &Files<'_>,
-    deck: &mut Deck,
-    deck_header: &mut Vec<Node>,
-    deck_footer: &mut Vec<Node>,
-) -> Result<(), ParseError> {
+fn collect_section(el: &Element, ctx: &mut DeckCollectCtx<'_>) -> Result<(), ParseError> {
     let sec_name = el
         .attrs
         .get("name")
         .or_else(|| el.attrs.get("title"))
         .cloned()
-        .unwrap_or_else(|| format!("Section {}", deck.sections.len() + 1));
-    let start_slide = deck.slides.len();
-    collect_deck_items(&el.children, files, deck, deck_header, deck_footer)?;
-    let slide_count = deck.slides.len().saturating_sub(start_slide);
+        .unwrap_or_else(|| format!("Section {}", ctx.deck.sections.len() + 1));
+    let start_slide = ctx.deck.slides.len();
+    collect_deck_nodes(&el.children, ctx)?;
+    let slide_count = ctx.deck.slides.len().saturating_sub(start_slide);
     if slide_count > 0 {
-        deck.sections.push(SlideSection {
+        ctx.deck.sections.push(SlideSection {
             name: sec_name,
             start_slide,
             slide_count,
@@ -129,7 +240,9 @@ fn collect_section(
 fn load_linked_stylesheet(
     el: &Element,
     files: &Files<'_>,
+    seen: &mut HashSet<PathBuf>,
 ) -> Result<Option<Stylesheet>, ParseError> {
+    const MAX_STYLESHEET_LINKS: usize = 64;
     let rel = el
         .attrs
         .get("rel")
@@ -141,7 +254,17 @@ fn load_linked_stylesheet(
     let Some(href) = el.attrs.get("href") else {
         return Ok(None);
     };
+    if seen.len() >= MAX_STYLESHEET_LINKS {
+        return Err(ParseError::Html {
+            line: el.span.line,
+            col: el.span.col,
+            message: "too many linked stylesheets".into(),
+        });
+    }
     let loaded = files.read(href)?;
+    if !seen.insert(loaded.path.clone()) {
+        return Ok(None);
+    }
     Ok(Some(if loaded.is_project() {
         crate::css::parse_project_stylesheet(&loaded.content, &loaded.path)
     } else {

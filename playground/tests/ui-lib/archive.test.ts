@@ -209,4 +209,42 @@ describe("archive rejects hostile input", () => {
   it("raw deflate data pretending to be a zip does not throw", () => {
     expect(isError(importProjectZip(deflateSync(strToU8("PK".repeat(100)))))).toBe(true);
   });
+
+  it("rejects deflated entries with tampered low originalSize", () => {
+    const z = zipSync({ "deck.html": [new Uint8Array(5000).fill(65), { level: 9 }] });
+    const dv = new DataView(z.buffer, z.byteOffset, z.byteLength);
+    let cd = -1;
+    for (let i = z.length - 22; i >= 0; i--) {
+      if (dv.getUint32(i, true) === 0x06054b50) {
+        cd = dv.getUint32(i + 16, true);
+        break;
+      }
+    }
+    expect(cd).toBeGreaterThan(0);
+    dv.setUint32(cd + 24, 10, true);
+    expect(isError(importProjectZip(z))).toBe(true);
+  });
+
+  it("rejects overlapping zip entry data offsets", () => {
+    const z = zipSync({
+      "deck.html": [strToU8("<deck/>"), { level: 0 }],
+      "a.txt": [strToU8("hello!!"), { level: 0 }],
+    });
+    const dv = new DataView(z.buffer, z.byteOffset, z.byteLength);
+    let cd = -1;
+    for (let i = z.length - 22; i >= 0; i--) {
+      if (dv.getUint32(i, true) === 0x06054b50) {
+        cd = dv.getUint32(i + 16, true);
+        break;
+      }
+    }
+    expect(cd).toBeGreaterThan(0);
+    const firstNameLen = dv.getUint16(cd + 28, true);
+    const firstExtraLen = dv.getUint16(cd + 30, true);
+    const firstCommentLen = dv.getUint16(cd + 32, true);
+    const secondCd = cd + 46 + firstNameLen + firstExtraLen + firstCommentLen;
+    // Point second entry's local header offset at the first entry (offset 0)
+    dv.setUint32(secondCd + 42, 0, true);
+    expect(isError(importProjectZip(z))).toBe(true);
+  });
 });

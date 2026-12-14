@@ -1,7 +1,7 @@
 use presentlib_ir::units::{parse_length, parse_pt};
-use presentlib_ir::{HAlign, Length, Theme, VAlign, Weight};
+use presentlib_ir::{HAlign, Length, TextDir, Theme, VAlign, Weight};
 
-use crate::{ComputedStyle, TextDecoration, TextTransform, WhiteSpace};
+use crate::{ComputedStyle, ListStyleType, TextDecoration, TextTransform, WhiteSpace};
 
 /// Font, colour and text alignment properties.
 pub(super) fn apply_text_declaration(
@@ -32,7 +32,7 @@ pub(super) fn apply_text_declaration(
             if !point_size.is_finite() || point_size < 0.0 {
                 return false;
             }
-            style.font_size = point_size;
+            style.font_size = point_size.min(10_000.0);
         }
         "font-weight" => {
             if let Some(w) = Weight::parse(v) {
@@ -47,7 +47,7 @@ pub(super) fn apply_text_declaration(
                 && multiplier.is_finite()
                 && multiplier >= 0.0
             {
-                style.line_height = multiplier;
+                style.line_height = multiplier.min(10_000.0);
                 style.line_height_pt = None;
             } else if v.eq_ignore_ascii_case("normal") {
                 style.line_height = 1.35;
@@ -62,7 +62,7 @@ pub(super) fn apply_text_declaration(
                 if !points.is_finite() || points < 0.0 {
                     return false;
                 }
-                style.line_height_pt = Some(points);
+                style.line_height_pt = Some(points.min(10_000.0));
             }
         }
         "white-space" => {
@@ -91,8 +91,10 @@ pub(super) fn apply_text_declaration(
         "letter-spacing" => {
             if v.eq_ignore_ascii_case("normal") {
                 style.letter_spacing = 0.0;
-            } else if let Ok(pt) = parse_pt(v) {
-                style.letter_spacing = pt;
+            } else if let Ok(pt) = parse_pt(v)
+                && pt.is_finite()
+            {
+                style.letter_spacing = pt.clamp(-1_000.0, 1_000.0);
             }
         }
         "text-transform" => match v.to_ascii_lowercase().as_str() {
@@ -108,7 +110,36 @@ pub(super) fn apply_text_declaration(
             "line-through" => style.text_decoration = TextDecoration::LineThrough,
             _ => {}
         },
+        "direction" => match v.to_ascii_lowercase().as_str() {
+            "ltr" => style.dir = TextDir::Ltr,
+            "rtl" => {
+                style.dir = TextDir::Rtl;
+                style.text_align = HAlign::Right;
+            }
+            _ => return false,
+        },
+        "list-style-type" | "list-style" => return apply_list_style(v, style),
         _ => return false,
     }
+    true
+}
+
+fn apply_list_style(v: &str, style: &mut ComputedStyle) -> bool {
+    let token = v
+        .split_whitespace()
+        .next()
+        .unwrap_or(v)
+        .to_ascii_lowercase();
+    style.list_style_type = Some(match token.as_str() {
+        "none" => ListStyleType::None,
+        "disc" | "bullet" | "circle" | "square" => ListStyleType::Disc,
+        "dash" => ListStyleType::Dash,
+        "decimal" | "number" | "numbered" => ListStyleType::Decimal,
+        "lower-alpha" | "lower-latin" => ListStyleType::LowerAlpha,
+        "upper-alpha" | "upper-latin" => ListStyleType::UpperAlpha,
+        "lower-roman" => ListStyleType::LowerRoman,
+        "upper-roman" => ListStyleType::UpperRoman,
+        _ => return false,
+    });
     true
 }

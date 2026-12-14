@@ -122,7 +122,7 @@
       border-color: var(--accent);
       box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.35), 0 4px 12px rgba(0, 0, 0, 0.45);
     }
-    .thumb-preview svg {
+    .thumb-preview svg, .thumb-preview img {
       display: block;
       width: 100%;
       height: 100%;
@@ -185,7 +185,7 @@
       box-shadow: 0 20px 60px rgba(0, 0, 0, 0.55);
       display: flex;
     }
-    .slide-frame svg {
+    .slide-frame svg, .slide-frame img {
       width: 100%;
       height: 100%;
       display: block;
@@ -365,10 +365,16 @@
         .replace(/"/g, '&quot;');
     }
 
-    function scopeSvgIds(svg, prefix) {
-      return svg
-        .replace(/\bid="([^"]+)"/g, (_, id) => `id="${prefix}${id}"`)
-        .replace(/url\(#([^)]+)\)/g, (_, id) => `url(#${prefix}${id})`);
+    function svgImgUrl(svg) {
+      return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+    }
+
+    function createSvgImg(svg) {
+      const img = document.createElement('img');
+      img.alt = '';
+      img.draggable = false;
+      img.src = svgImgUrl(svg);
+      return img;
     }
 
     function renderThumbs() {
@@ -385,7 +391,7 @@
         const title = slide.name ? escapeHtml(slide.name) : `Slide ${idx + 1}`;
         return `
           <button class="thumb-item" data-idx="${idx}" type="button">
-            <span class="thumb-preview">${scopeSvgIds(slide.svg, `th-${idx}-`)}</span>
+            <span class="thumb-preview"><img src="${svgImgUrl(slide.svg)}" alt="" draggable="false" /></span>
             <span class="thumb-meta">
               <span class="thumb-num">${idx + 1}</span>
               <span class="thumb-name">${title}</span>
@@ -441,7 +447,7 @@
       const s = slides[current];
       frameEl.style.aspectRatio = `${state.width_pt} / ${state.height_pt}`;
       frameEl.classList.toggle('inspecting', inspecting);
-      frameEl.innerHTML = scopeSvgIds(showBoxes ? s.svg_boxes : s.svg, 'stage-');
+      frameEl.replaceChildren(createSvgImg(showBoxes ? s.svg_boxes : s.svg));
       renderInspector(s);
       if (presenting) renderPresenter(s, slides[current + 1]);
       counterEl.textContent = `${current + 1} / ${slides.length}`;
@@ -518,8 +524,12 @@
       const aspect = `${state.width_pt} / ${state.height_pt}`;
       ui('presentCurrent').style.aspectRatio = aspect;
       ui('presentNext').style.aspectRatio = aspect;
-      ui('presentCurrent').innerHTML = scopeSvgIds(slide.svg, 'present-');
-      ui('presentNext').innerHTML = next ? scopeSvgIds(next.svg, 'next-') : '';
+      ui('presentCurrent').replaceChildren(createSvgImg(slide.svg));
+      if (next) {
+        ui('presentNext').replaceChildren(createSvgImg(next.svg));
+      } else {
+        ui('presentNext').replaceChildren();
+      }
       ui('presentNext').hidden = !next;
       ui('presentNotes').textContent = slide.notes || 'No speaker notes';
     }

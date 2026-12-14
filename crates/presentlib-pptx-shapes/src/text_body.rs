@@ -92,8 +92,9 @@ fn run_properties(style: &RunStyle<'_>, face: RunFace, extra: RunPropsExtra<'_>)
     let font_family = extra.font_family_override.unwrap_or(style.font_family);
     let spc = (style.letter_spacing_pt.abs() > 0.01)
         .then(|| (style.letter_spacing_pt * 100.0).round() as i32);
+    let lang = extra.lang.unwrap_or("en-US");
     let mut rpr = El::new("a:rPr")
-        .attr("lang", "en-US")
+        .attr("lang", lang)
         .attr("sz", pt_to_hundredths(font_size_pt))
         .attr("b", u8::from(face.bold))
         .attr("i", u8::from(face.italic))
@@ -117,7 +118,8 @@ fn run_properties(style: &RunStyle<'_>, face: RunFace, extra: RunPropsExtra<'_>)
         rpr = rpr.child(
             El::new("a:hlinkClick")
                 .attr("r:id", rid)
-                .attr_opt("action", extra.hyperlink_action),
+                .attr_opt("action", extra.hyperlink_action)
+                .attr_opt("tooltip", extra.hyperlink_tooltip),
         );
     }
     rpr
@@ -134,6 +136,8 @@ struct RunPropsExtra<'a> {
     font_size_override: Option<f32>,
     hyperlink_rid: Option<&'a str>,
     hyperlink_action: Option<&'a str>,
+    hyperlink_tooltip: Option<&'a str>,
+    lang: Option<&'a str>,
 }
 
 /// A `slidenum` field or a literal slide-count run, styled like a normal run.
@@ -261,13 +265,21 @@ pub(crate) fn build_rich_run_xml(
             Some(theme.mono_font.as_str()),
             Some((style.font_size_pt * 0.92).max(6.0)),
         )
+    } else if span.small {
+        (
+            span.font_family.as_deref(),
+            Some(
+                span.font_size
+                    .unwrap_or((style.font_size_pt * 0.85).max(6.0)),
+            ),
+        )
     } else {
         (span.font_family.as_deref(), span.font_size)
     };
     let extra = RunPropsExtra {
         underline: span
             .underline
-            .unwrap_or(style.text_decoration == TextDecoration::Underline),
+            .unwrap_or(span.ins || style.text_decoration == TextDecoration::Underline),
         strikethrough: span
             .strikethrough
             .unwrap_or(style.text_decoration == TextDecoration::LineThrough),
@@ -277,6 +289,8 @@ pub(crate) fn build_rich_run_xml(
         font_size_override,
         hyperlink_rid: rid.as_deref(),
         hyperlink_action: action,
+        hyperlink_tooltip: span.tooltip.as_deref(),
+        lang: span.lang.as_deref(),
     };
     let text = style.text_transform.apply(&span.text);
     El::new("a:r")
@@ -320,20 +334,35 @@ pub(crate) fn build_tx_body(
         ))
         .child(El::new("a:lstStyle"));
 
+    let rtl = ln.style.dir == presentlib_ir::TextDir::Rtl;
+    let default_lang = ln.style.lang.as_deref().unwrap_or("en-US");
     if paragraphs.is_empty() {
         tx_body = tx_body.child(
             El::new("a:p")
-                .child(El::new("a:pPr").attr("algn", algn))
-                .child(El::new("a:endParaRPr").attr("lang", "en-US")),
+                .child(
+                    El::new("a:pPr")
+                        .attr("algn", algn)
+                        .attr_opt("rtl", rtl.then_some(1)),
+                )
+                .child(El::new("a:endParaRPr").attr("lang", default_lang)),
         );
     } else {
         for para in paragraphs {
             let ppr = El::new("a:pPr")
                 .attr("algn", algn)
+                .attr_opt("rtl", rtl.then_some(1))
                 .child(styled_line_spacing(&ln.style));
             let runs: String = para
                 .iter()
-                .map(|span| build_run_xml(em, span, ln))
+                .map(|span| {
+                    if span.lang.is_none() && ln.style.lang.is_some() {
+                        let mut with_lang = span.clone();
+                        with_lang.lang.clone_from(&ln.style.lang);
+                        build_run_xml(em, &with_lang, ln)
+                    } else {
+                        build_run_xml(em, span, ln)
+                    }
+                })
                 .collect();
             tx_body = tx_body.child(El::new("a:p").child(ppr).raw(runs));
         }

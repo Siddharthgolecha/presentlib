@@ -1,4 +1,8 @@
 use std::cell::Cell;
+#[cfg(feature = "script")]
+use std::collections::HashSet;
+#[cfg(feature = "script")]
+use std::path::PathBuf;
 
 use presentlib_ir::{RawElement as Element, RawNode as DomNode};
 
@@ -13,21 +17,29 @@ pub(super) fn resolve_includes(
     nodes: &[DomNode],
     files: &Files<'_>,
 ) -> Result<Vec<DomNode>, ParseError> {
-    resolve_nested(nodes, files, 0, &Cell::new(limits().html_nodes))
+    resolve_nested(nodes, files, 0, 0, &Cell::new(limits().html_nodes))
 }
 
 fn resolve_nested(
     nodes: &[DomNode],
     files: &Files<'_>,
-    depth: usize,
+    include_depth: usize,
+    element_depth: usize,
     remaining: &Cell<usize>,
 ) -> Result<Vec<DomNode>, ParseError> {
     let max_depth = limits().include_depth.min(16);
-    if depth > max_depth {
+    if include_depth > max_depth {
         return Err(ParseError::Html {
             line: 0,
             col: 0,
             message: format!("maximum <include> nesting depth ({max_depth}) exceeded"),
+        });
+    }
+    if element_depth > files.max_depth() {
+        return Err(ParseError::Html {
+            line: 1,
+            col: 1,
+            message: format!("HTML element nesting exceeds {}", files.max_depth()),
         });
     }
     let mut out = Vec::with_capacity(nodes.len());
@@ -45,7 +57,13 @@ fn resolve_nested(
         match node {
             DomNode::Text(_) => out.push(node.clone()),
             DomNode::Element(el) => {
-                out.extend(resolve_element_includes(el, files, depth, remaining)?);
+                out.extend(resolve_element_includes(
+                    el,
+                    files,
+                    include_depth,
+                    element_depth,
+                    remaining,
+                )?);
             }
         }
     }
@@ -55,20 +73,27 @@ fn resolve_nested(
 fn resolve_element_includes(
     el: &Element,
     files: &Files<'_>,
-    depth: usize,
+    include_depth: usize,
+    element_depth: usize,
     remaining: &Cell<usize>,
 ) -> Result<Vec<DomNode>, ParseError> {
     if el.tag == "include"
         && let Some(src) = el.attrs.get("src")
     {
-        return load_and_resolve_included_file(src, files, depth, remaining);
+        return load_and_resolve_included_file(src, files, include_depth, element_depth, remaining);
     }
     if el.tag == "slide"
         && let Some(src) = el.attrs.get("src")
     {
-        return resolve_slide_include(el, src, files, depth, remaining);
+        return resolve_slide_include(el, src, files, include_depth, element_depth, remaining);
     }
-    let children = resolve_nested(&el.children, files, depth, remaining)?;
+    let children = resolve_nested(
+        &el.children,
+        files,
+        include_depth,
+        element_depth + 1,
+        remaining,
+    )?;
     Ok(vec![DomNode::Element(Element {
         tag: el.tag.clone(),
         attrs: el.attrs.clone(),
@@ -82,10 +107,12 @@ fn resolve_slide_include(
     el: &Element,
     src: &str,
     files: &Files<'_>,
-    depth: usize,
+    include_depth: usize,
+    element_depth: usize,
     remaining: &Cell<usize>,
 ) -> Result<Vec<DomNode>, ParseError> {
-    let resolved = load_and_resolve_included_file(src, files, depth, remaining)?;
+    let resolved =
+        load_and_resolve_included_file(src, files, include_depth, element_depth + 1, remaining)?;
     let has_slide_root = resolved
         .iter()
         .any(|n| matches!(n, DomNode::Element(e) if e.tag == "slide"));
@@ -125,15 +152,30 @@ fn merge_slide_attributes(resolved: Vec<DomNode>, el: &Element) -> Vec<DomNode> 
 fn load_and_resolve_included_file(
     src: &str,
     files: &Files<'_>,
-    depth: usize,
+    include_depth: usize,
+    element_depth: usize,
     remaining: &Cell<usize>,
 ) -> Result<Vec<DomNode>, ParseError> {
+    let remaining_depth = files.max_depth().saturating_sub(element_depth);
+    if remaining_depth == 0 {
+        return Err(ParseError::Html {
+            line: 1,
+            col: 1,
+            message: format!("HTML element nesting exceeds {}", files.max_depth()),
+        });
+    }
     let loaded = files.read(src)?;
     let sub_nodes = HtmlParser::from_file(&loaded.content, &loaded.path)
-        .with_max_depth(files.max_depth())
+        .with_max_depth(remaining_depth)
         .parse_nodes(None)
         .map_err(|error| in_file(error, &loaded.path, files.is_project()))?;
-    resolve_nested(&sub_nodes, &loaded.files(), depth + 1, remaining)
+    resolve_nested(
+        &sub_nodes,
+        &loaded.files(),
+        include_depth + 1,
+        element_depth,
+        remaining,
+    )
 }
 
 /// In project mode a markup error names the project file it is in, because a project has no other
@@ -155,6 +197,18 @@ pub(super) fn collect_linked_components(
     files: &Files<'_>,
     out: &mut Vec<DomNode>,
 ) -> Result<(), ParseError> {
+    let mut seen = HashSet::new();
+    collect_linked_components_inner(nodes, files, out, &mut seen)
+}
+
+#[cfg(feature = "script")]
+fn collect_linked_components_inner(
+    nodes: &[DomNode],
+    files: &Files<'_>,
+    out: &mut Vec<DomNode>,
+    seen: &mut HashSet<PathBuf>,
+) -> Result<(), ParseError> {
+    const MAX_COMPONENT_LINKS: usize = 64;
     for node in nodes {
         let DomNode::Element(el) = node else {
             continue;
@@ -165,13 +219,23 @@ pub(super) fn collect_linked_components(
             })
             && let Some(href) = el.attrs.get("href")
         {
+            if seen.len() >= MAX_COMPONENT_LINKS {
+                return Err(ParseError::Html {
+                    line: el.span.line,
+                    col: el.span.col,
+                    message: "too many linked component files".into(),
+                });
+            }
             let loaded = files.read(href)?;
+            if !seen.insert(loaded.path.clone()) {
+                continue;
+            }
             let parsed = HtmlParser::from_file(&loaded.content, &loaded.path)
                 .with_max_depth(files.max_depth())
                 .parse_nodes(None)?;
             out.extend(parsed);
         } else {
-            collect_linked_components(&el.children, files, out)?;
+            collect_linked_components_inner(&el.children, files, out, seen)?;
         }
     }
     Ok(())

@@ -5,12 +5,15 @@ use std::collections::HashMap;
 use std::rc::Rc;
 
 use presentlib_ir::{
-    Color, GeneratedSide, Node, NodeKind, RichSpan, SourceBranch, SourceElement, TableCell,
+    BulletMarker, Color, GeneratedSide, Node, NodeKind, OrderedListType, RichSpan, SourceBranch,
+    SourceElement, TableCell,
 };
 
 use crate::cascade::StyleCtx;
 use crate::selectors::{AncestorRef, SiblingPos};
-use crate::{Background, ComputedStyle, Display, StyledNode, TextDecoration, WhiteSpace};
+use crate::{
+    Background, ComputedStyle, Display, ListStyleType, StyledNode, TextDecoration, WhiteSpace,
+};
 
 /// Share one selector-facing sibling list for every original HTML parent.
 #[derive(Default)]
@@ -83,8 +86,18 @@ pub(crate) fn style_native_text(
         } => {
             style_paragraphs(paragraphs, ancestors, base, TextOverrides::default(), cx);
         }
-        NodeKind::Bullets { items, .. } => style_bullet_items(items, ancestors, base, cx),
-        NodeKind::Table { rows, .. } => {
+        NodeKind::Bullets {
+            items,
+            marker,
+            list_type,
+            ..
+        } => {
+            if let Some(lst) = base.list_style_type {
+                apply_list_style_type(lst, marker, list_type);
+            }
+            style_bullet_items(items, ancestors, base, cx);
+        }
+        NodeKind::Table { rows, caption, .. } => {
             for cell in rows
                 .iter_mut()
                 .flatten()
@@ -92,9 +105,94 @@ pub(crate) fn style_native_text(
             {
                 style_cell(cell, ancestors, base, cx);
             }
+            if let Some(paras) = caption {
+                style_synthetic_child_text("caption", paras, ancestors, base, cx);
+            }
+        }
+        NodeKind::Fieldset {
+            legend: Some(spans),
+            ..
+        } => {
+            let mut paras = vec![std::mem::take(spans)];
+            style_synthetic_child_text("legend", &mut paras, ancestors, base, cx);
+            if let Some(first) = paras.into_iter().next() {
+                *spans = first;
+            }
+        }
+        NodeKind::Checkbox { label, .. } => {
+            apply_spans(label, ancestors, base, TextOverrides::default(), cx);
         }
         _ => {}
     }
+}
+
+fn apply_list_style_type(
+    lst: ListStyleType,
+    marker: &mut BulletMarker,
+    list_type: &mut OrderedListType,
+) {
+    match lst {
+        ListStyleType::None => *marker = BulletMarker::None,
+        ListStyleType::Disc => *marker = BulletMarker::Bullet,
+        ListStyleType::Dash => *marker = BulletMarker::Dash,
+        ListStyleType::Decimal => {
+            *marker = BulletMarker::Number;
+            *list_type = OrderedListType::Decimal;
+        }
+        ListStyleType::LowerAlpha => {
+            *marker = BulletMarker::Number;
+            *list_type = OrderedListType::LowerAlpha;
+        }
+        ListStyleType::UpperAlpha => {
+            *marker = BulletMarker::Number;
+            *list_type = OrderedListType::UpperAlpha;
+        }
+        ListStyleType::LowerRoman => {
+            *marker = BulletMarker::Number;
+            *list_type = OrderedListType::LowerRoman;
+        }
+        ListStyleType::UpperRoman => {
+            *marker = BulletMarker::Number;
+            *list_type = OrderedListType::UpperRoman;
+        }
+    }
+}
+
+fn style_synthetic_child_text(
+    tag: &str,
+    paras: &mut Vec<Vec<RichSpan>>,
+    ancestors: &[AncestorRef<'_>],
+    base: &ComputedStyle,
+    cx: StyleCtx<'_>,
+) {
+    let syn = Node::new(tag, NodeKind::Spacer);
+    let siblings = [syn];
+    let pos = SiblingPos {
+        index: 0,
+        siblings: &siblings,
+    };
+    let mut style = ComputedStyle::inherit_from(base);
+    let mut set = TextOverrides::default();
+    let scoped = cx.cascade(
+        &siblings[0],
+        ancestors,
+        pos,
+        &mut style,
+        base.font_size,
+        |decl| {
+            set.record(&decl.name);
+        },
+    );
+    let child_cx = StyleCtx {
+        vars: scoped.as_ref().unwrap_or(cx.vars),
+        ..cx
+    };
+    let mut chain = ancestors.to_vec();
+    chain.push(AncestorRef {
+        node: &siblings[0],
+        pos,
+    });
+    style_paragraphs(paras, &chain, &style, set, child_cx);
 }
 
 fn style_bullet_items(
@@ -354,18 +452,24 @@ pub(crate) fn insert_generated_text(
         return;
     }
     for side in [GeneratedSide::Before, GeneratedSide::After] {
-        let cx = StyleCtx {
+        const MAX_DECK_GENERATED_BYTES: usize = 4 * 1024 * 1024;
+        let gen_cx = StyleCtx {
             generated: Some(side),
             ..cx
         };
         let mut style = ComputedStyle::inherit_from(base);
-        cx.cascade(node, ancestors, pos, &mut style, base.font_size, |_| {});
+        gen_cx.cascade(node, ancestors, pos, &mut style, base.font_size, |_| {});
         let Some(text) = style.generated_content.take() else {
             continue;
         };
         if style.display == Display::None || text.is_empty() {
             continue;
         }
+        let next_bytes = cx.generated_bytes.get().saturating_add(text.len());
+        if next_bytes > MAX_DECK_GENERATED_BYTES {
+            continue;
+        }
+        cx.generated_bytes.set(next_bytes);
         let before = side == GeneratedSide::Before;
         if let NodeKind::Text { paragraphs, .. } = kind {
             let span = RichSpan {
@@ -414,6 +518,7 @@ pub(crate) fn insert_generated_text(
 
 /// CSS text and attr() generated content.
 pub(crate) fn generated_value(mut raw: &str, node: &Node) -> Option<Option<String>> {
+    const MAX_GENERATED_TEXT_BYTES: usize = 64 * 1024;
     if matches!(raw.trim(), "none" | "normal") {
         return Some(None);
     }
@@ -431,6 +536,9 @@ pub(crate) fn generated_value(mut raw: &str, node: &Node) -> Option<Option<Strin
                 return None;
             }
             if let Some(value) = node.attrs.get(&name.to_ascii_lowercase()) {
+                if content.len().saturating_add(value.len()) > MAX_GENERATED_TEXT_BYTES {
+                    return None;
+                }
                 content.push_str(value);
             }
             raw = &arguments[stop + 1..];
@@ -446,6 +554,9 @@ pub(crate) fn generated_value(mut raw: &str, node: &Node) -> Option<Option<Strin
                     raw = &raw[index + 1..];
                     found = true;
                     break;
+                }
+                if content.len() >= MAX_GENERATED_TEXT_BYTES {
+                    return None;
                 }
                 if ch == '\\' {
                     let (_, escape) = chars.next()?;

@@ -223,9 +223,7 @@ pub fn styled_line_xml(
 
 pub fn line_xml(style: &ComputedStyle) -> String {
     let borders = style.resolved_borders();
-    if borders.is_uniform()
-        && let Some(side) = borders.top
-    {
+    if let Some(side) = borders.shared_base_border() {
         return styled_line_xml(side.width, side.color, side.style, style.opacity);
     }
     El::new("a:ln").child(no_fill_el()).to_xml()

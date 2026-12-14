@@ -1,7 +1,8 @@
 use presentlib_ir::{
-    AxisPos, AxisScale, ChartAxis, ChartCallout, ChartExEntry, ChartExKind, ChartExSpec, ChartKind,
-    ChartLegend, ChartSeries, ChartSpec, DataLabels, ErrorBarKind, ErrorBars, LegendPos, PlotArea,
-    RawElement as Element, RawNode as DomNode, ReferenceLine, SeriesKind, TrendlineKind,
+    AxisAutoscale, AxisPos, AxisScale, ChartAxis, ChartCallout, ChartExEntry, ChartExKind,
+    ChartExSpec, ChartKind, ChartLegend, ChartSeries, ChartSpec, DataLabels, ErrorBarKind,
+    ErrorBars, GridlineDash, GridlineStyle, LegendPos, MarkerStyle, PlotArea,
+    RawElement as Element, RawNode as DomNode, ReferenceLine, SeriesKind, TickMark, TrendlineKind,
     TrendlineSpec,
 };
 
@@ -97,7 +98,12 @@ fn parse_chart_ex_entry(entry_el: &Element) -> ChartExEntry {
     let path = entry_el
         .attrs
         .get("path")
-        .map(|p| p.split('/').map(str::to_string).collect())
+        .map(|p| {
+            p.split('/')
+                .take(presentlib_ir::MAX_TREEMAP_DEPTH + 1)
+                .map(str::to_string)
+                .collect()
+        })
         .unwrap_or_default();
     ChartExEntry {
         label: entry_el
@@ -315,6 +321,7 @@ fn apply_series(spec: &mut ChartSpec, ce: &Element) {
         secondary_axis,
         trendlines,
         error_bars,
+        marker: ce.attrs.get("marker").and_then(|m| MarkerStyle::parse(m)),
     });
 }
 
@@ -388,15 +395,130 @@ fn parse_axis(ce: &Element) -> ChartAxis {
         Some("log") | Some("logarithmic") => AxisScale::Log,
         _ => AxisScale::Linear,
     };
+    let autoscale = match attr_lowercase(ce, "autoscale")
+        .or_else(|| attr_lowercase(ce, "scale-mode"))
+        .as_deref()
+    {
+        Some("auto") | Some("powerpoint") | Some("dynamic") => AxisAutoscale::Auto,
+        _ => AxisAutoscale::Locked,
+    };
+    let major_gridlines = attr_not_false(ce, "major-gridlines");
+    let minor_gridlines = attr_not_false(ce, "minor-gridlines");
+    let gridlines =
+        major_gridlines.unwrap_or_else(|| attr_not_false(ce, "gridlines").unwrap_or(true));
+    let major_unit = attr_f32(ce, "major-interval")
+        .or_else(|| attr_f32(ce, "major-unit"))
+        .filter(|v| v.is_finite() && *v > 0.0);
+    let minor_unit = attr_f32(ce, "minor-interval")
+        .or_else(|| attr_f32(ce, "minor-unit"))
+        .filter(|v| v.is_finite() && *v > 0.0);
+    let major_tick_mark = ce
+        .attrs
+        .get("tick-direction")
+        .or_else(|| ce.attrs.get("major-tick"))
+        .or_else(|| ce.attrs.get("major-tick-mark"))
+        .and_then(|s| TickMark::parse(s));
+    let minor_tick_mark = ce
+        .attrs
+        .get("minor-tick-direction")
+        .or_else(|| ce.attrs.get("minor-tick"))
+        .or_else(|| ce.attrs.get("minor-tick-mark"))
+        .and_then(|s| TickMark::parse(s));
+    let (gridline_style, minor_gridline_style) = parse_axis_gridline_styles(ce);
     ChartAxis {
         pos,
         title: ce.attrs.get("title").cloned(),
         visible: attr_not_false(ce, "visible").unwrap_or(true),
-        gridlines: attr_not_false(ce, "gridlines").unwrap_or(true),
+        gridlines,
         min: attr_f32(ce, "min"),
         max: attr_f32(ce, "max"),
         scale,
         log_base: attr_f32(ce, "log-base"),
+        major_unit,
+        minor_unit,
+        major_tick_mark,
+        minor_tick_mark,
+        major_gridlines,
+        minor_gridlines,
+        autoscale,
+        gridline_style,
+        minor_gridline_style,
+        source: Some(presentlib_ir::SourceElement {
+            tag: ce.tag.clone(),
+            attrs: ce.attrs.clone(),
+            inline_style: ce
+                .attrs
+                .get("style")
+                .map_or_else(Vec::new, |s| crate::css::parse_declarations(s)),
+            span: ce.span,
+        }),
+    }
+}
+
+fn parse_axis_gridline_styles(ce: &Element) -> (Option<GridlineStyle>, Option<GridlineStyle>) {
+    let mut major = GridlineStyle::default();
+    let mut minor = GridlineStyle::default();
+    if let Some(c) = ce.attrs.get("gridline-color") {
+        major.color = Some(c.clone());
+    }
+    if let Some(w) = ce
+        .attrs
+        .get("gridline-width")
+        .and_then(|s| presentlib_ir::units::parse_pt(s).ok())
+    {
+        major.width_pt = Some(w);
+    }
+    if let Some(d) = ce
+        .attrs
+        .get("gridline-dash")
+        .and_then(|s| GridlineDash::parse(s))
+    {
+        major.dash = Some(d);
+    }
+    if let Some(style_str) = ce.attrs.get("style") {
+        for decl in crate::css::parse_declarations(style_str) {
+            apply_gridline_decl(&decl.name, &decl.value, &mut major, &mut minor);
+        }
+    }
+    let major_opt = (major != GridlineStyle::default()).then_some(major);
+    let minor_opt = (minor != GridlineStyle::default()).then_some(minor);
+    (major_opt, minor_opt)
+}
+
+fn apply_gridline_decl(
+    name: &str,
+    value: &str,
+    major: &mut GridlineStyle,
+    minor: &mut GridlineStyle,
+) {
+    match name {
+        "gridline-color" | "--gridline-color" | "border-color" => {
+            major.color = Some(value.trim().to_string());
+        }
+        "gridline-width" | "--gridline-width" | "border-width" => {
+            if let Ok(pt) = presentlib_ir::units::parse_pt(value) {
+                major.width_pt = Some(pt);
+            }
+        }
+        "gridline-dash" | "--gridline-dash" | "border-style" => {
+            if let Some(dash) = GridlineDash::parse(value) {
+                major.dash = Some(dash);
+            }
+        }
+        "minor-gridline-color" | "--minor-gridline-color" => {
+            minor.color = Some(value.trim().to_string());
+        }
+        "minor-gridline-width" | "--minor-gridline-width" => {
+            if let Ok(pt) = presentlib_ir::units::parse_pt(value) {
+                minor.width_pt = Some(pt);
+            }
+        }
+        "minor-gridline-dash" | "--minor-gridline-dash" => {
+            if let Some(dash) = GridlineDash::parse(value) {
+                minor.dash = Some(dash);
+            }
+        }
+        _ => {}
     }
 }
 

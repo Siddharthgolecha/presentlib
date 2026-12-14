@@ -8,9 +8,10 @@ pub(super) fn parse_crop_rect(raw: &str) -> Option<[f32; 4]> {
                 pct.trim()
                     .parse::<f32>()
                     .ok()
+                    .filter(|v| v.is_finite())
                     .map(|v| (v / 100.0).clamp(0.0, 0.95))
             } else {
-                s.parse::<f32>().ok().map(|v| {
+                s.parse::<f32>().ok().filter(|v| v.is_finite()).map(|v| {
                     if v > 1.0 {
                         (v / 100.0).clamp(0.0, 0.95)
                     } else {

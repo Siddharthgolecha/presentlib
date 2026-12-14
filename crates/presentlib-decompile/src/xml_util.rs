@@ -100,18 +100,33 @@ pub fn strip_ns(name: &str) -> &str {
 }
 
 pub fn parse_xml(xml: &str) -> Result<XmlNode, String> {
+    let limits = presentlib_ir::security::limits();
+    let max_depth = limits.html_depth.clamp(1, 256);
+    let max_nodes = limits.template_nodes;
     let mut reader = Reader::from_str(xml);
     reader.config_mut().trim_text(false);
     let mut stack: Vec<XmlNode> = Vec::new();
     let mut root: Option<XmlNode> = None;
+    let mut nodes_seen = 0usize;
 
     loop {
         match reader.read_event() {
             Ok(Event::Start(e)) => {
+                nodes_seen += 1;
+                if nodes_seen > max_nodes {
+                    return Err("XML node count limit exceeded".into());
+                }
+                if stack.len() >= max_depth {
+                    return Err("XML nesting depth limit exceeded".into());
+                }
                 let node = element_from_bytes(&e, &reader)?;
                 stack.push(node);
             }
             Ok(Event::Empty(e)) => {
+                nodes_seen += 1;
+                if nodes_seen > max_nodes {
+                    return Err("XML node count limit exceeded".into());
+                }
                 let node = element_from_bytes(&e, &reader)?;
                 if let Some(parent) = stack.last_mut() {
                     parent.children.push(XmlChild::Element(node));

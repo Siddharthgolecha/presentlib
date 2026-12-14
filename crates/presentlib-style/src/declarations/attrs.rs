@@ -1,16 +1,15 @@
-use std::collections::HashMap;
-
 use presentlib_ir::{Node, Theme};
 
 use super::apply_declaration;
 use crate::css_math::{ValueEnv, resolve_lengths};
+use crate::values::VarScope;
 use crate::values::expand_vars;
 use crate::{ComputedStyle, Position};
 
 pub(crate) fn apply_html_attrs(
     node: &Node,
     style: &mut ComputedStyle,
-    vars: &HashMap<String, String>,
+    vars: &VarScope<'_>,
     theme: &Theme,
     env: ValueEnv,
     font_only: bool,

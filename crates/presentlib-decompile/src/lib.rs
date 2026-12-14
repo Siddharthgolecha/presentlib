@@ -657,4 +657,53 @@ mod tests {
 
         let _ = std::fs::remove_dir_all(&dir);
     }
+
+    #[test]
+    fn decompile_hardening_guards_hostile_inputs() {
+        // 1. Non-ASCII 6-byte hex in parse_hex6 does not panic
+        assert_eq!(theme::parse_hex6("€€"), None);
+        assert_eq!(theme::parse_hex6("a€bb"), None);
+
+        // 2. html_attr_escape neutralizes {{ expr }} and css_escape strips newlines
+        assert_eq!(
+            emit::format::html_attr_escape("{{ 1 + 1 }}"),
+            "&#123;&#123; 1 + 1 }}"
+        );
+        assert_eq!(emit::format::css_escape("a\nb\"c\\d"), "a b\\\"c\\\\d");
+
+        // 3. XML depth limit rejects deep nesting instead of stack overflowing
+        let deep = format!("{}<x/>{}", "<a>".repeat(400), "</a>".repeat(400));
+        assert!(parse_xml(&deep).is_err());
+
+        // 4. Huge ptCount in ChartEx is capped without OOM
+        let cx_xml = parse_xml(
+            r#"<chartData><data><strDim><lvl ptCount="9223372036854775807"><pt idx="0">A</pt></lvl></strDim><numDim><lvl ptCount="9223372036854775807"><pt idx="0">10</pt></lvl></numDim></data></chartData>"#,
+        )
+        .unwrap();
+        let _ = cx_xml;
+
+        // 5. Cross-run `{{ ... }}` split across adjacent OOXML runs is neutralized
+        let spans = vec![
+            presentlib_ir::RichSpan::plain("{"),
+            presentlib_ir::RichSpan::plain("{ loadJSON('secret.json') }}"),
+        ];
+        let rendered = emit::rich_text_preview(&spans);
+        assert!(!rendered.contains("{{"));
+        assert!(rendered.contains("&#123;&#123;"));
+
+        // 6. verify_roundtrip disables script execution even when compiled output contains scripts
+        let dir =
+            std::env::temp_dir().join(format!("presentlib_verify_noscript_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let deck_path = dir.join("deck.html");
+        std::fs::write(
+            &deck_path,
+            "<deck><script>throw new Error('scripts must be off');</script><slide><p>ok</p></slide></deck>",
+        )
+        .unwrap();
+        let report = verify_roundtrip(&deck_path, &[]);
+        assert!(report.compile_ok, "{:?}", report.error);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 }

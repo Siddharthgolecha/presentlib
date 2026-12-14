@@ -24,7 +24,7 @@ pub(super) fn apply_decoration_declaration(
                 && pt.is_finite()
                 && pt >= 0.0
             {
-                style.border_radius = pt;
+                style.border_radius = pt.min(10_000.0);
                 style.corner_radii = [None; 4];
             } else if let Some(radii) = parse_radii(v) {
                 style.border_radius = 0.0;
@@ -70,7 +70,9 @@ pub(super) fn apply_decoration_declaration(
             style.inner_shadow = inner;
         }
         "opacity" => {
-            if let Ok(op) = v.parse::<f32>() {
+            if let Ok(op) = v.parse::<f32>()
+                && op.is_finite()
+            {
                 style.opacity = op.clamp(0.0, 1.0);
             }
         }
@@ -102,6 +104,14 @@ pub(super) fn apply_decoration_declaration(
                 return false;
             };
             style.object_position = Some(position);
+        }
+        "accent-color" => return apply_accent_color(v, style, theme),
+        "caption-side" => {
+            style.caption_side = match v.to_ascii_lowercase().as_str() {
+                "top" => crate::CaptionSide::Top,
+                "bottom" => crate::CaptionSide::Bottom,
+                _ => return false,
+            };
         }
         "transform-origin" => {
             let Some(origin) = parse_position(v) else {
@@ -237,4 +247,16 @@ fn parse_radii(value: &str) -> Option<[[Length; 2]; 4]> {
     let x = expand_radii(x)?;
     let y = expand_radii(y)?;
     Some(std::array::from_fn(|i| [x[i], y[i]]))
+}
+
+fn apply_accent_color(v: &str, style: &mut ComputedStyle, theme: &Theme) -> bool {
+    if v.eq_ignore_ascii_case("auto") {
+        style.accent_color = None;
+        return true;
+    }
+    let Some(c) = theme.resolve_color(v) else {
+        return false;
+    };
+    style.accent_color = Some(c);
+    true
 }

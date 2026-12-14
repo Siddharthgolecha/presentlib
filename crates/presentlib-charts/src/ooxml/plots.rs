@@ -136,7 +136,9 @@ pub(super) fn ref_line_series(spec: &ChartSpec, theme: &Theme, r_idx: usize, n_c
         .and_then(|c| theme.resolve_color(c))
         .unwrap_or(Color::DEFAULT_MUTED);
     let cat_pts = (0..n_cats).map(|i| point(i, category_label(&spec.categories, i)));
-    let val_pts = (0..n_cats).map(|i| point(i, rl.value.to_string()));
+    let val_pts = (0..n_cats)
+        .filter(|_| rl.value.is_finite())
+        .map(|i| point(i, rl.value.to_string()));
     let line = El::new("a:ln")
         .attr("w", REF_LINE_EMU)
         .child(solid_fill(color))

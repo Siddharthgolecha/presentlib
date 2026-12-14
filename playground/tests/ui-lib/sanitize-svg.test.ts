@@ -330,6 +330,9 @@ const HOSTILE: Array<[string, string]> = [
   ["href case variants", '<svg><a HREF="javascript:alert(1)" XLINK:HREF="javascript:alert(1)"><text>x</text></a></svg>'],
   ["id with quote breakout", '<svg><rect id="a&quot; onload=&quot;alert(1)"/></svg>'],
   ["role with script", '<svg><rect role="javascript:alert(1)"/></svg>'],
+  ["quoted comment smuggling in filter", '<svg><rect filter="url(\'#/*\') url(\'https://evil.example/x\') url(\'*/\')"/></svg>'],
+  ["quoted comment smuggling in fill", '<svg><rect fill="url(\'/*\') url(\'data:image/svg+xml;base64,PHN2Zy8+\') url(\'*/\')"/></svg>'],
+  ["CSS escape hiding idPrefix bypass", '<svg><rect fill="u\\72l(#secret)"/><rect mask="url(\\23 secret)"/></svg>'],
 ];
 
 const FORBIDDEN_ELEMENT = /<\s*(script|foreignObject|iframe|object|embed|animate\w*|set|style|feImage|textPath|tref|audio|video|html|body|img|form|math|noscript|use\b[^>]*href="(?!#))/i;

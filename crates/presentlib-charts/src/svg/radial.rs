@@ -19,18 +19,43 @@ pub(super) fn render_radial(spec: &ChartSpec, frame: Frame, theme: &Theme, out: 
     if values.is_empty() {
         return;
     }
-    let cx = x + width * 0.5;
-    let cy = y + height * 0.5;
-    let outer_r = (width.min(height) * 0.46).max(12.0);
+    let (px, py, pw, ph) = if let Some(pa) = spec.plot_area
+        && pa.x.is_finite()
+        && pa.y.is_finite()
+        && pa.w.is_finite()
+        && pa.h.is_finite()
+    {
+        (
+            x + width * pa.x.clamp(0.0, 0.9),
+            y + height * pa.y.clamp(0.0, 0.9),
+            (width * pa.w.clamp(0.05, 1.0)).max(24.0),
+            (height * pa.h.clamp(0.05, 1.0)).max(24.0),
+        )
+    } else {
+        (x, y, width, height)
+    };
+    let cx = px + pw * 0.5;
+    let cy = py + ph * 0.5;
+    let radius_factor = if spec.legend.visible && !spec.categories.is_empty() {
+        0.42
+    } else {
+        0.46
+    };
+    let outer_r = (pw.min(ph) * radius_factor).max(12.0);
     let inner_r = if spec.kind == ChartKind::Doughnut {
         outer_r * (spec.hole_pct.clamp(10, 90) as f32 / 100.0)
     } else {
         0.0
     };
-    let total: f32 = values.iter().sum::<f32>().max(0.0001);
+    let total: f32 = values
+        .iter()
+        .copied()
+        .filter(|v| v.is_finite())
+        .sum::<f32>()
+        .max(0.0001);
     let mut angle = (spec.first_angle as f32 - 90.0).to_radians();
     for (i, &val) in values.iter().enumerate() {
-        if val <= 0.0 {
+        if !val.is_finite() || val <= 0.0 {
             continue;
         }
         let sweep = (val / total) * 2.0 * PI;

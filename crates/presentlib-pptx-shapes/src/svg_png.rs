@@ -118,10 +118,48 @@ const FALLBACK_PX_PER_PT: f32 = 2.0;
 const MIN_FALLBACK_PX: f32 = 16.0;
 /// Upper bound (px) of a fallback PNG side, to cap memory and file size.
 const MAX_FALLBACK_PX: f32 = 512.0;
+const MAX_SVG_ELEMENTS: usize = 2_048;
+const MAX_POLY_POINTS: usize = 4_096;
+const MAX_PATH_SUBPATHS: usize = 256;
+const MAX_PIXEL_BLENDS: usize = 16_000_000;
+const MAX_STROKE_RAD_PX: f32 = 64.0;
+
+struct Canvas<'a> {
+    img: &'a mut RgbaImage,
+    budget: usize,
+}
+
+impl<'a> Canvas<'a> {
+    fn new(img: &'a mut RgbaImage) -> Self {
+        Self {
+            img,
+            budget: MAX_PIXEL_BLENDS,
+        }
+    }
+
+    fn blend(&mut self, x: i32, y: i32, c: Rgba<u8>) -> bool {
+        let Some(next) = self.budget.checked_sub(1) else {
+            return false;
+        };
+        self.budget = next;
+        blend_px(self.img, x, y, c);
+        true
+    }
+}
 
 /// Rasterize basic SVG geometry (`<rect>`, `<circle>`, `<ellipse>`, `<line>`, `<polyline>`,
 /// `<polygon>`, `<path>`) into an RGBA PNG for the OOXML `asvg:svgBlip` fallback image.
 pub fn rasterize_svg_fallback_png(svg: &str, width_pt: f32, height_pt: f32) -> Vec<u8> {
+    let width_pt = if width_pt.is_finite() {
+        width_pt
+    } else {
+        120.0
+    };
+    let height_pt = if height_pt.is_finite() {
+        height_pt
+    } else {
+        120.0
+    };
     let w_px = (width_pt.max(MIN_SVG_EXTENT_PT) * FALLBACK_PX_PER_PT)
         .round()
         .clamp(MIN_FALLBACK_PX, MAX_FALLBACK_PX) as u32;
@@ -129,11 +167,13 @@ pub fn rasterize_svg_fallback_png(svg: &str, width_pt: f32, height_pt: f32) -> V
         .round()
         .clamp(MIN_FALLBACK_PX, MAX_FALLBACK_PX) as u32;
     let mut img = RgbaImage::new(w_px, h_px);
+    let mut canvas = Canvas::new(&mut img);
     let view = Viewport::new(svg, w_px, h_px);
     let mut root = RootStyle::new();
 
     let mut reader = Reader::from_str(svg);
     let mut buf = Vec::new();
+    let mut elements = 0usize;
     loop {
         match reader.read_event_into(&mut buf) {
             Ok(Event::Start(e)) | Ok(Event::Empty(e)) => {
@@ -141,9 +181,13 @@ pub fn rasterize_svg_fallback_png(svg: &str, width_pt: f32, height_pt: f32) -> V
                 if tag == "svg" {
                     root.absorb(&e);
                 } else {
+                    if elements >= MAX_SVG_ELEMENTS || canvas.budget == 0 {
+                        break;
+                    }
+                    elements += 1;
                     let paint = root.paint_for(&e, view);
                     let mut cx = DrawContext {
-                        img: &mut img,
+                        canvas: &mut canvas,
                         view,
                         paint,
                     };
@@ -160,13 +204,13 @@ pub fn rasterize_svg_fallback_png(svg: &str, width_pt: f32, height_pt: f32) -> V
 }
 
 /// Rendering context bundling the destination image, viewport transformation, and paint properties.
-struct DrawContext<'a> {
-    img: &'a mut RgbaImage,
+struct DrawContext<'a, 'b> {
+    canvas: &'a mut Canvas<'b>,
     view: Viewport,
     paint: Paint,
 }
 
-impl DrawContext<'_> {
+impl DrawContext<'_, '_> {
     fn draw_element(&mut self, tag: &str, e: &BytesStart<'_>) {
         match tag {
             "rect" => self.draw_rect(e),
@@ -187,11 +231,11 @@ impl DrawContext<'_> {
         let rh = attr_f32(e, "height").unwrap_or(0.0) * self.view.scale;
         if let Some(fc) = self.paint.fill {
             let rect = PixelRect { x, y, w: rw, h: rh };
-            fill_rect(self.img, rect, fc);
+            fill_rect(self.canvas, rect, fc);
         }
         if let Some(pen) = self.pen() {
             stroke_poly(
-                self.img,
+                self.canvas,
                 &[(x, y), (x + rw, y), (x + rw, y + rh), (x, y + rh)],
                 Outline::Closed,
                 pen,
@@ -224,11 +268,11 @@ impl DrawContext<'_> {
 
     fn draw_ellipse_shape(&mut self, center: (f32, f32), radii: (f32, f32)) {
         if let Some(fc) = self.paint.fill {
-            fill_ellipse(self.img, center, radii, fc);
+            fill_ellipse(self.canvas, center, radii, fc);
         }
         if let Some(pen) = self.pen() {
             let pts = ellipse_points(center, radii, 32);
-            stroke_poly(self.img, &pts, Outline::Closed, pen);
+            stroke_poly(self.canvas, &pts, Outline::Closed, pen);
         }
     }
 
@@ -246,7 +290,7 @@ impl DrawContext<'_> {
                 width: self.paint.stroke_width,
                 color,
             };
-            draw_thick_line(self.img, p1, p2, pen);
+            draw_thick_line(self.canvas, p1, p2, pen);
         }
     }
 
@@ -277,10 +321,10 @@ impl DrawContext<'_> {
         if outline == Outline::Closed
             && let Some(fc) = self.paint.fill
         {
-            fill_polygon(self.img, pts, fc);
+            fill_polygon(self.canvas, pts, fc);
         }
         if let Some(pen) = self.pen() {
-            stroke_poly(self.img, pts, outline, pen);
+            stroke_poly(self.canvas, pts, outline, pen);
         }
     }
 }
@@ -308,16 +352,17 @@ pub fn generate_media_poster_png(is_video: bool, width_pt: f32, height_pt: f32) 
         Rgba([32, 41, 56, 255])
     };
     let mut img = RgbaImage::from_pixel(w, h, bg);
+    let mut canvas = Canvas::new(&mut img);
     let cx = w as f32 * 0.5;
     let cy = h as f32 * 0.5;
     let r = (w.min(h) as f32 * PLAY_CIRCLE_RATIO).clamp(PLAY_CIRCLE_MIN_PX, PLAY_CIRCLE_MAX_PX);
-    fill_ellipse(&mut img, (cx, cy), (r, r), Rgba([255, 255, 255, 45]));
+    fill_ellipse(&mut canvas, (cx, cy), (r, r), Rgba([255, 255, 255, 45]));
     let tri = [
         (cx - r * PLAY_TRI_BACK, cy - r * PLAY_TRI_HALF_HEIGHT),
         (cx + r * PLAY_TRI_TIP, cy),
         (cx - r * PLAY_TRI_BACK, cy + r * PLAY_TRI_HALF_HEIGHT),
     ];
-    fill_polygon(&mut img, &tri, Rgba([255, 255, 255, 235]));
+    fill_polygon(&mut canvas, &tri, Rgba([255, 255, 255, 235]));
     encode_png(&img)
 }
 
@@ -343,9 +388,10 @@ fn parse_viewbox(svg: &str) -> Option<(f32, f32, f32, f32)> {
     let nums: Vec<f32> = inner
         .split(|c: char| c.is_ascii_whitespace() || c == ',')
         .filter(|s| !s.is_empty())
-        .filter_map(|s| s.parse::<f32>().ok())
+        .filter_map(|s| s.parse::<f32>().ok().filter(|v| v.is_finite()))
         .collect();
-    (nums.len() == 4).then(|| (nums[0], nums[1], nums[2], nums[3]))
+    (nums.len() == 4 && nums[2] > 0.0 && nums[3] > 0.0)
+        .then(|| (nums[0], nums[1], nums[2], nums[3]))
 }
 
 fn local_name(bytes: &[u8]) -> String {
@@ -368,6 +414,7 @@ fn attr_f32(e: &BytesStart<'_>, key: &str) -> Option<f32> {
         .trim_end_matches("px")
         .parse::<f32>()
         .ok()
+        .filter(|v| v.is_finite())
 }
 
 fn parse_svg_color(raw: &str) -> Option<Rgba<u8>> {
@@ -406,35 +453,47 @@ fn blend_px(img: &mut RgbaImage, x: i32, y: i32, c: Rgba<u8>) {
     dst[3] = (out_a * 255.0).round().clamp(0.0, 255.0) as u8;
 }
 
-fn fill_rect(img: &mut RgbaImage, rect: PixelRect, c: Rgba<u8>) {
+fn fill_rect(canvas: &mut Canvas<'_>, rect: PixelRect, c: Rgba<u8>) {
     let PixelRect { x, y, w, h } = rect;
+    if !x.is_finite() || !y.is_finite() || !w.is_finite() || !h.is_finite() || w <= 0.0 || h <= 0.0
+    {
+        return;
+    }
     let x0 = x.floor().max(0.0) as i32;
     let y0 = y.floor().max(0.0) as i32;
-    let x1 = (x + w).ceil().min(img.width() as f32) as i32;
-    let y1 = (y + h).ceil().min(img.height() as f32) as i32;
+    let x1 = (x + w).ceil().min(canvas.img.width() as f32) as i32;
+    let y1 = (y + h).ceil().min(canvas.img.height() as f32) as i32;
     for py in y0..y1 {
         for px in x0..x1 {
-            blend_px(img, px, py, c);
+            if !canvas.blend(px, py, c) {
+                return;
+            }
         }
     }
 }
 
-fn fill_ellipse(img: &mut RgbaImage, center: (f32, f32), radii: (f32, f32), c: Rgba<u8>) {
+fn fill_ellipse(canvas: &mut Canvas<'_>, center: (f32, f32), radii: (f32, f32), c: Rgba<u8>) {
     let (cx, cy) = center;
     let (rx, ry) = radii;
-    if rx <= 0.0 || ry <= 0.0 {
+    if !cx.is_finite()
+        || !cy.is_finite()
+        || !rx.is_finite()
+        || !ry.is_finite()
+        || rx <= 0.0
+        || ry <= 0.0
+    {
         return;
     }
     let x0 = (cx - rx).floor().max(0.0) as i32;
     let y0 = (cy - ry).floor().max(0.0) as i32;
-    let x1 = (cx + rx).ceil().min(img.width() as f32) as i32;
-    let y1 = (cy + ry).ceil().min(img.height() as f32) as i32;
+    let x1 = (cx + rx).ceil().min(canvas.img.width() as f32) as i32;
+    let y1 = (cy + ry).ceil().min(canvas.img.height() as f32) as i32;
     for py in y0..=y1 {
         for px in x0..=x1 {
             let dx = (px as f32 + 0.5 - cx) / rx;
             let dy = (py as f32 + 0.5 - cy) / ry;
-            if dx * dx + dy * dy <= 1.0 {
-                blend_px(img, px, py, c);
+            if dx * dx + dy * dy <= 1.0 && !canvas.blend(px, py, c) {
+                return;
             }
         }
     }
@@ -451,34 +510,104 @@ fn ellipse_points(center: (f32, f32), radii: (f32, f32), steps: usize) -> Vec<(f
         .collect()
 }
 
-fn draw_thick_line(img: &mut RgbaImage, p1: (f32, f32), p2: (f32, f32), pen: Pen) {
+/// Clip a line segment to `[-pad, w + pad] x [-pad, h + pad]` using Liang-Barsky.
+fn clip_segment(
+    p1: (f32, f32),
+    p2: (f32, f32),
+    bounds: (f32, f32, f32, f32),
+) -> Option<((f32, f32), (f32, f32))> {
+    let (min_x, min_y, max_x, max_y) = bounds;
     let dx = p2.0 - p1.0;
     let dy = p2.1 - p1.1;
+    let mut t0 = 0.0f32;
+    let mut t1 = 1.0f32;
+    for (p, q) in [
+        (-dx, p1.0 - min_x),
+        (dx, max_x - p1.0),
+        (-dy, p1.1 - min_y),
+        (dy, max_y - p1.1),
+    ] {
+        if p.abs() < f32::EPSILON {
+            if q < 0.0 {
+                return None;
+            }
+        } else {
+            let t = q / p;
+            if p < 0.0 {
+                if t > t1 {
+                    return None;
+                }
+                t0 = t0.max(t);
+            } else {
+                if t < t0 {
+                    return None;
+                }
+                t1 = t1.min(t);
+            }
+        }
+    }
+    Some((
+        (p1.0 + t0 * dx, p1.1 + t0 * dy),
+        (p1.0 + t1 * dx, p1.1 + t1 * dy),
+    ))
+}
+
+fn draw_thick_line(canvas: &mut Canvas<'_>, p1: (f32, f32), p2: (f32, f32), pen: Pen) {
+    if !p1.0.is_finite()
+        || !p1.1.is_finite()
+        || !p2.0.is_finite()
+        || !p2.1.is_finite()
+        || !pen.width.is_finite()
+    {
+        return;
+    }
+    let rad = (pen.width * 0.5).clamp(0.75, MAX_STROKE_RAD_PX);
+    let Some((a, b)) = clip_segment(
+        p1,
+        p2,
+        (
+            -rad,
+            -rad,
+            canvas.img.width() as f32 + rad,
+            canvas.img.height() as f32 + rad,
+        ),
+    ) else {
+        return;
+    };
+    let dx = b.0 - a.0;
+    let dy = b.1 - a.1;
     let dist = (dx * dx + dy * dy).sqrt().max(1.0);
-    let steps = (dist * 2.0).ceil() as usize;
-    let rad = (pen.width * 0.5).max(0.75);
+    let step_px = (rad * 0.35).max(0.5);
+    let steps = ((dist / step_px).ceil() as usize).clamp(1, 2048);
     for i in 0..=steps {
+        if canvas.budget == 0 {
+            return;
+        }
         let t = i as f32 / steps as f32;
-        fill_ellipse(img, (p1.0 + dx * t, p1.1 + dy * t), (rad, rad), pen.color);
+        fill_ellipse(canvas, (a.0 + dx * t, a.1 + dy * t), (rad, rad), pen.color);
     }
 }
 
-fn stroke_poly(img: &mut RgbaImage, pts: &[(f32, f32)], outline: Outline, pen: Pen) {
+fn stroke_poly(canvas: &mut Canvas<'_>, pts: &[(f32, f32)], outline: Outline, pen: Pen) {
     if pts.len() < 2 {
         return;
     }
-    for w in pts.windows(2) {
-        draw_thick_line(img, w[0], w[1], pen);
+    for w in pts.windows(2).take(MAX_POLY_POINTS) {
+        if canvas.budget == 0 {
+            return;
+        }
+        draw_thick_line(canvas, w[0], w[1], pen);
     }
     if outline == Outline::Closed
         && let (Some(&first), Some(&last)) = (pts.first(), pts.last())
     {
-        draw_thick_line(img, last, first, pen);
+        draw_thick_line(canvas, last, first, pen);
     }
 }
 
-fn fill_polygon(img: &mut RgbaImage, pts: &[(f32, f32)], c: Rgba<u8>) {
-    if pts.len() < 3 {
+fn fill_polygon(canvas: &mut Canvas<'_>, pts: &[(f32, f32)], c: Rgba<u8>) {
+    let pts = &pts[..pts.len().min(MAX_POLY_POINTS)];
+    if pts.len() < 3 || !pts.iter().all(|(x, y)| x.is_finite() && y.is_finite()) {
         return;
     }
     let min_y = pts
@@ -492,8 +621,11 @@ fn fill_polygon(img: &mut RgbaImage, pts: &[(f32, f32)], c: Rgba<u8>) {
         .map(|p| p.1)
         .fold(f32::NEG_INFINITY, f32::max)
         .ceil()
-        .min(img.height() as f32 - 1.0) as i32;
+        .min(canvas.img.height() as f32 - 1.0) as i32;
     for py in min_y..=max_y {
+        if canvas.budget == 0 {
+            return;
+        }
         let y = py as f32 + 0.5;
         let mut x_intersections = Vec::new();
         for i in 0..pts.len() {
@@ -501,15 +633,19 @@ fn fill_polygon(img: &mut RgbaImage, pts: &[(f32, f32)], c: Rgba<u8>) {
             let (x1, y1) = pts[(i + 1) % pts.len()];
             if (y0 <= y && y1 > y) || (y1 <= y && y0 > y) {
                 let x = x0 + (y - y0) * (x1 - x0) / (y1 - y0);
-                x_intersections.push(x);
+                if x.is_finite() {
+                    x_intersections.push(x);
+                }
             }
         }
-        x_intersections.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
+        x_intersections.sort_by(f32::total_cmp);
         for pair in x_intersections.as_chunks::<2>().0 {
             let x0 = pair[0].floor().max(0.0) as i32;
-            let x1 = pair[1].ceil().min(img.width() as f32 - 1.0) as i32;
+            let x1 = pair[1].ceil().min(canvas.img.width() as f32 - 1.0) as i32;
             for px in x0..=x1 {
-                blend_px(img, px, py, c);
+                if !canvas.blend(px, py, c) {
+                    return;
+                }
             }
         }
     }
@@ -519,7 +655,8 @@ fn parse_points(raw: &str) -> Vec<(f32, f32)> {
     let nums: Vec<f32> = raw
         .split(|c: char| c.is_ascii_whitespace() || c == ',')
         .filter(|s| !s.is_empty())
-        .filter_map(|s| s.parse::<f32>().ok())
+        .filter_map(|s| s.parse::<f32>().ok().filter(|v| v.is_finite()))
+        .take(MAX_POLY_POINTS * 2)
         .collect();
     nums.as_chunks::<2>()
         .0
@@ -553,7 +690,12 @@ impl PathTokens<'_> {
     }
 
     fn number(&mut self) -> Option<f32> {
-        let val = self.tokens.get(self.pos)?.parse::<f32>().ok()?;
+        let val = self
+            .tokens
+            .get(self.pos)?
+            .parse::<f32>()
+            .ok()
+            .filter(|v| v.is_finite())?;
         self.pos += 1;
         Some(val)
     }
@@ -585,8 +727,16 @@ struct PathBuilder {
 
 impl PathBuilder {
     fn flush(&mut self, outline: Outline) {
-        if !self.pts.is_empty() {
+        if !self.pts.is_empty() && self.subpaths.len() < MAX_PATH_SUBPATHS {
             self.subpaths.push((std::mem::take(&mut self.pts), outline));
+        } else {
+            self.pts.clear();
+        }
+    }
+
+    fn push_pt(&mut self, pt: (f32, f32)) {
+        if self.pts.len() < MAX_POLY_POINTS {
+            self.pts.push(pt);
         }
     }
 
@@ -610,23 +760,23 @@ impl PathBuilder {
                 let p = tokens.pair()?;
                 self.cur = resolve(relative, self.cur, p);
                 self.start = self.cur;
-                self.pts.push(self.cur);
+                self.push_pt(self.cur);
                 return Some(if relative { 'l' } else { 'L' });
             }
             'L' | 'l' => {
                 let p = tokens.pair()?;
                 self.cur = resolve(relative, self.cur, p);
-                self.pts.push(self.cur);
+                self.push_pt(self.cur);
             }
             'H' | 'h' => {
                 let x = tokens.number()?;
                 self.cur.0 = if relative { self.cur.0 + x } else { x };
-                self.pts.push(self.cur);
+                self.push_pt(self.cur);
             }
             'V' | 'v' => {
                 let y = tokens.number()?;
                 self.cur.1 = if relative { self.cur.1 + y } else { y };
-                self.pts.push(self.cur);
+                self.push_pt(self.cur);
             }
             'Q' | 'q' => self.quadratic(relative, tokens)?,
             'C' | 'c' => self.cubic(relative, tokens)?,
@@ -644,7 +794,7 @@ impl PathBuilder {
         for s in 1..=CURVE_STEPS {
             let t = s as f32 / CURVE_STEPS as f32;
             let u = 1.0 - t;
-            self.pts.push((
+            self.push_pt((
                 u * u * p0.0 + 2.0 * u * t * p1.0 + t * t * p2.0,
                 u * u * p0.1 + 2.0 * u * t * p1.1 + t * t * p2.1,
             ));
@@ -664,7 +814,7 @@ impl PathBuilder {
         for s in 1..=CURVE_STEPS {
             let t = s as f32 / CURVE_STEPS as f32;
             let u = 1.0 - t;
-            self.pts.push((
+            self.push_pt((
                 u * u * u * p0.0
                     + 3.0 * u * u * t * p1.0
                     + 3.0 * u * t * t * p2.0
@@ -730,4 +880,26 @@ fn tokenize_path(d: &str) -> Vec<String> {
         out.push(cur);
     }
     out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn hostile_nan_polygons_and_huge_strokes_do_not_panic_or_hang() {
+        let mut pts = String::from("inf,0 -inf,100 ");
+        for i in 0..30 {
+            let x = if i % 2 == 0 { 10 } else { 90 };
+            pts.push_str(&format!("{x},0 {x},100 "));
+        }
+        let svg = format!(
+            r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 inf inf">
+                <polygon points="{pts}" fill="red" stroke="blue" stroke-width="5000"/>
+                <line x1="0" y1="0" x2="200" y2="200" stroke="green" stroke-width="5000"/>
+            </svg>"##
+        );
+        let png = rasterize_svg_fallback_png(&svg, 120.0, 120.0);
+        assert!(png.starts_with(b"\x89PNG"));
+    }
 }

@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { describe, it, expect, beforeEach } from "vitest";
 import { AppStore } from "../../src/ui/state";
+import { BottomPanel } from "../../src/ui/bottom-panel";
 import { NoticeBanner } from "../../src/ui/notice-banner";
 import { Splitter } from "../../src/ui/splitter";
 
@@ -49,5 +50,36 @@ describe("UI Components (DOM)", () => {
     // Press End
     splitter.element.dispatchEvent(new KeyboardEvent("keydown", { key: "End" }));
     expect(store.getState().splitRatio).toBe(0.8);
+  });
+
+  it("escapes font names in BottomPanel output without injecting HTML", () => {
+    const store = new AppStore();
+    const panel = new BottomPanel(store, {
+      onSelectProblem: () => {},
+      onClose: () => {},
+    });
+    document.body.appendChild(panel.element);
+
+    store.setState({
+      lastCompileResponse: {
+        ok: true,
+        svgs: [],
+        diagnostics: [],
+        slideCount: 1,
+        width: 960,
+        height: 540,
+        title: null,
+        timings: { parseMs: 1, styleMs: 1, layoutMs: 1, svgMs: 1, totalMs: 4 },
+        fonts: {
+          used: ["<img src=x onerror=alert(1)>"],
+          substituted: [{ requested: "<style>body{display:none}</style>", actual: "<b>Liberation Sans</b>" }],
+        },
+      },
+    });
+
+    expect(panel.element.querySelector("img")).toBeNull();
+    expect(panel.element.querySelector("style")).toBeNull();
+    expect(panel.element.textContent).toContain("<img src=x onerror=alert(1)>");
+    expect(panel.element.textContent).toContain("<style>body{display:none}</style>");
   });
 });

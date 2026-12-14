@@ -27,6 +27,7 @@ const GRID_COLUMN_ALIGN_TOLERANCE_PT: f32 = 10.0;
 /// Recursion limit for nested row/column clustering.
 const MAX_CLUSTER_DEPTH: usize = 6;
 
+#[allow(clippy::large_enum_variant)]
 #[derive(Debug, Clone)]
 pub enum InferredKind {
     Row {
@@ -233,7 +234,13 @@ fn build_exact_node(el: ParsedElement, parent_x: f32, parent_y: f32) -> Inferred
     }
 }
 
+const MAX_CARD_DEPTH: usize = 16;
+
 fn absorb_cards(elements: &[ParsedElement]) -> Vec<InferredNode> {
+    absorb_cards_at(elements, 0)
+}
+
+fn absorb_cards_at(elements: &[ParsedElement], depth: usize) -> Vec<InferredNode> {
     let n = elements.len();
     let mut consumed = vec![false; n];
     let mut result = Vec::new();
@@ -246,11 +253,11 @@ fn absorb_cards(elements: &[ParsedElement]) -> Vec<InferredNode> {
         consumed[i] = true;
 
         if let ElementPayload::Group { children } = &el.payload {
-            result.push(group_node(el, children));
+            result.push(group_node(el, children, depth));
             continue;
         }
 
-        if is_card_background(el) {
+        if depth < MAX_CARD_DEPTH && is_card_background(el) {
             let inside = enclosed_indices(elements, i, &consumed);
             if !inside.is_empty() {
                 let inside_els: Vec<ParsedElement> = inside
@@ -260,7 +267,7 @@ fn absorb_cards(elements: &[ParsedElement]) -> Vec<InferredNode> {
                         elements[j].clone()
                     })
                     .collect();
-                result.push(card_node(el, &inside_els));
+                result.push(card_node(el, &inside_els, depth));
                 continue;
             }
         }
@@ -277,8 +284,20 @@ fn absorb_cards(elements: &[ParsedElement]) -> Vec<InferredNode> {
 }
 
 /// A group element becomes a `<box group>`; its overlapping children stay absolute.
-fn group_node(el: &ParsedElement, children: &[ParsedElement]) -> InferredNode {
-    let inner = absorb_cards(children);
+fn group_node(el: &ParsedElement, children: &[ParsedElement], depth: usize) -> InferredNode {
+    let inner = if depth < MAX_CARD_DEPTH {
+        absorb_cards_at(children, depth + 1)
+    } else {
+        children
+            .iter()
+            .map(|c| InferredNode {
+                slide_rect: c.rect,
+                rel_rect: c.rect,
+                is_absolute: false,
+                kind: InferredKind::Leaf(Box::new(c.clone())),
+            })
+            .collect()
+    };
     let (flow, overlapping) = separate_overlaps(inner);
     let (mut kids, gap) = cluster_flow(flow);
     kids.extend(into_absolute(overlapping));
@@ -320,8 +339,8 @@ fn enclosed_indices(elements: &[ParsedElement], card: usize, consumed: &[bool]) 
 }
 
 /// A card background plus the elements inside it become a padded `<box>`.
-fn card_node(card: &ParsedElement, inside: &[ParsedElement]) -> InferredNode {
-    let inner_nodes = absorb_cards(inside);
+fn card_node(card: &ParsedElement, inside: &[ParsedElement], depth: usize) -> InferredNode {
+    let inner_nodes = absorb_cards_at(inside, depth + 1);
     let inner_bounds = union_rects(inner_nodes.iter().map(|c| c.slide_rect)).unwrap_or(card.rect);
     let rect = card.rect;
     let pad_t = (inner_bounds.y - rect.y).max(0.0);
@@ -741,5 +760,34 @@ mod tests {
         let inferred = reconstruct_slide(slide(vec![background]), LayoutMode::Exact, 960.0, 540.0);
         assert!(inferred.slide.background.is_none());
         assert_eq!(inferred.overlay_children.len(), 1);
+    }
+
+    #[test]
+    fn absorb_cards_caps_nesting_depth_for_geometrically_shrinking_rects() {
+        fn max_depth(nodes: &[InferredNode]) -> usize {
+            nodes
+                .iter()
+                .map(|n| match &n.kind {
+                    InferredKind::Box { children, .. }
+                    | InferredKind::Row { children, .. }
+                    | InferredKind::Col { children, .. }
+                    | InferredKind::Grid { children, .. } => 1 + max_depth(children),
+                    InferredKind::Leaf(_) => 1,
+                })
+                .max()
+                .unwrap_or(0)
+        }
+        let mut rects = Vec::new();
+        for i in 0..80 {
+            let inset = (i as f32) * 3.0;
+            rects.push(rectangle(Rect {
+                x: inset,
+                y: inset,
+                width: (960.0 - 2.0 * inset).max(60.0),
+                height: (540.0 - 2.0 * inset).max(40.0),
+            }));
+        }
+        let inferred = reconstruct_slide(slide(rects), LayoutMode::Hybrid, 960.0, 540.0);
+        assert!(max_depth(&inferred.flow_children) <= MAX_CARD_DEPTH + 4);
     }
 }

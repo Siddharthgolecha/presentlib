@@ -141,12 +141,16 @@ fn nonnegative_number(value: &str) -> Option<f32> {
     (value.is_finite() && value >= 0.0).then_some(value)
 }
 
+const MAX_CSS_LENGTH: f32 = 1_000_000.0;
+
 fn parse_basis(value: &str) -> Option<Length> {
     match parse_length(value).ok()? {
-        basis @ Length::Auto => Some(basis),
-        basis @ (Length::Pt(n) | Length::Percent(n)) => {
-            (n.is_finite() && n >= 0.0).then_some(basis)
+        Length::Auto => Some(Length::Auto),
+        Length::Pt(n) if n.is_finite() && n >= 0.0 => Some(Length::Pt(n.min(MAX_CSS_LENGTH))),
+        Length::Percent(n) if n.is_finite() && n >= 0.0 => {
+            Some(Length::Percent(n.min(MAX_CSS_LENGTH)))
         }
+        Length::Pt(_) | Length::Percent(_) => None,
     }
 }
 
@@ -225,16 +229,29 @@ fn apply_gap_declaration(name: &str, v: &str, style: &mut ComputedStyle) -> bool
     true
 }
 
+fn clamp_length(value: &str) -> Option<Length> {
+    match parse_length(value).ok()? {
+        Length::Auto => Some(Length::Auto),
+        Length::Pt(n) if n.is_finite() => {
+            Some(Length::Pt(n.clamp(-MAX_CSS_LENGTH, MAX_CSS_LENGTH)))
+        }
+        Length::Percent(n) if n.is_finite() => {
+            Some(Length::Percent(n.clamp(-MAX_CSS_LENGTH, MAX_CSS_LENGTH)))
+        }
+        Length::Pt(_) | Length::Percent(_) => None,
+    }
+}
+
 /// `width`, `height` and their min/max variants.
 fn apply_size_declaration(name: &str, v: &str, style: &mut ComputedStyle) -> bool {
     match name {
         "width" => {
-            if let Ok(l) = parse_length(v) {
+            if let Some(l) = clamp_length(v) {
                 style.width = l;
             }
         }
         "height" => {
-            if let Ok(l) = parse_length(v) {
+            if let Some(l) = clamp_length(v) {
                 style.height = l;
             }
         }

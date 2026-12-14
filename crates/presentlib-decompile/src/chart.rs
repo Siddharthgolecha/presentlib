@@ -4,8 +4,8 @@ use std::collections::HashMap;
 
 use presentlib_ir::{
     AxisPos, ChartAxis, ChartExEntry, ChartExKind, ChartExSpec, ChartKind, ChartLegend,
-    ChartSeries, ChartSpec, DataLabels, ErrorBarKind, ErrorBars, LegendPos, SeriesKind,
-    TrendlineKind, TrendlineSpec,
+    ChartSeries, ChartSpec, DataLabels, ErrorBarKind, ErrorBars, LegendPos, MarkerStyle,
+    SeriesKind, TickMark, TrendlineKind, TrendlineSpec,
 };
 
 use crate::theme::PptxTheme;
@@ -206,11 +206,18 @@ fn parse_chartex_space(root: &XmlNode) -> Option<ChartSpec> {
     })
 }
 
+const MAX_CHARTEX_POINTS: usize = 10_000;
+const MAX_CHARTEX_LEVELS: usize = 32;
+
 /// One label vector per `<cx:lvl>`, indexed by point position.
 fn chartex_label_levels(string_dim: &XmlNode) -> Option<Vec<Vec<String>>> {
     let mut labels = Vec::new();
-    for level in string_dim.children_named("lvl") {
-        let mut vals = vec![String::new(); level.attr_i64("ptCount").unwrap_or(0).max(0) as usize];
+    let mut total_points = 0usize;
+    for level in string_dim.children_named("lvl").take(MAX_CHARTEX_LEVELS) {
+        let remaining = MAX_CHARTEX_POINTS.saturating_sub(total_points);
+        let pt_count = (level.attr_i64("ptCount").unwrap_or(0).max(0) as usize).min(remaining);
+        total_points += pt_count;
+        let mut vals = vec![String::new(); pt_count];
         for pt in level.children_named("pt") {
             let i = pt.attr_i64("idx")?.max(0) as usize;
             if i < vals.len() {
@@ -218,12 +225,17 @@ fn chartex_label_levels(string_dim: &XmlNode) -> Option<Vec<Vec<String>>> {
             }
         }
         labels.push(vals);
+        if total_points >= MAX_CHARTEX_POINTS {
+            break;
+        }
     }
     Some(labels)
 }
 
 fn chartex_values(numeric: &XmlNode) -> Option<Vec<f32>> {
-    let mut values = vec![0.0; numeric.attr_i64("ptCount").unwrap_or(0).max(0) as usize];
+    let pt_count =
+        (numeric.attr_i64("ptCount").unwrap_or(0).max(0) as usize).min(MAX_CHARTEX_POINTS);
+    let mut values = vec![0.0; pt_count];
     for pt in numeric.children_named("pt") {
         let i = pt.attr_i64("idx")?.max(0) as usize;
         if i < values.len() {
@@ -404,6 +416,11 @@ fn build_series(
         secondary_axis: placement.secondary_axis,
         trendlines: parse_trendlines(ser, scope),
         error_bars: parse_error_bars(ser),
+        marker: ser
+            .child("marker")
+            .and_then(|m| m.child("symbol"))
+            .and_then(|s| s.attr("val"))
+            .and_then(MarkerStyle::parse),
     }
 }
 
@@ -439,13 +456,31 @@ fn parse_axes(spec: &mut ChartSpec, plot_area: &XmlNode) {
                     .and_then(|s| s.child(tag))
                     .and_then(|m| m.attr_f32("val"))
             };
+            let major_unit = ax.child("majorUnit").and_then(|m| m.attr_f32("val"));
+            let minor_unit = ax.child("minorUnit").and_then(|m| m.attr_f32("val"));
+            let major_tick_mark = ax
+                .child("majorTickMark")
+                .and_then(|t| t.attr("val"))
+                .and_then(TickMark::parse);
+            let minor_tick_mark = ax
+                .child("minorTickMark")
+                .and_then(|t| t.attr("val"))
+                .and_then(TickMark::parse);
+            let has_major_grid = ax.child("majorGridlines").is_some();
+            let has_minor_grid = ax.child("minorGridlines").is_some();
             spec.axes.push(ChartAxis {
                 pos,
                 title: trimmed_title(ax),
                 visible: !flag_is_set(ax, "delete"),
-                gridlines: ax.child("majorGridlines").is_some(),
+                gridlines: has_major_grid,
                 min: scaling_bound("min"),
                 max: scaling_bound("max"),
+                major_unit,
+                minor_unit,
+                major_tick_mark,
+                minor_tick_mark,
+                major_gridlines: Some(has_major_grid),
+                minor_gridlines: has_minor_grid.then_some(true),
                 ..Default::default()
             });
         }
@@ -548,4 +583,20 @@ fn extract_num_cache(container: &XmlNode) -> Vec<f32> {
         .collect();
     pts.sort_by_key(|(idx, _)| *idx);
     pts.into_iter().map(|(_, v)| v).collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn chartex_label_levels_bounds_total_points_across_many_levels() {
+        let levels = r#"<lvl ptCount="10000"/>"#.repeat(500);
+        let xml = format!("<strDim>{levels}</strDim>");
+        let doc = crate::xml_util::parse_xml(&xml).unwrap();
+        let out = chartex_label_levels(&doc).unwrap();
+        let total: usize = out.iter().map(Vec::len).sum();
+        assert!(out.len() <= MAX_CHARTEX_LEVELS);
+        assert!(total <= MAX_CHARTEX_POINTS);
+    }
 }

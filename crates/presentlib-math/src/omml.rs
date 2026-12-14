@@ -97,8 +97,9 @@ pub fn to_omml_inline(node: &MathNode, font_size_pt: f32, color_hex: &str) -> St
     emit_fallback_runs(node, fallback_style, &mut fallback_runs);
     if fallback_runs.is_empty() {
         let sz = (font_size_pt * 100.0).round() as i32;
+        let clr = xml_escape(color_hex);
         fallback_runs = format!(
-            "<a:r><a:rPr lang=\"en-US\" sz=\"{sz}\" i=\"1\" dirty=\"0\"><a:solidFill><a:srgbClr val=\"{color_hex}\"/></a:solidFill><a:latin typeface=\"Cambria Math\"/></a:rPr><a:t></a:t></a:r>"
+            "<a:r><a:rPr lang=\"en-US\" sz=\"{sz}\" i=\"1\" dirty=\"0\"><a:solidFill><a:srgbClr val=\"{clr}\"/></a:solidFill><a:latin typeface=\"Cambria Math\"/></a:rPr><a:t></a:t></a:r>"
         );
     }
     format!(
@@ -111,7 +112,7 @@ fn emit_fallback_run(text: &str, form: RunForm, style: FallbackStyle<'_>, out: &
         return;
     }
     let sz = (style.run.font_size_pt * 100.0).round() as i32;
-    let clr = style.run.color;
+    let clr = xml_escape(style.run.color);
     let i = match form {
         RunForm::Italic => "1",
         RunForm::Normal => "0",
@@ -199,7 +200,7 @@ fn emit_fallback_runs(node: &MathNode, style: FallbackStyle<'_>, out: &mut Strin
 
 fn rpr_xml(style: RunStyle<'_>) -> String {
     let sz = (style.font_size_pt * 100.0).round() as i32;
-    let color_hex = style.color;
+    let color_hex = xml_escape(style.color);
     let b = if style.bold { " b=\"1\"" } else { "" };
     format!(
         "<a:rPr lang=\"en-US\" sz=\"{sz}\"{b}><a:solidFill><a:srgbClr val=\"{color_hex}\"/></a:solidFill><a:latin typeface=\"Cambria Math\"/></a:rPr>"

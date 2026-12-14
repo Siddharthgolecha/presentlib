@@ -32,10 +32,14 @@ pub fn read_asset_from(
         return Ok((key, bytes.to_vec()));
     }
     #[cfg(not(target_arch = "wasm32"))]
-    if super::allows_filesystem_assets() {
-        let root = root
-            .filter(|path| !path.as_os_str().is_empty())
-            .unwrap_or(Path::new("."));
+    if super::allows_filesystem_assets()
+        && let Some(root) = root
+    {
+        let root = if root.as_os_str().is_empty() {
+            Path::new(".")
+        } else {
+            root
+        };
         let absolute_root = std::path::absolute(root)?;
         let candidate = from.unwrap_or(&absolute_root).join(path);
         let canonical_root = absolute_root.canonicalize()?;

@@ -12,8 +12,8 @@ mod routing;
 
 use presentlib_ir::Theme;
 
-use crate::DiagramElement;
 use crate::flowchart::{FlowDir, FlowGraph};
+use crate::{DiagramElement, DiagramError};
 use emit::{Palette, emit_connectors, emit_nodes, emit_subgraphs};
 use layered::LayeredGraph;
 use ordering::minimize_crossings;
@@ -28,12 +28,12 @@ pub(crate) fn layout_flowchart(
     target_w: f32,
     target_h: f32,
     theme: &Theme,
-) -> Vec<DiagramElement> {
+) -> Result<Vec<DiagramElement>, DiagramError> {
     if graph.nodes.is_empty() {
-        return Vec::new();
+        return Ok(Vec::new());
     }
 
-    let mut layered = LayeredGraph::build(graph);
+    let mut layered = LayeredGraph::build(graph)?;
     let (up, down) = layered.adjacency();
     minimize_crossings(&mut layered.layers, &up, &down);
 
@@ -58,5 +58,5 @@ pub(crate) fn layout_flowchart(
         &mut elements,
     );
     emit_connectors(graph, &geometry, &fit, &palette, font_size, &mut elements);
-    elements
+    Ok(elements)
 }

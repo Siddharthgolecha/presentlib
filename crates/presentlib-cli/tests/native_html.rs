@@ -1,0 +1,226 @@
+use std::io::{Cursor, Read};
+
+use presentlib_decompile::{DecompileOptions, LayoutMode, decompile_pptx_bytes};
+use presentlib_ir::DiagnosticLevel;
+use presentlib_layout::layout_deck;
+use presentlib_parse::parse_deck_str;
+use presentlib_pptx::render_pptx_bytes;
+use presentlib_style::style_deck;
+use presentlib_svg::{SvgOptions, render_deck_svgs};
+use zip::ZipArchive;
+
+fn read_zip_entry(bytes: &[u8], name: &str) -> String {
+    let mut zip = ZipArchive::new(Cursor::new(bytes)).expect("valid pptx zip");
+    let mut file = zip.by_name(name).expect("zip entry exists");
+    let mut s = String::new();
+    file.read_to_string(&mut s).expect("utf-8 xml");
+    s
+}
+
+#[test]
+fn html5_semantics_widgets_links_lists_tables_and_advisories_compile_natively() {
+    let html = r#"<!doctype html>
+<deck title="HTML5 Parity" lang="en-GB" size="16:9">
+  <style>
+    chart {
+      --gridline-color: #CBD5E1;
+      --gridline-width: 1pt;
+      --gridline-dash: dashed;
+    }
+  </style>
+  <component name="info-card">
+    <box class="base-card" padding="10pt">
+      <slot name="title"><h4>Default Title</h4></slot>
+      <slot><p>Default body</p></slot>
+    </box>
+  </component>
+  <slide name="Overview">
+    <h4>Section Heading</h4>
+    <h5>Subheading</h5>
+    <h6>Fine Print</h6>
+    <blockquote cite="https://example.com">
+      <p>Built with <kbd>Ctrl</kbd> + <small>native</small> <ins>HTML5</ins> <q>primitives</q>.</p>
+    </blockquote>
+    <figure>
+      <progress value="70" max="100"></progress>
+      <figcaption>Release completion: 70%</figcaption>
+    </figure>
+    <meter value="0.85" min="0" max="1" low="0.3" high="0.7" optimum="0.9"></meter>
+    <fieldset>
+      <legend>Checklist</legend>
+      <label><input type="checkbox" checked />Native PowerPoint shapes</label>
+    </fieldset>
+    <dl>
+      <dt>Term</dt>
+      <dd>Definition</dd>
+    </dl>
+    <ol type="A" start="3">
+      <li>Third item</li>
+      <li>Fourth item</li>
+    </ol>
+    <p dir="rtl" lang="ar-SA">مرحبا بالعالم</p>
+    <p hidden>Should not appear</p>
+    <a href="https://example.com" title="Visit Example">
+      <info-card id="linked-card" class="accent" data-role="cta">
+        <h4 slot="title">Custom Title</h4>
+        <p>Click card</p>
+      </info-card>
+    </a>
+    <table>
+      <caption>Quarterly metrics</caption>
+      <colgroup><col width="40%" /><col width="60%" /></colgroup>
+      <thead><tr><th scope="col">Quarter</th><th scope="col">Value</th></tr></thead>
+      <tbody><tr><td>Q1</td><td>100</td></tr></tbody>
+      <tfoot><tr><td>Total</td><td>100</td></tr></tfoot>
+    </table>
+    <canvas width="100" height="40"></canvas>
+  </slide>
+</deck>"#;
+
+    let deck = parse_deck_str(html, None).expect("parse html5 deck");
+    assert!(
+        deck.diagnostics
+            .iter()
+            .any(|d| d.level == DiagnosticLevel::Advisory && d.message.contains("<canvas>")),
+        "expected HTML advisory for <canvas>, got: {:?}",
+        deck.diagnostics
+    );
+
+    let styled = style_deck(&deck);
+    assert!(
+        styled
+            .diagnostics
+            .iter()
+            .any(|d| d.level == DiagnosticLevel::Advisory && d.message.contains("<canvas>"))
+    );
+
+    let laid = layout_deck(&styled);
+    let svgs = render_deck_svgs(&laid, SvgOptions::default());
+    assert_eq!(svgs.len(), 1);
+    assert!(svgs[0].contains("https://example.com"));
+    assert!(svgs[0].contains("Visit Example"));
+    assert!(svgs[0].contains("Custom Title"));
+    assert!(!svgs[0].contains("Should not appear"));
+
+    let pptx = render_pptx_bytes(&laid, None).expect("render pptx");
+    let slide1 = read_zip_entry(&pptx, "ppt/slides/slide1.xml");
+    assert!(slide1.contains("a:hlinkClick"));
+    assert!(slide1.contains("tooltip=\"Visit Example\""));
+    assert!(slide1.contains("rtl=\"1\""));
+    assert!(slide1.contains("lang=\"ar-SA\""));
+    assert!(slide1.contains("type=\"alphaUcPeriod\""));
+    assert!(slide1.contains("startAt=\"3\""));
+    assert!(slide1.contains("lastRow=\"1\""));
+    assert!(slide1.contains("Quarterly metrics"));
+    assert!(!slide1.contains("Should not appear"));
+
+    let decompiled = decompile_pptx_bytes(
+        &pptx,
+        &DecompileOptions {
+            layout_mode: LayoutMode::Exact,
+            ..Default::default()
+        },
+    )
+    .expect("decompile pptx");
+    let html_out = &decompiled.files.deck_html;
+    assert!(html_out.contains("type=\"A\""));
+    assert!(html_out.contains("start=\"3\""));
+    assert!(html_out.contains("dir=\"rtl\""));
+    assert!(html_out.contains("lang=\"ar-SA\""));
+    assert!(html_out.contains("href=\"https://example.com\""));
+}
+
+#[test]
+fn css_companion_features_style_widgets_lists_rtl_captions_pseudos_and_axes() {
+    let html = r#"<!doctype html>
+<deck title="CSS Companion Parity" size="16:9">
+  <style>
+    progress {
+      accent-color: #10B981;
+      background: #E5E7EB;
+      border-radius: 2pt;
+    }
+    label:checked {
+      accent-color: #6366F1;
+    }
+    ol.roman {
+      list-style-type: lower-roman;
+    }
+    .rtl-css {
+      direction: rtl;
+    }
+    p:dir(rtl) {
+      color: #0F766E;
+    }
+    p:lang(ar) {
+      font-weight: bold;
+    }
+    a:link {
+      color: #2563EB;
+    }
+    table.bottom-cap {
+      caption-side: bottom;
+    }
+    table.bottom-cap caption {
+      color: #64748B;
+    }
+    chart axis[pos="left"] {
+      gridline-color: #94A3B8;
+      gridline-width: 1.25pt;
+      gridline-dash: dashed;
+    }
+  </style>
+  <slide name="CSS">
+    <progress value="60" max="100"></progress>
+    <label><input type="checkbox" checked />Styled check</label>
+    <ol class="roman">
+      <li>First</li>
+      <li>Second</li>
+    </ol>
+    <p class="rtl-css">CSS RTL</p>
+    <box dir="rtl"><p lang="ar-SA">مرحبا</p></box>
+    <a href="https://example.com"><box><p>Linked card</p></box></a>
+    <table class="bottom-cap">
+      <caption>Bottom caption</caption>
+      <thead><tr><th>Item</th><th>Val</th></tr></thead>
+      <tbody><tr><td>A</td><td>1</td></tr></tbody>
+    </table>
+    <chart kind="column" categories="Q1, Q2">
+      <series name="Rev" values="10, 20" />
+      <axis pos="left" />
+    </chart>
+  </slide>
+</deck>"#;
+
+    let deck = parse_deck_str(html, None).expect("parse deck");
+    let styled = style_deck(&deck);
+    assert!(
+        styled.diagnostics.is_empty(),
+        "expected zero CSS/HTML advisories, got: {:?}",
+        styled.diagnostics
+    );
+
+    let laid = layout_deck(&styled);
+    let svgs = render_deck_svgs(&laid, SvgOptions::default());
+    assert_eq!(svgs.len(), 1);
+    let svg = &svgs[0].to_ascii_lowercase();
+    assert!(svg.contains("#10b981"));
+    assert!(svg.contains("#e5e7eb"));
+    assert!(svg.contains("#6366f1"));
+    assert!(svg.contains("stroke=\"#94a3b8\""));
+    assert!(svg.contains("stroke-dasharray=\"4 3\""));
+
+    let pptx = render_pptx_bytes(&laid, None).expect("render pptx");
+    let slide1 = read_zip_entry(&pptx, "ppt/slides/slide1.xml");
+    assert!(slide1.contains("val=\"10B981\""));
+    assert!(slide1.contains("val=\"E5E7EB\""));
+    assert!(slide1.contains("val=\"6366F1\""));
+    assert!(slide1.contains("type=\"romanLcPeriod\""));
+    assert!(slide1.contains("rtl=\"1\""));
+    assert!(slide1.contains("val=\"64748B\""));
+    assert!(slide1.contains("val=\"0F766E\""));
+
+    let chart1 = read_zip_entry(&pptx, "ppt/charts/chart1.xml");
+    assert!(chart1.contains("val=\"94A3B8\""));
+    assert!(chart1.contains("<a:prstDash val=\"dash\"/>"));
+}

@@ -94,15 +94,21 @@ impl<'a> LayoutBuilder<'a> {
     }
 
     pub(super) fn gap(&self, default_pt: f32) -> f32 {
-        self.spec
-            .gap_pt
-            .or(self.style.gap_pt)
-            .unwrap_or(default_pt)
-            .max(0.0)
+        let gap = self.spec.gap_pt.or(self.style.gap_pt).unwrap_or(default_pt);
+        if gap.is_finite() {
+            gap.clamp(0.0, 200.0)
+        } else {
+            default_pt
+        }
     }
 
     pub(super) fn radius(&self, item: &SmartArtItem) -> f32 {
-        item.border_radius.unwrap_or(self.style.border_radius_pt)
+        let radius = item.border_radius.unwrap_or(self.style.border_radius_pt);
+        if radius.is_finite() {
+            radius.clamp(0.0, 200.0)
+        } else {
+            self.style.border_radius_pt
+        }
     }
 
     pub(super) fn item_fill(&self, item: &SmartArtItem, idx: usize, total: usize) -> Color {

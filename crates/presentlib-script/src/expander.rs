@@ -1,7 +1,7 @@
 //! Recursive template expansion: `p-for`, `p-if`, `<component>`/`<slot>` and `{{ expr }}`.
 
 use std::cell::Cell;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::atomic::AtomicBool;
 
 use presentlib_ir::{RawElement, RawNode};
@@ -20,6 +20,7 @@ pub(crate) struct Expander<'a, 'js> {
     pub(crate) components: &'a HashMap<String, RawElement>,
     pub(crate) depth: Cell<usize>,
     pub(crate) remaining: Cell<usize>,
+    pub(crate) remaining_bytes: Cell<u64>,
 }
 
 impl Expander<'_, '_> {
@@ -52,11 +53,32 @@ impl Expander<'_, '_> {
         Ok(())
     }
 
-    fn charge_tree(&self, nodes: &[RawNode]) -> Result<(), ScriptError> {
+    fn charge_bytes(&self, bytes: usize) -> Result<(), ScriptError> {
+        let remaining = self
+            .remaining_bytes
+            .get()
+            .checked_sub(bytes as u64)
+            .ok_or(ScriptError::ExpansionLimit("byte budget"))?;
+        self.remaining_bytes.set(remaining);
+        Ok(())
+    }
+
+    fn charge_tree(&self, nodes: &[RawNode], depth: usize) -> Result<(), ScriptError> {
+        let max_depth = presentlib_ir::security::limits()
+            .template_depth
+            .min(MAX_EXPANSION_DEPTH);
         for node in nodes {
             self.charge(1)?;
-            if let RawNode::Element(el) = node {
-                self.charge_tree(&el.children)?;
+            match node {
+                RawNode::Text(t) => self.charge_bytes(t.len())?,
+                RawNode::Element(el) => {
+                    if depth >= max_depth {
+                        return Err(ScriptError::ExpansionLimit("nesting depth"));
+                    }
+                    let attr_bytes: usize = el.attrs.iter().map(|(k, v)| k.len() + v.len()).sum();
+                    self.charge_bytes(el.tag.len() + attr_bytes)?;
+                    self.charge_tree(&el.children, depth + 1)?;
+                }
             }
         }
         Ok(())
@@ -72,7 +94,10 @@ impl Expander<'_, '_> {
         for node in nodes {
             self.charge(1)?;
             match node {
-                RawNode::Text(t) => out.push(RawNode::Text(self.interpolate(t, scope)?)),
+                RawNode::Text(t) => {
+                    let expanded = self.interpolate(t, scope)?;
+                    out.push(RawNode::Text(expanded));
+                }
                 RawNode::Element(el) => self.expand_element(el, scope, slot_children, &mut out)?,
             }
         }
@@ -84,7 +109,7 @@ impl Expander<'_, '_> {
         text: &str,
         scope: &HashMap<String, Value>,
     ) -> Result<String, ScriptError> {
-        interpolate_str(text, self.ctx, self.timed_out, scope)
+        interpolate_str(text, self.ctx, self.timed_out, scope, &self.remaining_bytes)
     }
 
     fn expand_element(
@@ -95,17 +120,26 @@ impl Expander<'_, '_> {
         out: &mut Vec<RawNode>,
     ) -> Result<(), ScriptError> {
         match el.tag.as_str() {
-            "script" | "component" => return Ok(()),
+            "script" | "component" | "template" => return Ok(()),
             // Outside a component body `<slot />` is the layout slot, so it falls through and stays.
             "slot" if slot_children.is_some() => {
                 if let Some(slot) = slot_children {
-                    self.charge_tree(slot)?;
-                    out.extend(slot.iter().cloned());
+                    let matched = select_slot_nodes(slot, el.attrs.get("name").map(String::as_str));
+                    if matched.is_empty() && !el.children.is_empty() {
+                        let fallback = self.expand_nodes(&el.children, scope, None)?;
+                        out.extend(fallback);
+                    } else {
+                        self.charge_tree(&matched, self.depth.get())?;
+                        out.extend(matched);
+                    }
                 }
                 return Ok(());
             }
             // Preserve <style> verbatim (don't try to interpolate CSS).
             "style" => {
+                let attr_bytes: usize = el.attrs.iter().map(|(k, v)| k.len() + v.len()).sum();
+                self.charge_bytes(el.tag.len() + attr_bytes)?;
+                self.charge_tree(&el.children, self.depth.get())?;
                 out.push(RawNode::Element(el.clone()));
                 return Ok(());
             }
@@ -201,7 +235,9 @@ impl Expander<'_, '_> {
             if k == "p-if" || k == "p-for" {
                 continue;
             }
-            attrs.insert(k.clone(), self.interpolate(v, scope)?);
+            let val = self.interpolate(v, scope)?;
+            self.charge_bytes(k.len())?;
+            attrs.insert(k.clone(), val);
         }
         Ok(attrs)
     }
@@ -230,7 +266,85 @@ impl Expander<'_, '_> {
         }
         comp_scope.insert("props".to_string(), Value::Object(props_map));
         let expanded_slot = self.expand_nodes(&el.children, scope, slot_children)?;
-        self.expand_nodes(&comp_def.children, &comp_scope, Some(&expanded_slot))
+        let mut expanded =
+            self.expand_nodes(&comp_def.children, &comp_scope, Some(&expanded_slot))?;
+        forward_component_attrs(attrs, &mut expanded);
+        Ok(expanded)
+    }
+}
+
+fn select_slot_nodes(slot_children: &[RawNode], slot_name: Option<&str>) -> Vec<RawNode> {
+    let mut out = Vec::new();
+    for node in slot_children {
+        match node {
+            RawNode::Element(child) => {
+                let target = child.attrs.get("slot").map(String::as_str);
+                if target == slot_name {
+                    let mut cloned = child.clone();
+                    cloned.attrs.remove("slot");
+                    out.push(RawNode::Element(cloned));
+                }
+            }
+            RawNode::Text(_) if slot_name.is_none() => out.push(node.clone()),
+            RawNode::Text(_) => {}
+        }
+    }
+    out
+}
+
+fn is_forwarded_attr(key: &str) -> bool {
+    matches!(
+        key,
+        "id" | "class" | "style" | "title" | "lang" | "dir" | "hidden" | "role"
+    ) || key.starts_with("data-")
+        || key.starts_with("aria-")
+}
+
+fn forward_component_attrs(caller_attrs: &HashMap<String, String>, expanded: &mut [RawNode]) {
+    let mut element_indices = expanded
+        .iter()
+        .enumerate()
+        .filter_map(|(i, n)| matches!(n, RawNode::Element(_)).then_some(i));
+    let Some(root_idx) = element_indices.next() else {
+        return;
+    };
+    if element_indices.next().is_some() {
+        return;
+    }
+    let RawNode::Element(root) = &mut expanded[root_idx] else {
+        return;
+    };
+    for (key, value) in caller_attrs {
+        if !is_forwarded_attr(key) {
+            continue;
+        }
+        match key.as_str() {
+            "class" => {
+                let existing = root.attrs.get("class").cloned().unwrap_or_default();
+                let mut merged: Vec<&str> = Vec::new();
+                let mut seen = HashSet::new();
+                for cls in existing.split_whitespace().chain(value.split_whitespace()) {
+                    if seen.insert(cls) {
+                        merged.push(cls);
+                    }
+                }
+                if !merged.is_empty() {
+                    root.attrs.insert("class".to_string(), merged.join(" "));
+                }
+            }
+            "style" => {
+                let existing = root.attrs.get("style").cloned().unwrap_or_default();
+                let merged = if existing.trim().is_empty() {
+                    value.clone()
+                } else {
+                    format!("{}; {value}", existing.trim().trim_end_matches(';'))
+                };
+                root.attrs.insert("style".to_string(), merged);
+            }
+            _ => {
+                root.attrs.insert(key.clone(), value.clone());
+            }
+        }
     }
 }
 
@@ -264,29 +378,47 @@ fn parse_p_for(raw: &str) -> Result<(&str, Option<&str>, &str), ScriptError> {
     }
 }
 
+fn charge_remaining_bytes(remaining_bytes: &Cell<u64>, bytes: usize) -> Result<(), ScriptError> {
+    let next = remaining_bytes
+        .get()
+        .checked_sub(bytes as u64)
+        .ok_or(ScriptError::ExpansionLimit("byte budget"))?;
+    remaining_bytes.set(next);
+    Ok(())
+}
+
 fn interpolate_str(
     input: &str,
     ctx: &rquickjs::Ctx<'_>,
     timed_out: &AtomicBool,
     scope: &HashMap<String, Value>,
+    remaining_bytes: &Cell<u64>,
 ) -> Result<String, ScriptError> {
     if !input.contains("{{") {
+        charge_remaining_bytes(remaining_bytes, input.len())?;
         return Ok(input.to_string());
     }
-    let mut out = String::with_capacity(input.len());
+    let mut out = String::with_capacity(input.len().min(4096));
     let mut rest = input;
     while let Some(start) = rest.find("{{") {
-        out.push_str(&rest[..start]);
+        let lit = &rest[..start];
+        charge_remaining_bytes(remaining_bytes, lit.len())?;
+        out.push_str(lit);
         let after = &rest[start + 2..];
         let Some(end) = after.find("}}") else {
-            out.push_str(&rest[start..]);
+            let tail = &rest[start..];
+            charge_remaining_bytes(remaining_bytes, tail.len())?;
+            out.push_str(tail);
             return Ok(out);
         };
         let expr = after[..end].trim();
         let val = eval_json(expr, ctx, timed_out, scope)?;
-        out.push_str(&json_to_display(&val));
+        let display = json_to_display(&val);
+        charge_remaining_bytes(remaining_bytes, display.len())?;
+        out.push_str(&display);
         rest = &after[end + 2..];
     }
+    charge_remaining_bytes(remaining_bytes, rest.len())?;
     out.push_str(rest);
     Ok(out)
 }

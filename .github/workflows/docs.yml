@@ -93,7 +93,7 @@ jobs:
             custom=true
             mode=legacy
           elif [ -n "$SOURCE_REF" ]; then
-            if ! printf '%s' "$INPUT_VERSION" | grep -Eq "$version_re"; then
+            if ! [[ "$INPUT_VERSION" =~ $version_re ]]; then
               echo "::error::version '$INPUT_VERSION' must be vMAJOR.MINOR.PATCH[-pre] when source_ref is set"
               exit 1
             fi
@@ -102,7 +102,7 @@ jobs:
             ref=$(git rev-parse HEAD)
             custom=true
           elif [ "$REF_TYPE" = tag ]; then
-            if ! printf '%s' "$REF_NAME" | grep -Eq "$version_re"; then
+            if ! [[ "$REF_NAME" =~ $version_re ]]; then
               echo "::error::Tag '$REF_NAME' is not vMAJOR.MINOR.PATCH[-pre]"
               exit 1
             fi

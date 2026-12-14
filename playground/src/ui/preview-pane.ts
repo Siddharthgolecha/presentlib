@@ -318,20 +318,21 @@ export class PreviewPane {
       : state.lastSuccessfulResponse;
 
     if (!res || !res.svgs || res.svgs.length === 0) {
+      const placeholder = document.createElement("div");
+      placeholder.className = "preview-placeholder";
+      const title = document.createElement("span");
       if (state.compilerStatus === "failed") {
-        this.slideContainer.innerHTML = `
-          <div class="preview-placeholder">
-            <span>Compiler failed to load</span>
-            <span style="font-size: 11px; color: var(--text-muted);">${state.compilerFailMessage || ""}</span>
-          </div>
-        `;
+        title.textContent = "Compiler failed to load";
+        const detail = document.createElement("span");
+        detail.style.fontSize = "11px";
+        detail.style.color = "var(--text-muted)";
+        detail.textContent = state.compilerFailMessage || "";
+        placeholder.append(title, detail);
       } else {
-        this.slideContainer.innerHTML = `
-          <div class="preview-placeholder">
-            <span>Compiling presentation...</span>
-          </div>
-        `;
+        title.textContent = "Compiling presentation...";
+        placeholder.appendChild(title);
       }
+      this.slideContainer.replaceChildren(placeholder);
       return;
     }
 

@@ -181,8 +181,13 @@ pub(super) fn gcd(mut a: usize, mut b: usize) -> usize {
     a.max(1)
 }
 
-pub(super) fn lcm(a: usize, b: usize) -> usize {
-    (a / gcd(a, b)) * b
+const MAX_TABLE_SPAN: usize = 64;
+const MAX_TABLE_COLS: usize = 256;
+const MAX_TABLE_ROWS: usize = 4096;
+const MAX_TABLE_CELLS: usize = 20_000;
+
+pub(super) fn checked_lcm(a: usize, b: usize) -> Option<usize> {
+    (a / gcd(a, b)).checked_mul(b)
 }
 
 /// Column widths sized to the longest text in each column, spreading spanned cells evenly.
@@ -221,12 +226,15 @@ fn parse_table_at(el: &Element, source_path: &[SourceBranch]) -> FlatTable {
         .attrs
         .get("col-widths")
         .is_some_and(|s| s.trim().eq_ignore_ascii_case("auto"));
-    let col_widths = el
+    let mut col_widths = el
         .attrs
         .get("col-widths")
         .filter(|s| !s.trim().eq_ignore_ascii_case("auto"))
         .map(|s| parse_f32_list(s))
         .unwrap_or_default();
+    if col_widths.is_empty() && !auto_widths {
+        col_widths = parse_colgroup_widths(&el.children);
+    }
     let mut raw_rows: Vec<Vec<RawCell>> = Vec::new();
     collect_raw_table_rows(&el.children, source_path, &mut raw_rows);
 
@@ -254,7 +262,7 @@ fn parse_table_at(el: &Element, source_path: &[SourceBranch]) -> FlatTable {
 fn place_cells_in_grid(raw_rows: Vec<Vec<RawCell>>) -> (Vec<Vec<Option<RawCell>>>, usize) {
     let mut grid: Vec<Vec<Option<RawCell>>> = Vec::new();
     let mut max_cols = 0usize;
-    for (r_idx, r_cells) in raw_rows.into_iter().enumerate() {
+    for (r_idx, r_cells) in raw_rows.into_iter().take(MAX_TABLE_ROWS).enumerate() {
         if grid.len() <= r_idx {
             grid.resize_with(r_idx + 1, Vec::new);
         }
@@ -263,9 +271,23 @@ fn place_cells_in_grid(raw_rows: Vec<Vec<RawCell>>) -> (Vec<Vec<Option<RawCell>>
             while grid[r_idx].get(c_idx).is_some_and(|s| s.is_some()) {
                 c_idx += 1;
             }
-            let cs = cell.colspan.max(1);
-            let rs = cell.rowspan.max(1);
-            max_cols = max_cols.max(c_idx + cs);
+            if c_idx >= MAX_TABLE_COLS {
+                break;
+            }
+            let cs = cell
+                .colspan
+                .clamp(1, MAX_TABLE_SPAN)
+                .min(MAX_TABLE_COLS - c_idx);
+            let rs = cell
+                .rowspan
+                .clamp(1, MAX_TABLE_SPAN)
+                .min(MAX_TABLE_ROWS - r_idx);
+            let next_max_cols = max_cols.max(c_idx + cs);
+            let next_max_rows = grid.len().max(r_idx + rs);
+            if next_max_rows.saturating_mul(next_max_cols) > MAX_TABLE_CELLS {
+                break;
+            }
+            max_cols = next_max_cols;
             for dr in 0..rs {
                 let rr = r_idx + dr;
                 if grid.len() <= rr {
@@ -346,9 +368,21 @@ fn parse_sparkline_overlay(el: &Element, color: Option<String>) -> Option<TableC
     })
 }
 
-/// A lowered visual node, kept only when it is a node kind allowed as a cell overlay.
 fn parse_visual_overlay(child: &DomNode) -> Option<TableCellOverlay> {
-    let node = super::lower::lower_node(child).ok().flatten()?;
+    let DomNode::Element(el) = child else {
+        return None;
+    };
+    let shallow;
+    let target = if el.tag == "box" && !el.children.is_empty() {
+        shallow = DomNode::Element(Element {
+            children: Vec::new(),
+            ..el.clone()
+        });
+        &shallow
+    } else {
+        child
+    };
+    let node = super::lower::lower_node(target).ok().flatten()?;
     matches!(
         &node.kind,
         NodeKind::Shape { .. }
@@ -365,8 +399,16 @@ fn parse_visual_overlay(child: &DomNode) -> Option<TableCellOverlay> {
 }
 
 fn parse_cell_overlays(cell: &Element) -> Vec<TableCellOverlay> {
-    fn collect(nodes: &[DomNode], out: &mut Vec<TableCellOverlay>) {
+    const MAX_CELL_OVERLAYS: usize = 64;
+    const MAX_CELL_OVERLAY_DEPTH: usize = 32;
+    fn collect(nodes: &[DomNode], depth: usize, out: &mut Vec<TableCellOverlay>) {
+        if depth >= MAX_CELL_OVERLAY_DEPTH || out.len() >= MAX_CELL_OVERLAYS {
+            return;
+        }
         for child in nodes {
+            if out.len() >= MAX_CELL_OVERLAYS {
+                break;
+            }
             let DomNode::Element(el) = child else {
                 continue;
             };
@@ -378,16 +420,19 @@ fn parse_cell_overlays(cell: &Element) -> Vec<TableCellOverlay> {
             match el.tag.as_str() {
                 "data-bar" => out.push(parse_data_bar_overlay(el, color)),
                 "sparkline" => out.extend(parse_sparkline_overlay(el, color)),
-                "shape" | "box" | "icon" | "img" | "svg" | "chart" | "smartart" => {
+                "box" => {
                     out.extend(parse_visual_overlay(child));
-                    collect(&el.children, out);
+                    collect(&el.children, depth + 1, out);
                 }
-                _ => collect(&el.children, out),
+                "shape" | "icon" | "img" | "svg" | "chart" | "smartart" => {
+                    out.extend(parse_visual_overlay(child));
+                }
+                _ => collect(&el.children, depth + 1, out),
             }
         }
     }
     let mut overlays = Vec::new();
-    collect(&cell.children, &mut overlays);
+    collect(&cell.children, 0, &mut overlays);
     overlays
 }
 
@@ -402,7 +447,7 @@ struct ExpansionPlan {
 }
 
 impl ExpansionPlan {
-    fn new(grid: &[Vec<RawCell>], n_cols: usize) -> Self {
+    fn try_new(grid: &[Vec<RawCell>], n_cols: usize) -> Option<Self> {
         let n_rows = grid.len();
         let mut col_mult = vec![1usize; n_cols];
         let mut row_mult = vec![1usize; n_rows];
@@ -410,24 +455,36 @@ impl ExpansionPlan {
             for (c, cell) in row.iter().enumerate() {
                 if let Some(sub) = &cell.nested {
                     if cell.colspan == 1 {
-                        col_mult[c] = lcm(col_mult[c], sub.col_count());
+                        col_mult[c] = checked_lcm(col_mult[c], sub.col_count())?;
                     }
                     if cell.rowspan == 1 {
-                        row_mult[r] = lcm(row_mult[r], sub.row_count());
+                        row_mult[r] = checked_lcm(row_mult[r], sub.row_count())?;
                     }
                 }
             }
         }
+        let total_r = row_mult
+            .iter()
+            .try_fold(0usize, |acc, &m| acc.checked_add(m))?;
+        let total_c = col_mult
+            .iter()
+            .try_fold(0usize, |acc, &m| acc.checked_add(m))?;
+        if total_r > MAX_TABLE_ROWS
+            || total_c > MAX_TABLE_COLS
+            || total_r.checked_mul(total_c)? > MAX_TABLE_CELLS
+        {
+            return None;
+        }
         let row_off = prefix_offsets(&row_mult);
         let col_off = prefix_offsets(&col_mult);
-        Self {
-            total_r: row_mult.iter().sum(),
-            total_c: col_mult.iter().sum(),
+        Some(Self {
+            total_r,
+            total_c,
             row_mult,
             col_mult,
             row_off,
             col_off,
-        }
+        })
     }
 }
 
@@ -446,7 +503,12 @@ fn prefix_offsets(mults: &[usize]) -> Vec<usize> {
 fn expand_nested_tables(norm_grid: Vec<Vec<RawCell>>, base_widths: Vec<f32>) -> FlatTable {
     let n_rows = norm_grid.len();
     let n_cols = base_widths.len();
-    let plan = ExpansionPlan::new(&norm_grid, n_cols);
+    let Some(plan) = ExpansionPlan::try_new(&norm_grid, n_cols) else {
+        return FlatTable {
+            grid: norm_grid,
+            col_widths: base_widths,
+        };
+    };
     let exp_widths = expanded_col_widths(&norm_grid, &base_widths, &plan.col_mult);
 
     let mut exp_grid: Vec<Vec<Option<RawCell>>> = vec![vec![None; plan.total_c]; plan.total_r];
@@ -546,6 +608,7 @@ fn place_nested_cells(
                             RawCell {
                                 covered_h: dc > 0,
                                 covered_v: dr > 0,
+                                overlays: Vec::new(),
                                 ..styled.clone()
                             }
                         });
@@ -583,8 +646,17 @@ fn place_spanned_cell(
     }
 }
 
-pub(super) fn parse_and_flatten_table(el: &Element) -> (Vec<Vec<TableCell>>, Vec<f32>) {
+pub(super) struct ParsedTable {
+    pub(super) rows: Vec<Vec<TableCell>>,
+    pub(super) col_widths: Vec<f32>,
+    pub(super) caption: Option<Vec<Vec<RichSpan>>>,
+    pub(super) footer_row_count: usize,
+}
+
+pub(super) fn parse_and_flatten_table(el: &Element) -> ParsedTable {
     let flat = parse_raw_table(el);
+    let caption = parse_table_caption(&el.children);
+    let footer_row_count = count_tfoot_rows(&el.children);
     let rows = flat
         .grid
         .into_iter()
@@ -614,7 +686,111 @@ pub(super) fn parse_and_flatten_table(el: &Element) -> (Vec<Vec<TableCell>>, Vec
                 .collect()
         })
         .collect();
-    (rows, flat.col_widths)
+    ParsedTable {
+        rows,
+        col_widths: flat.col_widths,
+        caption,
+        footer_row_count,
+    }
+}
+
+fn parse_table_caption(children: &[DomNode]) -> Option<Vec<Vec<RichSpan>>> {
+    for el in children.iter().filter_map(as_element) {
+        if el.tag == "caption" {
+            let paras = extract_rich_paragraphs_with_source(&el.children);
+            if paras.iter().any(|p| !p.is_empty()) {
+                return Some(paras);
+            }
+        }
+    }
+    None
+}
+
+fn count_tfoot_rows(children: &[DomNode]) -> usize {
+    let mut count = 0usize;
+    for el in children.iter().filter_map(as_element) {
+        if el.tag == "tfoot" {
+            count += el
+                .children
+                .iter()
+                .filter_map(as_element)
+                .filter(|c| c.tag == "tr")
+                .count();
+        }
+    }
+    count
+}
+
+fn parse_colgroup_widths(children: &[DomNode]) -> Vec<f32> {
+    let mut widths = Vec::new();
+    for el in children.iter().filter_map(as_element) {
+        match el.tag.as_str() {
+            "colgroup" => {
+                let col_children: Vec<&Element> = el
+                    .children
+                    .iter()
+                    .filter_map(as_element)
+                    .filter(|c| c.tag == "col")
+                    .collect();
+                if col_children.is_empty() {
+                    let span = parse_col_span(el);
+                    let w = parse_col_width_weight(el).unwrap_or(1.0);
+                    widths.extend(std::iter::repeat_n(w, span));
+                } else {
+                    for col in col_children {
+                        let span = parse_col_span(col);
+                        let w = parse_col_width_weight(col).unwrap_or(1.0);
+                        widths.extend(std::iter::repeat_n(w, span));
+                    }
+                }
+            }
+            "col" => {
+                let span = parse_col_span(el);
+                let w = parse_col_width_weight(el).unwrap_or(1.0);
+                widths.extend(std::iter::repeat_n(w, span));
+            }
+            _ => {}
+        }
+    }
+    widths
+}
+
+fn parse_col_span(el: &Element) -> usize {
+    el.attrs
+        .get("span")
+        .and_then(|s| s.trim().parse::<usize>().ok())
+        .unwrap_or(1)
+        .clamp(1, 64)
+}
+
+fn parse_col_width_weight(el: &Element) -> Option<f32> {
+    let raw = el.attrs.get("width").cloned().or_else(|| {
+        el.attrs.get("style").and_then(|style| {
+            parse_declarations(style)
+                .into_iter()
+                .rev()
+                .find(|d| d.name == "width")
+                .map(|d| d.value)
+        })
+    })?;
+    let trimmed = raw.trim();
+    if let Some(pct) = trimmed.strip_suffix('%') {
+        return pct
+            .trim()
+            .parse::<f32>()
+            .ok()
+            .filter(|v| v.is_finite() && *v > 0.0);
+    }
+    if let Some(fr) = trimmed.strip_suffix("fr") {
+        return fr
+            .trim()
+            .parse::<f32>()
+            .ok()
+            .filter(|v| v.is_finite() && *v > 0.0);
+    }
+    presentlib_ir::units::parse_pt(trimmed)
+        .ok()
+        .filter(|v| v.is_finite() && *v > 0.0)
 }
 
 fn collect_raw_table_rows(
@@ -705,13 +881,13 @@ fn parse_cell_padding(ce: &Element) -> Option<[f32; 4]> {
     })
 }
 
-/// A `colspan`/`rowspan` attribute, defaulting to (and never below) 1.
+/// A `colspan`/`rowspan` attribute, clamped to `[1, MAX_TABLE_SPAN]`.
 fn parse_span_attr(ce: &Element, key: &str) -> usize {
     ce.attrs
         .get(key)
         .and_then(|v| v.parse::<usize>().ok())
         .unwrap_or(1)
-        .max(1)
+        .clamp(1, MAX_TABLE_SPAN)
 }
 
 /// A cell holds either a nested table or rich-text paragraphs.

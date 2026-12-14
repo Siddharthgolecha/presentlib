@@ -294,6 +294,10 @@ const INCREASE_COLOR: &str = "#70AD47";
 const DECREASE_COLOR: &str = "#C0504D";
 const TREEMAP_PALETTE: [&str; 5] = ["#4472C4", "#70AD47", "#ED7D31", "#8064A2", "#4BACC6"];
 
+fn finite_entry_value(v: f32) -> f32 {
+    if v.is_finite() { v } else { 0.0 }
+}
+
 fn render_treemap_svg(spec: &ChartExSpec, area: Area, out: &mut String) {
     let mut root = TreemapNode::default();
     for e in &spec.entries {
@@ -302,7 +306,7 @@ fn render_treemap_svg(spec: &ChartExSpec, area: Area, out: &mut String) {
         } else {
             e.path.iter().map(String::as_str).collect()
         };
-        root.insert(&path, e.value.max(0.0), &e.label);
+        root.insert(&path, finite_entry_value(e.value).max(0.0), &e.label);
     }
     out.push_str("<g class=\"chartex treemap\">");
     root.draw(area.x, area.y, area.w, area.h, 0, &TREEMAP_PALETTE, out);
@@ -321,7 +325,8 @@ impl LevelScale {
         let mut max_level = 0.0_f32;
         let mut level = 0.0_f32;
         for e in &spec.entries {
-            level = if e.total { e.value } else { level + e.value };
+            let val = finite_entry_value(e.value);
+            level = if e.total { val } else { level + val };
             min_level = min_level.min(level);
             max_level = max_level.max(level);
         }
@@ -353,13 +358,14 @@ fn waterfall_bar(
     area: Area,
     scale: &LevelScale,
 ) -> (f32, f32, &'static str) {
+    let val = finite_entry_value(e.value);
     let (top, bottom, color) = if e.total {
-        *cumulative = e.value;
-        (e.value.max(0.0), e.value.min(0.0), TOTAL_COLOR)
+        *cumulative = val;
+        (val.max(0.0), val.min(0.0), TOTAL_COLOR)
     } else {
         let before = *cumulative;
-        *cumulative += e.value;
-        let color = if e.value < 0.0 {
+        *cumulative += val;
+        let color = if val < 0.0 {
             DECREASE_COLOR
         } else {
             INCREASE_COLOR
@@ -375,7 +381,7 @@ fn waterfall_bar(
 
 /// Width of the funnel bar of `e`, relative to the largest absolute value `max`.
 fn funnel_bar_width(e: &presentlib_ir::ChartExEntry, max: f32, area_w: f32) -> f32 {
-    area_w * (e.value.abs() / max).clamp(FUNNEL_MIN_WIDTH_SHARE, 1.0)
+    area_w * (finite_entry_value(e.value).abs() / max).clamp(FUNNEL_MIN_WIDTH_SHARE, 1.0)
 }
 
 fn push_bar_svg(bar: &Bar, label: &str, area: Area, out: &mut String) {
@@ -396,7 +402,7 @@ fn render_bars_svg(spec: &ChartExSpec, area: Area, out: &mut String) {
     let funnel_max = spec
         .entries
         .iter()
-        .map(|entry| entry.value.abs())
+        .map(|entry| finite_entry_value(entry.value).abs())
         .fold(1.0_f32, f32::max);
     let mut cumulative = 0.0_f32;
     out.push_str(&format!("<g class=\"chartex {:?}\">", spec.kind));
@@ -426,7 +432,7 @@ fn render_bars_svg(spec: &ChartExSpec, area: Area, out: &mut String) {
         };
         push_bar_svg(&bar, &e.label, area, out);
         if spec.kind == ChartExKind::Waterfall && !e.total {
-            let start_y = scale.y_of(area, cumulative - e.value);
+            let start_y = scale.y_of(area, cumulative - finite_entry_value(e.value));
             push_waterfall_connector_svg(bar.x + bar_w, start_y, out);
         }
     }
@@ -442,16 +448,12 @@ struct TreemapNode {
 
 impl TreemapNode {
     fn insert(&mut self, path: &[&str], value: f32, label: &str) {
-        if let Some((head, tail)) = path.split_first() {
-            let child = self.children.entry((*head).to_string()).or_default();
-            child.value += value;
-            if tail.is_empty() {
-                child.label = Some(label.to_string());
-            }
-            child.insert(tail, value, label);
-        } else {
-            self.label = Some(label.to_string());
+        let mut cur = self;
+        for head in path.iter().take(presentlib_ir::MAX_TREEMAP_DEPTH) {
+            cur = cur.children.entry((*head).to_string()).or_default();
+            cur.value += value;
         }
+        cur.label = Some(label.to_string());
     }
 
     #[allow(clippy::too_many_arguments)] // recursive partitioning carries rectangle and depth state
@@ -465,6 +467,9 @@ impl TreemapNode {
         colors: &[&str],
         out: &mut String,
     ) {
+        if depth > presentlib_ir::MAX_TREEMAP_DEPTH {
+            return;
+        }
         if self.children.is_empty() {
             if let Some(label) = &self.label {
                 out.push_str(&format!("<rect x=\"{x:.2}\" y=\"{y:.2}\" width=\"{w:.2}\" height=\"{h:.2}\" fill=\"{}\" stroke=\"white\"/><text x=\"{:.2}\" y=\"{:.2}\" text-anchor=\"middle\">{}</text>", colors[depth%colors.len()], x+w/2.0,y+h/2.0,xml_escape(label)));

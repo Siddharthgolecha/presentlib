@@ -28,9 +28,10 @@ fn is_tag_name_byte(b: u8) -> bool {
 
 /// `<!-- ... -->`; an unterminated comment runs to the end of input.
 fn lex_comment<'a>(src: &'a str, start: usize, out: &mut Vec<CodeToken<'a>>) -> usize {
-    let len = src.len();
+    let bytes = src.as_bytes();
+    let len = bytes.len();
     let mut i = start + 4;
-    while i + 3 <= len && &src[i..i + 3] != "-->" {
+    while i + 3 <= len && &bytes[i..i + 3] != b"-->" {
         i += 1;
     }
     i = (i + 3).min(len);

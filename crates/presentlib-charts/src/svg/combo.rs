@@ -30,7 +30,7 @@ struct ComboScale {
 }
 
 impl ComboScale {
-    fn new(spec: &ChartSpec, frame: Frame) -> Self {
+    fn new(spec: &ChartSpec, frame: Frame, theme: &Theme) -> Self {
         let has_secondary = spec.series.iter().any(|s| s.secondary_axis);
         let (x, y, w, h) = plot_rect(frame, spec, true);
         let plot = PlotArea { x, y, w, h };
@@ -40,8 +40,8 @@ impl ComboScale {
             cats,
             has_secondary,
             axes: [
-                ValueAxis::resolve(spec, AxisPos::Left),
-                ValueAxis::resolve(spec, AxisPos::Right),
+                ValueAxis::resolve_with_theme(spec, AxisPos::Left, Some(theme)),
+                ValueAxis::resolve_with_theme(spec, AxisPos::Right, Some(theme)),
             ],
         }
     }
@@ -62,7 +62,7 @@ impl ComboScale {
 }
 
 pub(super) fn render_combo(spec: &ChartSpec, frame: Frame, theme: &Theme, out: &mut String) {
-    let scale = ComboScale::new(spec, frame);
+    let scale = ComboScale::new(spec, frame, theme);
     let plot = scale.plot;
 
     draw_value_axis(plot, scale.axes[0], TickSide::Left, theme, out);

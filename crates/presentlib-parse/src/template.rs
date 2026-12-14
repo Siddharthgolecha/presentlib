@@ -84,7 +84,15 @@ pub fn parse_template(bytes: &[u8]) -> Result<TemplatePackage, TemplateError> {
 type ZipEntries = HashMap<String, Vec<u8>>;
 
 fn read_archive_entries(bytes: &[u8]) -> Result<ZipEntries, TemplateError> {
+    const MAX_TEMPLATE_ZIP_ENTRIES: usize = 10_000;
     let mut archive = ZipArchive::new(Cursor::new(bytes))?;
+    if archive.len() > MAX_TEMPLATE_ZIP_ENTRIES {
+        return Err(std::io::Error::new(
+            std::io::ErrorKind::InvalidData,
+            "template archive exceeds entry count limit",
+        )
+        .into());
+    }
     let mut entries = ZipEntries::new();
     let mut remaining = presentlib_ir::security::limits().zip_total_bytes;
     for i in 0..archive.len() {
@@ -92,7 +100,13 @@ fn read_archive_entries(bytes: &[u8]) -> Result<ZipEntries, TemplateError> {
         if f.is_dir() {
             continue;
         }
-        let name = normalize_zip_path(f.name());
+        let Some(name) = normalize_zip_path(f.name()) else {
+            return Err(std::io::Error::new(
+                std::io::ErrorKind::InvalidData,
+                "invalid template package path",
+            )
+            .into());
+        };
         let size = f.size();
         let buf = presentlib_ir::security::read_zip_part(f, size, &mut remaining)?;
         if entries.insert(name, buf).is_some() {
@@ -127,7 +141,7 @@ fn find_master_paths(entries: &ZipEntries) -> Vec<String> {
     let mut master_paths: Vec<String> = pres_rels
         .iter()
         .filter(|r| r.rel_type.ends_with("/slideMaster") && !r.external)
-        .map(|r| resolve_rel_target("ppt/presentation.xml", &r.target))
+        .filter_map(|r| resolve_rel_target("ppt/presentation.xml", &r.target))
         .collect();
     if master_paths.is_empty() && entries.contains_key("ppt/slideMasters/slideMaster1.xml") {
         master_paths.push("ppt/slideMasters/slideMaster1.xml".to_string());
@@ -213,16 +227,29 @@ fn collect_preserved_parts(entries: &ZipEntries) -> HashSet<String> {
         if part.ends_with(".rels") {
             continue;
         }
-        let rels_path = rels_path_for(&part);
-        if let Some(rels_xml) = entry_text(entries, &rels_path) {
-            keep.insert(rels_path);
-            for rel in parse_rels(rels_xml) {
-                if rel.external {
-                    continue;
-                }
-                let target = resolve_rel_target(&part, &rel.target);
-                if entries.contains_key(&target) && !keep.contains(&target) {
-                    queue.push_back(target);
+        let Some(rels_path) = rels_path_for(&part) else {
+            continue;
+        };
+        if let Some(rels_bytes) = entries.get(&rels_path) {
+            keep.insert(rels_path.clone());
+            if !presentlib_ir::security::validate_package_part(&rels_path, rels_bytes) {
+                continue;
+            }
+            if let Ok(rels_xml) = std::str::from_utf8(rels_bytes) {
+                for rel in parse_rels(rels_xml) {
+                    if rel.external {
+                        continue;
+                    }
+                    if let Some(target) = resolve_rel_target(&part, &rel.target)
+                        && let Some(target_bytes) = entries.get(&target)
+                        && !keep.contains(&target)
+                    {
+                        if presentlib_ir::security::validate_package_part(&target, target_bytes) {
+                            queue.push_back(target);
+                        } else {
+                            keep.insert(target);
+                        }
+                    }
                 }
             }
         }
@@ -606,11 +633,10 @@ fn parse_content_types(
                 } else if name == "Override"
                     && let (Some(part), Some(ct)) =
                         (attr_val(&e, "PartName"), attr_val(&e, "ContentType"))
+                    && let Some(norm) = normalize_zip_path(&part)
+                    && kept_parts.contains(&norm)
                 {
-                    let norm = normalize_zip_path(&part);
-                    if kept_parts.contains(&norm) {
-                        overrides.push((format!("/{norm}"), ct));
-                    }
+                    overrides.push((format!("/{norm}"), ct));
                 }
             }
             Ok(Event::Eof) | Err(_) => break,
@@ -653,15 +679,15 @@ fn extract_trailing_num(path: &str) -> Option<usize> {
     }
 }
 
-fn rels_path_for(part_path: &str) -> String {
-    let norm = normalize_zip_path(part_path);
-    match norm.rsplit_once('/') {
+fn rels_path_for(part_path: &str) -> Option<String> {
+    let norm = normalize_zip_path(part_path)?;
+    Some(match norm.rsplit_once('/') {
         Some((dir, file)) => format!("{dir}/_rels/{file}.rels"),
         None => format!("_rels/{norm}.rels"),
-    }
+    })
 }
 
-fn resolve_rel_target(base_part: &str, target: &str) -> String {
+fn resolve_rel_target(base_part: &str, target: &str) -> Option<String> {
     if target.starts_with('/') {
         return normalize_zip_path(target);
     }
@@ -674,16 +700,19 @@ fn resolve_rel_target(base_part: &str, target: &str) -> String {
     normalize_zip_path(&combined)
 }
 
-fn normalize_zip_path(path: &str) -> String {
+fn normalize_zip_path(path: &str) -> Option<String> {
+    if path.contains(['\\', ':']) || path.chars().any(char::is_control) {
+        return None;
+    }
     let mut parts: Vec<&str> = Vec::new();
     for seg in path.trim_start_matches('/').split('/') {
         match seg {
             "" | "." => {}
             ".." => {
-                parts.pop();
+                parts.pop()?;
             }
             other => parts.push(other),
         }
     }
-    parts.join("/")
+    (!parts.is_empty()).then(|| parts.join("/"))
 }
