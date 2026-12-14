@@ -982,6 +982,8 @@ fn parse_animation_kind(raw: &str) -> Option<AnimationKind> {
         "float-in" | "float_in" | "float" => AnimationKind::FloatIn,
         "split" => AnimationKind::Split,
         "fade-out" | "fade_out" => AnimationKind::FadeOut,
+        "fly-out" => AnimationKind::FlyOut,
+        "blinds-in" => AnimationKind::BlindsIn,
         "disappear" => AnimationKind::Disappear,
         "pulse" => AnimationKind::Pulse,
         "grow" => AnimationKind::Grow,

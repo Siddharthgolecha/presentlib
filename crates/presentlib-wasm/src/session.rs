@@ -277,7 +277,17 @@ impl Session {
         };
         let mut out = Vec::new();
         for element in &scan.elements {
-            if element.tag == "script" || element.tag == "component" {
+            if element.tag == "review-kpi"
+                || element.attrs.iter().any(|(name, _)| name == "p-extension")
+            {
+                out.push(
+                    Diagnostic::error(
+                        "unsupported-extension",
+                        format!("<{}> requires a native extension host", element.tag),
+                    )
+                    .at(entry, element.line, element.col),
+                );
+            } else if element.tag == "script" || element.tag == "component" {
                 out.push(
                     Diagnostic::error(
                         "unsupported-script",

@@ -1,8 +1,9 @@
 //! Box and preset-geometry shapes, plus the per-side border lines drawn around them.
 
 use presentlib_ir::units::pt_to_emu;
-use presentlib_ir::{BorderSide, BorderStyle, Length, RichSpan, ShapeKind};
+use presentlib_ir::{Length, RichSpan, ShapeKind};
 use presentlib_layout::{LayoutNode, Rect};
+use presentlib_style::{BorderSide, BorderStyle};
 use presentlib_xml::El;
 
 use crate::text_body::build_tx_body;
@@ -258,14 +259,7 @@ fn border_strip_geom(
             .attr("x", pt_to_emu(x))
             .attr("y", pt_to_emu(y))
     };
-    let push_arc = |path: El,
-                    cx: f32,
-                    cy: f32,
-                    rx: f32,
-                    ry: f32,
-                    theta1: f32,
-                    theta2: f32|
-     -> El {
+    let push_arc = |path: El, cx: f32, cy: f32, rx: f32, ry: f32, theta1: f32, theta2: f32| -> El {
         let d = theta2 - theta1;
         let k = (4.0 / 3.0) * (d * 0.25).tan();
         let (s1, c1) = theta1.sin_cos();
@@ -485,6 +479,36 @@ pub fn emit_side_borders(em: &mut SlideEmitter<'_>, ln: &LayoutNode) {
     }
 }
 
+fn adjusted_preset(ln: &LayoutNode, kind: ShapeKind) -> Option<String> {
+    use presentlib_ir::native_shape::preset_adjustment;
+    let attrs = &ln.node.attrs;
+    let guides = match kind {
+        ShapeKind::Rounded => vec![("adj", preset_adjustment(attrs, "corner-adjustment", 50.0))],
+        ShapeKind::Chevron => vec![("adj", preset_adjustment(attrs, "tip-adjustment", 100.0))],
+        ShapeKind::Arrow => vec![
+            ("adj1", preset_adjustment(attrs, "shaft-adjustment", 100.0)),
+            ("adj2", preset_adjustment(attrs, "tip-adjustment", 100.0)),
+        ],
+        _ => return None,
+    };
+    if guides.iter().all(|(_, value)| value.is_none()) {
+        return None;
+    }
+    let av = El::new("a:avLst").children(guides.into_iter().filter_map(|(name, value)| {
+        Some(
+            El::new("a:gd")
+                .attr("name", name)
+                .attr("fmla", format!("val {:.0}", value? * 100_000.0)),
+        )
+    }));
+    Some(
+        El::new("a:prstGeom")
+            .attr("prst", preset_name(kind))
+            .child(av)
+            .to_xml(),
+    )
+}
+
 pub fn emit_geom_shape(
     em: &mut SlideEmitter<'_>,
     id: u32,
@@ -495,7 +519,9 @@ pub fn emit_geom_shape(
     let sp_pr = format!(
         "{xfrm}{geom}{fill}{line}{eff}",
         xfrm = geom_xfrm(ln, kind),
-        geom = if matches!(kind, ShapeKind::Rect | ShapeKind::Rounded)
+        geom = if let Some(preset) = adjusted_preset(ln, kind) {
+            preset
+        } else if matches!(kind, ShapeKind::Rect | ShapeKind::Rounded)
             && let Some(custom) = rounded_custom_geom(&ln.style, ln.rect)
         {
             custom

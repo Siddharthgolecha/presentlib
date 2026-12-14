@@ -69,14 +69,37 @@ impl SvgRenderer<'_> {
         } else {
             ""
         };
-        let marker_attrs = self.arrow_markers(spec.arrow, &clr_css);
+        let marker_attrs = if ln
+            .node
+            .attrs
+            .keys()
+            .any(|key| key.starts_with("arrow-start") || key.starts_with("arrow-end"))
+        {
+            self.custom_arrow_markers(ln, spec.arrow, &clr_css)
+        } else {
+            self.arrow_markers(spec.arrow, &clr_css)
+        };
+        let mut stroke_attrs = String::new();
+        for (attr, svg, allowed) in [
+            ("line-cap", "stroke-linecap", ["butt", "round", "square"]),
+            ("line-join", "stroke-linejoin", ["miter", "round", "bevel"]),
+        ] {
+            if let Some(value) = ln
+                .node
+                .attrs
+                .get(attr)
+                .filter(|value| allowed.contains(&value.as_str()))
+            {
+                stroke_attrs.push_str(&format!(r#" {svg}="{value}""#));
+            }
+        }
         let route = ln.connector_route.as_ref().filter(|r| r.points.len() >= 2);
         let d = match route {
             Some(route) => route_path(route),
             None => connector_path(spec.routing, points),
         };
         self.out.push_str(&format!(
-            "  <path d=\"{d}\" fill=\"none\" stroke=\"{clr_css}\" stroke-width=\"{sw:.2}\"{dash}{marker_attrs}{opacity}/>\n"
+            "  <path d=\"{d}\" fill=\"none\" stroke=\"{clr_css}\" stroke-width=\"{sw:.2}\"{dash}{stroke_attrs}{marker_attrs}{opacity}/>\n"
         ));
         if let Some(lbl) = spec.label
             && !lbl.trim().is_empty()
@@ -114,6 +137,40 @@ impl SvgRenderer<'_> {
                     .unwrap_or(CONNECTOR_FALLBACK_COLOR)
             }
         })
+    }
+
+    fn custom_arrow_markers(&mut self, ln: &LayoutNode, arrow: ArrowHead, color: &str) -> String {
+        let mut attrs = String::new();
+        for (side, visible) in [
+            ("start", matches!(arrow, ArrowHead::Start | ArrowHead::Both)),
+            ("end", matches!(arrow, ArrowHead::End | ArrowHead::Both)),
+        ] {
+            let end =
+                presentlib_ir::native_shape::LineEnd::from_attrs(&ln.node.attrs, side, visible);
+            let shape = match end.kind {
+                "triangle" => format!(r#"<path d="M 0 0 L 10 5 L 0 10 Z" fill="{color}"/>"#),
+                "stealth" => format!(r#"<path d="M 0 0 L 10 5 L 0 10 L 3 5 Z" fill="{color}"/>"#),
+                "diamond" => format!(r#"<path d="M 0 5 L 5 0 L 10 5 L 5 10 Z" fill="{color}"/>"#),
+                "oval" => format!(r#"<circle cx="5" cy="5" r="5" fill="{color}"/>"#),
+                "arrow" => {
+                    format!(r#"<path d="M 0 0 L 10 5 L 0 10" fill="none" stroke="{color}"/>"#)
+                }
+                _ => continue,
+            };
+            let size = |value| match value {
+                "sm" => 4,
+                "lg" => 8,
+                _ => 6,
+            };
+            self.def_counter += 1;
+            let id = self.def_counter;
+            self.defs.push_str(&format!(
+                r#"<marker id="conn-arrow-{id}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="{}" markerHeight="{}" preserveAspectRatio="none" orient="auto-start-reverse">{shape}</marker>"#,
+                size(end.length), size(end.width),
+            ));
+            attrs.push_str(&format!(r#" marker-{side}="url(#conn-arrow-{id})""#));
+        }
+        attrs
     }
 
     /// Register an arrow-head `<marker>` in `defs` and return the `marker-start/end` attributes.

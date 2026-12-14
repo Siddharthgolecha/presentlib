@@ -116,6 +116,12 @@ fn unsupported_script_constructs_are_reported_not_ignored() {
     );
     assert!(script.diagnostics[0].line.is_some());
 
+    let extension = session.compile(&request(
+        r#"<deck><slide><team-card p-extension /></slide></deck>"#,
+    ));
+    assert!(!extension.ok);
+    assert!(codes(&extension).contains(&"unsupported-extension"));
+
     let pfor = session.compile(&request(
         r#"<deck><slide><p p-for="i in [1,2]">x</p></slide></deck>"#,
     ));

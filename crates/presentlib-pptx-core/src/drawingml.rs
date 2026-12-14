@@ -390,6 +390,16 @@ pub fn graphic_frame_with_properties(
     locks: Option<El>,
     graphic_data: El,
 ) -> String {
+    graphic_frame_with_placeholder(props, rect, locks, graphic_data, None)
+}
+
+pub fn graphic_frame_with_placeholder(
+    props: El,
+    rect: Rect,
+    locks: Option<El>,
+    graphic_data: El,
+    placeholder: Option<&PlaceholderMatch>,
+) -> String {
     let x = pt_to_emu(rect.x);
     let y = pt_to_emu(rect.y);
     let cx = pt_to_emu(rect.width.max(MIN_FRAME_EXTENT_PT));
@@ -397,7 +407,7 @@ pub fn graphic_frame_with_properties(
     let nv = El::new("p:nvGraphicFramePr")
         .child(props)
         .child(El::new("p:cNvGraphicFramePr").child_opt(locks))
-        .child(El::new("p:nvPr"));
+        .child(nv_pr_with_placeholder(placeholder));
     El::new("p:graphicFrame")
         .child(nv)
         .child(

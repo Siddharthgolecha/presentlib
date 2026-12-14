@@ -98,7 +98,10 @@ impl Expander<'_, '_> {
                     let expanded = self.interpolate(t, scope)?;
                     out.push(RawNode::Text(expanded));
                 }
-                RawNode::Element(el) => self.expand_element(el, scope, slot_children, &mut out)?,
+                RawNode::Element(el) => {
+                    self.expand_element(el, scope, slot_children, &mut out)
+                        .map_err(|error| error.at_element(el))?;
+                }
             }
         }
         Ok(out)

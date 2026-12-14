@@ -8,6 +8,7 @@ mod charts;
 mod codeblock;
 mod connections;
 mod embedded;
+mod native_text;
 mod shapes;
 mod smartart;
 mod svg_png;
@@ -47,8 +48,39 @@ pub fn emit_node(em: &mut SlideEmitter<'_>, ln: &LayoutNode) {
         } else {
             reserved.unwrap_or(first_id)
         };
-        em.animated.push((target, anim));
+        let by_paragraph = ln
+            .node
+            .attrs
+            .get("animate-by")
+            .is_some_and(|v| v == "paragraph");
+        let paragraphs = if by_paragraph && !ln.node.grouped {
+            match &ln.node.kind {
+                NodeKind::Text { paragraphs, .. } => Some(paragraphs.len()),
+                NodeKind::Bullets { items, .. } => Some(bullet_count(items)),
+                _ => None,
+            }
+        } else {
+            None
+        };
+        em.animated.push(presentlib_pptx_core::AnimatedShape {
+            id: target,
+            animation: anim,
+            click_group: ln
+                .node
+                .attrs
+                .get("animate-group")
+                .filter(|name| !name.is_empty())
+                .cloned(),
+            paragraphs: paragraphs.filter(|count| *count > 1),
+        });
     }
+}
+
+fn bullet_count(items: &[presentlib_ir::BulletItem]) -> usize {
+    items
+        .iter()
+        .map(|item| 1 + bullet_count(&item.children))
+        .sum()
 }
 
 fn authored_id(em: &mut SlideEmitter<'_>, ln: &LayoutNode) -> u32 {

@@ -222,7 +222,7 @@ pub fn emit_chart(em: &mut SlideEmitter<'_>, ln: &LayoutNode, spec: &ChartSpec) 
     let frame = if is_chartex {
         chartex_graphic_frame_xml(props, ln, &rid)
     } else {
-        chart_graphic_frame_xml(props, ln.rect, &rid)
+        chart_graphic_frame_xml(props, ln, &rid)
     };
     em.out.push_str(&frame);
     crate::chart_callouts::emit(em, ln, spec);

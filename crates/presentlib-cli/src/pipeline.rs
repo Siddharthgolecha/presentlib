@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 use presentlib_ir::{Deck, Diagnostic, DiagnosticLevel};
 use presentlib_layout::diagram::DiagramProvider;
 use presentlib_layout::{LayoutDeck, LayoutOptions, layout_deck_with_diagram_provider};
-use presentlib_parse::parse_deck_file_with_template;
+use presentlib_parse::{native_host_options, parse_deck_file_with_options};
 use presentlib_style::style_deck;
 
 pub(crate) type CliResult<T> = Result<T, Box<dyn std::error::Error>>;
@@ -50,7 +50,7 @@ pub(crate) fn compile_layout_with(
     options: LayoutOptions<'_>,
     provider: Option<&dyn DiagramProvider>,
 ) -> CliResult<LayoutDeck> {
-    let mut deck = parse_deck_file_with_template(input, template)?;
+    let mut deck = parse_deck_file_with_options(input, &native_host_options(template))?;
     append_extra_css(&mut deck, extra_css)?;
     let styled = style_deck(&deck);
     Ok(layout_deck_with_diagram_provider(

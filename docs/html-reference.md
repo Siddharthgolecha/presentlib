@@ -772,3 +772,20 @@ The parser accepts almost anything, so mistakes often produce a slide that build
 | `<legend>`, `<donut>`, `<stacked_bars>` outside a chart | Generic container | `<legend>` is only valid inside `<chart>`. For a legend entry use the `legend-item` component. |
 
 Run `presentlib lint deck.html --strict` to catch text overflow and elements outside the slide. See the [API Reference](api-reference.md).
+
+## Native PowerPoint authoring controls
+
+| Target | Attributes |
+|---|---|
+| Text and lists | `paragraph-margin`, `first-line-indent`, and `hanging-indent` accept point lengths. `tab-stops="48pt:left,120pt:decimal"` sets native tab positions. `bullet-char` takes one character or `none`. `numbering` accepts `decimal`, `decimal-paren`, `lower-alpha`, `upper-alpha`, `lower-roman`, or `upper-roman` with optional `numbering-start`. |
+| Text boxes and lists | `text-columns="2"` and `text-column-gap="16pt"` set native column flow. `text-writing` accepts `vertical`, `vertical-270`, and `stacked`. Give native text boxes an explicit height when setting column flow. |
+| Animations | Use `animate-by="paragraph"` on animated text and lists. Name a set of objects with `animate-group="name"` to start them on one click. `blinds-in` and `fly-out` extend the effect list. Static previews show all objects. |
+| Corporate layouts | `show-master-artwork="false"` toggles master artwork on a slide. Use a placeholder type or `idx:N` to bind a specific slot. `presentlib inspect --native` lists the template layouts and placeholder bounds. |
+| Preset shapes | Set `corner-adjustment` on rounded rectangles up to 50%, `tip-adjustment` on chevrons and block arrows, and `shaft-adjustment` on block arrows up to 100%. Use a percentage. |
+| Connectors | Set `line-cap="butt|round|square"` and `line-join="miter|round|bevel"`. `arrow-start` and `arrow-end` accept `none`, `triangle`, `stealth`, `diamond`, `oval`, or `open`. Add `-width` or `-length` with `small`, `medium`, or `large`. |
+
+`presentlib verify --native deck.html` checks emitted slide XML and compares
+feature counts after a decompile and rebuild. Add `--json` for machine readable
+output. The report catches count differences and includes decompiler warnings.
+Play the exported presentation in PowerPoint to check timing, editing, and
+native text flow.

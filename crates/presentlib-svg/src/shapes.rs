@@ -39,17 +39,23 @@ fn triangle_points(r: Rect) -> String {
     ])
 }
 
-fn pointed_shape_points(r: Rect, kind: ShapeKind) -> String {
+fn pointed_shape_points(r: Rect, kind: ShapeKind, ln: &LayoutNode) -> String {
     let left = r.x;
     let right = r.x + r.width;
     let top = r.y;
     let bottom = r.y + r.height;
     let mid = top + r.height * 0.5;
     // The DrawingML presets use half of the short side for the default tip depth.
-    let tip = r.width.min(r.height) * 0.5;
+    let adjust = |key| presentlib_ir::native_shape::preset_adjustment(&ln.node.attrs, key, 100.0);
+    let tip = r.width.min(r.height)
+        * if kind == ShapeKind::Pentagon {
+            0.5
+        } else {
+            adjust("tip-adjustment").unwrap_or(0.5)
+        };
     let shoulder = right - tip;
     if kind == ShapeKind::Arrow {
-        let half_shaft = r.height * 0.25;
+        let half_shaft = r.height * adjust("shaft-adjustment").unwrap_or(0.5) * 0.5;
         return polygon_points(&[
             (left, mid - half_shaft),
             (shoulder, mid - half_shaft),
@@ -163,7 +169,8 @@ impl SvgRenderer<'_> {
 
         match shape {
             ShapeKind::Rect | ShapeKind::Rounded
-                if ln.style.corner_radii.iter().any(Option::is_some) =>
+                if ln.style.corner_radii.iter().any(Option::is_some)
+                    && !ln.node.attrs.contains_key("corner-adjustment") =>
             {
                 if let Some(path) = crate::paint::corner_path(ln, r) {
                     self.out.push_str(&format!(
@@ -183,11 +190,19 @@ impl SvgRenderer<'_> {
             ShapeKind::Diamond => self.emit_polygon(&diamond_points(r), &fill, &stroke, opacity),
             ShapeKind::Triangle => self.emit_polygon(&triangle_points(r), &fill, &stroke, opacity),
             ShapeKind::Chevron | ShapeKind::Pentagon | ShapeKind::Arrow => {
-                self.emit_polygon(&pointed_shape_points(r, shape), &fill, &stroke, opacity);
+                self.emit_polygon(&pointed_shape_points(r, shape, ln), &fill, &stroke, opacity);
             }
             _ => {
                 let rx = if shape == ShapeKind::Rounded {
-                    ln.style.border_radius.max(MIN_ROUNDED_RADIUS_PT)
+                    presentlib_ir::native_shape::preset_adjustment(
+                        &ln.node.attrs,
+                        "corner-adjustment",
+                        50.0,
+                    )
+                    .map_or_else(
+                        || ln.style.border_radius.max(MIN_ROUNDED_RADIUS_PT),
+                        |ratio| r.width.min(r.height) * ratio,
+                    )
                 } else {
                     ln.style.border_radius
                 };

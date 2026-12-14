@@ -327,10 +327,13 @@ pub(crate) fn build_tx_body(
     let algn = paragraph_align(ln);
 
     let mut tx_body = El::new("p:txBody")
-        .child(body_pr(
-            if wrap { "square" } else { "none" },
-            Insets::of(&ln.style),
-            text_anchor(ln),
+        .child(crate::native_text::apply_body(
+            body_pr(
+                if wrap { "square" } else { "none" },
+                Insets::of(&ln.style),
+                text_anchor(ln),
+            ),
+            ln,
         ))
         .child(El::new("a:lstStyle"));
 
@@ -347,11 +350,17 @@ pub(crate) fn build_tx_body(
                 .child(El::new("a:endParaRPr").attr("lang", default_lang)),
         );
     } else {
-        for para in paragraphs {
-            let ppr = El::new("a:pPr")
-                .attr("algn", algn)
-                .attr_opt("rtl", rtl.then_some(1))
-                .child(styled_line_spacing(&ln.style));
+        for (index, para) in paragraphs.iter().enumerate() {
+            let ppr = crate::native_text::apply_indent(
+                El::new("a:pPr")
+                    .attr("algn", algn)
+                    .attr_opt("rtl", rtl.then_some(1)),
+                ln,
+                None,
+            )
+            .child(styled_line_spacing(&ln.style))
+            .child_opt(crate::native_text::bullet(ln, None, index == 0))
+            .child_opt(crate::native_text::tabs(ln));
             let runs: String = para
                 .iter()
                 .map(|span| {

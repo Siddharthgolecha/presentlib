@@ -1,0 +1,43 @@
+<!doctype html>
+<deck title="Harbor Market | Quarterly operations review">
+  <style>
+    slide { padding: 36pt; gap: 16pt; background: #F7FAFC; color: #18334F; }
+    h1 { font-size: 28pt; }
+    .kpi { background: #E2F2EA; padding: 18pt; width: 220pt; height: 112pt; }
+    .kpi h2 { font-size: 34pt; color: #146649; }
+    .step { text-align: center; vertical-align: middle; }
+  </style>
+  <script>
+    const review = presentlib.data("review.metrics", "metrics.json");
+    const growth = presentlib.call("review.growth", review.orders.slice(-2));
+  </script>
+  <slide name="Order volume">
+    <h1>Order volume grew in every quarter</h1>
+    <row gap="20pt">
+      <review-kpi p-extension class="kpi" label="Q4 growth versus Q3" value="{{ growth }}" />
+      <chart kind="column" width="600pt" height="300pt" categories="{{ review.quarters.join(',') }}">
+        <series name="Orders" values="{{ review.orders.join(',') }}" />
+      </chart>
+    </row>
+  </slide>
+  <slide name="Operational decisions">
+    <h1>Plan inventory around the Friday peak</h1>
+    <ol height="105pt" paragraph-margin="24pt" hanging-indent="14pt"
+        numbering="decimal-paren" animate="appear" animate-by="paragraph">
+      <li>Bring one replenishment forward.</li>
+      <li>Review order backlog on Thursday.</li>
+    </ol>
+    <p width="790pt" height="43pt" text-columns="2" text-column-gap="24pt">
+      Keep the extra staffing slot available for the first two weeks of January.
+      Compare Wednesday orders against the prior month before extending the schedule.
+    </p>
+    <row gap="20pt">
+      <shape class="step" kind="rounded" corner-adjustment="18%" fill="#D9E8F4" width="155pt" height="55pt"
+             animate="blinds-in" animate-group="timeline">Review backlog</shape>
+      <shape kind="arrow" tip-adjustment="65%" shaft-adjustment="40%" fill="#146649" width="105pt" height="55pt"
+             animate="fade" animate-group="timeline" />
+      <shape class="step" kind="chevron" tip-adjustment="25%" fill="#D9E8F4" width="155pt" height="55pt"
+             animate="fly-out" animate-dir="right">Confirm plan</shape>
+    </row>
+  </slide>
+</deck>

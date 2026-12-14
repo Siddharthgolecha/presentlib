@@ -35,6 +35,13 @@ pub struct Connection {
 }
 
 /// Mutable state threaded through the emission of one slide (or slide layout).
+pub struct AnimatedShape {
+    pub id: u32,
+    pub animation: Animation,
+    pub click_group: Option<String>,
+    pub paragraphs: Option<usize>,
+}
+
 pub struct SlideEmitter<'a> {
     pub sctx: SlideCtx,
     pub theme: &'a Theme,
@@ -45,7 +52,7 @@ pub struct SlideEmitter<'a> {
     connector_sites: HashMap<*const LayoutNode, [Option<Connection>; 2]>,
     pub rels: Vec<SlideRel>,
     pub next_id: u32,
-    pub animated: Vec<(u32, Animation)>,
+    pub animated: Vec<AnimatedShape>,
     pub media_timing: Vec<MediaTiming>,
     /// Active block-level `<a href title>` propagated to descendant shapes and pictures.
     pub active_link: Option<(String, Option<String>)>,

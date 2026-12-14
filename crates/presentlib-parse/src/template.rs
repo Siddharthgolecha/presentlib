@@ -46,8 +46,7 @@ pub fn parse_template(bytes: &[u8]) -> Result<TemplatePackage, TemplateError> {
     let (width_pt, height_pt) = slide_size(&entries);
     let master_paths = find_master_paths(&entries);
     let (theme_colors, heading_font, body_font) = extract_theme(&entries);
-    let master_phs = collect_master_placeholders(&entries, &master_paths);
-    let layouts = parse_layouts(&entries, &master_phs);
+    let layouts = parse_layouts(&entries, &master_paths);
 
     let keep = collect_preserved_parts(&entries);
     let (preserved_entries, max_media_index) = preserved_entries_of(&entries, &keep);
@@ -161,24 +160,20 @@ fn extract_theme(entries: &ZipEntries) -> (HashMap<String, Color>, Option<String
         .unwrap_or_default()
 }
 
-/// Placeholders declared on the masters; layouts fall back to these for missing geometry.
-fn collect_master_placeholders(
-    entries: &ZipEntries,
-    master_paths: &[String],
-) -> Vec<TemplatePlaceholder> {
-    let mut master_phs = Vec::new();
-    for mp in master_paths {
-        if let Some(xml) = entry_text(entries, mp) {
-            master_phs.extend(parse_placeholders(xml, &[]));
-        }
-    }
-    master_phs
+/// Find the master linked by this layout. Older single-master fixtures may omit the link.
+fn layout_master(entries: &ZipEntries, layout: &str, masters: &[String]) -> Option<String> {
+    let linked = rels_path_for(layout)
+        .and_then(|path| entry_text(entries, &path))
+        .and_then(|xml| {
+            parse_rels(xml)
+                .into_iter()
+                .find(|rel| !rel.external && rel.rel_type.ends_with("/slideMaster"))
+        })
+        .and_then(|rel| resolve_rel_target(layout, &rel.target));
+    linked.or_else(|| (masters.len() == 1).then(|| masters[0].clone()))
 }
 
-fn parse_layouts(
-    entries: &ZipEntries,
-    master_phs: &[TemplatePlaceholder],
-) -> Vec<TemplateSlideLayout> {
+fn parse_layouts(entries: &ZipEntries, masters: &[String]) -> Vec<TemplateSlideLayout> {
     let mut layout_paths: Vec<String> = entries
         .keys()
         .filter(|k| {
@@ -195,7 +190,11 @@ fn parse_layouts(
             continue;
         };
         let name = parse_csld_name(xml).unwrap_or_else(|| format!("slideLayout{layout_num}"));
-        let placeholders = parse_placeholders(xml, master_phs);
+        let master_phs = layout_master(entries, lp, masters)
+            .and_then(|master| entry_text(entries, &master))
+            .map(|xml| parse_placeholders(xml, &[]))
+            .unwrap_or_default();
+        let placeholders = parse_placeholders(xml, &master_phs);
         layouts.push(TemplateSlideLayout {
             name,
             zip_path: lp.clone(),
@@ -715,4 +714,41 @@ fn normalize_zip_path(path: &str) -> Option<String> {
         }
     }
     (!parts.is_empty()).then(|| parts.join("/"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_layout_inherits_geometry_only_from_its_linked_master() {
+        let layout = "ppt/slideLayouts/slideLayout1.xml";
+        let master1 = "ppt/slideMasters/slideMaster1.xml".to_owned();
+        let master2 = "ppt/slideMasters/slideMaster2.xml".to_owned();
+        let master = |x| {
+            format!(
+                r#"<p:sldMaster xmlns:p="p" xmlns:a="a"><p:spTree><p:sp>
+               <p:nvSpPr><p:nvPr><p:ph type="body" idx="1"/></p:nvPr></p:nvSpPr>
+               <p:spPr><a:xfrm><a:off x="{x}" y="0"/><a:ext cx="1270000" cy="508000"/></a:xfrm></p:spPr>
+               </p:sp></p:spTree></p:sldMaster>"#
+            )
+        };
+        let mut entries = ZipEntries::new();
+        entries.insert(master1.clone(), master(127000).into_bytes());
+        entries.insert(master2.clone(), master(254000).into_bytes());
+        entries.insert(
+            layout.into(),
+            br#"<p:sldLayout xmlns:p="p">
+            <p:cSld name="Linked"><p:spTree><p:sp>
+            <p:nvSpPr><p:nvPr><p:ph type="body" idx="1"/></p:nvPr></p:nvSpPr>
+            </p:sp></p:spTree></p:cSld></p:sldLayout>"#
+                .to_vec(),
+        );
+        entries.insert(rels_path_for(layout).unwrap(), br#"<Relationships>
+            <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideMaster"
+            Target="../slideMasters/slideMaster2.xml"/>
+            </Relationships>"#.to_vec());
+        let layouts = parse_layouts(&entries, &[master1, master2]);
+        assert_eq!(layouts[0].placeholders[0].x_pt, 20.0);
+    }
 }

@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Add a native Rust compiler extension registry with synchronous JavaScript functions and data providers, custom element lowering, and ordered compiler transforms. Include a quarterly review example for the stock native hosts and a custom Rust host.
+- Export native paragraph indents, tabs, list markers, text columns, vertical text, paragraph animation, and named click groups. Add two effects and editable preset shape and connector adjustments.
+- Resolve inherited template placeholders through each layout’s master relationship, add chart and table placeholder binding, and expose native inspection and package round-trip reporting.
 - **Standard HTML5 parity:** Native editable support for semantic elements (`h4`–`h6`, `<blockquote>`, `<figure>`/`<figcaption>`, `<dl>`/`<dt>`/`<dd>`, `<header>`, `<footer>`, `<main>`, `<article>`, `<aside>`, `<nav>`, `<address>`), rich inline elements (`<small>`, `<kbd>`, `<samp>`, `<var>`, `<ins>`, `<abbr>`, `<cite>`, `<q>`, `<time>`, `<wbr>`), block-level `<a href title>` (native `a:hlinkClick` with tooltips and internal `#slide` jumps), `<ol start type reversed>` / `<li value>`, table `<caption>`, `<colgroup>`/`<col>`, and `<tfoot>` (`lastRow="1"`).
 - **Native editable HTML5 widgets:** Compile `<progress>`, `<meter>`, `<picture>`/`<source>`, `<fieldset>`/`<legend>`, and `<input type="checkbox">` / `<label>` into grouped native PowerPoint shapes and matching SVGs.
 - **Reusable components everywhere:** Forward and merge `class`, `id`, `style`, `data-*`, and `aria-*` onto single-root `<component>`/`<template>` instances, support named `<slot name="...">` with fallback content, and expand static components/templates even without QuickJS (including `presentlib-wasm`).

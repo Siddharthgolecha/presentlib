@@ -51,10 +51,15 @@ fn script_source(el: &RawElement, base_dir: Option<&Path>) -> Result<Option<Stri
     Ok((!inline.trim().is_empty()).then_some(inline))
 }
 
+pub(crate) struct ScriptSource {
+    pub text: String,
+    pub origin: String,
+}
+
 pub(crate) fn collect_scripts_and_components(
     nodes: &[RawNode],
     base_dir: Option<&Path>,
-    scripts: &mut Vec<String>,
+    scripts: &mut Vec<ScriptSource>,
     components: &mut HashMap<String, RawElement>,
 ) -> Result<(), ScriptError> {
     for node in nodes {
@@ -62,7 +67,18 @@ pub(crate) fn collect_scripts_and_components(
             continue;
         };
         if el.tag == "script" {
-            scripts.extend(script_source(el, base_dir)?);
+            let file = el
+                .source_file
+                .as_deref()
+                .map_or_else(|| "<deck>".to_owned(), |path| path.display().to_string());
+            let site = format!("{file}:{}:{}", el.span.line, el.span.col);
+            if let Some(text) = script_source(el, base_dir)? {
+                let origin = el
+                    .attrs
+                    .get("src")
+                    .map_or_else(|| site.clone(), |src| format!("{src} (script at {site})"));
+                scripts.push(ScriptSource { text, origin });
+            }
         } else if el.tag == "component" {
             if let Some(name) = el.attrs.get("name") {
                 components.insert(name.to_ascii_lowercase(), el.clone());

@@ -721,6 +721,8 @@ pub enum AnimationKind {
     FloatIn,
     Split,
     FadeOut,
+    FlyOut,
+    BlindsIn,
     Disappear,
     Pulse,
     Grow,
