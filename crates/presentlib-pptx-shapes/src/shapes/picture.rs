@@ -134,7 +134,7 @@ pub fn emit_media_picture(em: &mut SlideEmitter<'_>, inputs: &MediaPictureInputs
         "a:audioFile"
     };
     let default_name = if inputs.is_video { "video" } else { "audio" };
-    let nv_pr = El::new("p:nvPr")
+    let nv_pr = nv_pr_with_placeholder(inputs.ln.placeholder_match.as_ref())
         .child(El::new(media_tag).attr("r:link", inputs.media_link_rid))
         .child(
             El::new("p:extLst").child(

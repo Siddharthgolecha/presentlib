@@ -235,3 +235,54 @@ const KNOWN_TAGS: &[&str] = &[
 fn is_known_tag(tag: &str) -> bool {
     KNOWN_TAGS.contains(&tag) || is_builtin_hyphenated_tag(tag)
 }
+
+/// Report native properties that cannot be interpreted or shown in a static preview.
+pub(super) fn collect_native_advisories(
+    node: &presentlib_ir::Node,
+    slide: usize,
+    out: &mut Vec<Diagnostic>,
+) {
+    use presentlib_ir::native_feature::{Support, group_overrides_trigger, support};
+    let mut report = |message| {
+        out.push(Diagnostic {
+            level: DiagnosticLevel::Advisory,
+            slide: Some(slide),
+            node_id: node.id.clone(),
+            span: node.span,
+            message,
+        });
+    };
+    if node.attrs.contains_key("p-extension") {
+        report(format!(
+            "extension '<{}>' requires a registered native host",
+            node.tag
+        ));
+    }
+    let mut attributes: Vec<_> = node.attrs.iter().collect();
+    attributes.sort_unstable_by_key(|(name, _)| name.as_str());
+    for (name, value) in attributes {
+        match support(node, name, value) {
+            Some(Support::Unsupported) => {
+                report(format!(
+                    "unsupported native control '{name}={value}' on <{}>",
+                    node.tag
+                ));
+            }
+            Some(Support::Approximated) if name.starts_with("animate") => {
+                report(format!(
+                    "'{name}' plays in PowerPoint; static previews show all objects"
+                ));
+            }
+            Some(Support::Approximated) => {
+                report(format!("'{name}' is approximated in static preview"));
+            }
+            _ => {}
+        }
+    }
+    if group_overrides_trigger(node) {
+        report("animate-group takes precedence over after-previous timing".into());
+    }
+    for child in node.children() {
+        collect_native_advisories(child, slide, out);
+    }
+}

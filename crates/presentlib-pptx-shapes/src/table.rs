@@ -14,7 +14,7 @@ use presentlib_xml::El;
 
 use crate::text_body::{RunStyle, build_rich_run_xml};
 use presentlib_pptx_core::SlideEmitter;
-use presentlib_pptx_core::drawingml::graphic_frame_xml;
+use presentlib_pptx_core::drawingml::graphic_frame_with_placeholder;
 use presentlib_pptx_core::parts::SlideRel;
 
 const TABLE_URI: &str = "http://schemas.openxmlformats.org/drawingml/2006/table";
@@ -444,12 +444,12 @@ pub fn emit_table(em: &mut SlideEmitter<'_>, ln: &LayoutNode, params: &TablePara
     let locks = El::new("a:graphicFrameLocks").attr("noGrp", 1);
     let graphic_data = El::new("a:graphicData").attr("uri", TABLE_URI).child(tbl);
     let frame_rect = frame.rect(&table_ln);
-    em.out.push_str(&graphic_frame_xml(
-        id,
-        "table",
+    em.out.push_str(&graphic_frame_with_placeholder(
+        El::new("p:cNvPr").attr("id", id).attr("name", "table"),
         frame_rect,
         Some(locks),
         graphic_data,
+        ln.placeholder_match.as_ref(),
     ));
     emit_table_overlays(em, &table_ln, params, frame_rect);
     if let Some(cap_paras) = params.caption

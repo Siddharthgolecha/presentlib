@@ -14,6 +14,33 @@ use thiserror::Error;
 pub use html::{MAX_ELEMENT_DEPTH, MarkupScan, ScannedElement, ScannedText, scan_markup};
 pub use template::{TemplateError, load_template, parse_template};
 
+#[cfg(feature = "script")]
+pub use presentlib_script::{ExtensionContext, ExtensionRegistry, register_review_extensions};
+
+/// Additive options for native compiler hosts.
+#[derive(Default)]
+pub struct CompilerOptions<'a> {
+    pub template: Option<&'a Path>,
+    #[cfg(feature = "script")]
+    pub extensions: Option<&'a ExtensionRegistry>,
+}
+
+/// Options used by the stock native hosts.
+#[cfg(feature = "script")]
+pub fn native_host_options(template: Option<&Path>) -> CompilerOptions<'_> {
+    static REGISTRY: std::sync::OnceLock<ExtensionRegistry> = std::sync::OnceLock::new();
+    let extensions = REGISTRY.get_or_init(|| {
+        let mut extensions = ExtensionRegistry::default();
+        register_review_extensions(&mut extensions)
+            .expect("valid built-in extension registrations");
+        extensions
+    });
+    CompilerOptions {
+        template,
+        extensions: Some(extensions),
+    }
+}
+
 /// Whether the QuickJS script engine (`<script>`, `p-for`, `p-if`, `{{ }}`, components) is built
 /// into this parser. It cannot be built for `wasm32-unknown-unknown`.
 pub const SCRIPT_ENGINE: bool = cfg!(feature = "script");
@@ -41,6 +68,8 @@ pub enum ParseError {
         #[source]
         source: Box<ParseError>,
     },
+    #[error("Compiler extension error: {0}")]
+    Extension(String),
     #[error("Template error: {0}")]
     Template(#[from] TemplateError),
     #[cfg(feature = "script")]
@@ -50,7 +79,16 @@ pub enum ParseError {
 
 /// Parse a slide deck from an HTML string with an optional base directory for `<link>` stylesheets.
 pub fn parse_deck_str(source: &str, base_dir: Option<&Path>) -> Result<Deck, ParseError> {
-    html::parse_deck(source, &html::Files::fs(base_dir), None, None)
+    parse_deck_str_with_options(source, base_dir, &CompilerOptions::default())
+}
+
+/// Parse source with options supplied by the compiler host.
+pub fn parse_deck_str_with_options(
+    source: &str,
+    base_dir: Option<&Path>,
+    options: &CompilerOptions<'_>,
+) -> Result<Deck, ParseError> {
+    html::parse_deck(source, &html::Files::fs(base_dir), None, options)
 }
 
 /// Parse a slide deck whose files all live in a host-provided project (no filesystem).
@@ -66,7 +104,12 @@ pub fn parse_deck_with_assets(
     assets: &dyn AssetProvider,
     entry: &str,
 ) -> Result<Deck, ParseError> {
-    html::parse_deck(source, &html::Files::project(assets, entry), None, None)
+    html::parse_deck(
+        source,
+        &html::Files::project(assets, entry),
+        None,
+        &CompilerOptions::default(),
+    )
 }
 
 /// Load and parse a slide deck from an `.html` file on disk.
@@ -79,6 +122,20 @@ pub fn parse_deck_file_with_template(
     path: &Path,
     template: Option<&Path>,
 ) -> Result<Deck, ParseError> {
+    parse_deck_file_with_options(
+        path,
+        &CompilerOptions {
+            template,
+            ..Default::default()
+        },
+    )
+}
+
+/// Parse a file with options supplied by the compiler host.
+pub fn parse_deck_file_with_options(
+    path: &Path,
+    options: &CompilerOptions<'_>,
+) -> Result<Deck, ParseError> {
     let content = presentlib_ir::security::read_input(path)
         .and_then(|bytes| presentlib_ir::security::asset_text(path, bytes))
         .map_err(|source| ParseError::Io {
@@ -88,8 +145,8 @@ pub fn parse_deck_file_with_template(
     html::parse_deck(
         &content,
         &html::Files::fs(path.parent()),
-        template,
         Some(path),
+        options,
     )
 }
 

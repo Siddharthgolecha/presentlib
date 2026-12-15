@@ -2,14 +2,14 @@
 
 use std::collections::HashMap;
 
-use presentlib_ir::{Animation, AssetSource, NoteBlock, RichSpan, Theme};
+use presentlib_ir::{AssetSource, NoteBlock, RichSpan, Theme};
 use presentlib_layout::{LayoutNode, LayoutSlide};
 
 use presentlib_pptx_core::drawingml::{background_xml, embed_background_fill};
 use presentlib_pptx_core::parts::{
     PackageParts, SlideCtx, SlideRel, add_rel, office_rel_type, relationships_xml,
 };
-use presentlib_pptx_core::{EmitterInputs, MediaTiming, SlideEmitter};
+use presentlib_pptx_core::{AnimatedShape, EmitterInputs, MediaTiming, SlideEmitter};
 use presentlib_pptx_shapes::{build_notes_tx_body, emit_node, reserve_shape_ids};
 use presentlib_xml::El;
 
@@ -31,7 +31,7 @@ pub(crate) struct RenderedSlide {
 struct EmittedTree {
     sp_tree: String,
     rels: Vec<SlideRel>,
-    animated: Vec<(u32, Animation)>,
+    animated: Vec<AnimatedShape>,
     media_timing: Vec<MediaTiming>,
 }
 
@@ -178,6 +178,17 @@ pub(crate) fn render_slide(
         &tree.sp_tree,
         &animations::transition_xml(slide.transition),
         &animations::timing_xml(&tree.animated, &tree.media_timing),
+        match slide
+            .root
+            .node
+            .attrs
+            .get("show-master-artwork")
+            .map(String::as_str)
+        {
+            Some("true") => Some(true),
+            Some("false") => Some(false),
+            _ => None,
+        },
     );
 
     RenderedSlide {

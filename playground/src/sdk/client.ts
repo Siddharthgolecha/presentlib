@@ -460,6 +460,24 @@ export class PresentlibClient {
     }
   }
 
+  private takePendingRequest(id: number): PendingRequest<any> | undefined {
+    const pending = this.pendingRequests.get(id);
+    if (pending) {
+      if (pending.timeoutTimer) clearTimeout(pending.timeoutTimer);
+      this.pendingRequests.delete(id);
+    }
+    return pending;
+  }
+
+  private takeInFlightCompile(id: number): InFlightCompile | undefined {
+    const inFlight = this.inFlightCompiles.get(id);
+    if (inFlight) {
+      if (inFlight.timeoutTimer) clearTimeout(inFlight.timeoutTimer);
+      this.inFlightCompiles.delete(id);
+    }
+    return inFlight;
+  }
+
   private readonly handleWorkerMessage = (event: MessageEvent<WorkerResponse>): void => {
     const res = event.data;
     if (!res || typeof res !== "object" || typeof res.id !== "number") {
@@ -468,13 +486,8 @@ export class PresentlibClient {
 
     // 1. Check if it's a compile response
     if (res.type === "compiled") {
-      const inFlight = this.inFlightCompiles.get(res.id);
+      const inFlight = this.takeInFlightCompile(res.id);
       if (inFlight) {
-        if (inFlight.timeoutTimer) {
-          clearTimeout(inFlight.timeoutTimer);
-        }
-        this.inFlightCompiles.delete(res.id);
-
         if (res.id === this.latestCompileRequestId) {
           inFlight.resolve({
             kind: "ok",
@@ -504,10 +517,8 @@ export class PresentlibClient {
       }
 
       if (res.kind === "load") {
-        const pending = this.pendingRequests.get(res.id);
+        const pending = this.takePendingRequest(res.id);
         if (pending) {
-          if (pending.timeoutTimer) clearTimeout(pending.timeoutTimer);
-          this.pendingRequests.delete(res.id);
           pending.reject(new Error(`Failed to load WASM: ${res.message}`));
         }
         this.setStatus("failed");
@@ -515,10 +526,8 @@ export class PresentlibClient {
       }
 
       // kind === "rejected"
-      const inFlightCompile = this.inFlightCompiles.get(res.id);
+      const inFlightCompile = this.takeInFlightCompile(res.id);
       if (inFlightCompile) {
-        if (inFlightCompile.timeoutTimer) clearTimeout(inFlightCompile.timeoutTimer);
-        this.inFlightCompiles.delete(res.id);
         inFlightCompile.resolve({
           kind: "error",
           diagnostics: res.diagnostics ?? [
@@ -541,10 +550,8 @@ export class PresentlibClient {
         return;
       }
 
-      const pending = this.pendingRequests.get(res.id);
+      const pending = this.takePendingRequest(res.id);
       if (pending) {
-        if (pending.timeoutTimer) clearTimeout(pending.timeoutTimer);
-        this.pendingRequests.delete(res.id);
         pending.reject(new Error(res.message));
       }
       return;
@@ -552,9 +559,8 @@ export class PresentlibClient {
 
     // 3. Handle ready response
     if (res.type === "ready") {
-      const pending = this.pendingRequests.get(res.id);
+      const pending = this.takePendingRequest(res.id);
       if (pending) {
-        this.pendingRequests.delete(res.id);
         pending.resolve({
           info: res.info,
           fonts: res.fonts,
@@ -566,10 +572,8 @@ export class PresentlibClient {
 
     // 4. Handle pptx response
     if (res.type === "pptx") {
-      const pending = this.pendingRequests.get(res.id);
+      const pending = this.takePendingRequest(res.id);
       if (pending) {
-        if (pending.timeoutTimer) clearTimeout(pending.timeoutTimer);
-        this.pendingRequests.delete(res.id);
         pending.resolve({
           bytes: res.bytes,
           diagnostics: res.diagnostics,
@@ -580,10 +584,8 @@ export class PresentlibClient {
 
     // 5. Handle inspected response
     if (res.type === "inspected") {
-      const pending = this.pendingRequests.get(res.id);
+      const pending = this.takePendingRequest(res.id);
       if (pending) {
-        if (pending.timeoutTimer) clearTimeout(pending.timeoutTimer);
-        this.pendingRequests.delete(res.id);
         pending.resolve({
           inspection: res.inspection,
         });
@@ -593,10 +595,8 @@ export class PresentlibClient {
 
     // 6. Handle generic ok response
     if (res.type === "ok") {
-      const pending = this.pendingRequests.get(res.id);
+      const pending = this.takePendingRequest(res.id);
       if (pending) {
-        if (pending.timeoutTimer) clearTimeout(pending.timeoutTimer);
-        this.pendingRequests.delete(res.id);
         pending.resolve(res.data);
       }
       return;

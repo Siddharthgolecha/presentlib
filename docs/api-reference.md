@@ -205,7 +205,7 @@ The CLI and Python default to `trusted-local`. Use `presentlib --security restri
 | `restricted` | Project directory | Bounded runtime | Disabled |
 | `untrusted` | Host-supplied virtual assets | Disabled | Disabled |
 
-Native asset reads open a regular file relative to a directory handle. The host must control the project root and any additional asset roots. `--allow-network-images` in `trusted-local` can emit HTTP(S) image references for the SVG viewer to load. The compiler itself does not fetch them. Raw SVG assets must be passive and self-contained. Imported PowerPoint relationships may retain approved user-activated hyperlinks. The build rejects linked resources when copying the relationship would expose another file or network location.
+Native asset reads open a regular file relative to a directory handle. The host must control the project root and any additional asset roots. `--allow-network-images` in `trusted-local` can emit HTTP(S) image references for the SVG viewer to load. The compiler itself does not fetch them. Raw SVG assets must be passive and self-contained. PowerPoint template and slide imports check declared content types and retain approved hyperlinks and slide navigation actions. Import fails when a copied part contains a blocked PowerPoint action or a relationship to an external resource.
 
 Rust applications can apply one policy throughout the synchronous pipeline:
 
@@ -225,7 +225,7 @@ let result = options.run(|| compile_deck(html));
 
 Put `CompileOptions::run` inside the worker that parses, lays out and exports the deck. For untrusted or multi-tenant input, the host must provide isolation and enforce whole-job memory and time limits. Use a Web Worker with a deadline for browser compilation, and an OS-isolated process for native server compilation. The compiler limits cover individual inputs, archive parts, recursive parsing and template execution. They do not enforce an operating-system sandbox or a whole-job resource limit.
 
-The local defaults allow 64 MiB per input or asset, 64 MiB per expanded ZIP part, and 512 MiB per archive operation. HTML and template expansion are capped at 128 levels, LaTeX and imported relationship traversal at 64, and includes at 16. Template expansion processes up to 100,000 nodes and limits each `p-for` to 500 items. The untrusted profile lowers input to 8 MiB, assets and ZIP parts to 16 MiB, archives to 128 MiB, includes to eight levels, and HTML to 25,000 nodes.
+The local defaults allow 64 MiB for the combined deck markup, includes, linked stylesheets and linked components, and 64 MiB per asset. Each read of a source file counts toward the combined limit. Expanded ZIP parts are limited to 64 MiB each and 512 MiB per archive operation. HTML and template expansion are capped at 128 levels, LaTeX and imported relationship traversal at 64, and includes at 16. Template expansion processes up to 100,000 nodes and limits each `p-for` to 500 items. The untrusted profile lowers the combined source limit to 8 MiB, assets and ZIP parts to 16 MiB, archives to 128 MiB, includes to eight levels, and HTML to 25,000 nodes.
 
 ## Diagnostics
 

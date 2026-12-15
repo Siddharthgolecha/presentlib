@@ -69,8 +69,10 @@ pub fn slide_document_xml(
     shapes_xml: &str,
     transition_xml: &str,
     timing_xml: &str,
+    show_master: Option<bool>,
 ) -> String {
     root_with_office_namespaces("p:sld")
+        .attr_opt("showMasterSp", show_master.map(u8::from))
         .child(
             El::new("p:cSld")
                 .attr_opt("name", name)

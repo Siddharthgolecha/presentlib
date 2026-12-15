@@ -41,14 +41,12 @@ fn connector_prst(routing: ConnectorRouting) -> &'static str {
     }
 }
 
-fn arrow_end(tag: &'static str, visible: bool) -> El {
-    if visible {
-        El::new(tag)
-            .attr("type", "triangle")
-            .attr("w", "med")
-            .attr("len", "med")
+fn arrow_end(tag: &'static str, end: presentlib_ir::native_shape::LineEnd<'_>) -> El {
+    let el = El::new(tag).attr("type", end.kind);
+    if end.kind == "none" {
+        el
     } else {
-        El::new(tag).attr("type", "none")
+        el.attr("w", end.width).attr("len", end.length)
     }
 }
 
@@ -68,21 +66,44 @@ impl ConnectorDraw<'_> {
         } else {
             CONNECTOR_DEFAULT_STROKE_PT
         };
+        let attrs = &self.ln.node.attrs;
+        let cap = match attrs.get("line-cap").map(String::as_str) {
+            Some("butt") => Some("flat"),
+            Some("round") => Some("rnd"),
+            Some("square") => Some("sq"),
+            _ => None,
+        };
+        let join = match attrs.get("line-join").map(String::as_str) {
+            Some("round") => Some("a:round"),
+            Some("bevel") => Some("a:bevel"),
+            Some("miter") => Some("a:miter"),
+            _ => None,
+        };
         El::new("a:ln")
             .attr("w", pt_to_emu(stroke_pt))
+            .attr_opt("cap", cap)
             .child(El::new("a:solidFill").raw(color_xml(self.color, self.ln.style.opacity)))
             .child_opt(
                 self.spec
                     .dashed
                     .then(|| El::new("a:prstDash").attr("val", "dash")),
             )
+            .child_opt(join.map(El::new))
             .child(arrow_end(
                 "a:headEnd",
-                matches!(self.spec.arrow, ArrowHead::Start | ArrowHead::Both),
+                presentlib_ir::native_shape::LineEnd::from_attrs(
+                    attrs,
+                    "start",
+                    matches!(self.spec.arrow, ArrowHead::Start | ArrowHead::Both),
+                ),
             ))
             .child(arrow_end(
                 "a:tailEnd",
-                matches!(self.spec.arrow, ArrowHead::End | ArrowHead::Both),
+                presentlib_ir::native_shape::LineEnd::from_attrs(
+                    attrs,
+                    "end",
+                    matches!(self.spec.arrow, ArrowHead::End | ArrowHead::Both),
+                ),
             ))
     }
 }

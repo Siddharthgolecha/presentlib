@@ -71,11 +71,13 @@ When a template is loaded, presentlib extracts and applies the following visual 
 To use a layout from the corporate template, specify its name in the `layout` attribute on `<slide>`:
 
 ```html
-<slide name="Executive Title" layout="Blank" padding="60pt 80pt" justify="center" gap="18pt">
+<slide name="Executive Title" layout="Title Slide" padding="60pt 80pt" justify="center" gap="18pt">
   <h1 placeholder="title">Regional Q3 Briefing</h1>
   <p placeholder="subTitle">EMEA Performance and Governance Update</p>
 </slide>
 ```
+
+Use a layout name from your template. This example assumes the template has a `Title Slide` layout with title and subtitle placeholders.
 
 Layout lookup is case-insensitive. presentlib resolves layout names using these rules:
 
@@ -92,10 +94,10 @@ Corporate templates define layout placeholders—designated bounding boxes for t
 
 ### Placeholder types and binding
 
-Add the `placeholder` attribute to any HTML element inside a `<slide>`:
+Add a `placeholder` attribute to a compatible HTML element. The slide must select a PowerPoint layout that defines the named placeholder.
 
 ```html
-<slide layout="Blank" padding="48pt 60pt" gap="20pt">
+<slide layout="Title and Content" padding="48pt 60pt" gap="20pt">
   <h1 placeholder="title">EMEA Performance Summary</h1>
   <box placeholder="body" flex="1">
     <p>Revenue expanded by 28.4% across enterprise accounts.</p>
@@ -329,7 +331,7 @@ Running `decompile` with `--verify-roundtrip` on the generated corporate templat
 $ presentlib decompile corporate-template.pptx -o decompiled --verify-roundtrip --report decompile-report.json
 decompiled corporate-template.pptx -> decompiled (3 slides, 960x540pt in 148.1ms)
   elements: 9 text, 1 shapes, 0 images, 0 tables, 0 charts, 0 groups (0 transitions, 0 animations)
-  round-trip: OK (3 slides, 10465 bytes .pptx, 100.0% text retention, 0.8pt mean drift, 0 layout warnings)
+  round-trip: OK (3 slides, 10576 bytes .pptx, 100.0% text retention, 0.8pt mean drift, 0 layout warnings)
   wrote report: decompile-report.json
 
 Next steps:
@@ -360,7 +362,7 @@ The resulting `decompile-report.json` records element counts, text retention per
     "error": null,
     "original_slides": 3,
     "recompiled_slides": 3,
-    "recompiled_pptx_bytes": 10465,
+    "recompiled_pptx_bytes": 10576,
     "layout_warnings": [],
     "overall_text_retention_pct": 100.0,
     "overall_mean_pos_drift_pt": 0.76666665
@@ -382,19 +384,19 @@ No template `.pptx` is stored in the repository, because `.pptx` files are build
 
 ### 1. Template source deck
 
-[`template-source.html`](../../examples/guide/07-templates-and-reuse/template-source.html) authors the master template:
+The source deck supplies the theme and the approved policy slide. Its generated `Blank` layout has no native placeholders. The source and consuming decks use their HTML layout to position content. [Template source](../../examples/guide/07-templates-and-reuse/template-source.html)
 
 ```html
 <!doctype html>
 <deck title="Acme Corporate Master Template" theme="plex" size="16:9">
   <slide name="Title" layout="column" padding="60pt 80pt" justify="center" gap="18pt">
-    <h1 placeholder="title" style="font-size: 38pt; font-weight: bold; color: var(--primary);">Acme Corporation</h1>
-    <p placeholder="subTitle" style="font-size: 20pt; color: var(--muted);">Global Operations and Strategy Review</p>
+    <h1 style="font-size: 38pt; font-weight: bold; color: primary;">Acme Corporation</h1>
+    <p style="font-size: 20pt; color: muted;">Global Operations and Strategy Review</p>
   </slide>
 
   <slide name="Standard Content" layout="column" padding="48pt 60pt" gap="20pt">
-    <h1 placeholder="title" style="font-size: 28pt; font-weight: bold; color: var(--primary);">Operating Model</h1>
-    <box placeholder="body" flex="1" layout="column" gap="14pt">
+    <h1 style="font-size: 28pt; font-weight: bold; color: primary;">Operating Model</h1>
+    <box flex="1" layout="column" gap="14pt">
       <p style="font-size: 16pt;">Core delivery principles across distributed teams:</p>
       <ul>
         <li>Standardize data interfaces and reporting schemas.</li>
@@ -405,8 +407,8 @@ No template `.pptx` is stored in the repository, because `.pptx` files are build
   </slide>
 
   <slide name="Approved Policy" layout="column" padding="48pt 60pt" gap="20pt">
-    <h1 placeholder="title" style="font-size: 28pt; font-weight: bold; color: var(--primary);">Data Governance Policy</h1>
-    <box placeholder="body" flex="1" layout="column" gap="12pt">
+    <h1 style="font-size: 28pt; font-weight: bold; color: primary;">Data Governance Policy</h1>
+    <box flex="1" layout="column" gap="12pt">
       <p style="font-size: 15pt; line-height: 1.5;">This approved slide defines mandatory baseline requirements for all external client reporting.</p>
     </box>
     <notes>Verified by Corporate Compliance.</notes>
@@ -432,22 +434,22 @@ presentlib build template-source.html --strict -o corporate-template.pptx --svg 
 <!doctype html>
 <deck title="Regional Q3 Executive Briefing" template="corporate-template.pptx">
   <slide name="Executive Title" layout="Blank" padding="60pt 80pt" justify="center" gap="18pt">
-    <h1 placeholder="title" style="font-size: 36pt; font-weight: bold; color: var(--primary);">Regional Q3 Briefing</h1>
-    <p placeholder="subTitle" style="font-size: 18pt; color: var(--muted);">EMEA Performance and Governance Update</p>
+    <h1 style="font-size: 36pt; font-weight: bold; color: primary;">Regional Q3 Briefing</h1>
+    <p style="font-size: 18pt; color: muted;">EMEA Performance and Governance Update</p>
   </slide>
 
   <slide name="Regional Highlights" layout="Blank" padding="48pt 60pt" gap="20pt">
-    <h1 placeholder="title" style="font-size: 28pt; font-weight: bold; color: var(--primary);">EMEA Performance Summary</h1>
+    <h1 style="font-size: 28pt; font-weight: bold; color: primary;">EMEA Performance Summary</h1>
     <grid columns="2" gap="20pt" flex="1">
       <box bg="surface" padding="20pt" border="1pt solid #cbd5e1" border-radius="4pt" gap="10pt">
-        <p style="font-size: 13pt; font-weight: bold; color: var(--muted);">REVENUE GROWTH</p>
-        <p style="font-size: 32pt; font-weight: bold; color: var(--primary);">+28.4%</p>
-        <p style="font-size: 13pt; color: var(--muted);">Exceeded quarterly regional target across enterprise accounts.</p>
+        <p style="font-size: 13pt; font-weight: bold; color: muted;">REVENUE GROWTH</p>
+        <p style="font-size: 32pt; font-weight: bold; color: primary;">+28.4%</p>
+        <p style="font-size: 13pt; color: muted;">Exceeded quarterly regional target across enterprise accounts.</p>
       </box>
       <box bg="surface" padding="20pt" border="1pt solid #cbd5e1" border-radius="4pt" gap="10pt">
-        <p style="font-size: 13pt; font-weight: bold; color: var(--muted);">RETENTION RATE</p>
-        <p style="font-size: 32pt; font-weight: bold; color: var(--primary);">99.2%</p>
-        <p style="font-size: 13pt; color: var(--muted);">Net revenue retention sustained across key banking partners.</p>
+        <p style="font-size: 13pt; font-weight: bold; color: muted;">RETENTION RATE</p>
+        <p style="font-size: 32pt; font-weight: bold; color: primary;">99.2%</p>
+        <p style="font-size: 13pt; color: muted;">Net revenue retention sustained across key banking partners.</p>
       </box>
     </grid>
     <notes>Highlight EMEA expansion drivers and customer renewal metrics.</notes>

@@ -596,6 +596,36 @@ pub fn emit_side_borders(em: &mut SlideEmitter<'_>, ln: &LayoutNode) {
     }
 }
 
+fn adjusted_preset(ln: &LayoutNode, kind: ShapeKind) -> Option<String> {
+    use presentlib_ir::native_shape::preset_adjustment;
+    let attrs = &ln.node.attrs;
+    let guides = match kind {
+        ShapeKind::Rounded => vec![("adj", preset_adjustment(attrs, "corner-adjustment", 50.0))],
+        ShapeKind::Chevron => vec![("adj", preset_adjustment(attrs, "tip-adjustment", 100.0))],
+        ShapeKind::Arrow => vec![
+            ("adj1", preset_adjustment(attrs, "shaft-adjustment", 100.0)),
+            ("adj2", preset_adjustment(attrs, "tip-adjustment", 100.0)),
+        ],
+        _ => return None,
+    };
+    if guides.iter().all(|(_, value)| value.is_none()) {
+        return None;
+    }
+    let av = El::new("a:avLst").children(guides.into_iter().filter_map(|(name, value)| {
+        Some(
+            El::new("a:gd")
+                .attr("name", name)
+                .attr("fmla", format!("val {:.0}", value? * 100_000.0)),
+        )
+    }));
+    Some(
+        El::new("a:prstGeom")
+            .attr("prst", preset_name(kind))
+            .child(av)
+            .to_xml(),
+    )
+}
+
 pub fn emit_geom_shape(
     em: &mut SlideEmitter<'_>,
     id: u32,
@@ -606,7 +636,9 @@ pub fn emit_geom_shape(
     let sp_pr = format!(
         "{xfrm}{geom}{fill}{line}{eff}",
         xfrm = geom_xfrm(ln, kind),
-        geom = if matches!(kind, ShapeKind::Rect | ShapeKind::Rounded)
+        geom = if let Some(preset) = adjusted_preset(ln, kind) {
+            preset
+        } else if matches!(kind, ShapeKind::Rect | ShapeKind::Rounded)
             && let Some(custom) = rounded_custom_geom(&ln.style, ln.rect)
         {
             custom

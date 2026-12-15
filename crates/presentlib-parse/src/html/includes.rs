@@ -136,7 +136,7 @@ fn resolve_slide_include(
         .any(|n| matches!(n, DomNode::Element(e) if e.tag == "slide"));
 
     if has_slide_root {
-        Ok(merge_slide_attributes(resolved, el))
+        merge_slide_attributes(resolved, el, files)
     } else {
         let mut attrs = el.attrs.clone();
         attrs.remove("src");
@@ -150,21 +150,24 @@ fn resolve_slide_include(
     }
 }
 
-fn merge_slide_attributes(resolved: Vec<DomNode>, el: &Element) -> Vec<DomNode> {
-    let mut out = Vec::with_capacity(resolved.len());
-    for mut n in resolved {
-        if let DomNode::Element(ref mut inner) = n
+fn merge_slide_attributes(
+    mut resolved: Vec<DomNode>,
+    el: &Element,
+    files: &Files<'_>,
+) -> Result<Vec<DomNode>, ParseError> {
+    for node in &mut resolved {
+        if let DomNode::Element(inner) = node
             && inner.tag == "slide"
         {
             for (k, v) in &el.attrs {
-                if k != "src" {
-                    inner.attrs.entry(k.clone()).or_insert_with(|| v.clone());
+                if k != "src" && !inner.attrs.contains_key(k) {
+                    files.charge_source_bytes(k.len() + v.len())?;
+                    inner.attrs.insert(k.clone(), v.clone());
                 }
             }
         }
-        out.push(n);
     }
-    out
+    Ok(resolved)
 }
 
 fn load_and_resolve_included_file(
@@ -189,7 +192,7 @@ fn load_and_resolve_included_file(
         .map_err(|error| in_file(error, &loaded.path, files.is_project()))?;
     resolve_nested(
         &sub_nodes,
-        &loaded.files(),
+        loaded.files(),
         include_depth + 1,
         element_depth,
         remaining,

@@ -317,6 +317,39 @@ fn format_bullet_prefix(marker: BulletMarker, idx: usize) -> String {
     }
 }
 
+fn configured_bullet(ln: &LayoutNode, index: usize) -> Option<String> {
+    use presentlib_ir::OrderedListType;
+    let attrs = &ln.node.attrs;
+    if let Some(style) = attrs.get("numbering") {
+        let kind = match style.as_str() {
+            "decimal" | "decimal-paren" => Some(OrderedListType::Decimal),
+            "lower-alpha" => Some(OrderedListType::LowerAlpha),
+            "upper-alpha" => Some(OrderedListType::UpperAlpha),
+            "lower-roman" => Some(OrderedListType::LowerRoman),
+            "upper-roman" => Some(OrderedListType::UpperRoman),
+            _ => None,
+        };
+        if let Some(kind) = kind {
+            let start = attrs
+                .get("numbering-start")
+                .and_then(|v| v.parse::<i32>().ok())
+                .filter(|n| (1..=32767).contains(n))
+                .unwrap_or(1);
+            let number = start.saturating_add(index as i32);
+            return Some(if style == "decimal-paren" {
+                format!("{number})")
+            } else {
+                presentlib_ir::native_shape::format_ordered_marker(number, kind)
+            });
+        }
+    }
+    let mark = attrs.get("bullet-char")?;
+    if mark == "none" {
+        return Some(String::new());
+    }
+    (mark.chars().count() == 1 && !mark.chars().any(char::is_control)).then(|| mark.clone())
+}
+
 impl SvgRenderer<'_> {
     /// Shape `plain` at `width` and return one markup string per visual line.
     fn shape_lines(
@@ -460,26 +493,69 @@ impl SvgRenderer<'_> {
         paragraphs: &[Vec<RichSpan>],
         wrap: bool,
     ) {
+        let flow = presentlib_ir::native_text::TextFlow::from_attrs(&ln.node.attrs);
+        if let Some(angle) = flow.rotation {
+            let cx = ln.rect.x + ln.rect.width / 2.0;
+            let cy = ln.rect.y + ln.rect.height / 2.0;
+            let mut rotated = ln.clone();
+            rotated.node.attrs.remove("text-writing");
+            rotated.rect.x = cx - ln.rect.height / 2.0;
+            rotated.rect.y = cy - ln.rect.width / 2.0;
+            rotated.rect.width = ln.rect.height;
+            rotated.rect.height = ln.rect.width;
+            self.out.push_str(&format!(
+                r#"<g transform="rotate({angle} {cx:.2} {cy:.2})">"#
+            ));
+            self.emit_paragraphs_svg(&rotated, paragraphs, wrap);
+            self.out.push_str("</g>\n");
+            return;
+        }
+
         let font_size = ln.effective_font_size;
         let line_h = line_height(ln);
-        let inner_x = ln.rect.x + ln.style.padding.left;
-        let inner_w = (ln.rect.width - ln.style.padding.horizontal()).max(1.0);
+        let inner_x = ln.rect.x + ln.style.padding.left + flow.margin;
         let inner_h = (ln.rect.height - ln.style.padding.vertical()).max(1.0);
+        let inner_w = flow
+            .column_width(ln.rect.width - ln.style.padding.horizontal())
+            .max(1.0);
+        let lines_per_col = flow.lines_per_column(inner_h, line_h);
 
         let (anchor, text_x) = match ln.style.text_align {
             HAlign::Center => ("middle", inner_x + inner_w / 2.0),
             HAlign::Right => ("end", inner_x + inner_w),
             _ => ("start", inner_x),
         };
-
-        let lines = self.shape_paragraph_lines(ln, paragraphs, inner_w, wrap);
-        let total_text_h = lines.len() as f32 * line_h;
+        let mut lines = Vec::new();
+        for (idx, para) in paragraphs.iter().enumerate() {
+            let with_marker = configured_bullet(ln, idx)
+                .filter(|marker| !marker.is_empty())
+                .map(|marker| {
+                    let mut spans = Vec::with_capacity(para.len() + 1);
+                    spans.push(RichSpan::plain(format!("{marker} ")));
+                    spans.extend_from_slice(para);
+                    spans
+                });
+            let para = with_marker.as_ref().unwrap_or(para);
+            lines.extend(
+                self.shape_paragraph_lines(ln, std::slice::from_ref(para), inner_w, wrap)
+                    .into_iter()
+                    .enumerate(),
+            );
+        }
+        let total_text_h = lines.len().min(lines_per_col) as f32 * line_h;
         let start_y = compute_vertical_start_y(ln, inner_h, total_text_h);
 
         let font_style = if ln.style.italic { "italic" } else { "normal" };
         let extra_text_attrs = text_style_extra_attrs(ln);
-        for (i, line) in lines.iter().enumerate() {
-            let top_y = start_y + (i as f32) * line_h;
+        for (i, (paragraph_line, line)) in lines.iter().enumerate() {
+            let column = (i / lines_per_col).min(flow.columns - 1);
+            let dx = column as f32 * (inner_w + flow.gap)
+                + if *paragraph_line == 0 {
+                    flow.indent
+                } else {
+                    0.0
+                };
+            let top_y = start_y + ((i - column * lines_per_col) as f32) * line_h;
             let line_left_x = match ln.style.text_align {
                 HAlign::Center => inner_x + (inner_w - line.line_w) * 0.5,
                 HAlign::Right => inner_x + (inner_w - line.line_w),
@@ -488,14 +564,14 @@ impl SvgRenderer<'_> {
             emit_line_highlights(
                 &mut self.out,
                 &line.highlights,
-                line_left_x,
+                line_left_x + dx,
                 top_y,
                 font_size,
             );
             let baseline_y = top_y + font_size * BASELINE_FRACTION;
             self.out.push_str(&format!(
                 "  <text x=\"{:.2}\" y=\"{:.2}\" text-anchor=\"{anchor}\" font-family=\"{}\" font-size=\"{:.2}\" font-weight=\"{}\" font-style=\"{font_style}\" fill=\"{}\"{extra_text_attrs}>{}</text>\n",
-                text_x,
+                text_x + dx,
                 baseline_y,
                 self.font_css().family(&ln.style.font_family),
                 font_size,
@@ -517,10 +593,29 @@ impl SvgRenderer<'_> {
         let inner_w = (ln.rect.width - ln.style.padding.horizontal()).max(MIN_BULLET_WIDTH_PT);
 
         for (idx, (depth, spans)) in flat.iter().enumerate() {
-            let left_indent = list.indent_pt * (*depth as f32 + 1.0);
-            let bullet_x = base_x + (*depth as f32) * list.indent_pt;
+            let point_attr = |key: &str| {
+                ln.node
+                    .attrs
+                    .get(key)
+                    .and_then(|value| {
+                        value
+                            .strip_suffix("pt")
+                            .unwrap_or(value)
+                            .parse::<f32>()
+                            .ok()
+                    })
+                    .filter(|value| value.is_finite())
+            };
+            let left_indent =
+                point_attr("paragraph-margin").unwrap_or(list.indent_pt * (*depth as f32 + 1.0));
+            let bullet_x = if let Some(hanging) = point_attr("hanging-indent") {
+                base_x + left_indent - hanging
+            } else {
+                base_x + (*depth as f32) * list.indent_pt
+            };
             let text_x = base_x + left_indent;
-            let prefix = format_bullet_prefix(list.marker, idx);
+            let prefix = configured_bullet(ln, idx)
+                .unwrap_or_else(|| format_bullet_prefix(list.marker, idx));
             if !prefix.is_empty() {
                 self.out.push_str(&format!(
                     "  <text x=\"{:.2}\" y=\"{:.2}\" font-family=\"{}\" font-size=\"{:.2}\" fill=\"{}\">{}</text>\n",

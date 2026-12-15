@@ -270,3 +270,38 @@ Debugging tips:
 - Run `presentlib inspect deck.html` to print the expanded deck as JSON, and check the text values.
 - A variable that is not defined causes a JavaScript error. A property that is missing on an object gives an empty string.
 - Declarations inside a `<script>` that is inside a `<component>` are not run. Put scripts at deck level.
+
+## Native compiler extensions
+
+Native Rust hosts can register synchronous JavaScript functions, data providers,
+custom elements, and transforms with `presentlib_parse::ExtensionRegistry`.
+Pass the registry in `CompilerOptions` to `parse_deck_file_with_options` or
+`parse_deck_str_with_options`. Use `namespace.name` for functions and providers
+and `namespace-element` for elements. A callback can return a diagnostic message
+by returning `Err`. Data providers can read UTF-8 project assets through
+`ExtensionContext::read_text`, which uses the existing script asset policy.
+
+Deck scripts call `presentlib.call(name, args)` and
+`presentlib.data(name, args)`. Arguments and return values cross the runtime as
+JSON. Names are registered by the host. Duplicate registrations of the same
+kind fail at registration. Native Rust callbacks run in the compiler process
+with the host's authority. Register code you would trust as a Rust dependency.
+
+After JavaScript and template expansion, a registered element receives its
+resolved attributes and children. Return a structured replacement using ordinary
+PresentLib elements. The compiler then calls transforms once in registration
+order before lowering the resulting markup to the deck model. Mark custom
+elements with `p-extension` so browser users get a specific diagnostic.
+WebAssembly uses the static authoring pipeline.
+
+Run the quarterly operations review through the CLI, or compile it with a
+custom Rust host that uses the same public registry:
+
+```sh
+presentlib build examples/v070-review/deck.html -o review.pptx
+cargo run -p presentlib-cli --example review_host -- examples/v070-review/deck.html review-host.pptx
+```
+
+The example includes JavaScript type declarations. The stock CLI and Python
+binding register `review.metrics`, `review.growth`, and `<review-kpi>` so authors
+can run the example directly.

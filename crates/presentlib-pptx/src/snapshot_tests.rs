@@ -247,13 +247,13 @@ fn static_parts_are_stable() {
     writeln!(
         log,
         "slide\n{}",
-        ooxml::slide_document_xml(Some("S & 1"), "<bg/>", "<sp/>", "<tr/>", "<tm/>")
+        ooxml::slide_document_xml(Some("S & 1"), "<bg/>", "<sp/>", "<tr/>", "<tm/>", None)
     )
     .unwrap();
     writeln!(
         log,
         "slide unnamed\n{}",
-        ooxml::slide_document_xml(None, "", "", "", "")
+        ooxml::slide_document_xml(None, "", "", "", "", None)
     )
     .unwrap();
     snapshot::assert_snapshot("ooxml_static_parts", &log);

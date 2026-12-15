@@ -103,6 +103,44 @@ fn compiler_budgets_apply_to_html_assets_and_archive_parts() {
 }
 
 #[test]
+fn related_text_files_share_the_deck_source_budget() {
+    let options = CompileOptions {
+        security: SecurityPolicy::untrusted(),
+        limits: ResourceLimits {
+            input_bytes: 200,
+            ..ResourceLimits::default()
+        },
+        virtual_assets: [
+            ("part.html", format!("<p>{}</p>", "text ".repeat(20))),
+            (
+                "first.css",
+                format!("p {{ color: red }} /* {} */", "a".repeat(68)),
+            ),
+            (
+                "second.css",
+                format!("p {{ color: blue }} /* {} */", "b".repeat(68)),
+            ),
+        ]
+        .into_iter()
+        .map(|(path, content)| (PathBuf::from(path), content.into_bytes().into()))
+        .collect(),
+    };
+    options.run(|| {
+        let single = r#"<deck><slide><include src="part.html"/></slide></deck>"#;
+        assert!(parse_deck_str(single, None).is_ok());
+
+        let repeated =
+            r#"<deck><slide><include src="part.html"/><include src="part.html"/></slide></deck>"#;
+        let with_styles =
+            r#"<deck><link href="first.css"/><link href="second.css"/><slide/></deck>"#;
+        for source in [repeated, with_styles] {
+            let error = parse_deck_str(source, None).unwrap_err();
+            assert!(error.to_string().contains("combined deck sources"));
+        }
+    });
+}
+
+#[test]
 fn restricted_layout_does_not_call_the_host_diagram_provider() {
     use presentlib_layout::diagram::{DiagramProvider, DiagramRequest, RenderedDiagram};
     use presentlib_layout::layout_deck_with_diagram_provider;

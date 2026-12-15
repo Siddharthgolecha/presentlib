@@ -124,6 +124,30 @@ pub struct BulletMetrics {
     pub item_gap_pt: f32,
 }
 
+pub(crate) struct TextFitBounds {
+    pub width: f32,
+    pub height: f32,
+    pub columns: usize,
+    pub wrap: bool,
+}
+
+impl TextFitBounds {
+    pub fn available_height(&self, style: &ComputedStyle, font_size: f32) -> f32 {
+        if self.columns == 1 {
+            return self.height;
+        }
+        let line_height = measured_line_height(style, font_size);
+        (self.height / line_height).floor() * line_height * self.columns as f32
+    }
+}
+
+fn measured_line_height(style: &ComputedStyle, font_size: f32) -> f32 {
+    let font_size = font_size.max(MIN_MEASURE_FONT_PT);
+    style
+        .line_height_at(font_size)
+        .max(font_size * MIN_LINE_HEIGHT_RATIO)
+}
+
 impl TextMeasurer<'_> {
     /// Shape one non-empty paragraph, returning `(widest_line_pt, line_count)`.
     fn shape_paragraph(
@@ -210,9 +234,7 @@ impl TextMeasurer<'_> {
             .font_size_override
             .unwrap_or(style.font_size)
             .max(MIN_MEASURE_FONT_PT);
-        let line_height = style
-            .line_height_at(font_size)
-            .max(font_size * MIN_LINE_HEIGHT_RATIO);
+        let line_height = measured_line_height(style, font_size);
 
         if paragraphs.is_empty() {
             return (0.0, line_height);
@@ -291,21 +313,22 @@ impl TextMeasurer<'_> {
     }
 
     /// Binary-search a smaller font size so text fits within `(max_width, max_height)`.
-    pub(crate) fn autofit_font_size(
+    pub(crate) fn autofit_columns(
         &mut self,
         paragraphs: &[Vec<RichSpan>],
         style: &ComputedStyle,
-        (max_width, max_height): (f32, f32),
-        wrap: bool,
+        bounds: &TextFitBounds,
     ) -> f32 {
         let constraints = TextConstraints {
             font_size_override: None,
-            max_width_pt: Some(max_width),
-            wrap,
+            max_width_pt: Some(bounds.width),
+            wrap: bounds.wrap,
         };
-        let fits = |w: f32, h: f32| w <= max_width && h <= max_height;
+        let fits = |w: f32, h: f32, font_size| {
+            w <= bounds.width && h <= bounds.available_height(style, font_size)
+        };
         let (w, h) = self.measure_paragraphs(paragraphs, style, constraints);
-        if fits(w, h) {
+        if fits(w, h, style.font_size) {
             return style.font_size;
         }
         let mut lo = AUTOFIT_MIN_FONT_PT.min(style.font_size);
@@ -317,7 +340,7 @@ impl TextMeasurer<'_> {
                 ..constraints
             };
             let (mw, mh) = self.measure_paragraphs(paragraphs, style, trial);
-            if fits(mw, mh) {
+            if fits(mw, mh, mid) {
                 lo = mid;
             } else {
                 hi = mid;
@@ -351,7 +374,16 @@ mod tests {
                 wrap: false,
             },
         );
-        let fitted = text.autofit_font_size(&paragraphs, &style, (width * 0.7, 200.0), false);
+        let fitted = text.autofit_columns(
+            &paragraphs,
+            &style,
+            &TextFitBounds {
+                width: width * 0.7,
+                height: 200.0,
+                columns: 1,
+                wrap: false,
+            },
+        );
         assert!(fitted < style.font_size);
         let (measured, _) = text.measure_paragraphs(
             &paragraphs,
@@ -376,7 +408,16 @@ mod tests {
         style.font_size = 5.0;
         let paragraphs = vec![vec![RichSpan::plain("Cannot fit")]];
         assert_eq!(
-            text.autofit_font_size(&paragraphs, &style, (1.0, 1.0), false),
+            text.autofit_columns(
+                &paragraphs,
+                &style,
+                &TextFitBounds {
+                    width: 1.0,
+                    height: 1.0,
+                    columns: 1,
+                    wrap: false
+                }
+            ),
             5.0
         );
     }

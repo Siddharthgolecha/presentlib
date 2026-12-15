@@ -1,4 +1,8 @@
+use std::collections::HashMap;
+
 use roxmltree::{Document, Node, ParsingOptions};
+
+use crate::TemplateZipEntry;
 
 use super::{limits, safe_hyperlink};
 
@@ -253,19 +257,103 @@ fn is_forbidden_active_part(path: &str) -> bool {
 
 /// Validate package parts whose content can carry executable or external references.
 pub fn validate_package_part(path: &str, bytes: &[u8]) -> bool {
+    validate_package_part_with_mime(path, None, bytes)
+}
+
+/// Return the first template part rejected by its file name, bytes, or declared type.
+pub fn invalid_template_part<'a>(
+    parts: &'a [TemplateZipEntry],
+    defaults: &[(String, String)],
+    overrides: &[(String, String)],
+) -> Option<&'a str> {
+    fn by_key(entries: &[(String, String)]) -> HashMap<String, Option<&str>> {
+        let mut types = HashMap::new();
+        for (key, mime) in entries {
+            let key = key.trim_start_matches('/').to_ascii_lowercase();
+            let entry = types.entry(key).or_insert(Some(mime.as_str()));
+            if entry.is_some_and(|first| !first.eq_ignore_ascii_case(mime)) {
+                *entry = None;
+            }
+        }
+        types
+    }
+
+    let defaults = by_key(defaults);
+    let overrides = by_key(overrides);
+    parts.iter().find_map(|part| {
+        let path = part.zip_path.to_ascii_lowercase();
+        let declared = overrides.get(&path).or_else(|| {
+            let (_, extension) = path.rsplit_once('.')?;
+            defaults.get(extension)
+        });
+        if declared == Some(&None)
+            || !validate_package_part_with_mime(
+                &part.zip_path,
+                declared.copied().flatten(),
+                &part.bytes,
+            )
+        {
+            Some(part.zip_path.as_str())
+        } else {
+            None
+        }
+    })
+}
+
+/// Validate a package part by both path and declared OPC MIME type.
+pub fn validate_package_part_with_mime(path: &str, mime: Option<&str>, bytes: &[u8]) -> bool {
     let path = path.to_ascii_lowercase();
-    if is_forbidden_active_part(&path) {
+    let mime = mime.unwrap_or_default().to_ascii_lowercase();
+    if is_forbidden_active_part(&path) || is_forbidden_mime(&mime) || path.ends_with(".svgz") {
         return false;
     }
-    if path.ends_with(".rels") {
+    let relationships = path.ends_with(".rels")
+        || mime == "application/vnd.openxmlformats-package.relationships+xml";
+    let svg = path.ends_with(".svg") || mime.contains("svg");
+    if relationships && svg {
+        return false;
+    }
+    if relationships {
         validate_package_relationships(bytes)
-    } else if path.ends_with(".svgz") {
-        false
-    } else if path.ends_with(".svg") {
+    } else if svg {
         std::str::from_utf8(bytes).is_ok_and(safe_svg)
+    } else if path.ends_with(".xml")
+        || mime.ends_with("+xml")
+        || matches!(mime.as_str(), "application/xml" | "text/xml")
+    {
+        safe_package_xml(bytes)
     } else {
         true
     }
+}
+
+fn safe_package_xml(bytes: &[u8]) -> bool {
+    let Some(document) = std::str::from_utf8(bytes).ok().and_then(bounded_xml) else {
+        return false;
+    };
+    document
+        .descendants()
+        .filter(|node| node.is_element())
+        .filter(|node| matches!(node.tag_name().name(), "hlinkClick" | "hlinkMouseOver"))
+        .all(|node| node.attribute("action").is_none_or(safe_powerpoint_action))
+}
+
+// PowerPoint actions live in DrawingML, independently of the relationships table.
+fn safe_powerpoint_action(action: &str) -> bool {
+    [
+        "",
+        "ppaction://noaction",
+        "ppaction://media",
+        "ppaction://hlinksldjump",
+        "ppaction://hlinkshowjump?jump=firstslide",
+        "ppaction://hlinkshowjump?jump=lastslide",
+        "ppaction://hlinkshowjump?jump=nextslide",
+        "ppaction://hlinkshowjump?jump=previousslide",
+        "ppaction://hlinkshowjump?jump=lastslideviewed",
+        "ppaction://hlinkshowjump?jump=endshow",
+    ]
+    .iter()
+    .any(|allowed| action.eq_ignore_ascii_case(allowed))
 }
 
 fn is_forbidden_mime(mime: &str) -> bool {
@@ -277,24 +365,6 @@ fn is_forbidden_mime(mime: &str) -> bool {
         || mime.contains("ecmascript")
         || mime.contains("text/html")
         || mime.contains("application/xhtml")
-}
-
-/// Validate a package part by both path and declared OPC MIME type.
-pub fn validate_package_part_with_mime(path: &str, mime: Option<&str>, bytes: &[u8]) -> bool {
-    if !validate_package_part(path, bytes) {
-        return false;
-    }
-    let Some(mime) = mime else {
-        return true;
-    };
-    let lower = mime.to_ascii_lowercase();
-    if is_forbidden_mime(&lower) {
-        return false;
-    }
-    if lower.contains("svg") {
-        return std::str::from_utf8(bytes).is_ok_and(safe_svg);
-    }
-    true
 }
 
 #[cfg(test)]
@@ -348,6 +418,23 @@ mod tests {
         assert!(!validate_package_part(
             "ppt/embeddings/oleObject1.bin",
             b"OLE"
+        ));
+    }
+
+    #[test]
+    fn imported_drawingml_accepts_only_approved_actions() {
+        let drawing = |action| {
+            format!(
+                r#"<a:hlinkClick xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" action="{action}"/>"#
+            )
+        };
+        assert!(validate_package_part(
+            "ppt/slides/slide1.xml",
+            drawing("ppaction://hlinksldjump").as_bytes()
+        ));
+        assert!(!validate_package_part(
+            "ppt/slides/slide1.xml",
+            drawing("urn:unsupported").as_bytes()
         ));
     }
 }

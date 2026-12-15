@@ -190,7 +190,10 @@ fn layout_and_media_parts() -> Vec<(&'static str, Vec<u8>)> {
         ("ppt/media/image3.PNG", vec![3; 4]),
         ("ppt/media/image12.png", vec![12; 5]),
         ("ppt/media/unused.png", vec![9; 2]),
-        ("ppt/tableStyles.xml", text("<a:tblStyleLst/>")),
+        (
+            "ppt/tableStyles.xml",
+            text(format!("<a:tblStyleLst {NS}/>")),
+        ),
         ("ppt/slides/slide1.xml", text("<p:sld/>")),
     ]
 }

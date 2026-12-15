@@ -134,9 +134,32 @@ fn resolved_rect(
 }
 
 /// The corporate-template placeholder this node binds to, if it names one.
-fn match_placeholder(cx: &ExtractCtx<'_>, styled: &StyledNode) -> Option<PlaceholderMatch> {
+fn match_placeholder(cx: &mut ExtractCtx<'_>, styled: &StyledNode) -> Option<PlaceholderMatch> {
     let spec = styled.node.placeholder.as_deref()?;
-    let ph = cx.template_pkg?.find_placeholder(cx.slide_layout, spec)?;
+    let result = cx
+        .template_pkg
+        .ok_or("no corporate template was supplied")
+        .and_then(|package| package.resolve_placeholder(cx.slide_layout, spec));
+    let ph = match result {
+        Ok(ph) => ph,
+        Err(reason) => {
+            cx.warn(
+                styled,
+                format!("cannot bind placeholder '{spec}': {reason}"),
+            );
+            return None;
+        }
+    };
+    if !ph.accepts(&styled.node.kind) {
+        cx.warn(
+            styled,
+            format!(
+                "placeholder '{spec}' is incompatible with <{}>",
+                styled.node.tag
+            ),
+        );
+        return None;
+    }
     Some(PlaceholderMatch {
         ph_type: ph.ph_type.clone(),
         ph_idx: ph.ph_idx.clone(),

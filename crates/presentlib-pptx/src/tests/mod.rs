@@ -580,6 +580,49 @@ fn corporate_defaults_use_the_layout_that_supplies_the_placeholders() {
 }
 
 #[test]
+fn corporate_chart_table_and_media_keep_their_native_placeholder_ids() {
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::write(dir.path().join("video.mp4"), b"test media bytes").unwrap();
+    let html = r#"<deck><slide show-master-artwork="false">
+        <chart placeholder="chart" kind="column" categories="Q1,Q2">
+          <series name="Orders" values="9,12" />
+        </chart>
+        <table placeholder="table"><tr><td>Q4</td><td>12</td></tr></table>
+        <video placeholder="media" src="video.mp4"/>
+        <p placeholder="chart">Invalid chart binding stays in flow</p>
+      </slide></deck>"#;
+    let mut deck = parse_deck_str(html, Some(dir.path())).unwrap();
+    let bytes = template_fixture::corporate_template_bytes_with_slots(&["chart", "tbl", "media"]);
+    deck.template_pkg = Some(std::sync::Arc::new(
+        presentlib_parse::parse_template(&bytes).unwrap(),
+    ));
+    let styled = style_deck(&deck);
+    assert_ne!(
+        styled.slides[0].root.children[3].style.position,
+        presentlib_style::Position::Absolute
+    );
+    let laid = presentlib_layout::layout_deck_with(
+        &styled,
+        presentlib_layout::LayoutOptions {
+            base_dir: Some(dir.path()),
+            ..Default::default()
+        },
+    );
+    assert!(
+        laid.diagnostics
+            .iter()
+            .any(|d| d.message.contains("is incompatible with <p>"))
+    );
+    let mut archive = open_zip(render_pptx_bytes(&laid, Some(dir.path())).unwrap());
+    let xml = read_entry(&mut archive, "ppt/slides/slide1.xml");
+    for (kind, index) in [("chart", 3), ("tbl", 4), ("media", 5)] {
+        let marker = format!(r#"<p:ph type="{kind}" idx="{index}"/>"#);
+        assert_eq!(xml.matches(&marker).count(), 1, "{marker}");
+    }
+    assert!(xml.contains(r#"showMasterSp="0""#));
+}
+
+#[test]
 fn corporate_export_reports_incompatible_html_layouts() {
     let mut deck = parse_deck_str(
         r#"<deck><layout name="Local"><p>Branding</p><slot/></layout>
@@ -916,7 +959,7 @@ fn reuse_rejects_svg_payload_hidden_behind_non_svg_extension() {
     let opts = zip::write::SimpleFileOptions::default();
     for i in 0..reader.len() {
         let mut entry = reader.by_index(i).unwrap();
-        let name = entry.name().to_string();
+        let name = entry.name().unwrap().into_owned();
         let mut content = Vec::new();
         entry.read_to_end(&mut content).unwrap();
         if name == "[Content_Types].xml" {
@@ -967,7 +1010,11 @@ fn xml_attr(e: &quick_xml::events::BytesStart<'_>, key: &[u8]) -> Option<String>
     e.attributes()
         .flatten()
         .find(|a| a.key.as_ref() == key)
-        .and_then(|a| a.unescape_value().ok().map(|s| s.into_owned()))
+        .and_then(|a| {
+            a.normalized_value(quick_xml::XmlVersion::Implicit1_0)
+                .ok()
+                .map(|s| s.into_owned())
+        })
 }
 
 fn inspect_grouped_borders(xml: &str) -> (usize, Vec<BorderShapeInfo>, Vec<BorderShapeInfo>) {

@@ -5,16 +5,16 @@
 class Presentlib < Formula
   desc "HTML + CSS + JS compiler for native editable PowerPoint (.pptx) slides"
   homepage "https://github.com/siddharthgolecha/presentlib"
-  version "0.6.0"
+  version "0.7.0"
   license "Apache-2.0"
 
   on_macos do
     if Hardware::CPU.arm?
       url "https://github.com/siddharthgolecha/presentlib/releases/download/v#{version}/presentlib-aarch64-apple-darwin.tar.gz"
-      sha256 "e99f2ee2538a766fe401ae59ca4fac5fa7ea97c3057905fd40c655c671d87729"
+      sha256 "0eeca37d4449e2e2c335934d2057b7f312ce83eb53ab28ccde7a05bb6768ca52"
     else
       url "https://github.com/siddharthgolecha/presentlib/releases/download/v#{version}/presentlib-x86_64-apple-darwin.tar.gz"
-      sha256 "90bd1743a4250ca2ffe0ee1458153543877e8d71e08be29257a6ab9c145346fb"
+      sha256 "73e46a4f472e155bbe0c08fd9c4d83e5e1b89dd030afeac3e258aca4e67efb58"
     end
   end
 

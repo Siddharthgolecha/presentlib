@@ -150,9 +150,13 @@ pub(super) fn build_ir_node(el: &Element, tag: &str, kind: NodeKind) -> Node {
         .map(|s| s.trim().to_string())
         .filter(|s| !s.is_empty());
 
+    let animate = parse_animation(el);
     let mut attrs = el.attrs.clone();
     for name in CONSUMED_ATTRS {
-        attrs.remove(name);
+        // Preserve an invalid request for diagnostics and native inspection.
+        if name != "animate" || animate.is_some() {
+            attrs.remove(name);
+        }
     }
 
     let mut node = Node {
@@ -163,7 +167,7 @@ pub(super) fn build_ir_node(el: &Element, tag: &str, kind: NodeKind) -> Node {
         attrs,
         grouped,
         placeholder,
-        animate: parse_animation(el),
+        animate,
         span: Some(el.span),
         source_file: el.source_file.clone(),
         href: el.attrs.get("href").cloned(),

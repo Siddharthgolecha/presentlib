@@ -129,7 +129,10 @@ fn bullets_tx_body(em: &mut SlideEmitter<'_>, ln: &LayoutNode, list: &BulletList
         && (list.reversed || list.items.iter().any(|it| it.value.is_some()));
 
     let mut tx_body = El::new("p:txBody")
-        .child(body_pr("square", Insets::of(&ln.style), "t"))
+        .child(crate::native_text::apply_body(
+            body_pr("square", Insets::of(&ln.style), "t"),
+            ln,
+        ))
         .child(El::new("a:lstStyle"));
     let mut top_idx = 0usize;
     let top_count = list.items.len() as i32;
@@ -154,20 +157,31 @@ fn bullets_tx_body(em: &mut SlideEmitter<'_>, ln: &LayoutNode, list: &BulletList
         } else {
             0.0
         };
-        let ppr = El::new("a:pPr")
-            .attr("lvl", depth)
-            .attr_opt("rtl", rtl.then_some(1))
-            .attr("marL", pt_to_emu(safe_indent * (depth as f32 + 1.0)))
-            .attr("indent", pt_to_emu(safe_indent * 0.75).saturating_neg())
-            .child(styled_line_spacing(&ln.style))
-            .child(El::new("a:spcAft").child(El::new("a:spcPts").attr("val", spc_aft)))
-            .child(marker_el);
+        let ppr = crate::native_text::apply_indent(
+            El::new("a:pPr")
+                .attr("lvl", depth)
+                .attr_opt("rtl", rtl.then_some(1)),
+            ln,
+            Some((
+                pt_to_emu(safe_indent * (depth as f32 + 1.0)),
+                pt_to_emu(safe_indent * 0.75).saturating_neg(),
+            )),
+        )
+        .child(styled_line_spacing(&ln.style))
+        .child(El::new("a:spcAft").child(El::new("a:spcPts").attr("val", spc_aft)))
+        .child_opt(if use_explicit_nums && depth == 0 {
+            Some(marker_el)
+        } else {
+            crate::native_text::bullet(ln, Some(marker_el), depth == 0 && top_idx == 0)
+        })
+        .child_opt(crate::native_text::tabs(ln));
         let mut runs = String::new();
         if use_explicit_nums && depth == 0 {
             if let Some(explicit) = list.items.get(top_idx).and_then(|it| it.value) {
                 current_num = explicit;
             }
-            let prefix = format_ordered_marker(current_num, list.list_type);
+            let prefix =
+                presentlib_ir::native_shape::format_ordered_marker(current_num, list.list_type);
             let prefix_span = RichSpan::plain(format!("{prefix} "));
             runs.push_str(&build_run_xml(em, &prefix_span, ln));
             current_num = current_num.saturating_add(if list.reversed { -1 } else { 1 });
@@ -181,59 +195,4 @@ fn bullets_tx_body(em: &mut SlideEmitter<'_>, ln: &LayoutNode, list: &BulletList
         tx_body = tx_body.child(El::new("a:p").child(ppr).raw(runs));
     }
     tx_body.to_xml()
-}
-
-fn format_ordered_marker(n: i32, list_type: OrderedListType) -> String {
-    match list_type {
-        OrderedListType::Decimal => format!("{n}."),
-        OrderedListType::LowerAlpha => format!("{}.", to_alpha(n, false)),
-        OrderedListType::UpperAlpha => format!("{}.", to_alpha(n, true)),
-        OrderedListType::LowerRoman => format!("{}.", to_roman(n, false)),
-        OrderedListType::UpperRoman => format!("{}.", to_roman(n, true)),
-    }
-}
-
-fn to_alpha(n: i32, upper: bool) -> String {
-    if n <= 0 {
-        return n.to_string();
-    }
-    let mut v = n as u32;
-    let mut chars = Vec::new();
-    while v > 0 {
-        v -= 1;
-        let base = if upper { b'A' } else { b'a' };
-        chars.push((base + (v % 26) as u8) as char);
-        v /= 26;
-    }
-    chars.into_iter().rev().collect()
-}
-
-fn to_roman(n: i32, upper: bool) -> String {
-    const TABLE: &[(i32, &str)] = &[
-        (1000, "M"),
-        (900, "CM"),
-        (500, "D"),
-        (400, "CD"),
-        (100, "C"),
-        (90, "XC"),
-        (50, "L"),
-        (40, "XL"),
-        (10, "X"),
-        (9, "IX"),
-        (5, "V"),
-        (4, "IV"),
-        (1, "I"),
-    ];
-    if !(1..=3999).contains(&n) {
-        return n.to_string();
-    }
-    let mut rem = n;
-    let mut out = String::new();
-    for &(val, sym) in TABLE {
-        while rem >= val {
-            out.push_str(sym);
-            rem -= val;
-        }
-    }
-    if upper { out } else { out.to_ascii_lowercase() }
 }

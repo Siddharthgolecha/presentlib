@@ -5,6 +5,8 @@
 //! components in the DOM, and `expander` rewrites the DOM.
 
 mod expander;
+mod extensions;
+pub use extensions::{ExtensionContext, ExtensionRegistry, register_review_extensions};
 mod runtime;
 mod sources;
 
@@ -36,6 +38,23 @@ pub enum ScriptError {
     Io { path: String, message: String },
     #[error("Invalid p-for syntax '{0}' (expected 'item in expr' or '(item, i) in expr')")]
     InvalidFor(String),
+}
+
+impl ScriptError {
+    fn at_element(self, element: &RawElement) -> Self {
+        let Self::Js(message) = self else { return self };
+        if message.starts_with("element at ") {
+            return Self::Js(message);
+        }
+        let file = element
+            .source_file
+            .as_deref()
+            .map_or_else(|| "<deck>".to_owned(), |path| path.display().to_string());
+        Self::Js(format!(
+            "element at {file}:{}:{}: {message}",
+            element.span.line, element.span.col
+        ))
+    }
 }
 
 /// Quick check to avoid spinning up QuickJS when a deck is purely static primitives.
@@ -85,11 +104,26 @@ pub fn expand_dom_with_stdlib(
     preloaded_components: &[RawNode],
     base_dir: Option<&Path>,
 ) -> Result<Vec<RawNode>, ScriptError> {
+    expand_dom_with_extensions(
+        nodes,
+        preloaded_components,
+        base_dir,
+        &ExtensionRegistry::default(),
+    )
+}
+
+/// Expand standard templates and make host extensions available to build-time scripts.
+pub fn expand_dom_with_extensions(
+    nodes: &[RawNode],
+    preloaded_components: &[RawNode],
+    base_dir: Option<&Path>,
+    extensions: &ExtensionRegistry,
+) -> Result<Vec<RawNode>, ScriptError> {
     if !presentlib_ir::security::allows_scripts() {
         return Ok(nodes.to_vec());
     }
     let mut components: HashMap<String, RawElement> = HashMap::new();
-    let mut preloaded_scripts: Vec<String> = Vec::new();
+    let mut preloaded_scripts = Vec::new();
     collect_scripts_and_components(
         preloaded_components,
         base_dir,
@@ -105,10 +139,10 @@ pub fn expand_dom_with_stdlib(
     let timed_out = Arc::new(AtomicBool::new(false));
     let runtime = build_runtime(&timed_out)?;
     let context = Context::full(&runtime).map_err(js_err)?;
-    install_prelude(&context, base_dir, &timed_out)?;
+    install_prelude(&context, base_dir, &timed_out, extensions)?;
 
     // Pass 1: collect deck-local <script> blocks and <component> definitions (overriding stdlib)
-    let mut scripts: Vec<String> = preloaded_scripts;
+    let mut scripts = preloaded_scripts;
     collect_scripts_and_components(nodes, base_dir, &mut scripts, &mut components)?;
     run_scripts(&context, &scripts, &timed_out)?;
 

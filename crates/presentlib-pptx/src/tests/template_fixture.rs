@@ -84,6 +84,10 @@ const TEMPLATE_SLIDE_LAYOUT_RELS: &str = r#"<?xml version="1.0" encoding="UTF-8"
 /// A minimal template .pptx with custom accent1 (#123456) and a "Title Slide" layout
 /// containing a title placeholder at (72pt, 36pt, 576pt x 72pt).
 pub(super) fn corporate_template_bytes() -> Vec<u8> {
+    corporate_template_bytes_with_slots(&[])
+}
+
+pub(super) fn corporate_template_bytes_with_slots(slots: &[&str]) -> Vec<u8> {
     let mut zw = zip::ZipWriter::new(Cursor::new(Vec::new()));
     let opts = zip::write::SimpleFileOptions::default();
     let content_layout = TEMPLATE_SLIDE_LAYOUT
@@ -92,6 +96,21 @@ pub(super) fn corporate_template_bytes() -> Vec<u8> {
             r#"<p:ph type="title"/>"#,
             r#"<p:ph type="title" idx="42"/>"#,
         );
+    let mut extra = String::new();
+    for (index, slot) in slots.iter().enumerate() {
+        use std::fmt::Write as _;
+        let id = index + 3;
+        let x = 914_400 + index * 2_286_000;
+        write!(
+            extra,
+            r#"<p:sp><p:nvSpPr><p:cNvPr id="{id}" name="{slot}"/>
+            <p:cNvSpPr/><p:nvPr><p:ph type="{slot}" idx="{id}"/></p:nvPr></p:nvSpPr>
+            <p:spPr><a:xfrm><a:off x="{x}" y="1828800"/><a:ext cx="1828800" cy="914400"/>
+            </a:xfrm></p:spPr></p:sp>"#
+        )
+        .unwrap();
+    }
+    let content_layout = content_layout.replace("</p:spTree>", &format!("{extra}</p:spTree>"));
     let parts = [
         ("[Content_Types].xml", TEMPLATE_CONTENT_TYPES),
         ("ppt/presentation.xml", TEMPLATE_PRESENTATION),

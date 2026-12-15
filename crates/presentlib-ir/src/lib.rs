@@ -2,6 +2,8 @@
 
 pub mod assets;
 pub mod chart;
+#[doc(hidden)]
+pub mod component;
 pub mod css;
 pub mod document;
 pub mod dom;
@@ -64,3 +66,7 @@ pub use smartart::{
 pub use template::{TemplatePackage, TemplatePlaceholder, TemplateSlideLayout, TemplateZipEntry};
 pub use theme::{Color, TextStyle, Theme, Weight};
 pub use units::{Length, Spacing};
+
+pub mod native_feature;
+pub mod native_shape;
+pub mod native_text;

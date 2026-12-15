@@ -1,7 +1,7 @@
 //! Lightweight namespace-agnostic XML tree built on `quick-xml` for OOXML parsing.
 
-use quick_xml::Reader;
 use quick_xml::events::Event;
+use quick_xml::{Reader, XmlVersion};
 
 #[derive(Debug, Clone)]
 pub struct XmlNode {
@@ -91,6 +91,14 @@ impl XmlNode {
             }
         }
     }
+
+    fn push_text(&mut self, text: &str) {
+        if let Some(XmlChild::Text(last)) = self.children.last_mut() {
+            last.push_str(text);
+        } else {
+            self.children.push(XmlChild::Text(text.to_owned()));
+        }
+    }
 }
 
 pub fn strip_ns(name: &str) -> &str {
@@ -135,18 +143,21 @@ pub fn parse_xml(xml: &str) -> Result<XmlNode, String> {
                 }
             }
             Ok(Event::Text(e)) => {
-                let text = e
-                    .unescape()
-                    .map(|c| c.into_owned())
-                    .unwrap_or_else(|_| String::from_utf8_lossy(e.as_ref()).into_owned());
                 if let Some(parent) = stack.last_mut() {
-                    parent.children.push(XmlChild::Text(text));
+                    parent.push_text(&String::from_utf8_lossy(e.as_ref()));
+                }
+            }
+            Ok(Event::GeneralRef(e)) => {
+                if let Some(parent) = stack.last_mut() {
+                    let literal = format!("&{};", String::from_utf8_lossy(e.as_ref()));
+                    let text = quick_xml::escape::unescape(&literal)
+                        .unwrap_or(std::borrow::Cow::Borrowed(&literal));
+                    parent.push_text(&text);
                 }
             }
             Ok(Event::CData(e)) => {
-                let text = String::from_utf8_lossy(e.as_ref()).into_owned();
                 if let Some(parent) = stack.last_mut() {
-                    parent.children.push(XmlChild::Text(text));
+                    parent.push_text(&String::from_utf8_lossy(e.as_ref()));
                 }
             }
             Ok(Event::End(_)) => {
@@ -177,7 +188,7 @@ fn element_from_bytes(
     for attr in e.attributes().flatten() {
         let key = String::from_utf8_lossy(attr.key.as_ref()).into_owned();
         let val = attr
-            .decode_and_unescape_value(reader.decoder())
+            .decoded_and_normalized_value(XmlVersion::Implicit1_0, reader.decoder())
             .map(|c| c.into_owned())
             .unwrap_or_else(|_| String::from_utf8_lossy(&attr.value).into_owned());
         attrs.push((key, val));
@@ -187,4 +198,18 @@ fn element_from_bytes(
         attrs,
         children: Vec::new(),
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::parse_xml;
+
+    #[test]
+    fn text_preserves_named_and_numeric_xml_references() {
+        let xml = "<t>Tea &amp; coffee &#x2615; &#38; milk<![CDATA[ & biscuits]]></t>";
+        assert_eq!(
+            parse_xml(xml).unwrap().text_content(),
+            "Tea & coffee ☕ & milk & biscuits"
+        );
+    }
 }

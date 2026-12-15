@@ -28,7 +28,10 @@ pub(super) fn local_name(bytes: &[u8]) -> String {
 pub(super) fn attr_str(e: &BytesStart<'_>, key: &str) -> Option<String> {
     for a in e.attributes().flatten() {
         if std::str::from_utf8(a.key.as_ref()).ok()? == key {
-            return a.unescape_value().ok().map(|s| s.into_owned());
+            return a
+                .normalized_value(quick_xml::XmlVersion::Implicit1_0)
+                .ok()
+                .map(|s| s.into_owned());
         }
     }
     None

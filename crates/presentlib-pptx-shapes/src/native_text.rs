@@ -1,0 +1,78 @@
+use presentlib_ir::native_text::{column_count, numbering_scheme, points, tab_stops, writing_mode};
+use presentlib_ir::units::pt_to_emu;
+use presentlib_layout::LayoutNode;
+use presentlib_xml::El;
+
+pub(crate) fn length(ln: &LayoutNode, name: &str, min: f32, max: f32) -> Option<i64> {
+    points(ln.node.attrs.get(name)?, min, max).map(pt_to_emu)
+}
+
+pub(crate) fn apply_body(pr: El, ln: &LayoutNode) -> El {
+    let writing = ln
+        .node
+        .attrs
+        .get("text-writing")
+        .and_then(|v| writing_mode(v));
+    let columns = ln
+        .node
+        .attrs
+        .get("text-columns")
+        .and_then(|v| column_count(v));
+    pr.attr_opt("vert", writing)
+        .attr_opt("numCol", columns)
+        .attr_opt("spcCol", length(ln, "text-column-gap", 0.0, 1000.0))
+}
+
+pub(crate) fn apply_indent(pr: El, ln: &LayoutNode, default: Option<(i64, i64)>) -> El {
+    pr.attr_opt(
+        "marL",
+        length(ln, "paragraph-margin", 0.0, 1000.0).or(default.map(|v| v.0)),
+    )
+    .attr_opt(
+        "indent",
+        length(ln, "first-line-indent", -1000.0, 1000.0)
+            .or_else(|| length(ln, "hanging-indent", 0.0, 1000.0).map(i64::saturating_neg))
+            .or(default.map(|v| v.1)),
+    )
+}
+
+pub(crate) fn tabs(ln: &LayoutNode) -> Option<El> {
+    let stops = tab_stops(ln.node.attrs.get("tab-stops")?)?;
+    Some(
+        El::new("a:tabLst").children(stops.into_iter().map(|(pos, align)| {
+            El::new("a:tab")
+                .attr("pos", pt_to_emu(pos))
+                .attr("algn", align)
+        })),
+    )
+}
+
+pub(crate) fn bullet(ln: &LayoutNode, default: Option<El>, first: bool) -> Option<El> {
+    let attrs = &ln.node.attrs;
+    if let Some(scheme) = attrs
+        .get("numbering")
+        .and_then(|value| numbering_scheme(value))
+    {
+        let start = attrs
+            .get("numbering-start")
+            .and_then(|n| n.parse::<u16>().ok())
+            .filter(|n| (1..=32767).contains(n));
+        return Some(
+            El::new("a:buAutoNum")
+                .attr("type", scheme)
+                .attr_opt("startAt", start.filter(|_| first)),
+        );
+    }
+    if let Some(mark) = attrs.get("bullet-char") {
+        if mark == "none" {
+            return Some(El::new("a:buNone"));
+        }
+        let mut chars = mark.chars();
+        if let Some(first) = chars.next().filter(|c| !c.is_control())
+            && chars.next().is_none()
+        {
+            return Some(El::new("a:buChar").attr("char", first));
+        }
+    }
+    default
+}

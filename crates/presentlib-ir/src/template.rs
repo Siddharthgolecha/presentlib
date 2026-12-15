@@ -20,6 +20,21 @@ pub struct TemplatePlaceholder {
     pub height_pt: f32,
 }
 
+impl TemplatePlaceholder {
+    /// Whether the emitter can preserve this placeholder on the authored object.
+    pub fn accepts(&self, kind: &crate::NodeKind) -> bool {
+        use crate::NodeKind;
+        match self.ph_type.as_deref() {
+            Some("chart") => matches!(kind, NodeKind::Chart(_)),
+            Some("tbl") => matches!(kind, NodeKind::Table { .. }),
+            Some("pic") => matches!(kind, NodeKind::Image { .. }),
+            Some("media") => matches!(kind, NodeKind::Media { .. }),
+            Some("ftr" | "hdr" | "dt" | "sldNum") => matches!(kind, NodeKind::Text { .. }),
+            _ => true,
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct TemplateSlideLayout {
     pub name: String,
@@ -89,52 +104,70 @@ impl TemplatePackage {
         layout_name: Option<&str>,
         spec: &str,
     ) -> Option<&TemplatePlaceholder> {
-        match_placeholder_in_layout(self.resolve_slide_layout(layout_name)?, spec)
+        self.resolve_placeholder(layout_name, spec).ok()
+    }
+
+    pub fn resolve_placeholder(
+        &self,
+        layout_name: Option<&str>,
+        spec: &str,
+    ) -> Result<&TemplatePlaceholder, &'static str> {
+        let layout = self
+            .resolve_slide_layout(layout_name)
+            .ok_or("no template layout available")?;
+        match_placeholder_in_layout(layout, spec)
     }
 }
 
 fn match_placeholder_in_layout<'a>(
     layout: &'a TemplateSlideLayout,
     spec: &str,
-) -> Option<&'a TemplatePlaceholder> {
+) -> Result<&'a TemplatePlaceholder, &'static str> {
     let trimmed = spec.trim();
+    let unique = |accept: &dyn Fn(&TemplatePlaceholder) -> bool| {
+        let mut matches = layout.placeholders.iter().filter(|ph| accept(ph));
+        match (matches.next(), matches.next()) {
+            (Some(_), Some(_)) => Err("matches several placeholders; use an explicit idx:N"),
+            (Some(found), None) => Ok(found),
+            _ => Err("no match on the selected layout"),
+        }
+    };
     if let Some(idx) = trimmed.strip_prefix("idx:").or_else(|| {
         trimmed
             .chars()
             .all(|c| c.is_ascii_digit())
             .then_some(trimmed)
     }) {
-        return layout
-            .placeholders
-            .iter()
-            .find(|p| p.ph_idx.as_deref() == Some(idx.trim()));
+        return unique(&|ph| {
+            ph.ph_idx.as_deref() == Some(idx.trim()) || idx.trim() == "0" && ph.ph_idx.is_none()
+        });
     }
     let lower = trimmed.to_ascii_lowercase();
-    if let Some(found) = layout.placeholders.iter().find(|p| {
-        p.ph_type
+    let kind = match lower.as_str() {
+        "object" | "content" => "obj",
+        "picture" => "pic",
+        "table" => "tbl",
+        "footer" => "ftr",
+        "header" => "hdr",
+        "date" => "dt",
+        "slide-number" => "sldnum",
+        other => other,
+    };
+    let of_type = |ph: &TemplatePlaceholder, kind: &str| {
+        ph.ph_type
             .as_deref()
-            .is_some_and(|t| t.eq_ignore_ascii_case(&lower))
-    }) {
-        return Some(found);
+            .is_some_and(|value| value.eq_ignore_ascii_case(kind))
+    };
+    if layout.placeholders.iter().any(|ph| of_type(ph, kind)) {
+        return unique(&|ph| of_type(ph, kind));
     }
-    // Common alias fallbacks
-    match lower.as_str() {
-        "title" => layout.placeholders.iter().find(|p| {
-            p.ph_type
-                .as_deref()
-                .is_some_and(|t| t.eq_ignore_ascii_case("ctrTitle"))
+    match kind {
+        "title" => unique(&|ph| of_type(ph, "ctrTitle")),
+        "subtitle" => unique(&|ph| of_type(ph, "body")),
+        "obj" => unique(&|ph| ph.ph_type.is_none()),
+        "body" => unique(&|ph| {
+            of_type(ph, "obj") || ph.ph_type.is_none() && ph.ph_idx.as_deref() == Some("1")
         }),
-        "subtitle" => layout.placeholders.iter().find(|p| {
-            p.ph_type
-                .as_deref()
-                .is_some_and(|t| t.eq_ignore_ascii_case("body"))
-        }),
-        "body" => layout.placeholders.iter().find(|p| {
-            p.ph_type
-                .as_deref()
-                .is_some_and(|t| t.eq_ignore_ascii_case("obj"))
-                || (p.ph_type.is_none() && p.ph_idx.as_deref() == Some("1"))
-        }),
-        _ => None,
+        _ => Err("no match on the selected layout"),
     }
 }

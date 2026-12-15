@@ -88,6 +88,8 @@ pub(super) fn format_animation_attrs(a: Animation) -> String {
         AnimationKind::Zoom => "zoom",
         AnimationKind::FloatIn => "float-in",
         AnimationKind::Split => "split",
+        AnimationKind::BlindsIn => "blinds-in",
+        AnimationKind::FlyOut => "fly-out",
         AnimationKind::FadeOut => "fade-out",
         AnimationKind::Disappear => "disappear",
         AnimationKind::Pulse => "pulse",

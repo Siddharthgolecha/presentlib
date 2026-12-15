@@ -100,8 +100,14 @@ fn ctn(id: u32) -> El {
     El::new("p:cTn").attr("id", id)
 }
 
-fn target_shape(spid: u32) -> El {
-    El::new("p:tgtEl").child(El::new("p:spTgt").attr("spid", spid))
+fn target_shape(spid: u32, paragraph: Option<usize>) -> El {
+    El::new("p:tgtEl").child(
+        El::new("p:spTgt")
+            .attr("spid", spid)
+            .child_opt(paragraph.map(|index| {
+                El::new("p:txEl").child(El::new("p:pRg").attr("st", index).attr("end", index))
+            })),
+    )
 }
 
 struct IdGen(u32);
@@ -132,24 +138,63 @@ fn wipe_filter(dir: Option<Direction>) -> &'static str {
     }
 }
 
-/// `(presetClass, presetID, optional animEffect filter, is_in, is_scale)`.
-fn effect_spec(anim: Animation) -> (&'static str, u32, Option<&'static str>, bool, bool) {
-    match anim.kind {
-        AnimationKind::Appear => ("entr", 1, None, true, false),
-        AnimationKind::Fade => ("entr", 10, Some("fade"), true, false),
-        AnimationKind::FlyIn => ("entr", 2, Some(fly_filter(anim.direction)), true, false),
-        AnimationKind::Wipe => ("entr", 22, Some(wipe_filter(anim.direction)), true, false),
-        AnimationKind::Zoom => ("entr", 23, Some("zoom(in)"), true, false),
-        AnimationKind::FloatIn => ("entr", 42, Some("slide(fromBottom)"), true, false),
-        AnimationKind::Split => ("entr", 16, Some("split(in)"), true, false),
-        AnimationKind::Disappear => ("exit", 1, None, false, false),
-        AnimationKind::FadeOut => ("exit", 10, Some("fade"), false, false),
-        AnimationKind::Pulse => ("emph", 26, Some("fade"), true, false),
-        AnimationKind::Grow => ("emph", 6, None, true, true),
+#[derive(Clone, Copy)]
+enum PresetClass {
+    Entrance,
+    Exit,
+    Emphasis,
+}
+
+impl PresetClass {
+    fn as_ooxml(self) -> &'static str {
+        match self {
+            Self::Entrance => "entr",
+            Self::Exit => "exit",
+            Self::Emphasis => "emph",
+        }
     }
 }
 
-fn set_visibility(spid: u32, id: u32, visible: bool, delay: &str) -> El {
+enum EffectMotion {
+    None,
+    Filter(&'static str),
+    Scale,
+}
+
+struct EffectSpec {
+    preset_class: PresetClass,
+    preset_id: u32,
+    motion: EffectMotion,
+}
+
+fn effect_spec(anim: Animation) -> EffectSpec {
+    use AnimationKind::*;
+    use EffectMotion::{Filter, Scale};
+    use PresetClass::{Emphasis, Entrance, Exit};
+
+    let (preset_class, preset_id, motion) = match anim.kind {
+        Appear => (Entrance, 1, EffectMotion::None),
+        Fade => (Entrance, 10, Filter("fade")),
+        FlyIn => (Entrance, 2, Filter(fly_filter(anim.direction))),
+        Wipe => (Entrance, 22, Filter(wipe_filter(anim.direction))),
+        Zoom => (Entrance, 23, Filter("zoom(in)")),
+        FloatIn => (Entrance, 42, Filter("slide(fromBottom)")),
+        Split => (Entrance, 16, Filter("split(in)")),
+        Disappear => (Exit, 1, EffectMotion::None),
+        BlindsIn => (Entrance, 3, Filter("blinds(horizontal)")),
+        FlyOut => (Exit, 2, Filter(fly_filter(anim.direction))),
+        FadeOut => (Exit, 10, Filter("fade")),
+        Pulse => (Emphasis, 26, Filter("fade")),
+        Grow => (Emphasis, 6, Scale),
+    };
+    EffectSpec {
+        preset_class,
+        preset_id,
+        motion,
+    }
+}
+
+fn set_visibility(spid: u32, id: u32, visible: bool, delay: &str, paragraph: Option<usize>) -> El {
     El::new("p:set")
         .child(
             El::new("p:cBhvr")
@@ -159,7 +204,7 @@ fn set_visibility(spid: u32, id: u32, visible: bool, delay: &str) -> El {
                         .attr("fill", "hold")
                         .child(cond_list("p:stCondLst", delay)),
                 )
-                .child(target_shape(spid))
+                .child(target_shape(spid, paragraph))
                 .child(
                     El::new("p:attrNameLst").child(El::new("p:attrName").text("style.visibility")),
                 ),
@@ -170,9 +215,19 @@ fn set_visibility(spid: u32, id: u32, visible: bool, delay: &str) -> El {
         )
 }
 
-fn build_effect_par(spid: u32, anim: Animation, is_first_in_click: bool, ids: &mut IdGen) -> El {
+fn build_effect_par(
+    spid: u32,
+    anim: Animation,
+    paragraph: Option<usize>,
+    is_first_in_click: bool,
+    ids: &mut IdGen,
+) -> El {
     let effect_id = ids.next();
-    let (preset_class, preset_id, filter, is_in, is_scale) = effect_spec(anim);
+    let EffectSpec {
+        preset_class,
+        preset_id,
+        motion,
+    } = effect_spec(anim);
     let dur = anim.duration_ms.max(MIN_EFFECT_DURATION_MS);
     let node_type = if is_first_in_click {
         "clickEffect"
@@ -186,48 +241,54 @@ fn build_effect_par(spid: u32, anim: Animation, is_first_in_click: bool, ids: &m
 
     let mut children = Vec::new();
     match preset_class {
-        "entr" => {
-            children.push(set_visibility(spid, ids.next(), true, "0"));
+        PresetClass::Entrance => {
+            children.push(set_visibility(spid, ids.next(), true, "0", paragraph));
         }
-        "exit" => {
-            let hide_delay = if filter.is_some() {
+        PresetClass::Exit => {
+            let hide_delay = if matches!(motion, EffectMotion::Filter(_)) {
                 dur.to_string()
             } else {
                 "0".to_string()
             };
-            children.push(set_visibility(spid, ids.next(), false, &hide_delay));
+            children.push(set_visibility(
+                spid,
+                ids.next(),
+                false,
+                &hide_delay,
+                paragraph,
+            ));
         }
-        _ => {}
+        PresetClass::Emphasis => {}
     }
-    if let Some(f) = filter {
-        children.push(
-            El::new("p:animEffect")
-                .attr("transition", if is_in { "in" } else { "out" })
-                .attr("filter", f)
-                .child(
-                    El::new("p:cBhvr")
-                        .child(ctn(ids.next()).attr("dur", dur))
-                        .child(target_shape(spid)),
-                ),
-        );
-    }
-    if is_scale {
-        children.push(
+
+    match motion {
+        EffectMotion::Filter(filter) => {
+            let transition = if matches!(preset_class, PresetClass::Exit) {
+                "out"
+            } else {
+                "in"
+            };
+            children.push(
+                El::new("p:animEffect")
+                    .attr("transition", transition)
+                    .attr("filter", filter)
+                    .child(effect_behavior(spid, paragraph, dur, ids)),
+            );
+        }
+        EffectMotion::Scale => children.push(
             El::new("p:animScale")
-                .child(
-                    El::new("p:cBhvr")
-                        .child(ctn(ids.next()).attr("dur", dur))
-                        .child(target_shape(spid)),
-                )
+                .child(effect_behavior(spid, paragraph, dur, ids))
                 .child(El::new("p:by").attr("x", 120_000).attr("y", 120_000)),
-        );
+        ),
+        EffectMotion::None => {}
     }
 
     let delay_str = anim.delay_ms.to_string();
     let effect = ctn(effect_id)
         .attr("presetID", preset_id)
-        .attr("presetClass", preset_class)
+        .attr("presetClass", preset_class.as_ooxml())
         .attr("presetSubtype", 0)
+        .attr_opt("grpId", paragraph.map(|_| spid))
         .attr("fill", "hold")
         .attr("nodeType", node_type)
         .child(cond_list("p:stCondLst", &delay_str))
@@ -235,13 +296,21 @@ fn build_effect_par(spid: u32, anim: Animation, is_first_in_click: bool, ids: &m
     El::new("p:par").child(effect)
 }
 
-fn click_group_el(group: &[(u32, Animation)], ids: &mut IdGen) -> El {
+fn effect_behavior(spid: u32, paragraph: Option<usize>, duration_ms: u32, ids: &mut IdGen) -> El {
+    El::new("p:cBhvr")
+        .child(ctn(ids.next()).attr("dur", duration_ms))
+        .child(target_shape(spid, paragraph))
+}
+
+type Effect = (u32, Animation, Option<usize>);
+
+fn click_group_el(group: &[Effect], ids: &mut IdGen) -> El {
     let outer_id = ids.next();
     let inner_id = ids.next();
     let effect_pars: Vec<El> = group
         .iter()
         .enumerate()
-        .map(|(i, &(spid, anim))| build_effect_par(spid, anim, i == 0, ids))
+        .map(|(i, &(spid, anim, paragraph))| build_effect_par(spid, anim, paragraph, i == 0, ids))
         .collect();
     let inner = ctn(inner_id)
         .attr("fill", "hold")
@@ -264,23 +333,39 @@ fn navigation_cond(tag: &'static str, evt: &str) -> El {
 }
 
 /// Emit native OOXML `<p:timing>` sequence for `(spid, Animation)` and `<video>`/`<audio>` entries.
-pub fn timing_xml(animated_shapes: &[(u32, Animation)], media: &[MediaTiming]) -> String {
+pub fn timing_xml(
+    animated_shapes: &[presentlib_pptx_core::AnimatedShape],
+    media: &[MediaTiming],
+) -> String {
     if animated_shapes.is_empty() && media.is_empty() {
         return String::new();
     }
-    let mut items: Vec<(usize, u32, Animation)> = animated_shapes
-        .iter()
-        .enumerate()
-        .map(|(idx, (spid, anim))| (idx, *spid, *anim))
-        .collect();
-    items.sort_by_key(|(idx, _, anim)| (anim.order.unwrap_or(u32::MAX), *idx));
-
-    let mut groups: Vec<Vec<(u32, Animation)>> = Vec::new();
-    for (_, spid, anim) in items {
-        if anim.trigger == AnimationTrigger::OnClick || groups.is_empty() {
-            groups.push(vec![(spid, anim)]);
-        } else if let Some(last) = groups.last_mut() {
-            last.push((spid, anim));
+    let mut items: Vec<_> = animated_shapes.iter().collect();
+    items.sort_by_key(|item| item.animation.order.unwrap_or(u32::MAX));
+    let mut groups: Vec<Vec<Effect>> = Vec::new();
+    let mut named = std::collections::HashMap::<&str, usize>::new();
+    for item in items {
+        let mut anim = item.animation;
+        let paragraph = item.paragraphs.map(|_| 0);
+        let active_group = groups.len().saturating_sub(1);
+        if let Some(name) = &item.click_group {
+            if let Some(&index) = named.get(name.as_str()) {
+                anim.trigger = AnimationTrigger::WithPrevious;
+                groups[index].push((item.id, anim, paragraph));
+            } else {
+                named.insert(name.as_str(), groups.len());
+                groups.push(vec![(item.id, anim, paragraph)]);
+            }
+        } else if anim.trigger == AnimationTrigger::OnClick || groups.is_empty() {
+            groups.push(vec![(item.id, anim, paragraph)]);
+        } else {
+            groups[active_group].push((item.id, anim, paragraph));
+        }
+        if let Some(count) = item.paragraphs {
+            anim.trigger = AnimationTrigger::OnClick;
+            for index in 1..count {
+                groups.push(vec![(item.id, anim, Some(index))]);
+            }
         }
     }
 
@@ -303,7 +388,7 @@ pub fn timing_xml(animated_shapes: &[(u32, Animation)], media: &[MediaTiming]) -
             let c_media = El::new("p:cMediaNode")
                 .attr_opt("mute", m.muted.then_some(1))
                 .child(ctn_el)
-                .child(target_shape(m.spid));
+                .child(target_shape(m.spid, None));
             auto_nodes.push(El::new(media_tag).child(c_media));
         }
         if !auto_nodes.is_empty() {
@@ -334,6 +419,18 @@ pub fn timing_xml(animated_shapes: &[(u32, Animation)], media: &[MediaTiming]) -
         .attr("restart", "never")
         .attr("nodeType", "tmRoot")
         .child(El::new("p:childTnLst").child(seq));
-    let timing = El::new("p:timing").child(El::new("p:tnLst").child(El::new("p:par").child(root)));
+    let builds = animated_shapes
+        .iter()
+        .filter(|shape| shape.paragraphs.is_some())
+        .map(|shape| {
+            El::new("p:bldP")
+                .attr("spid", shape.id)
+                .attr("grpId", shape.id)
+                .attr("build", "p")
+        })
+        .collect::<Vec<_>>();
+    let timing = El::new("p:timing")
+        .child(El::new("p:tnLst").child(El::new("p:par").child(root)))
+        .child_opt((!builds.is_empty()).then(|| El::new("p:bldLst").children(builds)));
     format!("  {timing}\n")
 }

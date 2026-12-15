@@ -11,12 +11,37 @@ use presentlib_ir::security::limits;
 use rquickjs::{Context, Function, Runtime};
 use serde_json::Value;
 
-use crate::ScriptError;
-use crate::sources::{normalize_exports, read_script_asset};
+use crate::extensions::ExtensionKind;
+use crate::sources::{ScriptSource, normalize_exports, read_script_asset};
+use crate::{ExtensionRegistry, ScriptError};
 
 const JS_MAX_STACK_BYTES: usize = 1024 * 1024;
 
 const JS_PRELUDE: &str = r#"
+globalThis.presentlib = (() => {
+  const invoke = __presentlib_invoke;
+  const parse = JSON.parse;
+  const stringify = JSON.stringify;
+  const execute = (provider, name, args) => {
+    if (typeof name !== "string") throw new TypeError("expected an extension name");
+    const json = stringify(args, (_, value) => {
+      if (value === null || typeof value === "string" || typeof value === "boolean"
+          || typeof value === "object" || (typeof value === "number" && Number.isFinite(value))) {
+        return value;
+      }
+      throw new TypeError("extension '" + name + "' requires JSON-compatible arguments");
+    });
+    const response = parse(invoke(provider, name, json));
+    if (!response.ok) throw new Error(response.error);
+    return response.value;
+  };
+  return Object.freeze({
+    call: (name, args = null) => execute(false, name, args),
+    data: (name, args = null) => execute(true, name, args)
+  });
+})();
+delete globalThis.__presentlib_invoke;
+
 function loadJSON(relPath) {
   return JSON.parse(__presentlib_read_file(String(relPath)));
 }
@@ -97,7 +122,10 @@ pub(crate) fn install_prelude(
     context: &Context,
     base_dir: Option<&Path>,
     timed_out: &AtomicBool,
+    extensions: &ExtensionRegistry,
 ) -> Result<(), ScriptError> {
+    let extensions = extensions.clone();
+    let extension_base = base_dir.map(Path::to_path_buf);
     let base_owned: Option<PathBuf> = base_dir.map(Path::to_path_buf);
     context.with(|ctx| {
         let read_fn = Function::new(
@@ -113,6 +141,49 @@ pub(crate) fn install_prelude(
         ctx.globals()
             .set("__presentlib_read_file", read_fn)
             .map_err(js_err)?;
+        let remaining = std::cell::Cell::new(limits().template_nodes.min(4096));
+        let max_bytes = limits().input_bytes.min(limits().script_heap_bytes as u64);
+        let remaining_bytes = std::cell::Cell::new(max_bytes);
+        let invoke = Function::new(
+            ctx.clone(),
+            move |provider: bool, name: String, json: String| {
+                let result = (|| {
+                    let count = remaining
+                        .get()
+                        .checked_sub(1)
+                        .ok_or("extension call limit exceeded")?;
+                    remaining.set(count);
+                    if json.len() as u64 > max_bytes {
+                        return Err("extension arguments exceed byte budget".to_owned());
+                    }
+                    let arguments =
+                        serde_json::from_str(&json).map_err(|error| error.to_string())?;
+                    let kind = if provider {
+                        ExtensionKind::DataProvider
+                    } else {
+                        ExtensionKind::Function
+                    };
+                    let output =
+                        extensions.invoke(kind, &name, arguments, extension_base.as_deref())?;
+                    let encoded = serde_json::json!({"ok": true, "value": output}).to_string();
+                    let bytes = (json.len() as u64).saturating_add(encoded.len() as u64);
+                    remaining_bytes.set(
+                        remaining_bytes
+                            .get()
+                            .checked_sub(bytes)
+                            .ok_or("extension calls exceed cumulative byte budget")?,
+                    );
+                    Ok(encoded)
+                })();
+                result.unwrap_or_else(|error: String| {
+                    serde_json::json!({"ok": false, "error": error}).to_string()
+                })
+            },
+        )
+        .map_err(js_err)?;
+        ctx.globals()
+            .set("__presentlib_invoke", invoke)
+            .map_err(js_err)?;
         ctx.eval::<(), _>(JS_PRELUDE)
             .map_err(|e| format_js_err(&ctx, e, timed_out))
     })
@@ -121,13 +192,18 @@ pub(crate) fn install_prelude(
 /// Evaluates the collected scripts in document order.
 pub(crate) fn run_scripts(
     context: &Context,
-    scripts: &[String],
+    scripts: &[ScriptSource],
     timed_out: &AtomicBool,
 ) -> Result<(), ScriptError> {
     context.with(|ctx| {
         for src in scripts {
-            ctx.eval::<(), _>(normalize_exports(src))
-                .map_err(|e| format_js_err(&ctx, e, timed_out))?;
+            ctx.eval::<(), _>(normalize_exports(&src.text))
+                .map_err(|e| match format_js_err(&ctx, e, timed_out) {
+                    ScriptError::Js(message) => {
+                        ScriptError::Js(format!("{}: {message}", src.origin))
+                    }
+                    other => other,
+                })?;
         }
         Ok(())
     })

@@ -3,7 +3,7 @@ use std::process::{Command, ExitCode};
 
 use clap::Args;
 use presentlib_layout::{LayoutOptions, layout_deck_with};
-use presentlib_parse::parse_deck_file;
+use presentlib_parse::{native_host_options, parse_deck_file_with_options};
 use presentlib_pptx::write_pptx_file;
 use presentlib_style::style_deck;
 
@@ -17,10 +17,16 @@ pub(crate) struct VerifyArgs {
     /// Output directory for .pptx and rendered PDF
     #[arg(short, long)]
     output: Option<PathBuf>,
+    /// Check generated package features and compare a decompile/rebuild.
+    #[arg(long)]
+    native: bool,
+    /// Print the native package report as JSON.
+    #[arg(long, requires = "native")]
+    json: bool,
 }
 
 pub(crate) fn run(args: VerifyArgs) -> CliResult<ExitCode> {
-    if !presentlib_ir::security::allows_external_diagrams() {
+    if !args.native && !presentlib_ir::security::allows_external_diagrams() {
         return Err(
             "the compiler security profile disables external verification processes".into(),
         );
@@ -30,7 +36,7 @@ pub(crate) fn run(args: VerifyArgs) -> CliResult<ExitCode> {
         .unwrap_or_else(|| parent_or_cwd(&args.input).join("verify"));
     std::fs::create_dir_all(&dir)?;
 
-    let deck = parse_deck_file(&args.input)?;
+    let deck = parse_deck_file_with_options(&args.input, &native_host_options(None))?;
     let styled = style_deck(&deck);
     let laid = layout_deck_with(
         &styled,
@@ -46,6 +52,19 @@ pub(crate) fn run(args: VerifyArgs) -> CliResult<ExitCode> {
 
     let pptx_path = dir.join(format!("{}.pptx", file_stem_or_deck(&args.input)));
     write_pptx_file(&laid, &pptx_path, args.input.parent())?;
+    if args.native {
+        let report = super::native_report::check(&pptx_path, laid)?;
+        if args.json {
+            println!("{}", serde_json::to_string_pretty(&report)?);
+        } else {
+            super::native_report::print(&report);
+        }
+        return Ok(if report.rebuild_error.is_some() {
+            ExitCode::FAILURE
+        } else {
+            ExitCode::SUCCESS
+        });
+    }
     println!("wrote {}", pptx_path.display());
 
     render_pdf_with_libreoffice(&pptx_path, &dir)?;

@@ -5,9 +5,9 @@ use std::sync::Arc;
 use presentlib_ir::security;
 use presentlib_ir::{Deck, Node, RawElement as DomElement, RawNode as DomNode, SlideSize};
 
-use crate::ParseError;
 #[cfg(not(target_arch = "wasm32"))]
 use crate::template::{load_template, parse_template};
+use crate::{CompilerOptions, ParseError};
 
 mod advisories;
 mod chart;
@@ -106,15 +106,15 @@ pub fn scan_markup(source: &str) -> Result<MarkupScan, ParseError> {
 pub fn parse_deck(
     source: &str,
     files: &Files<'_>,
-    template_override: Option<&Path>,
     source_file: Option<&Path>,
+    options: &CompilerOptions<'_>,
 ) -> Result<Deck, ParseError> {
-    let roots = expand_source_roots(source, files, source_file)?;
+    let roots = expand_source_roots(source, files, source_file, options)?;
     let mut deck = Deck::default();
 
     let deck_el = find_element_recursive(&roots, "deck");
     populate_deck_metadata(&mut deck, deck_el, &roots);
-    apply_template(&mut deck, files, template_override, deck_el)?;
+    apply_template(&mut deck, files, options.template, deck_el)?;
 
     let elements_to_scan: &[DomNode] = match deck_el {
         Some(el) => &el.children,
@@ -131,6 +131,9 @@ pub fn parse_deck(
         &mut deck_footer,
     )?;
 
+    for (index, slide) in deck.slides.iter().enumerate() {
+        advisories::collect_native_advisories(&slide.root, index, &mut deck.diagnostics);
+    }
     Ok(deck)
 }
 
@@ -138,14 +141,9 @@ fn expand_source_roots(
     source: &str,
     files: &Files<'_>,
     source_file: Option<&Path>,
+    _options: &CompilerOptions<'_>,
 ) -> Result<Vec<DomNode>, ParseError> {
-    if source.len() as u64 > security::limits().input_bytes {
-        return Err(ParseError::Html {
-            line: 1,
-            col: 1,
-            message: "HTML input exceeds the configured byte limit".into(),
-        });
-    }
+    files.charge_source_bytes(source.len())?;
     let mut parser = source_file
         .map_or_else(
             || HtmlParser::new(source),
@@ -156,9 +154,20 @@ fn expand_source_roots(
     let raw_roots = resolve_includes(&parsed_roots, files)?;
     #[cfg(feature = "script")]
     let roots = if security::allows_scripts() {
+        let empty = presentlib_script::ExtensionRegistry::default();
+        let extensions = _options.extensions.unwrap_or(&empty);
         let mut preloaded = HtmlParser::new(presentlib_script::STDLIB_HTML).parse_nodes(None)?;
         collect_linked_components(&raw_roots, files, &mut preloaded)?;
-        presentlib_script::expand_dom_with_stdlib(&raw_roots, &preloaded, files.base_dir())?
+        let mut roots = presentlib_script::expand_dom_with_extensions(
+            &raw_roots,
+            &preloaded,
+            files.base_dir(),
+            extensions,
+        )?;
+        extensions
+            .expand_elements(&mut roots)
+            .map_err(ParseError::Extension)?;
+        roots
     } else {
         components::expand_static_components(&raw_roots)?
     };

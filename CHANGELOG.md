@@ -5,6 +5,29 @@ All notable changes to **presentlib** are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+## [0.7.0] - 2026-12-15
+
+### Added
+
+- Export editable PowerPoint text with paragraph indents, tabs, list markers, text columns, and vertical text. Check whether text fits its columns and report overflow.
+- Animate paragraphs in sequence or start named groups on one click. Add the `blinds-in` and `fly-out` effects, adjustable preset shapes, and native connector controls.
+- Bind charts and tables to PowerPoint placeholders. Resolve inherited placeholder geometry through each layout’s slide master.
+- Use `presentlib inspect --native` to see which authored features export natively. Use `presentlib verify --native` to see which slide XML signatures survive decompilation and rebuild. The quarterly review example reports losses in text columns, list formatting, paragraph animations, and shape adjustments during that round trip.
+- Extend the native Rust compiler with JavaScript functions, data providers, custom elements, and ordered transforms. The quarterly review example includes a custom Rust host.
+
+### Fixed
+
+- Make the templates and slide reuse guide build in strict mode. The example uses its generated blank PowerPoint layout and resolves colors from the inherited theme.
+
+### Security
+
+- Share one byte budget across deck markup, includes, linked stylesheets, and linked components. Bound expanded ZIP reads in native verification.
+- Validate the content type and XML of copied PowerPoint parts. Reject unapproved PowerPoint actions during template import and slide reuse.
+- Write decompiled files through directory handles and replace each output file atomically to protect existing symlink and hard-link targets.
+- Update `quick-xml` to 0.41.0 and `zip` to 9.0.5 to address published dependency advisories.
+
 ## [0.6.0] - 2026-12-15
 
 ### Added
@@ -189,7 +212,9 @@ Development snapshot included in the public v0.3.0 release.
 - `<connector>`, `<layout>`, merged table cells (`colspan`/`rowspan`), image `crop`, `dev` live-reloading Studio, `decompile` `.pptx` reverse-compiler, `lint`, `inspect`, and `verify` CLI commands, plus Python (`presentlib_rs`) and WebAssembly bindings.
 - Versioned mdBook + `cargo doc` documentation workflow.
 
-[Unreleased]: https://github.com/siddharthgolecha/presentlib/compare/v0.5.0...HEAD
+[Unreleased]: https://github.com/siddharthgolecha/presentlib/compare/v0.7.0...HEAD
+[0.7.0]: https://github.com/siddharthgolecha/presentlib/compare/v0.6.0...v0.7.0
+[0.6.0]: https://github.com/siddharthgolecha/presentlib/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/siddharthgolecha/presentlib/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/siddharthgolecha/presentlib/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/siddharthgolecha/presentlib/compare/v0.2.0...v0.3.0

@@ -224,3 +224,139 @@ fn css_companion_features_style_widgets_lists_rtl_captions_pseudos_and_axes() {
     assert!(chart1.contains("val=\"94A3B8\""));
     assert!(chart1.contains("<a:prstDash val=\"dash\"/>"));
 }
+
+#[test]
+fn native_properties_survive_compile_and_have_static_previews() {
+    let source = r#"<deck><slide show-master-artwork="false">
+      <p width="300pt" height="72pt" text-columns="2" text-column-gap="14pt"
+          paragraph-margin="20pt" hanging-indent="10pt" tab-stops="42pt:right">Plan</p>
+      <ol width="320pt" height="70pt" animate="appear" animate-by="paragraph" numbering="decimal-paren">
+        <li>Count cases</li><li>Assign a reviewer</li>
+      </ol>
+      <shape kind="arrow" width="100pt" height="30pt" tip-adjustment="65%" shaft-adjustment="40%"
+          animate="blinds-in" animate-group="next" />
+      <shape kind="rounded" width="100pt" height="30pt" corner-adjustment="15%"
+          animate="fly-out" animate-group="next" />
+      <connector x1="24pt" y1="300pt" x2="240pt" y2="315pt" line-cap="round"
+          line-join="bevel" arrow-start="diamond" arrow-end="open" arrow-end-length="large"/>
+    </slide></deck>"#;
+    let deck = parse_deck_str(source, None).unwrap();
+    let layout = layout_deck(&style_deck(&deck));
+    let bytes = render_pptx_bytes(&layout, None).unwrap();
+    let slide = read_zip_entry(&bytes, "ppt/slides/slide1.xml");
+    for fragment in [
+        r#"showMasterSp="0""#,
+        r#"numCol="2""#,
+        r#"marL="254000""#,
+        r#"indent="-127000""#,
+        r#"<a:tab pos="533400" algn="r""#,
+        r#"<a:buAutoNum type="arabicParenR""#,
+        r#"<p:pRg st="1" end="1""#,
+        r#"filter="blinds(horizontal)""#,
+        r#"nodeType="withEffect""#,
+        r#"fmla="val 65000""#,
+        r#"cap="rnd""#,
+        "<a:bevel",
+        r#"<a:headEnd type="diamond""#,
+        r#"<a:tailEnd type="arrow" w="med" len="lg""#,
+    ] {
+        assert!(slide.contains(fragment), "missing {fragment}");
+    }
+    let svgs = render_deck_svgs(&layout, SvgOptions::default());
+    assert!(svgs[0].contains("stroke-linecap=\"round\""));
+    assert!(svgs[0].contains("marker-start"));
+    assert!(svgs[0].contains("1)"));
+}
+
+#[test]
+fn strict_build_checks_text_against_individual_columns() {
+    let dir = tempfile::tempdir().unwrap();
+    let input = dir.path().join("deck.html");
+    let output = dir.path().join("deck.pptx");
+    let build = |source: &str| {
+        std::fs::write(&input, source).unwrap();
+        std::process::Command::new(env!("CARGO_BIN_EXE_presentlib"))
+            .args(["build", "--strict"])
+            .arg(&input)
+            .arg("-o")
+            .arg(&output)
+            .output()
+            .unwrap()
+    };
+    let source = r#"<deck><slide><p width="240pt" height="50pt" font-size="16pt"
+        text-columns="2" text-column-gap="150pt">One two six red blue gray tan green four</p>
+        </slide></deck>"#;
+    let overflow = build(source);
+    assert!(!overflow.status.success());
+    assert!(String::from_utf8_lossy(&overflow.stderr).contains("text overflows box vertically"));
+    assert!(!output.exists());
+    let fits = build(&source.replace("50pt", "140pt"));
+    assert!(
+        fits.status.success(),
+        "{}",
+        String::from_utf8_lossy(&fits.stderr)
+    );
+}
+
+#[test]
+fn native_report_distinguishes_invalid_controls_and_round_trip_loss() {
+    let dir = tempfile::tempdir().unwrap();
+    let input = dir.path().join("deck.html");
+    std::fs::write(
+        &input,
+        r#"<deck><slide>
+        <p id="invalid" width="400pt" height="60pt" text-columns="17" animate="teleport">Invalid</p>
+        <p id="tabbed" width="400pt" height="60pt" tab-stops="48pt:right">Tab</p>
+        <p id="columns" width="400pt" height="80pt" text-columns="2">Columns</p>
+        </slide></deck>"#,
+    )
+    .unwrap();
+    let run = |args: &[&str]| {
+        let output = std::process::Command::new(env!("CARGO_BIN_EXE_presentlib"))
+            .args(args)
+            .arg(&input)
+            .output()
+            .unwrap();
+        assert!(
+            output.status.success(),
+            "{}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        serde_json::from_slice::<serde_json::Value>(&output.stdout).unwrap()
+    };
+    let inspect = run(&["inspect", "--native"]);
+    let features = inspect["features"].as_array().unwrap();
+    for (attribute, support) in [
+        ("animate", "unsupported"),
+        ("tab-stops", "approximated"),
+        ("text-columns", "native"),
+    ] {
+        assert!(
+            features
+                .iter()
+                .any(|item| item["attribute"] == attribute && item["support"] == support)
+        );
+    }
+    for wrong in ["text-columns=17", "animate=teleport"] {
+        assert!(inspect["diagnostics"].to_string().contains(wrong));
+    }
+    let destination = dir.path().join("verify");
+    let report = run(&[
+        "verify",
+        "--native",
+        "--json",
+        "-o",
+        destination.to_str().unwrap(),
+    ]);
+    let features = report["features"].as_array().unwrap();
+    assert!(
+        features
+            .iter()
+            .any(|item| item["id"] == "tabbed" && item["round_trip"] == "lost")
+    );
+    assert!(
+        features
+            .iter()
+            .any(|item| item["id"] == "invalid" && item["round_trip"] == "not_measured")
+    );
+}
