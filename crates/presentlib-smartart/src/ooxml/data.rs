@@ -33,16 +33,16 @@ pub(super) fn build_data_xml(
         .points
         .push(pres_root_point(&pres_root_id, &doc_id, spec.items.len()));
     let root_cxn_id = model.alloc_id();
-    model.connections.push(pres_connection(
-        &root_cxn_id,
-        "presOf",
-        &doc_id,
-        &pres_root_id,
-        0,
+    model.connections.push(pres_connection(PresConnection {
+        model_id: &root_cxn_id,
+        kind: "presOf",
+        src_id: &doc_id,
+        dest_id: &pres_root_id,
+        src_ord: 0,
         layout_uri,
-    ));
+    }));
 
-    model.add_items(&spec.items, &doc_id);
+    model.add_items(&spec.items, &doc_id, 0);
 
     let shape_count = layout.shapes.len();
     for (idx, shape) in layout.shapes.iter().enumerate() {
@@ -52,25 +52,25 @@ pub(super) fn build_data_xml(
             .push(shape_pres_point(pres_id, idx, shape_count, shape.fill));
 
         let par_id = model.alloc_id();
-        model.connections.push(pres_connection(
-            &par_id,
-            "presParOf",
-            &pres_root_id,
-            pres_id,
-            idx,
+        model.connections.push(pres_connection(PresConnection {
+            model_id: &par_id,
+            kind: "presParOf",
+            src_id: &pres_root_id,
+            dest_id: pres_id,
+            src_ord: idx,
             layout_uri,
-        ));
+        }));
 
         if let Some(semantic_id) = model.semantic_ids.get(idx).cloned() {
             let bind_id = model.alloc_id();
-            model.connections.push(pres_connection(
-                &bind_id,
-                "presOf",
-                &semantic_id,
-                pres_id,
-                0,
+            model.connections.push(pres_connection(PresConnection {
+                model_id: &bind_id,
+                kind: "presOf",
+                src_id: &semantic_id,
+                dest_id: pres_id,
+                src_ord: 0,
                 layout_uri,
-            ));
+            }));
         }
     }
 
@@ -122,22 +122,24 @@ fn shape_pres_point(
         .child(El::new("dgm:spPr").child(solid_fill(fill)))
 }
 
-fn pres_connection(
-    model_id: &str,
-    kind: &str,
-    src_id: &str,
-    dest_id: &str,
+struct PresConnection<'a> {
+    model_id: &'a str,
+    kind: &'a str,
+    src_id: &'a str,
+    dest_id: &'a str,
     src_ord: usize,
-    layout_uri: &str,
-) -> El {
+    layout_uri: &'a str,
+}
+
+fn pres_connection(cxn: PresConnection<'_>) -> El {
     El::new("dgm:cxn")
-        .attr("modelId", model_id)
-        .attr("type", kind)
-        .attr("srcId", src_id)
-        .attr("destId", dest_id)
-        .attr("srcOrd", src_ord)
+        .attr("modelId", cxn.model_id)
+        .attr("type", cxn.kind)
+        .attr("srcId", cxn.src_id)
+        .attr("destId", cxn.dest_id)
+        .attr("srcOrd", cxn.src_ord)
         .attr("destOrd", 0)
-        .attr("presId", layout_uri)
+        .attr("presId", cxn.layout_uri)
 }
 
 /// Accumulates `dgm:pt` / `dgm:cxn` entries with deterministic model ids.
@@ -168,7 +170,10 @@ impl<'a> DataModel<'a> {
         deterministic_guid(self.salt, self.seq)
     }
 
-    fn add_items(&mut self, items: &[SmartArtItem], parent_id: &str) {
+    fn add_items(&mut self, items: &[SmartArtItem], parent_id: &str, depth: usize) {
+        if depth >= crate::MAX_SMARTART_DEPTH {
+            return;
+        }
         for (ord, item) in items.iter().enumerate() {
             let node_id = self.alloc_id();
             let par_trans_id = self.alloc_id();
@@ -192,7 +197,7 @@ impl<'a> DataModel<'a> {
                     .attr("sibTransId", &sib_trans_id),
             );
 
-            self.add_items(&item.children, &node_id);
+            self.add_items(&item.children, &node_id, depth + 1);
         }
     }
 

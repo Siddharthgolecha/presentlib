@@ -73,10 +73,20 @@ fn run_byte_range(run: &cosmic_text::LayoutRun<'_>) -> (usize, usize) {
 }
 
 fn line_height(ln: &LayoutNode) -> f32 {
-    let font_size = ln.effective_font_size;
-    ln.style
+    let font_size = if ln.effective_font_size.is_finite() {
+        ln.effective_font_size.clamp(0.5, 2000.0)
+    } else {
+        12.0
+    };
+    let lh = ln
+        .style
         .line_height_at(font_size)
-        .max(font_size * MIN_LINE_HEIGHT_FACTOR)
+        .max(font_size * MIN_LINE_HEIGHT_FACTOR);
+    if lh.is_finite() {
+        lh.clamp(1.0, 4000.0)
+    } else {
+        font_size * MIN_LINE_HEIGHT_FACTOR
+    }
 }
 
 fn span_highlight_color(span: &RichSpan, theme: &Theme) -> Option<Color> {
@@ -184,14 +194,20 @@ struct ShapedLine {
     highlights: Vec<(f32, f32, Color)>,
 }
 
+/// What `<tspan>` styling depends on besides the span itself.
+#[derive(Clone, Copy)]
+struct TspanStyle<'a> {
+    ln: &'a LayoutNode,
+    theme: &'a Theme,
+    font: FontCss<'a>,
+}
+
 /// `<tspan>` markup for the part of each span that falls on the line `[line_start, line_end)`.
 fn build_line_tspans(
     (line_start, line_end): (usize, usize),
     spans_with_ranges: &[SpanRange<'_>],
     plain: &str,
-    ln: &LayoutNode,
-    theme: &Theme,
-    font: FontCss<'_>,
+    TspanStyle { ln, theme, font }: TspanStyle<'_>,
 ) -> String {
     let mut out = String::new();
     for (s_start, s_end, span) in spans_with_ranges {
@@ -216,7 +232,8 @@ fn build_line_tspans(
         if let Some(shift) = script_shift_attrs(span, ln.effective_font_size) {
             attrs.push_str(&shift);
         }
-        let tspan = wrap_in_tspan(&attrs, &svg_escape(&plain[lo..hi]));
+        let slice = plain.get(lo..hi).unwrap_or_default();
+        let tspan = wrap_in_tspan(&attrs, &svg_escape(slice));
         if let Some(href) = span
             .href
             .as_deref()
@@ -309,11 +326,53 @@ impl SvgRenderer<'_> {
         ranges: &[SpanRange<'_>],
         config: LineShapeConfig,
     ) -> Vec<ShapedLine> {
-        let font_size = ln.effective_font_size;
+        if !ln.effective_font_size.is_finite() || ln.effective_font_size <= 0.0 {
+            return Vec::new();
+        }
+        if !plain.contains(['\n', '\r']) {
+            return self.shape_single_line(ln, plain, ranges, config);
+        }
+        let mut out = Vec::new();
+        let mut line_start = 0usize;
+        for segment in plain.split('\n') {
+            let line_len = segment.strip_suffix('\r').map_or(segment.len(), str::len);
+            let line_end = line_start + line_len;
+            let line_str = &plain[line_start..line_end];
+            if line_str.is_empty() {
+                out.push(ShapedLine {
+                    markup: String::new(),
+                    line_w: 0.0,
+                    highlights: Vec::new(),
+                });
+            } else {
+                let line_ranges: Vec<SpanRange<'_>> = ranges
+                    .iter()
+                    .filter_map(|&(s_start, s_end, span)| {
+                        let lo = s_start.max(line_start);
+                        let hi = s_end.min(line_end);
+                        (lo < hi).then_some((lo - line_start, hi - line_start, span))
+                    })
+                    .collect();
+                out.extend(self.shape_single_line(ln, line_str, &line_ranges, config));
+            }
+            line_start += segment.len() + 1;
+        }
+        out
+    }
+
+    fn shape_single_line(
+        &mut self,
+        ln: &LayoutNode,
+        plain: &str,
+        ranges: &[SpanRange<'_>],
+        config: LineShapeConfig,
+    ) -> Vec<ShapedLine> {
+        let font_size = ln.effective_font_size.clamp(0.5, 2000.0);
+        let lh = line_height(ln);
         let font = self.font_css();
         let family = font.shaping_family(&ln.style.font_family);
         let fs = &mut *self.font_system;
-        let mut buf = Buffer::new(fs, Metrics::new(font_size, line_height(ln)));
+        let mut buf = Buffer::new(fs, Metrics::new(font_size, lh));
         buf.set_wrap(
             fs,
             if config.wrap {
@@ -335,11 +394,10 @@ impl SvgRenderer<'_> {
             .iter()
             .any(|(_, _, span)| span.font_size.is_some() || span.font_family.is_some())
         {
-            let line_height = line_height(ln);
             let spans = ranges.iter().map(|(start, end, span)| {
                 (
-                    &plain[*start..*end],
-                    presentlib_layout::rich_span_attrs(span, attrs, line_height),
+                    plain.get(*start..*end).unwrap_or_default(),
+                    presentlib_layout::rich_span_attrs(span, attrs, lh),
                 )
             });
             buf.set_rich_text(fs, spans, attrs, Shaping::Advanced);
@@ -351,7 +409,16 @@ impl SvgRenderer<'_> {
             .map(|run| {
                 let range = run_byte_range(&run);
                 ShapedLine {
-                    markup: build_line_tspans(range, ranges, plain, ln, self.theme, font),
+                    markup: build_line_tspans(
+                        range,
+                        ranges,
+                        plain,
+                        TspanStyle {
+                            ln,
+                            theme: self.theme,
+                            font,
+                        },
+                    ),
                     line_w: run.line_w,
                     highlights: collect_line_highlights(&run, ranges, self.theme),
                 }

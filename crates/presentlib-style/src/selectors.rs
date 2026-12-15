@@ -2,7 +2,7 @@
 
 use presentlib_ir::{
     AttributeOperator, AttributeSelector, Combinator, ComplexSelector, CompoundSelector,
-    GeneratedSide, Node, PseudoClass,
+    GeneratedSide, Node, NodeKind, PseudoClass, TextDir,
 };
 
 #[derive(Clone, Copy)]
@@ -23,59 +23,82 @@ pub(crate) struct AncestorRef<'a> {
     pub(crate) pos: SiblingPos<'a>,
 }
 
-pub(crate) fn matches_complex(
-    sel: &ComplexSelector,
-    node: &Node,
-    ancestors: &[AncestorRef<'_>],
-    pos: SiblingPos<'_>,
-) -> bool {
-    matches_prefix(sel, sel.rest.len(), node, ancestors, pos, None)
+const MAX_SELECTOR_STEPS: usize = 4096;
+
+/// A node together with its ancestors and sibling position: where it sits in the tree.
+#[derive(Clone, Copy)]
+pub(crate) struct NodeSite<'a> {
+    pub(crate) node: &'a Node,
+    pub(crate) ancestors: &'a [AncestorRef<'a>],
+    pub(crate) pos: SiblingPos<'a>,
+}
+
+pub(crate) fn matches_complex(sel: &ComplexSelector, site: NodeSite<'_>) -> bool {
+    let mut budget = MAX_SELECTOR_STEPS;
+    matches_prefix(sel, sel.rest.len(), site, None, &mut budget)
 }
 
 pub(crate) fn matches_generated(
     sel: &ComplexSelector,
-    node: &Node,
-    ancestors: &[AncestorRef<'_>],
-    pos: SiblingPos<'_>,
+    site: NodeSite<'_>,
     side: GeneratedSide,
 ) -> bool {
-    matches_prefix(sel, sel.rest.len(), node, ancestors, pos, Some(side))
+    let mut budget = MAX_SELECTOR_STEPS;
+    matches_prefix(sel, sel.rest.len(), site, Some(side), &mut budget)
 }
 
 fn matches_prefix(
     sel: &ComplexSelector,
     steps: usize,
-    node: &Node,
-    ancestors: &[AncestorRef<'_>],
-    pos: SiblingPos<'_>,
+    subject: NodeSite<'_>,
     generated: Option<GeneratedSide>,
+    budget: &mut usize,
 ) -> bool {
+    let Some(next) = budget.checked_sub(1) else {
+        return false;
+    };
+    *budget = next;
     if steps == 0 {
-        return matches_compound(&sel.head, node, ancestors, pos, generated);
+        return matches_compound(&sel.head, subject, generated, budget);
     }
     let (comb, target) = &sel.rest[steps - 1];
-    if !matches_compound(target, node, ancestors, pos, generated) {
+    if !matches_compound(target, subject, generated, budget) {
         return false;
     }
+    matches_combinator(sel, steps - 1, *comb, subject, budget)
+}
+
+/// Whether the remaining `steps` of `sel` match a node related to `subject` by `comb`.
+fn matches_combinator(
+    sel: &ComplexSelector,
+    steps: usize,
+    comb: Combinator,
+    subject: NodeSite<'_>,
+    budget: &mut usize,
+) -> bool {
+    let NodeSite { ancestors, pos, .. } = subject;
     match comb {
         Combinator::Child => ancestors.split_last().is_some_and(|(parent, above)| {
-            matches_prefix(sel, steps - 1, parent.node, above, parent.pos, None)
+            let parent = NodeSite {
+                node: parent.node,
+                ancestors: above,
+                pos: parent.pos,
+            };
+            matches_prefix(sel, steps, parent, None, budget)
         }),
         Combinator::Descendant => ancestors.iter().enumerate().rev().any(|(i, ancestor)| {
-            matches_prefix(
-                sel,
-                steps - 1,
-                ancestor.node,
-                &ancestors[..i],
-                ancestor.pos,
-                None,
-            )
+            let ancestor = NodeSite {
+                node: ancestor.node,
+                ancestors: &ancestors[..i],
+                pos: ancestor.pos,
+            };
+            matches_prefix(sel, steps, ancestor, None, budget)
         }),
         Combinator::AdjacentSibling | Combinator::GeneralSibling => {
             let Some(prior) = pos.siblings.get(..pos.index) else {
                 return false;
             };
-            let limit = if *comb == Combinator::AdjacentSibling {
+            let limit = if comb == Combinator::AdjacentSibling {
                 1
             } else {
                 prior.len()
@@ -86,14 +109,12 @@ fn matches_prefix(
                 .rev()
                 .take(limit)
                 .any(|(index, sibling)| {
-                    matches_prefix(
-                        sel,
-                        steps - 1,
-                        sibling,
+                    let sibling = NodeSite {
+                        node: sibling,
                         ancestors,
-                        SiblingPos { index, ..pos },
-                        None,
-                    )
+                        pos: SiblingPos { index, ..pos },
+                    };
+                    matches_prefix(sel, steps, sibling, None, budget)
                 })
         }
     }
@@ -101,11 +122,11 @@ fn matches_prefix(
 
 fn matches_compound(
     sel: &CompoundSelector,
-    node: &Node,
-    ancestors: &[AncestorRef<'_>],
-    pos: SiblingPos<'_>,
+    subject: NodeSite<'_>,
     generated: Option<GeneratedSide>,
+    budget: &mut usize,
 ) -> bool {
+    let node = subject.node;
     if sel.pseudos.iter().find_map(|p| match p {
         PseudoClass::Generated(side) => Some(*side),
         _ => None,
@@ -125,7 +146,18 @@ fn matches_compound(
     {
         return false;
     }
-    sel.pseudos.iter().all(|pseudo| match pseudo {
+    sel.pseudos
+        .iter()
+        .all(|pseudo| matches_pseudo(pseudo, subject, budget))
+}
+
+fn matches_pseudo(pseudo: &PseudoClass, subject: NodeSite<'_>, budget: &mut usize) -> bool {
+    let NodeSite {
+        node,
+        ancestors,
+        pos,
+    } = subject;
+    match pseudo {
         // PresentLib reserves :root for deck theme variables.
         PseudoClass::Root => false,
         PseudoClass::Generated(_) => true,
@@ -153,11 +185,30 @@ fn matches_compound(
         PseudoClass::Attribute(test) => matches_attribute(test, node),
         PseudoClass::Is(selectors) | PseudoClass::Where(selectors) => selectors
             .iter()
-            .any(|s| matches_complex(s, node, ancestors, pos)),
+            .any(|s| matches_prefix(s, s.rest.len(), subject, None, budget)),
         PseudoClass::Not(selectors) => selectors
             .iter()
-            .all(|s| !matches_complex(s, node, ancestors, pos)),
-    })
+            .all(|s| !matches_prefix(s, s.rest.len(), subject, None, budget)),
+        PseudoClass::Checked => matches!(node.kind, NodeKind::Checkbox { checked: true, .. }),
+        PseudoClass::Link => node.href.is_some(),
+        PseudoClass::Dir(expected) => {
+            let resolved = node
+                .dir
+                .or_else(|| ancestors.iter().rev().find_map(|a| a.node.dir))
+                .unwrap_or(TextDir::Ltr);
+            resolved == *expected
+        }
+        PseudoClass::Lang(prefix) => {
+            let actual = node
+                .lang
+                .as_deref()
+                .or_else(|| ancestors.iter().rev().find_map(|a| a.node.lang.as_deref()));
+            actual.is_some_and(|raw| {
+                let lower = raw.trim().to_ascii_lowercase();
+                lower == *prefix || lower.starts_with(&format!("{prefix}-"))
+            })
+        }
+    }
 }
 
 fn matches_attribute(test: &AttributeSelector, node: &Node) -> bool {

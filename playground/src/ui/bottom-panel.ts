@@ -218,44 +218,112 @@ export class BottomPanel {
 
   private renderOutput(state: Readonly<import("./state").AppState>): void {
     const res = state.lastCompileResponse ?? state.lastSuccessfulResponse;
+    this.outputContainer.replaceChildren();
 
-    let html = `<div><div class="output-section-title">Build & Performance</div>`;
+    const timingSection = document.createElement("div");
+    const timingTitle = document.createElement("div");
+    timingTitle.className = "output-section-title";
+    timingTitle.textContent = "Build & Performance";
+    timingSection.appendChild(timingTitle);
+
     if (res && res.timings) {
-      html += `
-        <table class="output-table">
-          <thead><tr><th>Phase</th><th>Duration</th></tr></thead>
-          <tbody>
-            <tr><td>Parse</td><td>${res.timings.parseMs != null ? `${res.timings.parseMs.toFixed(1)} ms` : "—"}</td></tr>
-            <tr><td>Cascade & Style</td><td>${res.timings.styleMs != null ? `${res.timings.styleMs.toFixed(1)} ms` : "—"}</td></tr>
-            <tr><td>Layout</td><td>${res.timings.layoutMs != null ? `${res.timings.layoutMs.toFixed(1)} ms` : "—"}</td></tr>
-            <tr><td>SVG Generation</td><td>${res.timings.svgMs != null ? `${res.timings.svgMs.toFixed(1)} ms` : "—"}</td></tr>
-            <tr><td><strong>Total</strong></td><td><strong>${res.timings.totalMs != null ? `${res.timings.totalMs.toFixed(1)} ms` : "—"}</strong></td></tr>
-          </tbody>
-        </table>
-      `;
+      const table = document.createElement("table");
+      table.className = "output-table";
+      const thead = document.createElement("thead");
+      const headRow = document.createElement("tr");
+      for (const h of ["Phase", "Duration"]) {
+        const th = document.createElement("th");
+        th.textContent = h;
+        headRow.appendChild(th);
+      }
+      thead.appendChild(headRow);
+      table.appendChild(thead);
+
+      const tbody = document.createElement("tbody");
+      const fmt = (ms: number | null | undefined): string => (ms != null ? `${ms.toFixed(1)} ms` : "—");
+      const rows: [string, string, boolean][] = [
+        ["Parse", fmt(res.timings.parseMs), false],
+        ["Cascade & Style", fmt(res.timings.styleMs), false],
+        ["Layout", fmt(res.timings.layoutMs), false],
+        ["SVG Generation", fmt(res.timings.svgMs), false],
+        ["Total", fmt(res.timings.totalMs), true],
+      ];
+      for (const [label, value, bold] of rows) {
+        const tr = document.createElement("tr");
+        const tdLabel = document.createElement("td");
+        const tdVal = document.createElement("td");
+        if (bold) {
+          const s1 = document.createElement("strong");
+          s1.textContent = label;
+          tdLabel.appendChild(s1);
+          const s2 = document.createElement("strong");
+          s2.textContent = value;
+          tdVal.appendChild(s2);
+        } else {
+          tdLabel.textContent = label;
+          tdVal.textContent = value;
+        }
+        tr.append(tdLabel, tdVal);
+        tbody.appendChild(tr);
+      }
+      table.appendChild(tbody);
+      timingSection.appendChild(table);
     } else {
-      html += `<p style="color: var(--text-muted);">No compile timing data available.</p>`;
+      const p = document.createElement("p");
+      p.style.color = "var(--text-muted)";
+      p.textContent = "No compile timing data available.";
+      timingSection.appendChild(p);
     }
-    html += `</div>`;
+    this.outputContainer.appendChild(timingSection);
 
     if (res && res.fonts) {
-      html += `<div><div class="output-section-title">Font Analysis</div>`;
+      const fontSection = document.createElement("div");
+      const fontTitle = document.createElement("div");
+      fontTitle.className = "output-section-title";
+      fontTitle.textContent = "Font Analysis";
+      fontSection.appendChild(fontTitle);
+
       if (res.fonts.used && res.fonts.used.length > 0) {
-        html += `<p><strong>Used fonts:</strong> ${res.fonts.used.join(", ")}</p>`;
+        const p = document.createElement("p");
+        const strong = document.createElement("strong");
+        strong.textContent = "Used fonts:";
+        p.append(strong, document.createTextNode(` ${res.fonts.used.join(", ")}`));
+        fontSection.appendChild(p);
       }
       if (res.fonts.substituted && res.fonts.substituted.length > 0) {
-        html += `<table class="output-table" style="margin-top: 6px;">
-          <thead><tr><th>Requested Family</th><th>Bundled Substitute</th></tr></thead>
-          <tbody>
-            ${res.fonts.substituted.map((s) => `<tr><td>${s.requested}</td><td>${s.actual}</td></tr>`).join("")}
-          </tbody>
-        </table>`;
-      } else {
-        html += `<p style="color: var(--text-muted); margin-top: 4px;">No font substitutions required.</p>`;
-      }
-      html += `</div>`;
-    }
+        const table = document.createElement("table");
+        table.className = "output-table";
+        table.style.marginTop = "6px";
+        const thead = document.createElement("thead");
+        const headRow = document.createElement("tr");
+        for (const h of ["Requested Family", "Bundled Substitute"]) {
+          const th = document.createElement("th");
+          th.textContent = h;
+          headRow.appendChild(th);
+        }
+        thead.appendChild(headRow);
+        table.appendChild(thead);
 
-    this.outputContainer.innerHTML = html;
+        const tbody = document.createElement("tbody");
+        for (const s of res.fonts.substituted) {
+          const tr = document.createElement("tr");
+          const tdReq = document.createElement("td");
+          tdReq.textContent = s.requested;
+          const tdAct = document.createElement("td");
+          tdAct.textContent = s.actual;
+          tr.append(tdReq, tdAct);
+          tbody.appendChild(tr);
+        }
+        table.appendChild(tbody);
+        fontSection.appendChild(table);
+      } else {
+        const p = document.createElement("p");
+        p.style.color = "var(--text-muted)";
+        p.style.marginTop = "4px";
+        p.textContent = "No font substitutions required.";
+        fontSection.appendChild(p);
+      }
+      this.outputContainer.appendChild(fontSection);
+    }
   }
 }

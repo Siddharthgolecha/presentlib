@@ -97,8 +97,9 @@ pub fn to_omml_inline(node: &MathNode, font_size_pt: f32, color_hex: &str) -> St
     emit_fallback_runs(node, fallback_style, &mut fallback_runs);
     if fallback_runs.is_empty() {
         let sz = (font_size_pt * 100.0).round() as i32;
+        let clr = xml_escape(color_hex);
         fallback_runs = format!(
-            "<a:r><a:rPr lang=\"en-US\" sz=\"{sz}\" i=\"1\" dirty=\"0\"><a:solidFill><a:srgbClr val=\"{color_hex}\"/></a:solidFill><a:latin typeface=\"Cambria Math\"/></a:rPr><a:t></a:t></a:r>"
+            "<a:r><a:rPr lang=\"en-US\" sz=\"{sz}\" i=\"1\" dirty=\"0\"><a:solidFill><a:srgbClr val=\"{clr}\"/></a:solidFill><a:latin typeface=\"Cambria Math\"/></a:rPr><a:t></a:t></a:r>"
         );
     }
     format!(
@@ -111,7 +112,7 @@ fn emit_fallback_run(text: &str, form: RunForm, style: FallbackStyle<'_>, out: &
         return;
     }
     let sz = (style.run.font_size_pt * 100.0).round() as i32;
-    let clr = style.run.color;
+    let clr = xml_escape(style.run.color);
     let i = match form {
         RunForm::Italic => "1",
         RunForm::Normal => "0",
@@ -199,7 +200,7 @@ fn emit_fallback_runs(node: &MathNode, style: FallbackStyle<'_>, out: &mut Strin
 
 fn rpr_xml(style: RunStyle<'_>) -> String {
     let sz = (style.font_size_pt * 100.0).round() as i32;
-    let color_hex = style.color;
+    let color_hex = xml_escape(style.color);
     let b = if style.bold { " b=\"1\"" } else { "" };
     format!(
         "<a:rPr lang=\"en-US\" sz=\"{sz}\"{b}><a:solidFill><a:srgbClr val=\"{color_hex}\"/></a:solidFill><a:latin typeface=\"Cambria Math\"/></a:rPr>"
@@ -216,7 +217,6 @@ fn emit_run(text: &str, style: RunStyle<'_>, form: RunForm) -> String {
 }
 
 fn emit_node(node: &MathNode, style: RunStyle<'_>) -> String {
-    let script = style.scaled(SCRIPT_SIZE_RATIO);
     match node {
         MathNode::Row(items) => items.iter().map(|n| emit_node(n, style)).collect(),
         MathNode::Ident(s) => emit_run(s, style, RunForm::Italic),
@@ -236,6 +236,48 @@ fn emit_node(node: &MathNode, style: RunStyle<'_>) -> String {
             "<m:rad><m:radPr><m:degHide m:val=\"1\"/></m:radPr><m:deg/><m:e>{}</m:e></m:rad>",
             emit_node(rad, style)
         ),
+        MathNode::Sup(..) | MathNode::Sub(..) | MathNode::SubSup { .. } => {
+            emit_script_node(node, style)
+        }
+        MathNode::Nary { op, sub, sup, body } => {
+            emit_nary(NaryLimits { op, sub, sup, body }, style)
+        }
+        MathNode::GroupChr {
+            chr,
+            pos_bottom,
+            expr,
+            label,
+        } => {
+            let side = if *pos_bottom {
+                GroupSide::Bottom
+            } else {
+                GroupSide::Top
+            };
+            emit_group_chr(
+                GroupSpec {
+                    chr: *chr,
+                    side,
+                    expr,
+                    label: label.as_deref(),
+                },
+                style,
+            )
+        }
+        MathNode::Delim { left, right, inner } => format!(
+            "<m:d><m:dPr><m:begChr m:val=\"{}\"/><m:endChr m:val=\"{}\"/></m:dPr><m:e>{}</m:e></m:d>",
+            xml_escape(left),
+            xml_escape(right),
+            emit_node(inner, style)
+        ),
+        MathNode::Cases(rows) => emit_cases(rows, style),
+        MathNode::Aligned(rows) => emit_aligned(rows, style),
+        MathNode::Matrix { left, right, rows } => emit_matrix(left, right, rows, style),
+    }
+}
+
+fn emit_script_node(node: &MathNode, style: RunStyle<'_>) -> String {
+    let script = style.scaled(SCRIPT_SIZE_RATIO);
+    match node {
         MathNode::Sup(base, sup) => format!(
             "<m:sSup><m:e>{}</m:e><m:sup>{}</m:sup></m:sSup>",
             emit_node(base, style),
@@ -252,49 +294,38 @@ fn emit_node(node: &MathNode, style: RunStyle<'_>) -> String {
             emit_node(sub, script),
             emit_node(sup, script)
         ),
-        MathNode::Nary { op, sub, sup, body } => emit_nary(op, sub, sup, body, style),
-        MathNode::GroupChr {
-            chr,
-            pos_bottom,
-            expr,
-            label,
-        } => {
-            let side = if *pos_bottom {
-                GroupSide::Bottom
-            } else {
-                GroupSide::Top
-            };
-            emit_group_chr(*chr, side, expr, label.as_deref(), style)
-        }
-        MathNode::Delim { left, right, inner } => format!(
-            "<m:d><m:dPr><m:begChr m:val=\"{}\"/><m:endChr m:val=\"{}\"/></m:dPr><m:e>{}</m:e></m:d>",
-            xml_escape(left),
-            xml_escape(right),
-            emit_node(inner, style)
-        ),
-        MathNode::Cases(rows) => emit_cases(rows, style),
-        MathNode::Aligned(rows) => {
-            let mut es = String::new();
-            for row in rows {
-                let mut cell_xml = String::new();
-                for cell in row {
-                    cell_xml.push_str(&emit_node(cell, style));
-                }
-                es.push_str(&format!("<m:e>{cell_xml}</m:e>"));
-            }
-            format!("<m:eqArr>{es}</m:eqArr>")
-        }
-        MathNode::Matrix { left, right, rows } => emit_matrix(left, right, rows, style),
+        _ => String::new(),
     }
 }
 
-fn emit_nary(
-    op: &str,
-    sub: &Option<Box<MathNode>>,
-    sup: &Option<Box<MathNode>>,
-    body: &Option<Box<MathNode>>,
-    style: RunStyle<'_>,
-) -> String {
+fn emit_aligned(rows: &[Vec<MathNode>], style: RunStyle<'_>) -> String {
+    let mut es = String::new();
+    for row in rows {
+        let mut cell_xml = String::new();
+        for cell in row {
+            cell_xml.push_str(&emit_node(cell, style));
+        }
+        es.push_str(&format!("<m:e>{cell_xml}</m:e>"));
+    }
+    format!("<m:eqArr>{es}</m:eqArr>")
+}
+
+struct NaryLimits<'a> {
+    op: &'a str,
+    sub: &'a Option<Box<MathNode>>,
+    sup: &'a Option<Box<MathNode>>,
+    body: &'a Option<Box<MathNode>>,
+}
+
+struct GroupSpec<'a> {
+    chr: char,
+    side: GroupSide,
+    expr: &'a MathNode,
+    label: Option<&'a MathNode>,
+}
+
+fn emit_nary(limits: NaryLimits<'_>, style: RunStyle<'_>) -> String {
+    let NaryLimits { op, sub, sup, body } = limits;
     let script_xml = |n: &Option<Box<MathNode>>| {
         n.as_deref()
             .map(|n| emit_node(n, style.scaled(SCRIPT_SIZE_RATIO)))
@@ -338,13 +369,13 @@ fn emit_nary(
     format!("{base}{body_xml}")
 }
 
-fn emit_group_chr(
-    chr: char,
-    side: GroupSide,
-    expr: &MathNode,
-    label: Option<&MathNode>,
-    style: RunStyle<'_>,
-) -> String {
+fn emit_group_chr(spec: GroupSpec<'_>, style: RunStyle<'_>) -> String {
+    let GroupSpec {
+        chr,
+        side,
+        expr,
+        label,
+    } = spec;
     let pos_val = match side {
         GroupSide::Bottom => "bot",
         GroupSide::Top => "top",

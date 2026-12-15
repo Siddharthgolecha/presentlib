@@ -71,6 +71,130 @@ pub enum AxisScale {
     Log,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum TickMark {
+    #[default]
+    None,
+    Inside,
+    Outside,
+    Cross,
+}
+
+impl TickMark {
+    pub fn parse(raw: &str) -> Option<Self> {
+        match raw.trim().to_ascii_lowercase().as_str() {
+            "none" | "off" | "false" => Some(Self::None),
+            "in" | "inside" => Some(Self::Inside),
+            "out" | "outside" => Some(Self::Outside),
+            "cross" | "both" => Some(Self::Cross),
+            _ => None,
+        }
+    }
+
+    pub fn ooxml_val(self) -> &'static str {
+        match self {
+            Self::None => "none",
+            Self::Inside => "in",
+            Self::Outside => "out",
+            Self::Cross => "cross",
+        }
+    }
+
+    pub fn html_name(self) -> &'static str {
+        match self {
+            Self::None => "none",
+            Self::Inside => "inside",
+            Self::Outside => "outside",
+            Self::Cross => "cross",
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum AxisAutoscale {
+    /// Emit resolved numeric bounds and intervals so browser preview and PowerPoint match.
+    #[default]
+    Locked,
+    /// Omit unauthored bounds and intervals in OOXML so PowerPoint rescales on Edit Data.
+    Auto,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum GridlineDash {
+    #[default]
+    Solid,
+    Dashed,
+    Dotted,
+}
+
+impl GridlineDash {
+    pub fn parse(raw: &str) -> Option<Self> {
+        match raw.trim().to_ascii_lowercase().as_str() {
+            "solid" => Some(Self::Solid),
+            "dash" | "dashed" => Some(Self::Dashed),
+            "dot" | "dotted" | "sysdot" => Some(Self::Dotted),
+            _ => None,
+        }
+    }
+
+    pub fn ooxml_val(self) -> &'static str {
+        match self {
+            Self::Solid => "solid",
+            Self::Dashed => "dash",
+            Self::Dotted => "sysDot",
+        }
+    }
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct GridlineStyle {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub color: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub width_pt: Option<f32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub dash: Option<GridlineDash>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum MarkerStyle {
+    None,
+    Circle,
+    Square,
+    Diamond,
+    Triangle,
+    Auto,
+}
+
+impl MarkerStyle {
+    pub fn parse(raw: &str) -> Option<Self> {
+        match raw.trim().to_ascii_lowercase().as_str() {
+            "none" | "off" | "false" => Some(Self::None),
+            "circle" | "dot" => Some(Self::Circle),
+            "square" => Some(Self::Square),
+            "diamond" => Some(Self::Diamond),
+            "triangle" => Some(Self::Triangle),
+            "auto" | "true" => Some(Self::Auto),
+            _ => None,
+        }
+    }
+
+    pub fn ooxml_val(self) -> &'static str {
+        match self {
+            Self::None => "none",
+            Self::Circle => "circle",
+            Self::Square => "square",
+            Self::Diamond => "diamond",
+            Self::Triangle => "triangle",
+            Self::Auto => "auto",
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ChartAxis {
     pub pos: AxisPos,
@@ -82,6 +206,26 @@ pub struct ChartAxis {
     #[serde(default)]
     pub scale: AxisScale,
     pub log_base: Option<f32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub major_unit: Option<f32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub minor_unit: Option<f32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub major_tick_mark: Option<TickMark>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub minor_tick_mark: Option<TickMark>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub major_gridlines: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub minor_gridlines: Option<bool>,
+    #[serde(default)]
+    pub autoscale: AxisAutoscale,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub gridline_style: Option<GridlineStyle>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub minor_gridline_style: Option<GridlineStyle>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub source: Option<crate::document::SourceElement>,
 }
 
 impl Default for ChartAxis {
@@ -95,6 +239,16 @@ impl Default for ChartAxis {
             max: None,
             scale: AxisScale::Linear,
             log_base: None,
+            major_unit: None,
+            minor_unit: None,
+            major_tick_mark: None,
+            minor_tick_mark: None,
+            major_gridlines: None,
+            minor_gridlines: None,
+            autoscale: AxisAutoscale::Locked,
+            gridline_style: None,
+            minor_gridline_style: None,
+            source: None,
         }
     }
 }
@@ -192,6 +346,9 @@ pub struct ChartSeries {
     /// Optional native error bars (Cartesian charts only).
     #[serde(default)]
     pub error_bars: Option<ErrorBars>,
+    /// Optional marker symbol override for line/scatter/combo series.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub marker: Option<MarkerStyle>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -381,6 +538,8 @@ impl ChartSpec {
     }
 }
 
+pub const MAX_TREEMAP_DEPTH: usize = 16;
+
 impl ChartExSpec {
     pub fn validate(&self) -> Result<(), String> {
         if self.entries.is_empty() {
@@ -388,6 +547,16 @@ impl ChartExSpec {
         }
         if self.entries.iter().any(|entry| !entry.value.is_finite()) {
             return Err("ChartEx values must be finite numbers".into());
+        }
+        if self.kind == ChartExKind::Treemap
+            && self
+                .entries
+                .iter()
+                .any(|entry| entry.path.len() > MAX_TREEMAP_DEPTH)
+        {
+            return Err(format!(
+                "treemap hierarchy depth exceeds maximum of {MAX_TREEMAP_DEPTH}"
+            ));
         }
         if matches!(self.kind, ChartExKind::Funnel | ChartExKind::Treemap)
             && self.entries.iter().any(|entry| entry.value < 0.0)

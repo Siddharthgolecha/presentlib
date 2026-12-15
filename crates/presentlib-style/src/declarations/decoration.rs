@@ -13,18 +13,24 @@ pub(super) fn apply_decoration_declaration(
     style: &mut ComputedStyle,
     theme: &Theme,
 ) -> bool {
-    if apply_background_declaration(name, v, style, theme)
+    apply_background_declaration(name, v, style, theme)
         || apply_border_declaration(name, v, style, theme)
-    {
-        return true;
-    }
+        || apply_corner_declaration(name, v, style)
+        || apply_effect_declaration(name, v, style, theme)
+        || apply_image_declaration(name, v, style)
+        || apply_transform_declaration(name, v, style)
+        || apply_misc_declaration(name, v, style, theme)
+}
+
+/// `border-radius` and the four per-corner radius properties.
+fn apply_corner_declaration(name: &str, v: &str, style: &mut ComputedStyle) -> bool {
     match name {
         "border-radius" => {
             if let Ok(pt) = parse_pt(v)
                 && pt.is_finite()
                 && pt >= 0.0
             {
-                style.border_radius = pt;
+                style.border_radius = pt.min(10_000.0);
                 style.corner_radii = [None; 4];
             } else if let Some(radii) = parse_radii(v) {
                 style.border_radius = 0.0;
@@ -36,57 +42,84 @@ pub(super) fn apply_decoration_declaration(
         "border-top-left-radius"
         | "border-top-right-radius"
         | "border-bottom-right-radius"
-        | "border-bottom-left-radius" => {
-            let index = match name {
-                "border-top-left-radius" => 0,
-                "border-top-right-radius" => 1,
-                "border-bottom-right-radius" => 2,
-                _ => 3,
-            };
-            let parts: Vec<_> = v.split_whitespace().collect();
-            let radius = match parts.as_slice() {
-                [one] => parse_radius(one).map(|radius| [radius; 2]),
-                [x, y] => parse_radius(x).zip(parse_radius(y)).map(|(x, y)| [x, y]),
-                _ => None,
-            };
-            let Some(radius) = radius else { return false };
-            style.corner_radii[index] = Some(radius);
-        }
-        "box-shadow" => {
-            let mut outer = None;
-            let mut inner = None;
-            if !v.eq_ignore_ascii_case("none") {
-                for entry in split_top_level_commas(v) {
-                    let Some((inset, shadow)) = parse_shadow(entry, theme) else {
-                        return false;
-                    };
-                    let layer = if inset { &mut inner } else { &mut outer };
-                    if layer.replace(shadow).is_some() {
-                        return false;
-                    }
-                }
-            }
-            style.box_shadow = outer;
-            style.inner_shadow = inner;
-        }
+        | "border-bottom-left-radius" => return apply_corner_radius(name, v, style),
+        _ => return false,
+    }
+    true
+}
+
+fn apply_corner_radius(name: &str, v: &str, style: &mut ComputedStyle) -> bool {
+    let index = match name {
+        "border-top-left-radius" => 0,
+        "border-top-right-radius" => 1,
+        "border-bottom-right-radius" => 2,
+        _ => 3,
+    };
+    let parts: Vec<_> = v.split_whitespace().collect();
+    let radius = match parts.as_slice() {
+        [one] => parse_radius(one).map(|radius| [radius; 2]),
+        [x, y] => parse_radius(x).zip(parse_radius(y)).map(|(x, y)| [x, y]),
+        _ => None,
+    };
+    let Some(radius) = radius else { return false };
+    style.corner_radii[index] = Some(radius);
+    true
+}
+
+/// Shadow, opacity and clipping.
+fn apply_effect_declaration(name: &str, v: &str, style: &mut ComputedStyle, theme: &Theme) -> bool {
+    match name {
+        "box-shadow" => return apply_box_shadow(v, style, theme),
         "opacity" => {
-            if let Ok(op) = v.parse::<f32>() {
+            if let Ok(op) = v.parse::<f32>()
+                && op.is_finite()
+            {
                 style.opacity = op.clamp(0.0, 1.0);
             }
         }
-        "clip-path" => {
-            if v.eq_ignore_ascii_case("none") {
-                style.clip_inset = None;
-            } else if let Some(inset) = v
-                .strip_prefix("inset(")
-                .and_then(|args| args.strip_suffix(')'))
-                && let Some(edges) = expand_radii(inset)
-            {
-                style.clip_inset = Some(edges);
-            } else {
+        "clip-path" => return apply_clip_path(v, style),
+        _ => return false,
+    }
+    true
+}
+
+fn apply_box_shadow(v: &str, style: &mut ComputedStyle, theme: &Theme) -> bool {
+    let mut outer = None;
+    let mut inner = None;
+    if !v.eq_ignore_ascii_case("none") {
+        for entry in split_top_level_commas(v) {
+            let Some((inset, shadow)) = parse_shadow(entry, theme) else {
+                return false;
+            };
+            let layer = if inset { &mut inner } else { &mut outer };
+            if layer.replace(shadow).is_some() {
                 return false;
             }
         }
+    }
+    style.box_shadow = outer;
+    style.inner_shadow = inner;
+    true
+}
+
+fn apply_clip_path(v: &str, style: &mut ComputedStyle) -> bool {
+    if v.eq_ignore_ascii_case("none") {
+        style.clip_inset = None;
+    } else if let Some(inset) = v
+        .strip_prefix("inset(")
+        .and_then(|args| args.strip_suffix(')'))
+        && let Some(edges) = expand_radii(inset)
+    {
+        style.clip_inset = Some(edges);
+    } else {
+        return false;
+    }
+    true
+}
+
+/// Image fitting and positioning.
+fn apply_image_declaration(name: &str, v: &str, style: &mut ComputedStyle) -> bool {
+    match name {
         "object-fit" => {
             style.object_fit = Some(match v.to_ascii_lowercase().as_str() {
                 "fill" => ObjectFit::Fill,
@@ -103,6 +136,14 @@ pub(super) fn apply_decoration_declaration(
             };
             style.object_position = Some(position);
         }
+        _ => return false,
+    }
+    true
+}
+
+/// `transform` and `transform-origin`.
+fn apply_transform_declaration(name: &str, v: &str, style: &mut ComputedStyle) -> bool {
+    match name {
         "transform-origin" => {
             let Some(origin) = parse_position(v) else {
                 return false;
@@ -123,6 +164,22 @@ pub(super) fn apply_decoration_declaration(
         _ => return false,
     }
     true
+}
+
+/// `accent-color` and `caption-side`.
+fn apply_misc_declaration(name: &str, v: &str, style: &mut ComputedStyle, theme: &Theme) -> bool {
+    match name {
+        "accent-color" => apply_accent_color(v, style, theme),
+        "caption-side" => {
+            style.caption_side = match v.to_ascii_lowercase().as_str() {
+                "top" => crate::CaptionSide::Top,
+                "bottom" => crate::CaptionSide::Bottom,
+                _ => return false,
+            };
+            true
+        }
+        _ => false,
+    }
 }
 
 pub(super) fn parse_position(value: &str) -> Option<[Length; 2]> {
@@ -237,4 +294,16 @@ fn parse_radii(value: &str) -> Option<[[Length; 2]; 4]> {
     let x = expand_radii(x)?;
     let y = expand_radii(y)?;
     Some(std::array::from_fn(|i| [x[i], y[i]]))
+}
+
+fn apply_accent_color(v: &str, style: &mut ComputedStyle, theme: &Theme) -> bool {
+    if v.eq_ignore_ascii_case("auto") {
+        style.accent_color = None;
+        return true;
+    }
+    let Some(c) = theme.resolve_color(v) else {
+        return false;
+    };
+    style.accent_color = Some(c);
+    true
 }

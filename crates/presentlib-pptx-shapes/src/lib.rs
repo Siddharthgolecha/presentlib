@@ -13,16 +13,16 @@ mod smartart;
 mod svg_png;
 mod table;
 mod text_body;
+mod widgets;
 mod zoom;
 
 pub use crate::connections::reserve_shape_ids;
 pub use crate::text_body::build_notes_tx_body;
 
-use presentlib_ir::units::pt_to_emu;
 use presentlib_ir::{Color, NodeKind};
 use presentlib_layout::LayoutNode;
 use presentlib_pptx_core::SlideEmitter;
-use presentlib_pptx_core::drawingml::{GROUP_CLOSE_XML, group_with_properties, object_properties};
+use presentlib_pptx_core::drawingml::{GROUP_CLOSE_XML, group_open_for_rect, object_properties};
 use presentlib_style::{Background, Display};
 
 use crate::shapes::{BulletList, ConnectorSpec};
@@ -68,21 +68,7 @@ fn emit_node_kind(em: &mut SlideEmitter<'_>, ln: &LayoutNode) {
             let id = authored_id(em, ln);
             shapes::emit_text_shape(em, id, ln, paragraphs, *wrap);
         }
-        NodeKind::Bullets {
-            items,
-            marker,
-            indent_pt,
-            item_gap_pt,
-        } => {
-            let id = authored_id(em, ln);
-            let list = BulletList {
-                items,
-                marker: *marker,
-                indent_pt: *indent_pt,
-                item_gap_pt: *item_gap_pt,
-            };
-            shapes::emit_bullets_shape(em, id, ln, &list);
-        }
+        NodeKind::Bullets { .. } => emit_bullets_node(em, ln),
         NodeKind::Shape { shape, label } => {
             let id = authored_id(em, ln);
             shapes::emit_geom_shape(em, id, ln, *shape, label.as_deref());
@@ -109,7 +95,62 @@ fn emit_node_kind(em: &mut SlideEmitter<'_>, ln: &LayoutNode) {
             targets,
             return_to_zoom,
         } => zoom::emit_zoom(em, ln, *kind, targets, *return_to_zoom),
+        NodeKind::Progress { value, max } => widgets::emit_progress(em, ln, *value, *max),
+        NodeKind::Meter { .. } => emit_meter_node(em, ln),
+        NodeKind::Checkbox { checked, label } => widgets::emit_checkbox(em, ln, *checked, label),
+        NodeKind::Fieldset { legend, .. } => {
+            widgets::emit_fieldset(em, ln, legend.as_deref(), emit_node);
+        }
     }
+}
+
+fn emit_bullets_node(em: &mut SlideEmitter<'_>, ln: &LayoutNode) {
+    let NodeKind::Bullets {
+        items,
+        marker,
+        indent_pt,
+        item_gap_pt,
+        start,
+        reversed,
+        list_type,
+    } = &ln.node.kind
+    else {
+        return;
+    };
+    let id = authored_id(em, ln);
+    let list = BulletList {
+        items,
+        marker: *marker,
+        indent_pt: *indent_pt,
+        item_gap_pt: *item_gap_pt,
+        start: *start,
+        reversed: *reversed,
+        list_type: *list_type,
+    };
+    shapes::emit_bullets_shape(em, id, ln, &list);
+}
+
+fn emit_meter_node(em: &mut SlideEmitter<'_>, ln: &LayoutNode) {
+    let NodeKind::Meter {
+        value,
+        min,
+        max,
+        low,
+        high,
+        optimum,
+    } = &ln.node.kind
+    else {
+        return;
+    };
+    let meter = widgets::MeterParams {
+        value: *value,
+        min: *min,
+        max: *max,
+        low: *low,
+        high: *high,
+        optimum: *optimum,
+    };
+    widgets::emit_meter(em, ln, meter);
 }
 
 fn emit_media_node(em: &mut SlideEmitter<'_>, ln: &LayoutNode) {
@@ -192,6 +233,8 @@ fn emit_table_node(em: &mut SlideEmitter<'_>, ln: &LayoutNode) {
         borders,
         header_fill,
         zebra,
+        caption,
+        footer_row_count,
     } = &ln.node.kind
     else {
         return;
@@ -202,21 +245,24 @@ fn emit_table_node(em: &mut SlideEmitter<'_>, ln: &LayoutNode) {
         borders: *borders,
         header_fill: header_fill.as_deref(),
         zebra: *zebra,
+        caption: caption.as_deref(),
+        footer_row_count: *footer_row_count,
     };
     table::emit_table(em, ln, &params);
 }
 
 /// Layout containers become a `<p:grpSp>` (when `grouped`) wrapping an optional backing box.
 fn emit_container(em: &mut SlideEmitter<'_>, ln: &LayoutNode) {
+    let prev_link = ln.node.href.as_ref().map(|href| {
+        em.active_link
+            .replace((href.clone(), ln.node.tooltip.clone()))
+    });
     if ln.node.grouped {
         let gid = em.alloc_id();
         let name = ln.node.id.as_deref().unwrap_or(&ln.node.tag);
-        em.out.push_str(&group_with_properties(
+        em.out.push_str(&group_open_for_rect(
             object_properties(gid, name, &ln.node),
-            pt_to_emu(ln.rect.x),
-            pt_to_emu(ln.rect.y),
-            pt_to_emu(ln.rect.width.max(1.0)),
-            pt_to_emu(ln.rect.height.max(1.0)),
+            ln.rect,
         ));
     }
     if has_visible_box(ln) || em.reserved_shape_id(ln).is_some() {
@@ -230,6 +276,9 @@ fn emit_container(em: &mut SlideEmitter<'_>, ln: &LayoutNode) {
     }
     if ln.node.grouped {
         em.out.push_str(GROUP_CLOSE_XML);
+    }
+    if let Some(prev) = prev_link {
+        em.active_link = prev;
     }
 }
 

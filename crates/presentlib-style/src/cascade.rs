@@ -1,6 +1,6 @@
 //! The cascade: matching stylesheet rules, ordering declarations, and styling a node tree.
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 
 use presentlib_ir::{
@@ -9,23 +9,26 @@ use presentlib_ir::{
 };
 
 use crate::css_math::{ValueEnv, resolve_lengths};
-use crate::declarations::{apply_declaration, apply_html_attrs, apply_kind_defaults};
-use crate::selectors::{AncestorRef, SiblingPos, matches_complex, matches_generated};
+use crate::declarations::{
+    AttrContext, CascadePass, apply_declaration, apply_html_attrs, apply_kind_defaults,
+};
+use crate::selectors::{AncestorRef, NodeSite, SiblingPos, matches_complex, matches_generated};
 use crate::smartart::{lower_css_smartart, style_explicit_smartart};
-use crate::values::{expand_vars, resolve_custom_properties};
+use crate::values::{VarScope, expand_vars, resolve_custom_properties};
 use crate::{ComputedStyle, StyledNode};
 
 /// Read-only inputs shared by every node of one styling pass.
 #[derive(Clone, Copy)]
 pub(crate) struct StyleCtx<'a> {
     pub(crate) stylesheets: &'a [Stylesheet],
-    pub(crate) vars: &'a HashMap<String, String>,
+    pub(crate) vars: &'a VarScope<'a>,
     pub(crate) theme: &'a Theme,
     pub(crate) viewport: SlideSize,
     pub(crate) root_font: f32,
     pub(crate) diagnostics: &'a RefCell<Vec<Diagnostic>>,
     pub(crate) generated: Option<GeneratedSide>,
     pub(crate) has_generated: bool,
+    pub(crate) generated_bytes: &'a Cell<usize>,
     pub(crate) source_nodes: &'a crate::native_text::SourceNodes,
 }
 
@@ -50,15 +53,18 @@ impl<'a> MatchedDecl<'a> {
     }
 }
 
+/// What one cascade run applies declarations to.
+#[derive(Clone, Copy)]
+struct CascadeInput<'a> {
+    node: &'a Node,
+    vars: &'a VarScope<'a>,
+    inherited_font: f32,
+}
+
 impl StyleCtx<'_> {
-    /// Collect declarations of every rule matching `node`, sorted by
+    /// Collect declarations of every rule matching the node at `site`, sorted by
     /// `(important, specificity, sheet_idx, rule_order)`.
-    fn matching_declarations(
-        &self,
-        node: &Node,
-        ancestors: &[AncestorRef<'_>],
-        pos: SiblingPos<'_>,
-    ) -> Vec<MatchedDecl<'_>> {
+    fn matching_declarations(&self, site: NodeSite<'_>) -> Vec<MatchedDecl<'_>> {
         let mut matched = Vec::new();
         for (sheet_idx, sheet) in self.stylesheets.iter().enumerate() {
             for rule in &sheet.rules {
@@ -71,9 +77,9 @@ impl StyleCtx<'_> {
                 let mut best_spec: Option<(u32, u32, u32)> = None;
                 for sel in &rule.selectors {
                     let matches = if let Some(side) = self.generated {
-                        matches_generated(sel, node, ancestors, pos, side)
+                        matches_generated(sel, site, side)
                     } else {
-                        matches_complex(sel, node, ancestors, pos)
+                        matches_complex(sel, site)
                     };
                     if matches {
                         let spec = sel.specificity();
@@ -106,11 +112,11 @@ impl StyleCtx<'_> {
         entry: DeclarationSource<'_>,
         node: &Node,
         style: &mut ComputedStyle,
-        env: ValueEnv,
-        vars: &HashMap<String, String>,
+        cx: AttrContext<'_>,
     ) -> bool {
         let decl = entry.decl;
-        let mut value = expand_vars(&decl.value, vars);
+        let env = cx.env;
+        let mut value = expand_vars(&decl.value, cx.vars);
         if takes_lengths(&decl.name) {
             value = value.and_then(|v| resolve_lengths(&v, env));
         }
@@ -141,7 +147,7 @@ impl StyleCtx<'_> {
             );
             return false;
         }
-        if apply_declaration(&decl.name, &value, style, self.theme) {
+        if apply_declaration(&decl.name, &value, style, cx.theme) {
             return true;
         }
         self.notice(
@@ -173,18 +179,13 @@ impl StyleCtx<'_> {
         }
     }
 
-    /// Cascade declarations in PresentLib precedence order. Return a new variable scope only
-    /// when the node declares a custom property.
-    pub(crate) fn cascade(
+    /// Declarations in application order. `None` marks where presentational HTML attributes
+    /// apply: after normal rules, before inline styles.
+    fn ordered_declarations<'d>(
         &self,
-        node: &Node,
-        ancestors: &[AncestorRef<'_>],
-        pos: SiblingPos<'_>,
-        style: &mut ComputedStyle,
-        inherited_font: f32,
-        mut on_declaration: impl FnMut(&Declaration),
-    ) -> Option<HashMap<String, String>> {
-        let matched = self.matching_declarations(node, ancestors, pos);
+        node: &'d Node,
+        matched: &[MatchedDecl<'d>],
+    ) -> Vec<Option<DeclarationSource<'d>>> {
         let inline = |decl| {
             Some(DeclarationSource {
                 decl,
@@ -205,42 +206,83 @@ impl StyleCtx<'_> {
             .iter()
             .filter(|m| m.important)
             .map(|m| Some(m.source()));
-        let ordered: Vec<_> = normal_rules
+        normal_rules
             .chain(std::iter::once(None)) // Presentational attributes.
             .chain(inline_styles.iter().filter(|d| !d.important).map(inline))
             .chain(important_rules)
             .chain(inline_styles.iter().filter(|d| d.important).map(inline))
-            .collect();
+            .collect()
+    }
+
+    /// A new variable scope when any ordered declaration is a custom property.
+    fn scoped_vars<'a>(
+        &'a self,
+        ordered: &[Option<DeclarationSource<'_>>],
+    ) -> Option<VarScope<'a>> {
         let local: HashMap<_, _> = ordered
             .iter()
             .flatten()
             .filter(|entry| entry.decl.name.starts_with("--"))
             .map(|entry| (entry.decl.name.clone(), entry.decl.value.clone()))
             .collect();
-        let scoped = (!local.is_empty()).then(|| resolve_custom_properties(self.vars, local));
-        let vars = scoped.as_ref().unwrap_or(self.vars);
+        (!local.is_empty()).then(|| resolve_custom_properties(self.vars, local))
+    }
 
+    /// Apply `ordered` in two passes: `font-size` first, so `em` lengths in the second pass
+    /// resolve against the node's own font size.
+    fn apply_ordered(
+        &self,
+        ordered: &[Option<DeclarationSource<'_>>],
+        input: CascadeInput<'_>,
+        style: &mut ComputedStyle,
+        mut on_declaration: impl FnMut(&Declaration),
+    ) {
         let mut env = ValueEnv {
-            font: inherited_font,
+            font: input.inherited_font,
             root_font: self.root_font,
             viewport: self.viewport,
         };
-        for font_only in [true, false] {
-            for item in &ordered {
+        for pass in [CascadePass::FontSize, CascadePass::Remaining] {
+            let attr_cx = AttrContext {
+                vars: input.vars,
+                theme: self.theme,
+                env,
+            };
+            for item in ordered {
                 if let Some(entry) = *item {
                     let name = entry.decl.name.as_str();
                     if !name.starts_with("--")
-                        && (name == "font-size") == font_only
-                        && self.apply(entry, node, style, env, vars)
+                        && pass.includes(name == "font-size")
+                        && self.apply(entry, input.node, style, attr_cx)
                     {
                         on_declaration(entry.decl);
                     }
                 } else if self.generated.is_none() {
-                    apply_html_attrs(node, style, vars, self.theme, env, font_only);
+                    apply_html_attrs(input.node, style, attr_cx, pass);
                 }
             }
             env.font = style.font_size;
         }
+    }
+
+    /// Cascade declarations in PresentLib precedence order. Return a new variable scope only
+    /// when the node declares a custom property.
+    pub(crate) fn cascade<'a>(
+        &'a self,
+        site: NodeSite<'_>,
+        style: &mut ComputedStyle,
+        inherited_font: f32,
+        on_declaration: impl FnMut(&Declaration),
+    ) -> Option<VarScope<'a>> {
+        let matched = self.matching_declarations(site);
+        let ordered = self.ordered_declarations(site.node, &matched);
+        let scoped = self.scoped_vars(&ordered);
+        let input = CascadeInput {
+            node: site.node,
+            vars: scoped.as_ref().unwrap_or(self.vars),
+            inherited_font,
+        };
+        self.apply_ordered(&ordered, input, style, on_declaration);
         scoped
     }
 }
@@ -310,47 +352,26 @@ pub(crate) fn style_node(
 
     // Tag / node-kind defaults come first, then the cascade.
     apply_kind_defaults(node, &mut style, cx.theme);
-    let scoped = cx.cascade(
+    let site = NodeSite {
         node,
         ancestors,
         pos,
-        &mut style,
-        parent_style.font_size,
-        |_| {},
-    );
+    };
+    let scoped = cx.cascade(site, &mut style, parent_style.font_size, |_| {});
     let cx = StyleCtx {
         vars: scoped.as_ref().unwrap_or(cx.vars),
         ..cx
     };
 
-    // Recurse on children
     let mut next_ancestors = ancestors.to_vec();
     next_ancestors.push(AncestorRef { node, pos });
-    let raw_children = node.children();
-    let mut styled_children: Vec<StyledNode> = raw_children
-        .iter()
-        .enumerate()
-        .map(|(index, child)| {
-            style_node(
-                child,
-                &next_ancestors,
-                SiblingPos {
-                    index,
-                    siblings: raw_children,
-                },
-                &style,
-                cx,
-            )
-        })
-        .collect();
+    let mut styled_children = style_children(node, &next_ancestors, &style, cx);
 
     let mut out_node = node.clone();
-    crate::native_text::style_native_text(&mut out_node.kind, &next_ancestors, &style, cx);
+    style_own_content(&mut out_node.kind, &next_ancestors, &style, cx);
     if cx.has_generated {
         crate::native_text::insert_generated_text(
-            node,
-            ancestors,
-            pos,
+            site,
             &style,
             cx,
             &mut out_node.kind,
@@ -361,21 +382,13 @@ pub(crate) fn style_node(
     // Explicit <smartart> / smartart="..." nodes: resolve per-item classes & inline styles.
     if let NodeKind::SmartArt(ref mut spec) = out_node.kind {
         style_explicit_smartart(spec, &style, &next_ancestors, cx);
-        return StyledNode {
-            node: out_node,
-            style,
-            children: Vec::new(),
-        };
+        return childless(out_node, style);
     }
 
     // CSS-driven SmartArt lowering (e.g. `.pipeline { smartart: chevron; }`)
     if let Some(kind) = lower_css_smartart(&out_node, &style, &styled_children) {
         out_node.kind = kind;
-        return StyledNode {
-            node: out_node,
-            style,
-            children: Vec::new(),
-        };
+        return childless(out_node, style);
     }
 
     StyledNode {
@@ -383,4 +396,218 @@ pub(crate) fn style_node(
         style,
         children: styled_children,
     }
+}
+
+fn childless(node: Node, style: ComputedStyle) -> StyledNode {
+    StyledNode {
+        node,
+        style,
+        children: Vec::new(),
+    }
+}
+
+/// Style every child of `node`; `ancestors` already ends with `node`.
+fn style_children(
+    node: &Node,
+    ancestors: &[AncestorRef<'_>],
+    style: &ComputedStyle,
+    cx: StyleCtx<'_>,
+) -> Vec<StyledNode> {
+    let raw_children = node.children();
+    raw_children
+        .iter()
+        .enumerate()
+        .map(|(index, child)| {
+            let pos = SiblingPos {
+                index,
+                siblings: raw_children,
+            };
+            style_node(child, ancestors, pos, style, cx)
+        })
+        .collect()
+}
+
+/// Style the content a node carries itself: chart axes and native text runs.
+fn style_own_content(
+    kind: &mut NodeKind,
+    ancestors: &[AncestorRef<'_>],
+    style: &ComputedStyle,
+    cx: StyleCtx<'_>,
+) {
+    if let NodeKind::Chart(spec) = kind {
+        apply_css_gridline_vars(spec, cx.vars);
+        style_chart_axes(spec, ancestors, style.font_size, cx);
+    }
+    crate::native_text::style_native_text(kind, ancestors, style, cx);
+}
+
+fn apply_css_gridline_vars(spec: &mut presentlib_ir::ChartSpec, vars: &VarScope<'_>) {
+    let mut major = presentlib_ir::GridlineStyle::default();
+    let mut minor = presentlib_ir::GridlineStyle::default();
+    if let Some(c) = vars.get("--gridline-color") {
+        major.color = Some(c.trim().to_string());
+    }
+    if let Some(w) = vars
+        .get("--gridline-width")
+        .and_then(|s| presentlib_ir::units::parse_pt(s).ok())
+    {
+        major.width_pt = Some(w);
+    }
+    if let Some(d) = vars
+        .get("--gridline-dash")
+        .and_then(presentlib_ir::GridlineDash::parse)
+    {
+        major.dash = Some(d);
+    }
+    if let Some(c) = vars.get("--minor-gridline-color") {
+        minor.color = Some(c.trim().to_string());
+    }
+    if let Some(w) = vars
+        .get("--minor-gridline-width")
+        .and_then(|s| presentlib_ir::units::parse_pt(s).ok())
+    {
+        minor.width_pt = Some(w);
+    }
+    if let Some(d) = vars
+        .get("--minor-gridline-dash")
+        .and_then(presentlib_ir::GridlineDash::parse)
+    {
+        minor.dash = Some(d);
+    }
+    if major == presentlib_ir::GridlineStyle::default()
+        && minor == presentlib_ir::GridlineStyle::default()
+    {
+        return;
+    }
+    if spec.axes.is_empty() {
+        spec.axes.push(presentlib_ir::ChartAxis::default());
+    }
+    for axis in &mut spec.axes {
+        merge_gridline_style(&mut axis.gridline_style, &major);
+        merge_gridline_style(&mut axis.minor_gridline_style, &minor);
+    }
+}
+
+fn merge_gridline_style(
+    slot: &mut Option<presentlib_ir::GridlineStyle>,
+    incoming: &presentlib_ir::GridlineStyle,
+) {
+    if *incoming == presentlib_ir::GridlineStyle::default() {
+        return;
+    }
+    let target = slot.get_or_insert_with(Default::default);
+    if target.color.is_none() {
+        target.color.clone_from(&incoming.color);
+    }
+    if target.width_pt.is_none() {
+        target.width_pt = incoming.width_pt;
+    }
+    if target.dash.is_none() {
+        target.dash = incoming.dash;
+    }
+}
+
+fn style_chart_axes(
+    spec: &mut presentlib_ir::ChartSpec,
+    ancestors: &[AncestorRef<'_>],
+    inherited_font: f32,
+    cx: StyleCtx<'_>,
+) {
+    let env = ValueEnv {
+        font: inherited_font,
+        root_font: cx.root_font,
+        viewport: cx.viewport,
+    };
+    if spec.axes.is_empty() {
+        let mut syn = Node::new("axis", NodeKind::Spacer);
+        syn.attrs.insert("pos".into(), "left".into());
+        let (major, minor) = resolve_axis_rule_styles(&syn, ancestors, env, cx);
+        if major != presentlib_ir::GridlineStyle::default()
+            || minor != presentlib_ir::GridlineStyle::default()
+        {
+            let mut ax = presentlib_ir::ChartAxis::default();
+            merge_gridline_style(&mut ax.gridline_style, &major);
+            merge_gridline_style(&mut ax.minor_gridline_style, &minor);
+            spec.axes.push(ax);
+        }
+        return;
+    }
+    for axis in &mut spec.axes {
+        let mut syn = Node::new("axis", NodeKind::Spacer);
+        if let Some(src) = &axis.source {
+            syn.attrs = src.attrs.clone();
+            syn.id = src.attrs.get("id").cloned();
+            if let Some(classes) = src.attrs.get("class") {
+                syn.classes = classes
+                    .split_ascii_whitespace()
+                    .map(str::to_owned)
+                    .collect();
+            }
+            syn.span = Some(src.span);
+        } else {
+            let pos = match axis.pos {
+                presentlib_ir::AxisPos::Left => "left",
+                presentlib_ir::AxisPos::Right => "right",
+                presentlib_ir::AxisPos::Bottom => "bottom",
+                presentlib_ir::AxisPos::Top => "top",
+            };
+            syn.attrs.insert("pos".into(), pos.into());
+        }
+        let (major, minor) = resolve_axis_rule_styles(&syn, ancestors, env, cx);
+        merge_gridline_style(&mut axis.gridline_style, &major);
+        merge_gridline_style(&mut axis.minor_gridline_style, &minor);
+    }
+}
+
+fn resolve_axis_rule_styles(
+    syn_axis: &Node,
+    ancestors: &[AncestorRef<'_>],
+    env: ValueEnv,
+    cx: StyleCtx<'_>,
+) -> (presentlib_ir::GridlineStyle, presentlib_ir::GridlineStyle) {
+    let pos = SiblingPos {
+        index: 0,
+        siblings: std::slice::from_ref(syn_axis),
+    };
+    let site = NodeSite {
+        node: syn_axis,
+        ancestors,
+        pos,
+    };
+    let matched = cx.matching_declarations(site);
+    let mut major = presentlib_ir::GridlineStyle::default();
+    let mut minor = presentlib_ir::GridlineStyle::default();
+    for entry in matched {
+        let name = entry.decl.name.as_str();
+        let Some(val) = expand_vars(&entry.decl.value, cx.vars) else {
+            continue;
+        };
+        let resolved = resolve_lengths(&val, env).unwrap_or(val);
+        match name {
+            "gridline-color" => major.color = Some(resolved.trim().to_string()),
+            "gridline-width" => {
+                if let Ok(pt) = presentlib_ir::units::parse_pt(&resolved) {
+                    major.width_pt = Some(pt);
+                }
+            }
+            "gridline-dash" => {
+                if let Some(d) = presentlib_ir::GridlineDash::parse(&resolved) {
+                    major.dash = Some(d);
+                }
+            }
+            "minor-gridline-color" => minor.color = Some(resolved.trim().to_string()),
+            "minor-gridline-width" => {
+                if let Ok(pt) = presentlib_ir::units::parse_pt(&resolved) {
+                    minor.width_pt = Some(pt);
+                }
+            }
+            "minor-gridline-dash" => {
+                if let Some(d) = presentlib_ir::GridlineDash::parse(&resolved) {
+                    minor.dash = Some(d);
+                }
+            }
+            _ => {}
+        }
+    }
+    (major, minor)
 }

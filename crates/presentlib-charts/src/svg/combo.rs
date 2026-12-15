@@ -2,9 +2,9 @@ use presentlib_ir::text::xml_escape;
 use presentlib_ir::{AxisPos, ChartKind, ChartSeries, ChartSpec, Color, SeriesKind, Theme};
 
 use super::common::{
-    Frame, PlotArea, Point, TickSide, category_count, draw_axis_titles, draw_category_axis,
-    draw_ref_lines_svg, draw_trendlines_svg, draw_value_axis, label_visible, plot_rect,
-    value_label,
+    Frame, PlotArea, Point, TickSide, TrendScale, category_axis_visible, category_count,
+    draw_axis_titles, draw_category_axis, draw_ref_lines_svg, draw_trendlines_svg, draw_value_axis,
+    label_visible, plot_rect, value_label,
 };
 use crate::axis::ValueAxis;
 use crate::series_color;
@@ -30,7 +30,7 @@ struct ComboScale {
 }
 
 impl ComboScale {
-    fn new(spec: &ChartSpec, frame: Frame) -> Self {
+    fn new(spec: &ChartSpec, frame: Frame, theme: &Theme) -> Self {
         let has_secondary = spec.series.iter().any(|s| s.secondary_axis);
         let (x, y, w, h) = plot_rect(frame, spec, true);
         let plot = PlotArea { x, y, w, h };
@@ -40,8 +40,8 @@ impl ComboScale {
             cats,
             has_secondary,
             axes: [
-                ValueAxis::resolve(spec, AxisPos::Left),
-                ValueAxis::resolve(spec, AxisPos::Right),
+                ValueAxis::resolve_with_theme(spec, AxisPos::Left, Some(theme)),
+                ValueAxis::resolve_with_theme(spec, AxisPos::Right, Some(theme)),
             ],
         }
     }
@@ -62,19 +62,26 @@ impl ComboScale {
 }
 
 pub(super) fn render_combo(spec: &ChartSpec, frame: Frame, theme: &Theme, out: &mut String) {
-    let scale = ComboScale::new(spec, frame);
+    let scale = ComboScale::new(spec, frame, theme);
     let plot = scale.plot;
 
     draw_value_axis(plot, scale.axes[0], TickSide::Left, theme, out);
     if scale.has_secondary {
         draw_value_axis(plot, scale.axes[1], TickSide::Right, theme, out);
     }
-    let show_categories =
-        draw_category_axis(spec, plot, AxisPos::Bottom, scale.axes[0], theme, out);
+    let show_categories = category_axis_visible(spec, AxisPos::Bottom);
+    if show_categories {
+        draw_category_axis(plot, AxisPos::Bottom, scale.axes[0], theme, out);
+    }
     draw_axis_titles(spec, frame, plot, theme, out);
     draw_columns(spec, &scale, theme, out);
     draw_areas_and_lines(spec, &scale, theme, out);
-    draw_trendlines_svg(spec, plot, scale.cats, scale.axes, theme, out);
+    let trend_scale = TrendScale {
+        plot,
+        cats: scale.cats,
+        axes: scale.axes,
+    };
+    draw_trendlines_svg(spec, trend_scale, theme, out);
     draw_ref_lines_svg(spec, plot, scale.axes[0], theme, out);
     if show_categories {
         draw_category_labels(spec, &scale, theme, out);

@@ -25,6 +25,18 @@ impl NodeSite<'_> {
     }
 }
 
+/// The spacing and children shared by every flow container (`row`, `col`, `grid`).
+struct FlowChildren<'a> {
+    gap_pt: f32,
+    nodes: &'a [InferredNode],
+}
+
+impl<'a> FlowChildren<'a> {
+    fn new(gap_pt: f32, nodes: &'a [InferredNode]) -> Self {
+        Self { gap_pt, nodes }
+    }
+}
+
 pub(super) fn emit_node(
     node: &InferredNode,
     slide_num: usize,
@@ -45,16 +57,21 @@ pub(super) fn emit_node(
 
     match &node.kind {
         InferredKind::Row { gap_pt, children } => {
-            emit_flow_container("row", &site, *gap_pt, children, cx, out);
+            let flow = FlowChildren::new(*gap_pt, children);
+            emit_flow_container("row", &site, &flow, cx, out);
         }
         InferredKind::Col { gap_pt, children } => {
-            emit_flow_container("col", &site, *gap_pt, children, cx, out);
+            let flow = FlowChildren::new(*gap_pt, children);
+            emit_flow_container("col", &site, &flow, cx, out);
         }
         InferredKind::Grid {
             columns,
             gap_pt,
             children,
-        } => emit_grid(*columns, &site, *gap_pt, children, cx, out),
+        } => {
+            let flow = FlowChildren::new(*gap_pt, children);
+            emit_grid(*columns, &site, &flow, cx, out);
+        }
         InferredKind::Box { .. } => emit_box(&site, cx, out),
         InferredKind::Leaf(el) => emit_leaf(el, &site, cx, out),
     }
@@ -107,23 +124,21 @@ fn emit_children(
 fn emit_flow_container(
     tag: &str,
     site: &NodeSite<'_>,
-    gap_pt: f32,
-    children: &[InferredNode],
+    flow: &FlowChildren<'_>,
     cx: &mut EmitCtx<'_>,
     out: &mut String,
 ) {
     let pad = site.pad();
     let class_attr = container_class_attr(site, cx);
-    putln!(out, "{pad}<{tag}{class_attr}{}>", gap_attr(gap_pt));
-    emit_children(children, site, cx, out);
+    putln!(out, "{pad}<{tag}{class_attr}{}>", gap_attr(flow.gap_pt));
+    emit_children(flow.nodes, site, cx, out);
     putln!(out, "{pad}</{tag}>");
 }
 
 fn emit_grid(
     columns: usize,
     site: &NodeSite<'_>,
-    gap_pt: f32,
-    children: &[InferredNode],
+    flow: &FlowChildren<'_>,
     cx: &mut EmitCtx<'_>,
     out: &mut String,
 ) {
@@ -132,9 +147,9 @@ fn emit_grid(
     putln!(
         out,
         "{pad}<grid columns=\"{columns}\"{}{class_attr}>",
-        gap_attr(gap_pt)
+        gap_attr(flow.gap_pt)
     );
-    emit_children(children, site, cx, out);
+    emit_children(flow.nodes, site, cx, out);
     putln!(out, "{pad}</grid>");
 }
 

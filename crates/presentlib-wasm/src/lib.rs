@@ -92,7 +92,18 @@ fn failure_response(diagnostics: Vec<Diagnostic>) -> Response {
     }
 }
 
+const MAX_REQUEST_JSON_BYTES: usize = session::MAX_SOURCE_BYTES * 6;
+
 fn parse_request(json: &str) -> Result<Request, Box<Diagnostic>> {
+    if json.len() > MAX_REQUEST_JSON_BYTES {
+        return Err(Box::new(Diagnostic::error(
+            "limit-exceeded",
+            format!(
+                "request JSON is {} bytes; the playground accepts at most {MAX_REQUEST_JSON_BYTES}",
+                json.len()
+            ),
+        )));
+    }
     serde_json::from_str(json).map_err(|e| {
         Box::new(Diagnostic::error(
             "invalid-request",
@@ -162,6 +173,20 @@ impl Compiler {
             files: usize,
             bytes: usize,
             diagnostics: Vec<Diagnostic>,
+        }
+        if files_json.len() > MAX_REQUEST_JSON_BYTES {
+            return to_json(&Ack {
+                ok: false,
+                files: 0,
+                bytes: 0,
+                diagnostics: vec![Diagnostic::error(
+                    "limit-exceeded",
+                    format!(
+                        "file map JSON is {} bytes; the playground accepts at most {MAX_REQUEST_JSON_BYTES}",
+                        files_json.len()
+                    ),
+                )],
+            });
         }
         let request = match serde_json::from_str(files_json) {
             Ok(files) => Request {
@@ -361,9 +386,11 @@ pub fn compile_to_svgs_with_assets(
     show_boxes: bool,
     assets_json: &str,
 ) -> Result<String, JsValue> {
+    install_panic_hook();
     let mut request = single_file(html);
     request.show_boxes = show_boxes;
-    let response = session_with_assets(assets_json)?.compile(&request);
+    let mut session = session_with_assets(assets_json)?;
+    let response = guarded(|| session.compile(&request)).map_err(|d| first_error(&[*d]))?;
     if !response.ok {
         return Err(first_error(&response.diagnostics));
     }
@@ -373,17 +400,25 @@ pub fn compile_to_svgs_with_assets(
 /// Compile a native PowerPoint deck with project-relative assets supplied as a JSON byte map.
 #[wasm_bindgen]
 pub fn compile_to_pptx_with_assets(html: &str, assets_json: &str) -> Result<Vec<u8>, JsValue> {
-    session_with_assets(assets_json)?
-        .compile_pptx(&single_file(html))
-        .map_err(|diagnostics| first_error(&diagnostics))
+    install_panic_hook();
+    let mut session = session_with_assets(assets_json)?;
+    match guarded(|| session.compile_pptx(&single_file(html))) {
+        Ok(Ok(bytes)) => Ok(bytes),
+        Ok(Err(diagnostics)) => Err(first_error(&diagnostics)),
+        Err(d) => Err(first_error(&[*d])),
+    }
 }
 
 /// Lint HTML with project-relative assets supplied as a JSON byte map.
 #[wasm_bindgen]
 pub fn lint_html_with_assets(html: &str, assets_json: &str) -> Result<String, JsValue> {
-    session_with_assets(assets_json)?
-        .lint_core(&single_file(html))
-        .map_err(|diagnostics| first_error(&diagnostics))
+    install_panic_hook();
+    let mut session = session_with_assets(assets_json)?;
+    match guarded(|| session.lint_core(&single_file(html))) {
+        Ok(Ok(json)) => Ok(json),
+        Ok(Err(diagnostics)) => Err(first_error(&diagnostics)),
+        Err(d) => Err(first_error(&[*d])),
+    }
 }
 
 #[cfg(test)]

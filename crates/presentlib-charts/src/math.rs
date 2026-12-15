@@ -93,14 +93,18 @@ pub(crate) fn trendline_points(values: &[f32], kind: TrendlineKind) -> Vec<(f32,
     match kind {
         TrendlineKind::MovingAverage(period) => {
             let p = (period as usize).max(2);
-            (0..n)
-                .map(|i| {
-                    let start = (i + 1).saturating_sub(p);
-                    let slice = &values[start..=i];
-                    let avg = slice.iter().sum::<f32>() / slice.len() as f32;
-                    (i as f32, avg)
-                })
-                .collect()
+            let mut sum = 0.0_f64;
+            let mut out = Vec::with_capacity(n);
+            for (i, &val) in values.iter().enumerate() {
+                sum += if val.is_finite() { f64::from(val) } else { 0.0 };
+                if i >= p {
+                    let old = values[i - p];
+                    sum -= if old.is_finite() { f64::from(old) } else { 0.0 };
+                }
+                let count = (i + 1).min(p) as f64;
+                out.push((i as f32, (sum / count) as f32));
+            }
+            out
         }
         TrendlineKind::Linear => {
             let (m, b) = ols_line(&xs, &ys);
@@ -183,5 +187,14 @@ mod tests {
     fn moving_average_uses_trailing_window() {
         let pts = trendline_points(&[2.0, 4.0, 6.0], TrendlineKind::MovingAverage(2));
         assert_eq!(pts, vec![(0.0, 2.0), (1.0, 3.0), (2.0, 5.0)]);
+    }
+
+    #[test]
+    fn large_moving_average_is_linear_and_ignores_non_finite() {
+        let mut vals = vec![4.0_f32; 20_000];
+        vals[10] = f32::NAN;
+        let pts = trendline_points(&vals, TrendlineKind::MovingAverage(10_000));
+        assert_eq!(pts.len(), 20_000);
+        assert!(pts.iter().all(|(_, y)| y.is_finite()));
     }
 }

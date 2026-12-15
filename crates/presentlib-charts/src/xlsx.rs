@@ -98,7 +98,11 @@ fn inline_str_cell(col: usize, row: usize, text: &str) -> String {
 /// Numeric `<c>` element at 0-based `col` and 1-based `row`.
 pub(crate) fn num_cell(col: usize, row: usize, val: f32) -> String {
     let r = cell_ref(col, row);
-    format!("<c r=\"{r}\"><v>{val}</v></c>")
+    if val.is_finite() {
+        format!("<c r=\"{r}\"><v>{val}</v></c>")
+    } else {
+        format!("<c r=\"{r}\"/>")
+    }
 }
 
 /// `<row>` element holding already-rendered `cells`.

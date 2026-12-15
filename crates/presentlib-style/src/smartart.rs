@@ -6,7 +6,7 @@ use presentlib_ir::{
 };
 
 use crate::cascade::StyleCtx;
-use crate::selectors::{AncestorRef, SiblingPos};
+use crate::selectors::{AncestorRef, NodeSite, SiblingPos};
 use crate::{Background, ComputedStyle, StyledNode};
 
 /// Apply CSS-provided quick style / colour scheme defaults and style every item of an
@@ -64,9 +64,11 @@ fn style_smartart_items(
         let mut item_style = ComputedStyle::inherit_from(parent_style);
         let mut explicit_text_color = item.attrs.contains_key("color");
         let scoped = cx.cascade(
-            synth,
-            ancestors,
-            pos,
+            NodeSite {
+                node: synth,
+                ancestors,
+                pos,
+            },
             &mut item_style,
             parent_style.font_size,
             |decl: &Declaration| {
@@ -244,6 +246,14 @@ fn styled_node_to_smartart_item(sn: &StyledNode) -> Option<SmartArtItem> {
         item.title = vec![RichSpan::plain(t.trim())];
     }
 
+    if !populate_smartart_item_kind(&mut item, sn) || item.is_empty() {
+        None
+    } else {
+        Some(item)
+    }
+}
+
+fn populate_smartart_item_kind(item: &mut SmartArtItem, sn: &StyledNode) -> bool {
     match &sn.node.kind {
         NodeKind::Image { src, .. } => {
             if !src.is_empty() {
@@ -294,8 +304,7 @@ fn styled_node_to_smartart_item(sn: &StyledNode) -> Option<SmartArtItem> {
                 }
             }
         }
-        _ => return None,
+        _ => return false,
     }
-
-    if item.is_empty() { None } else { Some(item) }
+    true
 }

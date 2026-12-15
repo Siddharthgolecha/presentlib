@@ -3,7 +3,7 @@
 
 import type { Project } from "../../sdk/types";
 import { base64ToBytes, bytesToBase64 } from "./encoding";
-import { SCHEMA_VERSION, validateProject } from "./project";
+import { SCHEMA_VERSION, checkProjectPath, validateProject } from "./project";
 
 export const DB_NAME = "presentlib-playground";
 export const PROJECT_STORE = "projects";
@@ -212,9 +212,12 @@ export function deserializeProject(raw: unknown): Project | null {
   if (!rec) {
     return null;
   }
-  const assets: Record<string, Uint8Array> = {};
+  const assets: Record<string, Uint8Array> = Object.create(null) as Record<string, Uint8Array>;
   if (rec.assets && typeof rec.assets === "object") {
     for (const [path, bytes] of Object.entries(rec.assets as Record<string, unknown>)) {
+      if (checkProjectPath(path) !== null) {
+        continue;
+      }
       if (bytes instanceof Uint8Array) {
         assets[path] = bytes;
       } else if (bytes instanceof ArrayBuffer) {
@@ -224,6 +227,9 @@ export function deserializeProject(raw: unknown): Project | null {
   }
   if (rec.assetsBase64 && typeof rec.assetsBase64 === "object") {
     for (const [path, b64] of Object.entries(rec.assetsBase64 as Record<string, unknown>)) {
+      if (checkProjectPath(path) !== null) {
+        continue;
+      }
       const bytes = typeof b64 === "string" ? base64ToBytes(b64) : null;
       if (bytes) {
         assets[path] = bytes;

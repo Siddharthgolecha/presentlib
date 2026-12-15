@@ -4,6 +4,9 @@ use presentlib_ir::{ArrowHead, Color, ShapeKind};
 
 use crate::{DiagramError, strip_prefix_ignore_case};
 
+const MAX_FLOWCHART_NODES: usize = 512;
+const MAX_FLOWCHART_EDGES: usize = 2_048;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum FlowDir {
     TopDown,
@@ -49,6 +52,13 @@ pub(crate) struct FlowGraph {
     pub subgraphs: Vec<Subgraph>,
 }
 
+struct NodeSpec<'a> {
+    id: &'a str,
+    label: Option<String>,
+    shape: Option<ShapeKind>,
+    class_name: Option<&'a str>,
+}
+
 struct GraphBuilder {
     nodes: Vec<FlowNode>,
     id_map: HashMap<String, usize>,
@@ -68,21 +78,15 @@ impl GraphBuilder {
         }
     }
 
-    fn ensure_node(
-        &mut self,
-        id: &str,
-        label: Option<String>,
-        shape: Option<ShapeKind>,
-        class_name: Option<&str>,
-    ) -> usize {
+    fn ensure_node(&mut self, spec: NodeSpec<'_>) -> Result<usize, DiagramError> {
         let cur_sg = self.subgraph_stack.last().copied();
-        let class_ovr = self.class_override(class_name);
-        if let Some(&idx) = self.id_map.get(id) {
+        let class_ovr = self.class_override(spec.class_name);
+        if let Some(&idx) = self.id_map.get(spec.id) {
             let node = &mut self.nodes[idx];
-            if let Some(lbl) = label {
+            if let Some(lbl) = spec.label {
                 node.label = lbl;
             }
-            if let Some(sh) = shape {
+            if let Some(sh) = spec.shape {
                 node.shape = sh;
             }
             if node.subgraph.is_none() {
@@ -91,7 +95,10 @@ impl GraphBuilder {
             if let Some(ovr) = &class_ovr {
                 apply_override(&mut node.style, ovr);
             }
-            return idx;
+            return Ok(idx);
+        }
+        if self.nodes.len() >= MAX_FLOWCHART_NODES {
+            return Err(DiagramError::LimitExceeded("node"));
         }
         let idx = self.nodes.len();
         let mut style = NodeStyleOverride::default();
@@ -99,13 +106,13 @@ impl GraphBuilder {
             apply_override(&mut style, ovr);
         }
         self.nodes.push(FlowNode {
-            label: label.unwrap_or_else(|| id.to_string()),
-            shape: shape.unwrap_or(ShapeKind::Rounded),
+            label: spec.label.unwrap_or_else(|| spec.id.to_string()),
+            shape: spec.shape.unwrap_or(ShapeKind::Rounded),
             subgraph: cur_sg,
             style,
         });
-        self.id_map.insert(id.to_string(), idx);
-        idx
+        self.id_map.insert(spec.id.to_string(), idx);
+        Ok(idx)
     }
 
     /// Style override registered for `class_name` via `classDef`, if any.
@@ -166,7 +173,7 @@ impl FlowParser {
         }
     }
 
-    fn parse_line(&mut self, line: &str) {
+    fn parse_line(&mut self, line: &str) -> Result<(), DiagramError> {
         if let Some(rest) = strip_prefix_ignore_case(line, "subgraph ") {
             self.open_subgraph(rest.trim());
         } else if line.eq_ignore_ascii_case("end") {
@@ -181,9 +188,9 @@ impl FlowParser {
             self.add_class_assignment(rest);
         } else {
             // Split chained edges on the line: `A[x] -->|ok| B --> C`
-            let parsed = parse_edge_chain(line, &mut self.b);
-            self.edges.extend(parsed);
+            parse_edge_chain(line, &mut self.b, &mut self.edges)?;
         }
+        Ok(())
     }
 
     fn open_subgraph(&mut self, rest: &str) {
@@ -251,7 +258,7 @@ pub(crate) fn parse_flowchart(lines: &[&str]) -> Result<FlowGraph, DiagramError>
     for &raw_line in &lines[1..] {
         let line = raw_line.trim().trim_end_matches(';');
         if !line.is_empty() {
-            parser.parse_line(line);
+            parser.parse_line(line)?;
         }
     }
     Ok(parser.finish(dir))
@@ -389,14 +396,17 @@ fn try_match_edge(sub: &str) -> Option<EdgeOp> {
     None
 }
 
-fn parse_edge_chain(line: &str, b: &mut GraphBuilder) -> Vec<FlowEdge> {
-    let mut edges = Vec::new();
+fn parse_edge_chain(
+    line: &str,
+    b: &mut GraphBuilder,
+    edges: &mut Vec<FlowEdge>,
+) -> Result<(), DiagramError> {
     let mut cursor = 0usize;
     let mut prev_nodes: Vec<usize> = Vec::new();
 
     while let Some((op_start, op)) = find_next_edge_op(line, cursor) {
         let lhs = line[cursor..op_start].trim();
-        let lhs_nodes = parse_node_group(lhs, b);
+        let lhs_nodes = parse_node_group(lhs, b)?;
         let sources = if lhs_nodes.is_empty() {
             prev_nodes.clone()
         } else {
@@ -408,10 +418,13 @@ fn parse_edge_chain(line: &str, b: &mut GraphBuilder) -> Vec<FlowEdge> {
             .map(|(p, _)| p)
             .unwrap_or(line.len());
         let rhs = line[op.end_pos..rhs_end].trim();
-        let rhs_nodes = parse_node_group(rhs, b);
+        let rhs_nodes = parse_node_group(rhs, b)?;
 
         for &u in &sources {
             for &v in &rhs_nodes {
+                if edges.len() >= MAX_FLOWCHART_EDGES {
+                    return Err(DiagramError::LimitExceeded("edge"));
+                }
                 edges.push(FlowEdge {
                     from: u,
                     to: v,
@@ -427,19 +440,19 @@ fn parse_edge_chain(line: &str, b: &mut GraphBuilder) -> Vec<FlowEdge> {
     }
 
     if cursor == 0 {
-        let _ = parse_node_group(line, b);
+        let _ = parse_node_group(line, b)?;
     }
-    edges
+    Ok(())
 }
 
-fn parse_node_group(group: &str, b: &mut GraphBuilder) -> Vec<usize> {
+fn parse_node_group(group: &str, b: &mut GraphBuilder) -> Result<Vec<usize>, DiagramError> {
     let mut out = Vec::new();
     for part in split_top_level_amp(group) {
-        if let Some(idx) = parse_single_node(part.trim(), b) {
+        if let Some(idx) = parse_single_node(part.trim(), b)? {
             out.push(idx);
         }
     }
-    out
+    Ok(out)
 }
 
 fn split_top_level_amp(s: &str) -> Vec<&str> {
@@ -461,9 +474,9 @@ fn split_top_level_amp(s: &str) -> Vec<&str> {
     out
 }
 
-fn parse_single_node(tok: &str, b: &mut GraphBuilder) -> Option<usize> {
+fn parse_single_node(tok: &str, b: &mut GraphBuilder) -> Result<Option<usize>, DiagramError> {
     if tok.is_empty() {
-        return None;
+        return Ok(None);
     }
     let (core, class_name) = match tok.split_once(":::") {
         Some((c, cls)) => (c.trim(), Some(cls.trim())),
@@ -480,9 +493,15 @@ fn parse_single_node(tok: &str, b: &mut GraphBuilder) -> Option<usize> {
         }
     };
     if id.is_empty() {
-        return None;
+        return Ok(None);
     }
-    Some(b.ensure_node(id, label, shape, class_name))
+    b.ensure_node(NodeSpec {
+        id,
+        label,
+        shape,
+        class_name,
+    })
+    .map(Some)
 }
 
 fn parse_node_shape_label(rest: &str) -> (String, ShapeKind) {

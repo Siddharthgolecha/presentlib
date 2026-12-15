@@ -27,6 +27,21 @@ pub(super) fn axis_ids_pair(cat_id: u32, val_id: u32) -> [El; 2] {
     [val_el("c:axId", cat_id), val_el("c:axId", val_id)]
 }
 
+/// The category and value axis ids a plot element is bound to.
+#[derive(Clone, Copy)]
+pub(super) struct AxisIds {
+    pub(super) cat: u32,
+    pub(super) val: u32,
+}
+
+impl AxisIds {
+    /// The primary axis pair.
+    pub(super) const PRIMARY: Self = Self {
+        cat: CAT_AXIS_ID,
+        val: VAL_AXIS_ID,
+    };
+}
+
 /// `<c:xChart>` plot element: leading children, series, trailing children, then axis ids.
 pub(super) fn plot_chart(
     tag: &'static str,
@@ -34,7 +49,7 @@ pub(super) fn plot_chart(
     series: Vec<El>,
     trailing: Vec<El>,
 ) -> El {
-    plot_chart_axes(tag, leading, series, trailing, CAT_AXIS_ID, VAL_AXIS_ID)
+    plot_chart_axes(tag, leading, series, trailing, AxisIds::PRIMARY)
 }
 
 pub(super) fn plot_chart_axes(
@@ -42,14 +57,13 @@ pub(super) fn plot_chart_axes(
     leading: Vec<El>,
     series: Vec<El>,
     trailing: Vec<El>,
-    cat_id: u32,
-    val_id: u32,
+    axes: AxisIds,
 ) -> El {
     El::new(tag)
         .children(leading)
         .children(series)
         .children(trailing)
-        .children(axis_ids_pair(cat_id, val_id))
+        .children(axis_ids_pair(axes.cat, axes.val))
 }
 
 pub(super) fn bar_grouping(kind: ChartKind) -> &'static str {
@@ -136,7 +150,9 @@ pub(super) fn ref_line_series(spec: &ChartSpec, theme: &Theme, r_idx: usize, n_c
         .and_then(|c| theme.resolve_color(c))
         .unwrap_or(Color::DEFAULT_MUTED);
     let cat_pts = (0..n_cats).map(|i| point(i, category_label(&spec.categories, i)));
-    let val_pts = (0..n_cats).map(|i| point(i, rl.value.to_string()));
+    let val_pts = (0..n_cats)
+        .filter(|_| rl.value.is_finite())
+        .map(|i| point(i, rl.value.to_string()));
     let line = El::new("a:ln")
         .attr("w", REF_LINE_EMU)
         .child(solid_fill(color))

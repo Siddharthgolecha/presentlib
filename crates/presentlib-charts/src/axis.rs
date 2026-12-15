@@ -1,7 +1,8 @@
 //! Resolve the numeric axes once so SVG and the editable chart use the same scale.
 
 use presentlib_ir::{
-    AxisPos, AxisScale, ChartKind, ChartSeries, ChartSpec, Color, ErrorBarKind, Theme,
+    AxisAutoscale, AxisPos, AxisScale, ChartAxis, ChartKind, ChartSeries, ChartSpec, Color,
+    ErrorBarKind, GridlineDash, GridlineStyle, Theme, TickMark,
 };
 
 #[derive(Clone, Copy)]
@@ -9,61 +10,99 @@ pub(crate) struct ValueAxis {
     pub(crate) min: f64,
     pub(crate) max: f64,
     pub(crate) major_unit: f64,
+    pub(crate) minor_unit: f64,
     pub(crate) log_base: Option<f64>,
     pub(crate) percent: bool,
     pub(crate) visible: bool,
     pub(crate) gridlines: bool,
+    pub(crate) minor_gridlines: bool,
+    pub(crate) major_tick_mark: TickMark,
+    pub(crate) minor_tick_mark: TickMark,
+    pub(crate) autoscale: AxisAutoscale,
+    pub(crate) authored_min: Option<f64>,
+    pub(crate) authored_max: Option<f64>,
+    pub(crate) authored_major_unit: Option<f64>,
+    pub(crate) authored_minor_unit: Option<f64>,
+    pub(crate) major_grid_color: Option<Color>,
+    pub(crate) major_grid_width_pt: f32,
+    pub(crate) major_grid_dash: GridlineDash,
+    pub(crate) minor_grid_color: Option<Color>,
+    pub(crate) minor_grid_width_pt: f32,
+    pub(crate) minor_grid_dash: GridlineDash,
 }
 
 impl ValueAxis {
     pub(crate) fn resolve(spec: &ChartSpec, pos: AxisPos) -> Self {
+        Self::resolve_with_theme(spec, pos, None)
+    }
+
+    pub(crate) fn resolve_with_theme(
+        spec: &ChartSpec,
+        pos: AxisPos,
+        theme: Option<&Theme>,
+    ) -> Self {
         let authored = spec.axes.iter().find(|axis| axis.pos == pos);
         let visible = authored.is_none_or(|axis| axis.visible);
-        let gridlines = visible
-            && authored.map_or_else(
-                || pos == AxisPos::Left || is_horizontal_bar(spec.kind),
-                |axis| axis.gridlines,
-            );
+        let (gridlines, minor_gridlines) = resolve_gridlines(spec, pos, authored, visible);
         let percent = matches!(
             spec.kind,
             ChartKind::StackedBar100 | ChartKind::StackedColumn100
         );
-        let log_base = authored
-            .filter(|axis| axis.scale == AxisScale::Log && !percent)
-            .map(|axis| {
-                f64::from(axis.log_base.filter(|v| v.is_finite()).unwrap_or(10.0))
-                    .clamp(2.0, 1000.0)
-            });
+        let log_base = resolve_log_base(authored, percent);
         let mut extent = data_extent(spec, pos);
         if percent {
-            extent.min = if extent.min < 0.0 { -1.0 } else { 0.0 };
-            extent.max = if extent.max > 0.0 || extent.min == 0.0 {
-                1.0
-            } else {
-                0.0
-            };
+            clamp_percent_extent(&mut extent);
         }
-        let authored_min = authored
-            .and_then(|axis| axis.min)
-            .map(f64::from)
-            .filter(|v| v.is_finite());
-        let authored_max = authored
-            .and_then(|axis| axis.max)
-            .map(f64::from)
-            .filter(|v| v.is_finite());
+        let AuthoredOverrides {
+            min: authored_min,
+            max: authored_max,
+            major_unit: authored_major_unit,
+            minor_unit: authored_minor_unit,
+        } = AuthoredOverrides::from_axis(authored);
         let (min, max, major_unit) = if let Some(base) = log_base {
             log_bounds(extent, authored_min, authored_max, base)
         } else {
-            linear_bounds(extent, authored_min, authored_max, percent)
+            linear_bounds(
+                extent,
+                authored_min,
+                authored_max,
+                authored_major_unit,
+                percent,
+            )
         };
+        let minor_unit = authored_minor_unit.unwrap_or(major_unit / 5.0);
+        let (major_tick_mark, minor_tick_mark) = resolve_tick_marks(authored, log_base.is_some());
+        let autoscale = authored.map_or(AxisAutoscale::Locked, |a| a.autoscale);
+        let (major_grid_color, major_grid_width_pt, major_grid_dash) =
+            resolve_grid_style(authored.and_then(|a| a.gridline_style.as_ref()), theme, 0.6);
+        let (minor_grid_color, minor_grid_width_pt, minor_grid_dash) = resolve_grid_style(
+            authored.and_then(|a| a.minor_gridline_style.as_ref()),
+            theme,
+            0.4,
+        );
         Self {
             min,
             max,
             major_unit,
+            minor_unit,
             log_base,
             percent,
             visible,
             gridlines,
+            minor_gridlines,
+            major_tick_mark,
+            minor_tick_mark,
+            autoscale,
+            authored_min,
+            authored_max,
+            authored_major_unit,
+            authored_minor_unit,
+            major_grid_color,
+            major_grid_width_pt,
+            major_grid_dash,
+            minor_grid_color,
+            minor_grid_width_pt,
+            minor_grid_dash,
         }
     }
 
@@ -76,16 +115,32 @@ impl ValueAxis {
             value = self.min;
         }
         let ratio = if self.log_base.is_some() {
-            (value.max(self.min).ln() - self.min.ln()) / (self.max.ln() - self.min.ln())
+            let lo = self.min.ln();
+            let hi = self.max.ln();
+            let span = hi - lo;
+            if !span.is_finite() || span <= 0.0 {
+                0.0
+            } else {
+                (value.max(self.min).ln() - lo) / span
+            }
         } else {
-            (value - self.min) / (self.max - self.min)
+            let span = self.max - self.min;
+            if !span.is_finite() || span <= 0.0 {
+                0.0
+            } else {
+                (value - self.min) / span
+            }
         };
-        ratio.clamp(0.0, 1.0) as f32
+        if ratio.is_finite() {
+            ratio.clamp(0.0, 1.0) as f32
+        } else {
+            0.0
+        }
     }
 
-    /// A fifth of a major interval, with the major marks drawn separately.
+    /// Resolved minor interval (authored `minor-interval`, else a fifth of `major_unit`).
     pub(crate) fn minor_unit(self) -> f64 {
-        self.major_unit / 5.0
+        self.minor_unit
     }
 
     pub(crate) fn major_values(self) -> impl Iterator<Item = f64> {
@@ -103,13 +158,118 @@ impl ValueAxis {
     }
 
     pub(crate) fn minor_values(self) -> impl Iterator<Item = f64> {
+        let minor = self.minor_unit();
+        let major = self.major_unit;
         (1..=512)
             .take_while(move |&i| {
-                self.log_base.is_none() && self.min + f64::from(i) * self.minor_unit() < self.max
+                self.log_base.is_none() && minor > 0.0 && self.min + f64::from(i) * minor < self.max
             })
-            .filter(move |i| i % 5 != 0)
-            .map(move |i| self.min + f64::from(i) * self.minor_unit())
+            .filter(move |&i| {
+                let offset = f64::from(i) * minor;
+                let rem = (offset / major).fract().abs();
+                rem > 1e-6 && (1.0 - rem) > 1e-6
+            })
+            .map(move |i| self.min + f64::from(i) * minor)
     }
+}
+
+/// Authored axis numbers after dropping non-finite (and, for units, non-positive) values.
+struct AuthoredOverrides {
+    min: Option<f64>,
+    max: Option<f64>,
+    major_unit: Option<f64>,
+    minor_unit: Option<f64>,
+}
+
+impl AuthoredOverrides {
+    fn from_axis(axis: Option<&ChartAxis>) -> Self {
+        let value = |field: fn(&ChartAxis) -> Option<f32>, accept: fn(f64) -> bool| {
+            axis.and_then(field).map(f64::from).filter(|v| accept(*v))
+        };
+        Self {
+            min: value(|a| a.min, f64::is_finite),
+            max: value(|a| a.max, f64::is_finite),
+            major_unit: value(|a| a.major_unit, is_finite_positive),
+            minor_unit: value(|a| a.minor_unit, is_finite_positive),
+        }
+    }
+}
+
+fn is_finite_positive(value: f64) -> bool {
+    value.is_finite() && value > 0.0
+}
+
+/// Returns `(major, minor)` gridline visibility; both require a visible axis.
+fn resolve_gridlines(
+    spec: &ChartSpec,
+    pos: AxisPos,
+    authored: Option<&ChartAxis>,
+    visible: bool,
+) -> (bool, bool) {
+    let major = visible
+        && authored.map_or_else(
+            || pos == AxisPos::Left || is_horizontal_bar(spec.kind),
+            |axis| axis.major_gridlines.unwrap_or(axis.gridlines),
+        );
+    let minor = visible && authored.is_some_and(|axis| axis.minor_gridlines == Some(true));
+    (major, minor)
+}
+
+/// Log base is only honoured for authored log axes on non-percent charts.
+fn resolve_log_base(authored: Option<&ChartAxis>, percent: bool) -> Option<f64> {
+    authored
+        .filter(|axis| axis.scale == AxisScale::Log && !percent)
+        .map(|axis| {
+            f64::from(axis.log_base.filter(|v| v.is_finite()).unwrap_or(10.0)).clamp(2.0, 1000.0)
+        })
+}
+
+/// A percent axis always spans the sign range of the data: `-1..0`, `0..1` or `-1..1`.
+fn clamp_percent_extent(extent: &mut Extent) {
+    extent.min = if extent.min < 0.0 { -1.0 } else { 0.0 };
+    extent.max = if extent.max > 0.0 || extent.min == 0.0 {
+        1.0
+    } else {
+        0.0
+    };
+}
+
+/// Returns `(major, minor)` tick marks; minor ticks default to none on log axes.
+fn resolve_tick_marks(authored: Option<&ChartAxis>, log_scale: bool) -> (TickMark, TickMark) {
+    let default_minor = if log_scale {
+        TickMark::None
+    } else {
+        TickMark::Outside
+    };
+    (
+        authored
+            .and_then(|a| a.major_tick_mark)
+            .unwrap_or(TickMark::Outside),
+        authored
+            .and_then(|a| a.minor_tick_mark)
+            .unwrap_or(default_minor),
+    )
+}
+
+fn resolve_grid_style(
+    style: Option<&GridlineStyle>,
+    theme: Option<&Theme>,
+    default_width_pt: f32,
+) -> (Option<Color>, f32, GridlineDash) {
+    let Some(s) = style else {
+        return (None, default_width_pt, GridlineDash::Solid);
+    };
+    let color = s.color.as_deref().and_then(|c| {
+        theme
+            .and_then(|t| t.resolve_color(c))
+            .or_else(|| Color::from_hex(c))
+    });
+    let width_pt = s
+        .width_pt
+        .filter(|w| w.is_finite() && *w > 0.0)
+        .unwrap_or(default_width_pt);
+    let dash = s.dash.unwrap_or(GridlineDash::Solid);
+    (color, width_pt, dash)
 }
 
 pub(crate) fn is_horizontal_bar(kind: ChartKind) -> bool {
@@ -226,31 +386,58 @@ fn linear_bounds(
     extent: Extent,
     min: Option<f64>,
     max: Option<f64>,
+    authored_major_unit: Option<f64>,
     percent: bool,
 ) -> (f64, f64, f64) {
+    let min = min.filter(|v| v.is_finite());
+    let max = max.filter(|v| v.is_finite());
+    let authored_major_unit = authored_major_unit.filter(|v| v.is_finite() && *v > 0.0);
     let low = min.unwrap_or(extent.min);
     let high = max.unwrap_or(extent.max);
-    let span = if high > low {
+    let raw_span = if high > low {
         high - low
     } else {
         low.abs().max(high.abs()).max(1.0)
     };
-    let unit = if percent && min.is_none() && max.is_none() {
-        0.25
+    let span = if raw_span.is_finite() && raw_span > 0.0 {
+        raw_span
     } else {
-        nice_unit(span / 5.0)
+        1.0
     };
-    let low = min.unwrap_or_else(|| (low / unit).floor() * unit);
-    let high = max.unwrap_or_else(|| (high / unit).ceil() * unit);
-    if low < high {
-        (low, high, unit)
-    } else if min.is_some() && max.is_none() {
-        (low, low + unit * 5.0, unit)
-    } else if min.is_none() && max.is_some() {
-        (high - unit * 5.0, high, unit)
-    } else {
-        (low, low + unit * 5.0, unit)
+    let mut unit = authored_major_unit.unwrap_or_else(|| {
+        if percent && min.is_none() && max.is_none() {
+            0.25
+        } else {
+            nice_unit(span / 5.0)
+        }
+    });
+    if !unit.is_finite() || unit <= 0.0 {
+        unit = nice_unit(span / 5.0);
     }
+    let mut low = min.unwrap_or_else(|| (low / unit).floor() * unit);
+    let mut high = max.unwrap_or_else(|| (high / unit).ceil() * unit);
+    if !low.is_finite() || !high.is_finite() {
+        return (0.0, 1.0, 0.2);
+    }
+    if low >= high {
+        if min.is_some() && max.is_none() {
+            high = low + unit * 5.0;
+        } else if min.is_none() && max.is_some() {
+            low = high - unit * 5.0;
+        } else {
+            high = low + unit * 5.0;
+        }
+    }
+    if !low.is_finite() || !high.is_finite() || low >= high {
+        let fallback_unit = nice_unit(low.abs().max(1.0) / 5.0).max(1.0);
+        unit = fallback_unit;
+        high = if (low + fallback_unit * 5.0) > low {
+            low + fallback_unit * 5.0
+        } else {
+            return (0.0, 1.0, 0.2);
+        };
+    }
+    (low, high, unit)
 }
 
 fn log_bounds(extent: Extent, min: Option<f64>, max: Option<f64>, base: f64) -> (f64, f64, f64) {

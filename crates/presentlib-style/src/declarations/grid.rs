@@ -71,7 +71,7 @@ fn parse_track(token: &str) -> Option<GridTrack> {
 }
 
 fn nonnegative(num: f32) -> Option<f32> {
-    (num.is_finite() && num >= 0.0).then_some(num)
+    (num.is_finite() && num >= 0.0).then(|| num.min(10_000.0))
 }
 
 fn parse_breadth(token: &str) -> Option<GridBreadth> {
@@ -86,8 +86,10 @@ fn parse_breadth(token: &str) -> Option<GridBreadth> {
         return nonnegative(weight.parse().ok()?).map(GridBreadth::Fr);
     }
     match parse_length(&lower).ok()? {
-        Length::Pt(v) => nonnegative(v).map(GridBreadth::Pt),
-        Length::Percent(v) => nonnegative(v).map(GridBreadth::Percent),
+        Length::Pt(v) => (v.is_finite() && v >= 0.0).then(|| GridBreadth::Pt(v.min(1_000_000.0))),
+        Length::Percent(v) => {
+            (v.is_finite() && v >= 0.0).then(|| GridBreadth::Percent(v.min(1_000_000.0)))
+        }
         Length::Auto => None,
     }
 }

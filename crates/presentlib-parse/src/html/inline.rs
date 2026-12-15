@@ -20,6 +20,12 @@ pub(super) struct InlineCtx {
     href: Option<String>,
     superscript: bool,
     subscript: bool,
+    lang: Option<String>,
+    tooltip: Option<String>,
+    small: bool,
+    kbd: bool,
+    ins: bool,
+    abbr: Option<String>,
     retain_source: bool,
     source_path: Vec<SourceBranch>,
 }
@@ -145,6 +151,12 @@ impl InlineCtx {
             href: self.href.clone(),
             superscript: self.superscript,
             subscript: self.subscript,
+            lang: self.lang.clone(),
+            tooltip: self.tooltip.clone(),
+            small: self.small,
+            kbd: self.kbd,
+            ins: self.ins,
+            abbr: self.abbr.clone(),
             source_path: self.source_path.clone(),
             ..Default::default()
         }
@@ -156,10 +168,29 @@ impl InlineCtx {
         next.source_path.extend(source);
         match el.tag.as_str() {
             "b" | "strong" => next.bold = Some(true),
-            "i" | "em" => next.italic = Some(true),
+            "i" | "em" | "cite" | "var" => next.italic = Some(true),
             "u" => next.underline = Some(true),
+            "ins" => {
+                next.underline = Some(true);
+                next.ins = true;
+            }
             "s" | "del" => next.strikethrough = Some(true),
-            "code" => next.code = true,
+            "code" | "samp" => next.code = true,
+            "kbd" => {
+                next.code = true;
+                next.kbd = true;
+                if next.highlight.is_none() {
+                    next.highlight = Some("surface".to_string());
+                }
+            }
+            "small" => next.small = true,
+            "abbr" => {
+                next.underline = Some(true);
+                if let Some(title) = el.attrs.get("title") {
+                    next.abbr = Some(title.clone());
+                    next.tooltip = Some(title.clone());
+                }
+            }
             "mark" => next.highlight = Some(mark_background(el)),
             "sup" => next.superscript = true,
             "sub" => next.subscript = true,
@@ -167,9 +198,20 @@ impl InlineCtx {
                 if let Some(href) = el.attrs.get("href") {
                     next.href = Some(href.clone());
                 }
+                if let Some(title) = el.attrs.get("title") {
+                    next.tooltip = Some(title.clone());
+                }
                 next.underline = Some(true);
             }
             _ => {}
+        }
+        if let Some(lang) = el.attrs.get("lang") {
+            next.lang = Some(lang.clone());
+        }
+        if let Some(title) = el.attrs.get("title")
+            && next.tooltip.is_none()
+        {
+            next.tooltip = Some(title.clone());
         }
         if let Some(c) = el.attrs.get("color") {
             next.color = Some(c.clone());
@@ -233,6 +275,14 @@ fn collect_inline_span(
                             paragraphs.push(Vec::new());
                         }
                     }
+                }
+                "wbr" => {
+                    current_paragraph(paragraphs).push(next.span("\u{200B}".to_string()));
+                }
+                "q" => {
+                    current_paragraph(paragraphs).push(next.span("\u{201C}".to_string()));
+                    collect_inline_siblings(&el.children, &next, paragraphs, false);
+                    current_paragraph(paragraphs).push(next.span("\u{201D}".to_string()));
                 }
                 "m" => push_math_span(el, &next, paragraphs),
                 "slide-number" => push_field_span(TextField::SlideNumber, &next, paragraphs),

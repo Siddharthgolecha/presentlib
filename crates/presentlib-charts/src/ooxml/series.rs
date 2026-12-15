@@ -114,6 +114,7 @@ pub(super) fn num_ref_el(tag: &'static str, col_idx: usize, values: &[f32]) -> E
     let pts = values
         .iter()
         .enumerate()
+        .filter(|(_, v)| v.is_finite())
         .map(|(i, v)| point(i, v.to_string()));
     El::new(tag).child(
         El::new("c:numRef")
@@ -221,10 +222,26 @@ pub(super) fn build_one_category_series(
         s.format.as_deref().or(spec.data_labels.format.as_deref()),
         &s.label_points,
     );
+    let marker_el = is_line.then(|| {
+        let sym = s
+            .marker
+            .unwrap_or(presentlib_ir::MarkerStyle::Circle)
+            .ooxml_val();
+        let mut m = El::new("c:marker").child(val_el("c:symbol", sym));
+        if sym != "none" {
+            m = m.child(val_el("c:size", 5)).child(
+                El::new("c:spPr")
+                    .child(solid_fill(color))
+                    .child(no_fill_line()),
+            );
+        }
+        m
+    });
     let col_idx = s_idx + 1;
     series_header(s_idx)
         .child(series_tx_ref(col_idx, &series_name(s, s_idx)))
         .child(category_series_sp_pr(color, is_line))
+        .child_opt(marker_el)
         .child(dlbls)
         .children(trendlines_els(s, color, theme))
         .child_opt(

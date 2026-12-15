@@ -35,13 +35,18 @@ impl Palette {
     }
 }
 
+pub(super) struct EmitContext<'a> {
+    pub(super) fit: &'a FitTransform,
+    pub(super) palette: &'a Palette,
+    pub(super) font_size: f32,
+    pub(super) theme: &'a Theme,
+}
+
 /// Subgraph frames, emitted first so they render behind their nodes.
 pub(super) fn emit_subgraphs(
     graph: &FlowGraph,
     sg_rects: &[Option<Rect>],
-    fit: &FitTransform,
-    palette: &Palette,
-    font_size: f32,
+    ctx: &EmitContext<'_>,
     elements: &mut Vec<DiagramElement>,
 ) {
     let Palette {
@@ -49,10 +54,10 @@ pub(super) fn emit_subgraphs(
         border,
         muted,
         ..
-    } = *palette;
+    } = *ctx.palette;
     for (sg_idx, sg) in graph.subgraphs.iter().enumerate() {
         if let Some((x0, y0, x1, y1)) = sg_rects[sg_idx] {
-            let (x, y, w, h) = fit.map_rect((x0, y0, x1 - x0, y1 - y0));
+            let (x, y, w, h) = ctx.fit.map_rect((x0, y0, x1 - x0, y1 - y0));
             elements.push(DiagramElement {
                 x,
                 y,
@@ -68,7 +73,7 @@ pub(super) fn emit_subgraphs(
                 border_width: 1.0,
                 dashed: true,
                 text_color: muted,
-                font_size: (font_size - 1.0).max(8.0),
+                font_size: (ctx.font_size - 1.0).max(8.0),
                 connector_points: None,
                 connector_route: None,
             });
@@ -80,20 +85,17 @@ pub(super) fn emit_subgraphs(
 pub(super) fn emit_nodes(
     graph: &FlowGraph,
     raw_rects: &[Rect],
-    fit: &FitTransform,
-    palette: &Palette,
-    theme: &Theme,
-    font_size: f32,
+    ctx: &EmitContext<'_>,
     elements: &mut Vec<DiagramElement>,
 ) {
     for (idx, nd) in graph.nodes.iter().enumerate() {
-        let (x, y, w, h) = fit.map_rect(raw_rects[idx]);
+        let (x, y, w, h) = ctx.fit.map_rect(raw_rects[idx]);
         let default_bg = if nd.shape == ShapeKind::Diamond {
-            theme
+            ctx.theme
                 .resolve_color("primary_light")
-                .unwrap_or(palette.surface)
+                .unwrap_or(ctx.palette.surface)
         } else {
-            palette.surface
+            ctx.palette.surface
         };
         elements.push(DiagramElement {
             x,
@@ -106,11 +108,11 @@ pub(super) fn emit_nodes(
                 bold: false,
             },
             bg: Some(nd.style.fill.unwrap_or(default_bg)),
-            border: Some(nd.style.stroke.unwrap_or(palette.primary)),
+            border: Some(nd.style.stroke.unwrap_or(ctx.palette.primary)),
             border_width: 1.25,
             dashed: false,
-            text_color: nd.style.color.unwrap_or(palette.text),
-            font_size,
+            text_color: nd.style.color.unwrap_or(ctx.palette.text),
+            font_size: ctx.font_size,
             connector_points: None,
             connector_route: None,
         });
@@ -122,16 +124,14 @@ pub(super) fn emit_nodes(
 pub(super) fn emit_connectors(
     graph: &FlowGraph,
     geometry: &Geometry,
-    fit: &FitTransform,
-    palette: &Palette,
-    font_size: f32,
+    ctx: &EmitContext<'_>,
     elements: &mut Vec<DiagramElement>,
 ) {
     let mut routed: Vec<&RoutedEdge> = geometry.edges.iter().collect();
     routed.sort_by_key(|r| r.edge);
     for r in routed {
         let e = &graph.edges[r.edge];
-        let points: Vec<(f32, f32)> = r.points.iter().map(|&p| fit.map_point(p)).collect();
+        let points: Vec<(f32, f32)> = r.points.iter().map(|&p| ctx.fit.map_point(p)).collect();
         let (Some(&(x1, y1)), Some(&(x2, y2))) = (points.first(), points.last()) else {
             continue;
         };
@@ -141,7 +141,7 @@ pub(super) fn emit_connectors(
         } else {
             ConnectorRouting::Elbow
         };
-        let label_at = r.label.as_ref().map(|l| fit.map_point(l.at));
+        let label_at = r.label.as_ref().map(|l| ctx.fit.map_point(l.at));
         elements.push(DiagramElement {
             x: bx,
             y: by,
@@ -153,11 +153,11 @@ pub(super) fn emit_connectors(
                 label: e.label.clone(),
             },
             bg: None,
-            border: Some(palette.muted),
+            border: Some(ctx.palette.muted),
             border_width: if e.thick { 2.2 } else { 1.3 },
             dashed: e.dashed,
-            text_color: palette.text,
-            font_size: (font_size - 1.5).max(8.0),
+            text_color: ctx.palette.text,
+            font_size: (ctx.font_size - 1.5).max(8.0),
             connector_points: Some((x1, y1, x2, y2)),
             connector_route: Some(ConnectorRoute { points, label_at }),
         });

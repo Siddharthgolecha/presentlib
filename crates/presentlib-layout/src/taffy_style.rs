@@ -241,8 +241,8 @@ fn grid_min(value: GridBreadth) -> MinTrackSizingFunction {
         GridBreadth::Auto | GridBreadth::Fr(_) => auto(),
         GridBreadth::MinContent => min_content(),
         GridBreadth::MaxContent => max_content(),
-        GridBreadth::Pt(v) => length(v),
-        GridBreadth::Percent(p) => percent(p / 100.0),
+        GridBreadth::Pt(v) => length(finite_or_zero(v).max(0.0)),
+        GridBreadth::Percent(p) => percent((finite_or_zero(p) / 100.0).max(0.0)),
     }
 }
 
@@ -251,23 +251,38 @@ fn grid_max(value: GridBreadth) -> MaxTrackSizingFunction {
         GridBreadth::Auto => auto(),
         GridBreadth::MinContent => min_content(),
         GridBreadth::MaxContent => max_content(),
-        GridBreadth::Pt(v) => length(v),
-        GridBreadth::Percent(p) => percent(p / 100.0),
-        GridBreadth::Fr(w) => fr(w),
+        GridBreadth::Pt(v) => length(finite_or_zero(v).max(0.0)),
+        GridBreadth::Percent(p) => percent((finite_or_zero(p) / 100.0).max(0.0)),
+        GridBreadth::Fr(w) => fr(finite_or_zero(w).max(0.0)),
+    }
+}
+
+fn finite_or_zero(v: f32) -> f32 {
+    if v.is_finite() { v } else { 0.0 }
+}
+
+fn normalize_grid_pair(pair: [GridLine; 2], is_absolute: bool) -> [GridLine; 2] {
+    match pair {
+        // Avoid taffy 0.7.7 CellOccupancyMatrix negative-implicit underflow on `(Auto, Line(n))`.
+        [GridLine::Auto, GridLine::Line(n)] if !is_absolute => {
+            [GridLine::Span(1), GridLine::Line(n)]
+        }
+        other => other,
     }
 }
 
 fn apply_placement(ts: &mut Style, style: &ComputedStyle, parent_areas: Option<&GridAreas>) {
+    let is_absolute = style.position == Position::Absolute;
     let area = style
         .grid_area
         .as_ref()
         .zip(parent_areas)
         .and_then(|(name, areas)| areas.areas.iter().find(|area| &area.name == name));
     if let Some(lines) = style.grid_row.or_else(|| area.map(|area| area.row)) {
-        ts.grid_row = grid_placement(lines);
+        ts.grid_row = grid_placement(normalize_grid_pair(lines, is_absolute));
     }
     if let Some(lines) = style.grid_column.or_else(|| area.map(|area| area.column)) {
-        ts.grid_column = grid_placement(lines);
+        ts.grid_column = grid_placement(normalize_grid_pair(lines, is_absolute));
     } else if style.grid_span > 1 {
         ts.grid_column = grid_placement([
             GridLine::Auto,
@@ -356,16 +371,16 @@ fn apply_positioning(ts: &mut Style, style: &ComputedStyle) {
 
 fn to_dim(l: Length) -> Dimension {
     match l {
-        Length::Pt(v) => Dimension::Length(v),
-        Length::Percent(p) => Dimension::Percent(p / 100.0),
-        Length::Auto => Dimension::Auto,
+        Length::Pt(v) if v.is_finite() => Dimension::Length(v),
+        Length::Percent(p) if p.is_finite() => Dimension::Percent(p / 100.0),
+        _ => Dimension::Auto,
     }
 }
 
 fn to_lpa(l: Length) -> LengthPercentageAuto {
     match l {
-        Length::Pt(v) => LengthPercentageAuto::Length(v),
-        Length::Percent(p) => LengthPercentageAuto::Percent(p / 100.0),
-        Length::Auto => LengthPercentageAuto::Auto,
+        Length::Pt(v) if v.is_finite() => LengthPercentageAuto::Length(v),
+        Length::Percent(p) if p.is_finite() => LengthPercentageAuto::Percent(p / 100.0),
+        _ => LengthPercentageAuto::Auto,
     }
 }

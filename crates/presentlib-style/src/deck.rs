@@ -1,6 +1,6 @@
 //! Deck-level styling: the styled tree types and the `style_deck` entry point.
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::sync::Arc;
 
@@ -69,10 +69,68 @@ pub fn style_deck(deck: &Deck) -> StyledDeck {
     {
         tpl.apply_to_theme(&mut theme);
     }
+    let (vars, font_faces, diagnostics) = collect_deck_root_inputs(deck);
+    let empty_vars = crate::values::VarScope::empty();
+    let root_scope = resolve_custom_properties(&empty_vars, vars);
+    let root_vars = root_scope.into_present_map();
+    theme.apply_css_vars(&root_vars);
+    let root_scope = resolve_custom_properties(&empty_vars, root_vars);
+    let diagnostics = RefCell::new(diagnostics);
+    let generated_bytes = Cell::new(0usize);
+    let source_nodes = crate::native_text::SourceNodes::default();
+    let has_generated = has_generated_rules(&deck.stylesheets);
+
+    let root_default = root_default_for_deck(deck, &theme);
+    let cx = StyleCtx {
+        stylesheets: &deck.stylesheets,
+        vars: &root_scope,
+        theme: &theme,
+        viewport: deck.size,
+        root_font: root_default.font_size,
+        diagnostics: &diagnostics,
+        generated: None,
+        has_generated,
+        generated_bytes: &generated_bytes,
+        source_nodes: &source_nodes,
+    };
+
+    let slides = deck
+        .slides
+        .iter()
+        .map(|s| style_slide(s, deck, &theme, &root_default, cx))
+        .collect();
+
+    let layouts = deck
+        .layouts
+        .iter()
+        .map(|lo| StyledLayout {
+            name: lo.name.clone(),
+            root: style_root(&lo.root, deck.size, &root_default, cx),
+        })
+        .collect();
+
+    StyledDeck {
+        title: deck.title.clone(),
+        metadata: deck.metadata.clone(),
+        sections: deck.sections.clone(),
+        font_faces,
+        template_pkg: deck.template_pkg.clone(),
+        theme,
+        width_pt: deck.size.width_pt,
+        height_pt: deck.size.height_pt,
+        layouts,
+        slides,
+        diagnostics: diagnostics.into_inner(),
+    }
+}
+
+fn collect_deck_root_inputs(
+    deck: &Deck,
+) -> (HashMap<String, String>, Vec<FontFaceRule>, Vec<Diagnostic>) {
     let mut vars = HashMap::new();
     let mut important = HashMap::new();
     let mut font_faces = Vec::new();
-    let mut diagnostics = Vec::new();
+    let mut diagnostics = deck.diagnostics.clone();
     for sheet in &deck.stylesheets {
         if sheet.root_rules.is_empty() {
             vars.extend(sheet.root_vars.clone());
@@ -98,92 +156,47 @@ pub fn style_deck(deck: &Deck) -> StyledDeck {
         diagnostics.extend(sheet.diagnostics.iter().cloned());
     }
     vars.extend(important);
-    let vars = resolve_custom_properties(&HashMap::new(), vars);
-    theme.apply_css_vars(&vars);
-    let diagnostics = RefCell::new(diagnostics);
-    let source_nodes = crate::native_text::SourceNodes::default();
-    let has_generated = deck
-        .stylesheets
-        .iter()
-        .flat_map(|sheet| &sheet.rules)
-        .flat_map(|rule| &rule.selectors)
-        .any(|selector| {
-            let leaf = selector
-                .rest
-                .last()
-                .map_or(&selector.head, |(_, last)| last);
-            leaf.pseudos
-                .iter()
-                .any(|pseudo| matches!(pseudo, presentlib_ir::PseudoClass::Generated(_)))
-        });
+    (vars, font_faces, diagnostics)
+}
 
-    let root_default = ComputedStyle::root_default(&theme);
-    let cx = StyleCtx {
-        stylesheets: &deck.stylesheets,
-        vars: &vars,
-        theme: &theme,
-        viewport: deck.size,
-        root_font: root_default.font_size,
-        diagnostics: &diagnostics,
-        generated: None,
-        has_generated,
-        source_nodes: &source_nodes,
-    };
+fn style_root(
+    root: &Node,
+    size: presentlib_ir::SlideSize,
+    root_default: &ComputedStyle,
+    cx: StyleCtx<'_>,
+) -> StyledNode {
     let only_child = SiblingPos {
         index: 0,
         siblings: &[],
     };
-    let style_root = |root: &Node| {
-        let mut styled = style_node(root, &[], only_child, &root_default, cx);
-        styled.style.width = Length::Pt(deck.size.width_pt);
-        styled.style.height = Length::Pt(deck.size.height_pt);
-        styled
-    };
+    let mut styled = style_node(root, &[], only_child, root_default, cx);
+    styled.style.width = Length::Pt(size.width_pt);
+    styled.style.height = Length::Pt(size.height_pt);
+    styled
+}
 
-    let slides = deck
-        .slides
-        .iter()
-        .map(|s| {
-            let mut root = style_root(&s.root);
-            // Slide root defaults to theme background unless a corporate template supplies the master chrome.
-            if root.style.background.is_none() && deck.template_pkg.is_none() {
-                root.style.background = Some(Background::Solid(theme.background));
-            }
-            if let Some(tpl) = &deck.template_pkg {
-                apply_template_placeholders(&mut root, s.layout.as_deref(), tpl);
-            }
-            StyledSlide {
-                name: s.name.clone(),
-                notes: s.notes.clone(),
-                rich_notes: s.rich_notes.clone(),
-                transition: s.transition,
-                layout: s.layout.clone(),
-                root,
-            }
-        })
-        .collect();
-
-    let layouts = deck
-        .layouts
-        .iter()
-        .map(|lo| StyledLayout {
-            name: lo.name.clone(),
-            root: style_root(&lo.root),
-        })
-        .collect();
-
-    StyledDeck {
-        title: deck.title.clone(),
-        metadata: deck.metadata.clone(),
-        sections: deck.sections.clone(),
-        font_faces,
-        template_pkg: deck.template_pkg.clone(),
-        theme,
-        width_pt: deck.size.width_pt,
-        height_pt: deck.size.height_pt,
-        layouts,
-        slides,
-        diagnostics: diagnostics.into_inner(),
+fn style_slide(
+    s: &presentlib_ir::Slide,
+    deck: &Deck,
+    theme: &Theme,
+    root_default: &ComputedStyle,
+    cx: StyleCtx<'_>,
+) -> StyledSlide {
+    let mut root = style_root(&s.root, deck.size, root_default, cx);
+    // Slide root defaults to theme background unless a corporate template supplies the master chrome.
+    if root.style.background.is_none() && deck.template_pkg.is_none() {
+        root.style.background = Some(Background::Solid(theme.background));
+    }
+    if let Some(tpl) = &deck.template_pkg {
+        apply_template_placeholders(&mut root, s.layout.as_deref(), tpl);
+    }
+    StyledSlide {
+        name: s.name.clone(),
+        notes: s.notes.clone(),
+        rich_notes: s.rich_notes.clone(),
+        transition: s.transition,
+        layout: s.layout.clone(),
+        root,
     }
 }
 
@@ -212,4 +225,32 @@ fn apply_template_placeholders(
     for child in &mut node.children {
         apply_template_placeholders(child, layout_name, tpl);
     }
+}
+
+fn has_generated_rules(stylesheets: &[presentlib_ir::Stylesheet]) -> bool {
+    stylesheets
+        .iter()
+        .flat_map(|sheet| &sheet.rules)
+        .flat_map(|rule| &rule.selectors)
+        .any(|selector| {
+            let leaf = selector
+                .rest
+                .last()
+                .map_or(&selector.head, |(_, last)| last);
+            leaf.pseudos
+                .iter()
+                .any(|pseudo| matches!(pseudo, presentlib_ir::PseudoClass::Generated(_)))
+        })
+}
+
+fn root_default_for_deck(deck: &Deck, theme: &Theme) -> ComputedStyle {
+    let mut style = ComputedStyle::root_default(theme);
+    style.lang.clone_from(&deck.lang);
+    if let Some(dir) = deck.dir {
+        style.dir = dir;
+        if dir == presentlib_ir::TextDir::Rtl {
+            style.text_align = presentlib_ir::HAlign::Right;
+        }
+    }
+    style
 }

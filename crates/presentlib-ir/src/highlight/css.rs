@@ -34,15 +34,7 @@ pub(super) fn tokenize_css<'a>(src: &'a str) -> Vec<CodeToken<'a>> {
                 });
                 i = end;
             }
-            None => {
-                let ch = src[i..].chars().next().expect("non-empty");
-                let next = i + ch.len_utf8();
-                out.push(CodeToken {
-                    kind: TokenKind::Plain,
-                    text: &src[i..next],
-                });
-                i = next;
-            }
+            None => i = super::push_plain_char(src, i, &mut out),
         }
     }
     out

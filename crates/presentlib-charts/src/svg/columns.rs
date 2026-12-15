@@ -2,9 +2,9 @@ use presentlib_ir::text::xml_escape;
 use presentlib_ir::{AxisPos, ChartKind, ChartSpec, Color, Theme};
 
 use super::common::{
-    Frame, PlotArea, Point, Stacking, TickSide, category_count, category_totals, draw_axis_titles,
-    draw_category_axis, draw_ref_lines_svg, draw_trendlines_svg, draw_value_axis, label_visible,
-    plot_rect, stack_segment, value_at, value_label,
+    Frame, PlotArea, Point, Stacking, TickSide, TrendScale, category_axis_visible, category_count,
+    category_totals, draw_axis_titles, draw_category_axis, draw_ref_lines_svg, draw_trendlines_svg,
+    draw_value_axis, label_visible, plot_rect, stack_segment, value_at, value_label,
 };
 use crate::axis::ValueAxis;
 use crate::{contrasting_text, series_color};
@@ -34,12 +34,15 @@ pub(super) fn render_columns(spec: &ChartSpec, frame: Frame, theme: &Theme, out:
     let layout = ColumnLayout {
         plot,
         group_w: pw / cats as f32,
-        axis: ValueAxis::resolve(spec, AxisPos::Left),
+        axis: ValueAxis::resolve_with_theme(spec, AxisPos::Left, Some(theme)),
         stacking,
     };
 
     draw_value_axis(plot, layout.axis, TickSide::Left, theme, out);
-    let show_categories = draw_category_axis(spec, plot, AxisPos::Bottom, layout.axis, theme, out);
+    let show_categories = category_axis_visible(spec, AxisPos::Bottom);
+    if show_categories {
+        draw_category_axis(plot, AxisPos::Bottom, layout.axis, theme, out);
+    }
     draw_axis_titles(spec, frame, plot, theme, out);
     for c_idx in 0..cats {
         if stacking.is_stacked() {
@@ -51,7 +54,12 @@ pub(super) fn render_columns(spec: &ChartSpec, frame: Frame, theme: &Theme, out:
             draw_category_label(spec, &layout, c_idx, theme, out);
         }
     }
-    draw_trendlines_svg(spec, plot, cats, [layout.axis; 2], theme, out);
+    let trend_scale = TrendScale {
+        plot,
+        cats,
+        axes: [layout.axis; 2],
+    };
+    draw_trendlines_svg(spec, trend_scale, theme, out);
     draw_ref_lines_svg(spec, plot, layout.axis, theme, out);
 }
 

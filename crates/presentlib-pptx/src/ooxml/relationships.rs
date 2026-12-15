@@ -78,14 +78,25 @@ impl RidAllocator {
 /// Embedded font family with the relationship ids of its regular/bold/italic/bold-italic faces.
 type FontFamilySlots = (String, [Option<String>; 4]);
 
-pub fn presentation_bundle_xml(
-    slide_count: usize,
-    width_pt: f32,
-    height_pt: f32,
-    sections: &[SlideSection],
-    embeddable_fonts: &[&LoadedFont],
-    template: Option<&TemplatePackage>,
-) -> (String, String) {
+/// What `presentation.xml` and its relationships describe.
+pub struct PresentationParams<'a> {
+    pub slide_count: usize,
+    pub width_pt: f32,
+    pub height_pt: f32,
+    pub sections: &'a [SlideSection],
+    pub embeddable_fonts: &'a [&'a LoadedFont],
+    pub template: Option<&'a TemplatePackage>,
+}
+
+pub fn presentation_bundle_xml(params: &PresentationParams<'_>) -> (String, String) {
+    let PresentationParams {
+        slide_count,
+        width_pt,
+        height_pt,
+        sections,
+        embeddable_fonts,
+        template,
+    } = *params;
     let mut rids = RidAllocator { next: 1 };
     let mut rels: Vec<El> = Vec::new();
 

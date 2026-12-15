@@ -156,7 +156,7 @@ pub(super) fn format_element_style_css(s: &ElementStyle) -> String {
         if s.flip_h || s.flip_v {
             let h = if s.flip_h { -1 } else { 1 };
             let v = if s.flip_v { -1 } else { 1 };
-            write!(transform, " scale({h}, {v})").expect("writing into a string cannot fail");
+            transform.push_str(&format!(" scale({h}, {v})"));
         }
         putln!(out, "  transform: {};", transform);
     }

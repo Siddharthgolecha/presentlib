@@ -13,7 +13,7 @@ use std::sync::Arc;
 use cosmic_text::FontSystem;
 use presentlib_fonts::{FontCatalog, FontFace, add_user_font, bundled_font_system, list_faces};
 use presentlib_ir::{
-    AssetLimits, AssetProvider, FontResolver, MemoryAssets, Node, NodeKind, SlideSize,
+    AssetLimits, AssetProvider, Deck, FontResolver, MemoryAssets, Node, NodeKind, SlideSize,
     normalize_asset_path,
 };
 use presentlib_layout::{LayoutDeck, LayoutNode, LayoutOptions, layout_deck_with};
@@ -192,13 +192,17 @@ impl Session {
     }
 
     /// The request's files layered over the registered assets (request text wins).
-    fn project(&self, request: &Request) -> MemoryAssets {
+    fn project(&self, request: &Request) -> Result<MemoryAssets, Vec<Diagnostic>> {
         let mut project = self.assets.clone();
         for (path, text) in &request.files {
-            // `validate` already checked paths and sizes, so a failure here cannot happen.
-            let _ = project.insert(path, text.clone().into_bytes());
+            if let Err(err) = project.insert(path, text.clone().into_bytes()) {
+                return Err(vec![Diagnostic::error(
+                    "limit-exceeded",
+                    format!("could not stage '{path}': {err}"),
+                )]);
+            }
         }
-        project
+        Ok(project)
     }
 
     /// Request-level limits and path checks, without looking at the entry file.
@@ -328,20 +332,14 @@ impl Session {
         want_svg: bool,
     ) -> Result<(Built, Vec<String>), Vec<Diagnostic>> {
         let entry = Self::validate(request)?;
-        let source = request
-            .files
-            .get(&entry)
-            .or_else(|| request.files.get(&request.entry))
-            .or_else(|| request.files.get(DEFAULT_ENTRY))
-            .cloned()
-            .unwrap_or_default();
+        let source = entry_source(request, &entry);
 
         let mut diagnostics = Self::unsupported(&source, &entry);
         if diagnostics.iter().any(|d| d.severity == Severity::Error) {
             return Err(diagnostics);
         }
 
-        let project = self.project(request);
+        let project = self.project(request)?;
         let mut mark = self.now();
         let total_start = mark;
 
@@ -352,23 +350,7 @@ impl Session {
             ..Timings::default()
         };
 
-        diagnostics.extend(check_size(deck.size));
-        if deck.slides.len() > MAX_SLIDES {
-            diagnostics.push(Diagnostic::error(
-                "limit-exceeded",
-                format!(
-                    "deck has {} slides; the playground accepts at most {MAX_SLIDES}",
-                    deck.slides.len()
-                ),
-            ));
-        }
-        let nodes: usize = deck.slides.iter().map(|s| count_nodes(&s.root)).sum();
-        if nodes > MAX_NODES {
-            diagnostics.push(Diagnostic::error(
-                "limit-exceeded",
-                format!("deck has {nodes} elements; the playground accepts at most {MAX_NODES}"),
-            ));
-        }
+        diagnostics.extend(check_deck_limits(&deck));
         if diagnostics.iter().any(|d| d.severity == Severity::Error) {
             return Err(diagnostics);
         }
@@ -390,16 +372,7 @@ impl Session {
         diagnostics.extend(laid.diagnostics.iter().map(|d| diag::from_core(d, &entry)));
 
         let svgs = if want_svg {
-            render_deck_svgs_with_fonts(
-                &laid,
-                &mut self.fonts,
-                SvgOptions {
-                    show_boxes: request.show_boxes,
-                    font_resolver: Some(Arc::new(self.catalog.clone())),
-                    assets: Some(SharedAssets::new(project)),
-                    ..SvgOptions::default()
-                },
-            )
+            self.render_svgs(&laid, request.show_boxes, project)
         } else {
             Vec::new()
         };
@@ -414,6 +387,24 @@ impl Session {
             },
             svgs,
         ))
+    }
+
+    fn render_svgs(
+        &mut self,
+        laid: &LayoutDeck,
+        show_boxes: bool,
+        project: MemoryAssets,
+    ) -> Vec<String> {
+        render_deck_svgs_with_fonts(
+            laid,
+            &mut self.fonts,
+            SvgOptions {
+                show_boxes,
+                font_resolver: Some(Arc::new(self.catalog.clone())),
+                assets: Some(SharedAssets::new(project)),
+                ..SvgOptions::default()
+            },
+        )
     }
 
     /// Compile to SVG. Every foreseeable failure is a diagnostic, never an error value.
@@ -462,7 +453,7 @@ impl Session {
             diag::sort(&mut diagnostics);
             return Err(diagnostics);
         }
-        let project = self.project(request);
+        let project = self.project(request)?;
         let zoom_svg = SvgOptions {
             font_resolver: Some(Arc::new(self.catalog.clone())),
             assets: Some(SharedAssets::new(project.clone())),
@@ -549,6 +540,61 @@ impl Session {
             substituted,
         }
     }
+}
+
+/// The entry file's text: the normalised entry, then the requested entry, then the default.
+fn entry_source(request: &Request, entry: &str) -> String {
+    request
+        .files
+        .get(entry)
+        .or_else(|| request.files.get(&request.entry))
+        .or_else(|| request.files.get(DEFAULT_ENTRY))
+        .cloned()
+        .unwrap_or_default()
+}
+
+/// Slide size, slide count and node count limits of a parsed deck.
+fn check_deck_limits(deck: &Deck) -> Vec<Diagnostic> {
+    let mut out: Vec<Diagnostic> = check_size(deck.size).into_iter().collect();
+    if deck.slides.len() > MAX_SLIDES {
+        out.push(Diagnostic::error(
+            "limit-exceeded",
+            format!(
+                "deck has {} slides; the playground accepts at most {MAX_SLIDES}",
+                deck.slides.len()
+            ),
+        ));
+    }
+    let nodes = deck_node_count(deck);
+    if nodes > MAX_NODES {
+        out.push(Diagnostic::error(
+            "limit-exceeded",
+            format!("deck has {nodes} elements; the playground accepts at most {MAX_NODES}"),
+        ));
+    }
+    out
+}
+
+/// Nodes in all layouts plus each slide and the layout it uses.
+fn deck_node_count(deck: &Deck) -> usize {
+    let layout_nodes: usize = deck
+        .layouts
+        .iter()
+        .fold(0usize, |acc, l| acc.saturating_add(count_nodes(&l.root)));
+    let slide_nodes: usize = deck.slides.iter().fold(0usize, |acc, s| {
+        let layout_extra = s
+            .layout
+            .as_deref()
+            .and_then(|name| {
+                deck.layouts
+                    .iter()
+                    .find(|l| l.name.eq_ignore_ascii_case(name))
+            })
+            .map_or(0, |l| count_nodes(&l.root));
+        acc.saturating_add(count_nodes(&s.root))
+            .saturating_add(layout_extra)
+    });
+    layout_nodes.saturating_add(slide_nodes)
 }
 
 fn check_size(size: SlideSize) -> Option<Diagnostic> {

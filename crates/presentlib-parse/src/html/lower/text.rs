@@ -1,0 +1,229 @@
+use presentlib_ir::{
+    BulletItem, BulletMarker, Node, NodeKind, OrderedListType, RawElement as Element,
+    RawNode as DomNode, RichSpan,
+};
+
+use crate::ParseError;
+
+use super::super::inline::{
+    extract_list_item_spans, extract_rich_paragraphs_with_source, source_siblings,
+};
+use super::{attr_flag, attr_lowercase, attr_pt, build_ir_node, lower_children};
+
+const DEFAULT_BULLET_INDENT_PT: f32 = 16.0;
+const DEFAULT_BULLET_ITEM_GAP_PT: f32 = 6.0;
+
+pub(super) fn lower_text_node(text: &str) -> Option<Node> {
+    let trimmed = text.trim();
+    if trimmed.is_empty() {
+        return None;
+    }
+    Some(Node::new(
+        "text",
+        NodeKind::Text {
+            paragraphs: vec![vec![RichSpan::plain(trimmed)]],
+            text_style: Some("body".to_string()),
+            wrap: true,
+            autofit: false,
+        },
+    ))
+}
+
+pub(super) fn lower_text_element(el: &Element) -> Node {
+    let default_style = default_text_style(el.tag.as_str());
+    let text_style = el
+        .attrs
+        .get("text-style")
+        .or_else(|| el.attrs.get("variant"))
+        .cloned()
+        .or_else(|| Some(default_style.to_string()));
+    let wrap = el
+        .attrs
+        .get("wrap")
+        .map(|v| !v.eq_ignore_ascii_case("false"))
+        .unwrap_or(true);
+    let autofit = attr_flag(el, "autofit");
+    let paragraphs = extract_rich_paragraphs_with_source(&el.children);
+    build_ir_node(
+        el,
+        el.tag.as_str(),
+        NodeKind::Text {
+            paragraphs,
+            text_style,
+            wrap,
+            autofit,
+        },
+    )
+}
+
+fn default_text_style(tag: &str) -> &'static str {
+    match tag {
+        "h1" => "h1",
+        "h2" => "h2",
+        "h3" => "h3",
+        "h4" => "h4",
+        "h5" => "h5",
+        "h6" => "h6",
+        "subtitle" => "subtitle",
+        "caption" => "caption",
+        "figcaption" => "figcaption",
+        "dt" => "dt",
+        "dd" => "dd",
+        _ => "body",
+    }
+}
+
+pub(super) fn lower_bullets(el: &Element) -> Node {
+    let marker = match attr_lowercase(el, "marker") {
+        Some(m) => match m.as_str() {
+            "number" | "numbered" => BulletMarker::Number,
+            "dash" => BulletMarker::Dash,
+            "none" => BulletMarker::None,
+            _ => BulletMarker::Bullet,
+        },
+        None if el.tag == "ol" => BulletMarker::Number,
+        None => BulletMarker::Bullet,
+    };
+    let indent_pt = attr_pt(el, "indent").unwrap_or(DEFAULT_BULLET_INDENT_PT);
+    let item_gap_pt = el
+        .attrs
+        .get("item-gap")
+        .or_else(|| el.attrs.get("gap"))
+        .and_then(|s| presentlib_ir::units::parse_pt(s).ok())
+        .unwrap_or(DEFAULT_BULLET_ITEM_GAP_PT);
+    let items = extract_bullet_items(&el.children);
+    let start = el
+        .attrs
+        .get("start")
+        .and_then(|s| s.trim().parse::<i32>().ok())
+        .unwrap_or(1);
+    let reversed = el.attrs.contains_key("reversed")
+        && !el
+            .attrs
+            .get("reversed")
+            .is_some_and(|v| v.eq_ignore_ascii_case("false"));
+    let list_type = el
+        .attrs
+        .get("type")
+        .and_then(|t| OrderedListType::parse_html_type(t))
+        .unwrap_or(OrderedListType::Decimal);
+    build_ir_node(
+        el,
+        el.tag.as_str(),
+        NodeKind::Bullets {
+            items,
+            marker,
+            indent_pt,
+            item_gap_pt,
+            start,
+            reversed,
+            list_type,
+        },
+    )
+}
+
+pub(super) fn lower_anchor(el: &Element) -> Result<Option<Node>, ParseError> {
+    let has_block_child = el.children.iter().any(|child| {
+        matches!(
+            child,
+            DomNode::Element(c)
+                if !matches!(
+                    c.tag.as_str(),
+                    "b" | "strong"
+                        | "i"
+                        | "em"
+                        | "u"
+                        | "s"
+                        | "del"
+                        | "ins"
+                        | "code"
+                        | "mark"
+                        | "sup"
+                        | "sub"
+                        | "small"
+                        | "kbd"
+                        | "samp"
+                        | "var"
+                        | "abbr"
+                        | "cite"
+                        | "q"
+                        | "time"
+                        | "wbr"
+                        | "br"
+                        | "span"
+                        | "m"
+                        | "slide-number"
+                        | "slide-count"
+                )
+        )
+    });
+    let mut node = if has_block_child {
+        let children = lower_children(&el.children)?;
+        build_ir_node(el, "a", NodeKind::Box { children })
+    } else {
+        lower_text_element(el)
+    };
+    node.href = el.attrs.get("href").cloned();
+    if let Some(title) = el.attrs.get("title") {
+        node.tooltip = Some(title.clone());
+    }
+    Ok(Some(node))
+}
+
+fn extract_bullet_items(nodes: &[DomNode]) -> Vec<BulletItem> {
+    extract_bullet_items_at(nodes, &[])
+}
+
+fn extract_bullet_items_at(
+    nodes: &[DomNode],
+    ancestors: &[presentlib_ir::SourceBranch],
+) -> Vec<BulletItem> {
+    use presentlib_ir::SourceBranch;
+
+    let siblings = source_siblings(nodes);
+    nodes
+        .iter()
+        .filter_map(|node| match node {
+            DomNode::Element(el) => Some(el),
+            _ => None,
+        })
+        .enumerate()
+        .filter(|(_, el)| el.tag == "li")
+        .map(|(index, el)| {
+            let mut path = ancestors.to_vec();
+            path.push(SourceBranch {
+                index,
+                siblings: siblings.clone(),
+            });
+            let nested_siblings = source_siblings(&el.children);
+            let children = el
+                .children
+                .iter()
+                .filter_map(|node| match node {
+                    DomNode::Element(sub) => Some(sub),
+                    _ => None,
+                })
+                .enumerate()
+                .filter(|(_, sub)| matches!(sub.tag.as_str(), "ul" | "ol"))
+                .flat_map(|(index, sub)| {
+                    let mut path = path.clone();
+                    path.push(SourceBranch {
+                        index,
+                        siblings: nested_siblings.clone(),
+                    });
+                    extract_bullet_items_at(&sub.children, &path)
+                })
+                .collect();
+            let spans = extract_list_item_spans(&el.children, path);
+            let value = el
+                .attrs
+                .get("value")
+                .and_then(|s| s.trim().parse::<i32>().ok());
+            BulletItem {
+                spans,
+                children,
+                value,
+            }
+        })
+        .collect()
+}

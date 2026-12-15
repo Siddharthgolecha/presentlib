@@ -21,7 +21,7 @@ mod plan;
 mod sizing;
 
 pub(super) use geometry::{Geometry, RoutedEdge, bounds};
-pub(super) use plan::build_geometry;
+pub(super) use plan::{Orientation, build_geometry};
 
 #[cfg(test)]
 use {
@@ -42,7 +42,7 @@ mod tests {
     fn geometry(source: &str) -> (FlowGraph, Geometry) {
         let lines: Vec<&str> = source.lines().collect();
         let graph = parse_flowchart(&lines).unwrap();
-        let mut layered = LayeredGraph::build(&graph);
+        let mut layered = LayeredGraph::build(&graph).unwrap();
         let (up, down) = layered.adjacency();
         minimize_crossings(&mut layered.layers, &up, &down);
         let horizontal = matches!(
@@ -53,7 +53,15 @@ mod tests {
             graph.dir,
             crate::flowchart::FlowDir::BottomTop | crate::flowchart::FlowDir::RightLeft
         );
-        let geo = build_geometry(&graph, &layered, &node_sizes(&graph), horizontal, reversed);
+        let geo = build_geometry(
+            &graph,
+            &layered,
+            &node_sizes(&graph),
+            Orientation {
+                horizontal,
+                reversed,
+            },
+        );
         (graph, geo)
     }
 

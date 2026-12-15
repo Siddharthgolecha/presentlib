@@ -177,12 +177,11 @@ pub(super) fn layout_timeline(b: &mut LayoutBuilder<'_>, w: f32, h: f32) {
     );
 
     let step_x = (w - 32.0) / (n as f32);
+    let max_w = ((w / n as f32) * TIMELINE_CARD_MAX_WIDTH_RATIO).max(20.0);
+    let min_w = TIMELINE_CARD_MIN_WIDTH_PT.min(max_w);
     let card_w = (step_x * TIMELINE_CARD_WIDTH_FACTOR)
-        .clamp(
-            TIMELINE_CARD_MIN_WIDTH_PT,
-            (w / n as f32) * TIMELINE_CARD_MAX_WIDTH_RATIO,
-        )
-        .min(w - 16.0);
+        .clamp(min_w, max_w)
+        .min((w - 16.0).max(20.0));
     let card_h = (h * TIMELINE_CARD_HEIGHT_RATIO)
         .clamp(TIMELINE_CARD_MIN_HEIGHT_PT, TIMELINE_CARD_MAX_HEIGHT_PT);
     let dot_r = 7.0;
@@ -209,25 +208,7 @@ pub(super) fn layout_timeline(b: &mut LayoutBuilder<'_>, w: f32, h: f32) {
         );
 
         // Milestone dot on spine (chrome)
-        b.push_shape(ShapeSpec {
-            name: format!("Milestone {}", i + 1),
-            geom: DiagramGeom::Ellipse,
-            x: cx - dot_r,
-            y: spine_y - dot_r,
-            w: dot_r * 2.0,
-            h: dot_r * 2.0,
-            fill,
-            fill_opacity: 1.0,
-            stroke: Some((Color::WHITE, 2.0)),
-            title: Vec::new(),
-            body: Vec::new(),
-            text_color: Color::WHITE,
-            h_align: HAlign::Center,
-            v_align: VAlign::Middle,
-        });
-        if let Some(dot) = b.shapes.last_mut() {
-            dot.is_chrome = true;
-        }
+        push_timeline_milestone_dot(b, i, (cx, spine_y), dot_r, fill);
 
         // Milestone card
         b.push_shape(ShapeSpec {
@@ -249,5 +230,33 @@ pub(super) fn layout_timeline(b: &mut LayoutBuilder<'_>, w: f32, h: f32) {
             v_align: VAlign::Middle,
         });
         b.attach_item_extras(item, true);
+    }
+}
+
+fn push_timeline_milestone_dot(
+    b: &mut LayoutBuilder<'_>,
+    i: usize,
+    (cx, spine_y): (f32, f32),
+    dot_r: f32,
+    fill: Color,
+) {
+    b.push_shape(ShapeSpec {
+        name: format!("Milestone {}", i + 1),
+        geom: DiagramGeom::Ellipse,
+        x: cx - dot_r,
+        y: spine_y - dot_r,
+        w: dot_r * 2.0,
+        h: dot_r * 2.0,
+        fill,
+        fill_opacity: 1.0,
+        stroke: Some((Color::WHITE, 2.0)),
+        title: Vec::new(),
+        body: Vec::new(),
+        text_color: Color::WHITE,
+        h_align: HAlign::Center,
+        v_align: VAlign::Middle,
+    });
+    if let Some(dot) = b.shapes.last_mut() {
+        dot.is_chrome = true;
     }
 }

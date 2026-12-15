@@ -3,7 +3,7 @@
 use presentlib_ir::text::xml_escape;
 use presentlib_ir::{ChartKind, ChartSpec, Color, LegendPos, Theme};
 
-use super::common::Frame;
+use super::common::{Frame, Point};
 use crate::{resolve_palette, series_color};
 
 const FONT_SIZE: f32 = 9.0;
@@ -19,17 +19,20 @@ const MAX_SIDE_SHARE: f32 = 0.4;
 struct Entry {
     label: String,
     color: Color,
+    dashed_line: bool,
 }
 
-/// Whether the `.pptx` chart shows a legend: visible, with several series or pie/doughnut slices.
+/// Whether the `.pptx` chart shows a legend: visible, with several series, trendlines, or pie/doughnut slices.
 fn is_shown(spec: &ChartSpec) -> bool {
+    let has_trendline = spec.series.iter().any(|s| !s.trendlines.is_empty());
     spec.legend.visible
         && (spec.series.len() > 1
+            || has_trendline
             || (matches!(spec.kind, ChartKind::Pie | ChartKind::Doughnut)
                 && !spec.categories.is_empty()))
 }
 
-/// Pie and doughnut charts list slices (categories); every other chart lists series.
+/// Pie and doughnut charts list slices (categories); every other chart lists series and trendlines.
 fn entries(spec: &ChartSpec, theme: &Theme) -> Vec<Entry> {
     if matches!(spec.kind, ChartKind::Pie | ChartKind::Doughnut) {
         return spec
@@ -39,17 +42,36 @@ fn entries(spec: &ChartSpec, theme: &Theme) -> Vec<Entry> {
             .map(|(i, name)| Entry {
                 label: name.clone(),
                 color: resolve_palette(theme, spec.colors.get(i).map(|c| c.as_str()), i),
+                dashed_line: false,
             })
             .collect();
     }
-    spec.series
-        .iter()
-        .enumerate()
-        .map(|(i, s)| Entry {
+    let mut list = Vec::new();
+    for (i, s) in spec.series.iter().enumerate() {
+        let base_color = series_color(spec, theme, s, i);
+        list.push(Entry {
             label: s.name.clone(),
-            color: series_color(spec, theme, s, i),
-        })
-        .collect()
+            color: base_color,
+            dashed_line: false,
+        });
+        for tl in &s.trendlines {
+            let tl_color = tl
+                .color
+                .as_deref()
+                .and_then(|c| theme.resolve_color(c))
+                .unwrap_or(base_color);
+            let label = tl
+                .label
+                .clone()
+                .unwrap_or_else(|| format!("Trendline ({})", s.name));
+            list.push(Entry {
+                label,
+                color: tl_color,
+                dashed_line: tl.dashed,
+            });
+        }
+    }
+    list
 }
 
 fn text_width(label: &str) -> f32 {
@@ -65,13 +87,23 @@ fn truncate(label: &str, max_width: f32) -> String {
     format!("{kept}…")
 }
 
-fn draw_entry(entry: &Entry, label: &str, x: f32, y: f32, theme: &Theme, out: &mut String) {
+fn draw_entry(entry: &Entry, label: &str, at: Point, theme: &Theme, out: &mut String) {
+    let Point { x, y } = at;
     let text = theme.resolve_color("text").unwrap_or(Color::DEFAULT_TEXT);
-    out.push_str(&format!(
-        "  <rect x=\"{x:.2}\" y=\"{:.2}\" width=\"{SWATCH:.2}\" height=\"{SWATCH:.2}\" fill=\"{}\"/>\n",
-        y + (ROW_HEIGHT - SWATCH) * 0.5,
-        entry.color.to_css()
-    ));
+    if entry.dashed_line {
+        let mid_y = y + ROW_HEIGHT * 0.5;
+        out.push_str(&format!(
+            "  <line x1=\"{x:.2}\" y1=\"{mid_y:.2}\" x2=\"{:.2}\" y2=\"{mid_y:.2}\" stroke=\"{}\" stroke-width=\"1.5\" stroke-dasharray=\"3 2\"/>\n",
+            x + SWATCH,
+            entry.color.to_css()
+        ));
+    } else {
+        out.push_str(&format!(
+            "  <rect x=\"{x:.2}\" y=\"{:.2}\" width=\"{SWATCH:.2}\" height=\"{SWATCH:.2}\" fill=\"{}\"/>\n",
+            y + (ROW_HEIGHT - SWATCH) * 0.5,
+            entry.color.to_css()
+        ));
+    }
     out.push_str(&format!(
         "  <text x=\"{:.2}\" y=\"{:.2}\" dominant-baseline=\"central\" font-family=\"{}\" font-size=\"{FONT_SIZE}\" fill=\"{}\">{}</text>\n",
         x + SWATCH + SWATCH_GAP,
@@ -85,18 +117,22 @@ fn draw_entry(entry: &Entry, label: &str, x: f32, y: f32, theme: &Theme, out: &m
 /// Greedy left-to-right rows of entries that fit `max_width`.
 fn wrap_rows(entries: &[Entry], max_width: f32) -> Vec<Vec<usize>> {
     let entry_width = |e: &Entry| SWATCH + SWATCH_GAP + text_width(&e.label);
-    let mut rows: Vec<Vec<usize>> = vec![Vec::new()];
+    let mut rows = Vec::new();
+    let mut current_row = Vec::new();
     let mut used = 0.0;
     for (i, e) in entries.iter().enumerate() {
         let w = entry_width(e);
         let needed = if used == 0.0 { w } else { used + ENTRY_GAP + w };
         if needed > max_width && used > 0.0 {
-            rows.push(Vec::new());
+            rows.push(std::mem::take(&mut current_row));
             used = w;
         } else {
             used = needed;
         }
-        rows.last_mut().expect("at least one row").push(i);
+        current_row.push(i);
+    }
+    if !current_row.is_empty() {
+        rows.push(current_row);
     }
     rows
 }
@@ -145,7 +181,7 @@ fn draw_row_legend(
         let mut x = (frame.x + (frame.width - row_width) * 0.5).max(frame.x + EDGE_PAD);
         let y = top + EDGE_PAD * 0.5 + r as f32 * ROW_HEIGHT;
         for (&i, w) in row.iter().zip(&widths) {
-            draw_entry(&entries[i], &entries[i].label, x, y, theme, out);
+            draw_entry(&entries[i], &entries[i].label, Point::new(x, y), theme, out);
             x += w + ENTRY_GAP;
         }
     }
@@ -186,14 +222,8 @@ fn draw_column_legend(
     let top = (frame.y + (frame.height - block_height) * 0.5).max(frame.y);
     for (i, entry) in entries.iter().enumerate() {
         let label = truncate(&entry.label, label_width);
-        draw_entry(
-            entry,
-            &label,
-            left + EDGE_PAD,
-            top + i as f32 * ROW_HEIGHT,
-            theme,
-            out,
-        );
+        let at = Point::new(left + EDGE_PAD, top + i as f32 * ROW_HEIGHT);
+        draw_entry(entry, &label, at, theme, out);
     }
     if spec.legend.pos == LegendPos::Left {
         Frame {

@@ -44,8 +44,16 @@ pub fn compute_layout(
     theme: &Theme,
 ) -> SmartArtLayoutResult {
     let mut b = LayoutBuilder::new(spec, style, theme);
-    let w = width_pt.max(60.0);
-    let h = height_pt.max(40.0);
+    let w = if width_pt.is_finite() {
+        width_pt.clamp(60.0, 10_000.0)
+    } else {
+        60.0
+    };
+    let h = if height_pt.is_finite() {
+        height_pt.clamp(40.0, 10_000.0)
+    } else {
+        40.0
+    };
 
     if spec.items.is_empty() {
         b.diagnostics.push(SmartArtLint {

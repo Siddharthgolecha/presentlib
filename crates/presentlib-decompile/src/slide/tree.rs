@@ -40,18 +40,48 @@ pub(super) fn parse_sp_tree_children(
         };
         if let Some(mut element) = parsed {
             if let Some(props) = child.children_elements().find_map(|nv| nv.child("cNvPr")) {
-                element.style.alt = props
-                    .attr("descr")
-                    .filter(|alt| !alt.trim().is_empty())
-                    .map(String::from);
-                element.style.decorative = props
-                    .child("extLst")
-                    .into_iter()
-                    .flat_map(XmlNode::children_elements)
-                    .filter_map(|ext| ext.child("decorative"))
-                    .any(|decorative| matches!(decorative.attr("val"), Some("1" | "true")));
+                apply_non_visual_props(&mut element, props, scope);
             }
             out.push(element);
+        }
+    }
+}
+
+/// Copy alt text, decorative flag, tooltip and link target from `p:cNvPr` onto the element style.
+fn apply_non_visual_props(element: &mut ParsedElement, props: &XmlNode, scope: &SlideScope<'_>) {
+    element.style.alt = props
+        .attr("descr")
+        .filter(|alt| !alt.trim().is_empty())
+        .map(String::from);
+    element.style.decorative = props
+        .child("extLst")
+        .into_iter()
+        .flat_map(XmlNode::children_elements)
+        .filter_map(|ext| ext.child("decorative"))
+        .any(|decorative| matches!(decorative.attr("val"), Some("1" | "true")));
+    if let Some(hlink) = props.child("hlinkClick") {
+        element.style.tooltip = hlink
+            .attr("tooltip")
+            .filter(|t| !t.trim().is_empty())
+            .map(String::from);
+        if let Some(rid) = hlink.attr("id")
+            && let Some(rel) = scope.rels.get(rid)
+        {
+            if rel.rel_type.ends_with("/hyperlink")
+                && presentlib_ir::security::safe_hyperlink(&rel.target)
+            {
+                element.style.href = Some(rel.target.clone());
+            } else if rel.rel_type.ends_with("/slide")
+                && let Some(num) = rel
+                    .target
+                    .rsplit('/')
+                    .next()
+                    .and_then(|f| f.strip_prefix("slide"))
+                    .and_then(|f| f.strip_suffix(".xml"))
+                    .and_then(|n| n.parse::<usize>().ok())
+            {
+                element.style.href = Some(format!("#slide-{num}"));
+            }
         }
     }
 }

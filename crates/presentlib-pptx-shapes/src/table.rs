@@ -38,6 +38,8 @@ pub struct TableParams<'a> {
     pub borders: TableBorder,
     pub header_fill: Option<&'a str>,
     pub zebra: bool,
+    pub caption: Option<&'a [Vec<presentlib_ir::RichSpan>]>,
+    pub footer_row_count: usize,
 }
 
 /// Fills and border colour shared by every cell of one table.
@@ -269,10 +271,10 @@ impl TableRenderCtx<'_> {
     fn cell_properties(&self, view: &CellView<'_>, border_color: Color, row_idx: usize) -> El {
         let cell = view.cell;
         let pad = cell.and_then(|c| c.padding).unwrap_or([
-            CELL_MARGIN_Y_EMU as f32 / 12700.0,
-            CELL_MARGIN_X_EMU as f32 / 12700.0,
-            CELL_MARGIN_Y_EMU as f32 / 12700.0,
-            CELL_MARGIN_X_EMU as f32 / 12700.0,
+            CELL_MARGIN_Y_EMU as f32 / presentlib_ir::units::EMU_PER_PT,
+            CELL_MARGIN_X_EMU as f32 / presentlib_ir::units::EMU_PER_PT,
+            CELL_MARGIN_Y_EMU as f32 / presentlib_ir::units::EMU_PER_PT,
+            CELL_MARGIN_X_EMU as f32 / presentlib_ir::units::EMU_PER_PT,
         ]);
         let anchor = match cell.and_then(|c| c.valign) {
             Some(presentlib_ir::VAlign::Top) => "t",
@@ -364,7 +366,12 @@ fn build_table(
             .map(|w| El::new("a:gridCol").attr("w", w)),
     );
     let mut tbl = El::new("a:tbl")
-        .child(El::new("a:tblPr").attr("firstRow", 1).attr("bandRow", 0))
+        .child(
+            El::new("a:tblPr")
+                .attr("firstRow", 1)
+                .attr_opt("lastRow", (params.footer_row_count > 0).then_some(1))
+                .attr("bandRow", 0),
+        )
         .child(grid);
     for (row_idx, row) in rows.iter().enumerate() {
         let cells: Vec<El> = (0..cols)
@@ -412,9 +419,20 @@ pub fn emit_table(em: &mut SlideEmitter<'_>, ln: &LayoutNode, params: &TablePara
         return;
     }
     let id = em.alloc_id();
-    let frame = TableFrame::of(ln);
+    let cap_h = 18.0f32;
+    let has_caption = params.caption.is_some_and(|p| !p.is_empty());
+    let caption_bottom = ln.style.caption_side == presentlib_style::CaptionSide::Bottom;
+    let mut table_ln = ln.clone();
+    if has_caption {
+        let offset = cap_h + 4.0;
+        if !caption_bottom {
+            table_ln.rect.y += offset;
+        }
+        table_ln.rect.height = (table_ln.rect.height - offset).max(MIN_TABLE_HEIGHT_PT);
+    }
+    let frame = TableFrame::of(&table_ln);
     let ctx = TableRenderCtx {
-        ln,
+        ln: &table_ln,
         theme: em.theme,
         borders: params.borders,
         zebra: params.zebra,
@@ -425,7 +443,7 @@ pub fn emit_table(em: &mut SlideEmitter<'_>, ln: &LayoutNode, params: &TablePara
 
     let locks = El::new("a:graphicFrameLocks").attr("noGrp", 1);
     let graphic_data = El::new("a:graphicData").attr("uri", TABLE_URI).child(tbl);
-    let frame_rect = frame.rect(ln);
+    let frame_rect = frame.rect(&table_ln);
     em.out.push_str(&graphic_frame_xml(
         id,
         "table",
@@ -433,7 +451,28 @@ pub fn emit_table(em: &mut SlideEmitter<'_>, ln: &LayoutNode, params: &TablePara
         Some(locks),
         graphic_data,
     ));
-    emit_table_overlays(em, ln, params, frame_rect);
+    emit_table_overlays(em, &table_ln, params, frame_rect);
+    if let Some(cap_paras) = params.caption
+        && !cap_paras.is_empty()
+    {
+        let cap_y = if caption_bottom {
+            frame_rect.y + frame_rect.height + 4.0
+        } else {
+            ln.rect.y
+        };
+        let mut cap_ln = ln.clone();
+        cap_ln.rect = Rect {
+            x: ln.rect.x,
+            y: cap_y,
+            width: ln.rect.width,
+            height: cap_h,
+        };
+        cap_ln.style.font_size = (ln.style.font_size * 0.85).max(10.0);
+        cap_ln.style.background = None;
+        cap_ln.style.border_width = 0.0;
+        let cap_id = em.alloc_id();
+        crate::shapes::emit_text_shape(em, cap_id, &cap_ln, cap_paras, true);
+    }
 }
 
 /// A solid, borderless overlay shape filling `rect`.
@@ -553,8 +592,12 @@ fn emit_cell_overlays(
                 color,
                 width,
             } => {
-                let color = overlay_color(theme, color.as_deref());
-                emit_sparkline(em, parent, rect, values, color, *width);
+                let sparkline = Sparkline {
+                    values,
+                    color: overlay_color(theme, color.as_deref()),
+                    width: *width,
+                };
+                emit_sparkline(em, parent, rect, &sparkline);
             }
             TableCellOverlay::Shape { shape, color } => {
                 let color = overlay_color(theme, color.as_deref());
@@ -597,14 +640,23 @@ fn emit_cell_visual(em: &mut SlideEmitter<'_>, parent: &LayoutNode, node: &Node,
     crate::emit_node(em, &child);
 }
 
+struct Sparkline<'a> {
+    values: &'a [f32],
+    color: Color,
+    width: f32,
+}
+
 fn emit_sparkline(
     em: &mut SlideEmitter<'_>,
     parent: &LayoutNode,
     rect: Rect,
-    values: &[f32],
-    color: Color,
-    width: f32,
+    sparkline: &Sparkline<'_>,
 ) {
+    let Sparkline {
+        values,
+        color,
+        width,
+    } = *sparkline;
     if values.len() < 2 {
         return;
     }

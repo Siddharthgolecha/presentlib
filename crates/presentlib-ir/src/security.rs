@@ -16,16 +16,24 @@ pub use policy::{
 };
 pub use xml::{
     parse_safe_svg, safe_raster_data_url, safe_svg, validate_package_part,
-    validate_package_relationships,
+    validate_package_part_with_mime, validate_package_relationships,
 };
 
 /// Authored links may target a slide anchor or an explicit, approved URI scheme.
 pub fn safe_hyperlink(href: &str) -> bool {
-    if href.is_empty() || href.trim() != href || href.chars().any(char::is_control) {
+    if href.is_empty()
+        || href.trim() != href
+        || href
+            .chars()
+            .any(|c| c.is_control() || matches!(c, '"' | '\'' | '<' | '>'))
+    {
         return false;
     }
     if href.starts_with('#') {
         return href.len() > 1;
+    }
+    if href.chars().any(|c| c.is_ascii_whitespace()) {
+        return false;
     }
     let Some((scheme, rest)) = href.split_once(':') else {
         return false;
@@ -83,6 +91,9 @@ mod tests {
             "//host/a",
             " javaScript:x",
             "java\nscript:x",
+            "https://example.org/\"onload=\"alert(1)",
+            "https://example.org/'><script>",
+            "https://example.org/with space",
             "",
         ] {
             assert!(!safe_hyperlink(href));
@@ -96,5 +107,26 @@ mod tests {
         assert_eq!(remaining, 1);
         assert!(read_zip_part(&b"ab"[..], 0, &mut remaining).is_err());
         assert!(read_zip_part(&b""[..], 2, &mut remaining).is_err());
+    }
+
+    #[test]
+    fn none_root_does_not_read_cwd_on_disk() {
+        assert!(read_asset(None, std::path::Path::new("Cargo.toml")).is_err());
+        assert!(safe_hyperlink("#Code Blocks"));
+    }
+
+    #[test]
+    fn slide_size_rejects_non_finite_and_extreme_dimensions() {
+        use crate::document::SlideSize;
+        for raw in ["NaNxInf", "-100x500", "0x540", "20000x20000"] {
+            assert_eq!(SlideSize::parse(raw), SlideSize::WIDESCREEN_16_9, "{raw}");
+        }
+        assert_eq!(
+            SlideSize::parse("1x1"),
+            SlideSize {
+                width_pt: 1.0,
+                height_pt: 1.0
+            }
+        );
     }
 }

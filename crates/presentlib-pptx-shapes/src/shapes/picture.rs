@@ -5,8 +5,7 @@ use presentlib_xml::El;
 
 use presentlib_pptx_core::SlideEmitter;
 use presentlib_pptx_core::drawingml::{
-    RECT_GEOM, node_name, nv_pr_with_placeholder, object_properties, prst_geom_xml,
-    rounded_custom_geom, xfrm_xml_at,
+    RECT_GEOM, node_name, nv_pr_with_placeholder, prst_geom_xml, rounded_custom_geom, xfrm_xml_at,
 };
 
 /// Radius fraction of the shorter side above which a rounded picture is clipped to an ellipse.
@@ -23,7 +22,8 @@ struct PicContent<'a> {
 
 fn picture_src_rect(ln: &LayoutNode) -> Option<El> {
     ln.image_src_rect.map(|[t, r, b, l]| {
-        let pct = |f: f32| (f.clamp(0.0, 0.99) * 100_000.0).round() as i64;
+        let pct =
+            |f: f32| (f.clamp(0.0, 0.99) * presentlib_ir::units::OOXML_PCT_UNITS).round() as i64;
         El::new("a:srcRect")
             .attr("l", pct(l))
             .attr("t", pct(t))
@@ -52,7 +52,7 @@ fn picture_geom_xml(ln: &LayoutNode) -> String {
 /// Assemble and emit a `<p:pic>` from the parts that vary per picture kind.
 fn emit_pic(em: &mut SlideEmitter<'_>, ln: &LayoutNode, content: PicContent<'_>) {
     let nv_pic_pr = El::new("p:nvPicPr")
-        .child(object_properties(content.id, content.name, &ln.node))
+        .child(em.shape_props(content.id, content.name, ln))
         .child(El::new("p:cNvPicPr").child(El::new("a:picLocks").attr("noChangeAspect", 1)))
         .child(content.nv_pr);
     let blip_fill = El::new("p:blipFill")

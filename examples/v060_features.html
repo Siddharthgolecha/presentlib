@@ -1,0 +1,125 @@
+<!doctype html>
+<deck title="presentlib v0.6.0 — HTML5 &amp; Chart Controls" theme="default" lang="en-US" size="16:9">
+  <style>
+    slide { padding: 30pt 44pt; gap: 14pt; }
+    .eyebrow { color: primary; font-size: 10pt; font-weight: bold; letter-spacing: 1pt; text-transform: uppercase; }
+    .card { background: surface; border: 1pt solid border; border-radius: 8pt; padding: 14pt; gap: 8pt; }
+    progress { accent-color: #10B981; background: #E5E7EB; border-radius: 3pt; }
+    label:checked { accent-color: #0F62FE; }
+    ol.roman { list-style-type: lower-roman; }
+    table.bottom-cap { caption-side: bottom; }
+    table.bottom-cap caption { color: muted; }
+    .rtl-box { direction: rtl; }
+    chart axis[pos="left"] {
+      gridline-color: #CBD5E1;
+      gridline-width: 1pt;
+      gridline-dash: dashed;
+    }
+  </style>
+
+  <component name="status-card">
+    <column class="card" gap="6pt">
+      <slot name="heading"><h4>Status</h4></slot>
+      <slot><p>Details</p></slot>
+    </column>
+  </component>
+
+  <slide name="HTML5 Semantics &amp; Widgets">
+    <p class="eyebrow">HTML5 Parity</p>
+    <h1>Semantic HTML5, Inline Markup &amp; Native Widgets</h1>
+    <row gap="20pt" flex="1">
+      <column flex="1" gap="10pt">
+        <blockquote cite="https://github.com/Siddharthgolecha/presentlib">
+          <p>Press <kbd>Cmd</kbd>+<kbd>Enter</kbd> to build <small>native</small> <ins>editable</ins> <q>PowerPoint</q> shapes.</p>
+        </blockquote>
+        <dl>
+          <dt>Static Components</dt>
+          <dd>Forward <code>class</code>, <code>id</code>, and <code>style</code> everywhere, including WASM.</dd>
+        </dl>
+        <figure>
+          <progress value="78" max="100" width="260pt" height="12pt"></progress>
+          <figcaption>Rollout progress: 78%</figcaption>
+        </figure>
+        <meter value="0.88" min="0" max="1" low="0.3" high="0.7" optimum="0.9" width="260pt" height="12pt"></meter>
+      </column>
+      <column flex="1" gap="10pt">
+        <fieldset>
+          <legend>Release Readiness</legend>
+          <label><input type="checkbox" checked />Editable OOXML shapes &amp; hyperlinks</label>
+          <label><input type="checkbox" checked />Styled CSS widgets &amp; captions</label>
+        </fieldset>
+        <a href="#Chart Controls" title="Jump to Chart Controls">
+          <status-card class="highlight" data-cta="next">
+            <h4 slot="heading">Clickable Component Card</h4>
+            <p>Click in Slideshow mode to jump to the Chart Controls slide.</p>
+          </status-card>
+        </a>
+        <row gap="16pt">
+          <ol class="roman" flex="1">
+            <li>Roman one</li>
+            <li>Roman two</li>
+          </ol>
+          <p class="rtl-box" lang="ar-SA" flex="1">عرض تقديمي أصلي</p>
+        </row>
+      </column>
+    </row>
+  </slide>
+
+  <slide name="Tables &amp; Lists">
+    <p class="eyebrow">Lists &amp; Tables</p>
+    <h1>Ordered Lists, Colgroups, Tfoot &amp; Bottom Captions</h1>
+    <row gap="24pt" flex="1">
+      <column flex="1" gap="10pt">
+        <h4>Uppercase Alpha Starting at C</h4>
+        <ol type="A" start="3">
+          <li>Third step (C)</li>
+          <li>Fourth step (D)</li>
+          <li>Fifth step (E)</li>
+        </ol>
+      </column>
+      <column flex="2">
+        <table class="bottom-cap" borders="horizontal" header-fill="surface" zebra>
+          <caption>Table 1: Quarterly Regional Breakdown (bottom caption)</caption>
+          <colgroup><col width="45%" /><col width="27.5%" /><col width="27.5%" /></colgroup>
+          <thead>
+            <tr><th scope="col">Region</th><th scope="col" align="right">Revenue</th><th scope="col" align="right">Growth</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>Americas</td><td align="right">$4.8M</td><td align="right">+34%</td></tr>
+            <tr><td>EMEA</td><td align="right">$4.2M</td><td align="right">+12%</td></tr>
+          </tbody>
+          <tfoot>
+            <tr><td><b>Total</b></td><td align="right"><b>$9.0M</b></td><td align="right"><b>+23%</b></td></tr>
+          </tfoot>
+        </table>
+      </column>
+    </row>
+  </slide>
+
+  <slide name="Chart Controls">
+    <p class="eyebrow">Chart Controls &amp; Parity</p>
+    <h1>Axis Intervals, Ticks, CSS Gridlines &amp; Autoscaling</h1>
+    <row gap="16pt" flex="1">
+      <column class="card" flex="1">
+        <h4>Custom Intervals, Ticks &amp; CSS Gridlines</h4>
+        <chart kind="combo" flex="1" categories="Q1, Q2, Q3, Q4" alt="Revenue and margin with custom axis intervals and diamond markers.">
+          <series name="Revenue ($M)" kind="column" color="primary" values="18, 29, 41, 56" show-values="true">
+            <trendline type="linear" color="red" label="Linear Trend" />
+          </series>
+          <series name="Margin (%)" kind="line" axis="right" color="teal" marker="diamond" values="22, 26, 31, 35" />
+          <axis pos="left" title="Revenue ($M)" min="0" max="60" major-interval="15" minor-interval="5" tick-direction="cross" minor-gridlines="true" />
+          <axis pos="right" title="Margin (%)" gridlines="false" />
+          <legend pos="bottom" />
+        </chart>
+      </column>
+      <column class="card" flex="1">
+        <h4>Outside Bar Labels &amp; Auto Edit-Data Axis</h4>
+        <chart kind="bar" flex="1" categories="Americas, EMEA, APAC" show-values="true" alt="Horizontal bar chart with outside data labels and PowerPoint autoscale.">
+          <series name="Revenue ($M)" color="primary" values="4.8, 4.2, 2.4" />
+          <axis pos="bottom" title="Revenue ($M)" autoscale="auto" tick-direction="inside" />
+          <legend visible="false" />
+        </chart>
+      </column>
+    </row>
+  </slide>
+</deck>

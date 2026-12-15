@@ -13,12 +13,13 @@ use presentlib_ir::Length;
 /// Each `apply_*_declaration` returns `true` when `name` belongs to its property group.
 pub(super) fn apply_layout_declaration(name: &str, v: &str, style: &mut ComputedStyle) -> bool {
     apply_flex_declaration(name, v, style)
+        || apply_alignment_declaration(name, v, style)
         || apply_gap_declaration(name, v, style)
         || apply_size_declaration(name, v, style)
         || apply_grid_declaration(name, v, style)
 }
 
-/// `display` and the flex/alignment properties.
+/// `display` and the flex container/item properties.
 fn apply_flex_declaration(name: &str, v: &str, style: &mut ComputedStyle) -> bool {
     match name {
         "display" => {
@@ -44,25 +45,7 @@ fn apply_flex_declaration(name: &str, v: &str, style: &mut ComputedStyle) -> boo
             };
             (style.flex_wrap, style.flex_wrap_reverse) = wrap;
         }
-        "flex-flow" => {
-            let mut direction = None;
-            let mut wrap = None;
-            for value in v.split_whitespace() {
-                if let Some(item) = flex_direction(value)
-                    && direction.is_none()
-                {
-                    direction = Some(item);
-                } else if let Some(item) = flex_wrap(value)
-                    && wrap.is_none()
-                {
-                    wrap = Some(item);
-                } else {
-                    return false;
-                }
-            }
-            style.flex_direction = direction.unwrap_or(FlexDirection::Row);
-            (style.flex_wrap, style.flex_wrap_reverse) = wrap.unwrap_or_default();
-        }
+        "flex-flow" => return apply_flex_flow(v, style),
         "flex" => apply_flex_shorthand(v, style),
         "flex-basis" => {
             if let Some(basis) = parse_basis(v) {
@@ -84,6 +67,35 @@ fn apply_flex_declaration(name: &str, v: &str, style: &mut ComputedStyle) -> boo
                 style.order = order;
             }
         }
+        _ => return false,
+    }
+    true
+}
+
+fn apply_flex_flow(v: &str, style: &mut ComputedStyle) -> bool {
+    let mut direction = None;
+    let mut wrap = None;
+    for value in v.split_whitespace() {
+        if let Some(item) = flex_direction(value)
+            && direction.is_none()
+        {
+            direction = Some(item);
+        } else if let Some(item) = flex_wrap(value)
+            && wrap.is_none()
+        {
+            wrap = Some(item);
+        } else {
+            return false;
+        }
+    }
+    style.flex_direction = direction.unwrap_or(FlexDirection::Row);
+    (style.flex_wrap, style.flex_wrap_reverse) = wrap.unwrap_or_default();
+    true
+}
+
+/// `align-*` and `justify-*` properties.
+fn apply_alignment_declaration(name: &str, v: &str, style: &mut ComputedStyle) -> bool {
+    match name {
         "align-items" => {
             if let Some(a) = parse_align(v) {
                 style.align_items = a;
@@ -141,12 +153,16 @@ fn nonnegative_number(value: &str) -> Option<f32> {
     (value.is_finite() && value >= 0.0).then_some(value)
 }
 
+const MAX_CSS_LENGTH: f32 = 1_000_000.0;
+
 fn parse_basis(value: &str) -> Option<Length> {
     match parse_length(value).ok()? {
-        basis @ Length::Auto => Some(basis),
-        basis @ (Length::Pt(n) | Length::Percent(n)) => {
-            (n.is_finite() && n >= 0.0).then_some(basis)
+        Length::Auto => Some(Length::Auto),
+        Length::Pt(n) if n.is_finite() && n >= 0.0 => Some(Length::Pt(n.min(MAX_CSS_LENGTH))),
+        Length::Percent(n) if n.is_finite() && n >= 0.0 => {
+            Some(Length::Percent(n.min(MAX_CSS_LENGTH)))
         }
+        Length::Pt(_) | Length::Percent(_) => None,
     }
 }
 
@@ -225,16 +241,29 @@ fn apply_gap_declaration(name: &str, v: &str, style: &mut ComputedStyle) -> bool
     true
 }
 
+fn clamp_length(value: &str) -> Option<Length> {
+    match parse_length(value).ok()? {
+        Length::Auto => Some(Length::Auto),
+        Length::Pt(n) if n.is_finite() => {
+            Some(Length::Pt(n.clamp(-MAX_CSS_LENGTH, MAX_CSS_LENGTH)))
+        }
+        Length::Percent(n) if n.is_finite() => {
+            Some(Length::Percent(n.clamp(-MAX_CSS_LENGTH, MAX_CSS_LENGTH)))
+        }
+        Length::Pt(_) | Length::Percent(_) => None,
+    }
+}
+
 /// `width`, `height` and their min/max variants.
 fn apply_size_declaration(name: &str, v: &str, style: &mut ComputedStyle) -> bool {
     match name {
         "width" => {
-            if let Ok(l) = parse_length(v) {
+            if let Some(l) = clamp_length(v) {
                 style.width = l;
             }
         }
         "height" => {
-            if let Ok(l) = parse_length(v) {
+            if let Some(l) = clamp_length(v) {
                 style.height = l;
             }
         }
@@ -272,6 +301,11 @@ fn set_size(value: &str, target: &mut Option<Length>) {
 }
 
 fn apply_grid_declaration(name: &str, v: &str, style: &mut ComputedStyle) -> bool {
+    apply_grid_track_declaration(name, v, style) || apply_grid_placement_declaration(name, v, style)
+}
+
+/// Grid track sizing, auto-placement flow and named template areas.
+fn apply_grid_track_declaration(name: &str, v: &str, style: &mut ComputedStyle) -> bool {
     match name {
         "grid-template-columns" | "grid-template-rows" | "grid-auto-columns" | "grid-auto-rows" => {
             if let Some(tracks) = parse_grid_template_columns(v) {
@@ -302,36 +336,15 @@ fn apply_grid_declaration(name: &str, v: &str, style: &mut ComputedStyle) -> boo
                 style.grid_areas = areas;
             }
         }
-        "grid-area" => {
-            if v.eq_ignore_ascii_case("auto") {
-                style.grid_area = None;
-                style.grid_row = Some([GridLine::Auto; 2]);
-                style.grid_column = Some([GridLine::Auto; 2]);
-            } else if grid_area_name(v) {
-                style.grid_area = Some(v.to_owned());
-                style.grid_row = None;
-                style.grid_column = None;
-            } else {
-                let parts: Vec<_> = v.split('/').map(parse_grid_line).collect();
-                let len = parts.len();
-                if len <= 4 {
-                    let mut lines = [GridLine::Auto; 4];
-                    let valid = lines.iter_mut().zip(parts).all(|(dest, value)| {
-                        if let Some(line) = value {
-                            *dest = line;
-                            true
-                        } else {
-                            false
-                        }
-                    });
-                    if valid {
-                        style.grid_area = None;
-                        style.grid_row = Some([lines[0], lines[2]]);
-                        style.grid_column = Some([lines[1], lines[3]]);
-                    }
-                }
-            }
-        }
+        _ => return false,
+    }
+    true
+}
+
+/// Where an item sits in the grid: `grid-area`, `grid-row`, `grid-column` and their edges.
+fn apply_grid_placement_declaration(name: &str, v: &str, style: &mut ComputedStyle) -> bool {
+    match name {
+        "grid-area" => apply_grid_area(v, style),
         "grid-row" | "grid-column" => {
             if let Some(lines) = parse_grid_placement(v) {
                 if name == "grid-row" {
@@ -358,4 +371,34 @@ fn apply_grid_declaration(name: &str, v: &str, style: &mut ComputedStyle) -> boo
         _ => return false,
     }
     true
+}
+
+fn apply_grid_area(v: &str, style: &mut ComputedStyle) {
+    if v.eq_ignore_ascii_case("auto") {
+        style.grid_area = None;
+        style.grid_row = Some([GridLine::Auto; 2]);
+        style.grid_column = Some([GridLine::Auto; 2]);
+    } else if grid_area_name(v) {
+        style.grid_area = Some(v.to_owned());
+        style.grid_row = None;
+        style.grid_column = None;
+    } else if let Some(lines) = parse_grid_area_lines(v) {
+        style.grid_area = None;
+        style.grid_row = Some([lines[0], lines[2]]);
+        style.grid_column = Some([lines[1], lines[3]]);
+    }
+}
+
+/// The `row-start / column-start / row-end / column-end` lines of a `grid-area` shorthand;
+/// omitted trailing lines are `auto`.
+fn parse_grid_area_lines(v: &str) -> Option<[GridLine; 4]> {
+    let parts: Vec<_> = v.split('/').map(parse_grid_line).collect();
+    if parts.len() > 4 {
+        return None;
+    }
+    let mut lines = [GridLine::Auto; 4];
+    for (dest, value) in lines.iter_mut().zip(parts) {
+        *dest = value?;
+    }
+    Some(lines)
 }

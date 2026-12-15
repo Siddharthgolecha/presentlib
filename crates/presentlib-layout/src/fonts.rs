@@ -29,6 +29,22 @@ const OS2_TAG: &[u8; TABLE_TAG_LEN] = b"OS/2";
 /// Offset of `fsType` inside the OS/2 table.
 const OS2_FSTYPE_OFFSET: usize = 8;
 
+const MAX_FONT_FACES: usize = 32;
+
+fn is_valid_sfnt_font(bytes: &[u8]) -> bool {
+    if bytes.len() < SFNT_HEADER_LEN {
+        return false;
+    }
+    match &bytes[..4] {
+        [0x00, 0x01, 0x00, 0x00] | b"OTTO" | b"true" => true,
+        b"ttcf" => {
+            let num_fonts = u32::from_be_bytes([bytes[8], bytes[9], bytes[10], bytes[11]]);
+            (1..=MAX_FONT_FACES as u32).contains(&num_fonts)
+        }
+        _ => false,
+    }
+}
+
 /// Registers every readable `@font-face` source with `font_system`. Unreadable sources become
 /// warnings. Sources are read through `assets`, so this also works without a filesystem.
 pub(crate) fn load_font_faces(
@@ -38,7 +54,16 @@ pub(crate) fn load_font_faces(
     diagnostics: &mut Vec<Diagnostic>,
 ) -> Vec<LoadedFont> {
     let mut loaded = Vec::new();
+    let max_total_bytes = presentlib_ir::security::limits().asset_bytes;
+    let mut total_bytes = 0u64;
     for rule in rules {
+        if loaded.len() >= MAX_FONT_FACES {
+            diagnostics.push(font_warning(format!(
+                "@font-face '{}' skipped: exceeds maximum of {MAX_FONT_FACES} faces",
+                rule.family
+            )));
+            break;
+        }
         let bytes = match assets.try_read(&rule.src) {
             Ok(bytes) => bytes,
             Err(err) => {
@@ -49,11 +74,30 @@ pub(crate) fn load_font_faces(
                 continue;
             }
         };
+        if !is_valid_sfnt_font(&bytes) {
+            diagnostics.push(font_warning(format!(
+                "@font-face '{}' skipped '{}': not a valid TrueType/OpenType font",
+                rule.family, rule.src
+            )));
+            continue;
+        }
+        let next_total = total_bytes.saturating_add(bytes.len() as u64);
+        if next_total > max_total_bytes {
+            diagnostics.push(font_warning(format!(
+                "@font-face '{}' skipped '{}': total font bytes exceed limit",
+                rule.family, rule.src
+            )));
+            continue;
+        }
         if rule.embed {
             warn_if_embedding_restricted(rule, &bytes, diagnostics);
         }
-        font_system.db_mut().load_font_data(bytes.clone());
+        let prev_len = loaded.len();
         push_unique_font(&mut loaded, rule, bytes);
+        if let Some(added) = loaded.get(prev_len) {
+            total_bytes = next_total;
+            font_system.db_mut().load_font_data(added.bytes.clone());
+        }
     }
     loaded
 }

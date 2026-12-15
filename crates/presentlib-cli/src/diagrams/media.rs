@@ -76,6 +76,13 @@ fn parse_options(size: (f32, f32), has_text: bool) -> Result<usvg::Options<'stat
         ..usvg::Options::default()
     };
     options.image_href_resolver.resolve_string = Box::new(|_, _| None);
+    let default_data = usvg::ImageHrefResolver::default_data_resolver();
+    options.image_href_resolver.resolve_data = Box::new(move |mime, data, opts| {
+        if !crate::commands::build::output::allowed_usvg_image_data(mime, &data) {
+            return None;
+        }
+        default_data(mime, data, opts)
+    });
     if has_text {
         options.fontdb = FONTS
             .get_or_init(|| {

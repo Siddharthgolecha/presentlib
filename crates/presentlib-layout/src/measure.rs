@@ -8,7 +8,7 @@ use presentlib_style::ComputedStyle;
 use taffy::prelude::*;
 
 use crate::image::{ImageDimsCache, cropped_pixel_size, probe_image_dims};
-use crate::text::{self, BulletMetrics, TextConstraints};
+use crate::text::{BulletMetrics, TextConstraints, TextMeasurer};
 
 /// Intrinsic size of a divider along its non-thickness axis.
 const DIVIDER_LENGTH_PT: f32 = 20.0;
@@ -91,104 +91,99 @@ impl LeafInputs {
     }
 }
 
-pub(crate) fn measure_leaf(
-    font_system: &mut FontSystem,
-    ctx: &MeasureCtx,
-    known_dims: Size<Option<f32>>,
-    available_space: Size<AvailableSpace>,
-    env: LayoutEnv<'_>,
-    img_cache: &mut ImageDimsCache,
-) -> Size<f32> {
-    let inputs = LeafInputs::new(&ctx.style, known_dims, available_space);
-    let resolver = env.resolver;
-    let max_content_w = inputs.max_content_w;
+/// Everything leaf measurement needs besides the node itself: fonts, host services and the
+/// per-pass image cache.
+pub(crate) struct LeafMeasurer<'a> {
+    pub(crate) font_system: &'a mut FontSystem,
+    pub(crate) env: LayoutEnv<'a>,
+    pub(crate) img_cache: &'a mut ImageDimsCache,
+}
 
-    match &ctx.node.kind {
-        NodeKind::Text {
-            paragraphs, wrap, ..
-        } => measure_text(
-            font_system,
-            &inputs,
-            &ctx.style,
-            (paragraphs, *wrap),
-            resolver,
-        ),
-        NodeKind::Bullets {
-            items,
-            marker,
-            indent_pt,
-            item_gap_pt,
-        } => measure_bullets(
-            font_system,
-            &inputs,
-            &ctx.style,
-            items,
-            BulletMetrics {
-                marker: *marker,
-                indent_pt: *indent_pt,
-                item_gap_pt: *item_gap_pt,
-            },
-            resolver,
-        ),
-        NodeKind::Divider {
-            vertical,
-            thickness_pt,
-        } => measure_divider(&inputs, *vertical, *thickness_pt),
-        NodeKind::Shape { label, .. } => {
-            measure_shape(font_system, &inputs, &ctx.style, label.as_deref(), resolver)
+impl LeafMeasurer<'_> {
+    pub(crate) fn measure(
+        &mut self,
+        ctx: &MeasureCtx,
+        known_dims: Size<Option<f32>>,
+        available_space: Size<AvailableSpace>,
+    ) -> Size<f32> {
+        let inputs = LeafInputs::new(&ctx.style, known_dims, available_space);
+        let max_content_w = inputs.max_content_w;
+        let style = &ctx.style;
+
+        match &ctx.node.kind {
+            NodeKind::Text {
+                paragraphs, wrap, ..
+            } => measure_text(&mut self.text(), &inputs, style, (paragraphs, *wrap)),
+            NodeKind::Bullets {
+                items,
+                marker,
+                indent_pt,
+                item_gap_pt,
+                ..
+            } => {
+                let bullets = BulletMetrics {
+                    marker: *marker,
+                    indent_pt: *indent_pt,
+                    item_gap_pt: *item_gap_pt,
+                };
+                measure_bullets(&mut self.text(), &inputs, style, items, bullets)
+            }
+            NodeKind::Divider {
+                vertical,
+                thickness_pt,
+            } => measure_divider(&inputs, *vertical, *thickness_pt),
+            NodeKind::Shape { label, .. } => {
+                measure_shape(&mut self.text(), &inputs, style, label.as_deref())
+            }
+            NodeKind::Image { src, crop, .. } => {
+                measure_image(&inputs, src, *crop, self.env.assets, self.img_cache)
+            }
+            NodeKind::Svg { view_box, .. } => measure_svg(&inputs, *view_box),
+            NodeKind::Icon { .. } => inputs.unpadded((24.0, 24.0)),
+            NodeKind::Diagram { .. } => inputs.unpadded((max_content_w.unwrap_or(560.0), 240.0)),
+            NodeKind::Media { kind, .. } => measure_media(&inputs, *kind),
+            NodeKind::Math { latex } => {
+                inputs.padded(presentlib_math::measure_math(latex, style.font_size))
+            }
+            NodeKind::CodeBlock {
+                code,
+                line_numbers,
+                title,
+                ..
+            } => {
+                let flags = CodeBlockFlags {
+                    line_numbers: *line_numbers,
+                    has_title: title.is_some(),
+                };
+                measure_code_block(&inputs, style, code, flags)
+            }
+            NodeKind::Chart(_) => inputs.unpadded((
+                max_content_w.unwrap_or(CHART_DEFAULT_SIZE_PT.0),
+                CHART_DEFAULT_SIZE_PT.1,
+            )),
+            NodeKind::SmartArt(spec) => measure_smartart(&inputs, spec.kind.default_height_pt()),
+            NodeKind::Table {
+                rows, col_widths, ..
+            } => measure_table(&mut self.text(), &inputs, style, rows, col_widths),
+            _ => inputs.unpadded((0.0, 0.0)),
         }
-        NodeKind::Image { src, crop, .. } => {
-            measure_image(&inputs, src, *crop, env.assets, img_cache)
+    }
+
+    fn text(&mut self) -> TextMeasurer<'_> {
+        TextMeasurer {
+            font_system: &mut *self.font_system,
+            resolver: self.env.resolver,
         }
-        NodeKind::Svg { view_box, .. } => measure_svg(&inputs, *view_box),
-        NodeKind::Icon { .. } => inputs.unpadded((24.0, 24.0)),
-        NodeKind::Diagram { .. } => inputs.unpadded((max_content_w.unwrap_or(560.0), 240.0)),
-        NodeKind::Media { kind, .. } => measure_media(&inputs, *kind),
-        NodeKind::Math { latex } => {
-            inputs.padded(presentlib_math::measure_math(latex, ctx.style.font_size))
-        }
-        NodeKind::CodeBlock {
-            code,
-            line_numbers,
-            title,
-            ..
-        } => measure_code_block(
-            &inputs,
-            &ctx.style,
-            code,
-            CodeBlockFlags {
-                line_numbers: *line_numbers,
-                has_title: title.is_some(),
-            },
-        ),
-        NodeKind::Chart(_) => inputs.unpadded((
-            max_content_w.unwrap_or(CHART_DEFAULT_SIZE_PT.0),
-            CHART_DEFAULT_SIZE_PT.1,
-        )),
-        NodeKind::SmartArt(spec) => measure_smartart(&inputs, spec.kind.default_height_pt()),
-        NodeKind::Table {
-            rows, col_widths, ..
-        } => measure_table(
-            font_system,
-            &inputs,
-            &ctx.style,
-            rows,
-            col_widths,
-            env.resolver,
-        ),
-        _ => inputs.unpadded((0.0, 0.0)),
     }
 }
 
 fn measure_text(
-    font_system: &mut FontSystem,
+    text: &mut TextMeasurer<'_>,
     inputs: &LeafInputs,
     style: &ComputedStyle,
     (paragraphs, wrap): (&[Vec<RichSpan>], bool),
-    resolver: Option<&dyn FontResolver>,
 ) -> Size<f32> {
-    let content = text::measure_paragraphs(
-        font_system,
+    let content = text.measure_paragraphs(
         paragraphs,
         style,
         TextConstraints {
@@ -196,7 +191,6 @@ fn measure_text(
             max_width_pt: inputs.max_content_w,
             wrap,
         },
-        resolver,
     );
     inputs.padded(content)
 }
@@ -211,19 +205,16 @@ fn measure_divider(inputs: &LeafInputs, vertical: bool, thickness_pt: f32) -> Si
 
 /// Labelled shapes size to their wrapped label; label-less ones use a default box.
 fn measure_shape(
-    font_system: &mut FontSystem,
+    text: &mut TextMeasurer<'_>,
     inputs: &LeafInputs,
     style: &ComputedStyle,
     label: Option<&[Vec<RichSpan>]>,
-    resolver: Option<&dyn FontResolver>,
 ) -> Size<f32> {
     let content = match label {
-        Some(paras) => text::measure_paragraphs(
-            font_system,
+        Some(paras) => text.measure_paragraphs(
             paras,
             style,
             TextConstraints::wrapping(inputs.max_content_w),
-            resolver,
         ),
         None => SHAPE_DEFAULT_SIZE_PT,
     };
@@ -251,10 +242,12 @@ fn measure_smartart(inputs: &LeafInputs, default_height_pt: f32) -> Size<f32> {
 /// Natural size of an inline SVG, scaled to whichever dimension Taffy already knows.
 fn measure_svg(inputs: &LeafInputs, view_box: Option<[f32; 4]>) -> Size<f32> {
     let nat = match view_box {
-        Some([_, _, w, h]) if w > 0.0 && h > 0.0 => (w, h),
+        Some([_, _, w, h]) if w.is_finite() && h.is_finite() && w > 0.0 && h > 0.0 => (w, h),
         _ => (120.0, 120.0),
     };
-    match (inputs.known.width, inputs.known.height) {
+    let known_w = inputs.known.width.filter(|w| w.is_finite() && *w >= 0.0);
+    let known_h = inputs.known.height.filter(|h| h.is_finite() && *h >= 0.0);
+    match (known_w, known_h) {
         (Some(w), Some(h)) => Size {
             width: w,
             height: h,
@@ -275,21 +268,13 @@ fn measure_svg(inputs: &LeafInputs, view_box: Option<[f32; 4]>) -> Size<f32> {
 }
 
 fn measure_bullets(
-    font_system: &mut FontSystem,
+    text: &mut TextMeasurer<'_>,
     inputs: &LeafInputs,
     style: &ComputedStyle,
     items: &[presentlib_ir::BulletItem],
     bullets: BulletMetrics,
-    resolver: Option<&dyn FontResolver>,
 ) -> Size<f32> {
-    let content = text::measure_bullets(
-        font_system,
-        items,
-        bullets,
-        style,
-        inputs.max_content_w,
-        resolver,
-    );
+    let content = text.measure_bullets(items, bullets, style, inputs.max_content_w);
     inputs.padded(content)
 }
 
@@ -336,12 +321,11 @@ fn measure_code_block(
 /// Minimum row heights measured with the native table's cell font and padding.
 /// Merged cells contribute their deficit across the rows they span.
 pub(crate) fn required_table_row_heights(
-    font_system: &mut FontSystem,
+    text: &mut TextMeasurer<'_>,
     style: &ComputedStyle,
     rows: &[Vec<TableCell>],
     weights: &[f32],
     width: f32,
-    resolver: Option<&dyn FontResolver>,
 ) -> Vec<f32> {
     let cols = rows.iter().map(Vec::len).max().unwrap_or(0);
     let fractions = presentlib_ir::table_column_fractions(weights, cols);
@@ -373,12 +357,10 @@ pub(crate) fn required_table_row_heights(
             } else {
                 &cell.paragraphs
             };
-            let (_, measured) = text::measure_paragraphs(
-                font_system,
+            let (_, measured) = text.measure_paragraphs(
                 paragraphs,
                 &cell_style,
                 TextConstraints::wrapping(Some(available)),
-                resolver,
             );
             let required = measured + padding[0] + padding[2];
             if rowspan == 1 {
@@ -399,18 +381,17 @@ pub(crate) fn required_table_row_heights(
 }
 
 fn measure_table(
-    font_system: &mut FontSystem,
+    text: &mut TextMeasurer<'_>,
     inputs: &LeafInputs,
     style: &ComputedStyle,
     rows: &[Vec<TableCell>],
     weights: &[f32],
-    resolver: Option<&dyn FontResolver>,
 ) -> Size<f32> {
     let width = inputs
         .known
         .width
         .unwrap_or(inputs.max_content_w.unwrap_or(TABLE_DEFAULT_WIDTH_PT) + inputs.pad_h);
-    let heights = required_table_row_heights(font_system, style, rows, weights, width, resolver);
+    let heights = required_table_row_heights(text, style, rows, weights, width);
     let height = heights.iter().sum::<f32>();
     Size {
         width,

@@ -6,7 +6,7 @@ use presentlib_ir::{Color, TableBorder, TableCell, VAlign};
 
 use crate::package::Relationship;
 use crate::text::parse_text_body;
-use crate::theme::PptxTheme;
+use crate::theme::{ColorScope, PptxTheme};
 use crate::xml_util::XmlNode;
 use presentlib_ir::units::EMU_PER_PT;
 
@@ -35,12 +35,13 @@ impl TableScan {
         &mut self,
         tc_pr: &XmlNode,
         r_idx: usize,
-        theme: &PptxTheme,
-        clr_map_ovr: Option<&HashMap<String, String>>,
+        colors: ColorScope<'_>,
         row_fill: &mut Option<Color>,
     ) {
         if let Some(solid) = tc_pr.child("solidFill")
-            && let Some(c) = theme.resolve_color_with_map(solid, clr_map_ovr)
+            && let Some(c) = colors
+                .theme
+                .resolve_color_with_map(solid, colors.clr_map_ovr)
         {
             if r_idx == 0 && self.header_fill.is_none() {
                 self.header_fill = Some(c.to_css());
@@ -119,6 +120,7 @@ pub fn parse_table(
     let mut rows: Vec<Vec<TableCell>> = Vec::new();
     let mut row_fills: Vec<Option<Color>> = Vec::new();
     let mut scan = TableScan::default();
+    let colors = ColorScope { theme, clr_map_ovr };
 
     for (r_idx, tr) in tbl.children_named("tr").enumerate() {
         let mut cells = Vec::new();
@@ -138,7 +140,7 @@ pub fn parse_table(
             }
 
             if let Some(tc_pr) = tc.child("tcPr") {
-                scan.scan_cell_props(tc_pr, r_idx, theme, clr_map_ovr, &mut row_fill);
+                scan.scan_cell_props(tc_pr, r_idx, colors, &mut row_fill);
             }
 
             let mut cell = TableCell {

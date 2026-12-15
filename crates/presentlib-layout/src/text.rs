@@ -43,6 +43,19 @@ impl TextConstraints {
     }
 }
 
+/// The font database and optional family resolver text is measured with.
+pub(crate) struct TextMeasurer<'a> {
+    pub(crate) font_system: &'a mut FontSystem,
+    pub(crate) resolver: Option<&'a dyn FontResolver>,
+}
+
+/// Font metrics, constraints and family one paragraph is shaped under.
+struct ParagraphShaping<'a> {
+    metrics: Metrics,
+    constraints: TextConstraints,
+    family: &'a str,
+}
+
 /// The family text is shaped with: the requested one, or what `resolver` maps it to. The style
 /// itself keeps the requested name so PPTX output names the font PowerPoint users have.
 pub(crate) fn shaping_family<'a>(
@@ -88,76 +101,6 @@ pub fn rich_span_attrs<'a>(span: &'a RichSpan, base: Attrs<'a>, line_height: f32
     attrs
 }
 
-/// Shape one non-empty paragraph, returning `(widest_line_pt, line_count)`.
-fn shape_paragraph(
-    font_system: &mut FontSystem,
-    para: &[RichSpan],
-    style: &ComputedStyle,
-    metrics: Metrics,
-    constraints: &TextConstraints,
-    family: &str,
-) -> (f32, usize) {
-    let mut buffer = Buffer::new(font_system, metrics);
-    buffer.set_wrap(
-        font_system,
-        if constraints.wrap {
-            Wrap::WordOrGlyph
-        } else {
-            Wrap::None
-        },
-    );
-    // Reserve the same width safety margin used in the returned measurement.
-    // Otherwise a wrapped line can fit in the shaper but overflow after padding.
-    let wrap_width = constraints.max_width_pt.map(|w| {
-        if constraints.wrap {
-            ((w - WIDTH_SAFETY_PAD_PT) / WIDTH_SAFETY_FACTOR).max(1.0)
-        } else {
-            w
-        }
-    });
-    buffer.set_size(font_system, wrap_width, None);
-
-    let base = base_attrs(style, family);
-    let transformed: Vec<String> = para
-        .iter()
-        .map(|span| style.text_transform.apply(&span.text))
-        .collect();
-    let rich: Vec<(&str, Attrs<'_>)> = para
-        .iter()
-        .zip(&transformed)
-        .map(|(span, txt)| {
-            (
-                txt.as_str(),
-                rich_span_attrs(span, base, metrics.line_height),
-            )
-        })
-        .collect();
-    buffer.set_rich_text(font_system, rich, base, Shaping::Advanced);
-    buffer.shape_until_scroll(font_system, false);
-
-    // cosmic-text 0.12 does not include tracking in its line breaker. Reflow
-    // positive tracking against the actual shaped line widths. Bound the work:
-    // if a glyph alone is too wide, the caller still sees overflow.
-    let mut result = tracked_extents(&buffer, style.letter_spacing);
-    if let Some(target) = wrap_width
-        && constraints.wrap
-        && style.letter_spacing > 0.01
-    {
-        let mut current = target;
-        for _ in 0..8 {
-            let excess = result.0 - target;
-            if excess <= 0.01 || current <= 1.0 {
-                break;
-            }
-            current = (current - excess).max(1.0);
-            buffer.set_size(font_system, Some(current), None);
-            buffer.shape_until_scroll(font_system, false);
-            result = tracked_extents(&buffer, style.letter_spacing);
-        }
-    }
-    result
-}
-
 fn tracked_extents(buffer: &Buffer, spacing: f32) -> (f32, usize) {
     let mut widest = 0.0f32;
     let mut line_count = 0usize;
@@ -173,55 +116,6 @@ fn tracked_extents(buffer: &Buffer, spacing: f32) -> (f32, usize) {
     (widest, line_count.max(1))
 }
 
-/// Measure rich-text paragraphs, returning `(width_pt, height_pt)`.
-pub fn measure_paragraphs(
-    font_system: &mut FontSystem,
-    paragraphs: &[Vec<RichSpan>],
-    style: &ComputedStyle,
-    constraints: TextConstraints,
-    resolver: Option<&dyn FontResolver>,
-) -> (f32, f32) {
-    let font_size = constraints
-        .font_size_override
-        .unwrap_or(style.font_size)
-        .max(MIN_MEASURE_FONT_PT);
-    let line_height = style
-        .line_height_at(font_size)
-        .max(font_size * MIN_LINE_HEIGHT_RATIO);
-
-    if paragraphs.is_empty() {
-        return (0.0, line_height);
-    }
-
-    let metrics = Metrics::new(font_size, line_height);
-    let family = shaping_family(style, resolver);
-    let mut total_w = 0.0f32;
-    let mut total_h = 0.0f32;
-
-    for (idx, para) in paragraphs.iter().enumerate() {
-        if para.iter().all(|span| span.text.is_empty()) {
-            total_h += line_height;
-            continue;
-        }
-        let (para_w, line_count) =
-            shape_paragraph(font_system, para, style, metrics, &constraints, &family);
-        total_w = total_w.max(para_w);
-        total_h += line_count as f32 * line_height;
-        if idx + 1 < paragraphs.len()
-            && !style
-                .white_space
-                .is_some_and(presentlib_style::WhiteSpace::preserves_breaks)
-        {
-            total_h += font_size * PARAGRAPH_GAP_RATIO;
-        }
-    }
-
-    (
-        total_w * WIDTH_SAFETY_FACTOR + WIDTH_SAFETY_PAD_PT,
-        total_h + HEIGHT_SAFETY_PAD_PT,
-    )
-}
-
 /// Marker and spacing of a bullet list.
 #[derive(Debug, Clone, Copy)]
 pub struct BulletMetrics {
@@ -230,84 +124,207 @@ pub struct BulletMetrics {
     pub item_gap_pt: f32,
 }
 
-/// Measure a bullet list (including nested sub-bullets) at an optional max width.
-pub fn measure_bullets(
-    font_system: &mut FontSystem,
-    items: &[BulletItem],
-    bullets: BulletMetrics,
-    style: &ComputedStyle,
-    max_width_pt: Option<f32>,
-    resolver: Option<&dyn FontResolver>,
-) -> (f32, f32) {
-    let BulletMetrics {
-        marker,
-        indent_pt,
-        item_gap_pt,
-    } = bullets;
-    let mut flat: Vec<(usize, &[RichSpan])> = Vec::new();
-    flatten_bullets(items, 0, &mut flat);
-    if flat.is_empty() {
-        return (0.0, 0.0);
-    }
+impl TextMeasurer<'_> {
+    /// Shape one non-empty paragraph, returning `(widest_line_pt, line_count)`.
+    fn shape_paragraph(
+        &mut self,
+        para: &[RichSpan],
+        style: &ComputedStyle,
+        shaping: &ParagraphShaping<'_>,
+    ) -> (f32, usize) {
+        let font_system = &mut *self.font_system;
+        let ParagraphShaping {
+            metrics,
+            constraints,
+            family,
+        } = *shaping;
+        let mut buffer = Buffer::new(font_system, metrics);
+        buffer.set_wrap(
+            font_system,
+            if constraints.wrap {
+                Wrap::WordOrGlyph
+            } else {
+                Wrap::None
+            },
+        );
+        // Reserve the same width safety margin used in the returned measurement.
+        // Otherwise a wrapped line can fit in the shaper but overflow after padding.
+        let wrap_width = constraints.max_width_pt.map(|w| {
+            if constraints.wrap {
+                ((w - WIDTH_SAFETY_PAD_PT) / WIDTH_SAFETY_FACTOR).max(1.0)
+            } else {
+                w
+            }
+        });
+        buffer.set_size(font_system, wrap_width, None);
 
-    let marker_pad = match marker {
-        BulletMarker::None => 0.0,
-        _ => indent_pt,
-    };
+        let base = base_attrs(style, family);
+        let transformed: Vec<String> = para
+            .iter()
+            .map(|span| style.text_transform.apply(&span.text))
+            .collect();
+        let rich: Vec<(&str, Attrs<'_>)> = para
+            .iter()
+            .zip(&transformed)
+            .map(|(span, txt)| {
+                (
+                    txt.as_str(),
+                    rich_span_attrs(span, base, metrics.line_height),
+                )
+            })
+            .collect();
+        buffer.set_rich_text(font_system, rich, base, Shaping::Advanced);
+        buffer.shape_until_scroll(font_system, false);
 
-    let mut total_w = 0.0f32;
-    let mut total_h = 0.0f32;
-    for (idx, (depth, spans)) in flat.iter().enumerate() {
-        let left_indent = marker_pad + (*depth as f32) * indent_pt;
-        let avail = max_width_pt.map(|w| (w - left_indent).max(MIN_BULLET_TEXT_WIDTH_PT));
-        let constraints = TextConstraints::wrapping(avail);
-        let (w, h) =
-            measure_paragraphs(font_system, &[spans.to_vec()], style, constraints, resolver);
-        total_w = total_w.max(w + left_indent);
-        total_h += h;
-        if idx + 1 < flat.len() {
-            total_h += item_gap_pt;
+        // cosmic-text 0.12 does not include tracking in its line breaker. Reflow
+        // positive tracking against the actual shaped line widths. Bound the work:
+        // if a glyph alone is too wide, the caller still sees overflow.
+        let mut result = tracked_extents(&buffer, style.letter_spacing);
+        if let Some(target) = wrap_width
+            && constraints.wrap
+            && style.letter_spacing > 0.01
+        {
+            let mut current = target;
+            for _ in 0..8 {
+                let excess = result.0 - target;
+                if excess <= 0.01 || current <= 1.0 {
+                    break;
+                }
+                current = (current - excess).max(1.0);
+                buffer.set_size(font_system, Some(current), None);
+                buffer.shape_until_scroll(font_system, false);
+                result = tracked_extents(&buffer, style.letter_spacing);
+            }
         }
+        result
     }
-    (total_w, total_h)
-}
 
-/// Binary-search a smaller font size so text fits within `(max_width, max_height)`.
-pub fn autofit_font_size(
-    font_system: &mut FontSystem,
-    paragraphs: &[Vec<RichSpan>],
-    style: &ComputedStyle,
-    max_width: f32,
-    max_height: f32,
-    wrap: bool,
-    resolver: Option<&dyn FontResolver>,
-) -> f32 {
-    let constraints = TextConstraints {
-        font_size_override: None,
-        max_width_pt: Some(max_width),
-        wrap,
-    };
-    let fits = |w: f32, h: f32| w <= max_width && h <= max_height;
-    let (w, h) = measure_paragraphs(font_system, paragraphs, style, constraints, resolver);
-    if fits(w, h) {
-        return style.font_size;
-    }
-    let mut lo = AUTOFIT_MIN_FONT_PT.min(style.font_size);
-    let mut hi = style.font_size;
-    for _ in 0..AUTOFIT_SEARCH_STEPS {
-        let mid = (lo + hi) * 0.5;
-        let trial = TextConstraints {
-            font_size_override: Some(mid),
-            ..constraints
+    /// Measure rich-text paragraphs, returning `(width_pt, height_pt)`.
+    pub(crate) fn measure_paragraphs(
+        &mut self,
+        paragraphs: &[Vec<RichSpan>],
+        style: &ComputedStyle,
+        constraints: TextConstraints,
+    ) -> (f32, f32) {
+        let font_size = constraints
+            .font_size_override
+            .unwrap_or(style.font_size)
+            .max(MIN_MEASURE_FONT_PT);
+        let line_height = style
+            .line_height_at(font_size)
+            .max(font_size * MIN_LINE_HEIGHT_RATIO);
+
+        if paragraphs.is_empty() {
+            return (0.0, line_height);
+        }
+
+        let family = shaping_family(style, self.resolver);
+        let shaping = ParagraphShaping {
+            metrics: Metrics::new(font_size, line_height),
+            constraints,
+            family: &family,
         };
-        let (mw, mh) = measure_paragraphs(font_system, paragraphs, style, trial, resolver);
-        if fits(mw, mh) {
-            lo = mid;
-        } else {
-            hi = mid;
+        let mut total_w = 0.0f32;
+        let mut total_h = 0.0f32;
+
+        for (idx, para) in paragraphs.iter().enumerate() {
+            if para.iter().all(|span| span.text.is_empty()) {
+                total_h += line_height;
+                continue;
+            }
+            let (para_w, line_count) = self.shape_paragraph(para, style, &shaping);
+            total_w = total_w.max(para_w);
+            total_h += line_count as f32 * line_height;
+            if idx + 1 < paragraphs.len()
+                && !style
+                    .white_space
+                    .is_some_and(presentlib_style::WhiteSpace::preserves_breaks)
+            {
+                total_h += font_size * PARAGRAPH_GAP_RATIO;
+            }
         }
+
+        (
+            total_w * WIDTH_SAFETY_FACTOR + WIDTH_SAFETY_PAD_PT,
+            total_h + HEIGHT_SAFETY_PAD_PT,
+        )
     }
-    lo
+
+    /// Measure a bullet list (including nested sub-bullets) at an optional max width.
+    pub(crate) fn measure_bullets(
+        &mut self,
+        items: &[BulletItem],
+        bullets: BulletMetrics,
+        style: &ComputedStyle,
+        max_width_pt: Option<f32>,
+    ) -> (f32, f32) {
+        let BulletMetrics {
+            marker,
+            indent_pt,
+            item_gap_pt,
+        } = bullets;
+        let mut flat: Vec<(usize, &[RichSpan])> = Vec::new();
+        flatten_bullets(items, 0, &mut flat);
+        if flat.is_empty() {
+            return (0.0, 0.0);
+        }
+
+        let marker_pad = match marker {
+            BulletMarker::None => 0.0,
+            _ => indent_pt,
+        };
+
+        let mut total_w = 0.0f32;
+        let mut total_h = 0.0f32;
+        for (idx, (depth, spans)) in flat.iter().enumerate() {
+            let left_indent = marker_pad + (*depth as f32) * indent_pt;
+            let avail = max_width_pt.map(|w| (w - left_indent).max(MIN_BULLET_TEXT_WIDTH_PT));
+            let constraints = TextConstraints::wrapping(avail);
+            let (w, h) = self.measure_paragraphs(&[spans.to_vec()], style, constraints);
+            total_w = total_w.max(w + left_indent);
+            total_h += h;
+            if idx + 1 < flat.len() {
+                total_h += item_gap_pt;
+            }
+        }
+        (total_w, total_h)
+    }
+
+    /// Binary-search a smaller font size so text fits within `(max_width, max_height)`.
+    pub(crate) fn autofit_font_size(
+        &mut self,
+        paragraphs: &[Vec<RichSpan>],
+        style: &ComputedStyle,
+        (max_width, max_height): (f32, f32),
+        wrap: bool,
+    ) -> f32 {
+        let constraints = TextConstraints {
+            font_size_override: None,
+            max_width_pt: Some(max_width),
+            wrap,
+        };
+        let fits = |w: f32, h: f32| w <= max_width && h <= max_height;
+        let (w, h) = self.measure_paragraphs(paragraphs, style, constraints);
+        if fits(w, h) {
+            return style.font_size;
+        }
+        let mut lo = AUTOFIT_MIN_FONT_PT.min(style.font_size);
+        let mut hi = style.font_size;
+        for _ in 0..AUTOFIT_SEARCH_STEPS {
+            let mid = (lo + hi) * 0.5;
+            let trial = TextConstraints {
+                font_size_override: Some(mid),
+                ..constraints
+            };
+            let (mw, mh) = self.measure_paragraphs(paragraphs, style, trial);
+            if fits(mw, mh) {
+                lo = mid;
+            } else {
+                hi = mid;
+            }
+        }
+        lo
+    }
 }
 
 #[cfg(test)]
@@ -318,11 +335,14 @@ mod tests {
     #[test]
     fn autofit_shrinks_when_single_line_is_too_wide() {
         let mut fonts = FontSystem::new();
+        let mut text = TextMeasurer {
+            font_system: &mut fonts,
+            resolver: None,
+        };
         let mut style = ComputedStyle::root_default(&Theme::default_theme());
         style.font_size = 36.0;
         let paragraphs = vec![vec![RichSpan::plain("Wide heading")]];
-        let (width, _) = measure_paragraphs(
-            &mut fonts,
+        let (width, _) = text.measure_paragraphs(
             &paragraphs,
             &style,
             TextConstraints {
@@ -330,20 +350,10 @@ mod tests {
                 max_width_pt: None,
                 wrap: false,
             },
-            None,
         );
-        let fitted = autofit_font_size(
-            &mut fonts,
-            &paragraphs,
-            &style,
-            width * 0.7,
-            200.0,
-            false,
-            None,
-        );
+        let fitted = text.autofit_font_size(&paragraphs, &style, (width * 0.7, 200.0), false);
         assert!(fitted < style.font_size);
-        let (measured, _) = measure_paragraphs(
-            &mut fonts,
+        let (measured, _) = text.measure_paragraphs(
             &paragraphs,
             &style,
             TextConstraints {
@@ -351,7 +361,6 @@ mod tests {
                 max_width_pt: None,
                 wrap: false,
             },
-            None,
         );
         assert!(measured <= width * 0.7);
     }
@@ -359,11 +368,15 @@ mod tests {
     #[test]
     fn autofit_does_not_enlarge_text_below_the_search_floor() {
         let mut fonts = FontSystem::new();
+        let mut text = TextMeasurer {
+            font_system: &mut fonts,
+            resolver: None,
+        };
         let mut style = ComputedStyle::root_default(&Theme::default_theme());
         style.font_size = 5.0;
         let paragraphs = vec![vec![RichSpan::plain("Cannot fit")]];
         assert_eq!(
-            autofit_font_size(&mut fonts, &paragraphs, &style, 1.0, 1.0, false, None),
+            text.autofit_font_size(&paragraphs, &style, (1.0, 1.0), false),
             5.0
         );
     }
@@ -371,23 +384,20 @@ mod tests {
     #[test]
     fn positive_tracking_reflows_wrapped_text() {
         let mut fonts = FontSystem::new();
+        let mut text = TextMeasurer {
+            font_system: &mut fonts,
+            resolver: None,
+        };
         let mut style = ComputedStyle::root_default(&Theme::default_theme());
         style.font_size = 20.0;
         let paragraphs = vec![vec![RichSpan::plain("AAA AAA AAA")]];
-        let (width, untracked_height) = measure_paragraphs(
-            &mut fonts,
-            &paragraphs,
-            &style,
-            TextConstraints::wrapping(None),
-            None,
-        );
+        let (width, untracked_height) =
+            text.measure_paragraphs(&paragraphs, &style, TextConstraints::wrapping(None));
         style.letter_spacing = 8.0;
-        let (_, tracked_height) = measure_paragraphs(
-            &mut fonts,
+        let (_, tracked_height) = text.measure_paragraphs(
             &paragraphs,
             &style,
             TextConstraints::wrapping(Some(width + 1.0)),
-            None,
         );
         assert!(tracked_height > untracked_height);
     }

@@ -9,9 +9,12 @@ pub mod parts;
 
 use presentlib_ir::{Animation, AssetSource, Theme};
 use presentlib_layout::LayoutNode;
+use presentlib_xml::El;
 use std::collections::HashMap;
 
-use crate::parts::{PackageParts, SlideCtx, SlideRel};
+use crate::parts::{
+    PackageParts, SlideCtx, SlideRel, add_rel, office_rel_type, resolve_slide_target,
+};
 
 /// Shape ids start at 2 because id 1 is the slide's root group.
 const FIRST_SHAPE_ID: u32 = 2;
@@ -31,6 +34,14 @@ pub struct Connection {
     pub site: u8,
 }
 
+/// Read-only inputs shared by every shape of one slide (or slide layout).
+pub struct EmitterInputs<'a> {
+    pub sctx: SlideCtx,
+    pub theme: &'a Theme,
+    pub assets: AssetSource<'a>,
+    pub slide_targets: &'a HashMap<String, usize>,
+}
+
 /// Mutable state threaded through the emission of one slide (or slide layout).
 pub struct SlideEmitter<'a> {
     pub sctx: SlideCtx,
@@ -44,32 +55,78 @@ pub struct SlideEmitter<'a> {
     pub next_id: u32,
     pub animated: Vec<(u32, Animation)>,
     pub media_timing: Vec<MediaTiming>,
+    /// Active block-level `<a href title>` propagated to descendant shapes and pictures.
+    pub active_link: Option<(String, Option<String>)>,
     pub out: String,
 }
 
 impl<'a> SlideEmitter<'a> {
     pub fn new(
-        sctx: SlideCtx,
-        theme: &'a Theme,
-        assets: AssetSource<'a>,
+        inputs: EmitterInputs<'a>,
         parts: &'a mut PackageParts,
-        slide_targets: &'a HashMap<String, usize>,
         first_rel: SlideRel,
     ) -> Self {
         Self {
-            sctx,
-            theme,
-            assets,
+            sctx: inputs.sctx,
+            theme: inputs.theme,
+            assets: inputs.assets,
             parts,
-            slide_targets,
+            slide_targets: inputs.slide_targets,
             shape_ids: HashMap::new(),
             connector_sites: HashMap::new(),
             rels: vec![first_rel],
             next_id: FIRST_SHAPE_ID,
             animated: Vec::new(),
             media_timing: Vec::new(),
+            active_link: None,
             out: String::new(),
         }
+    }
+
+    /// Register an external URL or internal `#slide-*` jump relationship on this slide.
+    pub fn register_hyperlink(&mut self, href: &str) -> Option<(String, Option<&'static str>)> {
+        if !presentlib_ir::security::safe_hyperlink(href) {
+            return None;
+        }
+        if href.trim_start().starts_with('#') {
+            let slide_num = resolve_slide_target(href, self.slide_targets)?;
+            let rid = add_rel(
+                &mut self.rels,
+                office_rel_type("slide"),
+                format!("slide{slide_num}.xml"),
+                false,
+            );
+            return Some((rid, Some("ppaction://hlinksldjump")));
+        }
+        let rid = add_rel(
+            &mut self.rels,
+            office_rel_type("hyperlink"),
+            href.to_string(),
+            true,
+        );
+        Some((rid, None))
+    }
+
+    /// Build `<p:cNvPr>` for `ln`, attaching `<a:hlinkClick>` when `ln` or an ancestor `<a>` has an `href`.
+    pub fn shape_props(&mut self, id: u32, name: &str, ln: &LayoutNode) -> El {
+        let mut props = drawingml::object_properties(id, name, &ln.node);
+        let link = ln
+            .node
+            .href
+            .as_ref()
+            .map(|h| (h.clone(), ln.node.tooltip.clone()))
+            .or_else(|| self.active_link.clone());
+        if let Some((href, tooltip)) = link
+            && let Some((rid, action)) = self.register_hyperlink(&href)
+        {
+            props = props.child(
+                El::new("a:hlinkClick")
+                    .attr("r:id", rid)
+                    .attr_opt("action", action)
+                    .attr_opt("tooltip", tooltip.as_deref()),
+            );
+        }
+        props
     }
 
     /// Reserve the next free shape id.

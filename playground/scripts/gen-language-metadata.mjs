@@ -42,7 +42,7 @@ const sourceFiles = [
   "docs/html-reference.md",
   "docs/css-reference.md",
   "docs/api-reference.md",
-  "crates/presentlib-parse/src/html/lower.rs",
+  "crates/presentlib-parse/src/html/lower/mod.rs",
   "crates/presentlib-parse/src/html/deck.rs",
   "crates/presentlib-parse/src/html/chart.rs",
   "crates/presentlib-parse/src/html/table.rs",
@@ -51,6 +51,14 @@ const sourceFiles = [
   "crates/presentlib-parse/src/html/includes.rs",
   "crates/presentlib-parse/src/html/tokenizer.rs",
   "crates/presentlib-parse/src/html/mod.rs",
+  "crates/presentlib-parse/src/html/lower/animation.rs",
+  "crates/presentlib-parse/src/html/lower/codeblock.rs",
+  "crates/presentlib-parse/src/html/lower/containers.rs",
+  "crates/presentlib-parse/src/html/lower/form.rs",
+  "crates/presentlib-parse/src/html/lower/media.rs",
+  "crates/presentlib-parse/src/html/lower/shapes.rs",
+  "crates/presentlib-parse/src/html/lower/table.rs",
+  "crates/presentlib-parse/src/html/lower/text.rs",
   "crates/presentlib-style/src/declarations/layout.rs",
   "crates/presentlib-style/src/declarations/box_model.rs",
   "crates/presentlib-style/src/declarations/decoration.rs",
@@ -85,20 +93,48 @@ function extractMatchArms(block) {
 function extractDirectMatchArms(block) {
   const props = [];
   let depth = 0;
+  let armBuf = "";
   for (const line of block.split("\n")) {
     const trimmed = line.trim();
     if (depth === 1) {
-      const match = trimmed.match(/^"([a-z0-9_-]+)"(?:\s*\|\s*"([a-z0-9_-]+)")*\s*=>/);
-      if (match) {
-        const head = match[0].split("=>")[0];
-        for (const sm of head.matchAll(/"([a-z0-9_-]+)"/g)) {
-          props.push(sm[1]);
+      if (trimmed.startsWith("//") || trimmed === "") {
+        armBuf = "";
+      } else {
+        armBuf = armBuf ? `${armBuf} ${trimmed}` : trimmed;
+        if (armBuf.includes("=>")) {
+          const head = armBuf.split("=>")[0].trim();
+          if (head.startsWith('"') && !head.includes("if ")) {
+            for (const sm of head.matchAll(/"([a-z0-9_-]+)"/g)) {
+              props.push(sm[1]);
+            }
+          }
+          armBuf = "";
         }
       }
+    } else {
+      armBuf = "";
     }
     for (const ch of line) {
       if (ch === '{') depth++;
       else if (ch === '}') depth--;
+    }
+  }
+  return props;
+}
+
+function extractNameMatchArms(source) {
+  const props = new Set();
+  for (const match of source.matchAll(/match name\s*\{/g)) {
+    let depth = 1;
+    let end = match.index + match[0].length;
+    for (; end < source.length && depth > 0; end++) {
+      if (source[end] === "{") depth++;
+      else if (source[end] === "}") depth--;
+    }
+    if (depth === 0) {
+      for (const prop of extractDirectMatchArms(source.slice(match.index, end))) {
+        props.add(prop);
+      }
     }
   }
   return props;
@@ -111,8 +147,8 @@ function extractDirectMatchArms(block) {
 function extractRustTags() {
   const tags = new Set();
 
-  // lower.rs: lower_element
-  const lowerSrc = readText("crates/presentlib-parse/src/html/lower.rs");
+  // lower/mod.rs: lower_element
+  const lowerSrc = readText("crates/presentlib-parse/src/html/lower/mod.rs");
   const lowerElMatch = lowerSrc.match(/fn lower_element\([^)]*\)[^{]*\{([\s\S]*?)\n\}/);
   if (lowerElMatch) {
     for (const t of extractDirectMatchArms(lowerElMatch[1])) {
@@ -159,6 +195,9 @@ function extractRustTags() {
 
   // table.rs
   tags.add("table");
+  tags.add("caption");
+  tags.add("colgroup");
+  tags.add("col");
   tags.add("thead");
   tags.add("tbody");
   tags.add("tfoot");
@@ -180,15 +219,21 @@ function extractRustTags() {
       tags.add(t);
     }
   }
-  const collectInlineMatch = inlineSrc.match(/fn collect_inline_spans\([^)]*\)[^{]*\{([\s\S]*?)\n\}/);
+  const collectInlineMatch = inlineSrc.match(/fn collect_inline_span\([^)]*\)[^{]*\{([\s\S]*?)\n\}/);
   if (collectInlineMatch) {
-    for (const t of extractDirectMatchArms(collectInlineMatch[1])) {
-      tags.add(t);
+    for (const arm of collectInlineMatch[1].matchAll(/"([a-z0-9_-]+)"(?:\s*\|\s*"([a-z0-9_-]+)")*\s*=>/g)) {
+      const head = arm[0].split("=>")[0];
+      for (const sm of head.matchAll(/"([a-z0-9_-]+)"/g)) {
+        tags.add(sm[1]);
+      }
     }
   }
   tags.add("slide-number");
   tags.add("slide-count");
   tags.add("m");
+  tags.add("legend");
+  tags.add("component");
+  tags.add("template");
 
   // includes.rs
   tags.add("include");
@@ -214,65 +259,32 @@ function extractRustTags() {
 function extractRustCssProperties() {
   const props = new Set();
 
-  const parseFnBlocks = (file, fnNames) => {
-    const src = readText(file);
-    for (const fnName of fnNames) {
-      const regex = new RegExp(`fn ${fnName}[^{]*\\{([\\s\\S]*?)\\n\\}`);
-      const m = src.match(regex);
-      if (m) {
-        // Find `match name { ... }` inside the function
-        const matchName = m[1].match(/match name[^{]*\{([\s\S]*?)\n    \}/);
-        if (matchName) {
-          for (const arm of extractDirectMatchArms(matchName[0])) {
-            props.add(arm);
-          }
-        }
-      }
-    }
-  };
-
-  parseFnBlocks("crates/presentlib-style/src/declarations/layout.rs", [
-    "apply_flex_declaration",
-    "apply_gap_declaration",
-    "apply_size_declaration",
-    "apply_grid_declaration",
-  ]);
-
-  parseFnBlocks("crates/presentlib-style/src/declarations/box_model.rs", [
-    "apply_box_model_declaration",
-  ]);
+  const declarationFiles = [
+    "layout.rs",
+    "box_model.rs",
+    "decoration.rs",
+    "background.rs",
+    "border.rs",
+    "text.rs",
+    "smartart.rs",
+  ];
+  for (const file of declarationFiles) {
+    const source = readText(`crates/presentlib-style/src/declarations/${file}`);
+    for (const property of extractNameMatchArms(source)) props.add(property);
+  }
 
   // The box model dispatches spacing properties by prefix and matches their suffixes separately.
   const boxModel = readText("crates/presentlib-style/src/declarations/box_model.rs");
-  const spacingMatch = boxModel.match(/let index = match side \{([\s\S]*?)\n    \};/);
-  if (spacingMatch) {
-    for (const match of boxModel.matchAll(/name\.strip_prefix\("([a-z]+)"\)/g)) {
-      props.add(match[1]);
-      for (const suffix of spacingMatch[1].matchAll(/"(-[a-z]+)"\s*=>/g)) {
-        props.add(match[1] + suffix[1]);
-      }
+  for (const match of boxModel.matchAll(/name\.strip_prefix\("(padding|margin)"\)/g)) {
+    props.add(match[1]);
+    for (const side of ["top", "right", "bottom", "left"]) {
+      props.add(`${match[1]}-${side}`);
     }
   }
 
-  parseFnBlocks("crates/presentlib-style/src/declarations/decoration.rs", [
-    "apply_decoration_declaration",
-  ]);
-
-  parseFnBlocks("crates/presentlib-style/src/declarations/background.rs", [
-    "apply_background_declaration",
-  ]);
-
-  parseFnBlocks("crates/presentlib-style/src/declarations/border.rs", [
-    "apply_border_declaration",
-  ]);
-
-  parseFnBlocks("crates/presentlib-style/src/declarations/text.rs", [
-    "apply_text_declaration",
-  ]);
-
-  parseFnBlocks("crates/presentlib-style/src/declarations/smartart.rs", [
-    "apply_smartart_declaration",
-  ]);
+  for (const property of extractNameMatchArms(
+    readText("crates/presentlib-style/src/cascade.rs"),
+  )) props.add(property);
 
   // Border sides and longhands
   const sides = ["top", "right", "bottom", "left"];
@@ -343,16 +355,26 @@ function extractDocsTags() {
     if (!tags.has(tag)) tags.set(tag, { description: desc });
   }
 
-  // Inline tags: <b>, <strong>, <i>, <em>, <u>, <s>, <del>, <code>, <mark>, <sup>, <sub>, <a>, <br>, <m>, <slide-number>, <slide-count>
+  // Inline tags: <b>, <strong>, <i>, <em>, <cite>, <var>, <u>, <ins>, <s>, <del>, <code>, <samp>, <kbd>, <small>, <abbr>, <q>, <time>, <wbr>, <mark>, <sup>, <sub>, <a>, <br>, <m>, <slide-number>, <slide-count>
   const inlineTags = [
     ["b", "Bold text run"],
     ["strong", "Strong/bold text run"],
     ["i", "Italic text run"],
     ["em", "Emphasized/italic text run"],
+    ["cite", "Citation title / italic text"],
+    ["var", "Mathematical or code variable"],
     ["u", "Underlined text run"],
+    ["ins", "Inserted / underlined text run"],
     ["s", "Strikethrough text run"],
     ["del", "Deleted/strikethrough text run"],
     ["code", "Inline monospace code snippet or pre block content"],
+    ["samp", "Inline monospace sample output"],
+    ["kbd", "Inline monospace keyboard key badge"],
+    ["small", "Scaled smaller inline text run"],
+    ["abbr", "Abbreviation with optional title tooltip"],
+    ["q", "Inline quotation wrapped in typographic quotes"],
+    ["time", "Timestamp / date text"],
+    ["wbr", "Zero-width optional line-break opportunity"],
     ["mark", "Highlighted text run with background tint"],
     ["sup", "Superscript text"],
     ["sub", "Subscript text"],
@@ -361,6 +383,9 @@ function extractDocsTags() {
     ["m", "Inline LaTeX mathematical formula"],
     ["slide-number", "Dynamic current slide number field"],
     ["slide-count", "Dynamic total slide count field"],
+    ["legend", "Caption legend inside a <fieldset> or chart"],
+    ["component", "Reusable component template definition"],
+    ["template", "Reusable static HTML template definition"],
   ];
   for (const [tag, desc] of inlineTags) {
     if (!tags.has(tag)) tags.set(tag, { description: desc });
@@ -377,9 +402,12 @@ function extractDocsTags() {
     if (!tags.has(tag)) tags.set(tag, { description: desc });
   }
 
-  // Tables: table, thead, tbody, tfoot, tr, th, td, data-bar, sparkline
+  // Tables: table, caption, colgroup, col, thead, tbody, tfoot, tr, th, td, data-bar, sparkline
   const tableTags = [
     ["table", "Data table grid container"],
+    ["caption", "Editable table caption text"],
+    ["colgroup", "Table column width group"],
+    ["col", "Table column width specification"],
     ["thead", "Table header group"],
     ["tbody", "Table body group"],
     ["tfoot", "Table footer group"],
@@ -465,7 +493,13 @@ const GLOBAL_PRESENTATIONAL_ATTRIBUTES = [
   { name: "style", description: "Inline CSS style declarations" },
   { name: "group", description: "Group children into a single PowerPoint group shape", values: ["true", "false"] },
   { name: "alt", description: "Accessible description for screen readers and reading order" },
+  { name: "aria-label", description: "Accessible description alias for alt" },
+  { name: "aria-hidden", description: "Exclude element from assistive reading order", values: ["true", "false"] },
   { name: "decorative", description: "Mark visual as decorative/non-informative", values: ["true", "false"] },
+  { name: "hidden", description: "Hide element from layout, SVG, and PPTX export", values: ["true", "false"] },
+  { name: "lang", description: "Language tag (e.g. en-US, ar-SA) emitted on OOXML text runs" },
+  { name: "dir", description: "Text directionality", values: ["ltr", "rtl"] },
+  { name: "title", description: "Tooltip text for links and abbreviations" },
   { name: "placeholder", description: "Layout placeholder target (title, subTitle, body, pic, tbl)" },
   { name: "animate", description: "Slide animation effect", values: ["appear", "fade", "fly-in", "fly_in", "fly", "wipe", "zoom", "float-in", "split", "fade-out", "disappear", "pulse", "grow"] },
   { name: "animate-trigger", description: "Animation trigger timing", values: ["on-click", "click", "with-previous", "with", "after-previous", "after"] },
@@ -634,9 +668,15 @@ const SPECIFIC_TAG_ATTRIBUTES = {
   ],
   ol: [
     { name: "marker", description: "Marker style", values: ["number", "bullet", "dash", "none"] },
+    { name: "type", description: "Ordered list numbering style", values: ["1", "a", "A", "i", "I"] },
+    { name: "start", description: "Starting item number" },
+    { name: "reversed", description: "Reverse item numbering", values: ["true", "false"] },
     { name: "indent", description: "Indent spacing" },
     { name: "item-gap", description: "Gap between list items" },
     { name: "smartart", description: "Convert list to SmartArt diagram layout" },
+  ],
+  li: [
+    { name: "value", description: "Explicit numeric value override inside an ordered list" },
   ],
   bullets: [
     { name: "marker", description: "Bullet marker style", values: ["bullet", "number", "dash", "none"] },
@@ -696,6 +736,7 @@ const SPECIFIC_TAG_ATTRIBUTES = {
     { name: "label-points", description: "0-based point indices to label" },
     { name: "label-color", description: "Label text colour" },
     { name: "format", description: "Number format" },
+    { name: "marker", description: "Point marker symbol for line/combo series", values: ["none", "circle", "square", "diamond", "triangle", "auto"] },
   ],
   trendline: [
     { name: "type", description: "Trendline regression model", values: ["linear", "exponential", "logarithmic", "polynomial", "power", "moving-average"] },
@@ -711,11 +752,21 @@ const SPECIFIC_TAG_ATTRIBUTES = {
     { name: "pos", description: "Axis position", values: ["left", "bottom", "x", "top", "right"] },
     { name: "title", description: "Axis title label" },
     { name: "visible", description: "Axis visibility", values: ["true", "false"] },
-    { name: "gridlines", description: "Gridlines visibility", values: ["true", "false"] },
+    { name: "gridlines", description: "Major gridlines visibility", values: ["true", "false"] },
+    { name: "major-gridlines", description: "Major gridlines visibility", values: ["true", "false"] },
+    { name: "minor-gridlines", description: "Minor gridlines visibility", values: ["true", "false"] },
     { name: "min", description: "Axis minimum value" },
     { name: "max", description: "Axis maximum value" },
+    { name: "major-interval", description: "Explicit major tick/gridline interval" },
+    { name: "minor-interval", description: "Explicit minor tick/gridline interval" },
+    { name: "tick-direction", description: "Major tick mark direction", values: ["none", "inside", "outside", "cross"] },
+    { name: "minor-tick-direction", description: "Minor tick mark direction", values: ["none", "inside", "outside", "cross"] },
+    { name: "autoscale", description: "Axis scaling mode in PowerPoint", values: ["locked", "auto"] },
     { name: "scale", description: "Axis scale mode", values: ["linear", "log", "logarithmic"] },
     { name: "log-base", description: "Logarithmic scale base number" },
+    { name: "gridline-color", description: "Major gridline colour" },
+    { name: "gridline-width", description: "Major gridline width in pt" },
+    { name: "gridline-dash", description: "Major gridline dash style", values: ["solid", "dashed", "dotted"] },
   ],
   "ref-line": [
     { name: "axis", description: "Reference axis", values: ["left", "bottom", "x"] },
@@ -826,6 +877,27 @@ const SPECIFIC_TAG_ATTRIBUTES = {
   script: [
     { name: "src", description: "Script file path" },
   ],
+  progress: [
+    { name: "value", description: "Current progress value" },
+    { name: "max", description: "Maximum progress value (default 1)" },
+  ],
+  meter: [
+    { name: "value", description: "Current gauge value" },
+    { name: "min", description: "Minimum range bound" },
+    { name: "max", description: "Maximum range bound" },
+    { name: "low", description: "Low threshold" },
+    { name: "high", description: "High threshold" },
+    { name: "optimum", description: "Optimum target value" },
+  ],
+  input: [
+    { name: "type", description: "Input type (checkbox compiles to editable shapes)", values: ["checkbox"] },
+    { name: "checked", description: "Checked state for checkbox", values: ["true", "false"] },
+    { name: "label", description: "Optional inline label text" },
+  ],
+  source: [
+    { name: "srcset", description: "Candidate image path inside <picture>" },
+    { name: "type", description: "MIME type", values: ["image/svg+xml", "image/png", "image/jpeg", "image/webp"] },
+  ],
   svg: [
     { name: "viewBox", description: "SVG viewport coordinate box ('min-x min-y width height')" },
     { name: "xmlns", description: "XML namespace URL (http://www.w3.org/2000/svg)" },
@@ -841,7 +913,9 @@ const VOID_TAG_NAMES = new Set([
   "link",
   "meta",
   "spacer",
-  "slot",
+  "input",
+  "source",
+  "wbr",
   "include",
   "slide-number",
   "slide-count",
@@ -873,6 +947,12 @@ const CSS_PROPERTY_ENUMS = {
   "vertical-align": ["top", "middle", "center", "bottom"],
   "text-transform": ["none", "uppercase", "lowercase", "capitalize"],
   "text-decoration": ["none", "underline", "line-through"],
+  direction: ["ltr", "rtl"],
+  "list-style-type": ["none", "disc", "dash", "decimal", "lower-alpha", "upper-alpha", "lower-roman", "upper-roman"],
+  "list-style": ["none", "disc", "dash", "decimal", "lower-alpha", "upper-alpha", "lower-roman", "upper-roman"],
+  "caption-side": ["top", "bottom"],
+  "gridline-dash": ["solid", "dashed", "dotted"],
+  "minor-gridline-dash": ["solid", "dashed", "dotted"],
   smartart: [
     "chevron", "arrow-process", "steps", "timeline", "horizontal-list",
     "vertical-list", "accent-list", "org-chart", "horizontal-hierarchy",

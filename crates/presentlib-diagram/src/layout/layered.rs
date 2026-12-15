@@ -5,7 +5,10 @@
 //! slot for its label, which makes label space a normal part of ordering and placement.
 
 use super::layering::{DagEdge, acyclic_edges, assign_layers};
+use crate::DiagramError;
 use crate::flowchart::FlowGraph;
+
+const MAX_LAYERED_NODES: usize = 8_192;
 
 /// The layered path of one flowchart edge, from its lower layer to its higher layer.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -30,7 +33,7 @@ pub(super) struct LayeredGraph {
 }
 
 impl LayeredGraph {
-    pub(super) fn build(graph: &FlowGraph) -> Self {
+    pub(super) fn build(graph: &FlowGraph) -> Result<Self, DiagramError> {
         let n_real = graph.nodes.len();
         let dag = acyclic_edges(graph);
         let layer_of: Vec<usize> = assign_layers(n_real, &dag)
@@ -47,6 +50,10 @@ impl LayeredGraph {
         let mut chains = Vec::with_capacity(dag.len());
         let mut dummy_chain = Vec::new();
         for e in &dag {
+            let dummies = (layer_of[e.to] - layer_of[e.from]).saturating_sub(1);
+            if n_real + dummy_chain.len() + dummies > MAX_LAYERED_NODES {
+                return Err(DiagramError::LimitExceeded("layered node"));
+            }
             let labeled = graph.edges[e.edge]
                 .label
                 .as_deref()
@@ -54,18 +61,22 @@ impl LayeredGraph {
             let chain = chain_for(
                 e,
                 labeled,
-                &layer_of,
-                (n_real, chains.len()),
-                (&mut layers, &mut dummy_chain),
+                &mut ChainContext {
+                    layer_of: &layer_of,
+                    n_real,
+                    chain_index: chains.len(),
+                    layers: &mut layers,
+                    dummy_chain: &mut dummy_chain,
+                },
             );
             chains.push(chain);
         }
-        Self {
+        Ok(Self {
             n_real,
             layers,
             chains,
             dummy_chain,
-        }
+        })
     }
 
     pub(super) fn node_count(&self) -> usize {
@@ -90,22 +101,21 @@ impl LayeredGraph {
     }
 }
 
+struct ChainContext<'a> {
+    layer_of: &'a [usize],
+    n_real: usize,
+    chain_index: usize,
+    layers: &'a mut [Vec<usize>],
+    dummy_chain: &'a mut Vec<usize>,
+}
+
 /// The chain for `e`, appending its dummies to `layers` and recording their owner.
-///
-/// `ids` is `(real node count, index this chain will have)`.
-fn chain_for(
-    e: &DagEdge,
-    labeled: bool,
-    layer_of: &[usize],
-    ids: (usize, usize),
-    (layers, dummy_chain): (&mut [Vec<usize>], &mut Vec<usize>),
-) -> Chain {
-    let (n_real, chain_index) = ids;
+fn chain_for(e: &DagEdge, labeled: bool, ctx: &mut ChainContext<'_>) -> Chain {
     let mut nodes = vec![e.from];
-    let skipped = layer_of[e.from] + 1..layer_of[e.to];
-    for layer in &mut layers[skipped] {
-        let dummy = n_real + dummy_chain.len();
-        dummy_chain.push(chain_index);
+    let skipped = ctx.layer_of[e.from] + 1..ctx.layer_of[e.to];
+    for layer in &mut ctx.layers[skipped] {
+        let dummy = ctx.n_real + ctx.dummy_chain.len();
+        ctx.dummy_chain.push(ctx.chain_index);
         layer.push(dummy);
         nodes.push(dummy);
     }
@@ -129,7 +139,7 @@ mod tests {
 
     fn build(source: &str) -> LayeredGraph {
         let lines: Vec<&str> = source.lines().collect();
-        LayeredGraph::build(&parse_flowchart(&lines).unwrap())
+        LayeredGraph::build(&parse_flowchart(&lines).unwrap()).unwrap()
     }
 
     fn layer_of(g: &LayeredGraph, node: usize) -> usize {

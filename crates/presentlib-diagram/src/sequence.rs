@@ -7,6 +7,8 @@ use crate::{DiagramElement, DiagramElementKind, DiagramError, strip_prefix_ignor
 /// A note is at most this wide, and at most this fraction of the diagram width.
 const NOTE_MAX_WIDTH_PT: f32 = 96.0;
 const NOTE_WIDTH_FRACTION: f32 = 0.28;
+const MAX_SEQUENCE_PARTICIPANTS: usize = 128;
+const MAX_SEQUENCE_MESSAGES: usize = 1_024;
 
 #[derive(Debug, Clone)]
 struct Participant {
@@ -46,94 +48,112 @@ struct SequenceBuilder {
 
 impl SequenceBuilder {
     /// Index of participant `id`, creating it on first use; `label` renames an existing one.
-    fn ensure_participant(&mut self, id: &str, label: Option<&str>) -> usize {
+    fn ensure_participant(&mut self, id: &str, label: Option<&str>) -> Result<usize, DiagramError> {
         if let Some(&idx) = self.id_map.get(id) {
             if let Some(lbl) = label {
                 self.participants[idx].label = lbl.to_string();
             }
-            return idx;
+            return Ok(idx);
+        }
+        if self.participants.len() >= MAX_SEQUENCE_PARTICIPANTS {
+            return Err(DiagramError::LimitExceeded("participant"));
         }
         let idx = self.participants.len();
         self.participants.push(Participant {
             label: label.unwrap_or(id).to_string(),
         });
         self.id_map.insert(id.to_string(), idx);
-        idx
+        Ok(idx)
+    }
+
+    fn push_step(&mut self, step: SeqStep) -> Result<(), DiagramError> {
+        if self.steps.len() >= MAX_SEQUENCE_MESSAGES {
+            return Err(DiagramError::LimitExceeded("message"));
+        }
+        self.steps.push(step);
+        Ok(())
     }
 
     /// `participant X as Label` / `actor X`; `rest` is the text after the keyword.
-    fn declare_participant(&mut self, rest: &str) {
+    fn declare_participant(&mut self, rest: &str) -> Result<(), DiagramError> {
         let rest = rest.trim();
         if let Some((id, lbl)) = rest.split_once(" as ") {
-            self.ensure_participant(id.trim(), Some(lbl.trim()));
+            self.ensure_participant(id.trim(), Some(lbl.trim()))?;
         } else {
-            self.ensure_participant(rest, None);
+            self.ensure_participant(rest, None)?;
         }
+        Ok(())
     }
 
     /// `note right of A: text`, `note left of A: text`, `note over A,B: text`; `body` follows `note `.
-    fn add_note(&mut self, body: &str) {
+    fn add_note(&mut self, body: &str) -> Result<(), DiagramError> {
         let Some((head, text)) = body.split_once(':') else {
-            return;
+            return Ok(());
         };
         let h = head.trim();
         let text = text.trim().to_string();
         if let Some(after) = strip_prefix_ignore_case(h, "right of ") {
-            let p1 = self.ensure_participant(after.trim(), None);
-            self.steps.push(SeqStep::Note {
+            let p1 = self.ensure_participant(after.trim(), None)?;
+            self.push_step(SeqStep::Note {
                 p1,
                 p2: None,
                 right: true,
                 text,
-            });
+            })?;
         } else if let Some(after) = strip_prefix_ignore_case(h, "left of ") {
-            let p1 = self.ensure_participant(after.trim(), None);
-            self.steps.push(SeqStep::Note {
+            let p1 = self.ensure_participant(after.trim(), None)?;
+            self.push_step(SeqStep::Note {
                 p1,
                 p2: None,
                 right: false,
                 text,
-            });
+            })?;
         } else if let Some(after) = strip_prefix_ignore_case(h, "over ") {
             let mut parts = after.split(',').map(str::trim);
             if let Some(a) = parts.next() {
-                let p1 = self.ensure_participant(a, None);
-                let p2 = parts.next().map(|b| self.ensure_participant(b, None));
-                self.steps.push(SeqStep::Note {
+                let p1 = self.ensure_participant(a, None)?;
+                let p2 = match parts.next() {
+                    Some(b) => Some(self.ensure_participant(b, None)?),
+                    None => None,
+                };
+                self.push_step(SeqStep::Note {
                     p1,
                     p2,
                     right: true,
                     text,
-                });
+                })?;
             }
         }
+        Ok(())
     }
 
-    fn add_message(&mut self, line: &str) {
+    fn add_message(&mut self, line: &str) -> Result<(), DiagramError> {
         if let Some(msg) = parse_seq_msg(line) {
-            let from = self.ensure_participant(msg.from, None);
-            let to = self.ensure_participant(msg.to, None);
-            self.steps.push(SeqStep::Message {
+            let from = self.ensure_participant(msg.from, None)?;
+            let to = self.ensure_participant(msg.to, None)?;
+            self.push_step(SeqStep::Message {
                 from,
                 to,
                 label: msg.label,
                 dashed: msg.dashed,
                 activate_to: msg.activate_to,
                 deactivate_from: msg.deactivate_from,
-            });
+            })?;
         }
+        Ok(())
     }
 
-    fn add_line(&mut self, line: &str) {
+    fn add_line(&mut self, line: &str) -> Result<(), DiagramError> {
         if let Some(rest) = strip_prefix_ignore_case(line, "participant ")
             .or_else(|| strip_prefix_ignore_case(line, "actor "))
         {
-            self.declare_participant(rest);
+            self.declare_participant(rest)?;
         } else if let Some(body) = strip_prefix_ignore_case(line, "note ") {
-            self.add_note(body);
+            self.add_note(body)?;
         } else {
-            self.add_message(line);
+            self.add_message(line)?;
         }
+        Ok(())
     }
 }
 
@@ -142,7 +162,7 @@ pub(crate) fn parse_sequence(lines: &[&str]) -> Result<SequenceDiagram, DiagramE
     for &raw_line in &lines[1..] {
         let line = raw_line.trim().trim_end_matches(';');
         if !line.is_empty() {
-            builder.add_line(line);
+            builder.add_line(line)?;
         }
     }
 
@@ -214,12 +234,26 @@ struct SequenceLayout {
     muted: Color,
 }
 
+struct MessageSpec<'a> {
+    from: usize,
+    to: usize,
+    label: &'a str,
+    dashed: bool,
+    y: f32,
+}
+
+struct NoteSpec<'a> {
+    p1: usize,
+    p2: Option<usize>,
+    right: bool,
+    text: &'a str,
+    y: f32,
+}
+
 impl SequenceLayout {
     fn new(
-        participant_count: usize,
-        step_count: usize,
-        width_pt: f32,
-        height_pt: f32,
+        (participant_count, step_count): (usize, usize),
+        (width_pt, height_pt): (f32, f32),
         theme: &Theme,
     ) -> Self {
         let p_count = participant_count.max(1);
@@ -343,10 +377,17 @@ impl SequenceLayout {
     }
 
     /// Arrow between two lifelines, or an elbow loop when a participant calls itself.
-    fn message(&self, from: usize, to: usize, label: &str, dashed: bool, y: f32) -> DiagramElement {
+    fn message(&self, msg: MessageSpec<'_>) -> DiagramElement {
+        let MessageSpec {
+            from,
+            to,
+            label,
+            dashed,
+            y,
+        } = msg;
         let x1 = self.centers[from];
         let x2 = self.centers[to];
-        let label = (!label.is_empty()).then(|| label.to_string());
+        let label_text = (!label.is_empty()).then(|| label.to_string());
         if from == to {
             DiagramElement {
                 x: x1,
@@ -356,7 +397,7 @@ impl SequenceLayout {
                 kind: DiagramElementKind::Connector {
                     routing: ConnectorRouting::Elbow,
                     arrow: ArrowHead::End,
-                    label,
+                    label: label_text,
                 },
                 bg: None,
                 border: Some(self.muted),
@@ -376,7 +417,7 @@ impl SequenceLayout {
                 kind: DiagramElementKind::Connector {
                     routing: ConnectorRouting::Straight,
                     arrow: ArrowHead::End,
-                    label,
+                    label: label_text,
                 },
                 bg: None,
                 border: Some(self.muted),
@@ -391,14 +432,14 @@ impl SequenceLayout {
     }
 
     /// Note beside one participant, or centred over two.
-    fn note(
-        &self,
-        p1: usize,
-        p2: Option<usize>,
-        right: bool,
-        text: &str,
-        y: f32,
-    ) -> DiagramElement {
+    fn note(&self, note: NoteSpec<'_>) -> DiagramElement {
+        let NoteSpec {
+            p1,
+            p2,
+            right,
+            text,
+            y,
+        } = note;
         let nw = NOTE_MAX_WIDTH_PT.min(self.width_pt * NOTE_WIDTH_FRACTION);
         let nh = 24.0;
         let nx = if let Some(p2_idx) = p2 {
@@ -437,10 +478,8 @@ pub(crate) fn layout_sequence(
     theme: &Theme,
 ) -> Vec<DiagramElement> {
     let layout = SequenceLayout::new(
-        seq.participants.len(),
-        seq.steps.len(),
-        width_pt,
-        height_pt,
+        (seq.participants.len(), seq.steps.len()),
+        (width_pt, height_pt),
         theme,
     );
     let mut elems = Vec::new();
@@ -471,14 +510,26 @@ pub(crate) fn layout_sequence(
                 if *deactivate_from && let Some(y0) = act_starts.remove(from) {
                     elems.push(layout.activation_bar(*from, y0, y));
                 }
-                elems.push(layout.message(*from, *to, label, *dashed, y));
+                elems.push(layout.message(MessageSpec {
+                    from: *from,
+                    to: *to,
+                    label,
+                    dashed: *dashed,
+                    y,
+                }));
             }
             SeqStep::Note {
                 p1,
                 p2,
                 right,
                 text,
-            } => elems.push(layout.note(*p1, *p2, *right, text, y)),
+            } => elems.push(layout.note(NoteSpec {
+                p1: *p1,
+                p2: *p2,
+                right: *right,
+                text,
+                y,
+            })),
         }
     }
 

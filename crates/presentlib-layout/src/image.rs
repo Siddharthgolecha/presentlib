@@ -80,6 +80,7 @@ pub fn image_dimensions_from_bytes(bytes: &[u8], name: &str) -> Option<(u32, u32
         .ok()
         .and_then(|reader| reader.into_dimensions().ok())
         .or_else(|| gif_dimensions(bytes))
+        .or_else(|| png_dimensions(bytes))
         .or_else(|| {
             name.to_ascii_lowercase()
                 .ends_with(".svg")
@@ -87,6 +88,21 @@ pub fn image_dimensions_from_bytes(bytes: &[u8], name: &str) -> Option<(u32, u32
                 .flatten()
                 .and_then(svg_view_box_dimensions)
         })
+}
+
+fn png_dimensions(hdr: &[u8]) -> Option<(u32, u32)> {
+    const PNG_SIG: &[u8; 8] = b"\x89PNG\r\n\x1a\n";
+    let hdr = hdr.get(..24)?;
+    if &hdr[..8] != PNG_SIG || &hdr[12..16] != b"IHDR" {
+        return None;
+    }
+    let chunk_len = u32::from_be_bytes([hdr[8], hdr[9], hdr[10], hdr[11]]);
+    if chunk_len < 13 {
+        return None;
+    }
+    let w = u32::from_be_bytes([hdr[16], hdr[17], hdr[18], hdr[19]]);
+    let h = u32::from_be_bytes([hdr[20], hdr[21], hdr[22], hdr[23]]);
+    Some((w, h))
 }
 
 fn gif_dimensions(hdr: &[u8]) -> Option<(u32, u32)> {
@@ -115,7 +131,12 @@ fn svg_view_box_dimensions(text: &str) -> Option<(u32, u32)> {
         .filter(|s| !s.is_empty())
         .filter_map(|s| s.parse::<f32>().ok())
         .collect();
-    if nums.len() == 4 && nums[2] > 0.0 && nums[3] > 0.0 {
+    if nums.len() == 4
+        && nums[2].is_finite()
+        && nums[3].is_finite()
+        && nums[2] > 0.0
+        && nums[3] > 0.0
+    {
         Some((
             nums[2].round().max(1.0) as u32,
             nums[3].round().max(1.0) as u32,
@@ -132,12 +153,25 @@ pub(crate) fn cropped_pixel_size(iw: u32, ih: u32, crop: [f32; 4]) -> (f32, f32)
     (cw, ch)
 }
 
+/// How an HTML `<img>` is fitted into its box: the fit mode and its explicit source crop.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct ImageFitting {
+    pub fit: ImageFit,
+    pub crop: Option<[f32; 4]>,
+}
+
+/// CSS `object-fit` / `object-position` of an image.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct ObjectPlacement {
+    pub fit: ObjectFit,
+    pub position: [Length; 2],
+}
+
 /// Resolve the `[top, right, bottom, left]` source crop for an image laid out in a
 /// `width`x`height` box, centre-cropping further when `fit` is [`ImageFit::Cover`].
 pub(crate) fn resolve_image_src_rect(
     src: &str,
-    fit: ImageFit,
-    crop: Option<[f32; 4]>,
+    ImageFitting { fit, crop }: ImageFitting,
     (width, height): (f32, f32),
     assets: AssetSource<'_>,
     cache: &mut ImageDimsCache,
@@ -171,11 +205,10 @@ pub(crate) fn resolve_image_src_rect(
 /// Resolve the intersection of a CSS-positioned image and its content box, with source crop.
 pub(crate) fn fit_css_object(
     bounds: Rect,
+    clip: Rect,
     (pixels_w, pixels_h): (u32, u32),
     original_crop: Option<[f32; 4]>,
-    fit: ObjectFit,
-    position: [Length; 2],
-    clip: Rect,
+    ObjectPlacement { fit, position }: ObjectPlacement,
 ) -> (Rect, Option<[f32; 4]>) {
     let original = original_crop.unwrap_or([0.0; 4]);
     let (w, h) = cropped_pixel_size(pixels_w, pixels_h, original);

@@ -2,9 +2,9 @@ use presentlib_ir::text::xml_escape;
 use presentlib_ir::{AxisPos, ChartKind, ChartSpec, Color, Theme};
 
 use super::common::{
-    Frame, PlotArea, Stacking, TickSide, category_count, category_totals, draw_axis_titles,
-    draw_category_axis, draw_value_axis, fmt_num, label_visible, stack_segment, title_rooms,
-    value_at,
+    Frame, PlotArea, Stacking, TickSide, category_axis_visible, category_count, category_totals,
+    draw_axis_titles, draw_category_axis, draw_value_axis, fmt_num, label_visible, stack_segment,
+    title_rooms, value_at,
 };
 use crate::axis::ValueAxis;
 use crate::{contrasting_text, series_color};
@@ -31,6 +31,51 @@ impl BarLayout {
     }
 }
 
+/// Whether value labels are drawn beyond the bar ends (clustered bars only).
+fn has_outside_labels(spec: &ChartSpec) -> bool {
+    !matches!(spec.kind, ChartKind::StackedBar | ChartKind::StackedBar100)
+        && (spec.data_labels.visible
+            || spec
+                .series
+                .iter()
+                .any(|s| s.show_values == Some(true) || !s.label_points.is_empty()))
+}
+
+/// Plot rectangle `(x, y, width, height)`: authored when the spec has a plot area, otherwise
+/// what is left of `inner` after the category-label column and the bottom axis room.
+fn bar_plot_rect(
+    spec: &ChartSpec,
+    frame: Frame,
+    inner: Frame,
+    bottom_room: f32,
+) -> (f32, f32, f32, f32) {
+    if let Some(pa) = spec.plot_area
+        && pa.x.is_finite()
+        && pa.y.is_finite()
+        && pa.w.is_finite()
+        && pa.h.is_finite()
+    {
+        return (
+            frame.x + frame.width * pa.x.clamp(0.0, 0.9),
+            frame.y + frame.height * pa.y.clamp(0.0, 0.9),
+            (frame.width * pa.w.clamp(0.05, 1.0)).max(30.0),
+            (frame.height * pa.h.clamp(0.05, 1.0)).max(20.0),
+        );
+    }
+    let lbl_w = if spec.categories.is_empty() {
+        8.0
+    } else {
+        (inner.width * 0.25).clamp(64.0, 110.0)
+    };
+    let right_pad = if has_outside_labels(spec) { 28.0 } else { 14.0 };
+    (
+        inner.x + lbl_w + 6.0,
+        inner.y + 8.0,
+        (inner.width - lbl_w - right_pad).max(30.0),
+        (inner.height - 30.0 - bottom_room).max(20.0),
+    )
+}
+
 pub(super) fn render_horizontal_bars(
     spec: &ChartSpec,
     frame: Frame,
@@ -38,37 +83,26 @@ pub(super) fn render_horizontal_bars(
     out: &mut String,
 ) {
     let (left_room, bottom_room) = title_rooms(spec);
-    let Frame {
-        x,
-        y,
-        width,
-        height,
-    } = Frame {
+    let inner = Frame {
         x: frame.x + left_room,
         width: frame.width - left_room,
         ..frame
     };
     let cats = category_count(spec);
-    let lbl_w = if spec.categories.is_empty() {
-        8.0
-    } else {
-        (width * 0.25).clamp(64.0, 110.0)
-    };
-    // Room under the rows for the value numbers (14) and the value-axis title.
-    let ph = (height - 30.0 - bottom_room).max(20.0);
+    let (px, py, pw, ph) = bar_plot_rect(spec, frame, inner, bottom_room);
     let stacking = match spec.kind {
         ChartKind::StackedBar100 => Stacking::Percent100,
         ChartKind::StackedBar => Stacking::Stacked,
         _ => Stacking::Clustered,
     };
     let layout = BarLayout {
-        label_right: x + lbl_w,
-        px: x + lbl_w + 6.0,
-        pw: (width - lbl_w - 14.0).max(30.0),
-        py: y + 8.0,
+        label_right: (px - 6.0).max(inner.x),
+        px,
+        pw,
+        py,
         row_slot: ph / cats as f32,
         categories: cats,
-        axis: ValueAxis::resolve(spec, AxisPos::Bottom),
+        axis: ValueAxis::resolve_with_theme(spec, AxisPos::Bottom, Some(theme)),
         stacking,
     };
 
@@ -79,7 +113,10 @@ pub(super) fn render_horizontal_bars(
         h: ph,
     };
     draw_value_axis(plot, layout.axis, TickSide::Bottom, theme, out);
-    let show_categories = draw_category_axis(spec, plot, AxisPos::Left, layout.axis, theme, out);
+    let show_categories = category_axis_visible(spec, AxisPos::Left);
+    if show_categories {
+        draw_category_axis(plot, AxisPos::Left, layout.axis, theme, out);
+    }
     for c_idx in 0..cats {
         if show_categories {
             draw_row_label(spec, &layout, c_idx, theme, out);
@@ -147,15 +184,39 @@ fn draw_row_segments(
             "  <rect x=\"{sx:.2}\" y=\"{seg_y:.2}\" width=\"{bw:.2}\" height=\"{seg_h:.2}\" fill=\"{}\"/>\n",
             clr.to_css()
         ));
-        if label_visible(spec, s, c_idx) && bw >= 20.0 {
-            out.push_str(&format!(
-                "  <text x=\"{:.2}\" y=\"{:.2}\" text-anchor=\"middle\" dominant-baseline=\"central\" font-family=\"{}\" font-size=\"9.5\" fill=\"{}\">{}</text>\n",
-                sx + bw * 0.5,
-                seg_y + seg_h * 0.5,
-                xml_escape(&theme.body_font),
-                contrasting_text(clr).to_css(),
-                fmt_num(v)
-            ));
+        if label_visible(spec, s, c_idx) {
+            if layout.stacking.is_stacked() {
+                if bw >= 20.0 {
+                    out.push_str(&format!(
+                        "  <text x=\"{:.2}\" y=\"{:.2}\" text-anchor=\"middle\" dominant-baseline=\"central\" font-family=\"{}\" font-size=\"9.5\" fill=\"{}\">{}</text>\n",
+                        sx + bw * 0.5,
+                        seg_y + seg_h * 0.5,
+                        xml_escape(&theme.body_font),
+                        contrasting_text(clr).to_css(),
+                        fmt_num(v)
+                    ));
+                }
+            } else {
+                // Match PowerPoint clustered horizontal bar data labels (`outEnd`): outside the bar end.
+                let text_clr = s
+                    .label_color
+                    .as_deref()
+                    .or(spec.data_labels.color.as_deref())
+                    .and_then(|c| theme.resolve_color(c))
+                    .unwrap_or_else(|| theme.resolve_color("text").unwrap_or(Color::DEFAULT_TEXT));
+                let (lx, anchor) = if v < 0.0 {
+                    (sx - 4.0, "end")
+                } else {
+                    (sx + bw + 4.0, "start")
+                };
+                out.push_str(&format!(
+                    "  <text x=\"{lx:.2}\" y=\"{:.2}\" text-anchor=\"{anchor}\" dominant-baseline=\"central\" font-family=\"{}\" font-size=\"9.5\" fill=\"{}\">{}</text>\n",
+                    seg_y + seg_h * 0.5,
+                    xml_escape(&theme.body_font),
+                    text_clr.to_css(),
+                    fmt_num(v)
+                ));
+            }
         }
     }
 }

@@ -2,7 +2,9 @@
 
 use std::collections::HashMap;
 
-use presentlib_ir::{BulletItem, BulletMarker, Color, HAlign, NoteBlock, RichSpan, VAlign, Weight};
+use presentlib_ir::{
+    BulletItem, BulletMarker, Color, HAlign, NoteBlock, OrderedListType, RichSpan, VAlign, Weight,
+};
 
 use crate::package::Relationship;
 use crate::theme::PptxTheme;
@@ -14,7 +16,11 @@ pub struct ParsedTextBody {
     pub paragraphs: Vec<Vec<RichSpan>>,
     pub is_bullets: bool,
     pub bullet_marker: BulletMarker,
+    pub list_type: OrderedListType,
+    pub list_start: i32,
     pub bullet_items: Vec<BulletItem>,
+    pub rtl: bool,
+    pub lang: Option<String>,
     pub font_family: Option<String>,
     pub font_size_pt: Option<f32>,
     pub font_weight: Option<Weight>,
@@ -61,7 +67,7 @@ impl ParsedTextBody {
 const MIN_LINE_HEIGHT: f32 = 0.8;
 const MAX_LINE_HEIGHT: f32 = 3.0;
 /// `<a:spcPct val>` and `sz` use 1/100,000 and 1/100 units respectively.
-const SPC_PCT_UNITS: f32 = 100_000.0;
+const SPC_PCT_UNITS: f32 = presentlib_ir::units::OOXML_PCT_UNITS;
 const FONT_SIZE_UNITS_PER_PT: f32 = 100.0;
 
 /// Text-body level properties from `<a:bodyPr>`.
@@ -336,7 +342,9 @@ fn resolve_hyperlink(rpr: &XmlNode, rels: &HashMap<String, Relationship>) -> Opt
     let rid = hlink.attr("r:id").or_else(|| hlink.attr("id"))?;
     let rel = rels.get(rid)?;
     if rel.external {
-        return Some(rel.target.clone());
+        return (rel.rel_type.ends_with("/hyperlink")
+            && presentlib_ir::security::safe_hyperlink(&rel.target))
+        .then(|| rel.target.clone());
     }
     if hlink
         .attr("action")
@@ -508,12 +516,18 @@ pub fn parse_text_body(
     } else {
         Vec::new()
     };
-
+    let (list_type, list_start) = ordered_list_numbering(tx_body);
+    let rtl = is_right_to_left(tx_body);
+    let lang = first_non_default_lang(tx_body);
     ParsedTextBody {
         paragraphs,
         is_bullets,
         bullet_marker,
+        list_type,
+        list_start,
         bullet_items,
+        rtl,
+        lang,
         font_family: dominant.font_family,
         font_size_pt: dominant.font_size_pt,
         font_weight: dominant
@@ -530,6 +544,45 @@ pub fn parse_text_body(
         wrap: body.wrap,
         autofit: body.autofit,
     }
+}
+
+/// Whether any paragraph is marked right-to-left.
+fn is_right_to_left(tx_body: &XmlNode) -> bool {
+    tx_body
+        .children_named("p")
+        .filter_map(|p| p.child("pPr"))
+        .any(|ppr| ppr.attr("rtl").is_some_and(is_xml_true))
+}
+
+/// The first run language other than the default `en-US`.
+fn first_non_default_lang(tx_body: &XmlNode) -> Option<String> {
+    tx_body
+        .children_named("p")
+        .flat_map(|p| p.children_named("r"))
+        .filter_map(|r| r.child("rPr"))
+        .filter_map(|rpr| rpr.attr("lang"))
+        .find(|l| !l.eq_ignore_ascii_case("en-US") && !l.trim().is_empty())
+        .map(String::from)
+}
+
+/// Numbering style and start value of the first auto-numbered paragraph (decimal from 1 if none).
+fn ordered_list_numbering(tx_body: &XmlNode) -> (OrderedListType, i32) {
+    tx_body
+        .children_named("p")
+        .filter_map(|p| p.child("pPr"))
+        .filter_map(|ppr| ppr.child("buAutoNum"))
+        .next()
+        .map_or((OrderedListType::Decimal, 1), |auto| {
+            let lt = auto.attr("type").map_or(
+                OrderedListType::Decimal,
+                OrderedListType::from_ooxml_autonum,
+            );
+            let st = auto
+                .attr("startAt")
+                .and_then(|s| s.parse::<i32>().ok())
+                .unwrap_or(1);
+            (lt, st)
+        })
 }
 
 /// PowerPoint adds trailing empty paragraphs for cursor placement.
@@ -551,6 +604,7 @@ fn build_bullet_tree(items: &[RawBullet]) -> Vec<BulletItem> {
         let item = BulletItem {
             spans: spans.clone(),
             children: Vec::new(),
+            value: None,
         };
         if *lvl == 0 || roots.is_empty() {
             roots.push(item);

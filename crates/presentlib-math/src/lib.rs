@@ -153,4 +153,35 @@ mod tests {
         assert!(wedge_omml.contains("<m:limLow>"));
         assert!(wedge_omml.contains("⋀"));
     }
+
+    #[test]
+    fn nested_aligned_stays_linear_and_colors_are_xml_escaped() {
+        let nested = format!(
+            "{}x{}",
+            r"\begin{aligned}".repeat(30),
+            r"\end{aligned}".repeat(30)
+        );
+        let (w, h) = measure_math(&nested, 12.0);
+        assert!(w.is_finite() && w > 0.0 && h.is_finite() && h > 0.0);
+
+        let mut svg_out = String::new();
+        render_math_svg_with_params(
+            &MathSvgParams {
+                latex: &nested,
+                x: 0.0,
+                y: 0.0,
+                width: 400.0,
+                height: 400.0,
+                font_size_pt: 12.0,
+                color_css: "red\" onload=\"alert(1)",
+            },
+            &mut svg_out,
+        );
+        assert!(!svg_out.contains("\" onload=\""));
+        assert!(svg_out.contains("&quot;"));
+
+        let omml = latex_to_omml_inline("x", 12.0, "000000\"/><a:evil x=\"");
+        assert!(!omml.contains("<a:evil"));
+        assert!(omml.contains("&quot;"));
+    }
 }

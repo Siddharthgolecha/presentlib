@@ -2,7 +2,9 @@
 
 use std::fmt::Write;
 
-use presentlib_ir::{ArrowHead, BulletMarker, ConnectorRouting, ImageFit, MediaKind, ShapeKind};
+use presentlib_ir::{
+    ArrowHead, BulletMarker, ChartSpec, ConnectorRouting, ImageFit, MediaKind, ShapeKind,
+};
 
 use super::EmitCtx;
 use super::chart::{emit_chart, format_chart_data_js};
@@ -43,12 +45,27 @@ impl LeafParts {
 }
 
 pub(super) fn format_accessibility_attrs(style: &ElementStyle) -> String {
+    let mut out = String::new();
     if style.decorative {
-        return " decorative".to_string();
+        out.push_str(" decorative");
+    } else if let Some(alt) = style.alt.as_deref() {
+        let _ = write!(out, r#" alt="{}""#, html_attr_escape(alt));
     }
-    style.alt.as_deref().map_or_else(String::new, |alt| {
-        format!(r#" alt="{}""#, html_attr_escape(alt))
-    })
+    if let Some(href) = style.href.as_deref() {
+        let _ = write!(out, r#" href="{}""#, html_attr_escape(href));
+    }
+    if let Some(title) = style.tooltip.as_deref() {
+        let _ = write!(out, r#" title="{}""#, html_attr_escape(title));
+    }
+    out
+}
+
+/// Everything a leaf emitter needs: the element, its per-leaf state, and the output sinks.
+struct LeafEmitter<'a, 'c> {
+    el: &'a ParsedElement,
+    parts: LeafParts,
+    cx: &'a mut EmitCtx<'c>,
+    out: &'a mut String,
 }
 
 pub(super) fn emit_leaf(
@@ -60,7 +77,7 @@ pub(super) fn emit_leaf(
     let mut classes = Vec::new();
     cx.tag_layout_class(&site.el_cls, &leaf_layout_decls(el, site), &mut classes);
 
-    let mut parts = LeafParts {
+    let parts = LeafParts {
         indent: site.indent,
         classes,
         object_attrs: format!(
@@ -73,43 +90,32 @@ pub(super) fn emit_leaf(
                 .unwrap_or_default()
         ),
     };
+    let mut leaf = LeafEmitter { el, parts, cx, out };
 
     match &el.payload {
-        ElementPayload::Text(tx) => emit_text_leaf(el, tx, &mut parts, cx, out),
-        ElementPayload::Shape { kind, text } => {
-            emit_shape_leaf(el, *kind, text.as_ref(), &mut parts, cx, out);
-        }
+        ElementPayload::Text(tx) => leaf.text(tx),
+        ElementPayload::Shape { kind, text } => leaf.shape(*kind, text.as_ref()),
         ElementPayload::Image {
             asset_rel_path,
             fit,
-        } => emit_image_leaf(el, asset_rel_path, *fit, &mut parts, cx, out),
+        } => leaf.image(asset_rel_path, *fit),
         ElementPayload::Media {
             kind,
             asset_rel_path,
             poster_rel_path,
-        } => emit_media_leaf(
-            el,
-            *kind,
-            asset_rel_path,
-            poster_rel_path.as_deref(),
-            &mut parts,
-            cx,
-            out,
-        ),
+        } => leaf.media(*kind, asset_rel_path, poster_rel_path.as_deref()),
         ElementPayload::Divider {
             vertical,
             thickness_pt,
-        } => emit_divider_leaf(el, *vertical, *thickness_pt, &mut parts, cx, out),
-        ElementPayload::Connector(connector) => emit_connector(el, connector, &parts, out),
-        ElementPayload::Table(tbl) => emit_table_leaf(tbl, &mut parts, cx, out),
-        ElementPayload::Chart(spec) => {
-            if cx.opts.extract_data_js {
-                let idx = cx.chart_js.len() + 1;
-                cx.chart_js.push(format_chart_data_js(idx, spec));
-            }
-            emit_chart(spec, &parts, out);
+        } => leaf.divider(*vertical, *thickness_pt),
+        ElementPayload::Connector(connector) => {
+            emit_connector(el, connector, &leaf.parts, leaf.out);
         }
-        ElementPayload::SmartArt(spec) => emit_smartart(spec, &parts, out),
+        ElementPayload::Table(tbl) => {
+            emit_table_leaf(tbl, &mut leaf.parts, leaf.cx, leaf.out);
+        }
+        ElementPayload::Chart(spec) => leaf.chart(spec),
+        ElementPayload::SmartArt(spec) => emit_smartart(spec, &leaf.parts, leaf.out),
         ElementPayload::Group { .. } => {}
     }
 }
@@ -169,21 +175,23 @@ fn leaf_layout_decls(el: &ParsedElement, site: &NodeSite<'_>) -> String {
     decls
 }
 
-fn emit_text_leaf(
-    el: &ParsedElement,
-    tx: &ParsedTextBody,
-    parts: &mut LeafParts,
-    cx: &mut EmitCtx<'_>,
-    out: &mut String,
-) {
-    let pad = parts.pad();
-    let mut css = format_element_style_css(&el.style);
-    css.push_str(&format_text_style_css(tx));
-    parts.prepend_interned(cx, "txt", css);
-    let cls_attr = parts.class_attr();
-    let object_attrs = &parts.object_attrs;
+impl LeafEmitter<'_, '_> {
+    fn text(&mut self, tx: &ParsedTextBody) {
+        let mut css = format_element_style_css(&self.el.style);
+        css.push_str(&format_text_style_css(tx));
+        self.parts.prepend_interned(self.cx, "txt", css);
+        if tx.is_bullets {
+            self.bullet_list(tx);
+        } else {
+            self.paragraphs(tx);
+        }
+    }
 
-    if tx.is_bullets {
+    fn bullet_list(&mut self, tx: &ParsedTextBody) {
+        let pad = self.parts.pad();
+        let cls_attr = self.parts.class_attr();
+        let object_attrs = &self.parts.object_attrs;
+        let lang_dir = lang_dir_attrs(tx);
         let tag = if tx.bullet_marker == BulletMarker::Number {
             "ol"
         } else {
@@ -194,122 +202,140 @@ fn emit_text_leaf(
         } else {
             ""
         };
-        putln!(out, "{pad}<{tag}{cls_attr}{marker_attr}{object_attrs}>");
-        emit_bullet_items(&tx.bullet_items, parts.indent + 1, out);
-        putln!(out, "{pad}</{tag}>");
-    } else {
+        let ol_attrs = ordered_list_attrs(tx);
+        putln!(
+            self.out,
+            "{pad}<{tag}{cls_attr}{marker_attr}{ol_attrs}{lang_dir}{object_attrs}>"
+        );
+        emit_bullet_items(&tx.bullet_items, self.parts.indent + 1, self.out);
+        putln!(self.out, "{pad}</{tag}>");
+    }
+
+    fn paragraphs(&mut self, tx: &ParsedTextBody) {
+        let pad = self.parts.pad();
+        let cls_attr = self.parts.class_attr();
+        let object_attrs = &self.parts.object_attrs;
+        let lang_dir = lang_dir_attrs(tx);
         let tag = infer_heading_tag(tx);
         let wrap_attr = if !tx.wrap { " wrap=\"false\"" } else { "" };
         let autofit_attr = if tx.autofit { " autofit=\"true\"" } else { "" };
         let body = format_rich_paragraphs(&tx.paragraphs);
         putln!(
-            out,
-            "{pad}<{tag}{cls_attr}{wrap_attr}{autofit_attr}{object_attrs}>{body}</{tag}>"
+            self.out,
+            "{pad}<{tag}{cls_attr}{wrap_attr}{autofit_attr}{lang_dir}{object_attrs}>{body}</{tag}>"
         );
     }
-}
 
-fn emit_shape_leaf(
-    el: &ParsedElement,
-    kind: ShapeKind,
-    text: Option<&ParsedTextBody>,
-    parts: &mut LeafParts,
-    cx: &mut EmitCtx<'_>,
-    out: &mut String,
-) {
-    let pad = parts.pad();
-    let mut css = format_element_style_css(&el.style);
-    if let Some(tx) = text {
-        css.push_str(&format_text_style_css(tx));
+    fn shape(&mut self, kind: ShapeKind, text: Option<&ParsedTextBody>) {
+        let pad = self.parts.pad();
+        let mut css = format_element_style_css(&self.el.style);
+        if let Some(tx) = text {
+            css.push_str(&format_text_style_css(tx));
+        }
+        self.parts.prepend_interned(self.cx, "shp", css);
+        let cls_attr = self.parts.class_attr();
+        let object_attrs = &self.parts.object_attrs;
+        let kind_str = kind.html_name();
+        let body = text
+            .map(|tx| format_rich_paragraphs(&tx.paragraphs))
+            .unwrap_or_default();
+        putln!(
+            self.out,
+            "{pad}<shape kind=\"{kind_str}\"{cls_attr}{object_attrs}>{body}</shape>"
+        );
     }
-    parts.prepend_interned(cx, "shp", css);
-    let cls_attr = parts.class_attr();
-    let object_attrs = &parts.object_attrs;
-    let kind_str = kind.html_name();
-    let body = text
-        .map(|tx| format_rich_paragraphs(&tx.paragraphs))
-        .unwrap_or_default();
-    putln!(
-        out,
-        "{pad}<shape kind=\"{kind_str}\"{cls_attr}{object_attrs}>{body}</shape>"
-    );
-}
 
-fn emit_image_leaf(
-    el: &ParsedElement,
-    asset_rel_path: &str,
-    fit: ImageFit,
-    parts: &mut LeafParts,
-    cx: &mut EmitCtx<'_>,
-    out: &mut String,
-) {
-    let pad = parts.pad();
-    parts.prepend_interned(cx, "img", format_element_style_css(&el.style));
-    let fit_str = match fit {
-        ImageFit::Contain => "contain",
-        ImageFit::Cover => "cover",
-        ImageFit::Stretch => "stretch",
-    };
-    putln!(
-        out,
-        "{pad}<img src=\"{}\" fit=\"{fit_str}\"{}{} />",
-        html_attr_escape(asset_rel_path),
-        parts.class_attr(),
-        parts.object_attrs
-    );
-}
-
-fn emit_media_leaf(
-    el: &ParsedElement,
-    kind: MediaKind,
-    asset_rel_path: &str,
-    poster_rel_path: Option<&str>,
-    parts: &mut LeafParts,
-    cx: &mut EmitCtx<'_>,
-    out: &mut String,
-) {
-    let pad = parts.pad();
-    let tag = match kind {
-        MediaKind::Video => "video",
-        MediaKind::Audio => "audio",
-    };
-    parts.prepend_interned(cx, tag, format_element_style_css(&el.style));
-    let poster_attr = poster_rel_path
-        .map(|p| format!(" poster=\"{}\"", html_attr_escape(p)))
-        .unwrap_or_default();
-    putln!(
-        out,
-        "{pad}<{tag} src=\"{}\"{poster_attr}{}{} />",
-        html_attr_escape(asset_rel_path),
-        parts.class_attr(),
-        parts.object_attrs
-    );
-}
-
-fn emit_divider_leaf(
-    el: &ParsedElement,
-    vertical: bool,
-    thickness_pt: f32,
-    parts: &mut LeafParts,
-    cx: &mut EmitCtx<'_>,
-    out: &mut String,
-) {
-    let pad = parts.pad();
-    let mut css = String::new();
-    if let Some(c) = el.style.border_color {
-        putln!(css, "  color: {};", c.to_css());
+    fn image(&mut self, asset_rel_path: &str, fit: ImageFit) {
+        let pad = self.parts.pad();
+        self.parts
+            .prepend_interned(self.cx, "img", format_element_style_css(&self.el.style));
+        let fit_str = match fit {
+            ImageFit::Contain => "contain",
+            ImageFit::Cover => "cover",
+            ImageFit::Stretch => "stretch",
+        };
+        putln!(
+            self.out,
+            "{pad}<img src=\"{}\" fit=\"{fit_str}\"{}{} />",
+            html_attr_escape(asset_rel_path),
+            self.parts.class_attr(),
+            self.parts.object_attrs
+        );
     }
-    parts.prepend_interned(cx, "div", css);
-    let orient = if vertical {
-        " orientation=\"vertical\""
-    } else {
-        ""
-    };
-    putln!(
-        out,
-        "{pad}<divider{orient} thickness=\"{}pt\"{}{} />",
-        fmt_f(thickness_pt),
-        parts.class_attr(),
-        parts.object_attrs
-    );
+
+    fn media(&mut self, kind: MediaKind, asset_rel_path: &str, poster_rel_path: Option<&str>) {
+        let pad = self.parts.pad();
+        let tag = match kind {
+            MediaKind::Video => "video",
+            MediaKind::Audio => "audio",
+        };
+        self.parts
+            .prepend_interned(self.cx, tag, format_element_style_css(&self.el.style));
+        let poster_attr = poster_rel_path
+            .map(|p| format!(" poster=\"{}\"", html_attr_escape(p)))
+            .unwrap_or_default();
+        putln!(
+            self.out,
+            "{pad}<{tag} src=\"{}\"{poster_attr}{}{} />",
+            html_attr_escape(asset_rel_path),
+            self.parts.class_attr(),
+            self.parts.object_attrs
+        );
+    }
+
+    fn divider(&mut self, vertical: bool, thickness_pt: f32) {
+        let pad = self.parts.pad();
+        let mut css = String::new();
+        if let Some(c) = self.el.style.border_color {
+            putln!(css, "  color: {};", c.to_css());
+        }
+        self.parts.prepend_interned(self.cx, "div", css);
+        let orient = if vertical {
+            " orientation=\"vertical\""
+        } else {
+            ""
+        };
+        putln!(
+            self.out,
+            "{pad}<divider{orient} thickness=\"{}pt\"{}{} />",
+            fmt_f(thickness_pt),
+            self.parts.class_attr(),
+            self.parts.object_attrs
+        );
+    }
+
+    /// Queue the chart's data-script entry (when extracting data) and emit the `<chart>` tag.
+    fn chart(&mut self, spec: &ChartSpec) {
+        if self.cx.opts.extract_data_js {
+            let idx = self.cx.chart_js.len() + 1;
+            self.cx.chart_js.push(format_chart_data_js(idx, spec));
+        }
+        emit_chart(spec, &self.parts, self.out);
+    }
+}
+
+/// ` dir="rtl"` and ` lang="…"` attributes of a text body.
+fn lang_dir_attrs(tx: &ParsedTextBody) -> String {
+    let mut lang_dir = String::new();
+    if tx.rtl {
+        lang_dir.push_str(" dir=\"rtl\"");
+    }
+    if let Some(lang) = tx.lang.as_deref() {
+        let _ = write!(lang_dir, " lang=\"{}\"", html_attr_escape(lang));
+    }
+    lang_dir
+}
+
+/// ` type="…"` and ` start="…"` attributes of a numbered list that deviates from the defaults.
+fn ordered_list_attrs(tx: &ParsedTextBody) -> String {
+    let mut ol_attrs = String::new();
+    if tx.bullet_marker == BulletMarker::Number {
+        if tx.list_type != presentlib_ir::OrderedListType::Decimal {
+            let _ = write!(ol_attrs, " type=\"{}\"", tx.list_type.html_type());
+        }
+        if tx.list_start != 1 {
+            let _ = write!(ol_attrs, " start=\"{}\"", tx.list_start);
+        }
+    }
+    ol_attrs
 }

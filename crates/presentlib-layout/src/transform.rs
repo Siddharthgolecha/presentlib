@@ -1,8 +1,9 @@
 //! Resolve editable 2D transforms after layout and before connector routing.
 
-use presentlib_ir::{Diagnostic, DiagnosticLevel, Length, NodeKind, ShapeKind};
+use presentlib_ir::{Length, NodeKind, ShapeKind};
 use presentlib_style::{Display, TransformOp};
 
+use crate::diagnostics::SlideDiagnostics;
 use crate::{LayoutNode, Rect};
 
 #[derive(Clone, Copy)]
@@ -84,68 +85,108 @@ fn matrix(op: TransformOp, rect: Rect) -> Matrix {
     }
 }
 
-pub(crate) fn resolve_transforms(
-    root: &mut LayoutNode,
-    slide: usize,
-    diagnostics: &mut Vec<Diagnostic>,
-) {
-    visit(root, true, (0.0, 0.0), slide, diagnostics);
+pub(crate) fn resolve_transforms(root: &mut LayoutNode, diag: &mut SlideDiagnostics<'_>) {
+    visit(root, true, (0.0, 0.0), diag);
 }
 
 fn visit(
     node: &mut LayoutNode,
     root: bool,
     (mut shift_x, mut shift_y): (f32, f32),
-    slide: usize,
-    diagnostics: &mut Vec<Diagnostic>,
+    diag: &mut SlideDiagnostics<'_>,
 ) {
     if node.style.display == Display::None {
         return;
     }
     translate(node, shift_x, shift_y);
-    let style = &node.style;
-    if !style.transforms.is_empty() {
-        let m = style.transforms.iter().fold(Matrix::IDENTITY, |acc, &op| {
-            acc.times(matrix(op, node.rect))
-        });
-        if root {
-            advisory(
-                node,
-                slide,
-                "CSS transforms on the slide or template root are skipped",
-                diagnostics,
-            );
-            node.style.rotate_deg = 0.0;
-        } else if !m.x.is_finite() || !m.y.is_finite() {
-            advisory(
-                node,
-                slide,
-                "CSS transform exceeds finite slide coordinates",
-                diagnostics,
-            );
-            node.style.rotate_deg = 0.0;
-        } else if style
-            .transforms
-            .iter()
-            .all(|op| matches!(op, TransformOp::Translate(..)))
-        {
-            translate(node, m.x, m.y);
-            shift_x += m.x;
-            shift_y += m.y;
-        } else if !apply_native_transform(node, m) {
-            advisory(
-                node,
-                slide,
-                "CSS transform cannot be expressed for this editable element",
-                diagnostics,
-            );
-            node.style.rotate_deg = 0.0;
-        }
+    if let Some((dx, dy)) = apply_css_transforms(node, root, diag) {
+        shift_x += dx;
+        shift_y += dy;
     }
     for child in &mut node.children {
-        visit(child, false, (shift_x, shift_y), slide, diagnostics);
+        visit(child, false, (shift_x, shift_y), diag);
     }
-    diagnose_overlaps(node, slide, diagnostics);
+    diagnose_overlaps(node, diag);
+}
+
+/// Apply the node's CSS transforms, reporting the ones that cannot be honoured. Returns the
+/// translation that descendants inherit, which only pure-translate transforms produce.
+fn apply_css_transforms(
+    node: &mut LayoutNode,
+    root: bool,
+    diag: &mut SlideDiagnostics<'_>,
+) -> Option<(f32, f32)> {
+    if node.style.transforms.is_empty() {
+        return None;
+    }
+    let m = node
+        .style
+        .transforms
+        .iter()
+        .fold(Matrix::IDENTITY, |acc, &op| {
+            acc.times(matrix(op, node.rect))
+        });
+    if root {
+        diag.advisory(
+            &node.node,
+            "CSS transforms on the slide or template root are skipped",
+        );
+    } else if !m.x.is_finite() || !m.y.is_finite() {
+        diag.advisory(&node.node, "CSS transform exceeds finite slide coordinates");
+    } else if node
+        .style
+        .transforms
+        .iter()
+        .all(|op| matches!(op, TransformOp::Translate(..)))
+    {
+        translate(node, m.x, m.y);
+        return Some((m.x, m.y));
+    } else if apply_native_transform(node, m) {
+        return None;
+    } else {
+        diag.advisory(
+            &node.node,
+            "CSS transform cannot be expressed for this editable element",
+        );
+    }
+    node.style.rotate_deg = 0.0;
+    None
+}
+
+fn is_native_transformable_shape(shape: ShapeKind) -> bool {
+    matches!(
+        shape,
+        ShapeKind::Rect
+            | ShapeKind::Rounded
+            | ShapeKind::Ellipse
+            | ShapeKind::Circle
+            | ShapeKind::Diamond
+            | ShapeKind::Triangle
+            | ShapeKind::Arrow
+            | ShapeKind::Chevron
+            | ShapeKind::Pentagon
+    )
+}
+
+fn supports_native_transform(kind: &NodeKind, scale: bool, flip: bool) -> bool {
+    let geometry_only = matches!(
+        kind,
+        NodeKind::Shape {
+            label: None,
+            shape,
+        } if is_native_transformable_shape(*shape)
+    ) || matches!(
+        kind,
+        NodeKind::Image { .. }
+            | NodeKind::Svg { .. }
+            | NodeKind::Icon { .. }
+            | NodeKind::Divider { .. }
+    );
+    let rotation_only = !scale
+        && !flip
+        && (matches!(kind, NodeKind::Text { .. } | NodeKind::Bullets { .. })
+            || matches!(kind, NodeKind::Shape { shape, .. } if is_native_transformable_shape(*shape)));
+    geometry_only || rotation_only
 }
 
 fn apply_native_transform(node: &mut LayoutNode, m: Matrix) -> bool {
@@ -153,44 +194,7 @@ fn apply_native_transform(node: &mut LayoutNode, m: Matrix) -> bool {
         return false;
     };
     let scale = (sx - 1.0).abs() > 0.0001 || (sy - 1.0).abs() > 0.0001;
-    let geometry_only = matches!(
-        node.node.kind,
-        NodeKind::Shape {
-            label: None,
-            shape: ShapeKind::Rect
-                | ShapeKind::Rounded
-                | ShapeKind::Ellipse
-                | ShapeKind::Circle
-                | ShapeKind::Diamond
-                | ShapeKind::Triangle
-                | ShapeKind::Arrow
-                | ShapeKind::Chevron
-                | ShapeKind::Pentagon
-        } | NodeKind::Image { .. }
-            | NodeKind::Svg { .. }
-            | NodeKind::Icon { .. }
-            | NodeKind::Divider { .. }
-    );
-    let rotation_only = !scale
-        && !flip
-        && matches!(
-            node.node.kind,
-            NodeKind::Text { .. }
-                | NodeKind::Bullets { .. }
-                | NodeKind::Shape {
-                    shape: ShapeKind::Rect
-                        | ShapeKind::Rounded
-                        | ShapeKind::Ellipse
-                        | ShapeKind::Circle
-                        | ShapeKind::Diamond
-                        | ShapeKind::Triangle
-                        | ShapeKind::Arrow
-                        | ShapeKind::Chevron
-                        | ShapeKind::Pentagon,
-                    ..
-                }
-        );
-    if !node.children.is_empty() || !(geometry_only || rotation_only) {
+    if !node.children.is_empty() || !supports_native_transform(&node.node.kind, scale, flip) {
         return false;
     }
     // Native borders are independent paint objects. Transforming their box would leave the
@@ -258,7 +262,7 @@ fn translate(node: &mut LayoutNode, dx: f32, dy: f32) {
     }
 }
 
-fn diagnose_overlaps(node: &LayoutNode, slide: usize, diagnostics: &mut Vec<Diagnostic>) {
+fn diagnose_overlaps(node: &LayoutNode, diag: &mut SlideDiagnostics<'_>) {
     if !node.children.iter().any(|child| child.style.order != 0) {
         return;
     }
@@ -273,24 +277,12 @@ fn diagnose_overlaps(node: &LayoutNode, slide: usize, diagnostics: &mut Vec<Diag
                 && left.rect.y < right.rect.y + right.rect.height
                 && right.rect.y < left.rect.y + left.rect.height
             {
-                advisory(
-                    node,
-                    slide,
+                diag.advisory(
+                    &node.node,
                     "CSS order changed the position of overlapping objects; their paint and reading order follows the authored order",
-                    diagnostics,
                 );
                 return;
             }
         }
     }
-}
-
-fn advisory(node: &LayoutNode, slide: usize, message: &str, diagnostics: &mut Vec<Diagnostic>) {
-    diagnostics.push(Diagnostic {
-        level: DiagnosticLevel::Advisory,
-        slide: Some(slide + 1),
-        node_id: node.node.id.clone(),
-        span: node.node.span,
-        message: message.into(),
-    });
 }

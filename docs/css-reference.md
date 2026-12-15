@@ -35,7 +35,7 @@ Relative `url()` values in linked stylesheets and CLI `--css` files resolve from
 | Class | `.card` | Several allowed: `.card.wide`. |
 | ID | `#title` | |
 | Attribute | `[data-kind]`, `[data-kind="callout" i]` | Presence; operators `=`, `~=`, `\|=`, `^=`, `$=`, and `*=`. Supports `i` and `s` flags. |
-| Pseudo-classes | `:first-child`, `:last-child`, `:nth-child(2n + 1)`, `:nth-last-child(even)` | Structural selectors count source elements from 1, including original inline, list, and table siblings. |
+| Pseudo-classes | `:first-child`, `:last-child`, `:nth-child(2n + 1)`, `:nth-last-child(even)`, `:checked`, `:link`, `:dir(rtl)`, `:lang(en)` | Structural selectors count source elements from 1. `:checked` matches checked checkboxes, `:link` matches elements with `href`, `:dir()` matches inherited/authored `dir`, and `:lang()` matches BCP-47 prefixes. |
 | Selector functions | `:is(...)`, `:not(...)`, `:where(...)` | Nested selector lists; `:where()` contributes no specificity. |
 | Generated text | `.card::before`, `.card::after` | `content` accepts quoted text, `attr(name)`, or `none`. Generates runs for text elements or text boxes for layout containers. |
 | Descendant | `slide .card p` | |
@@ -52,7 +52,7 @@ Relative `url()` values in linked stylesheets and CLI `--css` files resolve from
 | `img`, `image` | `image` |
 | `hr`, `divider` | `divider` |
 | `box`, `div`, `card`, `section`, `group` | the same name |
-| `h1 h2 h3 p text span subtitle caption ul ol bullets row grid stack shape spacer math chart table smartart` | the same name |
+| `h1 h2 h3 h4 h5 h6 p text span subtitle caption figcaption dt dd cite time a ul ol bullets row grid stack shape spacer math chart axis table smartart progress meter fieldset legend label input` | the same name |
 | the deck's slides | `slide` |
 | the root of a deck `<layout>` | `layout` |
 | a `<slot />` inside a `<layout>` | `slot` |
@@ -85,7 +85,7 @@ Declarations are applied in this order, and later steps win:
 
 Specificity is `(ids, classes plus pseudo-classes, tags)` summed over the whole selector and compared in that order.
 
-**Inherited properties:** `color`, `font-family`, `font-size`, `font-weight`, `font-style`, `line-height`, `white-space`, `text-align`, `vertical-align`, `letter-spacing`, `text-transform`, and `text-decoration`. Every other property starts from its default on each element and is not inherited.
+**Inherited properties:** `color`, `font-family`, `font-size`, `font-weight`, `font-style`, `line-height`, `white-space`, `text-align`, `vertical-align`, `letter-spacing`, `text-transform`, `text-decoration`, `direction`, `accent-color`, `list-style-type`, and `caption-side`. Every other property starts from its default on each element and is not inherited.
 
 The slide root takes the theme background, and its width and height are fixed to the deck size.
 
@@ -224,7 +224,7 @@ A Flexbox line with automatic main-axis margins and positive free space can plac
 | `border-width` | length | |
 | `border-color` | colour | Sets the width to `1pt` if it was `0`. |
 | `border-top`, `border-right`, `border-bottom`, `border-left` | `none`, or width/style/colour shorthand (plus `-width`, `-color`, `-style` longhands) | Per-side borders render as crisp edge lines. |
-| `border-radius`, `border-*-radius` | Lengths and percentages; elliptical shorthand with `/` | Rectangular shapes, text boxes, and picture geometry can retain independent corner radii. |
+| `border-radius`, `border-top-left-radius`, `border-top-right-radius`, `border-bottom-right-radius`, `border-bottom-left-radius` | Lengths and percentages; elliptical shorthand with `/` | Rectangular shapes, text boxes, and picture geometry can retain independent corner radii. |
 | `box-shadow` | One outer shadow and optionally one `inset` shadow | Each accepts offsets, optional blur and color, and zero spread. SVG uses filters and PowerPoint stores DrawingML effects. |
 | `opacity` | `0` to `1` | Applied to fills and lines. |
 | `transform`, `transform-origin` | 2D translate, rotate, scale, and flips | Translation can move a subtree. Rotation applies to supported leaf shapes and text. Scaling and flips apply to supported unlabelled shapes and pictures. Combinations that shear content are skipped. |
@@ -274,6 +274,21 @@ Local `.ttf`/`.otf` files are loaded into the layout engine so text is measured 
 | `letter-spacing` | length (or `normal`) | Supports negative values. Inherited. |
 | `text-transform` | `none`, `uppercase`, `lowercase`, `capitalize` | Inherited. |
 | `text-decoration` | `none`, `underline`, `line-through` | Inherited. |
+| `direction` | `ltr`, `rtl` | Inherited. Sets `a:pPr rtl="1"` and defaults `text-align` to `right` for `rtl`. |
+| `list-style-type`, `list-style` | `none`, `disc`, `dash`, `decimal`, `lower-alpha`, `upper-alpha`, `lower-roman`, `upper-roman` | Inherited. Maps onto PowerPoint list bullets and `a:buAutoNum`. |
+| `accent-color` | colour or `auto` | Inherited. Colors `<progress>` fills and checked `<input type="checkbox">` boxes (also honors `background` for track color and `border-radius`). |
+| `caption-side` | `top`, `bottom` | Inherited. Places `<table><caption>` above or below the native table. |
+
+### Chart axis gridline properties
+
+Stylesheet rules targeting `axis` (such as `chart axis[pos="left"]`) and `:root` / `chart` custom properties style native PowerPoint chart gridlines and matching SVG lines:
+
+| Property | Values | Notes |
+|---|---|---|
+| `gridline-color` | colour | Major gridline stroke colour (`--gridline-color` alias on `chart`). |
+| `gridline-width` | length | Major gridline width in points (`--gridline-width` alias on `chart`). |
+| `gridline-dash` | `solid`, `dashed`, `dotted` | Major gridline dash preset (`--gridline-dash` alias on `chart`). |
+| `minor-gridline-color`, `minor-gridline-width`, `minor-gridline-dash` | same as major | Minor gridline styling (`--minor-gridline-*` aliases on `chart`). |
 
 ## SmartArt properties
 
@@ -310,7 +325,7 @@ See [`examples/smartart_gallery.css`](../examples/smartart_gallery.css).
 
 ## Compatibility and editability
 
-PresentLib 0.5 uses the [W3C CSS Snapshot](https://www.w3.org/TR/css/) as its compatibility baseline. The property and selector tables above list the accepted values. CSS diagnostics are advisories. The existing `--strict` checks still act on layout warnings and errors.
+PresentLib 0.6 uses the [W3C CSS Snapshot](https://www.w3.org/TR/css/) as its compatibility baseline. The property and selector tables above list the accepted values. CSS diagnostics are advisories. The existing `--strict` checks still act on layout warnings and errors.
 
 | CSS feature | Applies to | SVG preview | PowerPoint and editability |
 |---|---|---|---|

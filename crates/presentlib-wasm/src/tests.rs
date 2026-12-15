@@ -384,3 +384,19 @@ fn hostile_inputs_never_panic() {
         );
     }
 }
+
+#[test]
+fn layout_template_amplification_counts_towards_node_limit() {
+    let mut session = Session::default();
+    let big_layout = format!("<layout name=\"big\">{}</layout>", "<p>x</p>".repeat(5_000));
+    let slides = r#"<slide layout="big"/>"#.repeat(25);
+    let html = format!("<deck>{big_layout}{slides}</deck>");
+    let response = session.compile(&request(&html));
+    assert!(!response.ok);
+    assert!(
+        response
+            .diagnostics
+            .iter()
+            .any(|d| d.code == "limit-exceeded")
+    );
+}

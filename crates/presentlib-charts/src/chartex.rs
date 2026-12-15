@@ -267,10 +267,10 @@ pub fn render_chartex_svg(
         return;
     }
     let area = Area { x, y, w, h };
-    if spec.kind == ChartExKind::Treemap {
-        render_treemap_svg(spec, area, out);
-    } else {
-        render_bars_svg(spec, area, out);
+    match spec.kind {
+        ChartExKind::Treemap => render_treemap_svg(spec, area, out),
+        ChartExKind::Waterfall => render_waterfall_svg(spec, area, out),
+        ChartExKind::Funnel => render_funnel_svg(spec, area, out),
     }
 }
 
@@ -294,6 +294,10 @@ const INCREASE_COLOR: &str = "#70AD47";
 const DECREASE_COLOR: &str = "#C0504D";
 const TREEMAP_PALETTE: [&str; 5] = ["#4472C4", "#70AD47", "#ED7D31", "#8064A2", "#4BACC6"];
 
+fn finite_entry_value(v: f32) -> f32 {
+    if v.is_finite() { v } else { 0.0 }
+}
+
 fn render_treemap_svg(spec: &ChartExSpec, area: Area, out: &mut String) {
     let mut root = TreemapNode::default();
     for e in &spec.entries {
@@ -302,10 +306,10 @@ fn render_treemap_svg(spec: &ChartExSpec, area: Area, out: &mut String) {
         } else {
             e.path.iter().map(String::as_str).collect()
         };
-        root.insert(&path, e.value.max(0.0), &e.label);
+        root.insert(&path, finite_entry_value(e.value).max(0.0), &e.label);
     }
     out.push_str("<g class=\"chartex treemap\">");
-    root.draw(area.x, area.y, area.w, area.h, 0, &TREEMAP_PALETTE, out);
+    root.draw(area, 0, &TREEMAP_PALETTE, out);
     out.push_str("</g>");
 }
 
@@ -321,7 +325,8 @@ impl LevelScale {
         let mut max_level = 0.0_f32;
         let mut level = 0.0_f32;
         for e in &spec.entries {
-            level = if e.total { e.value } else { level + e.value };
+            let val = finite_entry_value(e.value);
+            level = if e.total { val } else { level + val };
             min_level = min_level.min(level);
             max_level = max_level.max(level);
         }
@@ -353,13 +358,14 @@ fn waterfall_bar(
     area: Area,
     scale: &LevelScale,
 ) -> (f32, f32, &'static str) {
+    let val = finite_entry_value(e.value);
     let (top, bottom, color) = if e.total {
-        *cumulative = e.value;
-        (e.value.max(0.0), e.value.min(0.0), TOTAL_COLOR)
+        *cumulative = val;
+        (val.max(0.0), val.min(0.0), TOTAL_COLOR)
     } else {
         let before = *cumulative;
-        *cumulative += e.value;
-        let color = if e.value < 0.0 {
+        *cumulative += val;
+        let color = if val < 0.0 {
             DECREASE_COLOR
         } else {
             INCREASE_COLOR
@@ -375,7 +381,7 @@ fn waterfall_bar(
 
 /// Width of the funnel bar of `e`, relative to the largest absolute value `max`.
 fn funnel_bar_width(e: &presentlib_ir::ChartExEntry, max: f32, area_w: f32) -> f32 {
-    area_w * (e.value.abs() / max).clamp(FUNNEL_MIN_WIDTH_SHARE, 1.0)
+    area_w * (finite_entry_value(e.value).abs() / max).clamp(FUNNEL_MIN_WIDTH_SHARE, 1.0)
 }
 
 fn push_bar_svg(bar: &Bar, label: &str, area: Area, out: &mut String) {
@@ -388,47 +394,50 @@ fn push_waterfall_connector_svg(bar_right: f32, start_y: f32, out: &mut String) 
     out.push_str(&format!("<line x1=\"{:.2}\" y1=\"{start_y:.2}\" x2=\"{:.2}\" y2=\"{start_y:.2}\" stroke=\"#777777\" stroke-dasharray=\"3,2\"/>",bar_right,bar_right+BAR_GAP));
 }
 
-/// Waterfall and funnel previews: one labelled bar per entry.
-fn render_bars_svg(spec: &ChartExSpec, area: Area, out: &mut String) {
+/// Waterfall preview: one labelled bar per entry, connected by dashed level lines.
+fn render_waterfall_svg(spec: &ChartExSpec, area: Area, out: &mut String) {
     let n = spec.entries.len();
     let bar_w = ((area.w - BAR_GAP * (n as f32 + 1.0)) / n as f32).max(0.0);
     let scale = LevelScale::of(spec);
-    let funnel_max = spec
-        .entries
-        .iter()
-        .map(|entry| entry.value.abs())
-        .fold(1.0_f32, f32::max);
     let mut cumulative = 0.0_f32;
     out.push_str(&format!("<g class=\"chartex {:?}\">", spec.kind));
     for (i, e) in spec.entries.iter().enumerate() {
-        let bar = match spec.kind {
-            ChartExKind::Waterfall => {
-                let (y, h, color) = waterfall_bar(e, &mut cumulative, area, &scale);
-                Bar {
-                    x: area.x + BAR_GAP + (bar_w + BAR_GAP) * i as f32,
-                    y,
-                    w: bar_w,
-                    h,
-                    color,
-                }
-            }
-            ChartExKind::Funnel => {
-                let width = funnel_bar_width(e, funnel_max, area.w);
-                Bar {
-                    x: area.x + (area.w - width) / 2.0,
-                    y: area.y + area.h * i as f32 / n as f32,
-                    w: width,
-                    h: area.h / n as f32 - 2.0,
-                    color: TOTAL_COLOR,
-                }
-            }
-            ChartExKind::Treemap => unreachable!(),
+        let (y, h, color) = waterfall_bar(e, &mut cumulative, area, &scale);
+        let bar = Bar {
+            x: area.x + BAR_GAP + (bar_w + BAR_GAP) * i as f32,
+            y,
+            w: bar_w,
+            h,
+            color,
         };
         push_bar_svg(&bar, &e.label, area, out);
-        if spec.kind == ChartExKind::Waterfall && !e.total {
-            let start_y = scale.y_of(area, cumulative - e.value);
+        if !e.total {
+            let start_y = scale.y_of(area, cumulative - finite_entry_value(e.value));
             push_waterfall_connector_svg(bar.x + bar_w, start_y, out);
         }
+    }
+    out.push_str("</g>");
+}
+
+/// Funnel preview: one centred, labelled bar per entry.
+fn render_funnel_svg(spec: &ChartExSpec, area: Area, out: &mut String) {
+    let n = spec.entries.len();
+    let funnel_max = spec
+        .entries
+        .iter()
+        .map(|entry| finite_entry_value(entry.value).abs())
+        .fold(1.0_f32, f32::max);
+    out.push_str(&format!("<g class=\"chartex {:?}\">", spec.kind));
+    for (i, e) in spec.entries.iter().enumerate() {
+        let width = funnel_bar_width(e, funnel_max, area.w);
+        let bar = Bar {
+            x: area.x + (area.w - width) / 2.0,
+            y: area.y + area.h * i as f32 / n as f32,
+            w: width,
+            h: area.h / n as f32 - 2.0,
+            color: TOTAL_COLOR,
+        };
+        push_bar_svg(&bar, &e.label, area, out);
     }
     out.push_str("</g>");
 }
@@ -442,29 +451,19 @@ struct TreemapNode {
 
 impl TreemapNode {
     fn insert(&mut self, path: &[&str], value: f32, label: &str) {
-        if let Some((head, tail)) = path.split_first() {
-            let child = self.children.entry((*head).to_string()).or_default();
-            child.value += value;
-            if tail.is_empty() {
-                child.label = Some(label.to_string());
-            }
-            child.insert(tail, value, label);
-        } else {
-            self.label = Some(label.to_string());
+        let mut cur = self;
+        for head in path.iter().take(presentlib_ir::MAX_TREEMAP_DEPTH) {
+            cur = cur.children.entry((*head).to_string()).or_default();
+            cur.value += value;
         }
+        cur.label = Some(label.to_string());
     }
 
-    #[allow(clippy::too_many_arguments)] // recursive partitioning carries rectangle and depth state
-    fn draw(
-        &self,
-        x: f32,
-        y: f32,
-        w: f32,
-        h: f32,
-        depth: usize,
-        colors: &[&str],
-        out: &mut String,
-    ) {
+    fn draw(&self, area: Area, depth: usize, colors: &[&str], out: &mut String) {
+        let Area { x, y, w, h } = area;
+        if depth > presentlib_ir::MAX_TREEMAP_DEPTH {
+            return;
+        }
         if self.children.is_empty() {
             if let Some(label) = &self.label {
                 out.push_str(&format!("<rect x=\"{x:.2}\" y=\"{y:.2}\" width=\"{w:.2}\" height=\"{h:.2}\" fill=\"{}\" stroke=\"white\"/><text x=\"{:.2}\" y=\"{:.2}\" text-anchor=\"middle\">{}</text>", colors[depth%colors.len()], x+w/2.0,y+h/2.0,xml_escape(label)));
@@ -493,15 +492,27 @@ impl TreemapNode {
                 r
             };
             if child.children.is_empty() {
-                child.draw(cx, cy, cw, ch, depth, colors, out);
+                child.draw(
+                    Area {
+                        x: cx,
+                        y: cy,
+                        w: cw,
+                        h: ch,
+                    },
+                    depth,
+                    colors,
+                    out,
+                );
             } else {
                 out.push_str(&format!("<rect x=\"{cx:.2}\" y=\"{cy:.2}\" width=\"{cw:.2}\" height=\"{ch:.2}\" fill=\"{}\" stroke=\"white\"/><text x=\"{:.2}\" y=\"{:.2}\">{}</text>", colors[depth%colors.len()],cx+4.0,cy+13.0,xml_escape(name)));
                 let inset = 14.0_f32.min((ch * 0.25).max(0.0));
                 child.draw(
-                    cx + 2.0,
-                    cy + inset,
-                    (cw - 4.0).max(0.0),
-                    (ch - inset - 2.0).max(0.0),
+                    Area {
+                        x: cx + 2.0,
+                        y: cy + inset,
+                        w: (cw - 4.0).max(0.0),
+                        h: (ch - inset - 2.0).max(0.0),
+                    },
                     depth + 1,
                     colors,
                     out,

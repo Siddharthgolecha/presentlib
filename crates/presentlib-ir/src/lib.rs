@@ -36,9 +36,10 @@ pub use assets::{
     is_external_reference, normalize_asset_path, resolve_relative,
 };
 pub use chart::{
-    AxisPos, AxisScale, ChartAxis, ChartCallout, ChartExEntry, ChartExKind, ChartExSpec, ChartKind,
-    ChartLegend, ChartSeries, ChartSpec, DataLabels, ErrorBarKind, ErrorBars, LegendPos, PlotArea,
-    ReferenceLine, SeriesKind, TrendlineKind, TrendlineSpec,
+    AxisAutoscale, AxisPos, AxisScale, ChartAxis, ChartCallout, ChartExEntry, ChartExKind,
+    ChartExSpec, ChartKind, ChartLegend, ChartSeries, ChartSpec, DataLabels, ErrorBarKind,
+    ErrorBars, GridlineDash, GridlineStyle, LegendPos, MAX_TREEMAP_DEPTH, MarkerStyle, PlotArea,
+    ReferenceLine, SeriesKind, TickMark, TrendlineKind, TrendlineSpec,
 };
 
 pub use css::{
@@ -49,9 +50,9 @@ pub use css::{
 pub use document::{
     Align, Animation, AnimationKind, AnimationTrigger, ArrowHead, BulletItem, BulletMarker,
     ConnectorRoute, ConnectorRouting, Deck, DeckMetadata, Diagnostic, DiagnosticLevel, Direction,
-    HAlign, ImageFit, Justify, MediaKind, Node, NodeKind, NoteBlock, RichSpan, ShapeKind, Slide,
-    SlideLayoutDef, SlideSection, SlideSize, SourceSpan, TableBorder, TableCell, TableCellOverlay,
-    TextField, Transition, TransitionKind, VAlign, ZoomKind,
+    HAlign, ImageFit, Justify, MediaKind, Node, NodeKind, NoteBlock, OrderedListType, RichSpan,
+    ShapeKind, Slide, SlideLayoutDef, SlideSection, SlideSize, SourceSpan, TableBorder, TableCell,
+    TableCellOverlay, TextDir, TextField, Transition, TransitionKind, VAlign, ZoomKind,
 };
 pub use document::{SourceBranch, SourceElement};
 pub use dom::{RawElement, RawNode};

@@ -20,7 +20,7 @@ presentlib reads a slide-oriented HTML dialect and compiles it to native `.pptx`
 ## Parsing rules
 
 - The parser is lenient. Tag and attribute names are case-insensitive. Values can use `"`, `'`, or no quotes. A bare attribute has the value `""` (for example `zebra` or `autofit`).
-- Void elements never need a closing tag: `img image hr divider br link meta spacer slot include slide-number slide-count connector ref-line trendline icon`. Any tag can self-close with `/>`.
+- Void elements never need a closing tag: `img image hr divider br link meta spacer include slide-number slide-count connector ref-line trendline icon input source wbr`. Any tag can self-close with `/>`. (Note: `<slot>` is not void so it can hold fallback content inside a `<component>` or `<template>`; write `<slot />` for empty slots.)
 - The content of `<style>`, `<script>`, `<math>`, `<m>`, `<codeblock>`, `<svg>`, `<diagram>`, and `<pre>` (or `<pre><code>`) is raw text and is not parsed as HTML.
 - HTML comments and `<!doctype>` are ignored.
 - Only these entities are decoded: `&amp; &lt; &gt; &quot; &#39; &apos; &nbsp; &mdash; &ndash; &ge; &le;`. Write other characters directly.
@@ -177,6 +177,11 @@ These work on any element that becomes a slide node.
 |---|---|
 | `id`, `class` | Targets for CSS selectors. `class` accepts several space-separated names. |
 | `style` | Inline CSS declarations. |
+| `hidden` | Bare or `true`: removes the element from layout, SVG, and PPTX output. |
+| `lang` | Language tag (e.g. `en-GB`, `ar-SA`), inherited by descendants and emitted as OOXML `<a:rPr lang="...">`. |
+| `dir` | Text direction (`ltr` or `rtl`), inherited by descendants and emitted as OOXML `<a:pPr rtl="1">` when `rtl`. |
+| `title` | Tooltip text attached to links (`a:hlinkClick`) and `<abbr>` spans. |
+| `aria-label`, `aria-hidden` | Accessibility parity with `alt` and `decorative`. |
 | `group` | Emit the element's children as one PowerPoint group. `group="false"` turns it off. The `<group>` tag does the same. |
 | `animate` | `appear`, `fade`, `fly-in` (`fly_in`, `fly`), `wipe`, `zoom`, `float-in`, `split`, `fade-out`, `disappear`, `pulse`, `grow`. |
 | `animate-trigger` | `on-click` (default), `with-previous`, `after-previous` (aliases `click`, `with`, `after`). |
@@ -217,9 +222,12 @@ Only the attributes in this table work. Other CSS property names, such as `min-w
 | `col`, `column` | Vertical flex container | [Layout containers](#layout-containers) |
 | `grid` | Grid container | [Layout containers](#layout-containers) |
 | `stack` | Overlapping layers | [Layout containers](#layout-containers) |
-| `box`, `div`, `card`, `section`, `group` | Generic container | [Layout containers](#layout-containers) |
-| `h1` `h2` `h3` `p` `text` `span` `subtitle` `caption` | Text | [Text](#text-and-inline-markup) |
+| `box`, `div`, `card`, `section`, `group`, `header`, `footer`, `main`, `article`, `aside`, `nav`, `address`, `figure`, `blockquote`, `dl` | Semantic & generic containers | [Layout containers](#layout-containers) |
+| `h1` `h2` `h3` `h4` `h5` `h6` `p` `text` `span` `subtitle` `caption` `figcaption` `dt` `dd` `cite` `time` | Text & semantics | [Text](#text-and-inline-markup) |
+| `a` | Inline or block-level hyperlink (`href`, `title`) | [Text](#text-and-inline-markup) |
 | `ul`, `ol`, `bullets` | List | [Lists](#lists) |
+| `progress`, `meter`, `fieldset`, `label`, `input` | Native editable HTML5 widgets (`input type="checkbox"`) | [HTML5 widgets](#html5-widgets) |
+| `picture`, `source` | Responsive/fallback image container | [Shapes](#shapes-images-dividers-math) |
 | `shape` | Native shape | [Shapes](#shapes-images-dividers-math) |
 | `img`, `image` | Picture | [Shapes](#shapes-images-dividers-math) |
 | `hr`, `divider` | Rule | [Shapes](#shapes-images-dividers-math) |
@@ -234,7 +242,8 @@ Only the attributes in this table work. Other CSS property names, such as `min-w
 | `table` | Native table | [Tables](#tables) |
 | `chart` | Native chart | [Charts](#charts) |
 | `smartart` | Native SmartArt | [SmartArt](#smartart) |
-| any other tag | Generic container | See [Common mistakes](#common-mistakes) |
+| `<component>`, `<template>` | Reusable static/scripted components with attribute forwarding & named slots | [Composing files](#composing-files) |
+| any other tag | Generic container (unsupported HTML tags emit a non-fatal advisory) | See [Common mistakes](#common-mistakes) |
 
 Text placed directly inside a container, outside any element, becomes a body-style text node.
 
@@ -254,13 +263,15 @@ CSS selectors match the internal element name. `col` is `column`, `img` is `imag
 
 ## Text and inline markup
 
-Elements: `h1 h2 h3 p text span subtitle caption`.
+Elements: `h1 h2 h3 h4 h5 h6 p text span subtitle caption figcaption dt dd cite time`. Block semantic containers: `blockquote` (theme-accent left border + italic default), `figure`, `dl`, `header`, `footer`, `main`, `article`, `aside`, `nav`, `address`.
 
 | Attribute | Meaning |
 |---|---|
-| `text-style` (alias `variant`) | Theme text style. Default is the tag name for `h1 h2 h3 subtitle caption`, otherwise `body`. |
+| `text-style` (alias `variant`) | Theme text style. Default is the tag name for `h1`–`h6`, `subtitle`, `caption`, `figcaption`, `dt`, `dd`, otherwise `body`. |
 | `wrap` | `false` disables line wrapping. Default is wrapping. |
 | `autofit` | Bare or `true`: shrink the font to fit the box. |
+
+Block-level `<a href="..." title="...">` wrapping a card, box, shape, or image attaches native `a:hlinkClick` (with `tooltip` and `#slide-*` jump support) directly onto the shape/picture and descendant shapes without blocking text editability.
 
 Theme text styles:
 
@@ -271,9 +282,17 @@ Theme text styles:
 | `h1` | 28 | bold |
 | `h2` | 20 | semibold |
 | `h3` | 16 | semibold |
+| `h4` | 14.5 | semibold |
+| `h5` | 13 | semibold (muted) |
+| `h6` | 11.5 | semibold (muted) |
 | `subtitle` | 18 | regular (muted) |
 | `lead` | 16 | regular |
 | `body` | 14 | regular |
+| `blockquote` | 14 | regular (muted) |
+| `figcaption` | 11 | regular (muted) |
+| `dt` | 14 | semibold |
+| `dd` | 13.5 | regular (muted) |
+| `legend` | 12 | semibold |
 | `small` | 12 | regular (muted) |
 | `caption` | 10.5 | regular (muted) |
 | `label` | 11 | semibold (muted) |
@@ -285,13 +304,19 @@ Inline elements work inside any text-like element:
 | Markup | Result |
 |---|---|
 | `<b>`, `<strong>` | Bold |
-| `<i>`, `<em>` | Italic |
-| `<u>` | Underline |
+| `<i>`, `<em>`, `<cite>`, `<var>` | Italic |
+| `<u>`, `<ins>` | Underline (`<ins>` marks inserted text) |
 | `<s>`, `<del>` | Strikethrough |
-| `<code>` | Inline monospace with subtle background tint |
+| `<code>`, `<samp>` | Inline monospace with subtle background tint |
+| `<kbd>` | Inline monospace keyboard key badge |
+| `<small>` | Scaled smaller inline run (~85% of inherited size) |
+| `<abbr title="...">` | Underlined abbreviation with tooltip |
+| `<q>` | Wraps content in typographic double quotes |
+| `<time>` | Inline/text timestamp container |
+| `<wbr />` | Zero-width optional line-break opportunity |
 | `<mark>` | Highlighted text (`bg="..."` or `style="background: ..."` to set color) |
 | `<sup>`, `<sub>` | Superscript, subscript |
-| `<a href="url">` | External hyperlink or internal slide jump (`#slide-3` or `#Slide Name`) |
+| `<a href="url" title="...">` | External hyperlink or internal slide jump (`#slide-3` or `#Slide Name`) with optional tooltip |
 | `<br />` | New paragraph |
 | `<m>x^2</m>` | Inline LaTeX |
 | `<slide-number />`, `<slide-count />` | Live slide number, total slides |
@@ -311,6 +336,10 @@ Whitespace is collapsed.
 | Attribute | Values | Default |
 |---|---|---|
 | `marker` | `bullet`, `number` (`numbered`), `dash`, `none` | `number` for `<ol>`, otherwise `bullet` |
+| `type` | `1`, `a`, `A`, `i`, `I` (on `<ol>`) | `1` (`arabicPeriod`) |
+| `start` | integer starting index (on `<ol>`) | `1` |
+| `reversed` | bare or `true` counts downward (on `<ol>`) | off |
+| `value` | integer override on an `<li>` item | sequential |
 | `indent` | length | `16pt` |
 | `item-gap` (alias `gap`) | length | `6pt` |
 
@@ -346,6 +375,21 @@ Children are the shape's label and use [inline markup](#text-and-inline-markup).
 | `crop` | `top, right, bottom, left` percentages/fractions | none |
 
 A `src` ending in `.svg` is embedded as a native vector (see [Vector graphics](#vector-graphics-icons-and-media)). CSS `border-radius` clips the picture to a rounded rectangle, or to an ellipse/circle when the radius is at least half the shorter side (`border-radius: 999pt` makes a circular avatar).
+
+### `<picture>` and `<source>`
+
+`<picture>` selects the first supported `<source>` (`image/svg+xml`, `image/png`, `image/jpeg`, `image/webp`) by `srcset` or `src`, falling back to its child `<img>` (inheriting `alt`, `fit`, and `crop`).
+
+## HTML5 widgets
+
+Standard HTML5 status and form-display widgets compile to grouped, directly editable native PowerPoint shapes (`<p:grpSp>`) and matching SVGs:
+
+| Element | Attributes | Output |
+|---|---|---|
+| `<progress>` | `value`, `max` (default `1.0`) | Rounded track + proportional fill bar (styleable via CSS `accent-color`, `background`, `border-radius`). |
+| `<meter>` | `value`, `min`, `max`, `low`, `high`, `optimum` | Rounded track + semantic green/orange/red zone fill (styleable via CSS `background`, `border-radius`, `accent-color`). |
+| `<fieldset>` / `<legend>` | optional `<legend>` child | Bordered frame + masked editable legend text shape. |
+| `<input type="checkbox">` | `checked`, optional `label`, or wrapped in `<label>...</label>` | Rounded checkbox square + checkmark + editable label text. Other `<input>` types emit an HTML advisory. |
 
 ## Vector graphics, icons and media
 
@@ -491,10 +535,13 @@ descriptions and conflicting attributes.
 
 ```html
 <table borders="horizontal" header-fill="surface" zebra col-widths="2, 1, 1">
-  <thead><tr><th>Region</th><th align="right">Revenue</th><th align="right">Growth</th></tr></thead>
+  <caption>Quarterly summary</caption>
+  <colgroup><col width="50%" /><col width="25%" /><col width="25%" /></colgroup>
+  <thead><tr><th scope="col">Region</th><th align="right">Revenue</th><th align="right">Growth</th></tr></thead>
   <tbody>
     <tr><td>EMEA</td><td align="right">$4.2M</td><td align="right">+12%</td></tr>
   </tbody>
+  <tfoot><tr><td>Total</td><td align="right">$4.2M</td><td align="right">+12%</td></tr></tfoot>
 </table>
 ```
 
@@ -509,7 +556,7 @@ descriptions and conflicting attributes.
 | `zebra` | bare or `true` | off |
 | `col-widths` | comma-separated numbers | equal |
 
-Rows live in `tr` (optionally inside `thead`, `tbody`, `tfoot`). Cells are `th` (header) or `td`. Cells support `colspan`, `rowspan`, `bg` (fill), `color` (text color), `border-color`, and `align` (`left`, `center`, `right`). Cell content is inline markup in a single paragraph.
+Rows live in `tr` (inside `thead`, `tbody`, or `tfoot`, which sets PowerPoint `lastRow="1"`). `<caption>` adds an editable caption box above the table (or below with CSS `caption-side: bottom`). `<colgroup>` / `<col width="..." style="width: ...">` sets proportional column widths when `col-widths` is omitted. Cells are `th` (header, optional `scope="col|row"`) or `td`. Cells support `colspan`, `rowspan`, `bg` (fill), `color` (text color), `border-color`, and `align` (`left`, `center`, `right`). Cell content is inline markup in a single paragraph.
 
 For richer tables, use `col-widths="auto"`, cell `padding` and `valign`,
 per-side `border-top-color`, `border-right-color`, `border-bottom-color`, and
@@ -559,9 +606,9 @@ after export.
 | Element | Attributes |
 |---|---|
 | `<categories>` | Text content: comma-separated labels. |
-| `<series>` | `name`, `color`, `values`, `kind` (`column`, `line`, `area` for `combo` charts), `axis` (`right` / `secondary`), `x` (alias `x-values`, for `scatter` and `bubble`), `sizes` (for `bubble`), `show-values` (`false` hides), `label-points` (0-based indices), `label-color`, `format`. `labels` and `colors` fill the chart-level lists if those are empty. Accepts `<trendline>` children. |
+| `<series>` | `name`, `color`, `values`, `kind` (`column`, `line`, `area` for `combo` charts), `axis` (`right` / `secondary`), `x` (alias `x-values`, for `scatter` and `bubble`), `sizes` (for `bubble`), `marker` (`none`, `circle`, `square`, `diamond`, `triangle`, `auto`), `show-values` (`false` hides), `label-points` (0-based indices), `label-color`, `format`. `labels` and `colors` fill the chart-level lists if those are empty. Accepts `<trendline>` children. |
 | `<trendline>` | Child of `<series>`: `type` (`linear`, `exponential`, `logarithmic`, `polynomial`, `power`, `moving-average`), `order` (polynomial degree 2–6), `period` (moving average window), `color`, `dashed` (`true` default), `label`, `display-eq`, `display-r2`. |
-| `<axis>` | `pos` (`left` default, `bottom` or `x`, `top`, `right`), `title`, `visible`, `gridlines`, `min`, `max`, `scale` (`linear`, `log`), `log-base`. |
+| `<axis>` | `pos` (`left` default, `bottom` or `x`, `top`, `right`), `title`, `visible`, `gridlines`, `major-gridlines`, `minor-gridlines`, `min`, `max`, `major-interval` (alias `major-unit`), `minor-interval` (alias `minor-unit`), `tick-direction` (`none`, `inside`/`in`, `outside`/`out`, `cross`), `minor-tick-direction`, `autoscale` (`locked` default vs `auto` for PowerPoint Edit Data rescaling), `scale` (`linear`, `log`), `log-base`, `gridline-color`, `gridline-width`, `gridline-dash` (`solid`, `dashed`, `dotted`). |
 | `<ref-line>` | `axis` (`left`, `bottom`), `value`, `label`, `color`, `dashed` (`true` default). |
 | `<legend>` | `visible`, `pos` (`bottom` default, `top`, `left`, `right`). |
 | `<datalabels>` (alias `<data-labels>`) | `visible`, `color`, `show-percent`, `format`. |
@@ -716,7 +763,7 @@ The parser accepts almost anything, so mistakes often produce a slide that build
 
 | Mistake | What happens | Fix |
 |---|---|---|
-| Misspelt or unsupported tag such as `<header>` or `<h4>` inside a slide | Treated as a generic container, not an error | Use a supported element from the [index](#element-index) |
+| Unsupported HTML tag (such as `<canvas>`, `<iframe>`, `<form>`, `<select>`, `<input type="text">`) | Lowered as a generic box and reports a non-fatal `advisory` diagnostic with line/column | Use a supported native element from the [index](#element-index) |
 | `<style>` or `<script>` inside a `<slide>` | `<style>` is ignored there. `<script>` is not output. | Put `<style>` and `<script>` at deck level |
 | `size` or `theme` on `<slide>` | Ignored | Put them on `<deck>` |
 | `align="center"` expecting centred text | Aligns children across the container | Use `text-align="center"` for text |

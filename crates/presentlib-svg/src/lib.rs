@@ -1,13 +1,17 @@
 //! Fast (<5ms) exact-layout SVG renderer from `LayoutDeck` for `presentlib dev` and previews.
 
-mod composites;
+mod codeblock;
 mod connector;
+mod embedded;
 mod escape;
+mod media;
 mod node;
 mod paint;
 mod renderer;
 mod shapes;
+mod table;
 mod text;
+mod widgets;
 mod zoom;
 
 use std::fmt;

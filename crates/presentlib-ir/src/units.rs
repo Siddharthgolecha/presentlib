@@ -86,53 +86,37 @@ pub fn parse_length(raw: &str) -> Result<Length, UnitError> {
     if s.eq_ignore_ascii_case("auto") {
         return Ok(Length::Auto);
     }
-    if let Some(num) = s.strip_suffix('%') {
-        let v: f32 = num
+    let parse_finite = |text: &str, scale: f32| -> Result<f32, UnitError> {
+        let parsed: f32 = text
             .trim()
             .parse()
             .map_err(|_| UnitError::InvalidLength(raw.to_string()))?;
-        return Ok(Length::Percent(v));
+        let scaled = parsed * scale;
+        if !scaled.is_finite() {
+            return Err(UnitError::InvalidLength(raw.to_string()));
+        }
+        Ok(scaled)
+    };
+    if let Some(num) = s.strip_suffix('%') {
+        return Ok(Length::Percent(parse_finite(num, 1.0)?));
     }
     if let Some(num) = s.strip_suffix("pt") {
-        let v: f32 = num
-            .trim()
-            .parse()
-            .map_err(|_| UnitError::InvalidLength(raw.to_string()))?;
-        return Ok(Length::Pt(v));
+        return Ok(Length::Pt(parse_finite(num, 1.0)?));
     }
     if let Some(num) = s.strip_suffix("in") {
-        let v: f32 = num
-            .trim()
-            .parse()
-            .map_err(|_| UnitError::InvalidLength(raw.to_string()))?;
-        return Ok(Length::Pt(v * 72.0));
+        return Ok(Length::Pt(parse_finite(num, 72.0)?));
     }
     if let Some(num) = s.strip_suffix("cm") {
-        let v: f32 = num
-            .trim()
-            .parse()
-            .map_err(|_| UnitError::InvalidLength(raw.to_string()))?;
-        return Ok(Length::Pt(v * (72.0 / 2.54)));
+        return Ok(Length::Pt(parse_finite(num, 72.0 / 2.54)?));
     }
     if let Some(num) = s.strip_suffix("mm") {
-        let v: f32 = num
-            .trim()
-            .parse()
-            .map_err(|_| UnitError::InvalidLength(raw.to_string()))?;
-        return Ok(Length::Pt(v * (72.0 / 25.4)));
+        return Ok(Length::Pt(parse_finite(num, 72.0 / 25.4)?));
     }
     if let Some(num) = s.strip_suffix("px") {
-        let v: f32 = num
-            .trim()
-            .parse()
-            .map_err(|_| UnitError::InvalidLength(raw.to_string()))?;
         // CSS reference pixel: 96px = 1in = 72pt => 1px = 0.75pt
-        return Ok(Length::Pt(v * 0.75));
+        return Ok(Length::Pt(parse_finite(num, 0.75)?));
     }
-    let v: f32 = s
-        .parse()
-        .map_err(|_| UnitError::InvalidLength(raw.to_string()))?;
-    Ok(Length::Pt(v))
+    Ok(Length::Pt(parse_finite(s, 1.0)?))
 }
 
 /// Parse a length strictly into points (rejects `%` and `auto`).
@@ -172,6 +156,12 @@ pub fn parse_spacing(raw: &str) -> Result<Spacing, UnitError> {
 
 /// OOXML English Metric Units per point.
 pub const EMU_PER_PT: f32 = 12_700.0;
+
+/// OOXML DrawingML angle units per degree (`1 deg = 60,000` units).
+pub const OOXML_ANGLE_UNITS_PER_DEG: f32 = 60_000.0;
+
+/// OOXML DrawingML percentage units representing `100%` (`100% = 100,000` units).
+pub const OOXML_PCT_UNITS: f32 = 100_000.0;
 
 /// Convert points to OOXML EMUs (`1 pt = 12700 EMU`).
 pub fn pt_to_emu(pt: f32) -> i64 {

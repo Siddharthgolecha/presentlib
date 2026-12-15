@@ -58,17 +58,21 @@ fn reserve_connections(
     {
         let start = bind_connection(
             em,
-            from.as_deref(),
-            (sx, sy),
-            x1.is_some() && y1.is_some(),
+            ConnectionEndpoint {
+                name: from.as_deref(),
+                point: (sx, sy),
+                overridden: x1.is_some() && y1.is_some(),
+            },
             names,
             diagram,
         );
         let end = bind_connection(
             em,
-            to.as_deref(),
-            (tx, ty),
-            x2.is_some() && y2.is_some(),
+            ConnectionEndpoint {
+                name: to.as_deref(),
+                point: (tx, ty),
+                overridden: x2.is_some() && y2.is_some(),
+            },
             names,
             diagram,
         );
@@ -93,23 +97,27 @@ fn reserve_connections(
     }
 }
 
-fn bind_connection(
-    em: &mut SlideEmitter<'_>,
-    name: Option<&str>,
+struct ConnectionEndpoint<'a> {
+    name: Option<&'a str>,
     point: (f32, f32),
     overridden: bool,
+}
+
+fn bind_connection(
+    em: &mut SlideEmitter<'_>,
+    endpoint: ConnectionEndpoint<'_>,
     names: &HashMap<&str, Option<&LayoutNode>>,
     diagram: &[LayoutNode],
 ) -> Option<Connection> {
-    if overridden {
+    if endpoint.overridden {
         return None;
     }
-    let (shape, site) = if let Some(id) = name {
+    let (shape, site) = if let Some(id) = endpoint.name {
         let candidate = names.get(id).copied().flatten()?;
-        let site = native_connection_site(candidate, point)?;
+        let site = native_connection_site(candidate, endpoint.point)?;
         (candidate, site)
     } else {
-        diagram_target(diagram, point)?
+        diagram_target(diagram, endpoint.point)?
     };
     let id = em.reserve_shape(shape);
     Some(Connection { id, site })
