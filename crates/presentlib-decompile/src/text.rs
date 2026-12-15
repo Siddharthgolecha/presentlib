@@ -67,7 +67,7 @@ impl ParsedTextBody {
 const MIN_LINE_HEIGHT: f32 = 0.8;
 const MAX_LINE_HEIGHT: f32 = 3.0;
 /// `<a:spcPct val>` and `sz` use 1/100,000 and 1/100 units respectively.
-const SPC_PCT_UNITS: f32 = 100_000.0;
+const SPC_PCT_UNITS: f32 = presentlib_ir::units::OOXML_PCT_UNITS;
 const FONT_SIZE_UNITS_PER_PT: f32 = 100.0;
 
 /// Text-body level properties from `<a:bodyPr>`.
@@ -516,34 +516,9 @@ pub fn parse_text_body(
     } else {
         Vec::new()
     };
-
-    let rtl = tx_body
-        .children_named("p")
-        .filter_map(|p| p.child("pPr"))
-        .any(|ppr| ppr.attr("rtl").is_some_and(is_xml_true));
-    let lang = tx_body
-        .children_named("p")
-        .flat_map(|p| p.children_named("r"))
-        .filter_map(|r| r.child("rPr"))
-        .filter_map(|rpr| rpr.attr("lang"))
-        .find(|l| !l.eq_ignore_ascii_case("en-US") && !l.trim().is_empty())
-        .map(String::from);
-    let (list_type, list_start) = tx_body
-        .children_named("p")
-        .filter_map(|p| p.child("pPr"))
-        .filter_map(|ppr| ppr.child("buAutoNum"))
-        .next()
-        .map_or((OrderedListType::Decimal, 1), |auto| {
-            let lt = auto.attr("type").map_or(
-                OrderedListType::Decimal,
-                OrderedListType::from_ooxml_autonum,
-            );
-            let st = auto
-                .attr("startAt")
-                .and_then(|s| s.parse::<i32>().ok())
-                .unwrap_or(1);
-            (lt, st)
-        });
+    let (list_type, list_start) = ordered_list_numbering(tx_body);
+    let rtl = is_right_to_left(tx_body);
+    let lang = first_non_default_lang(tx_body);
     ParsedTextBody {
         paragraphs,
         is_bullets,
@@ -569,6 +544,45 @@ pub fn parse_text_body(
         wrap: body.wrap,
         autofit: body.autofit,
     }
+}
+
+/// Whether any paragraph is marked right-to-left.
+fn is_right_to_left(tx_body: &XmlNode) -> bool {
+    tx_body
+        .children_named("p")
+        .filter_map(|p| p.child("pPr"))
+        .any(|ppr| ppr.attr("rtl").is_some_and(is_xml_true))
+}
+
+/// The first run language other than the default `en-US`.
+fn first_non_default_lang(tx_body: &XmlNode) -> Option<String> {
+    tx_body
+        .children_named("p")
+        .flat_map(|p| p.children_named("r"))
+        .filter_map(|r| r.child("rPr"))
+        .filter_map(|rpr| rpr.attr("lang"))
+        .find(|l| !l.eq_ignore_ascii_case("en-US") && !l.trim().is_empty())
+        .map(String::from)
+}
+
+/// Numbering style and start value of the first auto-numbered paragraph (decimal from 1 if none).
+fn ordered_list_numbering(tx_body: &XmlNode) -> (OrderedListType, i32) {
+    tx_body
+        .children_named("p")
+        .filter_map(|p| p.child("pPr"))
+        .filter_map(|ppr| ppr.child("buAutoNum"))
+        .next()
+        .map_or((OrderedListType::Decimal, 1), |auto| {
+            let lt = auto.attr("type").map_or(
+                OrderedListType::Decimal,
+                OrderedListType::from_ooxml_autonum,
+            );
+            let st = auto
+                .attr("startAt")
+                .and_then(|s| s.parse::<i32>().ok())
+                .unwrap_or(1);
+            (lt, st)
+        })
 }
 
 /// PowerPoint adds trailing empty paragraphs for cursor placement.

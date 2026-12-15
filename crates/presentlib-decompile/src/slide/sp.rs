@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 
-use presentlib_ir::ShapeKind;
+use presentlib_ir::{Animation, ShapeKind};
 use presentlib_layout::Rect;
 use presentlib_style::Background;
 
@@ -55,6 +55,50 @@ pub(super) fn apply_style_ref_fill(
     }
 }
 
+/// Identity, geometry, style and animation of a shape before its payload kind is decided.
+struct SpBase {
+    spid: Option<u32>,
+    name: Option<String>,
+    rect: Rect,
+    style: ElementStyle,
+    animate: Option<Animation>,
+}
+
+impl SpBase {
+    fn into_element(self, payload: ElementPayload) -> ParsedElement {
+        ParsedElement {
+            spid: self.spid,
+            name: self.name,
+            rect: self.rect,
+            style: self.style,
+            animate: self.animate,
+            payload,
+        }
+    }
+
+    /// A line shape becomes a divider whose thickness comes from its border or its short side.
+    fn divider_payload(&self) -> ElementPayload {
+        let rect = self.rect;
+        let thickness_pt = if self.style.border_width_pt > 0.0 {
+            self.style.border_width_pt
+        } else {
+            rect.width.min(rect.height).max(1.0)
+        };
+        ElementPayload::Divider {
+            vertical: rect.height > rect.width * 2.0,
+            thickness_pt,
+        }
+    }
+}
+
+/// Whether `<p:cNvSpPr txBox>` marks the shape as a text box.
+fn is_text_box(sp: &XmlNode) -> bool {
+    sp.child("nvSpPr")
+        .and_then(|n| n.child("cNvSpPr"))
+        .and_then(|c| c.attr("txBox"))
+        .is_some_and(|v| v == "1" || v.eq_ignore_ascii_case("true"))
+}
+
 pub(super) fn parse_sp(
     sp: &XmlNode,
     scope: &SlideScope<'_>,
@@ -78,12 +122,6 @@ pub(super) fn parse_sp(
     let mut style = parse_shape_style(sp_pr, ctx.theme, clr_ovr);
     apply_style_ref_fill(&mut style, sp, sp_pr, ctx.theme, clr_ovr);
 
-    let is_tx_box = sp
-        .child("nvSpPr")
-        .and_then(|n| n.child("cNvSpPr"))
-        .and_then(|c| c.attr("txBox"))
-        .is_some_and(|v| v == "1" || v.eq_ignore_ascii_case("true"));
-
     let (shape_kind, is_custom_geom) = detect_shape_kind(sp_pr, &mut style, rect);
     if is_custom_geom {
         scope.warn(
@@ -100,63 +138,38 @@ pub(super) fn parse_sp(
         .filter(|tb| !tb.is_empty());
 
     let animate = scope.animation_for(spid, ctx);
-
     let has_visual_box = style.background.is_some() || style.border_width_pt > 0.0;
-
-    // Classify as Divider, pure Text, or Shape
-    if shape_kind == ShapeKind::Line {
-        let vertical = rect.height > rect.width * 2.0;
-        let thickness_pt = if style.border_width_pt > 0.0 {
-            style.border_width_pt
-        } else {
-            rect.width.min(rect.height).max(1.0)
-        };
-        ctx.stats.shapes += 1;
-        return Some(ParsedElement {
-            spid,
-            name,
-            rect,
-            style,
-            animate,
-            payload: ElementPayload::Divider {
-                vertical,
-                thickness_pt,
-            },
-        });
-    }
-
-    if (is_tx_box || (!has_visual_box && shape_kind == ShapeKind::Rect))
-        && let Some(tx) = parsed_tx
-    {
-        ctx.stats.text_boxes += 1;
-        return Some(ParsedElement {
-            spid,
-            name,
-            rect,
-            style,
-            animate,
-            payload: ElementPayload::Text(tx),
-        });
-    }
-
-    if !has_visual_box
-        && parsed_tx.is_none()
-        && !spid.is_some_and(|id| scope.connector_targets.contains(&id))
-    {
-        // Invisible empty placeholder shape — skip
-        return None;
-    }
-
-    ctx.stats.shapes += 1;
-    Some(ParsedElement {
+    let base = SpBase {
         spid,
         name,
         rect,
         style,
         animate,
-        payload: ElementPayload::Shape {
-            kind: shape_kind,
-            text: parsed_tx,
-        },
-    })
+    };
+
+    // Classify as Divider, pure Text, or Shape
+    if shape_kind == ShapeKind::Line {
+        ctx.stats.shapes += 1;
+        let payload = base.divider_payload();
+        return Some(base.into_element(payload));
+    }
+
+    if (is_text_box(sp) || (!has_visual_box && shape_kind == ShapeKind::Rect))
+        && let Some(tx) = parsed_tx
+    {
+        ctx.stats.text_boxes += 1;
+        return Some(base.into_element(ElementPayload::Text(tx)));
+    }
+
+    let is_connector_target = spid.is_some_and(|id| scope.connector_targets.contains(&id));
+    if !has_visual_box && parsed_tx.is_none() && !is_connector_target {
+        // Invisible empty placeholder shape — skip
+        return None;
+    }
+
+    ctx.stats.shapes += 1;
+    Some(base.into_element(ElementPayload::Shape {
+        kind: shape_kind,
+        text: parsed_tx,
+    }))
 }

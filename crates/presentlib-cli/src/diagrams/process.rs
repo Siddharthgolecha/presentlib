@@ -17,18 +17,20 @@ pub(super) fn read_limited(path: &Path) -> Result<Vec<u8>, String> {
     Ok(bytes)
 }
 
+/// What a renderer process reads and writes: its scratch directory, stdin bytes, and an extra
+/// output file that must stay within the size limit.
+#[derive(Clone, Copy)]
+pub(crate) struct Invocation<'a> {
+    pub(crate) work: &'a Path,
+    pub(crate) input: Option<&'a [u8]>,
+    pub(crate) output_file: Option<&'a Path>,
+}
+
 /// Use temporary streams so neither a full pipe nor a descendant retaining a pipe can block us.
-pub(crate) fn run(
-    cmd: Command,
-    work: &Path,
-    input: Option<&[u8]>,
-    output_file: Option<&Path>,
-) -> Result<Vec<u8>, String> {
+pub(crate) fn run(cmd: Command, invocation: Invocation<'_>) -> Result<Vec<u8>, String> {
     run_with_timeout(
         cmd,
-        work,
-        input,
-        output_file,
+        invocation,
         presentlib_ir::security::limits().diagram_timeout,
     )
 }
@@ -51,17 +53,15 @@ impl Streams<'_> {
 
 pub(crate) fn run_with_timeout(
     mut cmd: Command,
-    work: &Path,
-    input: Option<&[u8]>,
-    output_file: Option<&Path>,
+    invocation: Invocation<'_>,
     timeout: Duration,
 ) -> Result<Vec<u8>, String> {
     let streams = Streams {
-        stdout: work.join("stdout"),
-        stderr: work.join("stderr"),
-        output_file,
+        stdout: invocation.work.join("stdout"),
+        stderr: invocation.work.join("stderr"),
+        output_file: invocation.output_file,
     };
-    redirect_streams(&mut cmd, work, input, &streams)?;
+    redirect_streams(&mut cmd, invocation, &streams)?;
     let mut child = spawn(&mut cmd)?;
     let status = wait_within_limits(&mut child, &streams, timeout)?;
     if !status.success() {
@@ -72,13 +72,12 @@ pub(crate) fn run_with_timeout(
 
 fn redirect_streams(
     cmd: &mut Command,
-    work: &Path,
-    input: Option<&[u8]>,
+    invocation: Invocation<'_>,
     streams: &Streams<'_>,
 ) -> Result<(), String> {
     let io = |err: std::io::Error| err.to_string();
-    if let Some(input) = input {
-        let path = work.join("stdin");
+    if let Some(input) = invocation.input {
+        let path = invocation.work.join("stdin");
         fs::write(&path, input).map_err(io)?;
         cmd.stdin(File::open(path).map_err(io)?);
     } else {
@@ -142,23 +141,6 @@ fn failure_message(status: ExitStatus, stderr_path: &Path) -> String {
     )
 }
 
-#[cfg(all(test, unix))]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn terminates_a_slow_renderer_without_waiting_for_descendant_streams() {
-        let work = tempfile::tempdir().unwrap();
-        let mut cmd = Command::new("/bin/sh");
-        cmd.args(["-c", "sleep 20 & wait"]);
-        let start = Instant::now();
-        let err =
-            run_with_timeout(cmd, work.path(), None, None, Duration::from_millis(100)).unwrap_err();
-        assert!(err.contains("timed out"), "{err}");
-        assert!(start.elapsed() < Duration::from_secs(3));
-    }
-}
-
 fn stop(child: &mut Child) {
     #[cfg(unix)]
     let _ = Command::new("/bin/kill")
@@ -195,4 +177,25 @@ fn stop_windows_tree(pid: u32) {
     }
     let _ = killer.kill();
     let _ = killer.wait();
+}
+
+#[cfg(all(test, unix))]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn terminates_a_slow_renderer_without_waiting_for_descendant_streams() {
+        let work = tempfile::tempdir().unwrap();
+        let mut cmd = Command::new("/bin/sh");
+        cmd.args(["-c", "sleep 20 & wait"]);
+        let start = Instant::now();
+        let invocation = Invocation {
+            work: work.path(),
+            input: None,
+            output_file: None,
+        };
+        let err = run_with_timeout(cmd, invocation, Duration::from_millis(100)).unwrap_err();
+        assert!(err.contains("timed out"), "{err}");
+        assert!(start.elapsed() < Duration::from_secs(3));
+    }
 }

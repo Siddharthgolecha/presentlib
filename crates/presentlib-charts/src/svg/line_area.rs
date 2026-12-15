@@ -1,12 +1,12 @@
 use super::common::{
-    Frame, PlotArea, Point, TickSide, category_count, draw_axis_titles, draw_category_axis,
-    draw_ref_lines_svg, draw_trendlines_svg, draw_value_axis, fmt_num, label_visible, plot_rect,
-    value_at, value_label,
+    Frame, PlotArea, Point, TickSide, TrendScale, category_axis_visible, category_count,
+    draw_axis_titles, draw_category_axis, draw_ref_lines_svg, draw_trendlines_svg, draw_value_axis,
+    fmt_num, label_visible, plot_rect, value_at, value_label,
 };
 use crate::axis::ValueAxis;
 use crate::{contrasting_text, series_color};
 use presentlib_ir::text::xml_escape;
-use presentlib_ir::{AxisPos, ChartKind, ChartSeries, ChartSpec, Color, Theme};
+use presentlib_ir::{AxisPos, ChartKind, ChartSpec, Color, MarkerStyle, Theme};
 
 /// Plot geometry and value scale shared by every series of a line/area chart.
 struct LineScale {
@@ -51,23 +51,24 @@ pub(super) fn render_line_area(spec: &ChartSpec, frame: Frame, theme: &Theme, ou
         axis,
     };
     draw_value_axis(plot, axis, TickSide::Left, theme, out);
-    let show_categories = draw_category_axis(spec, plot, AxisPos::Bottom, axis, theme, out);
+    let show_categories = category_axis_visible(spec, AxisPos::Bottom);
+    if show_categories {
+        draw_category_axis(plot, AxisPos::Bottom, axis, theme, out);
+    }
     draw_axis_titles(spec, frame, plot, theme, out);
     if stacked {
         draw_stacked_areas(spec, &scale, theme, out);
     } else {
-        for (s_idx, s) in spec.series.iter().enumerate() {
-            draw_series(
-                spec,
-                &scale,
-                s,
-                series_color(spec, theme, s, s_idx),
-                theme,
-                out,
-            );
+        for s_idx in 0..spec.series.len() {
+            draw_series(spec, &scale, s_idx, theme, out);
         }
     }
-    draw_trendlines_svg(spec, plot, scale.cats, [axis; 2], theme, out);
+    let trend_scale = TrendScale {
+        plot,
+        cats: scale.cats,
+        axes: [axis; 2],
+    };
+    draw_trendlines_svg(spec, trend_scale, theme, out);
     draw_ref_lines_svg(spec, plot, axis, theme, out);
     if show_categories {
         draw_category_labels(spec, &scale, theme, out);
@@ -111,88 +112,90 @@ fn draw_stacked_areas(spec: &ChartSpec, scale: &LineScale, theme: &Theme, out: &
 }
 
 /// One series: optional area fill, the line, point markers and value labels.
-fn draw_series(
-    spec: &ChartSpec,
-    scale: &LineScale,
-    s: &ChartSeries,
-    clr: Color,
-    theme: &Theme,
-    out: &mut String,
-) {
-    let PlotArea {
-        x: px,
-        y: py,
-        w: pw,
-        ..
-    } = scale.plot;
+fn draw_series(spec: &ChartSpec, scale: &LineScale, s_idx: usize, theme: &Theme, out: &mut String) {
+    let s = &spec.series[s_idx];
+    let clr = series_color(spec, theme, s, s_idx);
     let mut pts = String::new();
     for (i, &v) in s.values.iter().enumerate() {
         pts.push_str(&format!("{:.2},{:.2} ", scale.x(i), scale.y(v)));
     }
     if spec.kind == ChartKind::Area && !s.values.is_empty() {
-        let cats = scale.cats as f32;
-        let first_x = px + (0.5 / cats) * pw;
-        let last_x = px + ((s.values.len() as f32 - 0.5) / cats) * pw;
-        out.push_str(&format!(
-            "  <polygon points=\"{first_x:.2},{:.2} {pts}{last_x:.2},{:.2}\" fill=\"{}\" opacity=\"0.24\"/>\n",
-            scale.y(0.0),
-            scale.y(0.0),
-            clr.to_css()
-        ));
+        draw_area_fill(scale, s.values.len(), &pts, clr, out);
     }
     out.push_str(&format!(
         "  <polyline points=\"{pts}\" fill=\"none\" stroke=\"{}\" stroke-width=\"2.2\"/>\n",
         clr.to_css()
     ));
     let text_clr = theme.resolve_color("text").unwrap_or(Color::DEFAULT_TEXT);
-    let marker = s.marker.unwrap_or(presentlib_ir::MarkerStyle::Circle);
+    let marker = s.marker.unwrap_or(MarkerStyle::Circle);
     for (i, &v) in s.values.iter().enumerate() {
-        let (cx, cy) = (scale.x(i), scale.y(v));
-        match marker {
-            presentlib_ir::MarkerStyle::None => {}
-            presentlib_ir::MarkerStyle::Square => {
-                out.push_str(&format!(
-                    "  <rect x=\"{:.2}\" y=\"{:.2}\" width=\"6\" height=\"6\" fill=\"{}\"/>\n",
-                    cx - 3.0,
-                    cy - 3.0,
-                    clr.to_css()
-                ));
-            }
-            presentlib_ir::MarkerStyle::Diamond => {
-                out.push_str(&format!(
-                    "  <polygon points=\"{cx:.2},{:.2} {:.2},{cy:.2} {cx:.2},{:.2} {:.2},{cy:.2}\" fill=\"{}\"/>\n",
-                    cy - 3.5,
-                    cx + 3.5,
-                    cy + 3.5,
-                    cx - 3.5,
-                    clr.to_css()
-                ));
-            }
-            presentlib_ir::MarkerStyle::Triangle => {
-                out.push_str(&format!(
-                    "  <polygon points=\"{cx:.2},{:.2} {:.2},{:.2} {:.2},{:.2}\" fill=\"{}\"/>\n",
-                    cy - 3.5,
-                    cx + 3.5,
-                    cy + 3.0,
-                    cx - 3.5,
-                    cy + 3.0,
-                    clr.to_css()
-                ));
-            }
-            presentlib_ir::MarkerStyle::Circle | presentlib_ir::MarkerStyle::Auto => {
-                out.push_str(&format!(
-                    "  <circle cx=\"{cx:.2}\" cy=\"{cy:.2}\" r=\"3\" fill=\"{}\"/>\n",
-                    clr.to_css()
-                ));
-            }
-        }
+        let at = Point::new(scale.x(i), scale.y(v));
+        draw_marker(marker, at, clr, out);
         if label_visible(spec, s, i) {
             out.push_str(&format!(
-                "  <text x=\"{cx:.2}\" y=\"{:.2}\" text-anchor=\"middle\" font-family=\"{}\" font-size=\"8.5\" fill=\"{}\">{}</text>\n",
-                (cy - 6.0).max(py + 8.0),
+                "  <text x=\"{:.2}\" y=\"{:.2}\" text-anchor=\"middle\" font-family=\"{}\" font-size=\"8.5\" fill=\"{}\">{}</text>\n",
+                at.x,
+                (at.y - 6.0).max(scale.plot.y + 8.0),
                 xml_escape(&theme.body_font),
                 text_clr.to_css(),
                 fmt_num(v)
+            ));
+        }
+    }
+}
+
+/// Translucent fill between the line through `pts` and the zero baseline.
+fn draw_area_fill(scale: &LineScale, count: usize, pts: &str, clr: Color, out: &mut String) {
+    let PlotArea { x: px, w: pw, .. } = scale.plot;
+    let cats = scale.cats as f32;
+    let first_x = px + (0.5 / cats) * pw;
+    let last_x = px + ((count as f32 - 0.5) / cats) * pw;
+    out.push_str(&format!(
+        "  <polygon points=\"{first_x:.2},{:.2} {pts}{last_x:.2},{:.2}\" fill=\"{}\" opacity=\"0.24\"/>\n",
+        scale.y(0.0),
+        scale.y(0.0),
+        clr.to_css()
+    ));
+}
+
+/// The marker shape of one data point.
+fn draw_marker(marker: MarkerStyle, at: Point, clr: Color, out: &mut String) {
+    let Point { x: cx, y: cy } = at;
+    match marker {
+        MarkerStyle::None => {}
+        MarkerStyle::Square => {
+            out.push_str(&format!(
+                "  <rect x=\"{:.2}\" y=\"{:.2}\" width=\"6\" height=\"6\" fill=\"{}\"/>\n",
+                cx - 3.0,
+                cy - 3.0,
+                clr.to_css()
+            ));
+        }
+        MarkerStyle::Diamond => {
+            out.push_str(&format!(
+                "  <polygon points=\"{cx:.2},{:.2} {:.2},{cy:.2} {cx:.2},{:.2} {:.2},{cy:.2}\" fill=\"{}\"/>\n",
+                cy - 3.5,
+                cx + 3.5,
+                cy + 3.5,
+                cx - 3.5,
+                clr.to_css()
+            ));
+        }
+        MarkerStyle::Triangle => {
+            out.push_str(&format!(
+                "  <polygon points=\"{cx:.2},{:.2} {:.2},{:.2} {:.2},{:.2}\" fill=\"{}\"/>\n",
+                cy - 3.5,
+                cx + 3.5,
+                cy + 3.0,
+                cx - 3.5,
+                cy + 3.0,
+                clr.to_css()
+            ));
+        }
+        MarkerStyle::Circle | MarkerStyle::Auto => {
+            out.push_str(&format!(
+                "  <circle cx=\"{cx:.2}\" cy=\"{cy:.2}\" r=\"3\" fill=\"{}\"/>\n",
+                clr.to_css()
             ));
         }
     }

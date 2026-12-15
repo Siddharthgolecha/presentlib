@@ -27,6 +27,7 @@ pub(super) fn minimize_crossings(
         if best_crossings == 0 || stale >= PATIENCE {
             break;
         }
+        let adj = Adjacency { up, down };
         if round % 2 == 0 {
             for layer in layers.iter_mut().skip(1) {
                 reorder_by_barycenter(layer, up, &mut pos);
@@ -37,7 +38,7 @@ pub(super) fn minimize_crossings(
                 reorder_by_barycenter(layer, down, &mut pos);
             }
         }
-        transpose(layers, up, down, &mut pos);
+        transpose(layers, &adj, &mut pos);
         let crossings = count_crossings(layers, down, &pos);
         if crossings < best_crossings {
             best_crossings = crossings;
@@ -110,15 +111,20 @@ fn reorder_by_barycenter(layer: &mut [usize], neighbours: &[Vec<usize>], pos: &m
     }
 }
 
+struct Adjacency<'a> {
+    up: &'a [Vec<usize>],
+    down: &'a [Vec<usize>],
+}
+
 /// Swap adjacent nodes while that lowers the crossings around them.
-fn transpose(layers: &mut [Vec<usize>], up: &[Vec<usize>], down: &[Vec<usize>], pos: &mut [usize]) {
+fn transpose(layers: &mut [Vec<usize>], adj: &Adjacency<'_>, pos: &mut [usize]) {
     for _ in 0..MAX_TRANSPOSE_PASSES {
         let mut improved = false;
         for layer in layers.iter_mut() {
             for i in 0..layer.len().saturating_sub(1) {
                 let (u, v) = (layer[i], layer[i + 1]);
-                let kept = pair_crossings(u, v, up, down, pos);
-                let swapped = pair_crossings(v, u, up, down, pos);
+                let kept = pair_crossings(u, v, adj, pos);
+                let swapped = pair_crossings(v, u, adj, pos);
                 if swapped < kept {
                     layer.swap(i, i + 1);
                     pos[u] = i + 1;
@@ -134,19 +140,13 @@ fn transpose(layers: &mut [Vec<usize>], up: &[Vec<usize>], down: &[Vec<usize>], 
 }
 
 /// Crossings between the links of `left` and `right` when `left` sits directly before `right`.
-fn pair_crossings(
-    left: usize,
-    right: usize,
-    up: &[Vec<usize>],
-    down: &[Vec<usize>],
-    pos: &[usize],
-) -> usize {
+fn pair_crossings(left: usize, right: usize, adj: &Adjacency<'_>, pos: &[usize]) -> usize {
     let inversions = |a: &[usize], b: &[usize]| {
         a.iter()
             .map(|&x| b.iter().filter(|&&y| pos[x] > pos[y]).count())
             .sum::<usize>()
     };
-    inversions(&up[left], &up[right]) + inversions(&down[left], &down[right])
+    inversions(&adj.up[left], &adj.up[right]) + inversions(&adj.down[left], &adj.down[right])
 }
 
 #[cfg(test)]

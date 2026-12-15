@@ -73,6 +73,20 @@ struct CodeGeometry {
     code_top: f32,
 }
 
+/// The highlighted (1-based) lines among `line_count` code lines, and where they sit.
+struct HighlightBands<'a> {
+    highlight_lines: &'a [usize],
+    line_count: usize,
+    geom: &'a CodeGeometry,
+}
+
+/// The tokenized code lines and how they are presented in the text box.
+struct CodeText<'a, 'b> {
+    lines: &'a [Vec<CodeToken<'b>>],
+    line_numbers: bool,
+    title_h: f32,
+}
+
 pub fn emit_codeblock(em: &mut SlideEmitter<'_>, ln: &LayoutNode, params: &CodeBlockParams<'_>) {
     let palette = CodePalette::for_theme(em.theme, params.code_theme);
 
@@ -87,8 +101,18 @@ pub fn emit_codeblock(em: &mut SlideEmitter<'_>, ln: &LayoutNode, params: &CodeB
         line_h: ln.effective_font_size * ln.style.line_height,
         code_top: ln.rect.y + title_h + ln.style.padding.top,
     };
-    emit_highlight_bands(em, ln, &palette, params.highlight_lines, lines.len(), &geom);
-    emit_code_text(em, ln, &palette, params.line_numbers, &lines, geom.title_h);
+    let bands = HighlightBands {
+        highlight_lines: params.highlight_lines,
+        line_count: lines.len(),
+        geom: &geom,
+    };
+    emit_highlight_bands(em, ln, &palette, &bands);
+    let text = CodeText {
+        lines: &lines,
+        line_numbers: params.line_numbers,
+        title_h: geom.title_h,
+    };
+    emit_code_text(em, ln, &palette, &text);
 }
 
 /// Rounded card background and border.
@@ -178,17 +202,16 @@ fn emit_highlight_bands(
     em: &mut SlideEmitter<'_>,
     ln: &LayoutNode,
     palette: &CodePalette,
-    highlight_lines: &[usize],
-    line_count: usize,
-    geom: &CodeGeometry,
+    bands: &HighlightBands<'_>,
 ) {
     let r = ln.rect;
+    let geom = bands.geom;
     let band_x = r.x + HIGHLIGHT_INSET_X_PT;
     let band_w = (r.width - HIGHLIGHT_INSET_X_PT * 2.0).max(1.0);
 
-    for idx in 0..line_count {
+    for idx in 0..bands.line_count {
         let line_no = idx + 1;
-        if !highlight_lines.contains(&line_no) {
+        if !bands.highlight_lines.contains(&line_no) {
             continue;
         }
         let band_y = geom.code_top + (idx as f32) * geom.line_h;
@@ -210,10 +233,13 @@ fn emit_code_text(
     em: &mut SlideEmitter<'_>,
     ln: &LayoutNode,
     palette: &CodePalette,
-    line_numbers: bool,
-    lines: &[Vec<CodeToken<'_>>],
-    title_h: f32,
+    text: &CodeText<'_, '_>,
 ) {
+    let CodeText {
+        lines,
+        line_numbers,
+        title_h,
+    } = *text;
     let r = ln.rect;
     let text_id = em.alloc_id();
     let code_box_h = (r.height - title_h).max(1.0);
@@ -223,7 +249,7 @@ fn emit_code_text(
         fill = no_fill_xml(),
     );
 
-    let ln_spc_pct = (ln.style.line_height * 100_000.0).round() as i32;
+    let ln_spc_pct = (ln.style.line_height * presentlib_ir::units::OOXML_PCT_UNITS).round() as i32;
     let num_digits = lines.len().max(1).to_string().len().max(2);
     let mut tx_body = El::new("p:txBody")
         .child(body_pr("square", Insets::of(&ln.style), "t"))

@@ -157,6 +157,12 @@ pub fn parse_spacing(raw: &str) -> Result<Spacing, UnitError> {
 /// OOXML English Metric Units per point.
 pub const EMU_PER_PT: f32 = 12_700.0;
 
+/// OOXML DrawingML angle units per degree (`1 deg = 60,000` units).
+pub const OOXML_ANGLE_UNITS_PER_DEG: f32 = 60_000.0;
+
+/// OOXML DrawingML percentage units representing `100%` (`100% = 100,000` units).
+pub const OOXML_PCT_UNITS: f32 = 100_000.0;
+
 /// Convert points to OOXML EMUs (`1 pt = 12700 EMU`).
 pub fn pt_to_emu(pt: f32) -> i64 {
     (pt as f64 * EMU_PER_PT as f64).round() as i64

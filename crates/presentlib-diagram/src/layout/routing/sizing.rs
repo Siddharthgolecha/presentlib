@@ -70,8 +70,7 @@ pub(super) fn track_distance(
     layered: &LayeredGraph,
     cross_size: &[f32],
     horizontal: bool,
-    a: usize,
-    b: usize,
+    (a, b): (usize, usize),
 ) -> f32 {
     let node_gap = if horizontal { V_GAP } else { H_GAP };
     let gap = if layered.is_dummy(a) || layered.is_dummy(b) {

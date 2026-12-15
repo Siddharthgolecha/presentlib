@@ -114,7 +114,8 @@ Slide typography requires clear visual hierarchy, inline color accents, super/su
 ```
 
 ### How it works
-- **Inline markup:** `<b>`, `<strong>`, `<i>`, `<em>`, `<u>`, `<s>`, `<del>`, `<code>`, `<mark>`, `<sup>`, `<sub>`, and `<a>` can be nested inside any text container.
+- **Inline markup:** `<b>`, `<strong>`, `<i>`, `<em>`, `<u>`, `<s>`, `<del>`, `<code>`, `<mark>`, `<sup>`, `<sub>`, `<small>`, `<kbd>`, `<samp>`, `<var>`, `<ins>`, `<abbr>`, `<cite>`, `<q>`, `<time>`, `<wbr>`, and `<a>` can be nested inside any text container. Block-level `<a href title>` wrapping containers or images also emits native PowerPoint hyperlinks with tooltips.
+- **Semantic headings & containers:** `<h4>`–`<h6>`, `<blockquote>`, `<figure>`/`<figcaption>`, `<dl>`/`<dt>`/`<dd>`, `<header>`, `<footer>`, `<main>`, `<article>`, `<aside>`, `<nav>`, and `<address>` are supported natively, alongside HTML5 widgets (`<progress>`, `<meter>`, `<picture>`/`<source>`, `<fieldset>`/`<legend>`, and `<input type="checkbox">` / `<label>`). See [`examples/v060_features.html`](../../examples/v060_features.html).
 - **Color runs:** Add `color="token"` or `style="color: #hex"` to any inline element to format specific text runs without breaking paragraph flow.
 - **Text styles:** The `text-style` attribute (or `variant`) applies built-in typography presets: `display` (44pt bold), `title` (34pt bold), `h1` (28pt bold), `h2` (20pt semibold), `h3` (16pt semibold), `subtitle` (18pt muted), `lead` (16pt), `body` (14pt), `small` (12pt muted), `caption` (10.5pt muted), `label` (11pt semibold), `stat` (40pt bold), and `stat_label` (13pt muted).
 - **Hyperlinks:** `href` values starting with `#` target slides by name (`#Code and math`) or 1-based index (`#slide-3`). Standard URLs create external hyperlinks.
@@ -169,8 +170,8 @@ Outlines, procedures, and agenda items need precise bullet styling, custom numbe
 ```
 
 ### How it works
-- **List tags:** `<ul>`, `<ol>`, and `<bullets>` contain `<li>` elements.
-- **Markers:** The `marker` attribute accepts `bullet` (default for `<ul>`), `number` (default for `<ol>`), `dash`, or `none`.
+- **List tags:** `<ul>`, `<ol>`, `<bullets>` (containing `<li>` elements), and definition lists (`<dl>` with `<dt>` and `<dd>`). `<ol>` supports `start`, `type` (`1`, `a`, `A`, `i`, `I`), and `reversed`, and `<li>` supports `value`.
+- **Markers:** The `marker` attribute accepts `bullet` (default for `<ul>`), `number` (default for `<ol>`), `dash`, or `none`, or CSS `list-style-type` / `list-style`.
 - **Spacing:** `item-gap` (or `gap`) controls vertical spacing between list items, and `indent` sets the tab stop width (default `16pt`).
 - **Nesting:** Placing a `<ul>` or `<ol>` inside an `<li>` increases the outline depth and applies appropriate secondary bullet styling.
 

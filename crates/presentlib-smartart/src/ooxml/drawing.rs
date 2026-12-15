@@ -28,7 +28,7 @@ const MIN_EXTENT_PT: f32 = 4.0;
 const MIN_CONNECTOR_WIDTH_PT: f32 = 0.75;
 const MIN_STROKE_WIDTH_PT: f32 = 0.5;
 /// DrawingML expresses ratios in 1/100000ths.
-const RATIO_SCALE: f32 = 100_000.0;
+const RATIO_SCALE: f32 = presentlib_ir::units::OOXML_PCT_UNITS;
 /// Chevron/home-plate arrow tip depth relative to the shape width and height.
 const ARROW_TIP_WIDTH_RATIO: f32 = 0.14;
 const ARROW_TIP_HEIGHT_RATIO: f32 = 0.45;

@@ -21,7 +21,7 @@ mod plan;
 mod sizing;
 
 pub(super) use geometry::{Geometry, RoutedEdge, bounds};
-pub(super) use plan::build_geometry;
+pub(super) use plan::{Orientation, build_geometry};
 
 #[cfg(test)]
 use {
@@ -53,7 +53,15 @@ mod tests {
             graph.dir,
             crate::flowchart::FlowDir::BottomTop | crate::flowchart::FlowDir::RightLeft
         );
-        let geo = build_geometry(&graph, &layered, &node_sizes(&graph), horizontal, reversed);
+        let geo = build_geometry(
+            &graph,
+            &layered,
+            &node_sizes(&graph),
+            Orientation {
+                horizontal,
+                reversed,
+            },
+        );
         (graph, geo)
     }
 

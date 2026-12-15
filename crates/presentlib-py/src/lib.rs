@@ -45,6 +45,21 @@ fn reject_layout_errors(diags: &[presentlib_ir::Diagnostic]) -> PyResult<()> {
     Ok(())
 }
 
+/// Fail with the formatted warnings when `strict` is set and any diagnostic is not advisory.
+fn reject_strict_warnings(
+    diags: &[presentlib_ir::Diagnostic],
+    warnings: &[String],
+    strict: bool,
+) -> PyResult<()> {
+    if strict && diags.iter().any(|d| d.level != DiagnosticLevel::Advisory) {
+        return Err(PyValueError::new_err(format!(
+            "strict layout check failed:\n{}",
+            warnings.join("\n")
+        )));
+    }
+    Ok(())
+}
+
 /// Compile an `.html` slide deck on disk to a native `.pptx` file.
 #[pyfunction]
 #[pyo3(signature = (input_path, output_path, strict=false, *, security="trusted-local"))]
@@ -65,17 +80,7 @@ fn build_file_inner(input_path: &str, output_path: &str, strict: bool) -> PyResu
     let laid = layout_with_assets(&deck, in_p.parent());
     reject_layout_errors(&laid.diagnostics)?;
     let warnings = format_warnings(&laid.diagnostics);
-    if strict
-        && laid
-            .diagnostics
-            .iter()
-            .any(|d| d.level != DiagnosticLevel::Advisory)
-    {
-        return Err(PyValueError::new_err(format!(
-            "strict layout check failed:\n{}",
-            warnings.join("\n")
-        )));
-    }
+    reject_strict_warnings(&laid.diagnostics, &warnings, strict)?;
     write_pptx_file(&laid, out_p, in_p.parent())
         .map_err(|e| PyValueError::new_err(e.to_string()))?;
     Ok(warnings)
@@ -100,17 +105,7 @@ fn build_str_inner(html: &str, base_dir: Option<&str>, strict: bool) -> PyResult
     let laid = layout_with_assets(&deck, base);
     reject_layout_errors(&laid.diagnostics)?;
     let warnings = format_warnings(&laid.diagnostics);
-    if strict
-        && laid
-            .diagnostics
-            .iter()
-            .any(|d| d.level != DiagnosticLevel::Advisory)
-    {
-        return Err(PyValueError::new_err(format!(
-            "strict layout check failed:\n{}",
-            warnings.join("\n")
-        )));
-    }
+    reject_strict_warnings(&laid.diagnostics, &warnings, strict)?;
     render_pptx_bytes(&laid, base).map_err(|e| PyValueError::new_err(e.to_string()))
 }
 

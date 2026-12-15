@@ -13,6 +13,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Add a native Rust compiler extension registry with synchronous JavaScript functions and data providers, custom element lowering, and ordered compiler transforms. Include a quarterly review example for the stock native hosts and a custom Rust host.
 - Export native paragraph indents, tabs, list markers, text columns, vertical text, paragraph animation, and named click groups. Add two effects and editable preset shape and connector adjustments.
 - Resolve inherited template placeholders through each layout’s master relationship, add chart and table placeholder binding, and expose native inspection and package round-trip reporting.
+
+## [0.6.0] - 2026-12-15
+
+### Added
+
 - **Standard HTML5 parity:** Native editable support for semantic elements (`h4`–`h6`, `<blockquote>`, `<figure>`/`<figcaption>`, `<dl>`/`<dt>`/`<dd>`, `<header>`, `<footer>`, `<main>`, `<article>`, `<aside>`, `<nav>`, `<address>`), rich inline elements (`<small>`, `<kbd>`, `<samp>`, `<var>`, `<ins>`, `<abbr>`, `<cite>`, `<q>`, `<time>`, `<wbr>`), block-level `<a href title>` (native `a:hlinkClick` with tooltips and internal `#slide` jumps), `<ol start type reversed>` / `<li value>`, table `<caption>`, `<colgroup>`/`<col>`, and `<tfoot>` (`lastRow="1"`).
 - **Native editable HTML5 widgets:** Compile `<progress>`, `<meter>`, `<picture>`/`<source>`, `<fieldset>`/`<legend>`, and `<input type="checkbox">` / `<label>` into grouped native PowerPoint shapes and matching SVGs.
 - **Reusable components everywhere:** Forward and merge `class`, `id`, `style`, `data-*`, and `aria-*` onto single-root `<component>`/`<template>` instances, support named `<slot name="...">` with fallback content, and expand static components/templates even without QuickJS (including `presentlib-wasm`).
@@ -20,6 +25,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **CSS companion support for HTML5 & charts:** Added `accent-color`, `background`/`border-radius` styling on `<progress>`, `<meter>`, and `<input type="checkbox">`; `list-style-type` / `list-style` on `<ol>`/`<ul>`; CSS `direction: rtl|ltr`; `caption-side: top|bottom` plus CSS cascades onto `<table><caption>`, `<fieldset><legend>`, and checkbox `<label>`; HTML5 pseudo-classes (`:checked`, `:link`, `:dir(...)`, `:lang(...)`); and real stylesheet rule matching on chart `<axis>` selectors (`chart axis[pos="left"] { gridline-color; gridline-width; gridline-dash; }`).
 - **Native chart axis controls, autoscaling & visual parity:** Extend `<axis>` with `major-interval`, `minor-interval`, `tick-direction`, `minor-tick-direction`, separate `major-gridlines`/`minor-gridlines`, CSS gridline color/width/dash styling (`--gridline-*` / inline axis style), and explicit `autoscale="locked|auto"` (allowing PowerPoint to rescale after Edit Data in `auto` mode while preserving `v0.5.0` locked parity by default). Align `<plot-area>`, horizontal-bar outside data labels, pie/doughnut sizing, series marker styles (`marker="..."`), and combo trendline legend entries across browser SVG and PowerPoint.
 - **Decompiler recovery:** Recover shape/picture hyperlinks and tooltips (`<a href title>`), `lang`, `dir="rtl"`, `<ol type start>`, and explicit `<axis>` intervals, tick directions, and gridlines from `.pptx` files.
+
+### Changed
+
+- **Clean-code workspace refactor:** Split oversized modules (`presentlib-parse/src/html/lower/`, `presentlib-decompile/src/layout_infer/`, `presentlib-svg/src/table/`, `presentlib-layout/src/extract/`, `presentlib-cli/src/commands/dev/`), shortened long/multi-argument functions with crate-private parameter structs across all crates, eliminated production `expect`/`unreachable!` sites, and consolidated shared OOXML unit constants (`OOXML_ANGLE_UNITS_PER_DEG`, `OOXML_PCT_UNITS`) in `presentlib-ir::units`. No output changes.
 
 ### Security
 
@@ -189,7 +198,8 @@ Development snapshot included in the public v0.3.0 release.
 - `<connector>`, `<layout>`, merged table cells (`colspan`/`rowspan`), image `crop`, `dev` live-reloading Studio, `decompile` `.pptx` reverse-compiler, `lint`, `inspect`, and `verify` CLI commands, plus Python (`presentlib_rs`) and WebAssembly bindings.
 - Versioned mdBook + `cargo doc` documentation workflow.
 
-[Unreleased]: https://github.com/siddharthgolecha/presentlib/compare/v0.5.0...HEAD
+[Unreleased]: https://github.com/siddharthgolecha/presentlib/compare/v0.6.0...HEAD
+[0.6.0]: https://github.com/siddharthgolecha/presentlib/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/siddharthgolecha/presentlib/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/siddharthgolecha/presentlib/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/siddharthgolecha/presentlib/compare/v0.2.0...v0.3.0

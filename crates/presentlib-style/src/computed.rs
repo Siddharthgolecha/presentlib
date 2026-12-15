@@ -471,11 +471,13 @@ impl ComputedStyle {
                 text_transform: TextTransform::None,
                 text_decoration: TextDecoration::None,
             },
-            None,
-            TextDir::Ltr,
-            None,
-            None,
-            CaptionSide::Top,
+            InheritedTraits {
+                lang: None,
+                dir: TextDir::Ltr,
+                accent_color: None,
+                list_style_type: None,
+                caption_side: CaptionSide::Top,
+            },
         )
     }
 
@@ -497,11 +499,13 @@ impl ComputedStyle {
                 text_transform: parent.text_transform,
                 text_decoration: parent.text_decoration,
             },
-            parent.lang.clone(),
-            parent.dir,
-            parent.accent_color,
-            parent.list_style_type,
-            parent.caption_side,
+            InheritedTraits {
+                lang: parent.lang.clone(),
+                dir: parent.dir,
+                accent_color: parent.accent_color,
+                list_style_type: parent.list_style_type,
+                caption_side: parent.caption_side,
+            },
         )
     }
 
@@ -510,11 +514,7 @@ impl ComputedStyle {
     fn with_initial_non_typography(
         display: Display,
         typography: Typography,
-        lang: Option<String>,
-        dir: TextDir,
-        accent_color: Option<Color>,
-        list_style_type: Option<ListStyleType>,
-        caption_side: CaptionSide,
+        traits: InheritedTraits,
     ) -> Self {
         Self {
             display,
@@ -599,13 +599,21 @@ impl ComputedStyle {
             letter_spacing: typography.letter_spacing,
             text_transform: typography.text_transform,
             text_decoration: typography.text_decoration,
-            lang,
-            dir,
-            accent_color,
-            list_style_type,
-            caption_side,
+            lang: traits.lang,
+            dir: traits.dir,
+            accent_color: traits.accent_color,
+            list_style_type: traits.list_style_type,
+            caption_side: traits.caption_side,
         }
     }
+}
+
+struct InheritedTraits {
+    lang: Option<String>,
+    dir: TextDir,
+    accent_color: Option<Color>,
+    list_style_type: Option<ListStyleType>,
+    caption_side: CaptionSide,
 }
 
 /// The inherited typography properties of a [`ComputedStyle`].

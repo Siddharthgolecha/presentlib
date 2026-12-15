@@ -337,73 +337,78 @@ fn parse_slide_size(xml: &str) -> Result<Option<(f32, f32)>, quick_xml::Error> {
     Ok(None)
 }
 
-fn parse_theme_xml(xml: &str) -> (HashMap<String, Color>, Option<String>, Option<String>) {
-    let mut colors = HashMap::new();
-    let mut heading_font = None;
-    let mut body_font = None;
+#[derive(Default)]
+struct ThemeXmlState {
+    colors: HashMap<String, Color>,
+    heading_font: Option<String>,
+    body_font: Option<String>,
+    in_clr_scheme: bool,
+    cur_clr_slot: Option<String>,
+    in_major_font: bool,
+    in_minor_font: bool,
+}
 
+impl ThemeXmlState {
+    fn handle_leaf(&mut self, e: &BytesStart<'_>, name: &str) {
+        if self.in_clr_scheme
+            && let Some(slot) = &self.cur_clr_slot
+            && (name == "srgbClr" || name == "sysClr")
+            && let Some(hex) = parse_clr_attr(e, name)
+        {
+            insert_theme_color(&mut self.colors, slot, hex);
+        } else if self.in_major_font && name == "latin" && self.heading_font.is_none() {
+            self.heading_font = attr_val(e, "typeface").filter(|s| !s.is_empty());
+        } else if self.in_minor_font && name == "latin" && self.body_font.is_none() {
+            self.body_font = attr_val(e, "typeface").filter(|s| !s.is_empty());
+        }
+    }
+
+    fn handle_start(&mut self, e: &BytesStart<'_>, name: String) {
+        match name.as_str() {
+            "clrScheme" => self.in_clr_scheme = true,
+            "majorFont" => self.in_major_font = true,
+            "minorFont" => self.in_minor_font = true,
+            _ if self.in_clr_scheme && self.cur_clr_slot.is_none() => {
+                self.cur_clr_slot = Some(name);
+            }
+            _ => self.handle_leaf(e, &name),
+        }
+    }
+
+    fn handle_end(&mut self, name: &str) {
+        match name {
+            "clrScheme" => {
+                self.in_clr_scheme = false;
+                self.cur_clr_slot = None;
+            }
+            "majorFont" => self.in_major_font = false,
+            "minorFont" => self.in_minor_font = false,
+            _ if self.in_clr_scheme && self.cur_clr_slot.as_deref() == Some(name) => {
+                self.cur_clr_slot = None;
+            }
+            _ => {}
+        }
+    }
+}
+
+fn parse_theme_xml(xml: &str) -> (HashMap<String, Color>, Option<String>, Option<String>) {
+    let mut state = ThemeXmlState::default();
     let mut reader = Reader::from_str(xml);
     let mut buf = Vec::new();
-    let mut in_clr_scheme = false;
-    let mut cur_clr_slot: Option<String> = None;
-    let mut in_major_font = false;
-    let mut in_minor_font = false;
 
     loop {
         match reader.read_event_into(&mut buf) {
             Ok(Event::Start(e)) => {
                 let name = local_name(e.name().as_ref());
-                match name.as_str() {
-                    "clrScheme" => in_clr_scheme = true,
-                    "majorFont" => in_major_font = true,
-                    "minorFont" => in_minor_font = true,
-                    _ if in_clr_scheme && cur_clr_slot.is_none() => {
-                        cur_clr_slot = Some(name);
-                    }
-                    "srgbClr" | "sysClr" if in_clr_scheme => {
-                        if let Some(slot) = &cur_clr_slot
-                            && let Some(hex) = parse_clr_attr(&e, &name)
-                        {
-                            insert_theme_color(&mut colors, slot, hex);
-                        }
-                    }
-                    "latin" if in_major_font && heading_font.is_none() => {
-                        heading_font = attr_val(&e, "typeface").filter(|s| !s.is_empty());
-                    }
-                    "latin" if in_minor_font && body_font.is_none() => {
-                        body_font = attr_val(&e, "typeface").filter(|s| !s.is_empty());
-                    }
-                    _ => {}
-                }
+                state.handle_start(&e, name);
             }
             Ok(Event::Empty(e)) => {
                 let name = local_name(e.name().as_ref());
-                if in_clr_scheme
-                    && let Some(slot) = &cur_clr_slot
-                    && (name == "srgbClr" || name == "sysClr")
-                    && let Some(hex) = parse_clr_attr(&e, &name)
-                {
-                    insert_theme_color(&mut colors, slot, hex);
-                } else if in_major_font && name == "latin" && heading_font.is_none() {
-                    heading_font = attr_val(&e, "typeface").filter(|s| !s.is_empty());
-                } else if in_minor_font && name == "latin" && body_font.is_none() {
-                    body_font = attr_val(&e, "typeface").filter(|s| !s.is_empty());
-                }
+                state.handle_leaf(&e, &name);
             }
             Ok(Event::End(e)) => {
                 let name = local_name(e.name().as_ref());
-                match name.as_str() {
-                    "clrScheme" => {
-                        in_clr_scheme = false;
-                        cur_clr_slot = None;
-                    }
-                    "majorFont" => in_major_font = false,
-                    "minorFont" => in_minor_font = false,
-                    _ if in_clr_scheme && cur_clr_slot.as_deref() == Some(name.as_str()) => {
-                        cur_clr_slot = None;
-                    }
-                    _ => {}
-                }
+                state.handle_end(&name);
             }
             Ok(Event::Eof) | Err(_) => break,
             _ => {}
@@ -411,7 +416,7 @@ fn parse_theme_xml(xml: &str) -> (HashMap<String, Color>, Option<String>, Option
         buf.clear();
     }
 
-    (colors, heading_font, body_font)
+    (state.colors, state.heading_font, state.body_font)
 }
 
 fn parse_clr_attr(e: &BytesStart<'_>, tag: &str) -> Option<Color> {

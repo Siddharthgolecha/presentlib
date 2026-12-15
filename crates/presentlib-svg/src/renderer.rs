@@ -1,12 +1,12 @@
 //! Per-slide SVG rendering state and slide assembly.
 
 use cosmic_text::FontSystem;
-use presentlib_ir::{AssetSource, ImageFit, Theme};
+use presentlib_ir::{AssetSource, Theme};
 use presentlib_layout::{LayoutNode, LayoutSlide, LayoutTemplate, LoadedFont};
 
 use crate::SvgOptions;
 use crate::escape::{FontCss, base64_encode, image_href, svg_escape};
-use crate::paint::svg_fill;
+use crate::paint::{preserve_aspect_ratio, svg_fill};
 
 /// Slide position within the deck, used by slide-number and slide-count text fields.
 #[derive(Clone, Copy)]
@@ -94,6 +94,65 @@ fn css_string_escape(s: &str) -> String {
     out
 }
 
+/// `@font-face` rules embedding every loaded font, as a `<style>` block for `<defs>`.
+fn font_face_style(loaded_fonts: &[LoadedFont]) -> String {
+    let mut style_block = String::from("    <style>\n");
+    for f in loaded_fonts {
+        let mime = if f.ext == "otf" {
+            "font/otf"
+        } else {
+            "font/ttf"
+        };
+        let format = if f.ext == "otf" {
+            "opentype"
+        } else {
+            "truetype"
+        };
+        let style = if f.italic { "italic" } else { "normal" };
+        let b64 = base64_encode(&f.bytes);
+        style_block.push_str(&format!(
+            "      @font-face {{ font-family: '{}'; src: url('data:{mime};base64,{b64}') format('{format}'); font-weight: {}; font-style: {style}; }}\n",
+            svg_escape(&css_string_escape(&f.family)),
+            f.weight.numeric(),
+        ));
+    }
+    style_block.push_str("    </style>\n");
+    style_block
+}
+
+impl SvgRenderer<'_> {
+    /// Slide background fill (the layout template's, else the slide's) and background image.
+    fn emit_slide_background(&mut self, inputs: &RenderSlideInputs<'_>) {
+        let slide = inputs.slide;
+        let bg_opt = inputs
+            .layout_tpl
+            .and_then(|l| l.root.style.background.as_ref())
+            .or(slide.root.style.background.as_ref());
+        if let Some(bg) = bg_opt {
+            let fill = svg_fill(bg, &mut self.defs, &mut self.def_counter);
+            self.out.push_str(&format!(
+                "  <rect x=\"0\" y=\"0\" width=\"{}\" height=\"{}\" fill=\"{}\"/>\n",
+                slide.width_pt, slide.height_pt, fill
+            ));
+        }
+        if let Some(bg_img) = slide
+            .root
+            .style
+            .background_image
+            .as_ref()
+            .filter(|b| !b.src.is_empty())
+        {
+            self.out.push_str(&format!(
+                "  <image x=\"0\" y=\"0\" width=\"{}\" height=\"{}\" href=\"{}\" preserveAspectRatio=\"{}\"/>\n",
+                slide.width_pt,
+                slide.height_pt,
+                self.href(&bg_img.src),
+                preserve_aspect_ratio(bg_img.fit)
+            ));
+        }
+    }
+}
+
 pub(crate) fn render_slide(inputs: &RenderSlideInputs<'_>, font_system: &mut FontSystem) -> String {
     let slide = inputs.slide;
     if slide.root.node.attrs.contains_key("pptx") {
@@ -107,61 +166,9 @@ pub(crate) fn render_slide(inputs: &RenderSlideInputs<'_>, font_system: &mut Fon
     r.zoom = inputs.zoom;
 
     if !inputs.loaded_fonts.is_empty() {
-        r.defs.push_str("    <style>\n");
-        for f in inputs.loaded_fonts {
-            let mime = if f.ext == "otf" {
-                "font/otf"
-            } else {
-                "font/ttf"
-            };
-            let format = if f.ext == "otf" {
-                "opentype"
-            } else {
-                "truetype"
-            };
-            let style = if f.italic { "italic" } else { "normal" };
-            let b64 = base64_encode(&f.bytes);
-            r.defs.push_str(&format!(
-                "      @font-face {{ font-family: '{}'; src: url('data:{mime};base64,{b64}') format('{format}'); font-weight: {}; font-style: {style}; }}\n",
-                svg_escape(&css_string_escape(&f.family)),
-                f.weight.numeric(),
-            ));
-        }
-        r.defs.push_str("    </style>\n");
+        r.defs.push_str(&font_face_style(inputs.loaded_fonts));
     }
-
-    // Slide background (layout template background first if slide has none, else slide background)
-    let bg_opt = inputs
-        .layout_tpl
-        .and_then(|l| l.root.style.background.as_ref())
-        .or(slide.root.style.background.as_ref());
-    if let Some(bg) = bg_opt {
-        let fill = svg_fill(bg, &mut r.defs, &mut r.def_counter);
-        r.out.push_str(&format!(
-            "  <rect x=\"0\" y=\"0\" width=\"{}\" height=\"{}\" fill=\"{}\"/>\n",
-            slide.width_pt, slide.height_pt, fill
-        ));
-    }
-    if let Some(bg_img) = slide
-        .root
-        .style
-        .background_image
-        .as_ref()
-        .filter(|b| !b.src.is_empty())
-    {
-        let par = match bg_img.fit {
-            ImageFit::Stretch => "none",
-            ImageFit::Cover => "xMidYMid slice",
-            ImageFit::Contain => "xMidYMid meet",
-        };
-        r.out.push_str(&format!(
-            "  <image x=\"0\" y=\"0\" width=\"{}\" height=\"{}\" href=\"{}\" preserveAspectRatio=\"{par}\"/>\n",
-            slide.width_pt,
-            slide.height_pt,
-            r.href(&bg_img.src)
-        ));
-    }
-
+    r.emit_slide_background(inputs);
     if let Some(tpl) = inputs.layout_tpl {
         r.emit_children(&tpl.root.children);
     }

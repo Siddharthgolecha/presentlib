@@ -3,14 +3,14 @@
 use presentlib_ir::units::pt_to_emu;
 use presentlib_ir::{Length, RichSpan, ShapeKind};
 use presentlib_layout::{LayoutNode, Rect};
-use presentlib_style::{BorderSide, BorderStyle};
+use presentlib_style::{BorderSide, BorderSides, BorderStyle};
 use presentlib_xml::El;
 
 use crate::text_body::build_tx_body;
 use presentlib_pptx_core::SlideEmitter;
 use presentlib_pptx_core::drawingml::{
     GROUP_CLOSE_XML, RECT_GEOM, color_xml, effect_xml, embed_background_fill, fill_or_none,
-    group_with_properties, line_xml, no_fill_xml, node_name, prst_geom_xml, rounded_custom_geom,
+    group_open_for_rect, line_xml, no_fill_xml, node_name, prst_geom_xml, rounded_custom_geom,
     shape_with_properties, solid_line_xml, sp_xml, styled_line_xml, xfrm_xml, xfrm_xml_at,
 };
 
@@ -138,14 +138,11 @@ pub(super) fn emit_with_side_borders(
     } else {
         (id, em.alloc_id())
     };
-    em.out.push_str(&group_with_properties(
+    em.out.push_str(&group_open_for_rect(
         El::new("p:cNvPr")
             .attr("id", group_id)
             .attr("name", node_name(ln, default_name)),
-        pt_to_emu(ln.rect.x),
-        pt_to_emu(ln.rect.y),
-        pt_to_emu(ln.rect.width.max(1.0)),
-        pt_to_emu(ln.rect.height.max(1.0)),
+        ln.rect,
     ));
     emit_shape(em, shape_id);
     emit_side_borders(em, ln);
@@ -227,121 +224,202 @@ fn resolved_corner_radii(ln: &LayoutNode) -> [(f32, f32); 4] {
     radii
 }
 
-#[allow(clippy::too_many_arguments)]
-fn border_strip_geom(
+/// Shape of one solid border strip: its edge, thickness `t`, length `len`, and
+/// the two corner radius pairs at the strip's start (`c1`) and end (`c2`).
+#[derive(Clone, Copy)]
+struct StripSpec {
     edge: EdgeSide,
     t: f32,
     len: f32,
-    w_pt: f32,
-    h_pt: f32,
     c1: (f32, f32),
     c2: (f32, f32),
-) -> String {
-    let (u1, v1) = c1;
-    let (u2, v2) = c2;
-    let has_c1 = u1 > 0.0 && v1 > 0.0;
-    let has_c2 = u2 > 0.0 && v2 > 0.0;
-    if !has_c1 && !has_c2 {
-        return RECT_GEOM.to_string();
+}
+
+/// A corner radius pair `(u, v)` is only drawn when both radii are positive.
+fn has_corner((u, v): (f32, f32)) -> bool {
+    u > 0.0 && v > 0.0
+}
+
+/// Elliptical arc of a border strip outline, from angle `from` to angle `to` (radians).
+struct Arc {
+    cx: f32,
+    cy: f32,
+    rx: f32,
+    ry: f32,
+    from: f32,
+    to: f32,
+}
+
+/// The outline of one border strip, drawn in strip coordinates `(u, v)`:
+/// `u` runs across the strip thickness and `v` along its length.
+struct StripPath {
+    edge: EdgeSide,
+    t: f32,
+    path: El,
+}
+
+impl StripPath {
+    fn new(spec: &StripSpec, w_pt: f32, h_pt: f32) -> Self {
+        Self {
+            edge: spec.edge,
+            t: spec.t,
+            path: El::new("a:path")
+                .attr("w", pt_to_emu(w_pt.max(0.5)))
+                .attr("h", pt_to_emu(h_pt.max(0.5))),
+        }
     }
 
-    let map = |u: f32, v: f32| -> (f32, f32) {
-        match edge {
+    fn point(&self, u: f32, v: f32) -> El {
+        let t = self.t;
+        let (x, y) = match self.edge {
             EdgeSide::Left => (u, v),
             EdgeSide::Right => (t - u, v),
             EdgeSide::Top => (v, u),
             EdgeSide::Bottom => (v, t - u),
-        }
-    };
-    let pt_el = |u: f32, v: f32| {
-        let (x, y) = map(u, v);
+        };
         El::new("a:pt")
             .attr("x", pt_to_emu(x))
             .attr("y", pt_to_emu(y))
-    };
-    let push_arc = |path: El, cx: f32, cy: f32, rx: f32, ry: f32, theta1: f32, theta2: f32| -> El {
-        let d = theta2 - theta1;
+    }
+
+    fn move_to(mut self, u: f32, v: f32) -> Self {
+        let pt = self.point(u, v);
+        self.path = self.path.child(El::new("a:moveTo").child(pt));
+        self
+    }
+
+    fn line_to(mut self, u: f32, v: f32) -> Self {
+        let pt = self.point(u, v);
+        self.path = self.path.child(El::new("a:lnTo").child(pt));
+        self
+    }
+
+    fn arc(mut self, arc: Arc) -> Self {
+        let Arc {
+            cx,
+            cy,
+            rx,
+            ry,
+            from,
+            to,
+        } = arc;
+        let d = to - from;
         let k = (4.0 / 3.0) * (d * 0.25).tan();
-        let (s1, c1) = theta1.sin_cos();
-        let (s2, c2) = theta2.sin_cos();
+        let (s1, c1) = from.sin_cos();
+        let (s2, c2) = to.sin_cos();
         let p0 = (cx + rx * c1, cy + ry * s1);
         let p3 = (cx + rx * c2, cy + ry * s2);
         let p1 = (p0.0 + k * (-rx * s1), p0.1 + k * (ry * c1));
         let p2 = (p3.0 - k * (-rx * s2), p3.1 - k * (ry * c2));
-        path.child(
-            El::new("a:cubicBezTo")
-                .child(pt_el(p1.0, p1.1))
-                .child(pt_el(p2.0, p2.1))
-                .child(pt_el(p3.0, p3.1)),
-        )
-    };
-
-    let pi = std::f32::consts::PI;
-    let mut path = El::new("a:path")
-        .attr("w", pt_to_emu(w_pt.max(0.5)))
-        .attr("h", pt_to_emu(h_pt.max(0.5)));
-
-    // Corner 1 (v = 0)
-    if !has_c1 {
-        path = path.child(El::new("a:moveTo").child(pt_el(t, 0.0)));
-        path = path.child(El::new("a:lnTo").child(pt_el(0.0, 0.0)));
-    } else if t >= u1 {
-        path = path.child(El::new("a:moveTo").child(pt_el(t, 0.0)));
-        path = path.child(El::new("a:lnTo").child(pt_el(u1, 0.0)));
-        path = push_arc(path, u1, v1, u1, v1, 1.5 * pi, pi);
-    } else {
-        let alpha = (1.0 - t / u1).clamp(-1.0, 1.0).acos();
-        let v_top = v1 * (1.0 - alpha.sin());
-        path = path.child(El::new("a:moveTo").child(pt_el(t, v_top)));
-        path = push_arc(path, u1, v1, u1, v1, pi + alpha, pi);
+        let bezier = El::new("a:cubicBezTo")
+            .child(self.point(p1.0, p1.1))
+            .child(self.point(p2.0, p2.1))
+            .child(self.point(p3.0, p3.1));
+        self.path = self.path.child(bezier);
+        self
     }
 
-    // Outer straight edge down to Corner 2 (v = len)
-    if !has_c2 {
-        path = path.child(El::new("a:lnTo").child(pt_el(0.0, len)));
-        path = path.child(El::new("a:lnTo").child(pt_el(t, len)));
-    } else if t >= u2 {
-        path = path.child(El::new("a:lnTo").child(pt_el(0.0, len - v2)));
-        path = push_arc(path, u2, len - v2, u2, v2, pi, 0.5 * pi);
-        path = path.child(El::new("a:lnTo").child(pt_el(t, len)));
-    } else {
-        let alpha = (1.0 - t / u2).clamp(-1.0, 1.0).acos();
-        path = path.child(El::new("a:lnTo").child(pt_el(0.0, len - v2)));
-        path = push_arc(path, u2, len - v2, u2, v2, pi, pi - alpha);
+    /// Outline of the strip's start corner (`v = 0`).
+    fn start_corner(self, c1: (f32, f32)) -> Self {
+        let t = self.t;
+        let (u1, v1) = c1;
+        let pi = std::f32::consts::PI;
+        if !has_corner(c1) {
+            self.move_to(t, 0.0).line_to(0.0, 0.0)
+        } else if t >= u1 {
+            self.move_to(t, 0.0).line_to(u1, 0.0).arc(Arc {
+                cx: u1,
+                cy: v1,
+                rx: u1,
+                ry: v1,
+                from: 1.5 * pi,
+                to: pi,
+            })
+        } else {
+            let alpha = (1.0 - t / u1).clamp(-1.0, 1.0).acos();
+            let v_top = v1 * (1.0 - alpha.sin());
+            self.move_to(t, v_top).arc(Arc {
+                cx: u1,
+                cy: v1,
+                rx: u1,
+                ry: v1,
+                from: pi + alpha,
+                to: pi,
+            })
+        }
     }
 
-    path = path.child(El::new("a:close"));
-    El::new("a:custGeom")
-        .child(El::new("a:avLst"))
-        .child(El::new("a:gdLst"))
-        .child(El::new("a:ahLst"))
-        .child(El::new("a:cxnLst"))
-        .child(
-            El::new("a:rect")
-                .attr("l", "l")
-                .attr("t", "t")
-                .attr("r", "r")
-                .attr("b", "b"),
-        )
-        .child(El::new("a:pathLst").child(path))
-        .to_xml()
+    /// Outer straight edge down to the strip's end corner (`v = len`).
+    fn end_corner(self, len: f32, c2: (f32, f32)) -> Self {
+        let t = self.t;
+        let (u2, v2) = c2;
+        let pi = std::f32::consts::PI;
+        if !has_corner(c2) {
+            self.line_to(0.0, len).line_to(t, len)
+        } else if t >= u2 {
+            self.line_to(0.0, len - v2)
+                .arc(Arc {
+                    cx: u2,
+                    cy: len - v2,
+                    rx: u2,
+                    ry: v2,
+                    from: pi,
+                    to: 0.5 * pi,
+                })
+                .line_to(t, len)
+        } else {
+            let alpha = (1.0 - t / u2).clamp(-1.0, 1.0).acos();
+            self.line_to(0.0, len - v2).arc(Arc {
+                cx: u2,
+                cy: len - v2,
+                rx: u2,
+                ry: v2,
+                from: pi,
+                to: pi - alpha,
+            })
+        }
+    }
+
+    /// Closes the outline and wraps it in an `<a:custGeom>`.
+    fn into_cust_geom(self) -> String {
+        let path = self.path.child(El::new("a:close"));
+        El::new("a:custGeom")
+            .child(El::new("a:avLst"))
+            .child(El::new("a:gdLst"))
+            .child(El::new("a:ahLst"))
+            .child(El::new("a:cxnLst"))
+            .child(
+                El::new("a:rect")
+                    .attr("l", "l")
+                    .attr("t", "t")
+                    .attr("r", "r")
+                    .attr("b", "b"),
+            )
+            .child(El::new("a:pathLst").child(path))
+            .to_xml()
+    }
 }
 
-#[allow(clippy::too_many_arguments)]
+fn border_strip_geom(spec: StripSpec, w_pt: f32, h_pt: f32) -> String {
+    if !has_corner(spec.c1) && !has_corner(spec.c2) {
+        return RECT_GEOM.to_string();
+    }
+    StripPath::new(&spec, w_pt, h_pt)
+        .start_corner(spec.c1)
+        .end_corner(spec.len, spec.c2)
+        .into_cust_geom()
+}
+
 fn emit_solid_border_strip(
     em: &mut SlideEmitter<'_>,
     ln: &LayoutNode,
     side: BorderSide,
-    edge: EdgeSide,
     strip: Rect,
-    t: f32,
-    len: f32,
-    c1: (f32, f32),
-    c2: (f32, f32),
+    spec: StripSpec,
 ) {
     let sid = em.alloc_id();
     let xfrm = xfrm_xml_at(ln, strip);
-    let geom = border_strip_geom(edge, t, len, strip.width, strip.height, c1, c2);
+    let geom = border_strip_geom(spec, strip.width, strip.height);
     let fill = format!(
         "<a:solidFill>{}</a:solidFill>",
         color_xml(side.color, ln.style.opacity)
@@ -390,92 +468,131 @@ fn emit_line_border_edge(
     em.out.push_str(&cxn_sp.to_xml());
 }
 
+/// One side of a box border together with the geometry needed to draw it.
+struct BorderEdge {
+    edge: EdgeSide,
+    side: Option<BorderSide>,
+    /// Length of the edge.
+    len: f32,
+    /// Extent of the box across the edge; caps the strip thickness.
+    cross_dim: f32,
+    /// Corner radii at the start and end of the edge.
+    c1: (f32, f32),
+    c2: (f32, f32),
+    /// `(x, y, width, height)` of the zero-thickness line used for non-solid styles.
+    line_rect: (f32, f32, f32, f32),
+}
+
+fn border_edges(ln: &LayoutNode, borders: &BorderSides) -> [BorderEdge; 4] {
+    let r = ln.rect;
+    let [tl, tr, br, bl] = resolved_corner_radii(ln);
+    let swap = |(x, y)| (y, x);
+    [
+        BorderEdge {
+            edge: EdgeSide::Top,
+            side: borders.top,
+            len: r.width,
+            cross_dim: r.height,
+            c1: swap(tl),
+            c2: swap(tr),
+            line_rect: (r.x, r.y, r.width, 0.0),
+        },
+        BorderEdge {
+            edge: EdgeSide::Right,
+            side: borders.right,
+            len: r.height,
+            cross_dim: r.width,
+            c1: tr,
+            c2: br,
+            line_rect: (r.x + r.width, r.y, 0.0, r.height),
+        },
+        BorderEdge {
+            edge: EdgeSide::Bottom,
+            side: borders.bottom,
+            len: r.width,
+            cross_dim: r.height,
+            c1: swap(bl),
+            c2: swap(br),
+            line_rect: (r.x, r.y + r.height, r.width, 0.0),
+        },
+        BorderEdge {
+            edge: EdgeSide::Left,
+            side: borders.left,
+            len: r.height,
+            cross_dim: r.width,
+            c1: tl,
+            c2: bl,
+            line_rect: (r.x, r.y, 0.0, r.height),
+        },
+    ]
+}
+
+/// The rectangle of thickness `t` along `edge` of `r`.
+fn strip_rect(edge: EdgeSide, r: Rect, t: f32) -> Rect {
+    match edge {
+        EdgeSide::Top => Rect {
+            x: r.x,
+            y: r.y,
+            width: r.width,
+            height: t,
+        },
+        EdgeSide::Right => Rect {
+            x: r.x + r.width - t,
+            y: r.y,
+            width: t,
+            height: r.height,
+        },
+        EdgeSide::Bottom => Rect {
+            x: r.x,
+            y: r.y + r.height - t,
+            width: r.width,
+            height: t,
+        },
+        EdgeSide::Left => Rect {
+            x: r.x,
+            y: r.y,
+            width: t,
+            height: r.height,
+        },
+    }
+}
+
+fn emit_border_edge(
+    em: &mut SlideEmitter<'_>,
+    ln: &LayoutNode,
+    border: &BorderEdge,
+    side: BorderSide,
+) {
+    if side.style != BorderStyle::Solid {
+        emit_line_border_edge(em, ln, side, border.line_rect);
+        return;
+    }
+    let t = side.width.max(0.5).min(border.cross_dim.max(0.5));
+    let strip = strip_rect(border.edge, ln.rect, t);
+    let spec = StripSpec {
+        edge: border.edge,
+        t,
+        len: border.len.max(0.5),
+        c1: border.c1,
+        c2: border.c2,
+    };
+    emit_solid_border_strip(em, ln, side, strip, spec);
+}
+
 pub fn emit_side_borders(em: &mut SlideEmitter<'_>, ln: &LayoutNode) {
     let borders = ln.style.resolved_borders();
     if borders.is_uniform() || !borders.has_any() {
         return;
     }
     let base = borders.shared_base_border();
-    let r = ln.rect;
-    let [tl, tr, br, bl] = resolved_corner_radii(ln);
-    let swap = |(x, y)| (y, x);
-    let edges = [
-        (
-            EdgeSide::Top,
-            borders.top,
-            r.width,
-            r.height,
-            swap(tl),
-            swap(tr),
-            (r.x, r.y, r.width, 0.0),
-        ),
-        (
-            EdgeSide::Right,
-            borders.right,
-            r.height,
-            r.width,
-            tr,
-            br,
-            (r.x + r.width, r.y, 0.0, r.height),
-        ),
-        (
-            EdgeSide::Bottom,
-            borders.bottom,
-            r.width,
-            r.height,
-            swap(bl),
-            swap(br),
-            (r.x, r.y + r.height, r.width, 0.0),
-        ),
-        (
-            EdgeSide::Left,
-            borders.left,
-            r.height,
-            r.width,
-            tl,
-            bl,
-            (r.x, r.y, 0.0, r.height),
-        ),
-    ];
-    for (edge, side_opt, len, cross_dim, c1, c2, cxn_rect) in edges {
-        let Some(side) = side_opt else {
+    for border in border_edges(ln, &borders) {
+        let Some(side) = border.side else {
             continue;
         };
         if base == Some(side) {
             continue;
         }
-        if side.style == BorderStyle::Solid {
-            let t = side.width.max(0.5).min(cross_dim.max(0.5));
-            let strip = match edge {
-                EdgeSide::Top => Rect {
-                    x: r.x,
-                    y: r.y,
-                    width: r.width,
-                    height: t,
-                },
-                EdgeSide::Right => Rect {
-                    x: r.x + r.width - t,
-                    y: r.y,
-                    width: t,
-                    height: r.height,
-                },
-                EdgeSide::Bottom => Rect {
-                    x: r.x,
-                    y: r.y + r.height - t,
-                    width: r.width,
-                    height: t,
-                },
-                EdgeSide::Left => Rect {
-                    x: r.x,
-                    y: r.y,
-                    width: t,
-                    height: r.height,
-                },
-            };
-            emit_solid_border_strip(em, ln, side, edge, strip, t, len.max(0.5), c1, c2);
-        } else {
-            emit_line_border_edge(em, ln, side, cxn_rect);
-        }
+        emit_border_edge(em, ln, &border, side);
     }
 }
 

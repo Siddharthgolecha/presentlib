@@ -1,8 +1,8 @@
 //! Resolve the numeric axes once so SVG and the editable chart use the same scale.
 
 use presentlib_ir::{
-    AxisAutoscale, AxisPos, AxisScale, ChartKind, ChartSeries, ChartSpec, Color, ErrorBarKind,
-    GridlineDash, GridlineStyle, Theme, TickMark,
+    AxisAutoscale, AxisPos, AxisScale, ChartAxis, ChartKind, ChartSeries, ChartSpec, Color,
+    ErrorBarKind, GridlineDash, GridlineStyle, Theme, TickMark,
 };
 
 #[derive(Clone, Copy)]
@@ -43,48 +43,22 @@ impl ValueAxis {
     ) -> Self {
         let authored = spec.axes.iter().find(|axis| axis.pos == pos);
         let visible = authored.is_none_or(|axis| axis.visible);
-        let gridlines = visible
-            && authored.map_or_else(
-                || pos == AxisPos::Left || is_horizontal_bar(spec.kind),
-                |axis| axis.major_gridlines.unwrap_or(axis.gridlines),
-            );
-        let minor_gridlines =
-            visible && authored.is_some_and(|axis| axis.minor_gridlines == Some(true));
+        let (gridlines, minor_gridlines) = resolve_gridlines(spec, pos, authored, visible);
         let percent = matches!(
             spec.kind,
             ChartKind::StackedBar100 | ChartKind::StackedColumn100
         );
-        let log_base = authored
-            .filter(|axis| axis.scale == AxisScale::Log && !percent)
-            .map(|axis| {
-                f64::from(axis.log_base.filter(|v| v.is_finite()).unwrap_or(10.0))
-                    .clamp(2.0, 1000.0)
-            });
+        let log_base = resolve_log_base(authored, percent);
         let mut extent = data_extent(spec, pos);
         if percent {
-            extent.min = if extent.min < 0.0 { -1.0 } else { 0.0 };
-            extent.max = if extent.max > 0.0 || extent.min == 0.0 {
-                1.0
-            } else {
-                0.0
-            };
+            clamp_percent_extent(&mut extent);
         }
-        let authored_min = authored
-            .and_then(|axis| axis.min)
-            .map(f64::from)
-            .filter(|v| v.is_finite());
-        let authored_max = authored
-            .and_then(|axis| axis.max)
-            .map(f64::from)
-            .filter(|v| v.is_finite());
-        let authored_major_unit = authored
-            .and_then(|axis| axis.major_unit)
-            .map(f64::from)
-            .filter(|v| v.is_finite() && *v > 0.0);
-        let authored_minor_unit = authored
-            .and_then(|axis| axis.minor_unit)
-            .map(f64::from)
-            .filter(|v| v.is_finite() && *v > 0.0);
+        let AuthoredOverrides {
+            min: authored_min,
+            max: authored_max,
+            major_unit: authored_major_unit,
+            minor_unit: authored_minor_unit,
+        } = AuthoredOverrides::from_axis(authored);
         let (min, max, major_unit) = if let Some(base) = log_base {
             log_bounds(extent, authored_min, authored_max, base)
         } else {
@@ -97,17 +71,7 @@ impl ValueAxis {
             )
         };
         let minor_unit = authored_minor_unit.unwrap_or(major_unit / 5.0);
-        let major_tick_mark = authored
-            .and_then(|a| a.major_tick_mark)
-            .unwrap_or(TickMark::Outside);
-        let minor_tick_mark =
-            authored
-                .and_then(|a| a.minor_tick_mark)
-                .unwrap_or(if log_base.is_some() {
-                    TickMark::None
-                } else {
-                    TickMark::Outside
-                });
+        let (major_tick_mark, minor_tick_mark) = resolve_tick_marks(authored, log_base.is_some());
         let autoscale = authored.map_or(AxisAutoscale::Locked, |a| a.autoscale);
         let (major_grid_color, major_grid_width_pt, major_grid_dash) =
             resolve_grid_style(authored.and_then(|a| a.gridline_style.as_ref()), theme, 0.6);
@@ -207,6 +171,84 @@ impl ValueAxis {
             })
             .map(move |i| self.min + f64::from(i) * minor)
     }
+}
+
+/// Authored axis numbers after dropping non-finite (and, for units, non-positive) values.
+struct AuthoredOverrides {
+    min: Option<f64>,
+    max: Option<f64>,
+    major_unit: Option<f64>,
+    minor_unit: Option<f64>,
+}
+
+impl AuthoredOverrides {
+    fn from_axis(axis: Option<&ChartAxis>) -> Self {
+        let value = |field: fn(&ChartAxis) -> Option<f32>, accept: fn(f64) -> bool| {
+            axis.and_then(field).map(f64::from).filter(|v| accept(*v))
+        };
+        Self {
+            min: value(|a| a.min, f64::is_finite),
+            max: value(|a| a.max, f64::is_finite),
+            major_unit: value(|a| a.major_unit, is_finite_positive),
+            minor_unit: value(|a| a.minor_unit, is_finite_positive),
+        }
+    }
+}
+
+fn is_finite_positive(value: f64) -> bool {
+    value.is_finite() && value > 0.0
+}
+
+/// Returns `(major, minor)` gridline visibility; both require a visible axis.
+fn resolve_gridlines(
+    spec: &ChartSpec,
+    pos: AxisPos,
+    authored: Option<&ChartAxis>,
+    visible: bool,
+) -> (bool, bool) {
+    let major = visible
+        && authored.map_or_else(
+            || pos == AxisPos::Left || is_horizontal_bar(spec.kind),
+            |axis| axis.major_gridlines.unwrap_or(axis.gridlines),
+        );
+    let minor = visible && authored.is_some_and(|axis| axis.minor_gridlines == Some(true));
+    (major, minor)
+}
+
+/// Log base is only honoured for authored log axes on non-percent charts.
+fn resolve_log_base(authored: Option<&ChartAxis>, percent: bool) -> Option<f64> {
+    authored
+        .filter(|axis| axis.scale == AxisScale::Log && !percent)
+        .map(|axis| {
+            f64::from(axis.log_base.filter(|v| v.is_finite()).unwrap_or(10.0)).clamp(2.0, 1000.0)
+        })
+}
+
+/// A percent axis always spans the sign range of the data: `-1..0`, `0..1` or `-1..1`.
+fn clamp_percent_extent(extent: &mut Extent) {
+    extent.min = if extent.min < 0.0 { -1.0 } else { 0.0 };
+    extent.max = if extent.max > 0.0 || extent.min == 0.0 {
+        1.0
+    } else {
+        0.0
+    };
+}
+
+/// Returns `(major, minor)` tick marks; minor ticks default to none on log axes.
+fn resolve_tick_marks(authored: Option<&ChartAxis>, log_scale: bool) -> (TickMark, TickMark) {
+    let default_minor = if log_scale {
+        TickMark::None
+    } else {
+        TickMark::Outside
+    };
+    (
+        authored
+            .and_then(|a| a.major_tick_mark)
+            .unwrap_or(TickMark::Outside),
+        authored
+            .and_then(|a| a.minor_tick_mark)
+            .unwrap_or(default_minor),
+    )
 }
 
 fn resolve_grid_style(

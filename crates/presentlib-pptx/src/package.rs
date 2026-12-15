@@ -125,14 +125,14 @@ fn write_package_skeleton(
         "docProps/app.xml",
         &ooxml::app_props_xml(slide_count, c.metadata),
     )?;
-    let (pres_xml, pres_rels_xml) = ooxml::presentation_bundle_xml(
+    let (pres_xml, pres_rels_xml) = ooxml::presentation_bundle_xml(&ooxml::PresentationParams {
         slide_count,
-        c.width_pt,
-        c.height_pt,
-        c.sections,
-        &embeddable_fonts,
-        c.template,
-    );
+        width_pt: c.width_pt,
+        height_pt: c.height_pt,
+        sections: c.sections,
+        embeddable_fonts: &embeddable_fonts,
+        template: c.template,
+    });
     let (pres_xml, pres_rels_xml) = c.imported.presentation(pres_xml, pres_rels_xml);
     pkg.add_str("ppt/presentation.xml", &pres_xml)?;
     pkg.add_str("ppt/_rels/presentation.xml.rels", &pres_rels_xml)?;

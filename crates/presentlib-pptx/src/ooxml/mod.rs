@@ -29,7 +29,7 @@ pub use layouts::{
 pub use properties::{
     app_props_xml, core_props_xml, pres_props_xml, table_styles_xml, view_props_xml,
 };
-pub use relationships::{presentation_bundle_xml, root_rels_xml};
+pub use relationships::{PresentationParams, presentation_bundle_xml, root_rels_xml};
 pub use slide::{notes_slide_xml, slide_document_xml};
 pub use theme::theme_xml;
 

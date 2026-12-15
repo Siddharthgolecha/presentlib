@@ -194,14 +194,20 @@ struct ShapedLine {
     highlights: Vec<(f32, f32, Color)>,
 }
 
+/// What `<tspan>` styling depends on besides the span itself.
+#[derive(Clone, Copy)]
+struct TspanStyle<'a> {
+    ln: &'a LayoutNode,
+    theme: &'a Theme,
+    font: FontCss<'a>,
+}
+
 /// `<tspan>` markup for the part of each span that falls on the line `[line_start, line_end)`.
 fn build_line_tspans(
     (line_start, line_end): (usize, usize),
     spans_with_ranges: &[SpanRange<'_>],
     plain: &str,
-    ln: &LayoutNode,
-    theme: &Theme,
-    font: FontCss<'_>,
+    TspanStyle { ln, theme, font }: TspanStyle<'_>,
 ) -> String {
     let mut out = String::new();
     for (s_start, s_end, span) in spans_with_ranges {
@@ -436,7 +442,16 @@ impl SvgRenderer<'_> {
             .map(|run| {
                 let range = run_byte_range(&run);
                 ShapedLine {
-                    markup: build_line_tspans(range, ranges, plain, ln, self.theme, font),
+                    markup: build_line_tspans(
+                        range,
+                        ranges,
+                        plain,
+                        TspanStyle {
+                            ln,
+                            theme: self.theme,
+                            font,
+                        },
+                    ),
                     line_w: run.line_w,
                     highlights: collect_line_highlights(&run, ranges, self.theme),
                 }

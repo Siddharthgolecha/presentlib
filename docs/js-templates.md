@@ -143,15 +143,11 @@ A component is a reusable fragment, defined once and used as a custom tag.
 - `name` is lowercased. Use it as the tag name. It can contain hyphens.
 - Attributes on the use site become **props**. They are available as `props.label` and as the bare variable `label`. Hyphens in attribute names become underscores: `value-color="red"` is `value_color` and `props.value_color`.
 - Attribute values that look like numbers become numbers. Others are strings. Attribute values can themselves contain `{{ }}` and are evaluated first, in the caller's scope.
-- `<slot />` is replaced by the children of the use site. There is one unnamed slot, and no named slots.
+- `<slot />` is replaced by the default (unnamed) children of the use site, and `<slot name="...">` matches children with a matching `slot="..."` attribute. Any children inside `<slot>...</slot>` act as fallback content when no matching children are provided.
 - Components can use `p-for`, `p-if` and other components. A use site can have `p-for` and `p-if` too.
-- Attributes such as `class`, `id` and `style` on the use site are **not** forwarded to the output. To style a component instance, pass the value under another name and apply it inside the component: `<kpi-card variant="hot">` with `<box class="{{ variant }}">`.
-- **Known bug: do not use a JavaScript reserved word as an attribute name on a component use site.** This includes `class`, `for`, `default`, `new`, `if`, `return` and `var`. Every attribute is also bound as a bare variable, and the generated code destructures it, so a reserved word is a syntax error. Observed results, which change from run to run:
-  - `JavaScript error: invalid destructuring target`, which stops the build.
-  - A build that succeeds but reads the attribute as an empty string, because the other attributes made the error not occur.
-  - `props.class` does **not** work around it. The failure happens before the expression runs.
-
-  Rename the attribute to something else, such as `variant`, `kind` or `accent`. `id` and `style` are not reserved words. They work as props (`props.id`, `props.style`) but are not forwarded to the output. Hyphenated names are converted to underscores and are safe (`value-color` is `value_color`). Starting a name with a digit or putting a `.` in it is also an error.
+- Static components and `<template>` definitions (those without JS expressions, `p-for`, or `p-if`) are expanded even without QuickJS, including in `presentlib-wasm`.
+- On a single-root component or `<template>`, `class`, `id`, `style`, `data-*`, and `aria-*` attributes on the use site are forwarded and merged onto the root element.
+- **Known limitation with JS-backed components:** Do not use a JavaScript reserved word (other than forwarded `class`, `id`, `style`, `data-*`, `aria-*`) such as `for`, `default`, `new`, `if`, `return`, or `var` as a prop attribute name on a JS-evaluated component use site. Every prop attribute is bound as a bare JS variable, so a reserved word causes a syntax error (`JavaScript error: invalid destructuring target`). Rename the prop to something else, such as `variant`, `kind`, or `accent`. Hyphenated names are converted to underscores and are safe (`value-color` becomes `value_color`). Starting a name with a digit or putting a `.` in it is also an error.
 - Components can be defined in the deck, or in a separate file loaded with `<link rel="component" href="components.html">`. A deck's own definition overrides a linked one, which overrides a built-in with the same name.
 - A `<component>` is removed from the output.
 

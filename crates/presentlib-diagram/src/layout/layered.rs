@@ -61,9 +61,13 @@ impl LayeredGraph {
             let chain = chain_for(
                 e,
                 labeled,
-                &layer_of,
-                (n_real, chains.len()),
-                (&mut layers, &mut dummy_chain),
+                &mut ChainContext {
+                    layer_of: &layer_of,
+                    n_real,
+                    chain_index: chains.len(),
+                    layers: &mut layers,
+                    dummy_chain: &mut dummy_chain,
+                },
             );
             chains.push(chain);
         }
@@ -97,22 +101,21 @@ impl LayeredGraph {
     }
 }
 
+struct ChainContext<'a> {
+    layer_of: &'a [usize],
+    n_real: usize,
+    chain_index: usize,
+    layers: &'a mut [Vec<usize>],
+    dummy_chain: &'a mut Vec<usize>,
+}
+
 /// The chain for `e`, appending its dummies to `layers` and recording their owner.
-///
-/// `ids` is `(real node count, index this chain will have)`.
-fn chain_for(
-    e: &DagEdge,
-    labeled: bool,
-    layer_of: &[usize],
-    ids: (usize, usize),
-    (layers, dummy_chain): (&mut [Vec<usize>], &mut Vec<usize>),
-) -> Chain {
-    let (n_real, chain_index) = ids;
+fn chain_for(e: &DagEdge, labeled: bool, ctx: &mut ChainContext<'_>) -> Chain {
     let mut nodes = vec![e.from];
-    let skipped = layer_of[e.from] + 1..layer_of[e.to];
-    for layer in &mut layers[skipped] {
-        let dummy = n_real + dummy_chain.len();
-        dummy_chain.push(chain_index);
+    let skipped = ctx.layer_of[e.from] + 1..ctx.layer_of[e.to];
+    for layer in &mut ctx.layers[skipped] {
+        let dummy = ctx.n_real + ctx.dummy_chain.len();
+        ctx.dummy_chain.push(ctx.chain_index);
         layer.push(dummy);
         nodes.push(dummy);
     }

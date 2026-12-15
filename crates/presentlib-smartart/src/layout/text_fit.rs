@@ -53,14 +53,24 @@ pub(super) fn estimate_wrapped_lines(text: &str, font_size_pt: f32, max_w: f32) 
     lines.max(1)
 }
 
+pub(super) struct AutofitBox {
+    pub(super) usable_w: f32,
+    pub(super) usable_h: f32,
+    pub(super) base_title_pt: f32,
+    pub(super) base_body_pt: f32,
+}
+
 pub(super) fn autofit_text(
     title: &[RichSpan],
     body: &[Vec<RichSpan>],
-    usable_w: f32,
-    usable_h: f32,
-    base_title_pt: f32,
-    base_body_pt: f32,
+    box_: AutofitBox,
 ) -> (f32, f32, bool) {
+    let AutofitBox {
+        usable_w,
+        usable_h,
+        base_title_pt,
+        base_body_pt,
+    } = box_;
     let title_str: String = title.iter().map(|s| s.text.as_str()).collect();
     let body_strs: Vec<String> = body
         .iter()

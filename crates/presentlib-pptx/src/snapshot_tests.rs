@@ -160,7 +160,14 @@ fn presentation_bundle_xml_is_stable() {
                 for fonts in &font_sets {
                     for tpl in [None, Some(&template)] {
                         let (pres, rels) =
-                            ooxml::presentation_bundle_xml(slides, w, h, sections, fonts, tpl);
+                            ooxml::presentation_bundle_xml(&ooxml::PresentationParams {
+                                slide_count: slides,
+                                width_pt: w,
+                                height_pt: h,
+                                sections,
+                                embeddable_fonts: fonts,
+                                template: tpl,
+                            });
                         writeln!(
                             log,
                             "{slides} {w}x{h} sections={} fonts={} tpl={}: pres {} | rels {}",
@@ -176,14 +183,14 @@ fn presentation_bundle_xml_is_stable() {
             }
         }
     }
-    let (pres, rels) = ooxml::presentation_bundle_xml(
-        2,
-        960.0,
-        540.0,
-        &section_sets[1],
-        &font_sets[2],
-        Some(&template),
-    );
+    let (pres, rels) = ooxml::presentation_bundle_xml(&ooxml::PresentationParams {
+        slide_count: 2,
+        width_pt: 960.0,
+        height_pt: 540.0,
+        sections: &section_sets[1],
+        embeddable_fonts: &font_sets[2],
+        template: Some(&template),
+    });
     writeln!(log, "sample presentation:\n{pres}\nsample rels:\n{rels}").unwrap();
     snapshot::assert_snapshot("ooxml_presentation_bundle", &log);
 }

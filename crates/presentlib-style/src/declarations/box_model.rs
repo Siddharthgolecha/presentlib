@@ -88,6 +88,47 @@ fn shorthand_lengths(value: &str, allow_negative_and_auto: bool) -> Option<[Leng
     })
 }
 
+/// One side of a padding or margin box.
+#[derive(Clone, Copy)]
+enum Edge {
+    Top,
+    Right,
+    Bottom,
+    Left,
+}
+
+impl Edge {
+    /// The edge named by a property suffix such as `-top`.
+    fn from_suffix(suffix: &str) -> Option<Self> {
+        match suffix {
+            "-top" => Some(Self::Top),
+            "-right" => Some(Self::Right),
+            "-bottom" => Some(Self::Bottom),
+            "-left" => Some(Self::Left),
+            _ => None,
+        }
+    }
+
+    /// Position of this edge in `[top, right, bottom, left]` arrays.
+    fn index(self) -> usize {
+        match self {
+            Self::Top => 0,
+            Self::Right => 1,
+            Self::Bottom => 2,
+            Self::Left => 3,
+        }
+    }
+
+    fn point_mut(self, points: &mut Spacing) -> &mut f32 {
+        match self {
+            Self::Top => &mut points.top,
+            Self::Right => &mut points.right,
+            Self::Bottom => &mut points.bottom,
+            Self::Left => &mut points.left,
+        }
+    }
+}
+
 fn apply_spacing(
     side: &str,
     value: &str,
@@ -95,35 +136,27 @@ fn apply_spacing(
     lengths: &mut [Option<Length>; 4],
     margin: bool,
 ) -> bool {
-    let point_sides = [
-        &mut points.top,
-        &mut points.right,
-        &mut points.bottom,
-        &mut points.left,
-    ];
     if side.is_empty() {
         let Some(expanded) = shorthand_lengths(value, margin) else {
             return false;
         };
+        let point_sides = [
+            &mut points.top,
+            &mut points.right,
+            &mut points.bottom,
+            &mut points.left,
+        ];
         for ((point, length), value) in point_sides.into_iter().zip(lengths).zip(expanded) {
             set_spacing(point, length, value);
         }
         return true;
     }
 
-    let index = match side {
-        "-top" => 0,
-        "-right" => 1,
-        "-bottom" => 2,
-        "-left" => 3,
-        _ => return false,
+    let Some(edge) = Edge::from_suffix(side) else {
+        return false;
     };
     if let Some(length) = spacing_length(value, margin) {
-        let point = point_sides
-            .into_iter()
-            .nth(index)
-            .expect("valid edge index");
-        set_spacing(point, &mut lengths[index], length);
+        set_spacing(edge.point_mut(points), &mut lengths[edge.index()], length);
     }
     true
 }

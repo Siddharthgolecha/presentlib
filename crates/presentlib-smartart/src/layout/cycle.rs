@@ -73,35 +73,46 @@ pub(super) fn layout_cycle(b: &mut LayoutBuilder<'_>, w: f32, h: f32) {
     }
 
     if n >= 2 {
-        for i in 0..n {
-            let (x1, y1) = centers[i];
-            let (x2, y2) = centers[(i + 1) % n];
-            let dx = x2 - x1;
-            let dy = y2 - y1;
-            let dist = (dx * dx + dy * dy).sqrt().max(1.0);
-            let ux = dx / dist;
-            let uy = dy / dist;
-            let tx = if ux.abs() > 1e-4 {
-                (node_w * 0.5) / ux.abs()
-            } else {
-                f32::INFINITY
-            };
-            let ty = if uy.abs() > 1e-4 {
-                (node_h * 0.5) / uy.abs()
-            } else {
-                f32::INFINITY
-            };
-            let trim = (tx.min(ty) + 4.0).min(dist * CYCLE_ARROW_TRIM_MAX_RATIO);
-            b.push_connector(
-                vec![
-                    (x1 + ux * trim, y1 + uy * trim),
-                    (x2 - ux * trim, y2 - uy * trim),
-                ],
-                arrow_color,
-                1.75,
-                ConnectorEnd::Arrow,
-            );
-        }
+        push_cycle_arrows(b, &centers, node_w, node_h, arrow_color);
+    }
+}
+
+fn push_cycle_arrows(
+    b: &mut LayoutBuilder<'_>,
+    centers: &[(f32, f32)],
+    node_w: f32,
+    node_h: f32,
+    arrow_color: Color,
+) {
+    let n = centers.len();
+    for i in 0..n {
+        let (x1, y1) = centers[i];
+        let (x2, y2) = centers[(i + 1) % n];
+        let dx = x2 - x1;
+        let dy = y2 - y1;
+        let dist = (dx * dx + dy * dy).sqrt().max(1.0);
+        let ux = dx / dist;
+        let uy = dy / dist;
+        let tx = if ux.abs() > 1e-4 {
+            (node_w * 0.5) / ux.abs()
+        } else {
+            f32::INFINITY
+        };
+        let ty = if uy.abs() > 1e-4 {
+            (node_h * 0.5) / uy.abs()
+        } else {
+            f32::INFINITY
+        };
+        let trim = (tx.min(ty) + 4.0).min(dist * CYCLE_ARROW_TRIM_MAX_RATIO);
+        b.push_connector(
+            vec![
+                (x1 + ux * trim, y1 + uy * trim),
+                (x2 - ux * trim, y2 - uy * trim),
+            ],
+            arrow_color,
+            1.75,
+            ConnectorEnd::Arrow,
+        );
     }
 }
 
@@ -161,24 +172,52 @@ pub(super) fn layout_radial(b: &mut LayoutBuilder<'_>, w: f32, h: f32) {
         v_align: VAlign::Middle,
     });
 
+    push_radial_spokes(
+        b,
+        &spokes,
+        RadialRing {
+            cx,
+            cy,
+            rx,
+            ry,
+            spoke_w,
+            spoke_h,
+            total,
+        },
+    );
+}
+
+#[derive(Clone, Copy)]
+struct RadialRing {
+    cx: f32,
+    cy: f32,
+    rx: f32,
+    ry: f32,
+    spoke_w: f32,
+    spoke_h: f32,
+    total: usize,
+}
+
+fn push_radial_spokes(b: &mut LayoutBuilder<'_>, spokes: &[&SmartArtItem], ring: RadialRing) {
+    let m = spokes.len();
     for (i, sp) in spokes.iter().enumerate() {
         let angle = -PI * 0.5 + (i as f32) * (2.0 * PI / (m as f32));
-        let sx = cx + rx * angle.cos();
-        let sy = cy + ry * angle.sin();
-        let fill = b.item_fill(sp, i + 1, total);
+        let sx = ring.cx + ring.rx * angle.cos();
+        let sy = ring.cy + ring.ry * angle.sin();
+        let fill = b.item_fill(sp, i + 1, ring.total);
         let tc = sp.text_color.unwrap_or_else(|| contrasting_text(fill));
         b.push_shape(ShapeSpec {
             name: format!("Spoke {}", i + 1),
             geom: DiagramGeom::RoundRect {
                 radius_pt: b.radius(sp),
             },
-            x: sx - spoke_w * 0.5,
-            y: sy - spoke_h * 0.5,
-            w: spoke_w,
-            h: spoke_h,
+            x: sx - ring.spoke_w * 0.5,
+            y: sy - ring.spoke_h * 0.5,
+            w: ring.spoke_w,
+            h: ring.spoke_h,
             fill,
             fill_opacity: 1.0,
-            stroke: b.item_stroke(sp, i + 1, total, None),
+            stroke: b.item_stroke(sp, i + 1, ring.total, None),
             title: sp.title.clone(),
             body: item_body_with_children(sp),
             text_color: tc,

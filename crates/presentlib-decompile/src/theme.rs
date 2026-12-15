@@ -8,7 +8,7 @@ use presentlib_style::Background;
 
 use crate::package::{PptxPackage, resolve_rel_target};
 use crate::xml_util::XmlNode;
-use presentlib_ir::units::EMU_PER_PT;
+use presentlib_ir::units::{EMU_PER_PT, OOXML_ANGLE_UNITS_PER_DEG, OOXML_PCT_UNITS};
 
 #[derive(Debug, Clone)]
 pub struct PptxTheme {
@@ -59,6 +59,13 @@ impl Default for PptxTheme {
             clr_map,
         }
     }
+}
+
+/// Theme and color-map override used to resolve OOXML colors.
+#[derive(Clone, Copy)]
+pub(crate) struct ColorScope<'a> {
+    pub(crate) theme: &'a PptxTheme,
+    pub(crate) clr_map_ovr: Option<&'a HashMap<String, String>>,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -167,7 +174,7 @@ impl PptxTheme {
 
         // Apply OOXML color modifiers in order
         for m in color_el.children_elements() {
-            let val = m.attr_f32("val").unwrap_or(0.0) / 100_000.0;
+            let val = m.attr_f32("val").unwrap_or(0.0) / OOXML_PCT_UNITS;
             match m.local_name.as_str() {
                 "alpha" => base.a = val.clamp(0.0, 1.0),
                 "tint" => base = apply_tint(base, val),
@@ -198,7 +205,7 @@ impl PptxTheme {
         {
             let mut stops = Vec::new();
             for gs in gs_lst.children_named("gs") {
-                let pos = gs.attr_f32("pos").unwrap_or(0.0) / 100_000.0;
+                let pos = gs.attr_f32("pos").unwrap_or(0.0) / OOXML_PCT_UNITS;
                 if let Some(c) = self.resolve_color_with_map(gs, clr_map_ovr) {
                     stops.push(GradientStop {
                         color: c,
@@ -213,11 +220,11 @@ impl PptxTheme {
                     let ftr = path.child("fillToRect");
                     let cx = ftr
                         .and_then(|f| f.attr_f32("l"))
-                        .map(|v| (v / 100_000.0).clamp(0.0, 1.0))
+                        .map(|v| (v / OOXML_PCT_UNITS).clamp(0.0, 1.0))
                         .unwrap_or(0.5);
                     let cy = ftr
                         .and_then(|f| f.attr_f32("t"))
-                        .map(|v| (v / 100_000.0).clamp(0.0, 1.0))
+                        .map(|v| (v / OOXML_PCT_UNITS).clamp(0.0, 1.0))
                         .unwrap_or(0.5);
                     return Some(Background::Gradient(Gradient {
                         kind: GradientKind::Radial { cx, cy },
@@ -228,7 +235,7 @@ impl PptxTheme {
                 let angle = grad
                     .child("lin")
                     .and_then(|l| l.attr_f32("ang"))
-                    .map(|a| (a / 60_000.0 + 90.0).rem_euclid(360.0))
+                    .map(|a| (a / OOXML_ANGLE_UNITS_PER_DEG + 90.0).rem_euclid(360.0))
                     .unwrap_or(180.0);
                 return Some(Background::Gradient(Gradient {
                     kind: GradientKind::Linear,

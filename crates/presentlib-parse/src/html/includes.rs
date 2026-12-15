@@ -85,7 +85,16 @@ fn resolve_element_includes(
     if el.tag == "slide"
         && let Some(src) = el.attrs.get("src")
     {
-        return resolve_slide_include(el, src, files, include_depth, element_depth, remaining);
+        return resolve_slide_include(
+            el,
+            src,
+            files,
+            IncludeBudget {
+                include_depth,
+                element_depth,
+                remaining,
+            },
+        );
     }
     let children = resolve_nested(
         &el.children,
@@ -103,16 +112,25 @@ fn resolve_element_includes(
     })])
 }
 
+struct IncludeBudget<'a> {
+    include_depth: usize,
+    element_depth: usize,
+    remaining: &'a Cell<usize>,
+}
+
 fn resolve_slide_include(
     el: &Element,
     src: &str,
     files: &Files<'_>,
-    include_depth: usize,
-    element_depth: usize,
-    remaining: &Cell<usize>,
+    budget: IncludeBudget<'_>,
 ) -> Result<Vec<DomNode>, ParseError> {
-    let resolved =
-        load_and_resolve_included_file(src, files, include_depth, element_depth + 1, remaining)?;
+    let resolved = load_and_resolve_included_file(
+        src,
+        files,
+        budget.include_depth,
+        budget.element_depth + 1,
+        budget.remaining,
+    )?;
     let has_slide_root = resolved
         .iter()
         .any(|n| matches!(n, DomNode::Element(e) if e.tag == "slide"));

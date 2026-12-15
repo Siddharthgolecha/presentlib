@@ -234,12 +234,26 @@ struct SequenceLayout {
     muted: Color,
 }
 
+struct MessageSpec<'a> {
+    from: usize,
+    to: usize,
+    label: &'a str,
+    dashed: bool,
+    y: f32,
+}
+
+struct NoteSpec<'a> {
+    p1: usize,
+    p2: Option<usize>,
+    right: bool,
+    text: &'a str,
+    y: f32,
+}
+
 impl SequenceLayout {
     fn new(
-        participant_count: usize,
-        step_count: usize,
-        width_pt: f32,
-        height_pt: f32,
+        (participant_count, step_count): (usize, usize),
+        (width_pt, height_pt): (f32, f32),
         theme: &Theme,
     ) -> Self {
         let p_count = participant_count.max(1);
@@ -363,10 +377,17 @@ impl SequenceLayout {
     }
 
     /// Arrow between two lifelines, or an elbow loop when a participant calls itself.
-    fn message(&self, from: usize, to: usize, label: &str, dashed: bool, y: f32) -> DiagramElement {
+    fn message(&self, msg: MessageSpec<'_>) -> DiagramElement {
+        let MessageSpec {
+            from,
+            to,
+            label,
+            dashed,
+            y,
+        } = msg;
         let x1 = self.centers[from];
         let x2 = self.centers[to];
-        let label = (!label.is_empty()).then(|| label.to_string());
+        let label_text = (!label.is_empty()).then(|| label.to_string());
         if from == to {
             DiagramElement {
                 x: x1,
@@ -376,7 +397,7 @@ impl SequenceLayout {
                 kind: DiagramElementKind::Connector {
                     routing: ConnectorRouting::Elbow,
                     arrow: ArrowHead::End,
-                    label,
+                    label: label_text,
                 },
                 bg: None,
                 border: Some(self.muted),
@@ -396,7 +417,7 @@ impl SequenceLayout {
                 kind: DiagramElementKind::Connector {
                     routing: ConnectorRouting::Straight,
                     arrow: ArrowHead::End,
-                    label,
+                    label: label_text,
                 },
                 bg: None,
                 border: Some(self.muted),
@@ -411,14 +432,14 @@ impl SequenceLayout {
     }
 
     /// Note beside one participant, or centred over two.
-    fn note(
-        &self,
-        p1: usize,
-        p2: Option<usize>,
-        right: bool,
-        text: &str,
-        y: f32,
-    ) -> DiagramElement {
+    fn note(&self, note: NoteSpec<'_>) -> DiagramElement {
+        let NoteSpec {
+            p1,
+            p2,
+            right,
+            text,
+            y,
+        } = note;
         let nw = NOTE_MAX_WIDTH_PT.min(self.width_pt * NOTE_WIDTH_FRACTION);
         let nh = 24.0;
         let nx = if let Some(p2_idx) = p2 {
@@ -457,10 +478,8 @@ pub(crate) fn layout_sequence(
     theme: &Theme,
 ) -> Vec<DiagramElement> {
     let layout = SequenceLayout::new(
-        seq.participants.len(),
-        seq.steps.len(),
-        width_pt,
-        height_pt,
+        (seq.participants.len(), seq.steps.len()),
+        (width_pt, height_pt),
         theme,
     );
     let mut elems = Vec::new();
@@ -491,14 +510,26 @@ pub(crate) fn layout_sequence(
                 if *deactivate_from && let Some(y0) = act_starts.remove(from) {
                     elems.push(layout.activation_bar(*from, y0, y));
                 }
-                elems.push(layout.message(*from, *to, label, *dashed, y));
+                elems.push(layout.message(MessageSpec {
+                    from: *from,
+                    to: *to,
+                    label,
+                    dashed: *dashed,
+                    y,
+                }));
             }
             SeqStep::Note {
                 p1,
                 p2,
                 right,
                 text,
-            } => elems.push(layout.note(*p1, *p2, *right, text, y)),
+            } => elems.push(layout.note(NoteSpec {
+                p1: *p1,
+                p2: *p2,
+                right: *right,
+                text,
+                y,
+            })),
         }
     }
 

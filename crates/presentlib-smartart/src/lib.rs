@@ -54,14 +54,22 @@ pub(crate) fn resolve_palette_colors(theme: &Theme, spec_colors: &[String]) -> V
         .collect()
 }
 
-pub(crate) fn resolve_item_color(
-    theme: &Theme,
-    scheme: SmartArtColorScheme,
-    explicit: Option<Color>,
-    spec_colors: &[String],
-    idx: usize,
-    total: usize,
-) -> Color {
+pub(crate) struct ItemColorQuery<'a> {
+    pub(crate) scheme: SmartArtColorScheme,
+    pub(crate) explicit: Option<Color>,
+    pub(crate) spec_colors: &'a [String],
+    pub(crate) idx: usize,
+    pub(crate) total: usize,
+}
+
+pub(crate) fn resolve_item_color(theme: &Theme, query: ItemColorQuery<'_>) -> Color {
+    let ItemColorQuery {
+        scheme,
+        explicit,
+        spec_colors,
+        idx,
+        total,
+    } = query;
     if let Some(c) = explicit {
         return c;
     }

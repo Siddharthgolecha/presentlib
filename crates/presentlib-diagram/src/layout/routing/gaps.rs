@@ -115,24 +115,27 @@ fn place_gap_labels(
     label_space
 }
 
+pub(super) struct GapPlanInputs<'a> {
+    pub(super) layered: &'a LayeredGraph,
+    pub(super) xs: &'a [Vec<f32>],
+    pub(super) labels: &'a [Option<(f32, f32)>],
+    pub(super) layer_of: &'a [usize],
+    pub(super) horizontal: bool,
+    pub(super) pos: &'a [f32],
+}
+
 /// Reserve channels and label room in every odd layer.
-pub(super) fn plan_gaps(
-    layered: &LayeredGraph,
-    xs: &[Vec<f32>],
-    labels: &[Option<(f32, f32)>],
-    layer_of: &[usize],
-    horizontal: bool,
-    pos: &[f32],
-) -> GapPlan {
-    let pieces = collect_pieces(layered, xs, layer_of);
-    let base = if horizontal { H_GAP } else { V_GAP };
-    let mut channel_of: Vec<Vec<Option<usize>>> = layered
+pub(super) fn plan_gaps(inputs: &GapPlanInputs<'_>) -> GapPlan {
+    let pieces = collect_pieces(inputs.layered, inputs.xs, inputs.layer_of);
+    let base = if inputs.horizontal { H_GAP } else { V_GAP };
+    let mut channel_of: Vec<Vec<Option<usize>>> = inputs
+        .layered
         .chains
         .iter()
         .map(|chain| vec![None; slots(chain)])
         .collect();
-    let mut gaps = vec![Gap::default(); layered.layers.len()];
-    let mut label_offsets = vec![None; layered.chains.len()];
+    let mut gaps = vec![Gap::default(); inputs.layered.layers.len()];
+    let mut label_offsets = vec![None; inputs.layered.chains.len()];
     for (li, layer_pieces) in pieces.iter().enumerate() {
         if li % 2 == 0 {
             continue;
@@ -141,7 +144,12 @@ pub(super) fn plan_gaps(
         for (piece, channel) in layer_pieces.iter().zip(assigned) {
             channel_of[piece.chain][piece.slot] = channel;
         }
-        let labels_in_gap = gap_labels(layered, layer_pieces, labels, horizontal, pos);
+        let labels_in_gap = gap_labels(
+            inputs.layered,
+            layer_pieces,
+            inputs.labels,
+            (inputs.horizontal, inputs.pos),
+        );
         let label_flow = labels_in_gap
             .iter()
             .map(|label| label.flow)
@@ -169,8 +177,7 @@ fn gap_labels(
     layered: &LayeredGraph,
     layer_pieces: &[Piece],
     labels: &[Option<(f32, f32)>],
-    horizontal: bool,
-    pos: &[f32],
+    (horizontal, pos): (bool, &[f32]),
 ) -> Vec<GapLabel> {
     layer_pieces
         .iter()

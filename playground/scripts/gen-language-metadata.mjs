@@ -42,7 +42,7 @@ const sourceFiles = [
   "docs/html-reference.md",
   "docs/css-reference.md",
   "docs/api-reference.md",
-  "crates/presentlib-parse/src/html/lower.rs",
+  "crates/presentlib-parse/src/html/lower/mod.rs",
   "crates/presentlib-parse/src/html/deck.rs",
   "crates/presentlib-parse/src/html/chart.rs",
   "crates/presentlib-parse/src/html/table.rs",
@@ -51,6 +51,14 @@ const sourceFiles = [
   "crates/presentlib-parse/src/html/includes.rs",
   "crates/presentlib-parse/src/html/tokenizer.rs",
   "crates/presentlib-parse/src/html/mod.rs",
+  "crates/presentlib-parse/src/html/lower/animation.rs",
+  "crates/presentlib-parse/src/html/lower/codeblock.rs",
+  "crates/presentlib-parse/src/html/lower/containers.rs",
+  "crates/presentlib-parse/src/html/lower/form.rs",
+  "crates/presentlib-parse/src/html/lower/media.rs",
+  "crates/presentlib-parse/src/html/lower/shapes.rs",
+  "crates/presentlib-parse/src/html/lower/table.rs",
+  "crates/presentlib-parse/src/html/lower/text.rs",
   "crates/presentlib-style/src/declarations/layout.rs",
   "crates/presentlib-style/src/declarations/box_model.rs",
   "crates/presentlib-style/src/declarations/decoration.rs",
@@ -114,6 +122,24 @@ function extractDirectMatchArms(block) {
   return props;
 }
 
+function extractNameMatchArms(source) {
+  const props = new Set();
+  for (const match of source.matchAll(/match name\s*\{/g)) {
+    let depth = 1;
+    let end = match.index + match[0].length;
+    for (; end < source.length && depth > 0; end++) {
+      if (source[end] === "{") depth++;
+      else if (source[end] === "}") depth--;
+    }
+    if (depth === 0) {
+      for (const prop of extractDirectMatchArms(source.slice(match.index, end))) {
+        props.add(prop);
+      }
+    }
+  }
+  return props;
+}
+
 // ---------------------------------------------------------------------------
 // 1. Parse Rust sources
 // ---------------------------------------------------------------------------
@@ -121,8 +147,8 @@ function extractDirectMatchArms(block) {
 function extractRustTags() {
   const tags = new Set();
 
-  // lower.rs: lower_element
-  const lowerSrc = readText("crates/presentlib-parse/src/html/lower.rs");
+  // lower/mod.rs: lower_element
+  const lowerSrc = readText("crates/presentlib-parse/src/html/lower/mod.rs");
   const lowerElMatch = lowerSrc.match(/fn lower_element\([^)]*\)[^{]*\{([\s\S]*?)\n\}/);
   if (lowerElMatch) {
     for (const t of extractDirectMatchArms(lowerElMatch[1])) {
@@ -233,69 +259,32 @@ function extractRustTags() {
 function extractRustCssProperties() {
   const props = new Set();
 
-  const parseFnBlocks = (file, fnNames) => {
-    const src = readText(file);
-    for (const fnName of fnNames) {
-      const regex = new RegExp(`fn ${fnName}[^{]*\\{([\\s\\S]*?)\\n\\}`);
-      const m = src.match(regex);
-      if (m) {
-        // Find `match name { ... }` inside the function
-        const matchName = m[1].match(/match name[^{]*\{([\s\S]*?)\n    \}/);
-        if (matchName) {
-          for (const arm of extractDirectMatchArms(matchName[0])) {
-            props.add(arm);
-          }
-        }
-      }
-    }
-  };
-
-  parseFnBlocks("crates/presentlib-style/src/declarations/layout.rs", [
-    "apply_flex_declaration",
-    "apply_gap_declaration",
-    "apply_size_declaration",
-    "apply_grid_declaration",
-  ]);
-
-  parseFnBlocks("crates/presentlib-style/src/declarations/box_model.rs", [
-    "apply_box_model_declaration",
-  ]);
+  const declarationFiles = [
+    "layout.rs",
+    "box_model.rs",
+    "decoration.rs",
+    "background.rs",
+    "border.rs",
+    "text.rs",
+    "smartart.rs",
+  ];
+  for (const file of declarationFiles) {
+    const source = readText(`crates/presentlib-style/src/declarations/${file}`);
+    for (const property of extractNameMatchArms(source)) props.add(property);
+  }
 
   // The box model dispatches spacing properties by prefix and matches their suffixes separately.
   const boxModel = readText("crates/presentlib-style/src/declarations/box_model.rs");
-  const spacingMatch = boxModel.match(/let index = match side \{([\s\S]*?)\n    \};/);
-  if (spacingMatch) {
-    for (const match of boxModel.matchAll(/name\.strip_prefix\("([a-z]+)"\)/g)) {
-      props.add(match[1]);
-      for (const suffix of spacingMatch[1].matchAll(/"(-[a-z]+)"\s*=>/g)) {
-        props.add(match[1] + suffix[1]);
-      }
+  for (const match of boxModel.matchAll(/name\.strip_prefix\("(padding|margin)"\)/g)) {
+    props.add(match[1]);
+    for (const side of ["top", "right", "bottom", "left"]) {
+      props.add(`${match[1]}-${side}`);
     }
   }
 
-  parseFnBlocks("crates/presentlib-style/src/declarations/decoration.rs", [
-    "apply_decoration_declaration",
-  ]);
-
-  parseFnBlocks("crates/presentlib-style/src/declarations/background.rs", [
-    "apply_background_declaration",
-  ]);
-
-  parseFnBlocks("crates/presentlib-style/src/declarations/border.rs", [
-    "apply_border_declaration",
-  ]);
-
-  parseFnBlocks("crates/presentlib-style/src/declarations/text.rs", [
-    "apply_text_declaration",
-  ]);
-
-  parseFnBlocks("crates/presentlib-style/src/declarations/smartart.rs", [
-    "apply_smartart_declaration",
-  ]);
-
-  parseFnBlocks("crates/presentlib-style/src/cascade.rs", [
-    "resolve_axis_rule_styles",
-  ]);
+  for (const property of extractNameMatchArms(
+    readText("crates/presentlib-style/src/cascade.rs"),
+  )) props.add(property);
 
   // Border sides and longhands
   const sides = ["top", "right", "bottom", "left"];

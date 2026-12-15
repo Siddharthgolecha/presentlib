@@ -38,21 +38,18 @@ pub fn parse_smartart_data(
     let points = collect_semantic_points(pt_lst, theme, clr_map_ovr);
     let children_map = build_children_map(root, &points);
 
-    let mut visited = HashSet::new();
+    let mut tree = ItemTree {
+        points: &points,
+        children_map: &children_map,
+        visited: HashSet::new(),
+    };
     let mut items = Vec::new();
     if let Some(top_ids) = doc_id.as_ref().and_then(|id| children_map.get(id)) {
-        push_items(top_ids, &points, &children_map, &mut visited, 0, &mut items);
+        tree.push_items(top_ids, 0, &mut items);
     }
     // Fallback: if no `doc` parOf edges matched, emit remaining non-empty semantic nodes flat.
     if items.is_empty() {
-        push_items(
-            &points.order,
-            &points,
-            &children_map,
-            &mut visited,
-            0,
-            &mut items,
-        );
+        tree.push_items(&points.order, 0, &mut items);
     }
     if items.is_empty() {
         return None;
@@ -169,51 +166,38 @@ fn build_children_map(root: &XmlNode, points: &SemanticPoints) -> ChildrenMap {
 
 const MAX_SMARTART_DEPTH: usize = 64;
 
-fn push_items(
-    ids: &[String],
-    points: &SemanticPoints,
-    children_map: &ChildrenMap,
-    visited: &mut HashSet<String>,
-    depth: usize,
-    items: &mut Vec<SmartArtItem>,
-) {
-    items.extend(
-        ids.iter()
-            .filter_map(|id| build_item(id, points, children_map, visited, depth)),
-    );
+/// Assembles the item tree from the semantic points, visiting each point at most once.
+struct ItemTree<'a> {
+    points: &'a SemanticPoints,
+    children_map: &'a ChildrenMap,
+    visited: HashSet<String>,
 }
 
-fn build_item(
-    id: &str,
-    points: &SemanticPoints,
-    children_map: &ChildrenMap,
-    visited: &mut HashSet<String>,
-    depth: usize,
-) -> Option<SmartArtItem> {
-    if depth >= MAX_SMARTART_DEPTH || !visited.insert(id.to_string()) {
-        return None;
+impl ItemTree<'_> {
+    fn push_items(&mut self, ids: &[String], depth: usize, items: &mut Vec<SmartArtItem>) {
+        items.extend(ids.iter().filter_map(|id| self.build_item(id, depth)));
     }
-    let raw = points.by_id.get(id)?;
-    let mut children = Vec::new();
-    if let Some(child_ids) = children_map.get(id) {
-        push_items(
-            child_ids,
-            points,
-            children_map,
-            visited,
-            depth + 1,
-            &mut children,
-        );
+
+    fn build_item(&mut self, id: &str, depth: usize) -> Option<SmartArtItem> {
+        if depth >= MAX_SMARTART_DEPTH || !self.visited.insert(id.to_string()) {
+            return None;
+        }
+        let (points, children_map) = (self.points, self.children_map);
+        let raw = points.by_id.get(id)?;
+        let mut children = Vec::new();
+        if let Some(child_ids) = children_map.get(id) {
+            self.push_items(child_ids, depth + 1, &mut children);
+        }
+        let item = SmartArtItem {
+            title: raw.title.clone(),
+            body: raw.body.clone(),
+            children,
+            role: raw.role,
+            fill: raw.fill,
+            ..Default::default()
+        };
+        if item.is_empty() { None } else { Some(item) }
     }
-    let item = SmartArtItem {
-        title: raw.title.clone(),
-        body: raw.body.clone(),
-        children,
-        role: raw.role,
-        fill: raw.fill,
-        ..Default::default()
-    };
-    if item.is_empty() { None } else { Some(item) }
 }
 
 fn extract_dgm_paragraphs(pt: &XmlNode) -> Vec<Vec<RichSpan>> {

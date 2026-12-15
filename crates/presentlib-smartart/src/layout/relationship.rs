@@ -151,30 +151,40 @@ pub(super) fn layout_converging(b: &mut LayoutBuilder<'_>, w: f32, h: f32) {
     }
 
     if let Some(tgt) = target {
-        let tgt_h = (h * CONVERGING_TARGET_HEIGHT_RATIO).max(CONVERGING_TARGET_MIN_HEIGHT_PT);
-        let tgt_y = (h - tgt_h) * 0.5;
-        let fill = b.item_fill(tgt, inputs.len(), n);
-        let tc = tgt.text_color.unwrap_or_else(|| contrasting_text(fill));
-        b.push_shape(ShapeSpec {
-            name: "Outcome".to_string(),
-            geom: DiagramGeom::RoundRect {
-                radius_pt: b.radius(tgt),
-            },
-            x: right_x,
-            y: tgt_y,
-            w: right_w,
-            h: tgt_h,
-            fill,
-            fill_opacity: 1.0,
-            stroke: b.item_stroke(tgt, inputs.len(), n, None),
-            title: tgt.title.clone(),
-            body: item_body_with_children(tgt),
-            text_color: tc,
-            h_align: HAlign::Center,
-            v_align: VAlign::Middle,
-        });
-        b.attach_item_extras(tgt, true);
+        push_converging_outcome(b, tgt, (right_x, right_w, h), inputs.len(), n);
     }
+}
+
+fn push_converging_outcome(
+    b: &mut LayoutBuilder<'_>,
+    tgt: &SmartArtItem,
+    (right_x, right_w, h): (f32, f32, f32),
+    idx: usize,
+    total: usize,
+) {
+    let tgt_h = (h * CONVERGING_TARGET_HEIGHT_RATIO).max(CONVERGING_TARGET_MIN_HEIGHT_PT);
+    let tgt_y = (h - tgt_h) * 0.5;
+    let fill = b.item_fill(tgt, idx, total);
+    let tc = tgt.text_color.unwrap_or_else(|| contrasting_text(fill));
+    b.push_shape(ShapeSpec {
+        name: "Outcome".to_string(),
+        geom: DiagramGeom::RoundRect {
+            radius_pt: b.radius(tgt),
+        },
+        x: right_x,
+        y: tgt_y,
+        w: right_w,
+        h: tgt_h,
+        fill,
+        fill_opacity: 1.0,
+        stroke: b.item_stroke(tgt, idx, total, None),
+        title: tgt.title.clone(),
+        body: item_body_with_children(tgt),
+        text_color: tc,
+        h_align: HAlign::Center,
+        v_align: VAlign::Middle,
+    });
+    b.attach_item_extras(tgt, true);
 }
 
 pub(super) fn layout_target(b: &mut LayoutBuilder<'_>, w: f32, h: f32) {

@@ -15,7 +15,7 @@ mod text;
 
 use presentlib_ir::Theme;
 
-pub(crate) use attrs::apply_html_attrs;
+pub(crate) use attrs::{AttrContext, CascadePass, apply_html_attrs};
 pub(crate) use kind::apply_kind_defaults;
 
 use crate::ComputedStyle;

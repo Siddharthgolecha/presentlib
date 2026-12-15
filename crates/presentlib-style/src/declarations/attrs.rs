@@ -6,94 +6,144 @@ use crate::values::VarScope;
 use crate::values::expand_vars;
 use crate::{ComputedStyle, Position};
 
+/// Which half of the two-pass cascade is being applied. `font-size` goes first so `em`
+/// lengths in the second pass resolve against the node's own font size.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum CascadePass {
+    FontSize,
+    Remaining,
+}
+
+impl CascadePass {
+    /// Whether a property belongs to this pass, given whether it is the `font-size` property.
+    pub(crate) fn includes(self, is_font_size: bool) -> bool {
+        (self == Self::FontSize) == is_font_size
+    }
+}
+
+/// Everything needed to resolve an attribute value into a declaration value.
+#[derive(Clone, Copy)]
+pub(crate) struct AttrContext<'a> {
+    pub(crate) vars: &'a VarScope<'a>,
+    pub(crate) theme: &'a Theme,
+    pub(crate) env: ValueEnv,
+}
+
 pub(crate) fn apply_html_attrs(
     node: &Node,
     style: &mut ComputedStyle,
-    vars: &VarScope<'_>,
-    theme: &Theme,
-    env: ValueEnv,
-    font_only: bool,
+    cx: AttrContext<'_>,
+    pass: CascadePass,
 ) {
-    for (k, raw_v) in &node.attrs {
-        if matches!(k.as_str(), "size" | "font-size") != font_only {
+    for (name, raw_value) in &node.attrs {
+        if !pass.includes(matches!(name.as_str(), "size" | "font-size")) {
             continue;
         }
-        let Some(v) = expand_vars(raw_v, vars) else {
+        let Some(value) = expand_vars(raw_value, cx.vars) else {
             continue;
         };
-        let v = if matches!(
-            k.as_str(),
-            "width"
-                | "height"
-                | "flex"
-                | "gap"
-                | "row-gap"
-                | "row_gap"
-                | "column-gap"
-                | "column_gap"
-                | "padding"
-                | "margin"
-                | "size"
-                | "font-size"
-                | "radius"
-                | "border-radius"
-                | "border"
-                | "border-width"
-                | "line-width"
-                | "x"
-                | "left"
-                | "y"
-                | "top"
-        ) {
-            let Some(resolved) = resolve_lengths(&v, env) else {
+        let value = if takes_lengths(name) {
+            let Some(resolved) = resolve_lengths(&value, cx.env) else {
                 continue;
             };
             resolved
         } else {
-            v
+            value
         };
-        let _ = match k.as_str() {
-            "width" => apply_declaration("width", &v, style, theme),
-            "height" => apply_declaration("height", &v, style, theme),
-            "flex" => apply_declaration("flex", &v, style, theme),
-            "gap" => apply_declaration("gap", &v, style, theme),
-            "row-gap" | "row_gap" => apply_declaration("row-gap", &v, style, theme),
-            "column-gap" | "column_gap" => apply_declaration("column-gap", &v, style, theme),
-            "padding" => apply_declaration("padding", &v, style, theme),
-            "margin" => apply_declaration("margin", &v, style, theme),
-            "align" | "align-items" => apply_declaration("align-items", &v, style, theme),
-            "justify" | "justify-content" => apply_declaration("justify-content", &v, style, theme),
-            "align-self" => apply_declaration("align-self", &v, style, theme),
-            "bg" | "background" | "fill" => apply_declaration("background", &v, style, theme),
-            "color" => apply_declaration("color", &v, style, theme),
-            "size" | "font-size" => {
-                apply_declaration("font-size", &env.resolve_font_percentage(v), style, theme)
-            }
-            "weight" | "font-weight" => apply_declaration("font-weight", &v, style, theme),
-            "font" | "font-family" => apply_declaration("font-family", &v, style, theme),
-            "text-align" => apply_declaration("text-align", &v, style, theme),
-            "valign" | "vertical-align" => apply_declaration("vertical-align", &v, style, theme),
-            "radius" | "border-radius" => apply_declaration("border-radius", &v, style, theme),
-            "border" => apply_declaration("border", &v, style, theme),
-            "border-color" | "line" => apply_declaration("border-color", &v, style, theme),
-            "border-width" | "line-width" => apply_declaration("border-width", &v, style, theme),
-            "opacity" => apply_declaration("opacity", &v, style, theme),
-            "span" => {
-                if let Ok(n) = v.trim().parse::<usize>() {
-                    style.grid_span = n.max(1);
-                    style.grid_column = None;
-                }
-                true
-            }
-            "x" | "left" => {
-                style.position = Position::Absolute;
-                apply_declaration("left", &v, style, theme)
-            }
-            "y" | "top" => {
-                style.position = Position::Absolute;
-                apply_declaration("top", &v, style, theme)
-            }
-            _ => false,
-        };
+        apply_attr(name, value, style, cx);
     }
+}
+
+/// Attributes whose values may contain CSS lengths needing resolution.
+fn takes_lengths(attr: &str) -> bool {
+    matches!(
+        attr,
+        "width"
+            | "height"
+            | "flex"
+            | "gap"
+            | "row-gap"
+            | "row_gap"
+            | "column-gap"
+            | "column_gap"
+            | "padding"
+            | "margin"
+            | "size"
+            | "font-size"
+            | "radius"
+            | "border-radius"
+            | "border"
+            | "border-width"
+            | "line-width"
+            | "x"
+            | "left"
+            | "y"
+            | "top"
+    )
+}
+
+fn apply_attr(attr: &str, value: String, style: &mut ComputedStyle, cx: AttrContext<'_>) {
+    let theme = cx.theme;
+    let _ = match attr {
+        "size" | "font-size" => apply_declaration(
+            "font-size",
+            &cx.env.resolve_font_percentage(value),
+            style,
+            theme,
+        ),
+        "span" => apply_grid_span(&value, style),
+        "x" | "left" => apply_absolute_offset("left", &value, style, theme),
+        "y" | "top" => apply_absolute_offset("top", &value, style, theme),
+        _ => match css_property(attr) {
+            Some(property) => apply_declaration(property, &value, style, theme),
+            None => false,
+        },
+    };
+}
+
+/// The CSS property a plain presentational attribute maps onto.
+fn css_property(attr: &str) -> Option<&'static str> {
+    Some(match attr {
+        "width" => "width",
+        "height" => "height",
+        "flex" => "flex",
+        "gap" => "gap",
+        "row-gap" | "row_gap" => "row-gap",
+        "column-gap" | "column_gap" => "column-gap",
+        "padding" => "padding",
+        "margin" => "margin",
+        "align" | "align-items" => "align-items",
+        "justify" | "justify-content" => "justify-content",
+        "align-self" => "align-self",
+        "bg" | "background" | "fill" => "background",
+        "color" => "color",
+        "weight" | "font-weight" => "font-weight",
+        "font" | "font-family" => "font-family",
+        "text-align" => "text-align",
+        "valign" | "vertical-align" => "vertical-align",
+        "radius" | "border-radius" => "border-radius",
+        "border" => "border",
+        "border-color" | "line" => "border-color",
+        "border-width" | "line-width" => "border-width",
+        "opacity" => "opacity",
+        _ => return None,
+    })
+}
+
+fn apply_grid_span(value: &str, style: &mut ComputedStyle) -> bool {
+    if let Ok(n) = value.trim().parse::<usize>() {
+        style.grid_span = n.max(1);
+        style.grid_column = None;
+    }
+    true
+}
+
+fn apply_absolute_offset(
+    property: &str,
+    value: &str,
+    style: &mut ComputedStyle,
+    theme: &Theme,
+) -> bool {
+    style.position = Position::Absolute;
+    apply_declaration(property, value, style, theme)
 }

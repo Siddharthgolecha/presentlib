@@ -88,11 +88,14 @@ fn render_pdf_with_libreoffice(
     cmd.args(["--headless", "--convert-to", "pdf", "--outdir"])
         .arg(work.path())
         .arg(&pptx_path);
+    let invocation = process::Invocation {
+        work: work.path(),
+        input: None,
+        output_file: Some(&staged_pdf),
+    };
     process::run_with_timeout(
         cmd,
-        work.path(),
-        None,
-        Some(&staged_pdf),
+        invocation,
         presentlib_ir::security::limits().verifier_timeout,
     )
     .map_err(|error| format!("LibreOffice verification failed: {error}"))?;
