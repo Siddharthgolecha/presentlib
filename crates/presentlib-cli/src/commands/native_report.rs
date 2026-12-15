@@ -1,4 +1,4 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
 use presentlib_decompile::{DecompileOptions, DecompileWarning, decompile_pptx_file};
@@ -12,7 +12,7 @@ mod package;
 
 use feature::Feature;
 pub(super) use feature::{authored_features, count_authored};
-use package::{PackageScan, scan_package};
+use package::{PackageScan, effective_transition, scan_package};
 
 type Counts = BTreeMap<String, usize>;
 
@@ -21,10 +21,52 @@ pub(super) struct NativeReport {
     pub features: Vec<Feature>,
     pub emitted: Counts,
     pub rebuilt: Counts,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub transitions: Vec<TransitionComparison>,
     pub lost: Counts,
     pub rebuild_error: Option<String>,
     pub decompile_warnings: Vec<DecompileWarning>,
     pub authoring_diagnostics: Vec<presentlib_ir::Diagnostic>,
+}
+
+#[derive(Serialize)]
+pub(super) struct TransitionComparison {
+    slide: usize,
+    effect: Option<presentlib_ir::Transition>,
+    advance: presentlib_ir::SlideAdvance,
+    rebuilt_effect: Option<presentlib_ir::Transition>,
+    rebuilt_advance: Option<presentlib_ir::SlideAdvance>,
+    preserved: Option<bool>,
+}
+
+fn compare_transitions(
+    emitted: &PackageScan,
+    rebuilt: &PackageScan,
+    can_compare: bool,
+) -> Vec<TransitionComparison> {
+    let slides: BTreeSet<_> = emitted
+        .playback
+        .keys()
+        .chain(rebuilt.playback.keys())
+        .copied()
+        .collect();
+    slides
+        .into_iter()
+        .map(|slide| {
+            let original = emitted.playback.get(&slide).copied().unwrap_or_default();
+            let rebuilt = rebuilt.playback.get(&slide).copied().unwrap_or_default();
+            let preserved = original.1 == rebuilt.1
+                && original.0.map(effective_transition) == rebuilt.0.map(effective_transition);
+            TransitionComparison {
+                slide,
+                effect: original.0,
+                advance: original.1,
+                rebuilt_effect: can_compare.then_some(rebuilt.0).flatten(),
+                rebuilt_advance: can_compare.then_some(rebuilt.1),
+                preserved: can_compare.then_some(preserved),
+            }
+        })
+        .collect()
 }
 
 pub(super) fn check(pptx: &Path, layout: LayoutDeck) -> CliResult<NativeReport> {
@@ -63,8 +105,10 @@ pub(super) fn check(pptx: &Path, layout: LayoutDeck) -> CliResult<NativeReport> 
             .then(|| rebuilt.slides.get(&feature.slide).unwrap_or(&empty));
         feature.compare(original, rebuilt_slide);
     }
+    let transitions = compare_transitions(&emitted, &rebuilt, rebuild_error.is_none());
     Ok(NativeReport {
         features,
+        transitions,
         emitted: emitted.combined,
         rebuilt: rebuilt.combined,
         lost,
@@ -105,6 +149,17 @@ pub(super) fn print(report: &NativeReport) {
         {
             println!("  {lost} matching slide XML occurrence(s) lost on rebuild");
         }
+    }
+    for transition in &report.transitions {
+        let status = match transition.preserved {
+            Some(true) => "preserved",
+            Some(false) => "changed",
+            None => "rebuild unavailable",
+        };
+        println!(
+            "Slide {} transition and advance settings {status}",
+            transition.slide
+        );
     }
     println!("Native slide XML features (emitted / rebuilt / lost)");
     for (name, emitted) in &report.emitted {

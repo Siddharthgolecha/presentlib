@@ -176,7 +176,7 @@ pub(crate) fn render_slide(
         slide.name.as_deref(),
         &bg_xml,
         &tree.sp_tree,
-        &animations::transition_xml(slide.transition),
+        &crate::transition::transition_xml(slide.transition, slide.advance),
         &animations::timing_xml(&tree.animated, &tree.media_timing),
         match slide
             .root

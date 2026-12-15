@@ -1,56 +1,10 @@
-//! OOXML `<p:transition>` and `<p:timing>` entrance/exit/emphasis animation parser.
+//! OOXML `<p:timing>` entrance/exit/emphasis animation parser.
 
 use std::collections::HashMap;
 
-use presentlib_ir::{
-    Animation, AnimationKind, AnimationTrigger, Direction, Transition, TransitionKind,
-};
+use presentlib_ir::{Animation, AnimationKind, AnimationTrigger, Direction};
 
 use crate::xml_util::XmlNode;
-
-fn parse_dir(raw: Option<&str>) -> Option<Direction> {
-    match raw {
-        Some("l") => Some(Direction::Left),
-        Some("r") => Some(Direction::Right),
-        Some("u") => Some(Direction::Up),
-        Some("d") => Some(Direction::Down),
-        _ => None,
-    }
-}
-
-pub fn parse_transition(slide_root: &XmlNode) -> Option<Transition> {
-    let tr = slide_root.child("transition").or_else(|| {
-        slide_root
-            .child("AlternateContent")
-            .and_then(|ac| ac.child("Choice"))
-            .and_then(|ch| ch.child("transition"))
-    })?;
-    let duration_ms = match tr.attr("spd") {
-        Some("fast") => 250,
-        Some("slow") => 900,
-        _ => 500,
-    };
-    let (kind, direction) = tr.children_elements().find_map(|c| {
-        let dir = parse_dir(c.attr("dir"));
-        match c.local_name.as_str() {
-            "fade" => Some((TransitionKind::Fade, None)),
-            "push" => Some((TransitionKind::Push, dir)),
-            "wipe" => Some((TransitionKind::Wipe, dir)),
-            "cut" => Some((TransitionKind::Cut, None)),
-            "zoom" => Some((TransitionKind::Zoom, None)),
-            "morph" => Some((TransitionKind::Morph, None)),
-            "split" => Some((TransitionKind::Split, None)),
-            "pull" => Some((TransitionKind::Reveal, dir)),
-            "cover" => Some((TransitionKind::Cover, dir)),
-            _ => None,
-        }
-    })?;
-    Some(Transition {
-        kind,
-        duration_ms,
-        direction,
-    })
-}
 
 fn infer_filter_direction(filter: &str) -> Option<Direction> {
     if filter.contains("fromLeft") || filter.contains("(left)") {

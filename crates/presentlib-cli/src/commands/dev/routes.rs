@@ -10,8 +10,9 @@ use axum::http::{HeaderMap, StatusCode, header};
 use axum::middleware::{self, Next};
 use axum::response::{Html, IntoResponse, Response};
 use axum::routing::get;
-use axum::{Extension, Router};
+use axum::{Extension, Json, Router};
 use presentlib_pptx::render_pptx_bytes;
+use presentlib_svg::playback::LayerMode;
 
 use super::AppState;
 use crate::pipeline::{file_stem_or_deck, parent_or_cwd};
@@ -22,6 +23,11 @@ pub(super) fn build_router(state: Arc<AppState>, addr: SocketAddr) -> Router {
     Router::new()
         .route("/", get(index_handler))
         .route("/api/state", get(state_handler))
+        .route(
+            "/api/playback/{revision}/{index}/{mode}",
+            get(playback_handler),
+        )
+        .route("/player/{asset}", get(player_asset))
         .route("/api/download.pptx", get(download_pptx_handler))
         .route("/ws", get(ws_handler))
         .route("/{*path}", get(asset_handler))
@@ -70,6 +76,40 @@ async fn index_handler() -> Response {
         Html(STUDIO_HTML),
     )
         .into_response()
+}
+
+async fn player_asset(AxumPath(asset): AxumPath<String>) -> Response {
+    let (content_type, body) = match asset.as_str() {
+        "player.mjs" => ("text/javascript", include_str!("../../player/player.mjs")),
+        "effects.mjs" => ("text/javascript", include_str!("../../player/effects.mjs")),
+        "transitions.css" => ("text/css", include_str!("../../player/transitions.css")),
+        _ => return StatusCode::NOT_FOUND.into_response(),
+    };
+    (
+        [
+            (header::CONTENT_TYPE, content_type),
+            (header::X_CONTENT_TYPE_OPTIONS, "nosniff"),
+        ],
+        body,
+    )
+        .into_response()
+}
+
+async fn playback_handler(
+    State(state): State<Arc<AppState>>,
+    AxumPath((revision, index, mode)): AxumPath<(u64, usize, LayerMode)>,
+) -> Response {
+    match super::studio::artwork(state, revision, index, mode).await {
+        Ok(artwork) => (
+            [
+                (header::CACHE_CONTROL, "no-store"),
+                (header::X_CONTENT_TYPE_OPTIONS, "nosniff"),
+            ],
+            Json(artwork),
+        )
+            .into_response(),
+        Err(error) => (StatusCode::CONFLICT, error).into_response(),
+    }
 }
 
 async fn state_handler(State(state): State<Arc<AppState>>) -> Response {

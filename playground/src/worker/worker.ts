@@ -161,6 +161,12 @@ function handleMessage(event: MessageEvent<WorkerRequest>): void {
         break;
       }
 
+      case "preparePlayback": {
+        const prepared = compiler.preparePlayback(req.revision, req.index, JSON.stringify(req.mode));
+        postResponse({type: "ok", id: req.id, data: JSON.parse(prepared)});
+        break;
+      }
+
       case "pptx": {
         const bytes = compiler.compilePptx(JSON.stringify(req.request));
         const copy = new Uint8Array(bytes.byteLength);

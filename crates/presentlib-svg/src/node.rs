@@ -50,6 +50,10 @@ impl SvgRenderer<'_> {
         if ln.style.display == Display::None {
             return;
         }
+        let captured = self
+            .motion
+            .as_mut()
+            .is_some_and(|capture| capture.begin(ln.node.morph_id(), ln.rect, self.out.len()));
         let opacity = opacity_attr(ln);
 
         let link_href = ln
@@ -84,6 +88,9 @@ impl SvgRenderer<'_> {
             self.out.push_str("</a>");
         }
 
+        if captured && let Some(capture) = &mut self.motion {
+            capture.end(self.out.len());
+        }
         if self.opts.show_boxes && ln.node.tag != "spacer" {
             self.emit_debug_box(ln);
         }

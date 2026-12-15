@@ -28,6 +28,7 @@ pub(crate) struct SvgRenderer<'a> {
     /// Slide body markup.
     pub(crate) out: String,
     pub(crate) zoom: Option<&'a crate::zoom::ZoomPreviews<'a>>,
+    pub(crate) motion: Option<crate::playback::Capture>,
 }
 
 impl<'a> SvgRenderer<'a> {
@@ -46,6 +47,7 @@ impl<'a> SvgRenderer<'a> {
             def_counter: 0,
             out: String::new(),
             zoom: None,
+            motion: None,
         }
     }
 
@@ -158,6 +160,16 @@ pub(crate) fn render_slide(inputs: &RenderSlideInputs<'_>, font_system: &mut Fon
     if slide.root.node.attrs.contains_key("pptx") {
         return render_reused_slide(slide, inputs.opts.asset_source());
     }
+    let layers = render_slide_with_layers(inputs, font_system, false);
+    layers.svg(&layers.body)
+}
+
+pub(crate) fn render_slide_with_layers(
+    inputs: &RenderSlideInputs<'_>,
+    font_system: &mut FontSystem,
+    capture_motion: bool,
+) -> crate::playback::RenderedLayers {
+    let slide = inputs.slide;
     let sctx = SlideCtx {
         slide_num: slide.index + 1,
         slide_count: inputs.slide_count,
@@ -168,19 +180,23 @@ pub(crate) fn render_slide(inputs: &RenderSlideInputs<'_>, font_system: &mut Fon
     if !inputs.loaded_fonts.is_empty() {
         r.defs.push_str(&font_face_style(inputs.loaded_fonts));
     }
+    r.motion = capture_motion.then(crate::playback::Capture::default);
     r.emit_slide_background(inputs);
+    let background_end = r.out.len();
     if let Some(tpl) = inputs.layout_tpl {
         r.emit_children(&tpl.root.children);
     }
     r.emit_children(&slide.root.children);
 
-    format!(
-        "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 {w} {h}\" width=\"{w}\" height=\"{h}\">\n  <defs>\n{defs}  </defs>\n{body}</svg>\n",
-        w = slide.width_pt,
-        h = slide.height_pt,
-        defs = r.defs,
-        body = r.out
-    )
+    let mut capture = r.motion.unwrap_or_default();
+    capture.background_end = background_end;
+    crate::playback::RenderedLayers {
+        width: slide.width_pt,
+        height: slide.height_pt,
+        defs: r.defs,
+        body: r.out,
+        capture,
+    }
 }
 
 fn render_reused_slide(slide: &LayoutSlide, assets: AssetSource<'_>) -> String {

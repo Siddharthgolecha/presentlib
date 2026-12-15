@@ -15,6 +15,7 @@ pub mod smartart;
 pub mod template;
 pub mod text;
 pub mod theme;
+pub mod transition;
 pub mod units;
 
 /// Resolve authored column weights into a shared normalized width vector. Invalid
@@ -54,7 +55,7 @@ pub use document::{
     ConnectorRoute, ConnectorRouting, Deck, DeckMetadata, Diagnostic, DiagnosticLevel, Direction,
     HAlign, ImageFit, Justify, MediaKind, Node, NodeKind, NoteBlock, OrderedListType, RichSpan,
     ShapeKind, Slide, SlideLayoutDef, SlideSection, SlideSize, SourceSpan, TableBorder, TableCell,
-    TableCellOverlay, TextDir, TextField, Transition, TransitionKind, VAlign, ZoomKind,
+    TableCellOverlay, TextDir, TextField, VAlign, ZoomKind,
 };
 pub use document::{SourceBranch, SourceElement};
 pub use dom::{RawElement, RawNode};
@@ -70,3 +71,8 @@ pub use units::{Length, Spacing};
 pub mod native_feature;
 pub mod native_shape;
 pub mod native_text;
+
+pub use transition::{
+    SlideAdvance, Transition, TransitionDirection, TransitionKind, TransitionOption,
+    TransitionSpeed,
+};

@@ -1,5 +1,7 @@
 //! Deck-level styling: the styled tree types and the `style_deck` entry point.
 
+use presentlib_ir::SlideAdvance;
+
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -35,6 +37,8 @@ pub struct StyledSlide {
     #[serde(default)]
     pub rich_notes: Option<Vec<NoteBlock>>,
     pub transition: Option<Transition>,
+    #[serde(default, skip_serializing_if = "SlideAdvance::is_default")]
+    pub advance: SlideAdvance,
     #[serde(default)]
     pub layout: Option<String>,
     pub root: StyledNode,
@@ -195,6 +199,7 @@ fn style_slide(
         notes: s.notes.clone(),
         rich_notes: s.rich_notes.clone(),
         transition: s.transition,
+        advance: s.advance,
         layout: s.layout.clone(),
         root,
     }

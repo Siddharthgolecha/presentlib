@@ -348,6 +348,10 @@ impl Insets {
 
 /// Nonvisual drawing properties for an authored object.
 pub fn object_properties(id: u32, name: &str, node: &presentlib_ir::Node) -> El {
+    let name = node.morph_id().map_or_else(
+        || std::borrow::Cow::Borrowed(name),
+        |id| std::borrow::Cow::Owned(format!("!!{id}")),
+    );
     let props = El::new("p:cNvPr").attr("id", id).attr("name", name);
     if node.is_decorative() {
         return props.child(

@@ -46,6 +46,9 @@ impl LeafParts {
 
 pub(super) fn format_accessibility_attrs(style: &ElementStyle) -> String {
     let mut out = String::new();
+    if let Some(id) = style.morph_id.as_deref() {
+        let _ = write!(out, r#" morph-id="{}""#, html_attr_escape(id));
+    }
     if style.decorative {
         out.push_str(" decorative");
     } else if let Some(alt) = style.alt.as_deref() {

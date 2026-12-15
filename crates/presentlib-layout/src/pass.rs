@@ -194,6 +194,7 @@ impl LayoutPass<'_> {
             notes: s.notes.clone(),
             rich_notes: s.rich_notes.clone(),
             transition: s.transition,
+            advance: s.advance,
             layout: s.layout.clone(),
             width_pt: styled.width_pt,
             height_pt: styled.height_pt,

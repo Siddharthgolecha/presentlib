@@ -546,6 +546,26 @@ const GLOBAL_PRESENTATIONAL_ATTRIBUTES = [
   { name: "left", description: "Absolute left coordinate" },
   { name: "y", description: "Absolute top coordinate (switches position to absolute)" },
   { name: "top", description: "Absolute top coordinate" },
+  { name: "morph-id", description: "Match the same editable object on adjacent slides" },
+];
+
+const transitionCatalog = readFileSync(resolve(repoRoot, "crates/presentlib-ir/src/transition.rs"), "utf8");
+
+function transitionValues(type) {
+  const [, definition] = transitionCatalog.split(new RegExp(`named_enum!\\(\\s*${type},`));
+  if (!definition) throw new Error(`Missing ${type} in transition catalog`);
+  return [...definition.split(");")[0].matchAll(/=> "([^"]+)"/g)].map((match) => match[1]);
+}
+
+const TRANSITION_ATTRIBUTES = [
+  { name: "transition", description: "Slide transition effect", values: ["none", ...transitionValues("TransitionKind")] },
+  { name: "transition-dir", description: "Transition direction", values: transitionValues("TransitionDirection") },
+  { name: "transition-direction", description: "Alias of transition-dir", values: transitionValues("TransitionDirection") },
+  { name: "transition-option", description: "Effect-specific option", values: transitionValues("TransitionOption") },
+  { name: "transition-duration", description: "Exact duration in milliseconds or seconds" },
+  { name: "transition-speed", description: "Legacy PowerPoint speed", values: transitionValues("TransitionSpeed") },
+  { name: "advance-on-click", description: "Advance on a stage click", values: ["true", "false"] },
+  { name: "advance-after", description: "Time before automatic advance or none", values: ["none"] },
 ];
 
 const SPECIFIC_TAG_ATTRIBUTES = {
@@ -559,18 +579,14 @@ const SPECIFIC_TAG_ATTRIBUTES = {
     { name: "description", description: "Document description metadata" },
     { name: "keywords", description: "Document keywords metadata" },
     { name: "template", description: "Path to corporate .pptx or .potx template" },
-    { name: "transition", description: "Default slide transition", values: ["fade", "push", "wipe", "cut", "zoom", "morph", "split", "reveal", "cover", "none"] },
-    { name: "transition-dir", description: "Transition direction", values: ["left", "right", "up", "down"] },
-    { name: "transition-duration", description: "Transition duration in ms" },
+    ...TRANSITION_ATTRIBUTES,
   ],
   slide: [
     { name: "name", description: "Slide identifier name" },
     { name: "notes", description: "Speaker notes text" },
     { name: "layout", description: "Layout container mode or template name", values: ["column", "row", "grid", "stack"] },
     { name: "columns", description: "Grid column track definition when layout='grid'" },
-    { name: "transition", description: "Slide transition effect", values: ["fade", "push", "wipe", "cut", "zoom", "morph", "split", "reveal", "cover", "none"] },
-    { name: "transition-dir", description: "Transition direction", values: ["left", "right", "up", "down"] },
-    { name: "transition-duration", description: "Transition duration in milliseconds" },
+    ...TRANSITION_ATTRIBUTES,
     { name: "no-header", description: "Suppress deck header on this slide", values: ["true", "false"] },
     { name: "no-footer", description: "Suppress deck footer on this slide", values: ["true", "false"] },
     { name: "no-master", description: "Suppress both header and footer", values: ["true", "false"] },

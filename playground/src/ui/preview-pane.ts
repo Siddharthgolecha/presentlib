@@ -7,10 +7,16 @@
 
 import { AppStore, calculateZoomIn, calculateZoomOut } from "./state";
 import { sanitizeSvg } from "./lib/sanitize-svg";
+import { SlidePlayer } from "../../../crates/presentlib-cli/src/player/player.mjs";
+import type { LayerMode, PlaybackArtwork } from "../../../crates/presentlib-cli/src/player/player.mjs";
+import type { CompileResponse } from "../sdk/types";
+import "../../../crates/presentlib-cli/src/player/transitions.css";
 
 export interface PreviewPaneCallbacks {
   onToggleBoxes(): void;
   onSlideChange(slideIndex: number): void;
+  preparePlayback?(revision: number, index: number, mode: LayerMode): Promise<PlaybackArtwork>;
+  onPlaybackError?(): void;
 }
 
 export class PreviewPane {
@@ -29,6 +35,9 @@ export class PreviewPane {
   private prevBtn!: HTMLElement;
   private nextBtn!: HTMLElement;
   private fullscreenCounter!: HTMLElement;
+  private readonly player: SlidePlayer;
+  private presentation: CompileResponse | null = null;
+  private forward = false;
   private fullscreenCounterTimer: ReturnType<typeof setTimeout> | null = null;
 
   constructor(store: AppStore, callbacks: PreviewPaneCallbacks) {
@@ -41,6 +50,23 @@ export class PreviewPane {
     this.element.setAttribute("aria-label", "Slide preview");
 
     this.initDOM();
+    this.player = new SlidePlayer(this.slideContainer, {
+      settings: index => this.presentation?.playback?.[index],
+      layer: index => this.svgLayer(this.presentation?.svgs[index] ?? "", index),
+      prepare: async (revision, index, mode) => {
+        if (!this.callbacks.preparePlayback) throw new Error("Playback artwork is unavailable");
+        const artwork = await this.callbacks.preparePlayback(revision, index, mode);
+        const sanitize = (svg: string, label: string) => sanitizeSvg(svg, {idPrefix: label}).svg;
+        return {
+          svg: sanitize(artwork.svg,"art-"),
+          background: artwork.background && sanitize(artwork.background,"bg-"),
+          foreground: artwork.foreground && sanitize(artwork.foreground,"fg-"),
+          objects: artwork.objects.map((object,i) => ({...object, svg: sanitize(object.svg,`object-${i}-`)})),
+        };
+      },
+      advance: index => this.navigateForward(index+1),
+      onError: () => this.callbacks.onPlaybackError?.(),
+    });
     this.bindEvents();
 
     this.store.subscribe((state) => {
@@ -193,7 +219,17 @@ export class PreviewPane {
     this.element.appendChild(container);
   }
 
+  private navigateForward(slide: number): void {
+    this.forward = true;
+    this.callbacks.onSlideChange(slide);
+    this.showFullscreenCounter();
+  }
+
   private bindEvents(): void {
+    document.addEventListener("fullscreenchange", () => this.updatePreview(this.store.getState()));
+    this.stage.addEventListener("click", (event) => {
+      if (document.fullscreenElement === this.stage) this.player.click(event);
+    });
     this.prevBtn.addEventListener("click", () => {
       const state = this.store.getState();
       if (state.currentSlide > 1) {
@@ -218,8 +254,7 @@ export class PreviewPane {
         if (e.key === "ArrowRight" || e.key === " " || e.key === "PageDown") {
           e.preventDefault();
           if (state.currentSlide < total) {
-            this.callbacks.onSlideChange(state.currentSlide + 1);
-            this.showFullscreenCounter();
+            this.navigateForward(state.currentSlide + 1);
           }
         } else if (e.key === "ArrowLeft" || e.key === "PageUp") {
           e.preventDefault();
@@ -312,12 +347,22 @@ export class PreviewPane {
     }
   }
 
+  private svgLayer(rawSvg: string, slideIndex: number): HTMLElement {
+    const sanitized = sanitizeSvg(rawSvg, { idPrefix: `s${slideIndex+1}-` });
+    const wrapper = document.createElement("div");
+    wrapper.className = "slide-svg-wrapper";
+    wrapper.innerHTML = sanitized.svg;
+    return wrapper;
+  }
+
   private updatePreview(state: Readonly<import("./state").AppState>): void {
     const res = state.lastCompileResponse?.ok
       ? state.lastCompileResponse
       : state.lastSuccessfulResponse;
 
     if (!res || !res.svgs || res.svgs.length === 0) {
+      if (this.presentation) this.player.stop();
+      this.presentation = null;
       const placeholder = document.createElement("div");
       placeholder.className = "preview-placeholder";
       const title = document.createElement("span");
@@ -337,16 +382,17 @@ export class PreviewPane {
     }
 
     const slideIndex = Math.min(state.currentSlide, res.svgs.length) - 1;
-    const rawSvg = res.svgs[slideIndex] || "";
-
-    // Sanitize with idPrefix per slide to prevent DOM clobbering/id collisions
-    const sanitized = sanitizeSvg(rawSvg, { idPrefix: `s${state.currentSlide}-` });
-
-    this.slideContainer.innerHTML = `
-      <div class="slide-svg-wrapper">
-        ${sanitized.svg}
-      </div>
-    `;
+    if (document.fullscreenElement === this.stage && res.ok && !state.isStale && state.compilerStatus !== "compiling") {
+      if (this.presentation !== res) this.player.stop();
+      this.presentation = res;
+      this.player.setDeck(res.revision ?? 0,res.svgs.length);
+      void this.player.show(slideIndex,this.forward);
+    } else {
+      if (this.presentation) this.player.stop();
+      this.presentation = null;
+      this.slideContainer.replaceChildren(this.svgLayer(res.svgs[slideIndex] ?? "",slideIndex));
+    }
+    this.forward = false;
 
     // Size aspect ratio
     const width = res.width || 720;

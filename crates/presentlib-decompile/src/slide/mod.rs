@@ -21,8 +21,9 @@ use self::notes::extract_notes;
 use self::scope::SlideScope;
 use self::transform::GroupTransform;
 use self::tree::parse_sp_tree_children;
-use crate::animations::{parse_animations, parse_transition};
+use crate::animations::parse_animations;
 use crate::theme::load_slide_inheritance;
+use crate::transitions::parse_transition;
 
 pub fn parse_slide(
     slide_index: usize,
@@ -59,7 +60,7 @@ pub fn parse_slide(
         }
     }
 
-    let transition = parse_transition(&slide_xml);
+    let (transition, advance) = parse_transition(&slide_xml);
     if transition.is_some() {
         ctx.stats.transitions += 1;
     }
@@ -103,6 +104,7 @@ pub fn parse_slide(
         rich_notes,
         background,
         transition,
+        advance,
         elements,
     })
 }

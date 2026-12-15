@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Export native PowerPoint slide transitions, including Effect Options, legacy effects, and all three Morph modes. Set exact durations and click or timed advance. Decompile recovers transition settings and Morph names, and native verification compares them per slide.
+- Preview transitions in Studio Presenter and Playground fullscreen. The shared player uses CSS for simple effects and Canvas for effects that need slide or object geometry.
+
+### Changed
+
+- Invalid transition values now produce source-located warnings. Rust callers constructing slides or transitions with struct literals should supply the new advance, option, and speed fields. Transition directions use `TransitionDirection`, which also supports diagonals and center.
+
 ## [0.7.0] - 2026-12-15
 
 ### Added

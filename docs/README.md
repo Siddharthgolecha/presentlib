@@ -30,6 +30,7 @@ Start with the [technical guide](guide/index.md) for complete decks and integrat
 |---|---|
 | [Technical guide](guide/index.md) | Runnable examples from a first deck to reporting, training, and programmatic integration |
 | [HTML reference](html-reference.md) | Document structure, elements, attributes, tables, charts, SmartArt, common mistakes |
+| [Slide transitions](transitions.md) | Native PowerPoint effects, timing, and browser playback |
 | [CSS reference](css-reference.md) | Selectors, cascade, units, colours and theme tokens, properties, SmartArt properties, unsupported features |
 | [JavaScript and templates](js-templates.md) | Scripts, `loadCSV`/`loadJSON`, `{{ }}`, `p-for`, `p-if`, components, sandbox limits, errors |
 | [API reference](api-reference.md) | CLI commands and flags, Python `presentlib_rs`, WASM exports, diagnostics |

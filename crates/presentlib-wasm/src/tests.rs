@@ -414,3 +414,47 @@ fn layout_template_amplification_counts_towards_node_limit() {
             .any(|d| d.code == "limit-exceeded")
     );
 }
+
+#[test]
+fn playback_outlines_uploaded_fonts_and_keeps_morph_geometry_revision_scoped() {
+    use presentlib_svg::playback::LayerMode;
+
+    let ttf = include_bytes!("../../presentlib-fonts/fonts/Caladea-Regular.ttf");
+    let mut session = Session::default();
+    session.add_asset("brand.ttf", ttf.to_vec()).unwrap();
+    let deck = request(
+        r#"<deck>
+        <style>@font-face{font-family: Launch Serif;src: url(brand.ttf);}
+          h1{font-family: Launch Serif; font-size:54pt;} </style>
+        <slide><h1 morph-id="title">First shuttle route</h1></slide>
+        <slide transition="morph" transition-option="words"><h1 morph-id="title">Second shuttle route</h1></slide>
+    </deck>"#,
+    );
+    let compiled = session.compile(&deck);
+    assert!(compiled.ok, "{:?}", compiled.diagnostics);
+    let prepared = session
+        .prepare_playback(compiled.revision, 1, LayerMode::Morph)
+        .unwrap();
+    assert!(prepared.svg.contains("<path"));
+    assert!(!prepared.svg.contains("<text"));
+    assert!(!prepared.svg.contains("@font-face"));
+    assert_eq!(prepared.objects.len(), 1);
+    assert_eq!(prepared.objects[0].id, "title");
+    assert!(prepared.objects[0].svg.contains("<path"));
+    let words: std::collections::BTreeSet<_> = prepared.objects[0]
+        .clusters
+        .iter()
+        .map(|cluster| cluster.word)
+        .collect();
+    assert_eq!(words.len(), 3);
+    for cluster in &prepared.objects[0].clusters {
+        assert!(cluster.bounds.width > 0.0);
+    }
+    let next = session.compile(&deck);
+    assert_ne!(compiled.revision, next.revision);
+    assert!(
+        session
+            .prepare_playback(compiled.revision, 1, LayerMode::Morph)
+            .is_err()
+    );
+}

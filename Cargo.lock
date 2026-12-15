@@ -1556,6 +1556,8 @@ dependencies = [
  "presentlib-smartart",
  "presentlib-style",
  "resvg 0.47.0",
+ "serde",
+ "unicode-segmentation",
 ]
 
 [[package]]

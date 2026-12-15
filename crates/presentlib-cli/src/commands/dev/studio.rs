@@ -7,6 +7,9 @@ use std::time::Instant;
 use cosmic_text::FontSystem;
 use presentlib_ir::{Diagnostic, SlideSection};
 use presentlib_layout::{LayoutDeck, LayoutOptions};
+use presentlib_svg::playback::{
+    LayerMode, PlaybackArtwork, PlaybackSettings, prepare_playback_slide,
+};
 use presentlib_svg::{SvgOptions, render_deck_svgs_with_fonts};
 use serde::Serialize;
 
@@ -21,12 +24,14 @@ pub struct SlidePayload {
     pub notes: Option<String>,
     pub svg: String,
     pub svg_boxes: String,
+    pub playback: PlaybackSettings,
     objects: Vec<InspectObject>,
 }
 
 #[derive(Debug, Clone, Serialize)]
 pub struct StudioState {
     pub title: Option<String>,
+    pub revision: u64,
     pub width_pt: f32,
     pub height_pt: f32,
     pub build_ms: f64,
@@ -58,6 +63,7 @@ impl Default for StudioRevision {
         Self {
             preview: StudioState {
                 title: None,
+                revision: 0,
                 width_pt: 960.0,
                 height_pt: 540.0,
                 build_ms: 0.0,
@@ -85,7 +91,10 @@ pub(super) async fn compile_once(state: &Arc<AppState>) -> StudioState {
 
     let mut latest = state.latest.write().await;
     match result {
-        Ok(revision) => *latest = revision,
+        Ok(mut revision) => {
+            revision.preview.revision = latest.preview.revision.wrapping_add(1);
+            *latest = revision;
+        }
         Err(err) => {
             latest.preview.error = Some(err);
         }
@@ -121,6 +130,7 @@ fn build_revision(state: &AppState) -> Result<StudioRevision, String> {
     Ok(StudioRevision {
         preview: StudioState {
             title: laid.title.clone(),
+            revision: 0,
             width_pt: laid.width_pt,
             height_pt: laid.height_pt,
             build_ms: 0.0,
@@ -164,6 +174,7 @@ fn slide_payloads(
             notes: s.notes.clone(),
             svg,
             svg_boxes,
+            playback: PlaybackSettings::new(s.transition, s.advance),
             objects: dev_inspect::objects(&s.root, base_dir),
         })
         .collect()
@@ -184,4 +195,39 @@ fn render_svgs(
             ..Default::default()
         },
     )
+}
+
+pub(super) async fn artwork(
+    state: Arc<AppState>,
+    revision: u64,
+    index: usize,
+    mode: LayerMode,
+) -> Result<PlaybackArtwork, String> {
+    let layout = {
+        let latest = state.latest.read().await;
+        if latest.preview.revision != revision {
+            return Err("The preview has changed".into());
+        }
+        latest.layout.clone().ok_or("The preview is rebuilding")?
+    };
+    tokio::task::spawn_blocking(move || {
+        state.compile.run(|| {
+            let mut fonts = state
+                .font_system
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner);
+            prepare_playback_slide(
+                &layout,
+                index,
+                mode,
+                &mut fonts,
+                &SvgOptions {
+                    base_dir: state.input.parent().map(PathBuf::from),
+                    ..SvgOptions::default()
+                },
+            )
+        })
+    })
+    .await
+    .map_err(|error| error.to_string())?
 }

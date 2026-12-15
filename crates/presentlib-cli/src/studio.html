@@ -1,6 +1,7 @@
 <!doctype html>
 <html lang="en">
 <head>
+  <link rel="stylesheet" href="/player/transitions.css">
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>presentlib Studio</title>
@@ -316,6 +317,7 @@
         <div id="presentNext" class="slide-frame"></div>
         <h2>Speaker notes</h2>
         <p id="presentNotes"></p>
+        <p id="playbackNotice" role="status" hidden></p>
       </aside>
     </section>
 
@@ -331,7 +333,9 @@
     </div>
   </div>
 
-  <script>
+  <script type="module">
+    import { SlidePlayer } from "/player/player.mjs";
+
     let state = null;
     let current = 0;
     let showBoxes = false;
@@ -356,6 +360,22 @@
     const counterEl = document.getElementById('slideCounter');
     const notesBarEl = document.getElementById('notesBar');
     const statusDotEl = document.getElementById('statusDot');
+
+    const player = new SlidePlayer(ui('presentCurrent'), {
+      settings: index => state?.slides[index]?.playback,
+      layer: index => createSvgImg(state.slides[index].svg),
+      async prepare(revision, index, mode) {
+        const response = await fetch(`/api/playback/${revision}/${index}/${mode}`);
+        if (!response.ok) throw new Error(await response.text());
+        return response.json();
+      },
+      advance: index => gotoSlide(index, true),
+      onError: () => {
+        ui('playbackNotice').hidden = false;
+        ui('playbackNotice').textContent = 'Slide transition preview unavailable.';
+      },
+    });
+    ui('presentCurrent').addEventListener('click', event => player.click(event));
 
     function escapeHtml(str) {
       return String(str)
@@ -425,14 +445,14 @@
       });
     }
 
-    function gotoSlide(index) {
+    function gotoSlide(index, forward = false) {
       if (index < 0 || index >= (state?.slides.length || 0)) return;
       current = index;
       selected = null;
-      renderStage();
+      renderStage(forward);
     }
 
-    function renderStage() {
+    function renderStage(forward = false) {
       if (!state) return;
       const slides = state.slides || [];
       if (slides.length === 0) {
@@ -449,7 +469,7 @@
       frameEl.classList.toggle('inspecting', inspecting);
       frameEl.replaceChildren(createSvgImg(showBoxes ? s.svg_boxes : s.svg));
       renderInspector(s);
-      if (presenting) renderPresenter(s, slides[current + 1]);
+      if (presenting) renderPresenter(s, slides[current + 1], forward);
       counterEl.textContent = `${current + 1} / ${slides.length}`;
       notesBarEl.textContent = s.notes ? `Notes: ${s.notes}` : (s.name || '');
 
@@ -520,11 +540,17 @@
       renderStage();
     }
 
-    function renderPresenter(slide, next) {
+    function renderPresenter(slide, next, forward) {
       const aspect = `${state.width_pt} / ${state.height_pt}`;
       ui('presentCurrent').style.aspectRatio = aspect;
       ui('presentNext').style.aspectRatio = aspect;
-      ui('presentCurrent').replaceChildren(createSvgImg(slide.svg));
+      if (state.error) {
+        player.stop();
+        ui('presentCurrent').replaceChildren(createSvgImg(slide.svg));
+      } else {
+        player.setDeck(state.revision, state.slides.length);
+        void player.show(current, forward);
+      }
       if (next) {
         ui('presentNext').replaceChildren(createSvgImg(next.svg));
       } else {
@@ -536,6 +562,8 @@
 
     function setPresenter(on) {
       presenting = on;
+      if (!on) player.stop();
+      ui('playbackNotice').hidden = true;
       ui('presenter').classList.toggle('open', on);
       document.querySelector('.app').classList.toggle('presenting', on);
       ui('presentToggle').textContent = on ? 'Exit presenter' : 'Present';
@@ -616,14 +644,14 @@
     };
     diagToggleEl.onclick = () => diagDrawerEl.classList.toggle('open');
     ui('prevBtn').onclick = () => gotoSlide(current - 1);
-    ui('nextBtn').onclick = () => gotoSlide(current + 1);
+    ui('nextBtn').onclick = () => gotoSlide(current + 1, true);
     ui('inspectToggle').onclick = () => { setInspect(!inspecting); renderStage(); };
     ui('presentToggle').onclick = () => setPresenter(!presenting);
 
     window.addEventListener('keydown', (e) => {
       if (e.key === 'ArrowRight' || (e.key === ' ' && !e.target.closest?.('button, a, summary'))) {
         e.preventDefault();
-        gotoSlide(current + 1);
+        gotoSlide(current + 1, true);
       } else if (e.key === 'ArrowLeft') {
         e.preventDefault();
         gotoSlide(current - 1);

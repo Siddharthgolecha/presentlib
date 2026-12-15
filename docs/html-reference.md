@@ -101,9 +101,13 @@ The PPTX uses Microsoft's MS-PPTX section 2.2.15 `mc:AlternateContent` Zoom exte
 | `notes` | Speaker notes. A `<notes>` child overrides it. |
 | `layout` | `column` (default), `row`, `grid`, `stack`. |
 | `columns` | Grid track definition when `layout="grid"`. See [`<grid>`](#layout-containers). |
-| `transition` | `fade`, `push`, `wipe`, `cut`, `zoom`, `morph`, `split`, `reveal`, `cover`, `none`. Set `transition` on `<deck>` for a deck-wide default. |
-| `transition-dir` | `left`, `right`, `up`, `down` (for directional transitions such as `push`, `wipe`, `cover`, `reveal`). |
-| `transition-duration` | Milliseconds, an optional `ms` suffix is allowed. Default `500`. |
+| `transition` | Native slide effect or `none`. See the [effect catalog and supported options](transitions.md). Set on `<deck>` to supply a deck-wide default. |
+| `transition-dir` | Direction of the effect. `transition-direction` is an alias. |
+| `transition-option` | Effect-specific choice, such as `words` for Morph, `through-black` for Fade, or `double` for Page Curl. |
+| `transition-duration` | Whole milliseconds such as `850` or `850ms`, or seconds such as `0.85s`. |
+| `transition-speed` | Legacy `fast`, `medium`, or `slow` timing. |
+| `advance-on-click` | `true` or `false`. Defaults to `true`. |
+| `advance-after` | Time before automatic slide advance, or `none`. |
 | `layout` | Container mode (`column`, `row`, `grid`, `stack`) or the name of a `<layout name="...">` template defined on `<deck>`. |
 | `no-header`, `no-footer`, `no-master` | Skip the deck `<header>`, `<footer>`, or both. |
 | `src` | Load the slide body from a file. See [Composing files](#composing-files). |
@@ -182,6 +186,7 @@ These work on any element that becomes a slide node.
 | `dir` | Text direction (`ltr` or `rtl`), inherited by descendants and emitted as OOXML `<a:pPr rtl="1">` when `rtl`. |
 | `title` | Tooltip text attached to links (`a:hlinkClick`) and `<abbr>` spans. |
 | `aria-label`, `aria-hidden` | Accessibility parity with `alt` and `decorative`. |
+| `morph-id` | Match an editable object or explicit group to the object with the same name on an adjacent slide. |
 | `group` | Emit the element's children as one PowerPoint group. `group="false"` turns it off. The `<group>` tag does the same. |
 | `animate` | `appear`, `fade`, `fly-in` (`fly_in`, `fly`), `wipe`, `zoom`, `float-in`, `split`, `fade-out`, `disappear`, `pulse`, `grow`. |
 | `animate-trigger` | `on-click` (default), `with-previous`, `after-previous` (aliases `click`, `with`, `after`). |

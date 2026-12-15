@@ -294,6 +294,7 @@ mod tests {
             rich_notes: None,
             background: None,
             transition: None,
+            advance: Default::default(),
             elements,
         }
     }

@@ -188,10 +188,55 @@ fn wrap_in_tspan(attrs: &str, inner: &str) -> String {
     }
 }
 
+struct LineCluster {
+    word: usize,
+    text: String,
+    x: f32,
+    width: f32,
+}
+
+fn motion_clusters(run: &cosmic_text::LayoutRun<'_>, plain: &str) -> Vec<LineCluster> {
+    use unicode_segmentation::UnicodeSegmentation;
+
+    let words: Vec<_> = plain
+        .unicode_word_indices()
+        .map(|(start, word)| start..start + word.len())
+        .collect();
+    let mut clusters: Vec<LineCluster> = Vec::new();
+    let mut last = None;
+    for glyph in run.glyphs {
+        let Some(text) = plain
+            .get(glyph.start..glyph.end)
+            .filter(|text| !text.trim().is_empty())
+        else {
+            continue;
+        };
+        let range = (glyph.start, glyph.end);
+        if last == Some(range)
+            && let Some(cluster) = clusters.last_mut()
+        {
+            let right = (cluster.x + cluster.width).max(glyph.x + glyph.w);
+            cluster.x = cluster.x.min(glyph.x);
+            cluster.width = right - cluster.x;
+            continue;
+        }
+        let word = words.partition_point(|word| word.end <= glyph.start);
+        clusters.push(LineCluster {
+            word,
+            text: text.into(),
+            x: glyph.x,
+            width: glyph.w,
+        });
+        last = Some(range);
+    }
+    clusters
+}
+
 struct ShapedLine {
     markup: String,
     line_w: f32,
     highlights: Vec<(f32, f32, Color)>,
+    clusters: Vec<LineCluster>,
 }
 
 /// What `<tspan>` styling depends on besides the span itself.
@@ -376,6 +421,7 @@ impl SvgRenderer<'_> {
                     markup: String::new(),
                     line_w: 0.0,
                     highlights: Vec::new(),
+                    clusters: Vec::new(),
                 });
             } else {
                 let line_ranges: Vec<SpanRange<'_>> = ranges
@@ -438,6 +484,10 @@ impl SvgRenderer<'_> {
             buf.set_text(fs, plain, attrs, Shaping::Advanced);
         }
         buf.shape_until_scroll(fs, false);
+        let capture = self
+            .motion
+            .as_ref()
+            .is_some_and(|motion| motion.active.is_some());
         buf.layout_runs()
             .map(|run| {
                 let range = run_byte_range(&run);
@@ -454,6 +504,11 @@ impl SvgRenderer<'_> {
                     ),
                     line_w: run.line_w,
                     highlights: collect_line_highlights(&run, ranges, self.theme),
+                    clusters: if capture {
+                        motion_clusters(&run, plain)
+                    } else {
+                        Vec::new()
+                    },
                 }
             })
             .collect()
@@ -479,6 +534,7 @@ impl SvgRenderer<'_> {
                     markup: String::new(),
                     line_w: 0.0,
                     highlights: Vec::new(),
+                    clusters: Vec::new(),
                 });
                 continue;
             }
@@ -568,6 +624,25 @@ impl SvgRenderer<'_> {
                 top_y,
                 font_size,
             );
+            if let Some(capture) = &mut self.motion {
+                let word_base = capture
+                    .active
+                    .as_ref()
+                    .and_then(|object| object.clusters.iter().map(|c| c.word).max())
+                    .map_or(0, |last| last + 1);
+                for cluster in &line.clusters {
+                    capture.push_cluster(crate::playback::TextCluster {
+                        text: cluster.text.clone(),
+                        word: word_base + cluster.word,
+                        bounds: presentlib_layout::Rect {
+                            x: line_left_x + dx + cluster.x,
+                            y: top_y,
+                            width: cluster.width,
+                            height: line_h,
+                        },
+                    });
+                }
+            }
             let baseline_y = top_y + font_size * BASELINE_FRACTION;
             self.out.push_str(&format!(
                 "  <text x=\"{:.2}\" y=\"{:.2}\" text-anchor=\"{anchor}\" font-family=\"{}\" font-size=\"{:.2}\" font-weight=\"{}\" font-style=\"{font_style}\" fill=\"{}\"{extra_text_attrs}>{}</text>\n",

@@ -1,94 +1,13 @@
-//! Native OOXML `<p:transition>` and `<p:timing>` (entrance, exit, emphasis, triggers) emitters.
+//! Native OOXML `<p:timing>` emitters for element animations and media.
 
-use presentlib_ir::{
-    Animation, AnimationKind, AnimationTrigger, Direction, Transition, TransitionKind,
-};
+use presentlib_ir::{Animation, AnimationKind, AnimationTrigger, Direction};
 use presentlib_pptx_core::MediaTiming;
 use presentlib_xml::El;
 
-/// Transition durations (ms) at or below / above which PowerPoint's `fast` / `slow` speeds apply.
-const FAST_TRANSITION_MAX_MS: u32 = 300;
-const SLOW_TRANSITION_MIN_MS: u32 = 800;
 /// Shortest effect duration (ms).
 const MIN_EFFECT_DURATION_MS: u32 = 100;
 /// Timing node ids 1 and 2 are the root and main sequence; per-shape ids start at 3.
 const FIRST_SHAPE_TIMING_ID: u32 = 3;
-
-const NS_MC: &str = "http://schemas.openxmlformats.org/markup-compatibility/2006";
-const NS_P159: &str = "http://schemas.microsoft.com/office/powerpoint/2015/09/main";
-
-fn dir_code(dir: Option<Direction>) -> &'static str {
-    match dir.unwrap_or(Direction::Left) {
-        Direction::Left => "l",
-        Direction::Right => "r",
-        Direction::Up => "u",
-        Direction::Down => "d",
-    }
-}
-
-/// How a transition is written: Morph needs an `mc:AlternateContent` wrapper, every other kind
-/// is a single child of `<p:transition>`.
-enum TransitionShape {
-    Morph,
-    Plain(El),
-}
-
-fn transition_shape(kind: TransitionKind, direction: Option<Direction>) -> TransitionShape {
-    let dir = dir_code(direction);
-    let elem = match kind {
-        TransitionKind::Morph => return TransitionShape::Morph,
-        TransitionKind::Fade => El::new("p:fade"),
-        TransitionKind::Push => El::new("p:push").attr("dir", dir),
-        TransitionKind::Wipe => El::new("p:wipe").attr("dir", dir),
-        TransitionKind::Cut => El::new("p:cut"),
-        TransitionKind::Zoom => El::new("p:zoom").attr("dir", "in"),
-        TransitionKind::Split => El::new("p:split"),
-        TransitionKind::Reveal => El::new("p:pull").attr("dir", dir),
-        TransitionKind::Cover => El::new("p:cover").attr("dir", dir),
-    };
-    TransitionShape::Plain(elem)
-}
-
-fn transition_speed(duration_ms: u32) -> &'static str {
-    if duration_ms <= FAST_TRANSITION_MAX_MS {
-        "fast"
-    } else if duration_ms >= SLOW_TRANSITION_MIN_MS {
-        "slow"
-    } else {
-        "med"
-    }
-}
-
-/// Morph for readers that understand the p159 namespace, with a fade fallback for the rest.
-fn morph_transition(spd: &str) -> El {
-    let morph = El::new("p:transition")
-        .attr("spd", spd)
-        .child(El::new("p159:morph").attr("option", "byObject"));
-    let fallback = El::new("p:transition")
-        .attr("spd", spd)
-        .child(El::new("p:fade"));
-    El::new("mc:AlternateContent")
-        .attr("xmlns:mc", NS_MC)
-        .child(
-            El::new("mc:Choice")
-                .attr("Requires", "p159")
-                .attr("xmlns:p159", NS_P159)
-                .child(morph),
-        )
-        .child(El::new("mc:Fallback").child(fallback))
-}
-
-pub fn transition_xml(tr: Option<Transition>) -> String {
-    let Some(t) = tr else {
-        return String::new();
-    };
-    let spd = transition_speed(t.duration_ms);
-    let transition = match transition_shape(t.kind, t.direction) {
-        TransitionShape::Morph => morph_transition(spd),
-        TransitionShape::Plain(elem) => El::new("p:transition").attr("spd", spd).child(elem),
-    };
-    format!("  {transition}\n")
-}
 
 /// `<p:cond delay="…"/>` list wrapper such as `<p:stCondLst>`.
 fn cond_list(tag: &'static str, delay: &str) -> El {

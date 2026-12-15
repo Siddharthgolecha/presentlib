@@ -35,6 +35,7 @@ class Compiler {
   addFont(bytes: Uint8Array): string;             // returns JSON FontInfo[]; throws if not a font
   fonts(): string;                                // JSON FontInfo[]
   compile(requestJson: string): string;           // JSON CompileResponse (never throws)
+  preparePlayback(revision: number, index: number, modeJson: string): string; // JSON PlaybackArtwork
   compilePptx(requestJson: string): Uint8Array;   // throws string(JSON Diagnostic[]) on failure
   inspect(requestJson: string): string;           // JSON Inspection (slide geometry), see below
 }
@@ -58,7 +59,9 @@ Text files travel in each request. Binary assets and fonts are registered once v
 ```ts
 interface CompileResponse {
   ok: boolean;                  // true when `svgs` is complete and no error diagnostics
-  svgs: string[];               // one per slide; [] when ok=false
+  svgs: string[];
+  playback?: PlaybackSettings[]; // Same order as svgs
+  revision?: number;             // Identifies the successful compile for artwork preparation               // one per slide; [] when ok=false
   diagnostics: Diagnostic[];    // errors, warnings, info; sorted by severity then position
   slideCount: number;
   width: number; height: number;// slide size in pt
@@ -82,6 +85,16 @@ interface Diagnostic {
 ```
 
 Timings use `performance.now()` through a `js_sys`-free binding supplied by the SDK (`null` when unavailable).
+
+### Presentation playback
+
+Each `PlaybackSettings` record carries an optional effect (`kind`, `option`, `direction`,
+`durationMs`) and advance settings (`onClick`, `afterMs`). Pass the compile revision and
+zero-based slide index to `preparePlayback` with a JSON mode of `"slide"`, `"morph"`,
+or `"foreground"`. The returned record includes a font-outlined SVG and any required
+foreground, background, or Morph object layers. Morph objects carry slide-point bounds
+and shaped text cluster positions. Stale revisions are rejected. The player prepares
+artwork as needed and starts the transition after the relevant images decode.
 
 ### Limits (all enforced in Rust, all reported as `limit-exceeded`)
 
@@ -107,6 +120,7 @@ type WorkerRequest =
   | { type: "init"; id; wasmUrl?: string; debug?: boolean }
   | { type: "compile"; id; request: CompileRequest }
   | { type: "pptx"; id; request: CompileRequest }
+  | { type: "preparePlayback"; id; revision: number; index: number; mode: LayerMode }
   | { type: "addAsset"; id; path: string; bytes: ArrayBuffer }   // transferred
   | { type: "removeAsset"; id; path: string }
   | { type: "clearAssets"; id }
@@ -131,6 +145,7 @@ class PresentlibClient {
   constructor(opts?: { timeoutMs?: number; workerFactory?: () => Worker });
   ready(): Promise<{ info: BuildInfo; fonts: FontInfo[]; initMs: number }>;
   compile(req: CompileRequest): Promise<CompileOutcome>; // supersedes older in-flight compiles
+  preparePlayback(revision: number, index: number, mode: LayerMode): Promise<PlaybackArtwork>;
   exportPptx(req: CompileRequest): Promise<{ bytes: Uint8Array; diagnostics: Diagnostic[] }>;
   addAsset(path: string, bytes: Uint8Array): Promise<void>;
   addFont(bytes: Uint8Array): Promise<FontInfo[]>;

@@ -1,5 +1,7 @@
 //! Taffy Flexbox/Grid layout engine + cosmic-text measurement + strict overflow linter.
 
+use presentlib_ir::SlideAdvance;
+
 mod connectors;
 mod corners;
 pub use corners::{RoundedPathStep, rounded_path};
@@ -127,6 +129,8 @@ pub struct LayoutSlide {
     #[serde(default)]
     pub rich_notes: Option<Vec<NoteBlock>>,
     pub transition: Option<Transition>,
+    #[serde(default, skip_serializing_if = "SlideAdvance::is_default")]
+    pub advance: SlideAdvance,
     #[serde(default)]
     pub layout: Option<String>,
     pub width_pt: f32,

@@ -20,9 +20,10 @@ mod lower;
 mod smartart;
 mod table;
 mod tokenizer;
+mod transition;
 mod util;
 
-use deck::{collect_deck_items, find_element_recursive, parse_transition_attr};
+use deck::{collect_deck_items, find_element_recursive};
 pub(crate) use files::Files;
 #[cfg(feature = "script")]
 use includes::collect_linked_components;
@@ -131,7 +132,8 @@ pub fn parse_deck(
         &mut deck_footer,
     )?;
 
-    for (index, slide) in deck.slides.iter().enumerate() {
+    for (index, slide) in deck.slides.iter_mut().enumerate() {
+        transition::validate_morph_ids(&mut slide.root, index + 1, &mut deck.diagnostics);
         advisories::collect_native_advisories(&slide.root, index, &mut deck.diagnostics);
     }
     Ok(deck)
@@ -194,7 +196,8 @@ fn populate_deck_metadata(deck: &mut Deck, deck_el: Option<&DomElement>, roots: 
         deck.metadata.company = el.attrs.get("company").cloned();
         deck.metadata.description = el.attrs.get("description").cloned();
         deck.metadata.keywords = el.attrs.get("keywords").cloned();
-        deck.default_transition = parse_transition_attr(el);
+        (deck.default_transition, deck.default_advance) =
+            transition::settings(el, (None, Default::default()), None, &mut deck.diagnostics);
         deck.lang = el.attrs.get("lang").cloned();
         deck.dir = el
             .attrs

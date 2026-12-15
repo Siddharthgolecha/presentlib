@@ -7,6 +7,7 @@ mod escape;
 mod media;
 mod node;
 mod paint;
+pub mod playback;
 mod renderer;
 mod shapes;
 mod table;

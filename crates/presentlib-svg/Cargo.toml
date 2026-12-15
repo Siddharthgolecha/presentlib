@@ -9,6 +9,8 @@ workspace = true
 
 [dependencies]
 resvg = "0.47"
+serde.workspace = true
+unicode-segmentation = "1"
 presentlib-ir.workspace = true
 presentlib-charts.workspace = true
 presentlib-smartart.workspace = true

@@ -49,17 +49,7 @@ pub(crate) fn rasterize(
         resources_dir: opts.base_dir.clone(),
         ..Default::default()
     };
-    options.image_href_resolver.resolve_string = Box::new(|_, _| None);
-    let default_data = usvg::ImageHrefResolver::default_data_resolver();
-    options.image_href_resolver.resolve_data = Box::new(move |mime, data, opts| {
-        const MAX_ZOOM_RASTER_PIXELS: u64 = 16_777_216;
-        if let Some((w, h)) = presentlib_layout::image_dimensions_from_bytes(&data, "")
-            && u64::from(w).saturating_mul(u64::from(h)) > MAX_ZOOM_RASTER_PIXELS
-        {
-            return None;
-        }
-        default_data(mime, data, opts)
-    });
+    options.image_href_resolver = bounded_image_resolver();
     for font in &deck.loaded_fonts {
         options.fontdb_mut().load_font_data(font.bytes.clone());
     }
@@ -76,9 +66,25 @@ pub(crate) fn rasterize(
         .collect()
 }
 
+pub(crate) fn bounded_image_resolver() -> usvg::ImageHrefResolver<'static> {
+    let default_data = usvg::ImageHrefResolver::default_data_resolver();
+    usvg::ImageHrefResolver {
+        resolve_string: Box::new(|_, _| None),
+        resolve_data: Box::new(move |mime, data, opts| {
+            const MAX_EMBEDDED_RASTER_PIXELS: u64 = 16_777_216;
+            if let Some((w, h)) = presentlib_layout::image_dimensions_from_bytes(&data, "")
+                && u64::from(w).saturating_mul(u64::from(h)) > MAX_EMBEDDED_RASTER_PIXELS
+            {
+                return None;
+            }
+            default_data(mime, data, opts)
+        }),
+    }
+}
+
 /// Copy every face of the layout `FontSystem` into the rasterizer's database, so thumbnails use
 /// the same bundled and user fonts as layout, and make the generic families resolve to them.
-fn share_fonts(fonts: &FontSystem, target: &mut usvg::fontdb::Database) {
+pub(crate) fn share_fonts(fonts: &FontSystem, target: &mut usvg::fontdb::Database) {
     use cosmic_text::fontdb::Family;
     let source = fonts.db();
     for face in source.faces().filter(|face| face.index == 0) {

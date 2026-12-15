@@ -209,13 +209,13 @@ Use unique slide names so a name resolves to one slide. Use `#slide-N` when you 
 
 | Attribute | Values | Notes |
 |---|---|---|
-| `transition` | `fade`, `push`, `wipe`, `cut`, `zoom`, `morph`, `split`, `reveal`, `cover`, `none` | On `<deck>` or `<slide>` |
-| `transition-dir` | `left`, `right`, `up`, `down` | For directional transitions: `push`, `wipe`, `cover`, `reveal` |
-| `transition-duration` | Milliseconds, optional `ms` suffix. Default `500`. | Written as one of PowerPoint's speed settings (see below) |
+| `transition` | See the [effect catalog](../transitions.md). Use `none` for a cut with no incoming effect. | On `<deck>` or `<slide>` |
+| `transition-dir` | Direction where the effect supports it. | For example, Push, Wipe, Cover, and Uncover |
+| `transition-option` | Effect-specific choice such as `words` or `through-black`. | See the effect catalog |
+| `transition-duration` | Whole milliseconds or decimal seconds. | Exported as exact duration in current PowerPoint |
+| `advance-on-click`, `advance-after` | Click advance and optional auto-advance timer. | Inherited independently of the effect |
 
-Checked in the compiled XML: `fade` becomes `<p:fade/>`, `push` with `transition-dir="left"` becomes `<p:push dir="l"/>`, `wipe` with `down` becomes `<p:wipe dir="d"/>`, and `cut`, `zoom`, `split`, `cover` also compile. `reveal` with `up` compiled to `<p:pull dir="u"/>`. `morph` compiles to PowerPoint's morph extension with a fallback. A slide with `transition="none"` has no transition element.
-
-`transition-duration` is written as PowerPoint's `fast`, `med` or `slow` speed. A test deck with `200ms`, `700ms` and `1500` produced `fast`, `med` and `slow`. Do not expect an exact duration in the file.
+Choose **Present** in Studio or fullscreen in Playground to play the deck. Use PowerPoint Slide Show to see the native rendition of the exported effects.
 
 ## Element animation
 
@@ -430,7 +430,7 @@ A missing section target (`Nope`) gave `section target "Nope" was not found`. `b
 
 **`<style>` belongs on the deck.** A `<style>` inside a `<slide>` is ignored. With `h1 { color: red; }` inside the slide, the compiled slide kept the default text colour (`161616`). The same rule at deck level produced the red colour (`FA4D56`). Neither version gave a warning. Put every `<style>` and `<link rel="stylesheet">` directly inside `<deck>`.
 
-**Unknown names are ignored.** A test deck with `transition="sparkle"` and `animate="bogus"` built with `--strict` and produced no transition and no animation, with no warning. Check values against the tables in this chapter.
+**Unknown transition names produce a warning.** Check the [effect catalog](../transitions.md) for the supported names.
 
 **Header and footer take space.** They are part of the slide column, so a tall body leaves less room between them. Use `no-header`, `no-footer` or `no-master` on slides that need the full page.
 
@@ -455,7 +455,7 @@ presentlib build flat-deck.html --strict -o /tmp/flat.pptx
 presentlib build navigation-deck.html --strict -o /tmp/navigation.pptx
 ```
 
-Add `--show-boxes` with `--svg` to draw the layout boxes. Open the `.pptx` in PowerPoint Slide Show mode to test links, Zoom, transitions and animation. The previews do not play them. Opening the files in PowerPoint was not done as part of writing this chapter.
+Add `--show-boxes` with `--svg` to draw the layout boxes. Open the `.pptx` in PowerPoint Slide Show mode to test links, Zoom, transitions and animation. Studio Presenter and Playground fullscreen play slide transitions. Use PowerPoint for native object animation and transition rendering.
 
 ## See also
 

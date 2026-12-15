@@ -11,8 +11,10 @@ mod smartart;
 mod table;
 mod text;
 mod theme;
+mod transitions;
 mod verify;
 mod xml_util;
+pub use transitions::slide_transition;
 
 use std::collections::HashMap;
 use std::path::Path;

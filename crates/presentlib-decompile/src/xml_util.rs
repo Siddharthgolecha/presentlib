@@ -1,11 +1,15 @@
-//! Lightweight namespace-agnostic XML tree built on `quick-xml` for OOXML parsing.
+//! Lightweight XML tree built on `quick-xml` for OOXML parsing.
 
 use quick_xml::events::Event;
-use quick_xml::{Reader, XmlVersion};
+use quick_xml::name::ResolveResult;
+use quick_xml::{NsReader, XmlVersion};
 
 #[derive(Debug, Clone)]
 pub struct XmlNode {
     pub local_name: String,
+    pub namespace: Option<&'static str>,
+    pub transition_duration: Option<String>,
+    pub compatible_choice: bool,
     pub attrs: Vec<(String, String)>,
     pub children: Vec<XmlChild>,
 }
@@ -111,7 +115,7 @@ pub fn parse_xml(xml: &str) -> Result<XmlNode, String> {
     let limits = presentlib_ir::security::limits();
     let max_depth = limits.html_depth.clamp(1, 256);
     let max_nodes = limits.template_nodes;
-    let mut reader = Reader::from_str(xml);
+    let mut reader = NsReader::from_str(xml);
     reader.config_mut().trim_text(false);
     let mut stack: Vec<XmlNode> = Vec::new();
     let mut root: Option<XmlNode> = None;
@@ -180,10 +184,17 @@ pub fn parse_xml(xml: &str) -> Result<XmlNode, String> {
 
 fn element_from_bytes(
     e: &quick_xml::events::BytesStart<'_>,
-    reader: &Reader<&[u8]>,
+    reader: &NsReader<&[u8]>,
 ) -> Result<XmlNode, String> {
     let raw_name = String::from_utf8_lossy(e.name().as_ref()).into_owned();
     let local_name = strip_ns(&raw_name).to_string();
+    let (namespace, _) = reader.resolver().resolve_element(e.name());
+    let namespace = match namespace {
+        ResolveResult::Bound(uri) => crate::transitions::known_namespace(uri.as_ref()),
+        _ => None,
+    };
+    let mut transition_duration = None;
+    let mut compatible_choice = false;
     let mut attrs = Vec::new();
     for attr in e.attributes().flatten() {
         let key = String::from_utf8_lossy(attr.key.as_ref()).into_owned();
@@ -191,10 +202,32 @@ fn element_from_bytes(
             .decoded_and_normalized_value(XmlVersion::Implicit1_0, reader.decoder())
             .map(|c| c.into_owned())
             .unwrap_or_else(|_| String::from_utf8_lossy(&attr.value).into_owned());
+        if local_name == "transition" {
+            let (ns, local) = reader.resolver().resolve_attribute(attr.key);
+            if local.as_ref() == b"dur"
+                && matches!(
+                    ns, ResolveResult::Bound(uri)
+                        if uri.as_ref() == presentlib_ir::transition::OFFICE_2010_NS.as_bytes()
+                )
+            {
+                transition_duration = Some(val.clone());
+            }
+        }
+        if local_name == "Choice" && key == "Requires" && !val.trim().is_empty() {
+            compatible_choice = val.split_ascii_whitespace().all(|prefix| {
+                let mut name = prefix.as_bytes().to_vec();
+                name.extend_from_slice(b":_");
+                let (resolved, _) = reader.resolver().resolve_element(quick_xml::name::QName(&name));
+                matches!(resolved, ResolveResult::Bound(uri) if crate::transitions::compatible_namespace(uri.as_ref()))
+            });
+        }
         attrs.push((key, val));
     }
     Ok(XmlNode {
         local_name,
+        namespace,
+        transition_duration,
+        compatible_choice,
         attrs,
         children: Vec::new(),
     })

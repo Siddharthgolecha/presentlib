@@ -47,7 +47,7 @@ chart kind=column|bar|stacked_column|stacked_bar|stacked_column_100|stacked_bar_
   children: <series name kind=column|line|area axis=right color values x sizes marker=none|circle|square|diamond|triangle|auto label-points> <trendline type=linear|exponential|logarithmic|polynomial|power|moving-average order period color dashed label display-eq display-r2 /> <axis pos title min max major-interval minor-interval tick-direction=none|inside|outside|cross minor-tick-direction major-gridlines minor-gridlines autoscale=locked|auto scale=log log-base gridline-color gridline-width gridline-dash> <ref-line axis value label color dashed> <legend pos=bottom|top|left|right> <datalabels> <plot-area x y w h>
 smartart (see below). Any unrecognized HTML tag becomes a generic container with a non-fatal advisory diagnostic.
 Every element: id class style, animate=appear|fade|fly-in|wipe|zoom|float-in|split|fade-out|disappear|pulse|grow animate-trigger=on-click|with-previous|after-previous animate-delay= animate-dir=left|right|up|down animate-order animate-duration, group.
-Transitions on `<slide>`/`<deck>`: transition=fade|push|wipe|cut|zoom|morph|split|reveal|cover|none transition-dir=left|right|up|down transition-duration=.
+Transitions on <slide>/<deck> use transition, transition-dir, transition-option, transition-duration, advance-on-click and advance-after. See docs/transitions.md for the full catalog.
 
 ## Attributes that are CSS shortcuts
 width height flex gap row-gap column-gap padding margin opacity border (same name)

@@ -72,6 +72,7 @@ mod tests {
             notes: None,
             rich_notes: None,
             transition: None,
+            advance: Default::default(),
             layout: None,
             root: Node::new("slide", NodeKind::Column { children: vec![h1] }),
         };
@@ -109,6 +110,7 @@ mod tests {
                 notes: None,
                 rich_notes: None,
                 transition: None,
+                advance: Default::default(),
                 layout: None,
                 root: Node::new("slide", NodeKind::Column { children: vec![] }),
             }],
@@ -212,6 +214,7 @@ mod tests {
                 notes: None,
                 rich_notes: None,
                 transition: None,
+                advance: Default::default(),
                 layout: None,
                 root: Node::new(
                     "slide",

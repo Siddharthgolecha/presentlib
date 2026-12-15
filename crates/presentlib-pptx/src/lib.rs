@@ -9,6 +9,7 @@ mod slide;
 mod snapshot_tests;
 #[cfg(test)]
 mod tests;
+mod transition;
 
 use std::collections::HashMap;
 use std::fs::File;
