@@ -47,7 +47,7 @@ fn rotation_open_tag(ln: &LayoutNode) -> Option<String> {
 
 impl SvgRenderer<'_> {
     pub(crate) fn emit_node(&mut self, ln: &LayoutNode) {
-        if ln.style.display == Display::None {
+        if ln.style.display == Display::None || !self.within_byte_limit() {
             return;
         }
         let captured = self

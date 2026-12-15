@@ -65,6 +65,8 @@ Use `<group>` or the `group` attribute to animate several shapes together. For c
 - Text builds accept `all-at-once`, `paragraph`, `word`, and `character`. With `all-at-once`, the paragraphs run in parallel on a single click. With `paragraph`, each paragraph gets its own advance. A styled text background joins the build by default. Set `options.animateBackground` to `false` to keep it separate. The default without a text build is PowerPoint's As One Object.
 - Chart builds accept `series`, `category`, `series-element`, and `category-element`. SmartArt builds accept `one-by-one`, `level`, `branch`, and `level-one-by-one`.
 
+Each authored animation list is limited to 256 entries and 512 KiB. The compiler allows up to 4,096 expanded effects per slide and applies deck-wide byte limits during styling and layout. Studio and Playground can display a static slide when playback artwork or browser animation work exceeds its limit.
+
 | Preset | Effect Options examples |
 | --- | --- |
 | `entrance-shape`, `exit-shape` | Set the direction to `in` or `out` and the option to `circle`, `box`, `diamond` or `plus`. |

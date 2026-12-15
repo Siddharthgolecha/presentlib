@@ -1,6 +1,8 @@
 import { neutral, sceneElement, svgElement } from "./object-effects.mjs";
 
 const SNAPSHOT_BYTES = 8 * 1024 * 1024;
+const MAX_BUILD_STEPS = 4096;
+const MAX_PAINT_TARGETS = 16384;
 const BUILD_MARKERS = new Map([
   ["series", "series"],
   ["series-element", "series"],
@@ -24,24 +26,38 @@ export class ObjectScene {
     this.defs = this.root.querySelector("defs") ?? this.root.insertBefore(svgElement("defs"), this.root.firstChild);
     this.targetBounds = targetBounds;
     this.units = new Map();
+    this.builds = new WeakMap();
+    this.buildSteps = 0;
+    this.paintTargets = 0;
   }
 
   unitsFor(effect) {
+    if (this.builds.has(effect)) return this.builds.get(effect);
     const target = this.targets.get(effect.target);
     if (!target) return [];
-    return buildParts(target, effect).map((group) => group.map((node) => {
+    const units = buildParts(target, effect).map((group) => group.map((node) => {
+      if (++this.buildSteps > MAX_BUILD_STEPS) {
+        throw new Error("Animation exceeds the playback build limit");
+      }
       if (!this.units.has(node)) {
+        const paint = paintTargets(node);
+        this.paintTargets += paint.fill.length + paint.text.length + 1;
+        if (this.paintTargets > MAX_PAINT_TARGETS) {
+          throw new Error("Animation exceeds the playback paint limit");
+        }
         this.units.set(node, {
           node,
           target,
           bounds: this.targetBounds[effect.target],
-          paint: paintTargets(node),
+          paint,
           originals: new Map(),
           clip: null,
         });
       }
       return this.units.get(node);
     }));
+    this.builds.set(effect, units);
+    return units;
   }
 
   measure() {
@@ -164,15 +180,18 @@ function applyPaint(unit, paint) {
     const property = channel === "text" ? "fill" : channel;
     const key = property.replace(/[A-Z]/g, (letter) => "-" + letter.toLowerCase());
     for (const node of targets) {
-      if (!unit.originals.has(node)) unit.originals.set(node, {});
-      const originals = unit.originals.get(node);
+      let originals = unit.originals.get(node);
       if (value !== undefined) {
+        if (!originals) {
+          originals = {};
+          unit.originals.set(node, originals);
+        }
         if (!Object.hasOwn(originals, key)) {
           originals[key] = [node.style.getPropertyValue(key), getComputedStyle(node).getPropertyValue(key)];
         }
         const applied = paintValue(property, value, originals[key][1], paint[channel + "Mix"]);
         node.style.setProperty(key, applied);
-      } else if (originals[key]) {
+      } else if (originals?.[key]) {
         if (originals[key][0]) node.style.setProperty(key, originals[key][0]);
         else node.style.removeProperty(key);
       }

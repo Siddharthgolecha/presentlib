@@ -17,12 +17,13 @@ pub(crate) fn previews<'a>(
     deck: &'a LayoutDeck,
     fonts: &mut FontSystem,
     opts: &SvgOptions,
-) -> ZoomPreviews<'a> {
-    let images = rasterize(deck, fonts, opts)
+    byte_limit: usize,
+) -> Result<ZoomPreviews<'a>, &'static str> {
+    let images = rasterize_bounded(deck, fonts, opts, byte_limit)?
         .into_iter()
         .map(|bytes| base64_encode(&bytes))
         .collect();
-    ZoomPreviews {
+    Ok(ZoomPreviews {
         names: deck
             .slides
             .iter()
@@ -30,7 +31,7 @@ pub(crate) fn previews<'a>(
             .collect(),
         sections: &deck.sections,
         images,
-    }
+    })
 }
 
 /// Render bounded static thumbnails. A Zoom shown in a thumbnail uses its label,
@@ -40,11 +41,20 @@ pub(crate) fn rasterize(
     fonts: &mut FontSystem,
     opts: &SvgOptions,
 ) -> Vec<Vec<u8>> {
+    rasterize_bounded(deck, fonts, opts, usize::MAX).expect("unbounded Zoom thumbnail render")
+}
+
+pub(crate) fn rasterize_bounded(
+    deck: &LayoutDeck,
+    fonts: &mut FontSystem,
+    opts: &SvgOptions,
+    mut byte_limit: usize,
+) -> Result<Vec<Vec<u8>>, &'static str> {
     let clean = SvgOptions {
         show_boxes: false,
         ..opts.clone()
     };
-    let slides = render_slides(deck, fonts, &clean, None);
+    let slides = render_slides(deck, fonts, &clean, None, byte_limit)?;
     let mut options = usvg::Options {
         resources_dir: opts.base_dir.clone(),
         ..Default::default()
@@ -62,7 +72,13 @@ pub(crate) fn rasterize(
     }
     slides
         .iter()
-        .map(|svg| make_thumbnail(svg, &options))
+        .map(|svg| {
+            let png = make_thumbnail(svg, &options);
+            byte_limit = byte_limit
+                .checked_sub(png.len())
+                .ok_or(crate::SVG_BYTE_LIMIT)?;
+            Ok(png)
+        })
         .collect()
 }
 
@@ -132,6 +148,9 @@ impl SvgRenderer<'_> {
     ) {
         self.out.push_str(&format!("<g{opacity}>"));
         for (target, tile) in targets.iter().zip(zoom_tiles(node.rect, targets.len())) {
+            if !self.within_byte_limit() {
+                break;
+            }
             self.emit_zoom_tile(kind, target, tile);
         }
         self.out.push_str("</g>");

@@ -1,3 +1,4 @@
+use std::cell::Cell;
 use std::collections::HashMap;
 
 use presentlib_ir::animation::{AnimationStep, IterationCount, RepeatUntil};
@@ -6,6 +7,34 @@ use crate::values::split_top_level_commas;
 
 #[derive(Default)]
 pub(crate) struct AnimationDeclarations(HashMap<&'static str, Vec<String>>);
+
+const MAX_ANIMATION_VALUE_BYTES: usize = 512 * 1024;
+const MAX_OBJECT_EFFECTS: usize = 256;
+pub(crate) const ANIMATION_LIMIT: &str =
+    "animation declarations exceed the deck animation byte limit";
+
+pub(crate) struct AnimationBudget(Cell<Option<usize>>);
+
+impl AnimationBudget {
+    pub(crate) fn new() -> Self {
+        Self(Cell::new(Some(
+            presentlib_ir::security::limits().input_bytes as usize,
+        )))
+    }
+
+    pub(crate) fn charge(&self, bytes: usize) -> Result<(), String> {
+        let remaining = self
+            .0
+            .get()
+            .and_then(|remaining| remaining.checked_sub(bytes));
+        self.0.set(remaining);
+        remaining.map(|_| ()).ok_or_else(|| ANIMATION_LIMIT.into())
+    }
+
+    pub(crate) fn exhausted(&self) -> bool {
+        self.0.get().is_none()
+    }
+}
 
 const PROPERTIES: &[&str] = &[
     "animation-name",
@@ -23,29 +52,42 @@ const PROPERTIES: &[&str] = &[
 ];
 
 impl AnimationDeclarations {
+    pub(crate) fn handles(name: &str) -> bool {
+        name == "animation"
+            || PROPERTIES.contains(&name.strip_prefix("-presentlib-").unwrap_or(name))
+    }
+
     /// Expand each shorthand atomically, at the same cascade position as the declaration.
     pub(crate) fn apply(&mut self, name: &str, value: &str) -> Option<Result<(), String>> {
+        if Self::handles(name) && value.len() > MAX_ANIMATION_VALUE_BYTES {
+            return Some(Err(
+                "animation declaration exceeds the per-value byte limit".into(),
+            ));
+        }
         if name == "animation" {
             return Some(self.apply_shorthand(value));
         }
         let normalized = name.strip_prefix("-presentlib-").unwrap_or(name);
         let property = *PROPERTIES.iter().find(|p| **p == normalized)?;
-        self.0.insert(
-            property,
-            split_top_level_commas(value)
-                .into_iter()
-                .map(str::to_owned)
-                .collect(),
-        );
+        let values = split_top_level_commas(value);
+        if values.len() > MAX_OBJECT_EFFECTS {
+            return Some(Err("animation declaration contains too many values".into()));
+        }
+        self.0
+            .insert(property, values.into_iter().map(str::to_owned).collect());
         Some(Ok(()))
     }
 
     fn apply_shorthand(&mut self, value: &str) -> Result<(), String> {
+        let entries = split_top_level_commas(value);
+        if entries.len() > MAX_OBJECT_EFFECTS {
+            return Err("animation shorthand contains too many effects".into());
+        }
         let mut names = Vec::new();
         let mut durations = Vec::new();
         let mut delays = Vec::new();
         let mut iterations = Vec::new();
-        for entry in split_top_level_commas(value) {
+        for entry in entries {
             let mut name = None;
             let mut times = Vec::new();
             let mut count = None;
@@ -75,11 +117,22 @@ impl AnimationDeclarations {
     pub(crate) fn resolve(
         &self,
         structured: Option<&String>,
+        budget: &AnimationBudget,
     ) -> Result<Option<Vec<AnimationStep>>, String> {
         if let Some(sequence) = structured {
-            return serde_json::from_str(sequence)
-                .map(Some)
-                .map_err(|error| format!("invalid animate-sequence: {error}"));
+            if sequence.len() > MAX_ANIMATION_VALUE_BYTES {
+                return Err("animate-sequence exceeds the per-value byte limit".into());
+            }
+            budget.charge(sequence.len())?;
+            let steps: Vec<AnimationStep> = serde_json::from_str(sequence)
+                .map_err(|error| format!("invalid animate-sequence: {error}"))?;
+            if steps.len() > MAX_OBJECT_EFFECTS {
+                return Err("animate-sequence contains too many effects".into());
+            }
+            for step in &steps {
+                budget.charge(step.storage_bytes())?;
+            }
+            return Ok(Some(steps));
         }
         let Some(names) = self.0.get("animation-name") else {
             return Ok(None);
@@ -92,7 +145,9 @@ impl AnimationDeclarations {
             let Some(effect) = name.strip_prefix("pptx-") else {
                 return Err(format!("animation-name '{name}' must name a pptx- preset"));
             };
-            steps.push(self.step(effect, idx)?);
+            let step = self.step(effect, idx)?;
+            budget.charge(step.storage_bytes())?;
+            steps.push(step);
         }
         Ok(Some(steps))
     }

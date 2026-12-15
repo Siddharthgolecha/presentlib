@@ -12,6 +12,7 @@ use crate::renderer::{RenderSlideInputs, render_slide_with_layers};
 const MAX_ARTWORK_BYTES: usize = 8 * 1024 * 1024;
 const MAX_OBJECTS: usize = 64;
 const MAX_TEXT_CLUSTERS: usize = 512;
+const ANIMATION_ARTWORK_LIMIT: &str = "Animated scene exceeds the playback byte limit";
 
 #[derive(Debug, Clone, Copy, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -253,7 +254,11 @@ pub fn prepare_playback_slide(
             animation: None,
         });
     }
-    let layers = render_slide_with_layers(&inputs, fonts, mode == LayerMode::Morph);
+    let layers =
+        render_slide_with_layers(&inputs, fonts, mode == LayerMode::Morph, MAX_ARTWORK_BYTES);
+    if layers.defs.len().saturating_add(layers.body.len()) > MAX_ARTWORK_BYTES {
+        return Err("Slide artwork exceeds the playback byte limit".into());
+    }
     let svg = standalone(&layers.svg(&layers.body))?;
     let mut output = PlaybackArtwork {
         svg,
@@ -277,8 +282,14 @@ fn animation_artwork(
     fonts: &mut FontSystem,
 ) -> Result<PlaybackArtwork, String> {
     let slide = inputs.slide;
-    let layers = crate::renderer::render_animation_scene(inputs, fonts);
+    let layers = crate::renderer::render_animation_scene(inputs, fonts, MAX_ARTWORK_BYTES);
+    if layers.defs.len().saturating_add(layers.body.len()) > MAX_ARTWORK_BYTES {
+        return Err(ANIMATION_ARTWORK_LIMIT.into());
+    }
     let svg = layers.svg(&layers.body);
+    let mut remaining = MAX_ARTWORK_BYTES
+        .checked_sub(svg.len())
+        .ok_or(ANIMATION_ARTWORK_LIMIT)?;
     let morph = layers
         .capture
         .objects
@@ -311,11 +322,27 @@ fn animation_artwork(
             Some((source.clone(), path.svg_points()))
         })
         .collect();
-    let media = presentlib_layout::animation::target_nodes(&slide.root)
-        .into_iter()
-        .filter(|(key, _)| slide.animations.targets.contains_key(key))
-        .filter_map(|(key, node)| Some((key, media_artwork(node, inputs.opts)?)))
-        .collect();
+    let mut media = std::collections::BTreeMap::new();
+    for (key, node) in presentlib_layout::animation::target_nodes(&slide.root) {
+        if slide.animations.targets.contains_key(&key)
+            && let Some(asset) = media_source(node, inputs.opts)
+        {
+            let encoded_bytes = asset.bytes.len().div_ceil(3) * 4;
+            remaining = remaining
+                .checked_sub(encoded_bytes)
+                .ok_or(ANIMATION_ARTWORK_LIMIT)?;
+            media.insert(
+                key,
+                MediaArtwork {
+                    kind: asset.kind,
+                    mime: asset.mime,
+                    data: presentlib_ir::text::base64_encode(&asset.bytes),
+                    muted: asset.muted,
+                    loop_playback: asset.loop_playback,
+                },
+            );
+        }
+    }
     let animation = AnimationArtwork {
         timeline: slide.animations.clone(),
         presets,
@@ -325,12 +352,8 @@ fn animation_artwork(
         media,
         morph,
     };
-    let metadata_size = serde_json::to_vec(&animation)
-        .map_err(|error| error.to_string())?
-        .len();
-    if svg.len().saturating_add(metadata_size) > MAX_ARTWORK_BYTES {
-        return Err("Animated scene exceeds the playback byte limit".into());
-    }
+    serde_json::to_writer(ArtworkBudget(MAX_ARTWORK_BYTES - svg.len()), &animation)
+        .map_err(|error| error.to_string())?;
     Ok(PlaybackArtwork {
         svg,
         background: None,
@@ -340,7 +363,31 @@ fn animation_artwork(
     })
 }
 
-fn media_artwork(node: &presentlib_layout::LayoutNode, opts: &SvgOptions) -> Option<MediaArtwork> {
+struct ArtworkBudget(usize);
+
+impl std::io::Write for ArtworkBudget {
+    fn write(&mut self, data: &[u8]) -> std::io::Result<usize> {
+        self.0 = self
+            .0
+            .checked_sub(data.len())
+            .ok_or_else(|| std::io::Error::other(ANIMATION_ARTWORK_LIMIT))?;
+        Ok(data.len())
+    }
+
+    fn flush(&mut self) -> std::io::Result<()> {
+        Ok(())
+    }
+}
+
+struct MediaSource {
+    kind: presentlib_ir::MediaKind,
+    mime: &'static str,
+    bytes: Vec<u8>,
+    muted: bool,
+    loop_playback: bool,
+}
+
+fn media_source(node: &presentlib_layout::LayoutNode, opts: &SvgOptions) -> Option<MediaSource> {
     use presentlib_ir::{MediaKind, NodeKind};
     let NodeKind::Media {
         kind,
@@ -370,10 +417,10 @@ fn media_artwork(node: &presentlib_layout::LayoutNode, opts: &SvgOptions) -> Opt
     if !presentlib_ir::security::validate_package_part(src, &bytes) {
         return None;
     }
-    Some(MediaArtwork {
+    Some(MediaSource {
         kind: *kind,
         mime,
-        data: presentlib_ir::text::base64_encode(&bytes),
+        bytes,
         muted: *muted,
         loop_playback: *loop_playback,
     })

@@ -17,6 +17,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Invalid transition values now produce source-located warnings. Rust callers constructing slides or transitions with struct literals should supply the new advance, option, and speed fields. Transition directions use `TransitionDirection`, which also supports diagonals and center.
 
+### Security
+
+- Bound animation declarations, expanded timelines, embedded playback media, and the animation work retained by Studio and Playground. Cap the combined size of generated preview SVGs.
+- Restrict Studio API and asset requests from other browser origins and enforce a same-origin script policy.
+- Reject active object and control elements when copying PowerPoint slides or templates.
+- Pin CI and publication actions to commit SHAs, disable checkout credential persistence, and build published documentation without a restored compiler cache.
+
 ## [0.7.0] - 2026-12-15
 
 ### Added

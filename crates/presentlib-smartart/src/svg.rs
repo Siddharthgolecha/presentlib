@@ -48,7 +48,7 @@ pub fn render_smartart_svg_with_params(
     def_counter: &mut usize,
     out: &mut String,
 ) {
-    render_smartart(params, defs, def_counter, out, false);
+    render_smartart_svg_bounded(params, defs, def_counter, out, false, usize::MAX);
 }
 
 pub fn render_animated_smartart_svg(
@@ -57,15 +57,17 @@ pub fn render_animated_smartart_svg(
     def_counter: &mut usize,
     out: &mut String,
 ) {
-    render_smartart(params, defs, def_counter, out, true);
+    render_smartart_svg_bounded(params, defs, def_counter, out, true, usize::MAX);
 }
 
-fn render_smartart(
+/// Stop emitting after the combined output and definitions pass the caller's byte limit.
+pub fn render_smartart_svg_bounded(
     params: &SmartArtSvgParams<'_>,
     defs: &mut String,
     def_counter: &mut usize,
     out: &mut String,
     addressable: bool,
+    byte_limit: usize,
 ) {
     out.push_str(&format!(
         "  <g class=\"presentlib-smartart\" data-smartart=\"{}\" transform=\"translate({:.2},{:.2})\">\n",
@@ -75,6 +77,9 @@ fn render_smartart(
     ));
 
     for conn in &params.layout.connectors {
+        if out.len().saturating_add(defs.len()) > byte_limit {
+            break;
+        }
         let marked = open_build_mark(out, addressable, conn.animation_address);
         render_connector_svg(conn, out);
         if marked {
@@ -84,6 +89,9 @@ fn render_smartart(
 
     // Pass 1: shape geometries & clipped images
     for sh in &params.layout.shapes {
+        if out.len().saturating_add(defs.len()) > byte_limit {
+            break;
+        }
         let marked = open_build_mark(out, addressable, sh.animation_address);
         render_shape_geom_svg(sh, defs, def_counter, out);
         if let Some(ref img) = sh.image {
@@ -96,6 +104,9 @@ fn render_smartart(
 
     // Pass 2: all rich text labels on top (keeps translucent Venn / Target labels crisp)
     for sh in &params.layout.shapes {
+        if out.len().saturating_add(defs.len()) > byte_limit {
+            break;
+        }
         let marked = open_build_mark(out, addressable, sh.animation_address);
         render_shape_text_svg(sh, params.theme, params.font_resolver, out);
         if marked {

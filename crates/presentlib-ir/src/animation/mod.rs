@@ -234,6 +234,27 @@ pub struct AnimationOptions {
 }
 
 impl AnimationStep {
+    /// Bytes charged for an owned animation step, including its variable-length fields.
+    pub fn storage_bytes(&self) -> usize {
+        let text_bytes: usize = [
+            Some(self.effect.as_str()),
+            self.trigger.as_deref(),
+            self.direction.as_deref(),
+            self.option.as_deref(),
+            self.build.as_deref(),
+            self.after.as_deref(),
+            self.path.as_deref(),
+            self.options
+                .as_ref()
+                .and_then(|options| options.color.as_deref()),
+        ]
+        .into_iter()
+        .flatten()
+        .map(str::len)
+        .sum();
+        size_of::<Self>() + text_bytes
+    }
+
     pub fn new(effect: impl Into<String>) -> Self {
         Self {
             effect: effect.into(),

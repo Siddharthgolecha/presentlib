@@ -35,6 +35,7 @@ pub(crate) struct SvgRenderer<'a> {
     pub(crate) active_animation: bool,
     pub(crate) text_builds: std::collections::BTreeSet<u32>,
     pub(crate) split_text: bool,
+    pub(crate) byte_limit: usize,
 }
 
 impl<'a> SvgRenderer<'a> {
@@ -43,6 +44,7 @@ impl<'a> SvgRenderer<'a> {
         theme: &'a Theme,
         font_system: &'a mut FontSystem,
         opts: &'a SvgOptions,
+        byte_limit: usize,
     ) -> Self {
         Self {
             sctx,
@@ -60,7 +62,12 @@ impl<'a> SvgRenderer<'a> {
             active_animation: false,
             text_builds: Default::default(),
             split_text: false,
+            byte_limit,
         }
+    }
+
+    pub(crate) fn within_byte_limit(&self) -> bool {
+        self.out.len().saturating_add(self.defs.len()) <= self.byte_limit
     }
 
     /// Escaped `href` for a project image: a `data:` URI when an asset provider is set.
@@ -79,6 +86,9 @@ impl<'a> SvgRenderer<'a> {
         let mut ordered: Vec<&LayoutNode> = children.iter().collect();
         ordered.sort_by_key(|c| c.style.z_index);
         for child in ordered {
+            if !self.within_byte_limit() {
+                break;
+            }
             self.emit_node(child);
         }
     }
@@ -168,27 +178,44 @@ impl SvgRenderer<'_> {
 }
 
 pub(crate) fn render_slide(inputs: &RenderSlideInputs<'_>, font_system: &mut FontSystem) -> String {
-    let slide = inputs.slide;
-    if slide.root.node.attrs.contains_key("pptx") {
-        return render_reused_slide(slide, inputs.opts.asset_source());
+    render_slide_bounded(inputs, font_system, usize::MAX).expect("unbounded slide SVG render")
+}
+
+pub(crate) fn render_slide_bounded(
+    inputs: &RenderSlideInputs<'_>,
+    font_system: &mut FontSystem,
+    byte_limit: usize,
+) -> Result<String, &'static str> {
+    let svg = if inputs.slide.root.node.attrs.contains_key("pptx") {
+        render_reused_slide(inputs.slide, inputs.opts.asset_source())
+    } else {
+        let layers = render_slide_with_layers(inputs, font_system, false, byte_limit);
+        if layers.defs.len().saturating_add(layers.body.len()) > byte_limit {
+            return Err(crate::SVG_BYTE_LIMIT);
+        }
+        layers.svg(&layers.body)
+    };
+    if svg.len() > byte_limit {
+        return Err(crate::SVG_BYTE_LIMIT);
     }
-    let layers = render_slide_with_layers(inputs, font_system, false);
-    layers.svg(&layers.body)
+    Ok(svg)
 }
 
 pub(crate) fn render_slide_with_layers(
     inputs: &RenderSlideInputs<'_>,
     font_system: &mut FontSystem,
     capture_motion: bool,
+    byte_limit: usize,
 ) -> crate::playback::RenderedLayers {
-    render_layers(inputs, font_system, capture_motion, false)
+    render_layers(inputs, font_system, capture_motion, false, byte_limit)
 }
 
 pub(crate) fn render_animation_scene(
     inputs: &RenderSlideInputs<'_>,
     fonts: &mut FontSystem,
+    byte_limit: usize,
 ) -> crate::playback::RenderedLayers {
-    render_layers(inputs, fonts, true, true)
+    render_layers(inputs, fonts, true, true, byte_limit)
 }
 
 fn render_layers(
@@ -196,13 +223,14 @@ fn render_layers(
     font_system: &mut FontSystem,
     capture_motion: bool,
     animate: bool,
+    byte_limit: usize,
 ) -> crate::playback::RenderedLayers {
     let slide = inputs.slide;
     let sctx = SlideCtx {
         slide_num: slide.index + 1,
         slide_count: inputs.slide_count,
     };
-    let mut r = SvgRenderer::new(sctx, inputs.theme, font_system, inputs.opts);
+    let mut r = SvgRenderer::new(sctx, inputs.theme, font_system, inputs.opts, byte_limit);
     r.zoom = inputs.zoom;
 
     if !inputs.loaded_fonts.is_empty() {

@@ -59,6 +59,7 @@ does not support `frame-ancestors`, `report-uri` or `sandbox`, so those protecti
 | Huge source | 2 MiB of text per compile, enforced in Rust before parsing: `limit-exceeded` diagnostic | `e2e/security.spec.ts` "an oversized request…" |
 | Deeply nested markup | Parser stops at 100 nested elements with an `html-parse` error (stack overflow in the parser or layout recursion would otherwise abort the module) | `crates/presentlib-wasm/src/tests.rs`; `e2e/security.spec.ts` "an enormous element depth…" |
 | Many slides, assets, layout nodes | 200 slides, 16 MiB per asset, 64 MiB and 512 assets in total, 100 000 layout nodes | `playground/tests/wasm/wasm.test.ts` |
+| Large rendered previews | 64 MiB across generated SVG slides and 8 MiB for each playback artwork response | `crates/presentlib-svg/src/lib.rs` |
 | Infinite or very slow compile | Compilation runs in a worker; after 10 s the client terminates it and starts a new one, replaying assets and fonts | `e2e/core.spec.ts` "a hung worker is terminated after the timeout…" (real busy-loop in the worker) |
 | WebAssembly trap | Panics abort the module; the client replaces the worker and shows `internal-panic` | `e2e/core.spec.ts` "a real wasm trap restarts the worker…" (debug build only) |
 | Repeated compiles leaking memory | WebAssembly linear memory measured flat over 300 compiles | `playground/bench/bench.mjs` |
@@ -67,8 +68,7 @@ does not support `frame-ancestors`, `report-uri` or `sandbox`, so those protecti
 | Path traversal in a zip | Every entry path is validated; `..`, absolute and backslash paths are refused | `archive.test.ts`; `e2e/security.spec.ts` "a zip with a path-traversal entry…" |
 | Malformed font or image | The font is parsed by the compiler and refused with an error if it is not a font; an unreadable image yields a diagnostic | `e2e/security.spec.ts` "a file that is not a font…", "a corrupt image asset…" |
 
-A hostile deck can still cost the visitor up to the 10 second timeout of one worker's CPU. That is the
-accepted worst case. It cannot freeze the tab, because the work is off the main thread.
+Compilation runs off the main thread and the host terminates a compiler worker after 10 seconds. SVG parsing and animation playback also run on the main thread, where the preview size and playback limits bound the amount of artwork and animation state.
 
 ### Debug hooks
 

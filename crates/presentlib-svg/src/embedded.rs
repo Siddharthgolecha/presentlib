@@ -197,12 +197,7 @@ impl SvgRenderer<'_> {
             &crate::smartart_style(ln),
             self.theme,
         );
-        let render = if self.active_animation {
-            presentlib_smartart::render_animated_smartart_svg
-        } else {
-            presentlib_smartart::render_smartart_svg_with_params
-        };
-        render(
+        presentlib_smartart::render_smartart_svg_bounded(
             &presentlib_smartart::SmartArtSvgParams {
                 spec,
                 layout: &layout,
@@ -218,6 +213,8 @@ impl SvgRenderer<'_> {
             &mut self.defs,
             &mut self.def_counter,
             &mut self.out,
+            self.active_animation,
+            self.byte_limit,
         );
     }
 }

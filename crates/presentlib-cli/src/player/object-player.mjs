@@ -1,6 +1,7 @@
 import { neutral, sampler, svgElement } from "./object-effects.mjs";
 import { ObjectScene, snapshotArtwork } from "./object-scene.mjs";
 
+const MAX_HISTORY_STATES = 65536;
 const presetKey = (step) => step.effect+(step.direction ? "/"+step.direction : "")+(step.option ? "#"+step.option : "");
 
 function enclosingBox(boxes) {
@@ -31,7 +32,7 @@ export class ObjectPlayer {
     this.frame = null;
     this.loop = null;
     this.media = new Map();
-    this.repeats = [];
+    this.repeats = new Map();
     const seen = new Set();
     for (const effect of [
       ...this.timeline.entry, ...this.timeline.clicks.flat(),
@@ -47,6 +48,9 @@ export class ObjectPlayer {
           seen.add(unit);
         }
       }
+    }
+    if (this.scene.units.size * this.timeline.clicks.length > MAX_HISTORY_STATES) {
+      throw new Error("Animation exceeds the playback history limit");
     }
   }
 
@@ -82,9 +86,8 @@ export class ObjectPlayer {
     if (!item) {
       const asset = this.artwork.media?.[target];
       const shape = this.scene.targets.get(target);
-      if (!asset || !shape) return;
+      if (!asset || !shape || (asset.kind !== "audio" && asset.kind !== "video")) return;
       const node = document.createElement(asset.kind);
-      if (!(node instanceof HTMLMediaElement)) return;
       const bytes = Uint8Array.from(atob(asset.data), (byte) => byte.charCodeAt(0));
       const url = URL.createObjectURL(new Blob([bytes], {type:asset.mime}));
       node.src = url;
@@ -155,7 +158,8 @@ export class ObjectPlayer {
       if (step.base === undefined && moment >= step.start) step.base = this.states.get(step.unit) ?? neutral();
       if (step.base === undefined) continue;
       if (handoff && step.sample.forever && step.step.repeatUntil !== "next-click") {
-        this.repeats.push({step:{...step}, start:performance.now()-moment});
+        // Restarting the same interactive effect replaces its running instance.
+        this.repeats.set(step, {step:{...step}, start:performance.now()-moment});
         continue;
       }
       if (step.media) {
@@ -195,7 +199,7 @@ export class ObjectPlayer {
   stop() {
     this.clearClock();
     this.loop = null;
-    this.repeats.length = 0;
+    this.repeats.clear();
     for (const {node,url} of this.media.values()) {
       node.pause();
       URL.revokeObjectURL(url);
@@ -219,7 +223,7 @@ export class ObjectPlayer {
       this.sample(block,block.duration,true);
       this.resetBlock(block);
       if (!this.hasMain) this.settled();
-      if (this.repeats.length) this.frame = requestAnimationFrame(this.tick);
+      if (this.repeats.size) this.frame = requestAnimationFrame(this.tick);
       return;
     }
     this.loop = {block,start:performance.now(),settled:false};
@@ -229,14 +233,14 @@ export class ObjectPlayer {
 
   tick = (now) => {
     this.frame = null;
-    for (const {step,start} of this.repeats) {
+    for (const {step,start} of this.repeats.values()) {
       const model = step.sample.sample(now-start-step.start,step.base,false);
       this.states.set(step.unit,model);
       this.scene.apply(step.unit,model);
     }
     const loop = this.loop;
     if (!loop) {
-      if (this.repeats.length) this.frame = requestAnimationFrame(this.tick);
+      if (this.repeats.size) this.frame = requestAnimationFrame(this.tick);
       return;
     }
     const elapsed = Math.max(0,now-loop.start);
@@ -248,7 +252,7 @@ export class ObjectPlayer {
       if (!repeats) {
         this.resetBlock(loop.block);
         this.loop = null;
-        if (this.repeats.length) this.frame = requestAnimationFrame(this.tick);
+        if (this.repeats.size) this.frame = requestAnimationFrame(this.tick);
         return;
       }
     }
@@ -262,9 +266,9 @@ export class ObjectPlayer {
     } else if (this.pausedAt !== undefined) {
       const delay = performance.now()-this.pausedAt;
       if (this.loop) this.loop.start += delay;
-      for (const repeat of this.repeats) repeat.start += delay;
+      for (const repeat of this.repeats.values()) repeat.start += delay;
       this.pausedAt = undefined;
-      if (this.loop || this.repeats.length) this.frame = requestAnimationFrame(this.tick);
+      if (this.loop || this.repeats.size) this.frame = requestAnimationFrame(this.tick);
     }
   }
 
@@ -301,7 +305,7 @@ export class ObjectPlayer {
     this.clearClock();
     if (this.loop) this.resetBlock(this.loop.block);
     this.loop = null;
-    this.repeats.length = 0;
+    this.repeats.clear();
     this.nextGroup -= 1;
     for (const {node} of this.media.values()) node.pause();
     this.restore(this.history.pop());

@@ -8,7 +8,7 @@ use presentlib_ir::{
     Stylesheet, Theme,
 };
 
-use crate::animation::AnimationDeclarations;
+use crate::animation::{AnimationBudget, AnimationDeclarations};
 use crate::css_math::{ValueEnv, resolve_lengths};
 use crate::declarations::{
     AttrContext, CascadePass, apply_declaration, apply_html_attrs, apply_kind_defaults,
@@ -30,6 +30,7 @@ pub(crate) struct StyleCtx<'a> {
     pub(crate) generated: Option<GeneratedSide>,
     pub(crate) has_generated: bool,
     pub(crate) generated_bytes: &'a Cell<usize>,
+    pub(crate) animation_budget: &'a AnimationBudget,
     pub(crate) source_nodes: &'a crate::native_text::SourceNodes,
 }
 
@@ -117,6 +118,10 @@ impl StyleCtx<'_> {
         animations: &mut AnimationDeclarations,
     ) -> bool {
         let decl = entry.decl;
+        let animation = AnimationDeclarations::handles(&decl.name);
+        if animation && self.animation_budget.charge(decl.value.len()).is_err() {
+            return false;
+        }
         let env = cx.env;
         let mut value = expand_vars(&decl.value, cx.vars);
         if takes_lengths(&decl.name) {
@@ -134,6 +139,14 @@ impl StyleCtx<'_> {
         };
         if decl.name == "font-size" {
             value = env.resolve_font_percentage(value);
+        }
+        if animation
+            && self
+                .animation_budget
+                .charge(value.len().saturating_sub(decl.value.len()))
+                .is_err()
+        {
+            return false;
         }
         if decl.name == "content"
             && self.generated.is_some()
@@ -273,18 +286,23 @@ impl StyleCtx<'_> {
             }
             env.font = style.font_size;
         }
-        if self.generated.is_none() {
-            match animations.resolve(input.node.attrs.get("animate-sequence")) {
+        if self.generated.is_none() && !self.animation_budget.exhausted() {
+            match animations.resolve(
+                input.node.attrs.get("animate-sequence"),
+                self.animation_budget,
+            ) {
                 Ok(sequence) => style.animations = sequence,
                 Err(message) => {
                     style.animations = Some(Vec::new());
-                    self.diagnostics.borrow_mut().push(Diagnostic {
-                        level: DiagnosticLevel::Warning,
-                        slide: None,
-                        node_id: input.node.id.clone(),
-                        span: input.node.span,
-                        message,
-                    });
+                    if !self.animation_budget.exhausted() {
+                        self.diagnostics.borrow_mut().push(Diagnostic {
+                            level: DiagnosticLevel::Warning,
+                            slide: None,
+                            node_id: input.node.id.clone(),
+                            span: input.node.span,
+                            message,
+                        });
+                    }
                 }
             }
         }

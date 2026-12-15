@@ -81,6 +81,7 @@ pub fn style_deck(deck: &Deck) -> StyledDeck {
     let root_scope = resolve_custom_properties(&empty_vars, root_vars);
     let diagnostics = RefCell::new(diagnostics);
     let generated_bytes = Cell::new(0usize);
+    let animation_budget = crate::animation::AnimationBudget::new();
     let source_nodes = crate::native_text::SourceNodes::default();
     let has_generated = has_generated_rules(&deck.stylesheets);
 
@@ -95,6 +96,7 @@ pub fn style_deck(deck: &Deck) -> StyledDeck {
         generated: None,
         has_generated,
         generated_bytes: &generated_bytes,
+        animation_budget: &animation_budget,
         source_nodes: &source_nodes,
     };
 
@@ -112,6 +114,16 @@ pub fn style_deck(deck: &Deck) -> StyledDeck {
             root: style_root(&lo.root, deck.size, &root_default, cx),
         })
         .collect();
+
+    if animation_budget.exhausted() {
+        diagnostics.borrow_mut().push(Diagnostic {
+            level: presentlib_ir::DiagnosticLevel::Error,
+            slide: None,
+            node_id: None,
+            span: None,
+            message: crate::animation::ANIMATION_LIMIT.into(),
+        });
+    }
 
     StyledDeck {
         title: deck.title.clone(),

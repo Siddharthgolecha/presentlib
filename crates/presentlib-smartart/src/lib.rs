@@ -16,7 +16,10 @@ pub use layout::{
     SmartArtLayoutResult, SmartArtLint, SmartArtStyleCtx, compute_layout,
 };
 pub use ooxml::build_ooxml_smartart;
-pub use svg::{SmartArtSvgParams, render_animated_smartart_svg, render_smartart_svg_with_params};
+pub use svg::{
+    SmartArtSvgParams, render_animated_smartart_svg, render_smartart_svg_bounded,
+    render_smartart_svg_with_params,
+};
 
 pub(crate) const MAX_SMARTART_DEPTH: usize = 64;
 

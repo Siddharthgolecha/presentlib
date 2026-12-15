@@ -23,7 +23,9 @@ use presentlib_style::style_deck;
 use presentlib_svg::playback::{
     LayerMode, PlaybackArtwork, PlaybackSettings, prepare_playback_slide,
 };
-use presentlib_svg::{SharedAssets, SvgOptions, render_deck_svgs_with_fonts};
+use presentlib_svg::{
+    DEFAULT_PREVIEW_BYTE_LIMIT, SharedAssets, SvgOptions, render_deck_svgs_with_fonts_bounded,
+};
 use serde::{Deserialize, Serialize};
 
 use crate::diag::{self, Diagnostic, Severity};
@@ -391,8 +393,14 @@ impl Session {
         timings.layout_ms = self.lap(&mut mark);
         diagnostics.extend(laid.diagnostics.iter().map(|d| diag::from_core(d, &entry)));
 
-        let svgs = if want_svg {
-            self.render_svgs(&laid, request.show_boxes, project.clone())
+        let svgs = if want_svg && !diagnostics.iter().any(|d| d.severity == Severity::Error) {
+            match self.render_svgs(&laid, request.show_boxes, project.clone()) {
+                Ok(svgs) => svgs,
+                Err(message) => {
+                    diagnostics.push(Diagnostic::error("limit-exceeded", message).in_file(&entry));
+                    Vec::new()
+                }
+            }
         } else {
             Vec::new()
         };
@@ -415,8 +423,8 @@ impl Session {
         laid: &LayoutDeck,
         show_boxes: bool,
         project: MemoryAssets,
-    ) -> Vec<String> {
-        render_deck_svgs_with_fonts(
+    ) -> Result<Vec<String>, &'static str> {
+        render_deck_svgs_with_fonts_bounded(
             laid,
             &mut self.fonts,
             SvgOptions {
@@ -425,6 +433,7 @@ impl Session {
                 assets: Some(SharedAssets::new(project)),
                 ..SvgOptions::default()
             },
+            DEFAULT_PREVIEW_BYTE_LIMIT,
         )
     }
 

@@ -9,6 +9,9 @@ use serde::{Deserialize, Serialize};
 
 use crate::{LayoutNode, Rect};
 
+const MAX_SLIDE_EFFECTS: usize = 4096;
+const TIMELINE_LIMIT: &str = "expanded animations exceed the timeline limit";
+
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Timeline {
@@ -133,37 +136,42 @@ fn has_decoration(node: &LayoutNode) -> bool {
         || node.style.resolved_borders().has_any()
 }
 
-fn pending<'a>(target: u32, node: &'a LayoutNode) -> Vec<Pending<'a>> {
-    if let Some(sequence) = &node.style.animations {
-        sequence
-            .iter()
-            .map(|step| Pending {
-                target,
-                node,
-                authored: step.clone(),
-                legacy_group: None,
-                legacy: false,
-            })
-            .collect()
-    } else if let Some(animation) = node.node.animate {
-        let mut authored = AnimationStep::from(animation);
-        authored.build = node.node.attrs.get("animate-by").cloned();
-        vec![Pending {
+fn pending(target: u32, node: &LayoutNode) -> impl Iterator<Item = Pending<'_>> {
+    let authored = node
+        .style
+        .animations
+        .iter()
+        .flatten()
+        .map(move |step| Pending {
             target,
             node,
-            authored,
-            legacy_group: node.node.attrs.get("animate-group").map(String::as_str),
-            legacy: true,
-        }]
-    } else {
-        Vec::new()
-    }
+            authored: step.clone(),
+            legacy_group: None,
+            legacy: false,
+        });
+    let legacy = node
+        .node
+        .animate
+        .filter(|_| node.style.animations.is_none())
+        .map(|animation| {
+            let mut authored = AnimationStep::from(animation);
+            authored.build = node.node.attrs.get("animate-by").cloned();
+            Pending {
+                target,
+                node,
+                authored,
+                legacy_group: node.node.attrs.get("animate-group").map(String::as_str),
+                legacy: true,
+            }
+        });
+    authored.chain(legacy)
 }
 
 pub(crate) fn compile(
     root: &LayoutNode,
     slide: usize,
     diagnostics: &mut Vec<Diagnostic>,
+    remaining_bytes: &mut usize,
 ) -> Timeline {
     let nodes = target_nodes(root);
     let mut named_targets = HashMap::new();
@@ -181,7 +189,12 @@ pub(crate) fn compile(
     let mut steps: Vec<_> = nodes
         .iter()
         .flat_map(|&(id, node)| pending(id, node))
+        .take(MAX_SLIDE_EFFECTS + 1)
         .collect();
+    if steps.len() > MAX_SLIDE_EFFECTS {
+        diagnostics.push(timeline_limit(slide));
+        return Timeline::default();
+    }
     steps.sort_by_key(|step| {
         (
             step.authored.order.is_none(),
@@ -196,6 +209,8 @@ pub(crate) fn compile(
         active: Chain::Entry,
         legacy_clicks: HashMap::new(),
         named_targets,
+        remaining_effects: MAX_SLIDE_EFFECTS,
+        remaining_bytes,
     };
 
     let mut imported_builds = HashMap::new();
@@ -204,19 +219,33 @@ pub(crate) fn compile(
             *imported_builds.entry((item.target, id)).or_insert(index)
         });
         let (node, legacy) = (&item.node.node, item.legacy);
-        if let Err(message) = builder.append(item, build_group)
-            && !legacy
-        {
-            diagnostics.push(Diagnostic {
-                level: DiagnosticLevel::Warning,
-                slide: Some(slide),
-                node_id: node.id.clone(),
-                span: node.span,
-                message,
-            });
+        if let Err(message) = builder.append(item, build_group) {
+            if message == TIMELINE_LIMIT {
+                diagnostics.push(timeline_limit(slide));
+                return Timeline::default();
+            }
+            if !legacy {
+                diagnostics.push(Diagnostic {
+                    level: DiagnosticLevel::Warning,
+                    slide: Some(slide),
+                    node_id: node.id.clone(),
+                    span: node.span,
+                    message,
+                });
+            }
         }
     }
     builder.finish(nodes)
+}
+
+fn timeline_limit(slide: usize) -> Diagnostic {
+    Diagnostic {
+        level: DiagnosticLevel::Error,
+        slide: Some(slide),
+        node_id: None,
+        span: None,
+        message: TIMELINE_LIMIT.into(),
+    }
 }
 
 fn validate(item: &Pending<'_>) -> Result<usize, String> {
@@ -343,6 +372,8 @@ struct TimelineBuilder<'a> {
     active: Chain,
     legacy_clicks: HashMap<&'a str, usize>,
     named_targets: HashMap<&'a str, Option<u32>>,
+    remaining_effects: usize,
+    remaining_bytes: &'a mut usize,
 }
 
 impl<'a> TimelineBuilder<'a> {
@@ -353,7 +384,8 @@ impl<'a> TimelineBuilder<'a> {
         let paragraphs = validate(&item)?;
         self.active = self.select_chain(&mut item)?;
         let by_paragraph = item.authored.build.as_deref() == Some("paragraph");
-        for (index, mut effect) in expand_effect(item, paragraphs, build_group)
+        for (index, mut effect) in self
+            .expand_effect(item, paragraphs, build_group)?
             .into_iter()
             .enumerate()
         {
@@ -374,6 +406,59 @@ impl<'a> TimelineBuilder<'a> {
             effects.push(effect);
         }
         Ok(())
+    }
+
+    fn expand_effect(
+        &mut self,
+        mut item: Pending<'_>,
+        count: usize,
+        build_group: usize,
+    ) -> Result<Vec<Effect>, String> {
+        let build = item.authored.build.as_deref();
+        let text_build =
+            (count > 0 && matches!(build, Some("paragraph" | "all-at-once"))).then(|| TextBuild {
+                group: build_group,
+                animate_background: item
+                    .authored
+                    .options
+                    .as_ref()
+                    .and_then(|options| options.animate_background)
+                    .unwrap_or_else(|| !item.legacy && has_decoration(item.node)),
+            });
+        item.authored.background = (item.authored.background == Some(true)).then_some(true);
+        let expanded = text_build
+            .as_ref()
+            .filter(|_| item.authored.paragraph.is_none() && item.authored.background.is_none());
+        let copies = expanded.map_or(1, |build| count + usize::from(build.animate_background));
+        let step_bytes =
+            size_of::<Effect>() - size_of::<AnimationStep>() + item.authored.storage_bytes();
+        let bytes = step_bytes.saturating_mul(copies);
+        if copies > self.remaining_effects || bytes > *self.remaining_bytes {
+            return Err(TIMELINE_LIMIT.into());
+        }
+        self.remaining_effects -= copies;
+        *self.remaining_bytes -= bytes;
+        let expand = expanded.map(|build| build.animate_background);
+        let effect = Effect {
+            target: item.target,
+            paragraph: item.authored.paragraph,
+            authored: item.authored,
+            text_build,
+        };
+        let Some(animate_background) = expand else {
+            return Ok(vec![effect]);
+        };
+        let mut parts = Vec::with_capacity(copies);
+        if animate_background {
+            let mut background = effect.clone();
+            background.authored.background = Some(true);
+            parts.push(background);
+        }
+        parts.extend((0..count).map(|index| Effect {
+            paragraph: Some(index),
+            ..effect.clone()
+        }));
+        Ok(parts)
     }
 
     fn select_chain(&mut self, item: &mut Pending<'a>) -> Result<Chain, String> {
@@ -433,44 +518,6 @@ impl<'a> TimelineBuilder<'a> {
         );
         self.timeline
     }
-}
-
-fn expand_effect(mut item: Pending<'_>, count: usize, build_group: usize) -> Vec<Effect> {
-    let build = item.authored.build.as_deref();
-    let text_build =
-        (count > 0 && matches!(build, Some("paragraph" | "all-at-once"))).then(|| TextBuild {
-            group: build_group,
-            animate_background: item
-                .authored
-                .options
-                .as_ref()
-                .and_then(|options| options.animate_background)
-                .unwrap_or_else(|| !item.legacy && has_decoration(item.node)),
-        });
-    item.authored.background = (item.authored.background == Some(true)).then_some(true);
-    let effect = Effect {
-        target: item.target,
-        paragraph: item.authored.paragraph,
-        authored: item.authored,
-        text_build,
-    };
-    let Some(build) = &effect.text_build else {
-        return vec![effect];
-    };
-    if effect.paragraph.is_some() || effect.authored.background == Some(true) {
-        return vec![effect];
-    }
-    let mut parts = Vec::with_capacity(count + usize::from(build.animate_background));
-    if build.animate_background {
-        let mut background = effect.clone();
-        background.authored.background = Some(true);
-        parts.push(background);
-    }
-    parts.extend((0..count).map(|index| Effect {
-        paragraph: Some(index),
-        ..effect.clone()
-    }));
-    parts
 }
 
 fn valid_build(build: Option<&str>, kind: &NodeKind) -> bool {

@@ -10,7 +10,7 @@ use presentlib_layout::{LayoutDeck, LayoutOptions};
 use presentlib_svg::playback::{
     LayerMode, PlaybackArtwork, PlaybackSettings, prepare_playback_slide,
 };
-use presentlib_svg::{SvgOptions, render_deck_svgs_with_fonts};
+use presentlib_svg::{DEFAULT_PREVIEW_BYTE_LIMIT, SvgOptions, render_deck_svgs_with_fonts_bounded};
 use serde::Serialize;
 
 use super::AppState;
@@ -126,7 +126,7 @@ fn build_revision(state: &AppState) -> Result<StudioRevision, String> {
     if has_errors(&laid.diagnostics) {
         return Err(error_messages(&laid.diagnostics));
     }
-    let slides = slide_payloads(&laid, &mut fonts, base_dir);
+    let slides = slide_payloads(&laid, &mut fonts, base_dir)?;
     Ok(StudioRevision {
         preview: StudioState {
             title: laid.title.clone(),
@@ -162,10 +162,12 @@ fn slide_payloads(
     laid: &LayoutDeck,
     fonts: &mut FontSystem,
     base_dir: Option<&Path>,
-) -> Vec<SlidePayload> {
-    let svgs = render_svgs(laid, fonts, base_dir, false);
-    let svgs_boxes = render_svgs(laid, fonts, base_dir, true);
-    laid.slides
+) -> Result<Vec<SlidePayload>, &'static str> {
+    let svgs = render_svgs(laid, fonts, base_dir, false, DEFAULT_PREVIEW_BYTE_LIMIT)?;
+    let remaining_bytes = DEFAULT_PREVIEW_BYTE_LIMIT - svgs.iter().map(String::len).sum::<usize>();
+    let svgs_boxes = render_svgs(laid, fonts, base_dir, true, remaining_bytes)?;
+    Ok(laid
+        .slides
         .iter()
         .zip(svgs.into_iter().zip(svgs_boxes))
         .map(|(s, (svg, svg_boxes))| SlidePayload {
@@ -177,7 +179,7 @@ fn slide_payloads(
             playback: PlaybackSettings::for_slide(s),
             objects: dev_inspect::objects(&s.root, base_dir),
         })
-        .collect()
+        .collect())
 }
 
 fn render_svgs(
@@ -185,8 +187,9 @@ fn render_svgs(
     fonts: &mut FontSystem,
     base_dir: Option<&Path>,
     show_boxes: bool,
-) -> Vec<String> {
-    render_deck_svgs_with_fonts(
+    byte_limit: usize,
+) -> Result<Vec<String>, &'static str> {
+    render_deck_svgs_with_fonts_bounded(
         laid,
         fonts,
         SvgOptions {
@@ -194,6 +197,7 @@ fn render_svgs(
             base_dir: base_dir.map(PathBuf::from),
             ..Default::default()
         },
+        byte_limit,
     )
 }
 

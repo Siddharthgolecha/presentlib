@@ -227,6 +227,8 @@ Put `CompileOptions::run` inside the worker that parses, lays out and exports th
 
 The local defaults allow 64 MiB for the combined deck markup, includes, linked stylesheets and linked components, and 64 MiB per asset. Each read of a source file counts toward the combined limit. Expanded ZIP parts are limited to 64 MiB each and 512 MiB per archive operation. HTML and template expansion are capped at 128 levels, LaTeX and imported relationship traversal at 64, and includes at 16. Template expansion processes up to 100,000 nodes and limits each `p-for` to 500 items. The untrusted profile lowers the combined source limit to 8 MiB, assets and ZIP parts to 16 MiB, archives to 128 MiB, includes to eight levels, and HTML to 25,000 nodes.
 
+Studio, the CLI preview exports, Python `render_svgs`, and the browser compiler allow up to 64 MiB of SVG preview output per deck. Studio shares that budget between the normal and bounding-box views. PowerPoint Zoom thumbnail generation applies the same limit to each intermediate collection. Rust callers can pass their own byte ceiling to `render_deck_svgs_with_fonts_bounded`.
+
 ## Diagnostics
 
 `lint`, `build` (CLI) and `lint_html` (WebAssembly) report layout problems.
