@@ -391,6 +391,8 @@ Standard HTML5 status and form-display widgets compile to grouped, directly edit
 | `<fieldset>` / `<legend>` | optional `<legend>` child | Bordered frame + masked editable legend text shape. |
 | `<input type="checkbox">` | `checked`, optional `label`, or wrapped in `<label>...</label>` | Rounded checkbox square + checkmark + editable label text. Other `<input>` types emit an HTML advisory. |
 
+## Vector graphics, icons and media
+
 ### `<svg>`
 
 Inline SVG markup, including nested viewports. Give it `width` and `height` or let its `viewBox` determine the aspect ratio (default 120×120 pt). Browser previews display the SVG as an image. Include its styles and artwork in the SVG itself.
