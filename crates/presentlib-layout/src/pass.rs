@@ -188,6 +188,7 @@ impl LayoutPass<'_> {
             layout: s.layout.as_deref(),
         };
         let root = self.layout_tree(&s.root, key, slot);
+        let animations = crate::animation::compile(&root, slide_idx + 1, self.diagnostics);
         LayoutSlide {
             index: slide_idx,
             name: s.name.clone(),
@@ -195,6 +196,7 @@ impl LayoutPass<'_> {
             rich_notes: s.rich_notes.clone(),
             transition: s.transition,
             advance: s.advance,
+            animations,
             layout: s.layout.clone(),
             width_pt: styled.width_pt,
             height_pt: styled.height_pt,

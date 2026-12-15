@@ -1,4 +1,5 @@
 import { artworkMode, canvasFrame, cssEffects, directionVector } from "./effects.mjs";
+import { ObjectPlayer } from "./object-player.mjs";
 
 const DEFAULT_ADVANCE = {onClick:true, afterMs:null};
 const MAX_TIMER_MS = 2_147_483_647;
@@ -127,6 +128,8 @@ export class SlidePlayer {
     this.remaining = null;
     this.cache = new Map();
     this.restingArtwork = null;
+    this.objects = null;
+    this.backTarget = null;
     this.seed = (Math.random() * 0x100000000) >>> 0;
     this.visibility = () => this.visibilityChanged();
   }
@@ -140,6 +143,9 @@ export class SlidePlayer {
 
   stop() {
     this.cancel();
+    this.objects?.stop();
+    this.objects = null;
+    this.backTarget = null;
     this.cache.clear();
     this.restingArtwork = null;
     this.index = null;
@@ -172,7 +178,8 @@ export class SlidePlayer {
     const key = `${index}/${mode}`;
     if (!this.cache.has(key)) {
       if (this.cache.size >= 4) this.cache.delete(this.cache.keys().next().value);
-      const promise = this.callbacks.prepare(this.revision,index,mode).then(decodeArtwork);
+      const promise = this.callbacks.prepare(this.revision,index,mode)
+        .then((artwork) => mode === "animation" ? artwork : decodeArtwork(artwork));
       this.cache.set(key,promise);
       promise.catch(() => { if (this.cache.get(key) === promise) this.cache.delete(key); });
     }
@@ -198,6 +205,9 @@ export class SlidePlayer {
 
   async show(index, forward = false) {
     if (index < 0 || index >= this.count || index === this.target) return;
+    const outgoing = this.objects;
+    this.objects?.stop();
+    this.objects = null;
     this.cancel();
     const controller = new AbortController();
     this.phase = controller;
@@ -213,16 +223,36 @@ export class SlidePlayer {
     const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
     const animating = forward && previous === index-1 && effect?.durationMs > 0 && !reduced;
     const mode = animating ? artworkMode(effect) : null;
+    const complete = this.backTarget === index;
+    this.backTarget = null;
     let incoming = null;
+    let objectPlayback = null;
     this.stage.classList.add("pl-stage");
     document.addEventListener("visibilitychange",this.visibility);
+    const report = (error) => {
+      if (!signal.aborted) this.callbacks.onError?.(error);
+    };
     try {
-      const [from, to] = await Promise.all([
-        animating ? this.artwork(previous,mode ?? this.restingMode(previous)) : null,
-        this.artwork(index,mode ?? this.restingMode(index)),
-      ]);
+      const settings = this.callbacks.settings(index);
+      const animation = settings?.hasAnimations
+        ? await this.artwork(index,"animation").catch((error) => { report(error); return null; })
+        : null;
       if (signal.aborted) return;
-      incoming = to;
+      if (animation?.animation) {
+        objectPlayback = new ObjectPlayer(animation,reduced,() => {
+          this.remaining = (this.callbacks.settings(index)?.advance ?? DEFAULT_ADVANCE).afterMs;
+          this.armTimer();
+        });
+      } else {
+        incoming = await this.artwork(index,mode ?? this.restingMode(index));
+      }
+      if (signal.aborted) return;
+      const [from,to] = animating ? await Promise.all([
+        outgoing ? decodeArtwork(outgoing.transitionArtwork(mode))
+          : this.artwork(previous,mode ?? this.restingMode(previous)),
+        objectPlayback ? decodeArtwork(objectPlayback.transitionArtwork(mode)) : incoming,
+      ]) : [null,incoming];
+      if (signal.aborted) return;
       if (animating && mode) {
         const canvas = document.createElement("canvas");
         canvas.className = "pl-canvas";
@@ -241,16 +271,20 @@ export class SlidePlayer {
         await cssMotion(old,next,effect);
       }
     } catch (error) {
-      if (!signal.aborted) this.callbacks.onError?.(error);
+      report(error);
     }
     if (signal.aborted) return;
-    this.stage.replaceChildren(this.settledLayer(index,incoming));
+    this.stage.replaceChildren(objectPlayback?.root ?? this.settledLayer(index,incoming));
     this.stage.classList.remove("pl-playing");
     this.stage.style.removeProperty("background");
     this.index = index;
     this.restingArtwork = incoming;
-    this.remaining = (this.callbacks.settings(index)?.advance ?? DEFAULT_ADVANCE).afterMs;
-    this.armTimer();
+    this.objects = objectPlayback;
+    if (objectPlayback) objectPlayback.initial(complete);
+    else {
+      this.remaining = (this.callbacks.settings(index)?.advance ?? DEFAULT_ADVANCE).afterMs;
+      this.armTimer();
+    }
     const next = index+1;
     if (next < this.count) {
       const nextMode = this.restingMode(next);
@@ -261,9 +295,33 @@ export class SlidePlayer {
   }
 
   click(event) {
-    if (event.defaultPrevented || event.target?.closest?.("a, button, input") || this.index === null || this.index !== this.target) return;
+    if (event.defaultPrevented || event.target?.closest?.("a, button, input, audio, video") || this.index === null || this.index !== this.target) return;
+    this.forward(event);
+  }
+
+  forward(event) {
+    if (this.index === null || this.index !== this.target) return;
+    if (this.objects?.forward(event)) {
+      event?.preventDefault?.();
+      return;
+    }
     const advance = this.callbacks.settings(this.index)?.advance ?? DEFAULT_ADVANCE;
-    if (advance.onClick && this.index+1 < this.count) this.callbacks.advance(this.index+1);
+    if ((!event || advance.onClick) && this.index+1 < this.count) this.callbacks.advance(this.index+1);
+  }
+
+  backward() {
+    if (this.index === null || this.index !== this.target) return;
+    if (this.objects?.backward()) {
+      clearTimeout(this.timer);
+      this.timer = null;
+      this.remaining = null;
+      this.deadline = null;
+      return;
+    }
+    if (this.index > 0) {
+      this.backTarget = this.index-1;
+      this.callbacks.backward?.(this.backTarget);
+    }
   }
 
   armTimer() {
@@ -281,6 +339,7 @@ export class SlidePlayer {
   }
 
   visibilityChanged() {
+    this.objects?.visibility(document.hidden);
     if (document.hidden) {
       if (this.timer !== null && this.deadline !== null) {
         this.remaining = Math.max(0,this.deadline - performance.now());

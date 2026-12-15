@@ -23,10 +23,52 @@ pub(super) struct NativeReport {
     pub rebuilt: Counts,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub transitions: Vec<TransitionComparison>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub animations: Vec<AnimationComparison>,
     pub lost: Counts,
     pub rebuild_error: Option<String>,
     pub decompile_warnings: Vec<DecompileWarning>,
     pub authoring_diagnostics: Vec<presentlib_ir::Diagnostic>,
+}
+
+#[derive(Serialize)]
+pub(super) struct AnimationComparison {
+    slide: usize,
+    effect_count: usize,
+    rebuilt_effect_count: Option<usize>,
+    preserved: Option<bool>,
+}
+
+fn compare_animations(
+    emitted: &PackageScan,
+    rebuilt: &PackageScan,
+    can_compare: bool,
+) -> Vec<AnimationComparison> {
+    let slides: BTreeSet<_> = emitted
+        .animations
+        .keys()
+        .chain(rebuilt.animations.keys())
+        .copied()
+        .collect();
+    slides
+        .into_iter()
+        .map(|slide| {
+            let original = emitted
+                .animations
+                .get(&slide)
+                .map_or(&[][..], Vec::as_slice);
+            let rebuilt = rebuilt
+                .animations
+                .get(&slide)
+                .map_or(&[][..], Vec::as_slice);
+            AnimationComparison {
+                slide,
+                effect_count: original.len(),
+                rebuilt_effect_count: can_compare.then_some(rebuilt.len()),
+                preserved: can_compare.then_some(original == rebuilt),
+            }
+        })
+        .collect()
 }
 
 #[derive(Serialize)]
@@ -106,9 +148,11 @@ pub(super) fn check(pptx: &Path, layout: LayoutDeck) -> CliResult<NativeReport> 
         feature.compare(original, rebuilt_slide);
     }
     let transitions = compare_transitions(&emitted, &rebuilt, rebuild_error.is_none());
+    let animations = compare_animations(&emitted, &rebuilt, rebuild_error.is_none());
     Ok(NativeReport {
         features,
         transitions,
+        animations,
         emitted: emitted.combined,
         rebuilt: rebuilt.combined,
         lost,
@@ -160,6 +204,14 @@ pub(super) fn print(report: &NativeReport) {
             "Slide {} transition and advance settings {status}",
             transition.slide
         );
+    }
+    for animation in &report.animations {
+        let status = match animation.preserved {
+            Some(true) => "preserved",
+            Some(false) => "changed",
+            None => "rebuild unavailable",
+        };
+        println!("Slide {} animation timeline {status}", animation.slide);
     }
     println!("Native slide XML features (emitted / rebuilt / lost)");
     for (name, emitted) in &report.emitted {

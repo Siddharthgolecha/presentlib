@@ -27,6 +27,7 @@ struct ComboScale {
     cats: usize,
     has_secondary: bool,
     axes: [ValueAxis; 2],
+    addressable: bool,
 }
 
 impl ComboScale {
@@ -39,6 +40,7 @@ impl ComboScale {
             plot,
             cats,
             has_secondary,
+            addressable: frame.addressable,
             axes: [
                 ValueAxis::resolve_with_theme(spec, AxisPos::Left, Some(theme)),
                 ValueAxis::resolve_with_theme(spec, AxisPos::Right, Some(theme)),
@@ -111,6 +113,7 @@ fn draw_columns(spec: &ChartSpec, scale: &ComboScale, theme: &Theme, out: &mut S
     for c_idx in 0..scale.cats {
         let gx = px + c_idx as f32 * group_w + group_w * 0.14;
         for (slot, &s_idx) in col_indices.iter().enumerate() {
+            super::common::open_mark(out, scale.addressable, s_idx, Some(c_idx));
             let s = &spec.series[s_idx];
             let v = super::common::value_at(s, c_idx);
             let axis = scale.axis_for(s);
@@ -130,6 +133,7 @@ fn draw_columns(spec: &ChartSpec, scale: &ComboScale, theme: &Theme, out: &mut S
                 let ly = (top - 7.0).max(py + 4.0);
                 value_label(Point::new(rect_x + rect_w * 0.5, ly), v, text, theme, out);
             }
+            super::common::close_mark(out, scale.addressable);
         }
     }
 }
@@ -171,6 +175,7 @@ fn draw_line_series(
             scale.value_y(v, s)
         ));
     }
+    super::common::open_mark(out, scale.addressable, s_idx, None);
     if filled && !s.values.is_empty() {
         let first_x = px + (0.5 / cats as f32) * pw;
         let last_x = px + ((s.values.len() as f32 - 0.5) / cats as f32) * pw;
@@ -185,8 +190,10 @@ fn draw_line_series(
         "  <polyline points=\"{pts}\" fill=\"none\" stroke=\"{}\" stroke-width=\"2.2\"/>\n",
         clr.to_css()
     ));
+    super::common::close_mark(out, scale.addressable);
     let text = theme.resolve_color("text").unwrap_or(Color::DEFAULT_TEXT);
     for (i, &v) in s.values.iter().enumerate() {
+        super::common::open_mark(out, scale.addressable, s_idx, Some(i));
         let (cx, cy) = (scale.category_x(i), scale.value_y(v, s));
         out.push_str(&format!(
             "  <circle cx=\"{cx:.2}\" cy=\"{cy:.2}\" r=\"3\" fill=\"{}\"/>\n",
@@ -201,6 +208,7 @@ fn draw_line_series(
                 out,
             );
         }
+        super::common::close_mark(out, scale.addressable);
     }
 }
 

@@ -61,7 +61,8 @@ pub(super) fn build_data_xml(
             layout_uri,
         }));
 
-        if let Some(semantic_id) = model.semantic_ids.get(idx).cloned() {
+        let semantic_index = shape.animation_address.map_or(idx, |address| address.item);
+        if let Some(semantic_id) = model.semantic_ids.get(semantic_index).cloned() {
             let bind_id = model.alloc_id();
             model.connections.push(pres_connection(PresConnection {
                 model_id: &bind_id,

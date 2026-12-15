@@ -39,14 +39,19 @@ pub fn emit_node(em: &mut SlideEmitter<'_>, ln: &LayoutNode) {
 
     emit_node_kind(em, ln);
 
+    if reserved.is_none() && em.next_id == first_id {
+        return;
+    }
+    let target = if ln.node.grouped {
+        first_id
+    } else {
+        reserved.unwrap_or(first_id)
+    };
+    em.object_ids.insert(ln, target);
+
     if let Some(anim) = ln.node.animate
-        && (reserved.is_some() || em.next_id > first_id)
+        && ln.style.animations.is_none()
     {
-        let target = if ln.node.grouped {
-            first_id
-        } else {
-            reserved.unwrap_or(first_id)
-        };
         let by_paragraph = ln
             .node
             .attrs

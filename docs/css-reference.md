@@ -323,6 +323,26 @@ A container (`row`, `column`, `grid`, `box`, `stack`) or a list (`ul`, `ol`, `bu
 
 See [`examples/smartart_gallery.css`](../examples/smartart_gallery.css).
 
+## Object animation
+
+Use `animation: pptx-entrance-fade 350ms` to apply a PowerPoint preset. The
+[animation guide](animations.md) covers sequencing, triggers, builds and motion paths.
+
+| Property | Purpose |
+| --- | --- |
+| `animation` | PowerPoint preset, duration, delay and iteration count |
+| `animation-name` | Preset names with the `pptx-` prefix |
+| `animation-duration`, `animation-delay` | Time in milliseconds or seconds |
+| `animation-iteration-count` | Finite count or slide-end repeat |
+| `animation-order` | Slide-wide step order |
+| `animation-trigger` | Slide, object, or preceding effect trigger |
+| `animation-effect-direction` | Direction of the native preset |
+| `animation-effect-option` | A captured choice from the preset's Effect Options menu |
+| `animation-build` | Text, chart, or SmartArt build |
+| `animation-after-effect` | Visibility after the effect |
+| `animation-repeat-until` | Repeat until next click or slide end |
+| `animation-path` | SVG path in slide CSS pixels |
+
 ## Compatibility and editability
 
 PresentLib 0.6 uses the [W3C CSS Snapshot](https://www.w3.org/TR/css/) as its compatibility baseline. The property and selector tables above list the accepted values. CSS diagnostics are advisories. The existing `--strict` checks still act on layout warnings and errors.
@@ -348,6 +368,6 @@ PresentLib 0.6 uses the [W3C CSS Snapshot](https://www.w3.org/TR/css/) as its co
 | `:has()`, `:hover`, and other browser states | Selectors | Skipped with an advisory | Objects retain their other supported styles |
 | `@import`, `@layer`, `@supports`, `@container`, `@keyframes` | Stylesheet rules | Skipped with an advisory | Supported rules still apply |
 | Layered backgrounds, filters, blending, masks, and arbitrary clips | Paint and compositing | Skipped with an advisory | Existing objects remain editable |
-| Browser flow, scrolling, CSS animations and transitions | Browser layout and runtime | Unsupported | Native deck animation and transition controls remain available |
+| Browser flow, scrolling, arbitrary CSS keyframes | Browser layout and runtime | Unsupported | Use [PowerPoint presets](animations.md) and [slide transitions](transitions.md) for presentation playback |
 
 PowerPoint decompilation recovers supported resolved styles and geometry. It cannot reconstruct the originating CSS cascade, variable scopes, or layout rules from the slide.

@@ -50,6 +50,7 @@ pub(super) fn layout_picture_strips(b: &mut LayoutBuilder<'_>, w: f32, h: f32) {
             h_align: HAlign::Center,
             v_align: VAlign::Middle,
         });
+        b.bind_item(item);
         if let Some(sh) = b.shapes.last_mut() {
             sh.is_chrome = true;
             if let Some(ref src) = item.image {
@@ -82,6 +83,7 @@ pub(super) fn layout_picture_strips(b: &mut LayoutBuilder<'_>, w: f32, h: f32) {
             h_align: HAlign::Left,
             v_align: VAlign::Middle,
         });
+        b.bind_item(item);
         if let Some(sh) = b.shapes.last_mut() {
             sh.href = item.href.clone();
         }
@@ -119,6 +121,7 @@ pub(super) fn layout_captioned_pictures(b: &mut LayoutBuilder<'_>, w: f32, h: f3
             h_align: HAlign::Center,
             v_align: VAlign::Middle,
         });
+        b.bind_item(item);
         if let Some(sh) = b.shapes.last_mut() {
             sh.is_chrome = true;
             if let Some(ref src) = item.image {
@@ -151,6 +154,7 @@ pub(super) fn layout_captioned_pictures(b: &mut LayoutBuilder<'_>, w: f32, h: f3
             h_align: HAlign::Center,
             v_align: VAlign::Middle,
         });
+        b.bind_item(item);
         if let Some(sh) = b.shapes.last_mut() {
             sh.href = item.href.clone();
         }
@@ -188,6 +192,7 @@ pub(super) fn layout_picture_accent(b: &mut LayoutBuilder<'_>, w: f32, h: f32) {
             h_align: HAlign::Left,
             v_align: VAlign::Middle,
         });
+        b.bind_item(item);
         if let Some(sh) = b.shapes.last_mut() {
             sh.pad_x = avatar_d * ACCENT_BAR_INDENT_RATIO + 10.0;
             sh.href = item.href.clone();
@@ -211,6 +216,7 @@ pub(super) fn layout_picture_accent(b: &mut LayoutBuilder<'_>, w: f32, h: f32) {
             h_align: HAlign::Center,
             v_align: VAlign::Middle,
         });
+        b.bind_item(item);
         if let Some(sh) = b.shapes.last_mut() {
             sh.is_chrome = true;
             if let Some(ref src) = item.image {

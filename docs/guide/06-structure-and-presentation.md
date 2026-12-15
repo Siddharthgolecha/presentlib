@@ -219,6 +219,10 @@ Choose **Present** in Studio or fullscreen in Playground to play the deck. Use P
 
 ## Element animation
 
+Use CSS presets and `animate-sequence` for several effects on an object or a
+sequence that spans objects. See the [animation guide](../animations.md).
+Studio Presenter and Playground fullscreen play the sequence.
+
 Animate any element with the attributes below. They work on every element that becomes a slide node.
 
 ```html
@@ -455,7 +459,7 @@ presentlib build flat-deck.html --strict -o /tmp/flat.pptx
 presentlib build navigation-deck.html --strict -o /tmp/navigation.pptx
 ```
 
-Add `--show-boxes` with `--svg` to draw the layout boxes. Open the `.pptx` in PowerPoint Slide Show mode to test links, Zoom, transitions and animation. Studio Presenter and Playground fullscreen play slide transitions. Use PowerPoint for native object animation and transition rendering.
+Add `--show-boxes` with `--svg` to draw the layout boxes. Open the `.pptx` in PowerPoint Slide Show mode to test links, Zoom, transitions and animation. Studio Presenter and Playground fullscreen also play transitions and object animations.
 
 ## See also
 

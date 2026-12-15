@@ -370,9 +370,10 @@
         return response.json();
       },
       advance: index => gotoSlide(index, true),
+      backward: index => gotoSlide(index),
       onError: () => {
         ui('playbackNotice').hidden = false;
-        ui('playbackNotice').textContent = 'Slide transition preview unavailable.';
+        ui('playbackNotice').textContent = 'Slide playback unavailable.';
       },
     });
     ui('presentCurrent').addEventListener('click', event => player.click(event));
@@ -643,18 +644,20 @@
       renderStage();
     };
     diagToggleEl.onclick = () => diagDrawerEl.classList.toggle('open');
-    ui('prevBtn').onclick = () => gotoSlide(current - 1);
-    ui('nextBtn').onclick = () => gotoSlide(current + 1, true);
+    ui('prevBtn').onclick = () => presenting ? player.backward() : gotoSlide(current - 1);
+    ui('nextBtn').onclick = () => presenting ? player.forward() : gotoSlide(current + 1, true);
     ui('inspectToggle').onclick = () => { setInspect(!inspecting); renderStage(); };
     ui('presentToggle').onclick = () => setPresenter(!presenting);
 
     window.addEventListener('keydown', (e) => {
       if (e.key === 'ArrowRight' || (e.key === ' ' && !e.target.closest?.('button, a, summary'))) {
         e.preventDefault();
-        gotoSlide(current + 1, true);
+        if (presenting) player.forward();
+        else gotoSlide(current + 1, true);
       } else if (e.key === 'ArrowLeft') {
         e.preventDefault();
-        gotoSlide(current - 1);
+        if (presenting) player.backward();
+        else gotoSlide(current - 1);
       } else if (e.key === 'Escape' && presenting) {
         setPresenter(false);
       } else if (e.key === 'b' || e.key === 'B') {

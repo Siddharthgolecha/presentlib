@@ -1419,6 +1419,8 @@ dependencies = [
  "libc",
  "roxmltree 0.21.2",
  "serde",
+ "serde_json",
+ "svgtypes 0.16.2",
  "thiserror",
 ]
 
@@ -1541,6 +1543,7 @@ version = "0.7.0"
 dependencies = [
  "presentlib-ir",
  "serde",
+ "serde_json",
 ]
 
 [[package]]
@@ -1557,6 +1560,7 @@ dependencies = [
  "presentlib-style",
  "resvg 0.47.0",
  "serde",
+ "serde_json",
  "unicode-segmentation",
 ]
 

@@ -60,6 +60,18 @@ pub(super) fn format_accessibility_attrs(style: &ElementStyle) -> String {
     if let Some(title) = style.tooltip.as_deref() {
         let _ = write!(out, r#" title="{}""#, html_attr_escape(title));
     }
+    if let Some(id) = style.animation_target {
+        let _ = write!(out, r#" id="shape-{id}""#);
+    }
+    if !style.animation_sequence.is_empty()
+        && let Ok(sequence) = serde_json::to_string(&style.animation_sequence)
+    {
+        let _ = write!(
+            out,
+            r#" animate-sequence="{}""#,
+            html_attr_escape(&sequence)
+        );
+    }
     out
 }
 
@@ -88,7 +100,7 @@ pub(super) fn emit_leaf(
             el.animate.map(format_animation_attrs).unwrap_or_default(),
             format_accessibility_attrs(&el.style),
             el.spid
-                .filter(|_| el.style.connector_target)
+                .filter(|_| el.style.connector_target && el.style.animation_target.is_none())
                 .map(|id| format!(r#" id="shape-{id}""#))
                 .unwrap_or_default()
         ),

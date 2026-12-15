@@ -2,6 +2,7 @@
 
 use presentlib_ir::SlideAdvance;
 
+pub mod animation;
 mod connectors;
 mod corners;
 pub use corners::{RoundedPathStep, rounded_path};
@@ -131,6 +132,8 @@ pub struct LayoutSlide {
     pub transition: Option<Transition>,
     #[serde(default, skip_serializing_if = "SlideAdvance::is_default")]
     pub advance: SlideAdvance,
+    #[serde(default, skip_serializing_if = "animation::Timeline::is_empty")]
+    pub animations: animation::Timeline,
     #[serde(default)]
     pub layout: Option<String>,
     pub width_pt: f32,

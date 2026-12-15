@@ -171,6 +171,7 @@ pub(super) fn layout_radial(b: &mut LayoutBuilder<'_>, w: f32, h: f32) {
         h_align: HAlign::Center,
         v_align: VAlign::Middle,
     });
+    b.bind_item(hub);
 
     push_radial_spokes(
         b,

@@ -414,6 +414,9 @@ pub struct ComputedStyle {
     pub list_style_type: Option<ListStyleType>,
     #[serde(default, skip_serializing_if = "is_default_caption_side")]
     pub caption_side: CaptionSide,
+    /// An explicit animation sequence from CSS or HTML. An empty list suppresses legacy effects.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub animations: Option<Vec<presentlib_ir::animation::AnimationStep>>,
 }
 
 fn is_default_dir(dir: &TextDir) -> bool {
@@ -604,6 +607,7 @@ impl ComputedStyle {
             accent_color: traits.accent_color,
             list_style_type: traits.list_style_type,
             caption_side: traits.caption_side,
+            animations: None,
         }
     }
 }

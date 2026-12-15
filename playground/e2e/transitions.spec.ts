@@ -5,7 +5,7 @@ import { openApp, setSource } from "./helpers";
 const source = `<deck>
   <slide background="#153f53" advance-on-click="false"><h1 morph-id="route">Market route</h1></slide>
   <slide background="#ae6944" transition="push" transition-dir="up" transition-duration="0.75s"><h1 morph-id="route">Market and pier</h1></slide>
-  <slide background="#246059" transition="morph" transition-option="words" transition-duration="0.75s" advance-after="350ms"><h1 morph-id="route" margin-top="45pt">Library and market</h1></slide>
+  <slide background="#246059" transition="morph" transition-option="words" transition-duration="0.75s"><h1 morph-id="route" margin-top="45pt">Library and market</h1></slide>
   <slide background="#172a48" transition="page-curl" transition-option="double" transition-duration="0.75s"><h1>Dispatch handoff</h1></slide>
 </deck>`;
 
@@ -29,16 +29,30 @@ test("fullscreen presents CSS, Morph, and Page Curl via the real compiler", asyn
   await expect(preview).toContainText("Market route");
   await fullscreen(page);
   await expect(preview.locator(".pl-finish")).toContainText("Market route");
+  await preview.evaluate((stage) => {
+    let frames = 0;
+    const observer = new MutationObserver((changes) => {
+      for (const change of changes) {
+        for (const added of change.addedNodes) {
+          if (added instanceof HTMLCanvasElement && added.classList.contains("pl-canvas")) {
+            stage.setAttribute("data-transition-canvases",String(++frames));
+          }
+        }
+      }
+    });
+    observer.observe(stage,{subtree:true,childList:true});
+  });
   await preview.click();
   await expect(page.getByTestId("slide-label")).toHaveText("1 / 4");
   await page.keyboard.press("ArrowRight");
   await expect(preview.locator(".pl-slide-in")).toBeVisible();
   await expect(preview.locator(".pl-finish")).toContainText("Market and pier");
   await page.keyboard.press("ArrowRight");
-  await expect(preview.locator("canvas.pl-canvas")).toBeVisible();
+  await expect(preview).toHaveAttribute("data-transition-canvases","1");
   await expect(preview.locator(".pl-finish")).toContainText("Library and market");
+  await page.keyboard.press("ArrowRight");
   await expect(page.getByTestId("slide-label")).toHaveText("4 / 4");
-  await expect(preview.locator("canvas.pl-canvas")).toBeVisible();
+  await expect(preview).toHaveAttribute("data-transition-canvases","2");
   await expect(preview.locator(".pl-finish")).toContainText("Dispatch handoff");
   const svg = await preview.locator("img.pl-poster").getAttribute("src");
   expect(decodeURIComponent(svg ?? "")).toMatch(/<path[\s>]/);
@@ -81,7 +95,7 @@ test("the browser plays each PowerPoint gallery option deterministically", async
   }
   const html = '<!doctype html><title>Transition frames</title><link rel="stylesheet" href="./transition-assets/transitions.css">';
   await page.route("**/transition-harness.html", (route) => route.fulfill({contentType:"text/html",body:html}));
-  for (const file of ["effects.mjs","player.mjs","transitions.css"]) {
+  for (const file of ["effects.mjs","object-effects.mjs","object-player.mjs","object-scene.mjs","player.mjs","transitions.css"]) {
     const contentType = file.endsWith(".css") ? "text/css" : "text/javascript";
     await page.route(`**/transition-assets/${file}`, (route) => route.fulfill({contentType,body:readPlayer(file)}));
   }
@@ -128,8 +142,7 @@ test("the browser plays each PowerPoint gallery option deterministically", async
         player.setDeck(1,2);
         await player.show(0);
         const finished = player.show(1,true);
-        await Promise.resolve();
-        await Promise.resolve();
+        await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
         const animations = stage.getAnimations({subtree:true});
         if (!(effect.kind === "cut" && effect.option !== "through-black")) {
           for (const animation of animations) animation.pause();

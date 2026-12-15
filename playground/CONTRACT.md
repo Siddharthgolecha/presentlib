@@ -96,6 +96,12 @@ foreground, background, or Morph object layers. Morph objects carry slide-point 
 and shaped text cluster positions. Stale revisions are rejected. The player prepares
 artwork as needed and starts the transition after the relevant images decode.
 
+`hasAnimations` marks a slide with an object timeline. The `"animation"` preparation
+mode returns addressable SVG, an ordered timeline of entry, slide-click and object-click
+effects, and the preset behavior data used to play those effects. Motion paths are
+authored in CSS pixels and rendered in slide points. The player uses the SVG only
+in presentation mode.
+
 ### Limits (all enforced in Rust, all reported as `limit-exceeded`)
 
 | Limit | Default |
@@ -222,7 +228,7 @@ url()/@import, external `href`; only `#fragment` and `data:image/(png|jpeg|webp|
 Why inline and not `<img>`: an SVG inside `<img>` cannot use the page's `@font-face`, so the preview would
 not use the bundled fonts the layout engine measured with. Inline SVG can. Defence in depth is therefore:
 allow-list sanitiser + a strict CSP meta tag on the page (`default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline';
-img-src 'self' data: blob:; font-src 'self'; worker-src 'self' blob:; connect-src 'self'; base-uri 'none'; form-action 'none'`;
+img-src 'self' data: blob:; media-src blob:; font-src 'self'; worker-src 'self' blob:; connect-src 'self'; base-uri 'none'; form-action 'none'`;
 `wasm-unsafe-eval` for WebAssembly) + the compiler never emitting scripts. Downloaded SVG files are the
 sanitised markup; fonts are not embedded in them (documented).
 

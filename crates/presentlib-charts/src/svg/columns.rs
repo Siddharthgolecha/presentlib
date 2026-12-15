@@ -15,6 +15,7 @@ struct ColumnLayout {
     group_w: f32,
     axis: ValueAxis,
     stacking: Stacking,
+    addressable: bool,
 }
 
 pub(super) fn render_columns(spec: &ChartSpec, frame: Frame, theme: &Theme, out: &mut String) {
@@ -36,6 +37,7 @@ pub(super) fn render_columns(spec: &ChartSpec, frame: Frame, theme: &Theme, out:
         group_w: pw / cats as f32,
         axis: ValueAxis::resolve_with_theme(spec, AxisPos::Left, Some(theme)),
         stacking,
+        addressable: frame.addressable,
     };
 
     draw_value_axis(plot, layout.axis, TickSide::Left, theme, out);
@@ -83,6 +85,7 @@ fn draw_stacked_group(
     let totals = category_totals(spec, c_idx);
     let mut ends = [0.0; 2];
     for (s_idx, s) in spec.series.iter().enumerate() {
+        open_mark(layout, s_idx, c_idx, out);
         let v = value_at(s, c_idx);
         let (start, end) = stack_segment(v, &mut ends, totals, layout.stacking.is_percent());
         let start = layout.axis.ratio(start);
@@ -104,6 +107,7 @@ fn draw_stacked_group(
                 out,
             );
         }
+        close_mark(layout, out);
     }
 }
 
@@ -125,6 +129,7 @@ fn draw_clustered_group(
     let gx = px + c_idx as f32 * group_w + group_w * 0.14;
     let bw = (group_w * 0.72) / spec.series.len().max(1) as f32;
     for (s_idx, s) in spec.series.iter().enumerate() {
+        open_mark(layout, s_idx, c_idx, out);
         let v = value_at(s, c_idx);
         let start = layout.axis.ratio(0.0);
         let end = layout.axis.ratio(v);
@@ -147,6 +152,21 @@ fn draw_clustered_group(
                 out,
             );
         }
+        close_mark(layout, out);
+    }
+}
+
+fn open_mark(layout: &ColumnLayout, series: usize, category: usize, out: &mut String) {
+    if layout.addressable {
+        out.push_str(&format!(
+            "<g data-pl-series=\"{series}\" data-pl-category=\"{category}\">"
+        ));
+    }
+}
+
+fn close_mark(layout: &ColumnLayout, out: &mut String) {
+    if layout.addressable {
+        out.push_str("</g>");
     }
 }
 

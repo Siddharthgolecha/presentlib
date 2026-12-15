@@ -2,7 +2,7 @@
 
 use cosmic_text::FontSystem;
 use presentlib_ir::{SlideAdvance, Transition, TransitionKind};
-use presentlib_layout::{LayoutDeck, Rect};
+use presentlib_layout::{LayoutDeck, LayoutSlide, Rect};
 use resvg::usvg;
 use serde::{Deserialize, Serialize};
 
@@ -18,6 +18,8 @@ const MAX_TEXT_CLUSTERS: usize = 512;
 pub struct PlaybackSettings {
     pub effect: Option<PlaybackEffect>,
     pub advance: SlideAdvance,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub has_animations: bool,
 }
 
 impl PlaybackSettings {
@@ -32,7 +34,14 @@ impl PlaybackSettings {
                     duration_ms: tr.duration_ms,
                 }),
             advance,
+            has_animations: false,
         }
+    }
+
+    pub fn for_slide(slide: &LayoutSlide) -> Self {
+        let mut settings = Self::new(slide.transition, slide.advance);
+        settings.has_animations = !slide.animations.is_empty();
+        settings
     }
 }
 
@@ -51,6 +60,7 @@ pub enum LayerMode {
     Slide,
     Morph,
     Foreground,
+    Animation,
 }
 
 #[derive(Serialize)]
@@ -60,6 +70,37 @@ pub struct PlaybackArtwork {
     pub background: Option<String>,
     pub foreground: Option<String>,
     pub objects: Vec<MotionObject>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub animation: Option<AnimationArtwork>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AnimationArtwork {
+    timeline: presentlib_layout::animation::Timeline,
+    presets: std::collections::BTreeMap<String, &'static presentlib_ir::animation::Preset>,
+    width: f32,
+    height: f32,
+    paths: std::collections::BTreeMap<String, String>,
+    media: std::collections::BTreeMap<u32, MediaArtwork>,
+    morph: Vec<SceneMorphObject>,
+}
+
+#[derive(Serialize)]
+struct SceneMorphObject {
+    id: String,
+    bounds: Rect,
+    clusters: Vec<TextCluster>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct MediaArtwork {
+    kind: presentlib_ir::MediaKind,
+    mime: &'static str,
+    data: String,
+    muted: bool,
+    loop_playback: bool,
 }
 
 #[derive(Serialize)]
@@ -168,6 +209,9 @@ pub fn prepare_playback_slide(
         opts,
         zoom: None,
     };
+    if mode == LayerMode::Animation {
+        return animation_artwork(&inputs, fonts);
+    }
     let mut outline_options = usvg::Options {
         image_href_resolver: crate::zoom::bounded_image_resolver(),
         ..Default::default()
@@ -206,6 +250,7 @@ pub fn prepare_playback_slide(
             background: None,
             foreground: None,
             objects: Vec::new(),
+            animation: None,
         });
     }
     let layers = render_slide_with_layers(&inputs, fonts, mode == LayerMode::Morph);
@@ -215,6 +260,7 @@ pub fn prepare_playback_slide(
         background: None,
         foreground: None,
         objects: Vec::new(),
+        animation: None,
     };
     if mode == LayerMode::Foreground {
         let (bg, fg) = layers.body.split_at(layers.capture.background_end);
@@ -224,6 +270,113 @@ pub fn prepare_playback_slide(
         add_morph_artwork(&layers, &mut standalone, &mut output)?;
     }
     Ok(output)
+}
+
+fn animation_artwork(
+    inputs: &RenderSlideInputs<'_>,
+    fonts: &mut FontSystem,
+) -> Result<PlaybackArtwork, String> {
+    let slide = inputs.slide;
+    let layers = crate::renderer::render_animation_scene(inputs, fonts);
+    let svg = layers.svg(&layers.body);
+    let morph = layers
+        .capture
+        .objects
+        .into_iter()
+        .map(|object| SceneMorphObject {
+            id: object.id,
+            bounds: object.bounds,
+            clusters: object.clusters,
+        })
+        .collect();
+    let presets: std::collections::BTreeMap<_, _> = slide
+        .animations
+        .effects()
+        .filter_map(|effect| {
+            presentlib_ir::animation::preset_for(&effect.authored)
+                .map(|preset| (effect.authored.preset_key(), preset))
+        })
+        .collect();
+    let paths = presets
+        .values()
+        .flat_map(|preset| &preset.behaviors)
+        .filter(|behavior| behavior.tag == "p:animMotion")
+        .filter_map(|behavior| {
+            let source = behavior.attributes.get("path")?;
+            let path = presentlib_ir::animation::MotionPath::from_native(
+                source,
+                slide.width_pt,
+                slide.height_pt,
+            )?;
+            Some((source.clone(), path.svg_points()))
+        })
+        .collect();
+    let media = presentlib_layout::animation::target_nodes(&slide.root)
+        .into_iter()
+        .filter(|(key, _)| slide.animations.targets.contains_key(key))
+        .filter_map(|(key, node)| Some((key, media_artwork(node, inputs.opts)?)))
+        .collect();
+    let animation = AnimationArtwork {
+        timeline: slide.animations.clone(),
+        presets,
+        width: slide.width_pt,
+        height: slide.height_pt,
+        paths,
+        media,
+        morph,
+    };
+    let metadata_size = serde_json::to_vec(&animation)
+        .map_err(|error| error.to_string())?
+        .len();
+    if svg.len().saturating_add(metadata_size) > MAX_ARTWORK_BYTES {
+        return Err("Animated scene exceeds the playback byte limit".into());
+    }
+    Ok(PlaybackArtwork {
+        svg,
+        background: None,
+        foreground: None,
+        objects: Vec::new(),
+        animation: Some(animation),
+    })
+}
+
+fn media_artwork(node: &presentlib_layout::LayoutNode, opts: &SvgOptions) -> Option<MediaArtwork> {
+    use presentlib_ir::{MediaKind, NodeKind};
+    let NodeKind::Media {
+        kind,
+        src,
+        muted,
+        loop_playback,
+        ..
+    } = &node.node.kind
+    else {
+        return None;
+    };
+    let extension = std::path::Path::new(src)
+        .extension()?
+        .to_str()?
+        .to_ascii_lowercase();
+    let mime = match (kind, extension.as_str()) {
+        (MediaKind::Audio, "wav") => "audio/wav",
+        (MediaKind::Audio, "mp3") => "audio/mpeg",
+        (MediaKind::Audio, "m4a" | "aac") => "audio/mp4",
+        (MediaKind::Audio, "ogg" | "oga") => "audio/ogg",
+        (MediaKind::Video, "mp4" | "m4v" | "mov") => "video/mp4",
+        (MediaKind::Video, "webm") => "video/webm",
+        (MediaKind::Video, "ogv") => "video/ogg",
+        _ => return None,
+    };
+    let bytes = opts.asset_source().read(src)?;
+    if !presentlib_ir::security::validate_package_part(src, &bytes) {
+        return None;
+    }
+    Some(MediaArtwork {
+        kind: *kind,
+        mime,
+        data: presentlib_ir::text::base64_encode(&bytes),
+        muted: *muted,
+        loop_playback: *loop_playback,
+    })
 }
 
 fn add_morph_artwork(

@@ -1,0 +1,314 @@
+import { neutral, sampler, svgElement } from "./object-effects.mjs";
+import { ObjectScene, snapshotArtwork } from "./object-scene.mjs";
+
+const presetKey = (step) => step.effect+(step.direction ? "/"+step.direction : "")+(step.option ? "#"+step.option : "");
+
+function enclosingBox(boxes) {
+  const box = {...boxes[0]};
+  for (const next of boxes.slice(1)) {
+    const right = Math.max(box.x+box.width,next.x+next.width);
+    const bottom = Math.max(box.y+box.height,next.y+next.height);
+    box.x = Math.min(box.x,next.x);
+    box.y = Math.min(box.y,next.y);
+    box.width = right-box.x;
+    box.height = bottom-box.y;
+  }
+  return box;
+}
+
+export class ObjectPlayer {
+  constructor(artwork, reduced, settled) {
+    this.artwork = artwork.animation;
+    this.timeline = this.artwork.timeline;
+    this.scene = new ObjectScene(artwork.svg, this.timeline.targets);
+    this.reduced = reduced;
+    this.settled = settled;
+    this.states = new Map();
+    this.blocks = new Map();
+    this.history = [];
+    this.interactive = new Map();
+    this.nextGroup = 0;
+    this.frame = null;
+    this.loop = null;
+    this.media = new Map();
+    this.repeats = [];
+    const seen = new Set();
+    for (const effect of [
+      ...this.timeline.entry, ...this.timeline.clicks.flat(),
+      ...this.timeline.interactive.flatMap((group) => group.effects),
+    ]) {
+      const spec = this.artwork.presets[presetKey(effect.authored)];
+      for (const group of this.scene.unitsFor(effect)) {
+        for (const unit of group) {
+          if (!seen.has(unit) && spec?.class === "entr") {
+            this.states.set(unit,{...neutral(),hidden:true});
+            unit.node.setAttribute("visibility","hidden");
+          }
+          seen.add(unit);
+        }
+      }
+    }
+  }
+
+  get root() {
+    return this.scene.root;
+  }
+
+  snapshot() {
+    return new Map([...this.states].map(([key,state]) => [key,{...state,paint:{...state.paint}}]));
+  }
+
+  restore(snapshot) {
+    this.states = snapshot;
+    this.scene.restore(snapshot);
+  }
+
+  initial(completed = false) {
+    this.scene.measure();
+    if (completed) {
+      this.restore(this.snapshot());
+      this.finishGroup(this.timeline.entry);
+      for (const effects of this.timeline.clicks) {
+        this.history.push(this.snapshot());
+        this.finishGroup(effects);
+      }
+      this.nextGroup = this.timeline.clicks.length;
+      this.settled();
+    } else this.run(this.timeline.entry);
+  }
+
+  mediaCommand(target, command) {
+    let item = this.media.get(target);
+    if (!item) {
+      const asset = this.artwork.media?.[target];
+      const shape = this.scene.targets.get(target);
+      if (!asset || !shape) return;
+      const node = document.createElement(asset.kind);
+      if (!(node instanceof HTMLMediaElement)) return;
+      const bytes = Uint8Array.from(atob(asset.data), (byte) => byte.charCodeAt(0));
+      const url = URL.createObjectURL(new Blob([bytes], {type:asset.mime}));
+      node.src = url;
+      node.preload = "metadata";
+      node.loop = asset.loopPlayback;
+      node.muted = asset.muted;
+      node.playsInline = true;
+      const frame = svgElement("foreignObject");
+      const bounds = this.timeline.targets[target];
+      for (const key of ["x","y","width","height"]) frame.setAttribute(key,bounds[key]);
+      frame.setAttribute("class","pl-object-media");
+      frame.append(node);
+      shape.append(frame);
+      item = {node,url,frame};
+      this.media.set(target,item);
+    }
+    if (command === "media-pause") {
+      if (item.node.paused) this.startMedia(item);
+      else item.node.pause();
+    } else if (command === "media-stop") {
+      item.node.pause();
+      item.node.currentTime = 0;
+    } else {
+      item.node.currentTime = 0;
+      this.startMedia(item);
+    }
+  }
+
+  startMedia(item) {
+    item.node.play().catch(() => {
+      item.node.controls = true;
+      item.frame.classList.add("pl-media-gesture");
+    });
+  }
+
+  compile(effects) {
+    if (this.blocks.has(effects)) return this.blocks.get(effects);
+    const list = [];
+    let offset = 0, blockEnd = 0;
+    effects.forEach((effect,index) => {
+      const spec = this.artwork.presets[presetKey(effect.authored)];
+      if (!spec) return;
+      if (index && effect.authored.trigger === "after-previous") offset = blockEnd;
+      const groups = this.scene.unitsFor(effect);
+      let stagger = 0;
+      for (const group of groups) {
+        const bounds = enclosingBox(group.map((unit) => unit.bounds));
+        let duration = 0;
+        for (const unit of group) {
+          const sample = sampler(spec,effect.authored,bounds,this.artwork,effect.target);
+          const start = offset+stagger+(effect.authored.delayMs ?? 0);
+          list.push({
+            unit,sample,start,step:effect.authored,target:effect.target,media:spec.class === "mediacall",
+          });
+          duration = Math.max(sample.duration,duration);
+          blockEnd = Math.max(blockEnd,start+sample.duration);
+        }
+        stagger += ["word","character"].includes(effect.authored.build) ? duration*0.1 : duration;
+      }
+    });
+    const block = {steps:list,duration:blockEnd};
+    this.blocks.set(effects,block);
+    return block;
+  }
+
+  sample(block, moment, done, playMedia = true, handoff = false) {
+    for (const step of block.steps) {
+      if (step.base === undefined && moment >= step.start) step.base = this.states.get(step.unit) ?? neutral();
+      if (step.base === undefined) continue;
+      if (handoff && step.sample.forever && step.step.repeatUntil !== "next-click") {
+        this.repeats.push({step:{...step}, start:performance.now()-moment});
+        continue;
+      }
+      if (step.media) {
+        if (playMedia && !step.committed) this.mediaCommand(step.target,step.step.effect);
+        step.committed = true;
+        continue;
+      }
+      // An earlier, already committed effect can no longer overwrite a later one.
+      if (step.committed && !done) continue;
+      const time = moment-step.start;
+      const end = done || (!step.sample.forever && time >= step.sample.duration);
+      const model = step.sample.sample(time,step.base,end);
+      this.states.set(step.unit,model);
+      this.scene.apply(step.unit,model);
+      if (end) step.committed = true;
+    }
+  }
+
+  finishGroup(effects) {
+    const block = this.compile(effects);
+    this.sample(block,block.duration,true,false);
+    this.resetBlock(block);
+  }
+
+  resetBlock(block) {
+    for (const step of block.steps) {
+      delete step.base;
+      delete step.committed;
+    }
+  }
+
+  clearClock() {
+    cancelAnimationFrame(this.frame);
+    this.frame = null;
+  }
+
+  stop() {
+    this.clearClock();
+    this.loop = null;
+    this.repeats.length = 0;
+    for (const {node,url} of this.media.values()) {
+      node.pause();
+      URL.revokeObjectURL(url);
+    }
+    this.media.clear();
+  }
+
+  finishRunning() {
+    if (!this.loop) return;
+    this.clearClock();
+    const {block} = this.loop;
+    this.sample(block,Math.max(block.duration,performance.now()-this.loop.start),true,true,true);
+    this.resetBlock(block);
+    this.loop = null;
+  }
+
+  run(effects) {
+    this.clearClock();
+    const block = this.compile(effects);
+    if (this.reduced || !block.duration) {
+      this.sample(block,block.duration,true);
+      this.resetBlock(block);
+      if (!this.hasMain) this.settled();
+      if (this.repeats.length) this.frame = requestAnimationFrame(this.tick);
+      return;
+    }
+    this.loop = {block,start:performance.now(),settled:false};
+    this.sample(block,0,false);
+    this.frame = requestAnimationFrame(this.tick);
+  }
+
+  tick = (now) => {
+    this.frame = null;
+    for (const {step,start} of this.repeats) {
+      const model = step.sample.sample(now-start-step.start,step.base,false);
+      this.states.set(step.unit,model);
+      this.scene.apply(step.unit,model);
+    }
+    const loop = this.loop;
+    if (!loop) {
+      if (this.repeats.length) this.frame = requestAnimationFrame(this.tick);
+      return;
+    }
+    const elapsed = Math.max(0,now-loop.start);
+    const repeats = loop.block.steps.some((step) => step.sample.forever);
+    this.sample(loop.block,elapsed,elapsed >= loop.block.duration && !repeats);
+    if (elapsed >= loop.block.duration) {
+      if (!loop.settled && !this.hasMain) this.settled();
+      loop.settled = true;
+      if (!repeats) {
+        this.resetBlock(loop.block);
+        this.loop = null;
+        if (this.repeats.length) this.frame = requestAnimationFrame(this.tick);
+        return;
+      }
+    }
+    this.frame = requestAnimationFrame(this.tick);
+  };
+
+  visibility(hidden) {
+    if (hidden) {
+      this.clearClock();
+      this.pausedAt = performance.now();
+    } else if (this.pausedAt !== undefined) {
+      const delay = performance.now()-this.pausedAt;
+      if (this.loop) this.loop.start += delay;
+      for (const repeat of this.repeats) repeat.start += delay;
+      this.pausedAt = undefined;
+      if (this.loop || this.repeats.length) this.frame = requestAnimationFrame(this.tick);
+    }
+  }
+
+  get hasMain() {
+    return this.nextGroup < this.timeline.clicks.length;
+  }
+
+  forward(event) {
+    const node = event?.target?.closest?.("[data-pl-target]");
+    const target = Number(node?.getAttribute("data-pl-target"));
+    const triggered = this.timeline.interactive.filter((group) => group.trigger === target);
+    if (!triggered.length && !this.hasMain) return false;
+    this.finishRunning();
+    if (!triggered.length) this.history.push(this.snapshot());
+    for (const [unit,state] of this.states) {
+      if (state.hideOnNext) {
+        const hidden = {...state, hidden:true, hideOnNext:false};
+        this.states.set(unit,hidden);
+        this.scene.apply(unit,hidden);
+      }
+    }
+    if (triggered.length) {
+      const count = this.interactive.get(target) ?? 0;
+      this.interactive.set(target,count+1);
+      this.run(triggered[count % triggered.length].effects);
+    } else {
+      this.run(this.timeline.clicks[this.nextGroup++]);
+    }
+    return true;
+  }
+
+  backward() {
+    if (!this.history.length) return false;
+    this.clearClock();
+    if (this.loop) this.resetBlock(this.loop.block);
+    this.loop = null;
+    this.repeats.length = 0;
+    this.nextGroup -= 1;
+    for (const {node} of this.media.values()) node.pause();
+    this.restore(this.history.pop());
+    return true;
+  }
+
+  transitionArtwork(mode) {
+    return snapshotArtwork(this.root,this.artwork.morph ?? [],mode);
+  }
+}

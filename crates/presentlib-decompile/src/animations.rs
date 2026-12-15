@@ -94,3 +94,437 @@ pub fn parse_animations(slide_root: &XmlNode) -> HashMap<u32, Animation> {
 
     result
 }
+
+use std::collections::BTreeSet;
+
+use presentlib_ir::animation::{
+    AnimationOptions, AnimationStep, Behavior, IterationCount, MotionPath, RepeatUntil,
+    native_presets,
+};
+
+#[derive(Default)]
+pub(crate) struct ParsedTimeline {
+    pub effects: HashMap<u32, Vec<AnimationStep>>,
+    pub targets: BTreeSet<u32>,
+}
+
+/// Read PowerPoint's main and interactive sequences. Legacy Presentlib timing
+/// records retain their original markup so existing source round trips stay stable.
+pub(crate) fn parse_timeline(root: &XmlNode, dimensions: (f32, f32)) -> ParsedTimeline {
+    let mut timeline = ParsedTimeline::default();
+    let Some(timing) = root.child("timing") else {
+        return timeline;
+    };
+    let mut sequence_nodes = Vec::new();
+    timing.find_all_descendants("seq", &mut sequence_nodes);
+    let mut order = 0;
+    for sequence in sequence_nodes {
+        let Some(tree) = sequence.child("cTn") else {
+            continue;
+        };
+        let trigger_target = if tree.attr("nodeType") == Some("interactiveSeq") {
+            tree.child("stCondLst")
+                .and_then(|conditions| conditions.find_descendant("spTgt"))
+                .and_then(|shape| u32_attr(shape, "spid"))
+        } else {
+            None
+        };
+        let mut nodes = Vec::new();
+        tree.find_all_descendants("cTn", &mut nodes);
+        let mut first = true;
+        for node in nodes {
+            let Some(class) = node.attr("presetClass") else {
+                continue;
+            };
+            let Some(shape) = node.find_descendant("spTgt") else {
+                continue;
+            };
+            let Some(id) = u32_attr(shape, "spid") else {
+                continue;
+            };
+            let group = u32_attr(node, "grpId");
+            // The legacy writer uses subtype zero and either omits grpId or sets
+            // it to the shape ID for paragraph builds. Native effects can have
+            // these values too, so check the actual legacy preset and tracks.
+            if trigger_target.is_none()
+                && !timeline.effects.contains_key(&id)
+                && group.is_none_or(|g| g == id)
+                && group.is_none_or(|g| {
+                    find_build(timing, id, g).is_none_or(|build| {
+                        build_mode(build) == Some("paragraph") && build.attr("animBg").is_none()
+                    })
+                })
+                && is_legacy_effect(node, class)
+            {
+                continue;
+            }
+            let active_trigger = first.then_some(trigger_target).flatten();
+            let Some(mut step) = parse_step(timing, node, shape, class, dimensions, active_trigger)
+            else {
+                continue;
+            };
+            if let Some(target) = active_trigger {
+                timeline.targets.insert(target);
+            }
+            first = false;
+            order += 1;
+            step.order = Some(order);
+            timeline.effects.entry(id).or_default().push(step);
+        }
+    }
+    timeline
+}
+
+fn is_legacy_effect(node: &XmlNode, class: &str) -> bool {
+    if node.attr("presetSubtype") != Some("0")
+        || node.attr("repeatCount").is_some()
+        || node.attr("autoRev").is_some()
+        || node.attr("fill") != Some("hold")
+        || node.child("iterate").is_some()
+    {
+        return false;
+    }
+    let id = u32_attr(node, "presetID").unwrap_or_default();
+    let Some(behaviors) = node.child("childTnLst") else {
+        return false;
+    };
+    match (class, id) {
+        ("entr" | "exit", 1) => {
+            node.attr("grpId").is_none() && behaviors.children_named("set").count() == 1
+        }
+        ("entr", 2 | 3 | 10 | 16 | 22 | 23 | 42) | ("exit", 2 | 10) => {
+            behaviors.children_elements().count() == 2
+                && behaviors.child("set").is_some()
+                && behaviors
+                    .child("animEffect")
+                    .and_then(|effect| effect.child("cBhvr"))
+                    .and_then(|handler| handler.child("cTn"))
+                    .is_some_and(|tn| tn.attrs.len() == 2 && tn.attr("dur").is_some())
+        }
+        ("emph", 6) => behaviors
+            .child("animScale")
+            .and_then(|scale| scale.child("by"))
+            .is_some_and(|by| by.attr("x") == Some("120000") && by.attr("y") == Some("120000")),
+        ("emph", 26) => {
+            behaviors.children_elements().count() == 1
+                && behaviors
+                    .child("animEffect")
+                    .is_some_and(|effect| effect.attr("filter") == Some("fade"))
+        }
+        _ => false,
+    }
+}
+
+fn parse_step(
+    timing: &XmlNode,
+    node: &XmlNode,
+    shape: &XmlNode,
+    class: &str,
+    dimensions: (f32, f32),
+    trigger: Option<u32>,
+) -> Option<AnimationStep> {
+    let id = u32_attr(node, "presetID")?;
+    let subtype = u32_attr(node, "presetSubtype").unwrap_or(0);
+    let custom = class == "path" && id == 0;
+    let behaviors = node.child("childTnLst")?;
+    let mut presets = native_presets(class, id, subtype);
+    let first = presets.next();
+    let spec = first
+        .into_iter()
+        .chain(presets)
+        .find(|preset| {
+            let mut nodes = behaviors.children_elements();
+            preset
+                .behaviors
+                .iter()
+                .all(|track| nodes.next().is_some_and(|node| matches_track(node, track)))
+        })
+        .or(first);
+    let effect = if custom {
+        "motion-path-custom"
+    } else {
+        spec?.name.as_str()
+    };
+    let mut step = AnimationStep::new(effect);
+    step.direction = spec.and_then(|preset| preset.direction.clone());
+    step.option = spec.and_then(|preset| preset.option.clone());
+    step.trigger = Some(if let Some(trigger) = trigger {
+        format!("click(#shape-{trigger})")
+    } else {
+        match node.attr("nodeType") {
+            Some("withEffect") => "with-previous",
+            Some("afterEffect") => "after-previous",
+            _ => "on-click",
+        }
+        .into()
+    });
+    step.delay_ms = node
+        .child("stCondLst")
+        .and_then(|start| start.child("cond"))
+        .and_then(|cond| u32_attr(cond, "delay"));
+    if class != "exit" {
+        for set in behaviors.children_named("set") {
+            let hidden = set
+                .child("to")
+                .and_then(|to| to.child("strVal"))
+                .and_then(|value| value.attr("val"))
+                == Some("hidden");
+            if hidden {
+                let on_next = set
+                    .find_descendant("cond")
+                    .and_then(|event| event.attr("evt"))
+                    == Some("onNext");
+                step.after = Some(
+                    if on_next {
+                        "hide-on-next-click"
+                    } else {
+                        "hide"
+                    }
+                    .into(),
+                );
+            }
+        }
+    }
+    step.duration_ms = effect_duration(behaviors, spec);
+    step.paragraph = shape.find_descendant("pRg").and_then(|range| {
+        let index = u32_attr(range, "st")?;
+        (u32_attr(range, "end") == Some(index)).then_some(index as usize)
+    });
+    if step.paragraph.is_some() {
+        step.build = Some("paragraph".into());
+    }
+    let mut animate_background = None;
+    if let Some(group) = u32_attr(node, "grpId")
+        && let Some(build) = find_build(timing, u32_attr(shape, "spid")?, group)
+    {
+        step.build = build_mode(build).map(str::to_owned).or(step.build);
+        if matches!(step.build.as_deref(), Some("all-at-once" | "paragraph")) {
+            step.background = shape.child("bg").is_some().then_some(true);
+            step.build_group = Some(group);
+            animate_background = Some(matches!(build.attr("animBg"), Some("1" | "true")));
+        }
+    }
+    if let Some(iterate) = node.child("iterate") {
+        step.build = match iterate.attr("type") {
+            Some("wd") => Some("word".into()),
+            Some("lt") => Some("character".into()),
+            _ => step.build,
+        };
+    }
+    if let Some(repeat) = node.attr("repeatCount") {
+        if repeat == "indefinite" {
+            let next = node
+                .child("endCondLst")
+                .and_then(|end| end.child("cond"))
+                .is_some_and(|condition| condition.attr("evt") == Some("onNext"));
+            step.repeat_until = Some(if next {
+                RepeatUntil::NextClick
+            } else {
+                RepeatUntil::SlideEnd
+            });
+        } else if let Ok(count) = repeat.parse::<f32>() {
+            step.iterations = Some(IterationCount::Finite(count / 1000.0));
+        }
+    }
+    read_options(node, behaviors, spec, dimensions, &mut step)?;
+    if let Some(animate_background) = animate_background {
+        step.options
+            .get_or_insert_with(AnimationOptions::default)
+            .animate_background = Some(animate_background);
+    }
+    Some(step)
+}
+
+fn matches_track(node: &XmlNode, track: &Behavior) -> bool {
+    if track.tag.split_once(':').map(|(_, name)| name) != Some(node.local_name.as_str()) {
+        return false;
+    }
+    if node.local_name == "tgtEl" {
+        return true;
+    }
+    if !track.attributes.iter().all(|(name, value)| {
+        matches!(name.as_str(), "dur" | "delay") || node.attr(name) == Some(value.as_str())
+    }) || track
+        .text
+        .as_ref()
+        .is_some_and(|text| node.text_content() != *text)
+    {
+        return false;
+    }
+    let mut children = node.children_elements();
+    track.children.iter().all(|track| {
+        children
+            .next()
+            .is_some_and(|node| matches_track(node, track))
+    }) && children.next().is_none()
+}
+
+fn effect_duration(
+    behaviors: &XmlNode,
+    spec: Option<&presentlib_ir::animation::Preset>,
+) -> Option<u32> {
+    behaviors
+        .children_elements()
+        .take(spec.map_or(usize::MAX, |preset| preset.behaviors.len()))
+        .filter_map(|behavior| {
+            let time = behavior.find_descendant("cTn")?;
+            let delay = time
+                .child("stCondLst")
+                .and_then(|conditions| conditions.child("cond"))
+                .and_then(|condition| u32_attr(condition, "delay"))
+                .unwrap_or_default();
+            let reverse = u32::from(matches!(time.attr("autoRev"), Some("1" | "true")));
+            let duration = u32_attr(time, "dur")?;
+            Some(delay.saturating_add(duration.saturating_mul(1 + reverse)))
+        })
+        .max()
+}
+
+fn read_options(
+    node: &XmlNode,
+    behaviors: &XmlNode,
+    spec: Option<&presentlib_ir::animation::Preset>,
+    dimensions: (f32, f32),
+    step: &mut AnimationStep,
+) -> Option<()> {
+    let mut options = AnimationOptions {
+        auto_reverse: node
+            .attr("autoRev")
+            .map(|value| matches!(value, "1" | "true")),
+        smooth_start: node.attr_f32("accel").map(|value| value / 1000.0),
+        smooth_end: node.attr_f32("decel").map(|value| value / 1000.0),
+        rewind: (node.attr("fill") == Some("remove")
+            && spec
+                .is_some_and(|spec| spec.timing.get("fill").is_none_or(|fill| fill != "remove")))
+        .then_some(true),
+        ..AnimationOptions::default()
+    };
+    if spec.is_none_or(|preset| preset.class == presentlib_ir::animation::PresetClass::Path)
+        && let Some(motion) = behaviors.child("animMotion")
+    {
+        let path = motion.attr("path")?;
+        let expected = spec.and_then(|spec| {
+            spec.behaviors
+                .iter()
+                .find(|behavior| behavior.tag == "p:animMotion")
+                .and_then(|behavior| behavior.attributes.get("path"))
+                .map(String::as_str)
+        });
+        if step.effect == "motion-path-custom" || expected != Some(path) {
+            step.path = MotionPath::from_native(path, dimensions.0, dimensions.1)
+                .map(|path| path.svg_pixels());
+        }
+        options.locked = motion.attr("pathEditMode").map(|mode| mode == "fixed");
+    }
+    if step.effect == "emphasis-spin"
+        && let Some(angle) = behaviors
+            .child("animRot")
+            .and_then(|rotation| rotation.attr_f32("by"))
+    {
+        options.amount = Some(f64::from(angle) / 60000.0);
+    }
+    if step.effect == "emphasis-grow-shrink"
+        && let Some(by) = behaviors
+            .child("animScale")
+            .and_then(|scale| scale.child("by"))
+        && let (Some(x), Some(y)) = (by.attr_f32("x"), by.attr_f32("y"))
+    {
+        if x == y {
+            options.amount = Some(f64::from(x) / 1000.0);
+        } else if x == 100_000.0 || y == 100_000.0 {
+            let vertical = x == 100_000.0;
+            step.direction = Some(if vertical { "vertical" } else { "horizontal" }.into());
+            options.amount = Some(f64::from(if vertical { y } else { x }) / 1000.0);
+        }
+    }
+    if step.effect == "emphasis-transparency" {
+        options.amount = behaviors
+            .child("set")
+            .and_then(|set| set.child("to")?.child("strVal")?.attr("val"))
+            .and_then(|value| value.parse::<f64>().ok())
+            .map(|opacity| opacity * 100.0);
+    }
+    options.color = behaviors
+        .child("animClr")
+        .and_then(|color| color.child("to"))
+        .and_then(|to| to.child("srgbClr"))
+        .and_then(|color| color.attr("val"))
+        .filter(|hex| hex.len() == 6 && hex.bytes().all(|b| b.is_ascii_hexdigit()))
+        .map(|hex| format!("#{hex}"));
+    if options != AnimationOptions::default() {
+        step.options = Some(options);
+    }
+    Some(())
+}
+
+fn u32_attr(node: &XmlNode, name: &str) -> Option<u32> {
+    node.attr(name)?.parse().ok()
+}
+
+fn find_build(timing: &XmlNode, shape: u32, group: u32) -> Option<&XmlNode> {
+    timing.child("bldLst")?.children_elements().find(|build| {
+        u32_attr(build, "spid") == Some(shape) && u32_attr(build, "grpId") == Some(group)
+    })
+}
+
+fn build_mode(build: &XmlNode) -> Option<&'static str> {
+    match build.local_name.as_str() {
+        "bldP" => match build.attr("build") {
+            Some("p") => Some("paragraph"),
+            Some("allAtOnce") => Some("all-at-once"),
+            _ => None,
+        },
+        "bldGraphic" => {
+            if let Some(chart) = build.find_descendant("bldChart") {
+                return match chart.attr("bld")? {
+                    "series" => Some("series"),
+                    "category" => Some("category"),
+                    "seriesEl" => Some("series-element"),
+                    "categoryEl" => Some("category-element"),
+                    _ => None,
+                };
+            }
+            diagram_build_mode(build.find_descendant("bldDgm")?.attr("bld")?)
+        }
+        "bldDgm" => diagram_build_mode(build.attr("bld")?),
+        _ => None,
+    }
+}
+
+fn diagram_build_mode(build: &str) -> Option<&'static str> {
+    match build {
+        "one" | "depthByNode" => Some("one-by-one"),
+        "lvlAtOnce" | "breadthByLvl" => Some("level"),
+        "branch" | "depthByBranch" => Some("branch"),
+        "lvlOne" | "breadthByNode" => Some("level-one-by-one"),
+        _ => None,
+    }
+}
+
+pub(crate) fn attach_timeline(
+    elements: &mut [crate::slide::ParsedElement],
+    mut timeline: ParsedTimeline,
+    stats: &mut crate::ElementStats,
+) {
+    fn attach(
+        elements: &mut [crate::slide::ParsedElement],
+        timeline: &mut ParsedTimeline,
+        stats: &mut crate::ElementStats,
+    ) {
+        for element in elements {
+            if let Some(id) = element.spid {
+                if let Some(effects) = timeline.effects.remove(&id) {
+                    stats.animations += effects.len();
+                    element.style.animation_sequence = effects;
+                }
+                if timeline.targets.contains(&id) {
+                    element.style.animation_target = Some(id);
+                }
+            }
+            if let crate::slide::ElementPayload::Group { children } = &mut element.payload {
+                attach(children, timeline, stats);
+            }
+        }
+    }
+    attach(elements, &mut timeline, stats);
+}

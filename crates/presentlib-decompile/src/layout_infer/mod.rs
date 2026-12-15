@@ -188,6 +188,8 @@ fn promote_full_bleed_background(slide: &mut ParsedSlide, width: f32, height: f3
         || style.connector_target
         || style.alt.is_some()
         || first.animate.is_some()
+        || first.style.animation_target.is_some()
+        || !first.style.animation_sequence.is_empty()
     {
         return;
     }

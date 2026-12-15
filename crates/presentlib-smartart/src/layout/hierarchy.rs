@@ -254,6 +254,7 @@ fn place_subtree(
                 CONNECTOR_WIDTH_PT,
                 ConnectorEnd::Plain,
             );
+            b.bind_connector(child);
             cur_x += c_span;
         }
     }
@@ -323,6 +324,7 @@ fn place_assistants(
             CONNECTOR_WIDTH_PT,
             ConnectorEnd::Plain,
         );
+        b.bind_connector(asst);
     }
 }
 
@@ -438,6 +440,7 @@ fn place_h(
                 CONNECTOR_WIDTH_PT,
                 ConnectorEnd::Plain,
             );
+            b.bind_connector(child);
             cur_y += c_span;
         }
     }

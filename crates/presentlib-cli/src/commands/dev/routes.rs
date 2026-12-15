@@ -82,6 +82,18 @@ async fn player_asset(AxumPath(asset): AxumPath<String>) -> Response {
     let (content_type, body) = match asset.as_str() {
         "player.mjs" => ("text/javascript", include_str!("../../player/player.mjs")),
         "effects.mjs" => ("text/javascript", include_str!("../../player/effects.mjs")),
+        "object-player.mjs" => (
+            "text/javascript",
+            include_str!("../../player/object-player.mjs"),
+        ),
+        "object-effects.mjs" => (
+            "text/javascript",
+            include_str!("../../player/object-effects.mjs"),
+        ),
+        "object-scene.mjs" => (
+            "text/javascript",
+            include_str!("../../player/object-scene.mjs"),
+        ),
         "transitions.css" => ("text/css", include_str!("../../player/transitions.css")),
         _ => return StatusCode::NOT_FOUND.into_response(),
     };

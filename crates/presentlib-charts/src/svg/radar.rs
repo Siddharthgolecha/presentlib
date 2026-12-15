@@ -22,6 +22,7 @@ impl RadarWeb {
             y,
             width,
             height,
+            ..
         } = frame;
         Self {
             cx: x + width * 0.5,
@@ -60,7 +61,7 @@ pub(super) fn render_radar(spec: &ChartSpec, frame: Frame, theme: &Theme, out: &
         draw_rings(&web, axis, theme, out);
     }
     draw_spokes_and_labels(spec, &web, theme, out);
-    draw_series(spec, &web, axis, theme, out);
+    draw_series(spec, &web, axis, theme, out, frame.addressable);
 }
 
 fn draw_rings(web: &RadarWeb, axis: ValueAxis, theme: &Theme, out: &mut String) {
@@ -100,8 +101,16 @@ fn draw_spokes_and_labels(spec: &ChartSpec, web: &RadarWeb, theme: &Theme, out: 
     }
 }
 
-fn draw_series(spec: &ChartSpec, web: &RadarWeb, axis: ValueAxis, theme: &Theme, out: &mut String) {
+fn draw_series(
+    spec: &ChartSpec,
+    web: &RadarWeb,
+    axis: ValueAxis,
+    theme: &Theme,
+    out: &mut String,
+    addressable: bool,
+) {
     for (s_idx, s) in spec.series.iter().enumerate() {
+        super::common::open_mark(out, addressable, s_idx, None);
         let clr = series_color(spec, theme, s, s_idx);
         let pts = web.polygon_points(|i| axis.ratio(value_at(s, i)) * web.radius);
         out.push_str(&format!(
@@ -109,5 +118,6 @@ fn draw_series(spec: &ChartSpec, web: &RadarWeb, axis: ValueAxis, theme: &Theme,
             clr.to_css(),
             clr.to_css()
         ));
+        super::common::close_mark(out, addressable);
     }
 }

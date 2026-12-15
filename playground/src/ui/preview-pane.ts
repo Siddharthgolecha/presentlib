@@ -62,9 +62,14 @@ export class PreviewPane {
           background: artwork.background && sanitize(artwork.background,"bg-"),
           foreground: artwork.foreground && sanitize(artwork.foreground,"fg-"),
           objects: artwork.objects.map((object,i) => ({...object, svg: sanitize(object.svg,`object-${i}-`)})),
+          animation: artwork.animation,
         };
       },
       advance: index => this.navigateForward(index+1),
+      backward: index => {
+        this.callbacks.onSlideChange(index+1);
+        this.showFullscreenCounter();
+      },
       onError: () => this.callbacks.onPlaybackError?.(),
     });
     this.bindEvents();
@@ -253,15 +258,10 @@ export class PreviewPane {
 
         if (e.key === "ArrowRight" || e.key === " " || e.key === "PageDown") {
           e.preventDefault();
-          if (state.currentSlide < total) {
-            this.navigateForward(state.currentSlide + 1);
-          }
+          this.player.forward();
         } else if (e.key === "ArrowLeft" || e.key === "PageUp") {
           e.preventDefault();
-          if (state.currentSlide > 1) {
-            this.callbacks.onSlideChange(state.currentSlide - 1);
-            this.showFullscreenCounter();
-          }
+          this.player.backward();
         } else if (e.key === "Home") {
           e.preventDefault();
           this.callbacks.onSlideChange(1);

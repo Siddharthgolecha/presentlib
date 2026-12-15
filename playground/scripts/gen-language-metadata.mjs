@@ -52,6 +52,8 @@ const sourceFiles = [
   "crates/presentlib-parse/src/html/tokenizer.rs",
   "crates/presentlib-parse/src/html/mod.rs",
   "crates/presentlib-parse/src/html/lower/animation.rs",
+  "crates/presentlib-ir/src/animation/catalog.json",
+  "crates/presentlib-style/src/animation.rs",
   "crates/presentlib-parse/src/html/lower/codeblock.rs",
   "crates/presentlib-parse/src/html/lower/containers.rs",
   "crates/presentlib-parse/src/html/lower/form.rs",
@@ -286,6 +288,11 @@ function extractRustCssProperties() {
     readText("crates/presentlib-style/src/cascade.rs"),
   )) props.add(property);
 
+  const animations = readText("crates/presentlib-style/src/animation.rs");
+  for (const [, property] of animations.matchAll(/"(animation(?:-[a-z-]+)?)"/g)) {
+    props.add(property);
+  }
+
   // Border sides and longhands
   const sides = ["top", "right", "bottom", "left"];
   for (const s of sides) {
@@ -506,6 +513,7 @@ const GLOBAL_PRESENTATIONAL_ATTRIBUTES = [
   { name: "animate-delay", description: "Animation delay in milliseconds (e.g. 200ms)" },
   { name: "animate-dir", description: "Animation direction", values: ["left", "right", "up", "down"] },
   { name: "animate-order", description: "Explicit animation sequence order integer" },
+  { name: "animate-sequence", description: "JSON array of ordered PowerPoint animation steps" },
   { name: "animate-duration", description: "Animation duration in milliseconds" },
   { name: "width", description: "Element width (length, %, or auto)" },
   { name: "height", description: "Element height (length, %, or auto)" },
@@ -1165,12 +1173,23 @@ function buildMetadata(docsTags, rustTags, docsProps, rustProps) {
   }
 
   // Combine CSS properties
-  const allPropTypes = new Set([...docsProps.keys(), ...rustProps]);
+  const animationPresets = JSON.parse(readText("crates/presentlib-ir/src/animation/catalog.json")).presets;
+  const animationNames = [...new Set([
+    "none", "pptx-motion-path-custom",
+    ...animationPresets.filter((preset) => !preset.direction && !preset.option).map((preset) => `pptx-${preset.name}`),
+  ])];
+  const animationValues = new Map([
+    ["animation", animationNames],
+    ["animation-name", animationNames],
+    ["animation-effect-direction", [...new Set(animationPresets.flatMap(preset => preset.direction ?? []))]],
+    ["animation-effect-option", [...new Set(animationPresets.flatMap(preset => preset.option ?? []))]],
+  ]);
+  const allPropTypes = new Set([...docsProps.keys(), ...rustProps, "animation", "animation-name"]);
   const cssPropertiesList = [];
 
   for (const propName of [...allPropTypes].sort()) {
     const docInfo = docsProps.get(propName) || { description: `CSS property ${propName}` };
-    const values = CSS_PROPERTY_ENUMS[propName];
+    const values = animationValues.get(propName) ?? CSS_PROPERTY_ENUMS[propName];
     const units = CSS_PROPERTY_UNITS[propName];
 
     cssPropertiesList.push({

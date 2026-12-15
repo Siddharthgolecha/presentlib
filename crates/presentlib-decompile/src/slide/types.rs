@@ -28,6 +28,8 @@ pub struct ElementStyle {
     pub morph_id: Option<String>,
     pub decorative: bool,
     pub connector_target: bool,
+    pub animation_target: Option<u32>,
+    pub animation_sequence: Vec<presentlib_ir::animation::AnimationStep>,
     pub href: Option<String>,
     pub tooltip: Option<String>,
 }
@@ -51,6 +53,8 @@ impl Default for ElementStyle {
             morph_id: None,
             decorative: false,
             connector_target: false,
+            animation_target: None,
+            animation_sequence: Vec::new(),
             href: None,
             tooltip: None,
         }

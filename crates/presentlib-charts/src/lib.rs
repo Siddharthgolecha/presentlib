@@ -11,7 +11,9 @@ mod xlsx;
 
 pub use chartex::{build_chartex_styles, build_ooxml_chartex, render_chartex_svg};
 pub use ooxml::build_ooxml_chart;
-pub use svg::{ChartCalloutGeometry, chart_callout_geometry, render_chart_svg};
+pub use svg::{
+    ChartCalloutGeometry, chart_callout_geometry, render_animated_chart_svg, render_chart_svg,
+};
 pub use xlsx::build_chart_xlsx;
 
 use presentlib_ir::{ChartSeries, ChartSpec, Color, Theme};

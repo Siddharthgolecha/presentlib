@@ -29,6 +29,12 @@ pub(crate) struct SvgRenderer<'a> {
     pub(crate) out: String,
     pub(crate) zoom: Option<&'a crate::zoom::ZoomPreviews<'a>>,
     pub(crate) motion: Option<crate::playback::Capture>,
+    pub(crate) animation_scene: bool,
+    pub(crate) animated_targets: std::collections::HashMap<*const LayoutNode, u32>,
+    pub(crate) animated_backgrounds: std::collections::HashSet<u32>,
+    pub(crate) active_animation: bool,
+    pub(crate) text_builds: std::collections::BTreeSet<u32>,
+    pub(crate) split_text: bool,
 }
 
 impl<'a> SvgRenderer<'a> {
@@ -48,6 +54,12 @@ impl<'a> SvgRenderer<'a> {
             out: String::new(),
             zoom: None,
             motion: None,
+            animation_scene: false,
+            animated_targets: Default::default(),
+            animated_backgrounds: Default::default(),
+            active_animation: false,
+            text_builds: Default::default(),
+            split_text: false,
         }
     }
 
@@ -169,6 +181,22 @@ pub(crate) fn render_slide_with_layers(
     font_system: &mut FontSystem,
     capture_motion: bool,
 ) -> crate::playback::RenderedLayers {
+    render_layers(inputs, font_system, capture_motion, false)
+}
+
+pub(crate) fn render_animation_scene(
+    inputs: &RenderSlideInputs<'_>,
+    fonts: &mut FontSystem,
+) -> crate::playback::RenderedLayers {
+    render_layers(inputs, fonts, true, true)
+}
+
+fn render_layers(
+    inputs: &RenderSlideInputs<'_>,
+    font_system: &mut FontSystem,
+    capture_motion: bool,
+    animate: bool,
+) -> crate::playback::RenderedLayers {
     let slide = inputs.slide;
     let sctx = SlideCtx {
         slide_num: slide.index + 1,
@@ -181,7 +209,36 @@ pub(crate) fn render_slide_with_layers(
         r.defs.push_str(&font_face_style(inputs.loaded_fonts));
     }
     r.motion = capture_motion.then(crate::playback::Capture::default);
+    r.animation_scene = animate;
+    if animate {
+        r.animated_backgrounds = slide
+            .animations
+            .effects()
+            .filter_map(|effect| {
+                (effect.authored.background == Some(true)).then_some(effect.target)
+            })
+            .collect();
+        r.text_builds = slide
+            .animations
+            .effects()
+            .filter_map(|effect| {
+                matches!(effect.authored.build.as_deref(), Some("word" | "character"))
+                    .then_some(effect.target)
+            })
+            .collect();
+        r.animated_targets = presentlib_layout::animation::target_nodes(&slide.root)
+            .into_iter()
+            .filter(|(key, _)| slide.animations.targets.contains_key(key))
+            .map(|(key, node)| (node as *const LayoutNode, key))
+            .collect();
+    }
+    if animate {
+        r.out.push_str("<g data-pl-background=\"true\">");
+    }
     r.emit_slide_background(inputs);
+    if animate {
+        r.out.push_str("</g>");
+    }
     let background_end = r.out.len();
     if let Some(tpl) = inputs.layout_tpl {
         r.emit_children(&tpl.root.children);

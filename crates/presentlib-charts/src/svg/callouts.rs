@@ -24,6 +24,7 @@ pub fn chart_callout_geometry<'a>(
             y,
             width,
             height,
+            addressable: false,
         },
         theme,
         &mut String::new(),

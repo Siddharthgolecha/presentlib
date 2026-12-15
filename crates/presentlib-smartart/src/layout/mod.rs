@@ -28,8 +28,8 @@ use process::{layout_arrow_process, layout_chevron, layout_steps, layout_timelin
 use pyramid::{layout_funnel, layout_inverted_pyramid, layout_pyramid};
 use relationship::{layout_converging, layout_equation, layout_target, layout_venn};
 pub use types::{
-    DiagramConnector, DiagramGeom, DiagramImage, DiagramShape, SmartArtLayoutResult, SmartArtLint,
-    SmartArtStyleCtx,
+    DiagramAddress, DiagramConnector, DiagramGeom, DiagramImage, DiagramShape,
+    SmartArtLayoutResult, SmartArtLint, SmartArtStyleCtx,
 };
 
 /// Minimum readable font size (pt) before SmartArt autofit stops shrinking and emits a lint warning.

@@ -8,6 +8,7 @@ use presentlib_ir::{
     Stylesheet, Theme,
 };
 
+use crate::animation::AnimationDeclarations;
 use crate::css_math::{ValueEnv, resolve_lengths};
 use crate::declarations::{
     AttrContext, CascadePass, apply_declaration, apply_html_attrs, apply_kind_defaults,
@@ -113,6 +114,7 @@ impl StyleCtx<'_> {
         node: &Node,
         style: &mut ComputedStyle,
         cx: AttrContext<'_>,
+        animations: &mut AnimationDeclarations,
     ) -> bool {
         let decl = entry.decl;
         let env = cx.env;
@@ -146,6 +148,13 @@ impl StyleCtx<'_> {
                 "CSS clip-path is supported only for rectangular insets on images".into(),
             );
             return false;
+        }
+        if let Some(result) = animations.apply(&decl.name, &value) {
+            if let Err(message) = result {
+                self.notice(entry, message);
+                return false;
+            }
+            return true;
         }
         if apply_declaration(&decl.name, &value, style, cx.theme) {
             return true;
@@ -237,6 +246,7 @@ impl StyleCtx<'_> {
         style: &mut ComputedStyle,
         mut on_declaration: impl FnMut(&Declaration),
     ) {
+        let mut animations = AnimationDeclarations::default();
         let mut env = ValueEnv {
             font: input.inherited_font,
             root_font: self.root_font,
@@ -253,7 +263,7 @@ impl StyleCtx<'_> {
                     let name = entry.decl.name.as_str();
                     if !name.starts_with("--")
                         && pass.includes(name == "font-size")
-                        && self.apply(entry, input.node, style, attr_cx)
+                        && self.apply(entry, input.node, style, attr_cx, &mut animations)
                     {
                         on_declaration(entry.decl);
                     }
@@ -262,6 +272,21 @@ impl StyleCtx<'_> {
                 }
             }
             env.font = style.font_size;
+        }
+        if self.generated.is_none() {
+            match animations.resolve(input.node.attrs.get("animate-sequence")) {
+                Ok(sequence) => style.animations = sequence,
+                Err(message) => {
+                    style.animations = Some(Vec::new());
+                    self.diagnostics.borrow_mut().push(Diagnostic {
+                        level: DiagnosticLevel::Warning,
+                        slide: None,
+                        node_id: input.node.id.clone(),
+                        span: input.node.span,
+                        message,
+                    });
+                }
+            }
         }
     }
 

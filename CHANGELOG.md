@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Export native PowerPoint slide transitions, including Effect Options, legacy effects, and all three Morph modes. Set exact durations and click or timed advance. Decompile recovers transition settings and Morph names, and native verification compares them per slide.
 - Preview transitions in Studio Presenter and Playground fullscreen. The shared player uses CSS for simple effects and Canvas for effects that need slide or object geometry.
+- Author editable PowerPoint object animations in CSS or generate ordered sequences with deck JavaScript. Play effects and shape-triggered motion paths in Studio and Playground. The catalog includes the PowerPoint for Mac ribbon gallery and its direction and effect choices. Animate the background and paragraphs of a text box together or advance one paragraph at a time.
 
 ### Changed
 

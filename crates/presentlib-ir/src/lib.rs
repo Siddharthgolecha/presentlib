@@ -1,5 +1,6 @@
 //! Core intermediate representation (IR), units, themes, CSS AST, and diagnostics for presentlib.
 
+pub mod animation;
 pub mod assets;
 pub mod chart;
 #[doc(hidden)]

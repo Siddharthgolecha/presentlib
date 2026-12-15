@@ -13,6 +13,7 @@ pub(super) struct PackageScan {
     pub(super) combined: Counts,
     pub(super) slides: BTreeMap<usize, Counts>,
     pub(super) playback: BTreeMap<usize, (Option<Transition>, SlideAdvance)>,
+    pub(super) animations: BTreeMap<usize, Vec<String>>,
 }
 
 pub(super) fn effective_transition(effect: Transition) -> Transition {
@@ -50,6 +51,10 @@ pub(super) fn scan_package(path: &Path) -> CliResult<PackageScan> {
             },
         )?;
         count_slide_signatures(&doc, counts);
+        let animations = animation_signatures(&doc);
+        if !animations.is_empty() {
+            scan.animations.insert(slide, animations);
+        }
         let (effect, advance) = presentlib_decompile::slide_transition(std::str::from_utf8(&xml)?)?;
         if effect.is_some() || !advance.is_default() {
             scan.playback.insert(slide, (effect, advance));
@@ -72,6 +77,87 @@ pub(super) fn scan_package(path: &Path) -> CliResult<PackageScan> {
         }
     }
     Ok(scan)
+}
+
+fn animation_signatures(doc: &roxmltree::Document<'_>) -> Vec<String> {
+    use std::fmt::Write;
+    let shapes: BTreeMap<_, _> = doc
+        .descendants()
+        .filter(|node| node.has_tag_name("cNvPr"))
+        .filter_map(|node| node.attribute("id"))
+        .enumerate()
+        .map(|(ordinal, id)| (id, ordinal))
+        .collect();
+    let builds: BTreeMap<_, _> = doc
+        .descendants()
+        .find(|node| node.has_tag_name("bldLst"))
+        .into_iter()
+        .flat_map(|builds| builds.children())
+        .filter_map(|build| Some(((build.attribute("spid")?, build.attribute("grpId")?), build)))
+        .collect();
+    doc.descendants()
+        .filter(|node| node.has_tag_name("cTn") && node.attribute("presetID").is_some())
+        .map(|effect| {
+            let mut out = String::new();
+            if let Some(sequence) = effect
+                .ancestors()
+                .find(|node| node.attribute("nodeType") == Some("interactiveSeq"))
+            {
+                let trigger = sequence
+                    .children()
+                    .find(|node| node.has_tag_name("stCondLst"))
+                    .and_then(|conditions| {
+                        conditions
+                            .descendants()
+                            .find(|node| node.has_tag_name("spTgt"))
+                    })
+                    .and_then(|target| target.attribute("spid"))
+                    .and_then(|id| shapes.get(id));
+                let _ = write!(out, "trigger={trigger:?} ");
+            }
+            write_animation_node(&mut out, effect, &shapes);
+            if let Some(shape) = effect.descendants().find_map(|node| node.attribute("spid"))
+                && let Some(group) = effect.attribute("grpId")
+                && let Some(&build) = builds.get(&(shape, group))
+            {
+                write_animation_node(&mut out, build, &shapes);
+            }
+            out
+        })
+        .collect()
+}
+
+fn write_animation_node(
+    out: &mut String,
+    node: roxmltree::Node<'_, '_>,
+    shapes: &BTreeMap<&str, usize>,
+) {
+    use std::fmt::Write;
+
+    let tag = node.tag_name().name();
+    let _ = write!(out, "<{tag}");
+    let mut attrs: Vec<_> = node.attributes().collect();
+    attrs.sort_by_key(roxmltree::Attribute::name);
+    for attr in attrs {
+        let value = attr.value();
+        match attr.name() {
+            "id" | "grpId" => {}
+            "spid" => {
+                let _ = write!(out, " target={:?}", shapes.get(value));
+            }
+            name => {
+                let _ = write!(out, " {name}={value:?}");
+            }
+        }
+    }
+    out.push('>');
+    if let Some(text) = node.text().filter(|text| !text.trim().is_empty()) {
+        out.push_str(text);
+    }
+    for child in node.children().filter(roxmltree::Node::is_element) {
+        write_animation_node(out, child, shapes);
+    }
+    let _ = write!(out, "</{tag}>");
 }
 
 fn count_slide_signatures(doc: &roxmltree::Document<'_>, counts: &mut Counts) {

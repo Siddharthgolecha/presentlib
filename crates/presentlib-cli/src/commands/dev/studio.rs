@@ -174,7 +174,7 @@ fn slide_payloads(
             notes: s.notes.clone(),
             svg,
             svg_boxes,
-            playback: PlaybackSettings::new(s.transition, s.advance),
+            playback: PlaybackSettings::for_slide(s),
             objects: dev_inspect::objects(&s.root, base_dir),
         })
         .collect()

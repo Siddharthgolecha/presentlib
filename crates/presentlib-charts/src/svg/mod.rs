@@ -34,21 +34,47 @@ pub fn render_chart_svg(
     theme: &Theme,
     out: &mut String,
 ) {
-    if let Some(cx) = &spec.chart_ex {
-        crate::render_chartex_svg(cx, x, y, width, height, theme, out);
-        return;
-    }
-    let frame = legend::draw_legend(
+    render_chart(
         spec,
         Frame {
             x,
             y,
             width,
             height,
+            addressable: false,
         },
         theme,
         out,
     );
+}
+
+/// Presentation artwork adds stable data marks for control by the slide timeline.
+pub fn render_animated_chart_svg(
+    spec: &ChartSpec,
+    [x, y, width, height]: [f32; 4],
+    theme: &Theme,
+    out: &mut String,
+) {
+    render_chart(
+        spec,
+        Frame {
+            x,
+            y,
+            width,
+            height,
+            addressable: true,
+        },
+        theme,
+        out,
+    );
+}
+
+fn render_chart(spec: &ChartSpec, frame: Frame, theme: &Theme, out: &mut String) {
+    if let Some(cx) = &spec.chart_ex {
+        crate::render_chartex_svg(cx, frame.x, frame.y, frame.width, frame.height, theme, out);
+        return;
+    }
+    let frame = legend::draw_legend(spec, frame, theme, out);
     let table_frame = frame;
     let chart_frame = frame_with_data_table(spec, frame);
     if spec.uses_combo_plot() {

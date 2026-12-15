@@ -5,6 +5,10 @@
 .pl-playing { pointer-events: none; }
 .pl-canvas, .pl-poster { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 .pl-finish { position: relative; width: 100%; height: 100%; }
+.pl-object-scene { display: block; width: 100%; height: 100%; }
+.pl-object-media video, .pl-object-media audio { display: block; width: 100%; height: 100%; }
+.pl-object-media audio:not([controls]) { visibility: hidden; }
+.pl-object-media.pl-media-gesture audio { visibility: visible; }
 .pl-running { animation-duration: var(--pl-duration); animation-fill-mode: both; animation-timing-function: ease-in-out; }
 
 .pl-fade-in { animation-name: pl-fade-in; }

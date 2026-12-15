@@ -152,6 +152,15 @@ impl SvgRenderer<'_> {
         } else {
             self.theme
         };
+        if self.active_animation {
+            presentlib_charts::render_animated_chart_svg(
+                spec,
+                [ln.rect.x, ln.rect.y, ln.rect.width, ln.rect.height],
+                theme,
+                &mut self.out,
+            );
+            return;
+        }
         presentlib_charts::render_chart_svg(
             spec,
             ln.rect.x,
@@ -188,7 +197,12 @@ impl SvgRenderer<'_> {
             &crate::smartart_style(ln),
             self.theme,
         );
-        presentlib_smartart::render_smartart_svg_with_params(
+        let render = if self.active_animation {
+            presentlib_smartart::render_animated_smartart_svg
+        } else {
+            presentlib_smartart::render_smartart_svg_with_params
+        };
+        render(
             &presentlib_smartart::SmartArtSvgParams {
                 spec,
                 layout: &layout,

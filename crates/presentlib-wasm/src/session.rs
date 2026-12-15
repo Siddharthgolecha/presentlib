@@ -453,7 +453,7 @@ impl Session {
                         .deck
                         .slides
                         .iter()
-                        .map(|slide| PlaybackSettings::new(slide.transition, slide.advance))
+                        .map(PlaybackSettings::for_slide)
                         .collect(),
                     revision: self.playback_revision,
                     width: built.deck.width_pt,
@@ -463,7 +463,12 @@ impl Session {
                     fonts: self.font_use(&built.deck),
                     diagnostics,
                 };
-                if ok && response.playback.iter().any(|slide| slide.effect.is_some()) {
+                if ok
+                    && response
+                        .playback
+                        .iter()
+                        .any(|slide| slide.effect.is_some() || slide.has_animations)
+                {
                     self.playback_source = Some((built.deck, built.project));
                 }
                 response

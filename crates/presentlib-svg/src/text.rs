@@ -193,6 +193,7 @@ struct LineCluster {
     text: String,
     x: f32,
     width: f32,
+    range: (usize, usize),
 }
 
 fn motion_clusters(run: &cosmic_text::LayoutRun<'_>, plain: &str) -> Vec<LineCluster> {
@@ -226,6 +227,7 @@ fn motion_clusters(run: &cosmic_text::LayoutRun<'_>, plain: &str) -> Vec<LineClu
             text: text.into(),
             x: glyph.x,
             width: glyph.w,
+            range,
         });
         last = Some(range);
     }
@@ -237,6 +239,7 @@ struct ShapedLine {
     line_w: f32,
     highlights: Vec<(f32, f32, Color)>,
     clusters: Vec<LineCluster>,
+    marked_text: Vec<String>,
 }
 
 /// What `<tspan>` styling depends on besides the span itself.
@@ -422,6 +425,7 @@ impl SvgRenderer<'_> {
                     line_w: 0.0,
                     highlights: Vec::new(),
                     clusters: Vec::new(),
+                    marked_text: Vec::new(),
                 });
             } else {
                 let line_ranges: Vec<SpanRange<'_>> = ranges
@@ -484,31 +488,38 @@ impl SvgRenderer<'_> {
             buf.set_text(fs, plain, attrs, Shaping::Advanced);
         }
         buf.shape_until_scroll(fs, false);
-        let capture = self
-            .motion
-            .as_ref()
-            .is_some_and(|motion| motion.active.is_some());
+        let capture = self.split_text
+            || self
+                .motion
+                .as_ref()
+                .is_some_and(|motion| motion.active.is_some());
         buf.layout_runs()
             .map(|run| {
                 let range = run_byte_range(&run);
+                let style = TspanStyle {
+                    ln,
+                    theme: self.theme,
+                    font,
+                };
+                let clusters = if capture {
+                    motion_clusters(&run, plain)
+                } else {
+                    Vec::new()
+                };
+                let marked_text = if self.split_text {
+                    clusters
+                        .iter()
+                        .map(|cluster| build_line_tspans(cluster.range, ranges, plain, style))
+                        .collect()
+                } else {
+                    Vec::new()
+                };
                 ShapedLine {
-                    markup: build_line_tspans(
-                        range,
-                        ranges,
-                        plain,
-                        TspanStyle {
-                            ln,
-                            theme: self.theme,
-                            font,
-                        },
-                    ),
+                    markup: build_line_tspans(range, ranges, plain, style),
                     line_w: run.line_w,
                     highlights: collect_line_highlights(&run, ranges, self.theme),
-                    clusters: if capture {
-                        motion_clusters(&run, plain)
-                    } else {
-                        Vec::new()
-                    },
+                    clusters,
+                    marked_text,
                 }
             })
             .collect()
@@ -535,6 +546,7 @@ impl SvgRenderer<'_> {
                     line_w: 0.0,
                     highlights: Vec::new(),
                     clusters: Vec::new(),
+                    marked_text: Vec::new(),
                 });
                 continue;
             }
@@ -551,19 +563,7 @@ impl SvgRenderer<'_> {
     ) {
         let flow = presentlib_ir::native_text::TextFlow::from_attrs(&ln.node.attrs);
         if let Some(angle) = flow.rotation {
-            let cx = ln.rect.x + ln.rect.width / 2.0;
-            let cy = ln.rect.y + ln.rect.height / 2.0;
-            let mut rotated = ln.clone();
-            rotated.node.attrs.remove("text-writing");
-            rotated.rect.x = cx - ln.rect.height / 2.0;
-            rotated.rect.y = cy - ln.rect.width / 2.0;
-            rotated.rect.width = ln.rect.height;
-            rotated.rect.height = ln.rect.width;
-            self.out.push_str(&format!(
-                r#"<g transform="rotate({angle} {cx:.2} {cy:.2})">"#
-            ));
-            self.emit_paragraphs_svg(&rotated, paragraphs, wrap);
-            self.out.push_str("</g>\n");
+            self.emit_rotated_paragraphs(ln, paragraphs, wrap, angle);
             return;
         }
 
@@ -595,7 +595,8 @@ impl SvgRenderer<'_> {
             lines.extend(
                 self.shape_paragraph_lines(ln, std::slice::from_ref(para), inner_w, wrap)
                     .into_iter()
-                    .enumerate(),
+                    .enumerate()
+                    .map(|(line, shaped)| (idx, line, shaped)),
             );
         }
         let total_text_h = lines.len().min(lines_per_col) as f32 * line_h;
@@ -603,7 +604,7 @@ impl SvgRenderer<'_> {
 
         let font_style = if ln.style.italic { "italic" } else { "normal" };
         let extra_text_attrs = text_style_extra_attrs(ln);
-        for (i, (paragraph_line, line)) in lines.iter().enumerate() {
+        for (i, (paragraph_index, paragraph_line, line)) in lines.iter().enumerate() {
             let column = (i / lines_per_col).min(flow.columns - 1);
             let dx = column as f32 * (inner_w + flow.gap)
                 + if *paragraph_line == 0 {
@@ -617,6 +618,10 @@ impl SvgRenderer<'_> {
                 HAlign::Right => inner_x + (inner_w - line.line_w),
                 _ => inner_x,
             };
+            if self.active_animation {
+                self.out
+                    .push_str(&format!("<g data-pl-paragraph=\"{paragraph_index}\">"));
+            }
             emit_line_highlights(
                 &mut self.out,
                 &line.highlights,
@@ -644,17 +649,53 @@ impl SvgRenderer<'_> {
                 }
             }
             let baseline_y = top_y + font_size * BASELINE_FRACTION;
-            self.out.push_str(&format!(
-                "  <text x=\"{:.2}\" y=\"{:.2}\" text-anchor=\"{anchor}\" font-family=\"{}\" font-size=\"{:.2}\" font-weight=\"{}\" font-style=\"{font_style}\" fill=\"{}\"{extra_text_attrs}>{}</text>\n",
-                text_x + dx,
-                baseline_y,
+            let style = format!(
+                "font-family=\"{}\" font-size=\"{:.2}\" font-weight=\"{}\" font-style=\"{font_style}\" fill=\"{}\"{extra_text_attrs}",
                 self.font_css().family(&ln.style.font_family),
                 font_size,
                 ln.style.font_weight.numeric(),
                 ln.style.color.to_css(),
-                line.markup
-            ));
+            );
+            if self.split_text && !line.marked_text.is_empty() {
+                emit_marked_text(
+                    &mut self.out,
+                    line,
+                    (line_left_x + dx, baseline_y),
+                    &style,
+                    *paragraph_index,
+                );
+            } else {
+                self.out.push_str(&format!(
+                    "  <text x=\"{:.2}\" y=\"{baseline_y:.2}\" text-anchor=\"{anchor}\" {style}>{}</text>\n",
+                    text_x + dx, line.markup
+                ));
+            }
+            if self.active_animation {
+                self.out.push_str("</g>");
+            }
         }
+    }
+
+    fn emit_rotated_paragraphs(
+        &mut self,
+        ln: &LayoutNode,
+        paragraphs: &[Vec<RichSpan>],
+        wrap: bool,
+        angle: i32,
+    ) {
+        let cx = ln.rect.x + ln.rect.width / 2.0;
+        let cy = ln.rect.y + ln.rect.height / 2.0;
+        let mut rotated = ln.clone();
+        rotated.node.attrs.remove("text-writing");
+        rotated.rect.x = cx - ln.rect.height / 2.0;
+        rotated.rect.y = cy - ln.rect.width / 2.0;
+        rotated.rect.width = ln.rect.height;
+        rotated.rect.height = ln.rect.width;
+        self.out.push_str(&format!(
+            r#"<g transform="rotate({angle} {cx:.2} {cy:.2})">"#
+        ));
+        self.emit_paragraphs_svg(&rotated, paragraphs, wrap);
+        self.out.push_str("</g>\n");
     }
 
     pub(crate) fn emit_bullets_svg(&mut self, ln: &LayoutNode, list: &BulletList<'_>) {
@@ -668,6 +709,10 @@ impl SvgRenderer<'_> {
         let inner_w = (ln.rect.width - ln.style.padding.horizontal()).max(MIN_BULLET_WIDTH_PT);
 
         for (idx, (depth, spans)) in flat.iter().enumerate() {
+            if self.active_animation {
+                self.out
+                    .push_str(&format!("<g data-pl-paragraph=\"{idx}\">"));
+            }
             let point_attr = |key: &str| {
                 ln.node
                     .attrs
@@ -716,19 +761,43 @@ impl SvgRenderer<'_> {
                 let top_y = cur_y + (line_count as f32) * line_h;
                 emit_line_highlights(&mut self.out, &line.highlights, text_x, top_y, font_size);
                 let baseline_y = top_y + font_size * BASELINE_FRACTION;
-                self.out.push_str(&format!(
-                    "  <text x=\"{:.2}\" y=\"{:.2}\" font-family=\"{}\" font-size=\"{:.2}\" font-weight=\"{}\" fill=\"{}\"{extra_text_attrs}>{}</text>\n",
-                    text_x,
-                    baseline_y,
+                let style = format!(
+                    "font-family=\"{}\" font-size=\"{:.2}\" font-weight=\"{}\" fill=\"{}\"{extra_text_attrs}",
                     self.font_css().family(&ln.style.font_family),
                     font_size,
                     ln.style.font_weight.numeric(),
                     ln.style.color.to_css(),
-                    line.markup
-                ));
+                );
+                if self.split_text && !line.marked_text.is_empty() {
+                    emit_marked_text(&mut self.out, line, (text_x, baseline_y), &style, idx);
+                } else {
+                    self.out.push_str(&format!(
+                        "  <text x=\"{text_x:.2}\" y=\"{baseline_y:.2}\" {style}>{}</text>\n",
+                        line.markup
+                    ));
+                }
             }
             cur_y += (lines.len().max(1) as f32) * line_h + list.item_gap_pt;
+            if self.active_animation {
+                self.out.push_str("</g>");
+            }
         }
+    }
+}
+
+fn emit_marked_text(
+    out: &mut String,
+    line: &ShapedLine,
+    (left, baseline): (f32, f32),
+    style: &str,
+    paragraph: usize,
+) {
+    for (cluster, markup) in line.clusters.iter().zip(&line.marked_text) {
+        let x = left + cluster.x;
+        out.push_str(&format!(
+            "<g data-pl-word=\"{paragraph}:{}\" data-pl-character=\"{paragraph}:{}\"><text x=\"{x:.2}\" y=\"{baseline:.2}\" {style}>{markup}</text></g>",
+            cluster.word, cluster.range.0
+        ));
     }
 }
 

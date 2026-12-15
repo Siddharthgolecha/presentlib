@@ -142,7 +142,7 @@ pub fn decompile_pptx_bytes(
             stats: &mut stats,
             warnings: &mut warnings,
         };
-        if let Some(slide) = parse_slide(idx, spath, &mut ctx) {
+        if let Some(slide) = parse_slide(idx, spath, (slide_w, slide_h), &mut ctx) {
             parsed_slides.push(slide);
         }
     }

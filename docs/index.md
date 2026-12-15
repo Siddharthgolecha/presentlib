@@ -15,6 +15,7 @@ guide/index
 playground
 html-reference
 transitions
+animations
 diagram-providers
 css-reference
 js-templates

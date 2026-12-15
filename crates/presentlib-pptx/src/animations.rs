@@ -4,6 +4,8 @@ use presentlib_ir::{Animation, AnimationKind, AnimationTrigger, Direction};
 use presentlib_pptx_core::MediaTiming;
 use presentlib_xml::El;
 
+pub(crate) mod timeline;
+
 /// Shortest effect duration (ms).
 const MIN_EFFECT_DURATION_MS: u32 = 100;
 /// Timing node ids 1 and 2 are the root and main sequence; per-shape ids start at 3.
@@ -20,13 +22,16 @@ fn ctn(id: u32) -> El {
 }
 
 fn target_shape(spid: u32, paragraph: Option<usize>) -> El {
-    El::new("p:tgtEl").child(
-        El::new("p:spTgt")
-            .attr("spid", spid)
-            .child_opt(paragraph.map(|index| {
-                El::new("p:txEl").child(El::new("p:pRg").attr("st", index).attr("end", index))
-            })),
+    target_part(
+        spid,
+        paragraph.map(|index| {
+            El::new("p:txEl").child(El::new("p:pRg").attr("st", index).attr("end", index))
+        }),
     )
+}
+
+fn target_part(spid: u32, part: Option<El>) -> El {
+    El::new("p:tgtEl").child(El::new("p:spTgt").attr("spid", spid).child_opt(part))
 }
 
 struct IdGen(u32);
@@ -114,16 +119,20 @@ fn effect_spec(anim: Animation) -> EffectSpec {
 }
 
 fn set_visibility(spid: u32, id: u32, visible: bool, delay: &str, paragraph: Option<usize>) -> El {
+    visibility_change(
+        target_shape(spid, paragraph),
+        id,
+        visible,
+        cond_list("p:stCondLst", delay),
+    )
+}
+
+fn visibility_change(target: El, id: u32, visible: bool, condition: El) -> El {
     El::new("p:set")
         .child(
             El::new("p:cBhvr")
-                .child(
-                    ctn(id)
-                        .attr("dur", 1)
-                        .attr("fill", "hold")
-                        .child(cond_list("p:stCondLst", delay)),
-                )
-                .child(target_shape(spid, paragraph))
+                .child(ctn(id).attr("dur", 1).attr("fill", "hold").child(condition))
+                .child(target)
                 .child(
                     El::new("p:attrNameLst").child(El::new("p:attrName").text("style.visibility")),
                 ),
@@ -291,37 +300,7 @@ pub fn timing_xml(
     let mut ids = IdGen(FIRST_SHAPE_TIMING_ID);
     let mut clicks: Vec<El> = groups.iter().map(|g| click_group_el(g, &mut ids)).collect();
 
-    if !media.is_empty() {
-        let mut auto_nodes: Vec<El> = Vec::new();
-        for m in media {
-            let media_tag = if m.is_video { "p:video" } else { "p:audio" };
-            let mut ctn_el = ctn(ids.next()).attr("fill", "hold");
-            if m.loop_playback {
-                ctn_el = ctn_el.attr("repeatCount", "indefinite");
-            }
-            if m.autoplay {
-                ctn_el = ctn_el.attr("nodeType", "afterEffect");
-            }
-            let delay = if m.autoplay { "0" } else { "indefinite" };
-            ctn_el = ctn_el.child(cond_list("p:stCondLst", delay));
-            let c_media = El::new("p:cMediaNode")
-                .attr_opt("mute", m.muted.then_some(1))
-                .child(ctn_el)
-                .child(target_shape(m.spid, None));
-            auto_nodes.push(El::new(media_tag).child(c_media));
-        }
-        if !auto_nodes.is_empty() {
-            let inner = ctn(ids.next())
-                .attr("fill", "hold")
-                .child(cond_list("p:stCondLst", "0"))
-                .child(El::new("p:childTnLst").children(auto_nodes));
-            let outer = ctn(ids.next())
-                .attr("fill", "hold")
-                .child(cond_list("p:stCondLst", "0"))
-                .child(El::new("p:childTnLst").child(El::new("p:par").child(inner)));
-            clicks.push(El::new("p:par").child(outer));
-        }
-    }
+    clicks.extend(media_par(media, &mut ids));
 
     let main_seq = ctn(2)
         .attr("dur", "indefinite")
@@ -352,4 +331,38 @@ pub fn timing_xml(
         .child(El::new("p:tnLst").child(El::new("p:par").child(root)))
         .child_opt((!builds.is_empty()).then(|| El::new("p:bldLst").children(builds)));
     format!("  {timing}\n")
+}
+
+fn media_par(media: &[MediaTiming], ids: &mut IdGen) -> Option<El> {
+    if media.is_empty() {
+        return None;
+    }
+    let mut auto_nodes: Vec<El> = Vec::new();
+    for m in media {
+        let media_tag = if m.is_video { "p:video" } else { "p:audio" };
+        let mut ctn_el = ctn(ids.next()).attr("fill", "hold");
+        if m.loop_playback {
+            ctn_el = ctn_el.attr("repeatCount", "indefinite");
+        }
+        if m.autoplay {
+            ctn_el = ctn_el.attr("nodeType", "afterEffect");
+        }
+        let delay = if m.autoplay { "0" } else { "indefinite" };
+        ctn_el = ctn_el.child(cond_list("p:stCondLst", delay));
+        let c_media = El::new("p:cMediaNode")
+            .attr_opt("mute", m.muted.then_some(1))
+            .child(ctn_el)
+            .child(target_shape(m.spid, None));
+        auto_nodes.push(El::new(media_tag).child(c_media));
+    }
+
+    let inner = ctn(ids.next())
+        .attr("fill", "hold")
+        .child(cond_list("p:stCondLst", "0"))
+        .child(El::new("p:childTnLst").children(auto_nodes));
+    let outer = ctn(ids.next())
+        .attr("fill", "hold")
+        .child(cond_list("p:stCondLst", "0"))
+        .child(El::new("p:childTnLst").child(El::new("p:par").child(inner)));
+    Some(El::new("p:par").child(outer))
 }

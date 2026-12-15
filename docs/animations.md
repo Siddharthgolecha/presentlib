@@ -1,0 +1,90 @@
+# PowerPoint object animations
+
+Use CSS for reusable presets and `animate-sequence` for sequences involving several objects. Studio Presenter and Playground fullscreen play the sequence. PowerPoint exports the effects into the Animation Pane. Static SVG, PNG and PDF previews show the full slide.
+
+## CSS presets
+
+```html
+<deck>
+  <style>
+    .milestone { animation: pptx-entrance-fade 350ms 100ms; }
+    .route { animation: pptx-motion-path-custom 800ms; }
+    .route { animation-path: path("M 0 0 C 25 -50 125 -50 150 0"); }
+  </style>
+  <slide>
+    <h1 class="milestone">Harbor shuttle departure</h1>
+    <shape kind="ellipse" width="60pt" height="36pt" fill="#eab84b" class="route">Boat</shape>
+  </slide>
+</deck>
+```
+
+The shorthand takes the preset name, duration, optional delay and iteration count. Two times mean duration followed by delay. The normal CSS cascade applies. Each companion list cycles or truncates to the length of the final animation-name list. Omitted duration uses the captured PowerPoint default. `animation: none` disables the CSS sequence.
+
+| Property | Values |
+| --- | --- |
+| `animation` | A list of `pptx-*` presets, times and iteration counts, or `none` |
+| `animation-name` | A list of `pptx-*` effect names |
+| `animation-duration`, `animation-delay` | Times such as `350ms` or `0.35s` |
+| `animation-iteration-count` | A number or `infinite` |
+| `animation-order` | Positive slide-wide step number |
+| `animation-trigger` | `on-click`, `with-previous`, `after-previous` or `click(#object-id)` |
+| `animation-effect-direction` | Direction or orientation supported by the selected preset |
+| `animation-effect-option` | A captured choice such as `8-spokes` for Wheel |
+| `animation-build` | Target-specific build, such as `paragraph` for a list or `series` for a chart |
+| `animation-after-effect` | `hide` or `hide-on-next-click` |
+| `animation-repeat-until` | `next-click` or `slide-end` |
+| `animation-path` | `path("…")` with SVG path data |
+
+A motion path starts from the object's center. Unitless coordinates inside `path()` are slide CSS pixels. Positive x moves right and positive y moves down. A move of `L 100 100` is diagonal even on a widescreen slide. PowerPoint stores the converted slide fractions.
+
+## Sequences
+
+`animate-sequence` takes a JSON array. Each step has an `effect` without the CSS `pptx-` prefix. It can also set `order`, `durationMs`, `delayMs`, `trigger`, `build`, `path`, `option`, and `options`. Set `order` on individual steps to interleave effects across objects. Steps with no order follow those with an explicit order.
+
+```html
+<script>
+  const routeSteps = [
+    { effect: "entrance-fade", order: 10, durationMs: 350 },
+    { effect: "emphasis-spin", order: 30, options: { amount: 12 } }
+  ];
+</script>
+<p animate-sequence="{{ routeSteps }}">West Pier route</p>
+<p style="animation: pptx-entrance-appear; animation-order: 20">Market landing</p>
+```
+
+Deck scripts run during compilation in CLI, Studio and Python. Paste the equivalent JSON directly into `animate-sequence` in Playground. An explicit sequence overrides CSS. CSS overrides legacy `animate*` settings on the same object. Use `[]` to clear the explicit sequence.
+
+Use `<group>` or the `group` attribute to animate several shapes together. For chart and SmartArt builds, animate the chart or diagram itself. A shape trigger references the unique HTML ID of a visible target on the same slide.
+
+### Effect options and builds
+
+- Use `direction` in a sequence or `animation-effect-direction` in CSS to select a direction from the preset. Spin accepts `clockwise` and `counterclockwise`. Grow/Shrink accepts `horizontal` and `vertical`.
+- Use `option` or `animation-effect-option` for a named choice from a preset, such as `8-spokes` for Wheel. Use `options` for settings with authored values, such as a custom rotation angle.
+- In `options`, `amount` sets Spin in degrees, Grow/Shrink in percent of the original size, or Transparency in percent opacity. `color` supplies a hexadecimal color for color emphasis. Motion paths accept `locked` to preserve their slide position when the shape moves in PowerPoint and `reversePath` to play the path from its endpoint.
+- Use `iterations` for a fixed repeat count or `repeatUntil` with `next-click` or `slide-end`. The `options` fields `autoReverse`, `rewind`, `smoothStart`, and `smoothEnd` control the effect's timing. The smooth values are percentages.
+- Text builds accept `all-at-once`, `paragraph`, `word`, and `character`. With `all-at-once`, the paragraphs run in parallel on a single click. With `paragraph`, each paragraph gets its own advance. A styled text background joins the build by default. Set `options.animateBackground` to `false` to keep it separate. The default without a text build is PowerPoint's As One Object.
+- Chart builds accept `series`, `category`, `series-element`, and `category-element`. SmartArt builds accept `one-by-one`, `level`, `branch`, and `level-one-by-one`.
+
+| Preset | Effect Options examples |
+| --- | --- |
+| `entrance-shape`, `exit-shape` | Set the direction to `in` or `out` and the option to `circle`, `box`, `diamond` or `plus`. |
+| `entrance-wheel`, `exit-wheel` | Set the option to `1-spoke`, `2-spokes`, `3-spokes`, `4-spokes` or `8-spokes`. |
+| `entrance-fade-zoom`, `exit-fade-zoom` | Set the option to `object-center` or `slide-center`. |
+| `emphasis-spin` | Set the direction to `clockwise` or `counterclockwise` and the option to `quarter-spin`, `half-spin`, `full-spin` or `two-spins`. |
+| `emphasis-grow-shrink` | Set the option to `tiny`, `smaller`, `larger` or `huge`. |
+| `emphasis-transparency` | Set the option to `25`, `50`, `75` or `100`. |
+| `motion-path-loops`, `motion-path-star` | Select a path with an option such as `loop-the-loop` or `8-point-star`. |
+
+## Examples and verification
+
+Run the [catalog](../examples/animations/catalog.html) in Studio or export it as PPTX. The [Harbor dispatch deck](../examples/animations/harbor.html) demonstrates a CSS preset, an interleaved sequence generated by JavaScript, and a motion path triggered by clicking a shape.
+
+```sh
+presentlib dev examples/animations/harbor.html
+presentlib build examples/animations/harbor.html -o harbor.pptx
+presentlib verify --native examples/animations/harbor.html
+```
+
+The catalog includes all 107 preset entries exposed by the PowerPoint for Mac 16.115.1 ribbon, its direction and effect choices, additional native presets, and media controls. Each sample slide shows the CSS declarations for the effect. The full catalog deck is sized for Studio. Use individual catalog slides or static JSON sequences in Playground.
+
+Browser effects can differ in masks, color interpolation, and text shaping. Filled areas and strokes connecting multiple chart points can appear as series marks during category or element builds. SmartArt hierarchy builds use the diagram's item levels and branches. Morph uses the matching objects' current geometry and visibility on the outgoing slide and their initial geometry and visibility on the incoming slide.

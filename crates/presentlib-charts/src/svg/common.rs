@@ -14,6 +14,7 @@ pub(super) struct Frame {
     pub(super) y: f32,
     pub(super) width: f32,
     pub(super) height: f32,
+    pub(super) addressable: bool,
 }
 
 /// Space reserved for one axis title.
@@ -608,5 +609,22 @@ pub(super) fn draw_trendlines_svg(
                 clr.to_css()
             ));
         }
+    }
+}
+
+pub(super) fn open_mark(out: &mut String, enabled: bool, series: usize, category: Option<usize>) {
+    use std::fmt::Write;
+    if enabled {
+        let _ = write!(out, "<g data-pl-series=\"{series}\"");
+        if let Some(category) = category {
+            let _ = write!(out, " data-pl-category=\"{category}\"");
+        }
+        out.push('>');
+    }
+}
+
+pub(super) fn close_mark(out: &mut String, enabled: bool) {
+    if enabled {
+        out.push_str("</g>");
     }
 }

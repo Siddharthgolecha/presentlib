@@ -19,6 +19,7 @@ struct BarLayout {
     /// Top edge of the first row.
     py: f32,
     row_slot: f32,
+    addressable: bool,
     categories: usize,
     axis: ValueAxis,
     stacking: Stacking,
@@ -96,6 +97,7 @@ pub(super) fn render_horizontal_bars(
         _ => Stacking::Clustered,
     };
     let layout = BarLayout {
+        addressable: frame.addressable,
         label_right: (px - 6.0).max(inner.x),
         px,
         pw,
@@ -163,6 +165,7 @@ fn draw_row_segments(
     let totals = category_totals(spec, c_idx);
     let mut ends = [0.0; 2];
     for (s_idx, s) in spec.series.iter().enumerate() {
+        super::common::open_mark(out, layout.addressable, s_idx, Some(c_idx));
         let v = value_at(s, c_idx);
         let (start, end, seg_y, seg_h) = if layout.stacking.is_stacked() {
             let (start, end) = stack_segment(v, &mut ends, totals, layout.stacking.is_percent());
@@ -218,5 +221,6 @@ fn draw_row_segments(
                 ));
             }
         }
+        super::common::close_mark(out, layout.addressable);
     }
 }
