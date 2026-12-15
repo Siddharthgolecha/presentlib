@@ -138,22 +138,59 @@ fn wipe_filter(dir: Option<Direction>) -> &'static str {
     }
 }
 
-/// `(presetClass, presetID, optional animEffect filter, is_in, is_scale)`.
-fn effect_spec(anim: Animation) -> (&'static str, u32, Option<&'static str>, bool, bool) {
-    match anim.kind {
-        AnimationKind::Appear => ("entr", 1, None, true, false),
-        AnimationKind::Fade => ("entr", 10, Some("fade"), true, false),
-        AnimationKind::FlyIn => ("entr", 2, Some(fly_filter(anim.direction)), true, false),
-        AnimationKind::Wipe => ("entr", 22, Some(wipe_filter(anim.direction)), true, false),
-        AnimationKind::Zoom => ("entr", 23, Some("zoom(in)"), true, false),
-        AnimationKind::FloatIn => ("entr", 42, Some("slide(fromBottom)"), true, false),
-        AnimationKind::Split => ("entr", 16, Some("split(in)"), true, false),
-        AnimationKind::Disappear => ("exit", 1, None, false, false),
-        AnimationKind::BlindsIn => ("entr", 3, Some("blinds(horizontal)"), true, false),
-        AnimationKind::FlyOut => ("exit", 2, Some(fly_filter(anim.direction)), false, false),
-        AnimationKind::FadeOut => ("exit", 10, Some("fade"), false, false),
-        AnimationKind::Pulse => ("emph", 26, Some("fade"), true, false),
-        AnimationKind::Grow => ("emph", 6, None, true, true),
+#[derive(Clone, Copy)]
+enum PresetClass {
+    Entrance,
+    Exit,
+    Emphasis,
+}
+
+impl PresetClass {
+    fn as_ooxml(self) -> &'static str {
+        match self {
+            Self::Entrance => "entr",
+            Self::Exit => "exit",
+            Self::Emphasis => "emph",
+        }
+    }
+}
+
+enum EffectMotion {
+    None,
+    Filter(&'static str),
+    Scale,
+}
+
+struct EffectSpec {
+    preset_class: PresetClass,
+    preset_id: u32,
+    motion: EffectMotion,
+}
+
+fn effect_spec(anim: Animation) -> EffectSpec {
+    use AnimationKind::*;
+    use EffectMotion::{Filter, Scale};
+    use PresetClass::{Emphasis, Entrance, Exit};
+
+    let (preset_class, preset_id, motion) = match anim.kind {
+        Appear => (Entrance, 1, EffectMotion::None),
+        Fade => (Entrance, 10, Filter("fade")),
+        FlyIn => (Entrance, 2, Filter(fly_filter(anim.direction))),
+        Wipe => (Entrance, 22, Filter(wipe_filter(anim.direction))),
+        Zoom => (Entrance, 23, Filter("zoom(in)")),
+        FloatIn => (Entrance, 42, Filter("slide(fromBottom)")),
+        Split => (Entrance, 16, Filter("split(in)")),
+        Disappear => (Exit, 1, EffectMotion::None),
+        BlindsIn => (Entrance, 3, Filter("blinds(horizontal)")),
+        FlyOut => (Exit, 2, Filter(fly_filter(anim.direction))),
+        FadeOut => (Exit, 10, Filter("fade")),
+        Pulse => (Emphasis, 26, Filter("fade")),
+        Grow => (Emphasis, 6, Scale),
+    };
+    EffectSpec {
+        preset_class,
+        preset_id,
+        motion,
     }
 }
 
@@ -186,7 +223,11 @@ fn build_effect_par(
     ids: &mut IdGen,
 ) -> El {
     let effect_id = ids.next();
-    let (preset_class, preset_id, filter, is_in, is_scale) = effect_spec(anim);
+    let EffectSpec {
+        preset_class,
+        preset_id,
+        motion,
+    } = effect_spec(anim);
     let dur = anim.duration_ms.max(MIN_EFFECT_DURATION_MS);
     let node_type = if is_first_in_click {
         "clickEffect"
@@ -200,11 +241,11 @@ fn build_effect_par(
 
     let mut children = Vec::new();
     match preset_class {
-        "entr" => {
+        PresetClass::Entrance => {
             children.push(set_visibility(spid, ids.next(), true, "0", paragraph));
         }
-        "exit" => {
-            let hide_delay = if filter.is_some() {
+        PresetClass::Exit => {
+            let hide_delay = if matches!(motion, EffectMotion::Filter(_)) {
                 dur.to_string()
             } else {
                 "0".to_string()
@@ -217,36 +258,35 @@ fn build_effect_par(
                 paragraph,
             ));
         }
-        _ => {}
+        PresetClass::Emphasis => {}
     }
-    if let Some(f) = filter {
-        children.push(
-            El::new("p:animEffect")
-                .attr("transition", if is_in { "in" } else { "out" })
-                .attr("filter", f)
-                .child(
-                    El::new("p:cBhvr")
-                        .child(ctn(ids.next()).attr("dur", dur))
-                        .child(target_shape(spid, paragraph)),
-                ),
-        );
-    }
-    if is_scale {
-        children.push(
+
+    match motion {
+        EffectMotion::Filter(filter) => {
+            let transition = if matches!(preset_class, PresetClass::Exit) {
+                "out"
+            } else {
+                "in"
+            };
+            children.push(
+                El::new("p:animEffect")
+                    .attr("transition", transition)
+                    .attr("filter", filter)
+                    .child(effect_behavior(spid, paragraph, dur, ids)),
+            );
+        }
+        EffectMotion::Scale => children.push(
             El::new("p:animScale")
-                .child(
-                    El::new("p:cBhvr")
-                        .child(ctn(ids.next()).attr("dur", dur))
-                        .child(target_shape(spid, paragraph)),
-                )
+                .child(effect_behavior(spid, paragraph, dur, ids))
                 .child(El::new("p:by").attr("x", 120_000).attr("y", 120_000)),
-        );
+        ),
+        EffectMotion::None => {}
     }
 
     let delay_str = anim.delay_ms.to_string();
     let effect = ctn(effect_id)
         .attr("presetID", preset_id)
-        .attr("presetClass", preset_class)
+        .attr("presetClass", preset_class.as_ooxml())
         .attr("presetSubtype", 0)
         .attr_opt("grpId", paragraph.map(|_| spid))
         .attr("fill", "hold")
@@ -254,6 +294,12 @@ fn build_effect_par(
         .child(cond_list("p:stCondLst", &delay_str))
         .child(El::new("p:childTnLst").children(children));
     El::new("p:par").child(effect)
+}
+
+fn effect_behavior(spid: u32, paragraph: Option<usize>, duration_ms: u32, ids: &mut IdGen) -> El {
+    El::new("p:cBhvr")
+        .child(ctn(ids.next()).attr("dur", duration_ms))
+        .child(target_shape(spid, paragraph))
 }
 
 type Effect = (u32, Animation, Option<usize>);

@@ -2,6 +2,8 @@
 
 pub mod assets;
 pub mod chart;
+#[doc(hidden)]
+pub mod component;
 pub mod css;
 pub mod document;
 pub mod dom;

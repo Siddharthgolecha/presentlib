@@ -11,6 +11,7 @@ use presentlib_ir::security::limits;
 use rquickjs::{Context, Function, Runtime};
 use serde_json::Value;
 
+use crate::extensions::ExtensionKind;
 use crate::sources::{ScriptSource, normalize_exports, read_script_asset};
 use crate::{ExtensionRegistry, ScriptError};
 
@@ -157,8 +158,13 @@ pub(crate) fn install_prelude(
                     }
                     let arguments =
                         serde_json::from_str(&json).map_err(|error| error.to_string())?;
+                    let kind = if provider {
+                        ExtensionKind::DataProvider
+                    } else {
+                        ExtensionKind::Function
+                    };
                     let output =
-                        extensions.invoke(provider, &name, arguments, extension_base.as_deref())?;
+                        extensions.invoke(kind, &name, arguments, extension_base.as_deref())?;
                     let encoded = serde_json::json!({"ok": true, "value": output}).to_string();
                     let bytes = (json.len() as u64).saturating_add(encoded.len() as u64);
                     remaining_bytes.set(

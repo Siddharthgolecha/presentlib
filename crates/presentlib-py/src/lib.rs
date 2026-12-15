@@ -24,6 +24,14 @@ fn layout_with_assets(deck: &Deck, base_dir: Option<&Path>) -> LayoutDeck {
     )
 }
 
+fn layout_from_html(html: &str, base: Option<&Path>) -> PyResult<LayoutDeck> {
+    let deck = parse_deck_str_with_options(html, base, &native_host_options(None))
+        .map_err(|e| PyValueError::new_err(e.to_string()))?;
+    let laid = layout_with_assets(&deck, base);
+    reject_layout_errors(&laid.diagnostics)?;
+    Ok(laid)
+}
+
 fn format_warnings(diags: &[presentlib_ir::Diagnostic]) -> Vec<String> {
     diags
         .iter()
@@ -100,10 +108,7 @@ fn build_str(
 
 fn build_str_inner(html: &str, base_dir: Option<&str>, strict: bool) -> PyResult<Vec<u8>> {
     let base = base_dir.map(Path::new);
-    let deck = parse_deck_str_with_options(html, base, &native_host_options(None))
-        .map_err(|e| PyValueError::new_err(e.to_string()))?;
-    let laid = layout_with_assets(&deck, base);
-    reject_layout_errors(&laid.diagnostics)?;
+    let laid = layout_from_html(html, base)?;
     let warnings = format_warnings(&laid.diagnostics);
     reject_strict_warnings(&laid.diagnostics, &warnings, strict)?;
     render_pptx_bytes(&laid, base).map_err(|e| PyValueError::new_err(e.to_string()))
@@ -127,10 +132,7 @@ fn render_svgs_inner(
     show_boxes: bool,
 ) -> PyResult<Vec<String>> {
     let base = base_dir.map(Path::new);
-    let deck = parse_deck_str_with_options(html, base, &native_host_options(None))
-        .map_err(|e| PyValueError::new_err(e.to_string()))?;
-    let laid = layout_with_assets(&deck, base);
-    reject_layout_errors(&laid.diagnostics)?;
+    let laid = layout_from_html(html, base)?;
     Ok(render_deck_svgs(
         &laid,
         SvgOptions {

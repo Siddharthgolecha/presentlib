@@ -43,7 +43,7 @@ fn apply_flex_declaration(name: &str, v: &str, style: &mut ComputedStyle) -> boo
             let Some(wrap) = flex_wrap(v) else {
                 return false;
             };
-            (style.flex_wrap, style.flex_wrap_reverse) = wrap;
+            wrap.apply(style);
         }
         "flex-flow" => return apply_flex_flow(v, style),
         "flex" => apply_flex_shorthand(v, style),
@@ -89,7 +89,7 @@ fn apply_flex_flow(v: &str, style: &mut ComputedStyle) -> bool {
         }
     }
     style.flex_direction = direction.unwrap_or(FlexDirection::Row);
-    (style.flex_wrap, style.flex_wrap_reverse) = wrap.unwrap_or_default();
+    wrap.unwrap_or_default().apply(style);
     true
 }
 
@@ -131,11 +131,29 @@ fn flex_direction(value: &str) -> Option<FlexDirection> {
     })
 }
 
-fn flex_wrap(value: &str) -> Option<(bool, bool)> {
+#[derive(Default)]
+enum FlexWrap {
+    #[default]
+    NoWrap,
+    Wrap,
+    Reverse,
+}
+
+impl FlexWrap {
+    fn apply(self, style: &mut ComputedStyle) {
+        (style.flex_wrap, style.flex_wrap_reverse) = match self {
+            Self::NoWrap => (false, false),
+            Self::Wrap => (true, false),
+            Self::Reverse => (true, true),
+        };
+    }
+}
+
+fn flex_wrap(value: &str) -> Option<FlexWrap> {
     Some(match value.to_ascii_lowercase().as_str() {
-        "nowrap" => (false, false),
-        "wrap" => (true, false),
-        "wrap-reverse" => (true, true),
+        "nowrap" => FlexWrap::NoWrap,
+        "wrap" => FlexWrap::Wrap,
+        "wrap-reverse" => FlexWrap::Reverse,
         _ => return None,
     })
 }
@@ -401,4 +419,31 @@ fn parse_grid_area_lines(v: &str) -> Option<[GridLine; 4]> {
         *dest = value?;
     }
     Some(lines)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{ComputedStyle, FlexDirection, apply_flex_declaration};
+
+    #[test]
+    fn flex_flow_applies_direction_and_wrap_without_partial_updates_on_invalid_input() {
+        let mut style = ComputedStyle::root_default(&presentlib_ir::Theme::default_theme());
+        assert!(apply_flex_declaration(
+            "flex-flow",
+            "column wrap-reverse",
+            &mut style
+        ));
+        assert_eq!(style.flex_direction, FlexDirection::Column);
+        assert!(style.flex_wrap && style.flex_wrap_reverse);
+        assert!(!apply_flex_declaration(
+            "flex-flow",
+            "row wrap invalid",
+            &mut style
+        ));
+        assert_eq!(style.flex_direction, FlexDirection::Column);
+        assert!(style.flex_wrap && style.flex_wrap_reverse);
+        assert!(apply_flex_declaration("flex-flow", "row", &mut style));
+        assert_eq!(style.flex_direction, FlexDirection::Row);
+        assert!(!style.flex_wrap && !style.flex_wrap_reverse);
+    }
 }

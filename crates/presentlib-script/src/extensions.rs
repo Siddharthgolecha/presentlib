@@ -59,6 +59,11 @@ fn insert<T>(map: &mut BTreeMap<String, T>, name: &str, value: T) -> Result<()> 
     Ok(())
 }
 
+pub(crate) enum ExtensionKind {
+    Function,
+    DataProvider,
+}
+
 impl ExtensionRegistry {
     pub fn register_function(
         &mut self,
@@ -117,15 +122,14 @@ impl ExtensionRegistry {
 
     pub(crate) fn invoke(
         &self,
-        provider: bool,
+        kind: ExtensionKind,
         name: &str,
         arguments: Value,
         base_dir: Option<&Path>,
     ) -> Result<Value> {
-        let entries = if provider {
-            &self.providers
-        } else {
-            &self.functions
+        let entries = match kind {
+            ExtensionKind::Function => &self.functions,
+            ExtensionKind::DataProvider => &self.providers,
         };
         let handler = entries
             .get(name)
@@ -168,10 +172,7 @@ impl ExtensionRegistry {
             let Some(handler) = self.elements.get(&element.tag) else {
                 continue;
             };
-            budget.calls = budget
-                .calls
-                .checked_sub(1)
-                .ok_or("extension element call limit exceeded")?;
+            budget.charge_call()?;
             let span = element.span;
             let file = element.source_file.clone();
             let tag = element.tag.clone();
@@ -189,14 +190,7 @@ impl ExtensionRegistry {
             replacement.attrs.remove("p-extension");
             let expanded = RawNode::Element(replacement);
             let (count, bytes) = check_output(std::slice::from_ref(&expanded))?;
-            budget.nodes = budget
-                .nodes
-                .checked_sub(count)
-                .ok_or("cumulative extension node budget exceeded")?;
-            budget.bytes = budget
-                .bytes
-                .checked_sub(bytes)
-                .ok_or("cumulative extension byte budget exceeded")?;
+            budget.charge_output(count, bytes)?;
             *node = expanded;
         }
         Ok(())
@@ -207,6 +201,28 @@ struct ElementBudget {
     calls: usize,
     nodes: usize,
     bytes: u64,
+}
+
+impl ElementBudget {
+    fn charge_call(&mut self) -> Result<()> {
+        self.calls = self
+            .calls
+            .checked_sub(1)
+            .ok_or("extension element call limit exceeded")?;
+        Ok(())
+    }
+
+    fn charge_output(&mut self, nodes: usize, bytes: u64) -> Result<()> {
+        self.nodes = self
+            .nodes
+            .checked_sub(nodes)
+            .ok_or("cumulative extension node budget exceeded")?;
+        self.bytes = self
+            .bytes
+            .checked_sub(bytes)
+            .ok_or("cumulative extension byte budget exceeded")?;
+        Ok(())
+    }
 }
 
 fn check_output(nodes: &[RawNode]) -> Result<(usize, u64)> {
