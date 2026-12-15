@@ -43,26 +43,25 @@ pub fn load_template(path: &Path) -> Result<TemplatePackage, TemplateError> {
 pub fn parse_template(bytes: &[u8]) -> Result<TemplatePackage, TemplateError> {
     let entries = read_archive_entries(bytes)?;
 
+    let keep = collect_preserved_parts(&entries);
+    let (preserved_entries, max_media_index) = preserved_entries_of(&entries, &keep);
+    let (extra_default_types, extra_override_types) = entry_text(&entries, "[Content_Types].xml")
+        .map(|xml| parse_content_types(xml, &keep))
+        .unwrap_or_default();
+    if let Some(part) = presentlib_ir::security::invalid_template_part(
+        &preserved_entries,
+        &extra_default_types,
+        &extra_override_types,
+    ) {
+        return Err(TemplateError::Xml {
+            part: part.to_owned(),
+            message: "unsafe package content or relationships".into(),
+        });
+    }
     let (width_pt, height_pt) = slide_size(&entries);
     let master_paths = find_master_paths(&entries);
     let (theme_colors, heading_font, body_font) = extract_theme(&entries);
     let layouts = parse_layouts(&entries, &master_paths);
-
-    let keep = collect_preserved_parts(&entries);
-    let (preserved_entries, max_media_index) = preserved_entries_of(&entries, &keep);
-    for entry in &preserved_entries {
-        if !presentlib_ir::security::validate_package_part(&entry.zip_path, &entry.bytes) {
-            return Err(TemplateError::Xml {
-                part: entry.zip_path.clone(),
-                message: "unsafe external relationships or SVG resources".into(),
-            });
-        }
-    }
-
-    // Extra [Content_Types].xml entries for preserved parts
-    let (extra_default_types, extra_override_types) = entry_text(&entries, "[Content_Types].xml")
-        .map(|xml| parse_content_types(xml, &keep))
-        .unwrap_or_default();
 
     Ok(TemplatePackage {
         theme_colors,
@@ -99,7 +98,7 @@ fn read_archive_entries(bytes: &[u8]) -> Result<ZipEntries, TemplateError> {
         if f.is_dir() {
             continue;
         }
-        let Some(name) = normalize_zip_path(f.name()) else {
+        let Some(name) = normalize_zip_path(&f.name()?) else {
             return Err(std::io::Error::new(
                 std::io::ErrorKind::InvalidData,
                 "invalid template package path",
@@ -184,17 +183,19 @@ fn parse_layouts(entries: &ZipEntries, masters: &[String]) -> Vec<TemplateSlideL
     layout_paths.sort_by_key(|p| extract_trailing_num(p).unwrap_or(usize::MAX));
 
     let mut layouts = Vec::new();
+    let mut master_geometry = HashMap::new();
     for (idx, lp) in layout_paths.iter().enumerate() {
         let layout_num = extract_trailing_num(lp).unwrap_or(idx + 1);
         let Some(xml) = entry_text(entries, lp) else {
             continue;
         };
         let name = parse_csld_name(xml).unwrap_or_else(|| format!("slideLayout{layout_num}"));
-        let master_phs = layout_master(entries, lp, masters)
-            .and_then(|master| entry_text(entries, &master))
-            .map(|xml| parse_placeholders(xml, &[]))
-            .unwrap_or_default();
-        let placeholders = parse_placeholders(xml, &master_phs);
+        let fallback = layout_master(entries, lp, masters).map(|path| {
+            master_geometry
+                .entry(path)
+                .or_insert_with_key(|path| MasterGeometry::from_xml(entry_text(entries, path)))
+        });
+        let placeholders = parse_placeholders(xml, fallback.as_deref());
         layouts.push(TemplateSlideLayout {
             name,
             zip_path: lp.clone(),
@@ -208,8 +209,7 @@ fn parse_layouts(entries: &ZipEntries, masters: &[String]) -> Vec<TemplateSlideL
 /// Parts to carry over: themes, masters, layouts and tableStyles plus everything they
 /// reference transitively through their relationships.
 fn collect_preserved_parts(entries: &ZipEntries) -> HashSet<String> {
-    let mut keep: HashSet<String> = HashSet::new();
-    let mut queue: VecDeque<String> = entries
+    let mut keep: HashSet<String> = entries
         .keys()
         .filter(|k| {
             k.starts_with("ppt/theme/")
@@ -219,10 +219,8 @@ fn collect_preserved_parts(entries: &ZipEntries) -> HashSet<String> {
         })
         .cloned()
         .collect();
+    let mut queue: VecDeque<String> = keep.iter().cloned().collect();
     while let Some(part) = queue.pop_front() {
-        if !keep.insert(part.clone()) {
-            continue;
-        }
         if part.ends_with(".rels") {
             continue;
         }
@@ -240,14 +238,10 @@ fn collect_preserved_parts(entries: &ZipEntries) -> HashSet<String> {
                         continue;
                     }
                     if let Some(target) = resolve_rel_target(&part, &rel.target)
-                        && let Some(target_bytes) = entries.get(&target)
-                        && !keep.contains(&target)
+                        && entries.contains_key(&target)
+                        && keep.insert(target.clone())
                     {
-                        if presentlib_ir::security::validate_package_part(&target, target_bytes) {
-                            queue.push_back(target);
-                        } else {
-                            keep.insert(target);
-                        }
+                        queue.push_back(target);
                     }
                 }
             }
@@ -476,22 +470,57 @@ fn emu_pair_pt(e: &BytesStart<'_>, a: &str, b: &str) -> Option<(f32, f32)> {
     Some((first as f32 / EMU_PER_PT, second as f32 / EMU_PER_PT))
 }
 
+type Geometry = (f32, f32, f32, f32);
+
+#[derive(Default)]
+struct MasterGeometry {
+    by_type: HashMap<String, (usize, Geometry)>,
+    by_index: HashMap<String, (usize, Geometry)>,
+}
+
+impl MasterGeometry {
+    fn from_xml(xml: Option<&str>) -> Self {
+        let mut geometry = Self::default();
+        let Some(xml) = xml else { return geometry };
+        for (order, ph) in parse_placeholders(xml, None).into_iter().enumerate() {
+            let rect = (ph.x_pt, ph.y_pt, ph.width_pt, ph.height_pt);
+            if let Some(kind) = ph.ph_type {
+                geometry.by_type.entry(kind).or_insert((order, rect));
+            }
+            if let Some(index) = ph.ph_idx {
+                geometry.by_index.entry(index).or_insert((order, rect));
+            }
+        }
+        geometry
+    }
+
+    fn first_match(&self, kind: Option<&str>, index: Option<&str>) -> Option<Geometry> {
+        let by_type = kind.and_then(|kind| self.by_type.get(kind));
+        let by_index = index.and_then(|index| self.by_index.get(index));
+        by_type
+            .into_iter()
+            .chain(by_index)
+            .min_by_key(|(order, _)| *order)
+            .map(|(_, rect)| *rect)
+    }
+}
+
 /// Streaming state for [`parse_placeholders`]: tracks the current top-level `<p:sp>`.
 struct PlaceholderScanner<'a> {
-    master_fallback: &'a [TemplatePlaceholder],
+    master_fallback: Option<&'a MasterGeometry>,
     out: Vec<TemplatePlaceholder>,
     sp_depth: usize,
     has_ph: bool,
     ph_type: Option<String>,
     ph_idx: Option<String>,
     in_sp_pr: bool,
-    xfrm: Option<(f32, f32, f32, f32)>,
+    xfrm: Option<Geometry>,
     off: Option<(f32, f32)>,
     ext: Option<(f32, f32)>,
 }
 
 impl<'a> PlaceholderScanner<'a> {
-    fn new(master_fallback: &'a [TemplatePlaceholder]) -> Self {
+    fn new(master_fallback: Option<&'a MasterGeometry>) -> Self {
         Self {
             master_fallback,
             out: Vec::new(),
@@ -580,22 +609,17 @@ impl<'a> PlaceholderScanner<'a> {
     }
 
     /// Own geometry, else that of the first master placeholder with a matching type or idx.
-    fn resolve_geometry(&self) -> Option<(f32, f32, f32, f32)> {
+    fn resolve_geometry(&self) -> Option<Geometry> {
         self.xfrm.or_else(|| {
-            self.master_fallback
-                .iter()
-                .find(|m| {
-                    (self.ph_type.is_some() && m.ph_type == self.ph_type)
-                        || (self.ph_idx.is_some() && m.ph_idx == self.ph_idx)
-                })
-                .map(|m| (m.x_pt, m.y_pt, m.width_pt, m.height_pt))
+            self.master_fallback?
+                .first_match(self.ph_type.as_deref(), self.ph_idx.as_deref())
         })
     }
 }
 
 fn parse_placeholders(
     xml: &str,
-    master_fallback: &[TemplatePlaceholder],
+    master_fallback: Option<&MasterGeometry>,
 ) -> Vec<TemplatePlaceholder> {
     let mut scanner = PlaceholderScanner::new(master_fallback);
     let mut reader = Reader::from_str(xml);
@@ -660,7 +684,10 @@ fn attr_val(e: &BytesStart<'_>, key: &str) -> Option<String> {
     for a in e.attributes().flatten() {
         let k = std::str::from_utf8(a.key.as_ref()).ok()?;
         if k == key || k.rsplit_once(':').is_some_and(|(_, l)| l == key) {
-            return a.unescape_value().ok().map(|s| s.into_owned());
+            return a
+                .normalized_value(quick_xml::XmlVersion::Implicit1_0)
+                .ok()
+                .map(|s| s.into_owned());
         }
     }
     None
@@ -724,6 +751,27 @@ fn normalize_zip_path(path: &str) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::io::Write;
+
+    #[test]
+    fn template_checks_content_type_for_preserved_parts() {
+        let template = |content_type| {
+            let mut zip = zip::ZipWriter::new(Cursor::new(Vec::new()));
+            let options = zip::write::SimpleFileOptions::default();
+            zip.start_file("[Content_Types].xml", options).unwrap();
+            write!(
+                zip,
+                r#"<Types><Default Extension="dat" ContentType="{content_type}"/></Types>"#
+            )
+            .unwrap();
+            zip.start_file("ppt/theme/theme1.dat", options).unwrap();
+            zip.write_all(b"test data").unwrap();
+            zip.finish().unwrap().into_inner()
+        };
+        assert!(parse_template(&template("application/octet-stream")).is_ok());
+        let error = parse_template(&template("text/html")).unwrap_err();
+        assert!(error.to_string().contains("ppt/theme/theme1.dat"));
+    }
 
     #[test]
     fn a_layout_inherits_geometry_only_from_its_linked_master() {

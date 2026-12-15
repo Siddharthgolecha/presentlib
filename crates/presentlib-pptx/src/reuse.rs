@@ -135,8 +135,12 @@ impl ImportedSlides {
                 zip.len()
             )));
         }
-        let (source_size, ids) =
-            presentation(&read_part(&mut zip, "ppt/presentation.xml", remaining)?)?;
+        let (source_size, ids) = presentation(&read_part(
+            &mut zip,
+            "ppt/presentation.xml",
+            None,
+            remaining,
+        )?)?;
         if source_size != size {
             return Err(ImportError::new(format!(
                 "source slide size {source_size:?} differs from destination {size:?} (EMU)"
@@ -160,7 +164,12 @@ impl ImportedSlides {
                 slide_path(destination),
             ));
         }
-        let types = ContentTypes::parse(&read_part(&mut zip, "[Content_Types].xml", remaining)?)?;
+        let types = ContentTypes::parse(&read_part(
+            &mut zip,
+            "[Content_Types].xml",
+            None,
+            remaining,
+        )?)?;
         let mut targets = BTreeMap::new();
         for (source, dest) in &selected {
             targets.entry(source.as_str()).or_insert(dest.as_str());
@@ -252,26 +261,17 @@ impl<R: Read + Seek> SlideGraph<'_, R> {
                 "imported slides exceed maximum of {MAX_REUSE_OUTPUT_PARTS} output parts"
             )));
         }
-        let mut blob = read_part(self.zip, source, self.remaining)?;
-        let mime = if !source.starts_with("ppt/slides/") {
-            let m = self
-                .types
-                .for_part(source)
-                .ok_or_else(|| ImportError::new(format!("untyped package part {source}")))?;
-            Some(m)
-        } else {
-            None
-        };
-        if !presentlib_ir::security::validate_package_part_with_mime(source, mime, &blob) {
-            return Err(ImportError::new(format!(
-                "{source}: unsafe external relationships, MIME type, or SVG resources"
-            )));
+        let is_slide_part = source.starts_with("ppt/slides/");
+        let mime = self.types.for_part(source);
+        if mime.is_none() && !is_slide_part {
+            return Err(ImportError::new(format!("untyped package part {source}")));
         }
+        let mut blob = read_part(self.zip, source, mime, self.remaining)?;
         if self.output.masters.contains(dest) {
             blob = xml::offset_layout_ids(&blob, &mut self.output.layout_ids)?;
         }
         self.output.parts.insert(dest.into(), blob);
-        if let Some(mime) = mime {
+        if let Some(mime) = mime.filter(|_| !is_slide_part) {
             self.output.types.insert(dest.into(), mime.into());
         }
         let mut rels = read_relationships(self.zip, source, self.remaining)?;
@@ -374,12 +374,13 @@ fn read_relationships<R: Read + Seek>(
     if zip.index_for_name(&path).is_none() {
         return Ok(Vec::new());
     }
-    relationships(&read_part(zip, &path, remaining)?)
+    relationships(&read_part(zip, &path, None, remaining)?)
 }
 
 fn read_part<R: Read + Seek>(
     zip: &mut ZipArchive<R>,
     path: &str,
+    mime: Option<&str>,
     remaining: &mut u64,
 ) -> Result<Vec<u8>, ImportError> {
     let file = zip
@@ -388,9 +389,9 @@ fn read_part<R: Read + Seek>(
     let size = file.size();
     let bytes = presentlib_ir::security::read_zip_part(file, size, remaining)
         .map_err(|error| ImportError::new(format!("{path}: {error}")))?;
-    if !presentlib_ir::security::validate_package_part(path, &bytes) {
+    if !presentlib_ir::security::validate_package_part_with_mime(path, mime, &bytes) {
         return Err(ImportError::new(format!(
-            "{path}: unsafe external relationships or SVG resources"
+            "{path}: unsafe package content (MIME type, XML, SVG, or relationships)"
         )));
     }
     Ok(bytes)

@@ -257,7 +257,12 @@ fn uploaded_images_are_inlined_into_svg_and_embedded_in_pptx() {
 
     let pptx = session.compile_pptx(&req).unwrap();
     let archive = zip::ZipArchive::new(Cursor::new(pptx)).unwrap();
-    assert!(archive.file_names().any(|n| n.starts_with("ppt/media/")));
+    assert!(
+        archive
+            .file_names()
+            .map(Result::unwrap)
+            .any(|name| name.starts_with("ppt/media/"))
+    );
 }
 
 #[test]
@@ -296,7 +301,10 @@ fn pptx_is_a_valid_native_package_with_the_right_slide_count() {
     let bytes = session.compile_pptx(&request(html)).unwrap();
     assert_eq!(&bytes[..2], b"PK");
     let mut archive = zip::ZipArchive::new(Cursor::new(bytes)).unwrap();
-    let names: Vec<String> = archive.file_names().map(str::to_string).collect();
+    let names: Vec<String> = archive
+        .file_names()
+        .map(|name| name.unwrap().into_owned())
+        .collect();
     assert!(names.contains(&"[Content_Types].xml".to_string()));
     assert!(names.contains(&"ppt/presentation.xml".to_string()));
     let slides = names

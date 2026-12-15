@@ -67,7 +67,10 @@ fn zip_text(pptx: &[u8], name: &str) -> String {
 
 fn zip_names(pptx: &[u8]) -> Vec<String> {
     let archive = zip::ZipArchive::new(Cursor::new(pptx)).expect("valid pptx zip");
-    archive.file_names().map(str::to_string).collect()
+    archive
+        .file_names()
+        .map(|name| name.unwrap().into_owned())
+        .collect()
 }
 
 fn count(haystack: &str, needle: &str) -> usize {

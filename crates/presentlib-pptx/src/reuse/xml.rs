@@ -12,7 +12,7 @@ fn attribute(reader: &Reader<&[u8]>, element: &BytesStart<'_>, key: &[u8]) -> Op
         .ok()
         .flatten()
         .and_then(|attr| {
-            attr.decode_and_unescape_value(reader.decoder())
+            attr.decoded_and_normalized_value(quick_xml::XmlVersion::Implicit1_0, reader.decoder())
                 .ok()
                 .map(|value| value.into_owned())
         })
@@ -126,9 +126,12 @@ pub(super) fn presentation(bytes: &[u8]) -> Result<((i64, i64), Vec<String>), Im
                     attr.key.local_name().as_ref() == b"id" && attr.key.prefix().is_some()
                 }) {
                     ids.push(
-                        attr.decode_and_unescape_value(reader.decoder())
-                            .map_err(|error| ImportError::new(error.to_string()))?
-                            .into_owned(),
+                        attr.decoded_and_normalized_value(
+                            quick_xml::XmlVersion::Implicit1_0,
+                            reader.decoder(),
+                        )
+                        .map_err(|error| ImportError::new(error.to_string()))?
+                        .into_owned(),
                     );
                 }
             }

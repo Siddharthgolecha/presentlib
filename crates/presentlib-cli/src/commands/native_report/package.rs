@@ -1,6 +1,7 @@
 use std::collections::BTreeMap;
-use std::io::Read;
 use std::path::Path;
+
+use presentlib_ir::security::{limits, read_input, read_zip_part};
 
 use crate::pipeline::CliResult;
 
@@ -13,13 +14,15 @@ pub(super) struct PackageScan {
 }
 
 pub(super) fn scan_package(path: &Path) -> CliResult<PackageScan> {
-    let bytes = presentlib_ir::security::read_input(path)?;
+    let bytes = read_input(path)?;
     let mut archive = zip::ZipArchive::new(std::io::Cursor::new(bytes))?;
+    let limits = limits();
+    let mut remaining = limits.zip_total_bytes;
     let mut scan = PackageScan::default();
     for index in 0..archive.len() {
-        let mut part = archive.by_index(index)?;
-        let Some(slide) = part
-            .name()
+        let part = archive.by_index(index)?;
+        let name = part.name()?.into_owned();
+        let Some(slide) = name
             .strip_prefix("ppt/slides/slide")
             .and_then(|name| name.strip_suffix(".xml"))
             .and_then(|name| name.parse::<usize>().ok())
@@ -27,15 +30,16 @@ pub(super) fn scan_package(path: &Path) -> CliResult<PackageScan> {
             continue;
         };
         let counts = scan.slides.entry(slide).or_default();
-        let mut xml = String::new();
-        let limit = presentlib_ir::security::limits().input_bytes;
-        (&mut part)
-            .take(limit.saturating_add(1))
-            .read_to_string(&mut xml)?;
-        if xml.len() as u64 > limit {
-            return Err(format!("slide XML exceeds byte budget: {}", part.name()).into());
-        }
-        let doc = roxmltree::Document::parse(&xml)?;
+        let size = part.size();
+        let xml = read_zip_part(part, size, &mut remaining)
+            .map_err(|error| format!("{name}: {error}"))?;
+        let doc = roxmltree::Document::parse_with_options(
+            std::str::from_utf8(&xml)?,
+            roxmltree::ParsingOptions {
+                nodes_limit: u32::try_from(limits.template_nodes).unwrap_or(u32::MAX),
+                ..Default::default()
+            },
+        )?;
         count_slide_signatures(&doc, counts);
     }
     for counts in scan.slides.values() {
@@ -96,7 +100,37 @@ fn signature_fields(
 
 #[cfg(test)]
 mod tests {
-    use super::{Counts, count_slide_signatures};
+    use std::io::Write;
+
+    use presentlib_ir::security::{CompileOptions, ResourceLimits};
+
+    use super::{Counts, count_slide_signatures, scan_package};
+
+    #[test]
+    fn slide_parts_share_the_report_archive_budget() {
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("deck.pptx");
+        let mut zip = zip::ZipWriter::new(std::fs::File::create(&path).unwrap());
+        for index in 1..=2 {
+            zip.start_file(
+                format!("ppt/slides/slide{index}.xml"),
+                zip::write::SimpleFileOptions::default(),
+            )
+            .unwrap();
+            zip.write_all(b"<slide/>").unwrap();
+        }
+        zip.finish().unwrap();
+
+        let compile = CompileOptions {
+            limits: ResourceLimits {
+                zip_total_bytes: 15,
+                ..ResourceLimits::default()
+            },
+            ..CompileOptions::default()
+        };
+        assert!(compile.run(|| scan_package(&path)).is_err());
+        assert!(scan_package(&path).is_ok());
+    }
 
     #[test]
     fn slide_signatures_ignore_non_effect_timing_nodes_and_keep_field_order() {

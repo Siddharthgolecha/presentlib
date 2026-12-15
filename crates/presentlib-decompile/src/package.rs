@@ -47,7 +47,7 @@ impl<'a> PptxPackage<'a> {
             if size > limits.zip_part_bytes || size > limits.zip_total_bytes.saturating_sub(total) {
                 return Err(DecompileError::InvalidPptx(format!(
                     "ZIP decompression limit exceeded at {}",
-                    part.name()
+                    part.name()?
                 )));
             }
             total += size;
@@ -243,7 +243,7 @@ impl<'a> PptxPackage<'a> {
             let mut found: Vec<(u32, String)> = Vec::new();
             for i in 0..self.archive.len() {
                 if let Ok(file) = self.archive.by_index(i) {
-                    let name = file.name().to_string();
+                    let name = file.name()?.into_owned();
                     if let Some(rest) = name.strip_prefix("ppt/slides/slide")
                         && let Some(num_str) = rest.strip_suffix(".xml")
                         && let Ok(num) = num_str.parse::<u32>()

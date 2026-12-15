@@ -143,13 +143,7 @@ fn expand_source_roots(
     source_file: Option<&Path>,
     _options: &CompilerOptions<'_>,
 ) -> Result<Vec<DomNode>, ParseError> {
-    if source.len() as u64 > security::limits().input_bytes {
-        return Err(ParseError::Html {
-            line: 1,
-            col: 1,
-            message: "HTML input exceeds the configured byte limit".into(),
-        });
-    }
+    files.charge_source_bytes(source.len())?;
     let mut parser = source_file
         .map_or_else(
             || HtmlParser::new(source),

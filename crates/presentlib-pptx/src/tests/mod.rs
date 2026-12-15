@@ -959,7 +959,7 @@ fn reuse_rejects_svg_payload_hidden_behind_non_svg_extension() {
     let opts = zip::write::SimpleFileOptions::default();
     for i in 0..reader.len() {
         let mut entry = reader.by_index(i).unwrap();
-        let name = entry.name().to_string();
+        let name = entry.name().unwrap().into_owned();
         let mut content = Vec::new();
         entry.read_to_end(&mut content).unwrap();
         if name == "[Content_Types].xml" {
@@ -1010,7 +1010,11 @@ fn xml_attr(e: &quick_xml::events::BytesStart<'_>, key: &[u8]) -> Option<String>
     e.attributes()
         .flatten()
         .find(|a| a.key.as_ref() == key)
-        .and_then(|a| a.unescape_value().ok().map(|s| s.into_owned()))
+        .and_then(|a| {
+            a.normalized_value(quick_xml::XmlVersion::Implicit1_0)
+                .ok()
+                .map(|s| s.into_owned())
+        })
 }
 
 fn inspect_grouped_borders(xml: &str) -> (usize, Vec<BorderShapeInfo>, Vec<BorderShapeInfo>) {

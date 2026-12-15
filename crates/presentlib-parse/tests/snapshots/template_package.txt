@@ -19,7 +19,7 @@ keep ppt/slideLayouts/slideLayout10.xml 391
 keep ppt/slideLayouts/slideLayout2.xml 601
 keep ppt/slideMasters/_rels/slideMaster1.xml.rels 667
 keep ppt/slideMasters/slideMaster1.xml 748
-keep ppt/tableStyles.xml 16
+keep ppt/tableStyles.xml 149
 keep ppt/theme/theme1.xml 649
 keep ppt/theme/theme2.xml 645
 defaults [("png", "image/png"), ("xml", "application/xml")]
@@ -43,25 +43,8 @@ defaults []
 overrides []
 max media 0
 === bad size and non-utf8 theme
-colors []
-fonts None None
-size 960 x 540
-masters []
-keep ppt/slideLayouts/slideLayout1.xml 2
-keep ppt/theme/theme1.xml 3
-defaults []
-overrides []
-max media 0
+ERR Xml { part: "ppt/slideLayouts/slideLayout1.xml", message: "unsafe package content or relationships" }
 === nested shapes and unbalanced xml
-colors []
-fonts None None
-size 960 x 540
-masters []
-layout slideLayout1 #1 ppt/slideLayouts/slideLayout1.xml
-  TemplatePlaceholder { ph_type: Some("a"), ph_idx: None, x_pt: 7.874016e-5, y_pt: 7.874016e-5, width_pt: 7.874016e-5, height_pt: 7.874016e-5 }
-keep ppt/slideLayouts/slideLayout1.xml 430
-defaults []
-overrides []
-max media 0
+ERR Xml { part: "ppt/slideLayouts/slideLayout1.xml", message: "unsafe package content or relationships" }
 === not a zip
 ERR Zip(InvalidArchive("Could not find EOCD"))

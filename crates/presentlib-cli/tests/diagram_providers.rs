@@ -149,9 +149,10 @@ fn raster_fallback_keeps_the_providers_pixels_and_strict_svg_fails() {
         zip::ZipArchive::new(fs::File::open(work.path().join("deck.pptx")).unwrap()).unwrap();
     let png_path = archive
         .file_names()
+        .map(Result::unwrap)
         .find(|path| path.starts_with("ppt/media/") && path.ends_with(".png"))
         .unwrap()
-        .to_owned();
+        .into_owned();
     let mut embedded = Vec::new();
     archive
         .by_name(&png_path)

@@ -187,74 +187,21 @@ pub fn decompile_pptx_file(
     output_dir: &Path,
     opts: &DecompileOptions,
 ) -> Result<DecompileReport, DecompileError> {
-    let bytes = presentlib_ir::security::read_input(input)?;
-    let mut project = decompile_pptx_bytes(&bytes, opts)?;
-
-    std::fs::create_dir_all(output_dir)?;
-    let output_dir = output_dir.canonicalize()?;
-
-    let deck_html_path =
-        write_project_file(&output_dir, "deck.html", project.files.deck_html.as_bytes())?;
-    write_project_file(
-        &output_dir,
-        "styles.css",
-        project.files.styles_css.as_bytes(),
-    )?;
-
-    if let Some(ov) = &project.files.exact_overrides_css {
-        write_project_file(&output_dir, "exact-overrides.css", ov.as_bytes())?;
+    #[cfg(target_arch = "wasm32")]
+    {
+        let _ = (input, output_dir, opts);
+        Err(std::io::Error::new(
+            std::io::ErrorKind::Unsupported,
+            "writing a project on disk requires a native host",
+        )
+        .into())
     }
-    if let Some(js) = &project.files.data_js {
-        write_project_file(&output_dir, "data.js", js.as_bytes())?;
-    }
-    for (rel, html) in &project.files.slide_files {
-        write_project_file(&output_dir, rel, html.as_bytes())?;
-    }
-    for asset in &project.assets {
-        write_project_file(&output_dir, &asset.rel_path, &asset.bytes)?;
-    }
-
-    if opts.verify_roundtrip {
-        project.report.roundtrip = Some(verify_roundtrip(&deck_html_path, &project.parsed_slides));
-    }
-
-    Ok(project.report)
+    #[cfg(not(target_arch = "wasm32"))]
+    output::decompile_file(input, output_dir, opts)
 }
 
-/// Write only normal relative components; reject pre-existing symlink targets
-/// and symlink directories before creating or writing files.
-fn write_project_file(
-    root: &Path,
-    rel: &str,
-    bytes: &[u8],
-) -> Result<std::path::PathBuf, DecompileError> {
-    use std::path::Component;
-    let invalid = || DecompileError::InvalidPptx(format!("unsafe output path {rel:?}"));
-    if rel.is_empty() || rel.contains('\\') || rel.contains(':') {
-        return Err(invalid());
-    }
-    let mut parts = Path::new(rel).components().peekable();
-    let mut path = root.to_path_buf();
-    while let Some(component) = parts.next() {
-        let Component::Normal(name) = component else {
-            return Err(invalid());
-        };
-        path.push(name);
-        match std::fs::symlink_metadata(&path) {
-            Ok(meta) if meta.file_type().is_symlink() => return Err(invalid()),
-            Ok(meta) if parts.peek().is_some() && !meta.is_dir() => return Err(invalid()),
-            Ok(_) => {}
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
-                if parts.peek().is_some() {
-                    std::fs::create_dir(&path)?;
-                }
-            }
-            Err(error) => return Err(error.into()),
-        }
-    }
-    std::fs::write(&path, bytes)?;
-    Ok(path)
-}
+#[cfg(not(target_arch = "wasm32"))]
+mod output;
 
 #[cfg(test)]
 mod tests {
@@ -264,23 +211,6 @@ mod tests {
     use presentlib_parse::parse_deck_str;
     use presentlib_pptx::render_pptx_bytes;
     use presentlib_style::style_deck;
-
-    #[test]
-    fn project_output_rejects_traversal() {
-        let root =
-            std::env::temp_dir().join(format!("presentlib-output-path-{}", std::process::id()));
-        std::fs::create_dir_all(&root).unwrap();
-        for rel in [
-            "../outside",
-            "assets/../../outside",
-            "/outside",
-            r"assets\..\outside",
-        ] {
-            assert!(write_project_file(&root, rel, b"test").is_err());
-        }
-        assert!(write_project_file(&root, "assets/inside.bin", b"test").is_ok());
-        std::fs::remove_dir_all(&root).unwrap();
-    }
 
     #[test]
     fn test_ooxml_color_resolution_and_modifiers() {

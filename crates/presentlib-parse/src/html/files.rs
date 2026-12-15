@@ -5,8 +5,10 @@
 //! how the browser build compiles a project held in memory. Nested includes resolve relative to the
 //! directory of the file that contains them in both modes.
 
+use std::cell::Cell;
 use std::io;
 use std::path::{Path, PathBuf};
+use std::rc::Rc;
 
 use presentlib_ir::{AssetProvider, resolve_relative};
 
@@ -19,6 +21,7 @@ pub(crate) struct Files<'a> {
     project: Option<&'a dyn AssetProvider>,
     /// Project-relative directory of the current file (project mode only; `""` is the root).
     dir: String,
+    remaining_source_bytes: Rc<Cell<u64>>,
 }
 
 /// A text file read through [`Files::read`], with the context its own references resolve in.
@@ -26,9 +29,7 @@ pub(super) struct Loaded<'a> {
     pub(super) content: String,
     /// Path as shown in diagnostics (the filesystem path, or the normalised project path).
     pub(super) path: PathBuf,
-    base_dir: Option<&'a Path>,
-    project: Option<&'a dyn AssetProvider>,
-    dir: String,
+    files: Files<'a>,
 }
 
 impl<'a> Files<'a> {
@@ -38,16 +39,18 @@ impl<'a> Files<'a> {
             from: None,
             project: None,
             dir: String::new(),
+            remaining_source_bytes: Rc::new(Cell::new(
+                presentlib_ir::security::limits().input_bytes,
+            )),
         }
     }
 
     /// Project mode, positioned in the directory that contains `entry`.
     pub(crate) fn project(assets: &'a dyn AssetProvider, entry: &str) -> Self {
         Self {
-            base_dir: None,
-            from: None,
             project: Some(assets),
             dir: parent_dir(&entry.replace('\\', "/")),
+            ..Self::fs(None)
         }
     }
 
@@ -67,9 +70,23 @@ impl<'a> Files<'a> {
         self.project.is_some()
     }
 
+    pub(super) fn charge_source_bytes(&self, bytes: usize) -> Result<(), ParseError> {
+        let remaining = self
+            .remaining_source_bytes
+            .get()
+            .checked_sub(bytes as u64)
+            .ok_or_else(|| ParseError::Html {
+                line: 1,
+                col: 1,
+                message: "combined deck sources exceed the configured byte limit".into(),
+            })?;
+        self.remaining_source_bytes.set(remaining);
+        Ok(())
+    }
+
     /// Read the UTF-8 file `src` refers to.
     pub(super) fn read(&self, src: &str) -> Result<Loaded<'a>, ParseError> {
-        match self.project {
+        let loaded = match self.project {
             Some(assets) => self.read_project(assets, src),
             None => {
                 let (path, bytes) = presentlib_ir::security::read_asset_from(
@@ -90,13 +107,16 @@ impl<'a> Files<'a> {
                     })?;
                 Ok(Loaded {
                     content,
-                    base_dir: self.base_dir,
+                    files: Self {
+                        from: path.parent().map(Path::to_path_buf),
+                        ..self.clone()
+                    },
                     path,
-                    project: None,
-                    dir: String::new(),
                 })
             }
-        }
+        }?;
+        self.charge_source_bytes(loaded.content.len())?;
+        Ok(loaded)
     }
 
     fn read_project(
@@ -138,33 +158,23 @@ impl<'a> Files<'a> {
         })?;
         Ok(Loaded {
             content,
-            base_dir: None,
-            dir: parent_dir(&resolved),
+            files: Self {
+                dir: parent_dir(&resolved),
+                ..self.clone()
+            },
             path: PathBuf::from(resolved),
-            project: Some(assets),
         })
     }
 }
 
 impl<'a> Loaded<'a> {
     pub(super) fn is_project(&self) -> bool {
-        self.project.is_some()
+        self.files.is_project()
     }
 
     /// The context for files this file refers to.
-    pub(super) fn files(&self) -> Files<'_> {
-        match self.project {
-            Some(assets) => Files {
-                base_dir: None,
-                from: None,
-                project: Some(assets),
-                dir: self.dir.clone(),
-            },
-            None => Files {
-                from: self.path.parent().map(Path::to_path_buf),
-                ..Files::fs(self.base_dir)
-            },
-        }
+    pub(super) fn files(&self) -> &Files<'_> {
+        &self.files
     }
 }
 
