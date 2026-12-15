@@ -796,3 +796,8 @@ marks signatures retained or lost after a decompile and rebuild. Add `--json`
 for machine readable output. This comparison counts matching XML signatures on
 the same slide, so identical settings on different objects can share evidence.
 Inspect the native PowerPoint slideshow for timing, editing, and text flow.
+
+Keep the authored deck when you need to regenerate these controls. A decompile
+and rebuild can lose text columns, list numbering and indents, paragraph
+animations, and preset shape adjustments. Run native verification on your deck
+to see which signatures survive. [Quarterly review example](../examples/v070-review/README.md)

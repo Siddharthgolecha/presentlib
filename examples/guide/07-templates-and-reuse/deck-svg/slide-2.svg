@@ -1,13 +1,13 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 540" width="960" height="540">
   <defs>
   </defs>
-  <text x="60.00" y="71.80" text-anchor="start" font-family="IBM Plex Sans" font-size="28.00" font-weight="700" font-style="normal" fill="#161616">EMEA Performance Summary</text>
+  <text x="60.00" y="71.80" text-anchor="start" font-family="IBM Plex Sans" font-size="28.00" font-weight="700" font-style="normal" fill="#0f62fe">EMEA Performance Summary</text>
   <rect x="60.00" y="103.00" width="410.00" height="389.00" rx="4.00" fill="#f4f4f4" stroke="#cbd5e1" stroke-width="1.00"/>
-  <text x="80.00" y="134.05" text-anchor="start" font-family="IBM Plex Sans" font-size="13.00" font-weight="700" font-style="normal" fill="#161616">REVENUE GROWTH</text>
-  <text x="80.00" y="179.20" text-anchor="start" font-family="IBM Plex Sans" font-size="32.00" font-weight="700" font-style="normal" fill="#161616">+28.4%</text>
-  <text x="80.00" y="217.05" text-anchor="start" font-family="IBM Plex Sans" font-size="13.00" font-weight="400" font-style="normal" fill="#161616">Exceeded quarterly regional target across enterprise accounts.</text>
+  <text x="80.00" y="134.05" text-anchor="start" font-family="IBM Plex Sans" font-size="13.00" font-weight="700" font-style="normal" fill="#525252">REVENUE GROWTH</text>
+  <text x="80.00" y="179.20" text-anchor="start" font-family="IBM Plex Sans" font-size="32.00" font-weight="700" font-style="normal" fill="#0f62fe">+28.4%</text>
+  <text x="80.00" y="217.05" text-anchor="start" font-family="IBM Plex Sans" font-size="13.00" font-weight="400" font-style="normal" fill="#525252">Exceeded quarterly regional target across enterprise accounts.</text>
   <rect x="490.00" y="103.00" width="410.00" height="389.00" rx="4.00" fill="#f4f4f4" stroke="#cbd5e1" stroke-width="1.00"/>
-  <text x="510.00" y="134.05" text-anchor="start" font-family="IBM Plex Sans" font-size="13.00" font-weight="700" font-style="normal" fill="#161616">RETENTION RATE</text>
-  <text x="510.00" y="179.20" text-anchor="start" font-family="IBM Plex Sans" font-size="32.00" font-weight="700" font-style="normal" fill="#161616">99.2%</text>
-  <text x="510.00" y="217.05" text-anchor="start" font-family="IBM Plex Sans" font-size="13.00" font-weight="400" font-style="normal" fill="#161616">Net revenue retention sustained across key banking partners.</text>
+  <text x="510.00" y="134.05" text-anchor="start" font-family="IBM Plex Sans" font-size="13.00" font-weight="700" font-style="normal" fill="#525252">RETENTION RATE</text>
+  <text x="510.00" y="179.20" text-anchor="start" font-family="IBM Plex Sans" font-size="32.00" font-weight="700" font-style="normal" fill="#0f62fe">99.2%</text>
+  <text x="510.00" y="217.05" text-anchor="start" font-family="IBM Plex Sans" font-size="13.00" font-weight="400" font-style="normal" fill="#525252">Net revenue retention sustained across key banking partners.</text>
 </svg>
