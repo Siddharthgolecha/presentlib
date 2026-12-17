@@ -52,6 +52,7 @@ export class PreviewPane {
     this.initDOM();
     this.player = new SlidePlayer(this.slideContainer, {
       settings: index => this.presentation?.playback?.[index],
+      links: index => this.presentation?.slideLinks?.[index],
       layer: index => this.svgLayer(this.presentation?.svgs[index] ?? "", index),
       prepare: async (revision, index, mode) => {
         if (!this.callbacks.preparePlayback) throw new Error("Playback artwork is unavailable");
@@ -253,6 +254,7 @@ export class PreviewPane {
     // Fullscreen keyboard navigation
     document.addEventListener("keydown", (e) => {
       if (document.fullscreenElement === this.stage) {
+        if (e.key === " " && e.target instanceof HTMLButtonElement) return;
         const state = this.store.getState();
         const total = this.getSlideCount(state);
 

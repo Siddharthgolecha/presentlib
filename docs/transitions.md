@@ -18,7 +18,9 @@ A transition belongs to the slide you are entering. Presentlib exports it as an 
 </deck>
 ```
 
-The [catalog](../examples/transitions/catalog.html) previews every effect family, and the [launch deck](../examples/transitions/launch.html) combines effects and timed advance in a briefing. Run either deck with `presentlib dev deck.html` or export it with `presentlib build deck.html -o deck.pptx`. Use `presentlib verify --native deck.html` to compare transition settings after decompiling and rebuilding the exported file.
+The [catalog](../examples/transitions/catalog.html) previews every effect family, and the [launch deck](../examples/transitions/launch.html) combines effects and timed advance in a briefing. The [presentlib launch film](../examples/transitions/presentlib-trailer/deck.html) chains 40 scenes with Morph, character-by-character Morph, hard cuts and `advance-after`, and plays on its own; [`deck.pptx`](../examples/transitions/presentlib-trailer/deck.pptx) is the built film. Run either deck with `presentlib dev deck.html` or export it with `presentlib build deck.html -o deck.pptx`. Use `presentlib verify --native deck.html` to compare transition settings after decompiling and rebuilding the exported file.
+
+For a walkthrough that combines object Morph, a motion path and timed advance, open the [shuttle rehearsal](guide/06-structure-and-presentation.md#rehearse-animations-and-transitions) in Studio or Playground.
 
 ## Settings and inheritance
 
@@ -28,7 +30,7 @@ Write times as whole milliseconds (`850` or `850ms`) or seconds with up to three
 
 New effects use the defaults measured in the PowerPoint for Mac gallery, including timing changes for options such as Ripple from a corner or Fly Through with Bounce. Earlier Presentlib effects (`fade`, `push`, `wipe`, `cut`, `zoom`, `morph`, `split`, `reveal`, and `cover`) keep their 500 ms authoring default. Diagonal Wipe uses the 1 s Strips default. Set `transition-duration` to choose an exact time. The [gallery fixture](../crates/presentlib-cli/tests/fixtures/powerpoint-mac-gallery.json) records the native options and timings.
 
-Click advance defaults to enabled. Set `advance-after="3s"` for timed advance or `advance-after="none"` to clear a deck timer. `advance-on-click="false"` disables clicks on the presentation stage. Keyboard and toolbar navigation remain available. Browser timing starts after the destination effect settles and pauses while the tab is hidden. Reduced motion skips the visual effect and keeps the advance timer.
+Click advance defaults to enabled. Set `advance-after="3s"` for timed advance or `advance-after="none"` to clear a deck timer. `advance-on-click="false"` disables clicks on the presentation stage. Keyboard and toolbar navigation remain available. The timer starts after the incoming transition. Object animations run during that interval. Effects still running when it fires are cut off; `presentlib lint` warns when a slide's automatic effects outlast its timer. Browser playback pauses while the tab is hidden, and reduced motion skips the transition while keeping the advance timer.
 
 Use `transition-dir` for direction. The older `transition-direction` spelling is accepted. If both disagree, the compiler uses `transition-dir` and issues a warning. Invalid effects, settings, and duplicate Morph names fail a build in strict mode.
 
@@ -63,4 +65,8 @@ Use `transition-dir` for direction. The older `transition-direction` spelling is
 
 Morph matches named objects across consecutive slides. Put the same `morph-id` on each object, or on an explicit `<group>`. Use a name only once per slide. The ID is independent of HTML `id` and appears in PowerPoint’s Selection Pane with a `!!` prefix.
 
-PowerPoint runs the original effects. Studio and Playground recreate these using CSS and Canvas. Advanced effects use simplified folds, particles and lighting. Browser Morph uses named objects and shaped text clusters where available. Unmatched content crossfades. The editor thumbnails and file-based SVG, PNG, and PDF previews are still images.
+Objects with no match on the previous slide fade in during the Morph. PowerPoint can draw such an object above a matched shape that is moving or resizing, whatever their z-order. If a new object should stay hidden behind one, give it an entrance, such as `pptx-entrance-appear` with no delay: an object with an entrance stays hidden until the transition ends.
+
+The Playground's **Motion** examples use Morph for interactive tabs and for a self-running film whose letterbox bars open and close between scenes. The Cookbook combines those patterns in a five-phase roadmap generated from JSON and a 33-scene film timed by its narration. [Motion presets](guide/06-structure-and-presentation.md#motion-storytelling-patterns) · [Data-driven Morph deck](guide/10-cookbook.md#scenario-4-data-driven-interactive-morph-deck) · [Self-running film](guide/10-cookbook.md#scenario-5-self-running-cinematic-film)
+
+PowerPoint runs the original effects. Studio and Playground recreate these using CSS, SVG and Canvas. Advanced effects use simplified folds, particles, and lighting. Browser Morph moves named objects and shaped text clusters in SVG. Matched single shapes with solid paint interpolate their outlines, rotation, and color. Complex artwork crossfades in its moving frame. The incoming slide’s entrance objects retain their starting visibility during the transition. The editor thumbnails and file-based SVG, PNG, and PDF previews are still images.

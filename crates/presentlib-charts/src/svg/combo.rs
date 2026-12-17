@@ -4,7 +4,7 @@ use presentlib_ir::{AxisPos, ChartKind, ChartSeries, ChartSpec, Color, SeriesKin
 use super::common::{
     Frame, PlotArea, Point, TickSide, TrendScale, category_axis_visible, category_count,
     draw_axis_titles, draw_category_axis, draw_ref_lines_svg, draw_trendlines_svg, draw_value_axis,
-    label_visible, plot_rect, value_label,
+    label_format, label_visible, plot_rect, value_label,
 };
 use crate::axis::ValueAxis;
 use crate::series_color;
@@ -131,7 +131,14 @@ fn draw_columns(spec: &ChartSpec, scale: &ComboScale, theme: &Theme, out: &mut S
             if label_visible(spec, s, c_idx) {
                 let text = theme.resolve_color("text").unwrap_or(Color::DEFAULT_TEXT);
                 let ly = (top - 7.0).max(py + 4.0);
-                value_label(Point::new(rect_x + rect_w * 0.5, ly), v, text, theme, out);
+                value_label(
+                    Point::new(rect_x + rect_w * 0.5, ly),
+                    v,
+                    label_format(spec, s),
+                    text,
+                    theme,
+                    out,
+                );
             }
             super::common::close_mark(out, scale.addressable);
         }
@@ -203,6 +210,7 @@ fn draw_line_series(
             value_label(
                 Point::new(cx, (cy - 8.0).max(py + 4.0)),
                 v,
+                label_format(spec, s),
                 text,
                 theme,
                 out,

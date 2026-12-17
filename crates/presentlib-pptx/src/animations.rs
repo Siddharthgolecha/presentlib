@@ -261,8 +261,10 @@ fn navigation_cond(tag: &'static str, evt: &str) -> El {
 }
 
 /// Emit native OOXML `<p:timing>` sequence for `(spid, Animation)` and `<video>`/`<audio>` entries.
+/// `companions` lists the extra shapes that play each target's effects with it.
 pub fn timing_xml(
     animated_shapes: &[presentlib_pptx_core::AnimatedShape],
+    companions: &std::collections::HashMap<u32, Vec<u32>>,
     media: &[MediaTiming],
 ) -> String {
     if animated_shapes.is_empty() && media.is_empty() {
@@ -288,6 +290,16 @@ pub fn timing_xml(
             groups.push(vec![(item.id, anim, paragraph)]);
         } else {
             groups[active_group].push((item.id, anim, paragraph));
+        }
+        if let Some(shapes) = companions.get(&item.id)
+            && let Some(group) = groups
+                .iter_mut()
+                .rev()
+                .find(|group| group.iter().any(|effect| effect.0 == item.id))
+        {
+            let mut with = anim;
+            with.trigger = AnimationTrigger::WithPrevious;
+            group.extend(shapes.iter().map(|&shape| (shape, with, None)));
         }
         if let Some(count) = item.paragraphs {
             anim.trigger = AnimationTrigger::OnClick;

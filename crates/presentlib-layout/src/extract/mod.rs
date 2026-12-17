@@ -28,6 +28,7 @@ pub(crate) struct ExtractCtx<'a> {
     pub(crate) diagram_provider: Option<&'a dyn DiagramProvider>,
     pub(crate) img_cache: &'a mut ImageDimsCache,
     pub(crate) diag: SlideDiagnostics<'a>,
+    pub(crate) allow_offslide: bool,
 }
 
 impl ExtractCtx<'_> {
@@ -56,7 +57,11 @@ pub(crate) fn extract_layout_node(
 ) -> LayoutNode {
     let rect = resolved_rect(tree, node_id, styled, origin, cx);
 
-    checks::check_slide_bounds(cx, styled, rect);
+    let inherited_offslide = cx.allow_offslide;
+    cx.allow_offslide |= styled.node.allows_offslide();
+    if !cx.allow_offslide {
+        checks::check_slide_bounds(cx, styled, rect);
+    }
     let mut style = styled.style.clone();
     if style.padding_lengths.iter().any(Option::is_some)
         && let Ok(layout) = tree.layout(node_id)
@@ -91,6 +96,8 @@ pub(crate) fn extract_layout_node(
 
     let (image_content_rect, image_src_rect) =
         media::image_geometry(cx, styled, rect, style.padding);
+    let children = extract_children(tree, node_id, styled, rect, cx);
+    cx.allow_offslide = inherited_offslide;
     LayoutNode {
         rect,
         node: styled.node.clone(),
@@ -102,7 +109,7 @@ pub(crate) fn extract_layout_node(
         connector_points: None,
         connector_route: None,
         placeholder_match: match_placeholder(cx, styled),
-        children: extract_children(tree, node_id, styled, rect, cx),
+        children,
     }
 }
 

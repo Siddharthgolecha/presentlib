@@ -48,7 +48,7 @@ impl fmt::Debug for SharedAssets {
     }
 }
 
-/// Options for rendering SVG. The default reproduces the historical output exactly.
+/// Options for rendering SVG.
 ///
 /// To render a deck laid out with a font resolver, set the **same** resolver in
 /// [`font_resolver`](Self::font_resolver) that was given to layout: every `font-family` then
@@ -58,10 +58,12 @@ impl fmt::Debug for SharedAssets {
 pub struct SvgOptions {
     /// Draw dashed layout bounding-box overlays and tag names for debugging.
     pub show_boxes: bool,
+    /// Hide objects whose first visibility effect is an entrance.
+    pub initial_animation_state: bool,
     /// Optional base directory for resolving relative image paths in SmartArt & images.
     pub base_dir: Option<PathBuf>,
-    /// Maps requested font families onto installed ones (see `presentlib-fonts`). `None` prints
-    /// the requested family unchanged.
+    /// Maps requested font families onto installed ones (see `presentlib-fonts`).
+    /// The default SVG stack starts with the authored family.
     pub font_resolver: Option<Arc<dyn FontResolver>>,
     /// Where project images and reused-slide previews come from instead of `base_dir`. Images are
     /// inlined as `data:` URIs because a browser cannot open project paths.
@@ -129,7 +131,7 @@ pub fn rasterize_zoom_previews(deck: &LayoutDeck, opts: &SvgOptions) -> Vec<Vec<
 }
 
 fn new_font_system(deck: &LayoutDeck) -> FontSystem {
-    let mut fonts = FontSystem::new();
+    let mut fonts = presentlib_fonts::preview_font_system();
     for font in &deck.loaded_fonts {
         fonts.db_mut().load_font_data(font.bytes.clone());
     }
@@ -188,6 +190,42 @@ fn render_slides(
             )?;
             byte_limit -= svg.len();
             Ok(svg)
+        })
+        .collect()
+}
+
+/// An authored line of text that the preview renderer wrapped onto more than one line.
+#[derive(Debug, Clone, PartialEq)]
+pub struct TextWrap {
+    /// 1-based slide number.
+    pub slide: usize,
+    pub node_id: Option<String>,
+    pub span: Option<presentlib_ir::SourceSpan>,
+    pub tag: String,
+    /// The visual lines, trimmed, in order. Always two or more.
+    pub lines: Vec<String>,
+}
+
+/// Find the text that wraps in the SVG previews, using the same shaping and fonts as
+/// [`render_deck_svgs`]. Slide layouts and reused PowerPoint slides are skipped.
+pub fn text_wraps(deck: &LayoutDeck, opts: &SvgOptions) -> Vec<TextWrap> {
+    let mut font_system = new_font_system(deck);
+    let total = deck.slides.len();
+    deck.slides
+        .iter()
+        .flat_map(|slide| {
+            renderer::collect_text_wraps(
+                &RenderSlideInputs {
+                    slide,
+                    slide_count: total,
+                    layout_tpl: None,
+                    theme: &deck.theme,
+                    loaded_fonts: &deck.loaded_fonts,
+                    opts,
+                    zoom: None,
+                },
+                &mut font_system,
+            )
         })
         .collect()
 }

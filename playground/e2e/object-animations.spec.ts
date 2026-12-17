@@ -110,8 +110,8 @@ test("Morph uses the outgoing motion path and the incoming reveal state", async 
         style='position:absolute; left:30pt; top:50pt; animation:pptx-motion-path-custom 50ms; animation-path:path("M 0 0 L 240 0")'/>
     </slide>
     <slide background="#fff" transition="morph" transition-option="objects" transition-duration="1.6s">
-      <shape morph-id="marker" type="rect" width="36pt" height="36pt" fill="#ff0000"
-        style="position:absolute; left:410pt; top:50pt"/>
+      <shape morph-id="marker" kind="ellipse" width="56pt" height="46pt" fill="#2859c8"
+        style="position:absolute; left:410pt; top:50pt; transform: rotate(38deg)"/>
       <shape type="rect" width="70pt" height="70pt" fill="#00ff00" style="animation:pptx-entrance-fade"/>
     </slide>
   </deck>`);
@@ -126,25 +126,44 @@ test("Morph uses the outgoing motion path and the incoming reveal state", async 
   const preview = page.getByTestId("preview");
   await preview.evaluate((stage) => {
     const observe = new MutationObserver(() => {
-      const canvas = stage.querySelector<HTMLCanvasElement>("canvas.pl-canvas");
-      if (!canvas) return;
+      const morph = stage.querySelector("svg.pl-morph");
+      const marker = morph?.querySelector("[data-pl-morph-object='marker']");
+      if (!marker) return;
       observe.disconnect();
-      const pixels = canvas.getContext("2d")!.getImageData(0,0,canvas.width,canvas.height).data;
-      let left = canvas.width;
-      for (let offset=0; offset<pixels.length; offset+=4) {
-        const [red,green,blue] = [pixels[offset]!,pixels[offset+1]!,pixels[offset+2]!];
-        if (red > 200 && green < 80 && blue < 80) left = Math.min(left,offset/4 % canvas.width);
-      }
-      stage.setAttribute("data-morph-first-marker",String(left/canvas.width));
+      stage.setAttribute("data-morph-first-marker",marker.getAttribute("transform")!);
+      const incoming = morph?.lastElementChild?.getAttribute("href")?.split(",").slice(1).join(",") ?? "";
+      const entry = new DOMParser().parseFromString(decodeURIComponent(incoming),"image/svg+xml");
+      const caption = entry.querySelector('[fill="#00ff00"]');
+      stage.setAttribute("data-morph-reveals-caption",String(!!caption && !caption.closest('[visibility="hidden"]')));
     });
     observe.observe(stage,{subtree:true,childList:true});
   });
   await page.keyboard.press("ArrowRight");
-  await expect(preview).toHaveAttribute("data-morph-first-marker",/.+/);
-  const left = Number(await preview.getAttribute("data-morph-first-marker"));
-  expect(left).toBeGreaterThan(0.17);
-  expect(left).toBeLessThan(0.35);
+  await expect(preview).toHaveAttribute("data-morph-first-marker",/^translate\(22[78]/);
+  await expect(preview).toHaveAttribute("data-morph-reveals-caption","false");
+  const marker = preview.locator("svg.pl-morph path[data-pl-morph-object='marker']");
+  await expect(marker).toHaveAttribute("transform",/rotate\([1-9]/);
+  await expect(marker).toHaveCSS("fill",/color\(srgb|rgb\(/);
   await expect(scene.locator("[data-pl-target]")).toHaveAttribute("visibility","hidden");
+});
+
+test("a simultaneous fade and zoom reveal an image before timed advance", async ({page}) => {
+  await openApp(page);
+  await setSource(page,`<deck>
+    <slide advance-after="1.8s"><svg decorative x="30pt" y="50pt" width="48pt" height="48pt" viewBox="0 0 8 8"
+      animate-sequence='[
+        {"effect":"entrance-fade","trigger":"with-previous","durationMs":300},
+        {"effect":"emphasis-grow-shrink","trigger":"with-previous","durationMs":10000,"options":{"amount":200}}
+      ]'><rect width="8" height="8" fill="#ff3010"/></svg></slide>
+    <slide><p>Next timed slide</p></slide>
+  </deck>`);
+  await expect(page.getByTestId("slide-label")).toHaveText("1 / 2");
+  await fullscreen(page);
+  const target = page.locator(".pl-object-scene [data-pl-target]");
+  await expect(target).toBeVisible();
+  await expect(target).toHaveAttribute("transform",/^matrix\(/);
+  await expect.poll(async () => Number(await target.getAttribute("opacity") ?? 1)).toBeGreaterThan(0);
+  await expect(page.locator(".pl-finish")).toContainText("Next timed slide", {timeout:4000});
 });
 
 test("SmartArt builds group connectors, shapes, and labels by level", async ({page}) => {

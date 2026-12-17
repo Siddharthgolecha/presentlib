@@ -12,7 +12,7 @@ use presentlib_layout::{
 use presentlib_style::Background;
 use presentlib_xml::El;
 
-use crate::text_body::{RunStyle, build_rich_run_xml};
+use crate::text_body::{RunStyle, build_rich_run_xml, end_paragraph_properties};
 use presentlib_pptx_core::SlideEmitter;
 use presentlib_pptx_core::drawingml::graphic_frame_with_placeholder;
 use presentlib_pptx_core::parts::SlideRel;
@@ -209,13 +209,13 @@ impl TableRenderCtx<'_> {
         }
     }
 
-    fn cell_runs(&self, cell: &TableCell, role: CellRole, rels: &mut Vec<SlideRel>) -> String {
+    /// Text style of a cell's runs: the table's size (capped), face and colour, bold in headers.
+    fn run_style(&self, cell: Option<&TableCell>, role: CellRole) -> RunStyle<'_> {
         let default_color = cell
-            .text_color
-            .as_deref()
+            .and_then(|c| c.text_color.as_deref())
             .and_then(|t| self.theme.resolve_color(t))
             .unwrap_or(self.ln.style.color);
-        let run_style = RunStyle {
+        RunStyle {
             font_size_pt: self.ln.style.font_size.min(MAX_CELL_FONT_PT),
             bold: role == CellRole::Header,
             italic: self.ln.style.italic,
@@ -227,7 +227,11 @@ impl TableRenderCtx<'_> {
             text_decoration: self.ln.style.text_decoration,
             slide: None,
             slide_targets: Some(self.slide_targets),
-        };
+        }
+    }
+
+    fn cell_runs(&self, cell: &TableCell, role: CellRole, rels: &mut Vec<SlideRel>) -> String {
+        let run_style = self.run_style(Some(cell), role);
         cell.spans
             .iter()
             .map(|sp| build_rich_run_xml(sp, &run_style, self.theme, rels))
@@ -247,6 +251,9 @@ impl TableRenderCtx<'_> {
 
     fn cell_tx_body(&self, view: &CellView<'_>, rels: &mut Vec<SlideRel>) -> El {
         let paras = Self::cell_paragraphs(view.cell);
+        // Every paragraph mark gets the cell's text size, so an empty cell (for example one
+        // that holds a sparkline) is no taller than a cell with text.
+        let end_mark = end_paragraph_properties(&self.run_style(view.cell, view.role));
         El::new("a:txBody")
             .child(El::new("a:bodyPr"))
             .child(El::new("a:lstStyle"))
@@ -265,6 +272,7 @@ impl TableRenderCtx<'_> {
                 El::new("a:p")
                     .child(El::new("a:pPr").attr("algn", view.align))
                     .raw(runs)
+                    .child(end_mark.clone())
             }))
     }
 
@@ -451,6 +459,8 @@ pub fn emit_table(em: &mut SlideEmitter<'_>, ln: &LayoutNode, params: &TablePara
         graphic_data,
         ln.placeholder_match.as_ref(),
     ));
+    // Overlays and the caption are separate shapes; they animate with the table.
+    let first_companion = em.next_id;
     emit_table_overlays(em, &table_ln, params, frame_rect);
     if let Some(cap_paras) = params.caption
         && !cap_paras.is_empty()
@@ -472,6 +482,10 @@ pub fn emit_table(em: &mut SlideEmitter<'_>, ln: &LayoutNode, params: &TablePara
         cap_ln.style.border_width = 0.0;
         let cap_id = em.alloc_id();
         crate::shapes::emit_text_shape(em, cap_id, &cap_ln, cap_paras, true);
+    }
+    if em.next_id > first_companion {
+        em.companion_ids
+            .insert(id, (first_companion..em.next_id).collect());
     }
 }
 
@@ -664,7 +678,9 @@ fn emit_sparkline(
     let hi = values.iter().copied().fold(f32::NEG_INFINITY, f32::max);
     let span = (hi - lo).max(0.0001);
     let px = 3.0_f32.min(rect.width * 0.5);
-    let py = 3.0_f32.min(rect.height * 0.5);
+    // Keep the line in the middle half of the cell, level with the row's text, so its highest
+    // and lowest points do not touch the rows above and below.
+    let py = (rect.height * 0.25).max(3.0).min(rect.height * 0.5);
     let point = |index: usize| {
         (
             rect.x + px + index as f32 * (rect.width - 2.0 * px) / (values.len() - 1) as f32,

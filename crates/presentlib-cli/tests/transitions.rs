@@ -374,7 +374,17 @@ fn catalog_roundtrips_every_effect_option_and_direction() {
     }
     html.push_str("</deck>");
     std::fs::write(tmp.path().join("deck.html"), html).unwrap();
-    let verification = command(&["verify", "deck.html", "--native", "--json"], tmp.path());
+    let verification = command(
+        &[
+            "verify",
+            "deck.html",
+            "--native",
+            "--json",
+            "--output",
+            "verify",
+        ],
+        tmp.path(),
+    );
     let report: Value = serde_json::from_slice(&verification.stdout).unwrap();
     assert!(report["rebuild_error"].is_null(), "{report:#}");
     assert!(report["lost"].as_object().unwrap().is_empty(), "{report:#}");

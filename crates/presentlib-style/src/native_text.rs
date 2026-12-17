@@ -181,8 +181,8 @@ fn style_synthetic_child_text(
         },
         &mut style,
         base.font_size,
-        |decl| {
-            set.record(&decl.name);
+        |name| {
+            set.record(name);
         },
     );
     let child_cx = StyleCtx {
@@ -272,9 +272,9 @@ fn visit_path<'a, Output>(
         },
         &mut style,
         base.font_size,
-        |decl| {
-            own_fill |= matches!(decl.name.as_str(), "background" | "background-color");
-            overrides.record(&decl.name);
+        |name| {
+            own_fill |= matches!(name, "background" | "background-color");
+            overrides.record(name);
         },
     );
     if own_fill {

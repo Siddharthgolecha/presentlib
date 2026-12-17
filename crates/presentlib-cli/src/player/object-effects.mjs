@@ -191,10 +191,10 @@ function mask(filter, box, p, index) {
     const a = reverse ? x+w : x, b = reverse ? x : x+w;
     return "M"+a+" "+y+"L"+(a+(b-a)*p*2)+" "+y+"L"+a+" "+(y+h*p*2)+"Z";
   }
-  if (direction === "left") return rect(x+w*(1-p),y,w*p,h);
-  if (direction === "right") return rect(x,y,w*p,h);
-  if (direction === "up") return rect(x,y+h*(1-p),w,h*p);
-  return rect(x,y,w,h*p);
+  if (direction === "left") return rect(x,y,w*p,h);
+  if (direction === "right") return rect(x+w*(1-p),y,w*p,h);
+  if (direction === "up") return rect(x,y,w,h*p);
+  return rect(x,y+h*(1-p),w,h*p);
 }
 
 function setProperty(state, key, value) {
@@ -295,7 +295,7 @@ export function sampler(spec,step,rect,geometry,index) {
     duration: complete,
     forever: !!indefinite && !!duration,
     sample(time,base,finished) {
-      const held = {...base,paint:{...base.paint},clip:null,pivot:rect};
+      const held = {...base,paint:{...base.paint},pivot:rect};
       if (time < 0) return held;
       let t = Math.max(0,time);
       if (duration && (t >= duration || reverse > 1)) {
@@ -370,7 +370,7 @@ export function sampler(spec,step,rect,geometry,index) {
         if (spec.timing.fill === "remove" || opts.rewind) Object.assign(held,base);
         if (spec.class === "exit" || step.after === "hide") held.hidden = true;
         if (step.after === "hide-on-next-click") held.hideOnNext = true;
-        held.clip = null;
+        held.clip = base.clip;
         if (spec.class === "entr" || spec.class === "exit") held.opacity = base.opacity;
       }
       return held;

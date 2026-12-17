@@ -413,3 +413,66 @@ fn html_percentage_font_size_uses_the_parent_after_an_earlier_css_rule() {
         30.0
     );
 }
+
+#[test]
+fn line_height_lands_on_the_baselines_powerpoint_draws() {
+    // PowerPoint's single spacing is 1.2 times the font size, so `line-height: 1.35` is written as
+    // 112.5% and the extra leading PowerPoint puts above the first line stays close to CSS
+    // half-leading. Baselines below each shape's top were measured from PowerPoint for Mac's PDF
+    // export of these exact shapes (66 pt bold Arial, zero insets).
+    let source = r#"<deck size="16:9"><style>
+        .s { position: absolute; left: 500pt; width: 200pt; background: #172D38; color: #FFFFFF;
+             font-family: Arial; font-weight: bold; font-size: 66pt; text-align: center }
+        .m { top: 30pt; height: 92pt; vertical-align: middle }
+        .t { top: 140pt; height: 250pt; vertical-align: top; line-height: 1.5 }
+        .b { top: 395pt; height: 140pt; vertical-align: bottom }
+    </style><slide>
+        <shape kind="rect" class="s m">HHH</shape>
+        <shape kind="rect" class="s t">HHH</shape>
+        <shape kind="rect" class="s b">HHH</shape>
+    </slide></deck>"#;
+    let layout = layout_deck_with(
+        &style_deck(&parse_deck_str(source, None).unwrap()),
+        LayoutOptions::default(),
+    );
+    let pptx = render_pptx_bytes(&layout, None).unwrap();
+    let slide = part(&pptx, "ppt/slides/slide1.xml");
+    assert_eq!(
+        slide.matches(r#"<a:spcPct val="112500"/>"#).count(),
+        2,
+        "{slide}"
+    );
+    assert_eq!(
+        slide.matches(r#"<a:spcPct val="125000"/>"#).count(),
+        1,
+        "{slide}"
+    );
+
+    let svgs = render_deck_svgs(&layout, SvgOptions::default());
+    let svg = roxmltree::Document::parse(&svgs[0]).unwrap();
+    let baselines: Vec<f64> = svg
+        .descendants()
+        .filter(|node| node.has_tag_name("text"))
+        .filter(|node| node.descendants().any(|text| text.text() == Some("HHH")))
+        .map(|node| node.attribute("y").unwrap().parse().unwrap())
+        .collect();
+    let powerpoint = [30.0 + 72.0, 140.0 + 74.0, 395.0 + 125.0];
+    assert_eq!(baselines.len(), powerpoint.len(), "{}", svgs[0]);
+    for (preview, measured) in baselines.iter().zip(powerpoint) {
+        assert!(
+            (preview - measured).abs() <= 1.0,
+            "preview baseline {preview} vs PowerPoint {measured}"
+        );
+    }
+
+    let project = presentlib_decompile::decompile_pptx_bytes(
+        &pptx,
+        &presentlib_decompile::DecompileOptions::default(),
+    )
+    .unwrap();
+    assert!(
+        project.files.styles_css.contains("line-height: 1.5"),
+        "{}",
+        project.files.styles_css
+    );
+}

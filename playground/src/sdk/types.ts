@@ -1,4 +1,4 @@
-import type { LayerMode, PlaybackSettings } from "../../../crates/presentlib-cli/src/player/player.mjs";
+import type { LayerMode, PlaybackSettings, SlideLink } from "../../../crates/presentlib-cli/src/player/player.mjs";
 
 // Shared types for the presentlib browser SDK. Mirrors playground/CONTRACT.md; change both together.
 
@@ -39,6 +39,7 @@ export interface CompileResponse {
   ok: boolean;
   svgs: string[];
   playback?: PlaybackSettings[];
+  slideLinks?: SlideLink[][];
   revision?: number;
   diagnostics: Diagnostic[];
   slideCount: number;

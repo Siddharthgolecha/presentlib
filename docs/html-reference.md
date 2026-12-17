@@ -23,7 +23,7 @@ presentlib reads a slide-oriented HTML dialect and compiles it to native `.pptx`
 - Void elements never need a closing tag: `img image hr divider br link meta spacer include slide-number slide-count connector ref-line trendline icon input source wbr`. Any tag can self-close with `/>`. (Note: `<slot>` is not void so it can hold fallback content inside a `<component>` or `<template>`; write `<slot />` for empty slots.)
 - The content of `<style>`, `<script>`, `<math>`, `<m>`, `<codeblock>`, `<svg>`, `<diagram>`, and `<pre>` (or `<pre><code>`) is raw text and is not parsed as HTML.
 - HTML comments and `<!doctype>` are ignored.
-- Only these entities are decoded: `&amp; &lt; &gt; &quot; &#39; &apos; &nbsp; &mdash; &ndash; &ge; &le;`. Write other characters directly.
+- Supported named references include `&amp; &lt; &gt; &quot; &apos; &nbsp; &mdash; &ndash; &ge; &le;`. Use a trailing semicolon for decimal and hexadecimal numeric references such as `&#169;` and `&#xA9;`. Use `&nbsp;` or `&#160;` for a non-breaking space.
 - A `<` that is not followed by a tag name is a parse error that reports the line and column.
 
 ## Document structure
@@ -107,7 +107,7 @@ The PPTX uses Microsoft's MS-PPTX section 2.2.15 `mc:AlternateContent` Zoom exte
 | `transition-duration` | Whole milliseconds such as `850` or `850ms`, or seconds such as `0.85s`. |
 | `transition-speed` | Legacy `fast`, `medium`, or `slow` timing. |
 | `advance-on-click` | `true` or `false`. Defaults to `true`. |
-| `advance-after` | Time before automatic slide advance, or `none`. |
+| `advance-after` | Time from the end of the incoming transition to automatic slide advance, or `none`. Object animations run during this interval. |
 | `layout` | Container mode (`column`, `row`, `grid`, `stack`) or the name of a `<layout name="...">` template defined on `<deck>`. |
 | `no-header`, `no-footer`, `no-master` | Skip the deck `<header>`, `<footer>`, or both. |
 | `src` | Load the slide body from a file. See [Composing files](#composing-files). |
@@ -359,11 +359,13 @@ Whitespace is collapsed.
 
 ## Shapes, images, dividers, math
 
+Use `allow-offslide` on an object or group when its placement intentionally extends beyond the canvas. Strict lint still checks text and table fit and warns about other out-of-bounds objects.
+
 ### `<shape>`
 
 | Attribute | Values |
 |---|---|
-| `kind` (alias `shape`) | `rect` (default), `rounded`, `ellipse`, `circle`, `chevron`, `pentagon`, `arrow`, `triangle`, `diamond`, `line`, `brace-left`, `brace-right`, `brace-up`, `brace-down` |
+| `kind` (aliases `shape` and `type`) | `rect` (default), `rounded`, `ellipse`, `circle`, `chevron`, `pentagon`, `arrow`, `triangle`, `diamond`, `hexagon`, `octagon`, `trapezoid`, `parallelogram`, `star`, `plus`, `left-arrow`, `up-arrow`, `down-arrow`, `line`, `brace-left`, `brace-right`, `brace-up`, `brace-down` |
 
 Children are the shape's label and use [inline markup](#text-and-inline-markup). Style with `bg`, `color`, `line`, `radius`, `text-align`, `valign`, `width`, `height`.
 
@@ -408,7 +410,7 @@ Inline SVG markup, including nested viewports. Give it `width` and `height` or l
 </svg>
 ```
 
-In the `.pptx` the SVG is stored as `ppt/media/*.svg` and referenced through `asvg:svgBlip` (PowerPoint 2019 / Microsoft 365 render it as a crisp vector), together with a small PNG fallback for older viewers. The fallback is drawn by a built-in rasterizer that supports `rect`, `circle`, `ellipse`, `line`, `polyline`, `polygon` and `path` (`M L H V C Q Z`); anything else is simply absent from the fallback only. Gradients, text and filters inside SVG are not rasterized.
+In the `.pptx` the SVG is stored as `ppt/media/*.svg` and referenced through `asvg:svgBlip` (PowerPoint 2019 / Microsoft 365 render it as a crisp vector), together with a small PNG fallback for older viewers. The fallback is drawn by a built-in rasterizer that supports `rect`, `circle`, `ellipse`, `line`, `polyline`, `polygon` and `path` (`M L H V C Q Z`). Shapes inherit `fill`, `stroke`, `stroke-width` and `fill-rule` from their groups, and `transform` applies to any element. Anything else is absent from the fallback only, and rounded rectangle corners are drawn square. Gradients, text and filters inside SVG are not rasterized.
 
 ### `<icon />`
 

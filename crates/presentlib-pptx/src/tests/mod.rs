@@ -61,6 +61,51 @@ fn emits_valid_pptx_zip_archive() {
 }
 
 #[test]
+fn identical_images_share_a_part_across_slides_and_keep_their_crop() {
+    let dir = tempfile::tempdir().unwrap();
+    let square = r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><rect width="10" height="10"/></svg>"#;
+    let tall = r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 40"><rect width="10" height="40"/></svg>"#;
+    for (name, svg) in [
+        ("square.svg", square),
+        ("copy.svg", square),
+        ("tall.svg", tall),
+    ] {
+        std::fs::write(dir.path().join(name), svg).unwrap();
+    }
+    let source = r#"<deck>
+      <style>
+        .picture { width: 200pt; height: 100pt; background-size: cover; }
+        .square { background-image: url("square.svg"); }
+        .copy { background-image: url("copy.svg"); }
+        .tall { background-image: url("tall.svg"); }
+      </style>
+      <slide><box class="picture square"/><box class="picture tall"/></slide>
+      <slide><box class="picture copy"/></slide>
+    </deck>"#;
+    let deck = parse_deck_str(source, Some(dir.path())).unwrap();
+    let laid = layout_deck(&style_deck(&deck));
+    let mut archive = open_zip(render_pptx_bytes(&laid, Some(dir.path())).unwrap());
+
+    assert_eq!(
+        archive
+            .file_names()
+            .map(Result::unwrap)
+            .filter(|p| p.starts_with("ppt/media/"))
+            .count(),
+        2
+    );
+    assert_eq!(read_entry(&mut archive, "ppt/media/image1.svg"), square);
+    assert_eq!(read_entry(&mut archive, "ppt/media/image2.svg"), tall);
+    let rels = read_entry(&mut archive, "ppt/slides/_rels/slide2.xml.rels");
+    assert!(rels.contains(r#"Target="../media/image1.svg""#), "{rels}");
+    let slide = read_entry(&mut archive, "ppt/slides/slide2.xml");
+    assert!(
+        slide.contains(r#"<a:srcRect l="0" t="25000" r="0" b="25000"/>"#),
+        "{slide}"
+    );
+}
+
+#[test]
 fn emits_native_smartart_from_tag_attr_and_css() {
     let html = r##"
         <deck title="SmartArt Test" theme="default">
@@ -118,6 +163,34 @@ fn emits_native_smartart_from_tag_attr_and_css() {
 
     let draw1 = read_entry(&mut archive, "ppt/diagrams/drawing1.xml");
     assert!(draw1.contains("<a:gd name=\"adj\""));
+}
+
+#[test]
+fn smartart_picture_is_bound_to_the_data_model() {
+    let dir = tempfile::tempdir().unwrap();
+    let image = r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><rect width="10" height="10"/></svg>"#;
+    std::fs::write(dir.path().join("sample.svg"), image).unwrap();
+    let html = r#"
+        <deck><slide>
+          <smartart type="captioned-pictures" height="180pt">
+            <item img="sample.svg" title="With a picture" />
+            <item title="Without a picture" />
+          </smartart>
+        </slide></deck>
+    "#;
+    let deck = parse_deck_str(html, Some(dir.path())).unwrap();
+    let laid = layout_deck(&style_deck(&deck));
+    let mut archive = open_zip(render_pptx_bytes(&laid, Some(dir.path())).unwrap());
+
+    let data = read_entry(&mut archive, "ppt/diagrams/data1.xml");
+    let relationships = read_entry(&mut archive, "ppt/diagrams/_rels/data1.xml.rels");
+    let layout = read_entry(&mut archive, "ppt/diagrams/layout1.xml");
+    let drawing = read_entry(&mut archive, "ppt/diagrams/drawing1.xml");
+    assert_eq!(data.matches(r#"<a:blip r:embed="rId1""#).count(), 1);
+    assert!(relationships.contains(r#"Target="../media/image1.svg""#));
+    assert_eq!(layout.matches(r#"blipPhldr="1""#).count(), 1);
+    assert!(!layout.contains("r:blip"));
+    assert!(drawing.contains(r#"<a:blip r:embed="rId1""#));
 }
 
 #[test]
@@ -179,6 +252,117 @@ fn table_overlays_and_build_time_conditional_fill_stay_editable() {
     assert!(s1.contains("<a:prstGeom prst=\"ellipse\""));
     assert!(s1.matches("prst=\"straightConnector1\"").count() >= 3);
     assert!(s1.contains("gridSpan=\"2\""));
+}
+
+#[test]
+fn table_overlays_animate_with_their_table() {
+    // A sparkline is drawn as connector shapes beside the table frame, so each table effect
+    // must also target those shapes or the line would sit on the slide before the table enters.
+    for table in [
+        r#"<table animate-sequence='[{"effect":"entrance-fade","trigger":"after-previous","durationMs":400}]'>"#,
+        r#"<table animate="fade">"#,
+    ] {
+        let html = format!(
+            r##"<deck><slide>{table}<tr><td>Row</td><td><sparkline values="1,4,2,5" color="#ff0000"/></td></tr></table></slide></deck>"##
+        );
+        let s1 = read_entry(&mut render_archive(&html), "ppt/slides/slide1.xml");
+        let connectors: Vec<&str> = s1
+            .split("<p:cxnSp>")
+            .skip(1)
+            .filter_map(|shape| shape.split("<p:cNvPr id=\"").nth(1)?.split('"').next())
+            .collect();
+        assert_eq!(connectors.len(), 3, "{table}");
+        for id in connectors {
+            assert!(
+                s1.contains(&format!("<p:spTgt spid=\"{id}\"")),
+                "{table}: sparkline segment {id} is not animated"
+            );
+        }
+    }
+}
+
+#[test]
+fn chart_builds_play_one_part_after_another() {
+    // PowerPoint plays a chart build only from one effect per part. With a single effect on
+    // the whole chart it wipes the chart in at once, whatever the build list says.
+    let html = r##"<deck><slide>
+        <chart kind="stacked_column" categories="A, B, C" animate-sequence='[{"effect":"entrance-wipe","trigger":"with-previous","delayMs":300,"durationMs":500,"build":"series"}]'>
+          <series name="One" values="1,2,3"/><series name="Two" values="2,3,4"/>
+        </chart>
+        <chart kind="line" categories="A, B, C" animate-sequence='[{"effect":"entrance-fade","trigger":"after-previous","durationMs":200,"build":"category"}]'>
+          <series name="Line" values="1,2,3"/>
+        </chart>
+      </slide></deck>"##;
+    let s1 = read_entry(&mut render_archive(html), "ppt/slides/slide1.xml");
+    let effects: Vec<(&str, &str)> = s1
+        .split(r#"presetClass="entr""#)
+        .skip(1)
+        .map(|effect| {
+            let delay = effect.split(r#"<p:cond delay=""#).nth(1).unwrap();
+            let part = effect.split("<a:chart ").nth(1).unwrap();
+            (
+                delay.split('"').next().unwrap(),
+                part.split("/>").next().unwrap(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        effects,
+        [
+            (
+                "300",
+                r#"seriesIdx="-3" categoryIdx="-3" bldStep="gridLegend""#
+            ),
+            ("300", r#"seriesIdx="0" categoryIdx="-4" bldStep="series""#),
+            ("800", r#"seriesIdx="1" categoryIdx="-4" bldStep="series""#),
+            // A line builds by segment, so its first category appears with the second.
+            (
+                "0",
+                r#"seriesIdx="-3" categoryIdx="-3" bldStep="gridLegend""#
+            ),
+            ("0", r#"seriesIdx="-4" categoryIdx="1" bldStep="category""#),
+            (
+                "200",
+                r#"seriesIdx="-4" categoryIdx="2" bldStep="category""#
+            ),
+        ]
+    );
+    // The line chart's block waits for every part of the first build: 300 + 2 × 500 ms.
+    assert!(s1.contains(r#"<p:cond delay="1300"/>"#), "{s1}");
+    assert_eq!(s1.matches(r#"<a:bldChart bld="series"/>"#).count(), 1);
+    assert_eq!(s1.matches(r#"<a:bldChart bld="category"/>"#).count(), 1);
+}
+
+#[test]
+fn table_paragraph_marks_use_the_cell_text_size() {
+    // PowerPoint sizes an empty paragraph by its paragraph mark, which defaults to 18 pt. An
+    // empty cell (here the one holding a sparkline) would make its row taller than the layout,
+    // push every later row down, and leave the overlay shapes out of line with their rows.
+    let html = r##"<deck><slide><table style="font-size: 9pt; font-family: Georgia"><tr><th>Line</th><th>Trend</th></tr><tr><td>Row</td><td><sparkline values="1,4,2,5" color="#ff0000"/></td></tr></table></slide></deck>"##;
+    let s1 = read_entry(&mut render_archive(html), "ppt/slides/slide1.xml");
+    let table = s1
+        .split("<a:tbl>")
+        .nth(1)
+        .and_then(|t| t.split("</a:tbl>").next())
+        .unwrap();
+    let paragraphs: Vec<&str> = table.split("<a:p>").skip(1).collect();
+    assert_eq!(paragraphs.len(), 4);
+    for (index, paragraph) in paragraphs.iter().enumerate() {
+        let mark = paragraph
+            .split("<a:endParaRPr ")
+            .nth(1)
+            .unwrap_or_else(|| panic!("paragraph {index} has no paragraph mark properties"));
+        assert!(mark.contains(r#"sz="900""#), "paragraph {index}: {mark}");
+        assert!(
+            mark.contains(r#"<a:latin typeface="Georgia"/>"#),
+            "paragraph {index}: {mark}"
+        );
+        let header = index < 2;
+        assert!(
+            mark.contains(if header { r#"b="1""# } else { r#"b="0""# }),
+            "paragraph {index}: {mark}"
+        );
+    }
 }
 
 #[test]

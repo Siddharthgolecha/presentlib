@@ -130,14 +130,21 @@ impl Point {
     }
 }
 
-/// A small data label centred on `at`.
-pub(super) fn value_label(at: Point, v: f32, color: Color, theme: &Theme, out: &mut String) {
+/// A small data label centred on `at`, drawn with the label number `format`.
+pub(super) fn value_label(
+    at: Point,
+    v: f32,
+    format: Option<&str>,
+    color: Color,
+    theme: &Theme,
+    out: &mut String,
+) {
     let Point { x, y } = at;
     out.push_str(&format!(
         "  <text x=\"{x:.2}\" y=\"{y:.2}\" text-anchor=\"middle\" dominant-baseline=\"central\" font-family=\"{}\" font-size=\"{SMALL_FONT}\" fill=\"{}\">{}</text>\n",
         xml_escape(&theme.body_font),
         color.to_css(),
-        fmt_num(v)
+        xml_escape(&fmt_label(v, format))
     ));
 }
 
@@ -559,6 +566,119 @@ pub(super) fn fmt_num(v: f32) -> String {
     }
 }
 
+/// The number format of series `s` data labels, as written to the `.pptx`: the series' own `format`,
+/// else the chart-wide one.
+pub(super) fn label_format<'a>(spec: &'a ChartSpec, s: &'a ChartSeries) -> Option<&'a str> {
+    s.format.as_deref().or(spec.data_labels.format.as_deref())
+}
+
+/// A data label for `v` drawn with the Excel number format `format`, as PowerPoint shows it. The
+/// first section of the code is used: fixed (`0.0`) and optional (`0.0#`) decimals, thousands
+/// separators (`#,##0`), scaling commas (`#,##0,`), percent (`0%`), quoted or escaped literals
+/// (`"$"0.0"B"`) and bracketed colours, which are skipped. A missing, `General` or unrecognised code
+/// falls back to [`fmt_num`].
+pub(super) fn fmt_label(v: f32, format: Option<&str>) -> String {
+    let Some(code) = format
+        .map(str::trim)
+        .filter(|c| !c.is_empty() && !c.eq_ignore_ascii_case("general"))
+    else {
+        return fmt_num(v);
+    };
+    let section = code.split(';').next().unwrap_or(code);
+    let (mut prefix, mut suffix, mut pattern) = (String::new(), String::new(), String::new());
+    let mut percent = false;
+    let mut chars = section.chars();
+    while let Some(ch) = chars.next() {
+        let literal = match ch {
+            '"' => Some(chars.by_ref().take_while(|&c| c != '"').collect::<String>()),
+            '\\' => chars.next().map(String::from),
+            '[' => {
+                chars.by_ref().take_while(|&c| c != ']').for_each(drop);
+                None
+            }
+            '_' | '*' => {
+                chars.next();
+                None
+            }
+            '0' | '#' | '?' | '.' | ',' if suffix.is_empty() => {
+                pattern.push(ch);
+                None
+            }
+            '%' => {
+                percent = true;
+                Some("%".to_string())
+            }
+            c => Some(c.to_string()),
+        };
+        if let Some(text) = literal {
+            if pattern.is_empty() {
+                prefix.push_str(&text);
+            } else {
+                suffix.push_str(&text);
+            }
+        }
+    }
+    if !pattern.contains(['0', '#', '?']) {
+        return fmt_num(v);
+    }
+    // Commas after the last digit placeholder divide by 1,000 each; others group thousands.
+    let scaling = pattern.chars().rev().take_while(|&c| c == ',').count();
+    let digits_pattern = pattern.trim_end_matches(',');
+    let (int_part, frac_part) = digits_pattern
+        .split_once('.')
+        .unwrap_or((digits_pattern, ""));
+    let required = frac_part.chars().filter(|&c| c == '0').count();
+    let optional = frac_part
+        .chars()
+        .filter(|&c| matches!(c, '#' | '?'))
+        .count();
+    let grouping = int_part.trim_end_matches(',').contains(',');
+    let mut value = f64::from(v) / 1000f64.powi(scaling as i32);
+    if percent {
+        value *= 100.0;
+    }
+    let mut digits = format!("{:.*}", required + optional, value.abs());
+    if optional > 0 {
+        let keep = digits
+            .find('.')
+            .map_or(digits.len(), |dot| dot + 1 + required);
+        while digits.len() > keep && digits.ends_with('0') {
+            digits.pop();
+        }
+        if digits.ends_with('.') {
+            digits.pop();
+        }
+    }
+    if grouping {
+        digits = group_thousands(&digits);
+    }
+    let sign = if value < 0.0 && digits.chars().any(|c| matches!(c, '1'..='9')) {
+        "-"
+    } else {
+        ""
+    };
+    format!("{sign}{prefix}{digits}{suffix}")
+}
+
+/// Insert a comma between each group of three integer digits.
+fn group_thousands(digits: &str) -> String {
+    let (int, frac) = digits
+        .split_once('.')
+        .map_or((digits, None), |(i, f)| (i, Some(f)));
+    let mut out = String::with_capacity(digits.len() + int.len() / 3);
+    for (i, ch) in int.chars().enumerate() {
+        if i > 0 && (int.len() - i) % 3 == 0 {
+            out.push(',');
+        }
+        out.push(ch);
+    }
+    if let Some(frac) = frac {
+        out.push('.');
+        out.push_str(frac);
+    }
+    out
+}
+
 /// Plot geometry and value axes (primary, secondary) trendlines are drawn against.
 #[derive(Clone, Copy)]
 pub(super) struct TrendScale {
@@ -626,5 +746,28 @@ pub(super) fn open_mark(out: &mut String, enabled: bool, series: usize, category
 pub(super) fn close_mark(out: &mut String, enabled: bool) {
     if enabled {
         out.push_str("</g>");
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::fmt_label;
+
+    #[test]
+    fn label_formats_follow_the_number_format_code() {
+        assert_eq!(fmt_label(37.0, None), "37");
+        assert_eq!(fmt_label(37.0, Some("General")), "37");
+        assert_eq!(fmt_label(37.0, Some("0.0")), "37.0");
+        assert_eq!(fmt_label(254.098, Some("0.0")), "254.1");
+        assert_eq!(fmt_label(2.5, Some("0.0#")), "2.5");
+        assert_eq!(fmt_label(2.567, Some("0.0#")), "2.57");
+        assert_eq!(fmt_label(478834.0, Some("#,##0")), "478,834");
+        assert_eq!(fmt_label(478834.0, Some("#,##0.0,")), "478.8");
+        assert_eq!(fmt_label(0.488, Some("0.0%")), "48.8%");
+        assert_eq!(fmt_label(132.2, Some("\"$\"0.0\"B\"")), "$132.2B");
+        assert_eq!(fmt_label(-0.1, Some("0.0;(0.0)")), "-0.1");
+        assert_eq!(fmt_label(-0.01, Some("0.0")), "0.0");
+        assert_eq!(fmt_label(12.0, Some("[Blue]0")), "12");
+        assert_eq!(fmt_label(12.0, Some("@")), "12");
     }
 }

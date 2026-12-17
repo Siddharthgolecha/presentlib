@@ -190,6 +190,9 @@ fn element_from_bytes(
     let local_name = strip_ns(&raw_name).to_string();
     let (namespace, _) = reader.resolver().resolve_element(e.name());
     let namespace = match namespace {
+        ResolveResult::Bound(uri) if uri.as_ref() == crate::math::OMML_NS.as_bytes() => {
+            Some(crate::math::OMML_NS)
+        }
         ResolveResult::Bound(uri) => crate::transitions::known_namespace(uri.as_ref()),
         _ => None,
     };

@@ -3,7 +3,8 @@ use std::process::ExitCode;
 
 use clap::Args;
 use presentlib_ir::{Diagnostic, DiagnosticLevel, NodeKind};
-use presentlib_layout::LayoutNode;
+use presentlib_layout::{LayoutNode, LayoutSlide};
+use presentlib_svg::{SvgOptions, TextWrap, text_wraps};
 
 use crate::pipeline::{CliResult, compile_layout, has_strict_diagnostics, print_diagnostics};
 
@@ -20,6 +21,9 @@ pub(crate) struct LintArgs {
     /// Check that informative visuals have accessibility descriptions.
     #[arg(long)]
     accessibility: bool,
+    /// Flag short text that wraps in the previews and numbers split from their units.
+    #[arg(long)]
+    typography: bool,
     /// Fail with non-zero exit code if any warning is emitted
     #[arg(long)]
     strict: bool,
@@ -31,6 +35,15 @@ pub(crate) fn run(args: LintArgs) -> CliResult<ExitCode> {
         for node in &slide.root.children {
             check_accessibility(node, slide.index, args.accessibility, &mut laid.diagnostics);
         }
+        check_advance(slide, &mut laid.diagnostics);
+    }
+    if args.typography {
+        let opts = SvgOptions {
+            base_dir: args.input.parent().map(PathBuf::from),
+            ..Default::default()
+        };
+        let wraps = text_wraps(&laid, &opts);
+        laid.diagnostics.extend(wraps.iter().filter_map(check_wrap));
     }
     print_diagnostics(&laid.diagnostics);
     if !has_strict_diagnostics(&laid.diagnostics) {
@@ -87,5 +100,161 @@ fn check_accessibility(
         for child in &node.children {
             check_accessibility(child, slide, check_missing, diagnostics);
         }
+    }
+}
+
+/// PowerPoint starts the `advance-after` timer when the incoming transition ends, and cuts off
+/// any effect still running when it fires.
+fn check_advance(slide: &LayoutSlide, diagnostics: &mut Vec<Diagnostic>) {
+    let Some(after) = slide.advance.after_ms else {
+        return;
+    };
+    let Some(end) = slide.animations.automatic_end_ms() else {
+        return;
+    };
+    if end > after {
+        diagnostics.push(Diagnostic {
+            level: DiagnosticLevel::Warning,
+            slide: Some(slide.index + 1),
+            node_id: slide.root.node.id.clone(),
+            span: slide.root.node.span,
+            message: format!(
+                "advance-after is {after}ms but the automatic effects run until {end}ms; the \
+                 slide advances on the timer and cuts off effects still running. Set \
+                 advance-after to at least {end}ms"
+            ),
+        });
+    }
+}
+
+/// Units that read wrongly when a line break separates them from their number.
+const UNITS: &[&str] = &[
+    "%", "°", "°c", "°f", "k", "m", "cm", "mm", "km", "km/h", "km/s", "m/s", "mph", "kg", "g", "t",
+    "lb", "s", "ms", "min", "h", "hr", "n", "kn", "mn", "w", "kw", "mw", "gw", "kwh", "hz", "khz",
+    "mhz", "ghz", "kb", "mb", "gb", "tb", "px", "pt", "x", "×", "au", "ly", "million", "billion",
+    "trillion", "bn",
+];
+
+/// Most words a line can hold and still count as a label, where a wrap is usually unplanned.
+const LABEL_WORDS: usize = 6;
+
+fn check_wrap(wrap: &TextWrap) -> Option<Diagnostic> {
+    let quoted = wrap
+        .lines
+        .iter()
+        .map(|line| format!("\"{}\"", clip(line)))
+        .collect::<Vec<_>>()
+        .join(" / ");
+    let message = if let Some((number, unit)) = split_unit(&wrap.lines) {
+        format!(
+            "<{}> \"{number}\" and \"{unit}\" are split across lines ({quoted}); join them \
+             with &nbsp;",
+            wrap.tag
+        )
+    } else if wrap
+        .lines
+        .iter()
+        .flat_map(|line| line.split_whitespace())
+        .filter(|word| word.chars().any(char::is_alphanumeric))
+        .count()
+        <= LABEL_WORDS
+    {
+        format!(
+            "<{}> short text wraps onto {} lines ({quoted}); widen or shorten it, or break it \
+             with <br>",
+            wrap.tag,
+            wrap.lines.len()
+        )
+    } else {
+        return None;
+    };
+    Some(Diagnostic {
+        level: DiagnosticLevel::Warning,
+        slide: Some(wrap.slide),
+        node_id: wrap.node_id.clone(),
+        span: wrap.span,
+        message,
+    })
+}
+
+/// The first soft break that leaves a number at the end of one line and its unit at the start
+/// of the next.
+fn split_unit(lines: &[String]) -> Option<(&str, &str)> {
+    lines.windows(2).find_map(|pair| {
+        let number = pair[0].split_whitespace().last()?;
+        let unit = pair[1].split_whitespace().next()?;
+        let digits =
+            number.trim_start_matches(['≈', '~', '<', '>', '±', '+', '−', '-', '$', '€', '£']);
+        let is_number = digits.starts_with(|c: char| c.is_ascii_digit())
+            && digits
+                .trim_end_matches([',', '.'])
+                .chars()
+                .all(|c| c.is_ascii_digit() || c == ',' || c == '.');
+        let bare = unit
+            .trim_end_matches([',', '.', ';', ':', ')'])
+            .to_lowercase();
+        (is_number && UNITS.contains(&bare.as_str())).then_some((number, unit))
+    })
+}
+
+fn clip(line: &str) -> String {
+    const MAX: usize = 40;
+    if line.chars().count() <= MAX {
+        line.to_owned()
+    } else {
+        format!("{}…", line.chars().take(MAX - 1).collect::<String>())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{check_wrap, split_unit};
+    use presentlib_svg::TextWrap;
+
+    fn wrap(lines: &[&str]) -> TextWrap {
+        TextWrap {
+            slide: 3,
+            node_id: None,
+            span: None,
+            tag: "p".into(),
+            lines: lines.iter().map(|line| (*line).to_owned()).collect(),
+        }
+    }
+
+    #[test]
+    fn finds_numbers_split_from_units() {
+        let lines = [
+            "DASHED: HUBBLE'S 2.4".to_owned(),
+            "m, SAME SCALE".to_owned(),
+        ];
+        assert_eq!(split_unit(&lines), Some(("2.4", "m,")));
+        let lines = ["about ≈2,940".to_owned(), "t at liftoff".to_owned()];
+        assert_eq!(split_unit(&lines), Some(("≈2,940", "t")));
+        let lines = ["launched in 1969".to_owned(), "and returned".to_owned()];
+        assert_eq!(split_unit(&lines), None);
+    }
+
+    #[test]
+    fn flags_short_labels_but_not_body_text() {
+        let label = check_wrap(&wrap(&["LEAVING THE", "PAD"])).unwrap();
+        assert_eq!(label.slide, Some(3));
+        assert!(
+            label
+                .message
+                .contains("short text wraps onto 2 lines (\"LEAVING THE\" / \"PAD\")")
+        );
+        let separators = check_wrap(&wrap(&["ARMSTRONG ·", "COLLINS ·", "ALDRIN"])).unwrap();
+        assert!(separators.message.contains("onto 3 lines"));
+        let body = wrap(&[
+            "Hold-down arms keep the rocket pinned",
+            "until all five engines reach full thrust.",
+        ]);
+        assert!(check_wrap(&body).is_none());
+        let unit = check_wrap(&wrap(&[
+            "Hold-down arms release at 33.4",
+            "MN of thrust, after ignition starts",
+        ]))
+        .unwrap();
+        assert!(unit.message.contains("\"33.4\" and \"MN\" are split"));
     }
 }

@@ -130,6 +130,15 @@ pub enum ShapeKind {
     Arrow,
     Triangle,
     Diamond,
+    Hexagon,
+    Octagon,
+    Trapezoid,
+    Parallelogram,
+    Star,
+    Plus,
+    LeftArrow,
+    UpArrow,
+    DownArrow,
     Line,
     BraceLeft,
     BraceRight,
@@ -150,6 +159,15 @@ impl ShapeKind {
             Self::Arrow => "arrow",
             Self::Triangle => "triangle",
             Self::Diamond => "diamond",
+            Self::Hexagon => "hexagon",
+            Self::Octagon => "octagon",
+            Self::Trapezoid => "trapezoid",
+            Self::Parallelogram => "parallelogram",
+            Self::Star => "star",
+            Self::Plus => "plus",
+            Self::LeftArrow => "left-arrow",
+            Self::UpArrow => "up-arrow",
+            Self::DownArrow => "down-arrow",
             Self::Line => "line",
             Self::BraceLeft => "brace-left",
             Self::BraceRight => "brace-right",
@@ -170,6 +188,15 @@ impl ShapeKind {
             "arrow" => Self::Arrow,
             "triangle" => Self::Triangle,
             "diamond" => Self::Diamond,
+            "hexagon" => Self::Hexagon,
+            "octagon" => Self::Octagon,
+            "trapezoid" => Self::Trapezoid,
+            "parallelogram" => Self::Parallelogram,
+            "star" => Self::Star,
+            "plus" => Self::Plus,
+            "left-arrow" => Self::LeftArrow,
+            "up-arrow" => Self::UpArrow,
+            "down-arrow" => Self::DownArrow,
             "line" => Self::Line,
             "brace-left" | "left-brace" => Self::BraceLeft,
             "brace-right" | "right-brace" => Self::BraceRight,
@@ -769,6 +796,13 @@ impl Node {
             hidden: false,
             kind,
         }
+    }
+
+    /// Whether the author explicitly accepts overflow beyond the slide canvas.
+    pub fn allows_offslide(&self) -> bool {
+        self.attrs
+            .get("allow-offslide")
+            .is_some_and(|value| value.is_empty() || value.eq_ignore_ascii_case("true"))
     }
 
     /// A named element that can be matched as one editable PowerPoint object.

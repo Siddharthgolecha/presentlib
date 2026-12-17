@@ -1,0 +1,19 @@
+{
+  "name": "presentlib",
+  "version": "0.8.0",
+  "description": "Plan, write, animate and check presentlib decks so they compile to well-designed, editable PowerPoint files.",
+  "author": {
+    "name": "Siddharth Golecha",
+    "url": "https://github.com/Siddharthgolecha/presentlib"
+  },
+  "homepage": "https://github.com/Siddharthgolecha/presentlib",
+  "repository": "https://github.com/Siddharthgolecha/presentlib",
+  "license": "Apache-2.0",
+  "keywords": [
+    "presentations",
+    "powerpoint",
+    "pptx",
+    "slides",
+    "html"
+  ]
+}

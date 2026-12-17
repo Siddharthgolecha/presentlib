@@ -1,0 +1,60 @@
+{
+  "chapter": {"key": "finale", "label": "FINALE · SEVENTY YEARS"},
+  "beats": [
+      {
+        "id": "finale",
+        "year": "1957 – 2026",
+        "lead": 1400,
+        "captions": [
+              "Since Sputnik, about 750 people have flown above 100 km, the edge of space, and about 650 reached orbit.",
+              "Only 28 have left low Earth orbit: 24 Apollo astronauts, and the four who flew around the Moon on Artemis II.",
+              "Valery Polyakov stayed 437 days on a single flight; Oleg Kononenko has spent more than 1,110 days in space.",
+              "About 17,300 working satellites circle Earth today, and the ISS has had a crew aboard every day since November 2000.",
+              "And Voyager 1, launched in 1977, still calls home from more than a light-day away."
+            ],
+        "linger": [0, 0, 0, 0, 1600],
+        "stats": [
+            {"v": "≈750", "u": "people", "l": "FLOWN ABOVE 100 KM", "at": [0, 500]},
+            {"v": "≈650", "u": "people", "l": "REACHED ORBIT", "at": [0, 1700]},
+            {"v": "28", "u": "people", "l": "BEYOND LOW EARTH ORBIT", "at": [1, 400]},
+            {"v": "12", "u": "people", "l": "WALKED ON THE MOON", "at": [1, 1500]},
+            {"v": "406,771", "u": "km", "l": "FARTHEST HUMANS,\nARTEMIS\u00a0II", "at": [1, 2700]},
+            {"v": "437", "u": "days", "l": "LONGEST FLIGHT · POLYAKOV", "at": [2, 400]},
+            {"v": "1,110+", "u": "days", "l": "MOST DAYS · KONONENKO", "at": [2, 2000]},
+            {"v": "≈17,300", "u": "satellites", "l": "WORKING IN ORBIT, 2026", "at": [3, 400]},
+            {"v": "26", "u": "years", "l": "ISS CREWED NONSTOP", "at": [3, 2600]},
+            {"v": "≈25.9", "u": "billion km", "l": "VOYAGER 1 FROM EARTH", "at": [4, 500]}
+          ],
+        "sources": ["fin-people", "nasa-apollo-missions", "ret-s28", "fin-polyakov", "fin-kononenko", "fin-satellites", "orb-nasa-iss", "fur-voyager-lightday"]
+      },
+      {
+        "id": "credits",
+        "year": "1957 – 2026",
+        "captions": ["Thank you for watching."],
+        "tail": 2600,
+        "sources": []
+      }
+    ],
+  "data": {
+    "finCraft": [
+        {"name": "SPUTNIK 1", "year": "1957", "fact": "83.6 kg", "art": "sputnik"},
+        {"name": "VOSTOK 1", "year": "1961", "fact": "1 orbit, 108 min", "art": "vostok"},
+        {"name": "SATURN V", "year": "1967", "fact": "13 flights", "art": "saturnV", "pulse": [1, 200]},
+        {"name": "LUNAR MODULE", "year": "1968", "fact": "6 Moon landings", "art": "lm", "pulse": [1, 500]},
+        {"name": "VOYAGER 1", "year": "1977", "fact": "≈25.9 billion km", "art": "voyager", "pulse": [4, 300]},
+        {"name": "SHUTTLE", "year": "1981", "fact": "135 missions", "art": "shuttle"},
+        {"name": "HUBBLE", "year": "1990", "fact": "≈1.7 M observations", "art": "hubble"},
+        {"name": "ISS", "year": "1998", "fact": "crewed since 2000", "art": "iss", "pulse": [3, 2400]},
+        {"name": "PERSEVERANCE", "year": "2020", "fact": "1,025 kg rover", "art": "rover"},
+        {"name": "WEBB", "year": "2021", "fact": "6.5 m mirror", "art": "sunshield"},
+        {"name": "ORION", "year": "2014", "fact": "Artemis II, 2026", "art": "orion", "pulse": [1, 800]}
+      ]
+  },
+  "sources": {
+    "fin-people": "Jonathan McDowell, planet4589.org, space traveller counts (FAI 100 km line and orbital), November – December 2026",
+    "fin-polyakov": "SpacePolicyOnline, Two cosmonauts set new ISS duration record (Polyakov's 437-day Mir flight, 1994 – 1995)",
+    "fin-kononenko": "Astronomy, Oleg Kononenko reaches 1,000 days in space (1,110 d 14 h over five flights, to 23 September 2024)",
+    "fin-satellites": "Orbital Intel, How many satellites are in orbit (Jonathan McDowell count, 26 November 2026)"
+  },
+  "credits": []
+}

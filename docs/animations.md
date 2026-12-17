@@ -1,6 +1,6 @@
 # PowerPoint object animations
 
-Use CSS for reusable presets and `animate-sequence` for sequences involving several objects. Studio Presenter and Playground fullscreen play the sequence. PowerPoint exports the effects into the Animation Pane. Static SVG, PNG and PDF previews show the full slide.
+Use CSS for reusable presets and `animate-sequence` for steps with individual settings. Studio Presenter and Playground fullscreen play the sequence. Find the exported effects in PowerPoint's Animation Pane. Static SVG, PNG and PDF previews show the full slide by default. Pass `--initial-preview` to omit objects whose first visibility effect is an entrance. PowerPoint’s editor shows all editable objects. Use Slide Show or the Animation Pane to see their timed appearance.
 
 ## CSS presets
 
@@ -41,18 +41,35 @@ A motion path starts from the object's center. Unitless coordinates inside `path
 
 `animate-sequence` takes a JSON array. Each step has an `effect` without the CSS `pptx-` prefix. It can also set `order`, `durationMs`, `delayMs`, `trigger`, `build`, `path`, `option`, and `options`. Set `order` on individual steps to interleave effects across objects. Steps with no order follow those with an explicit order.
 
+Deck scripts can build these arrays with [`presentlib.motion`](js-templates.md#motion-helpers), which writes With Previous steps at absolute delays and works out how long a self-running slide needs. [`presentlib.sankey`](js-templates.md#sankey-diagrams) uses it to time a flow diagram that pours from left to right.
+
 ```html
-<script>
-  const routeSteps = [
-    { effect: "entrance-fade", order: 10, durationMs: 350 },
-    { effect: "emphasis-spin", order: 30, options: { amount: 12 } }
-  ];
-</script>
-<p animate-sequence="{{ routeSteps }}">West Pier route</p>
-<p style="animation: pptx-entrance-appear; animation-order: 20">Market landing</p>
+<deck title="Route order">
+  <script>
+    const routeSteps = [
+      { effect: "entrance-fade", order: 10, durationMs: 350 },
+      { effect: "emphasis-spin", order: 30, options: { amount: 12 } }
+    ];
+  </script>
+  <slide>
+    <p animate-sequence="{{ routeSteps }}">West Pier route</p>
+    <p style="animation: pptx-entrance-appear; animation-order: 20">Market landing</p>
+  </slide>
+</deck>
 ```
 
-Deck scripts run during compilation in CLI, Studio and Python. Paste the equivalent JSON directly into `animate-sequence` in Playground. An explicit sequence overrides CSS. CSS overrides legacy `animate*` settings on the same object. Use `[]` to clear the explicit sequence.
+Deck scripts run during compilation in CLI, Studio and Python. In Playground, pass the array as literal JSON.
+
+```html
+<deck title="Route order">
+  <slide>
+    <p animate-sequence='[{"effect":"entrance-fade","order":10,"durationMs":350},{"effect":"emphasis-spin","order":30,"options":{"amount":12}}]'>West Pier route</p>
+    <p style="animation: pptx-entrance-appear; animation-order: 20">Market landing</p>
+  </slide>
+</deck>
+```
+
+Advance once to reveal West Pier, again to reveal Market, and a third time to rotate the West Pier label. An explicit sequence supplies the effects. Steps without a `trigger` use the corresponding CSS `animation-trigger` if present, or `on-click` by default. CSS overrides legacy `animate*` settings on the same object. Use `[]` to clear the explicit sequence.
 
 Use `<group>` or the `group` attribute to animate several shapes together. For chart and SmartArt builds, animate the chart or diagram itself. A shape trigger references the unique HTML ID of a visible target on the same slide.
 
@@ -63,7 +80,11 @@ Use `<group>` or the `group` attribute to animate several shapes together. For c
 - In `options`, `amount` sets Spin in degrees, Grow/Shrink in percent of the original size, or Transparency in percent opacity. `color` supplies a hexadecimal color for color emphasis. Motion paths accept `locked` to preserve their slide position when the shape moves in PowerPoint and `reversePath` to play the path from its endpoint.
 - Use `iterations` for a fixed repeat count or `repeatUntil` with `next-click` or `slide-end`. The `options` fields `autoReverse`, `rewind`, `smoothStart`, and `smoothEnd` control the effect's timing. The smooth values are percentages.
 - Text builds accept `all-at-once`, `paragraph`, `word`, and `character`. With `all-at-once`, the paragraphs run in parallel on a single click. With `paragraph`, each paragraph gets its own advance. A styled text background joins the build by default. Set `options.animateBackground` to `false` to keep it separate. The default without a text build is PowerPoint's As One Object.
-- Chart builds accept `series`, `category`, `series-element`, and `category-element`. SmartArt builds accept `one-by-one`, `level`, `branch`, and `level-one-by-one`.
+- Chart builds accept `series`, `category`, `series-element`, and `category-element`.
+  - The step's duration applies to each part. The parts play one after another, so a four-category build of 300 ms takes 1.2 s. The chart's axes, gridlines and legend enter with the first part.
+  - A line or area chart builds by segment, so its first category appears with the second.
+  - `presentlib lint` counts every part when it checks a slide's `advance-after`.
+- SmartArt builds accept `one-by-one`, `level`, `branch`, and `level-one-by-one`.
 
 Each authored animation list is limited to 256 entries and 512 KiB. The compiler allows up to 4,096 expanded effects per slide and applies deck-wide byte limits during styling and layout. Studio and Playground can display a static slide when playback artwork or browser animation work exceeds its limit.
 
@@ -80,6 +101,8 @@ Each authored animation list is limited to 256 entries and 512 KiB. The compiler
 ## Examples and verification
 
 Run the [catalog](../examples/animations/catalog.html) in Studio or export it as PPTX. The [Harbor dispatch deck](../examples/animations/harbor.html) demonstrates a CSS preset, an interleaved sequence generated by JavaScript, and a motion path triggered by clicking a shape.
+
+The [shuttle rehearsal](guide/06-structure-and-presentation.md#rehearse-animations-and-transitions) walks through a paragraph build, a shape-triggered motion path written as literal JSON, and timed slide advance in a single deck.
 
 ```sh
 presentlib dev examples/animations/harbor.html

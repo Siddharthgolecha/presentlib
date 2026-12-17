@@ -11,7 +11,7 @@ Full references (read when this sheet is not enough):
 
 ## Workflow
 1. Write deck.html (+ optional .css, .csv, .js next to it). `--template brand.pptx` (build, lint, dev, inspect) inherits a corporate template.
-2. `presentlib lint deck.html --strict`. Exit 1 on any warning: element outside the slide, text overflow, SmartArt that does not fit.
+2. `presentlib lint deck.html --strict`. Exit 1 on any warning: element outside the slide, text overflow, SmartArt that does not fit, or `advance-after` firing before the slide's automatic effects end. Add `--accessibility` for missing alt text and `--typography` for short labels that wrap and numbers split from their units (fix with `<br />` or `&nbsp;`).
 3. Fix warnings, repeat. Then `presentlib build deck.html [-o out.pptx] [--svg dir]`. `--svg dir` writes slide-N.svg previews.
 4. `presentlib inspect deck.html` prints the parsed deck as JSON (after template expansion). Add `--layout` for resolved boxes.
 
@@ -46,7 +46,8 @@ chart kind=column|bar|stacked_column|stacked_bar|stacked_column_100|stacked_bar_
   attrs: title categories="a, b" colors="..." values="..." show-values show-percent show-legend="false" format hole gap-width first-angle
   children: <series name kind=column|line|area axis=right color values x sizes marker=none|circle|square|diamond|triangle|auto label-points> <trendline type=linear|exponential|logarithmic|polynomial|power|moving-average order period color dashed label display-eq display-r2 /> <axis pos title min max major-interval minor-interval tick-direction=none|inside|outside|cross minor-tick-direction major-gridlines minor-gridlines autoscale=locked|auto scale=log log-base gridline-color gridline-width gridline-dash> <ref-line axis value label color dashed> <legend pos=bottom|top|left|right> <datalabels> <plot-area x y w h>
 smartart (see below). Any unrecognized HTML tag becomes a generic container with a non-fatal advisory diagnostic.
-Every element: id class style, animate=appear|fade|fly-in|wipe|zoom|float-in|split|fade-out|disappear|pulse|grow animate-trigger=on-click|with-previous|after-previous animate-delay= animate-dir=left|right|up|down animate-order animate-duration, group.
+Every element: id, class, style, group, morph-id. Use the same morph-id on matching objects on consecutive slides and give each match a unique name within its slide.
+Object animation: `animation: pptx-entrance-fade 350ms`, `animation-order`, `animation-trigger: on-click|with-previous|after-previous|click(#object-id)`, `animation-build: paragraph` for list items. Add `group` to animate a container and its children together. Use `animate-sequence` for a JSON array of individually configured effects. See docs/animations.md for presets, paths, and legacy animate attributes.
 Transitions on <slide>/<deck> use transition, transition-dir, transition-option, transition-duration, advance-on-click and advance-after. See docs/transitions.md for the full catalog.
 
 ## Attributes that are CSS shortcuts
@@ -68,7 +69,7 @@ Visual: background (colour, linear-gradient(...), radial-gradient(...) or url(..
 Text (inherited): color font-family font-size font-weight(light normal medium semibold bold) font-style(italic) line-height(number) white-space text-align vertical-align letter-spacing text-transform(uppercase|lowercase|capitalize|none) text-decoration(underline|line-through|none) direction(ltr|rtl) list-style-type(none|disc|dash|decimal|lower-alpha|upper-alpha|lower-roman|upper-roman)
 Chart gridlines (`chart axis { ... }`): gridline-color gridline-width gridline-dash(solid|dashed|dotted) minor-gridline-color minor-gridline-width minor-gridline-dash.
 `@font-face { font-family; src: url(x.ttf); font-embed: auto|none }` loads and embeds local fonts (not in WASM).
-Static `<component name="...">` / `<template id="...">` (with `class`/`id`/`style`/`data-*`/`aria-*` forwarding and named `<slot name="...">`) work everywhere including WASM without QuickJS.
+Static `<component name="...">` / `<template id="...">` (with layout, styling and `morph-id` forwarding and named `<slot name="...">`) work everywhere including WASM without QuickJS.
 Unknown properties and unsupported HTML tags emit non-fatal advisory diagnostics. Check with lint and inspect.
 
 ## Templates and JS (build time only; not available in WASM/playground)
@@ -88,7 +89,9 @@ Unknown properties and unsupported HTML tags emit non-fatal advisory diagnostics
 - Component attrs become props: `label` and `props.label`. Hyphens become underscores (`value-color` -> `value_color`).
 - BUG: never use a JS reserved word as an attribute on a component use site (class, for, default, new, if, return, var). It fails randomly with
   `invalid destructuring target` or reads as empty. Use another name: `<kpi variant="hot">` and `<box class="{{ variant }}">` inside.
-- Static `<component name="...">` and `<template id="...">` (without `p-for`/`p-if`/`{{ }}`) also expand in WASM, forwarding `class`, `id`, `style`, `data-*`, and `aria-*` onto single-root outputs and supporting named `<slot name="...">` with fallback content.
+- Static `<component name="...">` and `<template id="...">` (without `p-for`/`p-if`/`{{ }}`) also expand in WASM, forwarding `class`, `id`, `style`, `x`, `y`, `width`, `height`, `morph-id`, `data-*`, and `aria-*` onto single-root outputs and supporting named `<slot name="...">` with fallback content.
+- `presentlib.motion` builds `animate-sequence` arrays: `const { enter, leave, life, loop, along, glide, kenburns, seq, shift, end, track, svgPath, motionPath, ellipse, memo } = presentlib.motion;`. Steps are With Previous at absolute ms delays. `advance-after="{{ end(steps, narration.endMs) + 400 }}ms"` covers effects and caption reading time. Native CLI only; Playground has no scripts.
+- `presentlib.sankey({ nodes, links, columns | x+width, top, scale | height, gap, nodeWidth, pour })` lays out a Sankey diagram: `nodes` `{ id, color, column, value, gap, align, y }`, `links` `{ from, to, value, color, opacity }`, stacked in listed order. Returns `nodes` (x, y, w, h, mid, color, railColor, at, seq, railSeq), `ribbons` (x, y, w, h, d, svg, at, seq), `done`, `node(id)`, `at(id)`. Draw each ribbon as its own `<svg viewBox="{{ r.x }} {{ r.y }} {{ r.w }} {{ r.h }}">{{ r.svg }}</svg>` so its left wipe pours source to target. Native CLI only.
 - Built-in components: stat(value label detail layout value_color value_size label_size), callout(value title; slot=body),
   legend-item(color marker; slot=label), process-step(kind color title; slot=body).
 - Limits: 500 ms total, 32 MB. `<script>` inside a <component> is not run. Inline **bold** / {color:text} markup does not exist in HTML. Use <b> and color=.
@@ -164,4 +167,4 @@ CSS: smartart, smartart-style, smartart-colors. Invalid values are ignored silen
   </slide>
 </deck>
 ```
-More examples: examples/hello.html, examples/data_driven.html, examples/charts_gallery.html, examples/smartart_gallery.html, examples/multifile/, and the guide examples in examples/guide/ (one folder per chapter).
+More examples: examples/hello.html, examples/data_driven.html, examples/charts_gallery.html, examples/smartart_gallery.html, examples/multifile/, and the guide examples in examples/guide/ (one folder per chapter). For self-running animated decks, see examples/guide/10-cookbook/escape-velocity/: every effect is With Previous at an absolute delay, and each slide sets advance-after to its full scene length. The timer starts after the incoming transition, and effects still running when it fires are cut off.

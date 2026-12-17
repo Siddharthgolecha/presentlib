@@ -1,0 +1,304 @@
+<!doctype html>
+<!--
+  Annual results review: Apple FY2026, built from the company's published statements.
+  An independent presentlib demo: not an official Apple presentation, and not affiliated with or
+  connected to Apple Inc.
+
+  data/statements.json   reported statement lines in $ millions, with their sources
+  data/segment-map.json  land cells for each reportable segment (from tools/segment-map.py)
+  review.js              reconciliation checks, derived figures, diagram geometry and timelines (build-time only)
+  styles.css             Inter type scale, colours and entrance presets
+  fonts/                 Inter, subset and embedded in the .pptx (SIL Open Font License, fonts/OFL.txt)
+  wordmark-dark.svg      the presentlib wordmark for dark backgrounds, from assets/branding/, for the credit
+
+  Every number on the slides is computed in review.js. The headlines are editorial: read them again
+  when the data changes. The five category blocks keep their morph-ids from slide to slide: Morph
+  zooms into them on the opening, then carries them to the cover bar, the income flow, the product
+  headers and the FY2026 column of the trend chart. The close shrinks the last white page back into
+  the opening treemap.
+-->
+<deck title="Annual results review: Apple FY2026" author="presentlib example" size="16:9"
+      transition="morph" transition-option="objects" transition-duration="900ms">
+  <link rel="stylesheet" href="styles.css" />
+  <script src="review.js"></script>
+
+  <!-- Opening, after the logo zoom-through: the category treemap over a night map of the segments. -->
+  <slide name="open" transition="fade" transition-duration="1200ms" advance-after="2200ms"
+         notes="An independent demo built from Apple's published statements. It is not an Apple presentation.">
+    <shape morph-id="night" x="0pt" y="0pt" width="960pt" height="540pt" fill="{{ NIGHT }}" decorative />
+    <svg morph-id="world" viewBox="0 0 {{ MAP.cols }} {{ MAP.rows }}" x="{{ opening().map.x }}pt" y="{{ opening().map.y }}pt"
+         width="{{ opening().map.w }}pt" height="{{ opening().map.h }}pt" decorative>{{ nightMap() }}</svg>
+    <shape p-for="b in opening().blocks" morph-id="{{ b.c.morph }}" x="{{ b.x }}pt" y="{{ b.y }}pt" width="{{ b.w }}pt" height="{{ b.h }}pt" fill="{{ b.c.color }}" decorative />
+    <p class="disc" morph-id="disclaimer" x="180pt" y="486pt" width="600pt">{{ DISCLAIMER }}</p>
+  </slide>
+
+  <!-- Morph flies into the largest block until it fills the frame; the title fades in on it. -->
+  <slide name="title" transition="morph" transition-option="objects" transition-duration="1300ms" advance-after="2800ms"
+         notes="Fiscal {{ ST.years[3].slice(2) }} in review.">
+    <!-- The night backdrop and the map leave once the block covers them, so the pull-back to the
+         cover reveals white instead of cross-fading dark to white. -->
+    <shape morph-id="night" x="0pt" y="0pt" width="960pt" height="540pt" fill="{{ NIGHT }}" animate-sequence="{{ COVERED }}" decorative />
+    <svg morph-id="world" viewBox="0 0 {{ MAP.cols }} {{ MAP.rows }}" x="{{ opening().mapZoomed.x }}pt" y="{{ opening().mapZoomed.y }}pt"
+         width="{{ opening().mapZoomed.w }}pt" height="{{ opening().mapZoomed.h }}pt" animate-sequence="{{ COVERED }}" allow-offslide decorative>{{ nightMap() }}</svg>
+    <shape p-for="b in opening().zoomed" morph-id="{{ b.c.morph }}" x="{{ b.x }}pt" y="{{ b.y }}pt" width="{{ b.w }}pt" height="{{ b.h }}pt" fill="{{ b.c.color }}" allow-offslide decorative />
+    <p class="k c flood" x="80pt" y="216pt" width="800pt" animate-sequence="{{ show(150, 900) }}">INDEPENDENT FINANCIAL REVIEW</p>
+    <p class="company" x="80pt" y="232pt" width="800pt" animate-sequence="{{ show(250, 900) }}">Apple Inc.</p>
+    <h1 class="tag" x="80pt" y="266pt" width="800pt" animate-sequence="{{ show(350, 900) }}">Fiscal {{ ST.years[3].slice(2) }} in review</h1>
+    <p class="disc flood" morph-id="disclaimer" x="180pt" y="486pt" width="600pt">{{ DISCLAIMER }}</p>
+  </slide>
+
+  <!-- 1 · Cover: Morph pulls back out of the zoom into the bar of FY2026 sales by category. -->
+  <slide name="cover" transition="morph" transition-option="objects" transition-duration="1200ms"
+         notes="Apple's fiscal {{ ST.years[3].slice(2) }} in one page. Net sales of ${{ bn(T[3]) }} billion, up {{ grew(T[3], T[2]) }}, with {{ CATS[0].name }} at {{ share(CATS[0].v, T[3]) }} of the total.">
+    <p class="k a1 fade" x="32pt" y="40pt" width="600pt">APPLE INC. · INDEPENDENT ANNUAL RESULTS REVIEW · FISCAL YEAR {{ ST.years[3].slice(2) }}</p>
+    <h1 class="hero a2 rise">A record year: ${{ bn(T[3]) }} billion<br />in net sales</h1>
+    <p class="lede a3 fade" x="32pt" y="178pt" width="600pt">Fiscal {{ ST.years[3].slice(2) }} ended on {{ ST.yearEnd[1] }}. Net sales rose {{ grew(T[3], T[2]) }}, against {{ grew(T[2], T[1]) }} in FY2025 and {{ grew(T[1], T[0]) }} in FY2024. Net income grew {{ grew(I.netIncome[3], I.netIncome[2]) }} to ${{ bn(I.netIncome[3]) }}B.</p>
+    <p p-for="f in coverFacts()" class="fv {{ f.a }} fade" x="{{ f.x }}pt" y="262pt" width="144pt">{{ f.v }}</p>
+    <p p-for="f in coverFacts()" class="cl {{ f.a }} fade" x="{{ f.x }}pt" y="288pt" width="144pt">{{ f.l }}</p>
+    <p p-for="s in coverStats()" class="cv {{ s.a }} fade" x="700pt" y="{{ s.y }}pt" width="228pt">{{ s.v }}</p>
+    <p p-for="s in coverStats()" class="cl {{ s.a }} fade" x="700pt" y="{{ s.y + 34 }}pt" width="228pt">{{ s.l }} · <span class="up">{{ s.d }}</span> vs FY2025</p>
+    <p class="k a6 fade" x="32pt" y="356pt" width="600pt">NET SALES BY CATEGORY, FY{{ ST.years[3].slice(2) }}</p>
+    <shape p-for="b in coverBar()" class="cat" morph-id="{{ b.c.morph }}" x="{{ b.x }}pt" y="376pt" width="{{ b.w }}pt" height="56pt" fill="{{ b.c.color }}" decorative />
+    <p p-for="b in coverBar()" class="seg {{ b.a }} fade" x="{{ b.x }}pt" y="440pt" width="{{ b.lw }}pt"><span class="b">{{ b.name[0] }}</span><br p-if="b.name[1]" /><span class="b">{{ b.name[1] }}</span><br />${{ bn(b.c.v) }}B<br />{{ share(b.c.v, T[3]) }}</p>
+    <p class="src" morph-id="footer">{{ SRC }}</p>
+    <p class="pn" morph-id="page">1</p>
+  </slide>
+
+  <!-- 2 · Income statement as a flow: categories, segments, net sales, margins and net income. -->
+  <slide name="income" notes="Read left to right: product lines, then products and services, then net sales, then where each dollar went.">
+    <h1 class="t" morph-id="title">How ${{ bn(T[3]) }}B of sales became ${{ bn(I.netIncome[3]) }}B of net income</h1>
+    <p class="st" morph-id="subtitle">FY2026, $ billions. Gross margin {{ share(I.grossMargin[3], T[3]) }} · operating margin {{ share(I.operatingIncome[3], T[3]) }} · net margin {{ share(I.netIncome[3], T[3]) }}. Dark flows are kept; light flows are spent.</p>
+    <shape p-for="n in incomeFlow().nodes" x="{{ n.x }}pt" y="{{ n.y }}pt" width="{{ n.w }}pt" height="{{ n.h }}pt" fill="{{ n.railColor }}" animate-sequence="{{ n.railSeq }}" decorative />
+    <svg p-for="r in incomeFlow().ribbons" viewBox="{{ r.x }} {{ r.y }} {{ r.w }} {{ r.h }}" x="{{ r.x }}pt" y="{{ r.y }}pt" width="{{ r.w }}pt" height="{{ r.h }}pt" animate-sequence="{{ r.seq }}" decorative>{{ r.svg }}</svg>
+    <shape p-for="n in incomeFlow().nodes" x="{{ n.x }}pt" y="{{ n.y }}pt" width="{{ n.w }}pt" height="{{ n.h }}pt" fill="{{ n.color }}" animate-sequence="{{ n.seq }}" decorative />
+    <shape p-for="n in incomeFlow().cats" class="cat" morph-id="{{ n.c.morph }}" x="{{ n.x }}pt" y="{{ n.y }}pt" width="10pt" height="{{ n.h }}pt" fill="{{ n.c.color }}" decorative />
+    <p p-for="l in incomeFlow().labels" class="{{ l.cls }}" x="{{ l.x }}pt" y="{{ l.y }}pt" width="{{ l.w }}pt" animate-sequence="{{ l.seq }}"><span class="b">{{ l.b }}</span>{{ l.t }}<br p-if="l.lines[0]" />{{ l.lines[0] }}<br p-if="l.lines[1]" />{{ l.lines[1] }}<br p-if="l.lines[2]" />{{ l.lines[2] }}</p>
+    <p class="fine" x="{{ incomeFlow().note.x }}pt" y="{{ incomeFlow().note.y }}pt" width="100pt" animate-sequence="{{ show(incomeFlow().done) }}">{{ incomeFlow().note.text }}</p>
+    <p class="fine" x="32pt" y="476pt" width="640pt" animate-sequence="{{ show(incomeFlow().done + 150) }}">FY2025 for comparison: net sales ${{ bn(T[2]) }}B · gross margin {{ share(I.grossMargin[2], T[2]) }} · operating margin {{ share(I.operatingIncome[2], T[2]) }} · net income ${{ bn(I.netIncome[2]) }}B ({{ share(I.netIncome[2], T[2]) }} of sales).</p>
+    <p class="src" morph-id="footer">{{ SRC_FY26 }}</p>
+    <p class="pn" morph-id="page">2</p>
+  </slide>
+
+  <!-- 3 · Product lines: one column per category, then the year's growth on a full-scale bar. -->
+  <slide name="products" notes="Each column is one category. The bar at the bottom is drawn to full scale: FY2025 sales plus each category's change.">
+    <h1 class="t" morph-id="title">{{ topAdder().name }} added ${{ bn(topAdder().v - topAdder().prev) }}B, {{ share(topAdder().v - topAdder().prev, T[3] - T[2], 0) }} of the year's growth</h1>
+    <p class="st" morph-id="subtitle">Net sales by category, FY2023 to FY2026, and the September quarter (Q4) against a year earlier</p>
+    <shape p-for="col in productColumns()" class="cat" morph-id="{{ col.c.morph }}" x="{{ col.x }}pt" y="88pt" width="168pt" height="26pt" fill="{{ col.c.color }}" decorative />
+    <p p-for="col in productColumns()" class="{{ col.band }}" x="{{ col.x + 10 }}pt" y="88pt" width="150pt" height="26pt">{{ col.c.name }}</p>
+    <svg p-for="col in productColumns()" viewBox="0 0 32 32" x="{{ col.x }}pt" y="126pt" width="36pt" height="36pt" animate-sequence="{{ col.seq.value }}" decorative><g fill="none" stroke="#1a1d21" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round">{{ col.c.picto }}</g></svg>
+    <p p-for="col in productColumns()" class="pv" x="{{ col.x + 44 }}pt" y="122pt" width="124pt" animate-sequence="{{ col.seq.value }}">${{ bn(col.c.v) }}B</p>
+    <p p-for="col in productColumns()" class="pd" x="{{ col.x + 44 }}pt" y="150pt" width="124pt" animate-sequence="{{ col.seq.note }}">{{ pct(col.c.v, col.c.prev) }} vs FY2025</p>
+    <p p-for="col in productColumns()" class="fine" x="{{ col.x }}pt" y="174pt" width="168pt" animate-sequence="{{ col.seq.note }}">{{ share(col.c.v, T[3]) }} of net sales · FY2023–26 {{ pct(col.c.v, col.c.sales[0]) }}</p>
+    <chart p-for="col in productColumns()" class="mini" x="{{ col.x }}pt" y="194pt" width="168pt" height="118pt" kind="column" categories="{{ YRS }}"
+           gap-width="45" show-legend="false" alt="{{ col.alt }}" animate-sequence="{{ col.seq.chart }}">
+      <series name="{{ col.c.name }}" color="{{ col.c.color }}" values="{{ col.c.values }}" format="0.0" show-values="true" />
+      <axis pos="left" visible="false" gridlines="false" min="0" max="{{ col.top }}" />
+    </chart>
+    <p p-for="col in productColumns()" class="fine" x="{{ col.x }}pt" y="318pt" width="168pt" animate-sequence="{{ col.seq.q4 }}"><span class="b">Q4 FY2026</span> ${{ bn(col.c.q4[1]) }}B · {{ pct(col.c.q4[1], col.c.q4[0]) }}</p>
+
+    <p class="k" x="32pt" y="356pt" width="896pt" animate-sequence="{{ show(BRIDGE_AT - 150) }}">FROM FY2025 TO FY2026: THE ${{ bn(T[3] - T[2]) }}B OF GROWTH, BY CATEGORY</p>
+    <shape x="32pt" y="404pt" width="{{ growthBridge().baseW }}pt" height="40pt" fill="#e4dfd8" animate-sequence="{{ growthBridge().baseSeq }}" decorative />
+    <p class="barl" x="44pt" y="404pt" width="400pt" height="40pt" animate-sequence="{{ show(BRIDGE_AT + 200) }}"><span class="b">FY2025 net sales ${{ bn(T[2]) }}B</span></p>
+    <shape p-for="u in growthBridge().ups" x="{{ u.x }}pt" y="404pt" width="{{ u.w }}pt" height="40pt" fill="{{ u.c.color }}" animate-sequence="{{ u.seq }}" decorative />
+    <p p-for="u in growthBridge().ups" class="barv r" x="{{ u.lx }}pt" y="{{ u.ly }}pt" width="150pt" animate-sequence="{{ u.label }}"><span class="b">{{ u.c.name }}</span>{{ u.text }}</p>
+    <p class="fine" x="32pt" y="452pt" width="520pt" animate-sequence="{{ show(growthBridge().done + 100) }}">Declines: {{ growthBridge().downs }}. FY2026 net sales ${{ bn(T[3]) }}B, up {{ grew(T[3], T[2]) }}.</p>
+    <p class="src" morph-id="footer">{{ SRC }}</p>
+    <p class="pn" morph-id="page">3</p>
+  </slide>
+
+  <!-- 4 · Four-year trend: Morph flies the product bands down into the FY2026 column, then each
+       category spreads back to FY2023. Three measures of profitability on their own scales. -->
+  <slide name="trend" transition="morph" transition-option="objects" transition-duration="1300ms"
+         notes="Net sales by category on the left: each category's FY2026 block spreads back to FY2023. Each small chart on the right has its own scale.">
+    <h1 class="t" morph-id="title">Four years: net sales {{ pct(T[3], T[0]) }}, net income {{ pct(I.netIncome[3], I.netIncome[0]) }}</h1>
+    <p class="st" morph-id="subtitle">FY2023 to FY2026. Net sales by category (left) and three measures of profitability (right), each on its own scale.</p>
+    <shape p-for="l in trendLegend()" x="{{ l.x }}pt" y="96pt" width="10pt" height="10pt" fill="{{ l.c.color }}" animate-sequence="{{ l.seq }}" decorative />
+    <p p-for="l in trendLegend()" class="fine" x="{{ l.x + 14 }}pt" y="93pt" width="110pt" animate-sequence="{{ l.seq }}">{{ l.c.name }}</p>
+    <shape p-for="b in trendColumn()" class="cat" morph-id="{{ b.c.morph }}" x="{{ b.x }}pt" y="{{ b.y }}pt" width="{{ b.w }}pt" height="{{ b.h }}pt" fill="{{ b.c.color }}"
+           animate-sequence="{{ b.seq }}" decorative />
+    <chart x="{{ TREND.x }}pt" y="{{ TREND.y }}pt" width="{{ TREND.w }}pt" height="{{ TREND.h }}pt" kind="stacked_column" categories="{{ trendCategories() }}"
+           gap-width="{{ TREND.gap }}" show-legend="false"
+           alt="Net sales by category, FY2023 to FY2026, totals {{ T.map((v) => '$' + bn(v) + 'B').join(', ') }}. FY2026 segments labelled."
+           animate-sequence="{{ trendBuild }}">
+      <plot-area x="{{ TREND_PLOT.x }}" y="{{ TREND_PLOT.y }}" w="{{ TREND_PLOT.w }}" h="{{ TREND_PLOT.h }}" />
+      <series p-for="c in CATS" name="{{ c.name }}" color="{{ c.color }}" values="{{ c.values }}" format="0.0" show-values="true" label-points="3" label-color="{{ c.ink }}" />
+      <axis pos="left" visible="false" gridlines="false" min="0" max="{{ trendTop }}" />
+    </chart>
+    <p p-for="m in smallMultiples()" class="k" x="592pt" y="{{ m.y }}pt" width="336pt" animate-sequence="{{ m.head }}">{{ m.title }}</p>
+    <chart p-for="m in smallMultiples()" x="592pt" y="{{ m.y + 14 }}pt" width="336pt" height="112pt" kind="column" categories="{{ YRS }}"
+           gap-width="60" show-legend="false" alt="{{ m.name }}, FY2023 to FY2026: {{ m.list }}." animate-sequence="{{ m.chart }}">
+      <series name="{{ m.name }}" color="#2f343b" values="{{ m.list }}" format="0.0" show-values="true" />
+      <axis pos="left" visible="false" gridlines="false" min="0" max="{{ m.top }}" />
+    </chart>
+    <p class="src" morph-id="footer">{{ SRC }}</p>
+    <p class="pn" morph-id="page">4</p>
+  </slide>
+
+  <!-- 5 · Regions: the map builds segment by segment; each segment's part of the bar flies out of
+       its land. Map shade shows growth, the bar shows size, and the right column ranks growth. -->
+  <slide name="regions" notes="The map shows where each segment sells; its shade shows growth. The bar below shows size. {{ growthRank()[0].s.name }} grew {{ growthRank()[0].g.slice(1) }}.">
+    <h1 class="t" morph-id="title">{{ growthRank()[0].s.name }} grew fastest, up {{ growthRank()[0].g.slice(1) }}</h1>
+    <p class="st" morph-id="subtitle">Net sales by reportable segment, FY2026. Countries are shaded by segment: the darker the shade, the faster that segment grew.</p>
+    <svg p-for="b in segmentBar()" viewBox="0 0 {{ MAP.cols }} {{ MAP.rows }}" x="32pt" y="92pt" width="{{ MAP_W }}pt" height="{{ MAP_H }}pt"
+         alt="Countries in Apple's {{ b.s.name }} segment, which grew {{ pct(b.s.v, b.s.prev) }} in FY2026" animate-sequence="{{ b.land.seq }}">{{ b.land.svg }}</svg>
+    <svg viewBox="0 0 {{ MAP.cols }} {{ MAP.rows }}" x="32pt" y="92pt" width="{{ MAP_W }}pt" height="{{ MAP_H }}pt" decorative>{{ mapCut }}</svg>
+    <p p-for="m in mapCallouts()" class="fine" x="{{ m.x }}pt" y="{{ m.y }}pt" width="{{ m.w }}pt" animate-sequence="{{ m.seq }}"><span class="b">{{ m.name }}</span><br p-if="m.name2" /><span class="b">{{ m.name2 }}</span><br />{{ m.g }}</p>
+
+    <p class="k" x="32pt" y="322pt" width="{{ MAP_W }}pt" animate-sequence="{{ show(450) }}">FY2026 NET SALES BY SEGMENT, TO SCALE</p>
+    <shape p-for="b in segmentBar()" x="{{ b.x }}pt" y="338pt" width="{{ b.w }}pt" height="28pt" fill="{{ b.s.shade }}" animate-sequence="{{ b.seq }}" decorative />
+    <p p-for="b in segmentBar()" p-if="!b.above" class="fine" x="{{ b.lx }}pt" y="372pt" width="{{ b.lw }}pt" animate-sequence="{{ b.label }}"><span class="b">{{ b.s.name }}</span><br />${{ bn(b.s.v) }}B<br />{{ share(b.s.v, T[3]) }}</p>
+    <p p-for="b in segmentBar()" p-if="b.above" class="fine r" x="{{ b.lx }}pt" y="324pt" width="{{ b.lw }}pt" animate-sequence="{{ b.label }}"><span class="b">{{ b.s.name }}</span> ${{ bn(b.s.v) }}B · {{ share(b.s.v, T[3]) }}</p>
+    <p class="fv" x="32pt" y="440pt" width="280pt" animate-sequence="{{ show(REGION_DONE) }}">${{ bn(outsideAmericas().v) }}B</p>
+    <p class="fine" x="32pt" y="464pt" width="280pt" animate-sequence="{{ show(REGION_DONE) }}">outside the Americas: {{ share(outsideAmericas().v, T[3]) }} of net sales, {{ pct(outsideAmericas().v, outsideAmericas().prev) }}</p>
+    <p class="fv" x="330pt" y="440pt" width="280pt" animate-sequence="{{ show(REGION_DONE + 120) }}">{{ segmentsGrown() }} of {{ SEGS.length }}</p>
+    <p class="fine" x="330pt" y="464pt" width="280pt" animate-sequence="{{ show(REGION_DONE + 120) }}">segments grew. In FY2025, Greater China fell {{ grew(seg('Greater China').sales[2], seg('Greater China').sales[1]) }}.</p>
+
+    <p class="k" x="640pt" y="92pt" width="288pt" animate-sequence="{{ show(RANK_AT) }}">GROWTH, FY2026 VS FY2025</p>
+    <p p-for="g in growthRank()" class="fine" x="640pt" y="{{ g.y }}pt" width="120pt" animate-sequence="{{ g.seq }}">{{ g.s.name }}</p>
+    <shape p-for="g in growthRank()" x="760pt" y="{{ g.y + 1 }}pt" width="{{ g.w }}pt" height="12pt" fill="{{ g.s.shade }}" animate-sequence="{{ g.bar }}" decorative />
+    <p p-for="g in growthRank()" class="fine b" x="{{ g.vx }}pt" y="{{ g.y - 1 }}pt" width="60pt" animate-sequence="{{ g.seq }}">{{ g.g }}</p>
+    <p class="k" x="640pt" y="270pt" width="288pt" animate-sequence="{{ show(RANK_AT + 600) }}">SEPTEMBER QUARTER (Q4) GROWTH</p>
+    <p p-for="g in growthRank()" class="fine" x="{{ g.q4.x }}pt" y="{{ g.q4.y }}pt" width="140pt" animate-sequence="{{ g.q4.seq }}">{{ g.s.name }}<br /><span class="b">{{ g.q4.g }}</span> to ${{ g.q4.v }}B</p>
+    <p class="k" x="640pt" y="388pt" width="288pt" animate-sequence="{{ show(RANK_AT + 1000) }}">{{ leaderChart().s.name.toUpperCase() }}, FOUR YEARS</p>
+    <chart x="640pt" y="404pt" width="288pt" height="96pt" kind="column" categories="{{ YRS }}" gap-width="50" show-legend="false" alt="{{ leaderChart().alt }}"
+           animate-sequence="{{ build(RANK_AT + 1050) }}">
+      <series name="{{ leaderChart().s.name }}" color="{{ leaderChart().s.shade }}" values="{{ leaderChart().values }}" format="0.0" show-values="true" />
+      <axis pos="left" visible="false" gridlines="false" min="0" max="{{ leaderChart().top }}" />
+    </chart>
+    <p class="src" morph-id="footer">{{ SRC }}</p>
+    <p class="pn" morph-id="page">5</p>
+  </slide>
+
+  <!-- 6 · Margins: shares of sales and gross margin, two waffles, and each dollar of sales. -->
+  <slide name="margins" notes="Services earn roughly twice the margin of products, so a quarter of sales brings two-fifths of gross margin.">
+    <h1 class="t" morph-id="title">Services: a quarter of sales, two-fifths of gross margin</h1>
+    <p class="st" morph-id="subtitle">FY2026 gross margin by segment, the margin in each dollar of sales, and where every dollar of net sales went</p>
+    <p p-for="s in splitBars()" class="k" x="32pt" y="{{ s.y }}pt" width="408pt" animate-sequence="{{ s.head }}">{{ s.title }}</p>
+    <shape p-for="s in splitBars()" x="32pt" y="{{ s.y + 16 }}pt" width="{{ s.wa }}pt" height="34pt" fill="#5b6068" animate-sequence="{{ s.pSeq }}" decorative />
+    <shape p-for="s in splitBars()" x="{{ s.sx }}pt" y="{{ s.y + 16 }}pt" width="{{ s.sw }}pt" height="34pt" fill="{{ COLOR.Services }}" animate-sequence="{{ s.sSeq }}" decorative />
+    <p p-for="s in splitBars()" class="barw" x="40pt" y="{{ s.y + 16 }}pt" width="{{ s.lw }}pt" height="34pt" animate-sequence="{{ s.lSeq }}"><span class="b">Products {{ s.pShare }}</span> · ${{ s.pValue }}B</p>
+    <p p-for="s in splitBars()" class="barw" x="{{ s.slx }}pt" y="{{ s.y + 16 }}pt" width="{{ s.slw }}pt" height="34pt" animate-sequence="{{ s.lSeq }}"><span class="b">Services {{ s.sShare }}</span></p>
+
+    <p p-for="w in waffles()" class="k" x="{{ w.x }}pt" y="92pt" width="200pt" animate-sequence="{{ w.seq.head }}">{{ w.name.toUpperCase() }} GROSS MARGIN</p>
+    <svg p-for="w in waffles()" viewBox="0 0 10 9.9" x="{{ w.x }}pt" y="110pt" width="182pt" height="180.2pt" animate-sequence="{{ w.seq.off }}" decorative>{{ w.off }}</svg>
+    <svg p-for="w in waffles()" viewBox="0 0 10 9.9" x="{{ w.x }}pt" y="110pt" width="182pt" height="180.2pt" animate-sequence="{{ w.seq.on }}"
+         alt="{{ w.cents }} of each {{ w.name.slice(0, -1) }} dollar is gross margin, shown as filled cells out of 100">{{ w.on }}</svg>
+    <p p-for="w in waffles()" class="pv" x="{{ w.x }}pt" y="298pt" width="200pt" animate-sequence="{{ w.seq.value }}">{{ w.cents }}</p>
+    <p p-for="w in waffles()" class="fine" x="{{ w.x }}pt" y="326pt" width="200pt" animate-sequence="{{ w.seq.value }}">of each {{ w.name.slice(0, -1) }} dollar is gross margin. FY2025: {{ w.prevCents }}.</p>
+
+    <p class="k" x="32pt" y="236pt" width="408pt" animate-sequence="{{ show(1300) }}">EACH DOLLAR OF FY2026 NET SALES</p>
+    <shape p-for="d in eachDollar()" x="{{ d.x }}pt" y="254pt" width="{{ d.w }}pt" height="34pt" fill="{{ d.color }}" animate-sequence="{{ d.seq }}" decorative />
+    <p p-for="d in eachDollar()" class="fine" x="{{ d.x }}pt" y="{{ d.ly }}pt" width="{{ d.lw }}pt" animate-sequence="{{ d.label }}"><span class="b">{{ d.cents }}</span><br />{{ d.name }}</p>
+    <p class="fine" x="32pt" y="350pt" width="408pt" animate-sequence="{{ show(2350) }}">{{ dollarNote() }}</p>
+    <p class="k" x="32pt" y="372pt" width="896pt" animate-sequence="{{ show(2300) }}">GROSS MARGIN RATE, FY2023 TO FY2026</p>
+    <p p-for="g in grossRates()" class="pv" x="{{ g.x }}pt" y="390pt" width="200pt" animate-sequence="{{ g.seq }}">{{ g.rate }}</p>
+    <p p-for="g in grossRates()" class="fine" x="{{ g.x }}pt" y="418pt" width="200pt" animate-sequence="{{ g.seq }}">{{ g.note }}</p>
+    <p class="fine" x="32pt" y="452pt" width="896pt" animate-sequence="{{ show(2850) }}">Q4 FY2026 gross margin was {{ ST.release.q4GrossMarginPct }}%, including about one point from tariff refunds, according to Apple's results release.</p>
+    <p class="src" morph-id="footer">{{ SRC }}</p>
+    <p class="pn" morph-id="page">6</p>
+  </slide>
+
+  <!-- 7 · Cash flow: from net income to operating cash flow, then what the cash paid for. -->
+  <slide name="cash" notes="Operating cash flow of ${{ bn(F.operating) }} billion paid for ${{ bn(F.repurchases) }} billion of buybacks and ${{ bn(F.dividends) }} billion of dividends.">
+    <h1 class="t" morph-id="title">${{ bn(F.operating) }}B of operating cash; ${{ bn(RETURNED[3]) }}B went back to shareholders</h1>
+    <p class="st" morph-id="subtitle">FY2026 cash flow, $ billions: from net income to operating cash flow (left) and what the cash paid for (right)</p>
+    <shape p-for="n in cashFlow().nodes" x="{{ n.x }}pt" y="{{ n.y }}pt" width="{{ n.w }}pt" height="{{ n.h }}pt" fill="{{ n.railColor }}" animate-sequence="{{ n.railSeq }}" decorative />
+    <svg p-for="r in cashFlow().ribbons" viewBox="{{ r.x }} {{ r.y }} {{ r.w }} {{ r.h }}" x="{{ r.x }}pt" y="{{ r.y }}pt" width="{{ r.w }}pt" height="{{ r.h }}pt" animate-sequence="{{ r.seq }}" decorative>{{ r.svg }}</svg>
+    <shape p-for="n in cashFlow().nodes" x="{{ n.x }}pt" y="{{ n.y }}pt" width="{{ n.w }}pt" height="{{ n.h }}pt" fill="{{ n.color }}" animate-sequence="{{ n.seq }}" decorative />
+    <p p-for="l in cashFlow().labels" class="{{ l.cls }}" x="{{ l.x }}pt" y="{{ l.y }}pt" width="{{ l.w }}pt" animate-sequence="{{ l.seq }}"><span class="b">{{ l.b }}</span>{{ l.t }}<br p-if="l.lines[0]" />{{ l.lines[0] }}</p>
+    <p class="k" x="32pt" y="390pt" width="400pt" animate-sequence="{{ show(cashFlow().done) }}">RETURNED TO SHAREHOLDERS, $B: REPURCHASES AND DIVIDENDS</p>
+    <chart x="32pt" y="404pt" width="400pt" height="104pt" kind="stacked_column" categories="{{ returnedChart().categories }}" gap-width="50" alt="{{ returnedChart().alt }}"
+           animate-sequence="{{ build(cashFlow().done + 50) }}">
+      <series name="Repurchases" color="#2f343b" values="{{ returnedChart().repurchases }}" format="0.0" show-values="true" label-color="#ffffff" />
+      <series name="Dividends" color="#b9b2a8" values="{{ returnedChart().dividends }}" format="0.0" />
+      <axis pos="left" visible="false" gridlines="false" min="0" max="{{ returnedChart().top }}" />
+      <legend pos="right" />
+    </chart>
+    <p p-for="f in cashFacts()" class="fv" x="{{ f.x }}pt" y="414pt" width="90pt" animate-sequence="{{ f.seq }}">{{ f.v }}</p>
+    <p p-for="f in cashFacts()" class="fine" x="{{ f.x }}pt" y="440pt" width="90pt" animate-sequence="{{ f.seq }}">{{ f.l }}<br p-if="f.l2" />{{ f.l2 }}</p>
+    <p class="src" morph-id="footer">{{ SRC }}</p>
+    <p class="pn" morph-id="page">7</p>
+  </slide>
+
+  <!-- 8 · Balance sheet: assets against liabilities and equity, drawn to one scale and built from the top. -->
+  <slide name="balance" notes="Both columns total ${{ bn(BS.totalAssets[1]) }} billion. Cash and securities exceed debt by ${{ bn(netCash(1)) }} billion.">
+    <h1 class="t" morph-id="title">Net cash rose to ${{ bn(netCash(1)) }}B; equity reached ${{ bn(BS.shareholdersEquity[1]) }}B</h1>
+    <p class="st" morph-id="subtitle">Balance sheet at {{ ST.yearEnd[1] }}, $ billions. Total assets ${{ bn(BS.totalAssets[1]) }}B, up {{ grew(BS.totalAssets[1], BS.totalAssets[0]) }} on a year earlier.</p>
+    <p class="k c" x="192pt" y="84pt" width="150pt" animate-sequence="{{ show(100) }}">ASSETS</p>
+    <p class="k c" x="412pt" y="84pt" width="150pt" animate-sequence="{{ show(600) }}">LIABILITIES AND EQUITY</p>
+    <shape p-for="b in balanceStacks()" x="{{ b.x }}pt" y="{{ b.y }}pt" width="150pt" height="{{ b.h }}pt" fill="{{ b.color }}" animate-sequence="{{ b.seq }}" decorative />
+    <p p-for="b in balanceStacks()" class="{{ b.lc }}" x="{{ b.lx }}pt" y="{{ b.ly }}pt" width="{{ b.lw }}pt" animate-sequence="{{ b.label }}"><span class="b">{{ b.name }}</span><br />${{ b.v }}B</p>
+    <p p-for="f in balanceFacts()" class="k" x="720pt" y="{{ f.y }}pt" width="208pt" animate-sequence="{{ f.seq }}">{{ f.k }}</p>
+    <p p-for="f in balanceFacts()" class="pv" x="720pt" y="{{ f.y + 14 }}pt" width="208pt" animate-sequence="{{ f.seq }}">{{ f.v }}</p>
+    <p p-for="f in balanceFacts()" class="fine" x="720pt" y="{{ f.y + 44 }}pt" width="208pt" animate-sequence="{{ f.seq }}">{{ f.note }}</p>
+    <p class="src" morph-id="footer">{{ SRC_FY26 }}</p>
+    <p class="pn" morph-id="page">8</p>
+  </slide>
+
+  <!-- 9 · Key figures: the table behind every chart. -->
+  <slide name="figures" notes="The data table for this review. Sparklines show each line's four-year shape on its own scale.">
+    <h1 class="t" morph-id="title">Key figures: diluted earnings per share up {{ grew(I.dilutedEps[3], I.dilutedEps[0], 0) }} in three years</h1>
+    <p class="st" morph-id="subtitle">Fiscal years 2023 to 2026, $ billions unless stated. The figures behind every chart in this review.</p>
+    <table class="kf a2 fade" x="32pt" y="86pt" width="896pt" height="416pt" borders="none" zebra header-fill="#f4f2ef" col-widths="2.5, 1, 1, 1, 1, 1, 1.5">
+      <thead><tr><th>$ billions</th><th p-for="y in ST.years" align="right">{{ y }}</th><th align="right">vs FY2025</th><th>FY2023 to FY2026</th></tr></thead>
+      <tbody>
+        <tr p-for="r in keyFigures()">
+          <td><span class="{{ r.bold ? 'b' : '' }}">{{ r.name }}</span></td>
+          <td p-for="(c, i) in r.cells" align="right"><span class="{{ r.bold || i === 3 ? 'b' : '' }}">{{ c }}</span></td>
+          <td align="right">{{ r.chg }}</td>
+          <td><sparkline values="{{ r.spark }}" color="{{ r.color }}" /></td>
+        </tr>
+      </tbody>
+    </table>
+    <p class="src" morph-id="footer">{{ SRC }}</p>
+    <p class="pn" morph-id="page">9</p>
+  </slide>
+
+  <!-- 10 · Sources and notes. -->
+  <slide name="sources" notes="All figures are from Apple's published statements.">
+    <h1 class="t" morph-id="title">Sources and notes</h1>
+    <p class="st" morph-id="subtitle">Where every number in this review comes from, and how it was calculated</p>
+    <column class="notes a2 fade" group x="32pt" y="96pt" width="432pt">
+      <p><span class="b">Sources</span></p>
+      <p>{{ ST.sources.fy26 }}</p>
+      <p>{{ ST.sources.fy24 }}</p>
+      <p><span class="b">Definitions</span></p>
+      <p>Fiscal years end on the last Saturday of September. Wearables &amp; Home is Apple's Wearables, Home and Accessories category. Regions are Apple's reportable segments: Europe includes India, the Middle East and Africa; Greater China is China mainland, Hong Kong and Taiwan; Rest of Asia Pacific includes Australia and the Asian countries in no other segment.</p>
+      <p>Net cash: cash, cash equivalents and marketable securities, less commercial paper and term debt. Margins and per-dollar figures divide by net sales. Growth compares with the prior fiscal year unless stated.</p>
+    </column>
+    <column class="notes a3 fade" group x="496pt" y="96pt" width="432pt">
+      <p><span class="b">How the charts are built</span></p>
+      <p>Every value is computed at build time from the statement lines, rounded from millions to one decimal place in billions, so parts may not add exactly. The build stops if the statements do not reconcile.</p>
+      <p>The income flow links each category to products or services, then to net sales, gross margin, operating income and net income. The cash flow links net income and non-cash items to operating cash flow and its uses.</p>
+      <p>The segment map shades each country by Apple's segment definitions on a {{ MAP.cellDegrees }}° grid drawn from {{ ST.sources.map }} Map area does not represent sales; the bar below it does.</p>
+      <p>Waffle charts round the gross-margin rate to the nearest whole percent. Each sparkline in the key-figures table uses its own scale. The treemap on the opening and closing frames is FY2026 net sales by category.</p>
+      <p><span class="b">Notes</span></p>
+      <p>This is an independent demo of a results review, built with presentlib. It is not an official Apple presentation and is not affiliated with, endorsed by or connected to Apple Inc. Apple, iPhone, iPad and Mac are trademarks of Apple Inc. Type is Inter, under the SIL Open Font License.</p>
+    </column>
+    <p class="src" morph-id="footer">{{ SRC }}</p>
+    <p class="pn" morph-id="page">10</p>
+  </slide>
+
+  <!-- Closing, the opening in reverse: a white page signs off, then Morph shrinks it back into the
+       treemap's square on the night map and it dissolves to show the five categories. -->
+  <slide name="close" advance-after="4000ms" notes="Thank you. The closing takeaway compares Services' share of FY2026 sales with its share of gross margin.">
+    <shape morph-id="sheet" x="0pt" y="0pt" width="960pt" height="540pt" fill="#ffffff" decorative />
+    <h1 class="tag ink" x="80pt" y="202pt" width="800pt" animate-sequence="{{ CLOSING.signOff }}">Thank you</h1>
+    <p x="92pt" y="278pt" width="776pt" size="18pt" color="#3b434b" text-align="center"
+       animate-sequence="{{ CLOSING.signOff }}">Services generated {{ share(I.services[1], T[3]) }} of FY2026 sales and {{ share(I.services[1] - I.costOfServices[1], I.grossMargin[3]) }} of gross margin.</p>
+    <p class="disc page" morph-id="disclaimer" x="180pt" y="486pt" width="600pt">{{ DISCLAIMER }}</p>
+  </slide>
+
+  <slide name="end" transition="morph" transition-option="objects" transition-duration="1400ms"
+         notes="Made with presentlib. An independent demo built from Apple's published statements; it is not an Apple presentation.">
+    <shape morph-id="night" x="0pt" y="0pt" width="960pt" height="540pt" fill="{{ NIGHT }}" decorative />
+    <svg morph-id="world" viewBox="0 0 {{ MAP.cols }} {{ MAP.rows }}" x="{{ opening().map.x }}pt" y="{{ opening().map.y }}pt"
+         width="{{ opening().map.w }}pt" height="{{ opening().map.h }}pt" decorative>{{ nightMap() }}</svg>
+    <shape p-for="b in opening().blocks" x="{{ b.x }}pt" y="{{ b.y }}pt" width="{{ b.w }}pt" height="{{ b.h }}pt" fill="{{ b.c.color }}" animate-sequence="{{ CLOSING.blocks }}" decorative />
+    <shape morph-id="sheet" x="{{ opening().square.x }}pt" y="{{ opening().square.y }}pt" width="{{ opening().square.w }}pt" height="{{ opening().square.h }}pt"
+           fill="#ffffff" animate-sequence="{{ CLOSING.dissolve }}" decorative />
+    <p class="credit" x="380pt" y="404pt" width="200pt" animate-sequence="{{ CLOSING.credit }}">MADE WITH</p>
+    <img src="wordmark-dark.svg" alt="presentlib" x="412pt" y="420pt" width="136pt" height="30pt" animate-sequence="{{ CLOSING.credit }}" />
+    <p class="disc" morph-id="disclaimer" x="180pt" y="486pt" width="600pt">{{ DISCLAIMER }}</p>
+  </slide>
+</deck>

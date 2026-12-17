@@ -98,7 +98,7 @@ fn write_package_skeleton(
         .iter()
         .filter(|f| f.embed && matches!(f.ext.as_str(), "ttf" | "otf"))
         .collect();
-    let image_exts: Vec<String> = c.parts.media.iter().map(|m| m.ext.clone()).collect();
+    let image_exts: Vec<String> = c.parts.media().iter().map(|m| m.ext.clone()).collect();
 
     let chartex_indices = chartex_chart_numbers(c.parts);
     pkg.add_str(
@@ -140,7 +140,10 @@ fn write_package_skeleton(
     pkg.add_str("ppt/viewProps.xml", &ooxml::view_props_xml())?;
 
     for (i, font) in embeddable_fonts.iter().enumerate() {
-        pkg.add_bytes(&format!("ppt/fonts/font{}.fntdata", i + 1), &font.bytes)?;
+        pkg.add_bytes(
+            &format!("ppt/fonts/font{}.fntdata", i + 1),
+            &crate::eot::fntdata(&font.bytes),
+        )?;
     }
 
     match c.template {
@@ -278,6 +281,9 @@ fn write_charts_and_diagrams(
         if let Some(rels) = &d.drawing_rels_xml {
             pkg.add_str(&format!("ppt/diagrams/_rels/drawing{n}.xml.rels"), rels)?;
         }
+        if let Some(rels) = &d.data_rels_xml {
+            pkg.add_str(&format!("ppt/diagrams/_rels/data{n}.xml.rels"), rels)?;
+        }
     }
     Ok(())
 }
@@ -287,7 +293,7 @@ fn write_binary_parts(pkg: &mut PackageWriter, parts: &PackageParts) -> Result<(
     for chart in &parts.charts {
         pkg.add_bytes(&chart.xlsx_zip_path, &chart.xlsx_bytes)?;
     }
-    for m in &parts.media {
+    for m in parts.media() {
         pkg.add_bytes(&m.zip_path, &m.bytes)?;
     }
     Ok(())

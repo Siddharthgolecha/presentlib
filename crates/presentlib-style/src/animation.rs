@@ -124,12 +124,18 @@ impl AnimationDeclarations {
                 return Err("animate-sequence exceeds the per-value byte limit".into());
             }
             budget.charge(sequence.len())?;
-            let steps: Vec<AnimationStep> = serde_json::from_str(sequence)
+            let mut steps: Vec<AnimationStep> = serde_json::from_str(sequence)
                 .map_err(|error| format!("invalid animate-sequence: {error}"))?;
             if steps.len() > MAX_OBJECT_EFFECTS {
                 return Err("animate-sequence contains too many effects".into());
             }
-            for step in &steps {
+            for (index, step) in steps.iter_mut().enumerate() {
+                if step.trigger.is_none() {
+                    step.trigger = self
+                        .value("animation-trigger", index)
+                        .filter(|value| !matches!(*value, "none" | "auto"))
+                        .map(str::to_owned);
+                }
                 budget.charge(step.storage_bytes())?;
             }
             return Ok(Some(steps));
@@ -152,12 +158,14 @@ impl AnimationDeclarations {
         Ok(Some(steps))
     }
 
+    fn value(&self, property: &str, index: usize) -> Option<&str> {
+        self.0
+            .get(property)
+            .map(|values| values[index % values.len()].as_str())
+    }
+
     fn step(&self, effect: &str, index: usize) -> Result<AnimationStep, String> {
-        let value = |property| {
-            self.0
-                .get(property)
-                .map(|values| values[index % values.len()].as_str())
-        };
+        let value = |property| self.value(property, index);
         let read_time = |property| match value(property) {
             None | Some("auto") => Ok(None),
             Some(raw) => time(raw)

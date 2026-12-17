@@ -42,6 +42,9 @@ pub(crate) struct BuildArgs {
     /// Draw dashed layout bounding-box overlays in SVG output
     #[arg(long)]
     show_boxes: bool,
+    /// Hide entrance-animated objects in SVG, PNG and PDF previews.
+    #[arg(long)]
+    initial_preview: bool,
     /// Fail with non-zero exit code if any layout overflow or bounds warning is emitted
     #[arg(long)]
     strict: bool,
@@ -91,6 +94,7 @@ pub(crate) fn run(args: BuildArgs) -> CliResult<ExitCode> {
     if render_previews {
         let opts = SvgOptions {
             show_boxes: args.show_boxes,
+            initial_animation_state: args.initial_preview,
             base_dir: args.input.parent().map(PathBuf::from),
             ..Default::default()
         };
@@ -239,8 +243,8 @@ mod tests {
             "text should remain represented by PDF font objects"
         );
         assert!(
-            pdf_text.contains("LiberationSerif"),
-            "the bundled serif fallback must render the unavailable font"
+            pdf_text.contains("LiberationSans"),
+            "the bundled sans-serif fallback must render the unavailable font"
         );
     }
 

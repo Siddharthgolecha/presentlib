@@ -34,6 +34,7 @@ pub(crate) fn apply_html_attrs(
     style: &mut ComputedStyle,
     cx: AttrContext<'_>,
     pass: CascadePass,
+    mut on_declaration: impl FnMut(&str),
 ) {
     for (name, raw_value) in &node.attrs {
         if !pass.includes(matches!(name.as_str(), "size" | "font-size")) {
@@ -50,7 +51,9 @@ pub(crate) fn apply_html_attrs(
         } else {
             value
         };
-        apply_attr(name, value, style, cx);
+        if apply_attr(name, value, style, cx) {
+            on_declaration(name);
+        }
     }
 }
 
@@ -70,6 +73,7 @@ fn takes_lengths(attr: &str) -> bool {
             | "margin"
             | "size"
             | "font-size"
+            | "line-height"
             | "radius"
             | "border-radius"
             | "border"
@@ -82,9 +86,9 @@ fn takes_lengths(attr: &str) -> bool {
     )
 }
 
-fn apply_attr(attr: &str, value: String, style: &mut ComputedStyle, cx: AttrContext<'_>) {
+fn apply_attr(attr: &str, value: String, style: &mut ComputedStyle, cx: AttrContext<'_>) -> bool {
     let theme = cx.theme;
-    let _ = match attr {
+    match attr {
         "size" | "font-size" => apply_declaration(
             "font-size",
             &cx.env.resolve_font_percentage(value),
@@ -98,7 +102,7 @@ fn apply_attr(attr: &str, value: String, style: &mut ComputedStyle, cx: AttrCont
             Some(property) => apply_declaration(property, &value, style, theme),
             None => false,
         },
-    };
+    }
 }
 
 /// The CSS property a plain presentational attribute maps onto.
@@ -118,6 +122,7 @@ fn css_property(attr: &str) -> Option<&'static str> {
         "bg" | "background" | "fill" => "background",
         "color" => "color",
         "weight" | "font-weight" => "font-weight",
+        "line-height" => "line-height",
         "font" | "font-family" => "font-family",
         "text-align" => "text-align",
         "valign" | "vertical-align" => "vertical-align",

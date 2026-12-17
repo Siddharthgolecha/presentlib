@@ -30,6 +30,9 @@
     }
     .app {
       display: grid;
+      /* An auto column would grow to the presenter's max-content width (its fr columns size
+         from long speaker notes), so pin the single column to the viewport. */
+      grid-template-columns: minmax(0, 1fr);
       grid-template-rows: 46px 1fr auto;
       height: 100vh;
     }
@@ -255,7 +258,7 @@
     .error-banner { z-index: 1; }
     .presenter { display: none; min-height: 0; background: var(--bg); }
     .presenter.open { display: grid; grid-template-columns: minmax(0, 2fr) minmax(180px, 1fr); gap: 16px; padding: 16px; }
-    .presenter-stage { display: grid; place-items: center; min-height: 0; }
+    .presenter-stage { display: grid; grid-template-columns: minmax(0, 1fr); place-items: center; min-height: 0; }
     .presenter aside { border: 1px solid var(--border); border-radius: 8px; }
     .presenter .slide-frame { width: 100%; }
     .presenter .slide-frame[hidden] { display: none; }

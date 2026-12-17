@@ -4,7 +4,7 @@ use presentlib_ir::{AxisPos, ChartKind, ChartSpec, Color, Theme};
 use super::common::{
     Frame, PlotArea, Point, Stacking, TickSide, TrendScale, category_axis_visible, category_count,
     category_totals, draw_axis_titles, draw_category_axis, draw_ref_lines_svg, draw_trendlines_svg,
-    draw_value_axis, label_visible, plot_rect, stack_segment, value_at, value_label,
+    draw_value_axis, label_format, label_visible, plot_rect, stack_segment, value_at, value_label,
 };
 use crate::axis::ValueAxis;
 use crate::{contrasting_text, series_color};
@@ -102,6 +102,7 @@ fn draw_stacked_group(
             value_label(
                 Point::new(bx + bw * 0.5, cur_y + bh * 0.5),
                 v,
+                label_format(spec, s),
                 contrasting_text(clr),
                 theme,
                 out,
@@ -147,6 +148,7 @@ fn draw_clustered_group(
             value_label(
                 Point::new(rect_x + rect_w * 0.5, (top - 7.0).max(py + 4.0)),
                 v,
+                label_format(spec, s),
                 text,
                 theme,
                 out,

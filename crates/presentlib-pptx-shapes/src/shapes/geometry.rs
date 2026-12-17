@@ -1,5 +1,6 @@
 //! Box and preset-geometry shapes, plus the per-side border lines drawn around them.
 
+use presentlib_ir::native_shape::MIN_ROUNDED_RADIUS_PT;
 use presentlib_ir::units::pt_to_emu;
 use presentlib_ir::{Length, RichSpan, ShapeKind};
 use presentlib_layout::{LayoutNode, Rect};
@@ -18,8 +19,6 @@ use presentlib_pptx_core::drawingml::{
 const BRACE_UP_ROT: i32 = 16_200_000;
 /// Rotation that turns a right brace into a down-pointing brace.
 const BRACE_DOWN_ROT: i32 = 5_400_000;
-/// Minimum corner radius (pt) applied to rounded preset shapes.
-const MIN_SHAPE_RADIUS_PT: f32 = 6.0;
 /// Stroke width (pt) for braces that define no border of their own.
 const BRACE_DEFAULT_STROKE_PT: f32 = 1.5;
 
@@ -56,6 +55,15 @@ fn preset_name(kind: ShapeKind) -> &'static str {
         ShapeKind::Arrow => "rightArrow",
         ShapeKind::Triangle => "triangle",
         ShapeKind::Diamond => "diamond",
+        ShapeKind::Hexagon => "hexagon",
+        ShapeKind::Octagon => "octagon",
+        ShapeKind::Trapezoid => "trapezoid",
+        ShapeKind::Parallelogram => "parallelogram",
+        ShapeKind::Star => "star5",
+        ShapeKind::Plus => "plus",
+        ShapeKind::LeftArrow => "leftArrow",
+        ShapeKind::UpArrow => "upArrow",
+        ShapeKind::DownArrow => "downArrow",
         ShapeKind::Line => "line",
         ShapeKind::BraceLeft => "leftBrace",
         ShapeKind::BraceRight | ShapeKind::BraceUp | ShapeKind::BraceDown => "rightBrace",
@@ -602,10 +610,12 @@ fn adjusted_preset(ln: &LayoutNode, kind: ShapeKind) -> Option<String> {
     let guides = match kind {
         ShapeKind::Rounded => vec![("adj", preset_adjustment(attrs, "corner-adjustment", 50.0))],
         ShapeKind::Chevron => vec![("adj", preset_adjustment(attrs, "tip-adjustment", 100.0))],
-        ShapeKind::Arrow => vec![
-            ("adj1", preset_adjustment(attrs, "shaft-adjustment", 100.0)),
-            ("adj2", preset_adjustment(attrs, "tip-adjustment", 100.0)),
-        ],
+        ShapeKind::Arrow | ShapeKind::LeftArrow | ShapeKind::UpArrow | ShapeKind::DownArrow => {
+            vec![
+                ("adj1", preset_adjustment(attrs, "shaft-adjustment", 100.0)),
+                ("adj2", preset_adjustment(attrs, "tip-adjustment", 100.0)),
+            ]
+        }
         _ => return None,
     };
     if guides.iter().all(|(_, value)| value.is_none()) {
@@ -645,7 +655,7 @@ pub fn emit_geom_shape(
         } else {
             prst_geom_xml(
                 preset_name(kind),
-                ln.style.border_radius.max(MIN_SHAPE_RADIUS_PT),
+                ln.style.border_radius.max(MIN_ROUNDED_RADIUS_PT),
                 ln.rect.width,
                 ln.rect.height,
             )

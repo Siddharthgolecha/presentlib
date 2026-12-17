@@ -11,6 +11,7 @@ pub mod dom;
 pub mod fonts;
 pub mod highlight;
 pub mod icons;
+pub mod line_spacing;
 pub mod security;
 pub mod smartart;
 pub mod template;

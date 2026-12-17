@@ -106,16 +106,11 @@ pub fn embed_background_fill(
         .background_image
         .as_ref()
         .filter(|image| !image.src.is_empty())?;
-    let target = parts.embed_media_from(assets, &image.src)?;
-    let rid = add_rel(rels, office_rel_type("image"), target, false);
-    let dims = if image.fit == ImageFit::Stretch {
-        None
-    } else {
-        parts
-            .media
-            .last()
-            .and_then(|item| image_dimensions_from_bytes(&item.bytes, &image.src))
-    };
+    let part = parts.embed_image(assets, &image.src)?;
+    let rid = add_rel(rels, office_rel_type("image"), part.slide_target(), false);
+    let dims = (image.fit != ImageFit::Stretch)
+        .then(|| image_dimensions_from_bytes(&part.bytes, &image.src))
+        .flatten();
     Some(blip_fill_xml(&rid, image.fit, opacity, node.rect, dims))
 }
 

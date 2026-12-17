@@ -21,6 +21,7 @@ pub(crate) struct SvgRenderer<'a> {
     pub(crate) theme: &'a Theme,
     pub(crate) font_system: &'a mut FontSystem,
     pub(crate) opts: &'a SvgOptions,
+    pub(crate) fonts: Option<presentlib_fonts::FontCatalog>,
     /// `<defs>` content (gradients, clip paths, markers).
     pub(crate) defs: String,
     /// Counter used to mint unique ids for entries in `defs`.
@@ -33,9 +34,12 @@ pub(crate) struct SvgRenderer<'a> {
     pub(crate) animated_targets: std::collections::HashMap<*const LayoutNode, u32>,
     pub(crate) animated_backgrounds: std::collections::HashSet<u32>,
     pub(crate) active_animation: bool,
+    pub(crate) initially_hidden: std::collections::HashSet<*const LayoutNode>,
     pub(crate) text_builds: std::collections::BTreeSet<u32>,
     pub(crate) split_text: bool,
     pub(crate) byte_limit: usize,
+    /// Soft wraps found while rendering, collected only for [`crate::text_wraps`].
+    pub(crate) wraps: Option<Vec<crate::TextWrap>>,
 }
 
 impl<'a> SvgRenderer<'a> {
@@ -46,11 +50,16 @@ impl<'a> SvgRenderer<'a> {
         opts: &'a SvgOptions,
         byte_limit: usize,
     ) -> Self {
+        let fonts = opts
+            .font_resolver
+            .is_none()
+            .then(|| presentlib_fonts::FontCatalog::from_font_system(font_system));
         Self {
             sctx,
             theme,
             font_system,
             opts,
+            fonts,
             defs: String::new(),
             def_counter: 0,
             out: String::new(),
@@ -60,9 +69,11 @@ impl<'a> SvgRenderer<'a> {
             animated_targets: Default::default(),
             animated_backgrounds: Default::default(),
             active_animation: false,
+            initially_hidden: Default::default(),
             text_builds: Default::default(),
             split_text: false,
             byte_limit,
+            wraps: None,
         }
     }
 
@@ -75,7 +86,7 @@ impl<'a> SvgRenderer<'a> {
         image_href(src, self.opts.asset_source())
     }
 
-    /// How this render prints and shapes font families (identity without a resolver).
+    /// How this render prints and shapes font families.
     pub(crate) fn font_css(&self) -> FontCss<'a> {
         FontCss {
             resolver: self.opts.font_resolver.as_deref(),
@@ -201,6 +212,25 @@ pub(crate) fn render_slide_bounded(
     Ok(svg)
 }
 
+/// Render a slide's own objects (no background or layout) and return the text that wrapped.
+pub(crate) fn collect_text_wraps(
+    inputs: &RenderSlideInputs<'_>,
+    font_system: &mut FontSystem,
+) -> Vec<crate::TextWrap> {
+    if inputs.slide.root.node.attrs.contains_key("pptx") {
+        return Vec::new();
+    }
+    let slide = inputs.slide;
+    let sctx = SlideCtx {
+        slide_num: slide.index + 1,
+        slide_count: inputs.slide_count,
+    };
+    let mut r = SvgRenderer::new(sctx, inputs.theme, font_system, inputs.opts, usize::MAX);
+    r.wraps = Some(Vec::new());
+    r.emit_children(&slide.root.children);
+    r.wraps.unwrap_or_default()
+}
+
 pub(crate) fn render_slide_with_layers(
     inputs: &RenderSlideInputs<'_>,
     font_system: &mut FontSystem,
@@ -238,6 +268,24 @@ fn render_layers(
     }
     r.motion = capture_motion.then(crate::playback::Capture::default);
     r.animation_scene = animate;
+    if inputs.opts.initial_animation_state && !animate {
+        use presentlib_ir::animation::{PresetClass, preset_for};
+        use std::collections::HashMap;
+        let mut visibility = HashMap::new();
+        for effect in slide.animations.effects() {
+            if let Some(preset) = preset_for(&effect.authored)
+                && matches!(preset.class, PresetClass::Entrance | PresetClass::Exit)
+                && effect.authored.background != Some(true)
+            {
+                visibility.entry(effect.target).or_insert(preset.class);
+            }
+        }
+        r.initially_hidden = presentlib_layout::animation::target_nodes(&slide.root)
+            .into_iter()
+            .filter(|(key, _)| visibility.get(key) == Some(&PresetClass::Entrance))
+            .map(|(_, node)| node as *const LayoutNode)
+            .collect();
+    }
     if animate {
         r.animated_backgrounds = slide
             .animations

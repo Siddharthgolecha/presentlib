@@ -1,0 +1,114 @@
+/* 02-orbit scene styles
+   Chapter II · Living in Orbit. Every class starts with orb-. The stage colours come from
+   slide.ch-orbit in styles.css: white hardware, dark-brown arrays and secondary text. */
+
+/* ---------- Shared chapter pieces ---------- */
+.orb-credit { position: absolute; font-size: 7pt; letter-spacing: 0.6pt; color: #3b1204; }
+.orb-note { font-size: 10pt; line-height: 1.35; color: #3b1204; }
+.orb-band { position: absolute; background: #2a0c02; opacity: 0.9; }
+.orb-band-h { font-size: 8.5pt; font-weight: bold; letter-spacing: 1.4pt; color: #ffb393; }
+
+/* ---------- II.1 Stations to scale ---------- */
+.orb-ghost-scale { left: 20pt; top: 40pt; width: 940pt; }
+.orb-card { position: absolute; left: 0; top: 196pt; width: 960pt; gap: 8pt; align-items: center; }
+.orb-card-n { width: 960pt; font-size: 12pt; font-weight: bold; letter-spacing: 7pt; text-align: center; color: #3b1204; }
+.orb-card-t { width: 960pt; font-size: 54pt; font-weight: bold; line-height: 1.05; text-align: center; color: #ffffff; }
+.orb-card-s { width: 960pt; font-size: 13pt; letter-spacing: 1pt; text-align: center; color: #3b1204; }
+.orb-scale-panel { left: 48pt; top: 56pt; width: 410pt; }
+.orb-scale-stats { left: 492pt; width: 420pt; }
+.orb-scale-stats.top { top: 62pt; }
+.orb-scale-stats.low { top: 132pt; }
+.orb-stn { position: absolute; }
+.orb-field { position: absolute; }
+.orb-field-l { position: absolute; left: 690pt; top: 324pt; width: 160pt; font-size: 7pt; font-weight: bold; letter-spacing: 1pt; text-align: center; color: #ffd9c7; }
+.orb-stn-label { position: absolute; width: 108pt; gap: 1pt; }
+.orb-stn-n { width: 108pt; font-size: 11pt; font-weight: bold; text-align: center; color: #ffffff; }
+.orb-stn-y { width: 108pt; font-size: 8.5pt; font-weight: bold; text-align: center; color: #3b1204; }
+.orb-stn-note { width: 108pt; font-size: 8pt; text-align: center; color: #3b1204; }
+.orb-person { position: absolute; left: 46pt; top: 381.6pt; width: 2.6pt; height: 4.7pt; }
+.orb-person-l { position: absolute; left: 14pt; top: 390pt; width: 60pt; font-size: 7pt; text-align: center; color: #3b1204; }
+
+/* ---------- II.2 ISS assembly ---------- */
+.orb-frame { position: absolute; left: 40pt; top: 120pt; width: 545pt; height: 365pt; }
+.orb-year { position: absolute; left: 40pt; top: 46pt; width: 120pt; font-size: 44pt; font-weight: bold; line-height: 1; color: #ffffff; }
+.orb-year-k { position: absolute; left: 170pt; top: 54pt; width: 420pt; font-size: 9pt; font-weight: bold; letter-spacing: 1.6pt; color: #3b1204; }
+.orb-crew { position: absolute; left: 170pt; top: 72pt; width: 420pt; font-size: 12pt; font-weight: bold; color: #ffffff; }
+.orb-iss-photo { position: absolute; left: 30pt; top: 128pt; width: 560pt; height: 326pt; }
+.orb-iss-credit { left: 30pt; top: 470pt; width: 400pt; }
+.orb-build-panel { left: 612pt; top: 54pt; width: 308pt; }
+.orb-build-panel .title { font-size: 24pt; }
+.orb-build-panel .key { gap: 5pt; }
+.orb-build-panel .key-t { font-size: 10pt; }
+.orb-build-stats { left: 612pt; top: 404pt; width: 308pt; }
+.orb-build-stats .stat { width: 70pt; }
+.orb-build-stats .stat-l { letter-spacing: 0.4pt; }
+
+/* ---------- II.3 A day aboard ---------- */
+.orb-dial { position: absolute; left: 60pt; top: 80pt; width: 380pt; height: 380pt; }
+.orb-rise { position: absolute; width: 6pt; height: 6pt; background: #ffd23f; }
+.orb-hour { position: absolute; width: 40pt; font-size: 8pt; font-weight: bold; letter-spacing: 0.6pt; text-align: center; color: #3b1204; }
+.orb-dial-earth { position: absolute; left: 202pt; top: 222pt; width: 96pt; height: 96pt; }
+.orb-iss-mini { position: absolute; left: 227pt; top: 186.6pt; width: 46pt; height: 26.8pt; }
+.orb-hand { position: absolute; width: 12pt; height: 12pt; background: #ffd23f; border: 1.5pt solid #3b1204; }
+.orb-dial-legend { position: absolute; left: 20pt; top: 438pt; width: 156pt; gap: 2pt; }
+.orb-leg-h { font-size: 7pt; font-weight: bold; letter-spacing: 0.8pt; color: #3b1204; }
+.orb-leg-row { gap: 6pt; }
+.orb-leg { gap: 3pt; align-items: center; }
+.orb-leg-dot { width: 7pt; height: 7pt; }
+.orb-leg-t { white-space: nowrap; font-size: 7.5pt; font-weight: bold; color: #ffffff; }
+.orb-runner { position: absolute; left: 428pt; top: 334pt; width: 76pt; height: 134pt; }
+.orb-day-panel { left: 520pt; top: 56pt; width: 400pt; }
+.orb-day-panel .key { gap: 6pt; }
+.orb-day-stats { left: 520pt; top: 318pt; width: 400pt; }
+.orb-port-ring { position: absolute; left: 790pt; top: 366pt; width: 130pt; height: 130pt; background: #ffffff; }
+.orb-porthole { position: absolute; left: 796pt; top: 372pt; width: 118pt; height: 118pt; border-radius: 999pt; }
+.orb-port-note { position: absolute; left: 560pt; top: 384pt; width: 214pt; gap: 4pt; }
+.orb-port-note .label { text-align: right; color: #ffffff; }
+.orb-port-note .orb-note { text-align: right; }
+.orb-day-credit { left: 520pt; top: 484pt; width: 260pt; text-align: right; }
+
+/* ---------- II.4 The Shuttle era ---------- */
+.orb-ghost-shuttle { left: 560pt; top: 268pt; width: 400pt; }
+.orb-sts1 { position: absolute; left: 0; top: 40pt; width: 290pt; height: 460pt; object-fit: cover; }
+.orb-band-left { left: 0; top: 372pt; width: 290pt; height: 128pt; }
+.orb-ladder { position: absolute; left: 14pt; top: 380pt; width: 266pt; gap: 3pt; }
+.orb-lad-row { height: 15pt; gap: 6pt; align-items: center; }
+.orb-lad-n { width: 62pt; font-size: 8.5pt; font-weight: bold; color: #ffffff; }
+.orb-lad-bar { height: 7pt; background: #ffd9c7; }
+.orb-lad-v { width: 18pt; font-size: 9pt; font-weight: bold; color: #ffffff; }
+.orb-lad-y { width: 60pt; font-size: 8pt; color: #ffb393; }
+.orb-band-credit { left: 14pt; top: 486pt; width: 266pt; color: #ffb393; }
+.orb-band-credit.right { left: 656pt; width: 290pt; }
+.orb-sh-panel { left: 320pt; top: 52pt; width: 600pt; }
+.orb-sh-stats { left: 320pt; top: 112pt; width: 600pt; }
+.orb-sh-key { position: absolute; top: 174pt; width: 290pt; gap: 5pt; }
+.orb-sh-key.left { left: 320pt; }
+.orb-sh-key.right { left: 630pt; }
+.orb-sh-key .key-t { font-size: 10pt; }
+.orb-col { position: absolute; }
+.orb-tick { position: absolute; width: 40pt; font-size: 8pt; font-weight: bold; text-align: center; color: #3b1204; }
+.orb-cursor { position: absolute; width: 44pt; height: 17.6pt; }
+.orb-legend { position: absolute; left: 320pt; top: 424pt; width: 600pt; gap: 14pt; }
+.orb-sh-note { position: absolute; left: 320pt; top: 446pt; width: 600pt; font-size: 9.5pt; color: #3b1204; }
+
+/* ---------- II.5 Price of a kilogram ---------- */
+.orb-landing { position: absolute; left: 640pt; top: 40pt; width: 320pt; height: 460pt; object-fit: cover; }
+.orb-band-right { left: 640pt; top: 392pt; width: 320pt; height: 108pt; }
+.orb-band-stats { position: absolute; left: 656pt; top: 402pt; width: 290pt; gap: 16pt; }
+.orb-bstat { width: 137pt; gap: 2pt; }
+.orb-bstat-v { white-space: nowrap; font-size: 26pt; font-weight: bold; line-height: 1; color: #ffffff; }
+.orb-bstat-l { font-size: 8pt; font-weight: bold; color: #ffb393; }
+.orb-price-panel { left: 48pt; top: 52pt; width: 580pt; }
+.orb-cost-l { position: absolute; width: 124pt; gap: 1pt; }
+.orb-cost-n { font-size: 11.5pt; font-weight: bold; color: #ffffff; }
+.orb-cost-y { font-size: 8pt; font-weight: bold; color: #3b1204; }
+.orb-cost-bar { position: absolute; height: 22pt; background: #ffffff; }
+.orb-cost-bar.dark { background: #3b1204; }
+.orb-cost-v { position: absolute; width: 90pt; white-space: nowrap; font-size: 16pt; font-weight: bold; color: #ffffff; }
+.orb-shuttle-icon { position: absolute; left: 480pt; top: 172pt; width: 64pt; height: 25.6pt; }
+.orb-callout { position: absolute; left: 270pt; top: 290pt; width: 360pt; font-size: 13pt; font-weight: bold; color: #3b1204; }
+.orb-axis { position: absolute; left: 176pt; top: 328pt; width: 450pt; font-size: 7.5pt; font-weight: bold; letter-spacing: 1pt; color: #3b1204; }
+.orb-lift-h { position: absolute; left: 48pt; top: 352pt; width: 580pt; color: #ffffff; }
+.orb-lift-n { position: absolute; top: 370pt; width: 135pt; font-size: 9pt; font-weight: bold; color: #3b1204; }
+.orb-lift { position: absolute; top: 386pt; }
+.orb-lift-v { position: absolute; top: 452pt; width: 135pt; white-space: nowrap; font-size: 16pt; font-weight: bold; color: #ffffff; }

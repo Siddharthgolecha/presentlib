@@ -56,6 +56,16 @@ describeWithWasm("presentlib-wasm (Node)", () => {
     console.info(`[wasm] init + first Compiler: ${wasm.initMs.toFixed(1)} ms`);
   }, LONG);
 
+  it("preserves non-breaking spaces and decodes numeric references in SVG and PPTX", () => {
+    const files = { "deck.html": deck("<p>&nbsp;2.4&#160;m &#169; &#xA9;&nbsp;</p>") };
+    const response = compile(compiler, files, "deck.html");
+    const expected = "\u00a02.4\u00a0m © ©\u00a0";
+    expect(response.ok, describeDiagnostics(response.diagnostics)).toBe(true);
+    expect(response.svgs[0]).toContain(expected);
+    const zip = unzip(pptxBytes(compiler, files, "deck.html"));
+    expect(textRuns(entryText(zip, slidePaths(zip)[0]!))).toContain(expected);
+  });
+
   describe("(a) every example compiles", () => {
     for (const ex of examples) {
       it(`${ex.id}: ok, no errors, SVG with bundled fonts`, () => {

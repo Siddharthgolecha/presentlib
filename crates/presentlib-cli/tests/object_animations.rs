@@ -247,7 +247,8 @@ fn native_round_trip_retains_stacked_controls_and_graphic_build() {
     )
     .unwrap();
     let result = Command::new(env!("CARGO_BIN_EXE_presentlib"))
-        .args(["verify", "--native", "--json"])
+        .args(["verify", "--native", "--json", "--output"])
+        .arg(dir.path().join("verify"))
         .arg(&source)
         .output()
         .unwrap();
@@ -259,7 +260,8 @@ fn native_round_trip_retains_stacked_controls_and_graphic_build() {
     let report: serde_json::Value = serde_json::from_slice(&result.stdout).unwrap();
     let slides = report["animations"].as_array().unwrap();
     assert_eq!(slides.len(), 4, "{report}");
-    for (slide, count) in slides.iter().zip([4, 4, 1, 2]) {
+    // Slide 1: three shape effects, then the chart's background and one effect per series.
+    for (slide, count) in slides.iter().zip([6, 4, 1, 2]) {
         assert_eq!(slide["effect_count"], count, "{slide}");
         assert_eq!(slide["preserved"], true, "{slide}");
     }
@@ -339,7 +341,8 @@ fn native_text_builds_share_a_group_and_preserve_click_boundaries() {
     )
     .unwrap();
     let result = Command::new(env!("CARGO_BIN_EXE_presentlib"))
-        .args(["verify", "--native", "--json"])
+        .args(["verify", "--native", "--json", "--output"])
+        .arg(dir.path().join("verify"))
         .arg(&source)
         .output()
         .unwrap();

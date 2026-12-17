@@ -47374,7 +47374,7 @@
     },
     {
       "name": "line-height",
-      "description": "PowerPoint stores either proportional or point spacing. Inherited."
+      "description": "Lengths become exact point spacing. Multipliers and percentages become proportional spacing divided by 1.2, because PowerPoint's single spacing is 1.2 times the font size, so `1.35` is written as 112.5%. Lines are never tighter than 1.05 times the font size. Inherited."
     },
     {
       "name": "list-style",

@@ -1,0 +1,465 @@
+{
+  "chapter": {"key": "race", "label": "CHAPTER I · THE RACE"},
+  "beats": [
+      {
+        "id": "race",
+        "year": "1957 – 1969",
+        "lead": 900,
+        "captions": [
+              "For twelve years two superpowers raced through space, and at first the Soviet Union won almost every lap.",
+              "Moscow put up the first satellite, the first animal, man and woman in orbit, and the first spacewalk.",
+              "America answered with the first rendezvous and docking, then flew a crew around the Moon at Christmas 1968.",
+              "At the 1966 peak NASA's budget was 4.4% of all US federal spending; about 400,000 people worked on Apollo."
+            ],
+        "stats": [
+            {"v": "12", "u": "years", "l": "SPUTNIK TO THE MOON", "at": [3, 300]},
+            {"v": "4.4%", "u": "", "l": "OF US FEDERAL SPENDING, 1966", "at": [3, 900]},
+            {"v": "≈400,000", "u": "people", "l": "WORKED ON APOLLO", "at": [3, 1500]}
+          ],
+        "sources": ["nasa-firsts", "nasa-budget", "nasa-apollo-people"]
+      },
+      {
+        "id": "vostok",
+        "year": "1961",
+        "lead": 700,
+        "captions": [
+              "12 April 1961, 06:07 UTC. Yuri Gagarin, 27, lifts off in Vostok 1 shouting \"Poyekhali!\", Let's go!",
+              "He makes one orbit, 169 to 327 km up, with the controls locked; the flight runs automatically.",
+              "Over Africa the retro-rocket fires. A cable snags, and the two modules separate ten minutes late.",
+              "At about 7 km he ejects and lands by parachute near Smelovka, 108 minutes after launch."
+            ],
+        "stats": [
+            {"v": "108", "u": "min", "l": "LAUNCH TO LANDING", "at": [0, 1800]},
+            {"v": "169–327", "u": "km", "l": "PERIGEE – APOGEE", "at": [1, 600]},
+            {"v": "4.73", "u": "t", "l": "VOSTOK 1", "at": [1, 1400]},
+            {"v": "2.3", "u": "m", "l": "CAPSULE SPHERE", "at": [1, 2200]}
+          ],
+        "sources": ["nasa-gagarin", "esa-gagarin", "nasa-mercury"]
+      },
+      {
+        "id": "saturn-v",
+        "year": "1967 – 1973",
+        "lead": 800,
+        "captions": [
+              "To reach the Moon, NASA built the Saturn V: 110.6 metres tall, higher than the Statue of Liberty.",
+              "Three stages fire in turn and drop away. Only the little cone at the top, the command module, comes home.",
+              "At the base, five F-1 engines make 33.4 meganewtons of thrust, burning kerosene and liquid oxygen.",
+              "Fully fuelled it weighs about 2,940 tonnes. It flew 13 times between 1967 and 1973."
+            ],
+        "hots": [
+            {"m": 5, "at": [1, 300], "b": "Escape tower", "t": "pulls the capsule clear if the rocket fails"},
+            {"m": 12, "at": [1, 1000], "b": "Command module", "t": "three crew; the only piece that returns"},
+            {"m": 17, "at": [1, 1700], "b": "Service module", "t": "engine, power and oxygen for the trip"},
+            {"m": 25, "at": [1, 2400], "b": "Lunar module", "t": "folded inside the adapter"},
+            {
+              "m": 39,
+              "at": [1, 3100],
+              "b": "S-IVB third stage",
+              "t": "one J-2; fires for orbit, then for the Moon"
+            },
+            {"m": 60, "at": [1, 3800], "b": "S-II second stage", "t": "five J-2 engines on liquid hydrogen"},
+            {
+              "m": 87,
+              "at": [1, 4500],
+              "b": "S-IC first stage",
+              "t": "five F-1 engines on kerosene, 2 min 41 s"
+            }
+          ],
+        "stats": [
+            {"v": "33.4", "u": "MN", "l": "THRUST AT LIFTOFF", "at": [2, 600]},
+            {"v": "≈2,940", "u": "t", "l": "FUELLED MASS", "at": [3, 300]},
+            {"v": "43.5–48.5", "u": "t", "l": "SENT TO THE MOON", "at": [3, 1000]},
+            {"v": "13", "u": "flights", "l": "1967 – 1973", "at": [3, 1700]}
+          ],
+        "sources": ["nasa-saturn-v", "nasa-f1", "nps-liberty"]
+      },
+      {
+        "id": "liftoff",
+        "year": "16 JUL 1969",
+        "lead": 400,
+        "captions": [
+              "Kennedy Space Center, Launch Complex 39A, 16 July 1969.",
+              "Ignition at T-8.9 seconds. Hold-down arms keep the rocket pinned until all five engines reach full thrust.",
+              "Liftoff at 13:32 UTC, with Neil Armstrong, Michael Collins and Buzz Aldrin aboard.",
+              "Around a million people watch from the beaches and roads near Cape Canaveral."
+            ],
+        "linger": [0, 2600],
+        "sources": ["nasa-a11-flight-journal", "nasa-saturn-v"],
+        "stats": [
+            {"v": "13:32", "u": "UTC", "l": "LIFTOFF", "at": [2, 500]},
+            {"v": "33.4", "u": "MN", "l": "THRUST", "at": [2, 1200]},
+            {"v": "≈2,940", "u": "t", "l": "LEAVING THE PAD", "at": [2, 1900]},
+            {"v": "3", "u": "crew", "l": "ARMSTRONG · COLLINS · ALDRIN", "at": [2, 2600]},
+            {"v": "≈1", "u": "million", "l": "WATCHING NEARBY", "at": [3, 500]}
+          ]
+      },
+      {
+        "id": "ascent",
+        "year": "16 JUL 1969",
+        "lead": 800,
+        "captions": [
+              "The climb to orbit takes under 12 minutes. Here it plays thirty times faster than real time.",
+              "At 2 min 41 s the first stage is empty, 66 km up at 9,950 km/h. It falls away, and the escape tower follows.",
+              "Five hydrogen-burning J-2 engines push the second stage for six and a half minutes, to 187 km.",
+              "The third stage takes over and reaches orbit at 11 min 49 s: 191 km up, at 28,000 km/h.",
+              "Two and a half hours later the same stage fires again and sends them to the Moon."
+            ],
+        "sources": ["nasa-sp4029", "nasa-a11-flight-journal"]
+      },
+      {
+        "id": "apollo-profile",
+        "year": "16 – 24 JUL 1969",
+        "lead": 800,
+        "captions": [
+              "Apollo 11 is a relay of spacecraft. First a parking orbit, then the third stage fires again toward the Moon.",
+              "Columbia turns around, docks with Eagle and pulls it free. The coast to the Moon takes three days.",
+              "Behind the Moon, out of radio contact, the engine fires to slow them into lunar orbit.",
+              "Eagle lands, lifts off a day later and docks again. Another burn behind the Moon sends them home.",
+              "Splashdown in the Pacific on 24 July, after 8 days, 3 hours and 18 minutes."
+            ],
+        "stats": [
+            {"v": "384,400", "u": "km", "l": "AVERAGE DISTANCE", "at": [0, 1400]},
+            {"v": "3", "u": "days", "l": "EACH WAY", "at": [1, 1200]},
+            {"v": "8 d 3 h", "u": "18 m", "l": "MISSION", "at": [4, 600]}
+          ],
+        "sources": ["nasa-a11-flight-journal", "nasa-a11-summary"]
+      },
+      {
+        "id": "eagle",
+        "year": "20 JUL 1969",
+        "lead": 1700,
+        "captions": [
+              "20 July, 20:05 UTC. Eagle fires its descent engine 15 km above the Moon, twelve minutes from touchdown.",
+              "The guidance computer flashes 1202 and 1201 alarms, five in all. Mission Control rules the landing is still go.",
+              "Near 150 m Armstrong takes over by hand to fly past a crater full of boulders, looking for flat ground.",
+              "Contact at 20:17:40 UTC. The call said 30 seconds of fuel; later analysis showed nearer 45.",
+              "\"Houston, Tranquility Base here. The Eagle has landed.\""
+            ],
+        "linger": [0, 0, 0, 0, 1600],
+        "stats": [
+            {"v": "12.6", "u": "min", "l": "POWERED DESCENT", "at": [0, 1800]},
+            {"v": "5", "u": "alarms", "l": "PROGRAM ALARMS", "at": [1, 1600]},
+            {"v": "≈45", "u": "s", "l": "FUEL LEFT", "at": [3, 1600]}
+          ],
+        "sources": ["nasa-a11-surface-journal", "nasa-a11-summary"]
+      },
+      {
+        "id": "moonwalk",
+        "year": "21 JUL 1969",
+        "lead": 800,
+        "captions": [
+              "02:56 UTC, 21 July. \"That's one small step for man, one giant leap for mankind.\"",
+              "Aldrin follows 19 minutes later. Some 600 million people watch the grainy live pictures.",
+              "They plant a flag, collect 21.5 kg of rock and dust, and set up a seismometer and a laser reflector.",
+              "Lasers fired from Earth still bounce off that reflector; they show the Moon drifting away 3.8 cm a year.",
+              "After 2 h 32 min outside they climb back in. Eagle lifts off 21 hours after landing."
+            ],
+        "hots": [
+            {
+              "x": 444,
+              "y": 190,
+              "at": [1, 300],
+              "b": "Buzz Aldrin",
+              "t": "second out, 19 minutes after Armstrong"
+            },
+            {"x": 552, "y": 220, "at": [1, 1600], "b": "TV camera", "t": "sent the live pictures home"},
+            {
+              "x": 642,
+              "y": 204,
+              "at": [2, 200],
+              "b": "Flag",
+              "t": "blown over by the ascent engine at liftoff"
+            },
+            {
+              "x": 604,
+              "y": 314,
+              "at": [2, 1500],
+              "b": "Seismometer",
+              "t": "the first one set up on another world"
+            },
+            {
+              "x": 520,
+              "y": 274,
+              "at": [2, 2600],
+              "b": "Laser reflector",
+              "t": "still ranged from Earth today"
+            },
+            {
+              "x": 744,
+              "y": 138,
+              "at": [4, 300],
+              "b": "Eagle",
+              "t": "its descent stage stays behind as a launch pad"
+            }
+          ],
+        "stats": [
+            {"v": "2 h 32 m", "u": "", "l": "OUTSIDE", "at": [4, 400]},
+            {"v": "21.5", "u": "kg", "l": "SAMPLES", "at": [2, 400]},
+            {"v": "≈600", "u": "million", "l": "WATCHING", "at": [1, 1200]}
+          ],
+        "sources": ["nasa-a11-surface-journal", "nasa-llr", "nasa-a11-summary"]
+      },
+      {
+        "id": "twelve",
+        "year": "1969 – 1972",
+        "lead": 800,
+        "captions": [
+              "Between 1969 and 1972, six crews landed on the Moon and twelve men walked on it.",
+              "Each mission stayed longer and ranged further. The last three brought an electric car, the lunar rover.",
+              "Apollo 13 never landed: an oxygen tank exploded on the way out, and the crew looped around the Moon and home.",
+              "Together they brought back 382 kg of rock in 2,196 samples, still being studied today.",
+              "Gene Cernan took the last steps on 14 December 1972. No one has walked on the Moon since."
+            ],
+        "stats": [
+            {"v": "12", "u": "people", "l": "MOONWALKERS", "at": [0, 2600]},
+            {"v": "80.5", "u": "h", "l": "OUTSIDE IN TOTAL", "at": [1, 2400]},
+            {"v": "382", "u": "kg", "l": "ROCK RETURNED", "at": [3, 300]},
+            {"v": "2,196", "u": "", "l": "SAMPLES", "at": [3, 900]},
+            {"v": "14 DEC", "u": "1972", "l": "LAST STEPS", "at": [4, 300]}
+          ],
+        "sources": ["nasa-apollo-missions", "nasa-lunar-samples", "nasa-a13"]
+      }
+    ],
+  "data": {
+      "raceFirsts": [
+            {"side": "ussr", "date": "4 OCT 1957", "b": "First satellite", "t": "Sputnik 1"},
+            {"side": "ussr", "date": "3 NOV 1957", "b": "First animal in orbit", "t": "Laika, Sputnik 2"},
+            {
+              "side": "usa",
+              "date": "31 JAN 1958",
+              "b": "First discovery from orbit",
+              "t": "Explorer 1, Van Allen belts"
+            },
+            {"side": "ussr", "date": "13 SEP 1959", "b": "First craft to reach the Moon", "t": "Luna 2"},
+            {
+              "side": "ussr",
+              "date": "12 APR 1961",
+              "b": "First human in orbit",
+              "t": "Yuri Gagarin, Vostok 1"
+            },
+            {"side": "ussr", "date": "16 JUN 1963", "b": "First woman in space", "t": "Valentina Tereshkova"},
+            {"side": "ussr", "date": "18 MAR 1965", "b": "First spacewalk", "t": "Alexei Leonov, 12 min"},
+            {"side": "usa", "date": "15 DEC 1965", "b": "First rendezvous", "t": "Gemini 6A and 7"},
+            {"side": "ussr", "date": "3 FEB 1966", "b": "First soft Moon landing", "t": "Luna 9"},
+            {
+              "side": "usa",
+              "date": "16 MAR 1966",
+              "b": "First docking",
+              "t": "Gemini 8, Armstrong and Scott"
+            },
+            {"side": "usa", "date": "24 DEC 1968", "b": "First crew around the Moon", "t": "Apollo 8"},
+            {"side": "usa", "date": "20 JUL 1969", "b": "First people on the Moon", "t": "Apollo 11"}
+          ],
+      "raceVostok": [
+            {"m": 0, "b": "06:07 · Launch", "t": "from Tyuratam (Baikonur)"},
+            {"m": 11, "b": "+11 min · Orbit", "t": "third stage shuts down"},
+            {"m": 78, "b": "07:25 · Retrofire", "t": "over Africa, 42 s burn"},
+            {"m": 88, "b": "07:35 · Separation", "t": "ten minutes late, capsule tumbles"},
+            {"m": 108, "b": "+108 min · Landing", "t": "ejects at ≈7 km, lands near Smelovka"}
+          ],
+      "raceAscent": [
+            {"s": 83, "km": 13.6, "b": "MAX Q", "t": "1:23 · 13.6 km", "dx": 14, "dy": -6},
+            {"s": 161.6, "km": 66.1, "b": "STAGING", "t": "2:41 · 66 km · 9,950 km/h", "dx": 14, "dy": 2},
+            {"s": 197.9, "km": 82, "b": "TOWER OFF", "t": "3:18", "dx": -74, "dy": -28, "approx": true},
+            {"s": 548, "km": 187, "b": "S-II CUTOFF", "t": "9:08 · 187 km", "dx": 6, "dy": 12},
+            {"s": 709, "km": 191, "b": "ORBIT", "t": "11:49 · 191 km · 28,000 km/h", "dx": -70, "dy": -38}
+          ],
+      "raceSteps": [
+            {"n": 1, "d": "16 JUL · 13:32", "t": "Launch from Florida"},
+            {"n": 2, "d": "16 JUL · 13:44", "t": "Parking orbit, 1.5 laps"},
+            {"n": 3, "d": "16 JUL · 16:16", "t": "Third stage fires: Moon-bound"},
+            {"n": 4, "d": "16 JUL", "t": "Columbia docks, pulls Eagle free"},
+            {"n": 5, "d": "19 JUL · 17:22", "t": "Lunar orbit burn, far side"},
+            {"n": 6, "d": "20 JUL · 20:17", "t": "Eagle lands"},
+            {"n": 7, "d": "21 JUL · 17:54", "t": "Eagle lifts off, docks again"},
+            {"n": 8, "d": "22 JUL · 04:56", "t": "Burn for home, far side"},
+            {"n": 9, "d": "24 JUL · 16:51", "t": "Splashdown, Pacific"}
+          ],
+      "raceDescent": [
+            {"at": [0, 600], "d": "20:05", "t": "Powered descent begins, 15 km up"},
+            {"at": [1, 300], "d": "20:10", "t": "First 1202 program alarm"},
+            {"at": [2, 300], "d": "≈150 m", "t": "Armstrong flies it by hand"},
+            {"at": [2, 3400], "d": "20:16", "t": "\"60 seconds\" of fuel to the abort call"},
+            {"at": [3, 0], "d": "20:17:40", "t": "Contact light"},
+            {"at": [4, 0], "d": "20:17:58", "t": "\"The Eagle has landed\""}
+          ],
+      "raceWalkers": [
+            {
+              "m": "APOLLO 11",
+              "date": "JUL 1969",
+              "crew": "Armstrong · Aldrin",
+              "site": "Sea of Tranquility",
+              "lat": 0.674,
+              "lon": 23.473,
+              "eva": 2.53,
+              "evaT": "2:32",
+              "kg": 21.5
+            },
+            {
+              "m": "APOLLO 12",
+              "date": "NOV 1969",
+              "crew": "Conrad · Bean",
+              "site": "Ocean of Storms",
+              "lat": -3.01,
+              "lon": -23.42,
+              "eva": 7.75,
+              "evaT": "7:45",
+              "kg": 34.4,
+              "dx": -6
+            },
+            {
+              "m": "APOLLO 13",
+              "date": "APR 1970",
+              "crew": "Lovell · Swigert · Haise",
+              "site": "Aborted, looped home",
+              "abort": true
+            },
+            {
+              "m": "APOLLO 14",
+              "date": "FEB 1971",
+              "crew": "Shepard · Mitchell",
+              "site": "Fra Mauro",
+              "lat": -3.65,
+              "lon": -17.47,
+              "eva": 9.38,
+              "evaT": "9:23",
+              "kg": 42.3,
+              "dx": 6
+            },
+            {
+              "m": "APOLLO 15",
+              "date": "JUL 1971",
+              "crew": "Scott · Irwin",
+              "site": "Hadley Rille, rover",
+              "lat": 26.13,
+              "lon": 3.63,
+              "eva": 18.58,
+              "evaT": "18:35",
+              "kg": 77.3
+            },
+            {
+              "m": "APOLLO 16",
+              "date": "APR 1972",
+              "crew": "Young · Duke",
+              "site": "Descartes, rover",
+              "lat": -8.97,
+              "lon": 15.5,
+              "eva": 20.23,
+              "evaT": "20:14",
+              "kg": 95.7
+            },
+            {
+              "m": "APOLLO 17",
+              "date": "DEC 1972",
+              "crew": "Cernan · Schmitt",
+              "site": "Taurus–Littrow, rover",
+              "lat": 20.19,
+              "lon": 30.77,
+              "eva": 22.07,
+              "evaT": "22:04",
+              "kg": 110.5
+            }
+          ],
+      "raceFirstFlights": [
+                {
+                  "side": "ussr",
+                  "who": "Gagarin · Vostok 1",
+                  "d": "12 APR 1961",
+                  "min": 108,
+                  "v": "108 min",
+                  "note": "one orbit"
+                },
+                {
+                  "side": "usa",
+                  "who": "Shepard · Freedom 7",
+                  "d": "5 MAY 1961",
+                  "min": 15.4,
+                  "v": "15 min",
+                  "note": "a suborbital hop"
+                },
+                {
+                  "side": "usa",
+                  "who": "Glenn · Friendship 7",
+                  "d": "20 FEB 1962",
+                  "min": 295,
+                  "v": "4 h 55 min",
+                  "note": "three orbits"
+                }
+              ]
+    },
+  "sources": {
+      "nasa-firsts": "NASA History Office, Sputnik and the Space Race chronology",
+      "nasa-budget": "NASA History Office, NASA budget as a share of federal outlays",
+      "nasa-apollo-people": "NASA, Apollo program overview",
+      "nasa-gagarin": "NASA, Yuri Gagarin: first human in space",
+      "esa-gagarin": "ESA, 50 years of humans in space: Vostok 1",
+      "nasa-saturn-v": "NASA Marshall Space Flight Center, Saturn V fact sheet",
+      "nasa-f1": "NASA Marshall Space Flight Center, F-1 engine fact sheet",
+      "nps-liberty": "US National Park Service, Statue of Liberty statistics",
+      "nasa-a11-flight-journal": "NASA Apollo Flight Journal, Apollo 11",
+      "nasa-sp4029": "NASA SP-4029, Apollo by the Numbers: Apollo 11 ascent",
+      "nasa-a11-summary": "NASA, Apollo 11 mission overview",
+      "nasa-a11-surface-journal": "NASA Apollo Lunar Surface Journal, Apollo 11",
+      "nasa-llr": "NASA Goddard, Lunar laser ranging",
+      "nasa-apollo-missions": "NASA, Apollo missions overview",
+      "nasa-lunar-samples": "NASA JSC Astromaterials, Lunar sample collection",
+      "nasa-a13": "NASA, Apollo 13 mission overview",
+      "nasa-mercury": "NASA, Project Mercury: Freedom 7 and Friendship 7"
+    },
+  "credits": [
+      {
+        "file": "assets/earth-blue-marble.png",
+        "id": "AS17-148-22727",
+        "credit": "NASA/JSC",
+        "title": "The Blue Marble, Apollo 17, 1972 (cut out)"
+      },
+      {
+        "file": "assets/moon-full.png",
+        "id": "GSFC_20171208_Archive_e000868",
+        "credit": "NASA/GSFC",
+        "title": "Full Moon (cut out)"
+      },
+      {
+        "file": "assets/race-liftoff.jpg",
+        "id": "KSC-69P-446",
+        "credit": "NASA/KSC",
+        "title": "Apollo 11 liftoff, 16 July 1969"
+      },
+      {
+        "file": "assets/race-f1.jpg",
+        "id": "0201422",
+        "credit": "NASA/MSFC",
+        "title": "Wernher von Braun with the Saturn V F-1 engines"
+      },
+      {
+        "file": "assets/race-liberty.png",
+        "id": "Statue of liberty (transparent).png",
+        "credit": "Elcobbola, Wikimedia Commons, public domain",
+        "title": "Statue of Liberty and pedestal (cut out)"
+      },
+      {
+        "file": "assets/race-landing.jpg",
+        "id": "AS11-37-5458",
+        "credit": "NASA/JSC",
+        "title": "Tranquility Base from Eagle's window"
+      },
+      {
+        "file": "assets/race-eagle.png",
+        "id": "AS11-44-6581",
+        "credit": "NASA/JSC",
+        "title": "Eagle in landing configuration (cut out)"
+      },
+      {
+        "file": "assets/race-moonwalk.jpg",
+        "id": "AS11-40-5948",
+        "credit": "NASA/JSC",
+        "title": "Aldrin beside the EASEP experiments"
+      },
+      {
+        "file": "assets/race-bootprint.jpg",
+        "id": "AS11-40-5878",
+        "credit": "NASA/JSC",
+        "title": "Bootprint in the lunar soil"
+      }
+    ]
+}

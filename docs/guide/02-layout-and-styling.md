@@ -559,7 +559,7 @@ presentlib implements a targeted CSS subset designed for presentation slides. Un
 |---|---|---|
 | Relative font/viewport units | `1.5rem`, `2em`, `50vw`, `80vh` | Use `pt`, `px`, or `%`. |
 | Math expressions | `calc(100% - 20pt)` | Use flexbox fractions (`flex="1"`), `gap`, or grid tracks (`1fr`). |
-| Media queries & keyframes | `@media (...)`, `@keyframes (...)` | Omit; presentation slides have fixed aspect ratios. Use `animate` attributes for motion. |
+| Media queries & keyframes | `@media (...)`, `@keyframes (...)` | Use a fixed slide size and [PowerPoint animation presets](../animations.md). |
 | Complex combinators | `div + p`, `div ~ p` | Use parent container classes or child selectors (`row > col`). |
 | Attribute selectors | `input[type="text"]`, `[data-role]` | Use class (`.role-name`) or ID selectors. |
 | Pseudo-elements | `::before`, `::after` | Use explicit HTML elements (`<text>`, `<shape>`, `<box>`). |

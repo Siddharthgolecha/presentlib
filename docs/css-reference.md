@@ -267,7 +267,7 @@ Local `.ttf`/`.otf` files are loaded into the layout engine so text is measured 
 | `font-size` | length | A bare number is points. Inherited. |
 | `font-weight` | `light` (300), `normal`/`regular` (400), `medium` (500), `semibold` (600), `bold` (700, 800, 900) | Inherited. |
 | `font-style` | `italic` | Anything else clears italic. Inherited. |
-| `line-height` | Multiplier, length, percentage, or `normal` | PowerPoint stores either proportional or point spacing. Inherited. |
+| `line-height` | Multiplier, length, percentage, or `normal` | Lengths become exact point spacing. Multipliers and percentages become proportional spacing divided by 1.2, because PowerPoint's single spacing is 1.2 times the font size, so `1.35` is written as 112.5%. Lines are never tighter than 1.05 times the font size. Inherited. |
 | `white-space` | `normal`, `nowrap`, `pre`, `pre-wrap`, `pre-line` | Native text boxes retain the text and explicit line breaks. Inherited. |
 | `text-align` | `left` (`start`), `center`, `right` (`end`), `justify` | Inherited. |
 | `vertical-align` | `top`, `middle` (`center`), `bottom` | Position of text inside its box. Inherited. |

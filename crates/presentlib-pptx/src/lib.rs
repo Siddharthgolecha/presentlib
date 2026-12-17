@@ -1,6 +1,7 @@
 //! Direct OOXML `.pptx` emitter from a resolved `LayoutDeck`.
 
 mod animations;
+mod eot;
 mod ooxml;
 mod package;
 mod reuse;

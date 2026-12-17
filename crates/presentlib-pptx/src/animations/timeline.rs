@@ -8,7 +8,7 @@ use presentlib_ir::animation::{
 };
 use presentlib_ir::units::OOXML_PCT_UNITS;
 use presentlib_layout::LayoutSlide;
-use presentlib_layout::animation::Effect;
+use presentlib_layout::animation::{ChartPart, Effect};
 use presentlib_pptx_core::MediaTiming;
 use presentlib_xml::El;
 
@@ -17,11 +17,13 @@ use super::{IdGen, cond_list, ctn, media_par, navigation_cond, target_part, targ
 pub(crate) fn timing(
     slide: &LayoutSlide,
     shapes: &HashMap<u32, u32>,
+    companions: &HashMap<u32, Vec<u32>>,
     media: &[MediaTiming],
 ) -> String {
     let mut writer = Writer {
         ids: IdGen(3),
         shapes,
+        companions,
         width: slide.width_pt,
         height: slide.height_pt,
         builds: BuildList::default(),
@@ -99,6 +101,8 @@ enum Start {
 struct Writer<'a> {
     ids: IdGen,
     shapes: &'a HashMap<u32, u32>,
+    /// Extra shapes that play a target's whole-object effects with it.
+    companions: &'a HashMap<u32, Vec<u32>>,
     width: f32,
     height: f32,
     builds: BuildList,
@@ -131,9 +135,11 @@ impl Writer<'_> {
             } else {
                 "withEffect"
             };
-            if let Some(el) = self.effect(effect, spec, node_type) {
-                block.push(el);
-                parallel_duration = parallel_duration.max(elapsed(&effect.authored, spec));
+            let effect_nodes = self.effect(effect, spec, node_type);
+            if !effect_nodes.is_empty() {
+                block.extend(effect_nodes);
+                block.extend(self.companion_effects(effect, spec));
+                parallel_duration = parallel_duration.max(effect.elapsed_ms(spec));
             }
         }
         if block.is_empty() && blocks.is_empty() {
@@ -175,16 +181,87 @@ impl Writer<'_> {
         )
     }
 
-    fn effect(&mut self, effect: &Effect, spec: &Preset, node_type: &str) -> Option<El> {
-        let &shape = self.shapes.get(&effect.target)?;
-        let step = &effect.authored;
-        let id = self.ids.next();
-        let group_id = self.builds.register(shape, effect);
-        let target = if step.background == Some(true) {
-            target_part(shape, Some(El::new("p:bg")))
-        } else {
-            target_shape(shape, effect.paragraph)
+    /// The effect's `<p:par>` nodes: one, or one per part of a chart build.
+    fn effect(&mut self, effect: &Effect, spec: &Preset, node_type: &str) -> Vec<El> {
+        let Some(&shape) = self.shapes.get(&effect.target) else {
+            return Vec::new();
         };
+        let group_id = self.builds.register(shape, effect);
+        if effect.chart_parts.is_empty() {
+            let target = if effect.authored.background == Some(true) {
+                target_part(shape, Some(El::new("p:bg")))
+            } else {
+                target_shape(shape, effect.paragraph)
+            };
+            return vec![self.effect_on(group_id, &effect.authored, target, spec, node_type)];
+        }
+        // PowerPoint plays a chart build only from one effect per part. The chart background
+        // (axes, gridlines and legend) enters with the first part, and each later part starts
+        // when the one before it ends, as in the browser player.
+        let in_category = effect.authored.build.as_deref() == Some("category-element");
+        let duration = effect.authored.duration(spec);
+        let start = effect.authored.delay_ms.unwrap_or(0);
+        let background = chart_target(shape, -3, -3, "gridLegend");
+        let mut nodes =
+            vec![self.effect_on(group_id, &effect.authored, background, spec, node_type)];
+        for (index, part) in effect.chart_parts.iter().enumerate() {
+            // -4 stands for every series or every category, as PowerPoint writes it.
+            let (series, category, step) = match *part {
+                ChartPart::Series(series) => (series as i64, -4, "series"),
+                ChartPart::Category(category) => (-4, category as i64, "category"),
+                ChartPart::Point { series, category } => (
+                    series as i64,
+                    category as i64,
+                    if in_category {
+                        "ptInCategory"
+                    } else {
+                        "ptInSeries"
+                    },
+                ),
+            };
+            let mut authored = effect.authored.clone();
+            authored.delay_ms = Some(start.saturating_add(duration.saturating_mul(index as u32)));
+            let target = chart_target(shape, series, category, step);
+            nodes.push(self.effect_on(group_id, &authored, target, spec, "withEffect"));
+        }
+        nodes
+    }
+
+    /// The same effect on each of the target's companion shapes, starting with it. Paragraph,
+    /// text-build, chart-build and background effects stay on the target.
+    fn companion_effects(&mut self, effect: &Effect, spec: &Preset) -> Vec<El> {
+        let whole_object = effect.paragraph.is_none()
+            && effect.text_build.is_none()
+            && effect.chart_parts.is_empty()
+            && effect.authored.background != Some(true);
+        let Some(companions) = self
+            .shapes
+            .get(&effect.target)
+            .and_then(|shape| self.companions.get(shape))
+            .filter(|_| whole_object)
+        else {
+            return Vec::new();
+        };
+        companions
+            .clone()
+            .into_iter()
+            .map(|shape| {
+                let group_id = self.builds.plain_group(shape);
+                let target = target_shape(shape, None);
+                self.effect_on(group_id, &effect.authored, target, spec, "withEffect")
+            })
+            .collect()
+    }
+
+    fn effect_on(
+        &mut self,
+        group_id: u32,
+        step: &AnimationStep,
+        target: El,
+        spec: &Preset,
+        node_type: &str,
+    ) -> El {
+        let id = self.ids.next();
         let mut writer = BehaviorWriter {
             ids: &mut self.ids,
             target,
@@ -199,8 +276,23 @@ impl Writer<'_> {
         };
         let behaviors = writer.effect_behaviors(spec);
         let timing = effect_timing(id, group_id, node_type, step, spec);
-        Some(El::new("p:par").child(timing.child(El::new("p:childTnLst").children(behaviors))))
+        El::new("p:par").child(timing.child(El::new("p:childTnLst").children(behaviors)))
     }
+}
+
+/// The target of one step of a chart build: a series, a category, a point or the background.
+fn chart_target(shape: u32, series: i64, category: i64, step: &str) -> El {
+    target_part(
+        shape,
+        Some(
+            El::new("p:graphicEl").child(
+                El::new("a:chart")
+                    .attr("seriesIdx", series)
+                    .attr("categoryIdx", category)
+                    .attr("bldStep", step),
+            ),
+        ),
+    )
 }
 
 fn effect_timing(id: u32, group: u32, node_type: &str, step: &AnimationStep, spec: &Preset) -> El {
@@ -259,25 +351,6 @@ fn effect_timing(id: u32, group: u32, node_type: &str, step: &AnimationStep, spe
     node
 }
 
-fn elapsed(step: &AnimationStep, spec: &Preset) -> u32 {
-    let count = match step.repeat() {
-        IterationCount::Finite(count) => count as f64,
-        IterationCount::Unbounded(_) => 1.0,
-    };
-    let repeat = if step
-        .options
-        .as_ref()
-        .is_some_and(|o| o.auto_reverse == Some(true))
-    {
-        2.0
-    } else {
-        1.0
-    };
-    step.delay_ms
-        .unwrap_or(0)
-        .saturating_add((f64::from(step.duration(spec)) * count * repeat) as u32)
-}
-
 fn percent(n: f32) -> u32 {
     (n.clamp(0.0, 100.0) * 1000.0).round() as u32
 }
@@ -304,6 +377,14 @@ impl BuildList {
         if let Some(build) = build_entry(effect, shape, group) {
             self.entries.push(build);
         }
+        group
+    }
+
+    /// The next build group of a shape that needs no build entry.
+    fn plain_group(&mut self, shape: u32) -> u32 {
+        let next = self.next_group.entry(shape).or_default();
+        let group = *next;
+        *next += 1;
         group
     }
 

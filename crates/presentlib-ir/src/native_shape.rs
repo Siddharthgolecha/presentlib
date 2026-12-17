@@ -2,6 +2,9 @@
 
 use std::collections::HashMap;
 
+/// Minimum CSS radius (pt) used for the rounded rectangle preset without a guide adjustment.
+pub const MIN_ROUNDED_RADIUS_PT: f32 = 6.0;
+
 pub fn preset_adjustment(attrs: &HashMap<String, String>, name: &str, limit: f32) -> Option<f32> {
     let value = attrs
         .get(name)?

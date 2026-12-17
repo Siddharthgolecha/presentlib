@@ -191,7 +191,7 @@ impl<'a> HtmlParser<'a> {
                     if let Some(log) = &mut self.text_log {
                         log.push((line, col, text.clone()));
                     }
-                    nodes.push(DomNode::Text(decode_entities(&text)));
+                    nodes.push(DomNode::Text(decode_markup_entities(&text)));
                 }
             }
         }
@@ -282,7 +282,7 @@ impl<'a> HtmlParser<'a> {
             let value = if self.starts_with("=") {
                 self.bump();
                 self.skip_ws();
-                decode_entities(&self.read_attr_value())
+                decode_markup_entities(&self.read_attr_value())
             } else {
                 String::new()
             };
@@ -309,6 +309,11 @@ impl<'a> HtmlParser<'a> {
             } else {
                 self.read_raw_until_close(tag)
             };
+            let raw = if tag == "codeblock" {
+                escape_code_braces(raw)
+            } else {
+                raw
+            };
             return Ok(vec![DomNode::Text(raw)]);
         }
 
@@ -332,7 +337,7 @@ impl<'a> HtmlParser<'a> {
         self.pos = save_pos;
         self.line = save_line;
         self.col = save_col;
-        let raw = self.read_raw_until_close("pre");
+        let raw = escape_code_braces(self.read_raw_until_close("pre"));
         Ok(vec![DomNode::Text(raw)])
     }
 
@@ -355,7 +360,7 @@ impl<'a> HtmlParser<'a> {
         let raw = if self_closing {
             String::new()
         } else {
-            self.read_raw_until_close(&code_tag)
+            escape_code_braces(self.read_raw_until_close(&code_tag))
         };
         self.skip_ws();
         if self.starts_with_ignore_ascii_case("</pre") {
@@ -488,16 +493,110 @@ impl<'a> HtmlParser<'a> {
     }
 }
 
+/// Stands in for a `{` written as a character reference (`&#123;`, `&#x7b;` or `&lbrace;`) in text or
+/// an attribute value, so template expansion never reads it as part of a `{{ expr }}`. The parser turns
+/// it back into `{` once expansion is done ([`restore_literal_braces`]). U+FDD0 is a noncharacter that
+/// Unicode reserves for internal use.
+const LITERAL_OPEN_BRACE: char = '\u{FDD0}';
+
+fn escape_code_braces(raw: String) -> String {
+    // Code block text is decoded only after template expansion. Block attributes still expand.
+    if raw.contains("{{") {
+        raw.replace("{{", "&#123;&#123;")
+    } else {
+        raw
+    }
+}
+
+/// Decode supported named and numeric character references once.
 pub(super) fn decode_entities(s: &str) -> String {
-    s.replace("&amp;", "&")
-        .replace("&lt;", "<")
-        .replace("&gt;", ">")
-        .replace("&quot;", "\"")
-        .replace("&#39;", "'")
-        .replace("&apos;", "'")
-        .replace("&nbsp;", " ")
-        .replace("&mdash;", "—")
-        .replace("&ndash;", "–")
-        .replace("&ge;", "≥")
-        .replace("&le;", "≤")
+    decode_with_open_brace(s, '{')
+}
+
+/// Like [`decode_entities`], for markup that template expansion reads: an encoded `{` stays literal.
+fn decode_markup_entities(s: &str) -> String {
+    decode_with_open_brace(s, LITERAL_OPEN_BRACE)
+}
+
+/// Turn the braces that [`decode_markup_entities`] set aside back into `{`, in text and attribute values.
+pub(super) fn restore_literal_braces(nodes: &mut [DomNode]) {
+    let restore = |s: &mut String| {
+        if s.contains(LITERAL_OPEN_BRACE) {
+            *s = s.replace(LITERAL_OPEN_BRACE, "{");
+        }
+    };
+    let mut pending: Vec<&mut DomNode> = nodes.iter_mut().collect();
+    while let Some(node) = pending.pop() {
+        match node {
+            DomNode::Text(text) => restore(text),
+            DomNode::Element(el) => {
+                el.attrs.values_mut().for_each(restore);
+                pending.extend(el.children.iter_mut());
+            }
+        }
+    }
+}
+
+fn decode_with_open_brace(s: &str, open_brace: char) -> String {
+    let mut out = String::with_capacity(s.len());
+    let mut rest = s;
+    while let Some((text, candidate)) = rest.split_once('&') {
+        out.push_str(text);
+        let end = candidate
+            .bytes()
+            .take_while(|byte| byte.is_ascii_alphanumeric() || *byte == b'#')
+            .count();
+        if let Some(tail) = candidate[end..].strip_prefix(';')
+            && let Some(ch) = entity_character(&candidate[..end])
+        {
+            out.push(if ch == '{' { open_brace } else { ch });
+            rest = tail;
+        } else {
+            out.push('&');
+            rest = candidate;
+        }
+    }
+    out.push_str(rest);
+    out
+}
+
+fn entity_character(entity: &str) -> Option<char> {
+    Some(match entity {
+        "amp" => '&',
+        "lt" => '<',
+        "gt" => '>',
+        "quot" => '"',
+        "apos" => '\'',
+        "nbsp" => '\u{a0}',
+        "mdash" => '—',
+        "ndash" => '–',
+        "ge" => '≥',
+        "le" => '≤',
+        "lbrace" | "lcub" => '{',
+        "rbrace" | "rcub" => '}',
+        _ => return numeric_entity(entity.strip_prefix('#')?),
+    })
+}
+
+fn numeric_entity(digits: &str) -> Option<char> {
+    // HTML assigns Windows-1252 meanings to numeric references for these legacy values.
+    const LEGACY: [char; 32] = [
+        '€', '\u{81}', '‚', 'ƒ', '„', '…', '†', '‡', 'ˆ', '‰', 'Š', '‹', 'Œ', '\u{8d}', 'Ž',
+        '\u{8f}', '\u{90}', '‘', '’', '“', '”', '•', '–', '—', '˜', '™', 'š', '›', 'œ', '\u{9d}',
+        'ž', 'Ÿ',
+    ];
+    let (digits, radix) = digits
+        .strip_prefix(['x', 'X'])
+        .map_or((digits, 10), |hex| (hex, 16));
+    if digits.is_empty() || !digits.chars().all(|ch| ch.is_digit(radix)) {
+        return None;
+    }
+    let value = u32::from_str_radix(digits, radix).unwrap_or(u32::MAX);
+    let ch = match value {
+        0x80..=0x9f => LEGACY[(value - 0x80) as usize],
+        // The emitted slide and preview XML must only contain XML 1.0 characters.
+        0x0..=0x8 | 0x0b..=0x0c | 0x0e..=0x1f | 0xfffe..=0xffff => char::REPLACEMENT_CHARACTER,
+        _ => char::from_u32(value).unwrap_or(char::REPLACEMENT_CHARACTER),
+    };
+    Some(ch)
 }

@@ -318,7 +318,7 @@ Logos, icons, and custom vector diagrams must stay sharp when projected on high-
 
 ### How it works
 - **Inline SVG:** `<svg>` elements are packaged directly into the presentation bundle under `ppt/media/*.svg` and linked via `asvg:svgBlip`. Microsoft 365 and PowerPoint 2019 render the vector cleanly at any zoom level.
-- **SVG raster fallback:** For legacy viewers that do not support embedded SVG blips, presentlib generates an automated PNG fallback using a built-in rasterizer supporting paths, polylines, polygons, rectangles, circles, and lines.
+- **SVG raster fallback:** For legacy viewers that do not support embedded SVG blips, presentlib generates an automated PNG fallback using a built-in rasterizer supporting paths, polylines, polygons, rectangles, circles, and lines, with group styles and transforms.
 - **Built-in icons:** `<icon>` provides access to roughly 80 built-in Lucide vector icons (such as `rocket`, `check-circle`, `bar-chart-2`, `server`, `database`, `shield`, `user`, `settings`).
 - **Icon styling:** Icons inherit the current text color by default or accept explicit `color`, `stroke-width` (default `2`), `width`, and `height`. Hyphens and underscores in icon names are interchangeable.
 

@@ -13,7 +13,7 @@ use crate::layout::{
 };
 
 const NS_DSP: &str = "http://schemas.microsoft.com/office/drawing/2008/diagram";
-const NS_R: &str = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
+pub(super) const NS_R: &str = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
 const NS_PACKAGE_RELS: &str = "http://schemas.openxmlformats.org/package/2006/relationships";
 const REL_TYPE_IMAGE: &str =
     "http://schemas.openxmlformats.org/officeDocument/2006/relationships/image";
@@ -61,11 +61,15 @@ struct DrawingRel {
 }
 
 #[derive(Default)]
-struct DrawingRels {
+pub(super) struct DrawingRels {
     rels: Vec<DrawingRel>,
 }
 
 impl DrawingRels {
+    pub(super) fn image(&mut self, target: &str) -> String {
+        self.alloc(REL_TYPE_IMAGE, target, false)
+    }
+
     fn alloc(&mut self, rel_type: &'static str, target: &str, external: bool) -> String {
         let rid = format!("rId{}", self.rels.len() + 1);
         self.rels.push(DrawingRel {
@@ -82,7 +86,7 @@ impl DrawingRels {
         El::new("a:hlinkClick").attr("r:id", rid)
     }
 
-    fn into_xml(self) -> Option<String> {
+    pub(super) fn into_xml(self) -> Option<String> {
         if self.rels.is_empty() {
             return None;
         }
@@ -197,36 +201,49 @@ fn preset_geometry(prst: &'static str, adj: Option<i64>) -> El {
 }
 
 fn round_rect_geometry(radius_pt: f32, w: f32, h: f32) -> El {
-    let min_dim = w.min(h).max(1.0);
-    let adj = ratio_to_adj(radius_pt / min_dim, 0.0, ROUND_RECT_ADJ_MAX);
-    preset_geometry("roundRect", Some(adj))
+    preset_geometry("roundRect", Some(round_rect_adj(radius_pt, w, h)))
 }
 
-fn arrow_tip_geometry(prst: &'static str, w: f32, h: f32) -> El {
+fn round_rect_adj(radius_pt: f32, w: f32, h: f32) -> i64 {
+    ratio_to_adj(radius_pt / w.min(h).max(1.0), 0.0, ROUND_RECT_ADJ_MAX)
+}
+
+/// Tip depth of a chevron or home-plate step `w` × `h` points, as its `adj` guide: 1/100,000ths of
+/// the shorter side.
+pub(super) fn arrow_tip_adj(w: f32, h: f32) -> i64 {
     let tip = (w * ARROW_TIP_WIDTH_RATIO).min(h * ARROW_TIP_HEIGHT_RATIO);
     let min_dim = w.min(h).max(1.0);
-    let adj = ratio_to_adj(tip / min_dim, ARROW_ADJ_MIN, ROUND_RECT_ADJ_MAX);
-    preset_geometry(prst, Some(adj))
-}
-
-fn trapezoid_geometry(inset_ratio: f32) -> El {
-    let adj = ratio_to_adj(inset_ratio, 0.0, TRAPEZOID_ADJ_MAX);
-    preset_geometry("trapezoid", Some(adj))
+    ratio_to_adj(tip / min_dim, ARROW_ADJ_MIN, ROUND_RECT_ADJ_MAX)
 }
 
 fn shape_geometry(shape: &DiagramShape) -> El {
-    match shape.geom {
-        DiagramGeom::Rect => preset_geometry("rect", None),
-        DiagramGeom::RoundRect { radius_pt } => round_rect_geometry(radius_pt, shape.w, shape.h),
-        DiagramGeom::Chevron => arrow_tip_geometry("chevron", shape.w, shape.h),
-        DiagramGeom::HomePlate => arrow_tip_geometry("homePlate", shape.w, shape.h),
-        DiagramGeom::Ellipse => preset_geometry("ellipse", None),
-        DiagramGeom::Triangle | DiagramGeom::InvertedTriangle => preset_geometry("triangle", None),
-        DiagramGeom::Trapezoid { top_inset_ratio } => trapezoid_geometry(top_inset_ratio),
-        DiagramGeom::InvertedTrapezoid { bottom_inset_ratio } => {
-            trapezoid_geometry(bottom_inset_ratio)
+    let (preset, adjustment) = native_preset(shape.geom, shape.w, shape.h);
+    preset_geometry(preset, adjustment)
+}
+
+pub(super) fn native_preset(geometry: DiagramGeom, w: f32, h: f32) -> (&'static str, Option<i64>) {
+    match geometry {
+        DiagramGeom::Rect => ("rect", None),
+        DiagramGeom::RoundRect { radius_pt } => {
+            ("roundRect", Some(round_rect_adj(radius_pt, w, h)))
         }
-        DiagramGeom::RightArrow => preset_geometry("rightArrow", None),
+        DiagramGeom::Chevron => ("chevron", Some(arrow_tip_adj(w, h))),
+        DiagramGeom::HomePlate => ("homePlate", Some(arrow_tip_adj(w, h))),
+        DiagramGeom::Ellipse => ("ellipse", None),
+        DiagramGeom::Triangle | DiagramGeom::InvertedTriangle => ("triangle", None),
+        DiagramGeom::Trapezoid {
+            top_inset_ratio: inset,
+        }
+        | DiagramGeom::InvertedTrapezoid {
+            bottom_inset_ratio: inset,
+        } => {
+            let scale = w / w.min(h).max(1.0);
+            (
+                "trapezoid",
+                Some(ratio_to_adj(inset * scale, 0.0, TRAPEZOID_ADJ_MAX * scale)),
+            )
+        }
+        DiagramGeom::RightArrow => ("rightArrow", None),
     }
 }
 
@@ -481,10 +498,6 @@ fn picture_shape(id: u32, image: &DiagramImage, rid: &str) -> El {
     } else {
         preset_geometry("rect", None)
     };
-    let blip_fill = El::new("a:blipFill")
-        .attr("rotWithShape", 1)
-        .child(El::new("a:blip").attr("r:embed", rid))
-        .child(El::new("a:stretch").child(El::new("a:fillRect")));
     let sp_pr = El::new("dsp:spPr")
         .child(xfrm(
             Flip::None,
@@ -496,7 +509,7 @@ fn picture_shape(id: u32, image: &DiagramImage, rid: &str) -> El {
             },
         ))
         .child(geometry)
-        .child(blip_fill)
+        .child(image_fill(rid))
         .child(El::new("a:ln").child(El::new("a:noFill")));
     El::new("dsp:sp")
         .attr(
@@ -513,6 +526,13 @@ fn picture_shape(id: u32, image: &DiagramImage, rid: &str) -> El {
                 .child(El::new("dsp:cNvSpPr")),
         )
         .child(sp_pr)
+}
+
+pub(super) fn image_fill(relationship: &str) -> El {
+    El::new("a:blipFill")
+        .attr("rotWithShape", 1)
+        .child(El::new("a:blip").attr("r:embed", relationship))
+        .child(El::new("a:stretch").child(El::new("a:fillRect")))
 }
 
 /// Axis-aligned bounds `(min_x, min_y, max_x, max_y)` of a point list.
@@ -582,10 +602,7 @@ fn connector_shape(id: u32, connector: &DiagramConnector) -> Option<El> {
     let (min_x, min_y, max_x, max_y) = point_bounds(&connector.points);
     let width = pt_to_emu((max_x - min_x).max(1.0));
     let height = pt_to_emu((max_y - min_y).max(1.0));
-
-    let custom_geometry = polyline_geometry(&connector.points, (min_x, min_y), (width, height));
-    let line = connector_line(connector);
-
+    let geometry = polyline_geometry(&connector.points, (min_x, min_y), (width, height));
     let transform = El::new("a:xfrm")
         .child(
             El::new("a:off")
@@ -595,12 +612,19 @@ fn connector_shape(id: u32, connector: &DiagramConnector) -> Option<El> {
         .child(El::new("a:ext").attr("cx", width).attr("cy", height));
     let sp_pr = El::new("dsp:spPr")
         .child(transform)
-        .child(custom_geometry)
+        .child(geometry)
         .child(El::new("a:noFill"))
-        .child(line);
+        .child(connector_line(connector));
     Some(
         El::new("dsp:sp")
-            .attr("modelId", &connector.model_id)
+            // Static connectors only need a model ID in the reconstructed layout. PowerPoint
+            // attempts to bind matching cached paths to its data model and can repair the slide.
+            .attr_opt(
+                "modelId",
+                connector
+                    .animation_address
+                    .map(|_| connector.model_id.as_str()),
+            )
             .child(
                 El::new("dsp:nvSpPr")
                     .child(
@@ -612,4 +636,34 @@ fn connector_shape(id: u32, connector: &DiagramConnector) -> Option<El> {
             )
             .child(sp_pr),
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::DiagramAddress;
+
+    #[test]
+    fn cached_connectors_only_bind_to_model_ids_for_builds() {
+        let mut connector = DiagramConnector {
+            model_id: deterministic_guid(1, 0),
+            points: vec![(30.0, 45.0), (30.0, 10.0)],
+            color: Color::DEFAULT_TEXT,
+            width_pt: 1.5,
+            arrow_end: true,
+            animation_address: None,
+        };
+        let static_xml = connector_shape(11, &connector).unwrap().to_xml();
+        assert!(!static_xml.contains("modelId"));
+        assert!(static_xml.contains("<a:custGeom>"));
+        assert!(static_xml.contains(r#"<a:tailEnd type="triangle""#));
+
+        connector.animation_address = Some(DiagramAddress {
+            item: 1,
+            level: 1,
+            branch: 1,
+        });
+        let animated_xml = connector_shape(11, &connector).unwrap().to_xml();
+        assert!(animated_xml.contains(&format!(r#"modelId="{}""#, connector.model_id)));
+    }
 }

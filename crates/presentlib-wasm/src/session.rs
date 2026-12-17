@@ -16,6 +16,7 @@ use presentlib_ir::{
     AssetLimits, AssetProvider, Deck, FontResolver, MemoryAssets, Node, NodeKind, SlideSize,
     normalize_asset_path,
 };
+use presentlib_layout::slide_links::{SlideLink, slide_links};
 use presentlib_layout::{LayoutDeck, LayoutNode, LayoutOptions, layout_deck_with};
 use presentlib_parse::{parse_deck_with_assets, scan_markup};
 use presentlib_pptx::{PptxOptions, render_pptx_bytes_with};
@@ -84,6 +85,7 @@ pub struct Response {
     pub diagnostics: Vec<Diagnostic>,
     pub slide_count: usize,
     pub playback: Vec<PlaybackSettings>,
+    pub slide_links: Vec<Vec<SlideLink>>,
     pub revision: u32,
     pub width: f32,
     pub height: f32,
@@ -464,6 +466,7 @@ impl Session {
                         .iter()
                         .map(PlaybackSettings::for_slide)
                         .collect(),
+                    slide_links: slide_links(&built.deck.slides).collect(),
                     revision: self.playback_revision,
                     width: built.deck.width_pt,
                     height: built.deck.height_pt,

@@ -1,13 +1,12 @@
 //! Preset shapes (`<shape kind="...">`) rendered as SVG primitives.
 
 use presentlib_ir::ShapeKind;
+use presentlib_ir::native_shape::MIN_ROUNDED_RADIUS_PT;
 use presentlib_layout::{LayoutNode, Rect};
 
 use crate::paint::stroke_attrs;
 use crate::renderer::SvgRenderer;
 
-/// Corner radius (pt) for `rounded` shapes with no explicit border radius.
-const MIN_ROUNDED_RADIUS_PT: f32 = 6.0;
 /// Minimum brace stroke width (pt).
 const MIN_BRACE_STROKE_PT: f32 = 1.4;
 /// Length (pt) of a brace's straight-to-curve lead-in.
@@ -54,18 +53,6 @@ fn pointed_shape_points(r: Rect, kind: ShapeKind, ln: &LayoutNode) -> String {
             adjust("tip-adjustment").unwrap_or(0.5)
         };
     let shoulder = right - tip;
-    if kind == ShapeKind::Arrow {
-        let half_shaft = r.height * adjust("shaft-adjustment").unwrap_or(0.5) * 0.5;
-        return polygon_points(&[
-            (left, mid - half_shaft),
-            (shoulder, mid - half_shaft),
-            (shoulder, top),
-            (right, mid),
-            (shoulder, bottom),
-            (shoulder, mid + half_shaft),
-            (left, mid + half_shaft),
-        ]);
-    }
     let mut points = vec![
         (left, top),
         (shoulder, top),
@@ -76,6 +63,97 @@ fn pointed_shape_points(r: Rect, kind: ShapeKind, ln: &LayoutNode) -> String {
     if kind == ShapeKind::Chevron {
         points.push((left + tip, mid));
     }
+    polygon_points(&points)
+}
+
+fn extra_polygon(r: Rect, kind: ShapeKind) -> Vec<(f32, f32)> {
+    let (w, h) = (r.width, r.height);
+    let short = w.min(h);
+    let inset = short * 0.25;
+    let corners = match kind {
+        ShapeKind::Hexagon => vec![
+            (inset, 0.0),
+            (w - inset, 0.0),
+            (w, h * 0.5),
+            (w - inset, h),
+            (inset, h),
+            (0.0, h * 0.5),
+        ],
+        ShapeKind::Octagon => {
+            let cut = short * (1.0 - std::f32::consts::FRAC_1_SQRT_2);
+            vec![
+                (cut, 0.0),
+                (w - cut, 0.0),
+                (w, cut),
+                (w, h - cut),
+                (w - cut, h),
+                (cut, h),
+                (0.0, h - cut),
+                (0.0, cut),
+            ]
+        }
+        ShapeKind::Trapezoid => vec![(inset, 0.0), (w - inset, 0.0), (w, h), (0.0, h)],
+        ShapeKind::Parallelogram => vec![(inset, 0.0), (w, 0.0), (w - inset, h), (0.0, h)],
+        ShapeKind::Plus => vec![
+            (inset, 0.0),
+            (w - inset, 0.0),
+            (w - inset, inset),
+            (w, inset),
+            (w, h - inset),
+            (w - inset, h - inset),
+            (w - inset, h),
+            (inset, h),
+            (inset, h - inset),
+            (0.0, h - inset),
+            (0.0, inset),
+            (inset, inset),
+        ],
+        ShapeKind::Star => (0..10)
+            .map(|index| {
+                let angle = std::f32::consts::TAU * index as f32 / 10.0;
+                let radius = if index % 2 == 0 { 1.0 } else { 0.381966 };
+                let x = (0.5 + radius * angle.sin() / (2.0 * 0.9510565)) * w;
+                let y = (1.0 - radius * angle.cos()) * h / 1.809017;
+                (x, y)
+            })
+            .collect(),
+        _ => unreachable!("only additional preset polygons use this path"),
+    };
+    corners
+        .into_iter()
+        .map(|(x, y)| (r.x + x, r.y + y))
+        .collect()
+}
+
+fn arrow_points(r: Rect, kind: ShapeKind, ln: &LayoutNode) -> String {
+    let vertical = matches!(kind, ShapeKind::UpArrow | ShapeKind::DownArrow);
+    let (w, h) = if vertical {
+        (r.height, r.width)
+    } else {
+        (r.width, r.height)
+    };
+    let adjust = |key| presentlib_ir::native_shape::preset_adjustment(&ln.node.attrs, key, 100.0);
+    let shoulder = w - w.min(h) * adjust("tip-adjustment").unwrap_or(0.5);
+    let mid = h * 0.5;
+    let half_shaft = mid * adjust("shaft-adjustment").unwrap_or(0.5);
+    let coords = [
+        (0.0, mid - half_shaft),
+        (shoulder, mid - half_shaft),
+        (shoulder, 0.0),
+        (w, mid),
+        (shoulder, h),
+        (shoulder, mid + half_shaft),
+        (0.0, mid + half_shaft),
+    ];
+    let points = coords.map(|(x, y)| {
+        let (x, y) = match kind {
+            ShapeKind::LeftArrow => (w - x, y),
+            ShapeKind::UpArrow => (y, w - x),
+            ShapeKind::DownArrow => (y, x),
+            _ => (x, y),
+        };
+        (r.x + x, r.y + y)
+    });
     polygon_points(&points)
 }
 
@@ -195,8 +273,24 @@ impl SvgRenderer<'_> {
             }
             ShapeKind::Diamond => self.emit_polygon(&diamond_points(r), &fill, &stroke, opacity),
             ShapeKind::Triangle => self.emit_polygon(&triangle_points(r), &fill, &stroke, opacity),
-            ShapeKind::Chevron | ShapeKind::Pentagon | ShapeKind::Arrow => {
+            ShapeKind::Chevron | ShapeKind::Pentagon => {
                 self.emit_polygon(&pointed_shape_points(r, shape, ln), &fill, &stroke, opacity);
+            }
+            ShapeKind::Arrow | ShapeKind::LeftArrow | ShapeKind::UpArrow | ShapeKind::DownArrow => {
+                self.emit_polygon(&arrow_points(r, shape, ln), &fill, &stroke, opacity);
+            }
+            ShapeKind::Hexagon
+            | ShapeKind::Octagon
+            | ShapeKind::Trapezoid
+            | ShapeKind::Parallelogram
+            | ShapeKind::Star
+            | ShapeKind::Plus => {
+                self.emit_polygon(
+                    &polygon_points(&extra_polygon(r, shape)),
+                    &fill,
+                    &stroke,
+                    opacity,
+                );
             }
             _ => {
                 let rx = if shape == ShapeKind::Rounded {

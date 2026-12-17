@@ -67,6 +67,7 @@ Starts the Studio at `http://127.0.0.1:3030`. It watches the deck's directory (r
 | `--css FILE` | none | Extra stylesheet. Repeatable. |
 | `--template FILE` | none | Corporate `.pptx`/`.potx` template (see [Templates](html-reference.md#templates)) |
 | `--svg DIR` | none | Also write `slide-1.svg`, `slide-2.svg`, and so on |
+| `--initial-preview` | off | Hide entrance-animated objects in SVG, PNG and PDF previews |
 | `--png DIR` | none | Also write per-slide PNG files |
 | `--png-scale N` | `1` | Raster scale relative to 96 dpi |
 | `--pdf FILE` | none | Also write a multi-page PDF |
@@ -93,8 +94,9 @@ Layout warnings are printed to stderr. On success it prints `wrote <file> (N sli
 | `--template FILE` | Corporate `.pptx`/`.potx` template. |
 | `--strict` | Exit with a failure if any warning is found |
 | `--accessibility` | Check that supported informative visuals have descriptions |
+| `--typography` | Report short text (six words or fewer) that wraps in the previews, and numbers split from their units |
 
-Prints `ok: no layout warnings (N slides)` when clean. Without `--strict`, warnings do not change the exit code. Parse and script errors always fail.
+Every run also warns when a slide's `advance-after` fires before its automatic effects end. Prints `ok: no layout warnings (N slides)` when clean. Without `--strict`, warnings do not change the exit code. Parse and script errors always fail.
 
 ### `inspect <INPUT>`
 
@@ -109,9 +111,9 @@ Prints JSON to stdout. Use it to see what the parser and template engine produce
 
 | Flag | Default | Meaning |
 |---|---|---|
-| `-o`, `--output DIR` | `verify/` next to the input | Output directory |
+| `-o`, `--output DIR` | `./verify/<deck-stem>/`, or a temporary directory with `--native` | Output directory |
 
-Writes the `.pptx` and runs `soffice --headless --convert-to pdf` to render it. It needs LibreOffice (`brew install --cask libreoffice`). It fails with a message if `soffice` is not on `PATH`.
+Writes the `.pptx` and runs `soffice --headless --convert-to pdf` to render it. Use `--native` to check the editable package and decompile/rebuild it without LibreOffice. It needs LibreOffice (`brew install --cask libreoffice`). It fails with a message if `soffice` is not on `PATH`.
 
 ### `decompile <INPUT.pptx>`
 

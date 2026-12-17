@@ -1,3 +1,5 @@
+import { sceneElement, svgElement } from "./object-effects.mjs";
+
 // Canvas effects use normalized time and slide coordinates. The player owns animation clocks.
 
 export const cssEffects = new Set(["fade", "cut", "push", "wipe", "cover", "reveal", "zoom"]);
@@ -645,62 +647,199 @@ function interpolateRect(a,b,t) {
   return {x:mix(a.x,b.x,t),y:mix(a.y,b.y,t),width:mix(a.width,b.width,t),height:mix(a.height,b.height,t)};
 }
 
-function texture(ctx, img, src, dest, opacity) {
-  if (src.width <= 0 || src.height <= 0 || opacity <= 0) return;
-  ctx.save();
-  ctx.globalAlpha = opacity;
-  ctx.drawImage(img, src.x,src.y,src.width,src.height,dest.x,dest.y,dest.width,dest.height);
-  ctx.restore();
+// Simple geometry uses one live, interpolated SVG path. Other artwork stays an
+// SVG image while its frame moves, preserving the source resolution at each size.
+const MORPH_POINTS = 96;
+
+function svgImage(image, w, h) {
+  const node = svgElement("image");
+  node.setAttribute("href", image.src);
+  node.setAttribute("width", w);
+  node.setAttribute("height", h);
+  return node;
 }
 
-function morphObject(frame, t, effect, old, next) {
-  const {ctx,w,h} = frame;
-  if (!old || !next) {
-    image(ctx, (old ?? next).image, w, h, old ? 1-t : t);
-    return;
+function svgGeometry(source, root) {
+  const layer = sceneElement(source);
+  const geometry = [...layer.querySelectorAll("path,rect,ellipse,circle,polygon")]
+    .filter(node => !node.closest("defs"));
+  if (geometry.length !== 1 || layer.querySelector("text, image, use, line, polyline")) return null;
+  const node = geometry[0];
+  if (node.localName === "path" && (node.getAttribute("d")?.match(/[Mm]/g)?.length ?? 0) !== 1) return null;
+  for (let parent = node; parent && parent !== layer; parent = parent.parentElement) {
+    if (["filter","clip-path","mask"].some(key => parent.hasAttribute(key))) return null;
   }
-  if (effect.option === "objects" || !old.clusters.length || !next.clusters.length) {
-    const b = interpolateRect(old.bounds,next.bounds,t);
-    texture(ctx,old.image,old.bounds,b,1-t);
-    texture(ctx,next.image,next.bounds,b,t);
-    return;
-  }
-  const asWords = effect.option === "words";
-  const pairs = pairsBy(tokens(old,asWords),tokens(next,asWords),"text");
-  for (const [object, index, alpha] of [[old,0,1-t],[next,1,t]]) {
-    ctx.save();
-    ctx.beginPath();
-    ctx.rect(0,0,w,h);
-    for (const pair of pairs) if (pair[0] && pair[1]) {
-      const {x,y,width,height} = pair[index].bounds;
-      ctx.rect(x,y,width,height);
+  layer.setAttribute("opacity","0");
+  root.append(layer);
+  try {
+    const style = getComputedStyle(node);
+    const paints = [style.fill, style.stroke];
+    if (paints.some(paint => paint !== "none" && !/^rgba?\(/.test(paint))) return null;
+    const {x,y,width,height} = node.getBBox();
+    const length = node.getTotalLength();
+    if (!(width > 0 && height > 0 && length > 0)) return null;
+    const start = node.getPointAtLength(0);
+    const end = node.getPointAtLength(length);
+    if (Math.hypot(start.x-end.x,start.y-end.y) > 0.01) return null;
+    const tx = root.getScreenCTM().inverse().multiply(node.getScreenCTM());
+    const scaleX = Math.hypot(tx.a,tx.b);
+    const scaleY = Math.hypot(tx.c,tx.d);
+    if (scaleX*scaleY === 0 || Math.abs(tx.a*tx.c+tx.b*tx.d) > 0.01 || tx.a*tx.d-tx.b*tx.c < 0) return null;
+    const cx = x+width/2, cy = y+height/2;
+    const center = new DOMPoint(cx,cy).matrixTransform(tx);
+    const points = Array.from({length:MORPH_POINTS}, (_,i) => {
+      const point = node.getPointAtLength(length*i/MORPH_POINTS);
+      return [(point.x-cx)/width,(point.y-cy)/height];
+    });
+    const signedArea = points.reduce((area,[px,py],i) => {
+      const [qx,qy] = points[(i+1)%points.length];
+      return area+px*qy-py*qx;
+    },0);
+    if (signedArea < 0) points.reverse();
+    const startIndex = points.reduce((best,[px,py],i) =>
+      Math.hypot(px,py+0.5) < Math.hypot(points[best][0],points[best][1]+0.5) ? i : best,0);
+    let opacity = Number(style.opacity);
+    for (let parent = node.parentElement; parent !== layer; parent = parent.parentElement) {
+      opacity *= Number(parent.getAttribute("opacity") ?? 1);
     }
-    ctx.clip("evenodd");
-    image(ctx,object.image,w,h,alpha);
-    ctx.restore();
-  }
-  for (const [a,b] of pairs) if (a && b) {
-    const rect = interpolateRect(a.bounds,b.bounds,t);
-    texture(ctx,old.image,a.bounds,rect,1-t);
-    texture(ctx,next.image,b.bounds,rect,t);
+    return {
+      points:points.slice(startIndex).concat(points.slice(0,startIndex)),
+      center,width:width*scaleX,height:height*scaleY,angle:Math.atan2(tx.b,tx.a)*180/Math.PI,
+      fill:style.fill,stroke:style.stroke,strokeWidth:parseFloat(style.strokeWidth),
+      fillOpacity:Number(style.fillOpacity),strokeOpacity:Number(style.strokeOpacity),opacity,
+    };
+  } catch {
+    return null;
+  } finally {
+    layer.remove();
   }
 }
 
-function morph(frame,t,effect) {
-  const {ctx,w,h,outgoing,incoming,buffer} = frame;
-  image(ctx,outgoing.background ?? outgoing.image,w,h);
-  image(ctx,incoming.background ?? incoming.image,w,h,t);
-  if (!buffer) return;
-  const blend = buffer.getContext("2d");
-  blend.globalCompositeOperation = "lighter";
-  const blendedFrame = {...frame,ctx:blend};
-  for (const [old,next] of frame.morphPairs) {
-    if (old && next) {
-      blend.clearRect(0,0,w,h);
-      morphObject(blendedFrame,t,effect,old,next);
-      ctx.drawImage(buffer,0,0,w,h);
-    } else morphObject(frame,t,effect,old,next);
+function blendPaint(old, next, t) {
+  if (old === next) return old;
+  return `color-mix(in srgb, ${old === "none" ? "transparent" : old} ${100*(1-t)}%, ${next === "none" ? "transparent" : next})`;
+}
+
+function geometryPainter(a,b,root,id) {
+  const path = svgElement("path");
+  path.setAttribute("data-pl-morph-object",id);
+  root.append(path);
+  const delta = ((b.angle-a.angle+540)%360)-180;
+  return (t) => {
+    const width = mix(a.width,b.width,t);
+    const height = mix(a.height,b.height,t);
+    const coords = a.points.map(([x,y],i) =>
+      `${(mix(x,b.points[i][0],t)*width).toFixed(2)} ${(mix(y,b.points[i][1],t)*height).toFixed(2)}`);
+    path.setAttribute("d",`M${coords.join("L")}Z`);
+    path.setAttribute("transform",`translate(${mix(a.center.x,b.center.x,t)} ${mix(a.center.y,b.center.y,t)}) rotate(${a.angle+delta*t})`);
+    path.style.fill = blendPaint(a.fill,b.fill,t);
+    path.style.stroke = blendPaint(a.stroke,b.stroke,t);
+    for (const [attribute,key] of [["stroke-width","strokeWidth"],["opacity","opacity"],
+      ["fill-opacity","fillOpacity"],["stroke-opacity","strokeOpacity"]]) {
+      path.setAttribute(attribute,mix(a[key],b[key],t));
+    }
+  };
+}
+
+function svgObjectPainter(old,next,root,w,h) {
+  if (old && next) {
+    const a = svgGeometry(old.svg,root), b = svgGeometry(next.svg,root);
+    if (a && b) return geometryPainter(a,b,root,old.id);
   }
+  const layers = [[old,0],[next,1]].flatMap(([object,index]) => {
+    if (!object) return [];
+    const node = svgImage(object.image,w,h);
+    node.setAttribute("data-pl-morph-object",object.id);
+    root.append(node);
+    return [{object,index,node}];
+  });
+  return (t) => {
+    const bounds = old && next ? interpolateRect(old.bounds,next.bounds,t) : null;
+    for (const {object,index,node} of layers) {
+      node.setAttribute("opacity",index ? t : 1-t);
+      const {x,y,width,height} = object.bounds;
+      if (bounds && width > 0 && height > 0) {
+        node.setAttribute("transform",`translate(${bounds.x} ${bounds.y}) scale(${bounds.width/width} ${bounds.height/height}) translate(${-x} ${-y})`);
+      }
+    }
+  };
+}
+
+let nextMorphId = 0;
+
+function svgTextPainter(old,next,root,w,h,asWords) {
+  const matched = pairsBy(tokens(old,asWords),tokens(next,asWords),"text")
+    .filter(([left,right]) => left?.bounds.width > 0 && left.bounds.height > 0
+      && right?.bounds.width > 0 && right.bounds.height > 0);
+  if (!matched.length) return svgObjectPainter(old,next,root,w,h);
+  const defs = svgElement("defs");
+  root.append(defs);
+  const id = "pl-morph-text-"+(++nextMorphId);
+  const faces = [old,next].map((object,index) => {
+    const image = svgImage(object.image,w,h);
+    image.id = id+"-image-"+index;
+    defs.append(image);
+    const source = () => {
+      const use = svgElement("use");
+      use.setAttribute("href","#"+image.id);
+      return use;
+    };
+    const hole = ({x,y,width,height}) => `M${x} ${y}h${width}v${height}h${-width}Z`;
+    const clip = svgElement("clipPath");
+    clip.id = id+"-clip-"+index;
+    const silhouette = svgElement("path");
+    silhouette.setAttribute("clip-rule","evenodd");
+    silhouette.setAttribute("d",hole({x:0,y:0,width:w,height:h})
+      +matched.map(pair => hole(pair[index].bounds)).join(""));
+    clip.append(silhouette);
+    defs.append(clip);
+    const rest = source();
+    rest.setAttribute("clip-path","url(#"+clip.id+")");
+    root.append(rest);
+    const regions = matched.map(pair => {
+      const {x,y,width,height} = pair[index].bounds;
+      const viewport = svgElement("svg");
+      viewport.setAttribute("viewBox",`${x} ${y} ${width} ${height}`);
+      viewport.setAttribute("preserveAspectRatio","none");
+      viewport.setAttribute("overflow","hidden");
+      viewport.append(source());
+      root.append(viewport);
+      return viewport;
+    });
+    return {rest,regions};
+  });
+  return (t) => {
+    const boxes = matched.map(([a,b]) => interpolateRect(a.bounds,b.bounds,t));
+    faces.forEach(({rest,regions},index) => {
+      const opacity = index ? t : 1-t;
+      rest.setAttribute("opacity",opacity);
+      regions.forEach((viewport,i) => {
+        viewport.setAttribute("opacity",opacity);
+        for (const [key,value] of Object.entries(boxes[i])) viewport.setAttribute(key,value);
+      });
+    });
+  };
+}
+
+export function svgMorphFrame(root,outgoing,incoming,option) {
+  const w = incoming.image.naturalWidth, h = incoming.image.naturalHeight;
+  root.setAttribute("viewBox",`0 0 ${w} ${h}`);
+  const background = svgImage(incoming.background ?? incoming.image,w,h);
+  root.append(svgImage(outgoing.background ?? outgoing.image,w,h),background);
+  const textMode = option === "words" || option === "characters";
+  const painters = pairsBy(outgoing.objects,incoming.objects,"id")
+    .map(([old,next]) => textMode && old?.clusters.length && next?.clusters.length
+      ? svgTextPainter(old,next,root,w,h,option === "words")
+      : svgObjectPainter(old,next,root,w,h));
+  const endpoints = [outgoing,incoming].map((artwork) => svgImage(artwork.image,w,h));
+  root.append(...endpoints);
+  return (time) => {
+    const t = ease(time);
+    endpoints[0].setAttribute("visibility",t === 0 ? "visible" : "hidden");
+    endpoints[1].setAttribute("visibility",t === 1 ? "visible" : "hidden");
+    background.setAttribute("opacity",t);
+    for (const paint of painters) paint(t);
+  };
 }
 
 const canvasEffects = {
@@ -713,14 +852,14 @@ const canvasEffects = {
   warp: movingPanels, "fly-through": movingPanels, shred, "reveal-smooth": smoothReveal,
   "wheel-reverse": wheel, "fall-over": fallOver, drape: fabric, curtains: fabric,
   wind: fabric, prestige: screenPulse, fracture, crush, "peel-off": peelOff,
-  "page-curl": curl, airplane: foldedPaper, origami: foldedPaper, morph,
+  "page-curl": curl, airplane: foldedPaper, origami: foldedPaper,
 };
 
 const randomOptions = ["circle","dissolve","strips","wheel","ripple","shred","flash"];
 const darkStage = new Set(["blinds","checkerboard","doors","flip","gallery","glitter",
   "honeycomb","prism","shred","switch","vortex","warp","fly-through"]);
 
-export const effectKinds = Object.freeze([...cssEffects, ...Object.keys(canvasEffects), "random"]);
+export const effectKinds = Object.freeze([...cssEffects, ...Object.keys(canvasEffects), "morph", "random"]);
 
 export function canvasFrame(canvas, outgoing, incoming, effect, seed = 0) {
   const w = incoming.image.naturalWidth;
@@ -737,8 +876,7 @@ export function canvasFrame(canvas, outgoing, incoming, effect, seed = 0) {
   const draw = canvasEffects[selected.kind];
   if (!draw) throw new Error(`Unrecognized Canvas transition ${selected.kind}`);
   const frame = {ctx,w,h,outgoing,incoming};
-  if (draw === morph) frame.morphPairs = pairsBy(outgoing.objects,incoming.objects,"id");
-  if (draw === ripple || frame.morphPairs?.length) {
+  if (draw === ripple) {
     frame.buffer = document.createElement("canvas");
     frame.buffer.width = w;
     frame.buffer.height = h;

@@ -93,8 +93,11 @@ fn valid_adjustment(node: &Node, name: &str) -> bool {
     };
     let limit = match (name, shape) {
         ("corner-adjustment", ShapeKind::Rounded) => 50.0,
-        ("tip-adjustment", ShapeKind::Chevron | ShapeKind::Arrow)
-        | ("shaft-adjustment", ShapeKind::Arrow) => 100.0,
+        ("tip-adjustment", ShapeKind::Chevron)
+        | (
+            "tip-adjustment" | "shaft-adjustment",
+            ShapeKind::Arrow | ShapeKind::LeftArrow | ShapeKind::UpArrow | ShapeKind::DownArrow,
+        ) => 100.0,
         _ => return false,
     };
     native_shape::preset_adjustment(&node.attrs, name, limit).is_some()

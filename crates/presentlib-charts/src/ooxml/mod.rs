@@ -178,10 +178,29 @@ fn build_chart_xml(spec: &ChartSpec, theme: &Theme) -> String {
                 .child(El::new("a:noFill"))
                 .child(no_fill_line()),
         )
+        .child(text_defaults(theme))
         .child(
             El::new("c:externalData")
                 .attr("r:id", "rId1")
                 .child(val_el("c:autoUpdate", 0)),
         )
         .to_document()
+}
+
+/// Chart-wide text defaults: the deck's body font, which the SVG preview also uses. Without a
+/// chart-level `<c:txPr>`, PowerPoint sets axis and legend text in its own default face.
+fn text_defaults(theme: &Theme) -> El {
+    El::new("c:txPr")
+        .child(El::new("a:bodyPr"))
+        .child(El::new("a:lstStyle"))
+        .child(
+            El::new("a:p")
+                .child(
+                    El::new("a:pPr").child(
+                        El::new("a:defRPr")
+                            .child(El::new("a:latin").attr("typeface", theme.body_font.clone())),
+                    ),
+                )
+                .child(El::new("a:endParaRPr").attr("lang", "en-US")),
+        )
 }

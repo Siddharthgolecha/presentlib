@@ -4,6 +4,31 @@ import { ObjectScene, snapshotArtwork } from "./object-scene.mjs";
 const MAX_HISTORY_STATES = 65536;
 const presetKey = (step) => step.effect+(step.direction ? "/"+step.direction : "")+(step.option ? "#"+step.option : "");
 
+// Samples are relative to the effect's starting state. Preserve channels owned by
+// other effects in the same block, such as a fade running alongside a scale.
+function compose(state, base, model) {
+  const combined = {...state, paint:{...state.paint}};
+  for (const key of ["hidden","hideOnNext","clip","opacity"]) {
+    if (model[key] !== base[key]) combined[key] = model[key];
+  }
+  for (const key of ["x","y","rotation","shear"]) {
+    if (model[key] !== base[key]) {
+      combined[key] += model[key]-base[key];
+      combined.pivot = model.pivot;
+    }
+  }
+  for (const key of ["sx","sy"]) {
+    if (model[key] !== base[key]) {
+      combined[key] *= model[key]/Math.max(0.001,base[key]);
+      combined.pivot = model.pivot;
+    }
+  }
+  for (const [key,value] of Object.entries(model.paint)) {
+    if (value !== base.paint[key]) combined.paint[key] = value;
+  }
+  return combined;
+}
+
 function enclosingBox(boxes) {
   const box = {...boxes[0]};
   for (const next of boxes.slice(1)) {
@@ -18,12 +43,11 @@ function enclosingBox(boxes) {
 }
 
 export class ObjectPlayer {
-  constructor(artwork, reduced, settled) {
+  constructor(artwork, reduced) {
     this.artwork = artwork.animation;
     this.timeline = this.artwork.timeline;
     this.scene = new ObjectScene(artwork.svg, this.timeline.targets);
     this.reduced = reduced;
-    this.settled = settled;
     this.states = new Map();
     this.blocks = new Map();
     this.history = [];
@@ -45,7 +69,7 @@ export class ObjectPlayer {
             this.states.set(unit,{...neutral(),hidden:true});
             unit.node.setAttribute("visibility","hidden");
           }
-          seen.add(unit);
+          if (spec?.class === "entr" || spec?.class === "exit") seen.add(unit);
         }
       }
     }
@@ -77,7 +101,6 @@ export class ObjectPlayer {
         this.finishGroup(effects);
       }
       this.nextGroup = this.timeline.clicks.length;
-      this.settled();
     } else this.run(this.timeline.entry);
   }
 
@@ -154,11 +177,15 @@ export class ObjectPlayer {
   }
 
   sample(block, moment, done, playMedia = true, handoff = false) {
+    block.baseline ??= new Map();
+    const sampled = new Map(block.baseline);
     for (const step of block.steps) {
-      if (step.base === undefined && moment >= step.start) step.base = this.states.get(step.unit) ?? neutral();
-      if (step.base === undefined) continue;
+      if (moment < step.start) continue;
+      const {unit} = step;
+      if (!block.baseline.has(unit)) block.baseline.set(unit,this.states.get(unit) ?? neutral());
+      const state = sampled.get(unit) ?? block.baseline.get(unit);
+      step.base ??= state;
       if (handoff && step.sample.forever && step.step.repeatUntil !== "next-click") {
-        // Restarting the same interactive effect replaces its running instance.
         this.repeats.set(step, {step:{...step}, start:performance.now()-moment});
         continue;
       }
@@ -167,14 +194,14 @@ export class ObjectPlayer {
         step.committed = true;
         continue;
       }
-      // An earlier, already committed effect can no longer overwrite a later one.
-      if (step.committed && !done) continue;
       const time = moment-step.start;
       const end = done || (!step.sample.forever && time >= step.sample.duration);
       const model = step.sample.sample(time,step.base,end);
-      this.states.set(step.unit,model);
-      this.scene.apply(step.unit,model);
-      if (end) step.committed = true;
+      sampled.set(unit,compose(state,step.base,model));
+    }
+    for (const [unit,state] of sampled) {
+      this.states.set(unit,state);
+      this.scene.apply(unit,state);
     }
   }
 
@@ -185,6 +212,7 @@ export class ObjectPlayer {
   }
 
   resetBlock(block) {
+    delete block.baseline;
     for (const step of block.steps) {
       delete step.base;
       delete step.committed;
@@ -222,11 +250,10 @@ export class ObjectPlayer {
     if (this.reduced || !block.duration) {
       this.sample(block,block.duration,true);
       this.resetBlock(block);
-      if (!this.hasMain) this.settled();
       if (this.repeats.size) this.frame = requestAnimationFrame(this.tick);
       return;
     }
-    this.loop = {block,start:performance.now(),settled:false};
+    this.loop = {block,start:performance.now()};
     this.sample(block,0,false);
     this.frame = requestAnimationFrame(this.tick);
   }
@@ -246,15 +273,11 @@ export class ObjectPlayer {
     const elapsed = Math.max(0,now-loop.start);
     const repeats = loop.block.steps.some((step) => step.sample.forever);
     this.sample(loop.block,elapsed,elapsed >= loop.block.duration && !repeats);
-    if (elapsed >= loop.block.duration) {
-      if (!loop.settled && !this.hasMain) this.settled();
-      loop.settled = true;
-      if (!repeats) {
-        this.resetBlock(loop.block);
-        this.loop = null;
-        if (this.repeats.size) this.frame = requestAnimationFrame(this.tick);
-        return;
-      }
+    if (elapsed >= loop.block.duration && !repeats) {
+      this.resetBlock(loop.block);
+      this.loop = null;
+      if (this.repeats.size) this.frame = requestAnimationFrame(this.tick);
+      return;
     }
     this.frame = requestAnimationFrame(this.tick);
   };

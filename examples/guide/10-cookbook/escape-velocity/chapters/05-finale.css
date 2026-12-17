@@ -1,0 +1,41 @@
+/* Finale: the stat wall, the machine line-up and the credits roll. */
+
+/* ---------- F.1 · Seventy years in numbers ---------- */
+.fin-ghost { left: 0; top: 150pt; width: 960pt; font-size: 124pt; text-align: center; color: #1f55dd; }
+.fin-head { position: absolute; left: 60pt; top: 54pt; width: 640pt; gap: 3pt; }
+.fin-title { font-size: 26pt; font-weight: bold; line-height: 1.08; color: var(--ink); }
+
+.fin-stat { position: absolute; width: 160pt; gap: 1pt; }
+.fin-stat .stat-v { font-size: 28pt; }
+.fin-stat .stat-l { width: 150pt; font-size: 8pt; letter-spacing: 1.1pt; line-height: 1.25; }
+
+.fin-craft-head { position: absolute; left: 60pt; top: 318pt; width: 600pt; }
+.fin-craft { position: absolute; top: 340pt; width: 76pt; gap: 2pt; align-items: center; }
+.fin-craft-art { width: 66pt; height: 66pt; }
+.fin-craft-n { width: 76pt; font-size: 7.5pt; font-weight: bold; letter-spacing: 0.5pt; text-align: center; color: var(--ink); }
+.fin-craft-y { width: 76pt; font-size: 12pt; font-weight: bold; text-align: center; color: var(--accent); }
+.fin-craft-f { width: 74pt; font-size: 8pt; line-height: 1.2; text-align: center; color: var(--soft); }
+
+/* ---------- F.2 · Credits ---------- */
+/* With the letterbox closed, the chrome labels sink into the black bars. */
+.brand.end, .chapter.end, .yr.end, .count.end { color: #000000; }
+
+.fin-roll { position: absolute; left: 70pt; top: 40pt; width: 820pt; gap: 6pt; }
+.fin-roll-title { gap: 5pt; align-items: center; }
+.fin-roll-name { width: 820pt; font-size: 32pt; font-weight: bold; letter-spacing: 6pt; text-align: center; color: #ffffff; }
+.fin-roll-sub { width: 820pt; font-size: 12pt; text-align: center; color: #fbbf24; }
+.fin-roll-made { width: 820pt; font-size: 9pt; line-height: 1.3; text-align: center; color: #c9ccd6; }
+
+.fin-roll-ch { font-size: 10pt; font-weight: bold; letter-spacing: 2.5pt; color: #fbbf24; }
+.fin-roll-cols { gap: 24pt; align-items: flex-start; }
+.fin-roll-photos { width: 330pt; gap: 3pt; }
+.fin-roll-sources { width: 466pt; gap: 3pt; }
+.fin-roll-h { font-size: 7.5pt; font-weight: bold; letter-spacing: 1.5pt; color: #8d94a6; }
+.fin-roll-i { font-size: 8pt; line-height: 1.25; color: #c9ccd6; }
+.fin-roll-i b { color: #ffffff; }
+
+.fin-end-earth { position: absolute; left: 444pt; top: 150pt; width: 72pt; height: 72pt; }
+.fin-end { position: absolute; left: 180pt; top: 238pt; width: 600pt; gap: 6pt; align-items: center; }
+.fin-end-name { width: 600pt; font-size: 34pt; font-weight: bold; letter-spacing: 8pt; text-align: center; color: #ffffff; }
+.fin-end-yr { width: 600pt; font-size: 15pt; font-weight: bold; letter-spacing: 1pt; text-align: center; color: #fbbf24; }
+.fin-end-made { width: 600pt; font-size: 10pt; letter-spacing: 1pt; text-align: center; color: #c9ccd6; }

@@ -6,6 +6,9 @@ use crate::css::Declaration;
 use crate::document::RichSpan;
 use crate::theme::Color;
 
+/// Layout-generated text has this prefix in the OOXML data model.
+pub const SMARTART_LAYOUT_TEXT_PREFIX: &str = "presentlib-layout:";
+
 /// Supported native OOXML SmartArt layout kinds across all 8 PowerPoint categories (23 layouts).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]

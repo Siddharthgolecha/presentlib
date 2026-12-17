@@ -92,6 +92,7 @@ pub fn style_deck(deck: &Deck) -> StyledDeck {
         theme: &theme,
         viewport: deck.size,
         root_font: root_default.font_size,
+        typography: Default::default(),
         diagnostics: &diagnostics,
         generated: None,
         has_generated,

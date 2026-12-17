@@ -1,0 +1,32 @@
+{
+  "draft": false,
+  "weeks": ["Mar 1", "Mar 8", "Mar 15", "Mar 22"],
+  "medianMinutes": [72, 108, 171, 220],
+  "cutoffMinutes": 60,
+  "otherMinutes": 24,
+  "causes": [
+    {
+      "cause": "Tests rebuild the database",
+      "minutes": 128,
+      "evidence": "Seed and migration steps run again in each suite.",
+      "fix": "Restore a test snapshot",
+      "proposedMinutes": 12,
+      "fit": "Store the snapshot in the existing CI artifact registry."
+    },
+    {
+      "cause": "Browser tests run in series",
+      "minutes": 68,
+      "evidence": "The trace shows one busy worker while three stay idle.",
+      "fix": "Shard the browser suite",
+      "proposedMinutes": 16,
+      "fit": "Reuse the four runners already assigned to this job."
+    }
+  ],
+  "decision": {
+    "owner": "Engineering director",
+    "by": "31 March 2027",
+    "engineers": 2,
+    "weeks": 4,
+    "weeklyCostPerEngineer": 3000
+  }
+}

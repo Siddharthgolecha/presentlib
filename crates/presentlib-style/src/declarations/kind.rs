@@ -2,7 +2,36 @@ use presentlib_ir::{Align, Color, HAlign, Length, Node, NodeKind, Spacing, TextD
 
 use crate::{BorderSide, BorderStyle, ComputedStyle, Display, FlexDirection};
 
-pub(crate) fn apply_kind_defaults(node: &Node, style: &mut ComputedStyle, theme: &Theme) {
+#[derive(Clone, Copy, Default)]
+pub(crate) struct TypographyOverrides(u8);
+
+impl TypographyOverrides {
+    fn bit(name: &str) -> u8 {
+        match name {
+            "font" | "font-family" => 1,
+            "size" | "font-size" => 2,
+            "weight" | "font-weight" => 4,
+            "color" => 8,
+            "line-height" => 16,
+            _ => 0,
+        }
+    }
+
+    pub(crate) fn record(&mut self, name: &str) {
+        self.0 |= Self::bit(name);
+    }
+
+    fn contains(self, name: &str) -> bool {
+        self.0 & Self::bit(name) != 0
+    }
+}
+
+pub(crate) fn apply_kind_defaults(
+    node: &Node,
+    style: &mut ComputedStyle,
+    theme: &Theme,
+    typography: TypographyOverrides,
+) {
     apply_language_and_direction(node, style);
     match &node.kind {
         NodeKind::Row { .. } => {
@@ -32,7 +61,7 @@ pub(crate) fn apply_kind_defaults(node: &Node, style: &mut ComputedStyle, theme:
             style.flex_grow = 1.0;
         }
         NodeKind::Text { text_style, .. } => {
-            apply_text_defaults(node, text_style.as_deref(), style, theme);
+            apply_text_defaults(node, text_style.as_deref(), style, theme, typography);
         }
         NodeKind::Divider { vertical, .. } => apply_divider_defaults(*vertical, style, theme),
         NodeKind::CodeBlock { .. } => apply_code_block_defaults(style, theme),
@@ -77,15 +106,28 @@ fn apply_text_defaults(
     text_style: Option<&str>,
     style: &mut ComputedStyle,
     theme: &Theme,
+    typography: TypographyOverrides,
 ) {
     if let Some(ts_name) = text_style
         && let Some(ts) = theme.text_styles.get(ts_name)
     {
-        style.font_family = ts.font_family.clone();
-        style.font_size = ts.font_size;
-        style.font_weight = ts.weight;
-        style.color = ts.color;
-        style.line_height = ts.line_height;
+        let explicit = node.attrs.contains_key("text-style");
+        if explicit || !typography.contains("font-family") {
+            style.font_family.clone_from(&ts.font_family);
+        }
+        if explicit || !typography.contains("font-size") {
+            style.font_size = ts.font_size;
+        }
+        if explicit || !typography.contains("font-weight") {
+            style.font_weight = ts.weight;
+        }
+        if explicit || !typography.contains("color") {
+            style.color = ts.color;
+        }
+        if explicit || !typography.contains("line-height") {
+            style.line_height = ts.line_height;
+            style.line_height_pt = None;
+        }
     }
     if matches!(node.tag.as_str(), "cite" | "address") {
         style.italic = true;

@@ -6,6 +6,7 @@ use std::time::Instant;
 
 use cosmic_text::FontSystem;
 use presentlib_ir::{Diagnostic, SlideSection};
+use presentlib_layout::slide_links::{SlideLink, slide_links};
 use presentlib_layout::{LayoutDeck, LayoutOptions};
 use presentlib_svg::playback::{
     LayerMode, PlaybackArtwork, PlaybackSettings, prepare_playback_slide,
@@ -25,6 +26,8 @@ pub struct SlidePayload {
     pub svg: String,
     pub svg_boxes: String,
     pub playback: PlaybackSettings,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    links: Vec<SlideLink>,
     objects: Vec<InspectObject>,
 }
 
@@ -79,7 +82,6 @@ impl Default for StudioRevision {
 
 pub(super) async fn compile_once(state: &Arc<AppState>) -> StudioState {
     let t0 = Instant::now();
-    state.latest.write().await.layout = None;
     let build_state = Arc::clone(state);
     let result = tokio::task::spawn_blocking(move || {
         build_state.compile.run(|| build_revision(&build_state))
@@ -96,6 +98,8 @@ pub(super) async fn compile_once(state: &Arc<AppState>) -> StudioState {
             *latest = revision;
         }
         Err(err) => {
+            latest.layout = None;
+            latest.preview.revision = latest.preview.revision.wrapping_add(1);
             latest.preview.error = Some(err);
         }
     }
@@ -170,13 +174,15 @@ fn slide_payloads(
         .slides
         .iter()
         .zip(svgs.into_iter().zip(svgs_boxes))
-        .map(|(s, (svg, svg_boxes))| SlidePayload {
+        .zip(slide_links(&laid.slides))
+        .map(|((s, (svg, svg_boxes)), links)| SlidePayload {
             index: s.index,
             name: s.name.clone(),
             notes: s.notes.clone(),
             svg,
             svg_boxes,
             playback: PlaybackSettings::for_slide(s),
+            links,
             objects: dev_inspect::objects(&s.root, base_dir),
         })
         .collect())

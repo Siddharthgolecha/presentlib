@@ -15,6 +15,7 @@ presentlib-diagram.workspace = true
 presentlib-style.workspace = true
 taffy.workspace = true
 cosmic-text.workspace = true
+presentlib-fonts.workspace = true
 image.workspace = true
 serde.workspace = true
 

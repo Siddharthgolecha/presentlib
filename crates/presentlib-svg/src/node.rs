@@ -47,7 +47,10 @@ fn rotation_open_tag(ln: &LayoutNode) -> Option<String> {
 
 impl SvgRenderer<'_> {
     pub(crate) fn emit_node(&mut self, ln: &LayoutNode) {
-        if ln.style.display == Display::None || !self.within_byte_limit() {
+        if ln.style.display == Display::None
+            || self.initially_hidden.contains(&(ln as *const LayoutNode))
+            || !self.within_byte_limit()
+        {
             return;
         }
         let captured = self
@@ -60,6 +63,11 @@ impl SvgRenderer<'_> {
             None
         };
         let opacity = opacity_attr(ln);
+        let text_opacity = !opacity.is_empty()
+            && matches!(
+                ln.node.kind,
+                NodeKind::Text { .. } | NodeKind::Bullets { .. }
+            );
         let target = self
             .animated_targets
             .get(&(ln as *const LayoutNode))
@@ -102,7 +110,17 @@ impl SvgRenderer<'_> {
             self.out.push_str(start);
         }
         let animate_background = target.is_some_and(|key| self.animated_backgrounds.contains(&key));
-        self.emit_node_kind(ln, &opacity, animate_background);
+        if text_opacity {
+            self.out.push_str(&format!("<g{opacity}>"));
+        }
+        self.emit_node_kind(
+            ln,
+            if text_opacity { "" } else { &opacity },
+            animate_background,
+        );
+        if text_opacity {
+            self.out.push_str("</g>");
+        }
         if rotation.is_some() {
             self.out.push_str("</g>");
         }

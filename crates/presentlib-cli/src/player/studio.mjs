@@ -1,6 +1,7 @@
 import { SlidePlayer } from "/player/player.mjs";
 
 let state = null;
+let stateRequest = null;
 let current = 0;
 let showBoxes = false;
 
@@ -27,9 +28,15 @@ const statusDotEl = document.getElementById('statusDot');
 
 const player = new SlidePlayer(ui('presentCurrent'), {
   settings: index => state?.slides[index]?.playback,
+  links: index => state?.slides[index]?.links,
   layer: index => createSvgImg(state.slides[index].svg),
   async prepare(revision, index, mode) {
     const response = await fetch(`/api/playback/${revision}/${index}/${mode}`);
+    if (response.status === 409) {
+      await refreshState();
+      if (state?.revision === revision) throw new Error('The preview revision could not be refreshed.');
+      return null;
+    }
     if (!response.ok) throw new Error(await response.text());
     return response.json();
   },
@@ -297,7 +304,9 @@ function render() {
 }
 
 function applyState(next) {
+  if (state && next.revision === state.revision && next.error === state.error) return;
   state = next;
+  ui('playbackNotice').hidden = true;
   selected = null;
   render();
 }
@@ -329,7 +338,21 @@ window.addEventListener('keydown', (e) => {
   }
 });
 
-fetch('/api/state').then(r => r.json()).then(applyState);
+function refreshState() {
+  const previous = state;
+  stateRequest ??= fetch('/api/state', {cache: 'no-store'})
+    .then(r => {
+      if (!r.ok) throw new Error('Could not load the preview.');
+      return r.json();
+    })
+    .then(next => {
+      if (state === previous || next.revision > state.revision) applyState(next);
+    })
+    .finally(() => { stateRequest = null; });
+  return stateRequest;
+}
+
+void refreshState().catch(() => {});
 
 function connectWs() {
   const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';

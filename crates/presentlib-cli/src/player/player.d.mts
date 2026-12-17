@@ -13,6 +13,11 @@ interface Bounds {
   height: number;
 }
 
+export interface SlideLink {
+  target: number;
+  bounds: Bounds;
+}
+
 export interface PlaybackArtwork {
   svg: string;
   background: string | null;
@@ -29,8 +34,9 @@ export interface PlaybackArtwork {
 export class SlidePlayer {
   constructor(stage: HTMLElement, callbacks: {
     settings(index: number): PlaybackSettings | undefined;
-    prepare(revision: number, index: number, mode: LayerMode): Promise<PlaybackArtwork>;
+    prepare(revision: number, index: number, mode: LayerMode): Promise<PlaybackArtwork | null>;
     layer(index: number): HTMLElement;
+    links?(index: number): readonly SlideLink[] | undefined;
     advance(index: number): void;
     backward?(index: number): void;
     onError?(error: unknown): void;

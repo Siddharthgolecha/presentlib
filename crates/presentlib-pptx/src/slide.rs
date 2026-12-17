@@ -34,6 +34,7 @@ struct EmittedTree {
     animated: Vec<AnimatedShape>,
     media_timing: Vec<MediaTiming>,
     object_ids: HashMap<*const LayoutNode, u32>,
+    companion_ids: HashMap<u32, Vec<u32>>,
 }
 
 /// Emit every child and hand back the accumulated shape tree and relationships.
@@ -50,6 +51,7 @@ fn emit_tree(mut em: SlideEmitter<'_>, children: &[LayoutNode]) -> EmittedTree {
         animated: em.animated,
         media_timing: em.media_timing,
         object_ids: em.object_ids,
+        companion_ids: em.companion_ids,
     }
 }
 
@@ -204,7 +206,7 @@ pub(crate) fn render_slide(
 
 fn slide_timing(slide: &LayoutSlide, tree: &EmittedTree) -> String {
     if slide.animations.legacy_only || slide.animations.is_empty() {
-        return animations::timing_xml(&tree.animated, &tree.media_timing);
+        return animations::timing_xml(&tree.animated, &tree.companion_ids, &tree.media_timing);
     }
     let shapes = presentlib_layout::animation::target_nodes(&slide.root)
         .into_iter()
@@ -214,7 +216,7 @@ fn slide_timing(slide: &LayoutSlide, tree: &EmittedTree) -> String {
                 .map(|&id| (key, id))
         })
         .collect();
-    animations::timeline::timing(slide, &shapes, &tree.media_timing)
+    animations::timeline::timing(slide, &shapes, &tree.companion_ids, &tree.media_timing)
 }
 
 fn render_background(

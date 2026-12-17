@@ -300,6 +300,28 @@ impl AnimationStep {
             .unwrap_or(IterationCount::Finite(1.0))
     }
 
+    /// Milliseconds from the start of this step's block to the end of its last iteration: the
+    /// delay plus the duration times the repeat count, doubled by auto-reverse. Unbounded repeats
+    /// count once, because they run until a click or the end of the slide.
+    pub fn elapsed_ms(&self, preset: &Preset) -> u32 {
+        let count = match self.repeat() {
+            IterationCount::Finite(count) => f64::from(count),
+            IterationCount::Unbounded(_) => 1.0,
+        };
+        let reverse = if self
+            .options
+            .as_ref()
+            .is_some_and(|options| options.auto_reverse == Some(true))
+        {
+            2.0
+        } else {
+            1.0
+        };
+        self.delay_ms
+            .unwrap_or(0)
+            .saturating_add((f64::from(self.duration(preset)) * count * reverse) as u32)
+    }
+
     /// Signed degrees for the Spin preset.
     pub fn rotation_amount(&self, captured: f64) -> f64 {
         let amount = self

@@ -5,7 +5,7 @@ mod pipeline;
 use std::process::ExitCode;
 
 use clap::{Parser, Subcommand, ValueEnum};
-use presentlib_ir::security::{CompileOptions, SecurityPolicy};
+use presentlib_ir::security::{CompileOptions, ResourceLimits, SecurityPolicy};
 use std::path::PathBuf;
 
 use commands::{build, decompile, dev, init, inspect, lint, verify};
@@ -27,6 +27,12 @@ struct Cli {
     /// Allow emitted SVG images to reference HTTP(S) resources when viewed.
     #[arg(long, global = true)]
     allow_network_images: bool,
+    /// Wall-clock budget in milliseconds for deck scripts and template expansion.
+    #[arg(long, global = true, value_parser = clap::value_parser!(u64).range(1..=60_000))]
+    script_timeout_ms: Option<u64>,
+    /// Maximum number of iterations per p-for, still subject to compiler node and byte budgets.
+    #[arg(long, global = true, value_parser = clap::value_parser!(u64).range(1..=100_000))]
+    template_iterations: Option<u64>,
     #[command(subcommand)]
     command: Commands,
 }
@@ -78,8 +84,16 @@ fn run(cli: Cli) -> CliResult<ExitCode> {
     if cli.allow_network_images {
         security = security.with_network_image_references()?;
     }
+    let mut limits = ResourceLimits::default();
+    if let Some(ms) = cli.script_timeout_ms {
+        limits.script_timeout = std::time::Duration::from_millis(ms);
+    }
+    if let Some(iterations) = cli.template_iterations {
+        limits.template_iterations = iterations;
+    }
     CompileOptions {
         security,
+        limits,
         ..CompileOptions::default()
     }
     .run(|| match cli.command {

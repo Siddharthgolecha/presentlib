@@ -1,0 +1,238 @@
+<!-- Chapter II · Living in Orbit: stations to scale, ISS assembly, a day aboard, the Shuttle era
+     and the price of a kilogram. Helpers live in chapters/02-orbit.js, numbers in data/02-orbit.json. -->
+
+<!-- II.1 · Stations to scale: a chapter card, then five stations drawn at 2.6 pt per metre. -->
+<slide name="orb-scale" class="ch-orbit" transition="fade" transition-option="through-black" transition-duration="1000ms" advance-after="{{ sceneMs('orb-scale') + 400 }}ms">
+  <p class="ghost orb-ghost-scale" animate-sequence="{{ glide(0, sceneMs('orb-scale'), -40, 0) }}">STATIONS</p>
+  <column class="orb-card" group animate-sequence="{{ seq(enter(200, 'fade-zoom', 800), leave(2250, 'fade', 400)) }}">
+    <p class="orb-card-n">CHAPTER II</p>
+    <p class="orb-card-t">Living in Orbit</p>
+    <p class="orb-card-s">1971 – today · stations, shuttles and the price of a kilogram</p>
+  </column>
+
+  <column class="panel orb-scale-panel">
+    <p class="kicker" animate-sequence="{{ enter(2700, 'fade') }}">SPACE STATIONS · DRAWN TO ONE SCALE</p>
+    <p class="title" animate-sequence="{{ enter(2900, 'float-in') }}">Five stations, one scale</p>
+    <column class="key">
+      <row class="key-row" group p-for="h in hots('orb-scale')" animate-sequence="{{ h.keySeq }}">
+        <shape kind="ellipse" class="key-n">{{ h.n }}</shape>
+        <p class="key-t"><b>{{ h.b }}</b> · {{ h.t }}</p>
+      </row>
+    </column>
+  </column>
+  <row class="statrow orb-scale-stats top">
+    <group class="stat" p-for="s in stats('orb-scale').slice(0, 3)" animate-sequence="{{ s.seq }}">
+      <row class="stat-row"><p class="stat-v">{{ s.v }}</p><p class="stat-u">{{ s.u }}</p></row>
+      <p class="stat-l">{{ s.l }}</p>
+    </group>
+  </row>
+  <row class="statrow orb-scale-stats low">
+    <group class="stat" p-for="s in stats('orb-scale').slice(3)" animate-sequence="{{ s.seq }}">
+      <row class="stat-row"><p class="stat-v">{{ s.v }}</p><p class="stat-u">{{ s.u }}</p></row>
+      <p class="stat-l">{{ s.l }}</p>
+    </group>
+  </row>
+
+  <!-- A football field with end zones, at the same scale, slides in behind the ISS. -->
+  <svg class="orb-field" x="{{ orbField().x }}pt" y="{{ orbField().y }}pt" width="{{ orbField().w }}pt" height="{{ orbField().h }}pt" viewBox="{{ orbField().vb }}"
+       alt="An American football field with end zones, 109.7 m long, drawn at the same scale"
+       animate-sequence="{{ enter(cue('orb-scale', 2) + 3600, 'wipe', 1000, { direction: 'right' }) }}">{{ orbField().svg }}</svg>
+  <p class="orb-field-l" animate-sequence="{{ enter(cue('orb-scale', 2) + 4400, 'fade') }}">FOOTBALL FIELD · 109.7 M</p>
+
+  <svg p-for="is in orbSmallStations().length" class="orb-stn" x="{{ orbSS(is).x }}pt" y="{{ orbSS(is).y }}pt" width="{{ orbSS(is).w }}pt" height="{{ orbSS(is).h }}pt" viewBox="{{ orbSS(is).vb }}"
+       alt="{{ orbSS(is).name }} space station, drawn to scale" animate-sequence="{{ orbSS(is).seq }}">{{ orbStationArt(orbSS(is).kind).svg }}</svg>
+  <svg class="orb-stn" morph-id="orb-iss" x="{{ orbIssStation().x }}pt" y="{{ orbIssStation().y }}pt" width="{{ orbIssStation().w }}pt" height="{{ orbIssStation().h }}pt"
+       viewBox="{{ orbIssStation().vb }}" alt="International Space Station, drawn to scale" animate-sequence="{{ orbIssStation().seq }}">{{ orbIss().svg }}</svg>
+  <column p-for="is in orbStations().length" class="orb-stn-label" x="{{ orbS(is).lx }}pt" y="{{ orbS(is).ly }}pt" group animate-sequence="{{ orbS(is).labelSeq }}">
+    <p class="orb-stn-n">{{ orbS(is).name }}</p>
+    <p class="orb-stn-y">{{ orbS(is).years }}</p>
+    <p class="orb-stn-note">{{ orbS(is).note }}</p>
+  </column>
+  <svg class="orb-person" viewBox="{{ A.person('#3b1204').vb }}" alt="A person, 1.8 m tall, at the same scale"
+       animate-sequence="{{ enter(cue('orb-scale', 0) + 2200, 'zoom') }}">{{ A.person('#3b1204').svg }}</svg>
+  <p class="orb-person-l" animate-sequence="{{ enter(cue('orb-scale', 0) + 2400, 'fade') }}">person, 1.8 m</p>
+
+  <shape kind="ellipse" class="hot" p-for="h in hots('orb-scale')" x="{{ h.x }}pt" y="{{ h.y }}pt" animate-sequence="{{ h.seq }}">{{ h.n }}</shape>
+  <film-bars scene="orb-scale" />
+</slide>
+
+<!-- II.2 · ISS assembly: the camera pushes in on the ISS, rewinds to 1998 and rebuilds it flight by flight. -->
+<slide name="orb-build" class="ch-orbit" transition="morph" transition-option="objects" transition-duration="1400ms" advance-after="{{ sceneMs('orb-build') + 400 }}ms">
+  <svg class="orb-frame" viewBox="0 0 109 73" decorative animate-sequence="{{ leave(cue('orb-build', 5), 'fade', 700) }}">{{ orbIss('#f8804f').svg }}</svg>
+  <svg p-for="ih in orbBuild().length" class="orb-frame" viewBox="0 0 109 73" alt="{{ orbB(ih).b }}, added {{ orbB(ih).yr }}" animate-sequence="{{ orbB(ih).pieceSeq }}">{{ orbIssPiece(orbB(ih).part) }}</svg>
+  <svg class="orb-frame" morph-id="orb-iss" viewBox="0 0 109 73" alt="The completed International Space Station"
+       animate-sequence="{{ leave(1300, 'fade', 1000) }}">{{ orbIss().svg }}</svg>
+
+  <p class="orb-year" p-for="iy in orbYears().length" animate-sequence="{{ orbY(iy).seq }}">{{ orbY(iy).yr }}</p>
+  <p class="orb-year-k" animate-sequence="{{ seq(enter(1800, 'fade'), leave(cue('orb-build', 5), 'fade')) }}">REWIND · ASSEMBLY IN ORBIT, FLIGHT BY FLIGHT</p>
+  <p class="orb-crew" animate-sequence="{{ seq(enter(cue('orb-build', 2) + 300, 'float-in'), leave(cue('orb-build', 5), 'fade')) }}">First crew aboard 2 Nov 2000 · never empty since</p>
+  <shape kind="ellipse" class="hot" p-for="ih in orbBuild().length" x="{{ orbB(ih).x }}pt" y="{{ orbB(ih).y }}pt" animate-sequence="{{ orbB(ih).dotSeq }}">{{ orbB(ih).n }}</shape>
+
+  <img class="orb-iss-photo" morph-id="orb-iss-photo" src="assets/orbit-iss.png" alt="The International Space Station photographed from a departing Soyuz, October 2018"
+       animate-sequence="{{ enter(cue('orb-build', 5) + 150, 'fade-zoom', 1100) }}" />
+  <p class="orb-credit orb-iss-credit" animate-sequence="{{ enter(cue('orb-build', 5) + 1000, 'fade') }}">ISS from Soyuz MS-08, 4 Oct 2018 · NASA iss056e201262</p>
+
+  <column class="panel orb-build-panel">
+    <p class="kicker" animate-sequence="{{ enter(1900, 'fade') }}">INTERNATIONAL SPACE STATION · 1998–2011</p>
+    <p class="title" animate-sequence="{{ enter(2100, 'float-in') }}">Built in orbit, one launch at a time</p>
+    <column class="key">
+      <row class="key-row" group p-for="ih in orbBuild().length" animate-sequence="{{ orbB(ih).keySeq }}">
+        <shape kind="ellipse" class="key-n">{{ orbB(ih).n }}</shape>
+        <p class="key-t"><b>{{ orbB(ih).b }}</b> · {{ orbB(ih).t }}</p>
+      </row>
+    </column>
+  </column>
+  <row class="statrow orb-build-stats">
+    <group class="stat" p-for="s in stats('orb-build')" animate-sequence="{{ s.seq }}">
+      <row class="stat-row"><p class="stat-v">{{ s.v }}</p><p class="stat-u">{{ s.u }}</p></row>
+      <p class="stat-l">{{ s.l }}</p>
+    </group>
+  </row>
+  <film-bars scene="orb-build" />
+</slide>
+
+<!-- II.3 · A day aboard: a 24-hour dial. Outer ring: 15.5 orbits of day and night. Inner ring: the crew day. -->
+<slide name="orb-day" class="ch-orbit" transition="morph" transition-option="objects" transition-duration="1300ms" advance-after="{{ sceneMs('orb-day') + 400 }}ms">
+  <svg class="orb-dial" viewBox="0 0 380 380" decorative animate-sequence="{{ enter(500, 'fade', 800) }}">{{ orbDialFace() }}</svg>
+  <svg class="orb-dial" viewBox="0 0 380 380" alt="Outer ring: 15.5 orbits of daylight and darkness in 24 hours" animate-sequence="{{ orbRingSeq() }}">{{ orbDayNight().svg }}</svg>
+  <svg class="orb-dial" viewBox="0 0 380 380" alt="Inner ring: the crew's 24-hour schedule in GMT" animate-sequence="{{ orbSchedule().seq }}">{{ orbSchedule().svg }}</svg>
+  <shape kind="ellipse" class="orb-rise" p-for="is in orbSunrises().length" style="{{ orbR(is).css }}" decorative animate-sequence="{{ orbR(is).seq }}" />
+  <p class="orb-hour" p-for="h in orbHourLabels()" x="{{ h.x }}pt" y="{{ h.y }}pt" animate-sequence="{{ enter(900, 'fade') }}">{{ h.text }}</p>
+  <img class="orb-dial-earth" src="assets/earth-blue-marble.png" alt="Earth" animate-sequence="{{ enter(300, 'fade-zoom', 700) }}" />
+  <img class="orb-iss-mini" morph-id="orb-iss-photo" src="assets/orbit-iss.png" alt="The ISS orbiting Earth" animate-sequence="{{ orbMiniOrbit() }}" />
+  <shape kind="ellipse" class="orb-hand" x="{{ orbHand().x }}pt" y="{{ orbHand().y }}pt" decorative animate-sequence="{{ orbHand().seq }}" />
+  <shape kind="ellipse" class="hot" p-for="ih in orbDayHots().length" x="{{ orbD(ih).x }}pt" y="{{ orbD(ih).y }}pt" animate-sequence="{{ orbD(ih).seq }}">{{ orbD(ih).n }}</shape>
+
+  <column class="orb-dial-legend" animate-sequence="{{ enter(cue('orb-day', 1), 'fade') }}" group>
+    <p class="orb-leg-h">OUTER · ORBITAL DAY AND NIGHT</p>
+    <p class="orb-leg-h">INNER · CREW DAY, GMT</p>
+    <row class="orb-leg-row" p-for="row in [data('orbScheduleKey').slice(0, 3), data('orbScheduleKey').slice(3)]">
+      <row class="orb-leg" p-for="k in row">
+        <shape kind="ellipse" class="orb-leg-dot" fill="{{ ORB_DAY_INK[k.kind] }}" decorative />
+        <p class="orb-leg-t">{{ k.label }}</p>
+      </row>
+    </row>
+  </column>
+
+  <img class="orb-runner" src="assets/orbit-exercise.png" alt="Astronaut Steve Swanson running on the station treadmill in a harness"
+       animate-sequence="{{ orbRunnerSeq() }}" />
+
+  <column class="panel orb-day-panel">
+    <p class="kicker" animate-sequence="{{ enter(700, 'fade') }}">ONE DAY ON THE ISS · GREENWICH MEAN TIME</p>
+    <p class="title" animate-sequence="{{ enter(900, 'float-in') }}">Sixteen sunrises,<br />one alarm clock</p>
+    <column class="key">
+      <row class="key-row" group p-for="ih in orbDayHots().length" animate-sequence="{{ orbD(ih).keySeq }}">
+        <shape kind="ellipse" class="key-n">{{ orbD(ih).n }}</shape>
+        <p class="key-t"><b>{{ orbD(ih).b }}</b> · {{ orbD(ih).t }}</p>
+      </row>
+    </column>
+  </column>
+  <row class="statrow orb-day-stats">
+    <group class="stat" p-for="s in stats('orb-day')" animate-sequence="{{ s.seq }}">
+      <row class="stat-row"><p class="stat-v">{{ s.v }}</p><p class="stat-u">{{ s.u }}</p></row>
+      <p class="stat-l">{{ s.l }}</p>
+    </group>
+  </row>
+  <shape kind="ellipse" class="orb-port-ring" decorative animate-sequence="{{ enter(cue('orb-day', 3) + 400, 'zoom', 500) }}" />
+  <img class="orb-porthole" src="assets/orbit-cupola.jpg" alt="Astronaut Terry Virts looking out of the Cupola's windows"
+       animate-sequence="{{ seq(enter(cue('orb-day', 3) + 500, 'shape', 900, { direction: 'out', option: 'circle' }), [fx('emphasis-grow-shrink', cue('orb-day', 3) + 1400, 4200, { options: { amount: 106, autoReverse: true } })]) }}" />
+  <column class="orb-port-note" group animate-sequence="{{ enter(cue('orb-day', 3) + 900, 'fade') }}">
+    <p class="label">THE CUPOLA · 7 WINDOWS</p>
+    <p class="orb-note">Its 80 cm central window is the largest ever flown in space. Crews come here to watch Earth, and to steer the robot arm.</p>
+  </column>
+  <p class="orb-credit orb-day-credit" animate-sequence="{{ enter(cue('orb-day', 3) + 1100, 'fade') }}">Cupola: NASA iss043e241729 · Runner: NASA iss040e074772</p>
+  <film-bars scene="orb-day" />
+</slide>
+
+<!-- II.4 · The Shuttle era: STS-1 on the pad, then all 135 missions as dots stacked by year. -->
+<slide name="orb-shuttle" class="ch-orbit" transition="morph" transition-option="objects" transition-duration="1200ms" advance-after="{{ sceneMs('orb-shuttle') + 400 }}ms">
+  <p class="ghost orb-ghost-shuttle" animate-sequence="{{ glide(0, sceneMs('orb-shuttle'), -36, 0) }}">STS</p>
+  <img class="orb-sts1" src="assets/orbit-sts1.jpg" alt="Columbia lifting off on STS-1 from Pad 39A, 12 April 1981"
+       animate-sequence="{{ enter(0, 'wipe', 1300, { direction: 'up' }) }}" />
+  <shape class="orb-band orb-band-left" decorative animate-sequence="{{ enter(cue('orb-shuttle', 1) + 400, 'wipe', 500, { direction: 'up' }) }}" />
+  <column class="orb-ladder">
+    <p class="orb-band-h" animate-sequence="{{ enter(cue('orb-shuttle', 1) + 600, 'fade') }}">FLIGHTS PER ORBITER</p>
+    <row class="orb-lad-row" p-for="io in orbLadder().length">
+      <p class="orb-lad-n" animate-sequence="{{ orbL(io).tSeq }}">{{ orbL(io).name }}</p>
+      <shape class="orb-lad-bar" width="{{ orbL(io).w }}pt" decorative animate-sequence="{{ orbL(io).seq }}" />
+      <p class="orb-lad-v" animate-sequence="{{ orbL(io).tSeq }}">{{ orbL(io).n }}</p>
+      <p class="orb-lad-y" animate-sequence="{{ orbL(io).tSeq }}">{{ orbL(io).years }}</p>
+    </row>
+  </column>
+  <p class="orb-credit orb-band-credit">STS-1 launch · NASA S81-30498</p>
+
+  <column class="panel orb-sh-panel">
+    <p class="kicker" animate-sequence="{{ enter(500, 'fade') }}">SPACE TRANSPORTATION SYSTEM · 1981–2011</p>
+    <p class="title" animate-sequence="{{ enter(700, 'float-in') }}">135 flights of the space shuttle</p>
+  </column>
+  <row class="statrow orb-sh-stats">
+    <group class="stat" p-for="s in stats('orb-shuttle')" animate-sequence="{{ s.seq }}">
+      <row class="stat-row"><p class="stat-v">{{ s.v }}</p><p class="stat-u">{{ s.u }}</p></row>
+      <p class="stat-l">{{ s.l }}</p>
+    </group>
+  </row>
+  <column class="key orb-sh-key left">
+    <row class="key-row" group p-for="ih in 4" animate-sequence="{{ orbF(ih).keySeq }}">
+      <shape kind="ellipse" class="key-n">{{ orbF(ih).n }}</shape>
+      <p class="key-t"><b>{{ orbF(ih).b }}</b> · {{ orbF(ih).t }}</p>
+    </row>
+  </column>
+  <column class="key orb-sh-key right">
+    <row class="key-row" group p-for="ih in orbFleetHots().length - 4" animate-sequence="{{ orbF4(ih).keySeq }}">
+      <shape kind="ellipse" class="key-n">{{ orbF4(ih).n }}</shape>
+      <p class="key-t"><b>{{ orbF4(ih).b }}</b> · {{ orbF4(ih).t }}</p>
+    </row>
+  </column>
+
+  <svg p-for="ic in orbFlownCols().length" class="orb-col" style="{{ orbC(ic).css }}" viewBox="{{ orbC(ic).vb }}"
+       alt="{{ orbC(ic).y }}: {{ orbC(ic).n }} shuttle flights" animate-sequence="{{ orbC(ic).seq }}">{{ orbColSvg(orbC(ic).y) }}</svg>
+  <p class="orb-tick" p-for="ic in orbYearTicks().length" x="{{ orbT(ic).cx - 20 }}pt" y="404pt" animate-sequence="{{ enter(orbT(ic).t, 'fade', 300) }}">{{ orbT(ic).y }}</p>
+  <shape kind="ellipse" class="hot" p-for="ih in orbFleetHots().length" x="{{ orbF(ih).x }}pt" y="{{ orbF(ih).y }}pt" animate-sequence="{{ orbF(ih).seq }}">{{ orbF(ih).n }}</shape>
+  <svg class="orb-cursor" x="{{ orbCursor().x }}pt" y="{{ orbCursor().y }}pt" viewBox="{{ ORB_SHUTTLE.vb }}" decorative animate-sequence="{{ orbCursor().seq }}">{{ ORB_SHUTTLE.svg }}</svg>
+  <svg class="orb-cursor" morph-id="orb-shuttle" x="{{ orbCursor().endX }}pt" y="{{ orbCursor().y }}pt" viewBox="{{ ORB_SHUTTLE.vb }}" alt="Space shuttle orbiter"
+       animate-sequence="{{ orbCursor().landSeq }}">{{ ORB_SHUTTLE.svg }}</svg>
+
+  <row class="orb-legend" animate-sequence="{{ enter(cue('orb-shuttle', 2), 'fade') }}" group>
+    <row class="orb-leg" p-for="k in data('orbFlightKey')">
+      <shape kind="ellipse" class="orb-leg-dot" fill="{{ ORB_FLIGHT_INK[k.kind] }}" decorative />
+      <p class="orb-leg-t">{{ k.label }} · {{ k.n }}</p>
+    </row>
+  </row>
+  <p class="orb-sh-note" animate-sequence="{{ enter(cue('orb-shuttle', 3) + 1200, 'fade') }}">One dot per mission. After each loss the fleet was grounded: 32 months after Challenger, 29 after Columbia.</p>
+  <film-bars scene="orb-shuttle" />
+</slide>
+
+<!-- II.5 · Price of a kilogram: dollars per kg to low Earth orbit, and what $1 million lifts. -->
+<slide name="orb-price" class="ch-orbit" transition="morph" transition-option="objects" transition-duration="1200ms" advance-after="{{ sceneMs('orb-price') + 400 }}ms">
+  <img class="orb-landing" src="assets/orbit-landing.jpg" alt="A Falcon 9 first stage landing at Cape Canaveral after the Crew-13 launch, October 2026"
+       animate-sequence="{{ enter(cue('orb-price', 2) - 200, 'wipe', 1200, { direction: 'down' }) }}" />
+  <shape class="orb-band orb-band-right" decorative animate-sequence="{{ enter(cue('orb-price', 2) + 1200, 'wipe', 500, { direction: 'up' }) }}" />
+  <row class="orb-band-stats">
+    <group class="orb-bstat" p-for="s in stats('orb-price')" animate-sequence="{{ s.seq }}">
+      <p class="orb-bstat-v">{{ s.v }}</p>
+      <p class="orb-bstat-l">{{ s.l }}</p>
+    </group>
+  </row>
+  <p class="orb-credit orb-band-credit right" animate-sequence="{{ enter(cue('orb-price', 2) + 1400, 'fade') }}">Falcon 9 landing, 1 Oct 2026 · NASA/John Kraus</p>
+
+  <column class="panel orb-price-panel">
+    <p class="kicker" animate-sequence="{{ enter(500, 'fade') }}">PRICE TO LOW EARTH ORBIT · PER KILOGRAM · 2021 DOLLARS</p>
+    <p class="title" animate-sequence="{{ enter(700, 'float-in') }}">What it costs to lift one kilogram</p>
+  </column>
+  <column p-for="ic in orbCosts().length" class="orb-cost-l" x="48pt" y="{{ orbK(ic).y }}pt" group animate-sequence="{{ orbK(ic).labSeq }}">
+    <p class="orb-cost-n">{{ orbK(ic).name }}</p>
+    <p class="orb-cost-y">{{ orbK(ic).years }}</p>
+  </column>
+  <shape p-for="ic in orbCosts().length" class="orb-cost-bar {{ orbK(ic).dark }}" x="176pt" y="{{ orbK(ic).y + 6 }}pt" width="{{ orbK(ic).w }}pt" decorative animate-sequence="{{ orbK(ic).barSeq }}" />
+  <p p-for="ic in orbCosts().length" class="orb-cost-v" x="{{ orbK(ic).vx }}pt" y="{{ orbK(ic).y + 5 }}pt" animate-sequence="{{ orbK(ic).valSeq }}">{{ orbK(ic).usdText }}</p>
+  <svg class="orb-shuttle-icon" morph-id="orb-shuttle" viewBox="{{ ORB_SHUTTLE.vb }}" alt="Space shuttle orbiter">{{ ORB_SHUTTLE.svg }}</svg>
+  <p class="orb-callout" animate-sequence="{{ enter(cue('orb-price', 3) + 900, 'float-in') }}">44× cheaper per kilogram than the shuttle</p>
+  <p class="orb-axis" animate-sequence="{{ enter(cue('orb-price', 0) + 2600, 'fade') }}">BAR LENGTH = DOLLARS PER KG · SOURCE: CSIS, FY2021 DOLLARS</p>
+
+  <p class="kicker orb-lift-h" animate-sequence="{{ enter(cue('orb-price', 3) + 1300, 'fade') }}">WHAT $1 MILLION LIFTS TO ORBIT · ONE SQUARE = 5 KG</p>
+  <p p-for="il in orbLifts().length" class="orb-lift-n" x="{{ orbLi(il).x }}pt" animate-sequence="{{ orbLi(il).tSeq }}">{{ orbLi(il).name }}</p>
+  <svg p-for="il in orbLifts().length" class="orb-lift" x="{{ orbLi(il).x }}pt" width="{{ orbLi(il).w }}pt" height="{{ orbLi(il).h }}pt" viewBox="{{ orbLi(il).vb }}" alt="{{ orbLi(il).name }}: {{ orbLi(il).kg }} per million dollars"
+       animate-sequence="{{ orbLi(il).seq }}">{{ orbLiftSvg(orbLi(il).i) }}</svg>
+  <p p-for="il in orbLifts().length" class="orb-lift-v" x="{{ orbLi(il).x }}pt" animate-sequence="{{ orbLi(il).tSeq }}">{{ orbLi(il).kg }}</p>
+  <film-bars scene="orb-price" />
+</slide>

@@ -1,0 +1,157 @@
+/* Escape Velocity, the trailer cut. A chapter class sets the stage colour and palette. */
+
+slide { padding: 0; background: #04060f; --soft: #c9d4ff; --ac: #fbbf24; --dot: #fbbf24; --dot-ink: #111827; }
+slide * { animation-trigger: with-previous; }
+/* Text takes its font from the theme, not the slide, so set it on text. */
+p { font-family: Arial; color: #ffffff; }
+
+slide.ch-pro   { background: radial-gradient(circle at 50% 118%, #1d3478 0%, #0a1030 46%, #04060f 100%); }
+slide.ch-race  { background: #0a46d6; --soft: #dbe6ff; --ac: #fde68a; }
+slide.ch-night { background: linear-gradient(180deg, #050816 0%, #101a40 60%, #3a2a3c 86%, #6b3a1e 100%); --soft: #d5ddff; }
+slide.ch-moon  { background: radial-gradient(circle at 50% 0%, #2c303c 0%, #11131a 62%, #08090d 100%); --soft: #d6d9e2; }
+slide.ch-fur   { background: #4318d1; --soft: #e4dcff; --ac: #fde68a; }
+slide.ch-deep  { background: #05050b; --soft: #cfd4ff; --ac: #fde68a; }
+slide.ch-ret   { background: radial-gradient(circle at 60% 42%, #1c2a5c 0%, #0a0f24 58%, #05070f 100%); --soft: #d5ddff; --ac: #f5c451; }
+slide.ch-cred  { background: #000000; }
+
+/* ---------- Letterbox: the bars Morph open and shut ---------- */
+.bar { position: absolute; left: 0; width: 960pt; height: 40pt; background: #000000; }
+.bar.t { top: 0; }
+.bar.b { top: 500pt; }
+.bar.t.x { height: 270pt; }
+.bar.b.x { top: 270pt; height: 270pt; }
+.brand { position: absolute; left: 40pt; top: 14pt; width: 150pt; font-size: 9pt; font-weight: bold; letter-spacing: 3pt; color: #e7e9ee; }
+.chap { position: absolute; left: 190pt; top: 14pt; width: 360pt; font-size: 9pt; font-weight: bold; letter-spacing: 2pt; color: #8d94a6; }
+.yr { position: absolute; left: 700pt; top: 10pt; width: 140pt; font-size: 15pt; font-weight: bold; letter-spacing: 1pt; text-align: right; color: #fbbf24; }
+.cnt { position: absolute; left: 850pt; top: 14pt; width: 70pt; font-size: 9pt; font-weight: bold; letter-spacing: 1.5pt; text-align: right; color: #8d94a6; }
+.brand.x, .chap.x, .yr.x, .cnt.x { color: #000000; }
+.cap { position: absolute; left: 60pt; top: 509pt; width: 840pt; font-size: 13pt; line-height: 1.2; text-align: center; color: #f4f5f7; animation: pptx-entrance-fade 320ms, pptx-exit-fade 260ms; }
+.cap.l { animation: pptx-entrance-fade 320ms; }
+
+/* ---------- Entrance presets; elements set only animation-delay ---------- */
+.f { animation: pptx-entrance-fade 420ms; }
+.f3 { animation: pptx-entrance-fade 360ms; }
+.fl { animation: pptx-entrance-float-in 480ms; }
+.z { animation: pptx-entrance-zoom 360ms; }
+
+/* ---------- Type, stats and keys ---------- */
+.panel { position: absolute; gap: 3pt; }
+.k { font-size: 9.5pt; font-weight: bold; letter-spacing: 2pt; color: var(--ac); }
+.ti { font-size: 26pt; font-weight: bold; line-height: 1.08; }
+.lb { font-size: 9pt; font-weight: bold; letter-spacing: 1.4pt; color: var(--soft); }
+.sr { position: absolute; justify-content: space-between; }
+.st { gap: 1pt; }
+.sv { white-space: nowrap; font-size: 22pt; font-weight: bold; line-height: 1; }
+.su { white-space: nowrap; font-size: 11pt; font-weight: bold; color: var(--ac); }
+.sl { font-size: 8pt; font-weight: bold; letter-spacing: 1.1pt; color: var(--soft); }
+.hot { position: absolute; width: 16pt; height: 16pt; background: var(--dot); color: var(--dot-ink); font-size: 8.5pt; font-weight: bold; text-align: center; vertical-align: middle; }
+.key { position: absolute; gap: 6pt; }
+.kr { gap: 8pt; align-items: flex-start; }
+.kn { width: 16pt; height: 16pt; background: var(--dot); color: var(--dot-ink); font-size: 8.5pt; font-weight: bold; text-align: center; vertical-align: middle; }
+.kt { flex: 1; font-size: 10.5pt; line-height: 1.25; color: var(--soft); }
+.kt b { color: #ffffff; }
+.tw { position: absolute; width: 4pt; height: 4pt; background: #ffffff; }
+.tw1 { animation: pptx-emphasis-pulse 1.3s 0.3s 6; }
+.tw2 { animation: pptx-emphasis-pulse 1.7s 0.9s 5; }
+.tw3 { animation: pptx-emphasis-pulse 1.1s 1.5s 7; }
+.ring { position: absolute; background: transparent; border: 1.5pt solid #fbbf24; }
+
+/* ---------- 01 · Cold open ---------- */
+.site { position: absolute; left: 0; top: 214pt; width: 960pt; font-size: 10pt; font-weight: bold; letter-spacing: 3pt; text-align: center; color: #8d94a6; }
+.dateline { position: absolute; left: 0; top: 236pt; width: 960pt; font-size: 26pt; font-weight: bold; letter-spacing: 3pt; text-align: center; color: #fbbf24; }
+.cold { position: absolute; left: 240pt; top: 300pt; width: 480pt; justify-content: space-between; }
+.cf { gap: 3pt; width: 150pt; }
+.cf .lb { color: #8d94a6; text-align: center; }
+.cv { font-size: 13pt; font-weight: bold; text-align: center; color: #e7e9ee; }
+.beep { position: absolute; left: 320pt; top: 360pt; width: 320pt; height: 40pt; }
+
+/* ---------- 02 · Sputnik ---------- */
+.spk { left: 520pt; top: 56pt; width: 400pt; }
+.spk-key { left: 520pt; top: 128pt; width: 400pt; }
+.spk-orb { position: absolute; left: 520pt; top: 286pt; width: 320pt; }
+.spk-orb-n { position: absolute; left: 708pt; top: 318pt; width: 212pt; font-size: 9.5pt; line-height: 1.3; color: var(--soft); }
+.sat { background: #ffffff; }
+.spk-stats { left: 60pt; top: 426pt; width: 840pt; }
+
+/* ---------- 03 · Saturn V ---------- */
+.sv-tag { position: absolute; font-size: 8pt; font-weight: bold; letter-spacing: 1pt; color: var(--soft); }
+.sv-h { position: absolute; font-size: 12pt; font-weight: bold; text-align: right; color: #fde68a; }
+.sat5 { left: 470pt; top: 56pt; width: 450pt; }
+.sat5-key { left: 470pt; top: 130pt; width: 450pt; gap: 5pt; }
+.sat5-stats { left: 470pt; top: 414pt; width: 440pt; }
+
+/* ---------- 04 · Liftoff ---------- */
+.tower { position: absolute; left: 300pt; top: 130pt; width: 40pt; height: 340pt; }
+.pad { position: absolute; left: 0; top: 470pt; width: 960pt; height: 30pt; background: #0b0d12; }
+.fl1 { background: #f97316; }
+.fl2 { background: #fde68a; }
+.lo { left: 560pt; top: 56pt; width: 360pt; }
+.cd { position: absolute; left: 560pt; top: 120pt; width: 340pt; font-size: 120pt; font-weight: bold; line-height: 1; text-align: center; }
+.lo-go { position: absolute; left: 500pt; top: 150pt; width: 440pt; font-size: 64pt; font-weight: bold; line-height: 1; letter-spacing: 4pt; text-align: center; color: #fbbf24; }
+.lo-ig { position: absolute; left: 520pt; top: 284pt; width: 420pt; text-align: center; color: #fdba74; }
+.lo-stats { left: 470pt; top: 404pt; width: 450pt; }
+.lo-stats .sv { font-size: 18pt; }
+.lo-stats .sl { width: 84pt; }
+
+/* ---------- 05 · Mission profile ---------- */
+.core { background: #fbbf24; border: 3pt solid #7a5c12; }
+.pf { left: 60pt; top: 54pt; width: 440pt; }
+.pf-note { position: absolute; left: 60pt; top: 102pt; width: 440pt; font-size: 8pt; font-weight: bold; letter-spacing: 1.2pt; color: #8d94a6; }
+.pf-stats { left: 560pt; top: 58pt; width: 360pt; }
+.pf-steps { position: absolute; left: 60pt; top: 380pt; width: 840pt; gap: 20pt; }
+.pf-col { position: relative; width: 266pt; gap: 6pt; }
+.pf-col .kt { font-size: 9.5pt; }
+
+/* ---------- 06 · Distance ladder ---------- */
+.axis { background: #e4dcff; }
+.tick-l { position: absolute; font-size: 7.5pt; text-align: center; color: #b9a9f5; }
+.stem { background: #e4dcff; }
+.rng { background: #fde68a; }
+.front { background: #fde68a; }
+.rung { position: absolute; gap: 1pt; }
+.rung.r p { text-align: right; }
+.rung-n { font-size: 10pt; font-weight: bold; }
+.rung-d { font-size: 9pt; color: var(--soft); }
+.rung-l { font-size: 9pt; font-weight: bold; color: #fde68a; }
+.ld { left: 60pt; top: 54pt; width: 500pt; }
+.ld-top { left: 620pt; top: 58pt; width: 300pt; }
+.ld-k { position: absolute; left: 60pt; top: 432pt; width: 600pt; }
+.ld-scale { left: 60pt; top: 448pt; width: 620pt; }
+
+/* ---------- 07 · Pale blue dot ---------- */
+.beam { position: absolute; left: 0; top: 40pt; width: 960pt; height: 460pt; }
+.dot-l { position: absolute; font-size: 9pt; font-weight: bold; letter-spacing: 1.4pt; color: #fde68a; }
+.dt { left: 60pt; top: 56pt; width: 420pt; }
+.quote { position: absolute; left: 60pt; top: 150pt; width: 380pt; font-size: 22pt; font-weight: bold; line-height: 1.25; }
+.quote-by { position: absolute; left: 60pt; top: 272pt; width: 380pt; font-size: 9pt; font-weight: bold; letter-spacing: 1.4pt; color: var(--soft); }
+.dt-stats { left: 60pt; top: 414pt; width: 560pt; }
+
+/* ---------- 08 · Artemis II ---------- */
+.ar-l { position: absolute; font-size: 8.5pt; font-weight: bold; letter-spacing: 1pt; color: var(--soft); }
+.ar-rec { position: absolute; font-size: 15pt; font-weight: bold; text-align: right; color: #f5c451; }
+.ar { left: 60pt; top: 54pt; width: 440pt; }
+.ar-stats { left: 600pt; top: 58pt; width: 320pt; }
+.days { position: absolute; left: 60pt; top: 300pt; width: 840pt; justify-content: space-between; }
+.day { width: 70pt; gap: 1pt; }
+.day-n { font-size: 10pt; font-weight: bold; text-align: center; color: #8d94a6; }
+.day-e { font-size: 8pt; font-weight: bold; letter-spacing: 0.6pt; text-align: center; color: #f5c451; }
+.day.hi .day-n { color: #ffffff; }
+.crew { position: absolute; left: 60pt; top: 362pt; width: 840pt; gap: 16pt; }
+.cr { width: 198pt; gap: 2pt; }
+.cr-n { font-size: 16pt; font-weight: bold; }
+.cr-r { font-size: 8pt; font-weight: bold; letter-spacing: 1pt; color: #f5c451; }
+.cr-t { font-size: 9.5pt; line-height: 1.3; color: var(--soft); }
+
+/* ---------- 09 · Credits ---------- */
+.roll { position: absolute; left: 70pt; top: 40pt; width: 820pt; gap: 4pt; align-items: center; }
+.roll p { width: 820pt; text-align: center; }
+.cr-name { font-size: 30pt; font-weight: bold; letter-spacing: 6pt; }
+.cr-sub { font-size: 12pt; color: #fbbf24; }
+.cr-made { font-size: 9pt; line-height: 1.3; color: #c9ccd6; }
+.cr-h { font-size: 8pt; font-weight: bold; letter-spacing: 1.5pt; color: #8d94a6; }
+.cr-i { font-size: 9pt; color: #c9ccd6; }
+.end { position: absolute; left: 180pt; top: 238pt; width: 600pt; gap: 6pt; align-items: center; }
+.end p { width: 600pt; text-align: center; }
+.end-n { font-size: 34pt; font-weight: bold; letter-spacing: 8pt; }
+.end-y { font-size: 15pt; font-weight: bold; color: #fbbf24; }
+.end-m { font-size: 10pt; letter-spacing: 1pt; color: #c9ccd6; }

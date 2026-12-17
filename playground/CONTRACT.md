@@ -61,6 +61,7 @@ interface CompileResponse {
   ok: boolean;                  // true when `svgs` is complete and no error diagnostics
   svgs: string[];
   playback?: PlaybackSettings[]; // Same order as svgs
+  slideLinks?: Array<Array<{ target: number; bounds: { x: number; y: number; width: number; height: number } }>>;
   revision?: number;             // Identifies the successful compile for artwork preparation               // one per slide; [] when ok=false
   diagnostics: Diagnostic[];    // errors, warnings, info; sorted by severity then position
   slideCount: number;
@@ -95,6 +96,10 @@ or `"foreground"`. The returned record includes a font-outlined SVG and any requ
 foreground, background, or Morph object layers. Morph objects carry slide-point bounds
 and shaped text cluster positions. Stale revisions are rejected. The player prepares
 artwork as needed and starts the transition after the relevant images decode.
+
+`slideLinks` lists block-level slide links by source slide. Targets are zero-based
+slide indices and bounds are fractions of the slide width and height. Fullscreen
+uses them as clickable areas over settled slides without object animations.
 
 `hasAnimations` marks a slide with an object timeline. The `"animation"` preparation
 mode returns addressable SVG, an ordered timeline of entry, slide-click and object-click

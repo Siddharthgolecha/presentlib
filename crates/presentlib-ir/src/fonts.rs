@@ -1,10 +1,9 @@
 //! Font-family resolution contract shared by layout and SVG rendering.
 //!
 //! Layout measures text with a family name and the SVG renderer prints one. If they disagree the
-//! preview wraps differently from the measured layout. Both therefore ask the same
-//! [`FontResolver`], and only when a host supplies one: with no resolver the requested family is
-//! used verbatim, exactly as before. The `presentlib-fonts` crate provides the standard
-//! implementation backed by the bundled fonts.
+//! preview wraps differently from the measured layout. Hosts can pass the same
+//! [`FontResolver`] to both stages to pick a particular face. The `presentlib-fonts` crate
+//! provides the standard implementation backed by the bundled fonts.
 //!
 //! The resolver never rewrites the document: PPTX output keeps the *requested* family because that
 //! is the font PowerPoint users have.

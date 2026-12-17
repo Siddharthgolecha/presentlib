@@ -1,6 +1,6 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
-import { openApp, setSource } from "./helpers";
+import { loadExample, openApp, setSource } from "./helpers";
 
 const source = `<deck>
   <slide background="#153f53" advance-on-click="false"><h1 morph-id="route">Market route</h1></slide>
@@ -22,6 +22,22 @@ async function fullscreen(page: Page) {
   }
 }
 
+async function recordMotionTransitions(preview: Locator) {
+  await preview.evaluate((stage) => {
+    let frames = 0;
+    const observer = new MutationObserver((changes) => {
+      for (const change of changes) {
+        for (const added of change.addedNodes) {
+          if (added instanceof Element && added.matches(".pl-canvas, .pl-morph")) {
+            stage.setAttribute("data-transition-scenes",String(++frames));
+          }
+        }
+      }
+    });
+    observer.observe(stage,{subtree:true,childList:true});
+  });
+}
+
 test("fullscreen presents CSS, Morph, and Page Curl via the real compiler", async ({page}) => {
   await openApp(page);
   await setSource(page, source);
@@ -29,30 +45,18 @@ test("fullscreen presents CSS, Morph, and Page Curl via the real compiler", asyn
   await expect(preview).toContainText("Market route");
   await fullscreen(page);
   await expect(preview.locator(".pl-finish")).toContainText("Market route");
-  await preview.evaluate((stage) => {
-    let frames = 0;
-    const observer = new MutationObserver((changes) => {
-      for (const change of changes) {
-        for (const added of change.addedNodes) {
-          if (added instanceof HTMLCanvasElement && added.classList.contains("pl-canvas")) {
-            stage.setAttribute("data-transition-canvases",String(++frames));
-          }
-        }
-      }
-    });
-    observer.observe(stage,{subtree:true,childList:true});
-  });
+  await recordMotionTransitions(preview);
   await preview.click();
   await expect(page.getByTestId("slide-label")).toHaveText("1 / 4");
   await page.keyboard.press("ArrowRight");
   await expect(preview.locator(".pl-slide-in")).toBeVisible();
   await expect(preview.locator(".pl-finish")).toContainText("Market and pier");
   await page.keyboard.press("ArrowRight");
-  await expect(preview).toHaveAttribute("data-transition-canvases","1");
+  await expect(preview).toHaveAttribute("data-transition-scenes","1");
   await expect(preview.locator(".pl-finish")).toContainText("Library and market");
   await page.keyboard.press("ArrowRight");
   await expect(page.getByTestId("slide-label")).toHaveText("4 / 4");
-  await expect(preview).toHaveAttribute("data-transition-canvases","2");
+  await expect(preview).toHaveAttribute("data-transition-scenes","2");
   await expect(preview.locator(".pl-finish")).toContainText("Dispatch handoff");
   const svg = await preview.locator("img.pl-poster").getAttribute("src");
   expect(decodeURIComponent(svg ?? "")).toMatch(/<path[\s>]/);
@@ -71,6 +75,28 @@ test("skip motion and keep timed advance with reduced motion", async ({page}) =>
   await fullscreen(page);
   await expect(preview.locator(".pl-finish")).toContainText("Timer advanced");
   await expect(preview.locator("canvas, .pl-running")).toHaveCount(0);
+});
+
+test("fullscreen tabs jump to named slides and play the destination transition", async ({page}) => {
+  await openApp(page);
+  await loadExample(page, "morph-tabs");
+  const preview = page.getByTestId("preview");
+  const label = page.getByTestId("slide-label");
+  await expect(label).toHaveText("1 / 5");
+  await fullscreen(page);
+  await expect(preview.locator(".pl-finish")).toContainText("Give the deck a spine");
+  await recordMotionTransitions(preview);
+  const tab = (slide: number) => preview.getByRole("button", {name: `Go to slide ${slide}`});
+  await tab(4).click();
+  await expect(preview).toHaveAttribute("data-transition-scenes","1");
+  await expect(preview.locator(".pl-finish")).toContainText("Generate from one file");
+  await tab(2).click();
+  await expect(preview).toHaveAttribute("data-transition-scenes","2");
+  await expect(preview.locator(".pl-finish")).toContainText("Let the canvas breathe");
+  await tab(1).press("Enter");
+  await expect(label).toHaveText("1 / 5");
+  await expect(preview).toHaveAttribute("data-transition-scenes","3");
+  await expect(preview.locator(".pl-finish")).toContainText("Give the deck a spine");
 });
 
 test("the browser plays each PowerPoint gallery option deterministically", async ({page}) => {
@@ -102,11 +128,12 @@ test("the browser plays each PowerPoint gallery option deterministically", async
   await page.goto("./transition-harness.html");
   const outcomes = await page.evaluate(async (settings) => {
     const script = (name: string) => new URL(`./transition-assets/${name}`, location.href).href;
-    const {artworkMode, canvasFrame, cssEffects, directionVector, effectKinds} = await import(script("effects.mjs"));
+    const {artworkMode, canvasFrame, cssEffects, directionVector, effectKinds, svgMorphFrame} = await import(script("effects.mjs"));
     const {SlidePlayer} = await import(script("player.mjs"));
+    const sourceSvg = (content: string) => `<svg xmlns="http://www.w3.org/2000/svg" width="128" height="72">${content}</svg>`;
     async function decode(content: string) {
       const image = new Image();
-      const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="128" height="72">${content}</svg>`;
+      const svg = sourceSvg(content);
       image.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
       await image.decode();
       return image;
@@ -117,7 +144,7 @@ test("the browser plays each PowerPoint gallery option deterministically", async
       const [image, background, foreground] = await Promise.all([
         decode(ground + shape), decode(ground), decode(shape),
       ]);
-      const object = {id:"marker", image:foreground, bounds:{x:x-24,y:8,width:48,height:48}, clusters:[]};
+      const object = {id:"marker", image:foreground, svg:sourceSvg(shape), bounds:{x:x-24,y:8,width:48,height:48}, clusters:[]};
       return {image, background, foreground, objects:[object]};
     }
     const [outgoing,incoming] = await Promise.all([artwork("#145473","#e8ebee",40),artwork("#a15239","#fff09a",86)]);
@@ -161,13 +188,27 @@ test("the browser plays each PowerPoint gallery option deterministically", async
         await finished;
         continue;
       }
+      if (effect.kind === "morph") {
+        const root = document.createElementNS("http://www.w3.org/2000/svg","svg");
+        stage.replaceChildren(root);
+        const draw = svgMorphFrame(root,outgoing,incoming,effect.option);
+        const sample = (t: number) => {
+          draw(t);
+          return root.querySelector("[data-pl-morph-object]")?.outerHTML;
+        };
+        const motions = samples.map(sample);
+        if (motions.some((motion,i) => motion !== sample(samples[i]!))) unstable.push(effect.setting);
+        if (new Set(motions).size < 2) stationary.push(effect.setting);
+        root.remove();
+        continue;
+      }
       const canvas = document.createElement("canvas");
       const mode = artworkMode(effect);
       const layers = (art: typeof outgoing) => ({
         image:art.image,
         background:mode === "slide" ? null : art.background,
         foreground:mode === "foreground" ? art.foreground : null,
-        objects:mode === "morph" ? art.objects : [],
+        objects:[],
       });
       const draw = canvasFrame(canvas,layers(outgoing),layers(incoming),effect,19);
       const ctx = canvas.getContext("2d")!;

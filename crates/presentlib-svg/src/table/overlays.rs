@@ -115,6 +115,8 @@ fn emit_sparkline_overlay(
     let min = values.iter().copied().fold(f32::INFINITY, f32::min);
     let max = values.iter().copied().fold(f32::NEG_INFINITY, f32::max);
     let span = (max - min).max(0.0001);
+    // Same geometry as the PPTX sparkline: the middle half of the cell, 3pt in from each side.
+    let py = (b.height * 0.25).max(3.0).min(b.height * 0.5);
     let pts = values
         .iter()
         .enumerate()
@@ -122,7 +124,7 @@ fn emit_sparkline_overlay(
             format!(
                 "{:.2},{:.2}",
                 b.x + 3.0 + i as f32 * (b.width - 6.0) / (values.len() - 1) as f32,
-                b.y + b.height - 3.0 - (*v - min) / span * (b.height - 6.0)
+                b.y + b.height - py - (*v - min) / span * (b.height - 2.0 * py)
             )
         })
         .collect::<Vec<_>>()

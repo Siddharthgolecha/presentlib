@@ -140,7 +140,7 @@ It passes `presentlib lint minimal.html --strict` and builds with `presentlib bu
 
   <slide name="Title" justify="center">
     <p class="eyebrow">Quarterly update</p>
-    <h1 text-style="display">Shipping faster, with fewer surprises</h1>
+    <h1 text-style="display">Faster, steadier releases</h1>
     <p class="lead">One HTML file in, one editable PowerPoint file out.</p>
   </slide>
 

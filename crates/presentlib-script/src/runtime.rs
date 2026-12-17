@@ -2,6 +2,7 @@
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
+use std::rc::Rc;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Instant;
@@ -16,6 +17,11 @@ use crate::sources::{ScriptSource, normalize_exports, read_script_asset};
 use crate::{ExtensionRegistry, ScriptError};
 
 const JS_MAX_STACK_BYTES: usize = 1024 * 1024;
+
+/// `presentlib.motion`, evaluated before [`JS_PRELUDE`], which moves it onto `presentlib`.
+const MOTION_JS: &str = include_str!("motion.js");
+/// `presentlib.sankey`, evaluated after [`MOTION_JS`], whose step helpers it uses.
+const SANKEY_JS: &str = include_str!("sankey.js");
 
 const JS_PRELUDE: &str = r#"
 globalThis.presentlib = (() => {
@@ -37,10 +43,67 @@ globalThis.presentlib = (() => {
   };
   return Object.freeze({
     call: (name, args = null) => execute(false, name, args),
-    data: (name, args = null) => execute(true, name, args)
+    data: (name, args = null) => execute(true, name, args),
+    motion: globalThis.__presentlib_motion,
+    sankey: globalThis.__presentlib_sankey
   });
 })();
 delete globalThis.__presentlib_invoke;
+delete globalThis.__presentlib_motion;
+delete globalThis.__presentlib_sankey;
+
+// QuickJS builds without Intl use deterministic decimal formatting for these
+// locales. Leave the built-in implementation in place on engines with Intl.
+if (typeof Intl === "undefined") {
+  Object.defineProperty(Number.prototype, "toLocaleString", {
+    configurable: true,
+    writable: true,
+    value(locales, options = {}) {
+      const number = Number.prototype.valueOf.call(this);
+      const names = locales === undefined ? ["en-US"] :
+        typeof locales === "string" ? [locales] : Array.from(locales);
+      const supported = {
+        en: [",", ".", 3], "en-us": [",", ".", 3], "en-gb": [",", ".", 3],
+        "en-in": [",", ".", 2], hi: [",", ".", 2], "hi-in": [",", ".", 2],
+        de: [".", ",", 3], "de-de": [".", ",", 3],
+        fr: ["\u202f", ",", 3], "fr-fr": ["\u202f", ",", 3],
+      };
+      const key = names.map(name => String(name).toLowerCase()).find(name => Object.hasOwn(supported, name)) ?? "en-us";
+      if (options.style !== undefined && options.style !== "decimal") {
+        throw new RangeError("toLocaleString supports decimal formatting only");
+      }
+      const digits = (raw, fallback, least, most) => {
+        if (raw === undefined) return fallback;
+        const value = Math.floor(Number(raw));
+        if (!(value >= least && value <= most)) throw new RangeError("Invalid decimal digit count");
+        return value;
+      };
+      const minFraction = digits(options.minimumFractionDigits, 0, 0, 20);
+      const maxFraction = digits(options.maximumFractionDigits, Math.max(3, minFraction), minFraction, 20);
+      const minInteger = digits(options.minimumIntegerDigits, 1, 1, 21);
+      const [separator, decimal, subsequent] = supported[key];
+      if (Number.isNaN(number)) return "NaN";
+      const sign = number < 0 || Object.is(number, -0) ? "-" : "";
+      if (!Number.isFinite(number)) return sign + "∞";
+      const [mantissa, exponent] = Math.abs(number).toFixed(maxFraction).split("e+");
+      let [integer, fraction = ""] = mantissa.split(".");
+      if (exponent !== undefined) {
+        integer = (integer + fraction).padEnd(Number(exponent) + 1, "0");
+        fraction = "";
+      }
+      integer = integer.padStart(minInteger, "0");
+      if (options.useGrouping !== false && integer.length > 3) {
+        const groups = [integer.slice(-3)];
+        for (let end = integer.length - 3; end > 0; end -= subsequent) {
+          groups.push(integer.slice(Math.max(0, end - subsequent), end));
+        }
+        integer = groups.reverse().join(separator);
+      }
+      fraction = fraction.replace(/0+$/, "").padEnd(minFraction, "0");
+      return sign + integer + (fraction ? decimal + fraction : "");
+    },
+  });
+}
 
 function loadJSON(relPath) {
   return JSON.parse(__presentlib_read_file(String(relPath)));
@@ -106,9 +169,9 @@ pub(crate) fn build_runtime(timed_out: &Arc<AtomicBool>) -> Result<Runtime, Scri
     runtime.set_max_stack_size(JS_MAX_STACK_BYTES);
 
     let timed_out = Arc::clone(timed_out);
-    let deadline = Instant::now() + limits.script_timeout;
+    let started = Instant::now();
     runtime.set_interrupt_handler(Some(Box::new(move || {
-        let expired = Instant::now() > deadline;
+        let expired = started.elapsed() >= limits.script_timeout;
         if expired {
             timed_out.store(true, Ordering::Relaxed);
         }
@@ -184,6 +247,10 @@ pub(crate) fn install_prelude(
         ctx.globals()
             .set("__presentlib_invoke", invoke)
             .map_err(js_err)?;
+        ctx.eval::<(), _>(MOTION_JS)
+            .map_err(|e| format_js_err(&ctx, e, timed_out))?;
+        ctx.eval::<(), _>(SANKEY_JS)
+            .map_err(|e| format_js_err(&ctx, e, timed_out))?;
         ctx.eval::<(), _>(JS_PRELUDE)
             .map_err(|e| format_js_err(&ctx, e, timed_out))
     })
@@ -270,29 +337,63 @@ pub(crate) fn is_valid_js_ident(s: &str) -> bool {
         )
 }
 
-fn build_scoped_js(expr: &str, scope: &HashMap<String, Value>) -> String {
-    if scope.is_empty() {
+/// Cache each binding's JSON literal when the binding is created. Expressions receive
+/// fresh objects, just as they did when the full scope was parsed for each expression.
+pub(crate) type Scope = HashMap<String, Rc<str>>;
+
+pub(crate) fn scope_value(value: &Value) -> Rc<str> {
+    serde_json::to_string(&value.to_string())
+        .expect("JSON strings are serializable")
+        .into()
+}
+
+pub(crate) fn has_global_binding(
+    name: &str,
+    ctx: &rquickjs::Ctx<'_>,
+    timed_out: &AtomicBool,
+) -> Result<bool, ScriptError> {
+    debug_assert!(is_valid_js_ident(name));
+    let code = format!(
+        "(() => {{ try {{ void {name}; return true; }} catch (e) {{ if (e instanceof ReferenceError) return false; throw e; }} }})()"
+    );
+    ctx.eval(code)
+        .map_err(|error| format_js_err(ctx, error, timed_out))
+}
+
+fn build_scoped_js(expr: &str, scope: &Scope) -> String {
+    // A direct eval can reference any binding. An escaped JavaScript identifier need
+    // not contain its spelling in the source. Include all bindings for both cases.
+    let dynamic = expr.contains("eval") || expr.contains('\\');
+    let mut bindings: Vec<_> = scope
+        .iter()
+        .filter(|(key, _)| is_valid_js_ident(key) && (dynamic || expr.contains(key.as_str())))
+        .collect();
+    if bindings.is_empty() {
         return format!("JSON.stringify(({expr}) ?? null)");
     }
-    let scope_json = serde_json::to_string(scope).unwrap_or_else(|_| "{}".to_string());
-    let encoded = serde_json::to_string(&scope_json).unwrap_or_else(|_| "\"{}\"".to_string());
-    let mut destructure: Vec<&str> = scope
-        .keys()
-        .map(String::as_str)
-        .filter(|key| is_valid_js_ident(key))
-        .collect();
-    destructure.sort_unstable();
-    let keys = destructure.join(", ");
-    format!(
-        "((__presentlib_scope, __presentlib_stringify) => {{ const {{ {keys} }} = __presentlib_scope; return __presentlib_stringify(({expr}) ?? null); }})(JSON.parse({encoded}), JSON.stringify)"
-    )
+    bindings.sort_unstable_by_key(|(name, _)| *name);
+    let keys = bindings
+        .iter()
+        .map(|(name, _)| name.as_str())
+        .collect::<Vec<_>>()
+        .join(", ");
+    let mut code = format!(
+        "((__presentlib_stringify, __presentlib_scope) => {{ const [{keys}] = __presentlib_scope; return __presentlib_stringify(({expr}) ?? null); }})(JSON.stringify, ["
+    );
+    for (_, value) in bindings {
+        code.push_str("JSON.parse(");
+        code.push_str(value);
+        code.push_str("),");
+    }
+    code.push_str("])");
+    code
 }
 
 pub(crate) fn eval_json(
     expr: &str,
     ctx: &rquickjs::Ctx<'_>,
     timed_out: &AtomicBool,
-    scope: &HashMap<String, Value>,
+    scope: &Scope,
 ) -> Result<Value, ScriptError> {
     let code = build_scoped_js(expr, scope);
     let raw: String = ctx
@@ -305,7 +406,7 @@ pub(crate) fn eval_bool(
     expr: &str,
     ctx: &rquickjs::Ctx<'_>,
     timed_out: &AtomicBool,
-    scope: &HashMap<String, Value>,
+    scope: &Scope,
 ) -> Result<bool, ScriptError> {
     let val = eval_json(&format!("Boolean({expr})"), ctx, timed_out, scope)?;
     Ok(val.as_bool().unwrap_or(false))

@@ -3,8 +3,8 @@ use presentlib_ir::{AxisPos, ChartKind, ChartSpec, Color, Theme};
 
 use super::common::{
     Frame, PlotArea, Stacking, TickSide, category_axis_visible, category_count, category_totals,
-    draw_axis_titles, draw_category_axis, draw_value_axis, fmt_num, label_visible, stack_segment,
-    title_rooms, value_at,
+    draw_axis_titles, draw_category_axis, draw_value_axis, fmt_label, label_format, label_visible,
+    stack_segment, title_rooms, value_at,
 };
 use crate::axis::ValueAxis;
 use crate::{contrasting_text, series_color};
@@ -196,7 +196,7 @@ fn draw_row_segments(
                         seg_y + seg_h * 0.5,
                         xml_escape(&theme.body_font),
                         contrasting_text(clr).to_css(),
-                        fmt_num(v)
+                        xml_escape(&fmt_label(v, label_format(spec, s)))
                     ));
                 }
             } else {
@@ -217,7 +217,7 @@ fn draw_row_segments(
                     seg_y + seg_h * 0.5,
                     xml_escape(&theme.body_font),
                     text_clr.to_css(),
-                    fmt_num(v)
+                    xml_escape(&fmt_label(v, label_format(spec, s)))
                 ));
             }
         }

@@ -59,6 +59,9 @@ pub struct SlideEmitter<'a> {
     shape_ids: HashMap<*const LayoutNode, u32>,
     /// IDs emitted for animation and interactive click targets.
     pub object_ids: HashMap<*const LayoutNode, u32>,
+    /// Extra shapes that belong to an animation target and play its effects with it, such as a
+    /// table's cell overlays (sparklines, data bars, cell shapes) and its caption.
+    pub companion_ids: HashMap<u32, Vec<u32>>,
     connector_sites: HashMap<*const LayoutNode, [Option<Connection>; 2]>,
     pub rels: Vec<SlideRel>,
     pub next_id: u32,
@@ -83,6 +86,7 @@ impl<'a> SlideEmitter<'a> {
             slide_targets: inputs.slide_targets,
             shape_ids: HashMap::new(),
             object_ids: HashMap::new(),
+            companion_ids: HashMap::new(),
             connector_sites: HashMap::new(),
             rels: vec![first_rel],
             next_id: FIRST_SHAPE_ID,

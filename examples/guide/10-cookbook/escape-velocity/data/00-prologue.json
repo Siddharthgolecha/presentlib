@@ -1,0 +1,115 @@
+{
+  "chapter": {"key": "prologue", "label": "PROLOGUE · THE FIRST BEEP"},
+  "beats": [
+      {
+        "id": "cold-open",
+        "chapter": "prologue",
+        "year": "1957",
+        "lead": 2600,
+        "captions": [
+              "Kazakhstan, a few seconds before 19:28 UTC. On the pad, a 267-tonne R-7 missile holds an 83.6 kg sphere."
+            ],
+        "sources": ["nasa-sputnik"]
+      },
+      {
+        "id": "sputnik",
+        "chapter": "prologue",
+        "year": "1957",
+        "lead": 700,
+        "captions": [
+              "Sputnik 1 is a polished aluminium sphere, 58 cm across, trailing four whip antennas.",
+              "It circles Earth every 96.2 minutes, swinging between 215 and 939 km above the surface.",
+              "Two transmitters beep on 20 and 40 MHz, loud enough for amateur radio operators to hear.",
+              "The batteries die after 22 days. Three months later, after about 1,440 orbits, it burns up."
+            ],
+        "stats": [
+            {"v": "83.6", "u": "kg", "l": "MASS", "at": [0, 1600]},
+            {"v": "96.2", "u": "min", "l": "ONE ORBIT", "at": [1, 500]},
+            {"v": "215–939", "u": "km", "l": "PERIGEE – APOGEE", "at": [1, 1100]},
+            {"v": "29,000", "u": "km/h", "l": "ORBITAL SPEED", "at": [1, 1700]},
+            {"v": "22", "u": "days", "l": "RADIO SIGNAL", "at": [3, 500]},
+            {"v": "≈1,440", "u": "", "l": "ORBITS FLOWN", "at": [3, 1300]}
+          ],
+        "hots": [
+            {
+              "x": 118,
+              "y": 186,
+              "at": [0, 900],
+              "b": "Sphere",
+              "t": "58 cm, polished aluminium alloy, pressurised with nitrogen"
+            },
+            {"x": 312, "y": 146, "at": [0, 2000], "b": "Antennas", "t": "four whips, 2.4 and 2.9 m long"},
+            {
+              "x": 150,
+              "y": 224,
+              "at": [2, 300],
+              "b": "Radios",
+              "t": "1 W transmitters on 20.005 and 40.002 MHz"
+            },
+            {
+              "x": 122,
+              "y": 254,
+              "at": [3, 300],
+              "b": "Batteries",
+              "t": "silver-zinc, about 51 kg of the total mass"
+            }
+          ],
+        "sources": ["nasa-sputnik", "nssdc-sputnik"]
+      },
+      {
+        "id": "cannon",
+        "chapter": "prologue",
+        "year": "1687",
+        "lead": 900,
+        "captions": [
+              "Why doesn't it fall? Isaac Newton imagined a cannon on a mountain so tall it pokes above the air.",
+              "Fire at 5 km/s and the ball arcs back down. Gravity wins.",
+              "Earth's surface curves down about 5 m every 8 km. At 7.9 km/s the ball falls 5 m while the ground drops 5 m.",
+              "It never lands. That is an orbit: falling forever and always missing.",
+              "Above 11.2 km/s, gravity can no longer turn it around. That is escape velocity."
+            ],
+        "sources": ["nasa-newton", "nasa-escape", "nasa-iss-facts"]
+      },
+      {
+        "id": "title",
+        "chapter": "prologue",
+        "year": "1957 – 2026",
+        "lead": 2400,
+        "captions": [
+              "Seventy years of leaving Earth, told in four chapters and the numbers behind them.",
+              "Each scene shows the hardware, the physics, and the price paid to go higher, farther and longer."
+            ],
+        "sources": ["nasa-escape"]
+      }
+    ],
+  "data": {
+      "speeds": [
+          {"v": 0.6, "label": "Concorde at Mach 2", "tone": "dim"},
+          {"v": 1.0, "label": "Rifle bullet", "tone": "dim"},
+          {"v": 7.8, "label": "Low Earth orbit", "tone": "ink"},
+          {"v": 11.2, "label": "Escape Earth", "tone": "gold"},
+          {"v": 16.6, "label": "Leave the Solar System", "tone": "ink"}
+        ],
+      "acts": [
+          {"n": "I", "name": "The Race", "years": "1957–1972"},
+          {"n": "II", "name": "Living in Orbit", "years": "1971–today"},
+          {"n": "III", "name": "Seeing Further", "years": "1977–today"},
+          {"n": "IV", "name": "Mars and the Return", "years": "1997–2026"}
+        ]
+    },
+  "sources": {
+      "nasa-sputnik": "NASA NSSDCA, Sputnik 1 (1957-001B)",
+      "nssdc-sputnik": "NASA History Office, Sputnik and the Origins of the Space Age",
+      "nasa-newton": "NASA Glenn Research Center, Newton's cannon",
+      "nasa-escape": "NASA, Escape velocity and orbital speed",
+      "nasa-iss-facts": "NASA, Space Station Facts and Figures"
+    },
+  "credits": [
+      {
+        "file": "assets/prologue-sunrise-limb.jpg",
+        "id": "ISS028-E-007274",
+        "credit": "NASA/JSC",
+        "title": "Sunrise over Earth's limb from the ISS, 2011"
+      }
+    ]
+}

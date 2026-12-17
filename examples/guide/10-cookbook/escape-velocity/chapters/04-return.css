@@ -1,0 +1,136 @@
+/* Chapter IV · Mars and the Return. Every class here starts with `ret-`.
+   Mars scenes sit on the rust stage (.ch-mars), Artemis scenes on the midnight stage (.ch-return).
+   Tones that are not chapter variables are named once per scene block below. */
+
+slide.ch-mars { --ret-soil: #8f2c0e; --ret-cream: #ffe6dc; --ret-dim: #f2b9a3; --ret-bar: #ffd2bf; --ret-faint: #d98466; }
+slide.ch-return { --ret-cream: #e8ecff; --ret-dim: #93a0cf; --ret-win: #f5c451; --ret-lose: #5b6aa8; --ret-cell: #1b2552; --ret-lit: #34489a; }
+
+/* ---------- Shared pieces ---------- */
+.ret-art { position: absolute; }
+.ret-pin { position: absolute; }
+.ret-l { font-size: 8pt; font-weight: bold; letter-spacing: 1.2pt; color: var(--ret-dim); white-space: pre-line; }
+.ret-l.gold { color: var(--accent); }
+.ret-l.ink { color: var(--ink); }
+.ret-l.right { text-align: right; }
+.ret-l.center { text-align: center; }
+.ret-l.tiny { font-size: 7pt; letter-spacing: 0.5pt; line-height: 1.2; }
+.ret-note { position: absolute; font-size: 9pt; line-height: 1.3; color: var(--soft); }
+.ret-note.right { text-align: right; }
+.ret-credit { position: absolute; font-size: 7pt; letter-spacing: 0.6pt; color: var(--ret-dim); }
+.ret-credit.right { text-align: right; }
+.ret-dot { position: absolute; }
+.ret-head { left: 48pt; top: 54pt; width: 520pt; gap: 4pt; }
+.ret-head .title { font-size: 26pt; }
+
+/* ---------- IV.1 Rovers to scale ---------- */
+.ret-ghost { font-size: 118pt; }
+.ret-ground { position: absolute; left: 40pt; top: 318pt; width: 540pt; height: 8pt; background: var(--ret-soil); }
+.ret-mass { position: absolute; width: 80pt; font-size: 11pt; font-weight: bold; text-align: center; white-space: nowrap; color: var(--accent); }
+.ret-rl { position: absolute; top: 332pt; gap: 3pt; }
+.ret-rl-name { font-size: 9pt; font-weight: bold; line-height: 1.15; color: var(--ink); }
+.ret-rl-sub { font-size: 8pt; line-height: 1.2; color: var(--ret-dim); }
+.ret-photo { position: absolute; left: 590pt; top: 60pt; width: 330pt; height: 214pt; object-fit: cover; }
+.ret-ladder-n { position: absolute; left: 590pt; width: 70pt; font-size: 8.5pt; font-weight: bold; text-align: right; white-space: nowrap; color: var(--ret-cream); }
+.ret-ladder-n.dim { color: var(--ret-dim); }
+.ret-ladder-n.gold { color: var(--accent); }
+.ret-ladder-bar { position: absolute; left: 666pt; height: 8pt; background: var(--ret-bar); }
+.ret-ladder-bar.dim { background: var(--ret-faint); }
+.ret-ladder-bar.gold { background: var(--accent); }
+.ret-ladder-v { position: absolute; width: 60pt; font-size: 8.5pt; font-weight: bold; white-space: nowrap; color: var(--ink); }
+.ret-ladder-v.gold { color: var(--accent); }
+.ret-heli-icon { position: absolute; left: 48pt; top: 404pt; width: 56pt; height: 47pt; }
+.ret-heli-text { position: absolute; left: 116pt; top: 398pt; width: 260pt; gap: 3pt; }
+.ret-flights-row { position: absolute; left: 116pt; width: 236pt; height: 6pt; }
+.ret-flights { position: absolute; left: 372pt; top: 424pt; width: 200pt; gap: 2pt; }
+.ret-big { white-space: nowrap; font-size: 28pt; font-weight: bold; line-height: 1; color: var(--accent); }
+.ret-big-u { white-space: nowrap; font-size: 11pt; font-weight: bold; color: var(--ink); }
+
+/* ---------- IV.2 Getting to Mars ---------- */
+.ret-orbits { position: absolute; }
+.ret-sun { position: absolute; left: 201pt; top: 283pt; width: 26pt; height: 26pt; background: #fde68a; }
+.ret-sun-glow { position: absolute; left: 193pt; top: 275pt; width: 42pt; height: 42pt; background: #f59e0b; opacity: 0.35; }
+.ret-earth-dot { position: absolute; background: #7dd3fc; }
+.ret-mars-dot { position: absolute; background: #ffd0b5; }
+.ret-craft { position: absolute; background: #ffffff; }
+.ret-mstats { position: absolute; left: 404pt; top: 318pt; width: 110pt; gap: 10pt; }
+.ret-mstat-v { white-space: nowrap; font-size: 19pt; font-weight: bold; line-height: 1; color: var(--ink); }
+.ret-mstat-u { white-space: nowrap; font-size: 9.5pt; font-weight: bold; color: var(--accent); }
+.ret-edl-head { left: 530pt; top: 54pt; width: 390pt; gap: 4pt; }
+.ret-edl-head .title { font-size: 24pt; }
+.ret-edl-key { position: absolute; left: 662pt; top: 106pt; width: 258pt; gap: 5pt; }
+.ret-edl-key .key-t { font-size: 9pt; line-height: 1.2; }
+.ret-edl-ground { position: absolute; left: 520pt; top: 446pt; width: 400pt; height: 4pt; background: var(--ret-soil); }
+/* Minute ticks: 0-7 min sit 52.86 pt apart from x = 530 (see RET_EDL). */
+.ret-ticks { position: absolute; left: 518pt; top: 454pt; width: 394pt; justify-content: space-between; }
+.ret-tick { width: 24pt; font-size: 7.5pt; font-weight: bold; text-align: center; white-space: nowrap; color: var(--ret-dim); }
+.ret-heat { position: absolute; width: 9pt; height: 9pt; background: #fdba74; }
+.ret-chute { position: absolute; width: 8pt; height: 8pt; background: #ffffff; }
+.ret-lander { position: absolute; width: 8pt; height: 8pt; background: var(--accent); }
+.ret-read { position: absolute; left: 540pt; top: 384pt; width: 170pt; gap: 2pt; }
+.ret-read-v { white-space: nowrap; font-size: 19pt; font-weight: bold; line-height: 1; color: var(--accent); }
+.ret-inset { position: absolute; top: 230pt; width: 80pt; height: 80pt; border-radius: 40pt; object-fit: cover; }
+.ret-inset.chute { left: 704pt; }
+.ret-inset.crane { left: 812pt; }
+.ret-inset-l { position: absolute; top: 314pt; width: 100pt; font-size: 7pt; font-weight: bold; letter-spacing: 0.8pt; line-height: 1.25; text-align: center; color: var(--ret-cream); }
+
+/* ---------- IV.3 Saturn V and SLS ---------- */
+.ret-pad { position: absolute; left: 40pt; top: 470pt; width: 900pt; height: 4pt; background: #26305a; }
+.ret-hl { position: absolute; width: 90pt; font-size: 11pt; font-weight: bold; text-align: center; white-space: nowrap; color: var(--ink); }
+.ret-hl.dim { color: var(--ret-dim); }
+.ret-side { position: absolute; top: 108pt; width: 230pt; gap: 2pt; }
+.ret-side.left { left: 162pt; }
+.ret-side.right { left: 524pt; }
+.ret-side-n { font-size: 14pt; font-weight: bold; color: var(--ink); }
+.ret-side.left .ret-side-n, .ret-side.left .ret-l { text-align: right; }
+.ret-row-l { position: absolute; left: 400pt; width: 116pt; font-size: 8pt; font-weight: bold; letter-spacing: 1.4pt; text-align: center; color: var(--soft); }
+.ret-row-v { position: absolute; width: 230pt; font-size: 12pt; font-weight: bold; white-space: nowrap; color: var(--ret-cream); }
+.ret-row-v.win { color: var(--ret-win); }
+.ret-row-v.left { text-align: right; }
+.ret-bar { position: absolute; height: 10pt; background: var(--ret-lose); }
+.ret-bar.win { background: var(--ret-win); }
+.ret-bar.range { background: #9c7f37; }
+.ret-person { position: absolute; height: 20pt; }
+.ret-flame { position: absolute; background: #fde68a; }
+.ret-smoke { position: absolute; background: #d7dbe7; }
+
+/* ---------- IV.4 Artemis II ---------- */
+.ret-earth { position: absolute; left: 98pt; top: 162pt; width: 104pt; height: 104pt; }
+.ret-moon { position: absolute; left: 780pt; top: 164pt; width: 64pt; height: 64pt; }
+.ret-orion { position: absolute; width: 9pt; height: 9pt; background: var(--accent); }
+.ret-halo { position: absolute; width: 20pt; height: 20pt; background: var(--accent); opacity: 0.3; }
+.ret-tag { position: absolute; width: 40pt; font-size: 7pt; font-weight: bold; letter-spacing: 1pt; color: var(--accent); }
+.ret-burn { position: absolute; width: 26pt; height: 26pt; background: transparent; border: 1.5pt solid #fde68a; }
+.ret-far { position: absolute; width: 28pt; height: 28pt; background: transparent; border: 1.5pt solid var(--accent); }
+.ret-far-l { position: absolute; left: 640pt; top: 98pt; width: 290pt; gap: 2pt; }
+.ret-far-l p { text-align: right; }
+.ret-record { position: absolute; left: 620pt; top: 258pt; width: 310pt; gap: 1pt; }
+.ret-record p { text-align: right; }
+.ret-record-v { white-space: nowrap; font-size: 17pt; font-weight: bold; color: var(--accent); }
+.ret-a-stats { position: absolute; left: 600pt; top: 52pt; width: 320pt; justify-content: flex-end; gap: 26pt; }
+.ret-a-stats .stat-v { font-size: 20pt; }
+.ret-axis { position: absolute; left: 60pt; top: 432pt; width: 450pt; height: 1pt; background: #3a4a85; }
+.ret-cells { position: absolute; left: 60pt; top: 440pt; width: 450pt; height: 15pt; }
+.ret-cell { position: absolute; top: 440pt; height: 15pt; font-size: 7.5pt; font-weight: bold; text-align: center; vertical-align: middle; color: var(--ret-cream); background: var(--ret-cell); }
+.ret-cell.lit { background: var(--ret-lit); }
+.ret-cell.hi { background: #8a6a1f; }
+.ret-cdot { position: absolute; width: 8pt; height: 8pt; background: var(--accent); }
+.ret-crew-photo { position: absolute; left: 552pt; top: 292pt; width: 360pt; height: 152pt; }
+.ret-card { position: absolute; top: 428pt; width: 86pt; gap: 1pt; }
+.ret-card-r { font-size: 6.5pt; font-weight: bold; letter-spacing: 0.6pt; white-space: nowrap; color: var(--accent); }
+.ret-card-n { font-size: 13pt; font-weight: bold; line-height: 1.1; color: var(--ink); }
+.ret-card-f { font-size: 7.5pt; color: var(--ret-cream); }
+.ret-card-t { font-size: 7pt; line-height: 1.2; color: var(--ret-dim); }
+
+/* ---------- IV.5 What's next ---------- */
+.ret-road { position: absolute; top: 62pt; width: 204pt; gap: 4pt; }
+.ret-chip { width: 74pt; height: 15pt; font-size: 7pt; font-weight: bold; letter-spacing: 1.2pt; text-align: center; vertical-align: middle; color: #111827; background: var(--accent); }
+.ret-chip.next { background: transparent; color: var(--accent); border: 1pt solid #f5c451; }
+.ret-chip.stop { background: #7f1d1d; color: #fecaca; }
+.ret-road-y { font-size: 26pt; font-weight: bold; line-height: 1; color: var(--ink); }
+.ret-road-n { font-size: 15pt; font-weight: bold; color: var(--ink); }
+.ret-road-t { font-size: 9.5pt; line-height: 1.32; color: #cdd5f0; }
+.ret-road-c { font-size: 8pt; font-weight: bold; line-height: 1.3; color: var(--accent); }
+.ret-road.stop .ret-road-y, .ret-road.stop .ret-road-n { color: #9aa3b5; }
+.ret-road.stop .ret-road-t { color: #8d94a6; }
+.ret-lower { position: absolute; left: 0; top: 404pt; width: 960pt; height: 96pt; background: #000000; opacity: 0.5; }
+.ret-lower-stats { position: absolute; left: 48pt; top: 416pt; width: 864pt; justify-content: space-between; }

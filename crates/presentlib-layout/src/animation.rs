@@ -3,7 +3,7 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use presentlib_ir::animation::{self, AnimationStep, IterationCount, MotionPath, PresetClass};
-use presentlib_ir::{Diagnostic, DiagnosticLevel, NodeKind};
+use presentlib_ir::{ChartKind, Diagnostic, DiagnosticLevel, NodeKind};
 use presentlib_style::Display;
 use serde::{Deserialize, Serialize};
 
@@ -34,6 +34,34 @@ impl Timeline {
             .chain(self.clicks.iter().flatten())
             .chain(self.interactive.iter().flat_map(|group| &group.effects))
     }
+
+    /// When the last finite effect of the automatic chain ends, in milliseconds after the
+    /// incoming transition, or `None` when nothing finite runs without a click. Effects that
+    /// repeat without a count are left out, since they are meant to run until the slide ends.
+    ///
+    /// Uses the blocks the PPTX writer builds: an `after-previous` effect starts once the
+    /// longest effect of the block before it has finished.
+    pub fn automatic_end_ms(&self) -> Option<u32> {
+        let mut offset = 0u32;
+        let mut block = 0u32;
+        let mut end: Option<u32> = None;
+        for (index, effect) in self.entry.iter().enumerate() {
+            let Some(preset) = animation::preset_for(&effect.authored) else {
+                continue;
+            };
+            if index > 0 && effect.authored.trigger.as_deref() == Some("after-previous") {
+                offset = offset.saturating_add(block);
+                block = 0;
+            }
+            let elapsed = effect.elapsed_ms(preset);
+            block = block.max(elapsed);
+            if matches!(effect.authored.repeat(), IterationCount::Finite(_)) {
+                let finish = offset.saturating_add(elapsed);
+                end = Some(end.map_or(finish, |end| end.max(finish)));
+            }
+        }
+        end
+    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -51,6 +79,34 @@ pub struct Effect {
     pub authored: AnimationStep,
     #[serde(skip)]
     pub text_build: Option<TextBuild>,
+    /// The parts of a chart build (`series`, `category`, `series-element` or
+    /// `category-element`) in play order. Each part plays for the step's duration, starting
+    /// when the part before it ends; empty for every other effect.
+    #[serde(skip)]
+    pub chart_parts: Vec<ChartPart>,
+}
+
+impl Effect {
+    /// When the effect ends, counted from its block's start, including every part of a
+    /// chart build.
+    pub fn elapsed_ms(&self, preset: &animation::Preset) -> u32 {
+        let later_parts = self.chart_parts.len().saturating_sub(1) as u32;
+        self.authored
+            .elapsed_ms(preset)
+            .saturating_add(self.authored.duration(preset).saturating_mul(later_parts))
+    }
+}
+
+/// One step of a chart that builds in parts.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ChartPart {
+    Series(usize),
+    Category(usize),
+    /// One data point, for builds by series element or by category element.
+    Point {
+        series: usize,
+        category: usize,
+    },
 }
 
 #[derive(Debug, Clone)]
@@ -430,13 +486,19 @@ impl<'a> TimelineBuilder<'a> {
             .as_ref()
             .filter(|_| item.authored.paragraph.is_none() && item.authored.background.is_none());
         let copies = expanded.map_or(1, |build| count + usize::from(build.animate_background));
+        let chart_parts = chart_parts(build, &item.node.node.kind);
+        // A chart build is one effect here, but PowerPoint gets one effect per part plus the
+        // chart background, so the parts count against the same budget.
+        let charged = copies.max(chart_parts.len() + usize::from(!chart_parts.is_empty()));
         let step_bytes =
             size_of::<Effect>() - size_of::<AnimationStep>() + item.authored.storage_bytes();
-        let bytes = step_bytes.saturating_mul(copies);
-        if copies > self.remaining_effects || bytes > *self.remaining_bytes {
+        let bytes = step_bytes
+            .saturating_mul(charged)
+            .saturating_add(size_of::<ChartPart>().saturating_mul(chart_parts.len()));
+        if charged > self.remaining_effects || bytes > *self.remaining_bytes {
             return Err(TIMELINE_LIMIT.into());
         }
-        self.remaining_effects -= copies;
+        self.remaining_effects -= charged;
         *self.remaining_bytes -= bytes;
         let expand = expanded.map(|build| build.animate_background);
         let effect = Effect {
@@ -444,6 +506,7 @@ impl<'a> TimelineBuilder<'a> {
             paragraph: item.authored.paragraph,
             authored: item.authored,
             text_build,
+            chart_parts,
         };
         let Some(animate_background) = expand else {
             return Ok(vec![effect]);
@@ -536,6 +599,46 @@ fn valid_build(build: Option<&str>, kind: &NodeKind) -> bool {
             matches!(kind, NodeKind::SmartArt(_))
         }
         _ => false,
+    }
+}
+
+/// The parts a chart build plays, in order: each series, each category, or each point, taken
+/// series by series or category by category.
+fn chart_parts(build: Option<&str>, kind: &NodeKind) -> Vec<ChartPart> {
+    let NodeKind::Chart(spec) = kind else {
+        return Vec::new();
+    };
+    let series = spec.series.len();
+    let categories = spec
+        .series
+        .iter()
+        .map(|series| series.values.len())
+        .max()
+        .unwrap_or(0)
+        .max(spec.categories.len());
+    // PowerPoint builds a line or an area by its segments, so the first category has no step
+    // of its own: it appears with the second.
+    let first = usize::from(
+        categories > 1
+            && matches!(
+                spec.kind,
+                ChartKind::Line | ChartKind::Area | ChartKind::StackedArea
+            ),
+    );
+    match build {
+        Some("series") => (0..series).map(ChartPart::Series).collect(),
+        Some("category") => (first..categories).map(ChartPart::Category).collect(),
+        Some("series-element") => (0..series)
+            .flat_map(|series| {
+                (0..categories).map(move |category| ChartPart::Point { series, category })
+            })
+            .collect(),
+        Some("category-element") => (0..categories)
+            .flat_map(|category| {
+                (0..series).map(move |series| ChartPart::Point { series, category })
+            })
+            .collect(),
+        _ => Vec::new(),
     }
 }
 

@@ -1,0 +1,21 @@
+<!-- Shared scene components for Escape Velocity. Linked from deck.html with rel="component". -->
+<!-- Letterbox chrome, chapter and year labels, scene counter, and narration track. -->
+<component name="film-bars">
+  <shape class="bar top {{ props.state }}" morph-id="bar-top" decorative />
+  <shape class="bar bottom {{ props.state }}" morph-id="bar-bottom" decorative />
+  <p class="brand {{ props.state }}">ESCAPE VELOCITY</p>
+  <p class="chapter {{ props.state }}">{{ FILM.chapters[beat(scene).chapter] }}</p>
+  <p class="yr {{ props.state }}" morph-id="year">{{ beat(scene).year }}</p>
+  <p class="count {{ props.state }}">{{ beatNo(scene) }}</p>
+  <p class="caption" p-for="c in captions(scene)" animate-sequence="{{ c.seq }}">{{ c.text }}</p>
+  <notes>{{ beat(scene).captions.join(" ") }} Sources: {{ (beat(scene).sources || []).map((k) => FILM.sources[k]).join(" · ") }}</notes>
+</component>
+
+<!-- Generated starfield; twinkles are separate shapes so each can pulse on its own.
+     Pass scene="<beat id>" so the twinkles stop before the scene ends. -->
+<component name="star-field">
+  <svg class="stars" viewBox="0 0 960 460" decorative>{{ starSvg(props.seed, props.count || 150, 960, 460, 0.3) }}</svg>
+  <shape class="twinkle" kind="ellipse" decorative p-for="t in twinkles(props.seed + 7, props.sparkle === undefined ? 9 : props.sparkle, { x: 20, y: 60, w: 920, h: props.h || 420 }, props.scene ? sceneMs(props.scene) : 0)"
+         x="{{ t.x }}pt" y="{{ t.y }}pt" width="{{ t.size }}pt" height="{{ t.size }}pt" animate-sequence="{{ t.seq }}" />
+</component>
+

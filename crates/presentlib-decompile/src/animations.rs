@@ -129,10 +129,22 @@ pub(crate) fn parse_timeline(root: &XmlNode, dimensions: (f32, f32)) -> ParsedTi
         } else {
             None
         };
+        // Effects by click group, so the parts of one chart build can be told apart from a
+        // chart that builds again on a later click.
         let mut nodes = Vec::new();
-        tree.find_all_descendants("cTn", &mut nodes);
+        for (click, par) in tree
+            .child("childTnLst")
+            .into_iter()
+            .flat_map(|list| list.children_named("par"))
+            .enumerate()
+        {
+            let mut found = Vec::new();
+            par.find_all_descendants("cTn", &mut found);
+            nodes.extend(found.into_iter().map(|node| (click, node)));
+        }
+        let mut chart_builds = BTreeSet::new();
         let mut first = true;
-        for node in nodes {
+        for (click, node) in nodes {
             let Some(class) = node.attr("presetClass") else {
                 continue;
             };
@@ -143,6 +155,13 @@ pub(crate) fn parse_timeline(root: &XmlNode, dimensions: (f32, f32)) -> ParsedTi
                 continue;
             };
             let group = u32_attr(node, "grpId");
+            // A chart build is written as one effect per part, usually after one for the
+            // chart background. The first carries the build's trigger and timing, so it
+            // becomes the step, and rebuilding writes the other parts again.
+            if shape.find_descendant("chart").is_some() && !chart_builds.insert((click, id, group))
+            {
+                continue;
+            }
             // The legacy writer uses subtype zero and either omits grpId or sets
             // it to the shape ID for paragraph builds. Native effects can have
             // these values too, so check the actual legacy preset and tracks.

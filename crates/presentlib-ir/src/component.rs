@@ -2,7 +2,7 @@
 
 use std::collections::{HashMap, HashSet};
 
-use crate::RawNode;
+use crate::{RawElement, RawNode};
 
 #[doc(hidden)]
 pub fn select_slot_nodes(slot_children: &[RawNode], slot_name: Option<&str>) -> Vec<RawNode> {
@@ -27,7 +27,20 @@ pub fn select_slot_nodes(slot_children: &[RawNode], slot_name: Option<&str>) -> 
 fn is_forwarded_attr(key: &str) -> bool {
     matches!(
         key,
-        "id" | "class" | "style" | "title" | "lang" | "dir" | "hidden" | "role"
+        "id" | "class"
+            | "style"
+            | "title"
+            | "lang"
+            | "dir"
+            | "hidden"
+            | "role"
+            | "x"
+            | "y"
+            | "width"
+            | "height"
+            | "morph-id"
+            | "slot"
+            | "allow-offslide"
     ) || key.starts_with("data-")
         || key.starts_with("aria-")
 }
@@ -79,6 +92,35 @@ pub fn forward_component_attrs(caller_attrs: &HashMap<String, String>, expanded:
             }
         }
     }
+}
+
+/// A multi-root template is a fragment. When the use site supplies root attributes,
+/// give them a group to act on, including placement and the editable Morph identity.
+#[doc(hidden)]
+pub fn apply_template_attrs(
+    caller: &RawElement,
+    definition: &RawElement,
+    attrs: &HashMap<String, String>,
+    expanded: &mut Vec<RawNode>,
+) {
+    if definition.tag == "template"
+        && attrs.keys().any(|name| is_forwarded_attr(name))
+        && expanded
+            .iter()
+            .filter(|node| matches!(node, RawNode::Element(_)))
+            .count()
+            > 1
+    {
+        let children = std::mem::take(expanded);
+        expanded.push(RawNode::Element(RawElement {
+            tag: "group".into(),
+            attrs: HashMap::new(),
+            children,
+            span: caller.span,
+            source_file: caller.source_file.clone(),
+        }));
+    }
+    forward_component_attrs(attrs, expanded);
 }
 
 #[cfg(test)]

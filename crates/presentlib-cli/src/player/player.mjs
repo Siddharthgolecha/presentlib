@@ -1,5 +1,6 @@
-import { artworkMode, canvasFrame, cssEffects, directionVector } from "./effects.mjs";
+import { artworkMode, canvasFrame, cssEffects, directionVector, svgMorphFrame } from "./effects.mjs";
 import { ObjectPlayer } from "./object-player.mjs";
+import { svgElement } from "./object-effects.mjs";
 
 const DEFAULT_ADVANCE = {onClick:true, afterMs:null};
 const MAX_TIMER_MS = 2_147_483_647;
@@ -86,7 +87,7 @@ function cssMotion(previous, next, effect) {
   return Promise.allSettled([...previous.getAnimations(), ...next.getAnimations()].map((animation) => animation.finished));
 }
 
-function animateCanvas(draw, duration, signal) {
+function animateFrames(draw, duration, signal) {
   draw(0);
   return new Promise((resolve, reject) => {
     let raf = 0;
@@ -179,21 +180,39 @@ export class SlidePlayer {
     if (!this.cache.has(key)) {
       if (this.cache.size >= 4) this.cache.delete(this.cache.keys().next().value);
       const promise = this.callbacks.prepare(this.revision,index,mode)
-        .then((artwork) => mode === "animation" ? artwork : decodeArtwork(artwork));
+        .then((artwork) => mode === "animation" || !artwork ? artwork : decodeArtwork(artwork));
       this.cache.set(key,promise);
       promise.catch(() => { if (this.cache.get(key) === promise) this.cache.delete(key); });
     }
     return this.cache.get(key);
   }
 
-  settledLayer(index, artwork) {
+  settledLayer(index, artwork, scene) {
     const layer = document.createElement("div");
     layer.className = "pl-finish";
-    layer.append(this.callbacks.layer(index));
+    layer.append(scene ?? this.callbacks.layer(index));
     if (artwork) {
       const poster = artwork.image;
       poster.className = "pl-poster";
       layer.append(poster);
+    }
+    const links = this.callbacks.links?.(index) ?? [];
+    if (links.length) {
+      for (const anchor of layer.querySelectorAll('svg a[href^="#"]')) anchor.setAttribute("tabindex", "-1");
+    }
+    for (const {target,bounds} of links) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "pl-slide-link";
+      button.setAttribute("aria-label", `Go to slide ${target+1}`);
+      button.style.left = `${bounds.x*100}%`;
+      button.style.top = `${bounds.y*100}%`;
+      button.style.width = `${bounds.width*100}%`;
+      button.style.height = `${bounds.height*100}%`;
+      button.onclick = () => {
+        if (this.index === index && this.target === index && target !== index) this.callbacks.advance(target);
+      };
+      layer.append(button);
     }
     return layer;
   }
@@ -221,7 +240,7 @@ export class SlidePlayer {
     this.target = index;
     const effect = this.effect(index);
     const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const animating = forward && previous === index-1 && effect?.durationMs > 0 && !reduced;
+    const animating = forward && previous !== null && effect?.durationMs > 0 && !reduced;
     const mode = animating ? artworkMode(effect) : null;
     const complete = this.backTarget === index;
     this.backTarget = null;
@@ -239,10 +258,7 @@ export class SlidePlayer {
         : null;
       if (signal.aborted) return;
       if (animation?.animation) {
-        objectPlayback = new ObjectPlayer(animation,reduced,() => {
-          this.remaining = (this.callbacks.settings(index)?.advance ?? DEFAULT_ADVANCE).afterMs;
-          this.armTimer();
-        });
+        objectPlayback = new ObjectPlayer(animation,reduced);
       } else {
         incoming = await this.artwork(index,mode ?? this.restingMode(index));
       }
@@ -253,12 +269,19 @@ export class SlidePlayer {
         objectPlayback ? decodeArtwork(objectPlayback.transitionArtwork(mode)) : incoming,
       ]) : [null,incoming];
       if (signal.aborted) return;
-      if (animating && mode) {
+      if (animating && mode === "morph") {
+        const scene = svgElement("svg");
+        scene.classList.add("pl-morph");
+        scene.setAttribute("aria-hidden","true");
+        this.stage.replaceChildren(scene);
+        this.stage.classList.add("pl-playing");
+        await animateFrames(svgMorphFrame(scene,from,to,effect.option),effect.durationMs,signal);
+      } else if (animating && mode) {
         const canvas = document.createElement("canvas");
         canvas.className = "pl-canvas";
         canvas.setAttribute("aria-hidden","true");
         const paint = canvasFrame(canvas,from,to,effect,this.seed++);
-        const finished = animateCanvas(paint,effect.durationMs,signal);
+        const finished = animateFrames(paint,effect.durationMs,signal);
         this.stage.replaceChildren(canvas);
         this.stage.classList.add("pl-playing");
         await finished;
@@ -274,17 +297,15 @@ export class SlidePlayer {
       report(error);
     }
     if (signal.aborted) return;
-    this.stage.replaceChildren(objectPlayback?.root ?? this.settledLayer(index,incoming));
+    this.stage.replaceChildren(this.settledLayer(index,incoming,objectPlayback?.root));
     this.stage.classList.remove("pl-playing");
     this.stage.style.removeProperty("background");
     this.index = index;
     this.restingArtwork = incoming;
     this.objects = objectPlayback;
-    if (objectPlayback) objectPlayback.initial(complete);
-    else {
-      this.remaining = (this.callbacks.settings(index)?.advance ?? DEFAULT_ADVANCE).afterMs;
-      this.armTimer();
-    }
+    this.remaining = (this.callbacks.settings(index)?.advance ?? DEFAULT_ADVANCE).afterMs;
+    this.armTimer();
+    objectPlayback?.initial(complete);
     const next = index+1;
     if (next < this.count) {
       const nextMode = this.restingMode(next);
@@ -311,13 +332,7 @@ export class SlidePlayer {
 
   backward() {
     if (this.index === null || this.index !== this.target) return;
-    if (this.objects?.backward()) {
-      clearTimeout(this.timer);
-      this.timer = null;
-      this.remaining = null;
-      this.deadline = null;
-      return;
-    }
+    if (this.objects?.backward()) return;
     if (this.index > 0) {
       this.backTarget = this.index-1;
       this.callbacks.backward?.(this.backTarget);

@@ -12,8 +12,6 @@ use crate::text::ParsedTextBody;
 /// Minimum padding or gap (pt) worth emitting as a CSS declaration.
 pub(super) const MIN_EMITTED_SPACING_PT: f32 = 0.5;
 
-/// Border radius (pt) below which no `border-radius` is emitted.
-const MIN_BORDER_RADIUS_PT: f32 = 0.2;
 /// Opacity deviation from 1.0 below which no `opacity` is emitted.
 const OPACITY_EPSILON: f32 = 0.01;
 /// Rotation (degrees) below which no `transform` is emitted.
@@ -119,13 +117,17 @@ pub(super) fn format_element_style_css(s: &ElementStyle) -> String {
         let axis = |horizontal| {
             radii
                 .iter()
-                .map(|(x, y)| format!("{}pt", fmt_f(if horizontal { *x } else { *y })))
+                .map(|(x, y)| format!("{}pt", format_radius(if horizontal { *x } else { *y })))
                 .collect::<Vec<_>>()
                 .join(" ")
         };
         putln!(out, "  border-radius: {} / {};", axis(true), axis(false));
-    } else if s.border_radius_pt > MIN_BORDER_RADIUS_PT {
-        putln!(out, "  border-radius: {}pt;", fmt_f(s.border_radius_pt));
+    } else if s.border_radius_pt > 0.0 {
+        putln!(
+            out,
+            "  border-radius: {}pt;",
+            format_radius(s.border_radius_pt)
+        );
     }
     let shadow = |s: presentlib_ir::Shadow| {
         format!(
@@ -161,6 +163,18 @@ pub(super) fn format_element_style_css(s: &ElementStyle) -> String {
         putln!(out, "  transform: {};", transform);
     }
     out
+}
+
+fn format_radius(radius: f32) -> String {
+    // Keep ordinary CSS values readable. Small corners need more digits to survive.
+    if radius == 0.0 || radius >= 0.2 {
+        return fmt_f(radius);
+    }
+    let precise = format!("{radius:.5}");
+    precise
+        .trim_end_matches('0')
+        .trim_end_matches('.')
+        .to_owned()
 }
 
 /// Typographic declarations of a text body: font, color, alignment, spacing, padding.

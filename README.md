@@ -84,6 +84,7 @@ See the [API reference](docs/api-reference.md) for installation details and comm
 - Compose reusable slide components and themes using supported HTML/CSS, Flexbox and Grid.
 - Connect CSV and JSON data and use build-time JavaScript (CLI and Python).
 - Generate editable PowerPoint charts, tables, shapes, equations and SmartArt where supported.
+- Author editable slide transitions and object animations, then rehearse in Studio Presenter or Playground fullscreen. [Try the shuttle rehearsal](docs/guide/06-structure-and-presentation.md#rehearse-animations-and-transitions).
 - Preview with live reload, inspect layout geometry and lint in strict mode.
 - Compile PPTX and export SVG, PNG and PDF directly through the CLI; optional independent verification uses LibreOffice.
 - Decompile PPTX into source-like HTML, CSS and assets; fidelity varies.
@@ -134,6 +135,19 @@ The documentation is published at <https://siddharthgolecha.github.io/presentlib
 | [Changelog](CHANGELOG.md) | Release notes for every version |
 
 Follow the [technical guide](docs/guide/index.md) for complete runnable examples and programmatic integrations.
+
+## Agent skill
+
+The repository publishes a `presentlib-deck` skill for AI coding agents. It covers planning a deck, composing slides, timing motion and checking the result, with links into the reference above. It needs the presentlib CLI 0.8.0 or later. It is installed from this repository and is not included in release downloads.
+
+| Agent | Install |
+|---|---|
+| Claude Code 2.1.275 or later | `/plugin install presentlib --marketplace Siddharthgolecha/presentlib` |
+| Earlier Claude Code | `/plugin marketplace add Siddharthgolecha/presentlib`, then `/plugin install presentlib@presentlib` |
+| Agents supported by the `skills` CLI | `npx skills add Siddharthgolecha/presentlib` |
+| GitHub CLI | `gh skill install Siddharthgolecha/presentlib` |
+
+Installers that download GitHub's source archive instead of cloning will not find the skill, because the archive leaves it out. Use their git option, for example `--method git` for the Codex skill installer.
 
 ## Contributing
 

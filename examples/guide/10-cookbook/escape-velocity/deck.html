@@ -1,0 +1,36 @@
+<!doctype html>
+<!--
+  Escape Velocity: a self-running, information-dense film about 70 years of spaceflight.
+
+  data/          one JSON file per chapter: beats (captions, stats, hotspots, sources) and tables
+  film.js        timeline, reading-time, path and generator helpers (build-time only)
+  art.js         flat vector artwork returned as { vb, svg }
+  components.html  letterbox chrome, narration track and starfield components
+  chapters/      one .html (scenes), .css and .js per chapter; every scene is a <slide>
+
+  Every slide advances on its own: the narration track in the lower letterbox bar sets the
+  scene length and drives advance-after in both PowerPoint and the browser.
+-->
+<deck title="Escape Velocity — Seventy years of leaving Earth" size="16:9">
+  <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="chapters/01-race.css" />
+  <link rel="stylesheet" href="chapters/02-orbit.css" />
+  <link rel="stylesheet" href="chapters/03-further.css" />
+  <link rel="stylesheet" href="chapters/04-return.css" />
+  <link rel="stylesheet" href="chapters/05-finale.css" />
+  <link rel="component" href="components.html" />
+  <script src="film.js"></script>
+  <script src="art.js"></script>
+  <script src="chapters/01-race.js"></script>
+  <script src="chapters/02-orbit.js"></script>
+  <script src="chapters/03-further.js"></script>
+  <script src="chapters/04-return.js"></script>
+  <script src="chapters/05-finale.js"></script>
+
+  <include src="chapters/00-prologue.html" />
+  <include src="chapters/01-race.html" />
+  <include src="chapters/02-orbit.html" />
+  <include src="chapters/03-further.html" />
+  <include src="chapters/04-return.html" />
+  <include src="chapters/05-finale.html" />
+</deck>

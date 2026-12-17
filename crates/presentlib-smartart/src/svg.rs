@@ -155,8 +155,8 @@ fn render_connector_svg(conn: &DiagramConnector, out: &mut String) {
         let len = (dx * dx + dy * dy).sqrt().max(0.001);
         let ux = dx / len;
         let uy = dy / len;
-        let head_len = 7.5;
-        let head_w = 4.2;
+        let head_len = crate::ARROWHEAD_LENGTH_PT;
+        let head_w = crate::ARROWHEAD_WIDTH_PT * 0.5;
         let bx = x2 - ux * head_len;
         let by = y2 - uy * head_len;
         let p1x = bx - uy * head_w;

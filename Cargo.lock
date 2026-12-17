@@ -1407,6 +1407,7 @@ dependencies = [
  "cosmic-text",
  "presentlib-ir",
  "serde",
+ "sys-locale",
  "thiserror",
 ]
 
@@ -1431,6 +1432,7 @@ dependencies = [
  "cosmic-text",
  "image",
  "presentlib-diagram",
+ "presentlib-fonts",
  "presentlib-ir",
  "presentlib-math",
  "presentlib-parse",
@@ -1552,6 +1554,7 @@ version = "0.7.0"
 dependencies = [
  "cosmic-text",
  "presentlib-charts",
+ "presentlib-fonts",
  "presentlib-ir",
  "presentlib-layout",
  "presentlib-math",

@@ -19,6 +19,7 @@ presentlib-math.workspace = true
 presentlib-style.workspace = true
 presentlib-layout.workspace = true
 cosmic-text.workspace = true
+presentlib-fonts.workspace = true
 
 [dev-dependencies]
 presentlib-parse.workspace = true

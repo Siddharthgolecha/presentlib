@@ -105,8 +105,12 @@ pub fn presentation_bundle_xml(params: &PresentationParams<'_>) -> (String, Stri
     let font_families = font_relationships(embeddable_fonts, &mut rids, &mut rels);
     let slide_ids = slide_relationships(slide_count, &mut rids, &mut rels);
 
-    let mut pres = root_with_office_namespaces("p:presentation")
-        .attr("saveSubsetFonts", 1)
+    let mut pres = root_with_office_namespaces("p:presentation").attr("saveSubsetFonts", 1);
+    if !font_families.is_empty() {
+        // PowerPoint loads embedded fonts only when the presentation says it carries them.
+        pres = pres.attr("embedTrueTypeFonts", 1);
+    }
+    pres = pres
         .child(El::new("p:sldMasterIdLst").children(master_ids))
         .child(El::new("p:sldIdLst").children(slide_ids))
         .child(

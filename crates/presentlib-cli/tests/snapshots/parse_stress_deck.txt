@@ -696,7 +696,7 @@
                       "strikethrough": null,
                       "subscript": false,
                       "superscript": false,
-                      "text": " <escaped> & &#169; x",
+                      "text": " <escaped> & ©  x",
                       "underline": null
                     }
                   ]

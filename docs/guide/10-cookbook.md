@@ -1,12 +1,16 @@
 # 10. Cookbook
 
-The earlier chapters teach one feature family at a time. This chapter combines them into three complete decks you can copy and adapt, then points to two larger reference decks.
+The earlier chapters teach one feature family at a time. This chapter combines them into seven complete decks you can copy and adapt, then points to two larger reference decks.
 
 | I need to... | Scenario | Chapters combined |
 |---|---|---|
 | Refresh a recurring report from a data extract | [Quarterly report from CSV](#scenario-1-quarterly-report-from-csv) | [05](05-data-driven-decks.md), [04](04-data-visualization.md), [06](06-structure-and-presentation.md), [02](02-layout-and-styling.md) |
 | Tell a story and make an ask | [Pitch deck](#scenario-2-pitch-deck) | [02](02-layout-and-styling.md), [03](03-content.md), [04](04-data-visualization.md), [06](06-structure-and-presentation.md) |
 | Deliver decks that must use the company template | [Branded deck on a template](#scenario-3-branded-deck-on-a-template) | [07](07-templates-and-reuse.md), [02](02-layout-and-styling.md), [06](06-structure-and-presentation.md) |
+| Keep an interactive roadmap current as milestones change | [Data-driven interactive Morph deck](#scenario-4-data-driven-interactive-morph-deck) | [02](02-layout-and-styling.md), [05](05-data-driven-decks.md), [06](06-structure-and-presentation.md) |
+| Play a long, sourced story on its own, like a film | [Self-running cinematic film](#scenario-5-self-running-cinematic-film) | [02](02-layout-and-styling.md), [03](03-content.md), [05](05-data-driven-decks.md), [06](06-structure-and-presentation.md) |
+| Present a company's published results with dense infographics | [Annual results review from published statements](#scenario-6-annual-results-review-from-published-statements) | [04](04-data-visualization.md), [05](05-data-driven-decks.md), [02](02-layout-and-styling.md), [06](06-structure-and-presentation.md) |
+| Ask a director to choose between a pilot and a change to the release plan | [Decision brief for a test pilot](#scenario-7-decision-brief-for-a-test-pilot) | [04](04-data-visualization.md), [05](05-data-driven-decks.md), [06](06-structure-and-presentation.md) |
 
 Every scenario folder is self-contained. It copies nothing from other chapters, so you can copy a folder out of the repository and build it. All commands below run from the repository root with `presentlib` on `PATH`.
 
@@ -20,6 +24,18 @@ flowchart LR
   end
   subgraph S3[Scenario 3: Branded deck]
     C1[template-source.html] --> C2[brand-template.pptx] --> C3[Slides bound to placeholders]
+  end
+  subgraph S4[Scenario 4: Interactive Morph deck]
+    D1[tabs.json] --> D2[script computes slide states] --> D3[Linked slides with Morph]
+  end
+  subgraph S5[Scenario 5: Self-running film]
+    E1[Narration and facts in JSON] --> E2[reading time sets every cue] --> E3[Scenes that advance on their own]
+  end
+  subgraph S6[Scenario 6: Annual results review]
+    G1[Statement lines in JSON] --> G2[script reconciles and derives figures] --> G3[Flows, map, charts and table]
+  end
+  subgraph S7[Scenario 7: Decision brief]
+    G1[CI timing data] --> G2[Causes and fixes] --> G3[Pilot or revised release plan]
   end
 ```
 
@@ -131,6 +147,7 @@ Without the script, the same deck needs the numbers typed in four places (cards,
 presentlib lint  examples/guide/10-cookbook/pitch-deck/deck.html --strict --accessibility
 presentlib build examples/guide/10-cookbook/pitch-deck/deck.html --strict \
   -o pitch.pptx --svg pitch-preview
+presentlib dev examples/guide/10-cookbook/pitch-deck/deck.html
 ```
 
 **Features combined.**
@@ -141,14 +158,19 @@ presentlib build examples/guide/10-cookbook/pitch-deck/deck.html --strict \
 - A Mermaid `<diagram>` that becomes native shapes and connectors ([chapter 3](03-content.md)).
 - A line chart and `stat` figures ([chapter 4](04-data-visualization.md)).
 - A native `<smartart>` roadmap ([chapter 4](04-data-visualization.md)).
-- Deck-wide `fade` transition, per-slide `push` and `cut`, element `animate` with ordering and triggers, and `<notes>` on every slide ([chapter 6](06-structure-and-presentation.md)).
+- A deck-wide Fade transition, per-slide Push with an exact duration, and grouped cards with CSS animation presets. Each slide has `<notes>` ([chapter 6](06-structure-and-presentation.md)).
 
 ### Key fragments
 
 ```html
-<!-- Cards that appear one after another, without extra clicks -->
-<box class="card" flex="1" animate="fade" animate-order="1">...</box>
-<box class="card" flex="1" animate="fade" animate-trigger="after-previous" animate-order="2">...</box>
+<style>
+  .problem-card { animation: pptx-entrance-fade 350ms; }
+  .follow-on { animation-trigger: after-previous; }
+</style>
+
+<!-- Inside the Problem slide -->
+<box class="card problem-card" flex="1" group style="animation-order: 1">...</box>
+<box class="card problem-card follow-on" flex="1" group style="animation-order: 2">...</box>
 
 <!-- Roadmap as native, editable SmartArt -->
 <smartart type="chevron" quick-style="gradient" color-scheme="colorful" height="130pt"
@@ -189,7 +211,7 @@ flowchart LR
 |---|---|
 | Animation only on the Problem slide | Reveal where the sequence is the message. Elsewhere it adds clicks. |
 | `after-previous` for the second and third card | One click reveals the whole sequence. |
-| Transitions: `fade` default, `push` into Solution and Traction, `cut` into the ask | Movement marks the story beats, and the ask lands without effect. |
+| 350 ms Fade by default, 550 ms Push into Solution and Traction, `transition="none"` on Ask | The two pushes mark changes in the topic, and the final ask appears immediately. |
 | Icons marked `decorative` | The card heading already names each benefit, so a screen reader should skip the glyph. |
 | `alt` on the diagram, chart and SmartArt | `lint --accessibility` flags these without a description. |
 | SmartArt for the roadmap, shapes for the flow | A process list fits SmartArt. A branching flow needs connectors, so it is a diagram. |
@@ -201,7 +223,7 @@ Drawing the flow with positioned boxes and connectors needs coordinates for ever
 ### Edge cases
 
 - **Row alignment changes card height.** With `align="start"` on a row, cards are only as tall as their content, so cards with different text lengths end up uneven. The Problem row omits it so the cards stretch to the same height, and omits `flex="1"` so the row does not fill the slide. This was found by reviewing the rendered slides.
-- **Check playback order in PowerPoint.** `animate-order` sets the order and `animate-trigger` sets when each effect starts. Play the slide once in slide show view.
+- **Rehearse the Problem slide.** In Studio Presenter or PowerPoint Slide Show, advance once and check that all three cards fade in as complete groups. `animation-order` sets their order. `animation-trigger` lets the second and third cards follow automatically.
 - **Mermaid is a subset.** A Mermaid syntax error is reported as a lint warning (see [chapter 3](03-content.md)). Keep `--strict` on.
 - **Unknown icon names render nothing.** The names in the example are built-in Lucide names.
 - **Component props arrive as strings.** `{{ icon }}` is passed through as text.
@@ -325,6 +347,446 @@ Observed in this environment, with `presentlib lint ... --strict`:
 4. Remove `theme`, font and colour overrides from the content deck.
 5. Rebuild the template after any brand change, then run `lint --strict` on the deck.
 6. Open the result in PowerPoint and confirm the text sits in the placeholders you expect.
+
+## Scenario 4: Data-driven interactive Morph deck
+
+**Problem.** A roadmap uses the same tabs and milestones across five slides. Editing each slide by hand can leave highlights out of place, links pointing to old destinations, and PowerPoint's `!!` names out of sync.
+
+**Files.** [`deck.html`](../../examples/guide/10-cookbook/morph-tabs/deck.html) and [`tabs.json`](../../examples/guide/10-cookbook/morph-tabs/tabs.json).
+
+```sh
+presentlib lint examples/guide/10-cookbook/morph-tabs/deck.html --strict --accessibility
+presentlib build examples/guide/10-cookbook/morph-tabs/deck.html --strict \
+  -o orbital-relay.pptx --svg orbital-relay-svg --png orbital-relay-png
+presentlib verify --native examples/guide/10-cookbook/morph-tabs/deck.html
+presentlib dev examples/guide/10-cookbook/morph-tabs/deck.html
+```
+
+**Features combined.**
+
+- Flexbox accordion layout (`.panel` at `72pt` vs. `.panel.open` at `flex: 1`) with layered `box-shadow` depth and gradients ([chapter 2](02-layout-and-styling.md)).
+- A `loadJSON` script and nested `p-for` / `p-if` loops to generate the cover and all five accordion states with zero coordinate math ([chapter 5](05-data-driven-decks.md)).
+- Full-height clickable tab spines (`<a href="#...">`), object Morph, and speaker notes ([chapter 6](06-structure-and-presentation.md)).
+
+### The core: let Flexbox compute accordion geometry, loop slides with `p-for`
+
+Each JSON row describes one phase, including its tonal gradient stops, accent, summary, two KPI figures, and speaker notes. Instead of calculating `x` coordinates in JavaScript, a Flexbox `<row class="accordion">` lays out all five `<box>` panels: collapsed panels use `.panel` (`width: 72pt`) and the active panel adds `.open` (`flex: 1`). Every panel carries stable `morph-id` values (`panel-{{ t.id }}`, `bar-{{ t.id }}`, `num-{{ t.id }}`, `vlabel-{{ t.id }}`), so PowerPoint and Studio sweep the vertical curtains across the canvas smoothly.
+
+```html
+<script>
+  export const tabs = loadJSON("tabs.json").map((t) => ({
+    ...t,
+    grad: `linear-gradient(165deg, ${t.bgTop} 0%, ${t.bgBottom} 100%)`,
+  }));
+</script>
+
+<slide p-for="(active, activeIdx) in tabs" name="{{ active.slug }}"
+       transition="morph" transition-option="objects" transition-duration="750ms">
+  <row class="accordion">
+    <box p-for="(t, idx) in tabs" class="{{ idx === activeIdx ? 'panel open' : 'panel' }}">
+      <shape class="bg" style="background: {{ t.grad }};" morph-id="panel-{{ t.id }}" />
+      <shape class="bar" fill="{{ t.accent }}" morph-id="bar-{{ t.id }}" />
+      <p class="num" morph-id="num-{{ t.id }}">{{ t.num }}</p>
+      <a p-if="idx !== activeIdx" href="#{{ t.slug }}"><shape class="hit" /></a>
+      <!-- Editorial content rendered inside the active panel with p-if -->
+    </box>
+  </row>
+</slide>
+```
+
+```mermaid
+flowchart LR
+  Data[tabs.json] --> Script[Build tonal gradients]
+  Script --> Loop[Generate five slides with p-for]
+  Loop --> Flex[Flexbox sizes .panel vs .panel.open]
+  Loop --> Links[Link each collapsed spine to its slug]
+  Loop --> Morph[Reuse Morph names across states]
+  Flex --> Deck[Editable PowerPoint deck]
+  Links --> Deck
+  Morph --> Deck
+```
+
+![Orbital Relay Phase 03 expanded between two collapsed vertical tabs on the left and two on the right](../images/guide/10-cookbook/morph-tabs.png)
+
+*Phase 03 of the Orbital Relay accordion. In Studio Presenter or PowerPoint Slide Show, click any vertical strip to sweep the panels left or right and open that phase.*
+
+### What the example does and why it matters
+
+- **Closed-book cover.** All five color-graded vertical tabs park along the right edge (`600..960pt`) alongside the hero title. Advancing or clicking **Open Phase 01** sweeps the first panel open across the canvas.
+- **Five full-height accordion slides.** Every slide renders all five `540pt`-tall panels with cast shadows (`box-shadow`) and rotated vertical spine labels. Switching tabs slides the intervening curtains across the entire slide.
+- **Editorial content band.** The active panel renders a giant tonal watermark numeral, headline, summary, dual KPI figures, and a `← COVER` return link, while speaker notes give the presenter a discussion cue.
+
+### Design decisions
+
+| Decision | Reason |
+|---|---|
+| Use Flexbox `.panel` / `.panel.open` instead of manual `x` math | Adding or resizing a tab updates every slide automatically without coordinate drift. |
+| Put `morph-id` on `<shape class="bg">` inside `<box class="panel">` | `presentlib` requires `morph-id` on a single editable element or explicit `<group>`, not a layout container. |
+| Use each row's `slug` for slide names and full-height `<a href>` hitboxes | Clicking anywhere along a collapsed vertical strip jumps straight to that phase, even if phases are reordered. |
+| Derive `morph-id` values from each row's `id` | Editing a title or label leaves its PowerPoint `!!` Morph match intact. |
+
+### Alternative: static Morph in Playground
+
+The **Interactive 5-tab deck** uses the same `.panel` / `.panel.open` Flexbox accordion pattern with each slide written out statically in HTML and CSS. Choose that version when you want to edit and present directly in Playground. [Static example](../../playground/src/examples/morph-tabs/deck.html)
+
+### Edge cases
+
+- **Duplicate Morph names.** Duplicate `morph-id` values on a single slide fail strict builds. Prefix every Morph ID by role (`panel-`, `bar-`, `num-`, `vlabel-`) plus the row's unique `id`.
+- **Objects outside the slide.** Keep every bounding box within the 960 by 540 pt canvas. Rotated vertical labels are wrapped in in-bounds `72pt × 160pt` inline `<svg>` elements so `lint --strict` passes with zero warnings.
+- **Build-time scripts in the browser.** Playground compiles hand-written states. Generate the JSON-driven slides with the CLI or Studio.
+- **Rehearsal versus round trip.** `verify --native` checks the saved transition settings after decompiling and rebuilding the PPTX. Test the tab destinations and pacing in a presenter.
+
+### Adaptation checklist
+
+1. Replace the five rows in `tabs.json` with your phases. Keep their `id` and `slug` values unique and stable.
+2. Adjust each row's `bgTop`, `bgBottom`, `watermark`, and `accent` colors to match your brand's tonal ramp.
+3. Keep `shortLabel` concise enough to fit inside the vertical `160pt` spine.
+4. Run strict lint and native verification, then click through the vertical tabs in Studio Present and PowerPoint Slide Show.
+
+## Scenario 5: Self-running cinematic film
+
+**Problem.** A history, a launch review or a product story has to play on its own: in a lobby, before a keynote or as a recorded walk-through. It still has to carry dozens of facts per scene. If every fact appears at once, nobody can read the scene. If every effect is timed by hand, the timing breaks as soon as one sentence changes.
+
+**Files.** [`deck.html`](../../examples/guide/10-cookbook/escape-velocity/deck.html) links one scene file, stylesheet and script per chapter from [`chapters/`](../../examples/guide/10-cookbook/escape-velocity/chapters) and one JSON file per chapter from [`data/`](../../examples/guide/10-cookbook/escape-velocity/data).
+- [`film.js`](../../examples/guide/10-cookbook/escape-velocity/film.js) holds the film's timeline, reading-time and path helpers, built on [`presentlib.motion`](../js-templates.md#motion-helpers).
+- [`art.js`](../../examples/guide/10-cookbook/escape-velocity/art.js) draws the vector artwork.
+- [`components.html`](../../examples/guide/10-cookbook/escape-velocity/components.html) defines the letterbox, narration track and starfield.
+- [`assets/`](../../examples/guide/10-cookbook/escape-velocity/assets) holds 25 NASA photographs and a public-domain Statue of Liberty cut-out from Wikimedia Commons, each listed in [`CREDITS.md`](../../examples/guide/10-cookbook/escape-velocity/assets/CREDITS.md).
+- [`deck.pptx`](../../examples/guide/10-cookbook/escape-velocity/deck.pptx) is the built film, ready to open in PowerPoint. The build command below refreshes it; run it after editing the deck.
+
+```sh
+presentlib lint  examples/guide/10-cookbook/escape-velocity/deck.html --strict --accessibility --typography
+presentlib build examples/guide/10-cookbook/escape-velocity/deck.html --strict \
+  -o examples/guide/10-cookbook/escape-velocity/deck.pptx
+presentlib verify --native examples/guide/10-cookbook/escape-velocity/deck.html -o /tmp/escape-velocity-verify
+presentlib dev examples/guide/10-cookbook/escape-velocity/deck.html
+```
+
+**Features combined.**
+
+- **Data** ([chapter 5](05-data-driven-decks.md)): JSON holds each scene's captions, stats, hotspots and source keys. Build-time JavaScript turns them into timing, and components are linked with `rel="component"`.
+- **Motion** ([chapter 6](06-structure-and-presentation.md)): every effect runs With Previous at an absolute delay. The film adds motion paths, Ken Burns emphasis and timed advance. It uses Morph within a chapter and Fade through black between chapters. Speaker notes are generated from the captions and sources.
+- **Layout and images** ([chapter 2](02-layout-and-styling.md), [chapter 3](03-content.md)): absolute positioning, a fixed type scale, explicit tonal colours, photographs as cropped plates and inline SVG silhouettes.
+
+### The core: the narration sets the clock
+
+A scene's captions are its script. `readMs()` gives each caption time to be read at 200 words a minute, and never less than 3 s. The caption track therefore decides when everything else happens. Each fact pins itself to a caption with `"at": [caption, offsetMs]`:
+
+```json
+{ "id": "saturn-v", "year": "1967 – 1973", "lead": 800,
+  "captions": ["To reach the Moon, NASA built the Saturn V: 110.6 metres tall, higher than the Statue of Liberty.", "..."],
+  "hots":  [{ "m": 5, "at": [1, 300], "b": "Escape tower", "t": "pulls the capsule clear if the rocket fails" }],
+  "stats": [{ "v": "33.4", "u": "MN", "l": "THRUST AT LIFTOFF", "at": [2, 600] }],
+  "sources": ["nasa-saturn-v", "nasa-f1", "nps-liberty"] }
+```
+
+```js
+const WPM = 200;
+function readMs(text) { return Math.max(3000, Math.round(text.split(/\s+/).length * 60000 / WPM) + 1100); }
+const track = memo(function (id) {
+  const b = beat(id);
+  let t = b.lead === undefined ? 900 : b.lead;
+  return b.captions.map((text, i) => {
+    const start = t;
+    t += readMs(text) + ((b.linger && b.linger[i]) || 0);
+    return { text, start, end: t, i };
+  });
+});
+function cue(id, i) { return track(id)[i].start; }
+const sceneMs = memo(function (id) {
+  const tr = track(id);
+  return tr[tr.length - 1].end + (beat(id).tail || 400);
+});
+// One effect, With Previous, at an absolute delay from the start of the slide.
+const M = presentlib.motion;
+function fx(effect, at, durationMs, extra) { return M.fx(effect, Math.max(0, at), durationMs, extra); }
+```
+
+Every scene ends with the `film-bars` component. It draws the letterbox and narration track. The slide sets `advance-after` to its narration length plus a 400 ms hold.
+
+```html
+<component name="film-bars">
+  <shape class="bar top {{ props.state }}" morph-id="bar-top" decorative />
+  <shape class="bar bottom {{ props.state }}" morph-id="bar-bottom" decorative />
+  <p class="caption" p-for="c in captions(scene)" animate-sequence="{{ c.seq }}">{{ c.text }}</p>
+  <notes>{{ beat(scene).captions.join(" ") }} Sources: ...</notes>
+</component>
+
+<slide name="saturn-v" class="ch-race" transition="morph" transition-option="objects"
+       transition-duration="1100ms" advance-after="{{ sceneMs('saturn-v') + 400 }}ms">
+  <shape kind="ellipse" class="hot" p-for="h in raceSaturnHots()" x="{{ h.x }}pt" y="{{ h.y }}pt"
+         animate-sequence="{{ h.seq }}">{{ h.n }}</shape>
+  <group class="stat" p-for="s in stats('saturn-v')" animate-sequence="{{ s.seq }}">...</group>
+  <film-bars scene="saturn-v" />
+</slide>
+```
+
+Edit a caption and everything pinned to it moves with it: hotspots, stats and photos. The scene's length and its advance adjust as well.
+
+```mermaid
+flowchart LR
+  Data[data/*.json: captions, stats, hotspots, sources] --> Track[readMs builds the narration track]
+  Track --> Cues[cue pins each reveal to a caption]
+  Track --> Advance[sceneMs plus a 400 ms hold]
+  Cues --> Block[With Previous effects]
+  Block --> Deck
+  Advance --> Deck[33 self-running scenes]
+```
+
+![Preview of the Saturn V scene: the rocket beside the Statue of Liberty with seven numbered stages, an F-1 engine photograph and four stats](../images/guide/10-cookbook/escape-velocity.png)
+
+*A static preview of the Saturn V scene. Static previews show every animated state at once, so all four narration captions are stacked in the lower bar. In Studio Presenter or PowerPoint Slide Show, they play in order:*
+1. *The rocket wipes up beside the Statue of Liberty.*
+2. *Each numbered hotspot and its key line appear as the second caption names that part.*
+3. *The F-1 photograph and the stats follow the third and fourth captions.*
+
+### What the example does and why it matters
+
+- **The film runs for about 17 minutes across 33 scenes.** A prologue (Sputnik, Newton's cannon and the title) leads into four chapters: the Moon race, living in orbit, seeing further (Hubble, Voyager and Webb), and Mars and the return to the Moon with Artemis II. A finale of seventy years in numbers and a credits roll closes it.
+- **Six information layers per scene:**
+  - a hero visual (a diagram, cutaway or photograph);
+  - numbered hotspots keyed to labels;
+  - a row of stats;
+  - a comparison against familiar objects;
+  - the narration in the lower letterbox bar;
+  - the chapter, year and scene number in the upper bar.
+
+  The layers appear in reading order, so a dense scene never arrives all at once.
+- **Film grammar:**
+  - The letterbox bars close and reopen with Morph.
+  - Photographs drift with a slow Ken Burns push.
+  - The Moon pushes in until it fills the frame, and Earth pulls back to a single dot.
+  - A countdown chains into liftoff.
+  - Spacecraft follow motion paths generated from the same points as the trajectories drawn beneath them.
+- **Sourced facts.** Each scene's speaker notes repeat its narration and cite its sources. Approximate values carry ≈. The closing credits roll lists each chapter's photographs and sources.
+
+### Design decisions
+
+| Decision | Reason |
+|---|---|
+| Captions set scene length through `readMs()` | Edit the narration and the reveals, the scene length and the advance all follow. No effect is retimed by hand. |
+| Every effect runs With Previous at an absolute delay, and `advance-after` sets the scene length | PowerPoint and the browser use the same timing. A click skips ahead. |
+| Pin reveals to captions with `"at": [caption, offsetMs]` | Each label appears while the narration names it. |
+| One JSON file and one HTML, CSS and JS file per chapter | Chapters can be written, previewed and fact-checked separately. `deck.html` only links them. |
+| Draw each trajectory and its motion path from one point list (`svgD()` and `motionD()`, which wrap `svgPath()` and `motionPath()`) | A spacecraft always flies the line the viewer sees. |
+| Wrap pure helpers in `memo()`, from `presentlib.motion` | Template expressions call the same helpers many times per slide, and deck scripts have a 500 ms budget by default. Caching computes each scene's tracks, paths and layouts once. |
+| Space credits blocks `(height + gap) / speed` apart | PowerPoint's Credits entrance moves every block the same distance, from below the slide to above it. With equal durations, this spacing scrolls the whole list at one speed. |
+| Use photographs as plates with their own credit line, and vectors for diagrams and silhouettes | Photographs carry the texture of the film, and vectors stay editable at any scale. |
+
+### Alternative: static trailer in Playground
+
+The **Escape Velocity: a self-running film** Playground example is a nine-scene trailer of the same film. It is written out statically in HTML and CSS to fit the Playground's 64 KiB limit. It keeps the film grammar: the letterbox iris, layered reveals, the countdown, motion paths along the mission profile and auto-advance. CSS animation presets with inline `animation-delay` values replace the generated timing, and inline SVG art replaces the photographs. [Static example](../../playground/src/examples/cinematic-timeline/deck.html)
+
+### Edge cases
+
+- **Script budget.** Deck scripts and template expansion share 500 ms of wall-clock time by default. Set `--script-timeout-ms` for a local build that needs more. Memoise helpers that template expressions call repeatedly.
+- **Static previews.** By default, PNG, SVG and PDF previews draw every animated state at once: captions stack in the lower bar, and exits never run. `build --initial-preview` hides entrance-animated objects instead, which shows each scene's opening frame. Review timing in Studio Presenter (`presentlib dev`) or PowerPoint Slide Show.
+- **Off-slide motion.** Strict lint rejects objects outside the slide unless they carry `allow-offslide`. Keep resting states inside the 960 × 540 pt canvas, and mark only objects that extend past the frame on purpose, such as an overscaled push-in.
+- **Timing check.** `lint` warns when a slide's automatic effects outlast its `advance-after`. It cannot see reading time, which is why `sceneMs()` comes from the caption track.
+- **Labels.** `lint --typography` reports short labels that wrap and numbers split from their units. The film breaks its two-line labels with `<br />` and joins numbers to units with `&nbsp;`.
+- **Repeating effects.** A repeat that outlasts the scene is cut off when the slide advances. The `star-field` component takes a `scene` prop and ends its twinkles before `sceneMs()`.
+- **JSON sequences.** An `animate-sequence` step without a `trigger` takes the CSS `animation-trigger` for that step, with click as the default. The JSON sequence supplies the effects. `fx()` always sets `trigger: "with-previous"`.
+- **Photographs.** Keep each photograph's credit with the asset. NASA imagery is generally free of copyright, but it must not suggest NASA endorsement. [`CREDITS.md`](../../examples/guide/10-cookbook/escape-velocity/assets/CREDITS.md) lists every file.
+- **Facts that change.** Label planned missions as planned and date their status. The film's last chapter reflects the programme as of December 2026.
+
+### Adaptation checklist
+
+1. Write each scene's narration first in `data/*.json`, one caption per idea. Give every stat and hotspot an `"at"` cue and a source key.
+2. Keep `film.js` and `components.html`. Replace the chapter files with your own scenes, each with an `advance-after` value based on `sceneMs()` and a closing `<film-bars scene="..." />`.
+3. Place each scene's layers on a fixed grid and reveal them in reading order from `cue()`.
+4. Add your photographs to `assets/`, each with a credit line, and add their sources to the data.
+5. Run strict lint with `--typography`, then build and native verification. Then watch the whole film in Studio Presenter and in PowerPoint Slide Show.
+
+## Scenario 6: Annual results review from published statements
+
+**Problem.** A results review puts a hundred or more figures on ten slides: shares, margins, growth rates, per-dollar splits and a balance sheet. Every one must match the filing. Typed by hand, the figures drift apart from the charts and from each other, and next year's review starts from scratch.
+
+**Files.** In [`annual-review/`](../../examples/guide/10-cookbook/annual-review/deck.html):
+
+| File | Role |
+|---|---|
+| [`deck.html`](../../examples/guide/10-cookbook/annual-review/deck.html) | One template per slide. It reads names from `review.js` and has no arithmetic of its own. |
+| [`data/statements.json`](../../examples/guide/10-cookbook/annual-review/data/statements.json) | Apple's reported statement lines for FY2023 to FY2026 in $ millions, with their sources. |
+| [`data/segment-map.json`](../../examples/guide/10-cookbook/annual-review/data/segment-map.json) | Land cells for each reportable segment on a 3° grid. |
+| [`review.js`](../../examples/guide/10-cookbook/annual-review/review.js) | Reconciliation checks, derived figures, the nodes and links of the two flows, the geometry of the map, waffles and bars, and every slide's motion timeline. |
+| [`fonts/`](../../examples/guide/10-cookbook/annual-review/fonts/OFL.txt) | Latin subsets of Inter and Inter Display, under the SIL Open Font License. The build embeds them in the `.pptx`. |
+| [`tools/segment-map.py`](../../examples/guide/10-cookbook/annual-review/tools/segment-map.py) | Rebuilds the map cells from Natural Earth country outlines. |
+| [`deck.pptx`](../../examples/guide/10-cookbook/annual-review/deck.pptx) | The built review, ready to open in PowerPoint. |
+
+```sh
+presentlib lint  examples/guide/10-cookbook/annual-review/deck.html --strict --accessibility --typography
+presentlib build examples/guide/10-cookbook/annual-review/deck.html --strict \
+  -o examples/guide/10-cookbook/annual-review/deck.pptx
+presentlib verify --native examples/guide/10-cookbook/annual-review/deck.html -o /tmp/annual-review-verify
+presentlib dev examples/guide/10-cookbook/annual-review/deck.html
+```
+
+**Features combined.**
+
+- **Data** ([chapter 5](05-data-driven-decks.md)): `loadJSON` reads the statements, and `p-for` repeats each chart, label, bar and table row.
+- **Charts and tables** ([chapter 4](04-data-visualization.md)): native column and stacked charts with `format="0.0"` labels and fixed axis ranges, a table with sparklines in its cells, and inline SVG for the flows, the map and the waffles.
+- **Layout and motion** ([chapter 2](02-layout-and-styling.md), [chapter 6](06-structure-and-presentation.md)): absolute positions on a 32 pt margin grid, Morph between slides, and `presentlib.motion` timelines for the opening zoom, the flows, the trend, the map, the bars and the close.
+- **Fonts** ([chapter 3](03-content.md)): `@font-face` rules that point at the files in `fonts/`, so PowerPoint shows Inter without it being installed.
+
+### The core: reconcile, then derive
+
+`review.js` checks the statements before it computes anything. The categories and the segments must each sum to net sales. Net sales less cost of sales must equal gross margin, and the cash flow must run from net income to the change in cash. Assets must equal liabilities plus equity. A figure typed wrong stops the build:
+
+```js
+ST.years.forEach((y, i) => {
+  check(sum(ST.categories.map((c) => c.sales[i])) === I.netSales[i], y + " categories sum to net sales");
+});
+```
+
+```text
+data/statements.json does not reconcile: FY2026 categories sum to net sales
+```
+
+Every number on the slides is then derived from those lines. The templates only place them:
+
+```html
+<h1 class="t" morph-id="title">How ${{ bn(T[3]) }}B of sales became ${{ bn(I.netIncome[3]) }}B of net income</h1>
+<chart p-for="col in productColumns()" class="mini" x="{{ col.x }}pt" y="194pt" width="168pt" height="118pt" kind="column" categories="{{ YRS }}"
+       gap-width="45" show-legend="false" alt="{{ col.alt }}" animate-sequence="{{ col.seq.chart }}">
+  <series name="{{ col.c.name }}" color="{{ col.c.color }}" values="{{ col.c.values }}" format="0.0" show-values="true" />
+  <axis pos="left" visible="false" gridlines="false" min="0" max="{{ col.top }}" />
+</chart>
+```
+
+![Preview of the income flow slide: five product categories flow into products and services, net sales, gross margin, operating income and net income](../images/guide/10-cookbook/annual-income.png)
+
+![Preview of the regions slide: a cell map of Apple's five segments shaded by growth, a to-scale bar of segment sales, and growth rankings](../images/guide/10-cookbook/annual-regions.png)
+
+### Motion: one timeline per slide
+
+Every entrance is a `presentlib.motion` step at a fixed time after the incoming Morph, so each slide plays the same way in PowerPoint and in the browser player. Titles, footers and category blocks keep their `morph-id`s and get no entrance of their own.
+
+**The opening.** The deck starts on a dark map of the world with an emblem in the middle: a treemap of FY2026 net sales by category. Morph then flies into the iPhone block until it fills the frame, and the title fades in under the company's name and an "Independent financial review" kicker, so the cover says whose results these are without a logo. Morph moves each object in a straight line, so the zoom scales every block about one focal point and the blocks stay together at every frame. The dark backdrop leaves while the zoomed block covers it, so the pull-back to the cover reveals a white slide.
+
+**The close plays the opening in reverse.** After the sources, a white page signs off. Morph then shrinks the page, a full-frame white shape, into the square the treemap fills, while the night map fades in around it. The square then fades out and the five category blocks show through, back on the deck's first frame, with "Made with presentlib" below.
+
+The blocks appear under the page the moment the Morph ends. An object with an entrance stays hidden during a Morph. Without one, PowerPoint can draw a new object above a shrinking shape while it blends the two slides, whatever the z-order says:
+
+```html
+<shape p-for="b in opening().blocks" x="{{ b.x }}pt" y="{{ b.y }}pt" width="{{ b.w }}pt" height="{{ b.h }}pt"
+       fill="{{ b.c.color }}" animate-sequence="{{ CLOSING.blocks }}" decorative />
+<shape morph-id="sheet" x="{{ opening().square.x }}pt" y="{{ opening().square.y }}pt"
+       width="{{ opening().square.w }}pt" height="{{ opening().square.h }}pt"
+       fill="#ffffff" animate-sequence="{{ CLOSING.dissolve }}" decorative />
+```
+
+**The flows pour.** On the income and cash flow slides, every node first appears as a faint rail. Then the ribbons grow out of their sources one column at a time, and each node fills, with its label, as its first ribbon arrives. [`presentlib.sankey`](../js-templates.md#sankey-diagrams) lays out and times both diagrams. `review.js` only lists the statement lines as nodes and links. Links stack on each node in the order they are listed, and `align` puts the cost lines level with cost of sales:
+
+```js
+const flow = presentlib.sankey({
+  columns: [150, 290, 430, 570, 710, 846], top: 100, scale: 0.70 / 1000, nodeWidth: NW,
+  nodes: [
+    ...order.map((c) => ({ id: c.name, color: c.color, gap: 5 })),
+    { id: "p", color: KEPT }, { id: "s", color: KEPT, gap: 14 },
+    // ...
+    { id: "op", color: KEPT }, { id: "opex", color: SPENT, gap: 10 }, { id: "cp", color: SPENT, align: "cost", gap: 8 }, { id: "cs", color: SPENT, gap: 6 },
+    // ...
+  ],
+  links: [
+    ...order.map((c) => link(c.name, c.name === "Services" ? "s" : "p", c.v, { opacity: 0.38 })),
+    link("p", "sales", prod, SPENT_FLOW), link("s", "sales", svc, SPENT_FLOW),
+    // ...
+  ],
+});
+```
+
+Each ribbon is its own picture framed to that ribbon, so its wipe runs from its source to its target:
+
+```html
+<svg p-for="r in incomeFlow().ribbons" viewBox="{{ r.x }} {{ r.y }} {{ r.w }} {{ r.h }}" x="{{ r.x }}pt" y="{{ r.y }}pt" width="{{ r.w }}pt" height="{{ r.h }}pt"
+     animate-sequence="{{ r.seq }}" decorative>{{ r.svg }}</svg>
+```
+
+**The map hands off to the bar.** The regions map builds one segment at a time, largest first. Each segment's part of the to-scale bar then zooms out of that segment's land and flies down into place. A motion path is measured in slide pixels from where the object rests, so a path from the land's offset to `0 0` ends exactly on the bar:
+
+```js
+const flight = fx("motion-path-custom", at, REGION.fly, { path: `M ${px(dx)} ${px(dy)} L 0 0`, options: { smoothStart: 20, smoothEnd: 70 } });
+```
+
+**The product bands become the trend.** Morph flies the five category bands at the top of the product slide down into the FY2026 column of the trend chart. There they land as blocks sized to each category’s share. The chart then builds by series with a wipe from the right, so each category spreads back from FY2026 to FY2023, iPhone first, with its legend entry. The chart has a fixed `<plot-area>`, so `review.js` can compute where PowerPoint draws the last column. The blocks sit under the chart, and each fades out once its layer has covered it:
+
+```js
+const trendBuild = enter(TREND.at, "wipe", TREND.layer, { direction: "right", build: "series" });
+```
+
+**Bars in parts sweep as one.** `sweep()` starts each part of a bar where the previous part ends, so the growth bridge, the split bars and each dollar of sales read as one stroke. The balance sheet stacks build from the top in the same way.
+
+### What the example does and why it matters
+
+- **Fourteen slides: a two-slide opening, ten infographics and a two-slide close:**
+  - the opening emblem, then the zoom through iPhone into the title;
+  - a cover with a proportional bar of sales by category;
+  - the income statement as a flow from five categories to net income;
+  - one column per category with a pictogram, a four-year chart and the September quarter;
+  - a four-year stacked trend with three small multiples, which the five product bands fly into;
+  - a world map of the segments shaded by growth, with a to-scale bar for size;
+  - margin waffles and each dollar of sales;
+  - the cash flow as a flow from net income to what the cash paid for;
+  - the balance sheet as two stacks drawn to one scale;
+  - a key-figures table with a sparkline per line;
+  - sources and definitions;
+  - the sign-off, which shrinks back into the opening emblem, with the presentlib credit.
+- **Colour follows the entity.** Each product category keeps one hue on every slide, and its block keeps one `morph-id`, so Morph carries it from the cover bar to the flow, the column header and the legend. Segments use shades of one hue, darker for faster growth. Dark ink marks what is kept, warm greys what is spent.
+- **The data table is part of the deck.** Every chart can be checked against the key-figures slide, and every chart has an `alt` text with its values.
+- **It says what it is.** This is an independent demo built from Apple's published statements. It is not an official Apple presentation and is not affiliated with or connected to Apple. The opening, every footer, the sources slide and the closing frames say so.
+
+### Design decisions
+
+| Decision | Reason |
+|---|---|
+| Store reported lines only, in $ millions, and derive every share, margin and growth rate | A figure is typed once. A new year's statements rebuild every chart, label and headline number. |
+| Reconcile before deriving | The statements are internally consistent, so a broken identity means a transcription error. Failing the build catches it before anyone presents it. |
+| Keep the headline wording in `deck.html` and only the numbers in expressions | Headlines are claims that need judgement. Review them when the data changes. |
+| Flows, map and waffles as inline SVG built in `review.js`; everything that reads as a chart is a native chart | The diagrams need exact geometry. Native charts stay editable in PowerPoint. |
+| Draw the map as cells on a coarse grid, cut by one path of white lines | About 240 row runs draw the whole map, and the cut lines turn them into cells, so the map costs a few kilobytes. |
+| Show segment size on a bar, not as map area | A map shows where a segment sells. The bar shows how much it sells. |
+| Give each Morph block an ID from the category's name, not its rank | If the ranking changes next year, the colours and the Morph pairs still follow the category. |
+| Draw the flows with `presentlib.sankey`, one picture per ribbon | The layout and the pour are the same for any flow diagram, so the deck lists only which line feeds which. A wipe covers its object's bounds, so a ribbon of its own grows from its source to its target. |
+| Embed Inter, not Apple's SF Pro | Apple licenses SF Pro only for mock-ups of interfaces for its platforms, so it cannot be embedded in a deck. Inter is open source and close in feel. |
+| Embed the light tagline face as its own family, `Inter Display Light` | PowerPoint embeds four faces per family: regular, bold, italic and bold italic. A light weight needs a family of its own. |
+| Adapt the opening and the close, not the brand | The zoom-through and its reverse come from product-film openings, but the emblem is drawn from the deck's own data. A disclaimer covers affiliation, not use of a logo, so the deck uses no Apple logo or artwork. |
+
+### Edge cases
+
+- **Rounding.** Labels round millions to one decimal place in billions, so parts can differ from their total by 0.1. The sources slide says so. Reconcile on the unrounded millions, never on the labels.
+- **Definitions.** Apple's Europe segment includes India, the Middle East and Africa. The map shades countries by the segment definitions, so it shows where each segment sells, not where sales happen. Map area does not represent sales.
+- **Editorial headlines.** Expressions keep the numbers current, but words such as "record", "rose" and "fastest" are claims. Read every headline again after changing the data.
+- **Label collisions.** Narrow segments need special handling. The cover breaks a long name, the Japan label moves above the segment bar, and flow labels keep a minimum gap. Check `lint --typography` and the PNG previews after each data change.
+- **Map data.** `tools/segment-map.py` reads the Natural Earth 1:110m countries file, which is in the public domain. Keep its credit on the sources slide.
+- **Trademarks.** Name the company and its products as the filings do, use none of its logos or artwork, and state that the deck is not an official presentation and is not affiliated with or endorsed by the company.
+- **Fonts.** Check a typeface's licence before you embed it. Fonts under the SIL Open Font License, such as Inter, allow embedding; many system and brand fonts do not.
+
+### Adaptation checklist
+
+1. Replace `data/statements.json` with another company's or another year's statement lines, in millions, with their sources.
+2. Rename the categories and segments in `COLOR`, `SHADE`, `PICTO` and `CALLOUT` in `review.js`, and update the reconciliation checks if the statements have different lines.
+3. For a different segment map, edit `segment()` in `tools/segment-map.py` and regenerate `data/segment-map.json`.
+4. Rewrite the headlines and notes in `deck.html` for the new figures.
+5. Run strict lint with `--accessibility` and `--typography`, then build and native verification, and read every slide against the key-figures table.
+
+## Scenario 7: Decision brief for a test pilot
+
+An engineering director has to choose between moving an April milestone to fund a four-week test pilot and keeping the roadmap while moving gated releases to the next business day. The deck uses fictional CI timings and costs to show how to present that choice.
+
+[Deck source](../../examples/guide/10-cookbook/decision-brief/deck.html) · [Timing and cost data](../../examples/guide/10-cookbook/decision-brief/decision.json)
+
+![The pilot decision compares $24,000 in internal time with keeping the April roadmap and delaying gated releases](../images/guide/10-cookbook/decision-brief.png)
+
+```sh
+deck=examples/guide/10-cookbook/decision-brief/deck.html
+presentlib lint "$deck" --strict --accessibility --typography
+presentlib build "$deck" --strict -o decision-brief.pptx --png decision-previews
+presentlib verify --native "$deck"
+```
+
+The first slide shows weekly median runtime against the release cutoff. The second slide uses a run trace to distinguish database setup from serial browser tests. The third builds one fix per cause from the same JSON array and carries the numerals across with Morph. The fourth gives the decision owner, deadline, internal cost and consequence of each option.
+
+The script checks that the measured components add up to the latest weekly median and that every cause has a fix. The projected runtime comes from illustrative component replays. The slide asks the team to verify it against ten complete runs. When adapting the deck, update the data, rewrite the claims and notes, and keep the alternative something the decision owner could choose.
 
 ## Larger references: the showcase decks
 

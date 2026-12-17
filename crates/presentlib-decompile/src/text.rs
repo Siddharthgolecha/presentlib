@@ -14,6 +14,8 @@ use presentlib_ir::units::EMU_PER_PT;
 #[derive(Debug, Clone)]
 pub struct ParsedTextBody {
     pub paragraphs: Vec<Vec<RichSpan>>,
+    pub display_math: bool,
+    pub unsupported_math: bool,
     pub is_bullets: bool,
     pub bullet_marker: BulletMarker,
     pub list_type: OrderedListType,
@@ -63,11 +65,10 @@ impl ParsedTextBody {
     }
 }
 
-/// Line-spacing multiplier bounds accepted from `<a:spcPct>`.
+/// `line-height` bounds accepted from `<a:spcPct>`, after scaling by PowerPoint's single spacing.
 const MIN_LINE_HEIGHT: f32 = 0.8;
 const MAX_LINE_HEIGHT: f32 = 3.0;
-/// `<a:spcPct val>` and `sz` use 1/100,000 and 1/100 units respectively.
-const SPC_PCT_UNITS: f32 = presentlib_ir::units::OOXML_PCT_UNITS;
+/// `sz` uses 1/100 pt.
 const FONT_SIZE_UNITS_PER_PT: f32 = 100.0;
 
 /// Text-body level properties from `<a:bodyPr>`.
@@ -151,7 +152,10 @@ impl ParagraphProps {
             dominant.line_height = spacing
                 .child("spcPct")
                 .and_then(|node| node.attr_f32("val"))
-                .map(|val| (val / SPC_PCT_UNITS).clamp(MIN_LINE_HEIGHT, MAX_LINE_HEIGHT));
+                .map(|val| {
+                    presentlib_ir::line_spacing::line_height_for_spc_pct(val)
+                        .clamp(MIN_LINE_HEIGHT, MAX_LINE_HEIGHT)
+                });
             dominant.line_height_pt = spacing
                 .child("spcPts")
                 .and_then(|node| node.attr_f32("val"))
@@ -444,10 +448,43 @@ fn parse_paragraph_spans(
     is_first_paragraph: bool,
     dominant: &mut DominantStyle,
     cx: &RunContext<'_>,
-) -> Vec<RichSpan> {
+) -> (Vec<RichSpan>, bool) {
     let def_rpr = p.child("pPr").and_then(|ppr| ppr.child("defRPr"));
     let mut spans: Vec<RichSpan> = Vec::new();
+    let mut unsupported_math = false;
     for child in p.children_elements() {
+        if let Some(equation) = crate::math::equation(child) {
+            if let Some(latex) = crate::math::equation_latex(equation) {
+                let mut span = RichSpan::plain(latex.trim());
+                span.math = Some(span.text.clone());
+                let mut runs = Vec::new();
+                equation.find_all_descendants("r", &mut runs);
+                if let Some(props) = runs
+                    .into_iter()
+                    .filter_map(|run| {
+                        run.children_named("rPr")
+                            .find(|props| !crate::math::is_omml(props))
+                    })
+                    .max_by_key(|props| props.attr_i64("sz"))
+                {
+                    apply_run_typography(&mut span, props, dominant);
+                    apply_color(&mut span, props, dominant, cx);
+                }
+                spans.push(span);
+            } else {
+                unsupported_math = true;
+                let before_fallback = spans.len();
+                if let Some(fallback) = child.child("Fallback") {
+                    for run in fallback.children_named("r") {
+                        spans.extend(parse_run(run, def_rpr, false, dominant, cx));
+                    }
+                }
+                if spans.len() == before_fallback {
+                    spans.push(RichSpan::plain("[Unsupported equation]"));
+                }
+            }
+            continue;
+        }
         match child.local_name.as_str() {
             "r" => {
                 let is_first_run = is_first_paragraph && spans.is_empty();
@@ -467,7 +504,7 @@ fn parse_paragraph_spans(
             _ => {}
         }
     }
-    spans
+    (spans, unsupported_math)
 }
 
 fn is_blank(paragraph: &[RichSpan]) -> bool {
@@ -492,10 +529,13 @@ pub fn parse_text_body(
     let mut dominant = DominantStyle::default();
     let mut paragraphs: Vec<Vec<RichSpan>> = Vec::new();
     let mut raw_bullets: Vec<RawBullet> = Vec::new();
+    let mut unsupported_math = false;
 
     for p in tx_body.children_named("p") {
         let props = ParagraphProps::parse(p.child("pPr"), &mut dominant);
-        let spans = parse_paragraph_spans(p, paragraphs.is_empty(), &mut dominant, &cx);
+        let (spans, lost_math) =
+            parse_paragraph_spans(p, paragraphs.is_empty(), &mut dominant, &cx);
+        unsupported_math |= lost_math;
         if let Some(marker) = props.bullet
             && !spans.is_empty()
         {
@@ -505,6 +545,13 @@ pub fn parse_text_body(
     }
 
     drop_trailing_blank_paragraphs(&mut paragraphs);
+    let display_math = matches!(paragraphs.as_slice(), [spans]
+        if matches!(spans.as_slice(), [span] if span.math.is_some()))
+        && tx_body.child("p").is_some_and(|paragraph| {
+            paragraph.children_elements().any(|child| {
+                child.local_name != "AlternateContent" && crate::math::equation(child).is_some()
+            })
+        });
 
     let is_bullets = is_bullet_list(&raw_bullets, &paragraphs);
     let bullet_marker = raw_bullets
@@ -521,6 +568,8 @@ pub fn parse_text_body(
     let lang = first_non_default_lang(tx_body);
     ParsedTextBody {
         paragraphs,
+        display_math,
+        unsupported_math,
         is_bullets,
         bullet_marker,
         list_type,

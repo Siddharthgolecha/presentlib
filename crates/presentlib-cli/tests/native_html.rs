@@ -360,3 +360,94 @@ fn native_report_distinguishes_invalid_controls_and_round_trip_loss() {
             .any(|item| item["id"] == "invalid" && item["round_trip"] == "not_measured")
     );
 }
+
+#[test]
+fn static_templates_forward_geometry_and_morph_in_both_compiler_profiles() {
+    use presentlib_ir::security::{CompileOptions, SecurityPolicy};
+
+    let html = r##"<deck size="16:9"><style>.placed { background:#00aa88 }</style>
+      <template id="badge"><group class="badge"><p>Badge</p></group></template>
+      <template id="pair"><shape decorative width="8pt" height="8pt"/><p>Pair</p></template>
+      <template id="fragment"><p>First</p><p>Second</p></template>
+      <template id="named"><shape morph-id="body-id" decorative width="5pt" height="5pt"/></template>
+      <slide>
+        <badge id="fixed" class="placed" style="padding:4pt" x="30pt" y="42pt"
+          width="160pt" height="55pt" morph-id="from-call"/>
+        <pair id="pair-group" x="210pt" y="30pt" width="160pt" height="80pt"/>
+        <fragment/>
+        <named/>
+      </slide></deck>"##;
+    for security in [SecurityPolicy::trusted_local(), SecurityPolicy::untrusted()] {
+        let (layout, pptx) = CompileOptions {
+            security,
+            ..Default::default()
+        }
+        .run(|| {
+            let layout = layout_deck(&style_deck(&parse_deck_str(html, None).unwrap()));
+            let pptx = render_pptx_bytes(&layout, None).unwrap();
+            (layout, pptx)
+        });
+        assert!(layout.diagnostics.is_empty(), "{:?}", layout.diagnostics);
+        let roots = &layout.slides[0].root.children;
+        assert_eq!(roots.len(), 5);
+        let fixed = &roots[0];
+        assert_eq!(fixed.node.classes, ["badge", "placed"]);
+        assert_eq!(fixed.node.tag, "group");
+        assert_eq!(fixed.rect.x, 30.0);
+        assert_eq!(fixed.rect.y, 42.0);
+        assert_eq!(fixed.rect.width, 160.0);
+        assert_eq!(fixed.rect.height, 55.0);
+        assert_eq!(fixed.style.padding.top, 4.0);
+        assert_eq!(roots[1].children.len(), 2);
+        let xml = read_zip_entry(&pptx, "ppt/slides/slide1.xml");
+        for name in ["!!from-call", "!!body-id"] {
+            assert!(xml.contains(name), "{xml}");
+        }
+    }
+}
+
+#[test]
+fn preview_reflows_tracked_text_and_respects_inheritance_opacity_and_entrance_state() {
+    let html = r##"<deck><slide style="font-family:Arial; font-size:20pt; font-weight:700; color:#117744; line-height:24pt">
+      <group><p id="tracked" width="108pt" opacity="0.4" style="letter-spacing:8pt">ABCD EFGH</p></group>
+      <p style="animation-trigger:with-previous"
+         animate-sequence='[{"effect":"entrance-fade"}]'>Hidden on entry</p>
+      <group x="-120pt" width="100pt" allow-offslide><p>Off slide</p></group>
+      <shape kind="octagon" decorative width="40pt" height="40pt"/>
+    </slide></deck>"##;
+    let layout = layout_deck(&style_deck(&parse_deck_str(html, None).unwrap()));
+    assert!(layout.diagnostics.is_empty(), "{:?}", layout.diagnostics);
+    let tracked = &layout.slides[0].root.children[0].children[0];
+    assert_eq!(tracked.style.font_family, "Arial");
+    assert_eq!(tracked.style.font_size, 20.0);
+    assert_eq!(tracked.style.font_weight.numeric(), 700);
+    assert_eq!(tracked.style.line_height_pt, Some(24.0));
+    assert_eq!(tracked.style.color.to_css(), "#117744");
+    assert_eq!(layout.slides[0].animations.entry.len(), 1);
+    let svg = |initial_animation_state| {
+        render_deck_svgs(
+            &layout,
+            SvgOptions {
+                initial_animation_state,
+                ..Default::default()
+            },
+        )
+        .remove(0)
+    };
+    let regular = svg(false);
+    assert!(regular.contains("Hidden on entry"));
+    let opening = svg(true);
+    assert!(
+        opening.contains("ABCD</text>") && opening.contains("EFGH</text>"),
+        "{opening}"
+    );
+    assert!(opening.contains(r#"<g opacity="0.400">"#));
+    assert!(!opening.contains("Hidden on entry"));
+    let pptx = render_pptx_bytes(&layout, None).unwrap();
+    let xml = read_zip_entry(&pptx, "ppt/slides/slide1.xml");
+    assert!(
+        xml.contains("prst=\"octagon\"") && xml.contains("val=\"40000\""),
+        "{xml}"
+    );
+    assert!(xml.contains("Hidden on entry"));
+}

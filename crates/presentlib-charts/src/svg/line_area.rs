@@ -1,7 +1,7 @@
 use super::common::{
     Frame, PlotArea, Point, TickSide, TrendScale, category_axis_visible, category_count,
     draw_axis_titles, draw_category_axis, draw_ref_lines_svg, draw_trendlines_svg, draw_value_axis,
-    fmt_num, label_visible, plot_rect, value_at, value_label,
+    fmt_label, label_format, label_visible, plot_rect, value_at, value_label,
 };
 use crate::axis::ValueAxis;
 use crate::{contrasting_text, series_color};
@@ -107,6 +107,7 @@ fn draw_stacked_areas(spec: &ChartSpec, scale: &LineScale, theme: &Theme, out: &
                 value_label(
                     Point::new(x, (base + top) * 0.5),
                     value,
+                    label_format(spec, series),
                     contrasting_text(color),
                     theme,
                     out,
@@ -147,7 +148,7 @@ fn draw_series(spec: &ChartSpec, scale: &LineScale, s_idx: usize, theme: &Theme,
                 (at.y - 6.0).max(scale.plot.y + 8.0),
                 xml_escape(&theme.body_font),
                 text_clr.to_css(),
-                fmt_num(v)
+                xml_escape(&fmt_label(v, label_format(spec, s)))
             ));
         }
         super::common::close_mark(out, scale.addressable);

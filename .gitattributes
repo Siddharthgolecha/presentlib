@@ -1,0 +1,3 @@
+# Agent skill and plugin marketplace: installed from the repository with git, not shipped in release source archives.
+/.claude-plugin export-ignore
+/plugins export-ignore

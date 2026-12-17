@@ -15,6 +15,7 @@ mod fonts;
 mod image;
 mod measure;
 mod pass;
+pub mod slide_links;
 mod table_geometry;
 mod taffy_style;
 mod text;
@@ -22,7 +23,7 @@ mod transform;
 pub use table_geometry::{
     fit_table_row_heights, table_cell_rectangles, table_cell_rectangles_with_heights,
 };
-pub use text::rich_span_attrs;
+pub use text::{rich_span_attrs, shape_with_tracking, text_wrap_width, tracked_line_width};
 
 use std::path::Path;
 use std::sync::Arc;
@@ -212,7 +213,7 @@ pub fn layout_deck_with_diagram_provider(
         }
         None => layout_with_fonts(
             styled,
-            &mut FontSystem::new(),
+            &mut presentlib_fonts::preview_font_system(),
             assets,
             font_resolver,
             diagram_provider,

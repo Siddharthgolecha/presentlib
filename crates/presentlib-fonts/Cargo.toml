@@ -20,3 +20,6 @@ presentlib-ir.workspace = true
 cosmic-text.workspace = true
 serde.workspace = true
 thiserror.workspace = true
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+sys-locale = "0.3"

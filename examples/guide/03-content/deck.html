@@ -133,17 +133,17 @@
 
     <row gap="16pt" flex="1" align="center">
       <col class="card" flex="1" align="center">
-        <img class="avatar" src="assets/sample.png" fit="cover" width="100pt" height="100pt" />
+        <img class="avatar" src="assets/sample.png" fit="cover" width="100pt" height="100pt" alt="The sample dashboard illustration cropped into a circle." />
         <p class="note"><code>border-radius: 999pt</code></p>
       </col>
 
       <col class="card" flex="1" align="center">
-        <img class="rounded-pic" src="assets/sample.png" fit="cover" crop="10%, 10%, 10%, 10%" width="140pt" height="100pt" />
+        <img class="rounded-pic" src="assets/sample.png" fit="cover" crop="10%, 10%, 10%, 10%" width="140pt" height="100pt" alt="The sample dashboard illustration with cropped edges and rounded corners." />
         <p class="note"><code>crop="10%, 10%, 10%, 10%"</code></p>
       </col>
 
       <col class="card" flex="1" align="center">
-        <svg width="100pt" height="100pt" viewBox="0 0 24 24">
+        <svg width="100pt" height="100pt" viewBox="0 0 24 24" alt="White play triangle inside a blue circle, drawn as an inline SVG.">
           <circle cx="12" cy="12" r="10" fill="#0F62FE" />
           <polygon points="10,8 16,12 10,16" fill="#ffffff" />
         </svg>
@@ -152,9 +152,9 @@
 
       <col class="card" flex="1" align="center">
         <row gap="12pt">
-          <icon name="rocket" color="primary" width="36pt" height="36pt" />
-          <icon name="check-circle" color="green" width="36pt" height="36pt" />
-          <icon name="bar-chart-2" color="purple" width="36pt" height="36pt" />
+          <icon name="rocket" color="primary" width="36pt" height="36pt" alt="Rocket icon." />
+          <icon name="check-circle" color="green" width="36pt" height="36pt" alt="Check mark in a circle." />
+          <icon name="bar-chart-2" color="purple" width="36pt" height="36pt" alt="Bar chart icon." />
         </row>
         <p class="note">Lucide icon glyphs</p>
       </col>
@@ -187,7 +187,7 @@
 
     <row gap="16pt" flex="1">
       <col class="card" flex="1">
-        <diagram flex="1">
+        <diagram flex="1" alt="The parser sends valid HTML to layout and PowerPoint output. Invalid input produces a lint warning.">
           flowchart LR
             In[Input HTML] --> Parser{Valid?}
             Parser -->|yes| Layout[Layout Engine]
@@ -198,7 +198,7 @@
       </col>
 
       <col class="card" flex="1">
-        <diagram flex="1">
+        <diagram flex="1" alt="The author asks the CLI to build the deck. The CLI parses and lays out the source, then returns a PowerPoint file.">
           sequenceDiagram
             participant User as Author
             participant CLI as presentlib
@@ -231,7 +231,7 @@
       <col class="card" flex="1">
         <h3>Automated: &lt;diagram&gt;</h3>
         <p class="note">Declarative graph text with automatic layout and edge routing:</p>
-        <diagram flex="1">
+        <diagram flex="1" alt="Flowchart with three stages: ingest, process and store.">
           flowchart LR
             A[Ingest] --> B[Process]
             B --> C[(Store)]
