@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-17
+
 ### Added
 
 - Export native PowerPoint slide transitions, including Effect Options, legacy effects, and all three Morph modes. Set exact durations and click or timed advance. Decompile recovers transition settings and Morph names, and native verification compares them per slide.
@@ -270,7 +272,8 @@ Development snapshot included in the public v0.3.0 release.
 - `<connector>`, `<layout>`, merged table cells (`colspan`/`rowspan`), image `crop`, `dev` live-reloading Studio, `decompile` `.pptx` reverse-compiler, `lint`, `inspect`, and `verify` CLI commands, plus Python (`presentlib_rs`) and WebAssembly bindings.
 - Versioned mdBook + `cargo doc` documentation workflow.
 
-[Unreleased]: https://github.com/siddharthgolecha/presentlib/compare/v0.7.0...HEAD
+[Unreleased]: https://github.com/siddharthgolecha/presentlib/compare/v0.8.0...HEAD
+[0.8.0]: https://github.com/siddharthgolecha/presentlib/compare/v0.7.0...v0.8.0
 [0.7.0]: https://github.com/siddharthgolecha/presentlib/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/siddharthgolecha/presentlib/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/siddharthgolecha/presentlib/compare/v0.4.0...v0.5.0
