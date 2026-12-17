@@ -8,7 +8,7 @@ use presentlib_style::ComputedStyle;
 /// Smallest font size (pt) the measurer will shape.
 const MIN_MEASURE_FONT_PT: f32 = 4.0;
 /// Line height is never tighter than this multiple of the font size.
-const MIN_LINE_HEIGHT_RATIO: f32 = 1.05;
+const MIN_LINE_HEIGHT_RATIO: f32 = presentlib_ir::line_spacing::MIN_LINE_HEIGHT;
 /// Gap between paragraphs, as a fraction of the font size.
 const PARAGRAPH_GAP_RATIO: f32 = 0.35;
 /// Safety margin (~2% + 2pt wide, 1pt tall) that stops PowerPoint font substitution from re-wrapping.
@@ -101,16 +101,49 @@ pub fn rich_span_attrs<'a>(span: &'a RichSpan, base: Attrs<'a>, line_height: f32
     attrs
 }
 
+/// Wrapping budget reserved for the measurement safety margin.
+pub fn text_wrap_width(width: f32) -> f32 {
+    ((width - WIDTH_SAFETY_PAD_PT) / WIDTH_SAFETY_FACTOR).max(1.0)
+}
+
+/// Add tracking to the advance reported by the shaper.
+pub fn tracked_line_width(run: &cosmic_text::LayoutRun<'_>, spacing: f32) -> f32 {
+    (run.line_w + run.glyphs.len().saturating_sub(1) as f32 * spacing).max(0.0)
+}
+
+/// Shape a buffer and reflow it when positive tracking would overflow its wrap width.
+/// cosmic-text 0.12 does not include tracking in its line breaker.
+pub fn shape_with_tracking(
+    buffer: &mut Buffer,
+    fonts: &mut FontSystem,
+    wrap_width: Option<f32>,
+    spacing: f32,
+) -> (f32, usize) {
+    buffer.shape_until_scroll(fonts, false);
+    let mut result = tracked_extents(buffer, spacing);
+    if let Some(target) = wrap_width
+        && spacing > 0.01
+    {
+        let mut current = target;
+        for _ in 0..8 {
+            let excess = result.0 - target;
+            if excess <= 0.01 || current <= 1.0 {
+                break;
+            }
+            current = (current - excess).max(1.0);
+            buffer.set_size(fonts, Some(current), None);
+            buffer.shape_until_scroll(fonts, false);
+            result = tracked_extents(buffer, spacing);
+        }
+    }
+    result
+}
+
 fn tracked_extents(buffer: &Buffer, spacing: f32) -> (f32, usize) {
     let mut widest = 0.0f32;
     let mut line_count = 0usize;
     for run in buffer.layout_runs() {
-        let extra = if spacing.abs() > 0.01 {
-            (run.glyphs.len().saturating_sub(1) as f32) * spacing
-        } else {
-            0.0
-        };
-        widest = widest.max((run.line_w + extra).max(0.0));
+        widest = widest.max(tracked_line_width(&run, spacing));
         line_count += 1;
     }
     (widest, line_count.max(1))
@@ -175,7 +208,7 @@ impl TextMeasurer<'_> {
         // Otherwise a wrapped line can fit in the shaper but overflow after padding.
         let wrap_width = constraints.max_width_pt.map(|w| {
             if constraints.wrap {
-                ((w - WIDTH_SAFETY_PAD_PT) / WIDTH_SAFETY_FACTOR).max(1.0)
+                text_wrap_width(w)
             } else {
                 w
             }
@@ -198,29 +231,12 @@ impl TextMeasurer<'_> {
             })
             .collect();
         buffer.set_rich_text(font_system, rich, base, Shaping::Advanced);
-        buffer.shape_until_scroll(font_system, false);
-
-        // cosmic-text 0.12 does not include tracking in its line breaker. Reflow
-        // positive tracking against the actual shaped line widths. Bound the work:
-        // if a glyph alone is too wide, the caller still sees overflow.
-        let mut result = tracked_extents(&buffer, style.letter_spacing);
-        if let Some(target) = wrap_width
-            && constraints.wrap
-            && style.letter_spacing > 0.01
-        {
-            let mut current = target;
-            for _ in 0..8 {
-                let excess = result.0 - target;
-                if excess <= 0.01 || current <= 1.0 {
-                    break;
-                }
-                current = (current - excess).max(1.0);
-                buffer.set_size(font_system, Some(current), None);
-                buffer.shape_until_scroll(font_system, false);
-                result = tracked_extents(&buffer, style.letter_spacing);
-            }
-        }
-        result
+        shape_with_tracking(
+            &mut buffer,
+            font_system,
+            wrap_width.filter(|_| constraints.wrap),
+            style.letter_spacing,
+        )
     }
 
     /// Measure rich-text paragraphs, returning `(width_pt, height_pt)`.

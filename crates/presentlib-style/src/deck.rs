@@ -1,5 +1,7 @@
 //! Deck-level styling: the styled tree types and the `style_deck` entry point.
 
+use presentlib_ir::SlideAdvance;
+
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -35,6 +37,8 @@ pub struct StyledSlide {
     #[serde(default)]
     pub rich_notes: Option<Vec<NoteBlock>>,
     pub transition: Option<Transition>,
+    #[serde(default, skip_serializing_if = "SlideAdvance::is_default")]
+    pub advance: SlideAdvance,
     #[serde(default)]
     pub layout: Option<String>,
     pub root: StyledNode,
@@ -77,6 +81,7 @@ pub fn style_deck(deck: &Deck) -> StyledDeck {
     let root_scope = resolve_custom_properties(&empty_vars, root_vars);
     let diagnostics = RefCell::new(diagnostics);
     let generated_bytes = Cell::new(0usize);
+    let animation_budget = crate::animation::AnimationBudget::new();
     let source_nodes = crate::native_text::SourceNodes::default();
     let has_generated = has_generated_rules(&deck.stylesheets);
 
@@ -87,10 +92,12 @@ pub fn style_deck(deck: &Deck) -> StyledDeck {
         theme: &theme,
         viewport: deck.size,
         root_font: root_default.font_size,
+        typography: Default::default(),
         diagnostics: &diagnostics,
         generated: None,
         has_generated,
         generated_bytes: &generated_bytes,
+        animation_budget: &animation_budget,
         source_nodes: &source_nodes,
     };
 
@@ -108,6 +115,16 @@ pub fn style_deck(deck: &Deck) -> StyledDeck {
             root: style_root(&lo.root, deck.size, &root_default, cx),
         })
         .collect();
+
+    if animation_budget.exhausted() {
+        diagnostics.borrow_mut().push(Diagnostic {
+            level: presentlib_ir::DiagnosticLevel::Error,
+            slide: None,
+            node_id: None,
+            span: None,
+            message: crate::animation::ANIMATION_LIMIT.into(),
+        });
+    }
 
     StyledDeck {
         title: deck.title.clone(),
@@ -195,6 +212,7 @@ fn style_slide(
         notes: s.notes.clone(),
         rich_notes: s.rich_notes.clone(),
         transition: s.transition,
+        advance: s.advance,
         layout: s.layout.clone(),
         root,
     }

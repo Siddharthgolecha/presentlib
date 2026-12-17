@@ -1,0 +1,305 @@
+<!-- Chapter I · The Race: from the first firsts to the last footprints, 1957 – 1972. -->
+
+<!-- I.1 · Scoreboard: every first lands in date order and each side's tally counts up. -->
+<slide name="race" class="ch-race" transition="fade" transition-option="through-black" transition-duration="900ms" advance-after="{{ sceneMs('race') + 400 }}ms">
+  <p class="ghost center" y="176pt" animate-sequence="{{ glide(0, sceneMs('race'), -40, 0) }}">RACE</p>
+  <p class="race-side ussr" animate-sequence="{{ enter(300, 'fade') }}">SOVIET UNION</p>
+  <p class="race-side usa" animate-sequence="{{ enter(300, 'fade') }}">UNITED STATES</p>
+  <p class="race-tally ussr" p-for="v in raceTally('ussr')" animate-sequence="{{ v.seq }}">{{ v.v }}</p>
+  <p class="race-tally usa" p-for="v in raceTally('usa')" animate-sequence="{{ v.seq }}">{{ v.v }}</p>
+  <column class="race-board-head" animate-sequence="{{ enter(500, 'fade') }}" group>
+    <p class="kicker">FIRSTS IN SPACE · 1957 – 1969</p>
+    <p class="race-legend">Each row lands in date order</p>
+  </column>
+  <p class="race-date" p-for="r in raceBoard()" y="{{ r.y + 6 }}pt" animate-sequence="{{ r.dateSeq }}">{{ r.date }}</p>
+  <row class="race-chip {{ r.side }}" group p-for="r in raceBoard()" y="{{ r.y }}pt" animate-sequence="{{ r.seq }}">
+    <p class="race-chip-b">{{ r.b }}</p>
+    <p class="race-chip-t">{{ r.t }}</p>
+  </row>
+  <row class="statrow race-stats">
+    <group class="stat" p-for="s in stats('race')" animate-sequence="{{ s.seq }}">
+      <row class="stat-row"><p class="stat-v">{{ s.v }}</p><p class="stat-u">{{ s.u }}</p></row>
+      <p class="stat-l">{{ s.l }}</p>
+    </group>
+  </row>
+  <film-bars scene="race" />
+</slide>
+
+<!-- I.2 · Vostok 1: the capsule rides a two-hour mission dial around Earth. -->
+<slide name="vostok" class="ch-race" transition="morph" transition-option="objects" transition-duration="1200ms" advance-after="{{ sceneMs('vostok') + 400 }}ms">
+  <column class="race-dial-title" animate-sequence="{{ enter(300, 'fade') }}" group>
+    <p class="label">MISSION CLOCK · MINUTES AFTER LAUNCH</p>
+  </column>
+  <img class="race-earth" src="assets/earth-blue-marble.png" morph-id="earth" alt="Earth seen from space" animate-sequence="{{ enter(200, 'fade-zoom', 900) }}" />
+  <svg class="trail" x="{{ raceDialBox().x }}pt" y="{{ raceDialBox().y }}pt" width="{{ raceDialBox().w }}pt" height="{{ raceDialBox().h }}pt" viewBox="{{ raceDialBox().vb }}" decorative
+       animate-sequence="{{ enter(400, 'wheel', 900, { option: '1-spoke' }) }}">{{ raceDialTicks() }}</svg>
+  <svg class="trail" x="{{ raceDialBox().x }}pt" y="{{ raceDialBox().y }}pt" width="{{ raceDialBox().w }}pt" height="{{ raceDialBox().h }}pt" viewBox="{{ raceDialBox().vb }}" decorative
+       animate-sequence="{{ raceDialArc().seq }}"><path d="{{ raceDialArc().d }}" stroke="#fbbf24" stroke-width="4" fill="none"/></svg>
+  <p class="race-dial-min" p-for="m in raceDialLabels()" x="{{ m.x }}pt" y="{{ m.y }}pt" animate-sequence="{{ enter(900, 'fade') }}">{{ m.m }}</p>
+  <svg class="race-capsule" viewBox="{{ A.vostok.vb }}" x="{{ raceVostokFlight().start.x - 23 }}pt" y="{{ raceVostokFlight().start.y - 14 }}pt"
+       alt="Vostok 1 capsule" animate-sequence="{{ raceVostokFlight().seq }}">{{ A.vostok.svg }}</svg>
+  <shape kind="ellipse" class="hot" p-for="e in raceVostokEvents()" x="{{ e.x }}pt" y="{{ e.y }}pt" animate-sequence="{{ e.seq }}">{{ e.n }}</shape>
+
+  <column class="panel race-vostok-panel">
+    <p class="kicker" animate-sequence="{{ enter(500, 'fade') }}">VOSTOK 1 · 12 APRIL 1961</p>
+    <p class="title" animate-sequence="{{ enter(700, 'float-in') }}">One orbit, 108 minutes</p>
+    <p class="race-poyekhali" animate-sequence="{{ enter(cue('vostok', 0) + 2600, 'fade', 600) }}">"Poyekhali!" · Let's go!</p>
+    <column class="key">
+      <row class="key-row" group p-for="e in raceVostokEvents()" animate-sequence="{{ e.keySeq }}">
+        <shape kind="ellipse" class="key-n">{{ e.n }}</shape>
+        <p class="key-t"><b>{{ e.b }}</b> · {{ e.t }}</p>
+      </row>
+    </column>
+    <row class="race-vostok-stats">
+      <group class="stat" p-for="s in stats('vostok')" animate-sequence="{{ s.seq }}">
+        <row class="stat-row"><p class="stat-v">{{ s.v }}</p><p class="stat-u">{{ s.u }}</p></row>
+        <p class="stat-l">{{ s.l }}</p>
+      </group>
+    </row>
+    <column class="race-firsts">
+      <p class="label" animate-sequence="{{ enter(cue('vostok', 3) + 300, 'fade') }}">THE FIRST THREE PEOPLE IN SPACE · TIME ALOFT</p>
+      <row class="race-first" p-for="f in raceFirstFlights()">
+        <p class="race-first-who" animate-sequence="{{ f.seq }}">{{ f.who }}</p>
+        <shape class="race-first-bar {{ f.side }}" width="{{ f.w }}pt" decorative animate-sequence="{{ f.barSeq }}" />
+        <p class="race-first-v" animate-sequence="{{ f.seq }}">{{ f.v }} · {{ f.note }}</p>
+      </row>
+    </column>
+  </column>
+  <film-bars scene="vostok" />
+</slide>
+
+<!-- I.3 · Saturn V: the stack to scale beside the Statue of Liberty, part by part. -->
+<slide name="saturn-v" class="ch-race" transition="morph" transition-option="objects" transition-duration="1100ms" advance-after="{{ sceneMs('saturn-v') + 400 }}ms">
+  <column class="race-sv-name" animate-sequence="{{ enter(cue('saturn-v', 0) + 600, 'fade') }}" group>
+    <p class="label">SATURN V</p>
+    <p class="stat-v">110.6 m</p>
+  </column>
+  <svg class="race-part" p-for="p in Object.values(raceSaturn())" viewBox="{{ p.vb }}" x="{{ p.x }}pt" y="{{ p.y }}pt" width="{{ p.w }}pt" height="{{ p.h }}pt" decorative
+       animate-sequence="{{ enter(300, 'wipe', 1400, { direction: 'bottom' }) }}">{{ p.svg }}</svg>
+  <img class="race-fig" src="{{ raceLiberty().photo.src }}" x="{{ raceLiberty().photo.x }}pt" y="{{ raceLiberty().photo.y }}pt"
+       width="{{ raceLiberty().photo.w }}pt" height="{{ raceLiberty().photo.h }}pt"
+       alt="The Statue of Liberty on its pedestal, 73 m, at the same scale as the rocket"
+       animate-sequence="{{ enter(cue('saturn-v', 0) + 1600, 'wipe', 1200, { direction: 'bottom' }) }}" />
+  <p class="race-fig-l" x="25pt" y="{{ raceLiberty().y - 36 }}pt" width="170pt" animate-sequence="{{ enter(cue('saturn-v', 0) + 2600, 'fade') }}">STATUE OF LIBERTY<br />AND PEDESTAL · 73 m</p>
+  <svg class="race-fig" viewBox="{{ A.person().vb }}" x="{{ raceFigure(A.person(), 200).x }}pt" y="{{ raceFigure(A.person(), 200).y }}pt"
+       width="{{ raceFigure(A.person(), 200).w }}pt" height="{{ raceFigure(A.person(), 200).h }}pt" decorative
+       animate-sequence="{{ enter(cue('saturn-v', 0) + 3000, 'fade') }}">{{ A.person().svg }}</svg>
+  <p class="race-fig-l" x="135pt" y="458pt" animate-sequence="{{ enter(cue('saturn-v', 0) + 3000, 'fade') }}">PERSON · 1.8 m</p>
+  <shape kind="ellipse" class="hot" p-for="h in raceSaturnHots()" x="{{ h.x }}pt" y="{{ h.y }}pt" animate-sequence="{{ h.seq }}">{{ h.n }}</shape>
+
+  <column class="panel race-sv-panel">
+    <p class="kicker" animate-sequence="{{ enter(500, 'fade') }}">THE MOON ROCKET · 1967 – 1973</p>
+    <p class="title" animate-sequence="{{ enter(700, 'float-in') }}">Three stages and a spacecraft</p>
+    <column class="key">
+      <row class="key-row" group p-for="h in raceSaturnHots()" animate-sequence="{{ h.keySeq }}">
+        <shape kind="ellipse" class="key-n">{{ h.n }}</shape>
+        <p class="key-t"><b>{{ h.b }}</b> · {{ h.t }}</p>
+      </row>
+    </column>
+    <row class="race-f1">
+      <img class="race-f1-photo" src="assets/race-f1.jpg" alt="Wernher von Braun standing beneath the five F-1 engines of a Saturn V first stage"
+           animate-sequence="{{ enter(cue('saturn-v', 2), 'fade-zoom', 700) }}" />
+      <column class="race-f1-text" animate-sequence="{{ enter(cue('saturn-v', 2) + 400, 'fade') }}" group>
+        <p class="label">FIVE F-1 ENGINES</p>
+        <p class="note">Each is 5.6 m tall and 3.7 m across. Wernher von Braun, who led the rocket's design, stands beneath them for scale.</p>
+        <p class="race-inline-credit">NASA/MSFC · 0201422</p>
+      </column>
+    </row>
+    <row class="race-sv-stats">
+      <group class="stat" p-for="s in stats('saturn-v')" animate-sequence="{{ s.seq }}">
+        <row class="stat-row"><p class="stat-v">{{ s.v }}</p><p class="stat-u">{{ s.u }}</p></row>
+        <p class="stat-l">{{ s.l }}</p>
+      </group>
+    </row>
+  </column>
+  <film-bars scene="saturn-v" />
+</slide>
+
+<!-- I.4 · Liftoff: ten-second countdown over a dimmed pad, then the plate shakes into view. -->
+<slide name="liftoff" class="ch-race" transition="fade" transition-duration="900ms" advance-after="{{ sceneMs('liftoff') + 400 }}ms">
+  <img class="plate" src="assets/race-liftoff.jpg" alt="Apollo 11's Saturn V clearing the launch tower at Kennedy Space Center"
+       animate-sequence="{{ seq(kenburns('liftoff', 112), raceShake()) }}" />
+  <shape class="race-curtain" decorative animate-sequence="{{ leave(raceT0(), 'fade', 900) }}" />
+  <p class="race-pad" animate-sequence="{{ seq(enter(500, 'fade', 600), leave(raceT0() - 400, 'fade', 300)) }}">LAUNCH COMPLEX 39A · KENNEDY SPACE CENTER</p>
+  <p class="race-count" p-for="c in raceCountdown()" animate-sequence="{{ c.seq }}">{{ c.n }}</p>
+  <p class="race-ignite" animate-sequence="{{ seq(enter(raceT0() - 8900, 'fade', 200), leave(raceT0(), 'fade', 200)) }}">IGNITION SEQUENCE START · T-8.9 s</p>
+  <p class="race-go" animate-sequence="{{ seq(enter(raceT0(), 'fade-zoom', 400), leave(raceT0() + 1900, 'fade', 500)) }}">LIFTOFF</p>
+  <column class="race-hud">
+    <group class="stat" p-for="s in stats('liftoff')" animate-sequence="{{ s.seq }}">
+      <row class="stat-row"><p class="stat-v">{{ s.v }}</p><p class="stat-u">{{ s.u }}</p></row>
+      <p class="stat-l">{{ s.l }}</p>
+    </group>
+  </column>
+  <p class="photo-credit" animate-sequence="{{ enter(raceT0() + 400, 'fade') }}">Apollo 11 liftoff · NASA KSC-69P-446</p>
+  <film-bars scene="liftoff" />
+</slide>
+
+<!-- I.5 · Ascent: altitude against time at 30x speed while the stack sheds its stages. -->
+<slide name="ascent" class="race-sky" transition="morph" transition-option="objects" transition-duration="900ms" advance-after="{{ sceneMs('ascent') + 400 }}ms">
+  <shape class="race-space" decorative animate-sequence="{{ raceSky() }}" />
+  <svg class="stars" viewBox="0 0 960 460" decorative animate-sequence="{{ enter(raceAt(420), 'fade', 4000) }}">{{ starSvg(53, 140, 960, 460, 0.3) }}</svg>
+  <column class="race-ascent-head" animate-sequence="{{ enter(300, 'fade') }}" group>
+    <p class="kicker">APOLLO 11 · ASCENT, REPLAYED AT 30×</p>
+    <p class="title">Twelve minutes to orbit</p>
+  </column>
+  <p class="race-km" p-for="k in raceAxis().km" y="{{ k.y }}pt" animate-sequence="{{ enter(600, 'fade') }}">{{ k.v }}</p>
+  <p class="race-min" p-for="m in raceAxis().min" x="{{ m.x }}pt" animate-sequence="{{ enter(600, 'fade') }}">{{ m.v }}</p>
+  <p class="race-axis" x="30pt" y="110pt" width="120pt" animate-sequence="{{ enter(600, 'fade') }}">KM UP</p>
+  <p class="race-axis" x="72pt" y="470pt" width="300pt" animate-sequence="{{ enter(600, 'fade') }}">MINUTES AFTER LIFTOFF</p>
+  <svg class="trail" x="{{ raceCurve().x }}pt" y="{{ raceCurve().y }}pt" width="{{ raceCurve().w }}pt" height="{{ raceCurve().h }}pt" viewBox="{{ raceCurve().vb }}" decorative
+       animate-sequence="{{ raceCurve().seq }}"><path d="{{ raceCurve().d }}" stroke="#fde68a" stroke-width="3" fill="none"/></svg>
+  <shape kind="ellipse" class="race-ev" p-for="e in raceAscentEvents()" x="{{ e.x }}pt" y="{{ e.y }}pt" decorative animate-sequence="{{ e.seq }}" />
+  <column class="race-ev-l" p-for="e in raceAscentEvents()" x="{{ e.lx }}pt" y="{{ e.ly }}pt" animate-sequence="{{ e.labelSeq }}" group>
+    <p class="race-ev-b">{{ e.b }}</p>
+    <p class="race-ev-t">{{ e.t }}</p>
+  </column>
+
+  <svg class="race-flame" viewBox="0 0 40 60" x="742pt" y="{{ raceAscentStack().first.bottom - 2 }}pt" width="40pt" height="46pt" decorative animate-sequence="{{ raceFlame(0, 161.6) }}"><path d="M4 0 L36 0 C34 22 26 44 20 60 C14 44 6 22 4 0 Z" fill="#fbbf24"/><path d="M12 0 L28 0 C27 14 23 28 20 40 C17 28 13 14 12 0 Z" fill="#ffffff"/></svg>
+  <svg class="race-flame" viewBox="0 0 40 60" x="747pt" y="{{ raceAscentStack().second.bottom - 2 }}pt" width="30pt" height="36pt" decorative animate-sequence="{{ raceFlame(163.4, 548) }}"><path d="M6 0 L34 0 C32 22 26 44 20 60 C14 44 8 22 6 0 Z" fill="#93c5fd"/><path d="M13 0 L27 0 C26 14 23 28 20 40 C17 28 14 14 13 0 Z" fill="#ffffff"/></svg>
+  <svg class="race-flame" viewBox="0 0 40 60" x="752pt" y="{{ raceAscentStack().upper.bottom - 2 }}pt" width="20pt" height="28pt" decorative animate-sequence="{{ raceFlame(552.2, 699.3) }}"><path d="M8 0 L32 0 C30 22 25 44 20 60 C15 44 10 22 8 0 Z" fill="#93c5fd"/><path d="M14 0 L26 0 C25 14 22 28 20 40 C18 28 15 14 14 0 Z" fill="#ffffff"/></svg>
+  <svg class="race-part" viewBox="{{ raceAscentStack().first.vb }}" x="{{ raceAscentStack().first.x }}pt" y="{{ raceAscentStack().first.y }}pt" width="{{ raceAscentStack().first.w }}pt" height="{{ raceAscentStack().first.h }}pt"
+       alt="Saturn V first stage" animate-sequence="{{ raceDrop(161.6, 120) }}">{{ raceAscentStack().first.svg }}</svg>
+  <svg class="race-part" viewBox="{{ raceAscentStack().second.vb }}" x="{{ raceAscentStack().second.x }}pt" y="{{ raceAscentStack().second.y }}pt" width="{{ raceAscentStack().second.w }}pt" height="{{ raceAscentStack().second.h }}pt"
+       alt="Saturn V second stage" animate-sequence="{{ raceDrop(548, 110) }}">{{ raceAscentStack().second.svg }}</svg>
+  <svg class="race-part" viewBox="{{ raceAscentStack().upper.vb }}" x="{{ raceAscentStack().upper.x }}pt" y="{{ raceAscentStack().upper.y }}pt" width="{{ raceAscentStack().upper.w }}pt" height="{{ raceAscentStack().upper.h }}pt"
+       alt="Third stage carrying the Apollo spacecraft">{{ raceAscentStack().upper.svg }}</svg>
+  <svg class="race-part" viewBox="{{ raceAscentStack().les.vb }}" x="{{ raceAscentStack().les.x }}pt" y="{{ raceAscentStack().les.y }}pt" width="{{ raceAscentStack().les.w }}pt" height="{{ raceAscentStack().les.h }}pt"
+       alt="Launch escape tower" animate-sequence="{{ seq(glide(raceAt(197.9), 1300, 6, -70, { options: { smoothStart: 0, smoothEnd: 30 } }), leave(raceAt(197.9) + 600, 'fade', 700)) }}">{{ raceAscentStack().les.svg }}</svg>
+
+  <column class="race-stage-l" y="{{ raceAscentStack().les.y + 2 }}pt" animate-sequence="{{ seq(enter(600, 'fade'), leave(raceAt(197.9), 'fade', 300)) }}" group>
+    <p class="race-stage-b">ESCAPE TOWER</p><p class="race-stage-t">thrown off at 3:18</p>
+  </column>
+  <column class="race-stage-l" y="{{ raceAscentStack().upper.y + 68 }}pt" animate-sequence="{{ enter(600, 'fade') }}" group>
+    <p class="race-stage-b">S-IVB · 1 × J-2</p><p class="race-stage-t">fires 9:12 – 11:39</p>
+  </column>
+  <column class="race-stage-l" y="{{ raceAscentStack().second.y + 10 }}pt" animate-sequence="{{ seq(enter(600, 'fade'), leave(raceAt(548), 'fade', 300)) }}" group>
+    <p class="race-stage-b">S-II · 5 × J-2</p><p class="race-stage-t">fires 2:44 – 9:08</p>
+  </column>
+  <column class="race-stage-l" y="{{ raceAscentStack().first.y + 50 }}pt" animate-sequence="{{ seq(enter(600, 'fade'), leave(raceAt(161.6), 'fade', 300)) }}" group>
+    <p class="race-stage-b">S-IC · 5 × F-1</p><p class="race-stage-t">fires 0:00 – 2:41</p>
+  </column>
+  <film-bars scene="ascent" />
+</slide>
+
+<!-- I.6 · Mission profile: one marker flies the whole relay while nine steps light in turn. -->
+<slide name="apollo-profile" class="ch-moon" transition="fade" transition-option="through-black" transition-duration="900ms" advance-after="{{ sceneMs('apollo-profile') + 400 }}ms">
+  <star-field scene="apollo-profile" seed="61" count="160" sparkle="8" />
+  <column class="race-profile-head" animate-sequence="{{ enter(300, 'fade') }}" group>
+    <p class="kicker">APOLLO 11 · 16 – 24 JULY 1969</p>
+    <p class="title">Nine moves to the Moon and back</p>
+  </column>
+  <row class="race-profile-stats">
+    <group class="stat" p-for="s in stats('apollo-profile')" animate-sequence="{{ s.seq }}">
+      <row class="stat-row"><p class="stat-v">{{ s.v }}</p><p class="stat-u">{{ s.u }}</p></row>
+      <p class="stat-l">{{ s.l }}</p>
+    </group>
+  </row>
+  <p class="race-scale-note" animate-sequence="{{ enter(cue('apollo-profile', 0) + 2000, 'fade') }}">Not to scale: the Moon sits 30 Earth-widths away.</p>
+  <img class="race-pe" src="assets/earth-blue-marble.png" alt="Earth" animate-sequence="{{ enter(200, 'fade-zoom', 800) }}" />
+  <img class="race-pm" src="assets/moon-full.png" morph-id="race-moon" alt="The Moon" animate-sequence="{{ enter(400, 'fade-zoom', 800) }}" />
+  <svg class="trail" x="{{ raceProfile().box.x }}pt" y="{{ raceProfile().box.y }}pt" width="{{ raceProfile().box.w }}pt" height="{{ raceProfile().box.h }}pt" viewBox="{{ raceProfile().box.vb }}" decorative
+       animate-sequence="{{ enter(500, 'wipe', 1400, { direction: 'left' }) }}">
+    <path d="{{ raceProfile().d }}" stroke="#6c7aa8" stroke-width="1.6" stroke-dasharray="5 4" fill="none"/>
+  </svg>
+  <shape kind="ellipse" class="hot" p-for="s in raceProfile().steps" x="{{ s.x }}pt" y="{{ s.y }}pt" animate-sequence="{{ s.seq }}">{{ s.n }}</shape>
+  <shape kind="ellipse" class="race-halo" x="{{ raceProfile().start.x - 9 }}pt" y="{{ raceProfile().start.y - 9 }}pt" decorative animate-sequence="{{ raceProfile().marker }}" />
+  <shape kind="ellipse" class="race-core" x="{{ raceProfile().start.x - 4 }}pt" y="{{ raceProfile().start.y - 4 }}pt" decorative animate-sequence="{{ raceProfile().marker }}" />
+  <row class="race-steps">
+    <column class="race-step-col" p-for="c in [0, 3, 6]">
+      <row class="key-row" group p-for="s in raceProfile().steps.slice(c, c + 3)" animate-sequence="{{ s.keySeq }}">
+        <shape kind="ellipse" class="key-n">{{ s.n }}</shape>
+        <column class="race-step-text"><p class="race-step-d">{{ s.d }}</p><p class="race-step-t">{{ s.t }}</p></column>
+      </row>
+    </column>
+  </row>
+  <film-bars scene="apollo-profile" />
+</slide>
+
+<!-- I.7 · Eagle: push in on the Moon, dissolve to the landing site, and set Eagle down. -->
+<slide name="eagle" class="ch-moon" transition="morph" transition-option="objects" transition-duration="1600ms" advance-after="{{ sceneMs('eagle') + 400 }}ms">
+  <img class="race-bigmoon" src="assets/moon-full.png" morph-id="race-moon" alt="The Moon filling the frame" />
+  <img class="plate" src="assets/race-landing.jpg" alt="The flat, cratered plain of Tranquility Base seen from Eagle's window"
+       animate-sequence="{{ seq(enter(1000, 'fade', 1500), kenburns('eagle', 114, 1000)) }}" />
+  <shape kind="ellipse" class="race-dust" decorative animate-sequence="{{ raceEagle().dust }}" />
+  <img class="race-eagle" src="assets/race-eagle.png" alt="The lunar module Eagle with its landing legs extended" animate-sequence="{{ raceEagle().seq }}" />
+  <column class="race-eagle-head" animate-sequence="{{ enter(1800, 'fade') }}" group>
+    <p class="kicker">EAGLE · POWERED DESCENT</p>
+    <p class="title">Twelve minutes<br />to the surface</p>
+  </column>
+  <column class="race-hud-list">
+    <row class="race-hud-row" group p-for="r in raceDescent()" animate-sequence="{{ r.seq }}">
+      <p class="race-hud-d">{{ r.d }}</p>
+      <p class="race-hud-t">{{ r.t }}</p>
+    </row>
+    <row class="race-eagle-stats">
+      <group class="stat" p-for="s in stats('eagle')" animate-sequence="{{ s.seq }}">
+        <row class="stat-row"><p class="stat-v">{{ s.v }}</p><p class="stat-u">{{ s.u }}</p></row>
+        <p class="stat-l">{{ s.l }}</p>
+      </group>
+    </row>
+    <p class="label" animate-sequence="{{ enter(cue('eagle', 4) + 200, 'fade') }}">TRANQUILITY BASE · 0.674° N, 23.473° E</p>
+  </column>
+  <p class="photo-credit" animate-sequence="{{ enter(2400, 'fade') }}">NASA AS11-37-5458 · AS11-44-6581</p>
+  <film-bars scene="eagle" />
+</slide>
+
+<!-- I.8 · Moonwalk: the EASEP photograph with numbered hotspots and the bootprint. -->
+<slide name="moonwalk" class="ch-moon" transition="fade" transition-duration="900ms" advance-after="{{ sceneMs('moonwalk') + 400 }}ms">
+  <img class="race-mw-photo" src="assets/race-moonwalk.jpg" alt="Buzz Aldrin beside the seismometer and laser reflector, with the flag and Eagle behind"
+       animate-sequence="{{ seq(enter(0, 'fade', 1200), kenburns('moonwalk', 104)) }}" />
+  <shape kind="ellipse" class="hot" p-for="h in hots('moonwalk')" x="{{ h.x }}pt" y="{{ h.y }}pt" animate-sequence="{{ h.seq }}">{{ h.n }}</shape>
+  <shape class="race-boot-frame" decorative animate-sequence="{{ enter(cue('moonwalk', 3) + 2400, 'fade-zoom', 600) }}" />
+  <img class="race-boot" src="assets/race-bootprint.jpg" alt="A bootprint pressed into the lunar soil" animate-sequence="{{ enter(cue('moonwalk', 3) + 2400, 'fade-zoom', 600) }}" />
+  <p class="race-boot-l" animate-sequence="{{ enter(cue('moonwalk', 3) + 2800, 'fade') }}">BOOTPRINT · NO WIND TO ERASE IT</p>
+
+  <column class="panel race-mw-panel">
+    <p class="kicker" animate-sequence="{{ enter(400, 'fade') }}">TRANQUILITY BASE · 21 JULY 1969</p>
+    <p class="title" animate-sequence="{{ enter(600, 'float-in') }}">Two and a half hours<br />outside</p>
+    <column class="key">
+      <row class="key-row" group p-for="h in hots('moonwalk')" animate-sequence="{{ h.keySeq }}">
+        <shape kind="ellipse" class="key-n">{{ h.n }}</shape>
+        <p class="key-t"><b>{{ h.b }}</b> · {{ h.t }}</p>
+      </row>
+    </column>
+    <row class="race-mw-stats">
+      <group class="stat" p-for="s in stats('moonwalk')" animate-sequence="{{ s.seq }}">
+        <row class="stat-row"><p class="stat-v">{{ s.v }}</p><p class="stat-u">{{ s.u }}</p></row>
+        <p class="stat-l">{{ s.l }}</p>
+      </group>
+    </row>
+    <p class="race-mw-quote" animate-sequence='{{ [fx("entrance-fade", cue("moonwalk", 0) + 1400, 500, { build: "word" })] }}'>"That's one small step for man, one giant leap for mankind."</p>
+    <p class="label" animate-sequence="{{ enter(cue('moonwalk', 0) + 3600, 'fade') }}">NEIL ARMSTRONG · 02:56 UTC</p>
+  </column>
+  <p class="photo-credit" animate-sequence="{{ enter(1400, 'fade') }}">NASA AS11-40-5948 · AS11-40-5878</p>
+  <film-bars scene="moonwalk" />
+</slide>
+
+<!-- I.9 · Twelve moonwalkers: six landing sites on the Moon and every mission's haul. -->
+<slide name="twelve" class="ch-moon" transition="morph" transition-option="objects" transition-duration="1200ms" advance-after="{{ sceneMs('twelve') + 400 }}ms">
+  <column class="race-twelve-head" animate-sequence="{{ enter(300, 'fade') }}" group>
+    <p class="kicker">SIX LANDINGS · 1969 – 1972</p>
+    <p class="title">Twelve people have walked on the Moon</p>
+  </column>
+  <img class="race-moon" src="assets/moon-full.png" alt="The near side of the Moon with the six Apollo landing sites marked" animate-sequence="{{ enter(400, 'fade-zoom', 900) }}" />
+  <shape kind="ellipse" class="race-site" p-for="w in raceWalkers().filter((w) => w.dot)" x="{{ w.dot.x }}pt" y="{{ w.dot.y }}pt" animate-sequence="{{ w.dotSeq }}">{{ w.label }}</shape>
+
+  <p class="race-th" x="372pt" width="100pt" animate-sequence="{{ enter(800, 'fade') }}">MISSION</p>
+  <p class="race-th" x="478pt" width="200pt" animate-sequence="{{ enter(800, 'fade') }}">MOONWALKERS · SITE</p>
+  <p class="race-th" x="690pt" width="120pt" animate-sequence="{{ enter(800, 'fade') }}">TIME OUTSIDE</p>
+  <p class="race-th" x="820pt" width="110pt" animate-sequence="{{ enter(800, 'fade') }}">ROCK RETURNED</p>
+  <row class="race-walk {{ w.abort ? 'abort' : '' }}" group p-for="w in raceWalkers()" y="{{ w.y }}pt" animate-sequence="{{ w.seq }}">
+    <column class="race-walk-m"><p class="race-walk-name">{{ w.m }}</p><p class="race-walk-sub">{{ w.date }}</p></column>
+    <column class="race-walk-c"><p class="race-walk-crew">{{ w.crew }}</p><p class="race-walk-sub">{{ w.site }}</p></column>
+  </row>
+  <shape class="race-bar eva" p-for="w in raceWalkers().filter((w) => !w.abort)" x="690pt" y="{{ w.y + 5 }}pt" width="{{ w.evaW }}pt" decorative animate-sequence="{{ w.barSeq }}" />
+  <p class="race-val" p-for="w in raceWalkers().filter((w) => !w.abort)" x="{{ 696 + w.evaW }}pt" y="{{ w.y + 1 }}pt" animate-sequence="{{ w.valSeq }}">{{ w.evaT }} h</p>
+  <shape class="race-bar kg" p-for="w in raceWalkers().filter((w) => !w.abort)" x="820pt" y="{{ w.y + 5 }}pt" width="{{ w.kgW }}pt" decorative animate-sequence="{{ w.barSeq }}" />
+  <p class="race-val" p-for="w in raceWalkers().filter((w) => !w.abort)" x="{{ 826 + w.kgW }}pt" y="{{ w.y + 1 }}pt" animate-sequence="{{ w.valSeq }}">{{ w.kg }} kg</p>
+  <row class="race-twelve-stats">
+    <group class="stat" p-for="s in stats('twelve')" animate-sequence="{{ s.seq }}">
+      <row class="stat-row"><p class="stat-v">{{ s.v }}</p><p class="stat-u">{{ s.u }}</p></row>
+      <p class="stat-l">{{ s.l }}</p>
+    </group>
+  </row>
+  <film-bars scene="twelve" />
+</slide>

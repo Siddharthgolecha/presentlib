@@ -30,7 +30,11 @@ pub(crate) fn layout_with_fonts(
     let loaded_fonts = load_font_faces(&styled.font_faces, font_system, assets, &mut diagnostics);
     // Families the deck loaded through `@font-face` are installed even though the host's
     // resolver was built before layout and cannot know them.
+    let installed = font_resolver
+        .is_none()
+        .then(|| presentlib_fonts::FontCatalog::from_font_system(font_system));
     let loaded_families = font_resolver
+        .or(installed.as_ref().map(|fonts| fonts as &dyn FontResolver))
         .map(|inner| WithLoadedFamilies::new(inner, loaded_fonts.iter().map(|f| &f.family)));
     let resolver = loaded_families
         .as_ref()
@@ -43,6 +47,7 @@ pub(crate) fn layout_with_fonts(
         diagram_provider,
         img_cache: &mut img_cache,
         diagnostics: &mut diagnostics,
+        animation_bytes: presentlib_ir::security::limits().input_bytes as usize,
     };
 
     let layouts: Vec<LayoutTemplate> = styled
@@ -56,7 +61,9 @@ pub(crate) fn layout_with_fonts(
         .enumerate()
         .map(|(slide_idx, s)| pass.layout_slide(slide_idx, s, &layouts))
         .collect();
-    if let Some(resolver) = resolver {
+    if font_resolver.is_some()
+        && let Some(resolver) = resolver
+    {
         warn_substituted_fonts(styled, resolver, &mut diagnostics);
     }
 
@@ -120,6 +127,7 @@ struct LayoutPass<'a> {
     diagram_provider: Option<&'a dyn diagram::DiagramProvider>,
     img_cache: &'a mut ImageDimsCache,
     diagnostics: &'a mut Vec<Diagnostic>,
+    animation_bytes: usize,
 }
 
 impl LayoutPass<'_> {
@@ -188,12 +196,20 @@ impl LayoutPass<'_> {
             layout: s.layout.as_deref(),
         };
         let root = self.layout_tree(&s.root, key, slot);
+        let animations = crate::animation::compile(
+            &root,
+            slide_idx + 1,
+            self.diagnostics,
+            &mut self.animation_bytes,
+        );
         LayoutSlide {
             index: slide_idx,
             name: s.name.clone(),
             notes: s.notes.clone(),
             rich_notes: s.rich_notes.clone(),
             transition: s.transition,
+            advance: s.advance,
+            animations,
             layout: s.layout.clone(),
             width_pt: styled.width_pt,
             height_pt: styled.height_pt,
@@ -281,6 +297,7 @@ impl LayoutPass<'_> {
     /// Slide-wide state for reading the solved Taffy tree back into [`LayoutNode`]s.
     fn extract_ctx<'x>(&'x mut self, slide: SlideKey<'x>) -> ExtractCtx<'x> {
         ExtractCtx {
+            allow_offslide: false,
             font_system: &mut *self.font_system,
             slide_w: self.styled.width_pt,
             slide_h: self.styled.height_pt,

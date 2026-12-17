@@ -10,9 +10,16 @@ use super::rich_text::format_rich_spans;
 
 pub(super) fn emit_smartart(spec: &SmartArtSpec, parts: &LeafParts, out: &mut String) {
     let pad = parts.pad();
+    let axis_attrs: String = [("x-axis", &spec.x_axis), ("y-axis", &spec.y_axis)]
+        .into_iter()
+        .filter_map(|(name, value)| {
+            let text = html_attr_escape(value.as_ref()?);
+            Some(format!(" {name}=\"{text}\""))
+        })
+        .collect();
     putln!(
         out,
-        "{pad}<smartart type=\"{}\"{}{}>",
+        "{pad}<smartart type=\"{}\"{axis_attrs}{}{}>",
         spec.kind.as_str(),
         parts.class_attr(),
         parts.object_attrs

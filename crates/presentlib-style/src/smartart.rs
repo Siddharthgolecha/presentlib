@@ -1,8 +1,8 @@
 //! SmartArt integration for the cascade: per-item styling and CSS-driven lowering of containers.
 
 use presentlib_ir::{
-    BulletItem, Color, Declaration, Node, NodeKind, RichSpan, SmartArtColorScheme,
-    SmartArtDirection, SmartArtItem, SmartArtKind, SmartArtQuickStyle, SmartArtRole, SmartArtSpec,
+    BulletItem, Color, Node, NodeKind, RichSpan, SmartArtColorScheme, SmartArtDirection,
+    SmartArtItem, SmartArtKind, SmartArtQuickStyle, SmartArtRole, SmartArtSpec,
 };
 
 use crate::cascade::StyleCtx;
@@ -71,8 +71,8 @@ fn style_smartart_items(
             },
             &mut item_style,
             parent_style.font_size,
-            |decl: &Declaration| {
-                if decl.name.eq_ignore_ascii_case("color") {
+            |name| {
+                if name.eq_ignore_ascii_case("color") {
                     explicit_text_color = true;
                 }
             },

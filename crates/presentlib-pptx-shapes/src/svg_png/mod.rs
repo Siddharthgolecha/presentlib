@@ -3,6 +3,7 @@
 mod parse;
 mod path;
 mod raster;
+mod transform;
 
 use std::io::Cursor;
 
@@ -14,37 +15,29 @@ use quick_xml::events::{BytesStart, Event};
 use self::parse::{attr_f32, attr_str, local_name, parse_svg_color, parse_viewbox};
 use self::path::{parse_path_subpaths, parse_points};
 use self::raster::{
-    blend_px, draw_thick_line, ellipse_points, fill_ellipse, fill_polygon, fill_rect, stroke_poly,
+    blend_px, draw_thick_line, ellipse_points, fill_ellipse, fill_polygon, fill_rect, fill_rings,
+    stroke_poly,
 };
+use self::transform::{Matrix, parse_transform};
 
-/// Maps SVG user units to pixel coordinates (uniform scale, centred in the image).
-#[derive(Clone, Copy)]
-struct Viewport {
-    scale: f32,
-    ox: f32,
-    oy: f32,
+/// Maps the `viewBox` onto a `w_px` x `h_px` image: one scale for both axes, centred.
+fn viewport(svg: &str, w_px: u32, h_px: u32) -> Matrix {
+    let (vx, vy, vw, vh) = parse_viewbox(svg).unwrap_or((0.0, 0.0, w_px as f32, h_px as f32));
+    let sx = w_px as f32 / vw.max(1.0);
+    let sy = h_px as f32 / vh.max(1.0);
+    let scale = sx.min(sy);
+    Matrix::scale_then_translate(
+        scale,
+        (w_px as f32 - vw * scale) * 0.5 - vx * scale,
+        (h_px as f32 - vh * scale) * 0.5 - vy * scale,
+    )
 }
 
-impl Viewport {
-    fn new(svg: &str, w_px: u32, h_px: u32) -> Self {
-        let (vx, vy, vw, vh) = parse_viewbox(svg).unwrap_or((0.0, 0.0, w_px as f32, h_px as f32));
-        let sx = w_px as f32 / vw.max(1.0);
-        let sy = h_px as f32 / vh.max(1.0);
-        let scale = sx.min(sy);
-        Self {
-            scale,
-            ox: (w_px as f32 - vw * scale) * 0.5 - vx * scale,
-            oy: (h_px as f32 - vh * scale) * 0.5 - vy * scale,
-        }
-    }
-
-    fn tx(self, x: f32) -> f32 {
-        self.ox + x * self.scale
-    }
-
-    fn ty(self, y: f32) -> f32 {
-        self.oy + y * self.scale
-    }
+/// Which points a filled path covers when its subpaths overlap: SVG's `fill-rule`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum FillRule {
+    NonZero,
+    EvenOdd,
 }
 
 /// Whether a polyline is stroked as-is (`Open`) or joined back to its first point and fillable (`Closed`).
@@ -70,51 +63,116 @@ pub(super) struct Pen {
     color: Rgba<u8>,
 }
 
-/// Stroke, fill and stroke width (in pixels) used to draw one element.
+/// Stroke, fill, fill rule and stroke width (in pixels) used to draw one element.
 #[derive(Clone, Copy)]
 struct Paint {
     stroke: Option<Rgba<u8>>,
     fill: Option<Rgba<u8>>,
+    fill_rule: FillRule,
     stroke_width: f32,
 }
 
-/// Presentation attributes of the root `<svg>`, inherited by every shape.
-struct RootStyle {
+/// Presentation attributes and the transform in effect for one element. Each element inherits
+/// its parent's attributes and overrides the ones it sets itself, and its `transform` applies
+/// inside its parent's.
+#[derive(Clone, Copy)]
+struct Style {
     stroke: Option<Rgba<u8>>,
     fill: Option<Rgba<u8>>,
+    fill_rule: FillRule,
+    /// In the element's own user units.
     stroke_width: f32,
+    /// From the element's user units to the root `<svg>`'s.
+    transform: Matrix,
 }
 
-impl RootStyle {
-    fn new() -> Self {
+impl Style {
+    /// SVG's initial values: a black fill, no stroke and no transform.
+    fn initial() -> Self {
         Self {
             stroke: None,
             fill: Some(Rgba([0, 0, 0, 255])),
+            fill_rule: FillRule::NonZero,
             stroke_width: 2.0,
+            transform: Matrix::IDENTITY,
         }
     }
 
-    fn absorb(&mut self, e: &BytesStart<'_>) {
+    /// This style with the attributes `e` sets itself applied on top.
+    fn with(mut self, e: &BytesStart<'_>) -> Self {
         if let Some(s) = attr_str(e, "stroke") {
             self.stroke = parse_svg_color(&s);
         }
         if let Some(f) = attr_str(e, "fill") {
             self.fill = parse_svg_color(&f);
         }
+        match attr_str(e, "fill-rule").as_deref().map(str::trim) {
+            Some("evenodd") => self.fill_rule = FillRule::EvenOdd,
+            Some("nonzero") => self.fill_rule = FillRule::NonZero,
+            _ => {}
+        }
         if let Some(sw) = attr_f32(e, "stroke-width") {
             self.stroke_width = sw;
         }
+        if let Some(own) = attr_str(e, "transform")
+            .as_deref()
+            .and_then(parse_transform)
+        {
+            self.transform = self.transform.then_inner(own);
+        }
+        self
     }
 
-    fn paint_for(&self, e: &BytesStart<'_>, view: Viewport) -> Paint {
+    /// The paint for drawing through `device`, the map from user units to pixels.
+    fn paint(self, device: Matrix) -> Paint {
         Paint {
-            stroke: attr_str(e, "stroke")
-                .map(|s| parse_svg_color(&s))
-                .unwrap_or(self.stroke),
-            fill: attr_str(e, "fill")
-                .map(|s| parse_svg_color(&s))
-                .unwrap_or(self.fill),
-            stroke_width: attr_f32(e, "stroke-width").unwrap_or(self.stroke_width) * view.scale,
+            stroke: self.stroke,
+            fill: self.fill,
+            fill_rule: self.fill_rule,
+            stroke_width: self.stroke_width * device.length_scale(),
+        }
+    }
+}
+
+/// Visits elements in document order and keeps the style each open element passes on to its
+/// children, so a `<g fill="none" stroke="...">` outlines the shapes inside it.
+struct Walker<'a, 'b> {
+    canvas: &'a mut Canvas<'b>,
+    /// From the root `<svg>`'s user units to pixels.
+    view: Matrix,
+    /// The initial style, then one entry per open element.
+    styles: Vec<Style>,
+    elements: usize,
+}
+
+impl Walker<'_, '_> {
+    /// Draw `e` if it is a shape, and pass its style on when it has children. Returns `false` once
+    /// the element or pixel budget is spent. The element budget also bounds the nesting depth.
+    fn element(&mut self, e: &BytesStart<'_>, has_children: bool) -> bool {
+        if self.elements >= MAX_SVG_ELEMENTS || self.canvas.budget == 0 {
+            return false;
+        }
+        self.elements += 1;
+        let inherited = self.styles.last().copied().unwrap_or_else(Style::initial);
+        let style = inherited.with(e);
+        let tag = local_name(e.name().as_ref());
+        let device = self.view.then_inner(style.transform);
+        let mut cx = DrawContext {
+            canvas: self.canvas,
+            device,
+            paint: style.paint(device),
+        };
+        cx.draw_element(&tag, e);
+        if has_children {
+            self.styles.push(style);
+        }
+        true
+    }
+
+    /// Close the innermost open element.
+    fn end(&mut self) {
+        if self.styles.len() > 1 {
+            self.styles.pop();
         }
     }
 }
@@ -125,13 +183,18 @@ const MIN_SVG_EXTENT_PT: f32 = 8.0;
 const FALLBACK_PX_PER_PT: f32 = 2.0;
 /// Lower bound (px) of a fallback PNG side, so tiny shapes stay legible.
 const MIN_FALLBACK_PX: f32 = 16.0;
-/// Upper bound (px) of a fallback PNG side, to cap memory and file size.
-const MAX_FALLBACK_PX: f32 = 512.0;
+/// Upper bound (px) of the longer fallback PNG side, to cap memory and file size. Both sides
+/// scale by the same factor, so the PNG keeps the frame's aspect ratio when a viewer stretches it.
+const MAX_FALLBACK_PX: f32 = 1024.0;
+/// Samples per pixel along each axis. Geometry is drawn at this multiple and box-filtered down,
+/// which anti-aliases the hard-edged scanline fills.
+pub(super) const SUPERSAMPLE: u32 = 2;
 const MAX_SVG_ELEMENTS: usize = 2_048;
 pub(super) const MAX_POLY_POINTS: usize = 4_096;
 pub(super) const MAX_PATH_SUBPATHS: usize = 256;
 const MAX_PIXEL_BLENDS: usize = 16_000_000;
-pub(super) const MAX_STROKE_RAD_PX: f32 = 64.0;
+/// Stroke radius cap in supersampled pixels (64 output pixels).
+pub(super) const MAX_STROKE_RAD_PX: f32 = 64.0 * SUPERSAMPLE as f32;
 
 pub(super) struct Canvas<'a> {
     img: &'a mut RgbaImage,
@@ -169,53 +232,87 @@ pub fn rasterize_svg_fallback_png(svg: &str, width_pt: f32, height_pt: f32) -> V
     } else {
         120.0
     };
-    let w_px = (width_pt.max(MIN_SVG_EXTENT_PT) * FALLBACK_PX_PER_PT)
-        .round()
-        .clamp(MIN_FALLBACK_PX, MAX_FALLBACK_PX) as u32;
-    let h_px = (height_pt.max(MIN_SVG_EXTENT_PT) * FALLBACK_PX_PER_PT)
-        .round()
-        .clamp(MIN_FALLBACK_PX, MAX_FALLBACK_PX) as u32;
-    let mut img = RgbaImage::new(w_px, h_px);
+    let (w_px, h_px) = fallback_size(width_pt, height_pt);
+    let mut img = RgbaImage::new(w_px * SUPERSAMPLE, h_px * SUPERSAMPLE);
     let mut canvas = Canvas::new(&mut img);
-    let view = Viewport::new(svg, w_px, h_px);
-    let mut root = RootStyle::new();
+    let view = viewport(svg, w_px * SUPERSAMPLE, h_px * SUPERSAMPLE);
+    let mut walker = Walker {
+        canvas: &mut canvas,
+        view,
+        styles: vec![Style::initial()],
+        elements: 0,
+    };
 
     let mut reader = Reader::from_str(svg);
     let mut buf = Vec::new();
-    let mut elements = 0usize;
     loop {
-        match reader.read_event_into(&mut buf) {
-            Ok(Event::Start(e)) | Ok(Event::Empty(e)) => {
-                let tag = local_name(e.name().as_ref());
-                if tag == "svg" {
-                    root.absorb(&e);
-                } else {
-                    if elements >= MAX_SVG_ELEMENTS || canvas.budget == 0 {
-                        break;
-                    }
-                    elements += 1;
-                    let paint = root.paint_for(&e, view);
-                    let mut cx = DrawContext {
-                        canvas: &mut canvas,
-                        view,
-                        paint,
-                    };
-                    cx.draw_element(&tag, &e);
-                }
+        let more = match reader.read_event_into(&mut buf) {
+            Ok(Event::Start(e)) => walker.element(&e, true),
+            Ok(Event::Empty(e)) => walker.element(&e, false),
+            Ok(Event::End(_)) => {
+                walker.end();
+                true
             }
-            Ok(Event::Eof) | Err(_) => break,
-            _ => {}
+            Ok(Event::Eof) | Err(_) => false,
+            _ => true,
+        };
+        if !more {
+            break;
         }
         buf.clear();
     }
 
-    encode_png(&img)
+    encode_png(&downsample(&img, SUPERSAMPLE))
 }
 
-/// Rendering context bundling the destination image, viewport transformation, and paint properties.
+/// Output size in pixels for a frame of `width_pt` x `height_pt`: one scale for both axes.
+fn fallback_size(width_pt: f32, height_pt: f32) -> (u32, u32) {
+    let (w_pt, h_pt) = (
+        width_pt.max(MIN_SVG_EXTENT_PT),
+        height_pt.max(MIN_SVG_EXTENT_PT),
+    );
+    let px_per_pt = FALLBACK_PX_PER_PT.min(MAX_FALLBACK_PX / w_pt.max(h_pt));
+    let side = |pt: f32| {
+        (pt * px_per_pt)
+            .round()
+            .clamp(MIN_FALLBACK_PX, MAX_FALLBACK_PX) as u32
+    };
+    (side(w_pt), side(h_pt))
+}
+
+/// Box-filter `img` down by `factor` on each axis. Colour is averaged with alpha weights, so
+/// transparent samples do not darken the anti-aliased edges.
+fn downsample(img: &RgbaImage, factor: u32) -> RgbaImage {
+    if factor <= 1 {
+        return img.clone();
+    }
+    let samples = factor * factor;
+    RgbaImage::from_fn(img.width() / factor, img.height() / factor, |x, y| {
+        let mut acc = [0u32; 4];
+        for sy in 0..factor {
+            for sx in 0..factor {
+                let p = img.get_pixel(x * factor + sx, y * factor + sy);
+                let a = u32::from(p[3]);
+                for (sum, &channel) in acc.iter_mut().zip(&p.0[..3]) {
+                    *sum += u32::from(channel) * a;
+                }
+                acc[3] += a;
+            }
+        }
+        if acc[3] == 0 {
+            return Rgba([0, 0, 0, 0]);
+        }
+        let colour = |i: usize| ((acc[i] + acc[3] / 2) / acc[3]) as u8;
+        let alpha = ((acc[3] + samples / 2) / samples) as u8;
+        Rgba([colour(0), colour(1), colour(2), alpha])
+    })
+}
+
+/// Rendering context bundling the destination image, the map from user units to pixels, and the
+/// paint.
 struct DrawContext<'a, 'b> {
     canvas: &'a mut Canvas<'b>,
-    view: Viewport,
+    device: Matrix,
     paint: Paint,
 }
 
@@ -233,22 +330,32 @@ impl DrawContext<'_, '_> {
         }
     }
 
+    /// The point named by the `x` and `y` attributes, in user units (0 when missing).
+    fn user_point(e: &BytesStart<'_>, x: &str, y: &str) -> (f32, f32) {
+        (attr_f32(e, x).unwrap_or(0.0), attr_f32(e, y).unwrap_or(0.0))
+    }
+
     fn draw_rect(&mut self, e: &BytesStart<'_>) {
-        let x = self.view.tx(attr_f32(e, "x").unwrap_or(0.0));
-        let y = self.view.ty(attr_f32(e, "y").unwrap_or(0.0));
-        let rw = attr_f32(e, "width").unwrap_or(0.0) * self.view.scale;
-        let rh = attr_f32(e, "height").unwrap_or(0.0) * self.view.scale;
+        let (x, y) = Self::user_point(e, "x", "y");
+        let (w, h) = Self::user_point(e, "width", "height");
+        let corners =
+            [(x, y), (x + w, y), (x + w, y + h), (x, y + h)].map(|p| self.device.apply(p));
         if let Some(fc) = self.paint.fill {
-            let rect = PixelRect { x, y, w: rw, h: rh };
-            fill_rect(self.canvas, rect, fc);
+            if self.device.is_axis_aligned() {
+                let ((x0, y0), (x1, y1)) = (corners[0], corners[2]);
+                let rect = PixelRect {
+                    x: x0.min(x1),
+                    y: y0.min(y1),
+                    w: (x1 - x0).abs(),
+                    h: (y1 - y0).abs(),
+                };
+                fill_rect(self.canvas, rect, fc);
+            } else {
+                fill_polygon(self.canvas, &corners, fc);
+            }
         }
         if let Some(pen) = self.pen() {
-            stroke_poly(
-                self.canvas,
-                &[(x, y), (x + rw, y), (x + rw, y + rh), (x, y + rh)],
-                Outline::Closed,
-                pen,
-            );
+            stroke_poly(self.canvas, &corners, Outline::Closed, pen);
         }
     }
 
@@ -261,39 +368,45 @@ impl DrawContext<'_, '_> {
     }
 
     fn draw_circle(&mut self, e: &BytesStart<'_>) {
-        let cx = self.view.tx(attr_f32(e, "cx").unwrap_or(0.0));
-        let cy = self.view.ty(attr_f32(e, "cy").unwrap_or(0.0));
-        let r = attr_f32(e, "r").unwrap_or(0.0) * self.view.scale;
-        self.draw_ellipse_shape((cx, cy), (r, r));
+        let r = attr_f32(e, "r").unwrap_or(0.0);
+        self.draw_ellipse_shape(Self::user_point(e, "cx", "cy"), (r, r));
     }
 
     fn draw_ellipse(&mut self, e: &BytesStart<'_>) {
-        let cx = self.view.tx(attr_f32(e, "cx").unwrap_or(0.0));
-        let cy = self.view.ty(attr_f32(e, "cy").unwrap_or(0.0));
-        let rx = attr_f32(e, "rx").unwrap_or(0.0) * self.view.scale;
-        let ry = attr_f32(e, "ry").unwrap_or(0.0) * self.view.scale;
-        self.draw_ellipse_shape((cx, cy), (rx, ry));
+        let radii = Self::user_point(e, "rx", "ry");
+        self.draw_ellipse_shape(Self::user_point(e, "cx", "cy"), radii);
     }
 
+    /// An ellipse with `center` and `radii` in user units. A rotated or skewed one is drawn as a
+    /// polygon.
+    /// An ellipse with `center` and `radii` in user units. Under a rotation or skew it is drawn
+    /// as a polygon.
     fn draw_ellipse_shape(&mut self, center: (f32, f32), radii: (f32, f32)) {
-        if let Some(fc) = self.paint.fill {
-            fill_ellipse(self.canvas, center, radii, fc);
-        }
+        let m = self.device;
+        let ring: Vec<(f32, f32)> = if m.is_axis_aligned() {
+            let (center, radii) = (m.apply(center), (radii.0 * m.a.abs(), radii.1 * m.d.abs()));
+            if let Some(fc) = self.paint.fill {
+                fill_ellipse(self.canvas, center, radii, fc);
+            }
+            ellipse_points(center, radii, 32)
+        } else {
+            let ring: Vec<(f32, f32)> = ellipse_points(center, radii, 32)
+                .into_iter()
+                .map(|p| m.apply(p))
+                .collect();
+            if let Some(fc) = self.paint.fill {
+                fill_polygon(self.canvas, &ring, fc);
+            }
+            ring
+        };
         if let Some(pen) = self.pen() {
-            let pts = ellipse_points(center, radii, 32);
-            stroke_poly(self.canvas, &pts, Outline::Closed, pen);
+            stroke_poly(self.canvas, &ring, Outline::Closed, pen);
         }
     }
 
     fn draw_line(&mut self, e: &BytesStart<'_>) {
-        let p1 = (
-            self.view.tx(attr_f32(e, "x1").unwrap_or(0.0)),
-            self.view.ty(attr_f32(e, "y1").unwrap_or(0.0)),
-        );
-        let p2 = (
-            self.view.tx(attr_f32(e, "x2").unwrap_or(0.0)),
-            self.view.ty(attr_f32(e, "y2").unwrap_or(0.0)),
-        );
+        let p1 = self.device.apply(Self::user_point(e, "x1", "y1"));
+        let p2 = self.device.apply(Self::user_point(e, "x2", "y2"));
         if let Some(color) = self.paint.stroke.or(self.paint.fill) {
             let pen = Pen {
                 width: self.paint.stroke_width,
@@ -305,35 +418,41 @@ impl DrawContext<'_, '_> {
 
     fn draw_poly(&mut self, e: &BytesStart<'_>, outline: Outline) {
         if let Some(pts_str) = attr_str(e, "points") {
-            let pts: Vec<(f32, f32)> = parse_points(&pts_str)
-                .into_iter()
-                .map(|(x, y)| (self.view.tx(x), self.view.ty(y)))
-                .collect();
-            self.draw_outline(&pts, outline);
+            let pts = parse_points(&pts_str);
+            self.draw_subpaths(vec![(pts, outline)]);
         }
     }
 
     fn draw_path(&mut self, e: &BytesStart<'_>) {
         if let Some(d) = attr_str(e, "d") {
-            for (sub, outline) in parse_path_subpaths(&d) {
-                let pts: Vec<(f32, f32)> = sub
-                    .into_iter()
-                    .map(|(x, y)| (self.view.tx(x), self.view.ty(y)))
-                    .collect();
-                self.draw_outline(&pts, outline);
-            }
+            self.draw_subpaths(parse_path_subpaths(&d));
         }
     }
 
-    /// Fill (closed shapes only) then stroke a polyline already in pixel coordinates.
-    fn draw_outline(&mut self, pts: &[(f32, f32)], outline: Outline) {
-        if outline == Outline::Closed
-            && let Some(fc) = self.paint.fill
-        {
-            fill_polygon(self.canvas, pts, fc);
+    /// Fill the closed subpaths together under the fill rule, so inner rings can cut holes, then
+    /// stroke every subpath. Points are in user units.
+    fn draw_subpaths(&mut self, subpaths: Vec<(Vec<(f32, f32)>, Outline)>) {
+        let subpaths: Vec<(Vec<(f32, f32)>, Outline)> = subpaths
+            .into_iter()
+            .map(|(pts, outline)| {
+                (
+                    pts.into_iter().map(|p| self.device.apply(p)).collect(),
+                    outline,
+                )
+            })
+            .collect();
+        if let Some(fc) = self.paint.fill {
+            let closed: Vec<&[(f32, f32)]> = subpaths
+                .iter()
+                .filter(|(_, outline)| *outline == Outline::Closed)
+                .map(|(pts, _)| pts.as_slice())
+                .collect();
+            fill_rings(self.canvas, &closed, self.paint.fill_rule, fc);
         }
         if let Some(pen) = self.pen() {
-            stroke_poly(self.canvas, pts, outline, pen);
+            for (pts, outline) in &subpaths {
+                stroke_poly(self.canvas, pts, *outline, pen);
+            }
         }
     }
 }
@@ -402,9 +521,62 @@ mod tests {
             r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 inf inf">
                 <polygon points="{pts}" fill="red" stroke="blue" stroke-width="5000"/>
                 <line x1="0" y1="0" x2="200" y2="200" stroke="green" stroke-width="5000"/>
+                <g transform="scale(1e30) rotate(45)"><rect width="10" height="10" stroke="red"/><circle r="5"/></g>
+                <g transform="matrix(0 0 0 0 0 0)"><path d="M0 0H10V10Z" stroke="red"/></g>
             </svg>"##
         );
         let png = rasterize_svg_fallback_png(&svg, 120.0, 120.0);
         assert!(png.starts_with(b"\x89PNG"));
+    }
+
+    #[test]
+    fn shapes_inherit_fill_and_stroke_from_their_groups() {
+        // 24 x 8 pt is 48 x 16 px: one pixel per user unit.
+        let svg = r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 16">
+            <g fill="none" stroke="#ff0000" stroke-width="2"><rect x="2" y="2" width="12" height="12"/></g>
+            <g fill="none"><g fill="#00ff00"><rect x="18" y="2" width="12" height="12"/></g></g>
+            <rect x="34" y="2" width="12" height="12"/>
+        </svg>"##;
+        let png = rasterize_svg_fallback_png(svg, 24.0, 8.0);
+        let img = image::load_from_memory(&png)
+            .expect("fallback decodes")
+            .to_rgba8();
+        assert_eq!((img.width(), img.height()), (48, 16));
+        let px = |x, y| img.get_pixel(x, y).0;
+
+        // The outlined rect: a red edge and an empty inside.
+        let [r, g, _, a] = px(2, 8);
+        assert!(r > 200 && g < 60 && a > 200, "edge {:?}", px(2, 8));
+        assert_eq!(px(8, 8)[3], 0, "the inside is not filled");
+        // The inner group's fill overrides the outer group's.
+        let [r, g, _, a] = px(24, 8);
+        assert!(g > 200 && r < 60 && a > 200, "inner fill {:?}", px(24, 8));
+        // After the groups close, a shape gets SVG's initial black fill again.
+        assert_eq!(px(40, 8), [0, 0, 0, 255]);
+    }
+
+    #[test]
+    fn transformed_compound_paths_keep_their_holes() {
+        // 32 x 16 pt is 64 x 32 px: two pixels per user unit.
+        let svg = r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 16">
+            <path d="M2 2H14V14H2Z M5 5H11V11H5Z" fill="#ff0000" fill-rule="evenodd"/>
+            <g transform="translate(16 0) scale(0.5)">
+                <path d="M0 0H32V32H0Z M8 8V24H24V8Z" fill="#0000ff"/>
+            </g>
+        </svg>"##;
+        let png = rasterize_svg_fallback_png(svg, 32.0, 16.0);
+        let img = image::load_from_memory(&png)
+            .expect("fallback decodes")
+            .to_rgba8();
+        let px = |x, y| img.get_pixel(x, y).0;
+
+        // Even-odd: the inner square is a hole although both rings wind the same way.
+        assert_eq!(px(6, 16), [255, 0, 0, 255]);
+        assert_eq!(px(16, 16)[3], 0, "even-odd hole");
+        // Non-zero: the inner ring winds the other way, as a font's counters do, so it is a hole
+        // too. The group's transform moves the square to the right half at half size.
+        assert_eq!(px(34, 16), [0, 0, 255, 255]);
+        assert_eq!(px(48, 16)[3], 0, "non-zero hole");
+        assert_eq!(px(62, 30), [0, 0, 255, 255]);
     }
 }

@@ -1,0 +1,74 @@
+<!doctype html>
+<deck title="Harbor shuttle rehearsal" size="16:9" transition="fade" transition-duration="400ms">
+  <style>
+    slide { background: #f4f2e9; padding: 48pt 56pt; gap: 18pt; }
+    h1 { font-size: 50pt; color: #183643; }
+    p, ul { font-size: 22pt; color: #365560; }
+    .section { font-size: 15pt; color: #21675e; font-weight: bold; }
+    .departure-time { font-size: 88pt; color: #183643; font-weight: bold; }
+    .checklist { animation: pptx-entrance-appear; animation-build: paragraph; }
+    .map { position: relative; height: 176pt; background: #e2ece6; border-radius: 12pt; }
+    .stop { width: 100pt; font-size: 17pt; font-weight: bold; text-align: center; }
+    .map-label { color: #183643; font-size: 15pt; font-weight: bold; text-align: center; vertical-align: middle; }
+    .instruction { font-size: 16pt; }
+  </style>
+
+  <slide name="Crew checks" transition="none" justify="center">
+    <p class="section">Departure briefing</p>
+    <h1>Harbor shuttle rehearsal</h1>
+    <p>Advance once for each crew check.</p>
+    <ul class="checklist" item-gap="12pt">
+      <li>Confirm the West Pier boarding ramp is clear.</li>
+      <li>Check the radio with the Market landing crew.</li>
+      <li>Count passengers before releasing the line.</li>
+    </ul>
+  </slide>
+
+  <slide name="Pilot route" transition="push" transition-dir="left" transition-duration="650ms">
+    <p class="section">Weekend pilot</p>
+    <h1>West Pier to Market</h1>
+    <p>During the pilot, the shuttle turns back at Market.</p>
+    <box class="map">
+      <shape class="map-label" x="39pt" y="34pt" width="94pt" height="34pt" fill="#efd291" morph-id="shuttle">Shuttle</shape>
+      <shape x="86pt" y="91pt" width="334pt" height="4pt" fill="#398477" morph-id="route-line" />
+      <shape kind="ellipse" x="80pt" y="87pt" width="12pt" height="12pt" fill="#183643" morph-id="west-pier" />
+      <shape kind="ellipse" x="414pt" y="87pt" width="12pt" height="12pt" fill="#183643" morph-id="market" />
+      <p class="stop" x="36pt" y="112pt" morph-id="west-label">West Pier</p>
+      <p class="stop" x="370pt" y="112pt" morph-id="market-label">Market</p>
+    </box>
+  </slide>
+
+  <slide name="Extended route" transition="morph" transition-option="objects" transition-duration="850ms">
+    <p class="section">Proposed extension</p>
+    <h1>Market to Library</h1>
+    <p>The second leg adds a stop at Library.</p>
+    <box class="map">
+      <shape class="map-label" x="373pt" y="34pt" width="94pt" height="34pt" fill="#efd291" morph-id="shuttle"
+             animate-sequence='[{"effect":"motion-path-custom","durationMs":1000,"trigger":"click(#rehearse)","path":"M 0 0 L 432 0"}]'>Shuttle</shape>
+      <shape x="86pt" y="91pt" width="658pt" height="4pt" fill="#398477" morph-id="route-line" />
+      <shape kind="ellipse" x="80pt" y="87pt" width="12pt" height="12pt" fill="#183643" morph-id="west-pier" />
+      <shape kind="ellipse" x="414pt" y="87pt" width="12pt" height="12pt" fill="#183643" morph-id="market" />
+      <shape kind="ellipse" x="738pt" y="87pt" width="12pt" height="12pt" fill="#183643" />
+      <p class="stop" x="36pt" y="112pt" morph-id="west-label">West Pier</p>
+      <p class="stop" x="370pt" y="112pt" morph-id="market-label">Market</p>
+      <p class="stop" x="694pt" y="112pt">Library</p>
+    </box>
+    <row align="center" gap="16pt">
+      <shape id="rehearse" class="map-label" width="158pt" height="40pt" fill="#c8e2d7">Rehearse route</shape>
+      <p class="instruction">Click to run the shuttle from Market to Library.</p>
+    </row>
+  </slide>
+
+  <slide name="Departure cue" transition="none" advance-on-click="false" advance-after="4s" justify="center">
+    <p class="section">Departure cue</p>
+    <p class="departure-time">08:30</p>
+    <h1>First sailing</h1>
+    <p>The radio handoff appears after four seconds.</p>
+  </slide>
+
+  <slide name="Radio handoff" justify="center">
+    <p class="section">Radio handoff</p>
+    <h1>Dispatch on channel 6</h1>
+    <p>Call when the ramp is up and the shuttle is clear of the pier.</p>
+  </slide>
+</deck>

@@ -11,6 +11,8 @@ A deck is more than slide content. Presenters and viewers need to find their way
 - [Links](#links)
 - [Transitions](#transitions)
 - [Element animation](#element-animation)
+- [Rehearse animations and transitions](#rehearse-animations-and-transitions)
+- [Motion storytelling patterns](#motion-storytelling-patterns)
 - [Zoom navigation](#zoom-navigation)
 - [Studio: Inspect and Present](#studio-inspect-and-present)
 - [Before and after: flat deck versus navigable deck](#before-and-after-flat-deck-versus-navigable-deck)
@@ -31,7 +33,7 @@ The features in this chapter map to native PowerPoint objects, so they keep work
 | `<notes>`, `notes` | The notes pane |
 | `<a href="#name">` | A native slide-jump action |
 | `transition` | A slide transition |
-| `animate` | A native animation timing tree |
+| CSS `animation` and `animate-sequence` | A native animation timing tree |
 | `<zoom>` | A native PowerPoint Zoom object |
 
 The diagram shows how the source features reach the three people who use a deck: the editor, the presenter and the audience.
@@ -42,7 +44,7 @@ flowchart LR
   Src --> Hf[header, footer and slide numbers]
   Src --> Nt[notes]
   Src --> Lk[links and zoom]
-  Src --> Tr[transition and animate]
+  Src --> Tr[Transitions and object animations]
   Sec --> Sorter[Sections in the slide sorter]
   Hf --> Fields[Live number and count fields]
   Nt --> Pane[Notes pane and Studio Present]
@@ -84,7 +86,7 @@ This is a complete deck. It produces two native sections, a footer whose number 
 |---|---|---|
 | `Title` | Opening | `no-master` (no header, no footer), `transition="none"`, a rich `<notes>` child |
 | `Agenda` | Opening | `#Name`, `#slide-4` and external links, the `notes` attribute |
-| `Reveal` | Motion | Three animated cards with `animate-order`, `animate-trigger`, `animate-dir`, `animate-delay` |
+| `Reveal` | Motion | Three grouped cards with CSS entrance presets, ordered triggers and a delay |
 | `Slide transitions` | Motion | `transition="push"` with `transition-dir` and `transition-duration`, overriding the deck default |
 | `Closing` | Appendix | `no-footer` (header kept), and a section that has no effect on layout |
 
@@ -198,76 +200,60 @@ Use unique slide names so a name resolves to one slide. Use `#slide-N` when you 
 
 ## Transitions
 
-```html
-<deck transition="fade"> ... </deck>
+A transition plays when you enter a slide. Set a default on `<deck>` and customize the destination slide.
 
-<slide name="Slide transitions" transition="push" transition-dir="left" transition-duration="700ms"> ... </slide>
-<slide name="Title" transition="none"> ... </slide>
+```html
+<deck title="Route briefing" transition="fade" transition-duration="350ms">
+  <slide name="Title" transition="none"><h1>Route briefing</h1></slide>
+  <slide name="Pilot" transition="push" transition-dir="left" transition-duration="650ms">
+    <h1>West Pier to Market</h1>
+  </slide>
+  <slide name="Handoff"><h1>Dispatch on channel 6</h1></slide>
+</deck>
 ```
 
-`transition` on `<deck>` is the default for every slide. A slide overrides it, and `none` turns it off for that slide.
+The first slide enters immediately, the second pushes left over 650 ms, and the third uses the deck's 350 ms fade. A slide can override just the duration to keep the inherited effect. When it names a new effect, that effect starts with its own defaults. Set `transition="none"` to clear the visual effect while keeping the advance settings.
 
 | Attribute | Values | Notes |
 |---|---|---|
-| `transition` | `fade`, `push`, `wipe`, `cut`, `zoom`, `morph`, `split`, `reveal`, `cover`, `none` | On `<deck>` or `<slide>` |
-| `transition-dir` | `left`, `right`, `up`, `down` | For directional transitions: `push`, `wipe`, `cover`, `reveal` |
-| `transition-duration` | Milliseconds, optional `ms` suffix. Default `500`. | Written as one of PowerPoint's speed settings (see below) |
+| `transition` | See the [effect catalog](../transitions.md). Use `none` to clear the incoming effect. | On `<deck>` or `<slide>` |
+| `transition-dir` | Direction where the effect supports it. | For example, Push, Wipe, Cover, and Uncover |
+| `transition-option` | Effect-specific choice such as `words` or `through-black`. | See the effect catalog |
+| `transition-duration` | Whole milliseconds or decimal seconds. | Exported as exact duration in current PowerPoint |
+| `advance-on-click`, `advance-after` | Click advance and an optional timer such as `4s`. | Inherited independently of the effect. Use `advance-after="none"` to clear the timer. |
 
-Checked in the compiled XML: `fade` becomes `<p:fade/>`, `push` with `transition-dir="left"` becomes `<p:push dir="l"/>`, `wipe` with `down` becomes `<p:wipe dir="d"/>`, and `cut`, `zoom`, `split`, `cover` also compile. `reveal` with `up` compiled to `<p:pull dir="u"/>`. `morph` compiles to PowerPoint's morph extension with a fallback. A slide with `transition="none"` has no transition element.
-
-`transition-duration` is written as PowerPoint's `fast`, `med` or `slow` speed. A test deck with `200ms`, `700ms` and `1500` produced `fast`, `med` and `slow`. Do not expect an exact duration in the file.
+For Morph, give the matching objects the same `morph-id` on consecutive slides. Set `transition="morph"` and `transition-option="objects"`, `words` or `characters` on the destination. Each name must be unique within its slide. The [transition reference](../transitions.md) lists effects, options and browser playback behavior.
 
 ## Element animation
 
-Animate any element with the attributes below. They work on every element that becomes a slide node.
+Object animations play within a slide. Apply a `pptx-` preset to a text box, shape or other native object. Add `group` to a container such as `<box>` to animate its background and contents as one object.
 
 ```html
-<box class="card" animate="fade" animate-order="1"> ... </box>
-<box class="card" animate="fly-in" animate-dir="up" animate-trigger="after-previous" animate-order="2"> ... </box>
-<box class="card" animate="zoom" animate-trigger="with-previous" animate-delay="300ms" animate-order="3"> ... </box>
+<deck title="Departure checklist">
+  <style>
+    .checks { animation: pptx-entrance-appear; animation-build: paragraph; }
+  </style>
+  <slide>
+    <h1>Departure checklist</h1>
+    <ol class="checks"><li>Clear the ramp</li><li>Check the radio</li></ol>
+  </slide>
+</deck>
 ```
 
-### Effects
-
-`animate` accepts these values. The PowerPoint class column was read from the compiled timing tree of a test slide with one box per effect.
-
-| `animate` | PowerPoint class | Companion attribute |
-|---|---|---|
-| `appear` | Entrance | |
-| `fade` | Entrance | |
-| `fly-in` (aliases `fly_in`, `fly`) | Entrance | `animate-dir` |
-| `wipe` | Entrance | `animate-dir` |
-| `zoom` | Entrance | |
-| `float-in` | Entrance | |
-| `split` | Entrance | |
-| `fade-out` | Exit | |
-| `disappear` | Exit | |
-| `pulse` | Emphasis | |
-| `grow` | Emphasis | |
-
-### Companion attributes
-
-| Attribute | Values | Default |
-|---|---|---|
-| `animate-trigger` | `on-click`, `with-previous`, `after-previous` (aliases `click`, `with`, `after`) | `on-click` |
-| `animate-order` | Integer playback order | document order |
-| `animate-dir` | `left`, `right`, `up`, `down` (for `fly-in` and `wipe`) | none |
-| `animate-delay` | Milliseconds, optional `ms` suffix | `0` |
-| `animate-duration` | Milliseconds | `400` |
+`animation-build: paragraph` reveals one list item per advance. For a timed effect, write `animation: pptx-entrance-fade 350ms 100ms` to fade in over 350 ms after a 100 ms delay. Separate multiple effects with commas. The [`animate` attributes](../html-reference.md#attributes-on-every-element) are also available for simple effects.
 
 ### Order and triggers
 
-Playback follows `animate-order`, not the position in the source. A test slide with three boxes written in the order `order=3`, `order=1`, `order=2` produced a timing tree that targeted the `order=1` box first, then `order=2`, then `order=3`. Give every animated element an `animate-order` whenever the sequence matters.
-
-The trigger sets when each step starts relative to the previous one:
+Use `animation-order` to set where a step sits in the slide's sequence and `animation-trigger` to set when it begins.
 
 | Trigger | Starts |
 |---|---|
-| `on-click` | On the presenter's next click. Each `on-click` step is a new click. |
-| `with-previous` | Together with the previous step |
-| `after-previous` | When the previous step finishes |
+| `on-click` | On the next advance. This is the default. |
+| `with-previous` | When the previous effect starts, plus any delay |
+| `after-previous` | When the previous effect finishes, plus any delay |
+| `click(#object-id)` | When the presenter clicks the visible object with that ID on the same slide |
 
-The `Reveal` slide in `deck.html` shows all three. The first card appears on click (`clickEffect` in the timing tree), the second flies in after it (`afterEffect`), and the third zooms in with the second after a 300 ms delay (`withEffect`). The presenter clicks once and the whole sequence plays.
+On the `Reveal` slide in `deck.html`, one advance fades in the first card. The second flies in from the bottom when the fade ends. The third starts zooming in 300 ms after the second starts.
 
 ```mermaid
 sequenceDiagram
@@ -277,14 +263,155 @@ sequenceDiagram
   participant C3 as Third card
   P->>C1: click, on-click
   C1-->>C2: after-previous, starts when the first step ends
-  C2-->>C3: with-previous, starts together with the second after a 300 ms delay
+  C2-->>C3: with-previous, starts 300 ms after the second starts
 ```
 
 ![Preview of a slide with three cards that are animated in PowerPoint, shown in their final state](../images/guide/06-structure-and-presentation/animated-cards.png)
 
-*The `Reveal` slide shows all three cards at once. This is a preview rendered by presentlib, not a PowerPoint screenshot, and the preview does not play animation.*
+*The static `Reveal` preview shows all three cards. Open Present to see them arrive in order.*
 
-Use animation to control pacing, for example to reveal a list one point at a time. Do not animate every box.
+Use `animate-sequence` when individual effects need their own settings or when you generate steps from deck data. It accepts a JSON array and takes precedence over CSS on that object. See the [animation reference](../animations.md) for motion paths, chart and SmartArt builds, and the JavaScript timeline example.
+
+## Rehearse animations and transitions
+
+Open **Harbor shuttle rehearsal** from the Playground examples menu and select **Fullscreen**, or run the same [deck source](../../playground/src/examples/shuttle-rehearsal/deck.html) in Studio from the repository root.
+
+```bash
+presentlib dev playground/src/examples/shuttle-rehearsal/deck.html
+```
+
+In Studio, choose **Present**. Start on `Crew checks` and follow the rehearsal in order.
+
+1. Advance three times to reveal the checklist one item at a time.
+2. Advance again. `Pilot route` pushes in from the right as the slide moves left.
+3. Advance to `Extended route`. Morph lengthens the route line and moves the shuttle to Market. Click **Rehearse route** to send the shuttle to Library along its motion path.
+4. Press Right Arrow to enter `Departure cue`. Wait four seconds for it to advance to `Radio handoff`.
+
+The shuttle keeps `morph-id="shuttle"` across the two route slides. Its motion path on `Extended route` uses `click(#rehearse)` to identify the clickable shape by its HTML `id`. The path moves the shuttle 432 CSS pixels, or 324 pt, to the right. The departure cue uses `advance-after="4s"` with `advance-on-click="false"`, so a click on the stage leaves the cue in place until the timer fires.
+
+![Static preview of the extended route from West Pier through Market to Library, with the shuttle at Market](../images/guide/06-structure-and-presentation/shuttle-route.png)
+
+Export the deck and rehearse it in PowerPoint Slide Show to check the native effects. PowerPoint exposes slide effects on the **Transitions** tab and object effects in the **Animation Pane**. The editor thumbnails and exported SVG, PNG and PDF files show the slide artwork as stills.
+
+```bash
+presentlib build playground/src/examples/shuttle-rehearsal/deck.html --strict -o shuttle.pptx
+presentlib verify --native playground/src/examples/shuttle-rehearsal/deck.html
+```
+
+Native verification compares transition and animation settings after a decompile and rebuild. Slide Show lets you judge how the pacing and effects feel live.
+
+## Motion storytelling patterns
+
+Find the four static examples in the Playground's **Motion** category. Open **Fullscreen** to rehearse them.
+
+### Interactive tab navigation
+
+Give the active highlight a stable `morph-id` and place it behind the selected tab on each slide. Wrap each tab shape in a link to the slide it opens.
+
+```html
+<shape kind="rounded" x="52pt" y="188pt" width="176pt" height="45pt"
+       fill="#7dd3fc" morph-id="active-pill" />
+<a href="#tab-2">
+  <shape x="52pt" y="188pt" width="176pt" height="45pt"
+         fill="transparent" morph-id="tab-2">Layout</shape>
+</a>
+```
+
+Click any tab in Playground fullscreen, Studio Presenter, or PowerPoint Slide Show. The destination slide supplies the transition. The first time the deck opens, Structure appears immediately. Returning to it from another tab plays its Morph transition. [Interactive 5-tab deck](../../playground/src/examples/morph-tabs/deck.html)
+
+### Persistent category blocks
+
+Give each data category one shape with a stable `morph-id`, and reuse that shape wherever the category appears. In the **Annual results review** ([cookbook scenario 6](10-cookbook.md#scenario-6-annual-results-review-from-published-statements)), the iPhone block is a segment of the proportional cover bar, the first node of the income flow, the header band of its product column and a legend chip on the trend slide. Morph resizes the same shape between those roles, so each colour keeps its meaning from slide to slide. Everything else enters after the Morph.
+
+```html
+<!-- Cover: the segment width is the category's share of net sales. -->
+<shape class="cat" morph-id="cat-1" x="32pt" y="376pt" width="471.226pt" height="56pt" fill="#b84a14" decorative />
+<!-- Product slide: the same shape becomes the column header. -->
+<shape class="cat" morph-id="cat-1" x="32pt" y="88pt" width="168pt" height="26pt" fill="#b84a14" decorative />
+```
+
+[Annual results review](../../examples/guide/10-cookbook/annual-review/deck.html). A deck script computes every figure, and every block position, from the published statements.
+
+### Film grammar
+
+A self-running film is a chain of automatic scenes. A few devices do most of the work:
+
+- **Letterbox iris.** Use two black bars with stable `morph-id` values. They are closed on the first and last slide and open everywhere else, and Morph moves them between the two states. The bars also hold the chapter, the year and the narration.
+- **Subtitle track.** Every caption sits at the same position in the lower bar. Each one fades in at its cue and out before the next. The last caption stays.
+- **Layered reveals.** The hero visual comes first, then its numbered annotations, then the stats. Each label appears while the caption names it, so a dense scene never arrives all at once.
+- **Push-in and pull-back.** Morph a small object into a full-frame version of itself on the next slide, or the reverse. Use `allow-offslide` on a target that deliberately extends beyond the frame.
+- **Countdown chains.** Stack the numbers at one position and enter and exit each one a second apart.
+- **Persistent tiles.** Give a few shapes stable `morph-id` values and recast them in every scene. In the launch film, five tiles start as scattered boxes. They become lines of code, an editor and its preview, a full-frame stage that shrinks back into a slide for the reveal, a fanned stack of cards, the slides a template generates, a terminal and runtime pills, and finally settle on the logo. Morph turns each cut into a move.
+- **Flank match cuts.** Hold one word and a card at fixed positions, then change only the card's content and the word beside it on each beat, as in "Real [chart] charts." and "Real [equation] math.".
+- **Timed advance.** Set `advance-after` to the full scene length, including any final hold. The timer starts after the incoming transition. With Previous effects run on the same slide clock.
+
+```css
+slide * { animation-trigger: with-previous; }
+.bar   { position: absolute; left: 0; width: 960pt; height: 40pt; background: #000000; }
+.bar.t { top: 0; }
+.bar.b { top: 500pt; }
+.bar.t.x { height: 270pt; }               /* closed */
+.bar.b.x { top: 270pt; height: 270pt; }
+.cap   { position: absolute; left: 60pt; top: 509pt; width: 840pt; text-align: center;
+         animation: pptx-entrance-fade 320ms, pptx-exit-fade 260ms; }
+.cap.l { animation: pptx-entrance-fade 320ms; }  /* the last caption stays */
+```
+
+```html
+<!-- Closed bars and one caption. The slide runs for 8.5 seconds. -->
+<slide name="open" transition="none" advance-after="8.5s">
+  <shape class="bar t x" morph-id="bar-top" /><shape class="bar b x" morph-id="bar-bottom" />
+  <p class="cap l" style="animation-delay: 900ms">Kazakhstan, a few seconds before 19:28 UTC.</p>
+</slide>
+
+<!-- The same bars without .x: Morph opens the iris. One delay per animation: in, then out. -->
+<slide name="sputnik" transition="morph" transition-option="objects" transition-duration="1400ms" advance-after="21.8s">
+  <shape class="bar t" morph-id="bar-top" /><shape class="bar b" morph-id="bar-bottom" />
+  <p class="cap" style="animation-delay: 900ms, 7120ms">Sputnik 1 is a polished aluminium sphere, 58 cm across.</p>
+  <!-- hero, hotspots and stats at their cues -->
+</slide>
+```
+
+The Playground's [Escape Velocity trailer](../../playground/src/examples/cinematic-timeline/deck.html) writes nine scenes this way. The full 33-scene film in the [Cookbook](10-cookbook.md#scenario-5-self-running-cinematic-film) generates the same timing from its narration, so editing a caption retimes the whole scene.
+
+### Continuous scroll and camera pans
+
+A Push moves the outgoing slide off one edge while the next slide follows from the opposite edge, so the pair travels like a camera pan. With `transition-dir="left"` the outgoing slide leaves to the left. During the move, a point at x on the incoming slide sits at x + 960 pt on the outgoing one. Objects that cross the shared edge line up, so a filmstrip that runs off one slide continues on the next.
+
+```html
+<!-- Outgoing: the card drifts 320pt right (426.7 CSS px), ending at x = 960pt -->
+<slide name="strip-a" advance-after="3300ms">
+  <shape x="640pt" y="233pt" width="132pt" height="74pt" fill="#3A5A66"
+         animate-sequence='[{"effect":"motion-path-custom","trigger":"with-previous","delayMs":300,"durationMs":2900,"path":"M 0 0 L 426.7 0"}]' />
+</slide>
+<!-- Incoming: the same card continues from x = 0 -->
+<slide name="strip-b" transition="push" transition-dir="left" transition-duration="1200ms">
+  <shape x="0pt" y="233pt" width="132pt" height="74pt" fill="#3A5A66" />
+</slide>
+```
+
+Keep the static positions inside the frame and let the motion path carry objects past the edge. A strict lint then stays clean. Vertical scrolls work the same way with `transition-dir="up"`: match the outgoing bottom edge to the incoming top edge, and carry the same background across slides.
+
+### Generating Morph decks from data
+
+A deck script can compute coordinates and names from each data row. Use `p-for` to fill the same slide template with every state. Edits to the rows then update the tabs, timeline nodes, and progress together.
+
+```html
+<slide p-for="s in slides" name="{{ s.slug }}" transition="morph"
+       transition-option="objects" transition-duration="750ms">
+  <shape x="50pt" y="{{ s.pillY }}pt" width="194pt" height="48pt"
+         fill="{{ s.accent }}" morph-id="active-pill" />
+</slide>
+```
+
+Run the generated deck in the CLI or Studio, where the build-time script can read its JSON file. [Chapter 10, Scenario 4](10-cookbook.md#scenario-4-data-driven-interactive-morph-deck)
+
+| Guardrail | What to check |
+|---|---|
+| Timing | Start with 650–850 ms for Morph or Push. Rehearse consecutive slides before settling on a duration. |
+| In-bounds staging | Keep the whole object within the slide in every state, including when it is dimmed. Run `lint --strict` after changing coordinates. |
+| Morph names | Reuse a `morph-id` across slides and use it only once on each slide. |
+| Playback fidelity | Studio and Playground recreate PowerPoint effects in the browser. Inspect the exported deck in PowerPoint Slide Show for native rendering and pacing. |
 
 ## Zoom navigation
 
@@ -353,7 +480,7 @@ By default, Studio listens on `http://127.0.0.1:3030`. Use `-p`/`--port` to chan
 | Mode | Use it to |
 |---|---|
 | Inspect | Click a slide object to see its bounds, computed CSS and source location. A layout diagnostic jumps to the affected slide and selects the object when Studio can identify it unambiguously. |
-| Present | Show the current slide, the next slide, speaker notes and a timer. Use the arrow keys to move and Escape to return to the editing view. |
+| Present | Rehearse transitions, object animations and timed advances with the current slide, the next slide, speaker notes and a timer. Use Right Arrow to advance a step, Left Arrow to go back and Escape to return to Inspect. |
 
 Group the slide list by section to move through a long deck quickly, and use Present to rehearse notes and timing.
 
@@ -368,8 +495,6 @@ flowchart LR
   Msg --> Files
   Inspect --> Files
 ```
-
-What was checked here: the `dev` command started on a spare port, compiled `deck.html` (5 slides, 0 warnings), served a page that contains the Inspect and Present controls, and served `/api/download.pptx`. It was then stopped. The interactive behavior in the table was not exercised in a browser.
 
 ## Before and after: flat deck versus navigable deck
 
@@ -430,11 +555,11 @@ A missing section target (`Nope`) gave `section target "Nope" was not found`. `b
 
 **`<style>` belongs on the deck.** A `<style>` inside a `<slide>` is ignored. With `h1 { color: red; }` inside the slide, the compiled slide kept the default text colour (`161616`). The same rule at deck level produced the red colour (`FA4D56`). Neither version gave a warning. Put every `<style>` and `<link rel="stylesheet">` directly inside `<deck>`.
 
-**Unknown names are ignored.** A test deck with `transition="sparkle"` and `animate="bogus"` built with `--strict` and produced no transition and no animation, with no warning. Check values against the tables in this chapter.
+**Unknown transition names produce a warning.** Check the [effect catalog](../transitions.md) for the supported names.
 
 **Header and footer take space.** They are part of the slide column, so a tall body leaves less room between them. Use `no-header`, `no-footer` or `no-master` on slides that need the full page.
 
-**Animation without `animate-order`.** When the sequence matters, number every animated element. Playback follows the number, not the source order.
+**Explicit animation order.** Give each effect a unique `animation-order` in CSS or `order` in `animate-sequence` when the order matters. Effects with explicit values run first, in ascending order. Effects without a value follow in document order.
 
 **Slide layouts and corporate templates.** A deck-level `<layout>` with `<slot />` and the `layout` attribute on a slide are covered in [chapter 7](07-templates-and-reuse.md).
 
@@ -455,13 +580,14 @@ presentlib build flat-deck.html --strict -o /tmp/flat.pptx
 presentlib build navigation-deck.html --strict -o /tmp/navigation.pptx
 ```
 
-Add `--show-boxes` with `--svg` to draw the layout boxes. Open the `.pptx` in PowerPoint Slide Show mode to test links, Zoom, transitions and animation. The previews do not play them. Opening the files in PowerPoint was not done as part of writing this chapter.
+Add `--show-boxes` with `--svg` to draw the layout boxes. Open the `.pptx` in PowerPoint Slide Show mode to test links, Zoom, transitions and animation. Studio Presenter and Playground fullscreen also play transitions and object animations.
 
 ## See also
 
 - [HTML reference: document structure](../html-reference.md#document-structure), including [`<zoom>`](../html-reference.md#zoom), [`<slide>`](../html-reference.md#slide), [`<section>`](../html-reference.md#section) and [attributes on every element](../html-reference.md#attributes-on-every-element)
 - [API reference: `dev`](../api-reference.md#dev-input) and [diagnostics](../api-reference.md#diagnostics)
 - [CSS reference](../css-reference.md) for deck-level styles
+- [Slide transition reference](../transitions.md) and [object animation reference](../animations.md)
 - [JS and templates](../js-templates.md) for generating repeated slides and sections
 - Previous: [5. Data-driven decks](05-data-driven-decks.md)
 - Next: [7. Templates and reuse](07-templates-and-reuse.md)

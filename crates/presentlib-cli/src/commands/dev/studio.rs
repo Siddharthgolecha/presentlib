@@ -6,8 +6,12 @@ use std::time::Instant;
 
 use cosmic_text::FontSystem;
 use presentlib_ir::{Diagnostic, SlideSection};
+use presentlib_layout::slide_links::{SlideLink, slide_links};
 use presentlib_layout::{LayoutDeck, LayoutOptions};
-use presentlib_svg::{SvgOptions, render_deck_svgs_with_fonts};
+use presentlib_svg::playback::{
+    LayerMode, PlaybackArtwork, PlaybackSettings, prepare_playback_slide,
+};
+use presentlib_svg::{DEFAULT_PREVIEW_BYTE_LIMIT, SvgOptions, render_deck_svgs_with_fonts_bounded};
 use serde::Serialize;
 
 use super::AppState;
@@ -21,12 +25,16 @@ pub struct SlidePayload {
     pub notes: Option<String>,
     pub svg: String,
     pub svg_boxes: String,
+    pub playback: PlaybackSettings,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    links: Vec<SlideLink>,
     objects: Vec<InspectObject>,
 }
 
 #[derive(Debug, Clone, Serialize)]
 pub struct StudioState {
     pub title: Option<String>,
+    pub revision: u64,
     pub width_pt: f32,
     pub height_pt: f32,
     pub build_ms: f64,
@@ -58,6 +66,7 @@ impl Default for StudioRevision {
         Self {
             preview: StudioState {
                 title: None,
+                revision: 0,
                 width_pt: 960.0,
                 height_pt: 540.0,
                 build_ms: 0.0,
@@ -73,7 +82,6 @@ impl Default for StudioRevision {
 
 pub(super) async fn compile_once(state: &Arc<AppState>) -> StudioState {
     let t0 = Instant::now();
-    state.latest.write().await.layout = None;
     let build_state = Arc::clone(state);
     let result = tokio::task::spawn_blocking(move || {
         build_state.compile.run(|| build_revision(&build_state))
@@ -85,8 +93,13 @@ pub(super) async fn compile_once(state: &Arc<AppState>) -> StudioState {
 
     let mut latest = state.latest.write().await;
     match result {
-        Ok(revision) => *latest = revision,
+        Ok(mut revision) => {
+            revision.preview.revision = latest.preview.revision.wrapping_add(1);
+            *latest = revision;
+        }
         Err(err) => {
+            latest.layout = None;
+            latest.preview.revision = latest.preview.revision.wrapping_add(1);
             latest.preview.error = Some(err);
         }
     }
@@ -117,10 +130,11 @@ fn build_revision(state: &AppState) -> Result<StudioRevision, String> {
     if has_errors(&laid.diagnostics) {
         return Err(error_messages(&laid.diagnostics));
     }
-    let slides = slide_payloads(&laid, &mut fonts, base_dir);
+    let slides = slide_payloads(&laid, &mut fonts, base_dir)?;
     Ok(StudioRevision {
         preview: StudioState {
             title: laid.title.clone(),
+            revision: 0,
             width_pt: laid.width_pt,
             height_pt: laid.height_pt,
             build_ms: 0.0,
@@ -152,21 +166,26 @@ fn slide_payloads(
     laid: &LayoutDeck,
     fonts: &mut FontSystem,
     base_dir: Option<&Path>,
-) -> Vec<SlidePayload> {
-    let svgs = render_svgs(laid, fonts, base_dir, false);
-    let svgs_boxes = render_svgs(laid, fonts, base_dir, true);
-    laid.slides
+) -> Result<Vec<SlidePayload>, &'static str> {
+    let svgs = render_svgs(laid, fonts, base_dir, false, DEFAULT_PREVIEW_BYTE_LIMIT)?;
+    let remaining_bytes = DEFAULT_PREVIEW_BYTE_LIMIT - svgs.iter().map(String::len).sum::<usize>();
+    let svgs_boxes = render_svgs(laid, fonts, base_dir, true, remaining_bytes)?;
+    Ok(laid
+        .slides
         .iter()
         .zip(svgs.into_iter().zip(svgs_boxes))
-        .map(|(s, (svg, svg_boxes))| SlidePayload {
+        .zip(slide_links(&laid.slides))
+        .map(|((s, (svg, svg_boxes)), links)| SlidePayload {
             index: s.index,
             name: s.name.clone(),
             notes: s.notes.clone(),
             svg,
             svg_boxes,
+            playback: PlaybackSettings::for_slide(s),
+            links,
             objects: dev_inspect::objects(&s.root, base_dir),
         })
-        .collect()
+        .collect())
 }
 
 fn render_svgs(
@@ -174,8 +193,9 @@ fn render_svgs(
     fonts: &mut FontSystem,
     base_dir: Option<&Path>,
     show_boxes: bool,
-) -> Vec<String> {
-    render_deck_svgs_with_fonts(
+    byte_limit: usize,
+) -> Result<Vec<String>, &'static str> {
+    render_deck_svgs_with_fonts_bounded(
         laid,
         fonts,
         SvgOptions {
@@ -183,5 +203,41 @@ fn render_svgs(
             base_dir: base_dir.map(PathBuf::from),
             ..Default::default()
         },
+        byte_limit,
     )
+}
+
+pub(super) async fn artwork(
+    state: Arc<AppState>,
+    revision: u64,
+    index: usize,
+    mode: LayerMode,
+) -> Result<PlaybackArtwork, String> {
+    let layout = {
+        let latest = state.latest.read().await;
+        if latest.preview.revision != revision {
+            return Err("The preview has changed".into());
+        }
+        latest.layout.clone().ok_or("The preview is rebuilding")?
+    };
+    tokio::task::spawn_blocking(move || {
+        state.compile.run(|| {
+            let mut fonts = state
+                .font_system
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner);
+            prepare_playback_slide(
+                &layout,
+                index,
+                mode,
+                &mut fonts,
+                &SvgOptions {
+                    base_dir: state.input.parent().map(PathBuf::from),
+                    ..SvgOptions::default()
+                },
+            )
+        })
+    })
+    .await
+    .map_err(|error| error.to_string())?
 }

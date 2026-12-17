@@ -1,6 +1,7 @@
 //! Direct OOXML `.pptx` emitter from a resolved `LayoutDeck`.
 
 mod animations;
+mod eot;
 mod ooxml;
 mod package;
 mod reuse;
@@ -9,6 +10,7 @@ mod slide;
 mod snapshot_tests;
 #[cfg(test)]
 mod tests;
+mod transition;
 
 use std::collections::HashMap;
 use std::fs::File;
@@ -128,7 +130,7 @@ pub fn render_pptx_bytes_with(
     if base_dir.is_some() {
         zoom_svg.base_dir = base_dir.map(Path::to_path_buf);
     }
-    let mut parts = new_package_parts(deck, &zoom_svg, font_system);
+    let mut parts = new_package_parts(deck, &zoom_svg, font_system)?;
     let slide_targets = build_slide_targets(&deck.slides);
 
     let (layouts, layout_num_by_name) =
@@ -179,22 +181,23 @@ fn new_package_parts(
     deck: &LayoutDeck,
     zoom_svg: &presentlib_svg::SvgOptions,
     font_system: Option<&mut FontSystem>,
-) -> PackageParts {
+) -> Result<PackageParts, PptxError> {
     let media_offset = deck
         .template_pkg
         .as_deref()
         .map_or(0, |t| t.max_media_index);
     let mut parts = PackageParts::with_media_offset(media_offset);
     if deck_contains_zoom(deck) {
-        parts.zoom_previews = match font_system {
-            Some(font_system) => {
-                presentlib_svg::rasterize_zoom_previews_with_fonts(deck, font_system, zoom_svg)
-            }
-            None => presentlib_svg::rasterize_zoom_previews(deck, zoom_svg),
-        };
+        parts.zoom_previews = presentlib_svg::rasterize_zoom_previews_bounded(
+            deck,
+            font_system,
+            zoom_svg,
+            presentlib_svg::DEFAULT_PREVIEW_BYTE_LIMIT,
+        )
+        .map_err(|message| PptxError::InvalidZoom(message.to_string()))?;
         parts.zoom_sections = deck.sections.clone();
     }
-    parts
+    Ok(parts)
 }
 
 fn deck_contains_zoom(deck: &LayoutDeck) -> bool {

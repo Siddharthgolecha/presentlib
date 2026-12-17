@@ -9,6 +9,7 @@ presentlib accepts almost any input. A deck can build without a message and stil
 - [Exporting previews](#exporting-previews)
 - [Text fit](#text-fit)
 - [Accessibility](#accessibility)
+- [Timed slides and awkward wraps](#timed-slides-and-awkward-wraps)
 - [Rendering with LibreOffice](#rendering-with-libreoffice)
 - [Silently ignored input](#silently-ignored-input)
 - [A CI check](#a-ci-check)
@@ -22,6 +23,7 @@ The examples are in [`examples/guide/09-quality-and-pitfalls/`](../../examples/g
 | [`broken.html`](../../examples/guide/09-quality-and-pitfalls/broken.html) | **Intentionally failing.** Packs six mistakes into four slides. Do not copy it. |
 | [`fixed.html`](../../examples/guide/09-quality-and-pitfalls/fixed.html) | The same content, corrected. Passes strict lint and build. |
 | [`accessibility.html`](../../examples/guide/09-quality-and-pitfalls/accessibility.html) | Informative and decorative visuals. Passes `lint --accessibility --strict`. |
+| [`timing-and-wraps.html`](../../examples/guide/09-quality-and-pitfalls/timing-and-wraps.html) | **Intentionally failing.** A slide that advances too early, a cramped label and a number split from its unit, each beside its fix. |
 | [`ci.sh`](../../examples/guide/09-quality-and-pitfalls/ci.sh) | The CI script from [A CI check](#a-ci-check). |
 
 Commands below were run from the repository root with the CLI built from this repository. Output is copied from those runs.
@@ -30,8 +32,9 @@ Commands below were run from the repository root with the CLI built from this re
 
 | Tool | Answers | Needs |
 |---|---|---|
-| `presentlib lint` | Does text overflow, or does anything fall off the slide? | Nothing |
+| `presentlib lint` | Does text overflow, does anything fall off the slide, and does `advance-after` cut off an effect? | Nothing |
 | `presentlib lint --accessibility` | Do informative visuals have a description? | Nothing |
+| `presentlib lint --typography` | Does short text wrap, or a number land on a different line from its unit? | Nothing |
 | `presentlib build --svg DIR` (and `--png`, `--pdf`) | What does it look like? | Nothing |
 | `--show-boxes` | Where did each element end up? | Nothing |
 | `presentlib inspect --layout` | What exact positions did layout produce? | Nothing |
@@ -41,7 +44,7 @@ Run strict lint first, then look at a render. Use `inspect --layout` when you ne
 
 ```mermaid
 flowchart LR
-  A[Edit deck] --> B[lint --strict --accessibility]
+  A[Edit deck] --> B[lint --strict --accessibility --typography]
   B -->|Warnings| A
   B -->|Clean| C[build --strict]
   C --> D[Look at --svg or --png preview]
@@ -50,7 +53,7 @@ flowchart LR
   E --> F[Open in PowerPoint and check]
 ```
 
-Lint covers geometry and, with the flag, missing descriptions. The preview step stays in the sequence because the silent table below passes lint.
+Lint covers geometry and slide timing. With the flags, it also checks descriptions and awkward wraps. The preview step stays in the sequence because the silent table below passes lint.
 
 ## Lint and strict mode
 
@@ -321,6 +324,49 @@ Important considerations:
 - A bare `decorative` attribute works. So do `decorative="true"` and `decorative="1"`.
 - The badge in the example is a white-stroke SVG, so it sits on a coloured `<box>`. On a white slide it would be invisible, and nothing would warn you.
 
+## Timed slides and awkward wraps
+
+Problem: a self-running slide moves on while an effect is still playing, or a label that looked fine breaks in an odd place.
+
+[`timing-and-wraps.html`](../../examples/guide/09-quality-and-pitfalls/timing-and-wraps.html) has one of each, next to the fixed version:
+
+```bash
+presentlib lint examples/guide/09-quality-and-pitfalls/timing-and-wraps.html --strict --typography
+```
+
+```text
+warning [slide 1 (15:3)]: advance-after is 3000ms but the automatic effects run until 3600ms; the slide advances on the timer and cuts off effects still running. Set advance-after to at least 3600ms
+warning [slide 2 (24:5)]: <p> short text wraps onto 2 lines ("LEAVING THE" / "PAD"); widen or shorten it, or break it with <br>
+warning [slide 2 (28:5)]: <p> "406,771" and "km" are split across lines ("A record distance of 406,771" / "km from Earth."); join them with &nbsp;
+```
+
+Exit code `1`. Without `--typography`, the same run prints only the first warning.
+
+### Effects cut off by `advance-after`
+
+The timer starts when the incoming transition ends. PowerPoint advances when it fires, even if effects are still running, and Studio and Playground do the same. Lint runs this check on every deck, with no flag.
+
+- It times the automatic effects: those set to With Previous or After Previous before the first click. An After Previous effect starts when the longest effect before it ends. On slide 1, the second paragraph starts at 600 ms, after the title, and adds a 2,400 ms delay and a 600 ms fade, so it ends at 3,600 ms.
+- Repeat counts and auto-reverse are included. An effect that repeats until the slide ends or the next click is left out, because it is meant to be cut off. On-click effects are left out too.
+- A timed caption that only fades in still needs reading time after it appears, and lint cannot know how long that is. Leave that time in `advance-after` yourself. [`presentlib.motion`](../js-templates.md#motion-helpers) computes both from the same steps.
+
+### Wraps, with `--typography`
+
+The flag reports two things:
+
+- **Short text that wraps.** Six words or fewer on more than one line, in a heading, paragraph or shape. These are usually labels, where a wrap is rarely planned.
+- **A number split from its unit.** A line that ends with a number while the next starts with a unit such as `m`, `km`, `t`, `%` or `million`. This is reported for text of any length.
+
+The check uses the line breaks of the SVG previews. PowerPoint measures text itself, so a label that only just fits in the preview can break at a different place in PowerPoint. Give a label room, or break it yourself.
+
+| To fix | Do |
+|---|---|
+| A label that wraps by accident | Widen the box, or shorten the text. The example uses `FUELLED MASS` in a wider box. |
+| A label that should take two lines | Put a `<br />` where it should break. Lint does not report authored breaks. |
+| A number and its unit | Join them with `&nbsp;`, as in `406,771&nbsp;km`. The non-breaking space is kept in the `.pptx`. |
+
+The flag is off by default because a short title on two lines is a common, deliberate choice. Lists, tables, charts, SmartArt, rotated text and slide layouts are not checked.
+
 ## Rendering with LibreOffice
 
 The SVG preview is presentlib's rendering. PowerPoint draws from the `.pptx`, so `verify` checks that file with a different renderer:
@@ -354,7 +400,7 @@ Each row was verified by building a pair of minimal decks, one with the construc
 | `calc()` | The declaration is dropped, the default applies | A fixed length, `%`, or `flex` |
 | `em`, `rem`, `vw`, `vh` units | Dropped. A 960 pt wide box stayed 960 pt wide. | `pt`, `px` or `%` |
 | `@media` | The block is skipped, its rules do not apply | Separate decks or build-time script |
-| `@import`, `@keyframes` | The statement is skipped. The next rule still applies and nothing is imported. | `<link rel="stylesheet">`, element animation attributes |
+| `@import`, `@keyframes` | The statement is skipped. The next rule still applies and nothing is imported. | `<link rel="stylesheet">`, [PowerPoint animation presets](../animations.md) |
 | Attribute selectors (`[height]`) | Rule not applied | A class |
 | `+` and `~` combinators (`.k + .k`) | Rule not applied | A class |
 | `:hover`, `:not()` | The pseudo-class is dropped and the rest of the selector still matches. In testing, `.k:hover { background: red }` made every `.k` red. | A plain class |
@@ -419,7 +465,9 @@ In each case the output was identical to the default, and nothing was printed.
 | An element past the slide edge by more than 1 pt | `<tag> extends outside slide bounds (…)` |
 | SmartArt text or shapes that do not fit | SmartArt messages |
 | An unknown `layout` name | `<slide> references unknown layout '…'` |
+| An automatic effect still running when `advance-after` fires | `advance-after is Nms but the automatic effects run until Mms; …` |
 | With `--accessibility` | The two accessibility messages above |
+| With `--typography` | The two wrap messages above |
 
 ### Gaps in lint
 

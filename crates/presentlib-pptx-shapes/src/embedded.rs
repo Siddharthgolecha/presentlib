@@ -252,12 +252,13 @@ pub fn emit_smartart(em: &mut SlideEmitter<'_>, ln: &LayoutNode, spec: &SmartArt
         })
         .collect();
 
-    let pkg = presentlib_smartart::build_ooxml_smartart(
+    let pkg = presentlib_smartart::build_ooxml_smartart_at_size(
         spec,
         &layout,
         &rids.drawing,
         &media_targets,
         em.theme,
+        (ln.rect.width, ln.rect.height),
     );
     em.parts.diagrams.push(DiagramPart {
         index: diagram_idx,
@@ -267,6 +268,7 @@ pub fn emit_smartart(em: &mut SlideEmitter<'_>, ln: &LayoutNode, spec: &SmartArt
         quick_style_xml: pkg.quick_style_xml,
         drawing_xml: pkg.drawing_xml,
         drawing_rels_xml: pkg.drawing_rels_xml,
+        data_rels_xml: pkg.data_rels_xml,
     });
 
     let gid = em.alloc_id();

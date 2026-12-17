@@ -7,6 +7,7 @@ mod escape;
 mod media;
 mod node;
 mod paint;
+pub mod playback;
 mod renderer;
 mod shapes;
 mod table;
@@ -23,10 +24,13 @@ use presentlib_ir::{AssetProvider, AssetSource, FontResolver, Theme};
 use presentlib_layout::{LayoutDeck, LayoutNode, LayoutSlide, contains_zoom};
 use presentlib_smartart::SmartArtStyleCtx;
 
-use crate::renderer::{RenderSlideInputs, render_slide};
+use crate::renderer::{RenderSlideInputs, render_slide, render_slide_bounded};
 
 /// Corner radius (pt) SmartArt shapes use when the node does not set one.
 const SMARTART_DEFAULT_RADIUS_PT: f32 = 6.0;
+const SVG_BYTE_LIMIT: &str = "SVG output exceeds the preview byte limit";
+/// Default cumulative preview budget for application entry points.
+pub const DEFAULT_PREVIEW_BYTE_LIMIT: usize = 64 * 1024 * 1024;
 
 /// A shared, owned [`AssetProvider`] for [`SvgOptions::assets`]. Cheap to clone.
 #[derive(Clone)]
@@ -44,7 +48,7 @@ impl fmt::Debug for SharedAssets {
     }
 }
 
-/// Options for rendering SVG. The default reproduces the historical output exactly.
+/// Options for rendering SVG.
 ///
 /// To render a deck laid out with a font resolver, set the **same** resolver in
 /// [`font_resolver`](Self::font_resolver) that was given to layout: every `font-family` then
@@ -54,10 +58,12 @@ impl fmt::Debug for SharedAssets {
 pub struct SvgOptions {
     /// Draw dashed layout bounding-box overlays and tag names for debugging.
     pub show_boxes: bool,
+    /// Hide objects whose first visibility effect is an entrance.
+    pub initial_animation_state: bool,
     /// Optional base directory for resolving relative image paths in SmartArt & images.
     pub base_dir: Option<PathBuf>,
-    /// Maps requested font families onto installed ones (see `presentlib-fonts`). `None` prints
-    /// the requested family unchanged.
+    /// Maps requested font families onto installed ones (see `presentlib-fonts`).
+    /// The default SVG stack starts with the authored family.
     pub font_resolver: Option<Arc<dyn FontResolver>>,
     /// Where project images and reused-slide previews come from instead of `base_dir`. Images are
     /// inlined as `data:` URIs because a browser cannot open project paths.
@@ -79,6 +85,15 @@ pub fn render_deck_svgs(deck: &LayoutDeck, opts: SvgOptions) -> Vec<String> {
     render_deck_svgs_with_fonts(deck, &mut font_system, opts)
 }
 
+/// Render SVG previews with a fresh font system and a cumulative byte ceiling.
+pub fn render_deck_svgs_bounded(
+    deck: &LayoutDeck,
+    opts: SvgOptions,
+    byte_limit: usize,
+) -> Result<Vec<String>, &'static str> {
+    render_deck_svgs_with_fonts_bounded(deck, &mut new_font_system(deck), opts, byte_limit)
+}
+
 /// Like [`render_deck_svgs`], reusing an existing `cosmic_text::FontSystem` for sub-5ms rebuilds.
 ///
 /// Pass the same `FontSystem` that laid the deck out so the preview wraps and measures the same.
@@ -87,13 +102,27 @@ pub fn render_deck_svgs_with_fonts(
     font_system: &mut FontSystem,
     opts: SvgOptions,
 ) -> Vec<String> {
+    render_deck_svgs_with_fonts_bounded(deck, font_system, opts, usize::MAX)
+        .expect("unbounded deck SVG render")
+}
+
+/// Render slide previews within a cumulative SVG byte limit. Zoom thumbnails use the
+/// same limit for their intermediate SVGs and for the resulting PNG collection.
+pub fn render_deck_svgs_with_fonts_bounded(
+    deck: &LayoutDeck,
+    font_system: &mut FontSystem,
+    opts: SvgOptions,
+    byte_limit: usize,
+) -> Result<Vec<String>, &'static str> {
     let needs_thumbnails = deck.slides.iter().any(|slide| contains_zoom(&slide.root))
         || deck
             .layouts
             .iter()
             .any(|layout| contains_zoom(&layout.root));
-    let previews = needs_thumbnails.then(|| zoom::previews(deck, font_system, &opts));
-    render_slides(deck, font_system, &opts, previews.as_ref())
+    let previews = needs_thumbnails
+        .then(|| zoom::previews(deck, font_system, &opts, byte_limit))
+        .transpose()?;
+    render_slides(deck, font_system, &opts, previews.as_ref(), byte_limit)
 }
 
 /// Rasterized slide thumbnails for native Zoom objects in PPTX.
@@ -102,7 +131,7 @@ pub fn rasterize_zoom_previews(deck: &LayoutDeck, opts: &SvgOptions) -> Vec<Vec<
 }
 
 fn new_font_system(deck: &LayoutDeck) -> FontSystem {
-    let mut fonts = FontSystem::new();
+    let mut fonts = presentlib_fonts::preview_font_system();
     for font in &deck.loaded_fonts {
         fonts.db_mut().load_font_data(font.bytes.clone());
     }
@@ -118,12 +147,26 @@ pub fn rasterize_zoom_previews_with_fonts(
     zoom::rasterize(deck, font_system, opts)
 }
 
+/// Rasterize Zoom thumbnails within a byte ceiling for the SVG and PNG collections.
+pub fn rasterize_zoom_previews_bounded(
+    deck: &LayoutDeck,
+    font_system: Option<&mut FontSystem>,
+    opts: &SvgOptions,
+    byte_limit: usize,
+) -> Result<Vec<Vec<u8>>, &'static str> {
+    match font_system {
+        Some(font_system) => zoom::rasterize_bounded(deck, font_system, opts, byte_limit),
+        None => zoom::rasterize_bounded(deck, &mut new_font_system(deck), opts, byte_limit),
+    }
+}
+
 fn render_slides(
     deck: &LayoutDeck,
     font_system: &mut FontSystem,
     opts: &SvgOptions,
     zoom: Option<&zoom::ZoomPreviews<'_>>,
-) -> Vec<String> {
+    mut byte_limit: usize,
+) -> Result<Vec<String>, &'static str> {
     let total = deck.slides.len();
     deck.slides
         .iter()
@@ -132,7 +175,7 @@ fn render_slides(
                 .layout
                 .as_deref()
                 .and_then(|name| deck.layouts.iter().find(|l| l.name == name));
-            render_slide(
+            let svg = render_slide_bounded(
                 &RenderSlideInputs {
                     slide,
                     slide_count: total,
@@ -143,6 +186,45 @@ fn render_slides(
                     zoom,
                 },
                 font_system,
+                byte_limit,
+            )?;
+            byte_limit -= svg.len();
+            Ok(svg)
+        })
+        .collect()
+}
+
+/// An authored line of text that the preview renderer wrapped onto more than one line.
+#[derive(Debug, Clone, PartialEq)]
+pub struct TextWrap {
+    /// 1-based slide number.
+    pub slide: usize,
+    pub node_id: Option<String>,
+    pub span: Option<presentlib_ir::SourceSpan>,
+    pub tag: String,
+    /// The visual lines, trimmed, in order. Always two or more.
+    pub lines: Vec<String>,
+}
+
+/// Find the text that wraps in the SVG previews, using the same shaping and fonts as
+/// [`render_deck_svgs`]. Slide layouts and reused PowerPoint slides are skipped.
+pub fn text_wraps(deck: &LayoutDeck, opts: &SvgOptions) -> Vec<TextWrap> {
+    let mut font_system = new_font_system(deck);
+    let total = deck.slides.len();
+    deck.slides
+        .iter()
+        .flat_map(|slide| {
+            renderer::collect_text_wraps(
+                &RenderSlideInputs {
+                    slide,
+                    slide_count: total,
+                    layout_tpl: None,
+                    theme: &deck.theme,
+                    loaded_fonts: &deck.loaded_fonts,
+                    opts,
+                    zoom: None,
+                },
+                &mut font_system,
             )
         })
         .collect()
@@ -216,6 +298,25 @@ mod tests {
         assert_eq!(svgs.len(), 1);
         assert!(svgs[0].contains("<svg"));
         assert!(svgs[0].contains("Hello SVG"));
+    }
+
+    #[test]
+    fn preview_budget_applies_to_the_complete_deck() {
+        let html = "<deck><slide><p>Agenda</p></slide><slide><p>Schedule</p></slide></deck>";
+        let deck = parse_deck_str(html, None).unwrap();
+        let laid = layout_deck(&style_deck(&deck));
+        let mut fonts = new_font_system(&laid);
+        let opts = SvgOptions::default();
+        let expected = render_deck_svgs_with_fonts(&laid, &mut fonts, opts.clone());
+        let total = expected.iter().map(String::len).sum::<usize>();
+        assert_eq!(
+            render_deck_svgs_with_fonts_bounded(&laid, &mut fonts, opts.clone(), total).unwrap(),
+            expected,
+        );
+        assert_eq!(
+            render_deck_svgs_with_fonts_bounded(&laid, &mut fonts, opts, total - 1),
+            Err(SVG_BYTE_LIMIT),
+        );
     }
 
     #[test]

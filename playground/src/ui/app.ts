@@ -200,6 +200,8 @@ export class PlaygroundApp {
 
     // Right Preview Pane
     this.previewPane = new PreviewPane(this.store, {
+      preparePlayback: (revision, index, mode) => this.client.preparePlayback(revision, index, mode),
+      onPlaybackError: () => this.toast.show({ message: "Slide transition preview unavailable.", type: "warning" }),
       onToggleBoxes: () => {
         const next = !this.store.getState().showBoxes;
         this.store.setState({ showBoxes: next });

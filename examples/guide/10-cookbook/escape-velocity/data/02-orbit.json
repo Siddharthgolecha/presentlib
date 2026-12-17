@@ -1,0 +1,415 @@
+{
+  "chapter": {"key": "orbit", "label": "CHAPTER II · LIVING IN ORBIT"},
+  "beats": [
+      {
+        "id": "orb-scale",
+        "year": "1971 – 2026",
+        "lead": 2700,
+        "captions": [
+              "In 1971 the Soviet Union launched Salyut 1, the first space station: 18 tonnes and 16 m long.",
+              "Skylab, America's first station, followed in 1973. Mir grew module by module from 1986 to 1996.",
+              "The ISS dwarfs them all: 420 tonnes, 109 m end to end, one yard short of a football field.",
+              "Inside are 388 m³ of living space, six sleeping quarters, two bathrooms, a gym and a 360° window.",
+              "China's Tiangong, completed in 2022, has about a quarter of the ISS's mass. Both stations are crewed today."
+            ],
+        "stats": [
+            {"v": "419.7", "u": "t", "l": "ISS MASS", "at": [2, 900]},
+            {"v": "109", "u": "m", "l": "END TO END", "at": [2, 1500]},
+            {"v": "94", "u": "m", "l": "TRUSS LENGTH", "at": [2, 2100]},
+            {"v": "388", "u": "m³", "l": "HABITABLE VOLUME", "at": [3, 500]},
+            {"v": "1,005", "u": "m³", "l": "PRESSURISED VOLUME", "at": [3, 1100]},
+            {"v": "75–90", "u": "kW", "l": "FROM 8 SOLAR ARRAYS", "at": [3, 1700]}
+          ],
+        "hots": [
+            {
+              "x": 724,
+              "y": 376,
+              "at": [2, 2600],
+              "b": "Truss",
+              "t": "a 94 m girder for power, cooling and the robot arm"
+            },
+            {
+              "x": 669,
+              "y": 325,
+              "at": [2, 3400],
+              "b": "Solar arrays",
+              "t": "eight wings, 73 m from tip to tip"
+            },
+            {
+              "x": 783,
+              "y": 416,
+              "at": [3, 300],
+              "b": "Modules",
+              "t": "pressurised rooms, 67 m along the long axis"
+            },
+            {"x": 783, "y": 338, "at": [3, 2400], "b": "Ports", "t": "up to eight spacecraft docked at once"}
+          ],
+        "sources": ["orb-nasa-iss", "orb-stations"]
+      },
+      {
+        "id": "orb-build",
+        "year": "1998 – 2011",
+        "lead": 2400,
+        "captions": [
+              "Assembly began in November 1998, when a Russian Proton rocket launched Zarya, the first module.",
+              "Two weeks later, Endeavour brought Unity. Zvezda added crew quarters in July 2000.",
+              "On 2 November 2000 the first crew moved in. People have lived aboard ever since.",
+              "Then came Destiny, the truss and labs from Europe and Japan. The last solar wings arrived in 2009.",
+              "It took 42 assembly flights, 37 of them by Space Shuttle, and more than a decade of work.",
+              "This is the result, photographed from a departing Soyuz on 4 October 2018."
+            ],
+        "stats": [
+            {"v": "26", "u": "yrs", "l": "CREWED\nNONSTOP", "at": [2, 1200]},
+            {"v": "298", "u": "", "l": "VISITORS,\n26\u00a0NATIONS", "at": [2, 2400]},
+            {"v": "42", "u": "", "l": "ASSEMBLY\nFLIGHTS", "at": [4, 300]},
+            {"v": "37", "u": "", "l": "BY SPACE\nSHUTTLE", "at": [4, 1100]}
+          ],
+        "hots": [
+            {
+              "x": 329.5,
+              "y": 374.5,
+              "at": [0, 2600],
+              "part": "zarya",
+              "from": "bottom",
+              "yr": "1998",
+              "b": "Zarya",
+              "t": "20 Nov 1998 · Proton · power and propulsion"
+            },
+            {
+              "x": 329.5,
+              "y": 329.5,
+              "at": [1, 600],
+              "part": "unity",
+              "from": "top",
+              "yr": "1998",
+              "b": "Unity",
+              "t": "4 Dec 1998 · Endeavour, STS-88"
+            },
+            {
+              "x": 329.5,
+              "y": 422,
+              "at": [1, 3000],
+              "part": "zvezda",
+              "from": "bottom",
+              "yr": "2000",
+              "b": "Zvezda",
+              "t": "12 Jul 2000 · Proton · crew quarters"
+            },
+            {
+              "x": 329.5,
+              "y": 279.5,
+              "at": [3, 500],
+              "part": "destiny",
+              "from": "top",
+              "yr": "2001",
+              "b": "Destiny",
+              "t": "7 Feb 2001 · Atlantis · US laboratory"
+            },
+            {
+              "x": 252,
+              "y": 294.5,
+              "at": [3, 1700],
+              "part": "truss",
+              "from": "left",
+              "yr": "2002",
+              "b": "Truss",
+              "t": "2002–2009 · spine, radiators, robot arm"
+            },
+            {
+              "x": 304.5,
+              "y": 217,
+              "at": [3, 2900],
+              "part": "harmony",
+              "from": "top",
+              "yr": "2007",
+              "b": "Harmony",
+              "t": "23 Oct 2007 · Discovery · Node 2"
+            },
+            {
+              "x": 364.5,
+              "y": 255,
+              "at": [3, 3800],
+              "part": "columbus",
+              "from": "right",
+              "yr": "2008",
+              "b": "Columbus",
+              "t": "7 Feb 2008 · Atlantis · ESA laboratory"
+            },
+            {
+              "x": 265.5,
+              "y": 227,
+              "at": [3, 4700],
+              "part": "kibo",
+              "from": "left",
+              "yr": "2008",
+              "b": "Kibo",
+              "t": "2008–2009 · three Shuttle flights · JAXA"
+            },
+            {
+              "x": 126,
+              "y": 197,
+              "at": [3, 5700],
+              "part": "arrays",
+              "from": "top",
+              "yr": "2009",
+              "b": "Solar wings",
+              "t": "2000–2009 · the eighth arrives Mar 2009"
+            },
+            {
+              "x": 232,
+              "y": 329.5,
+              "at": [4, 1200],
+              "part": "tranquility",
+              "from": "left",
+              "yr": "2010",
+              "b": "Tranquility",
+              "t": "8 Feb 2010 · Endeavour · with the Cupola"
+            }
+          ],
+        "sources": ["orb-nasa-iss", "orb-nasa-assembly", "orb-nasa-visitors"]
+      },
+      {
+        "id": "orb-day",
+        "year": "24 H · GMT",
+        "lead": 900,
+        "captions": [
+              "The ISS circles Earth every 93 minutes, so its crew sees 16 sunrises and 16 sunsets a day.",
+              "The station keeps Greenwich time. Crews wake at 06:00 and plan the day with ground teams around the world.",
+              "At least two hours of daily exercise slows the loss of bone and muscle in weightlessness.",
+              "Science and maintenance fill most of the day. Lunch is at 13:00, and lights out is at 21:30.",
+              "Nearly every drop of water is reused. The recycling system now recovers 98% of it, including urine."
+            ],
+        "stats": [
+            {"v": "16", "u": "", "l": "SUNRISES A DAY", "at": [0, 1800]},
+            {"v": "2.5", "u": "h", "l": "EXERCISE", "at": [2, 700]},
+            {"v": "8.5", "u": "h", "l": "SLEEP", "at": [3, 2600]},
+            {"v": "98%", "u": "", "l": "WATER RECOVERED", "at": [4, 900]}
+          ],
+        "hots": [
+            {"from": 6, "hr": 6.75, "b": "06:00 wake", "t": "hygiene and breakfast, on Greenwich time"},
+            {
+              "from": 7.5,
+              "hr": 7.65,
+              "b": "07:30 planning call",
+              "t": "with control centres in the US, Russia, Europe and Japan"
+            },
+            {"from": 9.75, "hr": 11, "b": "2.5 h exercise", "t": "treadmill, cycle and ARED weight machine"},
+            {"from": 13, "hr": 13.5, "b": "13:00 lunch", "t": "most food is thermostabilised or rehydrated"},
+            {"from": 14, "hr": 16.5, "b": "Science and upkeep", "t": "about 6.5 h of scheduled work a day"},
+            {"from": 21.5, "hr": 1.5, "b": "21:30 sleep", "t": "8.5 h in a cabin the size of a phone booth"}
+          ],
+        "sources": ["orb-nasa-iss", "orb-nasa-day", "orb-nasa-water"]
+      },
+      {
+        "id": "orb-shuttle",
+        "year": "1981 – 2011",
+        "lead": 900,
+        "captions": [
+              "On 12 April 1981, Columbia launched with two pilots aboard: the first winged, reusable spacecraft to reach orbit.",
+              "Over 30 years, five orbiters flew 135 missions and carried 355 people from 16 countries.",
+              "They launched Hubble, docked with Mir nine times and flew 37 missions to build and supply the ISS.",
+              "Two were lost with their crews: Challenger in 1986, Columbia in 2003. Fourteen people died.",
+              "Atlantis landed for the last time on 21 July 2011. The US then flew crews on Russian Soyuz until 2020."
+            ],
+        "stats": [
+            {"v": "135", "u": "", "l": "MISSIONS", "at": [1, 500]},
+            {"v": "355", "u": "", "l": "PEOPLE", "at": [1, 1300]},
+            {"v": "852", "u": "", "l": "SEATS FLOWN", "at": [1, 2100]},
+            {"v": "16", "u": "", "l": "COUNTRIES", "at": [1, 2900]},
+            {"v": "21,152", "u": "", "l": "ORBITS", "at": [4, 500]},
+            {"v": "1,323", "u": "", "l": "DAYS IN SPACE", "at": [4, 1300]}
+          ],
+        "hots": [
+            {"yr": 1981, "b": "STS-1", "t": "Columbia · Young and Crippen · 54 h"},
+            {"yr": 1983, "b": "STS-7", "t": "Sally Ride, first American woman in space"},
+            {"yr": 1986, "b": "Challenger", "t": "lost 73 s after launch · 28 Jan 1986"},
+            {"yr": 1990, "b": "Hubble", "t": "deployed by Discovery on STS-31"},
+            {"yr": 1995, "b": "Mir", "t": "STS-71, the first of nine dockings"},
+            {"yr": 1998, "b": "ISS", "t": "STS-88 joins Unity to Zarya"},
+            {"yr": 2003, "b": "Columbia", "t": "lost during re-entry · 1 Feb 2003"},
+            {"yr": 2011, "b": "STS-135", "t": "Atlantis, the 135th and final flight"}
+          ],
+        "sources": ["orb-nasa-shuttle", "orb-space-com"]
+      },
+      {
+        "id": "orb-price",
+        "year": "1967 – 2026",
+        "lead": 900,
+        "captions": [
+              "Every kilogram sent to orbit has a price. On the space shuttle it was about $65,400, in 2021 dollars.",
+              "Saturn V cost about $5,400 per kilogram, because each launch lifted around 140 tonnes at once.",
+              "Falcon 9, whose first stage lands and flies again, brought it to about $2,600. The first landing came in 2015.",
+              "Falcon Heavy is about $1,500. A million dollars now lifts 667 kg; on the shuttle it bought 15.",
+              "Cheaper launches changed who goes. Since 2020, NASA has bought crew flights to the ISS as a service."
+            ],
+        "stats": [
+            {"v": "2015", "u": "", "l": "FIRST BOOSTER LANDING, 21 DEC", "at": [2, 1500]},
+            {"v": "680+", "u": "", "l": "BOOSTER LANDINGS BY DEC 2026", "at": [2, 2300]}
+          ],
+        "sources": ["orb-csis", "orb-nasa-jones", "orb-landings"]
+      }
+    ],
+  "data": {
+      "orbStations": [
+            {
+              "kind": "salyut",
+              "name": "Salyut 1",
+              "years": "1971 · 18.4 t",
+              "note": "175 days in orbit",
+              "cx": 95,
+              "at": [0, 700]
+            },
+            {
+              "kind": "skylab",
+              "name": "Skylab",
+              "years": "1973–79 · 77 t",
+              "note": "3 crews, 171 days",
+              "cx": 205,
+              "at": [1, 300]
+            },
+            {
+              "kind": "mir",
+              "name": "Mir",
+              "years": "1986–2001 · 130 t",
+              "note": "crewed for 12.5 years",
+              "cx": 330,
+              "at": [1, 2600]
+            },
+            {
+              "kind": "tiangong",
+              "name": "Tiangong",
+              "years": "2021– · ≈100 t",
+              "note": "crew of 3, 6 at handover",
+              "cx": 482,
+              "at": [4, 300]
+            },
+            {
+              "kind": "iss",
+              "name": "ISS",
+              "years": "1998–2030 · 420 t",
+              "note": "crewed since Nov 2000",
+              "cx": 770,
+              "at": [2, 200]
+            }
+          ],
+      "orbSchedule": [
+            {"from": 0, "to": 6, "kind": "sleep"},
+            {"from": 6, "to": 7.5, "kind": "personal"},
+            {"from": 7.5, "to": 7.75, "kind": "call"},
+            {"from": 7.75, "to": 9.75, "kind": "work"},
+            {"from": 9.75, "to": 12.25, "kind": "exercise"},
+            {"from": 12.25, "to": 13, "kind": "work"},
+            {"from": 13, "to": 14, "kind": "meal"},
+            {"from": 14, "to": 19.08, "kind": "work"},
+            {"from": 19.08, "to": 19.5, "kind": "call"},
+            {"from": 19.5, "to": 21.5, "kind": "personal"},
+            {"from": 21.5, "to": 24, "kind": "sleep"}
+          ],
+      "orbScheduleKey": [
+              {"kind": "sleep", "label": "Sleep"},
+              {"kind": "personal", "label": "Personal"},
+              {"kind": "call", "label": "Ground call"},
+              {"kind": "work", "label": "Work"},
+              {"kind": "exercise", "label": "Exercise"},
+              {"kind": "meal", "label": "Lunch"}
+            ],
+      "orbFlights": [
+            {"y": 1981, "n": 2},
+            {"y": 1982, "n": 3},
+            {"y": 1983, "n": 4},
+            {"y": 1984, "n": 5},
+            {"y": 1985, "n": 9},
+            {"y": 1986, "n": 2, "lost": 1},
+            {"y": 1987, "n": 0},
+            {"y": 1988, "n": 2},
+            {"y": 1989, "n": 5},
+            {"y": 1990, "n": 6, "hub": 1},
+            {"y": 1991, "n": 6},
+            {"y": 1992, "n": 8},
+            {"y": 1993, "n": 7, "hub": 1},
+            {"y": 1994, "n": 7},
+            {"y": 1995, "n": 7, "mir": 2},
+            {"y": 1996, "n": 7, "mir": 2},
+            {"y": 1997, "n": 8, "mir": 3, "hub": 1},
+            {"y": 1998, "n": 5, "mir": 2, "iss": 1},
+            {"y": 1999, "n": 3, "iss": 1, "hub": 1},
+            {"y": 2000, "n": 5, "iss": 4},
+            {"y": 2001, "n": 6, "iss": 6},
+            {"y": 2002, "n": 5, "iss": 4, "hub": 1},
+            {"y": 2003, "n": 1, "lost": 1},
+            {"y": 2004, "n": 0},
+            {"y": 2005, "n": 1, "iss": 1},
+            {"y": 2006, "n": 3, "iss": 3},
+            {"y": 2007, "n": 3, "iss": 3},
+            {"y": 2008, "n": 4, "iss": 4},
+            {"y": 2009, "n": 5, "iss": 4, "hub": 1},
+            {"y": 2010, "n": 3, "iss": 3},
+            {"y": 2011, "n": 3, "iss": 3}
+          ],
+      "orbFlightKey": [
+              {"kind": "iss", "label": "ISS", "n": 37},
+              {"kind": "mir", "label": "Mir", "n": 9},
+              {"kind": "hub", "label": "Hubble", "n": 6},
+              {"kind": "lost", "label": "Lost", "n": 2},
+              {"kind": "other", "label": "Science, satellites, other", "n": 81}
+            ],
+      "orbOrbiters": [
+            {"name": "Columbia", "n": 28, "years": "1981–2003"},
+            {"name": "Challenger", "n": 10, "years": "1983–86"},
+            {"name": "Discovery", "n": 39, "years": "1984–2011"},
+            {"name": "Atlantis", "n": 33, "years": "1985–2011"},
+            {"name": "Endeavour", "n": 25, "years": "1992–2011"}
+          ],
+      "orbCost": [
+          {"name": "Saturn V", "years": "1967–73", "usd": 5400, "at": [1, 300]},
+          {"name": "Space Shuttle", "years": "1981–2011", "usd": 65400, "at": [0, 1600]},
+          {"name": "Falcon 9", "years": "2010–", "usd": 2600, "at": [2, 600]},
+          {"name": "Falcon Heavy", "years": "2018–", "usd": 1500, "at": [3, 300]}
+        ]
+    },
+  "sources": {
+      "orb-nasa-iss": "NASA, International Space Station Facts and Figures",
+      "orb-nasa-assembly": "NASA, International Space Station assembly elements and launch dates",
+      "orb-nasa-visitors": "NASA, Space Station visitors by country (1 Oct 2026)",
+      "orb-stations": "Wikipedia infoboxes for Salyut 1, Skylab, Mir and Tiangong (NSSDCA and CMSA figures)",
+      "orb-nasa-day": "NASA sleep-shift studies: nominal ISS crew day 06:00–21:30 GMT",
+      "orb-nasa-water": "NASA, ISS Environmental Control and Life Support reaches 98% water recovery (2023)",
+      "orb-nasa-shuttle": "NASA Kennedy Space Center, Space Shuttle Era Facts (FS-2011-7-142-KSC)",
+      "orb-space-com": "Space.com, NASA's Space Shuttle by the Numbers (2011)",
+      "orb-csis": "CSIS Aerospace Security, Space Launch to Low Earth Orbit: How Much Does It Cost? (FY2021 dollars)",
+      "orb-nasa-jones": "H. W. Jones, The Recent Large Reduction in Space Launch Cost, NASA NTRS (2018)",
+      "orb-landings": "SpaceX Falcon launch and landing tallies, December 2026"
+    },
+  "credits": [
+      {
+        "file": "assets/orbit-iss.png",
+        "id": "iss056e201262",
+        "credit": "NASA/JSC",
+        "title": "The ISS from Soyuz MS-08, 4 Oct 2018 (cut out)"
+      },
+      {
+        "file": "assets/orbit-cupola.jpg",
+        "id": "iss043e241729",
+        "credit": "NASA/JSC (Terry Virts)",
+        "title": "Selfie in the Cupola, Expedition 43, 2015"
+      },
+      {
+        "file": "assets/orbit-exercise.png",
+        "id": "iss040e074772",
+        "credit": "NASA/JSC",
+        "title": "Steve Swanson on the COLBERT treadmill, 2014 (cut out)"
+      },
+      {
+        "file": "assets/orbit-sts1.jpg",
+        "id": "S81-30498",
+        "credit": "NASA/JSC",
+        "title": "Launch of STS-1, Columbia, 12 Apr 1981"
+      },
+      {
+        "file": "assets/orbit-landing.jpg",
+        "id": "NHQ20261001_admin_0012",
+        "credit": "NASA/John Kraus",
+        "title": "Falcon 9 first stage landing after Crew-13, 1 Oct 2026"
+      }
+    ]
+}

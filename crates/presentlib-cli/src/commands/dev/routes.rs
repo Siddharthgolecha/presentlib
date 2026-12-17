@@ -6,12 +6,13 @@ use std::sync::Arc;
 
 use axum::extract::ws::{Message, WebSocket, WebSocketUpgrade};
 use axum::extract::{Path as AxumPath, Request, State};
-use axum::http::{HeaderMap, StatusCode, header};
+use axum::http::{StatusCode, header};
 use axum::middleware::{self, Next};
 use axum::response::{Html, IntoResponse, Response};
 use axum::routing::get;
-use axum::{Extension, Router};
+use axum::{Extension, Json, Router};
 use presentlib_pptx::render_pptx_bytes;
+use presentlib_svg::playback::LayerMode;
 
 use super::AppState;
 use crate::pipeline::{file_stem_or_deck, parent_or_cwd};
@@ -22,11 +23,16 @@ pub(super) fn build_router(state: Arc<AppState>, addr: SocketAddr) -> Router {
     Router::new()
         .route("/", get(index_handler))
         .route("/api/state", get(state_handler))
+        .route(
+            "/api/playback/{revision}/{index}/{mode}",
+            get(playback_handler),
+        )
+        .route("/player/{asset}", get(player_asset))
         .route("/api/download.pptx", get(download_pptx_handler))
         .route("/ws", get(ws_handler))
         .route("/{*path}", get(asset_handler))
         .with_state(state)
-        .layer(middleware::from_fn(validate_host_header))
+        .layer(middleware::from_fn(validate_browser_request))
         .layer(Extension(addr))
 }
 
@@ -41,20 +47,43 @@ fn allowed_host_header(host: &str, addr: SocketAddr) -> bool {
     }
 }
 
-async fn validate_host_header(
+async fn validate_browser_request(
     Extension(addr): Extension<SocketAddr>,
     req: Request,
     next: Next,
 ) -> Response {
-    let valid = req
-        .headers()
+    let headers = req.headers();
+    let Some(host) = headers
         .get(header::HOST)
         .and_then(|v| v.to_str().ok())
-        .is_some_and(|host| allowed_host_header(host, addr));
-    if !valid {
+        .filter(|host| allowed_host_header(host, addr))
+    else {
+        return StatusCode::FORBIDDEN.into_response();
+    };
+    let same_origin = headers.get_all(header::ORIGIN).iter().all(|origin| {
+        origin
+            .to_str()
+            .ok()
+            .and_then(|s| s.strip_prefix("http://"))
+            .is_some_and(|origin_host| origin_host.eq_ignore_ascii_case(host))
+    });
+    let opening_studio = req.uri().path() == "/"
+        && headers
+            .get("sec-fetch-mode")
+            .is_some_and(|mode| mode == "navigate");
+    let local_request = headers
+        .get_all("sec-fetch-site")
+        .iter()
+        .all(|site| site == "same-origin" || site == "none");
+    if !same_origin || !(opening_studio || local_request) {
         return StatusCode::FORBIDDEN.into_response();
     }
-    next.run(req).await
+    let mut response = next.run(req).await;
+    response.headers_mut().insert(
+        "cross-origin-resource-policy",
+        header::HeaderValue::from_static("same-origin"),
+    );
+    response
 }
 
 async fn index_handler() -> Response {
@@ -64,12 +93,63 @@ async fn index_handler() -> Response {
             (header::X_FRAME_OPTIONS, "DENY"),
             (
                 header::CONTENT_SECURITY_POLICY,
-                "frame-ancestors 'none'; object-src 'none'; base-uri 'none'",
+                concat!(
+                    "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; ",
+                    "img-src 'self' data: blob:; media-src blob:; connect-src 'self'; ",
+                    "frame-ancestors 'none'; base-uri 'none'; form-action 'none'"
+                ),
             ),
         ],
         Html(STUDIO_HTML),
     )
         .into_response()
+}
+
+async fn player_asset(AxumPath(asset): AxumPath<String>) -> Response {
+    let (content_type, body) = match asset.as_str() {
+        "studio.mjs" => ("text/javascript", include_str!("../../player/studio.mjs")),
+        "player.mjs" => ("text/javascript", include_str!("../../player/player.mjs")),
+        "effects.mjs" => ("text/javascript", include_str!("../../player/effects.mjs")),
+        "object-player.mjs" => (
+            "text/javascript",
+            include_str!("../../player/object-player.mjs"),
+        ),
+        "object-effects.mjs" => (
+            "text/javascript",
+            include_str!("../../player/object-effects.mjs"),
+        ),
+        "object-scene.mjs" => (
+            "text/javascript",
+            include_str!("../../player/object-scene.mjs"),
+        ),
+        "transitions.css" => ("text/css", include_str!("../../player/transitions.css")),
+        _ => return StatusCode::NOT_FOUND.into_response(),
+    };
+    (
+        [
+            (header::CONTENT_TYPE, content_type),
+            (header::X_CONTENT_TYPE_OPTIONS, "nosniff"),
+        ],
+        body,
+    )
+        .into_response()
+}
+
+async fn playback_handler(
+    State(state): State<Arc<AppState>>,
+    AxumPath((revision, index, mode)): AxumPath<(u64, usize, LayerMode)>,
+) -> Response {
+    match super::studio::artwork(state, revision, index, mode).await {
+        Ok(artwork) => (
+            [
+                (header::CACHE_CONTROL, "no-store"),
+                (header::X_CONTENT_TYPE_OPTIONS, "nosniff"),
+            ],
+            Json(artwork),
+        )
+            .into_response(),
+        Err(error) => (StatusCode::CONFLICT, error).into_response(),
+    }
 }
 
 async fn state_handler(State(state): State<Arc<AppState>>) -> Response {
@@ -151,26 +231,7 @@ fn safe_download_name(name: &str) -> String {
     }
 }
 
-fn allowed_ws_origin(origin: &str, addr: SocketAddr) -> bool {
-    let Some(host) = origin.strip_prefix("http://") else {
-        return false;
-    };
-    allowed_host_header(host, addr)
-}
-
-async fn ws_handler(
-    ws: WebSocketUpgrade,
-    Extension(addr): Extension<SocketAddr>,
-    headers: HeaderMap,
-    State(state): State<Arc<AppState>>,
-) -> Response {
-    if let Some(origin) = headers.get(header::ORIGIN)
-        && !origin
-            .to_str()
-            .is_ok_and(|value| allowed_ws_origin(value, addr))
-    {
-        return StatusCode::FORBIDDEN.into_response();
-    }
+async fn ws_handler(ws: WebSocketUpgrade, State(state): State<Arc<AppState>>) -> Response {
     ws.on_upgrade(|socket| handle_socket(socket, state))
 }
 
@@ -221,6 +282,9 @@ async fn asset_handler(
     if rel.is_empty() || has_hidden_component(rel_path) {
         return StatusCode::FORBIDDEN.into_response();
     }
+    let Some(mime) = mime_for_path(rel_path) else {
+        return StatusCode::FORBIDDEN.into_response();
+    };
 
     let base_dir = parent_or_cwd(&state.input);
     match state
@@ -233,9 +297,9 @@ async fn asset_handler(
                 &bytes,
             ) =>
         {
-            let Some(mime) = mime_for_path(&path) else {
+            if mime_for_path(&path) != Some(mime) {
                 return StatusCode::FORBIDDEN.into_response();
-            };
+            }
             asset_response(mime, bytes)
         }
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
@@ -273,21 +337,25 @@ mod tests {
     use crate::diagrams::DiagramHost;
 
     #[test]
-    fn rejects_cross_origin_websocket_and_unsafe_header_filename() {
-        let addr: SocketAddr = "127.0.0.1:3030".parse().unwrap();
-        assert!(allowed_ws_origin("http://127.0.0.1:3030", addr));
-        assert!(allowed_ws_origin("http://localhost:3030", addr));
-        assert!(!allowed_ws_origin("http://example.org:3030", addr));
-        assert!(!allowed_ws_origin("null", addr));
-        assert!(!allowed_ws_origin("http://localhost:3031", addr));
+    fn rejects_unsafe_header_filename() {
         assert_eq!(safe_download_name("test\"\nname"), "test__name");
     }
 
     /// Minimal HTTP/1.1 GET against `addr`, returning the raw response.
     async fn http_get_with_host(addr: SocketAddr, path: &str, host: &str) -> String {
+        http_get_with_headers(addr, path, host, "").await
+    }
+
+    async fn http_get_with_headers(
+        addr: SocketAddr,
+        path: &str,
+        host: &str,
+        headers: &str,
+    ) -> String {
         use tokio::io::{AsyncReadExt, AsyncWriteExt};
         let mut stream = tokio::net::TcpStream::connect(addr).await.unwrap();
-        let req = format!("GET {path} HTTP/1.1\r\nHost: {host}\r\nConnection: close\r\n\r\n");
+        let req =
+            format!("GET {path} HTTP/1.1\r\nHost: {host}\r\nConnection: close\r\n{headers}\r\n");
         stream.write_all(req.as_bytes()).await.unwrap();
         let mut buf = Vec::new();
         stream.read_to_end(&mut buf).await.unwrap();
@@ -365,6 +433,11 @@ mod tests {
                 .contains("x-frame-options: deny"),
             "{index_http}"
         );
+        assert!(index_http.contains("script-src 'self'"));
+        assert!(index_http.contains(r#"src="/player/studio.mjs""#));
+        let script_http = http_get(addr, "/player/studio.mjs").await;
+        assert!(script_http.starts_with("HTTP/1.1 200 OK"));
+        assert!(script_http.contains("content-type: text/javascript"));
 
         let asset_http = http_get(addr, "/assets/sample.png").await;
         assert!(asset_http.starts_with("HTTP/1.1 200 OK"), "{asset_http}");
@@ -379,6 +452,27 @@ mod tests {
         let rebind = http_get_with_host(addr, "/api/state", "evil.example:3030").await;
         assert!(rebind.starts_with("HTTP/1.1 403"), "{rebind}");
 
+        for headers in [
+            "Sec-Fetch-Site: cross-site\r\n",
+            "Sec-Fetch-Site: same-site\r\n",
+            "Origin: https://example.com\r\n",
+        ] {
+            for path in [
+                "/api/state",
+                "/api/download.pptx",
+                "/ws",
+                "/assets/sample.png",
+            ] {
+                let response = http_get_with_headers(addr, path, &addr.to_string(), headers).await;
+                assert!(response.starts_with("HTTP/1.1 403"), "{response}");
+            }
+        }
+        let headers = format!("Origin: http://{addr}\r\nSec-Fetch-Site: same-origin\r\n");
+        let state_http =
+            http_get_with_headers(addr, "/api/state", &addr.to_string(), &headers).await;
+        assert!(state_http.starts_with("HTTP/1.1 200 OK"));
+        assert!(state_http.contains("cross-origin-resource-policy: same-origin"));
+
         std::fs::write(dir.join(".env"), "SECRET=1").unwrap();
         std::fs::write(dir.join("notes.txt"), "private").unwrap();
         let dotfile = http_get(addr, "/.env").await;
@@ -391,12 +485,12 @@ mod tests {
     }
 
     #[test]
-    fn allowed_ws_origin_matches_loopback_hosts_only() {
+    fn allowed_host_matches_loopback_hosts_only() {
         let addr: SocketAddr = "127.0.0.1:4173".parse().unwrap();
-        assert!(allowed_ws_origin("http://127.0.0.1:4173", addr));
-        assert!(allowed_ws_origin("http://localhost:4173", addr));
-        assert!(allowed_ws_origin("http://[::1]:4173", addr));
-        assert!(!allowed_ws_origin("http://evil.example:4173", addr));
-        assert!(!allowed_ws_origin("http://localhost:9999", addr));
+        assert!(allowed_host_header("127.0.0.1:4173", addr));
+        assert!(allowed_host_header("localhost:4173", addr));
+        assert!(allowed_host_header("[::1]:4173", addr));
+        assert!(!allowed_host_header("evil.example:4173", addr));
+        assert!(!allowed_host_header("localhost:9999", addr));
     }
 }

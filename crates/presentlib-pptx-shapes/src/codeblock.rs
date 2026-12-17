@@ -249,7 +249,6 @@ fn emit_code_text(
         fill = no_fill_xml(),
     );
 
-    let ln_spc_pct = (ln.style.line_height * presentlib_ir::units::OOXML_PCT_UNITS).round() as i32;
     let num_digits = lines.len().max(1).to_string().len().max(2);
     let mut tx_body = El::new("p:txBody")
         .child(body_pr("square", Insets::of(&ln.style), "t"))
@@ -259,7 +258,7 @@ fn emit_code_text(
         let mut p = El::new("a:p").child(
             El::new("a:pPr")
                 .attr("algn", "l")
-                .child(line_spacing(ln_spc_pct)),
+                .child(line_spacing(ln.style.line_height)),
         );
         if line_numbers {
             p = p.child(line_number_run(ln, palette, idx + 1, num_digits));

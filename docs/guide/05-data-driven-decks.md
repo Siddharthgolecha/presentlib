@@ -342,7 +342,7 @@ JavaScript execution is sandboxed to ensure fast, deterministic, and safe builds
 ## Edge cases and considerations
 
 - **Component props evaluate as strings:** Passing a boolean expression like `alert="{{ r.margin < 30 }}"` passes the string `"true"` or `"false"`. In JavaScript, non-empty strings are truthy, so `"false"` evaluates as true. Pass numbers (`alert="{{ condition ? 1 : 0 }}"`) or compare string values explicitly (`alert === 'true'`).
-- **Reserved words in component props fail:** Never use JavaScript reserved keywords as prop names on component use sites (`class`, `for`, `default`, `new`, `if`, `return`, `var`). Props are destructured into local scope; reserved words cause syntax errors like `Unexpected token ')'` or `invalid destructuring target`. Use alternatives such as `variant`, `kind`, `accent`, or `alert`.
+- **Component prop scope.** Use `props.class` for a reserved name and `props.label` when a script variable named `label` already exists.
 - **Paths resolve relative to main deck:** `loadCSV` and `loadJSON` resolve relative to the main deck file directory, regardless of whether the call appears in an included sub-file.
 - **`{{ }}` in `<style>` blocks:** Stylesheets are parsed as static CSS before template evaluation. Interpolation expressions inside `<style>` are not evaluated. Pass dynamic colors or sizes via element attributes or inline `style="..."`.
 - **Empty CSV values:** Missing or empty cells in CSV rows parse as empty strings `""` rather than `null` or `0`. Use `Number(r.val) || 0` when performing arithmetic on optional columns.
@@ -371,7 +371,6 @@ presentlib inspect examples/guide/05-data-driven-decks/deck.html --layout
 | `disallowed path` | `loadCSV` or `loadJSON` received an absolute path or path with `..`. | Place data files inside the deck folder and use relative paths. |
 | `Script execution timed out (>500ms)` | An infinite loop or heavy computation exceeded the sandbox time limit. | Simplify calculations or pre-process data before compilation. |
 | `Invalid p-for syntax` | The directive was not formatted as `item in expr` or `(item, i) in expr`. | Correct the loop expression syntax. |
-| `JavaScript error: Unexpected token ')'` | A component attribute used a reserved word like `class="card"`. | Rename the prop to `variant="card"` or `kind="card"`. |
 
 ## See also
 

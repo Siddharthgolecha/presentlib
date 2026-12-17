@@ -152,6 +152,15 @@ impl SvgRenderer<'_> {
         } else {
             self.theme
         };
+        if self.active_animation {
+            presentlib_charts::render_animated_chart_svg(
+                spec,
+                [ln.rect.x, ln.rect.y, ln.rect.width, ln.rect.height],
+                theme,
+                &mut self.out,
+            );
+            return;
+        }
         presentlib_charts::render_chart_svg(
             spec,
             ln.rect.x,
@@ -188,7 +197,7 @@ impl SvgRenderer<'_> {
             &crate::smartart_style(ln),
             self.theme,
         );
-        presentlib_smartart::render_smartart_svg_with_params(
+        presentlib_smartart::render_smartart_svg_bounded(
             &presentlib_smartart::SmartArtSvgParams {
                 spec,
                 layout: &layout,
@@ -204,6 +213,8 @@ impl SvgRenderer<'_> {
             &mut self.defs,
             &mut self.def_counter,
             &mut self.out,
+            self.active_animation,
+            self.byte_limit,
         );
     }
 }

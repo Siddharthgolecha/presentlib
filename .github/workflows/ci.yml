@@ -11,19 +11,22 @@ jobs:
     name: Rust workspace and CLI
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
         env:
           GIT_DEFAULT_HASH: sha256
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
           python-version: '3.12'
       - name: Install native dependencies
         run: sudo apt-get update && sudo apt-get install -y clang libclang-dev
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
         with:
+          toolchain: stable
           components: rustfmt, clippy
           targets: wasm32-unknown-unknown
-      - uses: Swatinem/rust-cache@v2
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
       - run: cargo fmt --all -- --check
       - run: cargo clippy --workspace --all-targets --locked -- -D warnings
         env:
@@ -33,12 +36,17 @@ jobs:
           PYO3_PYTHON: python3.12
       - run: python3 -m unittest discover -s scripts -p 'test_update_versions.py' -v
       - run: cargo run --locked -p presentlib-cli -- build examples/hello.html -o "$RUNNER_TEMP/hello.pptx"
+      - name: Check the corporate Playground deck with the native CLI
+        run: |
+          target/debug/presentlib lint playground/src/examples/corporate/deck.html --strict --accessibility --typography
+          target/debug/presentlib build playground/src/examples/corporate/deck.html --strict -o "$RUNNER_TEMP/corporate.pptx"
+          target/debug/presentlib verify --native playground/src/examples/corporate/deck.html
       # Type-check only (no codegen, no wasm-bindgen CLI): catches wasm-only breakage cheaply.
       # The full WebAssembly build and the browser tests live in playground.yml.
       - run: cargo check --locked -p presentlib-wasm --target wasm32-unknown-unknown
       # The editor's language metadata is generated from the compiler sources; fail on drift.
       # Plain Node, no npm install, so this costs a few seconds.
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22
       - run: node playground/scripts/gen-language-metadata.mjs --check

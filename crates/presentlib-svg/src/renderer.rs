@@ -21,6 +21,7 @@ pub(crate) struct SvgRenderer<'a> {
     pub(crate) theme: &'a Theme,
     pub(crate) font_system: &'a mut FontSystem,
     pub(crate) opts: &'a SvgOptions,
+    pub(crate) fonts: Option<presentlib_fonts::FontCatalog>,
     /// `<defs>` content (gradients, clip paths, markers).
     pub(crate) defs: String,
     /// Counter used to mint unique ids for entries in `defs`.
@@ -28,6 +29,17 @@ pub(crate) struct SvgRenderer<'a> {
     /// Slide body markup.
     pub(crate) out: String,
     pub(crate) zoom: Option<&'a crate::zoom::ZoomPreviews<'a>>,
+    pub(crate) motion: Option<crate::playback::Capture>,
+    pub(crate) animation_scene: bool,
+    pub(crate) animated_targets: std::collections::HashMap<*const LayoutNode, u32>,
+    pub(crate) animated_backgrounds: std::collections::HashSet<u32>,
+    pub(crate) active_animation: bool,
+    pub(crate) initially_hidden: std::collections::HashSet<*const LayoutNode>,
+    pub(crate) text_builds: std::collections::BTreeSet<u32>,
+    pub(crate) split_text: bool,
+    pub(crate) byte_limit: usize,
+    /// Soft wraps found while rendering, collected only for [`crate::text_wraps`].
+    pub(crate) wraps: Option<Vec<crate::TextWrap>>,
 }
 
 impl<'a> SvgRenderer<'a> {
@@ -36,17 +48,37 @@ impl<'a> SvgRenderer<'a> {
         theme: &'a Theme,
         font_system: &'a mut FontSystem,
         opts: &'a SvgOptions,
+        byte_limit: usize,
     ) -> Self {
+        let fonts = opts
+            .font_resolver
+            .is_none()
+            .then(|| presentlib_fonts::FontCatalog::from_font_system(font_system));
         Self {
             sctx,
             theme,
             font_system,
             opts,
+            fonts,
             defs: String::new(),
             def_counter: 0,
             out: String::new(),
             zoom: None,
+            motion: None,
+            animation_scene: false,
+            animated_targets: Default::default(),
+            animated_backgrounds: Default::default(),
+            active_animation: false,
+            initially_hidden: Default::default(),
+            text_builds: Default::default(),
+            split_text: false,
+            byte_limit,
+            wraps: None,
         }
+    }
+
+    pub(crate) fn within_byte_limit(&self) -> bool {
+        self.out.len().saturating_add(self.defs.len()) <= self.byte_limit
     }
 
     /// Escaped `href` for a project image: a `data:` URI when an asset provider is set.
@@ -54,7 +86,7 @@ impl<'a> SvgRenderer<'a> {
         image_href(src, self.opts.asset_source())
     }
 
-    /// How this render prints and shapes font families (identity without a resolver).
+    /// How this render prints and shapes font families.
     pub(crate) fn font_css(&self) -> FontCss<'a> {
         FontCss {
             resolver: self.opts.font_resolver.as_deref(),
@@ -65,6 +97,9 @@ impl<'a> SvgRenderer<'a> {
         let mut ordered: Vec<&LayoutNode> = children.iter().collect();
         ordered.sort_by_key(|c| c.style.z_index);
         for child in ordered {
+            if !self.within_byte_limit() {
+                break;
+            }
             self.emit_node(child);
         }
     }
@@ -154,33 +189,147 @@ impl SvgRenderer<'_> {
 }
 
 pub(crate) fn render_slide(inputs: &RenderSlideInputs<'_>, font_system: &mut FontSystem) -> String {
-    let slide = inputs.slide;
-    if slide.root.node.attrs.contains_key("pptx") {
-        return render_reused_slide(slide, inputs.opts.asset_source());
+    render_slide_bounded(inputs, font_system, usize::MAX).expect("unbounded slide SVG render")
+}
+
+pub(crate) fn render_slide_bounded(
+    inputs: &RenderSlideInputs<'_>,
+    font_system: &mut FontSystem,
+    byte_limit: usize,
+) -> Result<String, &'static str> {
+    let svg = if inputs.slide.root.node.attrs.contains_key("pptx") {
+        render_reused_slide(inputs.slide, inputs.opts.asset_source())
+    } else {
+        let layers = render_slide_with_layers(inputs, font_system, false, byte_limit);
+        if layers.defs.len().saturating_add(layers.body.len()) > byte_limit {
+            return Err(crate::SVG_BYTE_LIMIT);
+        }
+        layers.svg(&layers.body)
+    };
+    if svg.len() > byte_limit {
+        return Err(crate::SVG_BYTE_LIMIT);
     }
+    Ok(svg)
+}
+
+/// Render a slide's own objects (no background or layout) and return the text that wrapped.
+pub(crate) fn collect_text_wraps(
+    inputs: &RenderSlideInputs<'_>,
+    font_system: &mut FontSystem,
+) -> Vec<crate::TextWrap> {
+    if inputs.slide.root.node.attrs.contains_key("pptx") {
+        return Vec::new();
+    }
+    let slide = inputs.slide;
     let sctx = SlideCtx {
         slide_num: slide.index + 1,
         slide_count: inputs.slide_count,
     };
-    let mut r = SvgRenderer::new(sctx, inputs.theme, font_system, inputs.opts);
+    let mut r = SvgRenderer::new(sctx, inputs.theme, font_system, inputs.opts, usize::MAX);
+    r.wraps = Some(Vec::new());
+    r.emit_children(&slide.root.children);
+    r.wraps.unwrap_or_default()
+}
+
+pub(crate) fn render_slide_with_layers(
+    inputs: &RenderSlideInputs<'_>,
+    font_system: &mut FontSystem,
+    capture_motion: bool,
+    byte_limit: usize,
+) -> crate::playback::RenderedLayers {
+    render_layers(inputs, font_system, capture_motion, false, byte_limit)
+}
+
+pub(crate) fn render_animation_scene(
+    inputs: &RenderSlideInputs<'_>,
+    fonts: &mut FontSystem,
+    byte_limit: usize,
+) -> crate::playback::RenderedLayers {
+    render_layers(inputs, fonts, true, true, byte_limit)
+}
+
+fn render_layers(
+    inputs: &RenderSlideInputs<'_>,
+    font_system: &mut FontSystem,
+    capture_motion: bool,
+    animate: bool,
+    byte_limit: usize,
+) -> crate::playback::RenderedLayers {
+    let slide = inputs.slide;
+    let sctx = SlideCtx {
+        slide_num: slide.index + 1,
+        slide_count: inputs.slide_count,
+    };
+    let mut r = SvgRenderer::new(sctx, inputs.theme, font_system, inputs.opts, byte_limit);
     r.zoom = inputs.zoom;
 
     if !inputs.loaded_fonts.is_empty() {
         r.defs.push_str(&font_face_style(inputs.loaded_fonts));
     }
+    r.motion = capture_motion.then(crate::playback::Capture::default);
+    r.animation_scene = animate;
+    if inputs.opts.initial_animation_state && !animate {
+        use presentlib_ir::animation::{PresetClass, preset_for};
+        use std::collections::HashMap;
+        let mut visibility = HashMap::new();
+        for effect in slide.animations.effects() {
+            if let Some(preset) = preset_for(&effect.authored)
+                && matches!(preset.class, PresetClass::Entrance | PresetClass::Exit)
+                && effect.authored.background != Some(true)
+            {
+                visibility.entry(effect.target).or_insert(preset.class);
+            }
+        }
+        r.initially_hidden = presentlib_layout::animation::target_nodes(&slide.root)
+            .into_iter()
+            .filter(|(key, _)| visibility.get(key) == Some(&PresetClass::Entrance))
+            .map(|(_, node)| node as *const LayoutNode)
+            .collect();
+    }
+    if animate {
+        r.animated_backgrounds = slide
+            .animations
+            .effects()
+            .filter_map(|effect| {
+                (effect.authored.background == Some(true)).then_some(effect.target)
+            })
+            .collect();
+        r.text_builds = slide
+            .animations
+            .effects()
+            .filter_map(|effect| {
+                matches!(effect.authored.build.as_deref(), Some("word" | "character"))
+                    .then_some(effect.target)
+            })
+            .collect();
+        r.animated_targets = presentlib_layout::animation::target_nodes(&slide.root)
+            .into_iter()
+            .filter(|(key, _)| slide.animations.targets.contains_key(key))
+            .map(|(key, node)| (node as *const LayoutNode, key))
+            .collect();
+    }
+    if animate {
+        r.out.push_str("<g data-pl-background=\"true\">");
+    }
     r.emit_slide_background(inputs);
+    if animate {
+        r.out.push_str("</g>");
+    }
+    let background_end = r.out.len();
     if let Some(tpl) = inputs.layout_tpl {
         r.emit_children(&tpl.root.children);
     }
     r.emit_children(&slide.root.children);
 
-    format!(
-        "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 {w} {h}\" width=\"{w}\" height=\"{h}\">\n  <defs>\n{defs}  </defs>\n{body}</svg>\n",
-        w = slide.width_pt,
-        h = slide.height_pt,
-        defs = r.defs,
-        body = r.out
-    )
+    let mut capture = r.motion.unwrap_or_default();
+    capture.background_end = background_end;
+    crate::playback::RenderedLayers {
+        width: slide.width_pt,
+        height: slide.height_pt,
+        defs: r.defs,
+        body: r.out,
+        capture,
+    }
 }
 
 fn render_reused_slide(slide: &LayoutSlide, assets: AssetSource<'_>) -> String {

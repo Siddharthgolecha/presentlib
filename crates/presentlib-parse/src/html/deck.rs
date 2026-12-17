@@ -2,9 +2,8 @@ use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
 use presentlib_ir::{
-    Deck, Direction, Node, NodeKind, NoteBlock, RawElement as Element, RawNode as DomNode,
-    RichSpan, Slide, SlideLayoutDef, SlideSection, Stylesheet, Transition, TransitionKind,
-    security,
+    Deck, Node, NodeKind, NoteBlock, RawElement as Element, RawNode as DomNode, RichSpan, Slide,
+    SlideAdvance, SlideLayoutDef, SlideSection, Stylesheet, Transition, security,
 };
 
 use crate::ParseError;
@@ -193,12 +192,17 @@ fn collect_deck_element(el: &Element, ctx: &mut DeckCollectCtx<'_>) -> Result<()
         "slide" => {
             let slide_idx = ctx.deck.slides.len();
             collect_html_advisories(&el.children, Some(slide_idx), &mut ctx.deck.diagnostics);
-            let slide = lower_slide(
-                el,
-                ctx.deck_header,
-                ctx.deck_footer,
-                ctx.deck.default_transition,
-            )?;
+            let settings = if el.attrs.contains_key("pptx") {
+                (None, SlideAdvance::default())
+            } else {
+                super::transition::settings(
+                    el,
+                    (ctx.deck.default_transition, ctx.deck.default_advance),
+                    Some(slide_idx + 1),
+                    &mut ctx.deck.diagnostics,
+                )
+            };
+            let slide = lower_slide(el, ctx.deck_header, ctx.deck_footer, settings)?;
             charge_lowered_budget(ctx, &slide.root, el)?;
             ctx.deck.slides.push(slide);
         }
@@ -318,49 +322,11 @@ fn apply_slot_defaults(node: &mut Node) {
     }
 }
 
-pub(super) fn parse_transition_attr(el: &Element) -> Option<Transition> {
-    el.attrs.get("transition").and_then(|t| {
-        let kind = match t.trim().to_ascii_lowercase().as_str() {
-            "fade" => TransitionKind::Fade,
-            "push" => TransitionKind::Push,
-            "wipe" => TransitionKind::Wipe,
-            "cut" => TransitionKind::Cut,
-            "zoom" => TransitionKind::Zoom,
-            "morph" => TransitionKind::Morph,
-            "split" => TransitionKind::Split,
-            "reveal" => TransitionKind::Reveal,
-            "cover" => TransitionKind::Cover,
-            _ => return None,
-        };
-        let duration_ms = el
-            .attrs
-            .get("transition-duration")
-            .and_then(|d| d.trim_end_matches("ms").parse::<u32>().ok())
-            .unwrap_or(500);
-        let direction = el
-            .attrs
-            .get("transition-dir")
-            .or_else(|| el.attrs.get("transition-direction"))
-            .and_then(|d| match d.trim().to_ascii_lowercase().as_str() {
-                "left" | "l" => Some(Direction::Left),
-                "right" | "r" => Some(Direction::Right),
-                "up" | "top" | "u" => Some(Direction::Up),
-                "down" | "bottom" | "d" => Some(Direction::Down),
-                _ => None,
-            });
-        Some(Transition {
-            kind,
-            duration_ms,
-            direction,
-        })
-    })
-}
-
 pub(super) fn lower_slide(
     el: &Element,
     deck_header: &[Node],
     deck_footer: &[Node],
-    default_transition: Option<Transition>,
+    (transition, advance): (Option<Transition>, SlideAdvance),
 ) -> Result<Slide, ParseError> {
     if el.attrs.contains_key("pptx") {
         return lower_reused_slide(el);
@@ -369,7 +335,6 @@ pub(super) fn lower_slide(
     let (notes, rich_notes) = resolve_slide_notes(el);
     let children = lower_slide_children(el, deck_header, deck_footer)?;
     let (slide_layout, kind) = resolve_slide_layout_and_kind(el, children);
-    let transition = resolve_slide_transition(el, default_transition);
     let root = build_ir_node(el, "slide", kind);
 
     Ok(Slide {
@@ -377,6 +342,7 @@ pub(super) fn lower_slide(
         notes,
         rich_notes,
         transition,
+        advance,
         layout: slide_layout,
         root,
     })
@@ -469,21 +435,6 @@ fn resolve_slide_layout_and_kind(el: &Element, children: Vec<Node>) -> (Option<S
     (slide_layout, kind)
 }
 
-fn resolve_slide_transition(
-    el: &Element,
-    default_transition: Option<Transition>,
-) -> Option<Transition> {
-    match el
-        .attrs
-        .get("transition")
-        .map(|s| s.trim().to_ascii_lowercase())
-    {
-        Some(ref t) if t == "none" => None,
-        Some(_) => parse_transition_attr(el),
-        None => default_transition,
-    }
-}
-
 fn lower_reused_slide(el: &Element) -> Result<Slide, ParseError> {
     let error = |message: &str| ParseError::Html {
         line: el.span.line,
@@ -520,6 +471,7 @@ fn lower_reused_slide(el: &Element) -> Result<Slide, ParseError> {
         notes: None,
         rich_notes: None,
         transition: None,
+        advance: SlideAdvance::default(),
         layout: None,
         root: build_ir_node(
             el,

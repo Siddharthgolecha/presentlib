@@ -1,0 +1,116 @@
+<!doctype html>
+<deck title="Nightly tests and the release cutoff" size="16:9">
+  <style>
+    slide { background: #F5F5EF; padding: 42pt 52pt; gap: 15pt; font-family: Arial; color: #172D2A; }
+    h1 { font-size: 37pt; line-height: 1.1; }
+    h2 { font-size: 23pt; line-height: 1.1; }
+    p { font-size: 16pt; line-height: 1.25; }
+    .kicker { font-size: 11pt; font-weight: bold; letter-spacing: 1.4pt; color: #386762; }
+    .source { font-size: 11pt; color: #4B615C; }
+    .metric { font-size: 54pt; font-weight: bold; line-height: 1; color: #056050; }
+    .number { width: 52pt; flex-shrink: 0; font-size: 24pt; font-weight: bold; color: #056050; }
+    .band { border-top: 1pt solid #BBC9C2; padding-top: 17pt; gap: 15pt; align-items: start; }
+    .minutes { font-size: 24pt; font-weight: bold; text-align: right; width: 120pt; flex-shrink: 0; }
+    .muted { color: #4B615C; }
+    .selected { background: #0B473E; padding: 23pt; gap: 13pt; color: #FFFFFF; }
+    .selected h2 { color: #FFFFFF; }
+    .alternate { border: 1pt solid #BBC9C2; padding: 23pt; gap: 13pt; }
+    .cost { font-size: 33pt; font-weight: bold; }
+    .option-label { font-size: 11pt; font-weight: bold; letter-spacing: 1pt; }
+  </style>
+  <script>
+    const D = loadJSON("decision.json");
+    const causes = D.causes.map((cause, index) => ({ ...cause, index: index + 1 }));
+    causes.forEach(c => {
+      if (!c.fix || !c.fit) throw new Error("Missing resolution for cause " + c.index);
+    });
+    if (!D.draft && /\[TBD:[^\]]*\]/.test(JSON.stringify(D))) {
+      throw new Error("Unresolved decision brief");
+    }
+    const latest = D.medianMinutes[D.medianMinutes.length - 1];
+    const total = key => causes.reduce((sum, c) => sum + c[key], D.otherMinutes);
+    if (total("minutes") !== latest) throw new Error("Timing split does not reconcile");
+    const projected = total("proposedMinutes");
+    const cost = D.decision.engineers * D.decision.weeks * D.decision.weeklyCostPerEngineer;
+  </script>
+
+  <slide name="Situation">
+    <p class="kicker">RELEASE ENGINEERING · DECISION BRIEF</p>
+    <h1 morph-id="problem">Nightly tests miss the release cutoff</h1>
+    <row flex="1" gap="36pt" align="center">
+      <column flex="3" gap="7pt">
+        <p size="13pt">Median nightly test duration by week (minutes)</p>
+        <chart kind="line" height="238pt" categories="{{ D.weeks.join(', ') }}"
+               alt="The weekly medians were {{ D.medianMinutes.join(', ') }} minutes. The release cutoff is {{ D.cutoffMinutes }} minutes."
+               show-legend="false">
+          <series name="Median run" values="{{ D.medianMinutes.join(', ') }}" color="#056050" marker="circle" />
+          <axis pos="left" min="0" max="240" major-interval="60" />
+          <ref-line axis="left" value="{{ D.cutoffMinutes }}" label="Cutoff" color="#765412" dashed />
+        </chart>
+      </column>
+      <column flex="2" gap="12pt">
+        <p class="metric">{{ latest }}&nbsp;min</p>
+        <p>The run now finishes after the {{ D.cutoffMinutes }}-minute approval window. Gated fixes wait for the next business day.</p>
+      </column>
+    </row>
+    <p class="source">Illustrative weekly CI medians · March 2027</p>
+    <notes><p>Start with the missed release window. The chart and trace are fictional training data. The cutoff is the time available from the start of the nightly run to release approval.</p></notes>
+  </slide>
+
+  <slide name="Causes" transition="morph" transition-option="objects" transition-duration="450ms">
+    <p class="kicker" morph-id="problem">NIGHTLY TESTS MISS THE RELEASE CUTOFF</p>
+    <h1>Two workloads account for the delay</h1>
+    <column flex="1" justify="center" gap="30pt">
+      <row p-for="c in causes" class="band">
+        <p class="number" morph-id="cause-{{ c.index }}">{{ c.index }}</p>
+        <column flex="1" gap="7pt">
+          <h2>{{ c.cause }}</h2>
+          <p class="muted">{{ c.evidence }}</p>
+        </column>
+        <p class="minutes">{{ c.minutes }}&nbsp;min</p>
+      </row>
+    </column>
+    <p class="source">Illustrative run trace · Remaining checks take {{ D.otherMinutes }} minutes.</p>
+    <notes><p>The two causes are separate. Use the trace to show where time is spent before presenting any proposal.</p></notes>
+  </slide>
+
+  <slide name="Resolution" transition="morph" transition-option="objects" transition-duration="450ms">
+    <p class="kicker">RUNNER AND DATABASE TEST PLAN</p>
+    <h1>Snapshots and sharding target {{ projected }} minutes</h1>
+    <column flex="1" justify="center" gap="30pt">
+      <row p-for="c in causes" class="band">
+        <p class="number" morph-id="cause-{{ c.index }}">{{ c.index }}</p>
+        <column flex="1" gap="7pt">
+          <h2>{{ c.fix }}</h2>
+          <p class="muted">{{ c.fit }}</p>
+        </column>
+        <p class="minutes">{{ c.proposedMinutes }}&nbsp;min</p>
+      </row>
+    </column>
+    <p class="source">Illustrative component replays plus {{ D.otherMinutes }} unchanged minutes. Confirm the estimate over 10 full nightly runs.</p>
+    <notes><p>Restore a known snapshot and balance browser shards by their recent runtimes. Stop the pilot and restore the old job if a result differs from the serial suite. Acceptance requires 10 nightly runs within the cutoff and no dropped tests.</p></notes>
+  </slide>
+
+  <slide name="Decision" transition="fade" transition-duration="280ms">
+    <p class="kicker">{{ D.decision.owner.toUpperCase() }} · DECIDE BY {{ D.decision.by.toUpperCase() }}</p>
+    <h1>Approve the April test pilot</h1>
+    <row flex="1" gap="20pt">
+      <column class="selected" flex="1">
+        <p class="option-label" color="#DEF3E2">OPTION A · RECOMMEND</p>
+        <h2>Fund four weeks of work</h2>
+        <p class="cost">&#36;{{ cost / 1000 }}k</p>
+        <p>{{ D.decision.engineers }} engineers for {{ D.decision.weeks }} weeks. Aim for a {{ projected }}-minute run with the full suite intact.</p>
+        <p>Move one April engineering milestone to reserve capacity.</p>
+      </column>
+      <column class="alternate" flex="1">
+        <p class="option-label muted">OPTION B</p>
+        <h2>Keep the April roadmap</h2>
+        <p class="cost">$0</p>
+        <p>Keep both engineers on their planned work. Move gated approvals to the next business day.</p>
+        <p>Budget an extra business day for each gated release.</p>
+      </column>
+    </row>
+    <p class="source">Illustrative costs · Option A values internal time at $3,000 per engineer-week.</p>
+    <notes><p>Ask the engineering director to choose by the date shown. If choosing A, name the two engineers and the milestone to move. If choosing B, calendar the morning release handoff.</p></notes>
+  </slide>
+</deck>

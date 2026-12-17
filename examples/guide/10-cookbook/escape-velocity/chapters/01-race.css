@@ -1,0 +1,141 @@
+/* Chapter I · The Race. Every class starts with `race-`; shared roles come from styles.css. */
+
+slide.race-sky { background: linear-gradient(180deg, #2a68d0 0%, #7fb3f2 100%); --soft: #e6efff; --accent: #fde68a; }
+
+/* ---------- I.1 Head-to-head scoreboard ---------- */
+.race-side { position: absolute; top: 50pt; width: 200pt; font-size: 10pt; font-weight: bold; letter-spacing: 3pt; color: #dbe6ff; }
+.race-side.ussr { left: 78pt; }
+.race-side.usa { left: 682pt; text-align: right; }
+.race-tally { position: absolute; top: 62pt; width: 120pt; font-size: 34pt; font-weight: bold; line-height: 1; }
+.race-tally.ussr { left: 78pt; color: #ff8a8a; }
+.race-tally.usa { left: 762pt; text-align: right; color: #ffffff; }
+.race-board-head { position: absolute; left: 300pt; top: 56pt; width: 360pt; gap: 4pt; }
+.race-board-head p { text-align: center; }
+.race-legend { font-size: 9.5pt; color: var(--soft); }
+.race-date { position: absolute; left: 418pt; width: 124pt; font-size: 9pt; font-weight: bold; letter-spacing: 1.2pt; text-align: center; color: #fde68a; }
+.race-chip { position: absolute; width: 330pt; height: 22pt; gap: 8pt; align-items: center; padding: 0 10pt; border-radius: 4pt; }
+.race-chip.ussr { left: 78pt; background: #e5484d; justify-content: flex-end; }
+.race-chip.usa { left: 552pt; background: #ffffff; justify-content: flex-start; }
+.race-chip-b { white-space: nowrap; font-size: 10.5pt; font-weight: bold; }
+.race-chip-t { white-space: nowrap; font-size: 10pt; }
+.race-chip.ussr .race-chip-b { color: #ffffff; }
+.race-chip.ussr .race-chip-t { color: #ffe1e1; }
+.race-chip.usa .race-chip-b { color: #0a2a7a; }
+.race-chip.usa .race-chip-t { color: #3a548f; }
+.race-stats { left: 78pt; top: 440pt; width: 804pt; }
+
+/* ---------- I.2 Vostok 1 mission dial ---------- */
+.race-earth { position: absolute; left: 128pt; top: 166pt; width: 216pt; height: 216pt; }
+.race-dial-min { position: absolute; width: 40pt; font-size: 8pt; font-weight: bold; text-align: center; color: #b9cdfa; }
+.race-dial-title { position: absolute; left: 40pt; top: 56pt; width: 300pt; }
+.race-capsule { position: absolute; width: 46pt; height: 28pt; }
+.race-vostok-panel { left: 500pt; top: 66pt; width: 420pt; }
+.race-vostok-stats { width: 420pt; justify-content: space-between; }
+.race-vostok-stats .stat-v, .race-sv-stats .stat-v, .race-mw-stats .stat-v, .race-profile-stats .stat-v, .race-eagle-stats .stat-v, .race-twelve-stats .stat-v { font-size: 20pt; }
+.race-poyekhali { font-family: Georgia; font-style: italic; font-size: 15pt; color: #ffffff; }
+
+/* ---------- I.3 Saturn V anatomy ---------- */
+.race-part { position: absolute; }
+.race-fig { position: absolute; }
+.race-fig-l { position: absolute; width: 130pt; font-size: 8pt; font-weight: bold; letter-spacing: 1pt; text-align: center; color: #dbe6ff; }
+.race-sv-name { position: absolute; left: 40pt; top: 52pt; width: 170pt; gap: 2pt; }
+.race-sv-panel { left: 500pt; top: 54pt; width: 430pt; gap: 9pt; }
+.race-sv-panel .key { gap: 5pt; }
+.race-sv-panel .title { font-size: 27pt; }
+.race-sv-panel .key-t { font-size: 10pt; }
+.race-f1 { gap: 12pt; align-items: flex-start; }
+.race-f1-photo { width: 112pt; height: 139pt; object-fit: cover; }
+.race-f1-text { flex: 1; gap: 5pt; }
+.race-inline-credit { font-size: 7pt; letter-spacing: 0.6pt; color: #b9cdfa; }
+.race-sv-stats { width: 430pt; justify-content: space-between; }
+
+/* ---------- I.4 Liftoff ---------- */
+.race-curtain { position: absolute; left: 0; top: 40pt; width: 960pt; height: 460pt; background: #000000; opacity: 0.82; }
+.race-pad { position: absolute; left: 0; top: 120pt; width: 960pt; font-size: 10pt; font-weight: bold; letter-spacing: 3pt; text-align: center; color: #9aa3b5; }
+.race-count { position: absolute; left: 330pt; top: 158pt; width: 300pt; font-size: 120pt; font-weight: bold; line-height: 1; text-align: center; color: #ffffff; }
+.race-ignite { position: absolute; left: 230pt; top: 320pt; width: 500pt; font-size: 12pt; font-weight: bold; letter-spacing: 3pt; text-align: center; color: #fbbf24; }
+.race-go { position: absolute; left: 0; top: 196pt; width: 960pt; font-size: 64pt; font-weight: bold; letter-spacing: 12pt; text-align: center; color: #ffffff; }
+.race-hud { position: absolute; left: 700pt; top: 64pt; width: 230pt; gap: 11pt; }
+.race-hud .stat-l { color: #ffffff; }
+.race-hud .stat-u { color: #fff3b0; }
+
+/* ---------- I.5 Ascent ---------- */
+.race-space { position: absolute; left: 0; top: 40pt; width: 960pt; height: 460pt; background: linear-gradient(180deg, #02040c 0%, #0b1638 100%); }
+.race-ascent-head { position: absolute; left: 72pt; top: 50pt; width: 420pt; gap: 3pt; }
+.race-ascent-head .title, .race-profile-head .title { font-size: 25pt; }
+.race-km { position: absolute; left: 30pt; width: 34pt; font-size: 8.5pt; font-weight: bold; text-align: right; color: #e6efff; }
+.race-min { position: absolute; top: 452pt; width: 30pt; font-size: 8.5pt; font-weight: bold; text-align: center; color: #e6efff; }
+.race-axis { position: absolute; font-size: 8pt; font-weight: bold; letter-spacing: 1.2pt; color: #e6efff; }
+.race-ev { position: absolute; width: 10pt; height: 10pt; background: #ffffff; }
+.race-ev-l { position: absolute; width: 170pt; gap: 1pt; }
+.race-ev-b { font-size: 9pt; font-weight: bold; letter-spacing: 1.2pt; color: #fde68a; }
+.race-ev-t { font-size: 9.5pt; color: #ffffff; }
+.race-flame { position: absolute; }
+.race-stage-l { position: absolute; left: 812pt; width: 130pt; gap: 1pt; }
+.race-stage-b { font-size: 9pt; font-weight: bold; letter-spacing: 1pt; color: #ffffff; }
+.race-stage-t { font-size: 8.5pt; color: #e6efff; }
+
+/* ---------- I.6 Mission profile ---------- */
+.race-pe { position: absolute; left: 94pt; top: 182pt; width: 112pt; height: 112pt; }
+.race-pm { position: absolute; left: 752pt; top: 198pt; width: 80pt; height: 80pt; }
+.race-profile-head { position: absolute; left: 40pt; top: 52pt; width: 500pt; gap: 3pt; }
+.race-profile-stats { position: absolute; left: 560pt; top: 52pt; width: 360pt; justify-content: space-between; }
+.race-scale-note { position: absolute; left: 560pt; top: 104pt; width: 360pt; font-size: 9pt; color: #aeb4c4; text-align: right; }
+.race-halo { position: absolute; width: 18pt; height: 18pt; background: #fbbf24; opacity: 0.3; }
+.race-core { position: absolute; width: 8pt; height: 8pt; background: #fff3b0; }
+.race-steps { position: absolute; left: 40pt; top: 372pt; width: 880pt; justify-content: space-between; }
+.race-step-col { width: 280pt; gap: 8pt; }
+.race-step-text { flex: 1; gap: 1pt; }
+.race-step-d { font-size: 8.5pt; font-weight: bold; letter-spacing: 1pt; color: #fbbf24; }
+.race-step-t { font-size: 10pt; color: #e5e7eb; }
+
+/* ---------- I.7 Eagle lands ---------- */
+.race-bigmoon { position: absolute; left: 220pt; top: 20pt; width: 520pt; height: 520pt; }
+.race-eagle { position: absolute; left: 250pt; top: 168pt; width: 212pt; height: 173pt; }
+.race-dust { position: absolute; left: 270pt; top: 322pt; width: 180pt; height: 26pt; background: #d8d2c6; opacity: 0.55; }
+.race-eagle-head { position: absolute; left: 40pt; top: 54pt; width: 380pt; gap: 3pt; }
+.race-hud-list { position: absolute; left: 590pt; top: 54pt; width: 340pt; gap: 5pt; }
+.race-hud-row { gap: 10pt; align-items: baseline; }
+.race-hud-d { width: 62pt; white-space: nowrap; font-size: 10pt; font-weight: bold; color: #fbbf24; }
+.race-hud-t { flex: 1; font-size: 10.5pt; color: #ffffff; }
+.race-eagle-stats { width: 340pt; justify-content: space-between; margin-top: 6pt; }
+
+/* ---------- I.8 Moonwalk ---------- */
+.race-mw-photo { position: absolute; left: 330pt; top: 40pt; width: 630pt; height: 460pt; object-fit: cover; }
+.race-mw-panel { left: 36pt; top: 58pt; width: 276pt; gap: 10pt; }
+.race-mw-panel .title { font-size: 25pt; }
+.race-mw-panel .key { gap: 6pt; }
+.race-mw-panel .key-t { font-size: 10pt; }
+.race-mw-stats { width: 276pt; justify-content: space-between; }
+.race-boot-frame { position: absolute; left: 818pt; top: 346pt; width: 124pt; height: 124pt; background: #ffffff; }
+.race-boot { position: absolute; left: 820pt; top: 348pt; width: 120pt; height: 120pt; }
+.race-boot-l { position: absolute; left: 800pt; top: 474pt; width: 158pt; font-size: 7pt; font-weight: bold; letter-spacing: 0.6pt; text-align: center; color: #ffffff; }
+
+/* ---------- I.9 Twelve moonwalkers ---------- */
+.race-twelve-head { position: absolute; left: 40pt; top: 54pt; width: 300pt; gap: 4pt; }
+.race-twelve-head .title { font-size: 23pt; }
+.race-moon { position: absolute; left: 40pt; top: 146pt; width: 290pt; height: 290pt; }
+.race-site { position: absolute; width: 16pt; height: 16pt; background: var(--dot); color: var(--dot-ink); font-size: 7.5pt; font-weight: bold; text-align: center; vertical-align: middle; }
+.race-th { position: absolute; top: 66pt; font-size: 8pt; font-weight: bold; letter-spacing: 1.3pt; color: #9aa3b5; }
+.race-walk { position: absolute; left: 372pt; width: 310pt; gap: 8pt; align-items: flex-start; }
+.race-walk-m { width: 98pt; gap: 1pt; }
+.race-walk-c { width: 200pt; gap: 1pt; }
+.race-walk-name { white-space: nowrap; font-size: 12pt; font-weight: bold; color: #ffffff; }
+.race-walk-crew { white-space: nowrap; font-size: 11pt; font-weight: bold; color: #ffffff; }
+.race-walk-sub { white-space: nowrap; font-size: 8.5pt; color: #aeb4c4; }
+.race-walk.abort .race-walk-name, .race-walk.abort .race-walk-crew { color: #8d94a6; }
+.race-bar { position: absolute; height: 8pt; }
+.race-bar.eva { background: #fbbf24; }
+.race-bar.kg { background: #e5e7eb; }
+.race-val { position: absolute; width: 50pt; white-space: nowrap; font-size: 9pt; font-weight: bold; color: #ffffff; }
+.race-twelve-stats { position: absolute; left: 372pt; top: 446pt; width: 558pt; justify-content: space-between; }
+
+/* Vostok comparison: the first three human flights on one time scale. */
+.race-firsts { gap: 5pt; width: 420pt; }
+.race-first { gap: 8pt; align-items: center; height: 16pt; }
+.race-first-who { width: 136pt; white-space: nowrap; font-size: 10pt; font-weight: bold; color: #ffffff; }
+.race-first-bar { height: 8pt; }
+.race-first-bar.ussr { background: #ff8a8a; }
+.race-first-bar.usa { background: #ffffff; }
+.race-first-v { white-space: nowrap; font-size: 9.5pt; color: #dbe6ff; }
+.race-mw-quote { font-family: Georgia; font-style: italic; font-size: 14pt; line-height: 1.3; color: #ffffff; }

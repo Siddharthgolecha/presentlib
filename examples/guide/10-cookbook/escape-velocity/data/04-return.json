@@ -1,0 +1,177 @@
+{
+  "chapter": {"key": "return", "label": "CHAPTER IV · MARS AND THE RETURN"},
+  "beats": [
+    {
+      "id": "ret-rovers",
+      "year": "1997 – 2026",
+      "lead": 900,
+      "captions": [
+        "Since 1997 NASA has landed five rovers on Mars, and each generation has been far bigger than the last.",
+        "Sojourner weighed 10.6 kg. Perseverance, landed in 2021, weighs 1,025 kg: almost a hundred times more.",
+        "The twins Spirit and Opportunity were built to last 90 sols. Opportunity kept working for 5,111.",
+        "It drove 45.16 km, the off-world record until 11 October 2026, when Perseverance passed 45.22 km.",
+        "It also carried Ingenuity, a 1.8 kg helicopter that made 72 flights before its last one in January 2024."
+      ],
+      "hots": [
+        {"x": 690, "y": 210, "at": [0, 3400], "b": "Sojourner", "t": "flight spare"},
+        {"x": 652, "y": 160, "at": [0, 3800], "b": "Spirit and Opportunity", "t": "working sibling"},
+        {"x": 834, "y": 142, "at": [0, 4200], "b": "Curiosity", "t": "test rover"}
+      ],
+      "sources": ["ret-jpl-rovers", "ret-s24", "ret-ingenuity"]
+    },
+    {
+      "id": "ret-transfer",
+      "year": "2020 – 2021",
+      "lead": 900,
+      "captions": [
+        "Earth and Mars line up for a cheap trip only once every 26 months or so. Miss the window and you wait.",
+        "Launch as Mars leads Earth by about 44°, coast half an orbit outward, and arrive just as Mars gets there.",
+        "Perseverance took 203 days. Then came the seven minutes of terror, flown entirely by its own computer.",
+        "It hit the air at about 20,000 km/h. Four minutes later, 11 km up, a 21.5 m parachute opened.",
+        "About 20 m above Jezero crater, a rocket-powered sky crane lowered the rover on 6.4 m cables.",
+        "Touchdown: 18 February 2021. Mars is 54.6 to 401 million km away, far too far to steer by hand."
+      ],
+      "hots": [
+        {"b": "Entry", "t": "about 20,000 km/h, heat shield first"},
+        {"b": "Parachute", "t": "21.5 m canopy opens at 1,512 km/h"},
+        {"b": "Sky crane", "t": "lowers the rover on 6.4 m cables"},
+        {"b": "Touchdown", "t": "Jezero crater, about 7 minutes after entry"}
+      ],
+      "stats": [
+        {"v": "≈26", "u": "months", "l": "BETWEEN LAUNCH\nWINDOWS", "at": [0, 4200]},
+        {"v": "203", "u": "days", "l": "PERSEVERANCE\nCRUISE", "at": [2, 400]},
+        {"v": "54.6–401", "u": "M km", "l": "EARTH TO MARS", "at": [5, 900]}
+      ],
+      "sources": ["ret-hohmann", "ret-s25", "ret-jpl-rovers"]
+    },
+    {
+      "id": "ret-rockets",
+      "year": "1967 · 2022",
+      "lead": 1200,
+      "captions": [
+        "To return to the Moon, NASA built the Space Launch System, its first new Moon rocket since Saturn V.",
+        "Saturn V stood 110.6 m tall. SLS is shorter, at 98 m: still a third taller than the Statue of Liberty on its pedestal.",
+        "SLS weighs less, 2,608 tonnes against about 2,940, yet pushes harder: 39.1 meganewtons against 33.4.",
+        "Saturn V could still send more toward the Moon: 43.5 to 48.5 tonnes, against more than 27 for SLS.",
+        "Saturn V first flew on Apollo 4 in November 1967. SLS first flew Artemis I on 16 November 2022.",
+        "On 1 April 2026 the second SLS lifted off from Launch Complex 39B, carrying its first crew."
+      ],
+      "sources": ["ret-s26", "ret-saturn", "ret-liberty", "ret-s29"]
+    },
+    {
+      "id": "ret-artemis",
+      "year": "2026",
+      "lead": 900,
+      "linger": [0, 0, 0, 600, 600, 0, 0],
+      "captions": [
+        "Artemis II lifted off at 22:35 UTC on 1 April 2026, with four astronauts in an Orion named Integrity.",
+        "Commander Reid Wiseman, pilot Victor Glover, Christina Koch and Canada's Jeremy Hansen flew it.",
+        "On 2 April a 5 min 50 s engine burn sent them toward the Moon on a free-return path.",
+        "Free return means no braking burn: the Moon's gravity bends the path and slings the ship back home.",
+        "On 6 April they passed 6,545 km above the far side and reached 406,771 km, beating Apollo 13's record.",
+        "Integrity splashed down off San Diego at 00:07 UTC on 11 April, after 9 days, 1 hour and 32 minutes.",
+        "About 1.12 million km in all. The USS John P. Murtha picked the crew out of the Pacific."
+      ],
+      "stats": [
+        {"v": "9 d 1 h 32 m", "u": "", "l": "MISSION ELAPSED TIME", "at": [5, 1800]},
+        {"v": "≈1.12", "u": "M km", "l": "DISTANCE FLOWN", "at": [6, 300]}
+      ],
+      "sources": ["ret-s27", "ret-s28", "ret-s29", "ret-s30", "ret-s45"]
+    },
+    {
+      "id": "ret-next",
+      "year": "2027 – 2028",
+      "lead": 1400,
+      "captions": [
+        "From behind the Moon on 6 April, the crew photographed Earth setting below the lunar horizon.",
+        "Next comes Artemis III, targeted for 2027: about 14 days in Earth orbit, docking with two lunar landers.",
+        "Its crew: Bresnik, Rubio and Douglas of NASA, with Parmitano of ESA.",
+        "The first Artemis landing is now planned for Artemis IV, targeted for 2028.",
+        "Other plans have stalled: Gateway was paused in March 2026, and Mars Sample Return was cancelled.",
+        "Nearly seventy years after Sputnik, the next footprints on the Moon are targeted for 2028."
+      ],
+      "stats": [
+        {"v": "≈14", "u": "days", "l": "ARTEMIS III IN EARTH ORBIT", "at": [1, 2600]},
+        {"v": "2", "u": "landers", "l": "STARSHIP AND BLUE MOON", "at": [1, 3600]},
+        {"v": "3 + 1", "u": "crew", "l": "NASA AND ESA ON ARTEMIS III", "at": [2, 900]},
+        {"v": "56", "u": "years", "l": "APOLLO 17 TO ARTEMIS IV, TARGETED", "at": [5, 700]}
+      ],
+      "sources": ["ret-s29", "ret-s32", "ret-s33", "ret-s34", "ret-s35", "ret-s45"]
+    }
+  ],
+  "data": {
+    "retRovers": [
+      {"key": "sojourner", "name": "Sojourner", "year": "1997", "len": "0.65 m", "mass": "10.6 kg", "L": 0.65, "H": 0.3},
+      {"key": "mer", "name": "Spirit · Opportunity", "year": "2004", "len": "1.6 m", "mass": "185 kg", "L": 1.6, "H": 1.5},
+      {"key": "msl", "name": "Curiosity", "year": "2012", "len": "3.0 m", "mass": "899 kg", "L": 3.0, "H": 2.2},
+      {"key": "m2020", "name": "Perseverance", "year": "2021", "len": "3.0 m", "mass": "1,025 kg", "L": 3.0, "H": 2.2}
+    ],
+    "retDrive": [
+      {"name": "Sojourner", "km": 0.1, "text": "≈0.1 km", "tone": "dim"},
+      {"name": "Spirit", "km": 7.7, "text": "7.7 km", "tone": "dim"},
+      {"name": "Curiosity", "km": 38.07, "text": "38.07 km", "tone": "ink"},
+      {"name": "Opportunity", "km": 45.16, "text": "45.16 km", "tone": "ink"},
+      {"name": "Perseverance", "km": 45.22, "text": "45.22 km", "tone": "gold"}
+    ],
+    "retRockets": [
+      {"label": "HEIGHT", "kind": "bar", "sv": 110.6, "svText": "110.6 m", "sls": 98, "slsText": "98 m", "win": "sv", "at": [1, 2600]},
+      {"label": "LIFTOFF MASS", "kind": "bar", "sv": 2940, "svText": "≈2,940 t", "sls": 2608, "slsText": "2,608 t", "win": "sv", "at": [2, 300]},
+      {"label": "THRUST", "kind": "bar", "sv": 33.4, "svText": "≈33.4 MN", "sls": 39.1, "slsText": "39.1 MN", "win": "sls", "at": [2, 2900]},
+      {"label": "TO THE MOON", "kind": "bar", "sv": 48.5, "svLo": 43.5, "svText": "43.5–48.5 t", "sls": 27, "slsText": ">27 t", "win": "sv", "at": [3, 400]},
+      {"label": "CREW", "kind": "crew", "sv": 3, "svText": "3", "sls": 4, "slsText": "4", "win": "sls", "at": [3, 4200]},
+      {"label": "FIRST FLIGHT", "kind": "date", "svText": "9 Nov 1967 · Apollo 4", "slsText": "Artemis I · 16 Nov 2022", "win": "", "at": [4, 400]}
+    ],
+    "retDays": [
+      {"d": "1", "m": "APR", "ev": "Launch", "hi": true},
+      {"d": "2", "m": "APR", "ev": "TLI burn", "hi": true},
+      {"d": "3", "m": "APR", "ev": "", "hi": false},
+      {"d": "4", "m": "APR", "ev": "", "hi": false},
+      {"d": "5", "m": "APR", "ev": "", "hi": false},
+      {"d": "6", "m": "APR", "ev": "Far side", "hi": true},
+      {"d": "7", "m": "APR", "ev": "", "hi": false},
+      {"d": "8", "m": "APR", "ev": "", "hi": false},
+      {"d": "9", "m": "APR", "ev": "", "hi": false},
+      {"d": "10", "m": "APR", "ev": "", "hi": false},
+      {"d": "11", "m": "APR", "ev": "Splash", "hi": true}
+    ],
+    "retCrew": [
+      {"name": "Hansen", "first": "Jeremy", "role": "SPECIALIST", "agency": "CSA", "note": "First Canadian to fly around the Moon"},
+      {"name": "Koch", "first": "Christina", "role": "SPECIALIST", "agency": "NASA", "note": "First woman to fly around the Moon"},
+      {"name": "Glover", "first": "Victor", "role": "PILOT", "agency": "NASA", "note": "First Black astronaut to fly around the Moon"},
+      {"name": "Wiseman", "first": "Reid", "role": "COMMANDER", "agency": "NASA", "note": "Flew to the ISS on Expedition 40/41"}
+    ],
+    "retRoad": [
+      {"key": "a2", "when": "2026", "status": "FLOWN", "tone": "done", "name": "Artemis II", "text": "Crewed lunar flyby, 1–11 April. Record 406,771\u00a0km from Earth.", "at": [0, 1600]},
+      {"key": "a3", "when": "2027", "status": "TARGETED", "tone": "next", "name": "Artemis III", "text": "About 14 days in Earth orbit, docking tests with Starship and Blue Moon.", "crew": "Bresnik · Rubio · Douglas · Parmitano (ESA)", "at": [1, 300]},
+      {"key": "a4", "when": "2028", "status": "TARGETED", "tone": "next", "name": "Artemis IV", "text": "Planned as the first Artemis crew landing on the Moon.", "at": [3, 300]},
+      {"key": "stop", "when": "2026", "status": "STALLED", "tone": "stop", "name": "Gateway · MSR", "text": "Gateway station paused 24 March. Mars Sample Return cancelled in January.", "at": [4, 300]}
+    ]
+  },
+  "sources": {
+    "ret-jpl-rovers": "NASA JPL, Mars Exploration Program rover pages: Sojourner, Spirit, Opportunity, Curiosity, Perseverance",
+    "ret-s24": "NASA JPL, NASA's Perseverance sets off-world record for total distance driven · jpl.nasa.gov/news/nasas-perseverance-sets-off-world-record-for-total-distance-driven",
+    "ret-ingenuity": "NASA JPL, Ingenuity Mars Helicopter mission page",
+    "ret-hohmann": "NASA Science, Basics of Space Flight: interplanetary trajectories",
+    "ret-s25": "NASA, Perseverance deploys parachute · nasa.gov/image-article/perseverance-deploys-parachute",
+    "ret-s26": "NASA, Space Launch System fact sheet, December 2025 · nasa.gov/wp-content/uploads/2026/03/sls-5640-sls-fact-sheet-dec2025-508.pdf",
+    "ret-saturn": "NASA, Saturn V and Apollo 4 mission facts",
+    "ret-liberty": "US National Park Service, Statue of Liberty statistics",
+    "ret-s27": "NASA, Artemis II flight day 2: Orion completes TLI burn · nasa.gov/blogs/missions/2026/04/02/artemis-ii-flight-day-2-orion-completes-tli-burn-crew-begins-journey-to-the-moon",
+    "ret-s28": "NASA, Artemis II crew eclipses record for farthest human spaceflight · nasa.gov/news-release/nasas-artemis-ii-crew-eclipses-record-for-farthest-human-spaceflight",
+    "ret-s29": "NASA JSC, Artemis II mission milestones: an image and video recap · nasa.gov/centers-and-facilities/johnson/artemis-ii-mission-milestones-an-image-and-video-recap",
+    "ret-s30": "NASA, Artemis II splashdown and recovery gallery · nasa.gov/gallery/artemis-ii-splashdown-and-recovery",
+    "ret-s32": "NASA, NASA marches toward Artemis III mission in 2027, names crew members · nasa.gov/news-release/nasa-marches-toward-artemis-iii-mission-in-2027-names-crew-members",
+    "ret-s33": "NASA, NASA shares plans to accelerate Artemis return to the Moon · nasa.gov/missions/artemis/nasa-shares-plans-to-accelerate-artemis-return-to-moon",
+    "ret-s34": "NASA, NASA unveils initiatives to achieve America's national space policy · nasa.gov/news-release/nasa-unveils-initiatives-to-achieve-americas-national-space-policy",
+    "ret-s35": "NASA Science, Mars Sample Return · science.nasa.gov/mission/mars-sample-return",
+    "ret-s45": "NASA, Artemis · nasa.gov/humans-in-space/artemis"
+  },
+  "credits": [
+    {"file": "assets/return-rovers.jpg", "id": "PIA15279", "credit": "NASA/JPL-Caltech", "title": "Three generations of Mars rovers with two JPL engineers, 2012"},
+    {"file": "assets/return-chute.jpg", "id": "PIA24431", "credit": "NASA/JPL-Caltech", "title": "Perseverance's parachute seen by the up-look camera, 18 Feb 2021 (annotated)"},
+    {"file": "assets/return-skycrane.jpg", "id": "PIA24428", "credit": "NASA/JPL-Caltech", "title": "Perseverance lowered by the sky crane, from the descent stage, 18 Feb 2021"},
+    {"file": "assets/return-launch.jpg", "id": "SLS_MAF_20260401_ArtemisIILaunch_03", "credit": "NASA/Michael DeMocker", "title": "Artemis II lifts off from Launch Complex 39B, 1 Apr 2026"},
+    {"file": "assets/return-crew.png", "id": "jsc2026e022311", "credit": "NASA/Helen Arase Vargas", "title": "Artemis II crew back in Houston, 11 Apr 2026 (background removed)"},
+    {"file": "assets/return-earthset.jpg", "id": "art002e021278", "credit": "NASA", "title": "Earthset from Orion during the Artemis II lunar flyby, 6 Apr 2026"}
+  ]
+}

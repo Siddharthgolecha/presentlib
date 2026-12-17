@@ -49,6 +49,11 @@ pub(super) fn parse_sp_tree_children(
 
 /// Copy alt text, decorative flag, tooltip and link target from `p:cNvPr` onto the element style.
 fn apply_non_visual_props(element: &mut ParsedElement, props: &XmlNode, scope: &SlideScope<'_>) {
+    element.style.morph_id = props
+        .attr("name")
+        .and_then(|name| name.strip_prefix("!!"))
+        .filter(|id| !id.is_empty())
+        .map(String::from);
     element.style.alt = props
         .attr("descr")
         .filter(|alt| !alt.trim().is_empty())

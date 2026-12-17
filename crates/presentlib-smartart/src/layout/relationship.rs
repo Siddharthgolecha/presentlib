@@ -78,6 +78,7 @@ pub(super) fn layout_venn(b: &mut LayoutBuilder<'_>, w: f32, h: f32) {
             h_align: HAlign::Center,
             v_align: VAlign::Middle,
         });
+        b.bind_item(item);
         if n >= 2
             && let Some(last) = b.shapes.last_mut()
         {
@@ -224,6 +225,7 @@ pub(super) fn layout_target(b: &mut LayoutBuilder<'_>, w: f32, h: f32) {
                 VAlign::Top
             },
         });
+        b.bind_item(item);
         if !is_bullseye && let Some(last) = b.shapes.last_mut() {
             last.pad_y = 6.0;
         }

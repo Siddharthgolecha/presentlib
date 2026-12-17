@@ -1,7 +1,7 @@
 use super::common::{
     Frame, PlotArea, Point, TickSide, TrendScale, category_axis_visible, category_count,
     draw_axis_titles, draw_category_axis, draw_ref_lines_svg, draw_trendlines_svg, draw_value_axis,
-    fmt_num, label_visible, plot_rect, value_at, value_label,
+    fmt_label, label_format, label_visible, plot_rect, value_at, value_label,
 };
 use crate::axis::ValueAxis;
 use crate::{contrasting_text, series_color};
@@ -13,6 +13,7 @@ struct LineScale {
     plot: PlotArea,
     cats: usize,
     stacked: bool,
+    addressable: bool,
     axis: ValueAxis,
 }
 
@@ -48,6 +49,7 @@ pub(super) fn render_line_area(spec: &ChartSpec, frame: Frame, theme: &Theme, ou
         plot,
         cats,
         stacked,
+        addressable: frame.addressable,
         axis,
     };
     draw_value_axis(plot, axis, TickSide::Left, theme, out);
@@ -89,6 +91,7 @@ fn draw_stacked_areas(spec: &ChartSpec, scale: &LineScale, theme: &Theme, out: &
             band.push((scale.x(i), base, scale.y(*total)));
         }
         let color = series_color(spec, theme, series, s_idx);
+        super::common::open_mark(out, scale.addressable, s_idx, None);
         out.push_str("  <polygon points=\"");
         for &(x, _, top) in &band {
             let _ = write!(out, "{x:.2},{top:.2} ");
@@ -97,16 +100,20 @@ fn draw_stacked_areas(spec: &ChartSpec, scale: &LineScale, theme: &Theme, out: &
             let _ = write!(out, "{x:.2},{base:.2} ");
         }
         let _ = writeln!(out, "\" fill=\"{}\"/>", color.to_css());
+        super::common::close_mark(out, scale.addressable);
         for (i, (&value, &(x, base, top))) in series.values.iter().zip(&band).enumerate() {
+            super::common::open_mark(out, scale.addressable, s_idx, Some(i));
             if label_visible(spec, series, i) {
                 value_label(
                     Point::new(x, (base + top) * 0.5),
                     value,
+                    label_format(spec, series),
                     contrasting_text(color),
                     theme,
                     out,
                 );
             }
+            super::common::close_mark(out, scale.addressable);
         }
     }
 }
@@ -119,6 +126,7 @@ fn draw_series(spec: &ChartSpec, scale: &LineScale, s_idx: usize, theme: &Theme,
     for (i, &v) in s.values.iter().enumerate() {
         pts.push_str(&format!("{:.2},{:.2} ", scale.x(i), scale.y(v)));
     }
+    super::common::open_mark(out, scale.addressable, s_idx, None);
     if spec.kind == ChartKind::Area && !s.values.is_empty() {
         draw_area_fill(scale, s.values.len(), &pts, clr, out);
     }
@@ -126,9 +134,11 @@ fn draw_series(spec: &ChartSpec, scale: &LineScale, s_idx: usize, theme: &Theme,
         "  <polyline points=\"{pts}\" fill=\"none\" stroke=\"{}\" stroke-width=\"2.2\"/>\n",
         clr.to_css()
     ));
+    super::common::close_mark(out, scale.addressable);
     let text_clr = theme.resolve_color("text").unwrap_or(Color::DEFAULT_TEXT);
     let marker = s.marker.unwrap_or(MarkerStyle::Circle);
     for (i, &v) in s.values.iter().enumerate() {
+        super::common::open_mark(out, scale.addressable, s_idx, Some(i));
         let at = Point::new(scale.x(i), scale.y(v));
         draw_marker(marker, at, clr, out);
         if label_visible(spec, s, i) {
@@ -138,9 +148,10 @@ fn draw_series(spec: &ChartSpec, scale: &LineScale, s_idx: usize, theme: &Theme,
                 (at.y - 6.0).max(scale.plot.y + 8.0),
                 xml_escape(&theme.body_font),
                 text_clr.to_css(),
-                fmt_num(v)
+                xml_escape(&fmt_label(v, label_format(spec, s)))
             ));
         }
+        super::common::close_mark(out, scale.addressable);
     }
 }
 

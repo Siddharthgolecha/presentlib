@@ -5,14 +5,17 @@ mod animations;
 mod chart;
 mod emit;
 mod layout_infer;
+mod math;
 mod package;
 mod slide;
 mod smartart;
 mod table;
 mod text;
 mod theme;
+mod transitions;
 mod verify;
 mod xml_util;
+pub use transitions::slide_transition;
 
 use std::collections::HashMap;
 use std::path::Path;
@@ -140,7 +143,7 @@ pub fn decompile_pptx_bytes(
             stats: &mut stats,
             warnings: &mut warnings,
         };
-        if let Some(slide) = parse_slide(idx, spath, &mut ctx) {
+        if let Some(slide) = parse_slide(idx, spath, (slide_w, slide_h), &mut ctx) {
             parsed_slides.push(slide);
         }
     }
@@ -586,6 +589,165 @@ mod tests {
         assert!(proj.assets.iter().any(|a| a.rel_path.ends_with(".svg")));
 
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn literal_template_braces_survive_decompile_and_a_scripted_rebuild() {
+        // The emitter writes `{{` in text as `&#123;&#123;`. A rebuild with the script engine on
+        // must show it, not evaluate it.
+        let src = r#"<deck size="16:9"><slide>
+            <p>Hello &#123;{ r.name }}</p>
+            <codeblock>Code {{ r.name }}</codeblock>
+        </slide></deck>"#;
+        let pptx = render_pptx_bytes(
+            &layout_deck(&style_deck(&parse_deck_str(src, None).unwrap())),
+            None,
+        )
+        .unwrap();
+        let project = decompile_pptx_bytes(&pptx, &DecompileOptions::default()).unwrap();
+        let html = &project.files.deck_html;
+        assert!(html.contains("&#123;&#123; r.name }}"), "{html}");
+        // Parse from memory: drop the links to the emitted styles.css and data.js files.
+        let html = html
+            .lines()
+            .filter(|line| !line.trim_start().starts_with("<link") && !line.contains("<script src"))
+            .collect::<Vec<_>>()
+            .join("\n");
+        let rebuilt = parse_deck_str(&html, None).unwrap();
+        let rebuilt = render_pptx_bytes(&layout_deck(&style_deck(&rebuilt)), None).unwrap();
+        let xml = slide_xml(&rebuilt, 1);
+        assert!(xml.contains("Hello {{ r.name }}"), "{xml}");
+        assert!(xml.contains("Code {{ r.name }}"), "{xml}");
+    }
+
+    fn compile_source(html: &str) -> Vec<u8> {
+        let deck = parse_deck_str(html, None).unwrap();
+        render_pptx_bytes(&layout_deck(&style_deck(&deck)), None).unwrap()
+    }
+
+    fn slide_xml(pptx: &[u8], slide: usize) -> String {
+        use std::io::Read;
+
+        let mut zip = zip::ZipArchive::new(std::io::Cursor::new(pptx)).unwrap();
+        let mut xml = String::new();
+        zip.by_name(&format!("ppt/slides/slide{slide}.xml"))
+            .unwrap()
+            .read_to_string(&mut xml)
+            .unwrap();
+        xml
+    }
+
+    fn rebuild(project: &DecompiledProject) -> Vec<u8> {
+        let html = project.files.deck_html.replace(
+            r#"<link rel="stylesheet" href="styles.css" />"#,
+            &format!("<style>{}</style>", project.files.styles_css),
+        );
+        compile_source(&html)
+    }
+
+    #[test]
+    fn editable_equations_keep_their_native_animation_targets() {
+        let original = compile_source(
+            r#"<deck><slide>
+                <math width="328pt" height="84pt" style="
+                     font-size: 32pt; color: #126464;
+                     animation: pptx-entrance-zoom 220ms 100ms, pptx-exit-fade 290ms;
+                     animation-trigger: with-previous, after-previous">
+                   x = \frac{-b \pm \sqrt{b^2 - 4ac}}{2a}
+                </math>
+                <p animate="fade">Yield <m>r_{i+1}</m>, adjusted.</p>
+                <math animate="appear">\sum_{i=1}^{N} x_i + 1</math>
+            </slide></deck>"#,
+        );
+        let project = decompile_pptx_bytes(
+            &original,
+            &DecompileOptions {
+                layout_mode: LayoutMode::Exact,
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        assert!(
+            project.report.warnings.is_empty(),
+            "{:?}",
+            project.report.warnings
+        );
+        assert_eq!(project.report.stats.animations, 4);
+        assert!(project.files.deck_html.contains("<math "));
+        assert!(project.files.deck_html.contains("<m>"));
+        let rebuilt = rebuild(&project);
+        let original_xml = slide_xml(&original, 1);
+        let rebuilt_xml = slide_xml(&rebuilt, 1);
+        let native_math = |xml: &str| {
+            xml.match_indices("<m:oMath>")
+                .map(|(start, _)| xml[start..].split_once("</m:oMath>").unwrap().0.to_owned())
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(native_math(&original_xml), native_math(&rebuilt_xml));
+
+        let root = parse_xml(&rebuilt_xml).unwrap();
+        let shapes = root.child("cSld").unwrap().child("spTree").unwrap();
+        let equation_id = shapes
+            .children_named("sp")
+            .map(|sp| sp.child("nvSpPr").unwrap().child("cNvPr").unwrap())
+            .find(|props| props.attr("name") == Some("math"))
+            .unwrap()
+            .attr("id")
+            .unwrap();
+        let timeline = animations::parse_timeline(&root, (960.0, 540.0));
+        let equation_steps = &timeline.effects[&equation_id.parse().unwrap()];
+        assert_eq!(equation_steps.len(), 2);
+        assert_eq!(equation_steps[0].effect, "entrance-zoom");
+        assert_eq!(equation_steps[0].duration_ms, Some(220));
+        assert_eq!(equation_steps[0].delay_ms, Some(100));
+        assert_eq!(equation_steps[1].effect, "exit-fade");
+        assert_eq!(equation_steps[1].duration_ms, Some(290));
+        assert!(
+            animations::parse_animations(&root)
+                .values()
+                .any(|animation| animation.kind == presentlib_ir::AnimationKind::Appear)
+        );
+    }
+
+    #[test]
+    fn round_trip_keeps_small_preset_and_independent_corner_radii() {
+        let original = compile_source(
+            r#"<deck><slide>
+                <box x="0pt" y="0pt" width="960pt" height="540pt" bg="white"
+                     style="border-radius: 12pt 4pt 0pt 30pt / 6pt 15pt 0pt 20pt" />
+                <shape kind="rounded" x="60pt" y="30pt" width="85pt" height="37pt"
+                       bg="red" corner-adjustment="1%" />
+                <shape kind="rounded" x="160pt" y="30pt" width="85pt" height="37pt"
+                       bg="red" corner-adjustment="0%" />
+                <p x="60pt" y="90pt" style="width: 90pt; height: 42pt;
+                    background: red; border-radius: 0.1pt">Label</p>
+            </slide></deck>"#,
+        );
+        for layout_mode in [LayoutMode::Exact, LayoutMode::Hybrid] {
+            let project = decompile_pptx_bytes(
+                &original,
+                &DecompileOptions {
+                    layout_mode,
+                    ..Default::default()
+                },
+            )
+            .unwrap();
+            assert!(
+                project
+                    .files
+                    .styles_css
+                    .contains("border-radius: 12pt 4pt 0pt 30pt / 6pt 15pt 0pt 20pt"),
+                "{layout_mode:?}"
+            );
+            if layout_mode == LayoutMode::Exact {
+                let rebuilt = rebuild(&project);
+                let root = parse_xml(&slide_xml(&rebuilt, 1)).unwrap();
+                let mut guides = Vec::new();
+                root.find_all_descendants("gd", &mut guides);
+                let adjustments: Vec<_> = guides.iter().filter_map(|gd| gd.attr("fmla")).collect();
+                assert_eq!(adjustments, ["val 1000", "val 0", "val 238"]);
+            }
+        }
     }
 
     #[test]

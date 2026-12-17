@@ -1,3 +1,5 @@
+use presentlib_ir::SlideAdvance;
+
 use presentlib_ir::{
     Animation, ArrowHead, ChartSpec, Color, ConnectorRouting, ImageFit, MediaKind, NoteBlock,
     Shadow, ShapeKind, SmartArtSpec, Transition,
@@ -23,8 +25,11 @@ pub struct ElementStyle {
     pub flip_h: bool,
     pub flip_v: bool,
     pub alt: Option<String>,
+    pub morph_id: Option<String>,
     pub decorative: bool,
     pub connector_target: bool,
+    pub animation_target: Option<u32>,
+    pub animation_sequence: Vec<presentlib_ir::animation::AnimationStep>,
     pub href: Option<String>,
     pub tooltip: Option<String>,
 }
@@ -45,8 +50,11 @@ impl Default for ElementStyle {
             flip_h: false,
             flip_v: false,
             alt: None,
+            morph_id: None,
             decorative: false,
             connector_target: false,
+            animation_target: None,
+            animation_sequence: Vec::new(),
             href: None,
             tooltip: None,
         }
@@ -116,5 +124,6 @@ pub struct ParsedSlide {
     pub rich_notes: Option<Vec<NoteBlock>>,
     pub background: Option<Background>,
     pub transition: Option<Transition>,
+    pub advance: SlideAdvance,
     pub elements: Vec<ParsedElement>,
 }

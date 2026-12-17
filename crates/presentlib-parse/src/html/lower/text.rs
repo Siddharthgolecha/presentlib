@@ -6,7 +6,8 @@ use presentlib_ir::{
 use crate::ParseError;
 
 use super::super::inline::{
-    extract_list_item_spans, extract_rich_paragraphs_with_source, source_siblings,
+    extract_list_item_spans, extract_rich_paragraphs_with_source, is_html_whitespace,
+    source_siblings,
 };
 use super::{attr_flag, attr_lowercase, attr_pt, build_ir_node, lower_children};
 
@@ -14,7 +15,7 @@ const DEFAULT_BULLET_INDENT_PT: f32 = 16.0;
 const DEFAULT_BULLET_ITEM_GAP_PT: f32 = 6.0;
 
 pub(super) fn lower_text_node(text: &str) -> Option<Node> {
-    let trimmed = text.trim();
+    let trimmed = text.trim_matches(is_html_whitespace);
     if trimmed.is_empty() {
         return None;
     }

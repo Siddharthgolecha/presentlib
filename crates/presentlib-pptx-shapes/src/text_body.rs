@@ -23,8 +23,6 @@ const SLIDE_NUMBER_FIELD_ID: &str = "{B6F15528-F159-4107-2D40-2645B0B1B221}";
 /// `baseline` offsets for superscript / subscript runs.
 const SUPERSCRIPT_BASELINE: i32 = 30_000;
 const SUBSCRIPT_BASELINE: i32 = -25_000;
-/// Line spacing is stored in 1/100,000ths of the line height.
-const LINE_SPACING_UNITS: f32 = presentlib_ir::units::OOXML_PCT_UNITS;
 
 /// Defaults a run inherits from the shape (or table cell) that contains it.
 pub(crate) struct RunStyle<'a> {
@@ -123,6 +121,23 @@ fn run_properties(style: &RunStyle<'_>, face: RunFace, extra: RunPropsExtra<'_>)
         );
     }
     rpr
+}
+
+/// `<a:endParaRPr>` with the size, weight and face of the paragraph's runs.
+///
+/// Without it the paragraph mark keeps PowerPoint's default size of 18 pt. The mark sets the
+/// height of an empty paragraph, so an empty table cell would make its row taller than the
+/// layout planned, and every row below it would move down.
+pub(crate) fn end_paragraph_properties(style: &RunStyle<'_>) -> El {
+    El::new("a:endParaRPr")
+        .attr("lang", "en-US")
+        .attr("sz", pt_to_hundredths(style.font_size_pt))
+        .attr("b", u8::from(style.bold))
+        .attr("i", u8::from(style.italic))
+        .attr("dirty", 0)
+        .child(El::new("a:latin").attr("typeface", style.font_family))
+        .child(El::new("a:ea").attr("typeface", style.font_family))
+        .child(El::new("a:cs").attr("typeface", style.font_family))
 }
 
 /// Optional `<a:rPr>` attributes and children that only some runs carry.
@@ -379,16 +394,21 @@ pub(crate) fn build_tx_body(
     tx_body.to_xml()
 }
 
+/// `<a:lnSpc>` for the style's `line-height`: exact points, or a multiplier scaled to PowerPoint's
+/// single spacing so lines keep the pitch the layout gave them.
 pub(crate) fn styled_line_spacing(style: &presentlib_style::ComputedStyle) -> El {
     if let Some(points) = style.line_height_pt {
         return El::new("a:lnSpc").child(El::new("a:spcPts").attr("val", pt_to_hundredths(points)));
     }
-    line_spacing((style.line_height * LINE_SPACING_UNITS).round() as i32)
+    line_spacing(style.line_height)
 }
 
-/// `<a:lnSpc><a:spcPct val="…"/></a:lnSpc>`
-pub(crate) fn line_spacing(pct: i32) -> El {
-    El::new("a:lnSpc").child(El::new("a:spcPct").attr("val", pct))
+/// `<a:lnSpc><a:spcPct val="…"/></a:lnSpc>` for a CSS `line-height` multiplier.
+pub(crate) fn line_spacing(line_height: f32) -> El {
+    El::new("a:lnSpc").child(El::new("a:spcPct").attr(
+        "val",
+        presentlib_ir::line_spacing::spc_pct_for_line_height(line_height),
+    ))
 }
 
 /// Build `<a:txBody>` for a slide's speaker notes placeholder from rich note blocks.

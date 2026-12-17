@@ -26,13 +26,13 @@
       <row gap="16pt" flex="1">
         <box class="hero-radial" flex="1">
           <row align="center" gap="10pt">
-            <icon name="rocket" color="white" width="24pt" height="24pt" />
+            <icon name="rocket" color="white" width="24pt" height="24pt" decorative />
             <h2 color="white">Native SVG &amp; Icons</h2>
           </row>
           <p color="white">Built-in Lucide <code>&lt;icon&gt;</code>, inline <code>&lt;svg&gt;</code>, and <code>&lt;img src="*.svg"&gt;</code> emit native OOXML <code>asvg:svgBlip</code> vectors with PNG fallbacks.</p>
           <row gap="12pt" align="center">
-            <img src="assets/badge.svg" width="36pt" height="36pt" />
-            <svg width="36pt" height="36pt" viewBox="0 0 24 24">
+            <img src="assets/badge.svg" width="36pt" height="36pt" alt="Sample SVG badge" />
+            <svg width="36pt" height="36pt" viewBox="0 0 24 24" alt="Inline SVG play button">
               <circle cx="12" cy="12" r="10" fill="#ffffff" />
               <polygon points="10,8 16,12 10,16" fill="#0F62FE" />
             </svg>
@@ -42,7 +42,7 @@
         <col flex="1" gap="12pt">
           <box class="card">
             <row align="center" gap="12pt">
-              <img class="avatar" src="assets/sample.png" fit="cover" width="56pt" height="56pt" />
+              <img class="avatar" src="assets/sample.png" fit="cover" width="56pt" height="56pt" alt="Sample photo clipped to a circle" />
               <col flex="1" gap="4pt">
                 <h3>Clipped &amp; Rounded Images</h3>
                 <p size="11" color="muted">Apply <code>border-radius</code> directly to <code>&lt;img&gt;</code> for pills, cards, and circular avatars.</p>
@@ -51,7 +51,7 @@
           </box>
           <box class="bg-card" flex="1">
             <h3 color="white">CSS Background Images</h3>
-            <p size="11" color="white">Supports <code>background-image: url(...)</code> and <code>background-size: cover|contain</code>.</p>
+            <p size="11" color="white">Supports <code>background-image: url(...)</code><br>and <code>background-size: cover|contain</code>.</p>
           </box>
         </col>
       </row>
@@ -70,7 +70,7 @@
     <slide name="Mermaid Flowchart" transition="morph">
       <p class="kicker">Pure-Rust Diagramming</p>
       <h2>Mermaid Flowchart to Editable PowerPoint Shapes</h2>
-      <diagram flex="1">
+      <diagram flex="1" alt="Flowchart: HTML and CSS go to the parser, which sends elements to Taffy layout and Mermaid to the diagram engine; both produce PPTX and SVG">
         flowchart LR
           A[HTML + CSS] --> B{Parser}
           B -->|Elements| C(Taffy Layout)
@@ -87,7 +87,7 @@
     <slide name="Sequence Diagram" transition="reveal" transition-dir="right">
       <p class="kicker">Pure-Rust Diagramming</p>
       <h2>Mermaid Sequence Diagram</h2>
-      <diagram flex="1">
+      <diagram flex="1" alt="Sequence diagram: the author sends deck.html and a template to presentlib, which returns a native PPTX and SVG; the author then opens and edits the shapes in PowerPoint">
         sequenceDiagram
           participant A as Author
           participant P as presentlib

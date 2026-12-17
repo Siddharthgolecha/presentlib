@@ -8,21 +8,21 @@
     <p class="subtitle">Explicit &lt;smartart quick-style="gradient"&gt;, &lt;ul smartart="..."&gt; attribute, and CSS smartart: + smartart-style:</p>
 
     <col gap="14pt" flex="1">
-      <smartart type="chevron" quick-style="gradient" height="105pt">
+      <smartart type="chevron" quick-style="gradient" height="105pt" alt="Four phases of development: discover, architect, build and ship.">
         <item title="1. Discover">Research <b>users</b> &amp; constraints</item>
         <item title="2. Architect">Design <i>IR &amp; OOXML</i> parts</item>
         <item title="3. Build" class="highlight">Shared Rust layout engine</item>
         <item title="4. Ship">Native PPTX + SVG studio</item>
       </smartart>
 
-      <ul smartart="arrow-process" quick-style="subtle" height="105pt" colors="navy, primary, purple, teal">
+      <ul smartart="arrow-process" quick-style="subtle" height="105pt" colors="navy, primary, purple, teal" alt="The compiler parses HTML and CSS, applies styles, calculates layout and emits diagram XML.">
         <li><b>Parse</b> HTML + CSS AST</li>
         <li><b>Style</b> Cascade &amp; vars</li>
         <li><b>Layout</b> Taffy + autofit</li>
         <li><b>Emit</b> 5-part Diagram XML</li>
       </ul>
 
-      <row class="css-steps" height="125pt">
+      <row class="css-steps" height="125pt" alt="Three phases: foundation, core layouts and round-trip support.">
         <box><p>Phase 1</p><p>Foundation</p></box>
         <box><p>Phase 2</p><p>Core Layouts</p></box>
         <box><p>Phase 3</p><p>Round-Trip</p></box>
@@ -36,7 +36,7 @@
     <row gap="20pt" flex="1">
       <col flex="1" gap="12pt">
         <h2 class="section-label">Horizontal List &amp; Accent List</h2>
-        <smartart type="horizontal-list" quick-style="subtle" height="175pt">
+        <smartart type="horizontal-list" quick-style="subtle" height="175pt" alt="Authoring supports tags and CSS. OOXML stores the data, layout, colours and drawing. Verification checks fit and the round trip.">
           <item title="Authoring">
             <item>Explicit &lt;smartart&gt;</item>
             <item>CSS smartart: rule</item>
@@ -51,7 +51,7 @@
           </item>
         </smartart>
 
-        <smartart type="accent-list" height="175pt">
+        <smartart type="accent-list" height="175pt" alt="The text pane edits data XML. The drawing stores geometry that also drives the SVG preview.">
           <item title="Text Pane">Live PowerPoint editing via <b>dataN.xml</b></item>
           <item title="CSS Fidelity">Pre-computed shapes in <i>drawingN.xml</i></item>
           <item title="Preview">Shared geometry drives <b>SVG studio</b></item>
@@ -60,7 +60,7 @@
 
       <col flex="1" gap="12pt">
         <h2 class="section-label">Org Chart with Side-Branch Assistant</h2>
-        <smartart type="org-chart" quick-style="elevated" flex="1">
+        <smartart type="org-chart" quick-style="elevated" flex="1" alt="The VP of Engineering has a chief of staff and leads Compiler Core and Emitters, each with two teams.">
           <item title="VP Engineering">
             <item title="Chief of Staff" role="assistant" />
             <item title="Compiler Core">
@@ -84,13 +84,13 @@
       <col gap="6pt">
         <h2 class="section-label">Cycle &amp; Radial</h2>
         <row gap="12pt" height="175pt">
-          <smartart type="cycle" flex="1" height="175pt">
+          <smartart type="cycle" flex="1" height="175pt" alt="Plan, build, measure and learn, then repeat.">
             <item title="Plan" />
             <item title="Build" />
             <item title="Measure" />
             <item title="Learn" />
           </smartart>
-          <smartart type="radial" flex="1" height="175pt">
+          <smartart type="radial" flex="1" height="175pt" alt="HTML and CSS feed Presentlib, which outputs PowerPoint and SVG.">
             <item title="presentlib">
               <item title="HTML" />
               <item title="CSS" />
@@ -103,7 +103,7 @@
 
       <col gap="6pt">
         <h2 class="section-label">2×2 Matrix (CSS-triggered)</h2>
-        <div class="css-matrix" height="175pt">
+        <div class="css-matrix" height="175pt" alt="Priority matrix with four quadrants: quick wins, major bets, low effort and defer.">
           <box><p>High Impact</p><p>Quick Wins</p></box>
           <box><p>Strategic</p><p>Major Bets</p></box>
           <box><p>Fill-Ins</p><p>Low Effort</p></box>
@@ -113,7 +113,7 @@
 
       <col gap="6pt">
         <h2 class="section-label">Pyramid</h2>
-        <smartart type="pyramid" height="175pt">
+        <smartart type="pyramid" height="175pt" alt="Execution and platform form the base, below strategy and roadmap, with vision at the top.">
           <item title="Vision" />
           <item title="Strategy &amp; Roadmap" />
           <item title="Execution &amp; Platform" />
@@ -123,12 +123,12 @@
       <col gap="6pt">
         <h2 class="section-label">Venn &amp; Converging</h2>
         <row gap="12pt" height="175pt">
-          <smartart type="venn" flex="1" height="175pt">
+          <smartart type="venn" flex="1" height="175pt" alt="Three overlapping circles represent speed, fidelity and editability.">
             <item title="Speed" />
             <item title="Fidelity" />
             <item title="Editable" />
           </smartart>
-          <smartart type="converging" flex="1" height="175pt">
+          <smartart type="converging" flex="1" height="175pt" alt="HTML, CSS and JavaScript data converge into a native PowerPoint deck.">
             <item title="HTML" />
             <item title="CSS" />
             <item title="JS Data" />
@@ -145,7 +145,7 @@
     <grid columns="1 1" gap="14pt" flex="1">
       <col gap="6pt">
         <h2 class="section-label">Timeline (Alternating Milestones)</h2>
-        <smartart type="timeline" quick-style="subtle" height="175pt">
+        <smartart type="timeline" quick-style="subtle" height="175pt" alt="Q1 covers the parser, Q2 the OOXML engine, Q3 SVG Studio and Q4 picture SmartArt.">
           <item title="Q1">IR &amp; Parser</item>
           <item title="Q2">OOXML Engine</item>
           <item title="Q3">SVG Studio</item>
@@ -156,13 +156,13 @@
       <col gap="6pt">
         <h2 class="section-label">Funnel &amp; Concentric Target</h2>
         <row gap="12pt" height="175pt">
-          <smartart type="funnel" color-scheme="monochrome" flex="1" height="175pt">
+          <smartart type="funnel" color-scheme="monochrome" flex="1" height="175pt" alt="Of 10,000 visitors, 2,400 sign up, 820 become active and 210 pay.">
             <item title="Visitors (10k)" />
             <item title="Signups (2.4k)" />
             <item title="Active (820)" />
             <item title="Paid (210)" />
           </smartart>
-          <smartart type="target" color-scheme="accent-gradient" flex="1" height="175pt">
+          <smartart type="target" color-scheme="accent-gradient" flex="1" height="175pt" alt="Concentric rings narrow from total market to serviceable market to obtainable market.">
             <item title="TAM" />
             <item title="SAM" />
             <item title="SOM" />
@@ -172,7 +172,7 @@
 
       <col gap="6pt">
         <h2 class="section-label">Titled Matrix (X/Y Axis Headers)</h2>
-        <smartart type="titled-matrix" x-axis="Effort →" y-axis="Impact" height="175pt">
+        <smartart type="titled-matrix" x-axis="Effort →" y-axis="Impact" height="175pt" alt="Actions by effort and impact: ship quick wins, plan major bets, automate fill-ins and cut deferred scope.">
           <item title="Quick Wins">Ship first</item>
           <item title="Big Bets">Plan roadmap</item>
           <item title="Fill-Ins">Automate</item>
@@ -183,12 +183,12 @@
       <col gap="6pt">
         <h2 class="section-label">Equation &amp; Inverted Pyramid</h2>
         <col gap="10pt" height="175pt">
-          <smartart type="equation" quick-style="gradient" height="72pt">
+          <smartart type="equation" quick-style="gradient" height="72pt" alt="HTML plus CSS yields native PowerPoint.">
             <item title="HTML" />
             <item title="CSS" />
             <item title="Native PPTX" />
           </smartart>
-          <smartart type="inverted-pyramid" color-scheme="accent-gradient" height="93pt">
+          <smartart type="inverted-pyramid" color-scheme="accent-gradient" height="93pt" alt="A wide pool of raw data narrows to insights and then to an action.">
             <item title="Raw Data" />
             <item title="Insights" />
             <item title="Action" />
@@ -204,14 +204,14 @@
     <row gap="20pt" flex="1">
       <col flex="1" gap="10pt">
         <h2 class="section-label">Captioned Pictures (Monochrome Scheme)</h2>
-        <smartart type="captioned-pictures" color-scheme="monochrome" quick-style="subtle" height="175pt">
+        <smartart type="captioned-pictures" color-scheme="monochrome" quick-style="subtle" height="175pt" alt="Three captioned screenshots illustrate native charts, exact layout and editable export.">
           <item title="Dashboard" img="assets/sample.png">Native charts</item>
           <item title="Metrics" img="assets/sample.png">Exact layout</item>
           <item title="Export" img="assets/sample.png">Editable PPTX</item>
         </smartart>
 
         <h2 class="section-label">Picture Accent (Circular Photo Badges)</h2>
-        <smartart type="picture-accent" color-scheme="accent-gradient" height="170pt">
+        <smartart type="picture-accent" color-scheme="accent-gradient" height="170pt" alt="Two picture badges show embedded media and clipped SVG previews.">
           <item title="Embedded Media" img="assets/sample.png">Bundled into ppt/media/ with drawingN.xml.rels</item>
           <item title="SVG Parity" img="assets/sample.png">Clipped base64 preview in presentlib dev</item>
         </smartart>
@@ -219,7 +219,7 @@
 
       <col flex="1" gap="10pt">
         <h2 class="section-label">Picture Strips (Dark Outline Scheme)</h2>
-        <smartart type="picture-strips" color-scheme="dark-outline" quick-style="subtle" flex="1">
+        <smartart type="picture-strips" color-scheme="dark-outline" quick-style="subtle" flex="1" alt="Three illustrated steps: add an image in HTML, style it with CSS and edit the diagram in PowerPoint.">
           <item title="1. Author in HTML" img="assets/sample.png">Add img="photo.png" or nested &lt;img&gt; tags</item>
           <item title="2. Style with CSS" img="assets/sample.png">Use smartart-style and smartart-colors</item>
           <item title="3. Edit in PowerPoint" img="assets/sample.png">Full native SmartArt Text Pane support</item>

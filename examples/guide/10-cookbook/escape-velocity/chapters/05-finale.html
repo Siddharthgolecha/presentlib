@@ -1,0 +1,53 @@
+<!-- Finale: everything the film covered, counted; then the credits roll and the bars close. -->
+
+<!-- F.1 · Seventy years in numbers: the machines line up, then the stat wall fills in caption order. -->
+<slide name="finale" class="ch-finale" transition="fade" transition-option="through-black" transition-duration="900ms" advance-after="{{ sceneMs('finale') + 400 }}ms">
+  <p class="ghost fin-ghost" animate-sequence="{{ glide(0, sceneMs('finale'), -36, 0) }}">1957 – 2026</p>
+  <column class="fin-head" group animate-sequence="{{ enter(200, 'fade') }}">
+    <p class="kicker">FINALE · EVERYONE AND EVERYTHING THAT WENT</p>
+    <p class="fin-title">Seventy years in numbers</p>
+  </column>
+  <group class="fin-stat" p-for="s in finStats()" x="{{ s.x }}pt" y="{{ s.y }}pt" animate-sequence="{{ s.seq }}">
+    <p class="stat-v">{{ s.v }}</p>
+    <p class="stat-u">{{ s.u }}</p>
+    <p class="stat-l">{{ s.l }}</p>
+  </group>
+  <p class="label fin-craft-head" animate-sequence="{{ enter(300, 'fade') }}">THE MACHINES · YEAR OF FIRST FLIGHT</p>
+  <column class="fin-craft" group p-for="c in finCraft()" x="{{ c.x }}pt" animate-sequence="{{ c.seq }}">
+    <svg class="fin-craft-art" viewBox="{{ c.vb }}" decorative>{{ c.svg }}</svg>
+    <p class="fin-craft-n">{{ c.name }}</p>
+    <p class="fin-craft-y">{{ c.year }}</p>
+    <p class="fin-craft-f">{{ c.fact }}</p>
+  </column>
+  <film-bars scene="finale" />
+</slide>
+
+<!-- F.2 · Credits: the letterbox closes to black and every photograph and source rolls past. -->
+<slide name="credits" class="ch-credits" transition="morph" transition-option="objects" transition-duration="1400ms" advance-after="{{ sceneMs('credits') + 400 }}ms">
+  <film-bars scene="credits" state="closed end" />
+  <column class="fin-roll fin-roll-title" group animate-sequence="{{ finRoll().title.seq }}">
+    <p class="fin-roll-name">ESCAPE VELOCITY</p>
+    <p class="fin-roll-sub">A film in {{ TOTAL }} scenes about seventy years of spaceflight, 1957 – 2026</p>
+    <p class="fin-roll-made">Written in HTML, CSS and JavaScript, compiled to native PowerPoint by presentlib.</p>
+    <p class="fin-roll-made">Photographs courtesy of NASA, except the Statue of Liberty (Elcobbola, Wikimedia Commons). NASA does not endorse this film. Diagrams, charts and motion are generated at build time.</p>
+  </column>
+  <column class="fin-roll" group p-for="b in finRoll().blocks" animate-sequence="{{ b.seq }}">
+    <p class="fin-roll-ch">{{ b.label }}</p>
+    <row class="fin-roll-cols">
+      <column class="fin-roll-photos">
+        <p class="fin-roll-h" p-for="h in b.photoHead">{{ h }}</p>
+        <p class="fin-roll-i" p-for="c in b.photos"><b>{{ c.title }}</b> · {{ c.by }}</p>
+      </column>
+      <column class="fin-roll-sources">
+        <p class="fin-roll-h">SOURCES</p>
+        <p class="fin-roll-i" p-for="s in b.sources">{{ s }}</p>
+      </column>
+    </row>
+  </column>
+  <img class="fin-end-earth" src="assets/earth-blue-marble.png" alt="Earth" animate-sequence="{{ finRoll().earthSeq }}" />
+  <column class="fin-end" group animate-sequence="{{ finRoll().endSeq }}">
+    <p class="fin-end-name">ESCAPE VELOCITY</p>
+    <p class="fin-end-yr">1957 – 2026</p>
+    <p class="fin-end-made">Made with presentlib · HTML + CSS + JS → native PowerPoint</p>
+  </column>
+</slide>

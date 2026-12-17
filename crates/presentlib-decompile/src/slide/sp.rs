@@ -136,6 +136,14 @@ pub(super) fn parse_sp(
         .child("txBody")
         .map(|tb| parse_text_body(tb, ctx.theme, clr_ovr, rels))
         .filter(|tb| !tb.is_empty());
+    if parsed_tx.as_ref().is_some_and(|tx| tx.unsupported_math) {
+        scope.warn(
+            ctx,
+            name.clone(),
+            "m:oMath",
+            "Unsupported Office Math structure; editable equation could not be recovered".into(),
+        );
+    }
 
     let animate = scope.animation_for(spid, ctx);
     let has_visual_box = style.background.is_some() || style.border_width_pt > 0.0;
@@ -154,7 +162,9 @@ pub(super) fn parse_sp(
         return Some(base.into_element(payload));
     }
 
-    if (is_text_box(sp) || (!has_visual_box && shape_kind == ShapeKind::Rect))
+    if (is_text_box(sp)
+        || parsed_tx.as_ref().is_some_and(|tx| tx.display_math)
+        || (!has_visual_box && shape_kind == ShapeKind::Rect))
         && let Some(tx) = parsed_tx
     {
         ctx.stats.text_boxes += 1;

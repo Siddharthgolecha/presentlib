@@ -97,6 +97,8 @@ fn group_node(el: &ParsedElement, children: &[ParsedElement], depth: usize) -> I
 /// A filled or bordered rectangle without text that is big enough to hold content.
 fn is_card_background(el: &ParsedElement) -> bool {
     !el.style.connector_target
+        && el.style.animation_target.is_none()
+        && el.style.animation_sequence.is_empty()
         && matches!(
             &el.payload,
             ElementPayload::Shape {

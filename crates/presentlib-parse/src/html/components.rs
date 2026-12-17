@@ -5,7 +5,7 @@
 
 use std::collections::HashMap;
 
-use presentlib_ir::component::{forward_component_attrs, select_slot_nodes};
+use presentlib_ir::component::{apply_template_attrs, select_slot_nodes};
 use presentlib_ir::{RawElement, RawNode, security};
 
 use crate::ParseError;
@@ -181,7 +181,7 @@ impl StaticExpander<'_> {
         if let Some(comp_def) = self.components.get(&el.tag) {
             let expanded_slot = self.expand_nodes(&el.children, slot_children)?;
             let mut expanded = self.expand_nodes(&comp_def.children, Some(&expanded_slot))?;
-            forward_component_attrs(&el.attrs, &mut expanded);
+            apply_template_attrs(el, comp_def, &el.attrs, &mut expanded);
             out.extend(expanded);
             return Ok(());
         }

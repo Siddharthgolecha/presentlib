@@ -2,6 +2,7 @@
 
 use std::fmt::Write;
 
+use presentlib_ir::native_shape::MIN_ROUNDED_RADIUS_PT;
 use presentlib_ir::{
     ArrowHead, BulletMarker, ChartSpec, ConnectorRouting, ImageFit, MediaKind, ShapeKind,
 };
@@ -10,7 +11,8 @@ use super::EmitCtx;
 use super::chart::{emit_chart, format_chart_data_js};
 use super::css::{append_abs_rect, fmt_extent, format_element_style_css, format_text_style_css};
 use super::format::{
-    fmt_f, format_animation_attrs, format_class_attr, html_attr_escape, indent_pad,
+    fmt_f, format_animation_attrs, format_class_attr, html_attr_escape, html_text_escape,
+    indent_pad,
 };
 use super::node::NodeSite;
 use super::rich_text::{emit_bullet_items, format_rich_paragraphs, infer_heading_tag};
@@ -46,6 +48,9 @@ impl LeafParts {
 
 pub(super) fn format_accessibility_attrs(style: &ElementStyle) -> String {
     let mut out = String::new();
+    if let Some(id) = style.morph_id.as_deref() {
+        let _ = write!(out, r#" morph-id="{}""#, html_attr_escape(id));
+    }
     if style.decorative {
         out.push_str(" decorative");
     } else if let Some(alt) = style.alt.as_deref() {
@@ -56,6 +61,18 @@ pub(super) fn format_accessibility_attrs(style: &ElementStyle) -> String {
     }
     if let Some(title) = style.tooltip.as_deref() {
         let _ = write!(out, r#" title="{}""#, html_attr_escape(title));
+    }
+    if let Some(id) = style.animation_target {
+        let _ = write!(out, r#" id="shape-{id}""#);
+    }
+    if !style.animation_sequence.is_empty()
+        && let Ok(sequence) = serde_json::to_string(&style.animation_sequence)
+    {
+        let _ = write!(
+            out,
+            r#" animate-sequence="{}""#,
+            html_attr_escape(&sequence)
+        );
     }
     out
 }
@@ -85,7 +102,7 @@ pub(super) fn emit_leaf(
             el.animate.map(format_animation_attrs).unwrap_or_default(),
             format_accessibility_attrs(&el.style),
             el.spid
-                .filter(|_| el.style.connector_target)
+                .filter(|_| el.style.connector_target && el.style.animation_target.is_none())
                 .map(|id| format!(r#" id="shape-{id}""#))
                 .unwrap_or_default()
         ),
@@ -168,7 +185,7 @@ fn leaf_layout_decls(el: &ParsedElement, site: &NodeSite<'_>) -> String {
         append_abs_rect(&mut decls, site.node.rel_rect);
     } else {
         putln!(decls, "  width: {}pt;", fmt_extent(el.rect.width));
-        if !matches!(el.payload, ElementPayload::Text(_)) {
+        if !matches!(&el.payload, ElementPayload::Text(tx) if !tx.display_math) {
             putln!(decls, "  height: {}pt;", fmt_extent(el.rect.height));
         }
     }
@@ -215,6 +232,14 @@ impl LeafEmitter<'_, '_> {
         let pad = self.parts.pad();
         let cls_attr = self.parts.class_attr();
         let object_attrs = &self.parts.object_attrs;
+        if tx.display_math {
+            let latex = html_text_escape(&tx.plain_text());
+            putln!(
+                self.out,
+                "{pad}<math{cls_attr}{object_attrs}>{latex}</math>"
+            );
+            return;
+        }
         let lang_dir = lang_dir_attrs(tx);
         let tag = infer_heading_tag(tx);
         let wrap_attr = if !tx.wrap { " wrap=\"false\"" } else { "" };
@@ -236,12 +261,22 @@ impl LeafEmitter<'_, '_> {
         let cls_attr = self.parts.class_attr();
         let object_attrs = &self.parts.object_attrs;
         let kind_str = kind.html_name();
+        // An explicit preset adjustment also preserves radii below the rounded shape's default.
+        let corner_adjustment = if kind == ShapeKind::Rounded
+            && self.el.style.border_radius_pt < MIN_ROUNDED_RADIUS_PT
+        {
+            let min_side = self.el.rect.width.min(self.el.rect.height).max(1.0);
+            let percent = self.el.style.border_radius_pt / min_side * 100.0;
+            format!(r#" corner-adjustment="{percent:.3}%""#)
+        } else {
+            String::new()
+        };
         let body = text
             .map(|tx| format_rich_paragraphs(&tx.paragraphs))
             .unwrap_or_default();
         putln!(
             self.out,
-            "{pad}<shape kind=\"{kind_str}\"{cls_attr}{object_attrs}>{body}</shape>"
+            "{pad}<shape kind=\"{kind_str}\"{cls_attr}{object_attrs}{corner_adjustment}>{body}</shape>"
         );
     }
 

@@ -15,7 +15,7 @@
     <h1>Order volume grew in every quarter</h1>
     <row gap="20pt">
       <review-kpi p-extension class="kpi" label="Q4 growth versus Q3" value="{{ growth }}" />
-      <chart kind="column" width="600pt" height="300pt" categories="{{ review.quarters.join(',') }}">
+      <chart kind="column" width="600pt" height="300pt" categories="{{ review.quarters.join(',') }}" alt="Orders for Q1 through Q4: {{ review.orders.join(', ') }}.">
         <series name="Orders" values="{{ review.orders.join(',') }}" />
       </chart>
     </row>

@@ -9,6 +9,19 @@
     .note   { color: muted; font-size: 12pt; }
     .card   { background: surface; border: 1pt solid border; border-radius: 8pt; padding: 14pt; gap: 4pt; }
     .jump   { font-size: 12pt; }
+
+    #first { animation: pptx-entrance-fade 350ms; animation-order: 1; }
+    #second {
+      animation: pptx-entrance-fly 450ms;
+      animation-effect-direction: bottom;
+      animation-trigger: after-previous;
+      animation-order: 2;
+    }
+    #third {
+      animation: pptx-entrance-zoom 350ms 300ms;
+      animation-trigger: with-previous;
+      animation-order: 3;
+    }
   </style>
 
   <!-- Repeated on every slide unless the slide opts out. -->
@@ -54,15 +67,15 @@
       <p class="kicker">Animation</p>
       <h1>Reveal in order</h1>
       <row gap="14pt" flex="1" align="start">
-        <box class="card" flex="1" animate="fade" animate-order="1">
+        <box id="first" class="card" flex="1" group>
           <h3>First</h3>
           <p>Appears on click.</p>
         </box>
-        <box class="card" flex="1" animate="fly-in" animate-dir="up" animate-trigger="after-previous" animate-order="2">
+        <box id="second" class="card" flex="1" group>
           <h3>Second</h3>
           <p>Flies in after the first one finishes.</p>
         </box>
-        <box class="card" flex="1" animate="zoom" animate-trigger="with-previous" animate-delay="300ms" animate-order="3">
+        <box id="third" class="card" flex="1" group>
           <h3>Third</h3>
           <p>Zooms in with the second, after a short delay.</p>
         </box>

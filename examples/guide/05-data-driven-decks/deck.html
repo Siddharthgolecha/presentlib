@@ -130,7 +130,7 @@
   <slide p-for="r in byRegion" name="{{ r.name }}">
     <p class="kicker">Region {{ regions.indexOf(r.name) + 1 }} of {{ regions.length }}</p>
     <h1>{{ r.name }} Performance</h1>
-    <chart flex="1" kind="column" categories="{{ quarterList }}" show-values="true">
+    <chart flex="1" kind="column" categories="{{ quarterList }}" show-values="true" alt="{{ r.name }} quarterly revenue in millions of dollars, in order from {{ quarterList }}: {{ r.series }}.">
       <series name="Revenue ($M)" color="{{ r.color }}" values="{{ r.series }}" />
       <legend visible="false" />
     </chart>

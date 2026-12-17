@@ -10,7 +10,7 @@ use presentlib_parse::{
 };
 use presentlib_pptx::{render_pptx_bytes, write_pptx_file};
 use presentlib_style::style_deck;
-use presentlib_svg::{SvgOptions, render_deck_svgs};
+use presentlib_svg::{DEFAULT_PREVIEW_BYTE_LIMIT, SvgOptions, render_deck_svgs_bounded};
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
 
@@ -133,14 +133,16 @@ fn render_svgs_inner(
 ) -> PyResult<Vec<String>> {
     let base = base_dir.map(Path::new);
     let laid = layout_from_html(html, base)?;
-    Ok(render_deck_svgs(
+    render_deck_svgs_bounded(
         &laid,
         SvgOptions {
             show_boxes,
             base_dir: base.map(Path::to_path_buf),
             ..SvgOptions::default()
         },
-    ))
+        DEFAULT_PREVIEW_BYTE_LIMIT,
+    )
+    .map_err(PyValueError::new_err)
 }
 
 /// Lint an `.html` slide deck and return layout diagnostics and CSS advisories.

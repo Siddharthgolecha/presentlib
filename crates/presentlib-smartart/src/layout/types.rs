@@ -54,6 +54,7 @@ pub struct DiagramShape {
     /// Presentation node GUID (links `drawingN.xml` to `dataN.xml`).
     pub model_id: String,
     pub semantic_id: Option<String>,
+    pub animation_address: Option<DiagramAddress>,
     pub name: String,
     pub geom: DiagramGeom,
     pub x: f32,
@@ -88,6 +89,14 @@ pub struct DiagramShape {
     pub is_chrome: bool,
 }
 
+/// The item's address in the source hierarchy, independent of paint order.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct DiagramAddress {
+    pub item: usize,
+    pub level: usize,
+    pub branch: usize,
+}
+
 #[derive(Debug, Clone)]
 pub struct DiagramConnector {
     pub model_id: String,
@@ -95,6 +104,7 @@ pub struct DiagramConnector {
     pub color: Color,
     pub width_pt: f32,
     pub arrow_end: bool,
+    pub animation_address: Option<DiagramAddress>,
 }
 
 #[derive(Debug, Clone)]

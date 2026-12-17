@@ -62,6 +62,38 @@ pub(super) struct LayoutBuilder<'a> {
     pub(super) shapes: Vec<DiagramShape>,
     pub(super) connectors: Vec<DiagramConnector>,
     pub(super) diagnostics: Vec<SmartArtLint>,
+    addresses: std::collections::HashMap<*const SmartArtItem, DiagramAddress>,
+}
+
+fn item_addresses(
+    items: &[SmartArtItem],
+) -> std::collections::HashMap<*const SmartArtItem, DiagramAddress> {
+    fn add(
+        items: &[SmartArtItem],
+        level: usize,
+        branch: usize,
+        result: &mut std::collections::HashMap<*const SmartArtItem, DiagramAddress>,
+    ) {
+        if level >= crate::MAX_SMARTART_DEPTH {
+            return;
+        }
+        for item in items {
+            let index = result.len();
+            let branch = if level <= 1 { index } else { branch };
+            result.insert(
+                item,
+                DiagramAddress {
+                    item: index,
+                    level,
+                    branch,
+                },
+            );
+            add(&item.children, level + 1, branch, result);
+        }
+    }
+    let mut addresses = std::collections::HashMap::new();
+    add(items, 0, 0, &mut addresses);
+    addresses
 }
 
 impl<'a> LayoutBuilder<'a> {
@@ -85,6 +117,7 @@ impl<'a> LayoutBuilder<'a> {
             shapes: Vec::new(),
             connectors: Vec::new(),
             diagnostics: Vec::new(),
+            addresses: item_addresses(&spec.items),
         }
     }
 
@@ -193,6 +226,7 @@ impl<'a> LayoutBuilder<'a> {
         self.shapes.push(DiagramShape {
             model_id,
             semantic_id: None,
+            animation_address: None,
             name,
             geom,
             x,
@@ -243,6 +277,7 @@ impl<'a> LayoutBuilder<'a> {
 
     /// Attach an optional item `href` and inline avatar/thumbnail `img` to the most recently pushed shape.
     pub(super) fn attach_item_extras(&mut self, item: &SmartArtItem, circular_avatar: bool) {
+        self.bind_item(item);
         let Some(sh) = self.shapes.last_mut() else {
             return;
         };
@@ -274,6 +309,12 @@ impl<'a> LayoutBuilder<'a> {
         }
     }
 
+    pub(super) fn bind_item(&mut self, item: &SmartArtItem) {
+        if let Some(shape) = self.shapes.last_mut() {
+            shape.animation_address = self.addresses.get(&(item as *const SmartArtItem)).copied();
+        }
+    }
+
     pub(super) fn push_connector(
         &mut self,
         points: Vec<(f32, f32)>,
@@ -291,7 +332,15 @@ impl<'a> LayoutBuilder<'a> {
             color,
             width_pt,
             arrow_end: matches!(end, ConnectorEnd::Arrow),
+            animation_address: None,
         });
+    }
+
+    pub(super) fn bind_connector(&mut self, item: &SmartArtItem) {
+        if let Some(connector) = self.connectors.last_mut() {
+            connector.animation_address =
+                self.addresses.get(&(item as *const SmartArtItem)).copied();
+        }
     }
 }
 

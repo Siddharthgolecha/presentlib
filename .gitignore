@@ -1,5 +1,6 @@
 # Rust build artifacts
 /target/
+/verify/
 
 # Docs build output
 /book/
@@ -29,6 +30,9 @@ build/
 *\[Auto-saved\]*
 *.pptx
 !examples/showcase/*/deck.pptx
+!examples/guide/10-cookbook/annual-review/deck.pptx
+!examples/guide/10-cookbook/escape-velocity/deck.pptx
+!examples/transitions/presentlib-trailer/deck.pptx
 examples/*.png
 
 # Local quality-testing decks (not tracked)

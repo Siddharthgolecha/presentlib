@@ -54,6 +54,7 @@ pub(super) fn layout_pyramid(b: &mut LayoutBuilder<'_>, w: f32, h: f32) {
             h_align: HAlign::Center,
             v_align: VAlign::Middle,
         });
+        b.bind_item(item);
         if i == 0
             && let Some(last) = b.shapes.last_mut()
         {
@@ -110,6 +111,7 @@ pub(super) fn layout_inverted_pyramid(b: &mut LayoutBuilder<'_>, w: f32, h: f32)
             h_align: HAlign::Center,
             v_align: VAlign::Middle,
         });
+        b.bind_item(item);
         if i + 1 == n
             && let Some(last) = b.shapes.last_mut()
         {
@@ -157,6 +159,7 @@ pub(super) fn layout_funnel(b: &mut LayoutBuilder<'_>, w: f32, h: f32) {
             h_align: HAlign::Center,
             v_align: VAlign::Middle,
         });
+        b.bind_item(item);
         if let Some(last) = b.shapes.last_mut() {
             last.href = item.href.clone();
         }

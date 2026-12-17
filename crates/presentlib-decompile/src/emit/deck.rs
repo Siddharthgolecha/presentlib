@@ -8,9 +8,7 @@ use super::format::{html_attr_escape, html_text_escape};
 use super::node::emit_node;
 use crate::DecompileOptions;
 use crate::layout_infer::InferredSlide;
-use presentlib_ir::{
-    DeckMetadata, Direction, NoteBlock, RichSpan, SlideSection, Transition, TransitionKind,
-};
+use presentlib_ir::{DeckMetadata, NoteBlock, RichSpan, SlideSection, Transition};
 
 pub(super) struct DeckHtmlInputs<'a> {
     pub title: Option<&'a str>,
@@ -171,6 +169,12 @@ fn push_slide_open_tag(inf: &InferredSlide, slide_cls: &str, out: &mut String) {
     if let Some(name) = &inf.slide.name {
         put!(out, " name=\"{}\"", html_attr_escape(name));
     }
+    if !inf.slide.advance.on_click {
+        out.push_str(r#" advance-on-click="false""#);
+    }
+    if let Some(after_ms) = inf.slide.advance.after_ms {
+        put!(out, " advance-after=\"{after_ms}ms\"");
+    }
     if let Some(tr) = inf.slide.transition {
         put!(out, "{}", format_transition_attrs(tr));
     }
@@ -260,29 +264,17 @@ fn has_span_formatting(spans: &[RichSpan]) -> bool {
 }
 
 fn format_transition_attrs(tr: Transition) -> String {
-    let kind = match tr.kind {
-        TransitionKind::Fade => "fade",
-        TransitionKind::Push => "push",
-        TransitionKind::Wipe => "wipe",
-        TransitionKind::Cut => "cut",
-        TransitionKind::Zoom => "zoom",
-        TransitionKind::Morph => "morph",
-        TransitionKind::Split => "split",
-        TransitionKind::Reveal => "reveal",
-        TransitionKind::Cover => "cover",
-    };
-    let mut s = format!(
-        " transition=\"{kind}\" transition-duration=\"{}ms\"",
-        tr.duration_ms
-    );
-    if let Some(dir) = tr.direction {
-        let d = match dir {
-            Direction::Left => "left",
-            Direction::Right => "right",
-            Direction::Up => "up",
-            Direction::Down => "down",
-        };
-        put!(s, " transition-dir=\"{d}\"");
+    let mut attrs = format!(" transition=\"{}\"", tr.kind.name());
+    if let Some(speed) = tr.speed {
+        put!(attrs, " transition-speed=\"{}\"", speed.name());
+    } else {
+        put!(attrs, " transition-duration=\"{}ms\"", tr.duration_ms);
     }
-    s
+    if let Some(direction) = tr.direction {
+        put!(attrs, " transition-dir=\"{}\"", direction.name());
+    }
+    if let Some(option) = tr.option {
+        put!(attrs, " transition-option=\"{}\"", option.name());
+    }
+    attrs
 }

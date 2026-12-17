@@ -8,7 +8,7 @@ use presentlib_pptx::write_pptx_file;
 use presentlib_style::style_deck;
 
 use crate::diagrams::process;
-use crate::pipeline::{CliResult, file_stem_or_deck, has_errors, parent_or_cwd, print_diagnostics};
+use crate::pipeline::{CliResult, file_stem_or_deck, has_errors, print_diagnostics};
 
 #[derive(Args)]
 pub(crate) struct VerifyArgs {
@@ -31,9 +31,15 @@ pub(crate) fn run(args: VerifyArgs) -> CliResult<ExitCode> {
             "the compiler security profile disables external verification processes".into(),
         );
     }
-    let dir = args
-        .output
-        .unwrap_or_else(|| parent_or_cwd(&args.input).join("verify"));
+    let temporary = (args.native && args.output.is_none())
+        .then(tempfile::tempdir)
+        .transpose()?;
+    let dir = args.output.unwrap_or_else(|| {
+        temporary.as_ref().map_or_else(
+            || PathBuf::from("verify").join(file_stem_or_deck(&args.input)),
+            |work| work.path().to_owned(),
+        )
+    });
     std::fs::create_dir_all(&dir)?;
 
     let deck = parse_deck_file_with_options(&args.input, &native_host_options(None))?;

@@ -8,6 +8,8 @@ use super::{limits, safe_hyperlink};
 
 const SVG: &str = "http://www.w3.org/2000/svg";
 const OPC_RELATIONSHIPS: &str = "http://schemas.openxmlformats.org/package/2006/relationships";
+const PRESENTATIONML: &str = "http://schemas.openxmlformats.org/presentationml/2006/main";
+const STRICT_PRESENTATIONML: &str = "http://purl.oclc.org/ooxml/presentationml/main";
 
 fn bounded_xml(source: &str) -> Option<Document<'_>> {
     if source.len() as u64 > limits().asset_bytes {
@@ -331,11 +333,20 @@ fn safe_package_xml(bytes: &[u8]) -> bool {
     let Some(document) = std::str::from_utf8(bytes).ok().and_then(bounded_xml) else {
         return false;
     };
-    document
-        .descendants()
-        .filter(|node| node.is_element())
-        .filter(|node| matches!(node.tag_name().name(), "hlinkClick" | "hlinkMouseOver"))
-        .all(|node| node.attribute("action").is_none_or(safe_powerpoint_action))
+    document.descendants().filter(Node::is_element).all(|node| {
+        let tag = node.tag_name();
+        match tag.name() {
+            "hlinkClick" | "hlinkMouseOver" => {
+                node.attribute("action").is_none_or(safe_powerpoint_action)
+            }
+            // The slide element itself can expose an embeddable object or control.
+            "oleObj" | "control" => !matches!(
+                tag.namespace(),
+                Some(PRESENTATIONML | STRICT_PRESENTATIONML)
+            ),
+            _ => true,
+        }
+    })
 }
 
 // PowerPoint actions live in DrawingML, independently of the relationships table.
@@ -436,5 +447,23 @@ mod tests {
             "ppt/slides/slide1.xml",
             drawing("urn:unsupported").as_bytes()
         ));
+    }
+
+    #[test]
+    fn copied_slides_allow_static_shapes_and_reject_active_objects() {
+        let slide =
+            |namespace, element| format!(r#"<p:sld xmlns:p="{namespace}"><p:{element}/></p:sld>"#);
+        for namespace in [PRESENTATIONML, STRICT_PRESENTATIONML] {
+            assert!(validate_package_part(
+                "ppt/slides/slide1.xml",
+                slide(namespace, "sp").as_bytes()
+            ));
+            for element in ["oleObj", "control"] {
+                assert!(!validate_package_part(
+                    "ppt/slides/slide1.xml",
+                    slide(namespace, element).as_bytes()
+                ));
+            }
+        }
     }
 }

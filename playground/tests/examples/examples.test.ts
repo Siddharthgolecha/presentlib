@@ -11,10 +11,14 @@ const REQUIRED_IDS = [
   "shapes-diagrams",
   "math",
   "multi-slide-deck",
+  "shuttle-rehearsal",
+  "morph-tabs",
+  "cinematic-timeline",
+  "presentlib-trailer",
   "corporate",
   "research",
 ];
-const CATEGORIES = ["Basics", "Layout", "Data", "Diagrams", "Math", "Decks"];
+const CATEGORIES = ["Basics", "Layout", "Data", "Diagrams", "Math", "Motion", "Decks"];
 const MAX_BYTES = 64 * 1024;
 
 const encoder = new TextEncoder();
@@ -77,7 +81,7 @@ describe("examples", () => {
           expect(text, `${where} @import`).not.toContain("@import");
           expect(text, `${where} external engine`).not.toMatch(/engine\s*=\s*["'](mermaid|drawio)/i);
           expect(text, `${where} unsupported entity`).not.toMatch(
-            /&(?!amp;|lt;|gt;|quot;|#39;|apos;|nbsp;|mdash;|ndash;|ge;|le;)[a-z#0-9]+;/i,
+            /&(?!amp;|lt;|gt;|quot;|#(?:[0-9]+|x[0-9a-f]+);|apos;|nbsp;|mdash;|ndash;|ge;|le;)[a-z#0-9]+;/i,
           );
         }
       });

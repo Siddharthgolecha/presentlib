@@ -1,0 +1,17 @@
+{
+  "name": "presentlib",
+  "description": "Agent skills for building presentations with presentlib, the HTML-to-PowerPoint compiler.",
+  "owner": {
+    "name": "Siddharth Golecha",
+    "url": "https://github.com/Siddharthgolecha/presentlib"
+  },
+  "plugins": [
+    {
+      "name": "presentlib",
+      "source": "./plugins/presentlib",
+      "description": "Plan, write, animate and check presentlib decks so they compile to well-designed, editable PowerPoint files.",
+      "category": "productivity",
+      "tags": ["presentations", "powerpoint", "pptx", "slides"]
+    }
+  ]
+}

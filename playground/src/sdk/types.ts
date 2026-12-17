@@ -1,3 +1,5 @@
+import type { LayerMode, PlaybackSettings, SlideLink } from "../../../crates/presentlib-cli/src/player/player.mjs";
+
 // Shared types for the presentlib browser SDK. Mirrors playground/CONTRACT.md; change both together.
 
 export type Severity = "error" | "warning" | "info";
@@ -36,6 +38,9 @@ export interface Timings {
 export interface CompileResponse {
   ok: boolean;
   svgs: string[];
+  playback?: PlaybackSettings[];
+  slideLinks?: SlideLink[][];
+  revision?: number;
   diagnostics: Diagnostic[];
   slideCount: number;
   /** Slide size in points. */
@@ -91,6 +96,7 @@ export type WorkerRequest =
   | { type: "init"; id: number; wasmUrl?: string; debug?: boolean }
   | { type: "compile"; id: number; request: CompileRequest }
   | { type: "pptx"; id: number; request: CompileRequest }
+  | { type: "preparePlayback"; id: number; revision: number; index: number; mode: LayerMode }
   | { type: "addAsset"; id: number; path: string; bytes: ArrayBuffer }
   | { type: "removeAsset"; id: number; path: string }
   | { type: "clearAssets"; id: number }

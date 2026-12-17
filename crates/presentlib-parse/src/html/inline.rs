@@ -322,11 +322,17 @@ fn push_field_span(field: TextField, ctx: &InlineCtx, paragraphs: &mut Vec<Vec<R
     });
 }
 
+pub(super) fn is_html_whitespace(ch: char) -> bool {
+    matches!(ch, ' ' | '\t' | '\n' | '\u{c}' | '\r')
+}
+
+/// Collapse HTML document white space (space, tab, line feed, form feed, carriage return).
+/// Other Unicode spaces, such as U+00A0, are content and are kept as written.
 pub(super) fn collapse_whitespace(raw: &str) -> String {
     let mut out = String::with_capacity(raw.len());
     let mut prev_ws = false;
     for ch in raw.chars() {
-        if ch.is_whitespace() {
+        if is_html_whitespace(ch) {
             if !prev_ws {
                 out.push(' ');
                 prev_ws = true;
@@ -341,13 +347,13 @@ pub(super) fn collapse_whitespace(raw: &str) -> String {
 
 fn trim_source_spans(spans: &mut [RichSpan]) {
     for span in spans.iter_mut() {
-        span.text = span.text.trim_start().to_string();
+        span.text = span.text.trim_start_matches(is_html_whitespace).to_string();
         if !span.text.is_empty() {
             break;
         }
     }
     for span in spans.iter_mut().rev() {
-        span.text = span.text.trim_end().to_string();
+        span.text = span.text.trim_end_matches(is_html_whitespace).to_string();
         if !span.text.is_empty() {
             break;
         }
@@ -356,10 +362,13 @@ fn trim_source_spans(spans: &mut [RichSpan]) {
 
 pub(super) fn trim_spans(spans: &mut Vec<RichSpan>) {
     if let Some(first) = spans.first_mut() {
-        first.text = first.text.trim_start().to_string();
+        first.text = first
+            .text
+            .trim_start_matches(is_html_whitespace)
+            .to_string();
     }
     if let Some(last) = spans.last_mut() {
-        last.text = last.text.trim_end().to_string();
+        last.text = last.text.trim_end_matches(is_html_whitespace).to_string();
     }
     spans.retain(|s| !s.text.is_empty());
 }

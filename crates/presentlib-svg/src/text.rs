@@ -14,7 +14,7 @@ const SCRIPT_FONT_SCALE: f32 = 0.72;
 /// Baseline offset (fraction of font size) from the top of a text line.
 const BASELINE_FRACTION: f32 = 0.85;
 /// Minimum line height as a multiple of the font size.
-const MIN_LINE_HEIGHT_FACTOR: f32 = 1.05;
+const MIN_LINE_HEIGHT_FACTOR: f32 = presentlib_ir::line_spacing::MIN_LINE_HEIGHT;
 /// Narrowest wrapping width (pt) used for bullet text.
 const MIN_BULLET_WIDTH_PT: f32 = 20.0;
 
@@ -147,7 +147,7 @@ fn span_style_attrs(span: &RichSpan, theme: &Theme, font: FontCss<'_>, font_size
     }
     if !span.code {
         if let Some(family) = &span.font_family {
-            attrs.push_str(&format!(" font-family=\"{}\"", svg_escape(family)));
+            attrs.push_str(&format!(" font-family=\"{}\"", font.family(family)));
         }
         if let Some(size) = span.font_size
             && !span.subscript
@@ -188,10 +188,106 @@ fn wrap_in_tspan(attrs: &str, inner: &str) -> String {
     }
 }
 
+fn glyph_font_ranges<'a>(
+    run: &cosmic_text::LayoutRun<'_>,
+    fonts: &'a cosmic_text::fontdb::Database,
+) -> Vec<(std::ops::Range<usize>, &'a str)> {
+    let Some(first) = run.glyphs.first() else {
+        return Vec::new();
+    };
+    if run
+        .glyphs
+        .iter()
+        .all(|glyph| glyph.font_id == first.font_id)
+    {
+        return Vec::new();
+    }
+    let mut glyphs: Vec<_> = run.glyphs.iter().collect();
+    glyphs.sort_unstable_by_key(|glyph| (glyph.start, glyph.end));
+    let mut families: Vec<(std::ops::Range<usize>, &str)> = Vec::new();
+    for glyph in glyphs {
+        let Some(family) = fonts
+            .face(glyph.font_id)
+            .and_then(|face| face.families.first())
+            .map(|(family, _)| family.as_str())
+        else {
+            continue;
+        };
+        if let Some((last_range, last_family)) = families.last_mut() {
+            if glyph.start < last_range.end {
+                continue;
+            }
+            if *last_family == family {
+                last_range.end = glyph.end;
+                continue;
+            }
+        }
+        families.push((glyph.start..glyph.end, family));
+    }
+    families
+}
+
+struct LineCluster {
+    word: usize,
+    text: String,
+    x: f32,
+    width: f32,
+    range: (usize, usize),
+}
+
+fn motion_clusters(
+    run: &cosmic_text::LayoutRun<'_>,
+    plain: &str,
+    tracking: f32,
+) -> Vec<LineCluster> {
+    use unicode_segmentation::UnicodeSegmentation;
+
+    let words: Vec<_> = plain
+        .unicode_word_indices()
+        .map(|(start, word)| start..start + word.len())
+        .collect();
+    let mut clusters: Vec<LineCluster> = Vec::new();
+    let mut last = None;
+    for (index, glyph) in run.glyphs.iter().enumerate() {
+        let x = glyph.x + index as f32 * tracking;
+        let Some(text) = plain
+            .get(glyph.start..glyph.end)
+            .filter(|text| !text.trim().is_empty())
+        else {
+            continue;
+        };
+        let range = (glyph.start, glyph.end);
+        if last == Some(range)
+            && let Some(cluster) = clusters.last_mut()
+        {
+            let right = (cluster.x + cluster.width).max(x + glyph.w);
+            cluster.x = cluster.x.min(x);
+            cluster.width = right - cluster.x;
+            continue;
+        }
+        let word = words.partition_point(|word| word.end <= glyph.start);
+        clusters.push(LineCluster {
+            word,
+            text: text.into(),
+            x,
+            width: glyph.w,
+            range,
+        });
+        last = Some(range);
+    }
+    clusters
+}
+
 struct ShapedLine {
     markup: String,
     line_w: f32,
     highlights: Vec<(f32, f32, Color)>,
+    clusters: Vec<LineCluster>,
+    marked_text: Vec<String>,
+    /// Plain text of the line, kept only while a wrap report is collected.
+    text: String,
+    /// The line continues the one before it after a soft wrap, not after an authored break.
+    wrapped: bool,
 }
 
 /// What `<tspan>` styling depends on besides the span itself.
@@ -200,6 +296,7 @@ struct TspanStyle<'a> {
     ln: &'a LayoutNode,
     theme: &'a Theme,
     font: FontCss<'a>,
+    glyph_fonts: &'a [(std::ops::Range<usize>, &'a str)],
 }
 
 /// `<tspan>` markup for the part of each span that falls on the line `[line_start, line_end)`.
@@ -207,7 +304,12 @@ fn build_line_tspans(
     (line_start, line_end): (usize, usize),
     spans_with_ranges: &[SpanRange<'_>],
     plain: &str,
-    TspanStyle { ln, theme, font }: TspanStyle<'_>,
+    TspanStyle {
+        ln,
+        theme,
+        font,
+        glyph_fonts,
+    }: TspanStyle<'_>,
 ) -> String {
     let mut out = String::new();
     for (s_start, s_end, span) in spans_with_ranges {
@@ -232,8 +334,29 @@ fn build_line_tspans(
         if let Some(shift) = script_shift_attrs(span, ln.effective_font_size) {
             attrs.push_str(&shift);
         }
-        let slice = plain.get(lo..hi).unwrap_or_default();
-        let tspan = wrap_in_tspan(&attrs, &svg_escape(slice));
+        let text = if glyph_fonts.is_empty() {
+            svg_escape(plain.get(lo..hi).unwrap_or_default())
+        } else {
+            let mut chunks = String::new();
+            let mut at = lo;
+            for (range, family) in glyph_fonts {
+                let start = lo.max(range.start);
+                let end = hi.min(range.end);
+                if start >= end {
+                    continue;
+                }
+                chunks.push_str(&svg_escape(plain.get(at..start).unwrap_or_default()));
+                chunks.push_str(&format!(
+                    "<tspan font-family=\"{}\">{}</tspan>",
+                    svg_escape(family),
+                    svg_escape(plain.get(start..end).unwrap_or_default())
+                ));
+                at = end;
+            }
+            chunks.push_str(&svg_escape(plain.get(at..hi).unwrap_or_default()));
+            chunks
+        };
+        let tspan = wrap_in_tspan(&attrs, &text);
         if let Some(href) = span
             .href
             .as_deref()
@@ -296,6 +419,12 @@ fn emit_line_highlights(
             clr.to_css()
         ));
     }
+}
+
+/// How far to move line tops so glyphs drawn at [`BASELINE_FRACTION`] land on the first baseline
+/// PowerPoint uses for this pitch.
+fn baseline_shift(line_h: f32, font_size: f32) -> f32 {
+    presentlib_ir::line_spacing::first_baseline(line_h, font_size) - font_size * BASELINE_FRACTION
 }
 
 fn compute_vertical_start_y(ln: &LayoutNode, inner_h: f32, total_text_h: f32) -> f32 {
@@ -376,6 +505,10 @@ impl SvgRenderer<'_> {
                     markup: String::new(),
                     line_w: 0.0,
                     highlights: Vec::new(),
+                    clusters: Vec::new(),
+                    marked_text: Vec::new(),
+                    text: String::new(),
+                    wrapped: false,
                 });
             } else {
                 let line_ranges: Vec<SpanRange<'_>> = ranges
@@ -403,7 +536,10 @@ impl SvgRenderer<'_> {
         let font_size = ln.effective_font_size.clamp(0.5, 2000.0);
         let lh = line_height(ln);
         let font = self.font_css();
-        let family = font.shaping_family(&ln.style.font_family);
+        let family = self.fonts.as_ref().map_or_else(
+            || font.shaping_family(&ln.style.font_family),
+            |fonts| presentlib_ir::FontResolver::resolve(fonts, &ln.style.font_family).actual,
+        );
         let fs = &mut *self.font_system;
         let mut buf = Buffer::new(fs, Metrics::new(font_size, lh));
         buf.set_wrap(
@@ -414,7 +550,12 @@ impl SvgRenderer<'_> {
                 Wrap::None
             },
         );
-        buf.set_size(fs, Some(config.width), None);
+        let width = if config.wrap && ln.style.letter_spacing > 0.01 {
+            presentlib_layout::text_wrap_width(config.width)
+        } else {
+            config.width
+        };
+        buf.set_size(fs, Some(width), None);
         let mut attrs = Attrs::new()
             .family(Family::Name(&family))
             .weight(Weight(ln.style.font_weight.numeric()));
@@ -423,10 +564,7 @@ impl SvgRenderer<'_> {
         } else {
             attrs = attrs.style(Style::Normal);
         }
-        if ranges
-            .iter()
-            .any(|(_, _, span)| span.font_size.is_some() || span.font_family.is_some())
-        {
+        if !ranges.is_empty() {
             let spans = ranges.iter().map(|(start, end, span)| {
                 (
                     plain.get(*start..*end).unwrap_or_default(),
@@ -437,26 +575,84 @@ impl SvgRenderer<'_> {
         } else {
             buf.set_text(fs, plain, attrs, Shaping::Advanced);
         }
-        buf.shape_until_scroll(fs, false);
+        presentlib_layout::shape_with_tracking(
+            &mut buf,
+            fs,
+            config.wrap.then_some(width),
+            ln.style.letter_spacing,
+        );
+        let capture = self.split_text
+            || self
+                .motion
+                .as_ref()
+                .is_some_and(|motion| motion.active.is_some());
+        let report = self.wraps.is_some();
         buf.layout_runs()
-            .map(|run| {
+            .enumerate()
+            .map(|(index, run)| {
                 let range = run_byte_range(&run);
+                let glyph_fonts = glyph_font_ranges(&run, fs.db());
+                let style = TspanStyle {
+                    ln,
+                    theme: self.theme,
+                    font,
+                    glyph_fonts: &glyph_fonts,
+                };
+                let clusters = if capture {
+                    motion_clusters(&run, plain, ln.style.letter_spacing)
+                } else {
+                    Vec::new()
+                };
+                let marked_text = if self.split_text {
+                    clusters
+                        .iter()
+                        .map(|cluster| build_line_tspans(cluster.range, ranges, plain, style))
+                        .collect()
+                } else {
+                    Vec::new()
+                };
                 ShapedLine {
-                    markup: build_line_tspans(
-                        range,
-                        ranges,
-                        plain,
-                        TspanStyle {
-                            ln,
-                            theme: self.theme,
-                            font,
-                        },
-                    ),
-                    line_w: run.line_w,
+                    markup: build_line_tspans(range, ranges, plain, style),
+                    line_w: presentlib_layout::tracked_line_width(&run, ln.style.letter_spacing),
                     highlights: collect_line_highlights(&run, ranges, self.theme),
+                    clusters,
+                    marked_text,
+                    text: if report {
+                        plain.get(range.0..range.1).unwrap_or_default().to_owned()
+                    } else {
+                        String::new()
+                    },
+                    wrapped: index > 0,
                 }
             })
             .collect()
+    }
+
+    /// Add one [`crate::TextWrap`] for each authored line that the shaper wrapped.
+    fn record_wraps<'l>(&mut self, ln: &LayoutNode, lines: impl Iterator<Item = &'l ShapedLine>) {
+        let mut groups: Vec<Vec<String>> = Vec::new();
+        for line in lines {
+            match groups.last_mut() {
+                Some(group) if line.wrapped => group.push(line.text.trim().to_owned()),
+                _ => groups.push(vec![line.text.trim().to_owned()]),
+            }
+        }
+        let slide = self.sctx.slide_num;
+        let Some(report) = self.wraps.as_mut() else {
+            return;
+        };
+        report.extend(
+            groups
+                .into_iter()
+                .filter(|group| group.len() > 1)
+                .map(|lines| crate::TextWrap {
+                    slide,
+                    node_id: ln.node.id.clone(),
+                    span: ln.node.span,
+                    tag: ln.node.tag.clone(),
+                    lines,
+                }),
+        );
     }
 
     fn shape_paragraph_lines(
@@ -479,6 +675,10 @@ impl SvgRenderer<'_> {
                     markup: String::new(),
                     line_w: 0.0,
                     highlights: Vec::new(),
+                    clusters: Vec::new(),
+                    marked_text: Vec::new(),
+                    text: String::new(),
+                    wrapped: false,
                 });
                 continue;
             }
@@ -495,19 +695,7 @@ impl SvgRenderer<'_> {
     ) {
         let flow = presentlib_ir::native_text::TextFlow::from_attrs(&ln.node.attrs);
         if let Some(angle) = flow.rotation {
-            let cx = ln.rect.x + ln.rect.width / 2.0;
-            let cy = ln.rect.y + ln.rect.height / 2.0;
-            let mut rotated = ln.clone();
-            rotated.node.attrs.remove("text-writing");
-            rotated.rect.x = cx - ln.rect.height / 2.0;
-            rotated.rect.y = cy - ln.rect.width / 2.0;
-            rotated.rect.width = ln.rect.height;
-            rotated.rect.height = ln.rect.width;
-            self.out.push_str(&format!(
-                r#"<g transform="rotate({angle} {cx:.2} {cy:.2})">"#
-            ));
-            self.emit_paragraphs_svg(&rotated, paragraphs, wrap);
-            self.out.push_str("</g>\n");
+            self.emit_rotated_paragraphs(ln, paragraphs, wrap, angle);
             return;
         }
 
@@ -539,15 +727,24 @@ impl SvgRenderer<'_> {
             lines.extend(
                 self.shape_paragraph_lines(ln, std::slice::from_ref(para), inner_w, wrap)
                     .into_iter()
-                    .enumerate(),
+                    .enumerate()
+                    .map(|(line, shaped)| (idx, line, shaped)),
             );
         }
-        let total_text_h = lines.len().min(lines_per_col) as f32 * line_h;
-        let start_y = compute_vertical_start_y(ln, inner_h, total_text_h);
+        if self.wraps.is_some() {
+            self.record_wraps(ln, lines.iter().map(|(_, _, line)| line));
+        }
+        let total_text_h = presentlib_ir::line_spacing::text_block_height(
+            lines.len().min(lines_per_col),
+            line_h,
+            font_size,
+        );
+        let start_y =
+            compute_vertical_start_y(ln, inner_h, total_text_h) + baseline_shift(line_h, font_size);
 
         let font_style = if ln.style.italic { "italic" } else { "normal" };
         let extra_text_attrs = text_style_extra_attrs(ln);
-        for (i, (paragraph_line, line)) in lines.iter().enumerate() {
+        for (i, (paragraph_index, paragraph_line, line)) in lines.iter().enumerate() {
             let column = (i / lines_per_col).min(flow.columns - 1);
             let dx = column as f32 * (inner_w + flow.gap)
                 + if *paragraph_line == 0 {
@@ -561,6 +758,10 @@ impl SvgRenderer<'_> {
                 HAlign::Right => inner_x + (inner_w - line.line_w),
                 _ => inner_x,
             };
+            if self.active_animation {
+                self.out
+                    .push_str(&format!("<g data-pl-paragraph=\"{paragraph_index}\">"));
+            }
             emit_line_highlights(
                 &mut self.out,
                 &line.highlights,
@@ -568,18 +769,73 @@ impl SvgRenderer<'_> {
                 top_y,
                 font_size,
             );
+            if let Some(capture) = &mut self.motion {
+                let word_base = capture
+                    .active
+                    .as_ref()
+                    .and_then(|object| object.clusters.iter().map(|c| c.word).max())
+                    .map_or(0, |last| last + 1);
+                for cluster in &line.clusters {
+                    capture.push_cluster(crate::playback::TextCluster {
+                        text: cluster.text.clone(),
+                        word: word_base + cluster.word,
+                        bounds: presentlib_layout::Rect {
+                            x: line_left_x + dx + cluster.x,
+                            y: top_y,
+                            width: cluster.width,
+                            height: line_h,
+                        },
+                    });
+                }
+            }
             let baseline_y = top_y + font_size * BASELINE_FRACTION;
-            self.out.push_str(&format!(
-                "  <text x=\"{:.2}\" y=\"{:.2}\" text-anchor=\"{anchor}\" font-family=\"{}\" font-size=\"{:.2}\" font-weight=\"{}\" font-style=\"{font_style}\" fill=\"{}\"{extra_text_attrs}>{}</text>\n",
-                text_x + dx,
-                baseline_y,
+            let style = format!(
+                "font-family=\"{}\" font-size=\"{:.2}\" font-weight=\"{}\" font-style=\"{font_style}\" fill=\"{}\"{extra_text_attrs}",
                 self.font_css().family(&ln.style.font_family),
                 font_size,
                 ln.style.font_weight.numeric(),
                 ln.style.color.to_css(),
-                line.markup
-            ));
+            );
+            if self.split_text && !line.marked_text.is_empty() {
+                emit_marked_text(
+                    &mut self.out,
+                    line,
+                    (line_left_x + dx, baseline_y),
+                    &style,
+                    *paragraph_index,
+                );
+            } else {
+                self.out.push_str(&format!(
+                    "  <text x=\"{:.2}\" y=\"{baseline_y:.2}\" text-anchor=\"{anchor}\" {style}>{}</text>\n",
+                    text_x + dx, line.markup
+                ));
+            }
+            if self.active_animation {
+                self.out.push_str("</g>");
+            }
         }
+    }
+
+    fn emit_rotated_paragraphs(
+        &mut self,
+        ln: &LayoutNode,
+        paragraphs: &[Vec<RichSpan>],
+        wrap: bool,
+        angle: i32,
+    ) {
+        let cx = ln.rect.x + ln.rect.width / 2.0;
+        let cy = ln.rect.y + ln.rect.height / 2.0;
+        let mut rotated = ln.clone();
+        rotated.node.attrs.remove("text-writing");
+        rotated.rect.x = cx - ln.rect.height / 2.0;
+        rotated.rect.y = cy - ln.rect.width / 2.0;
+        rotated.rect.width = ln.rect.height;
+        rotated.rect.height = ln.rect.width;
+        self.out.push_str(&format!(
+            r#"<g transform="rotate({angle} {cx:.2} {cy:.2})">"#
+        ));
+        self.emit_paragraphs_svg(&rotated, paragraphs, wrap);
+        self.out.push_str("</g>\n");
     }
 
     pub(crate) fn emit_bullets_svg(&mut self, ln: &LayoutNode, list: &BulletList<'_>) {
@@ -588,11 +844,15 @@ impl SvgRenderer<'_> {
 
         let font_size = ln.effective_font_size;
         let line_h = line_height(ln);
-        let mut cur_y = ln.rect.y + ln.style.padding.top;
+        let mut cur_y = ln.rect.y + ln.style.padding.top + baseline_shift(line_h, font_size);
         let base_x = ln.rect.x + ln.style.padding.left;
         let inner_w = (ln.rect.width - ln.style.padding.horizontal()).max(MIN_BULLET_WIDTH_PT);
 
         for (idx, (depth, spans)) in flat.iter().enumerate() {
+            if self.active_animation {
+                self.out
+                    .push_str(&format!("<g data-pl-paragraph=\"{idx}\">"));
+            }
             let point_attr = |key: &str| {
                 ln.node
                     .attrs
@@ -641,19 +901,43 @@ impl SvgRenderer<'_> {
                 let top_y = cur_y + (line_count as f32) * line_h;
                 emit_line_highlights(&mut self.out, &line.highlights, text_x, top_y, font_size);
                 let baseline_y = top_y + font_size * BASELINE_FRACTION;
-                self.out.push_str(&format!(
-                    "  <text x=\"{:.2}\" y=\"{:.2}\" font-family=\"{}\" font-size=\"{:.2}\" font-weight=\"{}\" fill=\"{}\"{extra_text_attrs}>{}</text>\n",
-                    text_x,
-                    baseline_y,
+                let style = format!(
+                    "font-family=\"{}\" font-size=\"{:.2}\" font-weight=\"{}\" fill=\"{}\"{extra_text_attrs}",
                     self.font_css().family(&ln.style.font_family),
                     font_size,
                     ln.style.font_weight.numeric(),
                     ln.style.color.to_css(),
-                    line.markup
-                ));
+                );
+                if self.split_text && !line.marked_text.is_empty() {
+                    emit_marked_text(&mut self.out, line, (text_x, baseline_y), &style, idx);
+                } else {
+                    self.out.push_str(&format!(
+                        "  <text x=\"{text_x:.2}\" y=\"{baseline_y:.2}\" {style}>{}</text>\n",
+                        line.markup
+                    ));
+                }
             }
             cur_y += (lines.len().max(1) as f32) * line_h + list.item_gap_pt;
+            if self.active_animation {
+                self.out.push_str("</g>");
+            }
         }
+    }
+}
+
+fn emit_marked_text(
+    out: &mut String,
+    line: &ShapedLine,
+    (left, baseline): (f32, f32),
+    style: &str,
+    paragraph: usize,
+) {
+    for (cluster, markup) in line.clusters.iter().zip(&line.marked_text) {
+        let x = left + cluster.x;
+        out.push_str(&format!(
+            "<g data-pl-word=\"{paragraph}:{}\" data-pl-character=\"{paragraph}:{}\"><text x=\"{x:.2}\" y=\"{baseline:.2}\" {style}>{markup}</text></g>",
+            cluster.word, cluster.range.0
+        ));
     }
 }
 

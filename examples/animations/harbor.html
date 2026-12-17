@@ -1,0 +1,51 @@
+<deck title="Harbor shuttle dispatch">
+  <style>
+    .label { font-size: 14pt; font-weight: 700; color: #144154; }
+    .card { animation: pptx-entrance-fade 350ms 100ms, pptx-emphasis-spin 700ms; }
+    #extra { animation-name: pptx-entrance-fade; }
+    #boat {
+      animation: pptx-motion-path-custom 1s;
+      animation-trigger: click(#dispatch);
+      animation-path: path("M 0 0 C 40 -75 160 -75 200 0");
+    }
+  </style>
+  <script>
+    const timeline = (() => {
+      const effectLists = new Map();
+      let order = 0;
+      return {
+        add(id, effect) {
+          const list = effectLists.get(id) ?? [];
+          list.push({ ...effect, order: ++order });
+          effectLists.set(id, list);
+          return this;
+        },
+        steps(id) { return effectLists.get(id) ?? []; }
+      };
+    })();
+    timeline
+      .add("route", { effect: "entrance-fade", durationMs: 350 })
+      .add("station", { effect: "entrance-appear" })
+      .add("route", { effect: "emphasis-spin", durationMs: 700, options: { amount: 12 } });
+  </script>
+
+  <slide name="Dispatch briefing" background="#f1f7f8">
+    <h1 color="#144154">Harbor shuttle dispatch</h1>
+    <p>Use the next three advances to brief the crew before departure.</p>
+    <row gap="20pt" height="90pt">
+      <shape id="route" kind="rect" width="230pt" height="78pt" fill="#cee8ef"
+          animate-sequence="{{ timeline.steps('route') }}">West Pier route</shape>
+      <shape id="station" kind="rect" width="230pt" height="78pt" fill="#fce2a8"
+          animate-sequence="{{ timeline.steps('station') }}">Market landing</shape>
+    </row>
+    <p id="extra" class="card label">Radio check complete</p>
+  </slide>
+
+  <slide name="Departure rehearsal" background="#f1f7f8" transition="fade">
+    <h1 color="#144154">Departure rehearsal</h1>
+    <p>Click Dispatch to move the vessel along its approach path.</p>
+    <shape id="dispatch" kind="rect" width="135pt" height="56pt" fill="#cee8ef">Dispatch</shape>
+    <shape id="boat" kind="ellipse" width="66pt" height="36pt" fill="#eab84b">Boat</shape>
+    <p class="label" animate="appear">Confirm the landing berth.</p>
+  </slide>
+</deck>

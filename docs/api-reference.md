@@ -67,6 +67,7 @@ Starts the Studio at `http://127.0.0.1:3030`. It watches the deck's directory (r
 | `--css FILE` | none | Extra stylesheet. Repeatable. |
 | `--template FILE` | none | Corporate `.pptx`/`.potx` template (see [Templates](html-reference.md#templates)) |
 | `--svg DIR` | none | Also write `slide-1.svg`, `slide-2.svg`, and so on |
+| `--initial-preview` | off | Hide entrance-animated objects in SVG, PNG and PDF previews |
 | `--png DIR` | none | Also write per-slide PNG files |
 | `--png-scale N` | `1` | Raster scale relative to 96 dpi |
 | `--pdf FILE` | none | Also write a multi-page PDF |
@@ -93,8 +94,9 @@ Layout warnings are printed to stderr. On success it prints `wrote <file> (N sli
 | `--template FILE` | Corporate `.pptx`/`.potx` template. |
 | `--strict` | Exit with a failure if any warning is found |
 | `--accessibility` | Check that supported informative visuals have descriptions |
+| `--typography` | Report short text (six words or fewer) that wraps in the previews, and numbers split from their units |
 
-Prints `ok: no layout warnings (N slides)` when clean. Without `--strict`, warnings do not change the exit code. Parse and script errors always fail.
+Every run also warns when a slide's `advance-after` fires before its automatic effects end. Prints `ok: no layout warnings (N slides)` when clean. Without `--strict`, warnings do not change the exit code. Parse and script errors always fail.
 
 ### `inspect <INPUT>`
 
@@ -109,9 +111,9 @@ Prints JSON to stdout. Use it to see what the parser and template engine produce
 
 | Flag | Default | Meaning |
 |---|---|---|
-| `-o`, `--output DIR` | `verify/` next to the input | Output directory |
+| `-o`, `--output DIR` | `./verify/<deck-stem>/`, or a temporary directory with `--native` | Output directory |
 
-Writes the `.pptx` and runs `soffice --headless --convert-to pdf` to render it. It needs LibreOffice (`brew install --cask libreoffice`). It fails with a message if `soffice` is not on `PATH`.
+Writes the `.pptx` and runs `soffice --headless --convert-to pdf` to render it. Use `--native` to check the editable package and decompile/rebuild it without LibreOffice. It needs LibreOffice (`brew install --cask libreoffice`). It fails with a message if `soffice` is not on `PATH`.
 
 ### `decompile <INPUT.pptx>`
 
@@ -226,6 +228,8 @@ let result = options.run(|| compile_deck(html));
 Put `CompileOptions::run` inside the worker that parses, lays out and exports the deck. For untrusted or multi-tenant input, the host must provide isolation and enforce whole-job memory and time limits. Use a Web Worker with a deadline for browser compilation, and an OS-isolated process for native server compilation. The compiler limits cover individual inputs, archive parts, recursive parsing and template execution. They do not enforce an operating-system sandbox or a whole-job resource limit.
 
 The local defaults allow 64 MiB for the combined deck markup, includes, linked stylesheets and linked components, and 64 MiB per asset. Each read of a source file counts toward the combined limit. Expanded ZIP parts are limited to 64 MiB each and 512 MiB per archive operation. HTML and template expansion are capped at 128 levels, LaTeX and imported relationship traversal at 64, and includes at 16. Template expansion processes up to 100,000 nodes and limits each `p-for` to 500 items. The untrusted profile lowers the combined source limit to 8 MiB, assets and ZIP parts to 16 MiB, archives to 128 MiB, includes to eight levels, and HTML to 25,000 nodes.
+
+Studio, the CLI preview exports, Python `render_svgs`, and the browser compiler allow up to 64 MiB of SVG preview output per deck. Studio shares that budget between the normal and bounding-box views. PowerPoint Zoom thumbnail generation applies the same limit to each intermediate collection. Rust callers can pass their own byte ceiling to `render_deck_svgs_with_fonts_bounded`.
 
 ## Diagnostics
 

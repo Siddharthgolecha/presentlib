@@ -47,10 +47,46 @@ fn rotation_open_tag(ln: &LayoutNode) -> Option<String> {
 
 impl SvgRenderer<'_> {
     pub(crate) fn emit_node(&mut self, ln: &LayoutNode) {
-        if ln.style.display == Display::None {
+        if ln.style.display == Display::None
+            || self.initially_hidden.contains(&(ln as *const LayoutNode))
+            || !self.within_byte_limit()
+        {
             return;
         }
+        let captured = self
+            .motion
+            .as_mut()
+            .is_some_and(|capture| capture.begin(ln.node.morph_id(), ln.rect, self.out.len()));
+        let morph = if self.animation_scene && captured {
+            self.motion.as_ref().map(|capture| capture.objects.len())
+        } else {
+            None
+        };
         let opacity = opacity_attr(ln);
+        let text_opacity = !opacity.is_empty()
+            && matches!(
+                ln.node.kind,
+                NodeKind::Text { .. } | NodeKind::Bullets { .. }
+            );
+        let target = self
+            .animated_targets
+            .get(&(ln as *const LayoutNode))
+            .copied();
+        let saved_active = std::mem::replace(&mut self.active_animation, target.is_some());
+        let saved_split = std::mem::replace(
+            &mut self.split_text,
+            target.is_some_and(|key| self.text_builds.contains(&key)),
+        );
+        if target.is_some() || morph.is_some() {
+            self.out.push_str("<g");
+            if let Some(key) = target {
+                self.out.push_str(&format!(" data-pl-target=\"{key}\""));
+            }
+            if let Some(index) = morph {
+                self.out.push_str(&format!(" data-pl-morph=\"{index}\""));
+            }
+            self.out.push('>');
+        }
 
         let link_href = ln
             .node
@@ -73,7 +109,18 @@ impl SvgRenderer<'_> {
         if let Some(start) = &rotation {
             self.out.push_str(start);
         }
-        self.emit_node_kind(ln, &opacity);
+        let animate_background = target.is_some_and(|key| self.animated_backgrounds.contains(&key));
+        if text_opacity {
+            self.out.push_str(&format!("<g{opacity}>"));
+        }
+        self.emit_node_kind(
+            ln,
+            if text_opacity { "" } else { &opacity },
+            animate_background,
+        );
+        if text_opacity {
+            self.out.push_str("</g>");
+        }
         if rotation.is_some() {
             self.out.push_str("</g>");
         }
@@ -83,13 +130,32 @@ impl SvgRenderer<'_> {
         if link_href.is_some() {
             self.out.push_str("</a>");
         }
+        if target.is_some() || morph.is_some() {
+            self.out.push_str("</g>");
+        }
+        self.active_animation = saved_active;
+        self.split_text = saved_split;
 
+        if captured && let Some(capture) = &mut self.motion {
+            capture.end(self.out.len());
+        }
         if self.opts.show_boxes && ln.node.tag != "spacer" {
             self.emit_debug_box(ln);
         }
     }
 
-    fn emit_node_kind(&mut self, ln: &LayoutNode, opacity: &str) {
+    fn emit_node_kind(&mut self, ln: &LayoutNode, opacity: &str, animate_background: bool) {
+        if animate_background {
+            self.out.push_str("<g data-pl-text-background=\"\">");
+        }
+        match &ln.node.kind {
+            NodeKind::Text { .. } | NodeKind::Bullets { .. } => self.emit_backing_rect(ln, opacity),
+            NodeKind::Shape { shape, .. } => self.emit_shape(ln, *shape, opacity),
+            _ => {}
+        }
+        if animate_background {
+            self.out.push_str("</g>");
+        }
         match &ln.node.kind {
             NodeKind::Row { .. }
             | NodeKind::Column { .. }
@@ -99,13 +165,9 @@ impl SvgRenderer<'_> {
             | NodeKind::Diagram { .. } => self.emit_container(ln, opacity),
             NodeKind::Text {
                 paragraphs, wrap, ..
-            } => {
-                self.emit_backing_rect(ln, opacity);
-                self.emit_paragraphs_svg(ln, paragraphs, *wrap);
-            }
-            NodeKind::Bullets { .. } => self.emit_bullets_node(ln, opacity),
-            NodeKind::Shape { shape, label } => {
-                self.emit_shape(ln, *shape, opacity);
+            } => self.emit_paragraphs_svg(ln, paragraphs, *wrap),
+            NodeKind::Bullets { .. } => self.emit_bullets_node(ln),
+            NodeKind::Shape { label, .. } => {
                 if let Some(paras) = label {
                     self.emit_paragraphs_svg(
                         ln,
@@ -139,7 +201,7 @@ impl SvgRenderer<'_> {
         }
     }
 
-    fn emit_bullets_node(&mut self, ln: &LayoutNode, opacity: &str) {
+    fn emit_bullets_node(&mut self, ln: &LayoutNode) {
         let NodeKind::Bullets {
             items,
             marker,
@@ -150,7 +212,6 @@ impl SvgRenderer<'_> {
         else {
             return;
         };
-        self.emit_backing_rect(ln, opacity);
         let list = BulletList {
             items,
             marker: *marker,

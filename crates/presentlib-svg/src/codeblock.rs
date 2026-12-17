@@ -142,7 +142,8 @@ impl SvgRenderer<'_> {
             ));
         }
         line_markup.push_str(&format_code_line_tokens(tokens, palette));
-        let baseline_y = line_y + ln.effective_font_size * 0.85;
+        let baseline_y =
+            line_y + presentlib_ir::line_spacing::first_baseline(line_h, ln.effective_font_size);
         self.out.push_str(&format!(
             "  <text x=\"{:.2}\" y=\"{baseline_y:.2}\" xml:space=\"preserve\" font-family=\"{}\" font-size=\"{:.2}\">{line_markup}</text>\n",
             layout.x,

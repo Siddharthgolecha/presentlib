@@ -68,7 +68,7 @@ pub fn needs_expansion(nodes: &[RawNode], known_components: &[&str]) -> bool {
             }
             RawNode::Element(el) => {
                 if el.tag == "script"
-                    || el.tag == "component"
+                    || matches!(el.tag.as_str(), "component" | "template")
                     || known_components.iter().any(|c| *c == el.tag)
                 {
                     return true;
@@ -194,7 +194,7 @@ mod tests {
             expand_dom(&recursive, None),
             Err(ScriptError::ExpansionLimit(_))
         ));
-        let array = vec![el("box", &[("p-for", "x in Array(501).fill(0)")], vec![])];
+        let array = vec![el("box", &[("p-for", "x in Array(5001).fill(0)")], vec![])];
         assert!(matches!(
             expand_dom(&array, None),
             Err(ScriptError::ExpansionLimit(_))
@@ -239,6 +239,114 @@ mod tests {
         } else {
             panic!("expected element");
         }
+    }
+
+    #[test]
+    fn motion_helpers_build_with_previous_steps_and_slide_lengths() {
+        let script = r#"
+          const m = presentlib.motion;
+          const narration = m.track(["one two", "three"], { leadMs: 500 });
+          let late = "";
+          try { m.life(0, 100); } catch (e) { late = e.name; }
+          export const out = [
+            JSON.stringify(m.enter(100)),
+            m.leave(0, "float-in")[0].effect,
+            m.end(m.life(0, 1000), m.loop("emphasis-pulse", 0, 300, 4), m.loop("emphasis-spin", 0, 9000, "slide-end")),
+            m.end(m.enter(0), 1700),
+            [narration.items[0].start, narration.items[0].end, narration.cue(1), narration.endMs].join(","),
+            narration.items.map((c) => c.seq.length).join(","),
+            m.motionPath([[10, 10], [40, 10]], { curve: false }),
+            m.svgPath([[5, 5], [35, 5]], { curve: false, origin: [5, 0] }),
+            m.shift(m.enter(100), 50)[0].delayMs,
+            late,
+            Object.isFrozen(m) && typeof __presentlib_motion === "undefined",
+          ].join("|");
+        "#;
+        let dom = vec![
+            el("script", &[], vec![RawNode::Text(script.into())]),
+            el("p", &[], vec![RawNode::Text("{{ out }}".into())]),
+        ];
+        let out = expand_dom(&dom, None).unwrap();
+        let RawNode::Element(p) = &out[0] else {
+            panic!("expected element");
+        };
+        let RawNode::Text(text) = &p.children[0] else {
+            panic!("expected text");
+        };
+        assert_eq!(
+            *text,
+            r#"[{"effect":"entrance-fade","trigger":"with-previous","delayMs":100,"durationMs":500}]"#
+                .to_owned()
+                + "|exit-float-out|1500|1700|500,3500,3500,6500|2,1|M 0 0 L 40 0|M 0 5 L 30 5|150|RangeError|true"
+        );
+    }
+
+    #[test]
+    fn sankey_lays_out_columns_ribbons_and_the_pour() {
+        let script = r##"
+          const f = presentlib.sankey({
+            nodes: [{ id: "a", color: "#111111" }, { id: "b", gap: 4 }, { id: "c" }, { id: "d" }, { id: "e", align: "c", gap: 30 }],
+            links: [{ from: "a", to: "c", value: 10 }, { from: "b", to: "c", value: 20 },
+                    { from: "c", to: "d", value: 15, color: "#222222", opacity: 0.5 }, { from: "c", to: "e", value: 15 }],
+            x: 100, width: 210, top: 50, scale: 2,
+          });
+          const fit = presentlib.sankey({ nodes: [{ id: "a" }, { id: "b" }, { id: "c" }],
+            links: [{ from: "a", to: "c", value: 10 }, { from: "b", to: "c", value: 30 }], columns: [0, 100], height: 100, pour: false });
+          const error = (spec) => { try { presentlib.sankey(spec); return "none"; } catch (e) { return e.name + ": " + e.message; } };
+          export const out = [
+            f.nodes.map((n) => n.column).join(","),
+            f.nodes.map((n) => n.y).join(","),
+            f.ribbons.map((r) => r.y + "/" + r.h).join(","),
+            f.ribbons[1].d,
+            f.ribbons[0].svg,
+            f.ribbons[2].svg,
+            f.ribbons.map((r) => r.at).join(","),
+            ["a", "c", "d", "e"].map(f.at).join(","),
+            f.done,
+            f.columns.join(","),
+            JSON.stringify(f.node("c").seq),
+            JSON.stringify(f.node("c").railSeq),
+            JSON.stringify(f.ribbons[0].seq),
+            fit.scale + " " + JSON.stringify(fit.ribbons[0].seq),
+            error({ nodes: [{ id: "a" }], links: [{ from: "a", to: "z", value: 1 }], columns: [0] }),
+            error({ nodes: [{ id: "a", column: 1 }, { id: "b", column: 0 }], links: [{ from: "a", to: "b", value: 1 }], columns: [0, 1], scale: 1 }),
+            error({ nodes: [{ id: "a" }, { id: "b" }], links: [{ from: "a", to: "b", value: 1 }, { from: "b", to: "a", value: 1 }], columns: [0, 1], scale: 1 }),
+            Object.isFrozen(presentlib.sankey) && typeof __presentlib_sankey === "undefined",
+          ].join("|");
+        "##;
+        let dom = vec![
+            el("script", &[], vec![RawNode::Text(script.into())]),
+            el("p", &[], vec![RawNode::Text("{{ out }}".into())]),
+        ];
+        let out = expand_dom(&dom, None).unwrap();
+        let RawNode::Element(p) = &out[0] else {
+            panic!("expected element");
+        };
+        let RawNode::Text(text) = &p.children[0] else {
+            panic!("expected text");
+        };
+        let expected = [
+            "0,0,1,2,2",
+            "50,74,50,50,80",
+            "50/20,70/44,50/30,80/30",
+            "M110 74C155 74 155 70 200 70L200 110C155 110 155 114 110 114Z",
+            r##"<path d="M110 50C155 50 155 50 200 50L200 70C155 70 155 70 110 70Z" fill="#111111" fill-opacity="0.35"/>"##,
+            r##"<path d="M210 50C255 50 255 50 300 50L300 80C255 80 255 80 210 80Z" fill="#222222" fill-opacity="0.5"/>"##,
+            "450,520,930,1000",
+            "150,930,1410,1480",
+            "1730",
+            "100,200,300",
+            r#"[{"effect":"entrance-wipe","trigger":"with-previous","delayMs":930,"durationMs":250,"direction":"top"}]"#,
+            r#"[{"effect":"entrance-fade","trigger":"with-previous","delayMs":210,"durationMs":300}]"#,
+            r#"[{"effect":"entrance-wipe","trigger":"with-previous","delayMs":450,"durationMs":600,"direction":"left","options":{"smoothEnd":60}}]"#,
+            "2.35 []",
+            r#"RangeError: sankey(): link 0 goes to unknown node "z""#,
+            r#"RangeError: sankey(): link "a" to "b" must go to a later column"#,
+            r#"RangeError: sankey(): the links into "a" form a loop"#,
+            "true",
+        ]
+        .join("|");
+        assert_eq!(*text, expected);
     }
 
     #[test]

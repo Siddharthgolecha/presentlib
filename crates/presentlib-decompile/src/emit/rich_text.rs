@@ -51,7 +51,11 @@ fn format_span(s: &RichSpan) -> String {
     if s.text == "\n" {
         return "<br />".to_string();
     }
-    let mut inner = wrap_script_and_decorations(s, html_text_escape(&s.text));
+    let body = s.math.as_ref().map_or_else(
+        || html_text_escape(&s.text),
+        |latex| format!("<m>{}</m>", html_text_escape(latex)),
+    );
+    let mut inner = wrap_script_and_decorations(s, body);
     if let Some(hl) = &s.highlight {
         inner = format!("<mark bg=\"{}\">{inner}</mark>", html_attr_escape(hl));
     }

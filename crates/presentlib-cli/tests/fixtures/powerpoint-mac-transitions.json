@@ -1,0 +1,537 @@
+{
+  "powerpoint": "Microsoft PowerPoint for Mac 16.115.1 (16.115.26111533)",
+  "source": "Entry effects selected with AppleScript and saved to PPTX. Attributes are from the first compatible transition branch. The script inherits a 2000 ms duration, so these samples establish effects and options.",
+  "effects": [
+    {
+      "powerpoint_effect": "fade",
+      "author": "fade",
+      "namespace": "http://schemas.openxmlformats.org/presentationml/2006/main",
+      "element": "fade",
+      "attributes": {}
+    },
+    {
+      "powerpoint_effect": "fade black",
+      "author": "fade/through-black",
+      "namespace": "http://schemas.openxmlformats.org/presentationml/2006/main",
+      "element": "fade",
+      "attributes": {
+        "thruBlk": "1"
+      }
+    },
+    {
+      "powerpoint_effect": "push left",
+      "author": "push//left",
+      "namespace": "http://schemas.openxmlformats.org/presentationml/2006/main",
+      "element": "push",
+      "attributes": {}
+    },
+    {
+      "powerpoint_effect": "wipe left",
+      "author": "wipe//left",
+      "namespace": "http://schemas.openxmlformats.org/presentationml/2006/main",
+      "element": "wipe",
+      "attributes": {}
+    },
+    {
+      "powerpoint_effect": "cover left",
+      "author": "cover//left",
+      "namespace": "http://schemas.openxmlformats.org/presentationml/2006/main",
+      "element": "cover",
+      "attributes": {}
+    },
+    {
+      "powerpoint_effect": "uncover left",
+      "author": "reveal//left",
+      "namespace": "http://schemas.openxmlformats.org/presentationml/2006/main",
+      "element": "pull",
+      "attributes": {}
+    },
+    {
+      "powerpoint_effect": "split horizontal in",
+      "author": "split/horizontal-in",
+      "namespace": "http://schemas.openxmlformats.org/presentationml/2006/main",
+      "element": "split",
+      "attributes": {
+        "dir": "in"
+      }
+    },
+    {
+      "powerpoint_effect": "split horizontal out",
+      "author": "split/horizontal-out",
+      "namespace": "http://schemas.openxmlformats.org/presentationml/2006/main",
+      "element": "split",
+      "attributes": {}
+    },
+    {
+      "powerpoint_effect": "split vertical in",
+      "author": "split/vertical-in",
+      "namespace": "http://schemas.openxmlformats.org/presentationml/2006/main",
+      "element": "split",
+      "attributes": {
+        "orient": "vert",
+        "dir": "in"
+      }
+    },
+    {
+      "powerpoint_effect": "split vertical out",
+      "author": "split/vertical-out",
+      "namespace": "http://schemas.openxmlformats.org/presentationml/2006/main",
+      "element": "split",
+      "attributes": {
+        "orient": "vert"
+      }
+    },
+    {
+      "powerpoint_effect": "ripple center",
+      "author": "ripple//center",
+      "namespace": "http://schemas.microsoft.com/office/powerpoint/2010/main",
+      "element": "ripple",
+      "attributes": {}
+    },
+    {
+      "powerpoint_effect": "cube left",
+      "author": "prism/smooth/left",
+      "namespace": "http://schemas.microsoft.com/office/powerpoint/2010/main",
+      "element": "prism",
+      "attributes": {}
+    },
+    {
+      "powerpoint_effect": "box left",
+      "author": "prism/inverted/left",
+      "namespace": "http://schemas.microsoft.com/office/powerpoint/2010/main",
+      "element": "prism",
+      "attributes": {
+        "isInverted": "1"
+      }
+    },
+    {
+      "powerpoint_effect": "rotate left",
+      "author": "prism/content/left",
+      "namespace": "http://schemas.microsoft.com/office/powerpoint/2010/main",
+      "element": "prism",
+      "attributes": {
+        "isContent": "1"
+      }
+    },
+    {
+      "powerpoint_effect": "orbit left",
+      "author": "prism/content-inverted/left",
+      "namespace": "http://schemas.microsoft.com/office/powerpoint/2010/main",
+      "element": "prism",
+      "attributes": {
+        "isContent": "1",
+        "isInverted": "1"
+      }
+    },
+    {
+      "powerpoint_effect": "switch left",
+      "author": "switch//left",
+      "namespace": "http://schemas.microsoft.com/office/powerpoint/2010/main",
+      "element": "switch",
+      "attributes": {
+        "dir": "l"
+      }
+    },
+    {
+      "powerpoint_effect": "pan left",
+      "author": "pan//left",
+      "namespace": "http://schemas.microsoft.com/office/powerpoint/2010/main",
+      "element": "pan",
+      "attributes": {}
+    },
+    {
+      "powerpoint_effect": "warp in",
+      "author": "warp/in",
+      "namespace": "http://schemas.microsoft.com/office/powerpoint/2010/main",
+      "element": "warp",
+      "attributes": {
+        "dir": "in"
+      }
+    },
+    {
+      "powerpoint_effect": "reveal smooth left",
+      "author": "reveal-smooth/smooth/left",
+      "namespace": "http://schemas.microsoft.com/office/powerpoint/2010/main",
+      "element": "reveal",
+      "attributes": {}
+    },
+    {
+      "powerpoint_effect": "reveal black right",
+      "author": "reveal-smooth/through-black/right",
+      "namespace": "http://schemas.microsoft.com/office/powerpoint/2010/main",
+      "element": "reveal",
+      "attributes": {
+        "thruBlk": "1",
+        "dir": "r"
+      }
+    },
+    {
+      "powerpoint_effect": "wheel 1 spoke",
+      "author": "wheel/1-spoke",
+      "namespace": "http://schemas.openxmlformats.org/presentationml/2006/main",
+      "element": "wheel",
+      "attributes": {
+        "spokes": "1"
+      }
+    },
+    {
+      "powerpoint_effect": "wheel reverse 1 spoke",
+      "author": "wheel-reverse/1-spoke",
+      "namespace": "http://schemas.microsoft.com/office/powerpoint/2010/main",
+      "element": "wheelReverse",
+      "attributes": {
+        "spokes": "1"
+      }
+    },
+    {
+      "powerpoint_effect": "page curl single left",
+      "author": "page-curl/single/left",
+      "namespace": "http://schemas.microsoft.com/office/powerpoint/2012/main",
+      "element": "prstTrans",
+      "attributes": {
+        "prst": "pageCurlSingle"
+      }
+    },
+    {
+      "powerpoint_effect": "page curl double right",
+      "author": "page-curl/double/right",
+      "namespace": "http://schemas.microsoft.com/office/powerpoint/2012/main",
+      "element": "prstTrans",
+      "attributes": {
+        "prst": "pageCurlDouble",
+        "invX": "1"
+      }
+    },
+    {
+      "powerpoint_effect": "shred strips in",
+      "author": "shred/strips-in",
+      "namespace": "http://schemas.microsoft.com/office/powerpoint/2010/main",
+      "element": "shred",
+      "attributes": {}
+    },
+    {
+      "powerpoint_effect": "shred rectangle out",
+      "author": "shred/rectangle-out",
+      "namespace": "http://schemas.microsoft.com/office/powerpoint/2010/main",
+      "element": "shred",
+      "attributes": {
+        "pattern": "rectangle",
+        "dir": "out"
+      }
+    },
+    {
+      "powerpoint_effect": "morph by object",
+      "author": "morph/objects",
+      "namespace": "http://schemas.microsoft.com/office/powerpoint/2015/09/main",
+      "element": "morph",
+      "attributes": {
+        "option": "byObject"
+      }
+    },
+    {
+      "powerpoint_effect": "morph by word",
+      "author": "morph/words",
+      "namespace": "http://schemas.microsoft.com/office/powerpoint/2015/09/main",
+      "element": "morph",
+      "attributes": {
+        "option": "byWord"
+      }
+    },
+    {
+      "powerpoint_effect": "morph by char",
+      "author": "morph/characters",
+      "namespace": "http://schemas.microsoft.com/office/powerpoint/2015/09/main",
+      "element": "morph",
+      "attributes": {
+        "option": "byChar"
+      }
+    },
+    {
+      "powerpoint_effect": "origami left",
+      "author": "origami//left",
+      "namespace": "http://schemas.microsoft.com/office/powerpoint/2012/main",
+      "element": "prstTrans",
+      "attributes": {
+        "prst": "origami",
+        "invX": "1"
+      }
+    },
+    {
+      "powerpoint_effect": "airplane right",
+      "author": "airplane//right",
+      "namespace": "http://schemas.microsoft.com/office/powerpoint/2012/main",
+      "element": "prstTrans",
+      "attributes": {
+        "prst": "airplane"
+      }
+    },
+    {
+      "powerpoint_effect": "crush",
+      "author": "crush",
+      "namespace": "http://schemas.microsoft.com/office/powerpoint/2012/main",
+      "element": "prstTrans",
+      "attributes": {
+        "prst": "crush"
+      }
+    },
+    {
+      "powerpoint_effect": "prestige",
+      "author": "prestige",
+      "namespace": "http://schemas.microsoft.com/office/powerpoint/2012/main",
+      "element": "prstTrans",
+      "attributes": {
+        "prst": "prestige"
+      }
+    },
+    {
+      "powerpoint_effect": "flashbulb",
+      "author": "flash",
+      "namespace": "http://schemas.microsoft.com/office/powerpoint/2010/main",
+      "element": "flash",
+      "attributes": {}
+    },
+    {
+      "powerpoint_effect": "wind right",
+      "author": "wind//right",
+      "namespace": "http://schemas.microsoft.com/office/powerpoint/2012/main",
+      "element": "prstTrans",
+      "attributes": {
+        "prst": "wind"
+      }
+    },
+    {
+      "powerpoint_effect": "doors horizontal",
+      "author": "doors/horizontal",
+      "namespace": "http://schemas.microsoft.com/office/powerpoint/2010/main",
+      "element": "doors",
+      "attributes": {}
+    },
+    {
+      "powerpoint_effect": "window vertical",
+      "author": "window/vertical",
+      "namespace": "http://schemas.microsoft.com/office/powerpoint/2010/main",
+      "element": "window",
+      "attributes": {
+        "dir": "vert"
+      }
+    },
+    {
+      "powerpoint_effect": "cut black",
+      "author": "cut/through-black",
+      "namespace": "http://schemas.openxmlformats.org/presentationml/2006/main",
+      "element": "cut",
+      "attributes": {
+        "thruBlk": "1"
+      }
+    },
+    {
+      "powerpoint_effect": "comb horizontal",
+      "author": "comb/horizontal",
+      "namespace": "http://schemas.openxmlformats.org/presentationml/2006/main",
+      "element": "comb",
+      "attributes": {}
+    },
+    {
+      "powerpoint_effect": "random bars vertical",
+      "author": "random-bars/vertical",
+      "namespace": "http://schemas.openxmlformats.org/presentationml/2006/main",
+      "element": "randomBar",
+      "attributes": {
+        "dir": "vert"
+      }
+    },
+    {
+      "powerpoint_effect": "drape right",
+      "author": "drape//right",
+      "namespace": "http://schemas.microsoft.com/office/powerpoint/2012/main",
+      "element": "prstTrans",
+      "attributes": {
+        "prst": "drape",
+        "invX": "1"
+      }
+    },
+    {
+      "powerpoint_effect": "blinds horizontal",
+      "author": "blinds/horizontal",
+      "namespace": "http://schemas.openxmlformats.org/presentationml/2006/main",
+      "element": "blinds",
+      "attributes": {}
+    },
+    {
+      "powerpoint_effect": "checkerboard across",
+      "author": "checkerboard/horizontal",
+      "namespace": "http://schemas.openxmlformats.org/presentationml/2006/main",
+      "element": "checker",
+      "attributes": {}
+    },
+    {
+      "powerpoint_effect": "circle",
+      "author": "circle",
+      "namespace": "http://schemas.openxmlformats.org/presentationml/2006/main",
+      "element": "circle",
+      "attributes": {}
+    },
+    {
+      "powerpoint_effect": "diamond",
+      "author": "diamond",
+      "namespace": "http://schemas.openxmlformats.org/presentationml/2006/main",
+      "element": "diamond",
+      "attributes": {}
+    },
+    {
+      "powerpoint_effect": "plus",
+      "author": "plus",
+      "namespace": "http://schemas.openxmlformats.org/presentationml/2006/main",
+      "element": "plus",
+      "attributes": {}
+    },
+    {
+      "powerpoint_effect": "cut",
+      "author": "cut",
+      "namespace": "http://schemas.openxmlformats.org/presentationml/2006/main",
+      "element": "cut",
+      "attributes": {}
+    },
+    {
+      "powerpoint_effect": "vortex left",
+      "author": "vortex//left",
+      "namespace": "http://schemas.microsoft.com/office/powerpoint/2010/main",
+      "element": "vortex",
+      "attributes": {}
+    },
+    {
+      "powerpoint_effect": "wedge",
+      "author": "wedge",
+      "namespace": "http://schemas.openxmlformats.org/presentationml/2006/main",
+      "element": "wedge",
+      "attributes": {}
+    },
+    {
+      "powerpoint_effect": "random",
+      "author": "random",
+      "namespace": "http://schemas.openxmlformats.org/presentationml/2006/main",
+      "element": "random",
+      "attributes": {}
+    },
+    {
+      "powerpoint_effect": "news flash",
+      "author": "newsflash",
+      "namespace": "http://schemas.openxmlformats.org/presentationml/2006/main",
+      "element": "newsflash",
+      "attributes": {}
+    },
+    {
+      "powerpoint_effect": "honeycomb",
+      "author": "honeycomb",
+      "namespace": "http://schemas.microsoft.com/office/powerpoint/2010/main",
+      "element": "honeycomb",
+      "attributes": {}
+    },
+    {
+      "powerpoint_effect": "peel off left",
+      "author": "peel-off//left",
+      "namespace": "http://schemas.microsoft.com/office/powerpoint/2012/main",
+      "element": "prstTrans",
+      "attributes": {
+        "prst": "peelOff"
+      }
+    },
+    {
+      "powerpoint_effect": "fall over left",
+      "author": "fall-over//left",
+      "namespace": "http://schemas.microsoft.com/office/powerpoint/2012/main",
+      "element": "prstTrans",
+      "attributes": {
+        "prst": "fallOver"
+      }
+    },
+    {
+      "powerpoint_effect": "fracture",
+      "author": "fracture",
+      "namespace": "http://schemas.microsoft.com/office/powerpoint/2012/main",
+      "element": "prstTrans",
+      "attributes": {
+        "prst": "fracture"
+      }
+    },
+    {
+      "powerpoint_effect": "curtains",
+      "author": "curtains",
+      "namespace": "http://schemas.microsoft.com/office/powerpoint/2012/main",
+      "element": "prstTrans",
+      "attributes": {
+        "prst": "curtains"
+      }
+    },
+    {
+      "powerpoint_effect": "gallery left",
+      "author": "gallery//left",
+      "namespace": "http://schemas.microsoft.com/office/powerpoint/2010/main",
+      "element": "gallery",
+      "attributes": {
+        "dir": "l"
+      }
+    },
+    {
+      "powerpoint_effect": "ferris wheel left",
+      "author": "ferris-wheel//left",
+      "namespace": "http://schemas.microsoft.com/office/powerpoint/2010/main",
+      "element": "ferris",
+      "attributes": {
+        "dir": "l"
+      }
+    },
+    {
+      "powerpoint_effect": "conveyor left",
+      "author": "conveyor//left",
+      "namespace": "http://schemas.microsoft.com/office/powerpoint/2010/main",
+      "element": "conveyor",
+      "attributes": {
+        "dir": "l"
+      }
+    },
+    {
+      "powerpoint_effect": "glitter diamond down",
+      "author": "glitter/diamond/up",
+      "namespace": "http://schemas.microsoft.com/office/powerpoint/2010/main",
+      "element": "glitter",
+      "attributes": {
+        "dir": "u"
+      }
+    },
+    {
+      "powerpoint_effect": "strips down left",
+      "author": "strips//down-left",
+      "namespace": "http://schemas.openxmlformats.org/presentationml/2006/main",
+      "element": "strips",
+      "attributes": {
+        "dir": "ld"
+      }
+    },
+    {
+      "powerpoint_effect": "dissolve",
+      "author": "dissolve",
+      "namespace": "http://schemas.openxmlformats.org/presentationml/2006/main",
+      "element": "dissolve",
+      "attributes": {}
+    },
+    {
+      "powerpoint_effect": "flip left",
+      "author": "flip//left",
+      "namespace": "http://schemas.microsoft.com/office/powerpoint/2010/main",
+      "element": "flip",
+      "attributes": {
+        "dir": "l"
+      }
+    },
+    {
+      "powerpoint_effect": "fly through in bounce",
+      "author": "fly-through/in-bounce",
+      "namespace": "http://schemas.microsoft.com/office/powerpoint/2010/main",
+      "element": "flythrough",
+      "attributes": {
+        "hasBounce": "1"
+      }
+    }
+  ]
+}

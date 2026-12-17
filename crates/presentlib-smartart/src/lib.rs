@@ -12,13 +12,18 @@ mod ooxml;
 mod svg;
 
 pub use layout::{
-    DiagramConnector, DiagramGeom, DiagramImage, DiagramShape, MIN_FONT_SIZE_PT,
+    DiagramAddress, DiagramConnector, DiagramGeom, DiagramImage, DiagramShape, MIN_FONT_SIZE_PT,
     SmartArtLayoutResult, SmartArtLint, SmartArtStyleCtx, compute_layout,
 };
-pub use ooxml::build_ooxml_smartart;
-pub use svg::{SmartArtSvgParams, render_smartart_svg_with_params};
+pub use ooxml::{build_ooxml_smartart, build_ooxml_smartart_at_size};
+pub use svg::{
+    SmartArtSvgParams, render_animated_smartart_svg, render_smartart_svg_bounded,
+    render_smartart_svg_with_params,
+};
 
 pub(crate) const MAX_SMARTART_DEPTH: usize = 64;
+const ARROWHEAD_LENGTH_PT: f32 = 7.5;
+const ARROWHEAD_WIDTH_PT: f32 = 8.4;
 
 use presentlib_ir::{Color, SmartArtColorScheme, Theme};
 
@@ -32,6 +37,8 @@ pub struct SmartArtPackage {
     pub drawing_xml: String,
     /// Optional `ppt/diagrams/_rels/drawingN.xml.rels` when the diagram contains images or hyperlinks.
     pub drawing_rels_xml: Option<String>,
+    /// Image relationships for the semantic points that PowerPoint uses to rebuild the diagram.
+    pub data_rels_xml: Option<String>,
 }
 
 const DEFAULT_PALETTE: &[&str] = &[
@@ -317,6 +324,72 @@ mod tests {
             );
             assert!(svg_out.contains("presentlib-smartart"));
             assert!(svg_out.contains("Discover"));
+        }
+    }
+
+    #[test]
+    fn powerpoint_keeps_the_drawing_text_when_it_lays_a_diagram_out_again() {
+        // PowerPoint lays SmartArt out again from the data model and the layout definition. Without
+        // the drawing's text sizes there, it used its own default and broke labels between letters.
+        let theme = Theme::default_theme();
+        let style = SmartArtStyleCtx::from_theme(&theme);
+        let spec = SmartArtSpec {
+            kind: SmartArtKind::Chevron,
+            items: ["HTML", "Layout", "PPTX"]
+                .map(|title| SmartArtItem {
+                    title: vec![RichSpan::plain(title)],
+                    ..Default::default()
+                })
+                .to_vec(),
+            ..Default::default()
+        };
+        let layout = compute_layout(&spec, 324.0, 88.0, &style, &theme);
+        let pkg = build_ooxml_smartart(&spec, &layout, "rId6", &HashMap::new(), &theme);
+
+        assert_eq!(pkg.data_xml.matches(r#"custT="1""#).count(), 3);
+        for shape in &layout.shapes {
+            let size = format!(
+                r#"sz="{}""#,
+                presentlib_ir::units::pt_to_hundredths(shape.title_size_pt)
+            );
+            assert!(pkg.data_xml.contains(&size), "{size}: {}", pkg.data_xml);
+            assert!(pkg.drawing_xml.contains(&size));
+        }
+        // Presentation points name the layout node they belong to.
+        assert_eq!(pkg.data_xml.matches(r#"presName="node""#).count(), 3);
+        assert!(pkg.layout_xml.contains(r#"<dgm:layoutNode name="node""#));
+        // Items start at the drawing's size and shrink only to fit.
+        assert!(
+            pkg.layout_xml
+                .contains(r#"type="primFontSz" for="ch" forName="node" op="equ""#)
+        );
+        assert!(
+            pkg.layout_xml
+                .contains(r#"<dgm:rule type="primFontSz" val="5"/>"#)
+        );
+        // The steps keep the drawing's flat-backed first step and its shallow tips. PowerPoint's
+        // default chevron leaves a short label only a few points of width.
+        let adj = layout
+            .shapes
+            .iter()
+            .find_map(|shape| {
+                let marker = r#"<a:gd name="adj" fmla="val "#;
+                let at = pkg.drawing_xml.find(&format!(r#"name="{}""#, shape.name))?;
+                let rest = &pkg.drawing_xml[at..];
+                let start = rest.find(marker)? + marker.len();
+                rest[start..].split('"').next()?.parse::<f64>().ok()
+            })
+            .expect("chevron tip in the drawing");
+        for prst in ["homePlate", "chevron"] {
+            let shape = format!(
+                r#"<dgm:shape type="{prst}"><dgm:adjLst><dgm:adj idx="1" val="{}"/>"#,
+                adj / 100_000.0
+            );
+            assert!(
+                pkg.layout_xml.contains(&shape),
+                "{shape}: {}",
+                pkg.layout_xml
+            );
         }
     }
 

@@ -1,0 +1,250 @@
+//! Recover editable Presentlib math from native PowerPoint equations.
+
+use std::fmt::Write;
+
+use crate::xml_util::XmlNode;
+
+pub(crate) const OMML_NS: &str = "http://schemas.openxmlformats.org/officeDocument/2006/math";
+
+pub(crate) fn is_omml(node: &XmlNode) -> bool {
+    node.namespace == Some(OMML_NS)
+}
+
+/// A direct Office math run, or the native branch of an inline math run.
+pub(crate) fn equation(node: &XmlNode) -> Option<&XmlNode> {
+    match node.local_name.as_str() {
+        "oMath" if is_omml(node) => Some(node),
+        "m" | "oMathPara" => node.find_descendant("oMath").filter(|node| is_omml(node)),
+        "AlternateContent" => node
+            .children_named("Choice")
+            .filter_map(|choice| choice.child("m"))
+            .find_map(equation),
+        _ => None,
+    }
+}
+
+pub(crate) fn equation_latex(equation: &XmlNode) -> Option<String> {
+    let mut latex = String::new();
+    write_sequence(equation, &mut latex)?;
+    (!latex.trim().is_empty()).then_some(latex)
+}
+
+fn write_sequence(node: &XmlNode, out: &mut String) -> Option<()> {
+    for item in node.children_elements().filter(|item| is_omml(item)) {
+        write_atom(item, out)?;
+        out.push(' ');
+    }
+    Some(())
+}
+
+fn write_group(node: &XmlNode, out: &mut String) -> Option<()> {
+    out.push('{');
+    write_sequence(node, out)?;
+    out.push('}');
+    Some(())
+}
+
+fn write_atom(node: &XmlNode, out: &mut String) -> Option<()> {
+    match node.local_name.as_str() {
+        "r" => write_run(node, out)?,
+        "f" => {
+            if guide(node, "fPr", "type").is_some_and(|kind| kind != "bar") {
+                return None;
+            }
+            out.push_str(r"\frac");
+            write_group(node.child("num")?, out)?;
+            write_group(node.child("den")?, out)?;
+        }
+        "rad" => {
+            if node
+                .child("deg")
+                .is_some_and(|deg| deg.children_elements().next().is_some())
+            {
+                return None;
+            }
+            out.push_str(r"\sqrt");
+            write_group(node.child("e")?, out)?;
+        }
+        "sSub" | "sSup" | "sSubSup" => {
+            write_group(node.child("e")?, out)?;
+            write_scripts(node, out)?;
+        }
+        "nary" => {
+            out.push_str(nary_command(guide(node, "naryPr", "chr").unwrap_or("∫"))?);
+            write_scripts(node, out)?;
+            let body = node.child("e")?;
+            // Presentlib uses a zero-width space to stand in for an absent operand.
+            if body.children_elements().next().is_some() && body.text_content() != "\u{200b}" {
+                write_group(body, out)?;
+            }
+        }
+        "d" => {
+            let left = guide(node, "dPr", "begChr").unwrap_or("(");
+            let right = guide(node, "dPr", "endChr").unwrap_or(")");
+            let inner = node.child("e")?;
+            if node.children_named("e").count() != 1 {
+                return None;
+            }
+            if let Some(matrix) = inner.child("m").filter(|m| is_omml(m))
+                && let Some(env) = matrix_environment(left, right)
+            {
+                write_matrix(matrix, env, out)?;
+            } else {
+                write!(out, r"\left{} ", delimiter(left)?).ok()?;
+                write_sequence(inner, out)?;
+                write!(out, r"\right{}", delimiter(right)?).ok()?;
+            }
+        }
+        "m" => write_matrix(node, "matrix", out)?,
+        "eqArr" => {
+            out.push_str(r"\begin{aligned}");
+            for (index, row) in node.children_named("e").enumerate() {
+                if index > 0 {
+                    out.push_str(r" \\ ");
+                }
+                write_sequence(row, out)?;
+            }
+            out.push_str(r"\end{aligned}");
+        }
+        "groupChr" => write_brace(node, out)?,
+        "limLow" | "limUpp" => {
+            let expr = node.child("e")?.children_elements().next()?;
+            if expr.local_name != "groupChr" {
+                return None;
+            }
+            write_brace(expr, out)?;
+            out.push(if node.local_name == "limLow" {
+                '_'
+            } else {
+                '^'
+            });
+            write_group(node.child("lim")?, out)?;
+        }
+        _ => return None,
+    }
+    Some(())
+}
+
+fn guide<'a>(node: &'a XmlNode, props: &str, name: &str) -> Option<&'a str> {
+    node.child(props)?.child(name)?.attr("val")
+}
+
+fn write_run(run: &XmlNode, out: &mut String) -> Option<()> {
+    let text = run.child("t")?.text_content();
+    let bold = run
+        .children_named("rPr")
+        .any(|props| matches!(props.attr("b"), Some("1" | "true")));
+    if bold {
+        out.push_str(r"\mathbf{");
+    }
+    let normal = run
+        .children_named("rPr")
+        .any(|props| props.child("nor").is_some());
+    let relation = match text.as_str() {
+        " − " => Some("-"),
+        " = " | " + " | " < " | " > " | " ≤ " | " ≥ " | " ≠ " | " ∧ " | " ∨ " => {
+            Some(text.trim())
+        }
+        _ => None,
+    };
+    if let Some(relation) = relation.filter(|_| normal && !bold) {
+        // These tokens end a trailing operand in the Presentlib LaTeX parser.
+        out.push_str(relation);
+    } else if normal && balanced_braces(&text) {
+        write!(out, r"\text{{{text}}}").ok()?;
+    } else {
+        for ch in text.chars() {
+            if matches!(ch, '{' | '}' | '^' | '_' | '&' | '\\') {
+                out.push('\\');
+            }
+            out.push(ch);
+        }
+    }
+    if bold {
+        out.push('}');
+    }
+    Some(())
+}
+
+fn balanced_braces(text: &str) -> bool {
+    let mut depth = 0usize;
+    for ch in text.chars() {
+        match ch {
+            '{' => depth += 1,
+            '}' if depth == 0 => return false,
+            '}' => depth -= 1,
+            _ => {}
+        }
+    }
+    depth == 0
+}
+
+fn write_scripts(node: &XmlNode, out: &mut String) -> Option<()> {
+    for (name, marker) in [("sub", '_'), ("sup", '^')] {
+        if let Some(part) = node.child(name)
+            && part.children_elements().next().is_some()
+        {
+            out.push(marker);
+            write_group(part, out)?;
+        }
+    }
+    Some(())
+}
+
+fn nary_command(symbol: &str) -> Option<&'static str> {
+    Some(match symbol {
+        "∑" => r"\sum",
+        "∏" => r"\prod",
+        "∫" => r"\int",
+        _ => return None,
+    })
+}
+
+fn delimiter(value: &str) -> Option<String> {
+    let mut chars = value.chars();
+    let ch = chars.next().unwrap_or('.');
+    if chars.next().is_some() || ch == '.' && !value.is_empty() {
+        return None;
+    }
+    Some(if matches!(ch, '{' | '}' | '\\') {
+        format!("\\{ch}")
+    } else {
+        ch.to_string()
+    })
+}
+
+fn matrix_environment(left: &str, right: &str) -> Option<&'static str> {
+    Some(match (left, right) {
+        ("{", "") => "cases",
+        ("(", ")") => "pmatrix",
+        ("[", "]") => "bmatrix",
+        ("|", "|") => "vmatrix",
+        ("‖", "‖") => "Vmatrix",
+        _ => return None,
+    })
+}
+
+fn write_matrix(matrix: &XmlNode, env: &str, out: &mut String) -> Option<()> {
+    write!(out, r"\begin{{{env}}}").ok()?;
+    for (row_index, row) in matrix.children_named("mr").enumerate() {
+        if row_index > 0 {
+            out.push_str(r" \\ ");
+        }
+        for (col, cell) in row.children_named("e").enumerate() {
+            if col > 0 {
+                out.push_str(" & ");
+            }
+            write_sequence(cell, out)?;
+        }
+    }
+    write!(out, r"\end{{{env}}}").ok()
+}
+
+fn write_brace(node: &XmlNode, out: &mut String) -> Option<()> {
+    out.push_str(match guide(node, "groupChrPr", "chr")? {
+        "⏟" => r"\underbrace",
+        "⏞" => r"\overbrace",
+        _ => return None,
+    });
+    write_group(node.child("e")?, out)
+}

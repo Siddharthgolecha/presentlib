@@ -1,0 +1,149 @@
+/* Chapter III · Seeing Further. Scene parents position their children; tones come from the
+   chapter palette (slide.ch-further / slide.ch-deep) so shared classes stay untouched. */
+
+.fur-ghost { white-space: nowrap; font-size: 120pt; }
+
+/* III.1 Distance ladder ------------------------------------------------------------------- */
+.fur-ladder-head { left: 48pt; top: 56pt; width: 420pt; gap: 6pt; }
+.fur-ladder-top { left: 560pt; top: 58pt; width: 352pt; }
+.fur-axis { position: absolute; left: 70pt; top: 291.4pt; width: 830pt; height: 1.2pt; background: #a99cf0; }
+.fur-axis-lit { position: absolute; top: 290.5pt; height: 3pt; background: #fde68a; }
+.fur-ticks { position: absolute; left: 69pt; top: 288pt; width: 834pt; height: 8pt; }
+.fur-tick-l { position: absolute; top: 298pt; width: 68pt; font-size: 7pt; font-weight: bold; letter-spacing: 0.6pt; text-align: center; color: #c9bff7; }
+.fur-ladder-earth { position: absolute; left: 14pt; top: 266pt; width: 52pt; height: 52pt; }
+.fur-span { position: absolute; top: 288pt; height: 9pt; background: #fb923c; }
+.fur-rung-dot { position: absolute; width: 8pt; height: 8pt; background: #ffffff; }
+.fur-stem { position: absolute; width: 1.2pt; background: #c9bff7; }
+.fur-rung-icon { position: absolute; width: 26pt; height: 16pt; }
+.fur-rung { position: absolute; width: 120pt; gap: 1pt; }
+.fur-rung.right .fur-rung-n, .fur-rung.right .fur-rung-d, .fur-rung.right .fur-rung-l { text-align: right; }
+.fur-rung-n { font-size: 10.5pt; font-weight: bold; color: #ffffff; }
+.fur-rung-d { font-size: 8.5pt; color: var(--soft); }
+.fur-rung-l { white-space: nowrap; font-size: 9pt; font-weight: bold; color: var(--accent); }
+.fur-pulse { position: absolute; width: 12pt; height: 12pt; background: #fde68a; }
+.fur-shrink { left: 48pt; top: 422pt; width: 864pt; gap: 4pt; }
+.fur-shrink-row { justify-content: space-between; }
+
+/* III.2 Hubble ---------------------------------------------------------------------------- */
+.fur-hst { left: 24pt; top: 62pt; width: 400pt; height: 361pt; }
+.fur-hst-panel { left: 470pt; top: 56pt; width: 450pt; }
+.fur-blur { position: absolute; left: 470pt; top: 278pt; width: 450pt; height: 110pt; }
+.fur-star { position: absolute; top: 280pt; width: 72pt; height: 72pt; }
+.fur-star.a { left: 476pt; }
+.fur-star.b { left: 600pt; }
+.fur-star-l { position: absolute; top: 356pt; width: 110pt; font-size: 8pt; font-weight: bold; letter-spacing: 1pt; text-align: center; color: var(--soft); }
+.fur-star-l.a { left: 457pt; }
+.fur-star-l.b { left: 581pt; color: var(--accent); }
+.fur-arrow { position: absolute; left: 556pt; top: 300pt; width: 40pt; font-size: 22pt; font-weight: bold; text-align: center; color: var(--accent); }
+.fur-flaw { position: absolute; left: 712pt; top: 286pt; width: 204pt; }
+.fur-svc-line { position: absolute; left: 44pt; top: 437pt; width: 352pt; height: 1.2pt; background: #a99cf0; }
+.fur-svc-dot { position: absolute; top: 434pt; width: 7pt; height: 7pt; background: var(--accent); }
+.fur-svc { position: absolute; top: 446pt; width: 86pt; gap: 1pt; }
+.fur-svc-n { white-space: nowrap; font-size: 8pt; font-weight: bold; letter-spacing: 0.6pt; color: #ffffff; }
+.fur-svc-t { font-size: 8.5pt; color: var(--soft); }
+.fur-hst-stats { left: 470pt; top: 412pt; width: 450pt; }
+
+/* III.3 Deep Field: the patch on the sky -------------------------------------------------- */
+.fur-dipper { position: absolute; }
+.fur-dstar { position: absolute; background: #ffffff; }
+.fur-dname { position: absolute; width: 60pt; font-size: 7.5pt; font-weight: bold; letter-spacing: 0.8pt; color: #8f95c9; }
+.fur-patch-img { position: absolute; width: 10pt; height: 10pt; object-fit: cover; }
+.fur-patch-ring { position: absolute; width: 24pt; height: 24pt; background: transparent; border: 1.5pt solid #fde68a; }
+.fur-patch-tag { position: absolute; width: 190pt; gap: 1pt; }
+.fur-patch-tag .label { color: var(--accent); }
+.fur-moon { position: absolute; }
+.fur-moon-tag { position: absolute; width: 110pt; font-size: 7.5pt; font-weight: bold; letter-spacing: 0.8pt; color: #8f95c9; }
+.fur-patch-panel { left: 606pt; top: 76pt; width: 316pt; }
+.fur-grid { gap: 12pt; }
+.fur-grid-row { gap: 24pt; }
+
+/* III.3 Deep Field: the photograph ------------------------------------------------------- */
+.fur-deep-plate { position: absolute; left: 0; top: 40pt; width: 960pt; height: 460pt; object-fit: cover; }
+.fur-scrim { position: absolute; left: 520pt; top: 40pt; width: 440pt; height: 460pt; background: linear-gradient(90deg, rgba(5, 5, 11, 0) 0%, rgba(5, 5, 11, 0.82) 30%, rgba(5, 5, 11, 0.92) 100%); }
+.fur-gring { position: absolute; background: transparent; border: 1pt solid #fde68a; }
+.fur-deep-panel { left: 634pt; top: 56pt; width: 290pt; gap: 9pt; }
+.fur-deep-stats { gap: 14pt; }
+.fur-deep-stats .stat-v { font-size: 20pt; }
+.fur-seq { gap: 5pt; }
+.fur-seq-row { gap: 8pt; align-items: baseline; }
+.fur-seq-y { width: 34pt; font-size: 11pt; font-weight: bold; color: var(--accent); }
+.fur-seq-t { flex: 1; font-size: 9.5pt; line-height: 1.25; color: var(--soft); }
+.fur-seq-t b { color: #ffffff; }
+
+/* III.4 Voyager grand tour --------------------------------------------------------------- */
+.fur-voy-panel { left: 40pt; top: 54pt; width: 372pt; gap: 8pt; }
+.fur-voy-panel .lede { font-size: 11pt; }
+.fur-enc-dot { width: 12pt; height: 12pt; }
+.fur-voy-stats { justify-content: space-between; }
+.fur-voy-stats .stat-v { font-size: 22pt; }
+.fur-record-row { gap: 14pt; align-items: center; }
+.fur-record { width: 88pt; height: 88pt; }
+.fur-record-facts { gap: 4pt; }
+.fur-record-fact { white-space: nowrap; font-size: 10.5pt; color: var(--soft); }
+.fur-record-fact b { font-size: 14pt; color: var(--accent); }
+.fur-orbits { position: absolute; left: 450pt; top: 62pt; width: 400pt; height: 400pt; }
+.fur-sun { position: absolute; left: 633pt; top: 245pt; width: 34pt; height: 34pt; }
+.fur-map-earth { position: absolute; width: 10pt; height: 10pt; }
+.fur-planet { position: absolute; }
+.fur-planet-l { position: absolute; width: 70pt; font-size: 7.5pt; font-weight: bold; letter-spacing: 1pt; color: #e4dcff; }
+.fur-route { position: absolute; }
+.fur-probe { position: absolute; height: 14pt; gap: 3pt; align-items: center; }
+.fur-probe-dot { width: 8pt; height: 8pt; }
+.fur-probe-tag { white-space: nowrap; font-size: 8pt; font-weight: bold; }
+.fur-helio { position: absolute; left: 860pt; top: 96pt; width: 70pt; height: 332pt; }
+.fur-helio-l { position: absolute; left: 732pt; top: 440pt; width: 210pt; font-size: 7.5pt; font-weight: bold; letter-spacing: 0.8pt; text-align: right; color: #c9bff7; }
+.fur-legend { position: absolute; left: 736pt; top: 50pt; width: 200pt; gap: 3pt; }
+.fur-legend-row { gap: 6pt; align-items: center; }
+.fur-legend-sw { width: 14pt; height: 3pt; }
+.fur-legend-t { white-space: nowrap; font-size: 8pt; font-weight: bold; letter-spacing: 0.6pt; color: #e4dcff; }
+
+/* III.5 Pale Blue Dot -------------------------------------------------------------------- */
+.fur-turn-earth { position: absolute; left: 96pt; top: 58pt; width: 420pt; height: 420pt; }
+.fur-turn-probe { position: absolute; left: 470pt; top: 64pt; width: 100pt; height: 70pt; }
+.fur-turn-panel { left: 612pt; top: 60pt; width: 310pt; gap: 8pt; }
+.fur-turn-stats { gap: 26pt; }
+.fur-frames-l { position: absolute; left: 620pt; top: 284pt; width: 300pt; }
+.fur-frames { position: absolute; left: 620pt; width: 286pt; height: 16pt; }
+.fur-family { position: absolute; left: 620pt; top: 438pt; width: 300pt; justify-content: space-between; }
+.fur-family-item { gap: 3pt; align-items: center; }
+.fur-family-dot { width: 9pt; height: 9pt; }
+.fur-family-n { white-space: nowrap; font-size: 7.5pt; font-weight: bold; color: var(--soft); }
+.fur-dot-plate { position: absolute; left: 0; top: 40pt; width: 960pt; height: 460pt; object-fit: cover; }
+.fur-dot-earth { position: absolute; left: 569.2pt; top: 268.7pt; width: 3pt; height: 3pt; }
+.fur-dot-ring { position: absolute; left: 556.7pt; top: 256.2pt; width: 28pt; height: 28pt; background: transparent; border: 1.4pt solid #fde68a; }
+.fur-dot-tag { position: absolute; left: 594pt; top: 254pt; width: 200pt; gap: 1pt; }
+.fur-dot-tag .label { color: #fde68a; }
+.fur-dot-panel { left: 48pt; top: 64pt; width: 400pt; gap: 10pt; }
+.fur-dot-panel .quote { color: #ffffff; }
+.fur-dot-stats { left: 48pt; top: 402pt; width: 420pt; }
+
+/* III.6 Webb ----------------------------------------------------------------------------- */
+.fur-seg { position: absolute; }
+.fur-wing { position: absolute; }
+.fur-hubble-disc { position: absolute; }
+.fur-dim { position: absolute; left: 140pt; top: 62pt; width: 120pt; font-size: 9pt; font-weight: bold; letter-spacing: 1.2pt; text-align: center; color: var(--accent); }
+.fur-disc-l { position: absolute; left: 140pt; top: 316pt; width: 120pt; font-size: 8pt; font-weight: bold; letter-spacing: 1pt; text-align: center; color: #ffffff; }
+.fur-shield { position: absolute; left: 30pt; top: 340pt; width: 330pt; height: 110pt; }
+.fur-shield-l { position: absolute; left: 30pt; top: 456pt; width: 340pt; font-size: 8pt; font-weight: bold; letter-spacing: 1pt; text-align: center; color: var(--soft); }
+.fur-thermo { position: absolute; left: 384pt; top: 348pt; width: 7pt; height: 96pt; background: linear-gradient(180deg, #7dd3fc 0%, #f0abfc 55%, #fb7185 100%); }
+.fur-temp { position: absolute; left: 400pt; width: 150pt; gap: 1pt; }
+.fur-temp.fur-cold { top: 340pt; }
+.fur-temp.fur-sunny { top: 408pt; }
+.fur-temp-v { white-space: nowrap; font-size: 17pt; font-weight: bold; color: #ffffff; }
+.fur-temp.fur-cold .fur-temp-v { color: #bae6fd; }
+.fur-temp.fur-sunny .fur-temp-v { color: #fecdd3; }
+.fur-area { position: absolute; left: 346pt; top: 96pt; width: 234pt; gap: 7pt; }
+.fur-area-row { gap: 6pt; align-items: center; }
+.fur-area-n { white-space: nowrap; width: 72pt; font-size: 8pt; font-weight: bold; letter-spacing: 1pt; color: var(--soft); }
+.fur-area-bar { height: 12pt; background: #f2c14e; }
+.fur-area-bar.hubble { background: #c9bff7; }
+.fur-area-v { white-space: nowrap; font-size: 9pt; font-weight: bold; color: #ffffff; }
+.fur-area-x { white-space: nowrap; font-size: 26pt; font-weight: bold; color: var(--accent); }
+.fur-webb-photo { position: absolute; left: 44pt; top: 74pt; width: 312pt; height: 242pt; }
+.fur-webb-panel { left: 584pt; top: 56pt; width: 336pt; gap: 9pt; }
+.fur-steps { gap: 6pt; }
+.fur-step { gap: 8pt; align-items: baseline; }
+.fur-step-d { white-space: nowrap; width: 74pt; font-size: 8.5pt; font-weight: bold; letter-spacing: 0.8pt; color: var(--accent); }
+.fur-step-t { flex: 1; font-size: 10pt; line-height: 1.25; color: var(--soft); }
+.fur-webb-stats { justify-content: space-between; }
+.fur-webb-stats .stat-v { font-size: 22pt; }

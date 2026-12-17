@@ -16,11 +16,17 @@ use presentlib_ir::{
     AssetLimits, AssetProvider, Deck, FontResolver, MemoryAssets, Node, NodeKind, SlideSize,
     normalize_asset_path,
 };
+use presentlib_layout::slide_links::{SlideLink, slide_links};
 use presentlib_layout::{LayoutDeck, LayoutNode, LayoutOptions, layout_deck_with};
 use presentlib_parse::{parse_deck_with_assets, scan_markup};
 use presentlib_pptx::{PptxOptions, render_pptx_bytes_with};
 use presentlib_style::style_deck;
-use presentlib_svg::{SharedAssets, SvgOptions, render_deck_svgs_with_fonts};
+use presentlib_svg::playback::{
+    LayerMode, PlaybackArtwork, PlaybackSettings, prepare_playback_slide,
+};
+use presentlib_svg::{
+    DEFAULT_PREVIEW_BYTE_LIMIT, SharedAssets, SvgOptions, render_deck_svgs_with_fonts_bounded,
+};
 use serde::{Deserialize, Serialize};
 
 use crate::diag::{self, Diagnostic, Severity};
@@ -78,6 +84,9 @@ pub struct Response {
     pub svgs: Vec<String>,
     pub diagnostics: Vec<Diagnostic>,
     pub slide_count: usize,
+    pub playback: Vec<PlaybackSettings>,
+    pub slide_links: Vec<Vec<SlideLink>>,
+    pub revision: u32,
     pub width: f32,
     pub height: f32,
     pub title: Option<String>,
@@ -120,6 +129,7 @@ pub type Clock = Option<fn() -> f64>;
 /// Everything one pipeline run produces.
 struct Built {
     deck: LayoutDeck,
+    project: MemoryAssets,
     diagnostics: Vec<Diagnostic>,
     timings: Timings,
 }
@@ -129,6 +139,8 @@ pub struct Session {
     catalog: FontCatalog,
     assets: MemoryAssets,
     clock: Clock,
+    playback_revision: u32,
+    playback_source: Option<(LayoutDeck, MemoryAssets)>,
 }
 
 impl Default for Session {
@@ -146,6 +158,8 @@ impl Session {
             catalog,
             assets: MemoryAssets::with_limits(AssetLimits::default()),
             clock,
+            playback_revision: 0,
+            playback_source: None,
         }
     }
 
@@ -381,8 +395,14 @@ impl Session {
         timings.layout_ms = self.lap(&mut mark);
         diagnostics.extend(laid.diagnostics.iter().map(|d| diag::from_core(d, &entry)));
 
-        let svgs = if want_svg {
-            self.render_svgs(&laid, request.show_boxes, project)
+        let svgs = if want_svg && !diagnostics.iter().any(|d| d.severity == Severity::Error) {
+            match self.render_svgs(&laid, request.show_boxes, project.clone()) {
+                Ok(svgs) => svgs,
+                Err(message) => {
+                    diagnostics.push(Diagnostic::error("limit-exceeded", message).in_file(&entry));
+                    Vec::new()
+                }
+            }
         } else {
             Vec::new()
         };
@@ -392,6 +412,7 @@ impl Session {
         Ok((
             Built {
                 deck: laid,
+                project,
                 diagnostics,
                 timings,
             },
@@ -404,8 +425,8 @@ impl Session {
         laid: &LayoutDeck,
         show_boxes: bool,
         project: MemoryAssets,
-    ) -> Vec<String> {
-        render_deck_svgs_with_fonts(
+    ) -> Result<Vec<String>, &'static str> {
+        render_deck_svgs_with_fonts_bounded(
             laid,
             &mut self.fonts,
             SvgOptions {
@@ -414,11 +435,14 @@ impl Session {
                 assets: Some(SharedAssets::new(project)),
                 ..SvgOptions::default()
             },
+            DEFAULT_PREVIEW_BYTE_LIMIT,
         )
     }
 
     /// Compile to SVG. Every foreseeable failure is a diagnostic, never an error value.
     pub fn compile(&mut self, request: &Request) -> Response {
+        self.playback_source = None;
+        self.playback_revision = self.playback_revision.wrapping_add(1);
         match self.build(request, true) {
             Err(mut diagnostics) => {
                 diag::sort(&mut diagnostics);
@@ -432,19 +456,64 @@ impl Session {
                 let mut diagnostics = built.diagnostics;
                 diag::sort(&mut diagnostics);
                 let ok = !diagnostics.iter().any(|d| d.severity == Severity::Error);
-                Response {
+                let response = Response {
                     ok,
                     svgs: if ok { svgs } else { Vec::new() },
                     slide_count: built.deck.slides.len(),
+                    playback: built
+                        .deck
+                        .slides
+                        .iter()
+                        .map(PlaybackSettings::for_slide)
+                        .collect(),
+                    slide_links: slide_links(&built.deck.slides).collect(),
+                    revision: self.playback_revision,
                     width: built.deck.width_pt,
                     height: built.deck.height_pt,
                     title: built.deck.title.clone(),
                     timings: built.timings,
                     fonts: self.font_use(&built.deck),
                     diagnostics,
+                };
+                if ok
+                    && response
+                        .playback
+                        .iter()
+                        .any(|slide| slide.effect.is_some() || slide.has_animations)
+                {
+                    self.playback_source = Some((built.deck, built.project));
                 }
+                response
             }
         }
+    }
+
+    pub fn prepare_playback(
+        &mut self,
+        revision: u32,
+        index: usize,
+        mode: LayerMode,
+    ) -> Result<PlaybackArtwork, String> {
+        if revision != self.playback_revision {
+            return Err("The preview has changed".into());
+        }
+        let (deck, project) = self
+            .playback_source
+            .as_ref()
+            .ok_or("No presentation artwork is available")?;
+        untrusted_options().run(|| {
+            prepare_playback_slide(
+                deck,
+                index,
+                mode,
+                &mut self.fonts,
+                &SvgOptions {
+                    font_resolver: Some(Arc::new(self.catalog.clone())),
+                    assets: Some(SharedAssets::new(project.clone())),
+                    ..SvgOptions::default()
+                },
+            )
+        })
     }
 
     /// Compile to a native editable `.pptx`.

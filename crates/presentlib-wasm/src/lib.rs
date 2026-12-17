@@ -261,6 +261,23 @@ impl Compiler {
         to_json(&response)
     }
 
+    /// Prepare image-safe artwork for a slide in the last successful compile.
+    #[wasm_bindgen(js_name = preparePlayback)]
+    pub fn prepare_playback(
+        &mut self,
+        revision: u32,
+        index: usize,
+        mode_json: &str,
+    ) -> Result<String, JsValue> {
+        let mode =
+            serde_json::from_str(mode_json).map_err(|e| JsValue::from_str(&e.to_string()))?;
+        match guarded(|| self.session.prepare_playback(revision, index, mode)) {
+            Ok(Ok(artwork)) => Ok(to_json(&artwork)),
+            Ok(Err(error)) => Err(JsValue::from_str(&error)),
+            Err(diagnostic) => Err(diagnostics_error(&[*diagnostic])),
+        }
+    }
+
     /// Compile a request to native editable `.pptx` bytes. On failure throws a string holding a
     /// JSON `Diagnostic[]`.
     #[wasm_bindgen(js_name = compilePptx)]

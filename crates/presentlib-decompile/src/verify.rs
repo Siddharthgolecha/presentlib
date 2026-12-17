@@ -226,12 +226,15 @@ fn collect_layout_leaves(node: &LayoutNode, rects: &mut Vec<Rect>, words: &mut V
             rects.push(node.rect);
             push_words(code, words);
         }
+        NodeKind::Math { latex } => {
+            rects.push(node.rect);
+            push_words(latex, words);
+        }
         NodeKind::Image { .. }
         | NodeKind::Svg { .. }
         | NodeKind::Icon { .. }
         | NodeKind::Media { .. }
         | NodeKind::Divider { .. }
-        | NodeKind::Math { .. }
         | NodeKind::Connector { .. }
         | NodeKind::Zoom { .. }
         | NodeKind::Progress { .. }

@@ -21,12 +21,14 @@ use self::notes::extract_notes;
 use self::scope::SlideScope;
 use self::transform::GroupTransform;
 use self::tree::parse_sp_tree_children;
-use crate::animations::{parse_animations, parse_transition};
+use crate::animations::parse_animations;
 use crate::theme::load_slide_inheritance;
+use crate::transitions::parse_transition;
 
 pub fn parse_slide(
     slide_index: usize,
     slide_path: &str,
+    dimensions: (f32, f32),
     ctx: &mut ParseContext<'_, '_>,
 ) -> Option<ParsedSlide> {
     let slide_xml = ctx.pkg.read_xml(slide_path).ok()??;
@@ -59,11 +61,13 @@ pub fn parse_slide(
         }
     }
 
-    let transition = parse_transition(&slide_xml);
+    let (transition, advance) = parse_transition(&slide_xml);
     if transition.is_some() {
         ctx.stats.transitions += 1;
     }
-    let animations = parse_animations(&slide_xml);
+    let mut animations = parse_animations(&slide_xml);
+    let timeline = crate::animations::parse_timeline(&slide_xml, dimensions);
+    animations.retain(|id, _| !timeline.effects.contains_key(id));
 
     // Speaker notes
     let (notes, rich_notes) = extract_notes(ctx.pkg, slide_path, &rels, ctx.theme);
@@ -95,6 +99,7 @@ pub fn parse_slide(
     }
 
     connector::resolve_attachments(&mut elements);
+    crate::animations::attach_timeline(&mut elements, timeline, ctx.stats);
 
     Some(ParsedSlide {
         index: slide_index,
@@ -103,6 +108,7 @@ pub fn parse_slide(
         rich_notes,
         background,
         transition,
+        advance,
         elements,
     })
 }

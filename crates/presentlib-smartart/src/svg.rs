@@ -10,7 +10,7 @@ use presentlib_ir::{
 };
 
 use crate::layout::{
-    DiagramConnector, DiagramGeom, DiagramImage, DiagramShape, SmartArtLayoutResult,
+    DiagramAddress, DiagramConnector, DiagramGeom, DiagramImage, DiagramShape, SmartArtLayoutResult,
 };
 use presentlib_ir::text::xml_escape;
 
@@ -48,6 +48,27 @@ pub fn render_smartart_svg_with_params(
     def_counter: &mut usize,
     out: &mut String,
 ) {
+    render_smartart_svg_bounded(params, defs, def_counter, out, false, usize::MAX);
+}
+
+pub fn render_animated_smartart_svg(
+    params: &SmartArtSvgParams<'_>,
+    defs: &mut String,
+    def_counter: &mut usize,
+    out: &mut String,
+) {
+    render_smartart_svg_bounded(params, defs, def_counter, out, true, usize::MAX);
+}
+
+/// Stop emitting after the combined output and definitions pass the caller's byte limit.
+pub fn render_smartart_svg_bounded(
+    params: &SmartArtSvgParams<'_>,
+    defs: &mut String,
+    def_counter: &mut usize,
+    out: &mut String,
+    addressable: bool,
+    byte_limit: usize,
+) {
     out.push_str(&format!(
         "  <g class=\"presentlib-smartart\" data-smartart=\"{}\" transform=\"translate({:.2},{:.2})\">\n",
         xml_escape(params.spec.kind.as_str()),
@@ -56,23 +77,57 @@ pub fn render_smartart_svg_with_params(
     ));
 
     for conn in &params.layout.connectors {
+        if out.len().saturating_add(defs.len()) > byte_limit {
+            break;
+        }
+        let marked = open_build_mark(out, addressable, conn.animation_address);
         render_connector_svg(conn, out);
+        if marked {
+            out.push_str("</g>");
+        }
     }
 
     // Pass 1: shape geometries & clipped images
     for sh in &params.layout.shapes {
+        if out.len().saturating_add(defs.len()) > byte_limit {
+            break;
+        }
+        let marked = open_build_mark(out, addressable, sh.animation_address);
         render_shape_geom_svg(sh, defs, def_counter, out);
         if let Some(ref img) = sh.image {
             render_image_svg(img, params.asset_source(), defs, def_counter, out);
+        }
+        if marked {
+            out.push_str("</g>");
         }
     }
 
     // Pass 2: all rich text labels on top (keeps translucent Venn / Target labels crisp)
     for sh in &params.layout.shapes {
+        if out.len().saturating_add(defs.len()) > byte_limit {
+            break;
+        }
+        let marked = open_build_mark(out, addressable, sh.animation_address);
         render_shape_text_svg(sh, params.theme, params.font_resolver, out);
+        if marked {
+            out.push_str("</g>");
+        }
     }
 
     out.push_str("  </g>\n");
+}
+
+fn open_build_mark(out: &mut String, addressable: bool, address: Option<DiagramAddress>) -> bool {
+    use std::fmt::Write;
+    let Some(address) = address.filter(|_| addressable) else {
+        return false;
+    };
+    let _ = write!(
+        out,
+        "<g data-pl-diagram-item=\"{}\" data-pl-diagram-level=\"{}\" data-pl-diagram-branch=\"{}\">",
+        address.item, address.level, address.branch,
+    );
+    true
 }
 
 fn render_connector_svg(conn: &DiagramConnector, out: &mut String) {
@@ -100,8 +155,8 @@ fn render_connector_svg(conn: &DiagramConnector, out: &mut String) {
         let len = (dx * dx + dy * dy).sqrt().max(0.001);
         let ux = dx / len;
         let uy = dy / len;
-        let head_len = 7.5;
-        let head_w = 4.2;
+        let head_len = crate::ARROWHEAD_LENGTH_PT;
+        let head_w = crate::ARROWHEAD_WIDTH_PT * 0.5;
         let bx = x2 - ux * head_len;
         let by = y2 - uy * head_len;
         let p1x = bx - uy * head_w;

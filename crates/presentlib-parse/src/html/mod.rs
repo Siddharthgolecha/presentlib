@@ -20,9 +20,10 @@ mod lower;
 mod smartart;
 mod table;
 mod tokenizer;
+mod transition;
 mod util;
 
-use deck::{collect_deck_items, find_element_recursive, parse_transition_attr};
+use deck::{collect_deck_items, find_element_recursive};
 pub(crate) use files::Files;
 #[cfg(feature = "script")]
 use includes::collect_linked_components;
@@ -72,7 +73,8 @@ pub fn scan_markup(source: &str) -> Result<MarkupScan, ParseError> {
     let mut parser = HtmlParser::new(source)
         .with_max_depth(MAX_ELEMENT_DEPTH)
         .with_text_log();
-    let nodes = parser.parse_nodes(None)?;
+    let mut nodes = parser.parse_nodes(None)?;
+    tokenizer::restore_literal_braces(&mut nodes);
     let mut scan = MarkupScan {
         texts: parser
             .take_text_log()
@@ -131,7 +133,8 @@ pub fn parse_deck(
         &mut deck_footer,
     )?;
 
-    for (index, slide) in deck.slides.iter().enumerate() {
+    for (index, slide) in deck.slides.iter_mut().enumerate() {
+        transition::validate_morph_ids(&mut slide.root, index + 1, &mut deck.diagnostics);
         advisories::collect_native_advisories(&slide.root, index, &mut deck.diagnostics);
     }
     Ok(deck)
@@ -153,7 +156,7 @@ fn expand_source_roots(
     let parsed_roots = parser.parse_nodes(None)?;
     let raw_roots = resolve_includes(&parsed_roots, files)?;
     #[cfg(feature = "script")]
-    let roots = if security::allows_scripts() {
+    let mut roots = if security::allows_scripts() {
         let empty = presentlib_script::ExtensionRegistry::default();
         let extensions = _options.extensions.unwrap_or(&empty);
         let mut preloaded = HtmlParser::new(presentlib_script::STDLIB_HTML).parse_nodes(None)?;
@@ -172,7 +175,9 @@ fn expand_source_roots(
         components::expand_static_components(&raw_roots)?
     };
     #[cfg(not(feature = "script"))]
-    let roots = components::expand_static_components(&raw_roots)?;
+    let mut roots = components::expand_static_components(&raw_roots)?;
+    // Braces written as character references were kept out of template expansion; restore them.
+    tokenizer::restore_literal_braces(&mut roots);
     Ok(roots)
 }
 
@@ -194,7 +199,8 @@ fn populate_deck_metadata(deck: &mut Deck, deck_el: Option<&DomElement>, roots: 
         deck.metadata.company = el.attrs.get("company").cloned();
         deck.metadata.description = el.attrs.get("description").cloned();
         deck.metadata.keywords = el.attrs.get("keywords").cloned();
-        deck.default_transition = parse_transition_attr(el);
+        (deck.default_transition, deck.default_advance) =
+            transition::settings(el, (None, Default::default()), None, &mut deck.diagnostics);
         deck.lang = el.attrs.get("lang").cloned();
         deck.dir = el
             .attrs
@@ -291,6 +297,104 @@ fn apply_template(
 mod tests {
     use crate::parse_deck_str as parse_deck;
     use presentlib_ir::{NodeKind, TextField};
+
+    #[test]
+    fn non_breaking_spaces_survive_decoding_and_collapsing() {
+        assert_eq!(
+            super::tokenizer::decode_entities("2.4&nbsp;m"),
+            "2.4\u{a0}m"
+        );
+        assert_eq!(
+            super::tokenizer::decode_entities("&amp;lt; &amp;nbsp;"),
+            "&lt; &nbsp;"
+        );
+        assert_eq!(
+            super::inline::collapse_whitespace("a \u{a0}\u{a0} b\n\t c"),
+            "a \u{a0}\u{a0} b c"
+        );
+    }
+
+    #[test]
+    fn decodes_numeric_references_in_text_and_attributes_once() {
+        let html = r##"<deck><slide>&#160;Loose&#xA0;<p title="&#169; &#XA9;">
+            &nbsp;&#0169;&#160;&#x1F680;&amp;#169;&#38;#169;&#xA0;
+        </p></slide></deck>"##;
+        let deck = parse_deck(html, None).unwrap();
+        let children = deck.slides[0].root.children();
+        let text = |kind: &NodeKind| {
+            let NodeKind::Text { paragraphs, .. } = kind else {
+                panic!("text expected");
+            };
+            paragraphs[0][0].text.clone()
+        };
+        assert_eq!(text(&children[0].kind), "\u{a0}Loose\u{a0}");
+        assert_eq!(children[1].tooltip.as_deref(), Some("© ©"));
+        assert_eq!(text(&children[1].kind), "\u{a0}©\u{a0}🚀&#169;&#169;\u{a0}");
+        assert_eq!(
+            super::tokenizer::decode_entities("&#128; &#0; &#xD800; &#x110000; &#xZZ; &#;"),
+            "€ � � � &#xZZ; &#;"
+        );
+    }
+
+    #[test]
+    fn braces_written_as_character_references_stay_out_of_templates() {
+        use presentlib_ir::security::{CompileOptions, SecurityPolicy};
+
+        let text = |kind: &NodeKind| {
+            let NodeKind::Text { paragraphs, .. } = kind else {
+                panic!("text expected");
+            };
+            paragraphs[0]
+                .iter()
+                .map(|run| run.text.as_str())
+                .collect::<String>()
+        };
+        let html = r#"<deck><script>const n = 1;</script><slide notes="&#123;{ n }}">
+            <p title="&lbrace;{ n }}">&#123;&#123; r.name }} &#x7B;{ n }} {{ n + 1 }}</p>
+        </slide></deck>"#;
+        let deck = parse_deck(html, None).unwrap();
+        let slide = &deck.slides[0];
+        assert_eq!(slide.notes.as_deref(), Some("{{ n }}"));
+        let p = &slide.root.children()[0];
+        assert_eq!(p.tooltip.as_deref(), Some("{{ n }}"));
+        assert_eq!(text(&p.kind), "{{ r.name }} {{ n }} 2");
+
+        // Without the script engine the escaped braces come back the same way.
+        let deck = CompileOptions {
+            security: SecurityPolicy::untrusted(),
+            ..Default::default()
+        }
+        .run(|| parse_deck(r#"<deck><slide><p>&#123;{ n }}</p></slide></deck>"#, None))
+        .unwrap();
+        assert_eq!(text(&deck.slides[0].root.children()[0].kind), "{{ n }}");
+    }
+
+    #[cfg(feature = "script")]
+    #[test]
+    fn code_blocks_keep_template_syntax_literal_while_expanding_attributes() {
+        let html = r#"<deck><script>const n = 42;</script><slide>
+            <codeblock p-for="i in 1" title="{{ n }}">raw {{ n }} &#123;{ n }} &amp;lt;</codeblock>
+            <pre>plain {{ n }}</pre>
+            <pre><code class="language-{{ 'rust' }}">wrapped {{ n }}</code></pre>
+            <p>{{ n }}</p>
+        </slide></deck>"#;
+        let deck = parse_deck(html, None).unwrap();
+        let nodes = deck.slides[0].root.children();
+        assert_eq!(nodes.len(), 4);
+        for (node, expected) in nodes.iter().zip([
+            "raw {{ n }} {{ n }} &lt;",
+            "plain {{ n }}",
+            "wrapped {{ n }}",
+        ]) {
+            assert!(matches!(&node.kind, NodeKind::CodeBlock { code, .. } if code == expected));
+        }
+        assert!(matches!(&nodes[0].kind, NodeKind::CodeBlock { title, .. }
+            if title.as_deref() == Some("42")));
+        assert!(matches!(&nodes[2].kind, NodeKind::CodeBlock { lang, .. }
+            if lang.as_deref() == Some("rust")));
+        assert!(matches!(&nodes[3].kind, NodeKind::Text { paragraphs, .. }
+            if paragraphs[0][0].text == "42"));
+    }
 
     #[test]
     fn table_auto_widths_merge_and_cell_styles_are_preserved() {

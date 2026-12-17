@@ -1,0 +1,290 @@
+<!-- Chapter IV · Mars and the Return: rovers to scale, the road to Mars, two Moon rockets,
+     the Artemis II flight and what comes next. Geometry lives in chapters/04-return.js. -->
+
+<!-- IV.1 · Rovers to scale: five rovers on one ground line, the real hardware, and their records. -->
+<slide name="ret-rovers" class="ch-mars" transition="fade" transition-option="through-black" transition-duration="900ms" advance-after="{{ sceneMs('ret-rovers') + 400 }}ms">
+  <p class="ghost ret-ghost" x="40pt" y="110pt" width="560pt" animate-sequence="{{ glide(0, sceneMs('ret-rovers'), -30, 0) }}">ROVERS</p>
+  <column class="panel ret-head">
+    <p class="kicker" animate-sequence="{{ enter(300, 'fade') }}">FIVE MARS ROVERS · DRAWN TO SCALE</p>
+    <p class="title" animate-sequence="{{ enter(500, 'float-in') }}">Each one bigger than the last</p>
+  </column>
+
+  <shape class="ret-ground" morph-id="ret-ground" decorative />
+  <svg p-for="r in retLineup()" class="ret-art" x="{{ r.x }}pt" y="{{ r.y }}pt" width="{{ r.w }}pt" height="{{ r.h }}pt" viewBox="{{ r.art.vb }}"
+       alt="{{ r.name }} rover in side view, {{ r.len }} long" animate-sequence="{{ r.seq }}">{{ r.art.svg }}</svg>
+  <svg class="ret-art" x="{{ retExtras().heli.x }}pt" y="{{ retExtras().heli.y }}pt" width="{{ retExtras().heli.w }}pt" height="{{ retExtras().heli.h }}pt"
+       viewBox="{{ retExtras().heli.art.vb }}" alt="Ingenuity helicopter to scale, rotors 1.2 m across" animate-sequence="{{ retExtras().heli.seq }}">{{ retExtras().heli.art.svg }}</svg>
+  <svg class="ret-art" x="{{ retExtras().person.x }}pt" y="{{ retExtras().person.y }}pt" width="{{ retExtras().person.w }}pt" height="{{ retExtras().person.h }}pt"
+       viewBox="{{ A.person('#ffe6dc').vb }}" alt="A 1.8 m person for scale" animate-sequence="{{ retExtras().person.seq }}">{{ A.person('#ffe6dc').svg }}</svg>
+  <p p-for="r in retLineup()" class="ret-mass" x="{{ r.x + r.w / 2 - 40 }}pt" y="{{ r.y - 20 }}pt" animate-sequence="{{ r.massSeq }}">{{ r.mass }}</p>
+  <column p-for="r in retLineup()" class="ret-rl" x="{{ r.x }}pt" width="{{ r.lw }}pt" group animate-sequence="{{ r.labelSeq }}">
+    <shape kind="ellipse" class="key-n">{{ r.n }}</shape>
+    <p class="ret-rl-name">{{ r.name }}</p>
+    <p class="ret-rl-sub">{{ r.year }}</p>
+    <p class="ret-rl-sub">{{ r.len }} long</p>
+  </column>
+  <column class="ret-pin" x="{{ retExtras().heli.x }}pt" y="332pt" width="52pt" group animate-sequence="{{ retExtras().labelSeq }}">
+    <p class="ret-l tiny">INGENUITY</p><p class="ret-rl-sub">1.2 m</p>
+  </column>
+  <column class="ret-pin" x="{{ retExtras().person.x + 2 }}pt" y="332pt" width="42pt" group animate-sequence="{{ retExtras().labelSeq }}">
+    <p class="ret-l tiny">PERSON</p><p class="ret-rl-sub">1.8 m</p>
+  </column>
+
+  <img class="ret-photo" src="assets/return-rovers.jpg" alt="Two JPL engineers with a Sojourner flight spare, a Spirit and Opportunity sibling and the Curiosity test rover"
+       animate-sequence="{{ enter(300, 'fade-zoom', 900) }}" />
+  <shape kind="ellipse" class="hot" p-for="h in hots('ret-rovers')" x="{{ h.x }}pt" y="{{ h.y }}pt" animate-sequence="{{ h.seq }}">{{ h.n }}</shape>
+  <p class="ret-credit ret-pin" x="590pt" y="277pt" width="330pt" animate-sequence="{{ enter(900, 'fade') }}">JPL stand-ins: 1 Sojourner spare · 2 Spirit/Opportunity · 3 Curiosity<br />NASA/JPL-Caltech PIA15279</p>
+
+  <p class="ret-l ink ret-pin" x="590pt" y="300pt" width="330pt" animate-sequence="{{ enter(cue('ret-rovers', 2) + 700, 'fade') }}">OPPORTUNITY'S LIFE ON MARS · SOLS</p>
+  <p p-for="s in retSols()" class="ret-ladder-n" y="{{ s.y - 2 }}pt" animate-sequence="{{ s.seq }}">{{ s.l }}</p>
+  <shape p-for="(s, i) in retSols()" class="ret-ladder-bar {{ i ? 'gold' : '' }}" y="{{ s.y }}pt" width="{{ s.w }}pt" decorative animate-sequence="{{ s.barSeq }}" />
+  <p p-for="(s, i) in retSols()" class="ret-ladder-v {{ i ? 'gold' : '' }}" x="{{ s.vx }}pt" y="{{ s.y - 2 }}pt" animate-sequence="{{ s.valSeq }}">{{ s.v }}</p>
+
+  <p class="ret-l ink ret-pin" x="590pt" y="350pt" width="330pt" animate-sequence="{{ enter(cue('ret-rovers', 3), 'fade') }}">DISTANCE DRIVEN ON MARS · TO 11 OCT 2026</p>
+  <p p-for="d in retDrive()" class="ret-ladder-n {{ d.tone }}" y="{{ d.y - 2 }}pt" animate-sequence="{{ d.seq }}">{{ d.name }}</p>
+  <shape p-for="d in retDrive()" class="ret-ladder-bar {{ d.tone }}" y="{{ d.y }}pt" width="{{ d.w }}pt" decorative animate-sequence="{{ d.barSeq }}" />
+  <p p-for="d in retDrive()" class="ret-ladder-v {{ d.tone }}" x="{{ d.vx }}pt" y="{{ d.y - 2 }}pt" animate-sequence="{{ d.valSeq }}">{{ d.text }}</p>
+  <p class="ret-l gold right ret-pin" x="590pt" y="444pt" width="330pt" animate-sequence="{{ enter(cue('ret-rovers', 3) + 4300, 'float-in') }}">NEW OFF-WORLD RECORD · 60 M PAST OPPORTUNITY</p>
+
+  <svg class="ret-heli-icon" viewBox="{{ A.ingenuity.vb }}" decorative animate-sequence="{{ enter(cue('ret-rovers', 4) + 300, 'fade-zoom', 500) }}">{{ A.ingenuity.svg }}</svg>
+  <column class="ret-heli-text" group animate-sequence="{{ enter(cue('ret-rovers', 4) + 500, 'fade') }}">
+    <p class="label">INGENUITY · 1.8 KG · ONE DOT PER FLIGHT</p>
+    <p class="note">The first powered, controlled flights on another planet.</p>
+  </column>
+  <svg p-for="f in retFlightRows()" class="ret-flights-row" y="{{ f.y }}pt" viewBox="0 0 236 6" decorative animate-sequence="{{ f.seq }}">{{ f.svg }}</svg>
+  <column class="ret-flights" group animate-sequence="{{ enter(cue('ret-rovers', 4) + 3900, 'float-in') }}">
+    <row class="stat-row"><p class="ret-big">72</p><p class="ret-big-u">flights</p></row>
+    <p class="ret-l">19 APR 2021 – 18 JAN 2024</p>
+  </column>
+  <film-bars scene="ret-rovers" />
+</slide>
+
+<!-- IV.2 · Getting to Mars: the planets line up, Perseverance coasts half an orbit, then lands itself. -->
+<slide name="ret-transfer" class="ch-mars" transition="morph" transition-option="objects" transition-duration="1400ms" advance-after="{{ sceneMs('ret-transfer') + 400 }}ms">
+  <p class="ghost ret-ghost" x="540pt" y="150pt" width="400pt" animate-sequence="{{ glide(0, sceneMs('ret-transfer'), -30, 0) }}">7 MIN</p>
+  <column class="panel ret-head">
+    <p class="kicker" animate-sequence="{{ enter(300, 'fade') }}">GETTING TO MARS · 2020–2021</p>
+    <p class="title" animate-sequence="{{ enter(500, 'float-in') }}">Half an orbit to Mars</p>
+  </column>
+
+  <svg class="ret-orbits" x="{{ retHohmann().orbitBox.x }}pt" y="{{ retHohmann().orbitBox.y }}pt" width="{{ retHohmann().orbitBox.w }}pt" height="{{ retHohmann().orbitBox.h }}pt"
+       viewBox="{{ retHohmann().orbitBox.vb }}" decorative animate-sequence="{{ enter(500, 'fade', 900) }}">
+    <circle cx="{{ RET_SUN.x }}" cy="{{ RET_SUN.y }}" r="{{ RET_SUN.re }}" fill="none" stroke="#7dd3fc" stroke-opacity="0.75" stroke-width="1.2"/>
+    <circle cx="{{ RET_SUN.x }}" cy="{{ RET_SUN.y }}" r="{{ RET_SUN.rm }}" fill="none" stroke="#ffd0b5" stroke-opacity="0.75" stroke-width="1.2"/>
+  </svg>
+  <svg class="ret-orbits" x="{{ retHohmann().path.box.x }}pt" y="{{ retHohmann().path.box.y }}pt" width="{{ retHohmann().path.box.w }}pt" height="{{ retHohmann().path.box.h }}pt"
+       viewBox="{{ retHohmann().path.box.vb }}" decorative animate-sequence="{{ retHohmann().path.seq }}">
+    <path d="{{ retHohmann().path.d }}" fill="none" stroke="#fde68a" stroke-width="1.8" stroke-dasharray="5 4"/>
+  </svg>
+  <svg class="ret-orbits" x="{{ retHohmann().wedge.box.x }}pt" y="{{ retHohmann().wedge.box.y }}pt" width="{{ retHohmann().wedge.box.w }}pt" height="{{ retHohmann().wedge.box.h }}pt"
+       viewBox="{{ retHohmann().wedge.box.vb }}" decorative animate-sequence="{{ retHohmann().wedge.seq }}">
+    <path d="{{ retHohmann().wedge.d }}" fill="none" stroke="#ffffff" stroke-width="1.2"/>
+  </svg>
+  <p class="ret-l ink ret-pin" x="{{ retHohmann().wedge.label[0] - 16 }}pt" y="{{ retHohmann().wedge.label[1] - 6 }}pt" width="32pt" animate-sequence="{{ retHohmann().wedge.seq }}">44°</p>
+  <shape kind="ellipse" class="ret-sun-glow" decorative animate-sequence="{{ seq(enter(300, 'zoom', 600), loop('emphasis-pulse', 1200, 900, 8)) }}" />
+  <shape kind="ellipse" class="ret-sun" decorative animate-sequence="{{ enter(300, 'zoom', 600) }}" />
+  <p class="ret-l center ret-pin" x="{{ RET_SUN.x - 30 }}pt" y="{{ RET_SUN.y + 18 }}pt" width="60pt" animate-sequence="{{ enter(700, 'fade') }}">SUN</p>
+  <p class="ret-l center ret-pin" x="{{ RET_SUN.x - 60 }}pt" y="{{ RET_SUN.y - RET_SUN.re + 6 }}pt" width="120pt" animate-sequence="{{ enter(900, 'fade') }}">EARTH ORBIT</p>
+  <p class="ret-l center ret-pin" x="{{ RET_SUN.x - 60 }}pt" y="{{ RET_SUN.y - RET_SUN.rm + 6 }}pt" width="120pt" animate-sequence="{{ enter(1100, 'fade') }}">MARS ORBIT</p>
+
+  <shape kind="ellipse" class="ret-earth-dot" x="{{ retHohmann().earthIntro.x }}pt" y="{{ retHohmann().earthIntro.y }}pt" width="12pt" height="12pt" decorative animate-sequence="{{ retHohmann().earthIntro.seq }}" />
+  <shape kind="ellipse" class="ret-mars-dot" x="{{ retHohmann().marsIntro.x }}pt" y="{{ retHohmann().marsIntro.y }}pt" width="11pt" height="11pt" decorative animate-sequence="{{ retHohmann().marsIntro.seq }}" />
+  <shape kind="ellipse" class="ret-earth-dot" x="{{ retHohmann().earth.x }}pt" y="{{ retHohmann().earth.y }}pt" width="12pt" height="12pt" decorative animate-sequence="{{ retHohmann().earth.seq }}" />
+  <shape kind="ellipse" class="ret-mars-dot" x="{{ retHohmann().mars.x }}pt" y="{{ retHohmann().mars.y }}pt" width="11pt" height="11pt" decorative animate-sequence="{{ retHohmann().mars.seq }}" />
+  <shape kind="ellipse" class="ret-craft" x="{{ retHohmann().craft.x }}pt" y="{{ retHohmann().craft.y }}pt" width="7pt" height="7pt" decorative animate-sequence="{{ retHohmann().craft.seq }}" />
+  <column class="ret-pin" x="{{ retHohmann().launch[0] + 10 }}pt" y="{{ retHohmann().launch[1] - 30 }}pt" width="96pt" group animate-sequence="{{ enter(cue('ret-transfer', 1) + 2400, 'fade') }}">
+    <p class="ret-l ink">LAUNCH</p><p class="ret-l">30 JUL 2020</p>
+  </column>
+  <column class="ret-pin" x="{{ retHohmann().arrive[0] + 10 }}pt" y="{{ retHohmann().arrive[1] - 26 }}pt" width="90pt" group animate-sequence="{{ enter(retHohmann().tTr + retHohmann().dTr, 'fade') }}">
+    <p class="ret-l ink">ARRIVAL</p><p class="ret-l">18 FEB 2021</p>
+  </column>
+  <p class="ret-l gold center ret-pin" x="{{ retHohmann().mid[0] - 60 }}pt" y="{{ retHohmann().mid[1] + 6 }}pt" width="120pt" animate-sequence="{{ enter(retHohmann().tTr + 2200, 'fade') }}">HALF AN ORBIT</p>
+  <p class="ret-l tiny ret-pin" x="48pt" y="474pt" width="330pt" animate-sequence="{{ enter(cue('ret-transfer', 1) + 900, 'fade') }}">IDEALISED TRANSFER, ABOUT 8.5 MONTHS · PERSEVERANCE FLEW A FASTER ARC</p>
+  <column class="ret-mstats">
+    <group class="stat" p-for="s in stats('ret-transfer')" animate-sequence="{{ s.seq }}">
+      <row class="stat-row"><p class="ret-mstat-v">{{ s.v }}</p><p class="ret-mstat-u">{{ s.u }}</p></row>
+      <p class="stat-l">{{ s.l }}</p>
+    </group>
+  </column>
+
+  <column class="panel ret-edl-head">
+    <p class="kicker" animate-sequence="{{ enter(cue('ret-transfer', 2) + 1800, 'fade') }}">ENTRY, DESCENT AND LANDING · 18 FEB 2021</p>
+    <p class="title" animate-sequence="{{ enter(cue('ret-transfer', 2) + 2000, 'float-in') }}">Seven minutes of terror</p>
+  </column>
+  <svg class="ret-orbits" x="{{ retEdl().curve.box.x }}pt" y="{{ retEdl().curve.box.y }}pt" width="{{ retEdl().curve.box.w }}pt" height="{{ retEdl().curve.box.h }}pt"
+       viewBox="{{ retEdl().curve.box.vb }}" decorative animate-sequence="{{ retEdl().curve.seq }}">
+    <path d="{{ retEdl().curve.d }}" fill="none" stroke="#ffe6dc" stroke-width="2"/>
+  </svg>
+  <shape class="ret-edl-ground" morph-id="ret-ground" decorative />
+  <row class="ret-ticks" group animate-sequence="{{ enter(cue('ret-transfer', 2) + 2600, 'fade') }}">
+    <p class="ret-tick">0</p><p class="ret-tick">1</p><p class="ret-tick">2</p><p class="ret-tick">3</p><p class="ret-tick">4</p><p class="ret-tick">5</p><p class="ret-tick">6</p><p class="ret-tick">7 min</p>
+  </row>
+  <p class="ret-l tiny center ret-pin" x="530pt" y="470pt" width="370pt" animate-sequence="{{ enter(cue('ret-transfer', 2) + 2800, 'fade') }}">MINUTES AFTER ENTRY · ALTITUDE CURVE SCHEMATIC</p>
+  <shape p-for="l in retEdl().legs" kind="ellipse" class="ret-{{ l.tone }}" x="{{ l.x }}pt" y="{{ l.y }}pt" decorative animate-sequence="{{ l.seq }}" />
+  <shape kind="ellipse" class="hot" p-for="h in retEdl().keys" x="{{ h.x }}pt" y="{{ h.y }}pt" animate-sequence="{{ h.seq }}">{{ h.n }}</shape>
+  <column class="key ret-edl-key">
+    <row class="key-row" group p-for="h in retEdl().keys" animate-sequence="{{ h.keySeq }}">
+      <shape kind="ellipse" class="key-n">{{ h.n }}</shape>
+      <p class="key-t"><b>{{ h.b }}</b> · {{ h.t }}</p>
+    </row>
+  </column>
+  <column p-for="r in retEdl().reads" class="ret-read" group animate-sequence="{{ r.seq }}">
+    <p class="ret-read-v">{{ r.v }}</p>
+    <p class="ret-l">{{ r.l }}</p>
+  </column>
+  <img class="ret-inset chute" src="assets/return-chute.jpg" alt="Perseverance's orange and white parachute seen from the up-look camera, annotated with its binary code"
+       animate-sequence="{{ enter(retEdl().t2 + 200, 'zoom', 500) }}" />
+  <p class="ret-inset-l" x="694pt" animate-sequence="{{ enter(retEdl().t2 + 600, 'fade') }}">GORES SPELL “DARE<br />MIGHTY THINGS”</p>
+  <img class="ret-inset crane" src="assets/return-skycrane.jpg" alt="Perseverance hanging on cables below the sky crane, seen from the descent stage"
+       animate-sequence="{{ enter(retEdl().t3 + 200, 'zoom', 500) }}" />
+  <p class="ret-inset-l" x="802pt" animate-sequence="{{ enter(retEdl().t3 + 600, 'fade') }}">SKY CRANE, FROM THE<br />DESCENT STAGE</p>
+  <film-bars scene="ret-transfer" />
+</slide>
+
+<!-- IV.3 · Saturn V and SLS: the Artemis II launch, then both rockets to scale with a butterfly table. -->
+<slide name="ret-rockets" class="ch-return" transition="fade" transition-option="through-black" transition-duration="900ms" advance-after="{{ sceneMs('ret-rockets') + 400 }}ms">
+  <star-field scene="ret-rockets" seed="29" count="150" sparkle="8" />
+  <img class="plate" src="assets/return-launch.jpg" alt="SLS lifts off from Launch Complex 39B carrying the Artemis II crew, 1 April 2026"
+       animate-sequence="{{ seq([fx('emphasis-grow-shrink', 0, cue('ret-rockets', 1) + 1400, { options: { amount: 108 } })], leave(cue('ret-rockets', 1) + 200, 'fade', 1200)) }}" />
+  <p class="photo-credit" animate-sequence="{{ seq(enter(900, 'fade'), leave(cue('ret-rockets', 1), 'fade')) }}">Artemis II launch, 1 April 2026 · NASA/Michael DeMocker</p>
+
+  <column class="panel ret-head">
+    <p class="kicker" animate-sequence="{{ enter(cue('ret-rockets', 1) + 600, 'fade') }}">SATURN V AND SLS · TO SCALE</p>
+    <p class="title" animate-sequence="{{ enter(cue('ret-rockets', 1) + 800, 'float-in') }}">Two Moon rockets, 55 years apart</p>
+  </column>
+  <shape class="ret-pad" decorative animate-sequence="{{ enter(cue('ret-rockets', 1) + 200, 'wipe', 700, { direction: 'left' }) }}" />
+  <svg class="ret-art" x="{{ retRocketArt().sv.x }}pt" y="{{ retRocketArt().sv.y }}pt" width="{{ retRocketArt().sv.w }}pt" height="{{ retRocketArt().sv.h }}pt"
+       viewBox="{{ retRocketArt().sv.art.vb }}" alt="Saturn V silhouette, 110.6 m tall, to scale" animate-sequence="{{ retRocketArt().sv.seq }}">{{ retRocketArt().sv.art.svg }}</svg>
+  <img class="ret-art" src="{{ retRocketArt().lib.photo.src }}" x="{{ retRocketArt().lib.photo.x }}pt" y="{{ retRocketArt().lib.photo.y }}pt" width="{{ retRocketArt().lib.photo.w }}pt" height="{{ retRocketArt().lib.photo.h }}pt"
+       alt="The Statue of Liberty on its pedestal, 73 m, to scale" animate-sequence="{{ retRocketArt().lib.seq }}" />
+  <shape p-for="s in retRocketArt().smoke" kind="ellipse" class="ret-smoke" x="{{ s.x }}pt" y="{{ s.y }}pt" width="{{ s.w }}pt" height="{{ s.h }}pt" decorative animate-sequence="{{ s.seq }}" />
+  <shape kind="ellipse" class="ret-flame" x="{{ retRocketArt().flame.x }}pt" y="{{ retRocketArt().flame.y }}pt" width="{{ retRocketArt().flame.w }}pt" height="{{ retRocketArt().flame.h }}pt" decorative animate-sequence="{{ retRocketArt().flame.seq }}" />
+  <svg class="ret-art" x="{{ retRocketArt().sls.x }}pt" y="{{ retRocketArt().sls.y }}pt" width="{{ retRocketArt().sls.w }}pt" height="{{ retRocketArt().sls.h }}pt"
+       viewBox="{{ retRocketArt().sls.art.vb }}" alt="SLS silhouette, 98 m tall, to scale" animate-sequence="{{ retRocketArt().sls.seq }}">{{ retRocketArt().sls.art.svg }}</svg>
+  <p class="ret-hl" x="{{ retRocketArt().sv.x + retRocketArt().sv.w / 2 - 45 }}pt" y="{{ retRocketArt().sv.y - 20 }}pt" animate-sequence="{{ enter(cue('ret-rockets', 1) + 1900, 'float-in') }}">110.6 m</p>
+  <p class="ret-hl" x="{{ retRocketArt().sls.x + retRocketArt().sls.w / 2 - 45 }}pt" y="{{ retRocketArt().sls.y - 20 }}pt"
+     animate-sequence="{{ seq(enter(cue('ret-rockets', 1) + 2400, 'float-in'), leave(retRocketArt().launch - 700, 'fade')) }}">98 m</p>
+  <column class="ret-pin" x="{{ retRocketArt().lib.cx - 45 }}pt" y="{{ retRocketArt().lib.y - 40 }}pt" width="90pt" group animate-sequence="{{ enter(cue('ret-rockets', 1) + 2900, 'float-in') }}">
+    <p class="ret-hl dim" x="0pt" y="0pt">73 m</p>
+  </column>
+  <p class="ret-l tiny center ret-pin" x="{{ retRocketArt().lib.cx - 45 }}pt" y="{{ retRocketArt().lib.y - 18 }}pt" width="90pt" animate-sequence="{{ enter(cue('ret-rockets', 1) + 2900, 'fade') }}">STATUE OF LIBERTY<br />AND PEDESTAL</p>
+
+  <column class="ret-side left" group animate-sequence="{{ enter(cue('ret-rockets', 1) + 1700, 'fade') }}">
+    <p class="ret-side-n">SATURN V</p>
+    <p class="ret-l">1967–1973 · 13 LAUNCHES</p>
+  </column>
+  <column class="ret-side right" group animate-sequence="{{ enter(cue('ret-rockets', 1) + 2100, 'fade') }}">
+    <p class="ret-side-n">SLS BLOCK 1</p>
+    <p class="ret-l">2022 ONWARD · 2 LAUNCHES</p>
+  </column>
+  <p p-for="r in retRocketRows()" class="ret-row-l" y="{{ r.ly }}pt" animate-sequence="{{ r.seq }}">{{ r.label }}</p>
+  <p p-for="r in retRocketRows()" class="ret-row-v left {{ r.svTone }}" x="{{ r.vlx }}pt" y="{{ r.vy }}pt" animate-sequence="{{ r.valSeq }}">{{ r.svText }}</p>
+  <p p-for="r in retRocketRows()" class="ret-row-v {{ r.slsTone }}" x="{{ r.vrx }}pt" y="{{ r.vy }}pt" animate-sequence="{{ r.valSeq }}">{{ r.slsText }}</p>
+  <shape p-for="r in retRocketRange()" class="ret-bar range" x="{{ RET_RK.lx - r.wl }}pt" y="{{ r.y + 20 }}pt" width="{{ r.wl - r.wlo }}pt" decorative animate-sequence="{{ r.leftSeq }}" />
+  <shape p-for="r in retRocketBars()" class="ret-bar {{ r.svTone }}" x="{{ RET_RK.lx - r.wlo }}pt" y="{{ r.y + 20 }}pt" width="{{ r.wlo }}pt" decorative animate-sequence="{{ r.leftSeq }}" />
+  <shape p-for="r in retRocketBars()" class="ret-bar {{ r.slsTone }}" x="{{ RET_RK.rx }}pt" y="{{ r.y + 20 }}pt" width="{{ r.wr }}pt" decorative animate-sequence="{{ r.rightSeq }}" />
+  <svg p-for="c in retRocketCrew()" class="ret-person" x="{{ c.x }}pt" y="{{ c.y }}pt" width="{{ c.w }}pt" viewBox="{{ c.vb }}" decorative animate-sequence="{{ c.seq }}">{{ c.svg }}</svg>
+  <film-bars scene="ret-rockets" />
+</slide>
+
+<!-- IV.4 · Artemis II: Orion flies the free-return figure eight while the distance chart and the
+     day strip keep mission time underneath; the crew stand to the right. -->
+<slide name="ret-artemis" class="ch-return" transition="morph" transition-option="objects" transition-duration="1600ms" advance-after="{{ sceneMs('ret-artemis') + 400 }}ms">
+  <star-field scene="ret-artemis" seed="29" count="150" sparkle="8" />
+  <column class="panel ret-head">
+    <p class="kicker" animate-sequence="{{ enter(300, 'fade') }}">ARTEMIS II · ORION “INTEGRITY” · APRIL 2026</p>
+    <p class="title" animate-sequence="{{ enter(500, 'float-in') }}">Ten days around the Moon</p>
+  </column>
+  <row class="ret-a-stats">
+    <group class="stat" p-for="s in stats('ret-artemis')" animate-sequence="{{ s.seq }}">
+      <row class="stat-row"><p class="stat-v gold">{{ s.v }}</p><p class="stat-u">{{ s.u }}</p></row>
+      <p class="stat-l">{{ s.l }}</p>
+    </group>
+  </row>
+
+  <svg class="ret-orbits" x="{{ retFree().out.box.x }}pt" y="{{ retFree().out.box.y }}pt" width="{{ retFree().out.box.w }}pt" height="{{ retFree().out.box.h }}pt"
+       viewBox="{{ retFree().out.box.vb }}" decorative animate-sequence="{{ retFree().out.seq }}">
+    <path d="{{ retFree().out.d }}" fill="none" stroke="#f5c451" stroke-width="1.6" stroke-dasharray="5 4"/>
+  </svg>
+  <svg class="ret-orbits" x="{{ retFree().back.box.x }}pt" y="{{ retFree().back.box.y }}pt" width="{{ retFree().back.box.w }}pt" height="{{ retFree().back.box.h }}pt"
+       viewBox="{{ retFree().back.box.vb }}" decorative animate-sequence="{{ retFree().back.seq }}">
+    <path d="{{ retFree().back.d }}" fill="none" stroke="#f5c451" stroke-width="1.6" stroke-dasharray="5 4"/>
+  </svg>
+  <img class="ret-earth" src="assets/earth-blue-marble.png" alt="Earth" animate-sequence="{{ enter(200, 'fade-zoom', 900) }}" />
+  <img class="ret-moon" src="assets/moon-full.png" alt="The Moon" animate-sequence="{{ enter(600, 'fade-zoom', 900) }}" />
+  <shape kind="ellipse" class="ret-burn" x="{{ retFree().tli.x }}pt" y="{{ retFree().tli.y }}pt" decorative animate-sequence="{{ retFree().tli.seq }}" />
+  <shape kind="ellipse" class="ret-far" x="{{ retFree().ring.x }}pt" y="{{ retFree().ring.y }}pt" decorative animate-sequence="{{ retFree().ring.seq }}" />
+  <shape kind="ellipse" class="ret-halo" x="{{ retFree().halo.x }}pt" y="{{ retFree().halo.y }}pt" decorative animate-sequence="{{ retFree().halo.seq }}" />
+  <shape kind="ellipse" class="ret-orion" x="{{ retFree().orion.x }}pt" y="{{ retFree().orion.y }}pt" decorative animate-sequence="{{ retFree().orion.seq }}" />
+  <p class="ret-tag" x="{{ retFree().tag.x }}pt" y="{{ retFree().tag.y }}pt" animate-sequence="{{ retFree().tag.seq }}">ORION</p>
+
+  <p class="ret-l ink ret-pin" x="48pt" y="112pt" width="210pt" animate-sequence="{{ enter(cue('ret-artemis', 0) + 800, 'fade') }}">LAUNCH · 1 APR · 22:35 UTC</p>
+  <p class="ret-l ink ret-pin" x="262pt" y="128pt" width="200pt" animate-sequence="{{ enter(cue('ret-artemis', 2) + 700, 'fade') }}">TLI · 2 APR · 5 MIN 50 S BURN</p>
+  <p class="ret-l tiny ret-pin" x="330pt" y="282pt" width="240pt" animate-sequence="{{ enter(cue('ret-artemis', 2) + 2600, 'fade') }}">FREE-RETURN FIGURE EIGHT · DISTANCES NOT TO SCALE</p>
+  <column class="ret-far-l" group animate-sequence="{{ enter(retFree().tFar - 500, 'fade') }}">
+    <p class="ret-l gold">FAR SIDE · 6 APRIL</p>
+    <p class="note">6,545 km above the surface</p>
+  </column>
+  <column class="ret-record" group animate-sequence="{{ enter(retFree().tFar + 1300, 'float-in') }}">
+    <p class="ret-record-v">406,771 km from Earth</p>
+    <p class="ret-l">FARTHEST HUMANS HAVE FLOWN · 23:02 UTC</p>
+  </column>
+  <p class="ret-l ink ret-pin" x="48pt" y="278pt" width="240pt" animate-sequence="{{ enter(retFree().tEnd, 'fade') }}">SPLASHDOWN · 11 APR · 00:07 UTC</p>
+
+  <p class="ret-l ink ret-pin" x="48pt" y="300pt" width="160pt" animate-sequence="{{ enter(cue('ret-artemis', 0) + 700, 'fade') }}">DISTANCE FROM EARTH</p>
+  <shape class="ret-axis" decorative animate-sequence="{{ enter(cue('ret-artemis', 0) + 700, 'wipe', 700, { direction: 'left' }) }}" />
+  <svg class="ret-orbits" x="{{ retChart().a.box.x }}pt" y="{{ retChart().a.box.y }}pt" width="{{ retChart().a.box.w }}pt" height="{{ retChart().a.box.h }}pt"
+       viewBox="{{ retChart().a.box.vb }}" decorative animate-sequence="{{ retChart().a.seq }}">
+    <path d="{{ retChart().a.d }}" fill="none" stroke="#e8ecff" stroke-width="2"/>
+  </svg>
+  <svg class="ret-orbits" x="{{ retChart().b.box.x }}pt" y="{{ retChart().b.box.y }}pt" width="{{ retChart().b.box.w }}pt" height="{{ retChart().b.box.h }}pt"
+       viewBox="{{ retChart().b.box.vb }}" decorative animate-sequence="{{ retChart().b.seq }}">
+    <path d="{{ retChart().b.d }}" fill="none" stroke="#e8ecff" stroke-width="2"/>
+  </svg>
+  <svg class="ret-orbits" x="60pt" y="{{ retChart().a13.y - 1 }}pt" width="450pt" height="2pt" viewBox="0 0 450 2" decorative animate-sequence="{{ retChart().a13.seq }}">
+    <line x1="0" y1="1" x2="450" y2="1" stroke="#93a0cf" stroke-width="1" stroke-dasharray="4 3"/>
+  </svg>
+  <p class="ret-l tiny right ret-pin" x="380pt" y="{{ retChart().a13.y - 13 }}pt" width="130pt" animate-sequence="{{ retChart().a13.labelSeq }}">APOLLO 13 · 400,171 KM · 1970</p>
+  <shape p-for="d in retChart().dots" kind="ellipse" class="ret-cdot" x="{{ d.x }}pt" y="{{ d.y }}pt" decorative animate-sequence="{{ d.seq }}" />
+  <p class="ret-l gold center ret-pin" x="{{ retChart().peak.x }}pt" y="{{ retChart().peak.y }}pt" width="120pt" animate-sequence="{{ retChart().peak.seq }}">406,771 KM · 6 APR</p>
+  <p class="ret-l tiny ret-pin" x="62pt" y="414pt" width="40pt" animate-sequence="{{ enter(cue('ret-artemis', 0) + 1000, 'fade') }}">LAUNCH</p>
+  <p class="ret-l tiny ret-pin" x="{{ retChart().tli.x }}pt" y="414pt" width="30pt" animate-sequence="{{ enter(retMetT(RET_MET.tli), 'fade') }}">TLI</p>
+  <p class="ret-l tiny ret-pin" x="514pt" y="424pt" width="36pt" animate-sequence="{{ enter(retFree().tEnd, 'fade') }}">SPLASH</p>
+  <svg class="ret-cells" viewBox="0 0 450 15" decorative animate-sequence="{{ enter(cue('ret-artemis', 0) + 600, 'fade', 500) }}">{{ retChart().cells }}</svg>
+  <shape p-for="d in retChart().days" class="ret-cell {{ d.hi ? 'hi' : 'lit' }}" x="{{ d.x }}pt" width="{{ d.w }}pt" decorative animate-sequence="{{ d.seq }}">{{ d.label }}</shape>
+  <p class="ret-l tiny right ret-pin" x="20pt" y="442pt" width="36pt" animate-sequence="{{ enter(cue('ret-artemis', 0) + 700, 'fade') }}">1</p>
+  <p class="ret-l tiny ret-pin" x="514pt" y="442pt" width="30pt" animate-sequence="{{ enter(cue('ret-artemis', 0) + 700, 'fade') }}">11</p>
+  <p class="ret-l tiny ret-pin" x="60pt" y="462pt" width="450pt" animate-sequence="{{ enter(cue('ret-artemis', 0) + 900, 'fade') }}">DAYS OF APRIL 2026 IN UTC · CURVE SHAPE APPROXIMATE</p>
+
+  <img class="ret-crew-photo" src="assets/return-crew.png" alt="The Artemis II crew in blue flight suits: Jeremy Hansen, Christina Koch, Victor Glover and Reid Wiseman"
+       animate-sequence="{{ enter(cue('ret-artemis', 1) - 200, 'fade', 900) }}" />
+  <column p-for="c in retCrew()" class="ret-card" x="{{ c.x }}pt" group animate-sequence="{{ c.seq }}">
+    <p class="ret-card-r">{{ c.role }} · {{ c.agency }}</p>
+    <p class="ret-card-n">{{ c.name }}</p>
+    <p class="ret-card-f">{{ c.first }}</p>
+    <p class="ret-card-t">{{ c.note }}</p>
+  </column>
+  <film-bars scene="ret-artemis" />
+</slide>
+
+<!-- IV.5 · What's next: Earth sets behind the Moon while the road ahead fills the sky. -->
+<slide name="ret-next" class="ch-return" transition="morph" transition-option="objects" transition-duration="1200ms" advance-after="{{ sceneMs('ret-next') + 400 }}ms">
+  <img class="plate" src="assets/return-earthset.jpg" alt="Earth setting behind the far side of the Moon, photographed from Orion on 6 April 2026"
+       animate-sequence="{{ kenburns('ret-next', 107) }}" />
+  <shape class="ret-lower" decorative animate-sequence="{{ enter(cue('ret-next', 1) + 2200, 'fade', 800) }}" />
+  <column p-for="r in retRoad()" class="ret-road {{ r.tone }}" x="{{ r.x }}pt" group animate-sequence="{{ r.seq }}">
+    <shape kind="rounded" class="ret-chip {{ r.tone }}">{{ r.status }}</shape>
+    <p class="ret-road-y">{{ r.when }}</p>
+    <p class="ret-road-n">{{ r.name }}</p>
+    <p class="ret-road-t">{{ r.text }}</p>
+    <p class="ret-road-c" p-if="r.crew">{{ r.crew }}</p>
+  </column>
+  <row class="ret-lower-stats">
+    <group class="stat" p-for="s in stats('ret-next')" animate-sequence="{{ s.seq }}">
+      <row class="stat-row"><p class="stat-v">{{ s.v }}</p><p class="stat-u">{{ s.u }}</p></row>
+      <p class="stat-l">{{ s.l }}</p>
+    </group>
+  </row>
+  <p class="photo-credit" animate-sequence="{{ enter(1200, 'fade') }}">Earthset from Orion, 6 April 2026 · NASA art002e021278</p>
+  <film-bars scene="ret-next" />
+</slide>

@@ -6,6 +6,7 @@ use crate::chart::ChartSpec;
 use crate::css::{Declaration, Stylesheet};
 use crate::smartart::SmartArtSpec;
 use crate::template::TemplatePackage;
+use crate::transition::{SlideAdvance, Transition};
 use crate::units::Length;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
@@ -129,6 +130,15 @@ pub enum ShapeKind {
     Arrow,
     Triangle,
     Diamond,
+    Hexagon,
+    Octagon,
+    Trapezoid,
+    Parallelogram,
+    Star,
+    Plus,
+    LeftArrow,
+    UpArrow,
+    DownArrow,
     Line,
     BraceLeft,
     BraceRight,
@@ -149,6 +159,15 @@ impl ShapeKind {
             Self::Arrow => "arrow",
             Self::Triangle => "triangle",
             Self::Diamond => "diamond",
+            Self::Hexagon => "hexagon",
+            Self::Octagon => "octagon",
+            Self::Trapezoid => "trapezoid",
+            Self::Parallelogram => "parallelogram",
+            Self::Star => "star",
+            Self::Plus => "plus",
+            Self::LeftArrow => "left-arrow",
+            Self::UpArrow => "up-arrow",
+            Self::DownArrow => "down-arrow",
             Self::Line => "line",
             Self::BraceLeft => "brace-left",
             Self::BraceRight => "brace-right",
@@ -169,6 +188,15 @@ impl ShapeKind {
             "arrow" => Self::Arrow,
             "triangle" => Self::Triangle,
             "diamond" => Self::Diamond,
+            "hexagon" => Self::Hexagon,
+            "octagon" => Self::Octagon,
+            "trapezoid" => Self::Trapezoid,
+            "parallelogram" => Self::Parallelogram,
+            "star" => Self::Star,
+            "plus" => Self::Plus,
+            "left-arrow" => Self::LeftArrow,
+            "up-arrow" => Self::UpArrow,
+            "down-arrow" => Self::DownArrow,
             "line" => Self::Line,
             "brace-left" | "left-brace" => Self::BraceLeft,
             "brace-right" | "right-brace" => Self::BraceRight,
@@ -689,29 +717,6 @@ pub enum AnimationTrigger {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
-pub enum TransitionKind {
-    Fade,
-    Push,
-    Wipe,
-    Cut,
-    Zoom,
-    Morph,
-    Split,
-    Reveal,
-    Cover,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Transition {
-    pub kind: TransitionKind,
-    /// Duration in milliseconds (default 500).
-    pub duration_ms: u32,
-    #[serde(default)]
-    pub direction: Option<Direction>,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
 pub enum AnimationKind {
     Appear,
     Fade,
@@ -791,6 +796,31 @@ impl Node {
             hidden: false,
             kind,
         }
+    }
+
+    /// Whether the author explicitly accepts overflow beyond the slide canvas.
+    pub fn allows_offslide(&self) -> bool {
+        self.attrs
+            .get("allow-offslide")
+            .is_some_and(|value| value.is_empty() || value.eq_ignore_ascii_case("true"))
+    }
+
+    /// A named element that can be matched as one editable PowerPoint object.
+    pub fn morph_id(&self) -> Option<&str> {
+        let name = self.attrs.get("morph-id")?.trim();
+        let supported = self.grouped
+            || matches!(
+                self.kind,
+                NodeKind::Text { .. }
+                    | NodeKind::Bullets { .. }
+                    | NodeKind::Shape { .. }
+                    | NodeKind::Image { .. }
+                    | NodeKind::Svg { .. }
+                    | NodeKind::Icon { .. }
+                    | NodeKind::Media { .. }
+                    | NodeKind::Chart { .. }
+            );
+        (supported && !name.is_empty() && !name.chars().any(char::is_control)).then_some(name)
     }
 
     pub fn children(&self) -> &[Node] {
@@ -900,6 +930,8 @@ pub struct Slide {
     #[serde(default)]
     pub rich_notes: Option<Vec<NoteBlock>>,
     pub transition: Option<Transition>,
+    #[serde(default, skip_serializing_if = "SlideAdvance::is_default")]
+    pub advance: SlideAdvance,
     #[serde(default)]
     pub layout: Option<String>,
     pub root: Node,
@@ -927,6 +959,8 @@ pub struct Deck {
     pub layouts: Vec<SlideLayoutDef>,
     #[serde(default)]
     pub default_transition: Option<Transition>,
+    #[serde(default, skip_serializing_if = "SlideAdvance::is_default")]
+    pub default_advance: SlideAdvance,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub lang: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -949,6 +983,7 @@ impl PartialEq for Deck {
             && self.stylesheets == other.stylesheets
             && self.layouts == other.layouts
             && self.default_transition == other.default_transition
+            && self.default_advance == other.default_advance
             && self.lang == other.lang
             && self.dir == other.dir
             && self.slides == other.slides
@@ -970,6 +1005,7 @@ impl Default for Deck {
             stylesheets: Vec::new(),
             layouts: Vec::new(),
             default_transition: None,
+            default_advance: SlideAdvance::default(),
             lang: None,
             dir: None,
             diagnostics: Vec::new(),

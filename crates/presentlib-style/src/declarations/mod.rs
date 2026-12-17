@@ -16,7 +16,7 @@ mod text;
 use presentlib_ir::Theme;
 
 pub(crate) use attrs::{AttrContext, CascadePass, apply_html_attrs};
-pub(crate) use kind::apply_kind_defaults;
+pub(crate) use kind::{TypographyOverrides, apply_kind_defaults};
 
 use crate::ComputedStyle;
 use box_model::apply_box_model_declaration;

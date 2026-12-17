@@ -8,9 +8,11 @@ use presentlib_ir::{
     Stylesheet, Theme,
 };
 
+use crate::animation::{AnimationBudget, AnimationDeclarations};
 use crate::css_math::{ValueEnv, resolve_lengths};
 use crate::declarations::{
-    AttrContext, CascadePass, apply_declaration, apply_html_attrs, apply_kind_defaults,
+    AttrContext, CascadePass, TypographyOverrides, apply_declaration, apply_html_attrs,
+    apply_kind_defaults,
 };
 use crate::selectors::{AncestorRef, NodeSite, SiblingPos, matches_complex, matches_generated};
 use crate::smartart::{lower_css_smartart, style_explicit_smartart};
@@ -25,10 +27,12 @@ pub(crate) struct StyleCtx<'a> {
     pub(crate) theme: &'a Theme,
     pub(crate) viewport: SlideSize,
     pub(crate) root_font: f32,
+    pub(crate) typography: TypographyOverrides,
     pub(crate) diagnostics: &'a RefCell<Vec<Diagnostic>>,
     pub(crate) generated: Option<GeneratedSide>,
     pub(crate) has_generated: bool,
     pub(crate) generated_bytes: &'a Cell<usize>,
+    pub(crate) animation_budget: &'a AnimationBudget,
     pub(crate) source_nodes: &'a crate::native_text::SourceNodes,
 }
 
@@ -113,8 +117,13 @@ impl StyleCtx<'_> {
         node: &Node,
         style: &mut ComputedStyle,
         cx: AttrContext<'_>,
+        animations: &mut AnimationDeclarations,
     ) -> bool {
         let decl = entry.decl;
+        let animation = AnimationDeclarations::handles(&decl.name);
+        if animation && self.animation_budget.charge(decl.value.len()).is_err() {
+            return false;
+        }
         let env = cx.env;
         let mut value = expand_vars(&decl.value, cx.vars);
         if takes_lengths(&decl.name) {
@@ -133,6 +142,14 @@ impl StyleCtx<'_> {
         if decl.name == "font-size" {
             value = env.resolve_font_percentage(value);
         }
+        if animation
+            && self
+                .animation_budget
+                .charge(value.len().saturating_sub(decl.value.len()))
+                .is_err()
+        {
+            return false;
+        }
         if decl.name == "content"
             && self.generated.is_some()
             && let Some(content) = crate::native_text::generated_value(&value, node)
@@ -146,6 +163,13 @@ impl StyleCtx<'_> {
                 "CSS clip-path is supported only for rectangular insets on images".into(),
             );
             return false;
+        }
+        if let Some(result) = animations.apply(&decl.name, &value) {
+            if let Err(message) = result {
+                self.notice(entry, message);
+                return false;
+            }
+            return true;
         }
         if apply_declaration(&decl.name, &value, style, cx.theme) {
             return true;
@@ -235,8 +259,9 @@ impl StyleCtx<'_> {
         ordered: &[Option<DeclarationSource<'_>>],
         input: CascadeInput<'_>,
         style: &mut ComputedStyle,
-        mut on_declaration: impl FnMut(&Declaration),
+        mut on_declaration: impl FnMut(&str),
     ) {
+        let mut animations = AnimationDeclarations::default();
         let mut env = ValueEnv {
             font: input.inherited_font,
             root_font: self.root_font,
@@ -253,15 +278,35 @@ impl StyleCtx<'_> {
                     let name = entry.decl.name.as_str();
                     if !name.starts_with("--")
                         && pass.includes(name == "font-size")
-                        && self.apply(entry, input.node, style, attr_cx)
+                        && self.apply(entry, input.node, style, attr_cx, &mut animations)
                     {
-                        on_declaration(entry.decl);
+                        on_declaration(name);
                     }
                 } else if self.generated.is_none() {
-                    apply_html_attrs(input.node, style, attr_cx, pass);
+                    apply_html_attrs(input.node, style, attr_cx, pass, &mut on_declaration);
                 }
             }
             env.font = style.font_size;
+        }
+        if self.generated.is_none() && !self.animation_budget.exhausted() {
+            match animations.resolve(
+                input.node.attrs.get("animate-sequence"),
+                self.animation_budget,
+            ) {
+                Ok(sequence) => style.animations = sequence,
+                Err(message) => {
+                    style.animations = Some(Vec::new());
+                    if !self.animation_budget.exhausted() {
+                        self.diagnostics.borrow_mut().push(Diagnostic {
+                            level: DiagnosticLevel::Warning,
+                            slide: None,
+                            node_id: input.node.id.clone(),
+                            span: input.node.span,
+                            message,
+                        });
+                    }
+                }
+            }
         }
     }
 
@@ -272,7 +317,7 @@ impl StyleCtx<'_> {
         site: NodeSite<'_>,
         style: &mut ComputedStyle,
         inherited_font: f32,
-        on_declaration: impl FnMut(&Declaration),
+        on_declaration: impl FnMut(&str),
     ) -> Option<VarScope<'a>> {
         let matched = self.matching_declarations(site);
         let ordered = self.ordered_declarations(site.node, &matched);
@@ -351,15 +396,19 @@ pub(crate) fn style_node(
     let mut style = ComputedStyle::inherit_from(parent_style);
 
     // Tag / node-kind defaults come first, then the cascade.
-    apply_kind_defaults(node, &mut style, cx.theme);
+    apply_kind_defaults(node, &mut style, cx.theme, cx.typography);
     let site = NodeSite {
         node,
         ancestors,
         pos,
     };
-    let scoped = cx.cascade(site, &mut style, parent_style.font_size, |_| {});
+    let mut typography = cx.typography;
+    let scoped = cx.cascade(site, &mut style, parent_style.font_size, |name| {
+        typography.record(name);
+    });
     let cx = StyleCtx {
         vars: scoped.as_ref().unwrap_or(cx.vars),
+        typography,
         ..cx
     };
 

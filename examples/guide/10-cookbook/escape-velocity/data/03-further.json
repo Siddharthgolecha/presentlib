@@ -1,0 +1,517 @@
+{
+  "chapter": {"key": "further", "label": "CHAPTER III · SEEING FURTHER"},
+  "beats": [
+      {
+        "id": "fur-ladder",
+        "year": "2026",
+        "captions": [
+              "Space starts 100 km up. The ISS circles at 400 km, and light covers that in about a millisecond.",
+              "Every tick on this ladder is ten times farther than the last. The Moon sits 1.3 light-seconds out.",
+              "Mars swings between 3 and 22 light-minutes away, so every rover command arrives late.",
+              "On 18 November 2026 Voyager 1 passed one light-day: 25.9 billion km, farther than anything else we have built.",
+              "Shrink it: if the ISS were 1 mm away, the Moon would be a metre off, and Voyager 1 65 km."
+            ],
+        "stats": [
+            {"v": "299,792", "u": "km/s", "l": "SPEED OF LIGHT", "at": [0, 1600]},
+            {"v": "25.9", "u": "billion km", "l": "ONE LIGHT-DAY", "at": [3, 1800]},
+            {"v": "1", "u": "mm", "l": "ISS", "at": [4, 900]},
+            {"v": "0.96", "u": "m", "l": "MOON", "at": [4, 1500]},
+            {"v": "0.14–1", "u": "km", "l": "MARS", "at": [4, 2100]},
+            {"v": "65", "u": "km", "l": "VOYAGER 1", "at": [4, 2700]}
+          ],
+        "sources": ["fur-distances", "fur-hubble-orbit", "fur-voyager-lightday"]
+      },
+      {
+        "id": "fur-hubble",
+        "year": "1990",
+        "lead": 1400,
+        "captions": [
+              "April 1990: Discovery carries Hubble to orbit, a 13.2 m tube built around a 2.4 m mirror.",
+              "The first images came back fuzzy. The mirror's edge had been ground 2.2 micrometres too flat.",
+              "In December 1993 spacewalkers fitted corrective optics, and Hubble finally saw sharply.",
+              "Five shuttle crews serviced it in all. The last left in May 2009, and it still circles Earth 15 times a day."
+            ],
+        "stats": [
+            {"v": "2.4", "u": "m", "l": "MIRROR", "at": [0, 1800]},
+            {"v": "13.2", "u": "m", "l": "LENGTH", "at": [0, 2400]},
+            {"v": "11,110", "u": "kg", "l": "AT LAUNCH", "at": [0, 3000]},
+            {"v": "≈1.7 M", "u": "", "l": "OBSERVATIONS", "at": [3, 3400]}
+          ],
+        "hots": [
+            {
+              "x": 26,
+              "y": 190,
+              "at": [0, 1200],
+              "b": "Aperture door",
+              "t": "shuts if Hubble points too close to the Sun"
+            },
+            {
+              "x": 204,
+              "y": 242,
+              "at": [1, 500],
+              "b": "Primary mirror",
+              "t": "2.4 m across, its edge 2.2 µm too flat"
+            },
+            {
+              "x": 337,
+              "y": 294,
+              "at": [2, 500],
+              "b": "Instrument bay",
+              "t": "COSTAR's small mirrors fixed the blur in 1993"
+            },
+            {"x": 276, "y": 110, "at": [3, 700], "b": "Solar arrays", "t": "the third pair, fitted in 2002"},
+            {
+              "x": 152,
+              "y": 272,
+              "at": [3, 1500],
+              "b": "High-gain antennas",
+              "t": "relay data through NASA's TDRS satellites"
+            },
+            {
+              "x": 132,
+              "y": 106,
+              "at": [3, 2300],
+              "b": "Atlantis's robot arm",
+              "t": "let go on 19 May 2009, the last visit"
+            }
+          ],
+        "sources": ["fur-hubble", "fur-hubble-orbit"]
+      },
+      {
+        "id": "fur-patch",
+        "year": "1995",
+        "lead": 1000,
+        "captions": [
+              "December 1995. Hubble aims at a patch beside the Big Dipper that looked empty to every earlier telescope.",
+              "The patch is as wide as a dime seen from 23 metres away: one 24-millionth of the sky.",
+              "For ten days, 18 to 28 December, Hubble stares at it and stacks 342 exposures."
+            ],
+        "stats": [
+            {"v": "2.6′", "u": "", "l": "FIELD WIDTH", "at": [1, 900]},
+            {"v": "1/24 M", "u": "", "l": "OF THE SKY", "at": [1, 1700]},
+            {"v": "342", "u": "", "l": "EXPOSURES", "at": [2, 900]},
+            {"v": "10", "u": "days", "l": "18–28 DEC 1995", "at": [2, 1600]}
+          ],
+        "sources": ["fur-hdf"]
+      },
+      {
+        "id": "fur-deep",
+        "year": "1995",
+        "lead": 1300,
+        "captions": [
+              "Almost every speck here is a galaxy: about 3,000 of them, inside that empty-looking patch.",
+              "Only a handful are stars in our own galaxy. The four spikes come from Hubble's optics.",
+              "The faintest red smudges are so far away that we see them as they were more than 10 billion years ago.",
+              "Tile the whole sky with patches like this and you count more than 70 billion galaxies at this depth.",
+              "Hubble looked deeper in 2004. Webb's first deep field, in 2022, took just 12.5 hours."
+            ],
+        "stats": [
+            {"v": "≈3,000", "u": "", "l": "GALAXIES IN FRAME", "at": [0, 4600]},
+            {"v": "24 M", "u": "", "l": "PATCHES TILE THE SKY", "at": [3, 700]},
+            {"v": "70 B+", "u": "", "l": "GALAXIES AT THIS DEPTH", "at": [3, 1700]}
+          ],
+        "hots": [
+            {
+              "x": 56,
+              "y": 268,
+              "at": [0, 5200],
+              "b": "Spiral galaxy",
+              "t": "a disc of stars like the Milky Way"
+            },
+            {
+              "x": 370,
+              "y": 324,
+              "at": [1, 600],
+              "b": "Foreground star",
+              "t": "inside our own galaxy; the spikes are an optical artefact"
+            },
+            {
+              "x": 545,
+              "y": 188,
+              "at": [2, 700],
+              "b": "Red smudge",
+              "t": "a young galaxy, its light stretched by cosmic expansion"
+            }
+          ],
+        "sources": ["fur-hdf", "fur-deep-sequels"]
+      },
+      {
+        "id": "fur-voyager",
+        "year": "1977",
+        "lead": 1000,
+        "captions": [
+              "Voyager 2 launched on 20 August 1977. Voyager 1 left on 5 September, on a faster path.",
+              "A planetary line-up that comes once every 175 years let each planet's gravity fling them to the next.",
+              "Voyager 1 passed Jupiter and Saturn. Voyager 2 went on to Uranus in 1986 and Neptune in 1989, still their only visitor.",
+              "Both have crossed the heliopause into interstellar space: Voyager 1 in 2012, Voyager 2 in 2018.",
+              "Each carries a golden record: 115 images, greetings in 55 languages and 90 minutes of music."
+            ],
+        "stats": [
+            {"v": "25.9", "u": "billion km", "l": "VOYAGER 1 TODAY", "at": [3, 1600]},
+            {"v": "17", "u": "km/s", "l": "SPEED", "at": [3, 2300]},
+            {"v": "−4", "u": "W/yr", "l": "FROM 470 W AT LAUNCH", "at": [3, 3000]}
+          ],
+        "sources": ["fur-voyager", "fur-voyager-lightday", "fur-record"]
+      },
+      {
+        "id": "fur-turn",
+        "year": "1990",
+        "lead": 1300,
+        "captions": [
+              "14 February 1990. Voyager 1 is 6 billion km out when, at Carl Sagan's urging, it turns its cameras back home.",
+              "It shoots 60 frames, a family portrait of six planets. Minutes later its cameras are switched off for good."
+            ],
+        "stats": [
+            {"v": "6", "u": "billion km", "l": "FROM EARTH", "at": [0, 2200]},
+            {"v": "60", "u": "frames", "l": "FAMILY PORTRAIT", "at": [1, 900]}
+          ],
+        "sources": ["fur-pbd"]
+      },
+      {
+        "id": "fur-dot",
+        "year": "1990",
+        "lead": 1700,
+        "captions": [
+              "From 6 billion km, Earth fills 0.12 of a pixel, caught in a beam of sunlight scattered inside the camera.",
+              "Carl Sagan called it a pale blue dot: every human who has ever lived, lived on that speck.",
+              "Voyager 1 has since gone more than four times farther, and it is still going."
+            ],
+        "stats": [
+            {"v": "≈40", "u": "AU", "l": "FROM THE SUN", "at": [0, 1600]},
+            {"v": "0.12", "u": "pixel", "l": "EARTH'S SIZE", "at": [0, 2400]},
+            {"v": "5.5", "u": "h", "l": "LIGHT TRAVEL TIME", "at": [0, 3200]}
+          ],
+        "sources": ["fur-pbd"]
+      },
+      {
+        "id": "fur-webb",
+        "year": "2021",
+        "lead": 1000,
+        "captions": [
+              "Christmas Day 2021, 12:20 UTC: an Ariane 5 lifts Webb off from Kourou, folded to fit inside the fairing.",
+              "Over two weeks it unfolds itself: a sunshield the size of a tennis court, then a 6.5 m mirror of 18 segments.",
+              "344 steps each had to work the first time. On 8 January 2022 the last mirror wing latched.",
+              "Behind five layers of shade, the sunny side reaches 110 °C while the telescope cools below −223 °C.",
+              "On 24 January it reached L2, 1.5 million km out, to see farther back in time than Hubble ever could."
+            ],
+        "stats": [
+            {"v": "6.5", "u": "m", "l": "MIRROR", "at": [1, 3800]},
+            {"v": "344", "u": "", "l": "SINGLE-POINT FAILURES", "at": [2, 500]},
+            {"v": "1.5 M", "u": "km", "l": "TO L2", "at": [4, 900]}
+          ],
+        "sources": ["fur-webb"]
+      }
+    ],
+  "data": {
+      "furRungs": [
+            {
+              "id": "iss",
+              "name": "ISS",
+              "km": 400,
+              "dist": "400 km",
+              "light": "1.3 ms",
+              "side": "up",
+              "tier": 2,
+              "icon": "iss"
+            },
+            {
+              "id": "hst",
+              "name": "Hubble",
+              "km": 470,
+              "dist": "≈470 km (612 in 1990)",
+              "light": "1.6 ms",
+              "side": "down",
+              "tier": 1,
+              "icon": "hubble"
+            },
+            {
+              "id": "gps",
+              "name": "GPS satellites",
+              "km": 20200,
+              "dist": "20,200 km",
+              "light": "67 ms",
+              "side": "up",
+              "tier": 2,
+              "icon": "sat"
+            },
+            {
+              "id": "geo",
+              "name": "Geostationary ring",
+              "km": 35786,
+              "dist": "35,786 km",
+              "light": "0.12 s",
+              "side": "down",
+              "tier": 2,
+              "icon": "sat"
+            },
+            {
+              "id": "moon",
+              "name": "Moon",
+              "km": 384400,
+              "dist": "384,400 km",
+              "light": "1.28 s",
+              "side": "up",
+              "tier": 1,
+              "icon": "moon"
+            },
+            {
+              "id": "l2",
+              "name": "Sun–Earth L2 · Webb",
+              "km": 1500000,
+              "dist": "1.5 million km",
+              "light": "5 s",
+              "side": "down",
+              "tier": 1,
+              "icon": "hex"
+            },
+            {
+              "id": "mars",
+              "name": "Mars",
+              "km": 55000000,
+              "km2": 401000000,
+              "dist": "55–401 million km",
+              "light": "3–22 min",
+              "side": "up",
+              "tier": 1,
+              "icon": "mars"
+            },
+            {
+              "id": "voy",
+              "name": "Voyager 1",
+              "km": 25900000000,
+              "dist": "25.9 billion km",
+              "light": "24 hours",
+              "side": "up",
+              "tier": 2,
+              "align": "right",
+              "icon": "voyager"
+            }
+          ],
+      "furService": [
+            {"n": "SM1", "d": "DEC 1993", "t": "corrective optics", "at": [2, 300]},
+            {"n": "SM2", "d": "FEB 1997", "t": "STIS, NICMOS", "at": [3, 300]},
+            {"n": "SM3A", "d": "DEC 1999", "t": "six gyroscopes", "at": [3, 700]},
+            {"n": "SM3B", "d": "MAR 2002", "t": "ACS, new arrays", "at": [3, 1100]},
+            {"n": "SM4", "d": "MAY 2009", "t": "WFC3, COS", "at": [3, 1500]}
+          ],
+      "furDipper": [
+            {"n": "Dubhe", "ra": 166.0, "dec": 61.75, "size": 7, "lx": 8, "ly": -8},
+            {"n": "Merak", "ra": 165.46, "dec": 56.38, "size": 6, "lx": 8, "ly": -4},
+            {"n": "Phecda", "ra": 178.46, "dec": 53.69, "size": 6, "lx": -18, "ly": 8},
+            {"n": "Megrez", "ra": 183.86, "dec": 57.03, "size": 4.5, "lx": -10, "ly": 8},
+            {"n": "Alioth", "ra": 193.51, "dec": 55.96, "size": 7, "lx": -18, "ly": 8},
+            {"n": "Mizar", "ra": 200.98, "dec": 54.93, "size": 6.5, "lx": -16, "ly": 8},
+            {"n": "Alkaid", "ra": 206.89, "dec": 49.31, "size": 6.5, "lx": -16, "ly": 8}
+          ],
+      "furHdf": {"ra": 189.2, "dec": 62.22, "moonRa": 201.5, "moonDec": 62.0},
+      "furGalaxies": [
+            [22, 283, 16],
+            [35, 134, 9],
+            [62, 163, 9],
+            [67, 107, 25],
+            [89, 306, 40],
+            [105, 242, 28],
+            [107, 180, 40],
+            [114, 236, 7],
+            [140, 56, 11],
+            [156, 233, 7],
+            [162, 375, 14],
+            [175, 107, 11],
+            [180, 353, 10],
+            [187, 164, 40],
+            [199, 120, 32],
+            [204, 302, 10],
+            [215, 204, 7],
+            [216, 336, 9],
+            [232, 136, 15],
+            [252, 160, 8],
+            [263, 115, 17],
+            [266, 143, 10],
+            [266, 191, 8],
+            [272, 221, 28],
+            [277, 117, 10],
+            [278, 61, 8],
+            [296, 351, 8],
+            [308, 270, 9],
+            [328, 74, 10],
+            [335, 231, 8],
+            [362, 302, 16],
+            [371, 135, 10],
+            [380, 224, 40],
+            [383, 277, 8],
+            [384, 399, 17],
+            [395, 171, 29],
+            [403, 80, 20],
+            [404, 269, 40],
+            [414, 165, 8],
+            [438, 396, 8],
+            [471, 211, 8],
+            [495, 222, 8],
+            [504, 101, 40],
+            [515, 392, 21],
+            [537, 211, 15],
+            [560, 98, 13],
+            [560, 297, 8],
+            [597, 342, 10]
+          ],
+      "furSequels": [
+            {"y": "1995", "n": "Hubble Deep Field", "v": "≈3,000 galaxies · 10 days", "at": [4, 300]},
+            {"y": "2004", "n": "Hubble Ultra Deep Field", "v": "≈10,000 galaxies · 11 days", "at": [4, 900]},
+            {
+              "y": "2022",
+              "n": "Webb's First Deep Field",
+              "v": "a grain of sand at arm's length · 12.5 h",
+              "at": [4, 1500]
+            }
+          ],
+      "furEarthLon": 335,
+      "furPlanets": [
+            {"id": "earth", "au": 1},
+            {
+              "id": "jupiter",
+              "name": "JUPITER",
+              "au": 5.2,
+              "lon": 132.5,
+              "size": 22,
+              "c": ["#fde7c7", "#d9a066", "#8a5a2b"],
+              "lx": -62,
+              "ly": 10,
+              "order": 0,
+              "at": [1, 1800]
+            },
+            {
+              "id": "saturn",
+              "name": "SATURN",
+              "au": 9.54,
+              "lon": 187,
+              "size": 18,
+              "ringed": true,
+              "c": ["#fdf1c7", "#e3c27a", "#8a6a2b"],
+              "lx": -22,
+              "ly": 14,
+              "order": 1,
+              "at": [1, 4600]
+            },
+            {
+              "id": "uranus",
+              "name": "URANUS",
+              "au": 19.2,
+              "lon": 258,
+              "size": 13,
+              "c": ["#d6fbff", "#7fd3df", "#2b7a8a"],
+              "lx": 10,
+              "ly": 6,
+              "order": 2,
+              "at": [2, 3400]
+            },
+            {
+              "id": "neptune",
+              "name": "NEPTUNE",
+              "au": 30.1,
+              "lon": 281,
+              "size": 13,
+              "c": ["#c7dbff", "#4f7cff", "#1e3a8a"],
+              "lx": -30,
+              "ly": -24,
+              "order": 3,
+              "at": [2, 5600]
+            }
+          ],
+      "furProbes": [
+            {
+              "id": "v2",
+              "name": "V2",
+              "color": "#7dd3fc",
+              "stops": [
+                  {"au": 1, "lon": 327, "at": [0, 400]},
+                  {"au": 5.2, "lon": 498, "at": [1, 2600]},
+                  {"au": 9.54, "lon": 552, "at": [2, 400]},
+                  {"au": 19.2, "lon": 618, "at": [2, 3400]},
+                  {"au": 30.1, "lon": 641, "at": [2, 5600]},
+                  {"au": 65.8, "lon": 652, "at": [3, 3200]}
+                ],
+              "legend": "VOYAGER 2 · LAUNCHED 20 AUG 1977"
+            },
+            {
+              "id": "v1",
+              "name": "V1",
+              "color": "#fde68a",
+              "stops": [
+                  {"au": 1, "lon": 343, "at": [0, 2600]},
+                  {"au": 5.2, "lon": 487, "at": [1, 1800]},
+                  {"au": 9.54, "lon": 542, "at": [1, 4600]},
+                  {"au": 64.9, "lon": 618, "at": [3, 600]}
+                ],
+              "legend": "VOYAGER 1 · LAUNCHED 5 SEP 1977"
+            }
+          ],
+      "furEncounters": [
+              {"b": "Jupiter", "t": "V1 5 Mar 1979 · V2 9 Jul 1979", "c": "#d9a066", "at": [1, 1800]},
+              {"b": "Saturn", "t": "V1 12 Nov 1980 · V2 25 Aug 1981", "c": "#e3c27a", "at": [1, 4600]},
+              {"b": "Uranus", "t": "V2 24 Jan 1986", "c": "#7fd3df", "at": [2, 3400]},
+              {"b": "Neptune", "t": "V2 25 Aug 1989", "c": "#4f7cff", "at": [2, 5600]}
+            ],
+      "furFamily": [
+            {"n": "Venus", "c": "#fde68a"},
+            {"n": "Earth", "c": "#7dd3fc"},
+            {"n": "Jupiter", "c": "#d9a066"},
+            {"n": "Saturn", "c": "#e3c27a"},
+            {"n": "Uranus", "c": "#7fd3df"},
+            {"n": "Neptune", "c": "#4f7cff"}
+          ],
+      "furWebbSteps": [
+              {"d": "25 DEC 2021", "t": "Launch on Ariane 5, Kourou, 12:20 UTC", "at": [0, 900]},
+              {"d": "4 JAN 2022", "t": "Sunshield's five layers tensioned", "at": [1, 1000]},
+              {"d": "8 JAN 2022", "t": "Last mirror wing latched", "at": [2, 2400]},
+              {"d": "24 JAN 2022", "t": "Arrives at L2, 1.5 million km out", "at": [4, 500]}
+            ],
+      "furAreas": [
+            {"n": "HUBBLE", "d": "2.4 m", "m2": 4.5, "v": "4.5 m²"},
+            {"n": "WEBB", "d": "6.5 m", "m2": 25.4, "v": "25.4 m²"}
+          ]
+    },
+  "sources": {
+      "fur-distances": "NASA, Solar System Exploration: Mars, Moon; GPS.gov, space segment (20,200 km orbits); ESA, L2",
+      "fur-hubble-orbit": "Space-Track elements via public trackers: Hubble at about 470 km in December 2026",
+      "fur-voyager-lightday": "NASA JPL, Voyager 1 reaches one light-day from Earth, 18 November 2026",
+      "fur-hubble": "NASA Goddard, Hubble Space Telescope facts and the five servicing missions (1993–2009)",
+      "fur-hdf": "STScI, The Hubble Deep Field (1995); Williams et al. 1996, Astronomical Journal 112, 1335",
+      "fur-deep-sequels": "NASA, Hubble Ultra Deep Field (2004); NASA, Webb's First Deep Field (July 2022)",
+      "fur-voyager": "NASA JPL, Voyager mission overview, planetary encounters and interstellar crossings",
+      "fur-record": "NASA JPL, The Golden Record: contents",
+      "fur-pbd": "NASA JPL, Pale Blue Dot (PIA00452) and Pale Blue Dot Revisited (PIA23645); Sagan, Pale Blue Dot (1994)",
+      "fur-webb": "NASA, Webb launch, deployment timeline, sunshield and mirror facts; arrival at L2 (24 January 2022)"
+    },
+  "credits": [
+      {
+        "file": "further-hubble-sm4.png",
+        "id": "s125e011780",
+        "credit": "NASA / STS-125 crew",
+        "title": "Hubble on Atlantis's robot arm before release, 19 May 2009 (background removed)"
+      },
+      {
+        "file": "further-deep-field.jpg",
+        "id": "PIA12110",
+        "credit": "NASA / STScI, Hubble Deep Field team",
+        "title": "The Hubble Deep Field, December 1995 (cropped)"
+      },
+      {
+        "file": "further-golden-record.png",
+        "id": "PIA14113",
+        "credit": "NASA / JPL-Caltech",
+        "title": "The Voyager Golden Record (cut out)"
+      },
+      {
+        "file": "further-pale-blue-dot.jpg",
+        "id": "PIA23645",
+        "credit": "NASA / JPL-Caltech",
+        "title": "Pale Blue Dot Revisited, 2020 processing of the 14 February 1990 frame (cropped)"
+      },
+      {
+        "file": "further-webb-mirror.png",
+        "id": "GSFC_20171208_Archive_e000079",
+        "credit": "NASA Goddard",
+        "title": "Webb's flight mirror at Goddard (background removed)"
+      }
+    ]
+}

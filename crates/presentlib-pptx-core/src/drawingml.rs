@@ -106,16 +106,11 @@ pub fn embed_background_fill(
         .background_image
         .as_ref()
         .filter(|image| !image.src.is_empty())?;
-    let target = parts.embed_media_from(assets, &image.src)?;
-    let rid = add_rel(rels, office_rel_type("image"), target, false);
-    let dims = if image.fit == ImageFit::Stretch {
-        None
-    } else {
-        parts
-            .media
-            .last()
-            .and_then(|item| image_dimensions_from_bytes(&item.bytes, &image.src))
-    };
+    let part = parts.embed_image(assets, &image.src)?;
+    let rid = add_rel(rels, office_rel_type("image"), part.slide_target(), false);
+    let dims = (image.fit != ImageFit::Stretch)
+        .then(|| image_dimensions_from_bytes(&part.bytes, &image.src))
+        .flatten();
     Some(blip_fill_xml(&rid, image.fit, opacity, node.rect, dims))
 }
 
@@ -348,6 +343,10 @@ impl Insets {
 
 /// Nonvisual drawing properties for an authored object.
 pub fn object_properties(id: u32, name: &str, node: &presentlib_ir::Node) -> El {
+    let name = node.morph_id().map_or_else(
+        || std::borrow::Cow::Borrowed(name),
+        |id| std::borrow::Cow::Owned(format!("!!{id}")),
+    );
     let props = El::new("p:cNvPr").attr("id", id).attr("name", name);
     if node.is_decorative() {
         return props.child(

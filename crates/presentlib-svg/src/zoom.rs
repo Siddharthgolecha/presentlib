@@ -17,12 +17,13 @@ pub(crate) fn previews<'a>(
     deck: &'a LayoutDeck,
     fonts: &mut FontSystem,
     opts: &SvgOptions,
-) -> ZoomPreviews<'a> {
-    let images = rasterize(deck, fonts, opts)
+    byte_limit: usize,
+) -> Result<ZoomPreviews<'a>, &'static str> {
+    let images = rasterize_bounded(deck, fonts, opts, byte_limit)?
         .into_iter()
         .map(|bytes| base64_encode(&bytes))
         .collect();
-    ZoomPreviews {
+    Ok(ZoomPreviews {
         names: deck
             .slides
             .iter()
@@ -30,7 +31,7 @@ pub(crate) fn previews<'a>(
             .collect(),
         sections: &deck.sections,
         images,
-    }
+    })
 }
 
 /// Render bounded static thumbnails. A Zoom shown in a thumbnail uses its label,
@@ -40,26 +41,25 @@ pub(crate) fn rasterize(
     fonts: &mut FontSystem,
     opts: &SvgOptions,
 ) -> Vec<Vec<u8>> {
+    rasterize_bounded(deck, fonts, opts, usize::MAX).expect("unbounded Zoom thumbnail render")
+}
+
+pub(crate) fn rasterize_bounded(
+    deck: &LayoutDeck,
+    fonts: &mut FontSystem,
+    opts: &SvgOptions,
+    mut byte_limit: usize,
+) -> Result<Vec<Vec<u8>>, &'static str> {
     let clean = SvgOptions {
         show_boxes: false,
         ..opts.clone()
     };
-    let slides = render_slides(deck, fonts, &clean, None);
+    let slides = render_slides(deck, fonts, &clean, None, byte_limit)?;
     let mut options = usvg::Options {
         resources_dir: opts.base_dir.clone(),
         ..Default::default()
     };
-    options.image_href_resolver.resolve_string = Box::new(|_, _| None);
-    let default_data = usvg::ImageHrefResolver::default_data_resolver();
-    options.image_href_resolver.resolve_data = Box::new(move |mime, data, opts| {
-        const MAX_ZOOM_RASTER_PIXELS: u64 = 16_777_216;
-        if let Some((w, h)) = presentlib_layout::image_dimensions_from_bytes(&data, "")
-            && u64::from(w).saturating_mul(u64::from(h)) > MAX_ZOOM_RASTER_PIXELS
-        {
-            return None;
-        }
-        default_data(mime, data, opts)
-    });
+    options.image_href_resolver = bounded_image_resolver();
     for font in &deck.loaded_fonts {
         options.fontdb_mut().load_font_data(font.bytes.clone());
     }
@@ -72,13 +72,35 @@ pub(crate) fn rasterize(
     }
     slides
         .iter()
-        .map(|svg| make_thumbnail(svg, &options))
+        .map(|svg| {
+            let png = make_thumbnail(svg, &options);
+            byte_limit = byte_limit
+                .checked_sub(png.len())
+                .ok_or(crate::SVG_BYTE_LIMIT)?;
+            Ok(png)
+        })
         .collect()
+}
+
+pub(crate) fn bounded_image_resolver() -> usvg::ImageHrefResolver<'static> {
+    let default_data = usvg::ImageHrefResolver::default_data_resolver();
+    usvg::ImageHrefResolver {
+        resolve_string: Box::new(|_, _| None),
+        resolve_data: Box::new(move |mime, data, opts| {
+            const MAX_EMBEDDED_RASTER_PIXELS: u64 = 16_777_216;
+            if let Some((w, h)) = presentlib_layout::image_dimensions_from_bytes(&data, "")
+                && u64::from(w).saturating_mul(u64::from(h)) > MAX_EMBEDDED_RASTER_PIXELS
+            {
+                return None;
+            }
+            default_data(mime, data, opts)
+        }),
+    }
 }
 
 /// Copy every face of the layout `FontSystem` into the rasterizer's database, so thumbnails use
 /// the same bundled and user fonts as layout, and make the generic families resolve to them.
-fn share_fonts(fonts: &FontSystem, target: &mut usvg::fontdb::Database) {
+pub(crate) fn share_fonts(fonts: &FontSystem, target: &mut usvg::fontdb::Database) {
     use cosmic_text::fontdb::Family;
     let source = fonts.db();
     for face in source.faces().filter(|face| face.index == 0) {
@@ -126,6 +148,9 @@ impl SvgRenderer<'_> {
     ) {
         self.out.push_str(&format!("<g{opacity}>"));
         for (target, tile) in targets.iter().zip(zoom_tiles(node.rect, targets.len())) {
+            if !self.within_byte_limit() {
+                break;
+            }
             self.emit_zoom_tile(kind, target, tile);
         }
         self.out.push_str("</g>");

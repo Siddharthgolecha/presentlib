@@ -1,0 +1,90 @@
+/* Annual results review: Apple FY2026. White slides on a 12-column grid with 32pt margins and an
+   8pt base unit. Charts and flows use one categorical order, fixed per product category and checked for
+   colour-vision separation: iPhone, Services, Mac, Wearables & Home, iPad. Dark ink marks what is kept
+   (profit, cash returned), warm greys what is spent. Pictograms sit on a 32-unit grid with one stroke.
+
+   Type is Inter (SIL Open Font License, fonts/OFL.txt), subset to Latin and embedded in the .pptx.
+   Inter Display, its cut for large sizes, sets the titles and headline figures. */
+@font-face { font-family: "Inter"; src: url("fonts/Inter-Regular.ttf"); font-weight: normal; }
+@font-face { font-family: "Inter"; src: url("fonts/Inter-Bold.ttf"); font-weight: bold; }
+@font-face { font-family: "Inter Display"; src: url("fonts/InterDisplay-Bold.ttf"); font-weight: bold; }
+@font-face { font-family: "Inter Display Light"; src: url("fonts/InterDisplay-Light.ttf"); font-weight: normal; }
+
+:root {
+  --font-heading: "Inter Display";
+  --font-body: "Inter";
+  --text: #1a1d21;
+  --muted: #6b7078;
+  --primary: #b84a14;
+  --background: #ffffff;
+  --surface: #f4f2ef;
+  --border: #e4dfd8;
+}
+slide { padding: 0; background: #ffffff; }
+slide * { animation-trigger: with-previous; }
+p { font-family: "Inter"; color: #1a1d21; font-size: 9pt; line-height: 1.25; }
+.b { font-weight: bold; }
+.up { font-weight: bold; color: #1a1d21; }
+
+/* Page furniture. Title, subtitle, source line and page number keep their morph-ids from slide to
+   slide, so Morph cross-fades them in place instead of clearing the page. */
+.t { position: absolute; left: 32pt; top: 22pt; width: 896pt; font-family: "Inter Display"; font-size: 22pt; font-weight: bold; color: #1a1d21; }
+.st { position: absolute; left: 32pt; top: 54pt; width: 896pt; font-size: 10.5pt; color: #3f444b; }
+.src { position: absolute; left: 32pt; top: 516pt; width: 840pt; font-size: 6.5pt; color: #6b7078; }
+.pn { position: absolute; left: 880pt; top: 516pt; width: 48pt; font-size: 6.5pt; text-align: right; color: #6b7078; }
+.k { font-size: 7.5pt; font-weight: bold; letter-spacing: 1.2pt; color: #6b7078; }
+.k.c { text-align: center; }
+.fine { font-size: 8.5pt; color: #3f444b; }
+.r { text-align: right; }
+
+/* Opening: a night map, the category emblem, then the zoom into the largest block */
+.tag { font-family: "Inter Display Light"; font-weight: normal; font-size: 44pt; line-height: 1.2; color: #ffffff; text-align: center; }
+.disc { font-size: 8pt; line-height: 1.4; color: #8a9199; text-align: center; }
+.disc.flood { color: #f7ddd0; }
+.k.flood { color: #f7ddd0; }
+.company { font-size: 22pt; color: #ffffff; text-align: center; }
+
+/* Closing: a white sign-off page, then the opening's frame again with the presentlib credit */
+.tag.ink { color: #1a1d21; }
+.disc.page { color: #6b7078; }
+.credit { font-size: 7.5pt; font-weight: bold; letter-spacing: 1.2pt; color: #8a9199; text-align: center; }
+
+/* Cover */
+.hero { position: absolute; left: 32pt; top: 62pt; width: 640pt; font-family: "Inter Display"; font-size: 38pt; font-weight: bold; line-height: 1.12; color: #1a1d21; }
+.lede { font-size: 12pt; line-height: 1.45; color: #3f444b; }
+.cv { font-family: "Inter Display"; font-size: 26pt; font-weight: bold; color: #1a1d21; }
+.cl { font-size: 9pt; color: #3f444b; }
+.fv { font-family: "Inter Display"; font-size: 18pt; font-weight: bold; color: #1a1d21; }
+.seg { font-size: 8.5pt; color: #3f444b; }
+
+/* Values and labels */
+.pv { font-family: "Inter Display"; font-size: 22pt; font-weight: bold; color: #1a1d21; }
+.pd { font-size: 9pt; font-weight: bold; color: #1a1d21; }
+.nl { font-size: 8.5pt; color: #3f444b; }
+.nl.one { font-size: 8pt; }
+.band { font-size: 10pt; font-weight: bold; color: #ffffff; vertical-align: middle; }
+.band.dark { color: #1a1d21; }
+.barl { font-size: 9pt; color: #1a1d21; vertical-align: middle; }
+.barv { font-size: 8.5pt; color: #1a1d21; }
+.barw { font-size: 9pt; color: #ffffff; vertical-align: middle; }
+.kf { font-family: "Inter"; font-size: 9pt; color: #1a1d21; }
+.kf td, .kf th { font-family: "Inter"; font-size: 9pt; color: #1a1d21; }
+.kf th { font-weight: bold; color: #3f444b; }
+.notes { gap: 7pt; }
+.notes p { font-size: 9pt; line-height: 1.4; color: #3f444b; }
+
+/* Motion. Slides that need a timeline (flows, the map, stacks) build it in review.js with
+   presentlib.motion; the rest use these presets, After the Morph on a 90ms grid. */
+.fade { animation: pptx-entrance-fade 450ms; }
+.rise { animation: pptx-entrance-float-in 560ms; }
+.wipe { animation: pptx-entrance-wipe 700ms; animation-effect-direction: left; }
+.build { animation: pptx-entrance-wipe 800ms; animation-build: category; animation-effect-direction: bottom; }
+.a1 { animation-delay: 240ms; }
+.a2 { animation-delay: 330ms; }
+.a3 { animation-delay: 420ms; }
+.a4 { animation-delay: 510ms; }
+.a5 { animation-delay: 600ms; }
+.a6 { animation-delay: 690ms; }
+.a7 { animation-delay: 780ms; }
+.a8 { animation-delay: 870ms; }
+.a9 { animation-delay: 960ms; }

@@ -279,10 +279,12 @@ mod tests {
 
     #[test]
     fn parses_richer_transitions_and_animations() {
-        use presentlib_ir::{AnimationKind, AnimationTrigger, Direction, TransitionKind};
+        use presentlib_ir::{
+            AnimationKind, AnimationTrigger, Direction, TransitionKind, TransitionOption,
+        };
         let html = r#"
         <deck>
-          <slide transition="morph" transition-duration="700ms" transition-dir="right">
+          <slide transition="morph" transition-duration="700ms" transition-option="words">
             <h1 animate="fly-in" animate-dir="left" animate-trigger="with-previous" animate-delay="150ms">Hi</h1>
             <p animate="grow" animate-trigger="after-previous" animate-order="2">Scale</p>
             <p animate="fade-out">Bye</p>
@@ -293,7 +295,7 @@ mod tests {
         let tr = deck.slides[0].transition.unwrap();
         assert_eq!(tr.kind, TransitionKind::Morph);
         assert_eq!(tr.duration_ms, 700);
-        assert_eq!(tr.direction, Some(Direction::Right));
+        assert_eq!(tr.option, Some(TransitionOption::Words));
 
         let children = deck.slides[0].root.children();
         let a0 = children[0].animate.unwrap();

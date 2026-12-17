@@ -16,6 +16,13 @@ import shapesDiagramsDeck from "./shapes-diagrams/deck.html?raw";
 import mathDeck from "./math/deck.html?raw";
 import multiSlideDeck from "./multi-slide-deck/deck.html?raw";
 import multiSlideCss from "./multi-slide-deck/styles.css?raw";
+import shuttleRehearsalDeck from "./shuttle-rehearsal/deck.html?raw";
+import morphTabsDeck from "./morph-tabs/deck.html?raw";
+import morphTabsCss from "./morph-tabs/styles.css?raw";
+import cinematicTimelineDeck from "./cinematic-timeline/deck.html?raw";
+import cinematicTimelineCss from "./cinematic-timeline/styles.css?raw";
+import trailerDeck from "./presentlib-trailer/deck.html?raw";
+import trailerCss from "./presentlib-trailer/styles.css?raw";
 import corporateDeck from "./corporate/deck.html?raw";
 import corporateCss from "./corporate/styles.css?raw";
 import researchDeck from "./research/deck.html?raw";
@@ -98,6 +105,38 @@ export const examples: ExampleProject[] = [
     category: "Decks",
     entry: "deck.html",
     files: { "deck.html": multiSlideDeck, "styles.css": multiSlideCss },
+  },
+  {
+    id: "shuttle-rehearsal",
+    title: "Harbor shuttle rehearsal",
+    summary: "Reveal crew checks, Morph between routes, click to move the shuttle, and watch a timed handoff.",
+    category: "Motion",
+    entry: "deck.html",
+    files: { "deck.html": shuttleRehearsalDeck },
+  },
+  {
+    id: "morph-tabs",
+    title: "Interactive 5-tab deck",
+    summary: "Jump between five parts of a deck design system and watch the active tab and progress bar move.",
+    category: "Motion",
+    entry: "deck.html",
+    files: { "deck.html": morphTabsDeck, "styles.css": morphTabsCss },
+  },
+  {
+    id: "cinematic-timeline",
+    title: "Escape Velocity: a self-running film",
+    summary: "Watch seventy years of spaceflight play as a film, with narration, diagrams, motion paths and data in every scene.",
+    category: "Motion",
+    entry: "deck.html",
+    files: { "deck.html": cinematicTimelineDeck, "styles.css": cinematicTimelineCss },
+  },
+  {
+    id: "presentlib-trailer",
+    title: "presentlib: the launch film",
+    summary: "A self-running trailer in native objects: a showcase, the reveal that every frame is editable PowerPoint, live preview, data, templates, AI agents and helpers to build on.",
+    category: "Motion",
+    entry: "deck.html",
+    files: { "deck.html": trailerDeck, "styles.css": trailerCss },
   },
   {
     id: "corporate",

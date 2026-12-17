@@ -60,11 +60,7 @@ pub(crate) fn run(args: DevArgs) -> crate::pipeline::CliResult<std::process::Exi
 }
 
 fn studio_font_system(compile: &presentlib_ir::security::CompileOptions) -> FontSystem {
-    if compile.run(presentlib_ir::security::allows_filesystem_assets) {
-        FontSystem::new()
-    } else {
-        presentlib_fonts::bundled_font_system()
-    }
+    compile.run(presentlib_fonts::preview_font_system)
 }
 
 async fn serve(

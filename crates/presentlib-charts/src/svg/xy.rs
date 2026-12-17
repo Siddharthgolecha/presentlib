@@ -28,6 +28,7 @@ pub(super) fn render_xy(spec: &ChartSpec, frame: Frame, theme: &Theme, out: &mut
     for (s_idx, s) in spec.series.iter().enumerate() {
         let clr = series_color(spec, theme, s, s_idx);
         for (i, &yv) in s.values.iter().enumerate() {
+            super::common::open_mark(out, frame.addressable, s_idx, Some(i));
             let cx = px + x_axis.ratio(xy_point_x(s, i)) * pw;
             let cy = py + (1.0 - y_axis.ratio(yv)) * ph;
             if spec.kind == ChartKind::Bubble {
@@ -50,6 +51,7 @@ pub(super) fn render_xy(spec: &ChartSpec, frame: Frame, theme: &Theme, out: &mut
                     clr.to_css()
                 ));
             }
+            super::common::close_mark(out, frame.addressable);
         }
     }
 }

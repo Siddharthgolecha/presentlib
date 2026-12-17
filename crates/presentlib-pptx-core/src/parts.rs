@@ -1,10 +1,11 @@
 //! Package parts and slide relationships accumulated while emitting slides.
 
 use std::collections::HashMap;
+use std::hash::BuildHasher;
 use std::path::Path;
 
 use presentlib_ir::AssetSource;
-use presentlib_layout::LayoutSlide;
+pub use presentlib_layout::slide_links::{build_slide_targets, resolve_slide_target};
 use presentlib_xml::El;
 
 const REL_NAMESPACE: &str = "http://schemas.openxmlformats.org/package/2006/relationships";
@@ -33,6 +34,12 @@ pub struct MediaItem {
     pub bytes: Vec<u8>,
 }
 
+impl MediaItem {
+    pub(crate) fn slide_target(&self) -> String {
+        format!("../{}", self.zip_path.trim_start_matches("ppt/"))
+    }
+}
+
 pub struct ChartPart {
     pub zip_path: String,
     pub rels_zip_path: String,
@@ -52,6 +59,7 @@ pub struct DiagramPart {
     pub quick_style_xml: String,
     pub drawing_xml: String,
     pub drawing_rels_xml: Option<String>,
+    pub data_rels_xml: Option<String>,
 }
 
 pub struct SlideRel {
@@ -71,7 +79,8 @@ pub struct SlideCtx {
 /// Parts shared by every slide of the package (media, charts, diagrams).
 #[derive(Default)]
 pub struct PackageParts {
-    pub media: Vec<MediaItem>,
+    media: Vec<MediaItem>,
+    images: HashMap<u64, Vec<usize>>,
     pub charts: Vec<ChartPart>,
     pub diagrams: Vec<DiagramPart>,
     /// One static PNG thumbnail per slide, rendered by presentlib-svg for native Zoom covers.
@@ -88,6 +97,11 @@ impl PackageParts {
         }
     }
 
+    /// Binary media parts in package order.
+    pub fn media(&self) -> &[MediaItem] {
+        &self.media
+    }
+
     /// Read a local image and register it as `ppt/media/imageN.ext`.
     /// Returns the slide-relative relationship target, or `None` if the file is unreadable.
     pub fn embed_media(&mut self, base_dir: Option<&Path>, src: &str) -> Option<String> {
@@ -97,26 +111,43 @@ impl PackageParts {
     /// Like [`PackageParts::embed_media`], reading through any [`AssetSource`] (filesystem or an
     /// in-memory project).
     pub fn embed_media_from(&mut self, assets: AssetSource<'_>, src: &str) -> Option<String> {
+        self.embed_image(assets, src).map(MediaItem::slide_target)
+    }
+
+    pub(crate) fn embed_image(&mut self, assets: AssetSource<'_>, src: &str) -> Option<&MediaItem> {
         let (mime, bytes) = assets.read_image(src)?;
         let ext = match mime {
             "image/svg+xml" => "svg",
             "image/jpeg" => "jpg",
             mime => mime.strip_prefix("image/")?,
         };
-        Some(self.embed_media_bytes(ext, bytes))
+        Some(self.register_image(ext, bytes))
     }
 
-    /// Register raw in-memory bytes as `ppt/media/imageN.ext` and return the slide-relative target.
+    /// Reuse or register raw image bytes and return the slide-relative target.
     pub fn embed_media_bytes(&mut self, ext: &str, bytes: Vec<u8>) -> String {
-        let idx = self.media_offset + self.media.len() + 1;
-        let clean_ext = ext.trim_start_matches('.').to_ascii_lowercase();
-        let target = format!("../media/image{idx}.{clean_ext}");
+        self.register_image(ext, bytes).slide_target()
+    }
+
+    fn register_image(&mut self, ext: &str, bytes: Vec<u8>) -> &MediaItem {
+        let ext = ext.trim_start_matches('.').to_ascii_lowercase();
+        let hash = self.images.hasher().hash_one((&ext, bytes.as_slice()));
+        let candidates = self.images.entry(hash).or_default();
+        if let Some(&index) = candidates.iter().find(|&&index| {
+            let item = &self.media[index];
+            item.ext == ext && item.bytes == bytes
+        }) {
+            return &self.media[index];
+        }
+        let index = self.media.len();
+        let number = self.media_offset + index + 1;
         self.media.push(MediaItem {
-            zip_path: format!("ppt/media/image{idx}.{clean_ext}"),
-            ext: clean_ext,
+            zip_path: format!("ppt/media/image{number}.{ext}"),
+            ext,
             bytes,
         });
-        target
+        candidates.push(index);
+        &self.media[index]
     }
 
     /// Read a local video/audio file and register it as `ppt/media/{prefix}N.ext`.
@@ -176,38 +207,6 @@ pub fn add_rel(
         external,
     });
     rid
-}
-
-/// Build a lookup from `#slide-N`, `#N`, and normalized slide names to 1-based slide numbers.
-pub fn build_slide_targets(slides: &[LayoutSlide]) -> HashMap<String, usize> {
-    let mut map = HashMap::new();
-    for (idx, slide) in slides.iter().enumerate() {
-        let num = idx + 1;
-        map.entry(format!("slide-{num}")).or_insert(num);
-        map.entry(format!("slide{num}")).or_insert(num);
-        map.entry(num.to_string()).or_insert(num);
-        if let Some(name) = &slide.name {
-            let trimmed = name.trim().to_ascii_lowercase();
-            if !trimmed.is_empty() {
-                map.entry(trimmed.clone()).or_insert(num);
-                let slug = trimmed.replace(' ', "-");
-                map.entry(slug).or_insert(num);
-            }
-        }
-    }
-    map
-}
-
-/// Resolve an `#...` anchor href against `targets`, returning the 1-based target slide number.
-pub fn resolve_slide_target(href: &str, targets: &HashMap<String, usize>) -> Option<usize> {
-    let key = href.trim().strip_prefix('#')?.trim().to_ascii_lowercase();
-    if key.is_empty() {
-        return None;
-    }
-    targets
-        .get(&key)
-        .copied()
-        .or_else(|| targets.get(&key.replace(' ', "-")).copied())
 }
 
 /// Serialize relationships as a `.rels` part.

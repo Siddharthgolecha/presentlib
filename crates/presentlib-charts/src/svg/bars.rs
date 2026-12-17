@@ -3,8 +3,8 @@ use presentlib_ir::{AxisPos, ChartKind, ChartSpec, Color, Theme};
 
 use super::common::{
     Frame, PlotArea, Stacking, TickSide, category_axis_visible, category_count, category_totals,
-    draw_axis_titles, draw_category_axis, draw_value_axis, fmt_num, label_visible, stack_segment,
-    title_rooms, value_at,
+    draw_axis_titles, draw_category_axis, draw_value_axis, fmt_label, label_format, label_visible,
+    stack_segment, title_rooms, value_at,
 };
 use crate::axis::ValueAxis;
 use crate::{contrasting_text, series_color};
@@ -19,6 +19,7 @@ struct BarLayout {
     /// Top edge of the first row.
     py: f32,
     row_slot: f32,
+    addressable: bool,
     categories: usize,
     axis: ValueAxis,
     stacking: Stacking,
@@ -96,6 +97,7 @@ pub(super) fn render_horizontal_bars(
         _ => Stacking::Clustered,
     };
     let layout = BarLayout {
+        addressable: frame.addressable,
         label_right: (px - 6.0).max(inner.x),
         px,
         pw,
@@ -163,6 +165,7 @@ fn draw_row_segments(
     let totals = category_totals(spec, c_idx);
     let mut ends = [0.0; 2];
     for (s_idx, s) in spec.series.iter().enumerate() {
+        super::common::open_mark(out, layout.addressable, s_idx, Some(c_idx));
         let v = value_at(s, c_idx);
         let (start, end, seg_y, seg_h) = if layout.stacking.is_stacked() {
             let (start, end) = stack_segment(v, &mut ends, totals, layout.stacking.is_percent());
@@ -193,7 +196,7 @@ fn draw_row_segments(
                         seg_y + seg_h * 0.5,
                         xml_escape(&theme.body_font),
                         contrasting_text(clr).to_css(),
-                        fmt_num(v)
+                        xml_escape(&fmt_label(v, label_format(spec, s)))
                     ));
                 }
             } else {
@@ -214,9 +217,10 @@ fn draw_row_segments(
                     seg_y + seg_h * 0.5,
                     xml_escape(&theme.body_font),
                     text_clr.to_css(),
-                    fmt_num(v)
+                    xml_escape(&fmt_label(v, label_format(spec, s)))
                 ));
             }
         }
+        super::common::close_mark(out, layout.addressable);
     }
 }

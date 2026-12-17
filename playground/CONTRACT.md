@@ -35,6 +35,7 @@ class Compiler {
   addFont(bytes: Uint8Array): string;             // returns JSON FontInfo[]; throws if not a font
   fonts(): string;                                // JSON FontInfo[]
   compile(requestJson: string): string;           // JSON CompileResponse (never throws)
+  preparePlayback(revision: number, index: number, modeJson: string): string; // JSON PlaybackArtwork
   compilePptx(requestJson: string): Uint8Array;   // throws string(JSON Diagnostic[]) on failure
   inspect(requestJson: string): string;           // JSON Inspection (slide geometry), see below
 }
@@ -58,7 +59,10 @@ Text files travel in each request. Binary assets and fonts are registered once v
 ```ts
 interface CompileResponse {
   ok: boolean;                  // true when `svgs` is complete and no error diagnostics
-  svgs: string[];               // one per slide; [] when ok=false
+  svgs: string[];
+  playback?: PlaybackSettings[]; // Same order as svgs
+  slideLinks?: Array<Array<{ target: number; bounds: { x: number; y: number; width: number; height: number } }>>;
+  revision?: number;             // Identifies the successful compile for artwork preparation               // one per slide; [] when ok=false
   diagnostics: Diagnostic[];    // errors, warnings, info; sorted by severity then position
   slideCount: number;
   width: number; height: number;// slide size in pt
@@ -82,6 +86,26 @@ interface Diagnostic {
 ```
 
 Timings use `performance.now()` through a `js_sys`-free binding supplied by the SDK (`null` when unavailable).
+
+### Presentation playback
+
+Each `PlaybackSettings` record carries an optional effect (`kind`, `option`, `direction`,
+`durationMs`) and advance settings (`onClick`, `afterMs`). Pass the compile revision and
+zero-based slide index to `preparePlayback` with a JSON mode of `"slide"`, `"morph"`,
+or `"foreground"`. The returned record includes a font-outlined SVG and any required
+foreground, background, or Morph object layers. Morph objects carry slide-point bounds
+and shaped text cluster positions. Stale revisions are rejected. The player prepares
+artwork as needed and starts the transition after the relevant images decode.
+
+`slideLinks` lists block-level slide links by source slide. Targets are zero-based
+slide indices and bounds are fractions of the slide width and height. Fullscreen
+uses them as clickable areas over settled slides without object animations.
+
+`hasAnimations` marks a slide with an object timeline. The `"animation"` preparation
+mode returns addressable SVG, an ordered timeline of entry, slide-click and object-click
+effects, and the preset behavior data used to play those effects. Motion paths are
+authored in CSS pixels and rendered in slide points. The player uses the SVG only
+in presentation mode.
 
 ### Limits (all enforced in Rust, all reported as `limit-exceeded`)
 
@@ -107,6 +131,7 @@ type WorkerRequest =
   | { type: "init"; id; wasmUrl?: string; debug?: boolean }
   | { type: "compile"; id; request: CompileRequest }
   | { type: "pptx"; id; request: CompileRequest }
+  | { type: "preparePlayback"; id; revision: number; index: number; mode: LayerMode }
   | { type: "addAsset"; id; path: string; bytes: ArrayBuffer }   // transferred
   | { type: "removeAsset"; id; path: string }
   | { type: "clearAssets"; id }
@@ -131,6 +156,7 @@ class PresentlibClient {
   constructor(opts?: { timeoutMs?: number; workerFactory?: () => Worker });
   ready(): Promise<{ info: BuildInfo; fonts: FontInfo[]; initMs: number }>;
   compile(req: CompileRequest): Promise<CompileOutcome>; // supersedes older in-flight compiles
+  preparePlayback(revision: number, index: number, mode: LayerMode): Promise<PlaybackArtwork>;
   exportPptx(req: CompileRequest): Promise<{ bytes: Uint8Array; diagnostics: Diagnostic[] }>;
   addAsset(path: string, bytes: Uint8Array): Promise<void>;
   addFont(bytes: Uint8Array): Promise<FontInfo[]>;
@@ -207,7 +233,7 @@ url()/@import, external `href`; only `#fragment` and `data:image/(png|jpeg|webp|
 Why inline and not `<img>`: an SVG inside `<img>` cannot use the page's `@font-face`, so the preview would
 not use the bundled fonts the layout engine measured with. Inline SVG can. Defence in depth is therefore:
 allow-list sanitiser + a strict CSP meta tag on the page (`default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline';
-img-src 'self' data: blob:; font-src 'self'; worker-src 'self' blob:; connect-src 'self'; base-uri 'none'; form-action 'none'`;
+img-src 'self' data: blob:; media-src blob:; font-src 'self'; worker-src 'self' blob:; connect-src 'self'; base-uri 'none'; form-action 'none'`;
 `wasm-unsafe-eval` for WebAssembly) + the compiler never emitting scripts. Downloaded SVG files are the
 sanitised markup; fonts are not embedded in them (documented).
 

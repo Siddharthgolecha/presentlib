@@ -29,6 +29,7 @@ pub(super) fn lower_shape(el: &Element) -> Node {
         .attrs
         .get("kind")
         .or_else(|| el.attrs.get("shape"))
+        .or_else(|| el.attrs.get("type"))
         .map_or(ShapeKind::Rect, |name| ShapeKind::from_html_name(name));
     let paragraphs = extract_rich_paragraphs_with_source(&el.children);
     let label = if paragraphs.is_empty() || (paragraphs.len() == 1 && paragraphs[0].is_empty()) {

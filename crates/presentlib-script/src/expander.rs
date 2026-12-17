@@ -4,12 +4,14 @@ use std::cell::Cell;
 use std::collections::HashMap;
 use std::sync::atomic::AtomicBool;
 
-use presentlib_ir::component::{forward_component_attrs, select_slot_nodes};
+use presentlib_ir::component::{apply_template_attrs, select_slot_nodes};
 use presentlib_ir::{RawElement, RawNode};
 use serde_json::{Map, Value};
 
 use crate::ScriptError;
-use crate::runtime::{eval_bool, eval_json, is_valid_js_ident};
+use crate::runtime::{
+    Scope, eval_bool, eval_json, has_global_binding, is_valid_js_ident, scope_value,
+};
 
 /// Upper bound for numeric `p-for` ranges (`p-for="i in 1000"`).
 const MAX_EXPANSION_DEPTH: usize = 128;
@@ -27,7 +29,7 @@ pub(crate) struct Expander<'a, 'js> {
 /// Execution frame carrying current scope and slot children for template expansion.
 #[derive(Clone, Copy)]
 struct ExpansionFrame<'a> {
-    scope: &'a HashMap<String, Value>,
+    scope: &'a Scope,
     slot_children: Option<&'a [RawNode]>,
 }
 
@@ -35,7 +37,7 @@ impl Expander<'_, '_> {
     pub(crate) fn expand_nodes(
         &self,
         nodes: &[RawNode],
-        scope: &HashMap<String, Value>,
+        scope: &Scope,
         slot_children: Option<&[RawNode]>,
     ) -> Result<Vec<RawNode>, ScriptError> {
         if self.depth.get()
@@ -118,11 +120,7 @@ impl Expander<'_, '_> {
         Ok(out)
     }
 
-    fn interpolate(
-        &self,
-        text: &str,
-        scope: &HashMap<String, Value>,
-    ) -> Result<String, ScriptError> {
+    fn interpolate(&self, text: &str, scope: &Scope) -> Result<String, ScriptError> {
         let ctx = InterpolationContext {
             ctx: self.ctx,
             timed_out: self.timed_out,
@@ -223,7 +221,10 @@ impl Expander<'_, '_> {
                 arr
             }
             Value::Number(n) => {
-                let count = n.as_u64().unwrap_or(0).min(limit);
+                let count = n.as_u64().unwrap_or(0);
+                if count > limit {
+                    return Err(ScriptError::ExpansionLimit("p-for iteration count"));
+                }
                 (0..count).map(|k| Value::Number(k.into())).collect()
             }
             _ => Vec::new(),
@@ -234,9 +235,9 @@ impl Expander<'_, '_> {
         let template = [RawNode::Element(template)];
         for (idx, item) in items.into_iter().enumerate() {
             let mut child_scope = frame.scope.clone();
-            child_scope.insert(item_var.to_string(), item);
+            child_scope.insert(item_var.to_string(), scope_value(&item));
             if let Some(iv) = idx_var {
-                child_scope.insert(iv.to_string(), Value::Number((idx as u64).into()));
+                child_scope.insert(iv.to_string(), scope_value(&Value::from(idx as u64)));
             }
             out.extend(self.expand_nodes(&template, &child_scope, frame.slot_children)?);
         }
@@ -246,7 +247,7 @@ impl Expander<'_, '_> {
     fn interpolate_attrs(
         &self,
         el: &RawElement,
-        scope: &HashMap<String, Value>,
+        scope: &Scope,
     ) -> Result<HashMap<String, String>, ScriptError> {
         let mut attrs = HashMap::with_capacity(el.attrs.len());
         for (k, v) in &el.attrs {
@@ -278,14 +279,20 @@ impl Expander<'_, '_> {
                 .map(Value::Number)
                 .unwrap_or_else(|| Value::String(v.clone()));
             let prop_key = k.replace('-', "_");
-            props_map.insert(prop_key.clone(), value.clone());
-            comp_scope.insert(prop_key, value);
+            if prop_key != "props"
+                && is_valid_js_ident(&prop_key)
+                && !comp_scope.contains_key(&prop_key)
+                && !has_global_binding(&prop_key, self.ctx, self.timed_out)?
+            {
+                comp_scope.insert(prop_key.clone(), scope_value(&value));
+            }
+            props_map.insert(prop_key, value);
         }
-        comp_scope.insert("props".to_string(), Value::Object(props_map));
+        comp_scope.insert("props".to_string(), scope_value(&Value::Object(props_map)));
         let expanded_slot = self.expand_nodes(&el.children, frame.scope, frame.slot_children)?;
         let mut expanded =
             self.expand_nodes(&comp_def.children, &comp_scope, Some(&expanded_slot))?;
-        forward_component_attrs(attrs, &mut expanded);
+        apply_template_attrs(el, comp_def, attrs, &mut expanded);
         Ok(expanded)
     }
 }
@@ -332,7 +339,7 @@ fn charge_remaining_bytes(remaining_bytes: &Cell<u64>, bytes: usize) -> Result<(
 struct InterpolationContext<'a, 'js> {
     ctx: &'a rquickjs::Ctx<'js>,
     timed_out: &'a AtomicBool,
-    scope: &'a HashMap<String, Value>,
+    scope: &'a Scope,
     remaining_bytes: &'a Cell<u64>,
 }
 

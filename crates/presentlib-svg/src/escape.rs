@@ -12,9 +12,8 @@ pub(crate) fn svg_escape(s: &str) -> String {
 
 /// Turns a requested font family into the escaped value of an SVG `font-family` attribute.
 ///
-/// Without a resolver the requested family is printed verbatim (the historical output). With one,
-/// the value is the stack `resolved, requested, generic` so a browser renders with exactly the
-/// face layout measured, and degrades sensibly if that face is unavailable.
+/// Native SVG prefers the authored family and a compatible fallback. With a resolver,
+/// the stack starts with the same installed face that layout measured.
 #[derive(Clone, Copy, Default)]
 pub(crate) struct FontCss<'a> {
     pub(crate) resolver: Option<&'a dyn FontResolver>,
@@ -25,7 +24,19 @@ impl FontCss<'_> {
     pub(crate) fn family(&self, requested: &str) -> String {
         match self.resolver {
             Some(resolver) => svg_escape(&resolver.resolve(requested).css_stack()),
-            None => svg_escape(requested),
+            None => {
+                let fallback = presentlib_fonts::resolve_family(requested);
+                let generic = fallback.generic.css();
+                if requested.eq_ignore_ascii_case(generic) {
+                    svg_escape(requested)
+                } else if fallback.substituted
+                    && fallback.kind != presentlib_ir::ResolutionKind::Fallback
+                {
+                    svg_escape(&format!("{requested}, {}, {generic}", fallback.actual))
+                } else {
+                    svg_escape(&format!("{requested}, {generic}"))
+                }
+            }
         }
     }
 

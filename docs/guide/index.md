@@ -19,11 +19,11 @@ choose an interface (CLI, Python, Rust or WebAssembly).
 | [3. Content](03-content.md) | Text, code, math, images, SVG, icons, shapes, connectors, diagrams, audio and video, fonts | [`03-content/`](../../examples/guide/03-content) |
 | [4. Data visualization](04-data-visualization.md) | Charts, tables, in-cell visuals, SmartArt, ChartEx, choosing a form | [`04-data-visualization/`](../../examples/guide/04-data-visualization) |
 | [5. Data-driven decks](05-data-driven-decks.md) | CSV and JSON, expressions, loops, conditions, components | [`05-data-driven-decks/`](../../examples/guide/05-data-driven-decks) |
-| [6. Structure and presentation behavior](06-structure-and-presentation.md) | Sections, headers and footers, notes, links, transitions, animation, Zoom, Studio | [`06-structure-and-presentation/`](../../examples/guide/06-structure-and-presentation) |
+| [6. Structure and presentation behavior](06-structure-and-presentation.md) | Sections, headers and footers, notes, links, transitions, CSS animations, timed advance, motion storytelling patterns, and Zoom | [`06-structure-and-presentation/`](../../examples/guide/06-structure-and-presentation), [Motion examples](06-structure-and-presentation.md#motion-storytelling-patterns) |
 | [7. Templates and reuse](07-templates-and-reuse.md) | Corporate templates, placeholders, layouts, slide reuse, decompile | [`07-templates-and-reuse/`](../../examples/guide/07-templates-and-reuse) |
 | [8. Integration](08-integration.md) | Multi-file decks, Python, Rust, WebAssembly, diagram providers | [`08-integration/`](../../examples/guide/08-integration) |
 | [9. Quality, accessibility and pitfalls](09-quality-and-pitfalls.md) | Lint, previews, accessibility, verify, silent failures, CI | [`09-quality-and-pitfalls/`](../../examples/guide/09-quality-and-pitfalls) |
-| [10. Cookbook](10-cookbook.md) | Complete report, pitch and branded decks that combine the earlier chapters | [`10-cookbook/`](../../examples/guide/10-cookbook), [showcase](../../examples/showcase) |
+| [10. Cookbook](10-cookbook.md) | Complete report, pitch, branded and interactive Morph decks, a self-running film and an annual results review, that combine the earlier chapters | [`10-cookbook/`](../../examples/guide/10-cookbook), [showcase](../../examples/showcase) |
 
 ## Running the examples
 

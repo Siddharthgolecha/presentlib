@@ -1,0 +1,141 @@
+{
+  "company": "Apple Inc.",
+  "unit": "US dollars in millions, except per-share figures",
+  "years": ["FY2023", "FY2024", "FY2025", "FY2026"],
+  "yearEnd": ["27 September 2025", "26 September 2026"],
+  "releaseDate": "2 November 2026",
+  "sources": {
+    "fy26": "Apple Inc., “Apple reports fourth quarter results”, press release, 2 November 2026, and its condensed consolidated statements of operations, balance sheets and cash flows for the twelve months ended 26 September 2026 and 27 September 2025.",
+    "fy24": "Apple Inc., condensed consolidated statements for the twelve months ended 28 September 2024 and 30 September 2023 (FY2023 and FY2024 figures).",
+    "map": "Natural Earth 1:110m admin-0 countries (public domain), naturalearthdata.com."
+  },
+  "categories": [
+    {
+      "name": "iPhone",
+      "sales": [200583, 201183, 209586, 254098],
+      "q4": [49025, 57583]
+    },
+    {
+      "name": "Mac",
+      "sales": [29357, 29984, 33708, 37929],
+      "q4": [8726, 10792]
+    },
+    {
+      "name": "iPad",
+      "sales": [28300, 26694, 28023, 27929],
+      "q4": [6952, 6229]
+    },
+    {
+      "name": "Wearables & Home",
+      "sales": [39845, 37005, 35686, 35577],
+      "q4": [9013, 8300]
+    },
+    {
+      "name": "Services",
+      "sales": [85200, 96169, 109158, 123301],
+      "q4": [28750, 31573]
+    }
+  ],
+  "segments": [
+    {
+      "name": "Americas",
+      "sales": [162560, 167045, 178353, 198083],
+      "q4": [44192, 48680]
+    },
+    {
+      "name": "Europe",
+      "sales": [94294, 101328, 111032, 127604],
+      "q4": [28703, 32008]
+    },
+    {
+      "name": "Greater China",
+      "sales": [72559, 66952, 64377, 82378],
+      "q4": [14493, 17539]
+    },
+    {
+      "name": "Japan",
+      "sales": [24257, 25052, 28703, 30908],
+      "q4": [6636, 6540]
+    },
+    {
+      "name": "Rest of Asia Pacific",
+      "sales": [29615, 30658, 33696, 39861],
+      "q4": [8442, 9710]
+    }
+  ],
+  "income": {
+    "source": "fy26 for FY2025 and FY2026, fy24 for FY2023 and FY2024",
+    "netSales": [383285, 391035, 416161, 478834],
+    "grossMargin": [169148, 180683, 195201, 233602],
+    "researchAndDevelopment": [29915, 31370, 34550, 45765],
+    "operatingIncome": [114301, 123216, 133050, 158063],
+    "netIncome": [96995, 93736, 112010, 132175],
+    "dilutedEps": [6.13, 6.08, 7.46, 8.98],
+    "products": [307003, 355533],
+    "services": [109158, 123301],
+    "costOfProducts": [194116, 215874],
+    "costOfServices": [26844, 29358],
+    "sellingGeneralAdministrative": [27601, 29774],
+    "otherIncome": [-321, 1174],
+    "pretaxIncome": [132729, 159237],
+    "incomeTax": [20719, 27062],
+    "dilutedSharesThousands": [15004697, 14720306],
+    "q4NetSales": [102466, 114477],
+    "q4DilutedEps": [1.85, 2.1]
+  },
+  "cashFlow": {
+    "source": "fy26 for FY2026, fy24 for FY2023 and FY2024",
+    "operating": [110543, 118254, 111482, 145097],
+    "repurchases": [77550, 94949, 90711, 86390],
+    "dividends": [15025, 15234, 15421, 15721],
+    "fy2026": {
+      "netIncome": 132175,
+      "depreciationAmortisation": 13423,
+      "shareBasedCompensation": 13789,
+      "otherNonCash": 568,
+      "workingCapital": -14858,
+      "operating": 145097,
+      "repurchases": 86390,
+      "dividends": 15721,
+      "taxesOnVestedAwards": 6793,
+      "capitalExpenditure": 9041,
+      "termDebtRepaid": 12396,
+      "commercialPaperRepaid": 5911,
+      "securitiesPurchased": 54945,
+      "securitiesMatured": 34815,
+      "securitiesSold": 14280,
+      "otherInvesting": 2389,
+      "otherFinancing": 235,
+      "changeInCash": 371
+    }
+  },
+  "balance": {
+    "source": "fy26; [27 September 2025, 26 September 2026]",
+    "cashAndEquivalents": [35934, 36305],
+    "marketableSecuritiesCurrent": [18763, 20417],
+    "accountsReceivable": [39777, 43817],
+    "vendorReceivables": [33180, 39896],
+    "inventories": [5718, 14541],
+    "otherCurrentAssets": [14585, 18881],
+    "marketableSecuritiesNonCurrent": [77723, 80213],
+    "propertyPlantEquipment": [49834, 52084],
+    "intangibleAssets": [11093, 20278],
+    "otherNonCurrentAssets": [72634, 78116],
+    "totalAssets": [359241, 404548],
+    "accountsPayable": [69860, 82252],
+    "otherCurrentLiabilities": [66387, 66124],
+    "deferredRevenue": [9055, 9636],
+    "commercialPaper": [7979, 1997],
+    "termDebtCurrent": [12350, 9906],
+    "termDebtNonCurrent": [78328, 68208],
+    "otherNonCurrentLiabilities": [41549, 54332],
+    "shareholdersEquity": [73733, 112093],
+    "retainedEarnings": [-14264, 13700],
+    "sharesOutstandingThousands": [14773260, 14532259]
+  },
+  "release": {
+    "q4GrossMarginPct": 47.9,
+    "q4TariffRefundPts": 1,
+    "quarterlyDividend": 0.27
+  }
+}

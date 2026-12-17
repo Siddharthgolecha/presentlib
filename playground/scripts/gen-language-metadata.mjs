@@ -52,6 +52,8 @@ const sourceFiles = [
   "crates/presentlib-parse/src/html/tokenizer.rs",
   "crates/presentlib-parse/src/html/mod.rs",
   "crates/presentlib-parse/src/html/lower/animation.rs",
+  "crates/presentlib-ir/src/animation/catalog.json",
+  "crates/presentlib-style/src/animation.rs",
   "crates/presentlib-parse/src/html/lower/codeblock.rs",
   "crates/presentlib-parse/src/html/lower/containers.rs",
   "crates/presentlib-parse/src/html/lower/form.rs",
@@ -286,6 +288,11 @@ function extractRustCssProperties() {
     readText("crates/presentlib-style/src/cascade.rs"),
   )) props.add(property);
 
+  const animations = readText("crates/presentlib-style/src/animation.rs");
+  for (const [, property] of animations.matchAll(/"(animation(?:-[a-z-]+)?)"/g)) {
+    props.add(property);
+  }
+
   // Border sides and longhands
   const sides = ["top", "right", "bottom", "left"];
   for (const s of sides) {
@@ -506,6 +513,7 @@ const GLOBAL_PRESENTATIONAL_ATTRIBUTES = [
   { name: "animate-delay", description: "Animation delay in milliseconds (e.g. 200ms)" },
   { name: "animate-dir", description: "Animation direction", values: ["left", "right", "up", "down"] },
   { name: "animate-order", description: "Explicit animation sequence order integer" },
+  { name: "animate-sequence", description: "JSON array of ordered PowerPoint animation steps" },
   { name: "animate-duration", description: "Animation duration in milliseconds" },
   { name: "width", description: "Element width (length, %, or auto)" },
   { name: "height", description: "Element height (length, %, or auto)" },
@@ -546,6 +554,26 @@ const GLOBAL_PRESENTATIONAL_ATTRIBUTES = [
   { name: "left", description: "Absolute left coordinate" },
   { name: "y", description: "Absolute top coordinate (switches position to absolute)" },
   { name: "top", description: "Absolute top coordinate" },
+  { name: "morph-id", description: "Match the same editable object on adjacent slides" },
+];
+
+const transitionCatalog = readFileSync(resolve(repoRoot, "crates/presentlib-ir/src/transition.rs"), "utf8");
+
+function transitionValues(type) {
+  const [, definition] = transitionCatalog.split(new RegExp(`named_enum!\\(\\s*${type},`));
+  if (!definition) throw new Error(`Missing ${type} in transition catalog`);
+  return [...definition.split(");")[0].matchAll(/=> "([^"]+)"/g)].map((match) => match[1]);
+}
+
+const TRANSITION_ATTRIBUTES = [
+  { name: "transition", description: "Slide transition effect", values: ["none", ...transitionValues("TransitionKind")] },
+  { name: "transition-dir", description: "Transition direction", values: transitionValues("TransitionDirection") },
+  { name: "transition-direction", description: "Alias of transition-dir", values: transitionValues("TransitionDirection") },
+  { name: "transition-option", description: "Effect-specific option", values: transitionValues("TransitionOption") },
+  { name: "transition-duration", description: "Exact duration in milliseconds or seconds" },
+  { name: "transition-speed", description: "Legacy PowerPoint speed", values: transitionValues("TransitionSpeed") },
+  { name: "advance-on-click", description: "Advance on a stage click", values: ["true", "false"] },
+  { name: "advance-after", description: "Time before automatic advance or none", values: ["none"] },
 ];
 
 const SPECIFIC_TAG_ATTRIBUTES = {
@@ -559,18 +587,14 @@ const SPECIFIC_TAG_ATTRIBUTES = {
     { name: "description", description: "Document description metadata" },
     { name: "keywords", description: "Document keywords metadata" },
     { name: "template", description: "Path to corporate .pptx or .potx template" },
-    { name: "transition", description: "Default slide transition", values: ["fade", "push", "wipe", "cut", "zoom", "morph", "split", "reveal", "cover", "none"] },
-    { name: "transition-dir", description: "Transition direction", values: ["left", "right", "up", "down"] },
-    { name: "transition-duration", description: "Transition duration in ms" },
+    ...TRANSITION_ATTRIBUTES,
   ],
   slide: [
     { name: "name", description: "Slide identifier name" },
     { name: "notes", description: "Speaker notes text" },
     { name: "layout", description: "Layout container mode or template name", values: ["column", "row", "grid", "stack"] },
     { name: "columns", description: "Grid column track definition when layout='grid'" },
-    { name: "transition", description: "Slide transition effect", values: ["fade", "push", "wipe", "cut", "zoom", "morph", "split", "reveal", "cover", "none"] },
-    { name: "transition-dir", description: "Transition direction", values: ["left", "right", "up", "down"] },
-    { name: "transition-duration", description: "Transition duration in milliseconds" },
+    ...TRANSITION_ATTRIBUTES,
     { name: "no-header", description: "Suppress deck header on this slide", values: ["true", "false"] },
     { name: "no-footer", description: "Suppress deck footer on this slide", values: ["true", "false"] },
     { name: "no-master", description: "Suppress both header and footer", values: ["true", "false"] },
@@ -1149,12 +1173,23 @@ function buildMetadata(docsTags, rustTags, docsProps, rustProps) {
   }
 
   // Combine CSS properties
-  const allPropTypes = new Set([...docsProps.keys(), ...rustProps]);
+  const animationPresets = JSON.parse(readText("crates/presentlib-ir/src/animation/catalog.json")).presets;
+  const animationNames = [...new Set([
+    "none", "pptx-motion-path-custom",
+    ...animationPresets.filter((preset) => !preset.direction && !preset.option).map((preset) => `pptx-${preset.name}`),
+  ])];
+  const animationValues = new Map([
+    ["animation", animationNames],
+    ["animation-name", animationNames],
+    ["animation-effect-direction", [...new Set(animationPresets.flatMap(preset => preset.direction ?? []))]],
+    ["animation-effect-option", [...new Set(animationPresets.flatMap(preset => preset.option ?? []))]],
+  ]);
+  const allPropTypes = new Set([...docsProps.keys(), ...rustProps, "animation", "animation-name"]);
   const cssPropertiesList = [];
 
   for (const propName of [...allPropTypes].sort()) {
     const docInfo = docsProps.get(propName) || { description: `CSS property ${propName}` };
-    const values = CSS_PROPERTY_ENUMS[propName];
+    const values = animationValues.get(propName) ?? CSS_PROPERTY_ENUMS[propName];
     const units = CSS_PROPERTY_UNITS[propName];
 
     cssPropertiesList.push({

@@ -115,6 +115,19 @@ pub fn bundled_font_system() -> FontSystem {
     FontSystem::new_with_locale_and_db("en-US".to_string(), bundled_database())
 }
 
+/// Load bundled fallback faces and, for local projects, the host's installed fonts.
+#[cfg(feature = "bundled")]
+pub fn preview_font_system() -> FontSystem {
+    #[cfg(not(target_arch = "wasm32"))]
+    if presentlib_ir::security::allows_filesystem_assets() {
+        let mut db = bundled_database();
+        db.load_system_fonts();
+        let locale = sys_locale::get_locale().unwrap_or_else(|| "en-US".into());
+        return FontSystem::new_with_locale_and_db(locale, db);
+    }
+    bundled_font_system()
+}
+
 /// The bundled faces as a plain `fontdb` database (for hosts that build their own `FontSystem`).
 #[cfg(feature = "bundled")]
 pub fn bundled_database() -> Database {

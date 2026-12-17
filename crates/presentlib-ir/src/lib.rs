@@ -1,5 +1,6 @@
 //! Core intermediate representation (IR), units, themes, CSS AST, and diagnostics for presentlib.
 
+pub mod animation;
 pub mod assets;
 pub mod chart;
 #[doc(hidden)]
@@ -10,11 +11,13 @@ pub mod dom;
 pub mod fonts;
 pub mod highlight;
 pub mod icons;
+pub mod line_spacing;
 pub mod security;
 pub mod smartart;
 pub mod template;
 pub mod text;
 pub mod theme;
+pub mod transition;
 pub mod units;
 
 /// Resolve authored column weights into a shared normalized width vector. Invalid
@@ -54,7 +57,7 @@ pub use document::{
     ConnectorRoute, ConnectorRouting, Deck, DeckMetadata, Diagnostic, DiagnosticLevel, Direction,
     HAlign, ImageFit, Justify, MediaKind, Node, NodeKind, NoteBlock, OrderedListType, RichSpan,
     ShapeKind, Slide, SlideLayoutDef, SlideSection, SlideSize, SourceSpan, TableBorder, TableCell,
-    TableCellOverlay, TextDir, TextField, Transition, TransitionKind, VAlign, ZoomKind,
+    TableCellOverlay, TextDir, TextField, VAlign, ZoomKind,
 };
 pub use document::{SourceBranch, SourceElement};
 pub use dom::{RawElement, RawNode};
@@ -70,3 +73,8 @@ pub use units::{Length, Spacing};
 pub mod native_feature;
 pub mod native_shape;
 pub mod native_text;
+
+pub use transition::{
+    SlideAdvance, Transition, TransitionDirection, TransitionKind, TransitionOption,
+    TransitionSpeed,
+};

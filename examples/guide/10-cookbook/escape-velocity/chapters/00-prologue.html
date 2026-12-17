@@ -1,0 +1,120 @@
+<!-- Prologue: the cold open, Sputnik's anatomy, Newton's cannon and the title sequence. -->
+
+<!-- 01 · Cold open: the letterbox is shut; a dateline types itself onto the black. -->
+<slide name="cold-open" class="ch-prologue" transition="none" advance-after="{{ sceneMs('cold-open') + 400 }}ms">
+  <film-bars scene="cold-open" state="closed" />
+  <p class="site" animate-sequence="{{ enter(400, 'fade', 600) }}">TYURATAM · KAZAKH SSR · LAUNCH SITE 1</p>
+  <p class="dateline" animate-sequence='{{ [fx("entrance-fade", 900, 700, { build: "character" })] }}'>4 OCTOBER 1957 · 19:28:34 UTC</p>
+  <row class="cold-facts">
+    <group class="cold-fact" animate-sequence="{{ enter(2200, 'float-in', 500) }}"><p class="label">LAUNCHER</p><p class="cold-v">R-7 Semyorka</p></group>
+    <group class="cold-fact" animate-sequence="{{ enter(2500, 'float-in', 500) }}"><p class="label">PAYLOAD</p><p class="cold-v">PS-1 · 83.6 kg</p></group>
+    <group class="cold-fact" animate-sequence="{{ enter(2800, 'float-in', 500) }}"><p class="label">TARGET</p><p class="cold-v">Low Earth orbit</p></group>
+  </row>
+  <svg class="beep" viewBox="0 0 320 40" decorative animate-sequence="{{ seq(enter(3400, 'wipe', 900, { direction: 'left' }), loop('emphasis-pulse', 4300, 520, 6)) }}">
+    <path d="M0 20 L120 20 L128 6 L136 34 L144 6 L152 34 L160 20 L200 20 L206 10 L212 30 L218 20 L320 20" stroke="#fbbf24" stroke-width="2" fill="none"/>
+  </svg>
+</slide>
+
+<!-- 02 · Sputnik: the iris opens on the satellite; hotspots, radio rings and orbit numbers. -->
+<slide name="sputnik" class="ch-prologue" transition="morph" transition-option="objects" transition-duration="1500ms" advance-after="{{ sceneMs('sputnik') + 400 }}ms">
+  <star-field scene="sputnik" seed="11" count="170" sparkle="10" />
+  <p class="ghost center" y="54pt" animate-sequence="{{ glide(0, sceneMs('sputnik'), -46, 0) }}">SPUTNIK</p>
+  <svg class="limb" viewBox="{{ A.limb.vb }}" decorative>{{ A.limb.svg }}</svg>
+
+  <shape kind="ellipse" class="ring r1" decorative animate-sequence="{{ seq(enter(cue('sputnik', 2), 'zoom', 400), loop('emphasis-pulse', cue('sputnik', 2) + 400, 700, 9)) }}" />
+  <shape kind="ellipse" class="ring r2" decorative animate-sequence="{{ seq(enter(cue('sputnik', 2) + 180, 'zoom', 400), loop('emphasis-pulse', cue('sputnik', 2) + 580, 700, 9)) }}" />
+  <shape kind="ellipse" class="ring r3" decorative animate-sequence="{{ seq(enter(cue('sputnik', 2) + 360, 'zoom', 400), loop('emphasis-pulse', cue('sputnik', 2) + 760, 700, 9)) }}" />
+  <svg class="spk" viewBox="{{ A.sputnik.vb }}" morph-id="sputnik" alt="Sputnik 1: a polished sphere with four swept-back antennas"
+       animate-sequence="{{ enter(200, 'fade-zoom', 900) }}">{{ A.sputnik.svg }}</svg>
+
+  <shape kind="ellipse" class="hot" p-for="h in hots('sputnik')" x="{{ h.x }}pt" y="{{ h.y }}pt" animate-sequence="{{ h.seq }}">{{ h.n }}</shape>
+
+  <column class="panel spk-panel">
+    <p class="kicker" animate-sequence="{{ enter(500, 'fade') }}">PS-1 · THE SIMPLEST SATELLITE</p>
+    <p class="title" animate-sequence="{{ enter(700, 'float-in') }}">Sputnik 1</p>
+    <column class="key">
+      <row class="key-row" group p-for="h in hots('sputnik')" animate-sequence="{{ h.keySeq }}">
+        <shape kind="ellipse" class="key-n">{{ h.n }}</shape>
+        <p class="key-t"><b>{{ h.b }}</b> · {{ h.t }}</p>
+      </row>
+    </column>
+  </column>
+
+  <!-- Drawn to scale: perigee 215 km and apogee 939 km sit within 15% of Earth's radius. -->
+  <svg class="spk-scale-earth" viewBox="{{ A.earth.vb }}" decorative animate-sequence="{{ enter(cue('sputnik', 1) + 200, 'fade-zoom', 600) }}">{{ A.earth.svg }}</svg>
+  <svg class="trail" x="{{ scaleOrbit().box.x }}pt" y="{{ scaleOrbit().box.y }}pt" width="{{ scaleOrbit().box.w }}pt" height="{{ scaleOrbit().box.h }}pt" viewBox="{{ scaleOrbit().box.vb }}" decorative
+       animate-sequence="{{ enter(cue('sputnik', 1) + 600, 'wipe', 700, { direction: 'left' }) }}">
+    <path d="{{ scaleOrbit().d }}" stroke="#fbbf24" stroke-width="1.4" fill="none"/>
+  </svg>
+  <shape kind="ellipse" class="spk-dot" x="{{ scaleOrbit().start.x - 3.5 }}pt" y="{{ scaleOrbit().start.y - 3.5 }}pt" decorative
+         animate-sequence="{{ seq(enter(cue('sputnik', 1) + 900, 'appear', 1), loop('motion-path-custom', cue('sputnik', 1) + 950, 2400, 6, { path: scaleOrbit().motion })) }}" />
+  <column class="spk-scale-text" animate-sequence="{{ enter(cue('sputnik', 1) + 1200, 'fade') }}" group>
+    <p class="label">DRAWN TO SCALE</p>
+    <p class="note">The whole orbit stays within 15% of Earth's radius. Inclination 65.1°, so it passes over most inhabited land.</p>
+  </column>
+
+  <row class="statrow spk-stats">
+    <group class="stat" p-for="s in stats('sputnik')" animate-sequence="{{ s.seq }}">
+      <row class="stat-row"><p class="stat-v">{{ s.v }}</p><p class="stat-u">{{ s.u }}</p></row>
+      <p class="stat-l">{{ s.l }}</p>
+    </group>
+  </row>
+  <film-bars scene="sputnik" />
+</slide>
+
+<!-- 03 · Newton's cannon: three shots explain falling, orbiting and escaping. -->
+<slide name="cannon" class="ch-prologue" transition="morph" transition-option="objects" transition-duration="1200ms" advance-after="{{ sceneMs('cannon') + 400 }}ms">
+  <star-field scene="cannon" seed="29" count="150" sparkle="8" />
+  <p class="ghost" x="470pt" y="56pt" width="480pt" animate-sequence="{{ glide(0, sceneMs('cannon'), -36, 0) }}">FALL</p>
+
+  <svg class="cannon-earth" viewBox="{{ A.earth.vb }}" morph-id="earth" alt="Earth" animate-sequence="{{ enter(200, 'fade-zoom', 800) }}">{{ A.earth.svg }}</svg>
+  <svg class="cannon-mountain" viewBox="{{ A.mountain.vb }}" decorative animate-sequence="{{ enter(600, 'rise-up', 700) }}">{{ A.mountain.svg }}</svg>
+
+  <svg p-for="s in shots()" class="trail" x="{{ s.box.x }}pt" y="{{ s.box.y }}pt" width="{{ s.box.w }}pt" height="{{ s.box.h }}pt" viewBox="{{ s.box.vb }}" decorative
+       animate-sequence="{{ enter(s.t + 60, 'wipe', s.dur, { direction: s.wipe }) }}">
+    <path d="{{ s.d }}" stroke="{{ s.color }}" stroke-width="2.4" stroke-dasharray="{{ s.dash }}" fill="none"/>
+  </svg>
+  <shape p-for="s in shots()" kind="ellipse" class="ball" x="{{ s.start.x - 6 }}pt" y="{{ s.start.y - 6 }}pt" fill="{{ s.color }}" decorative
+         animate-sequence="{{ seq(enter(s.t, 'appear', 1), along(s.t + 40, s.dur, s.motion, { options: { smoothStart: 0, smoothEnd: 0 } }), s.exit ? leave(s.t + s.dur + 300, 'fade') : []) }}" />
+  <p p-for="s in shots()" class="shot-label" x="{{ s.label.x }}pt" y="{{ s.label.y }}pt" color="{{ s.color }}" animate-sequence="{{ enter(s.t + 300, 'fade') }}">{{ s.text }}</p>
+
+  <column class="panel cannon-panel">
+    <p class="kicker" animate-sequence="{{ enter(500, 'fade') }}">NEWTON'S CANNON · PRINCIPIA, 1687</p>
+    <p class="title" animate-sequence="{{ enter(700, 'float-in') }}">An orbit is a fall that keeps missing</p>
+    <column class="key">
+      <row class="key-row" group p-for="s in shots()" animate-sequence="{{ enter(s.t + 500, 'fade') }}">
+        <shape kind="ellipse" class="key-n" fill="{{ s.color }}">{{ s.n }}</shape>
+        <p class="key-t"><b>{{ s.speed }}</b> · {{ s.explain }}</p>
+      </row>
+    </column>
+    <column class="mini-ladder">
+      <p class="label" animate-sequence="{{ enter(cue('cannon', 4) + 900, 'fade') }}">HOW FAST IS THAT?</p>
+      <row class="mini-row" p-for="(v, i) in data('speeds')">
+        <p class="mini-l {{ v.tone }}" animate-sequence="{{ enter(cue('cannon', 4) + 1100 + i * 260, 'fade') }}">{{ v.label }}</p>
+        <shape class="mini-bar {{ v.tone }}" width="{{ Math.max(3, v.v * 11) }}pt" decorative animate-sequence="{{ enter(cue('cannon', 4) + 1100 + i * 260, 'wipe', 500, { direction: 'left' }) }}" />
+        <p class="mini-v {{ v.tone }}" animate-sequence="{{ enter(cue('cannon', 4) + 1400 + i * 260, 'fade') }}">{{ v.v }}</p>
+      </row>
+    </column>
+  </column>
+  <row class="cannon-facts">
+    <group class="stat" animate-sequence="{{ enter(cue('cannon', 2) + 900, 'float-in') }}"><row class="stat-row"><p class="stat-v gold">5 m</p><p class="stat-u">drop per 8 km</p></row><p class="stat-l">EARTH'S CURVATURE</p></group>
+    <group class="stat" animate-sequence="{{ enter(cue('cannon', 3) + 600, 'float-in') }}"><row class="stat-row"><p class="stat-v">≈90%</p><p class="stat-u">of surface g</p></row><p class="stat-l">GRAVITY AT 400 KM</p></group>
+  </row>
+  <film-bars scene="cannon" />
+</slide>
+
+<!-- 04 · Title: sunrise over the limb from the ISS, the film's name and its four chapters. -->
+<slide name="title" class="ch-prologue" transition="fade" transition-option="through-black" transition-duration="1100ms" advance-after="{{ sceneMs('title') + 400 }}ms">
+  <img class="plate" src="assets/prologue-sunrise-limb.jpg" alt="Sunrise over Earth's limb photographed from the International Space Station"
+       animate-sequence="{{ seq(enter(0, 'fade', 1600), kenburns('title', 108)) }}" />
+  <p class="film-title" animate-sequence='{{ [fx("entrance-fade-zoom", 1400, 900, { build: "word" })] }}'>ESCAPE VELOCITY</p>
+  <p class="film-sub" animate-sequence="{{ enter(2600, 'fade', 700) }}">Seventy years of leaving Earth · 1957–2026</p>
+  <row class="acts">
+    <row class="act" group p-for="(a, i) in data('acts')" animate-sequence="{{ enter(cue('title', 1) + i * 380, 'float-in') }}">
+      <p class="act-n">{{ a.n }}</p>
+      <column class="act-text"><p class="act-name">{{ a.name }}</p><p class="label">{{ a.years }}</p></column>
+    </row>
+  </row>
+  <p class="photo-credit">ISS sunrise · NASA ISS028-E-007274</p>
+  <film-bars scene="title" />
+</slide>

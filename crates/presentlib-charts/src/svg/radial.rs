@@ -23,6 +23,7 @@ impl Pie {
             y,
             width: pw,
             height: ph,
+            ..
         } = pie_area(spec, frame);
         let radius_factor = if spec.legend.visible && !spec.categories.is_empty() {
             0.42
@@ -111,6 +112,7 @@ fn pie_area(spec: &ChartSpec, frame: Frame) -> Frame {
         y,
         width,
         height,
+        ..
     } = frame;
     if let Some(pa) = spec.plot_area
         && pa.x.is_finite()
@@ -123,6 +125,7 @@ fn pie_area(spec: &ChartSpec, frame: Frame) -> Frame {
             y: y + height * pa.y.clamp(0.0, 0.9),
             width: (width * pa.w.clamp(0.05, 1.0)).max(24.0),
             height: (height * pa.h.clamp(0.05, 1.0)).max(24.0),
+            ..frame
         }
     } else {
         frame
@@ -152,10 +155,12 @@ pub(super) fn render_radial(spec: &ChartSpec, frame: Frame, theme: &Theme, out: 
             sweep: (val / total) * 2.0 * PI,
         };
         let clr = resolve_palette(theme, spec.colors.get(i).map(|c| c.as_str()), i);
+        super::common::open_mark(out, frame.addressable, 0, Some(i));
         out.push_str(&pie.slice_path(slice, clr));
         if s.is_some_and(|sr| label_visible(spec, sr, i)) {
             out.push_str(&pie.slice_label(slice, val, clr, theme));
         }
+        super::common::close_mark(out, frame.addressable);
         angle = slice.end();
     }
 }

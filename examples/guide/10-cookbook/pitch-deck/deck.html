@@ -3,7 +3,8 @@
      keeps repeated blocks consistent, SmartArt shows the roadmap, and every slide
      has speaker notes.
      Build: presentlib build deck.html --strict -o pitch.pptx -->
-<deck title="Northwind: seed pitch" author="Northwind" company="Northwind" theme="dark" size="16:9" transition="fade">
+<deck title="Northwind: seed pitch" author="Northwind" company="Northwind" theme="dark" size="16:9"
+      transition="fade" transition-duration="350ms">
   <style>
     :root { --accent: #78A9FF; }
 
@@ -14,6 +15,8 @@
     .note   { color: muted; font-size: 12pt; }
     .card   { background: surface; border: 1pt solid border; border-radius: 10pt; padding: 16pt; gap: 6pt; }
     .big    { font-size: 54pt; font-weight: bold; }
+    .problem-card { animation: pptx-entrance-fade 350ms; }
+    .follow-on { animation-trigger: after-previous; }
   </style>
 
   <!-- A benefit block used three times. Props arrive as strings. -->
@@ -27,7 +30,7 @@
 
   <slide name="Title" justify="center">
     <p class="kicker">Seed round</p>
-    <h1 font-size="44">Northwind moves freight data, not paperwork</h1>
+    <h1 font-size="44">Northwind digitizes freight records</h1>
     <p class="lead">Real-time shipment status for mid-size logistics teams.</p>
     <notes>
       <p>Open with the problem in one sentence. Do not read the slide.</p>
@@ -38,15 +41,15 @@
     <p class="kicker">Problem</p>
     <h1>Shipment status lives in five systems</h1>
     <row gap="16pt">
-      <box class="card" flex="1" animate="fade" animate-order="1">
+      <box class="card problem-card" flex="1" group style="animation-order: 1">
         <p class="big" color="red">5</p>
         <p class="note">tools checked to answer "where is my order?"</p>
       </box>
-      <box class="card" flex="1" animate="fade" animate-trigger="after-previous" animate-order="2">
+      <box class="card problem-card follow-on" flex="1" group style="animation-order: 2">
         <p class="big" color="orange">22 min</p>
         <p class="note">average time to find one delayed shipment</p>
       </box>
-      <box class="card" flex="1" animate="fade" animate-trigger="after-previous" animate-order="3">
+      <box class="card problem-card follow-on" flex="1" group style="animation-order: 3">
         <p class="big" color="purple">1 in 6</p>
         <p class="note">status updates reach the customer late</p>
       </box>
@@ -57,7 +60,7 @@
     </notes>
   </slide>
 
-  <slide name="Solution" transition="push" transition-dir="left">
+  <slide name="Solution" transition="push" transition-dir="left" transition-duration="550ms">
     <p class="kicker">Solution</p>
     <h1>One timeline per shipment</h1>
     <row gap="16pt" flex="1" align="start">
@@ -90,7 +93,7 @@
     </notes>
   </slide>
 
-  <slide name="Traction" transition="push" transition-dir="left">
+  <slide name="Traction" transition="push" transition-dir="left" transition-duration="550ms">
     <p class="kicker">Traction</p>
     <h1>Eight months of steady growth</h1>
     <row gap="24pt" flex="1">
@@ -124,7 +127,7 @@
     </notes>
   </slide>
 
-  <slide name="Ask" transition="cut">
+  <slide name="Ask" transition="none">
     <p class="kicker">The ask</p>
     <h1>$3M to reach 200 customers</h1>
     <row gap="16pt" flex="1" align="start">

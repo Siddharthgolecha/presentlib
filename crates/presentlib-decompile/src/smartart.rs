@@ -2,6 +2,7 @@
 
 use std::collections::{HashMap, HashSet};
 
+use presentlib_ir::smartart::SMARTART_LAYOUT_TEXT_PREFIX;
 use presentlib_ir::{
     Color, RichSpan, SmartArtDirection, SmartArtItem, SmartArtKind, SmartArtRole, SmartArtSpec,
 };
@@ -25,6 +26,8 @@ type ChildrenMap = HashMap<String, Vec<String>>;
 struct SemanticPoints {
     by_id: HashMap<String, RawPt>,
     order: Vec<String>,
+    x_axis: Option<String>,
+    y_axis: Option<String>,
 }
 
 /// Parse a `ppt/diagrams/dataN.xml` (`<dgm:dataModel>`) into a `SmartArtSpec`.
@@ -58,6 +61,8 @@ pub fn parse_smartart_data(
     Some(SmartArtSpec {
         kind,
         direction: SmartArtDirection::Ltr,
+        x_axis: points.x_axis,
+        y_axis: points.y_axis,
         items,
         ..Default::default()
     })
@@ -94,6 +99,8 @@ fn collect_semantic_points(
     let mut points = SemanticPoints {
         by_id: HashMap::new(),
         order: Vec::new(),
+        x_axis: None,
+        y_axis: None,
     };
     for pt in pt_lst.children_named("pt") {
         let Some(model_id) = pt.attr("modelId") else {
@@ -105,6 +112,25 @@ fn collect_semantic_points(
             _ => continue,
         };
         let mut paras = extract_dgm_paragraphs(pt);
+        if let Some(name) = pt
+            .child("prSet")
+            .and_then(|props| props.attr("presName"))
+            .and_then(|name| name.strip_prefix(SMARTART_LAYOUT_TEXT_PREFIX))
+        {
+            let text = || {
+                paras
+                    .iter()
+                    .flatten()
+                    .map(|span| span.text.as_str())
+                    .collect()
+            };
+            match name {
+                "X Axis" => points.x_axis = Some(text()),
+                "Y Axis" => points.y_axis = Some(text()),
+                _ => {}
+            }
+            continue;
+        }
         paras.retain(|p| p.iter().any(|s| !s.text.trim().is_empty()));
         let (title, body) = if paras.is_empty() {
             (Vec::new(), Vec::new())

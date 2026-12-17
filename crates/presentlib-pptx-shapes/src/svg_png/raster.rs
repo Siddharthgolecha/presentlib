@@ -2,7 +2,7 @@
 
 use image::{Rgba, RgbaImage};
 
-use super::{Canvas, MAX_POLY_POINTS, MAX_STROKE_RAD_PX, Outline, Pen, PixelRect};
+use super::{Canvas, FillRule, MAX_POLY_POINTS, MAX_STROKE_RAD_PX, Outline, Pen, PixelRect};
 
 pub(super) fn blend_px(img: &mut RgbaImage, x: i32, y: i32, c: Rgba<u8>) {
     if x < 0 || y < 0 || x >= img.width() as i32 || y >= img.height() as i32 {
@@ -184,46 +184,89 @@ pub(super) fn stroke_poly(canvas: &mut Canvas<'_>, pts: &[(f32, f32)], outline: 
 }
 
 pub(super) fn fill_polygon(canvas: &mut Canvas<'_>, pts: &[(f32, f32)], c: Rgba<u8>) {
-    let pts = &pts[..pts.len().min(MAX_POLY_POINTS)];
-    if pts.len() < 3 || !pts.iter().all(|(x, y)| x.is_finite() && y.is_finite()) {
+    fill_rings(canvas, &[pts], FillRule::EvenOdd, c);
+}
+
+/// A ring to fill and its vertical extent, so a scanline only visits the rings it crosses.
+struct Ring<'a> {
+    pts: &'a [(f32, f32)],
+    top: f32,
+    bottom: f32,
+}
+
+/// Fill the area `rings` enclose together, as one SVG path with several subpaths. Under
+/// `NonZero` a ring wound against the ring around it cuts a hole, as font outlines do; under
+/// `EvenOdd` every nested ring does.
+pub(super) fn fill_rings(
+    canvas: &mut Canvas<'_>,
+    rings: &[&[(f32, f32)]],
+    rule: FillRule,
+    c: Rgba<u8>,
+) {
+    let rings: Vec<Ring<'_>> = rings
+        .iter()
+        .map(|r| &r[..r.len().min(MAX_POLY_POINTS)])
+        .filter(|r| r.len() >= 3 && r.iter().all(|(x, y)| x.is_finite() && y.is_finite()))
+        .map(|pts| {
+            let (top, bottom) = pts
+                .iter()
+                .fold((f32::INFINITY, f32::NEG_INFINITY), |(lo, hi), p| {
+                    (lo.min(p.1), hi.max(p.1))
+                });
+            Ring { pts, top, bottom }
+        })
+        .collect();
+    let Some(top) = rings.iter().map(|r| r.top).reduce(f32::min) else {
         return;
-    }
-    let min_y = pts
+    };
+    let bottom = rings
         .iter()
-        .map(|p| p.1)
-        .fold(f32::INFINITY, f32::min)
-        .floor()
-        .max(0.0) as i32;
-    let max_y = pts
-        .iter()
-        .map(|p| p.1)
-        .fold(f32::NEG_INFINITY, f32::max)
-        .ceil()
-        .min(canvas.img.height() as f32 - 1.0) as i32;
+        .map(|r| r.bottom)
+        .fold(f32::NEG_INFINITY, f32::max);
+    let min_y = top.floor().max(0.0) as i32;
+    let max_y = bottom.ceil().min(canvas.img.height() as f32 - 1.0) as i32;
+    let mut crossings: Vec<(f32, i32)> = Vec::new();
     for py in min_y..=max_y {
         if canvas.budget == 0 {
             return;
         }
         let y = py as f32 + 0.5;
-        let mut x_intersections = Vec::new();
-        for i in 0..pts.len() {
-            let (x0, y0) = pts[i];
-            let (x1, y1) = pts[(i + 1) % pts.len()];
-            if (y0 <= y && y1 > y) || (y1 <= y && y0 > y) {
-                let x = x0 + (y - y0) * (x1 - x0) / (y1 - y0);
-                if x.is_finite() {
-                    x_intersections.push(x);
+        crossings.clear();
+        for ring in rings.iter().filter(|r| r.top <= y && y <= r.bottom) {
+            let pts = ring.pts;
+            for (i, &(x0, y0)) in pts.iter().enumerate() {
+                let (x1, y1) = pts[(i + 1) % pts.len()];
+                if (y0 <= y && y1 > y) || (y1 <= y && y0 > y) {
+                    let x = x0 + (y - y0) * (x1 - x0) / (y1 - y0);
+                    if x.is_finite() {
+                        crossings.push((x, if y1 > y0 { 1 } else { -1 }));
+                    }
                 }
             }
         }
-        x_intersections.sort_by(f32::total_cmp);
-        for pair in x_intersections.as_chunks::<2>().0 {
-            let x0 = pair[0].floor().max(0.0) as i32;
-            let x1 = pair[1].ceil().min(canvas.img.width() as f32 - 1.0) as i32;
-            for px in x0..=x1 {
-                if !canvas.blend(px, py, c) {
-                    return;
+        crossings.sort_by(|p, q| p.0.total_cmp(&q.0));
+        // Walk left to right; a span runs from where the scanline enters the shape to where it
+        // leaves.
+        let mut winding = 0;
+        let mut entered = 0.0;
+        for &(x, direction) in &crossings {
+            let was_inside = winding != 0;
+            winding = match rule {
+                FillRule::NonZero => winding + direction,
+                FillRule::EvenOdd => winding ^ 1,
+            };
+            match (was_inside, winding != 0) {
+                (false, true) => entered = x,
+                (true, false) => {
+                    let x0 = entered.floor().max(0.0) as i32;
+                    let x1 = x.ceil().min(canvas.img.width() as f32 - 1.0) as i32;
+                    for px in x0..=x1 {
+                        if !canvas.blend(px, py, c) {
+                            return;
+                        }
+                    }
                 }
+                _ => {}
             }
         }
     }

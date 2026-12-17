@@ -20,8 +20,16 @@ from pathlib import Path
 
 try:
     from fontTools.ttLib import TTFont
+    from fontTools.ttLib.woff2 import haveBrotli
 except ImportError:
-    sys.exit("Error: fontTools is required. Install with `pip install fonttools brotli`.")
+    haveBrotli = False
+
+if not haveBrotli:
+    sys.exit(
+        "WOFF2 generation requires fonttools and Brotli. "
+        "Run `python3 -m pip install -r requirements-fonts.txt` from playground/ "
+        "with the same Python environment as npm."
+    )
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 FONTS_SRC_DIR = REPO_ROOT / "crates" / "presentlib-fonts" / "fonts"

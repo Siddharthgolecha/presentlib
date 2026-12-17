@@ -1,3 +1,5 @@
+import type { LayerMode, PlaybackArtwork } from "../../../crates/presentlib-cli/src/player/player.mjs";
+
 import type {
   BuildInfo,
   CompileOutcome,
@@ -315,6 +317,12 @@ export class PresentlibClient {
       return res ?? [];
     }
     return [];
+  }
+
+  async preparePlayback(revision: number, index: number, mode: LayerMode): Promise<PlaybackArtwork> {
+    return this.sendRequest<PlaybackArtwork>({
+      type: "preparePlayback", revision, index, mode,
+    });
   }
 
   /**

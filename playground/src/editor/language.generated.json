@@ -1,5 +1,6 @@
 {
   "generatedFrom": [
+    "crates/presentlib-ir/src/animation/catalog.json",
     "crates/presentlib-parse/src/html/chart.rs",
     "crates/presentlib-parse/src/html/deck.rs",
     "crates/presentlib-parse/src/html/includes.rs",
@@ -17,6 +18,7 @@
     "crates/presentlib-parse/src/html/smartart.rs",
     "crates/presentlib-parse/src/html/table.rs",
     "crates/presentlib-parse/src/html/tokenizer.rs",
+    "crates/presentlib-style/src/animation.rs",
     "crates/presentlib-style/src/declarations/attrs.rs",
     "crates/presentlib-style/src/declarations/background.rs",
     "crates/presentlib-style/src/declarations/border.rs",
@@ -111,6 +113,10 @@
         {
           "name": "animate-order",
           "description": "Explicit animation sequence order integer"
+        },
+        {
+          "name": "animate-sequence",
+          "description": "JSON array of ordered PowerPoint animation steps"
         },
         {
           "name": "animate-trigger",
@@ -314,6 +320,10 @@
           "description": "External margin"
         },
         {
+          "name": "morph-id",
+          "description": "Match the same editable object on adjacent slides"
+        },
+        {
           "name": "opacity",
           "description": "Opacity between 0 and 1"
         },
@@ -499,6 +509,10 @@
         {
           "name": "animate-order",
           "description": "Explicit animation sequence order integer"
+        },
+        {
+          "name": "animate-sequence",
+          "description": "JSON array of ordered PowerPoint animation steps"
         },
         {
           "name": "animate-trigger",
@@ -696,6 +710,10 @@
         {
           "name": "margin",
           "description": "External margin"
+        },
+        {
+          "name": "morph-id",
+          "description": "Match the same editable object on adjacent slides"
         },
         {
           "name": "opacity",
@@ -885,6 +903,10 @@
           "description": "Explicit animation sequence order integer"
         },
         {
+          "name": "animate-sequence",
+          "description": "JSON array of ordered PowerPoint animation steps"
+        },
+        {
           "name": "animate-trigger",
           "description": "Animation trigger timing",
           "values": [
@@ -1080,6 +1102,10 @@
         {
           "name": "margin",
           "description": "External margin"
+        },
+        {
+          "name": "morph-id",
+          "description": "Match the same editable object on adjacent slides"
         },
         {
           "name": "opacity",
@@ -1269,6 +1295,10 @@
           "description": "Explicit animation sequence order integer"
         },
         {
+          "name": "animate-sequence",
+          "description": "JSON array of ordered PowerPoint animation steps"
+        },
+        {
           "name": "animate-trigger",
           "description": "Animation trigger timing",
           "values": [
@@ -1464,6 +1494,10 @@
         {
           "name": "margin",
           "description": "External margin"
+        },
+        {
+          "name": "morph-id",
+          "description": "Match the same editable object on adjacent slides"
         },
         {
           "name": "opacity",
@@ -1653,6 +1687,10 @@
           "description": "Explicit animation sequence order integer"
         },
         {
+          "name": "animate-sequence",
+          "description": "JSON array of ordered PowerPoint animation steps"
+        },
+        {
           "name": "animate-trigger",
           "description": "Animation trigger timing",
           "values": [
@@ -1850,6 +1888,10 @@
           "description": "External margin"
         },
         {
+          "name": "morph-id",
+          "description": "Match the same editable object on adjacent slides"
+        },
+        {
           "name": "opacity",
           "description": "Opacity between 0 and 1"
         },
@@ -2035,6 +2077,10 @@
         {
           "name": "animate-order",
           "description": "Explicit animation sequence order integer"
+        },
+        {
+          "name": "animate-sequence",
+          "description": "JSON array of ordered PowerPoint animation steps"
         },
         {
           "name": "animate-trigger",
@@ -2248,6 +2294,10 @@
         {
           "name": "margin",
           "description": "External margin"
+        },
+        {
+          "name": "morph-id",
+          "description": "Match the same editable object on adjacent slides"
         },
         {
           "name": "muted",
@@ -2576,6 +2626,10 @@
           "description": "Explicit animation sequence order integer"
         },
         {
+          "name": "animate-sequence",
+          "description": "JSON array of ordered PowerPoint animation steps"
+        },
+        {
           "name": "animate-trigger",
           "description": "Animation trigger timing",
           "values": [
@@ -2771,6 +2825,10 @@
         {
           "name": "margin",
           "description": "External margin"
+        },
+        {
+          "name": "morph-id",
+          "description": "Match the same editable object on adjacent slides"
         },
         {
           "name": "opacity",
@@ -2960,6 +3018,10 @@
           "description": "Explicit animation sequence order integer"
         },
         {
+          "name": "animate-sequence",
+          "description": "JSON array of ordered PowerPoint animation steps"
+        },
+        {
           "name": "animate-trigger",
           "description": "Animation trigger timing",
           "values": [
@@ -3155,6 +3217,10 @@
         {
           "name": "margin",
           "description": "External margin"
+        },
+        {
+          "name": "morph-id",
+          "description": "Match the same editable object on adjacent slides"
         },
         {
           "name": "opacity",
@@ -3349,6 +3415,10 @@
           "description": "Explicit animation sequence order integer"
         },
         {
+          "name": "animate-sequence",
+          "description": "JSON array of ordered PowerPoint animation steps"
+        },
+        {
           "name": "animate-trigger",
           "description": "Animation trigger timing",
           "values": [
@@ -3544,6 +3614,10 @@
         {
           "name": "margin",
           "description": "External margin"
+        },
+        {
+          "name": "morph-id",
+          "description": "Match the same editable object on adjacent slides"
         },
         {
           "name": "opacity",
@@ -3733,6 +3807,10 @@
           "description": "Explicit animation sequence order integer"
         },
         {
+          "name": "animate-sequence",
+          "description": "JSON array of ordered PowerPoint animation steps"
+        },
+        {
           "name": "animate-trigger",
           "description": "Animation trigger timing",
           "values": [
@@ -3930,6 +4008,10 @@
           "description": "External margin"
         },
         {
+          "name": "morph-id",
+          "description": "Match the same editable object on adjacent slides"
+        },
+        {
           "name": "opacity",
           "description": "Opacity between 0 and 1"
         },
@@ -4116,6 +4198,10 @@
         {
           "name": "animate-order",
           "description": "Explicit animation sequence order integer"
+        },
+        {
+          "name": "animate-sequence",
+          "description": "JSON array of ordered PowerPoint animation steps"
         },
         {
           "name": "animate-trigger",
@@ -4333,6 +4419,10 @@
           ]
         },
         {
+          "name": "morph-id",
+          "description": "Match the same editable object on adjacent slides"
+        },
+        {
           "name": "opacity",
           "description": "Opacity between 0 and 1"
         },
@@ -4542,6 +4632,10 @@
           "description": "Explicit animation sequence order integer"
         },
         {
+          "name": "animate-sequence",
+          "description": "JSON array of ordered PowerPoint animation steps"
+        },
+        {
           "name": "animate-trigger",
           "description": "Animation trigger timing",
           "values": [
@@ -4737,6 +4831,10 @@
         {
           "name": "margin",
           "description": "External margin"
+        },
+        {
+          "name": "morph-id",
+          "description": "Match the same editable object on adjacent slides"
         },
         {
           "name": "opacity",
@@ -4926,6 +5024,10 @@
           "description": "Explicit animation sequence order integer"
         },
         {
+          "name": "animate-sequence",
+          "description": "JSON array of ordered PowerPoint animation steps"
+        },
+        {
           "name": "animate-trigger",
           "description": "Animation trigger timing",
           "values": [
@@ -5121,6 +5223,10 @@
         {
           "name": "margin",
           "description": "External margin"
+        },
+        {
+          "name": "morph-id",
+          "description": "Match the same editable object on adjacent slides"
         },
         {
           "name": "opacity",
@@ -5313,6 +5419,10 @@
         {
           "name": "animate-order",
           "description": "Explicit animation sequence order integer"
+        },
+        {
+          "name": "animate-sequence",
+          "description": "JSON array of ordered PowerPoint animation steps"
         },
         {
           "name": "animate-trigger",
@@ -5578,6 +5688,10 @@
           "description": "External margin"
         },
         {
+          "name": "morph-id",
+          "description": "Match the same editable object on adjacent slides"
+        },
+        {
           "name": "opacity",
           "description": "Opacity between 0 and 1"
         },
@@ -5793,6 +5907,10 @@
           "description": "Explicit animation sequence order integer"
         },
         {
+          "name": "animate-sequence",
+          "description": "JSON array of ordered PowerPoint animation steps"
+        },
+        {
           "name": "animate-trigger",
           "description": "Animation trigger timing",
           "values": [
@@ -5988,6 +6106,10 @@
         {
           "name": "margin",
           "description": "External margin"
+        },
+        {
+          "name": "morph-id",
+          "description": "Match the same editable object on adjacent slides"
         },
         {
           "name": "opacity",
@@ -6177,6 +6299,10 @@
           "description": "Explicit animation sequence order integer"
         },
         {
+          "name": "animate-sequence",
+          "description": "JSON array of ordered PowerPoint animation steps"
+        },
+        {
           "name": "animate-trigger",
           "description": "Animation trigger timing",
           "values": [
@@ -6372,6 +6498,10 @@
         {
           "name": "margin",
           "description": "External margin"
+        },
+        {
+          "name": "morph-id",
+          "description": "Match the same editable object on adjacent slides"
         },
         {
           "name": "opacity",
@@ -6561,6 +6691,10 @@
           "description": "Explicit animation sequence order integer"
         },
         {
+          "name": "animate-sequence",
+          "description": "JSON array of ordered PowerPoint animation steps"
+        },
+        {
           "name": "animate-trigger",
           "description": "Animation trigger timing",
           "values": [
@@ -6758,6 +6892,10 @@
           "description": "External margin"
         },
         {
+          "name": "morph-id",
+          "description": "Match the same editable object on adjacent slides"
+        },
+        {
           "name": "opacity",
           "description": "Opacity between 0 and 1"
         },
@@ -6943,6 +7081,10 @@
         {
           "name": "animate-order",
           "description": "Explicit animation sequence order integer"
+        },
+        {
+          "name": "animate-sequence",
+          "description": "JSON array of ordered PowerPoint animation steps"
         },
         {
           "name": "animate-trigger",
@@ -7175,6 +7317,10 @@
           "description": "External margin"
         },
         {
+          "name": "morph-id",
+          "description": "Match the same editable object on adjacent slides"
+        },
+        {
           "name": "opacity",
           "description": "Opacity between 0 and 1"
         },
@@ -7370,6 +7516,10 @@
           "description": "Explicit animation sequence order integer"
         },
         {
+          "name": "animate-sequence",
+          "description": "JSON array of ordered PowerPoint animation steps"
+        },
+        {
           "name": "animate-trigger",
           "description": "Animation trigger timing",
           "values": [
@@ -7565,6 +7715,10 @@
         {
           "name": "margin",
           "description": "External margin"
+        },
+        {
+          "name": "morph-id",
+          "description": "Match the same editable object on adjacent slides"
         },
         {
           "name": "opacity",
@@ -7754,6 +7908,10 @@
           "description": "Explicit animation sequence order integer"
         },
         {
+          "name": "animate-sequence",
+          "description": "JSON array of ordered PowerPoint animation steps"
+        },
+        {
           "name": "animate-trigger",
           "description": "Animation trigger timing",
           "values": [
@@ -7949,6 +8107,10 @@
         {
           "name": "margin",
           "description": "External margin"
+        },
+        {
+          "name": "morph-id",
+          "description": "Match the same editable object on adjacent slides"
         },
         {
           "name": "opacity",
@@ -8138,6 +8300,10 @@
           "description": "Explicit animation sequence order integer"
         },
         {
+          "name": "animate-sequence",
+          "description": "JSON array of ordered PowerPoint animation steps"
+        },
+        {
           "name": "animate-trigger",
           "description": "Animation trigger timing",
           "values": [
@@ -8333,6 +8499,10 @@
         {
           "name": "margin",
           "description": "External margin"
+        },
+        {
+          "name": "morph-id",
+          "description": "Match the same editable object on adjacent slides"
         },
         {
           "name": "opacity",
@@ -8522,6 +8692,10 @@
           "description": "Explicit animation sequence order integer"
         },
         {
+          "name": "animate-sequence",
+          "description": "JSON array of ordered PowerPoint animation steps"
+        },
+        {
           "name": "animate-trigger",
           "description": "Animation trigger timing",
           "values": [
@@ -8719,6 +8893,10 @@
           "description": "External margin"
         },
         {
+          "name": "morph-id",
+          "description": "Match the same editable object on adjacent slides"
+        },
+        {
           "name": "opacity",
           "description": "Opacity between 0 and 1"
         },
@@ -8904,6 +9082,10 @@
         {
           "name": "animate-order",
           "description": "Explicit animation sequence order integer"
+        },
+        {
+          "name": "animate-sequence",
+          "description": "JSON array of ordered PowerPoint animation steps"
         },
         {
           "name": "animate-trigger",
@@ -9140,6 +9322,10 @@
           "description": "External margin"
         },
         {
+          "name": "morph-id",
+          "description": "Match the same editable object on adjacent slides"
+        },
+        {
           "name": "opacity",
           "description": "Opacity between 0 and 1"
         },
@@ -9369,6 +9555,10 @@
           "description": "Explicit animation sequence order integer"
         },
         {
+          "name": "animate-sequence",
+          "description": "JSON array of ordered PowerPoint animation steps"
+        },
+        {
           "name": "animate-trigger",
           "description": "Animation trigger timing",
           "values": [
@@ -9572,6 +9762,10 @@
         {
           "name": "min",
           "description": "Minimum range value (default 0)"
+        },
+        {
+          "name": "morph-id",
+          "description": "Match the same editable object on adjacent slides"
         },
         {
           "name": "opacity",
@@ -9814,6 +10008,10 @@
           "description": "Explicit animation sequence order integer"
         },
         {
+          "name": "animate-sequence",
+          "description": "JSON array of ordered PowerPoint animation steps"
+        },
+        {
           "name": "animate-trigger",
           "description": "Animation trigger timing",
           "values": [
@@ -10009,6 +10207,10 @@
         {
           "name": "margin",
           "description": "External margin"
+        },
+        {
+          "name": "morph-id",
+          "description": "Match the same editable object on adjacent slides"
         },
         {
           "name": "opacity",
@@ -10228,6 +10430,10 @@
           "description": "Explicit animation sequence order integer"
         },
         {
+          "name": "animate-sequence",
+          "description": "JSON array of ordered PowerPoint animation steps"
+        },
+        {
           "name": "animate-trigger",
           "description": "Animation trigger timing",
           "values": [
@@ -10423,6 +10629,10 @@
         {
           "name": "margin",
           "description": "External margin"
+        },
+        {
+          "name": "morph-id",
+          "description": "Match the same editable object on adjacent slides"
         },
         {
           "name": "opacity",
@@ -10534,6 +10744,21 @@
       "description": "Root container defining presentation title, theme, size, and metadata",
       "attributes": [
         {
+          "name": "advance-after",
+          "description": "Time before automatic advance or none",
+          "values": [
+            "none"
+          ]
+        },
+        {
+          "name": "advance-on-click",
+          "description": "Advance on a stage click",
+          "values": [
+            "true",
+            "false"
+          ]
+        },
+        {
           "name": "author",
           "description": "Document author metadata"
         },
@@ -10582,8 +10807,9 @@
         },
         {
           "name": "transition",
-          "description": "Default slide transition",
+          "description": "Slide transition effect",
           "values": [
+            "none",
             "fade",
             "push",
             "wipe",
@@ -10593,7 +10819,49 @@
             "split",
             "reveal",
             "cover",
-            "none"
+            "blinds",
+            "checkerboard",
+            "circle",
+            "dissolve",
+            "comb",
+            "diamond",
+            "newsflash",
+            "plus",
+            "random",
+            "random-bars",
+            "strips",
+            "wedge",
+            "wheel",
+            "flash",
+            "vortex",
+            "switch",
+            "flip",
+            "ripple",
+            "honeycomb",
+            "prism",
+            "doors",
+            "window",
+            "ferris-wheel",
+            "gallery",
+            "conveyor",
+            "pan",
+            "glitter",
+            "warp",
+            "fly-through",
+            "shred",
+            "reveal-smooth",
+            "wheel-reverse",
+            "fall-over",
+            "drape",
+            "curtains",
+            "wind",
+            "prestige",
+            "fracture",
+            "crush",
+            "peel-off",
+            "page-curl",
+            "airplane",
+            "origami"
           ]
         },
         {
@@ -10603,12 +10871,78 @@
             "left",
             "right",
             "up",
-            "down"
+            "down",
+            "up-left",
+            "up-right",
+            "down-left",
+            "down-right",
+            "center"
+          ]
+        },
+        {
+          "name": "transition-direction",
+          "description": "Alias of transition-dir",
+          "values": [
+            "left",
+            "right",
+            "up",
+            "down",
+            "up-left",
+            "up-right",
+            "down-left",
+            "down-right",
+            "center"
           ]
         },
         {
           "name": "transition-duration",
-          "description": "Transition duration in ms"
+          "description": "Exact duration in milliseconds or seconds"
+        },
+        {
+          "name": "transition-option",
+          "description": "Effect-specific option",
+          "values": [
+            "smooth",
+            "through-black",
+            "in",
+            "out",
+            "horizontal",
+            "vertical",
+            "horizontal-in",
+            "horizontal-out",
+            "vertical-in",
+            "vertical-out",
+            "1-spoke",
+            "2-spokes",
+            "3-spokes",
+            "4-spokes",
+            "8-spokes",
+            "objects",
+            "words",
+            "characters",
+            "diamond",
+            "hexagon",
+            "inverted",
+            "content",
+            "content-inverted",
+            "in-bounce",
+            "out-bounce",
+            "strips-in",
+            "strips-out",
+            "rectangle-in",
+            "rectangle-out",
+            "single",
+            "double"
+          ]
+        },
+        {
+          "name": "transition-speed",
+          "description": "Legacy PowerPoint speed",
+          "values": [
+            "fast",
+            "medium",
+            "slow"
+          ]
         }
       ]
     },
@@ -10693,6 +11027,10 @@
         {
           "name": "animate-order",
           "description": "Explicit animation sequence order integer"
+        },
+        {
+          "name": "animate-sequence",
+          "description": "JSON array of ordered PowerPoint animation steps"
         },
         {
           "name": "animate-trigger",
@@ -10890,6 +11228,10 @@
         {
           "name": "margin",
           "description": "External margin"
+        },
+        {
+          "name": "morph-id",
+          "description": "Match the same editable object on adjacent slides"
         },
         {
           "name": "opacity",
@@ -11079,6 +11421,10 @@
           "description": "Explicit animation sequence order integer"
         },
         {
+          "name": "animate-sequence",
+          "description": "JSON array of ordered PowerPoint animation steps"
+        },
+        {
           "name": "animate-trigger",
           "description": "Animation trigger timing",
           "values": [
@@ -11274,6 +11620,10 @@
         {
           "name": "margin",
           "description": "External margin"
+        },
+        {
+          "name": "morph-id",
+          "description": "Match the same editable object on adjacent slides"
         },
         {
           "name": "opacity",
@@ -11463,6 +11813,10 @@
           "description": "Explicit animation sequence order integer"
         },
         {
+          "name": "animate-sequence",
+          "description": "JSON array of ordered PowerPoint animation steps"
+        },
+        {
           "name": "animate-trigger",
           "description": "Animation trigger timing",
           "values": [
@@ -11658,6 +12012,10 @@
         {
           "name": "margin",
           "description": "External margin"
+        },
+        {
+          "name": "morph-id",
+          "description": "Match the same editable object on adjacent slides"
         },
         {
           "name": "opacity",
@@ -11847,6 +12205,10 @@
           "description": "Explicit animation sequence order integer"
         },
         {
+          "name": "animate-sequence",
+          "description": "JSON array of ordered PowerPoint animation steps"
+        },
+        {
           "name": "animate-trigger",
           "description": "Animation trigger timing",
           "values": [
@@ -12042,6 +12404,10 @@
         {
           "name": "margin",
           "description": "External margin"
+        },
+        {
+          "name": "morph-id",
+          "description": "Match the same editable object on adjacent slides"
         },
         {
           "name": "opacity",
@@ -12252,6 +12618,10 @@
           "description": "Explicit animation sequence order integer"
         },
         {
+          "name": "animate-sequence",
+          "description": "JSON array of ordered PowerPoint animation steps"
+        },
+        {
           "name": "animate-trigger",
           "description": "Animation trigger timing",
           "values": [
@@ -12447,6 +12817,10 @@
         {
           "name": "margin",
           "description": "External margin"
+        },
+        {
+          "name": "morph-id",
+          "description": "Match the same editable object on adjacent slides"
         },
         {
           "name": "opacity",
@@ -12636,6 +13010,10 @@
           "description": "Explicit animation sequence order integer"
         },
         {
+          "name": "animate-sequence",
+          "description": "JSON array of ordered PowerPoint animation steps"
+        },
+        {
           "name": "animate-trigger",
           "description": "Animation trigger timing",
           "values": [
@@ -12831,6 +13209,10 @@
         {
           "name": "margin",
           "description": "External margin"
+        },
+        {
+          "name": "morph-id",
+          "description": "Match the same editable object on adjacent slides"
         },
         {
           "name": "opacity",
@@ -13020,6 +13402,10 @@
           "description": "Explicit animation sequence order integer"
         },
         {
+          "name": "animate-sequence",
+          "description": "JSON array of ordered PowerPoint animation steps"
+        },
+        {
           "name": "animate-trigger",
           "description": "Animation trigger timing",
           "values": [
@@ -13215,6 +13601,10 @@
         {
           "name": "margin",
           "description": "External margin"
+        },
+        {
+          "name": "morph-id",
+          "description": "Match the same editable object on adjacent slides"
         },
         {
           "name": "opacity",
@@ -13404,6 +13794,10 @@
           "description": "Explicit animation sequence order integer"
         },
         {
+          "name": "animate-sequence",
+          "description": "JSON array of ordered PowerPoint animation steps"
+        },
+        {
           "name": "animate-trigger",
           "description": "Animation trigger timing",
           "values": [
@@ -13599,6 +13993,10 @@
         {
           "name": "margin",
           "description": "External margin"
+        },
+        {
+          "name": "morph-id",
+          "description": "Match the same editable object on adjacent slides"
         },
         {
           "name": "opacity",
@@ -13823,6 +14221,10 @@
           "description": "Explicit animation sequence order integer"
         },
         {
+          "name": "animate-sequence",
+          "description": "JSON array of ordered PowerPoint animation steps"
+        },
+        {
           "name": "animate-trigger",
           "description": "Animation trigger timing",
           "values": [
@@ -14018,6 +14420,10 @@
         {
           "name": "margin",
           "description": "External margin"
+        },
+        {
+          "name": "morph-id",
+          "description": "Match the same editable object on adjacent slides"
         },
         {
           "name": "opacity",
@@ -14207,6 +14613,10 @@
           "description": "Explicit animation sequence order integer"
         },
         {
+          "name": "animate-sequence",
+          "description": "JSON array of ordered PowerPoint animation steps"
+        },
+        {
           "name": "animate-trigger",
           "description": "Animation trigger timing",
           "values": [
@@ -14402,6 +14812,10 @@
         {
           "name": "margin",
           "description": "External margin"
+        },
+        {
+          "name": "morph-id",
+          "description": "Match the same editable object on adjacent slides"
         },
         {
           "name": "opacity",
@@ -14591,6 +15005,10 @@
           "description": "Explicit animation sequence order integer"
         },
         {
+          "name": "animate-sequence",
+          "description": "JSON array of ordered PowerPoint animation steps"
+        },
+        {
           "name": "animate-trigger",
           "description": "Animation trigger timing",
           "values": [
@@ -14786,6 +15204,10 @@
         {
           "name": "margin",
           "description": "External margin"
+        },
+        {
+          "name": "morph-id",
+          "description": "Match the same editable object on adjacent slides"
         },
         {
           "name": "opacity",
@@ -14975,6 +15397,10 @@
           "description": "Explicit animation sequence order integer"
         },
         {
+          "name": "animate-sequence",
+          "description": "JSON array of ordered PowerPoint animation steps"
+        },
+        {
           "name": "animate-trigger",
           "description": "Animation trigger timing",
           "values": [
@@ -15172,6 +15598,10 @@
           "description": "External margin"
         },
         {
+          "name": "morph-id",
+          "description": "Match the same editable object on adjacent slides"
+        },
+        {
           "name": "opacity",
           "description": "Opacity between 0 and 1"
         },
@@ -15357,6 +15787,10 @@
         {
           "name": "animate-order",
           "description": "Explicit animation sequence order integer"
+        },
+        {
+          "name": "animate-sequence",
+          "description": "JSON array of ordered PowerPoint animation steps"
         },
         {
           "name": "animate-trigger",
@@ -15560,6 +15994,10 @@
           "description": "External margin"
         },
         {
+          "name": "morph-id",
+          "description": "Match the same editable object on adjacent slides"
+        },
+        {
           "name": "opacity",
           "description": "Opacity between 0 and 1"
         },
@@ -15745,6 +16183,10 @@
         {
           "name": "animate-order",
           "description": "Explicit animation sequence order integer"
+        },
+        {
+          "name": "animate-sequence",
+          "description": "JSON array of ordered PowerPoint animation steps"
         },
         {
           "name": "animate-trigger",
@@ -15942,6 +16384,10 @@
         {
           "name": "margin",
           "description": "External margin"
+        },
+        {
+          "name": "morph-id",
+          "description": "Match the same editable object on adjacent slides"
         },
         {
           "name": "opacity",
@@ -16131,6 +16577,10 @@
           "description": "Explicit animation sequence order integer"
         },
         {
+          "name": "animate-sequence",
+          "description": "JSON array of ordered PowerPoint animation steps"
+        },
+        {
           "name": "animate-trigger",
           "description": "Animation trigger timing",
           "values": [
@@ -16326,6 +16776,10 @@
         {
           "name": "margin",
           "description": "External margin"
+        },
+        {
+          "name": "morph-id",
+          "description": "Match the same editable object on adjacent slides"
         },
         {
           "name": "opacity",
@@ -16515,6 +16969,10 @@
           "description": "Explicit animation sequence order integer"
         },
         {
+          "name": "animate-sequence",
+          "description": "JSON array of ordered PowerPoint animation steps"
+        },
+        {
           "name": "animate-trigger",
           "description": "Animation trigger timing",
           "values": [
@@ -16710,6 +17168,10 @@
         {
           "name": "margin",
           "description": "External margin"
+        },
+        {
+          "name": "morph-id",
+          "description": "Match the same editable object on adjacent slides"
         },
         {
           "name": "opacity",
@@ -16899,6 +17361,10 @@
           "description": "Explicit animation sequence order integer"
         },
         {
+          "name": "animate-sequence",
+          "description": "JSON array of ordered PowerPoint animation steps"
+        },
+        {
           "name": "animate-trigger",
           "description": "Animation trigger timing",
           "values": [
@@ -17094,6 +17560,10 @@
         {
           "name": "margin",
           "description": "External margin"
+        },
+        {
+          "name": "morph-id",
+          "description": "Match the same editable object on adjacent slides"
         },
         {
           "name": "opacity",
@@ -17283,6 +17753,10 @@
           "description": "Explicit animation sequence order integer"
         },
         {
+          "name": "animate-sequence",
+          "description": "JSON array of ordered PowerPoint animation steps"
+        },
+        {
           "name": "animate-trigger",
           "description": "Animation trigger timing",
           "values": [
@@ -17478,6 +17952,10 @@
         {
           "name": "margin",
           "description": "External margin"
+        },
+        {
+          "name": "morph-id",
+          "description": "Match the same editable object on adjacent slides"
         },
         {
           "name": "opacity",
@@ -17667,6 +18145,10 @@
           "description": "Explicit animation sequence order integer"
         },
         {
+          "name": "animate-sequence",
+          "description": "JSON array of ordered PowerPoint animation steps"
+        },
+        {
           "name": "animate-trigger",
           "description": "Animation trigger timing",
           "values": [
@@ -17862,6 +18344,10 @@
         {
           "name": "margin",
           "description": "External margin"
+        },
+        {
+          "name": "morph-id",
+          "description": "Match the same editable object on adjacent slides"
         },
         {
           "name": "opacity",
@@ -18051,6 +18537,10 @@
           "description": "Explicit animation sequence order integer"
         },
         {
+          "name": "animate-sequence",
+          "description": "JSON array of ordered PowerPoint animation steps"
+        },
+        {
           "name": "animate-trigger",
           "description": "Animation trigger timing",
           "values": [
@@ -18246,6 +18736,10 @@
         {
           "name": "margin",
           "description": "External margin"
+        },
+        {
+          "name": "morph-id",
+          "description": "Match the same editable object on adjacent slides"
         },
         {
           "name": "opacity",
@@ -18440,6 +18934,10 @@
           "description": "Explicit animation sequence order integer"
         },
         {
+          "name": "animate-sequence",
+          "description": "JSON array of ordered PowerPoint animation steps"
+        },
+        {
           "name": "animate-trigger",
           "description": "Animation trigger timing",
           "values": [
@@ -18635,6 +19133,10 @@
         {
           "name": "margin",
           "description": "External margin"
+        },
+        {
+          "name": "morph-id",
+          "description": "Match the same editable object on adjacent slides"
         },
         {
           "name": "opacity",
@@ -18824,6 +19326,10 @@
           "description": "Explicit animation sequence order integer"
         },
         {
+          "name": "animate-sequence",
+          "description": "JSON array of ordered PowerPoint animation steps"
+        },
+        {
           "name": "animate-trigger",
           "description": "Animation trigger timing",
           "values": [
@@ -19019,6 +19525,10 @@
         {
           "name": "margin",
           "description": "External margin"
+        },
+        {
+          "name": "morph-id",
+          "description": "Match the same editable object on adjacent slides"
         },
         {
           "name": "opacity",
@@ -19234,6 +19744,10 @@
           "description": "Explicit animation sequence order integer"
         },
         {
+          "name": "animate-sequence",
+          "description": "JSON array of ordered PowerPoint animation steps"
+        },
+        {
           "name": "animate-trigger",
           "description": "Animation trigger timing",
           "values": [
@@ -19429,6 +19943,10 @@
         {
           "name": "margin",
           "description": "External margin"
+        },
+        {
+          "name": "morph-id",
+          "description": "Match the same editable object on adjacent slides"
         },
         {
           "name": "opacity",
@@ -19618,6 +20136,10 @@
           "description": "Explicit animation sequence order integer"
         },
         {
+          "name": "animate-sequence",
+          "description": "JSON array of ordered PowerPoint animation steps"
+        },
+        {
           "name": "animate-trigger",
           "description": "Animation trigger timing",
           "values": [
@@ -19813,6 +20335,10 @@
         {
           "name": "margin",
           "description": "External margin"
+        },
+        {
+          "name": "morph-id",
+          "description": "Match the same editable object on adjacent slides"
         },
         {
           "name": "name",
@@ -20011,6 +20537,10 @@
           "description": "Explicit animation sequence order integer"
         },
         {
+          "name": "animate-sequence",
+          "description": "JSON array of ordered PowerPoint animation steps"
+        },
+        {
           "name": "animate-trigger",
           "description": "Animation trigger timing",
           "values": [
@@ -20219,6 +20749,10 @@
         {
           "name": "margin",
           "description": "External margin"
+        },
+        {
+          "name": "morph-id",
+          "description": "Match the same editable object on adjacent slides"
         },
         {
           "name": "opacity",
@@ -20413,6 +20947,10 @@
           "description": "Explicit animation sequence order integer"
         },
         {
+          "name": "animate-sequence",
+          "description": "JSON array of ordered PowerPoint animation steps"
+        },
+        {
           "name": "animate-trigger",
           "description": "Animation trigger timing",
           "values": [
@@ -20621,6 +21159,10 @@
         {
           "name": "margin",
           "description": "External margin"
+        },
+        {
+          "name": "morph-id",
+          "description": "Match the same editable object on adjacent slides"
         },
         {
           "name": "opacity",
@@ -20824,6 +21366,10 @@
         {
           "name": "animate-order",
           "description": "Explicit animation sequence order integer"
+        },
+        {
+          "name": "animate-sequence",
+          "description": "JSON array of ordered PowerPoint animation steps"
         },
         {
           "name": "animate-trigger",
@@ -21035,6 +21581,10 @@
           "description": "External margin"
         },
         {
+          "name": "morph-id",
+          "description": "Match the same editable object on adjacent slides"
+        },
+        {
           "name": "opacity",
           "description": "Opacity between 0 and 1"
         },
@@ -21228,6 +21778,10 @@
         {
           "name": "animate-order",
           "description": "Explicit animation sequence order integer"
+        },
+        {
+          "name": "animate-sequence",
+          "description": "JSON array of ordered PowerPoint animation steps"
         },
         {
           "name": "animate-trigger",
@@ -21427,6 +21981,10 @@
           "description": "External margin"
         },
         {
+          "name": "morph-id",
+          "description": "Match the same editable object on adjacent slides"
+        },
+        {
           "name": "opacity",
           "description": "Opacity between 0 and 1"
         },
@@ -21612,6 +22170,10 @@
         {
           "name": "animate-order",
           "description": "Explicit animation sequence order integer"
+        },
+        {
+          "name": "animate-sequence",
+          "description": "JSON array of ordered PowerPoint animation steps"
         },
         {
           "name": "animate-trigger",
@@ -21835,6 +22397,10 @@
           "description": "External margin"
         },
         {
+          "name": "morph-id",
+          "description": "Match the same editable object on adjacent slides"
+        },
+        {
           "name": "opacity",
           "description": "Opacity between 0 and 1"
         },
@@ -22050,6 +22616,10 @@
           "description": "Explicit animation sequence order integer"
         },
         {
+          "name": "animate-sequence",
+          "description": "JSON array of ordered PowerPoint animation steps"
+        },
+        {
           "name": "animate-trigger",
           "description": "Animation trigger timing",
           "values": [
@@ -22245,6 +22815,10 @@
         {
           "name": "margin",
           "description": "External margin"
+        },
+        {
+          "name": "morph-id",
+          "description": "Match the same editable object on adjacent slides"
         },
         {
           "name": "opacity",
@@ -22434,6 +23008,10 @@
           "description": "Explicit animation sequence order integer"
         },
         {
+          "name": "animate-sequence",
+          "description": "JSON array of ordered PowerPoint animation steps"
+        },
+        {
           "name": "animate-trigger",
           "description": "Animation trigger timing",
           "values": [
@@ -22629,6 +23207,10 @@
         {
           "name": "margin",
           "description": "External margin"
+        },
+        {
+          "name": "morph-id",
+          "description": "Match the same editable object on adjacent slides"
         },
         {
           "name": "opacity",
@@ -22818,6 +23400,10 @@
           "description": "Explicit animation sequence order integer"
         },
         {
+          "name": "animate-sequence",
+          "description": "JSON array of ordered PowerPoint animation steps"
+        },
+        {
           "name": "animate-trigger",
           "description": "Animation trigger timing",
           "values": [
@@ -23013,6 +23599,10 @@
         {
           "name": "margin",
           "description": "External margin"
+        },
+        {
+          "name": "morph-id",
+          "description": "Match the same editable object on adjacent slides"
         },
         {
           "name": "opacity",
@@ -23226,6 +23816,10 @@
           "description": "Explicit animation sequence order integer"
         },
         {
+          "name": "animate-sequence",
+          "description": "JSON array of ordered PowerPoint animation steps"
+        },
+        {
           "name": "animate-trigger",
           "description": "Animation trigger timing",
           "values": [
@@ -23421,6 +24015,10 @@
         {
           "name": "margin",
           "description": "External margin"
+        },
+        {
+          "name": "morph-id",
+          "description": "Match the same editable object on adjacent slides"
         },
         {
           "name": "opacity",
@@ -23633,6 +24231,10 @@
           "description": "Explicit animation sequence order integer"
         },
         {
+          "name": "animate-sequence",
+          "description": "JSON array of ordered PowerPoint animation steps"
+        },
+        {
           "name": "animate-trigger",
           "description": "Animation trigger timing",
           "values": [
@@ -23828,6 +24430,10 @@
         {
           "name": "margin",
           "description": "External margin"
+        },
+        {
+          "name": "morph-id",
+          "description": "Match the same editable object on adjacent slides"
         },
         {
           "name": "opacity",
@@ -24017,6 +24623,10 @@
           "description": "Explicit animation sequence order integer"
         },
         {
+          "name": "animate-sequence",
+          "description": "JSON array of ordered PowerPoint animation steps"
+        },
+        {
           "name": "animate-trigger",
           "description": "Animation trigger timing",
           "values": [
@@ -24212,6 +24822,10 @@
         {
           "name": "margin",
           "description": "External margin"
+        },
+        {
+          "name": "morph-id",
+          "description": "Match the same editable object on adjacent slides"
         },
         {
           "name": "opacity",
@@ -24401,6 +25015,10 @@
           "description": "Explicit animation sequence order integer"
         },
         {
+          "name": "animate-sequence",
+          "description": "JSON array of ordered PowerPoint animation steps"
+        },
+        {
           "name": "animate-trigger",
           "description": "Animation trigger timing",
           "values": [
@@ -24596,6 +25214,10 @@
         {
           "name": "margin",
           "description": "External margin"
+        },
+        {
+          "name": "morph-id",
+          "description": "Match the same editable object on adjacent slides"
         },
         {
           "name": "opacity",
@@ -24785,6 +25407,10 @@
           "description": "Explicit animation sequence order integer"
         },
         {
+          "name": "animate-sequence",
+          "description": "JSON array of ordered PowerPoint animation steps"
+        },
+        {
           "name": "animate-trigger",
           "description": "Animation trigger timing",
           "values": [
@@ -24980,6 +25606,10 @@
         {
           "name": "margin",
           "description": "External margin"
+        },
+        {
+          "name": "morph-id",
+          "description": "Match the same editable object on adjacent slides"
         },
         {
           "name": "opacity",
@@ -25169,6 +25799,10 @@
           "description": "Explicit animation sequence order integer"
         },
         {
+          "name": "animate-sequence",
+          "description": "JSON array of ordered PowerPoint animation steps"
+        },
+        {
           "name": "animate-trigger",
           "description": "Animation trigger timing",
           "values": [
@@ -25366,6 +26000,10 @@
           "description": "External margin"
         },
         {
+          "name": "morph-id",
+          "description": "Match the same editable object on adjacent slides"
+        },
+        {
           "name": "opacity",
           "description": "Opacity between 0 and 1"
         },
@@ -25552,6 +26190,10 @@
         {
           "name": "animate-order",
           "description": "Explicit animation sequence order integer"
+        },
+        {
+          "name": "animate-sequence",
+          "description": "JSON array of ordered PowerPoint animation steps"
         },
         {
           "name": "animate-trigger",
@@ -25767,6 +26409,10 @@
           "description": "Minimum range bound"
         },
         {
+          "name": "morph-id",
+          "description": "Match the same editable object on adjacent slides"
+        },
+        {
           "name": "opacity",
           "description": "Opacity between 0 and 1"
         },
@@ -25962,6 +26608,10 @@
           "description": "Explicit animation sequence order integer"
         },
         {
+          "name": "animate-sequence",
+          "description": "JSON array of ordered PowerPoint animation steps"
+        },
+        {
           "name": "animate-trigger",
           "description": "Animation trigger timing",
           "values": [
@@ -26157,6 +26807,10 @@
         {
           "name": "margin",
           "description": "External margin"
+        },
+        {
+          "name": "morph-id",
+          "description": "Match the same editable object on adjacent slides"
         },
         {
           "name": "opacity",
@@ -26346,6 +27000,10 @@
           "description": "Explicit animation sequence order integer"
         },
         {
+          "name": "animate-sequence",
+          "description": "JSON array of ordered PowerPoint animation steps"
+        },
+        {
           "name": "animate-trigger",
           "description": "Animation trigger timing",
           "values": [
@@ -26543,6 +27201,10 @@
           "description": "External margin"
         },
         {
+          "name": "morph-id",
+          "description": "Match the same editable object on adjacent slides"
+        },
+        {
           "name": "opacity",
           "description": "Opacity between 0 and 1"
         },
@@ -26728,6 +27390,10 @@
         {
           "name": "animate-order",
           "description": "Explicit animation sequence order integer"
+        },
+        {
+          "name": "animate-sequence",
+          "description": "JSON array of ordered PowerPoint animation steps"
         },
         {
           "name": "animate-trigger",
@@ -26945,6 +27611,10 @@
           ]
         },
         {
+          "name": "morph-id",
+          "description": "Match the same editable object on adjacent slides"
+        },
+        {
           "name": "opacity",
           "description": "Opacity between 0 and 1"
         },
@@ -27159,6 +27829,10 @@
           "description": "Explicit animation sequence order integer"
         },
         {
+          "name": "animate-sequence",
+          "description": "JSON array of ordered PowerPoint animation steps"
+        },
+        {
           "name": "animate-trigger",
           "description": "Animation trigger timing",
           "values": [
@@ -27354,6 +28028,10 @@
         {
           "name": "margin",
           "description": "External margin"
+        },
+        {
+          "name": "morph-id",
+          "description": "Match the same editable object on adjacent slides"
         },
         {
           "name": "opacity",
@@ -27543,6 +28221,10 @@
           "description": "Explicit animation sequence order integer"
         },
         {
+          "name": "animate-sequence",
+          "description": "JSON array of ordered PowerPoint animation steps"
+        },
+        {
           "name": "animate-trigger",
           "description": "Animation trigger timing",
           "values": [
@@ -27738,6 +28420,10 @@
         {
           "name": "margin",
           "description": "External margin"
+        },
+        {
+          "name": "morph-id",
+          "description": "Match the same editable object on adjacent slides"
         },
         {
           "name": "opacity",
@@ -27949,6 +28635,10 @@
           "description": "Explicit animation sequence order integer"
         },
         {
+          "name": "animate-sequence",
+          "description": "JSON array of ordered PowerPoint animation steps"
+        },
+        {
           "name": "animate-trigger",
           "description": "Animation trigger timing",
           "values": [
@@ -28146,6 +28836,10 @@
           "description": "External margin"
         },
         {
+          "name": "morph-id",
+          "description": "Match the same editable object on adjacent slides"
+        },
+        {
           "name": "opacity",
           "description": "Opacity between 0 and 1"
         },
@@ -28331,6 +29025,10 @@
         {
           "name": "animate-order",
           "description": "Explicit animation sequence order integer"
+        },
+        {
+          "name": "animate-sequence",
+          "description": "JSON array of ordered PowerPoint animation steps"
         },
         {
           "name": "animate-trigger",
@@ -28542,6 +29240,10 @@
           "description": "External margin"
         },
         {
+          "name": "morph-id",
+          "description": "Match the same editable object on adjacent slides"
+        },
+        {
           "name": "opacity",
           "description": "Opacity between 0 and 1"
         },
@@ -28727,6 +29429,10 @@
         {
           "name": "animate-order",
           "description": "Explicit animation sequence order integer"
+        },
+        {
+          "name": "animate-sequence",
+          "description": "JSON array of ordered PowerPoint animation steps"
         },
         {
           "name": "animate-trigger",
@@ -28930,6 +29636,10 @@
           "description": "Maximum progress value (default 1)"
         },
         {
+          "name": "morph-id",
+          "description": "Match the same editable object on adjacent slides"
+        },
+        {
           "name": "opacity",
           "description": "Opacity between 0 and 1"
         },
@@ -29119,6 +29829,10 @@
         {
           "name": "animate-order",
           "description": "Explicit animation sequence order integer"
+        },
+        {
+          "name": "animate-sequence",
+          "description": "JSON array of ordered PowerPoint animation steps"
         },
         {
           "name": "animate-trigger",
@@ -29316,6 +30030,10 @@
         {
           "name": "margin",
           "description": "External margin"
+        },
+        {
+          "name": "morph-id",
+          "description": "Match the same editable object on adjacent slides"
         },
         {
           "name": "opacity",
@@ -29541,6 +30259,10 @@
           "description": "Explicit animation sequence order integer"
         },
         {
+          "name": "animate-sequence",
+          "description": "JSON array of ordered PowerPoint animation steps"
+        },
+        {
           "name": "animate-trigger",
           "description": "Animation trigger timing",
           "values": [
@@ -29736,6 +30458,10 @@
         {
           "name": "margin",
           "description": "External margin"
+        },
+        {
+          "name": "morph-id",
+          "description": "Match the same editable object on adjacent slides"
         },
         {
           "name": "opacity",
@@ -29925,6 +30651,10 @@
           "description": "Explicit animation sequence order integer"
         },
         {
+          "name": "animate-sequence",
+          "description": "JSON array of ordered PowerPoint animation steps"
+        },
+        {
           "name": "animate-trigger",
           "description": "Animation trigger timing",
           "values": [
@@ -30120,6 +30850,10 @@
         {
           "name": "margin",
           "description": "External margin"
+        },
+        {
+          "name": "morph-id",
+          "description": "Match the same editable object on adjacent slides"
         },
         {
           "name": "opacity",
@@ -30309,6 +31043,10 @@
           "description": "Explicit animation sequence order integer"
         },
         {
+          "name": "animate-sequence",
+          "description": "JSON array of ordered PowerPoint animation steps"
+        },
+        {
           "name": "animate-trigger",
           "description": "Animation trigger timing",
           "values": [
@@ -30504,6 +31242,10 @@
         {
           "name": "margin",
           "description": "External margin"
+        },
+        {
+          "name": "morph-id",
+          "description": "Match the same editable object on adjacent slides"
         },
         {
           "name": "opacity",
@@ -30693,6 +31435,10 @@
           "description": "Explicit animation sequence order integer"
         },
         {
+          "name": "animate-sequence",
+          "description": "JSON array of ordered PowerPoint animation steps"
+        },
+        {
           "name": "animate-trigger",
           "description": "Animation trigger timing",
           "values": [
@@ -30888,6 +31634,10 @@
         {
           "name": "margin",
           "description": "External margin"
+        },
+        {
+          "name": "morph-id",
+          "description": "Match the same editable object on adjacent slides"
         },
         {
           "name": "opacity",
@@ -31087,6 +31837,10 @@
           "description": "Explicit animation sequence order integer"
         },
         {
+          "name": "animate-sequence",
+          "description": "JSON array of ordered PowerPoint animation steps"
+        },
+        {
           "name": "animate-trigger",
           "description": "Animation trigger timing",
           "values": [
@@ -31284,6 +32038,10 @@
           "description": "External margin"
         },
         {
+          "name": "morph-id",
+          "description": "Match the same editable object on adjacent slides"
+        },
+        {
           "name": "name",
           "description": "Section name"
         },
@@ -31473,6 +32231,10 @@
         {
           "name": "animate-order",
           "description": "Explicit animation sequence order integer"
+        },
+        {
+          "name": "animate-sequence",
+          "description": "JSON array of ordered PowerPoint animation steps"
         },
         {
           "name": "animate-trigger",
@@ -31715,6 +32477,10 @@
           ]
         },
         {
+          "name": "morph-id",
+          "description": "Match the same editable object on adjacent slides"
+        },
+        {
           "name": "name",
           "description": "Series legend name"
         },
@@ -31920,6 +32686,10 @@
         {
           "name": "animate-order",
           "description": "Explicit animation sequence order integer"
+        },
+        {
+          "name": "animate-sequence",
+          "description": "JSON array of ordered PowerPoint animation steps"
         },
         {
           "name": "animate-trigger",
@@ -32139,6 +32909,10 @@
           "description": "External margin"
         },
         {
+          "name": "morph-id",
+          "description": "Match the same editable object on adjacent slides"
+        },
+        {
           "name": "opacity",
           "description": "Opacity between 0 and 1"
         },
@@ -32268,6 +33042,21 @@
       "description": "Single presentation slide with layout mode and transitions",
       "attributes": [
         {
+          "name": "advance-after",
+          "description": "Time before automatic advance or none",
+          "values": [
+            "none"
+          ]
+        },
+        {
+          "name": "advance-on-click",
+          "description": "Advance on a stage click",
+          "values": [
+            "true",
+            "false"
+          ]
+        },
+        {
           "name": "align",
           "description": "Cross-axis alignment",
           "values": [
@@ -32344,6 +33133,10 @@
         {
           "name": "animate-order",
           "description": "Explicit animation sequence order integer"
+        },
+        {
+          "name": "animate-sequence",
+          "description": "JSON array of ordered PowerPoint animation steps"
         },
         {
           "name": "animate-trigger",
@@ -32557,6 +33350,10 @@
           "description": "External margin"
         },
         {
+          "name": "morph-id",
+          "description": "Match the same editable object on adjacent slides"
+        },
+        {
           "name": "name",
           "description": "Slide identifier name"
         },
@@ -32660,6 +33457,7 @@
           "name": "transition",
           "description": "Slide transition effect",
           "values": [
+            "none",
             "fade",
             "push",
             "wipe",
@@ -32669,7 +33467,49 @@
             "split",
             "reveal",
             "cover",
-            "none"
+            "blinds",
+            "checkerboard",
+            "circle",
+            "dissolve",
+            "comb",
+            "diamond",
+            "newsflash",
+            "plus",
+            "random",
+            "random-bars",
+            "strips",
+            "wedge",
+            "wheel",
+            "flash",
+            "vortex",
+            "switch",
+            "flip",
+            "ripple",
+            "honeycomb",
+            "prism",
+            "doors",
+            "window",
+            "ferris-wheel",
+            "gallery",
+            "conveyor",
+            "pan",
+            "glitter",
+            "warp",
+            "fly-through",
+            "shred",
+            "reveal-smooth",
+            "wheel-reverse",
+            "fall-over",
+            "drape",
+            "curtains",
+            "wind",
+            "prestige",
+            "fracture",
+            "crush",
+            "peel-off",
+            "page-curl",
+            "airplane",
+            "origami"
           ]
         },
         {
@@ -32679,12 +33519,78 @@
             "left",
             "right",
             "up",
-            "down"
+            "down",
+            "up-left",
+            "up-right",
+            "down-left",
+            "down-right",
+            "center"
+          ]
+        },
+        {
+          "name": "transition-direction",
+          "description": "Alias of transition-dir",
+          "values": [
+            "left",
+            "right",
+            "up",
+            "down",
+            "up-left",
+            "up-right",
+            "down-left",
+            "down-right",
+            "center"
           ]
         },
         {
           "name": "transition-duration",
-          "description": "Transition duration in milliseconds"
+          "description": "Exact duration in milliseconds or seconds"
+        },
+        {
+          "name": "transition-option",
+          "description": "Effect-specific option",
+          "values": [
+            "smooth",
+            "through-black",
+            "in",
+            "out",
+            "horizontal",
+            "vertical",
+            "horizontal-in",
+            "horizontal-out",
+            "vertical-in",
+            "vertical-out",
+            "1-spoke",
+            "2-spokes",
+            "3-spokes",
+            "4-spokes",
+            "8-spokes",
+            "objects",
+            "words",
+            "characters",
+            "diamond",
+            "hexagon",
+            "inverted",
+            "content",
+            "content-inverted",
+            "in-bounce",
+            "out-bounce",
+            "strips-in",
+            "strips-out",
+            "rectangle-in",
+            "rectangle-out",
+            "single",
+            "double"
+          ]
+        },
+        {
+          "name": "transition-speed",
+          "description": "Legacy PowerPoint speed",
+          "values": [
+            "fast",
+            "medium",
+            "slow"
+          ]
         },
         {
           "name": "valign",
@@ -32820,6 +33726,10 @@
         {
           "name": "animate-order",
           "description": "Explicit animation sequence order integer"
+        },
+        {
+          "name": "animate-sequence",
+          "description": "JSON array of ordered PowerPoint animation steps"
         },
         {
           "name": "animate-trigger",
@@ -33017,6 +33927,10 @@
         {
           "name": "margin",
           "description": "External margin"
+        },
+        {
+          "name": "morph-id",
+          "description": "Match the same editable object on adjacent slides"
         },
         {
           "name": "opacity",
@@ -33207,6 +34121,10 @@
           "description": "Explicit animation sequence order integer"
         },
         {
+          "name": "animate-sequence",
+          "description": "JSON array of ordered PowerPoint animation steps"
+        },
+        {
           "name": "animate-trigger",
           "description": "Animation trigger timing",
           "values": [
@@ -33402,6 +34320,10 @@
         {
           "name": "margin",
           "description": "External margin"
+        },
+        {
+          "name": "morph-id",
+          "description": "Match the same editable object on adjacent slides"
         },
         {
           "name": "opacity",
@@ -33592,6 +34514,10 @@
           "description": "Explicit animation sequence order integer"
         },
         {
+          "name": "animate-sequence",
+          "description": "JSON array of ordered PowerPoint animation steps"
+        },
+        {
           "name": "animate-trigger",
           "description": "Animation trigger timing",
           "values": [
@@ -33787,6 +34713,10 @@
         {
           "name": "margin",
           "description": "External margin"
+        },
+        {
+          "name": "morph-id",
+          "description": "Match the same editable object on adjacent slides"
         },
         {
           "name": "opacity",
@@ -33976,6 +34906,10 @@
           "description": "Explicit animation sequence order integer"
         },
         {
+          "name": "animate-sequence",
+          "description": "JSON array of ordered PowerPoint animation steps"
+        },
+        {
           "name": "animate-trigger",
           "description": "Animation trigger timing",
           "values": [
@@ -34173,6 +35107,10 @@
           "description": "External margin"
         },
         {
+          "name": "morph-id",
+          "description": "Match the same editable object on adjacent slides"
+        },
+        {
           "name": "opacity",
           "description": "Opacity between 0 and 1"
         },
@@ -34358,6 +35296,10 @@
         {
           "name": "animate-order",
           "description": "Explicit animation sequence order integer"
+        },
+        {
+          "name": "animate-sequence",
+          "description": "JSON array of ordered PowerPoint animation steps"
         },
         {
           "name": "animate-trigger",
@@ -34581,6 +35523,10 @@
         {
           "name": "margin",
           "description": "External margin"
+        },
+        {
+          "name": "morph-id",
+          "description": "Match the same editable object on adjacent slides"
         },
         {
           "name": "opacity",
@@ -34897,6 +35843,10 @@
           "description": "Explicit animation sequence order integer"
         },
         {
+          "name": "animate-sequence",
+          "description": "JSON array of ordered PowerPoint animation steps"
+        },
+        {
           "name": "animate-trigger",
           "description": "Animation trigger timing",
           "values": [
@@ -35092,6 +36042,10 @@
         {
           "name": "margin",
           "description": "External margin"
+        },
+        {
+          "name": "morph-id",
+          "description": "Match the same editable object on adjacent slides"
         },
         {
           "name": "opacity",
@@ -35296,6 +36250,10 @@
           "description": "Explicit animation sequence order integer"
         },
         {
+          "name": "animate-sequence",
+          "description": "JSON array of ordered PowerPoint animation steps"
+        },
+        {
           "name": "animate-trigger",
           "description": "Animation trigger timing",
           "values": [
@@ -35491,6 +36449,10 @@
         {
           "name": "margin",
           "description": "External margin"
+        },
+        {
+          "name": "morph-id",
+          "description": "Match the same editable object on adjacent slides"
         },
         {
           "name": "opacity",
@@ -35681,6 +36643,10 @@
           "description": "Explicit animation sequence order integer"
         },
         {
+          "name": "animate-sequence",
+          "description": "JSON array of ordered PowerPoint animation steps"
+        },
+        {
           "name": "animate-trigger",
           "description": "Animation trigger timing",
           "values": [
@@ -35876,6 +36842,10 @@
         {
           "name": "margin",
           "description": "External margin"
+        },
+        {
+          "name": "morph-id",
+          "description": "Match the same editable object on adjacent slides"
         },
         {
           "name": "opacity",
@@ -36065,6 +37035,10 @@
           "description": "Explicit animation sequence order integer"
         },
         {
+          "name": "animate-sequence",
+          "description": "JSON array of ordered PowerPoint animation steps"
+        },
+        {
           "name": "animate-trigger",
           "description": "Animation trigger timing",
           "values": [
@@ -36260,6 +37234,10 @@
         {
           "name": "margin",
           "description": "External margin"
+        },
+        {
+          "name": "morph-id",
+          "description": "Match the same editable object on adjacent slides"
         },
         {
           "name": "opacity",
@@ -36458,6 +37436,10 @@
           "description": "Explicit animation sequence order integer"
         },
         {
+          "name": "animate-sequence",
+          "description": "JSON array of ordered PowerPoint animation steps"
+        },
+        {
           "name": "animate-trigger",
           "description": "Animation trigger timing",
           "values": [
@@ -36653,6 +37635,10 @@
         {
           "name": "margin",
           "description": "External margin"
+        },
+        {
+          "name": "morph-id",
+          "description": "Match the same editable object on adjacent slides"
         },
         {
           "name": "opacity",
@@ -36842,6 +37828,10 @@
           "description": "Explicit animation sequence order integer"
         },
         {
+          "name": "animate-sequence",
+          "description": "JSON array of ordered PowerPoint animation steps"
+        },
+        {
           "name": "animate-trigger",
           "description": "Animation trigger timing",
           "values": [
@@ -37037,6 +38027,10 @@
         {
           "name": "margin",
           "description": "External margin"
+        },
+        {
+          "name": "morph-id",
+          "description": "Match the same editable object on adjacent slides"
         },
         {
           "name": "opacity",
@@ -37231,6 +38225,10 @@
           "description": "Explicit animation sequence order integer"
         },
         {
+          "name": "animate-sequence",
+          "description": "JSON array of ordered PowerPoint animation steps"
+        },
+        {
           "name": "animate-trigger",
           "description": "Animation trigger timing",
           "values": [
@@ -37426,6 +38424,10 @@
         {
           "name": "margin",
           "description": "External margin"
+        },
+        {
+          "name": "morph-id",
+          "description": "Match the same editable object on adjacent slides"
         },
         {
           "name": "opacity",
@@ -37615,6 +38617,10 @@
           "description": "Explicit animation sequence order integer"
         },
         {
+          "name": "animate-sequence",
+          "description": "JSON array of ordered PowerPoint animation steps"
+        },
+        {
           "name": "animate-trigger",
           "description": "Animation trigger timing",
           "values": [
@@ -37810,6 +38816,10 @@
         {
           "name": "margin",
           "description": "External margin"
+        },
+        {
+          "name": "morph-id",
+          "description": "Match the same editable object on adjacent slides"
         },
         {
           "name": "opacity",
@@ -37999,6 +39009,10 @@
           "description": "Explicit animation sequence order integer"
         },
         {
+          "name": "animate-sequence",
+          "description": "JSON array of ordered PowerPoint animation steps"
+        },
+        {
           "name": "animate-trigger",
           "description": "Animation trigger timing",
           "values": [
@@ -38194,6 +39208,10 @@
         {
           "name": "margin",
           "description": "External margin"
+        },
+        {
+          "name": "morph-id",
+          "description": "Match the same editable object on adjacent slides"
         },
         {
           "name": "opacity",
@@ -38383,6 +39401,10 @@
           "description": "Explicit animation sequence order integer"
         },
         {
+          "name": "animate-sequence",
+          "description": "JSON array of ordered PowerPoint animation steps"
+        },
+        {
           "name": "animate-trigger",
           "description": "Animation trigger timing",
           "values": [
@@ -38578,6 +39600,10 @@
         {
           "name": "margin",
           "description": "External margin"
+        },
+        {
+          "name": "morph-id",
+          "description": "Match the same editable object on adjacent slides"
         },
         {
           "name": "opacity",
@@ -38773,6 +39799,10 @@
         {
           "name": "animate-order",
           "description": "Explicit animation sequence order integer"
+        },
+        {
+          "name": "animate-sequence",
+          "description": "JSON array of ordered PowerPoint animation steps"
         },
         {
           "name": "animate-trigger",
@@ -38989,6 +40019,10 @@
           "description": "External margin"
         },
         {
+          "name": "morph-id",
+          "description": "Match the same editable object on adjacent slides"
+        },
+        {
           "name": "opacity",
           "description": "Opacity between 0 and 1"
         },
@@ -39184,6 +40218,10 @@
           "description": "Explicit animation sequence order integer"
         },
         {
+          "name": "animate-sequence",
+          "description": "JSON array of ordered PowerPoint animation steps"
+        },
+        {
           "name": "animate-trigger",
           "description": "Animation trigger timing",
           "values": [
@@ -39381,6 +40419,10 @@
           "description": "External margin"
         },
         {
+          "name": "morph-id",
+          "description": "Match the same editable object on adjacent slides"
+        },
+        {
           "name": "opacity",
           "description": "Opacity between 0 and 1"
         },
@@ -39566,6 +40608,10 @@
         {
           "name": "animate-order",
           "description": "Explicit animation sequence order integer"
+        },
+        {
+          "name": "animate-sequence",
+          "description": "JSON array of ordered PowerPoint animation steps"
         },
         {
           "name": "animate-trigger",
@@ -39767,6 +40813,10 @@
         {
           "name": "margin",
           "description": "External margin"
+        },
+        {
+          "name": "morph-id",
+          "description": "Match the same editable object on adjacent slides"
         },
         {
           "name": "opacity",
@@ -39960,6 +41010,10 @@
           "description": "Explicit animation sequence order integer"
         },
         {
+          "name": "animate-sequence",
+          "description": "JSON array of ordered PowerPoint animation steps"
+        },
+        {
           "name": "animate-trigger",
           "description": "Animation trigger timing",
           "values": [
@@ -40155,6 +41209,10 @@
         {
           "name": "margin",
           "description": "External margin"
+        },
+        {
+          "name": "morph-id",
+          "description": "Match the same editable object on adjacent slides"
         },
         {
           "name": "opacity",
@@ -40344,6 +41402,10 @@
           "description": "Explicit animation sequence order integer"
         },
         {
+          "name": "animate-sequence",
+          "description": "JSON array of ordered PowerPoint animation steps"
+        },
+        {
           "name": "animate-trigger",
           "description": "Animation trigger timing",
           "values": [
@@ -40539,6 +41601,10 @@
         {
           "name": "margin",
           "description": "External margin"
+        },
+        {
+          "name": "morph-id",
+          "description": "Match the same editable object on adjacent slides"
         },
         {
           "name": "opacity",
@@ -40728,6 +41794,10 @@
           "description": "Explicit animation sequence order integer"
         },
         {
+          "name": "animate-sequence",
+          "description": "JSON array of ordered PowerPoint animation steps"
+        },
+        {
           "name": "animate-trigger",
           "description": "Animation trigger timing",
           "values": [
@@ -40925,6 +41995,10 @@
           "description": "External margin"
         },
         {
+          "name": "morph-id",
+          "description": "Match the same editable object on adjacent slides"
+        },
+        {
           "name": "opacity",
           "description": "Opacity between 0 and 1"
         },
@@ -41110,6 +42184,10 @@
         {
           "name": "animate-order",
           "description": "Explicit animation sequence order integer"
+        },
+        {
+          "name": "animate-sequence",
+          "description": "JSON array of ordered PowerPoint animation steps"
         },
         {
           "name": "animate-trigger",
@@ -41313,6 +42391,10 @@
           "description": "External margin"
         },
         {
+          "name": "morph-id",
+          "description": "Match the same editable object on adjacent slides"
+        },
+        {
           "name": "opacity",
           "description": "Opacity between 0 and 1"
         },
@@ -41504,6 +42586,10 @@
           "description": "Explicit animation sequence order integer"
         },
         {
+          "name": "animate-sequence",
+          "description": "JSON array of ordered PowerPoint animation steps"
+        },
+        {
           "name": "animate-trigger",
           "description": "Animation trigger timing",
           "values": [
@@ -41699,6 +42785,10 @@
         {
           "name": "margin",
           "description": "External margin"
+        },
+        {
+          "name": "morph-id",
+          "description": "Match the same editable object on adjacent slides"
         },
         {
           "name": "opacity",
@@ -41888,6 +42978,10 @@
           "description": "Explicit animation sequence order integer"
         },
         {
+          "name": "animate-sequence",
+          "description": "JSON array of ordered PowerPoint animation steps"
+        },
+        {
           "name": "animate-trigger",
           "description": "Animation trigger timing",
           "values": [
@@ -42083,6 +43177,10 @@
         {
           "name": "margin",
           "description": "External margin"
+        },
+        {
+          "name": "morph-id",
+          "description": "Match the same editable object on adjacent slides"
         },
         {
           "name": "opacity",
@@ -42277,6 +43375,10 @@
           "description": "Explicit animation sequence order integer"
         },
         {
+          "name": "animate-sequence",
+          "description": "JSON array of ordered PowerPoint animation steps"
+        },
+        {
           "name": "animate-trigger",
           "description": "Animation trigger timing",
           "values": [
@@ -42472,6 +43574,10 @@
         {
           "name": "margin",
           "description": "External margin"
+        },
+        {
+          "name": "morph-id",
+          "description": "Match the same editable object on adjacent slides"
         },
         {
           "name": "opacity",
@@ -42720,6 +43826,10 @@
           "description": "Explicit animation sequence order integer"
         },
         {
+          "name": "animate-sequence",
+          "description": "JSON array of ordered PowerPoint animation steps"
+        },
+        {
           "name": "animate-trigger",
           "description": "Animation trigger timing",
           "values": [
@@ -42917,6 +44027,10 @@
           "description": "External margin"
         },
         {
+          "name": "morph-id",
+          "description": "Match the same editable object on adjacent slides"
+        },
+        {
           "name": "opacity",
           "description": "Opacity between 0 and 1"
         },
@@ -43102,6 +44216,10 @@
         {
           "name": "animate-order",
           "description": "Explicit animation sequence order integer"
+        },
+        {
+          "name": "animate-sequence",
+          "description": "JSON array of ordered PowerPoint animation steps"
         },
         {
           "name": "animate-trigger",
@@ -43320,6 +44438,10 @@
           ]
         },
         {
+          "name": "morph-id",
+          "description": "Match the same editable object on adjacent slides"
+        },
+        {
           "name": "opacity",
           "description": "Opacity between 0 and 1"
         },
@@ -43509,6 +44631,10 @@
         {
           "name": "animate-order",
           "description": "Explicit animation sequence order integer"
+        },
+        {
+          "name": "animate-sequence",
+          "description": "JSON array of ordered PowerPoint animation steps"
         },
         {
           "name": "animate-trigger",
@@ -43708,6 +44834,10 @@
           "description": "External margin"
         },
         {
+          "name": "morph-id",
+          "description": "Match the same editable object on adjacent slides"
+        },
+        {
           "name": "opacity",
           "description": "Opacity between 0 and 1"
         },
@@ -43893,6 +45023,10 @@
         {
           "name": "animate-order",
           "description": "Explicit animation sequence order integer"
+        },
+        {
+          "name": "animate-sequence",
+          "description": "JSON array of ordered PowerPoint animation steps"
         },
         {
           "name": "animate-trigger",
@@ -44108,6 +45242,10 @@
           "description": "External margin"
         },
         {
+          "name": "morph-id",
+          "description": "Match the same editable object on adjacent slides"
+        },
+        {
           "name": "muted",
           "description": "Mute video audio",
           "values": [
@@ -44311,6 +45449,10 @@
           "description": "Explicit animation sequence order integer"
         },
         {
+          "name": "animate-sequence",
+          "description": "JSON array of ordered PowerPoint animation steps"
+        },
+        {
           "name": "animate-trigger",
           "description": "Animation trigger timing",
           "values": [
@@ -44506,6 +45648,10 @@
         {
           "name": "margin",
           "description": "External margin"
+        },
+        {
+          "name": "morph-id",
+          "description": "Match the same editable object on adjacent slides"
         },
         {
           "name": "opacity",
@@ -44696,6 +45842,10 @@
           "description": "Explicit animation sequence order integer"
         },
         {
+          "name": "animate-sequence",
+          "description": "JSON array of ordered PowerPoint animation steps"
+        },
+        {
           "name": "animate-trigger",
           "description": "Animation trigger timing",
           "values": [
@@ -44891,6 +46041,10 @@
         {
           "name": "margin",
           "description": "External margin"
+        },
+        {
+          "name": "morph-id",
+          "description": "Match the same editable object on adjacent slides"
         },
         {
           "name": "no-return-to-zoom",
@@ -45104,6 +46258,627 @@
         "start",
         "stretch"
       ]
+    },
+    {
+      "name": "animation",
+      "description": "CSS property animation",
+      "values": [
+        "none",
+        "pptx-emphasis-blast",
+        "pptx-emphasis-blink",
+        "pptx-emphasis-bold-flash",
+        "pptx-emphasis-bold-reveal",
+        "pptx-emphasis-brush-on-color",
+        "pptx-emphasis-brush-on-underline",
+        "pptx-emphasis-change-fill-color",
+        "pptx-emphasis-change-font",
+        "pptx-emphasis-change-font-color",
+        "pptx-emphasis-change-font-size",
+        "pptx-emphasis-change-font-style",
+        "pptx-emphasis-change-line-color",
+        "pptx-emphasis-color-blend",
+        "pptx-emphasis-color-pulse",
+        "pptx-emphasis-color-wave",
+        "pptx-emphasis-complementary-color",
+        "pptx-emphasis-complementary-color-2",
+        "pptx-emphasis-contrasting-color",
+        "pptx-emphasis-darken",
+        "pptx-emphasis-desaturate",
+        "pptx-emphasis-flicker",
+        "pptx-emphasis-grow-shrink",
+        "pptx-emphasis-grow-with-color",
+        "pptx-emphasis-lighten",
+        "pptx-emphasis-pulse",
+        "pptx-emphasis-shimmer",
+        "pptx-emphasis-spin",
+        "pptx-emphasis-style-emphasis",
+        "pptx-emphasis-teeter",
+        "pptx-emphasis-transparency",
+        "pptx-emphasis-vertical-grow",
+        "pptx-emphasis-wave",
+        "pptx-entrance-appear",
+        "pptx-entrance-arc-up",
+        "pptx-entrance-ascend",
+        "pptx-entrance-basic-swivel",
+        "pptx-entrance-basic-zoom",
+        "pptx-entrance-blinds",
+        "pptx-entrance-boomerang",
+        "pptx-entrance-bounce",
+        "pptx-entrance-box",
+        "pptx-entrance-center-revolve",
+        "pptx-entrance-checkerboard",
+        "pptx-entrance-circle",
+        "pptx-entrance-color-reveal",
+        "pptx-entrance-crawl",
+        "pptx-entrance-credits",
+        "pptx-entrance-descend",
+        "pptx-entrance-diamond",
+        "pptx-entrance-dissolve",
+        "pptx-entrance-ease-in",
+        "pptx-entrance-expand",
+        "pptx-entrance-fade",
+        "pptx-entrance-fade-zoom",
+        "pptx-entrance-faded-swivel",
+        "pptx-entrance-flash-once",
+        "pptx-entrance-flip",
+        "pptx-entrance-float",
+        "pptx-entrance-float-in",
+        "pptx-entrance-fly",
+        "pptx-entrance-fold",
+        "pptx-entrance-glide",
+        "pptx-entrance-grow-and-turn",
+        "pptx-entrance-light-speed",
+        "pptx-entrance-peek",
+        "pptx-entrance-pinwheel",
+        "pptx-entrance-plus",
+        "pptx-entrance-random-bars",
+        "pptx-entrance-random-effect",
+        "pptx-entrance-rise-up",
+        "pptx-entrance-shape",
+        "pptx-entrance-sling",
+        "pptx-entrance-spinner",
+        "pptx-entrance-spiral",
+        "pptx-entrance-split",
+        "pptx-entrance-stretch",
+        "pptx-entrance-stretchy",
+        "pptx-entrance-strips",
+        "pptx-entrance-swish",
+        "pptx-entrance-swivel",
+        "pptx-entrance-thin-line",
+        "pptx-entrance-unfold",
+        "pptx-entrance-wedge",
+        "pptx-entrance-wheel",
+        "pptx-entrance-whip",
+        "pptx-entrance-wipe",
+        "pptx-entrance-zip",
+        "pptx-entrance-zoom",
+        "pptx-exit-appear",
+        "pptx-exit-arc-up",
+        "pptx-exit-ascend",
+        "pptx-exit-basic-swivel",
+        "pptx-exit-basic-zoom",
+        "pptx-exit-blinds",
+        "pptx-exit-boomerang",
+        "pptx-exit-bounce",
+        "pptx-exit-box",
+        "pptx-exit-center-revolve",
+        "pptx-exit-checkerboard",
+        "pptx-exit-circle",
+        "pptx-exit-color-reveal",
+        "pptx-exit-crawl",
+        "pptx-exit-credits",
+        "pptx-exit-descend",
+        "pptx-exit-diamond",
+        "pptx-exit-dissolve",
+        "pptx-exit-ease-in",
+        "pptx-exit-expand",
+        "pptx-exit-fade",
+        "pptx-exit-fade-zoom",
+        "pptx-exit-faded-swivel",
+        "pptx-exit-flash-once",
+        "pptx-exit-flip",
+        "pptx-exit-float",
+        "pptx-exit-float-out",
+        "pptx-exit-fly",
+        "pptx-exit-fold",
+        "pptx-exit-glide",
+        "pptx-exit-grow-and-turn",
+        "pptx-exit-light-speed",
+        "pptx-exit-peek",
+        "pptx-exit-pinwheel",
+        "pptx-exit-plus",
+        "pptx-exit-random-bars",
+        "pptx-exit-random-effect",
+        "pptx-exit-rise-up",
+        "pptx-exit-shape",
+        "pptx-exit-sling",
+        "pptx-exit-spinner",
+        "pptx-exit-spiral",
+        "pptx-exit-split",
+        "pptx-exit-stretch",
+        "pptx-exit-stretchy",
+        "pptx-exit-strips",
+        "pptx-exit-swish",
+        "pptx-exit-swivel",
+        "pptx-exit-thin-line",
+        "pptx-exit-unfold",
+        "pptx-exit-wedge",
+        "pptx-exit-wheel",
+        "pptx-exit-whip",
+        "pptx-exit-wipe",
+        "pptx-exit-zip",
+        "pptx-exit-zoom",
+        "pptx-media-pause",
+        "pptx-media-play",
+        "pptx-media-stop",
+        "pptx-motion-path-4-point-star",
+        "pptx-motion-path-5-point-star",
+        "pptx-motion-path-6-point-star",
+        "pptx-motion-path-8-point-star",
+        "pptx-motion-path-arc-down",
+        "pptx-motion-path-arc-left",
+        "pptx-motion-path-arc-right",
+        "pptx-motion-path-arc-up",
+        "pptx-motion-path-arcs",
+        "pptx-motion-path-bean",
+        "pptx-motion-path-bounce",
+        "pptx-motion-path-bounce-left",
+        "pptx-motion-path-bounce-right",
+        "pptx-motion-path-buzzsaw",
+        "pptx-motion-path-circle",
+        "pptx-motion-path-crescent-moon",
+        "pptx-motion-path-curved-square",
+        "pptx-motion-path-curved-x",
+        "pptx-motion-path-curvy-left",
+        "pptx-motion-path-curvy-right",
+        "pptx-motion-path-curvy-star",
+        "pptx-motion-path-custom",
+        "pptx-motion-path-decaying-wave",
+        "pptx-motion-path-diagonal-down-right",
+        "pptx-motion-path-diagonal-up-right",
+        "pptx-motion-path-diamond",
+        "pptx-motion-path-down",
+        "pptx-motion-path-equal-triangle",
+        "pptx-motion-path-figure-8-four",
+        "pptx-motion-path-football",
+        "pptx-motion-path-funnel",
+        "pptx-motion-path-heart",
+        "pptx-motion-path-heartbeat",
+        "pptx-motion-path-hexagon",
+        "pptx-motion-path-horizontal-figure-8",
+        "pptx-motion-path-inverted-shape",
+        "pptx-motion-path-inverted-square",
+        "pptx-motion-path-inverted-triangle",
+        "pptx-motion-path-left",
+        "pptx-motion-path-lines",
+        "pptx-motion-path-loop-de-loop",
+        "pptx-motion-path-loops",
+        "pptx-motion-path-neutron",
+        "pptx-motion-path-octagon",
+        "pptx-motion-path-parallelogram",
+        "pptx-motion-path-peanut",
+        "pptx-motion-path-pentagon",
+        "pptx-motion-path-plus",
+        "pptx-motion-path-pointy-star",
+        "pptx-motion-path-right",
+        "pptx-motion-path-right-triangle",
+        "pptx-motion-path-s-curve-1",
+        "pptx-motion-path-s-curve-2",
+        "pptx-motion-path-shapes",
+        "pptx-motion-path-sine-wave",
+        "pptx-motion-path-special-curve",
+        "pptx-motion-path-special-shape",
+        "pptx-motion-path-spiral",
+        "pptx-motion-path-spiral-left",
+        "pptx-motion-path-spiral-right",
+        "pptx-motion-path-spring",
+        "pptx-motion-path-square",
+        "pptx-motion-path-stairs-down",
+        "pptx-motion-path-star",
+        "pptx-motion-path-swoosh",
+        "pptx-motion-path-teardrop",
+        "pptx-motion-path-trapezoid",
+        "pptx-motion-path-turn-down",
+        "pptx-motion-path-turn-right",
+        "pptx-motion-path-turn-up",
+        "pptx-motion-path-turn-up-right",
+        "pptx-motion-path-turns",
+        "pptx-motion-path-up",
+        "pptx-motion-path-vertical-figure-8",
+        "pptx-motion-path-wave",
+        "pptx-motion-path-waves",
+        "pptx-motion-path-zigzag"
+      ]
+    },
+    {
+      "name": "animation-after-effect",
+      "description": "CSS property animation-after-effect"
+    },
+    {
+      "name": "animation-build",
+      "description": "CSS property animation-build"
+    },
+    {
+      "name": "animation-delay",
+      "description": "CSS property animation-delay"
+    },
+    {
+      "name": "animation-duration",
+      "description": "CSS property animation-duration"
+    },
+    {
+      "name": "animation-effect-direction",
+      "description": "CSS property animation-effect-direction",
+      "values": [
+        "across",
+        "both",
+        "bottom",
+        "bottom-left",
+        "bottom-right",
+        "clockwise",
+        "counterclockwise",
+        "diagonal-down-right",
+        "diagonal-up-right",
+        "down",
+        "down-left",
+        "down-right",
+        "horizontal",
+        "horizontal-in",
+        "horizontal-out",
+        "in",
+        "in-bottom",
+        "in-center",
+        "in-slightly",
+        "inward",
+        "left",
+        "left-down",
+        "left-up",
+        "out",
+        "out-bottom",
+        "out-center",
+        "out-slightly",
+        "right",
+        "right-down",
+        "right-up",
+        "top",
+        "top-left",
+        "top-right",
+        "up",
+        "up-left",
+        "up-right",
+        "vertical",
+        "vertical-in",
+        "vertical-out"
+      ]
+    },
+    {
+      "name": "animation-effect-option",
+      "description": "CSS property animation-effect-option",
+      "values": [
+        "1-spoke",
+        "100",
+        "2-spokes",
+        "25",
+        "3-spokes",
+        "4-point-star",
+        "4-spokes",
+        "5-point-star",
+        "50",
+        "6-point-star",
+        "75",
+        "8-point-star",
+        "8-spokes",
+        "bean",
+        "box",
+        "circle",
+        "crescent-moon",
+        "curved-square",
+        "curved-x",
+        "curvy-left",
+        "curvy-right",
+        "curvy-star",
+        "decaying-wave",
+        "diamond",
+        "equal-triangle",
+        "football",
+        "four-fold-figure-of-eight",
+        "full-spin",
+        "funnel",
+        "half-spin",
+        "heart",
+        "heartbeat",
+        "hexagon",
+        "horizontal-figure-of-eight",
+        "huge",
+        "in",
+        "in-from-screen-center",
+        "in-slightly",
+        "in-to-screen-bottom",
+        "larger",
+        "loop-the-loop",
+        "neutron",
+        "object-center",
+        "octagon",
+        "out",
+        "out-from-screen-bottom",
+        "out-slightly",
+        "out-to-screen-center",
+        "parallelogram",
+        "peanut",
+        "pentagon",
+        "plus",
+        "pointy-star",
+        "quarter-spin",
+        "right-triangle",
+        "s-curve-1",
+        "s-curve-2",
+        "sine-wave",
+        "slide-center",
+        "smaller",
+        "spring",
+        "square",
+        "stairs-downwards",
+        "swoosh",
+        "teardrop",
+        "tiny",
+        "trapezium",
+        "triangle",
+        "two-spins",
+        "vertical-figure-of-eight",
+        "wave",
+        "zigzag"
+      ]
+    },
+    {
+      "name": "animation-iteration-count",
+      "description": "CSS property animation-iteration-count"
+    },
+    {
+      "name": "animation-name",
+      "description": "CSS property animation-name",
+      "values": [
+        "none",
+        "pptx-emphasis-blast",
+        "pptx-emphasis-blink",
+        "pptx-emphasis-bold-flash",
+        "pptx-emphasis-bold-reveal",
+        "pptx-emphasis-brush-on-color",
+        "pptx-emphasis-brush-on-underline",
+        "pptx-emphasis-change-fill-color",
+        "pptx-emphasis-change-font",
+        "pptx-emphasis-change-font-color",
+        "pptx-emphasis-change-font-size",
+        "pptx-emphasis-change-font-style",
+        "pptx-emphasis-change-line-color",
+        "pptx-emphasis-color-blend",
+        "pptx-emphasis-color-pulse",
+        "pptx-emphasis-color-wave",
+        "pptx-emphasis-complementary-color",
+        "pptx-emphasis-complementary-color-2",
+        "pptx-emphasis-contrasting-color",
+        "pptx-emphasis-darken",
+        "pptx-emphasis-desaturate",
+        "pptx-emphasis-flicker",
+        "pptx-emphasis-grow-shrink",
+        "pptx-emphasis-grow-with-color",
+        "pptx-emphasis-lighten",
+        "pptx-emphasis-pulse",
+        "pptx-emphasis-shimmer",
+        "pptx-emphasis-spin",
+        "pptx-emphasis-style-emphasis",
+        "pptx-emphasis-teeter",
+        "pptx-emphasis-transparency",
+        "pptx-emphasis-vertical-grow",
+        "pptx-emphasis-wave",
+        "pptx-entrance-appear",
+        "pptx-entrance-arc-up",
+        "pptx-entrance-ascend",
+        "pptx-entrance-basic-swivel",
+        "pptx-entrance-basic-zoom",
+        "pptx-entrance-blinds",
+        "pptx-entrance-boomerang",
+        "pptx-entrance-bounce",
+        "pptx-entrance-box",
+        "pptx-entrance-center-revolve",
+        "pptx-entrance-checkerboard",
+        "pptx-entrance-circle",
+        "pptx-entrance-color-reveal",
+        "pptx-entrance-crawl",
+        "pptx-entrance-credits",
+        "pptx-entrance-descend",
+        "pptx-entrance-diamond",
+        "pptx-entrance-dissolve",
+        "pptx-entrance-ease-in",
+        "pptx-entrance-expand",
+        "pptx-entrance-fade",
+        "pptx-entrance-fade-zoom",
+        "pptx-entrance-faded-swivel",
+        "pptx-entrance-flash-once",
+        "pptx-entrance-flip",
+        "pptx-entrance-float",
+        "pptx-entrance-float-in",
+        "pptx-entrance-fly",
+        "pptx-entrance-fold",
+        "pptx-entrance-glide",
+        "pptx-entrance-grow-and-turn",
+        "pptx-entrance-light-speed",
+        "pptx-entrance-peek",
+        "pptx-entrance-pinwheel",
+        "pptx-entrance-plus",
+        "pptx-entrance-random-bars",
+        "pptx-entrance-random-effect",
+        "pptx-entrance-rise-up",
+        "pptx-entrance-shape",
+        "pptx-entrance-sling",
+        "pptx-entrance-spinner",
+        "pptx-entrance-spiral",
+        "pptx-entrance-split",
+        "pptx-entrance-stretch",
+        "pptx-entrance-stretchy",
+        "pptx-entrance-strips",
+        "pptx-entrance-swish",
+        "pptx-entrance-swivel",
+        "pptx-entrance-thin-line",
+        "pptx-entrance-unfold",
+        "pptx-entrance-wedge",
+        "pptx-entrance-wheel",
+        "pptx-entrance-whip",
+        "pptx-entrance-wipe",
+        "pptx-entrance-zip",
+        "pptx-entrance-zoom",
+        "pptx-exit-appear",
+        "pptx-exit-arc-up",
+        "pptx-exit-ascend",
+        "pptx-exit-basic-swivel",
+        "pptx-exit-basic-zoom",
+        "pptx-exit-blinds",
+        "pptx-exit-boomerang",
+        "pptx-exit-bounce",
+        "pptx-exit-box",
+        "pptx-exit-center-revolve",
+        "pptx-exit-checkerboard",
+        "pptx-exit-circle",
+        "pptx-exit-color-reveal",
+        "pptx-exit-crawl",
+        "pptx-exit-credits",
+        "pptx-exit-descend",
+        "pptx-exit-diamond",
+        "pptx-exit-dissolve",
+        "pptx-exit-ease-in",
+        "pptx-exit-expand",
+        "pptx-exit-fade",
+        "pptx-exit-fade-zoom",
+        "pptx-exit-faded-swivel",
+        "pptx-exit-flash-once",
+        "pptx-exit-flip",
+        "pptx-exit-float",
+        "pptx-exit-float-out",
+        "pptx-exit-fly",
+        "pptx-exit-fold",
+        "pptx-exit-glide",
+        "pptx-exit-grow-and-turn",
+        "pptx-exit-light-speed",
+        "pptx-exit-peek",
+        "pptx-exit-pinwheel",
+        "pptx-exit-plus",
+        "pptx-exit-random-bars",
+        "pptx-exit-random-effect",
+        "pptx-exit-rise-up",
+        "pptx-exit-shape",
+        "pptx-exit-sling",
+        "pptx-exit-spinner",
+        "pptx-exit-spiral",
+        "pptx-exit-split",
+        "pptx-exit-stretch",
+        "pptx-exit-stretchy",
+        "pptx-exit-strips",
+        "pptx-exit-swish",
+        "pptx-exit-swivel",
+        "pptx-exit-thin-line",
+        "pptx-exit-unfold",
+        "pptx-exit-wedge",
+        "pptx-exit-wheel",
+        "pptx-exit-whip",
+        "pptx-exit-wipe",
+        "pptx-exit-zip",
+        "pptx-exit-zoom",
+        "pptx-media-pause",
+        "pptx-media-play",
+        "pptx-media-stop",
+        "pptx-motion-path-4-point-star",
+        "pptx-motion-path-5-point-star",
+        "pptx-motion-path-6-point-star",
+        "pptx-motion-path-8-point-star",
+        "pptx-motion-path-arc-down",
+        "pptx-motion-path-arc-left",
+        "pptx-motion-path-arc-right",
+        "pptx-motion-path-arc-up",
+        "pptx-motion-path-arcs",
+        "pptx-motion-path-bean",
+        "pptx-motion-path-bounce",
+        "pptx-motion-path-bounce-left",
+        "pptx-motion-path-bounce-right",
+        "pptx-motion-path-buzzsaw",
+        "pptx-motion-path-circle",
+        "pptx-motion-path-crescent-moon",
+        "pptx-motion-path-curved-square",
+        "pptx-motion-path-curved-x",
+        "pptx-motion-path-curvy-left",
+        "pptx-motion-path-curvy-right",
+        "pptx-motion-path-curvy-star",
+        "pptx-motion-path-custom",
+        "pptx-motion-path-decaying-wave",
+        "pptx-motion-path-diagonal-down-right",
+        "pptx-motion-path-diagonal-up-right",
+        "pptx-motion-path-diamond",
+        "pptx-motion-path-down",
+        "pptx-motion-path-equal-triangle",
+        "pptx-motion-path-figure-8-four",
+        "pptx-motion-path-football",
+        "pptx-motion-path-funnel",
+        "pptx-motion-path-heart",
+        "pptx-motion-path-heartbeat",
+        "pptx-motion-path-hexagon",
+        "pptx-motion-path-horizontal-figure-8",
+        "pptx-motion-path-inverted-shape",
+        "pptx-motion-path-inverted-square",
+        "pptx-motion-path-inverted-triangle",
+        "pptx-motion-path-left",
+        "pptx-motion-path-lines",
+        "pptx-motion-path-loop-de-loop",
+        "pptx-motion-path-loops",
+        "pptx-motion-path-neutron",
+        "pptx-motion-path-octagon",
+        "pptx-motion-path-parallelogram",
+        "pptx-motion-path-peanut",
+        "pptx-motion-path-pentagon",
+        "pptx-motion-path-plus",
+        "pptx-motion-path-pointy-star",
+        "pptx-motion-path-right",
+        "pptx-motion-path-right-triangle",
+        "pptx-motion-path-s-curve-1",
+        "pptx-motion-path-s-curve-2",
+        "pptx-motion-path-shapes",
+        "pptx-motion-path-sine-wave",
+        "pptx-motion-path-special-curve",
+        "pptx-motion-path-special-shape",
+        "pptx-motion-path-spiral",
+        "pptx-motion-path-spiral-left",
+        "pptx-motion-path-spiral-right",
+        "pptx-motion-path-spring",
+        "pptx-motion-path-square",
+        "pptx-motion-path-stairs-down",
+        "pptx-motion-path-star",
+        "pptx-motion-path-swoosh",
+        "pptx-motion-path-teardrop",
+        "pptx-motion-path-trapezoid",
+        "pptx-motion-path-turn-down",
+        "pptx-motion-path-turn-right",
+        "pptx-motion-path-turn-up",
+        "pptx-motion-path-turn-up-right",
+        "pptx-motion-path-turns",
+        "pptx-motion-path-up",
+        "pptx-motion-path-vertical-figure-8",
+        "pptx-motion-path-wave",
+        "pptx-motion-path-waves",
+        "pptx-motion-path-zigzag"
+      ]
+    },
+    {
+      "name": "animation-order",
+      "description": "CSS property animation-order"
+    },
+    {
+      "name": "animation-path",
+      "description": "CSS property animation-path"
+    },
+    {
+      "name": "animation-repeat-until",
+      "description": "CSS property animation-repeat-until"
+    },
+    {
+      "name": "animation-trigger",
+      "description": "CSS property animation-trigger"
     },
     {
       "name": "aspect-ratio",
@@ -45599,7 +47374,7 @@
     },
     {
       "name": "line-height",
-      "description": "PowerPoint stores either proportional or point spacing. Inherited."
+      "description": "Lengths become exact point spacing. Multipliers and percentages become proportional spacing divided by 1.2, because PowerPoint's single spacing is 1.2 times the font size, so `1.35` is written as 112.5%. Lines are never tighter than 1.05 times the font size. Inherited."
     },
     {
       "name": "list-style",

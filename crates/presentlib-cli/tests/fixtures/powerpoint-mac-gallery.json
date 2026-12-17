@@ -1,0 +1,2048 @@
+{
+  "powerpoint": "Microsoft PowerPoint for Mac 16.115.1 (16.115.26111533)",
+  "source": "Each sample starts without a transition. The Transitions ribbon applies the named gallery entry and, when shown, the matching Effect Options menu item. Effect tags and attributes come from the saved OOXML. Duration is read from PowerPoint after reopening the saved file. ribbon_duration_ms records a differing value displayed immediately after applying the setting. A legacy_speed of default records an omitted spd attribute.",
+  "effects": [
+    {
+      "gallery": "Morph",
+      "menu_option": null,
+      "author": "morph/objects",
+      "duration_ms": 2000,
+      "namespace": "http://schemas.microsoft.com/office/powerpoint/2015/09/main",
+      "element": "morph",
+      "attributes": {
+        "option": "byObject"
+      }
+    },
+    {
+      "gallery": "Morph",
+      "menu_option": "Objects",
+      "author": "morph/objects",
+      "duration_ms": 2000,
+      "namespace": "http://schemas.microsoft.com/office/powerpoint/2015/09/main",
+      "element": "morph",
+      "attributes": {
+        "option": "byObject"
+      }
+    },
+    {
+      "gallery": "Morph",
+      "menu_option": "Words",
+      "author": "morph/words",
+      "duration_ms": 2000,
+      "namespace": "http://schemas.microsoft.com/office/powerpoint/2015/09/main",
+      "element": "morph",
+      "attributes": {
+        "option": "byWord"
+      }
+    },
+    {
+      "gallery": "Morph",
+      "menu_option": "Characters",
+      "author": "morph/characters",
+      "duration_ms": 2000,
+      "namespace": "http://schemas.microsoft.com/office/powerpoint/2015/09/main",
+      "element": "morph",
+      "attributes": {
+        "option": "byChar"
+      }
+    },
+    {
+      "gallery": "Fade",
+      "menu_option": null,
+      "author": "fade/smooth",
+      "duration_ms": 700,
+      "namespace": "http://schemas.openxmlformats.org/presentationml/2006/main",
+      "element": "fade",
+      "attributes": {}
+    },
+    {
+      "gallery": "Fade",
+      "menu_option": "Smoothly",
+      "author": "fade/smooth",
+      "duration_ms": 700,
+      "namespace": "http://schemas.openxmlformats.org/presentationml/2006/main",
+      "element": "fade",
+      "attributes": {}
+    },
+    {
+      "gallery": "Fade",
+      "menu_option": "Through Black",
+      "author": "fade/through-black",
+      "duration_ms": 1000,
+      "namespace": "http://schemas.openxmlformats.org/presentationml/2006/main",
+      "element": "fade",
+      "attributes": {
+        "thruBlk": "1"
+      },
+      "legacy_speed": "slow",
+      "ribbon_duration_ms": 700
+    },
+    {
+      "gallery": "Push",
+      "menu_option": null,
+      "author": "push//up",
+      "duration_ms": 1000,
+      "namespace": "http://schemas.openxmlformats.org/presentationml/2006/main",
+      "element": "push",
+      "attributes": {
+        "dir": "u"
+      },
+      "legacy_speed": "slow"
+    },
+    {
+      "gallery": "Push",
+      "menu_option": "From Bottom",
+      "author": "push//up",
+      "duration_ms": 1000,
+      "namespace": "http://schemas.openxmlformats.org/presentationml/2006/main",
+      "element": "push",
+      "attributes": {
+        "dir": "u"
+      },
+      "legacy_speed": "slow"
+    },
+    {
+      "gallery": "Push",
+      "menu_option": "From Left",
+      "author": "push//right",
+      "duration_ms": 1000,
+      "namespace": "http://schemas.openxmlformats.org/presentationml/2006/main",
+      "element": "push",
+      "attributes": {
+        "dir": "r"
+      },
+      "legacy_speed": "slow"
+    },
+    {
+      "gallery": "Push",
+      "menu_option": "From Right",
+      "author": "push//left",
+      "duration_ms": 1000,
+      "namespace": "http://schemas.openxmlformats.org/presentationml/2006/main",
+      "element": "push",
+      "attributes": {},
+      "legacy_speed": "slow"
+    },
+    {
+      "gallery": "Push",
+      "menu_option": "From Top",
+      "author": "push//down",
+      "duration_ms": 1000,
+      "namespace": "http://schemas.openxmlformats.org/presentationml/2006/main",
+      "element": "push",
+      "attributes": {
+        "dir": "d"
+      },
+      "legacy_speed": "slow"
+    },
+    {
+      "gallery": "Wipe",
+      "menu_option": null,
+      "author": "wipe//left",
+      "duration_ms": 1000,
+      "namespace": "http://schemas.openxmlformats.org/presentationml/2006/main",
+      "element": "wipe",
+      "attributes": {},
+      "legacy_speed": "slow"
+    },
+    {
+      "gallery": "Wipe",
+      "menu_option": "From Right",
+      "author": "wipe//left",
+      "duration_ms": 1000,
+      "namespace": "http://schemas.openxmlformats.org/presentationml/2006/main",
+      "element": "wipe",
+      "attributes": {},
+      "legacy_speed": "slow"
+    },
+    {
+      "gallery": "Wipe",
+      "menu_option": "From Top",
+      "author": "wipe//down",
+      "duration_ms": 1000,
+      "namespace": "http://schemas.openxmlformats.org/presentationml/2006/main",
+      "element": "wipe",
+      "attributes": {
+        "dir": "d"
+      },
+      "legacy_speed": "slow"
+    },
+    {
+      "gallery": "Wipe",
+      "menu_option": "From Left",
+      "author": "wipe//right",
+      "duration_ms": 1000,
+      "namespace": "http://schemas.openxmlformats.org/presentationml/2006/main",
+      "element": "wipe",
+      "attributes": {
+        "dir": "r"
+      },
+      "legacy_speed": "slow"
+    },
+    {
+      "gallery": "Wipe",
+      "menu_option": "From Bottom",
+      "author": "wipe//up",
+      "duration_ms": 1000,
+      "namespace": "http://schemas.openxmlformats.org/presentationml/2006/main",
+      "element": "wipe",
+      "attributes": {
+        "dir": "u"
+      },
+      "legacy_speed": "slow"
+    },
+    {
+      "gallery": "Wipe",
+      "menu_option": "From Top-Right",
+      "author": "strips//down-left",
+      "duration_ms": 1000,
+      "namespace": "http://schemas.openxmlformats.org/presentationml/2006/main",
+      "element": "strips",
+      "attributes": {
+        "dir": "ld"
+      },
+      "legacy_speed": "slow"
+    },
+    {
+      "gallery": "Wipe",
+      "menu_option": "From Bottom-Right",
+      "author": "strips//up-left",
+      "duration_ms": 1000,
+      "namespace": "http://schemas.openxmlformats.org/presentationml/2006/main",
+      "element": "strips",
+      "attributes": {},
+      "legacy_speed": "slow"
+    },
+    {
+      "gallery": "Wipe",
+      "menu_option": "From Top-Left",
+      "author": "strips//down-right",
+      "duration_ms": 1000,
+      "namespace": "http://schemas.openxmlformats.org/presentationml/2006/main",
+      "element": "strips",
+      "attributes": {
+        "dir": "rd"
+      },
+      "legacy_speed": "slow"
+    },
+    {
+      "gallery": "Wipe",
+      "menu_option": "From Bottom-Left",
+      "author": "strips//up-right",
+      "duration_ms": 1000,
+      "namespace": "http://schemas.openxmlformats.org/presentationml/2006/main",
+      "element": "strips",
+      "attributes": {
+        "dir": "ru"
+      },
+      "legacy_speed": "slow"
+    },
+    {
+      "gallery": "Split",
+      "menu_option": null,
+      "author": "split/vertical-out",
+      "duration_ms": 1500,
+      "namespace": "http://schemas.openxmlformats.org/presentationml/2006/main",
+      "element": "split",
+      "attributes": {
+        "orient": "vert"
+      }
+    },
+    {
+      "gallery": "Split",
+      "menu_option": "Vertical Out",
+      "author": "split/vertical-out",
+      "duration_ms": 1500,
+      "namespace": "http://schemas.openxmlformats.org/presentationml/2006/main",
+      "element": "split",
+      "attributes": {
+        "orient": "vert"
+      }
+    },
+    {
+      "gallery": "Split",
+      "menu_option": "Horizontal In",
+      "author": "split/horizontal-in",
+      "duration_ms": 1500,
+      "namespace": "http://schemas.openxmlformats.org/presentationml/2006/main",
+      "element": "split",
+      "attributes": {
+        "dir": "in"
+      }
+    },
+    {
+      "gallery": "Split",
+      "menu_option": "Horizontal Out",
+      "author": "split/horizontal-out",
+      "duration_ms": 1500,
+      "namespace": "http://schemas.openxmlformats.org/presentationml/2006/main",
+      "element": "split",
+      "attributes": {}
+    },
+    {
+      "gallery": "Split",
+      "menu_option": "Vertical In",
+      "author": "split/vertical-in",
+      "duration_ms": 1500,
+      "namespace": "http://schemas.openxmlformats.org/presentationml/2006/main",
+      "element": "split",
+      "attributes": {
+        "orient": "vert",
+        "dir": "in"
+      }
+    },
+    {
+      "gallery": "Reveal",
+      "menu_option": null,
+      "author": "reveal-smooth/smooth/left",
+      "duration_ms": 3400,
+      "namespace": "http://schemas.microsoft.com/office/powerpoint/2010/main",
+      "element": "reveal",
+      "attributes": {}
+    },
+    {
+      "gallery": "Reveal",
+      "menu_option": "Smoothly From Right",
+      "author": "reveal-smooth/smooth/left",
+      "duration_ms": 3400,
+      "namespace": "http://schemas.microsoft.com/office/powerpoint/2010/main",
+      "element": "reveal",
+      "attributes": {}
+    },
+    {
+      "gallery": "Reveal",
+      "menu_option": "Smoothly From Left",
+      "author": "reveal-smooth/smooth/right",
+      "duration_ms": 3400,
+      "namespace": "http://schemas.microsoft.com/office/powerpoint/2010/main",
+      "element": "reveal",
+      "attributes": {
+        "dir": "r"
+      }
+    },
+    {
+      "gallery": "Reveal",
+      "menu_option": "Through Black From Right",
+      "author": "reveal-smooth/through-black/left",
+      "duration_ms": 3400,
+      "namespace": "http://schemas.microsoft.com/office/powerpoint/2010/main",
+      "element": "reveal",
+      "attributes": {
+        "thruBlk": "1"
+      }
+    },
+    {
+      "gallery": "Reveal",
+      "menu_option": "Through Black From Left",
+      "author": "reveal-smooth/through-black/right",
+      "duration_ms": 3400,
+      "namespace": "http://schemas.microsoft.com/office/powerpoint/2010/main",
+      "element": "reveal",
+      "attributes": {
+        "thruBlk": "1",
+        "dir": "r"
+      }
+    },
+    {
+      "gallery": "Cut",
+      "menu_option": null,
+      "author": "cut/smooth",
+      "duration_ms": 100,
+      "namespace": "http://schemas.openxmlformats.org/presentationml/2006/main",
+      "element": "cut",
+      "attributes": {}
+    },
+    {
+      "gallery": "Cut",
+      "menu_option": "None",
+      "author": "cut/smooth",
+      "duration_ms": 100,
+      "namespace": "http://schemas.openxmlformats.org/presentationml/2006/main",
+      "element": "cut",
+      "attributes": {}
+    },
+    {
+      "gallery": "Cut",
+      "menu_option": "Through Black",
+      "author": "cut/through-black",
+      "duration_ms": 500,
+      "namespace": "http://schemas.openxmlformats.org/presentationml/2006/main",
+      "element": "cut",
+      "attributes": {
+        "thruBlk": "1"
+      },
+      "legacy_speed": "default",
+      "ribbon_duration_ms": 100
+    },
+    {
+      "gallery": "Random Bars",
+      "menu_option": null,
+      "author": "random-bars/vertical",
+      "duration_ms": 1000,
+      "namespace": "http://schemas.openxmlformats.org/presentationml/2006/main",
+      "element": "randomBar",
+      "attributes": {
+        "dir": "vert"
+      },
+      "legacy_speed": "slow"
+    },
+    {
+      "gallery": "Random Bars",
+      "menu_option": "Vertical",
+      "author": "random-bars/vertical",
+      "duration_ms": 1000,
+      "namespace": "http://schemas.openxmlformats.org/presentationml/2006/main",
+      "element": "randomBar",
+      "attributes": {
+        "dir": "vert"
+      },
+      "legacy_speed": "slow"
+    },
+    {
+      "gallery": "Random Bars",
+      "menu_option": "Horizontal",
+      "author": "random-bars/horizontal",
+      "duration_ms": 1000,
+      "namespace": "http://schemas.openxmlformats.org/presentationml/2006/main",
+      "element": "randomBar",
+      "attributes": {},
+      "legacy_speed": "slow"
+    },
+    {
+      "gallery": "Shape",
+      "menu_option": null,
+      "author": "circle",
+      "duration_ms": 800,
+      "namespace": "http://schemas.openxmlformats.org/presentationml/2006/main",
+      "element": "circle",
+      "attributes": {}
+    },
+    {
+      "gallery": "Shape",
+      "menu_option": "Circle",
+      "author": "circle",
+      "duration_ms": 800,
+      "namespace": "http://schemas.openxmlformats.org/presentationml/2006/main",
+      "element": "circle",
+      "attributes": {}
+    },
+    {
+      "gallery": "Shape",
+      "menu_option": "Diamond",
+      "author": "diamond",
+      "duration_ms": 800,
+      "namespace": "http://schemas.openxmlformats.org/presentationml/2006/main",
+      "element": "diamond",
+      "attributes": {}
+    },
+    {
+      "gallery": "Shape",
+      "menu_option": "Plus",
+      "author": "plus",
+      "duration_ms": 1000,
+      "namespace": "http://schemas.openxmlformats.org/presentationml/2006/main",
+      "element": "plus",
+      "attributes": {},
+      "legacy_speed": "slow",
+      "ribbon_duration_ms": 800
+    },
+    {
+      "gallery": "Shape",
+      "menu_option": "In",
+      "author": "zoom/in",
+      "duration_ms": 1200,
+      "namespace": "http://schemas.openxmlformats.org/presentationml/2006/main",
+      "element": "zoom",
+      "attributes": {
+        "dir": "in"
+      },
+      "ribbon_duration_ms": 800
+    },
+    {
+      "gallery": "Shape",
+      "menu_option": "Out",
+      "author": "zoom/out",
+      "duration_ms": 1200,
+      "namespace": "http://schemas.openxmlformats.org/presentationml/2006/main",
+      "element": "zoom",
+      "attributes": {},
+      "ribbon_duration_ms": 800
+    },
+    {
+      "gallery": "Uncover",
+      "menu_option": null,
+      "author": "reveal//left",
+      "duration_ms": 750,
+      "namespace": "http://schemas.openxmlformats.org/presentationml/2006/main",
+      "element": "pull",
+      "attributes": {},
+      "legacy_speed": "med"
+    },
+    {
+      "gallery": "Uncover",
+      "menu_option": "From Right",
+      "author": "reveal//left",
+      "duration_ms": 750,
+      "namespace": "http://schemas.openxmlformats.org/presentationml/2006/main",
+      "element": "pull",
+      "attributes": {},
+      "legacy_speed": "med"
+    },
+    {
+      "gallery": "Uncover",
+      "menu_option": "From Top",
+      "author": "reveal//down",
+      "duration_ms": 750,
+      "namespace": "http://schemas.openxmlformats.org/presentationml/2006/main",
+      "element": "pull",
+      "attributes": {
+        "dir": "d"
+      },
+      "legacy_speed": "med"
+    },
+    {
+      "gallery": "Uncover",
+      "menu_option": "From Left",
+      "author": "reveal//right",
+      "duration_ms": 750,
+      "namespace": "http://schemas.openxmlformats.org/presentationml/2006/main",
+      "element": "pull",
+      "attributes": {
+        "dir": "r"
+      },
+      "legacy_speed": "med"
+    },
+    {
+      "gallery": "Uncover",
+      "menu_option": "From Bottom",
+      "author": "reveal//up",
+      "duration_ms": 750,
+      "namespace": "http://schemas.openxmlformats.org/presentationml/2006/main",
+      "element": "pull",
+      "attributes": {
+        "dir": "u"
+      },
+      "legacy_speed": "med"
+    },
+    {
+      "gallery": "Uncover",
+      "menu_option": "From Top-Right",
+      "author": "reveal//down-left",
+      "duration_ms": 1000,
+      "namespace": "http://schemas.openxmlformats.org/presentationml/2006/main",
+      "element": "pull",
+      "attributes": {
+        "dir": "ld"
+      },
+      "legacy_speed": "slow",
+      "ribbon_duration_ms": 750
+    },
+    {
+      "gallery": "Uncover",
+      "menu_option": "From Bottom-Right",
+      "author": "reveal//up-left",
+      "duration_ms": 1000,
+      "namespace": "http://schemas.openxmlformats.org/presentationml/2006/main",
+      "element": "pull",
+      "attributes": {
+        "dir": "lu"
+      },
+      "legacy_speed": "slow",
+      "ribbon_duration_ms": 750
+    },
+    {
+      "gallery": "Uncover",
+      "menu_option": "From Top-Left",
+      "author": "reveal//down-right",
+      "duration_ms": 1000,
+      "namespace": "http://schemas.openxmlformats.org/presentationml/2006/main",
+      "element": "pull",
+      "attributes": {
+        "dir": "rd"
+      },
+      "legacy_speed": "slow",
+      "ribbon_duration_ms": 750
+    },
+    {
+      "gallery": "Uncover",
+      "menu_option": "From Bottom-Left",
+      "author": "reveal//up-right",
+      "duration_ms": 1000,
+      "namespace": "http://schemas.openxmlformats.org/presentationml/2006/main",
+      "element": "pull",
+      "attributes": {
+        "dir": "ru"
+      },
+      "legacy_speed": "slow",
+      "ribbon_duration_ms": 750
+    },
+    {
+      "gallery": "Cover",
+      "menu_option": null,
+      "author": "cover//left",
+      "duration_ms": 1000,
+      "namespace": "http://schemas.openxmlformats.org/presentationml/2006/main",
+      "element": "cover",
+      "attributes": {},
+      "legacy_speed": "slow"
+    },
+    {
+      "gallery": "Cover",
+      "menu_option": "From Right",
+      "author": "cover//left",
+      "duration_ms": 1000,
+      "namespace": "http://schemas.openxmlformats.org/presentationml/2006/main",
+      "element": "cover",
+      "attributes": {},
+      "legacy_speed": "slow"
+    },
+    {
+      "gallery": "Cover",
+      "menu_option": "From Top",
+      "author": "cover//down",
+      "duration_ms": 1000,
+      "namespace": "http://schemas.openxmlformats.org/presentationml/2006/main",
+      "element": "cover",
+      "attributes": {
+        "dir": "d"
+      },
+      "legacy_speed": "slow"
+    },
+    {
+      "gallery": "Cover",
+      "menu_option": "From Left",
+      "author": "cover//right",
+      "duration_ms": 1000,
+      "namespace": "http://schemas.openxmlformats.org/presentationml/2006/main",
+      "element": "cover",
+      "attributes": {
+        "dir": "r"
+      },
+      "legacy_speed": "slow"
+    },
+    {
+      "gallery": "Cover",
+      "menu_option": "From Bottom",
+      "author": "cover//up",
+      "duration_ms": 1000,
+      "namespace": "http://schemas.openxmlformats.org/presentationml/2006/main",
+      "element": "cover",
+      "attributes": {
+        "dir": "u"
+      },
+      "legacy_speed": "slow"
+    },
+    {
+      "gallery": "Cover",
+      "menu_option": "From Top-Right",
+      "author": "cover//down-left",
+      "duration_ms": 1000,
+      "namespace": "http://schemas.openxmlformats.org/presentationml/2006/main",
+      "element": "cover",
+      "attributes": {
+        "dir": "ld"
+      },
+      "legacy_speed": "slow"
+    },
+    {
+      "gallery": "Cover",
+      "menu_option": "From Bottom-Right",
+      "author": "cover//up-left",
+      "duration_ms": 1000,
+      "namespace": "http://schemas.openxmlformats.org/presentationml/2006/main",
+      "element": "cover",
+      "attributes": {
+        "dir": "lu"
+      },
+      "legacy_speed": "slow"
+    },
+    {
+      "gallery": "Cover",
+      "menu_option": "From Top-Left",
+      "author": "cover//down-right",
+      "duration_ms": 1000,
+      "namespace": "http://schemas.openxmlformats.org/presentationml/2006/main",
+      "element": "cover",
+      "attributes": {
+        "dir": "rd"
+      },
+      "legacy_speed": "slow"
+    },
+    {
+      "gallery": "Cover",
+      "menu_option": "From Bottom-Left",
+      "author": "cover//up-right",
+      "duration_ms": 1000,
+      "namespace": "http://schemas.openxmlformats.org/presentationml/2006/main",
+      "element": "cover",
+      "attributes": {
+        "dir": "ru"
+      },
+      "legacy_speed": "slow"
+    },
+    {
+      "gallery": "Flash",
+      "menu_option": null,
+      "author": "flash",
+      "duration_ms": 1000,
+      "namespace": "http://schemas.microsoft.com/office/powerpoint/2010/main",
+      "element": "flash",
+      "attributes": {},
+      "legacy_speed": "slow"
+    },
+    {
+      "gallery": "Fall Over",
+      "menu_option": null,
+      "author": "fall-over//left",
+      "duration_ms": 2000,
+      "namespace": "http://schemas.microsoft.com/office/powerpoint/2012/main",
+      "element": "prstTrans",
+      "attributes": {
+        "prst": "fallOver"
+      }
+    },
+    {
+      "gallery": "Fall Over",
+      "menu_option": "Left",
+      "author": "fall-over//left",
+      "duration_ms": 2000,
+      "namespace": "http://schemas.microsoft.com/office/powerpoint/2012/main",
+      "element": "prstTrans",
+      "attributes": {
+        "prst": "fallOver"
+      }
+    },
+    {
+      "gallery": "Fall Over",
+      "menu_option": "Right",
+      "author": "fall-over//right",
+      "duration_ms": 2000,
+      "namespace": "http://schemas.microsoft.com/office/powerpoint/2012/main",
+      "element": "prstTrans",
+      "attributes": {
+        "prst": "fallOver",
+        "invX": "1"
+      }
+    },
+    {
+      "gallery": "Drape",
+      "menu_option": null,
+      "author": "drape//left",
+      "duration_ms": 2000,
+      "namespace": "http://schemas.microsoft.com/office/powerpoint/2012/main",
+      "element": "prstTrans",
+      "attributes": {
+        "prst": "drape"
+      }
+    },
+    {
+      "gallery": "Drape",
+      "menu_option": "Left",
+      "author": "drape//left",
+      "duration_ms": 2000,
+      "namespace": "http://schemas.microsoft.com/office/powerpoint/2012/main",
+      "element": "prstTrans",
+      "attributes": {
+        "prst": "drape"
+      }
+    },
+    {
+      "gallery": "Drape",
+      "menu_option": "Right",
+      "author": "drape//right",
+      "duration_ms": 2000,
+      "namespace": "http://schemas.microsoft.com/office/powerpoint/2012/main",
+      "element": "prstTrans",
+      "attributes": {
+        "prst": "drape",
+        "invX": "1"
+      }
+    },
+    {
+      "gallery": "Curtains",
+      "menu_option": null,
+      "author": "curtains",
+      "duration_ms": 6000,
+      "namespace": "http://schemas.microsoft.com/office/powerpoint/2012/main",
+      "element": "prstTrans",
+      "attributes": {
+        "prst": "curtains"
+      }
+    },
+    {
+      "gallery": "Wind",
+      "menu_option": null,
+      "author": "wind//right",
+      "duration_ms": 2000,
+      "namespace": "http://schemas.microsoft.com/office/powerpoint/2012/main",
+      "element": "prstTrans",
+      "attributes": {
+        "prst": "wind"
+      }
+    },
+    {
+      "gallery": "Wind",
+      "menu_option": "Right",
+      "author": "wind//right",
+      "duration_ms": 2000,
+      "namespace": "http://schemas.microsoft.com/office/powerpoint/2012/main",
+      "element": "prstTrans",
+      "attributes": {
+        "prst": "wind"
+      }
+    },
+    {
+      "gallery": "Wind",
+      "menu_option": "Left",
+      "author": "wind//left",
+      "duration_ms": 2000,
+      "namespace": "http://schemas.microsoft.com/office/powerpoint/2012/main",
+      "element": "prstTrans",
+      "attributes": {
+        "prst": "wind",
+        "invX": "1"
+      }
+    },
+    {
+      "gallery": "Prestige",
+      "menu_option": null,
+      "author": "prestige",
+      "duration_ms": 2000,
+      "namespace": "http://schemas.microsoft.com/office/powerpoint/2012/main",
+      "element": "prstTrans",
+      "attributes": {
+        "prst": "prestige"
+      }
+    },
+    {
+      "gallery": "Fracture",
+      "menu_option": null,
+      "author": "fracture",
+      "duration_ms": 2000,
+      "namespace": "http://schemas.microsoft.com/office/powerpoint/2012/main",
+      "element": "prstTrans",
+      "attributes": {
+        "prst": "fracture"
+      }
+    },
+    {
+      "gallery": "Crush",
+      "menu_option": null,
+      "author": "crush",
+      "duration_ms": 2000,
+      "namespace": "http://schemas.microsoft.com/office/powerpoint/2012/main",
+      "element": "prstTrans",
+      "attributes": {
+        "prst": "crush"
+      }
+    },
+    {
+      "gallery": "Peel Off",
+      "menu_option": null,
+      "author": "peel-off//left",
+      "duration_ms": 1250,
+      "namespace": "http://schemas.microsoft.com/office/powerpoint/2012/main",
+      "element": "prstTrans",
+      "attributes": {
+        "prst": "peelOff"
+      }
+    },
+    {
+      "gallery": "Peel Off",
+      "menu_option": "Left",
+      "author": "peel-off//left",
+      "duration_ms": 1250,
+      "namespace": "http://schemas.microsoft.com/office/powerpoint/2012/main",
+      "element": "prstTrans",
+      "attributes": {
+        "prst": "peelOff"
+      }
+    },
+    {
+      "gallery": "Peel Off",
+      "menu_option": "Right",
+      "author": "peel-off//right",
+      "duration_ms": 1250,
+      "namespace": "http://schemas.microsoft.com/office/powerpoint/2012/main",
+      "element": "prstTrans",
+      "attributes": {
+        "prst": "peelOff",
+        "invX": "1"
+      }
+    },
+    {
+      "gallery": "Page Curl",
+      "menu_option": null,
+      "author": "page-curl/double/left",
+      "duration_ms": 1250,
+      "namespace": "http://schemas.microsoft.com/office/powerpoint/2012/main",
+      "element": "prstTrans",
+      "attributes": {
+        "prst": "pageCurlDouble"
+      }
+    },
+    {
+      "gallery": "Page Curl",
+      "menu_option": "Double Left",
+      "author": "page-curl/double/left",
+      "duration_ms": 1250,
+      "namespace": "http://schemas.microsoft.com/office/powerpoint/2012/main",
+      "element": "prstTrans",
+      "attributes": {
+        "prst": "pageCurlDouble"
+      }
+    },
+    {
+      "gallery": "Page Curl",
+      "menu_option": "Double Right",
+      "author": "page-curl/double/right",
+      "duration_ms": 1250,
+      "namespace": "http://schemas.microsoft.com/office/powerpoint/2012/main",
+      "element": "prstTrans",
+      "attributes": {
+        "prst": "pageCurlDouble",
+        "invX": "1"
+      }
+    },
+    {
+      "gallery": "Page Curl",
+      "menu_option": "Single Left",
+      "author": "page-curl/single/left",
+      "duration_ms": 1250,
+      "namespace": "http://schemas.microsoft.com/office/powerpoint/2012/main",
+      "element": "prstTrans",
+      "attributes": {
+        "prst": "pageCurlSingle"
+      }
+    },
+    {
+      "gallery": "Page Curl",
+      "menu_option": "Single Right",
+      "author": "page-curl/single/right",
+      "duration_ms": 1250,
+      "namespace": "http://schemas.microsoft.com/office/powerpoint/2012/main",
+      "element": "prstTrans",
+      "attributes": {
+        "prst": "pageCurlSingle",
+        "invX": "1"
+      }
+    },
+    {
+      "gallery": "Aeroplane",
+      "menu_option": null,
+      "author": "airplane//right",
+      "duration_ms": 1250,
+      "namespace": "http://schemas.microsoft.com/office/powerpoint/2012/main",
+      "element": "prstTrans",
+      "attributes": {
+        "prst": "airplane"
+      }
+    },
+    {
+      "gallery": "Aeroplane",
+      "menu_option": "Right",
+      "author": "airplane//right",
+      "duration_ms": 1250,
+      "namespace": "http://schemas.microsoft.com/office/powerpoint/2012/main",
+      "element": "prstTrans",
+      "attributes": {
+        "prst": "airplane"
+      }
+    },
+    {
+      "gallery": "Aeroplane",
+      "menu_option": "Left",
+      "author": "airplane//left",
+      "duration_ms": 1250,
+      "namespace": "http://schemas.microsoft.com/office/powerpoint/2012/main",
+      "element": "prstTrans",
+      "attributes": {
+        "prst": "airplane",
+        "invX": "1"
+      }
+    },
+    {
+      "gallery": "Origami",
+      "menu_option": null,
+      "author": "origami//right",
+      "duration_ms": 3250,
+      "namespace": "http://schemas.microsoft.com/office/powerpoint/2012/main",
+      "element": "prstTrans",
+      "attributes": {
+        "prst": "origami"
+      }
+    },
+    {
+      "gallery": "Origami",
+      "menu_option": "Right",
+      "author": "origami//right",
+      "duration_ms": 3250,
+      "namespace": "http://schemas.microsoft.com/office/powerpoint/2012/main",
+      "element": "prstTrans",
+      "attributes": {
+        "prst": "origami"
+      }
+    },
+    {
+      "gallery": "Origami",
+      "menu_option": "Left",
+      "author": "origami//left",
+      "duration_ms": 3250,
+      "namespace": "http://schemas.microsoft.com/office/powerpoint/2012/main",
+      "element": "prstTrans",
+      "attributes": {
+        "prst": "origami",
+        "invX": "1"
+      }
+    },
+    {
+      "gallery": "Dissolve",
+      "menu_option": null,
+      "author": "dissolve",
+      "duration_ms": 1200,
+      "namespace": "http://schemas.openxmlformats.org/presentationml/2006/main",
+      "element": "dissolve",
+      "attributes": {}
+    },
+    {
+      "gallery": "Chequerboard",
+      "menu_option": null,
+      "author": "checkerboard/horizontal",
+      "duration_ms": 2500,
+      "namespace": "http://schemas.openxmlformats.org/presentationml/2006/main",
+      "element": "checker",
+      "attributes": {}
+    },
+    {
+      "gallery": "Chequerboard",
+      "menu_option": "From Left",
+      "author": "checkerboard/horizontal",
+      "duration_ms": 2500,
+      "namespace": "http://schemas.openxmlformats.org/presentationml/2006/main",
+      "element": "checker",
+      "attributes": {}
+    },
+    {
+      "gallery": "Chequerboard",
+      "menu_option": "From Top",
+      "author": "checkerboard/vertical",
+      "duration_ms": 2500,
+      "namespace": "http://schemas.openxmlformats.org/presentationml/2006/main",
+      "element": "checker",
+      "attributes": {
+        "dir": "vert"
+      }
+    },
+    {
+      "gallery": "Blinds",
+      "menu_option": null,
+      "author": "blinds/vertical",
+      "duration_ms": 1600,
+      "namespace": "http://schemas.openxmlformats.org/presentationml/2006/main",
+      "element": "blinds",
+      "attributes": {
+        "dir": "vert"
+      }
+    },
+    {
+      "gallery": "Blinds",
+      "menu_option": "Vertical",
+      "author": "blinds/vertical",
+      "duration_ms": 1600,
+      "namespace": "http://schemas.openxmlformats.org/presentationml/2006/main",
+      "element": "blinds",
+      "attributes": {
+        "dir": "vert"
+      }
+    },
+    {
+      "gallery": "Blinds",
+      "menu_option": "Horizontal",
+      "author": "blinds/horizontal",
+      "duration_ms": 1400,
+      "namespace": "http://schemas.openxmlformats.org/presentationml/2006/main",
+      "element": "blinds",
+      "attributes": {},
+      "ribbon_duration_ms": 1600
+    },
+    {
+      "gallery": "Clock",
+      "menu_option": null,
+      "author": "wheel/1-spoke",
+      "duration_ms": 1000,
+      "namespace": "http://schemas.openxmlformats.org/presentationml/2006/main",
+      "element": "wheel",
+      "attributes": {
+        "spokes": "1"
+      },
+      "legacy_speed": "slow"
+    },
+    {
+      "gallery": "Clock",
+      "menu_option": "Clockwise",
+      "author": "wheel/1-spoke",
+      "duration_ms": 1000,
+      "namespace": "http://schemas.openxmlformats.org/presentationml/2006/main",
+      "element": "wheel",
+      "attributes": {
+        "spokes": "1"
+      },
+      "legacy_speed": "slow"
+    },
+    {
+      "gallery": "Clock",
+      "menu_option": "Anticlockwise",
+      "author": "wheel-reverse/1-spoke",
+      "duration_ms": 1000,
+      "namespace": "http://schemas.microsoft.com/office/powerpoint/2010/main",
+      "element": "wheelReverse",
+      "attributes": {
+        "spokes": "1"
+      },
+      "legacy_speed": "slow"
+    },
+    {
+      "gallery": "Clock",
+      "menu_option": "Wedge",
+      "author": "wedge",
+      "duration_ms": 1000,
+      "namespace": "http://schemas.openxmlformats.org/presentationml/2006/main",
+      "element": "wedge",
+      "attributes": {},
+      "legacy_speed": "slow"
+    },
+    {
+      "gallery": "Ripple",
+      "menu_option": null,
+      "author": "ripple//center",
+      "duration_ms": 1400,
+      "namespace": "http://schemas.microsoft.com/office/powerpoint/2010/main",
+      "element": "ripple",
+      "attributes": {}
+    },
+    {
+      "gallery": "Ripple",
+      "menu_option": "Centre",
+      "author": "ripple//center",
+      "duration_ms": 1400,
+      "namespace": "http://schemas.microsoft.com/office/powerpoint/2010/main",
+      "element": "ripple",
+      "attributes": {}
+    },
+    {
+      "gallery": "Ripple",
+      "menu_option": "From Bottom-Left",
+      "author": "ripple//up-right",
+      "duration_ms": 1500,
+      "namespace": "http://schemas.microsoft.com/office/powerpoint/2010/main",
+      "element": "ripple",
+      "attributes": {
+        "dir": "ru"
+      },
+      "ribbon_duration_ms": 1400
+    },
+    {
+      "gallery": "Ripple",
+      "menu_option": "From Bottom-Right",
+      "author": "ripple//up-left",
+      "duration_ms": 1500,
+      "namespace": "http://schemas.microsoft.com/office/powerpoint/2010/main",
+      "element": "ripple",
+      "attributes": {
+        "dir": "lu"
+      },
+      "ribbon_duration_ms": 1400
+    },
+    {
+      "gallery": "Ripple",
+      "menu_option": "From Top-Right",
+      "author": "ripple//down-left",
+      "duration_ms": 1500,
+      "namespace": "http://schemas.microsoft.com/office/powerpoint/2010/main",
+      "element": "ripple",
+      "attributes": {
+        "dir": "ld"
+      },
+      "ribbon_duration_ms": 1400
+    },
+    {
+      "gallery": "Ripple",
+      "menu_option": "From Top-Left",
+      "author": "ripple//down-right",
+      "duration_ms": 1500,
+      "namespace": "http://schemas.microsoft.com/office/powerpoint/2010/main",
+      "element": "ripple",
+      "attributes": {
+        "dir": "rd"
+      },
+      "ribbon_duration_ms": 1400
+    },
+    {
+      "gallery": "Honeycomb",
+      "menu_option": null,
+      "author": "honeycomb",
+      "duration_ms": 4400,
+      "namespace": "http://schemas.microsoft.com/office/powerpoint/2010/main",
+      "element": "honeycomb",
+      "attributes": {}
+    },
+    {
+      "gallery": "Glitter",
+      "menu_option": null,
+      "author": "glitter/hexagon/left",
+      "duration_ms": 3900,
+      "namespace": "http://schemas.microsoft.com/office/powerpoint/2010/main",
+      "element": "glitter",
+      "attributes": {
+        "pattern": "hexagon"
+      }
+    },
+    {
+      "gallery": "Glitter",
+      "menu_option": "Hexagons from Left",
+      "author": "glitter/hexagon/left",
+      "duration_ms": 3900,
+      "namespace": "http://schemas.microsoft.com/office/powerpoint/2010/main",
+      "element": "glitter",
+      "attributes": {
+        "pattern": "hexagon"
+      }
+    },
+    {
+      "gallery": "Glitter",
+      "menu_option": "Hexagons from Top",
+      "author": "glitter/hexagon/up",
+      "duration_ms": 3900,
+      "namespace": "http://schemas.microsoft.com/office/powerpoint/2010/main",
+      "element": "glitter",
+      "attributes": {
+        "dir": "u",
+        "pattern": "hexagon"
+      }
+    },
+    {
+      "gallery": "Glitter",
+      "menu_option": "Hexagons from Right",
+      "author": "glitter/hexagon/right",
+      "duration_ms": 3900,
+      "namespace": "http://schemas.microsoft.com/office/powerpoint/2010/main",
+      "element": "glitter",
+      "attributes": {
+        "dir": "r",
+        "pattern": "hexagon"
+      }
+    },
+    {
+      "gallery": "Glitter",
+      "menu_option": "Hexagons from Bottom",
+      "author": "glitter/hexagon/down",
+      "duration_ms": 3900,
+      "namespace": "http://schemas.microsoft.com/office/powerpoint/2010/main",
+      "element": "glitter",
+      "attributes": {
+        "dir": "d",
+        "pattern": "hexagon"
+      }
+    },
+    {
+      "gallery": "Glitter",
+      "menu_option": "Diamonds from Left",
+      "author": "glitter/diamond/left",
+      "duration_ms": 3900,
+      "namespace": "http://schemas.microsoft.com/office/powerpoint/2010/main",
+      "element": "glitter",
+      "attributes": {}
+    },
+    {
+      "gallery": "Glitter",
+      "menu_option": "Diamonds from Top",
+      "author": "glitter/diamond/up",
+      "duration_ms": 3900,
+      "namespace": "http://schemas.microsoft.com/office/powerpoint/2010/main",
+      "element": "glitter",
+      "attributes": {
+        "dir": "u"
+      }
+    },
+    {
+      "gallery": "Glitter",
+      "menu_option": "Diamonds from Right",
+      "author": "glitter/diamond/right",
+      "duration_ms": 3900,
+      "namespace": "http://schemas.microsoft.com/office/powerpoint/2010/main",
+      "element": "glitter",
+      "attributes": {
+        "dir": "r"
+      }
+    },
+    {
+      "gallery": "Glitter",
+      "menu_option": "Diamonds from Bottom",
+      "author": "glitter/diamond/down",
+      "duration_ms": 3900,
+      "namespace": "http://schemas.microsoft.com/office/powerpoint/2010/main",
+      "element": "glitter",
+      "attributes": {
+        "dir": "d"
+      }
+    },
+    {
+      "gallery": "Vortex",
+      "menu_option": null,
+      "author": "vortex//right",
+      "duration_ms": 4000,
+      "namespace": "http://schemas.microsoft.com/office/powerpoint/2010/main",
+      "element": "vortex",
+      "attributes": {
+        "dir": "r"
+      }
+    },
+    {
+      "gallery": "Vortex",
+      "menu_option": "From Left",
+      "author": "vortex//right",
+      "duration_ms": 4000,
+      "namespace": "http://schemas.microsoft.com/office/powerpoint/2010/main",
+      "element": "vortex",
+      "attributes": {
+        "dir": "r"
+      }
+    },
+    {
+      "gallery": "Vortex",
+      "menu_option": "From Top",
+      "author": "vortex//down",
+      "duration_ms": 4000,
+      "namespace": "http://schemas.microsoft.com/office/powerpoint/2010/main",
+      "element": "vortex",
+      "attributes": {
+        "dir": "d"
+      }
+    },
+    {
+      "gallery": "Vortex",
+      "menu_option": "From Right",
+      "author": "vortex//left",
+      "duration_ms": 4000,
+      "namespace": "http://schemas.microsoft.com/office/powerpoint/2010/main",
+      "element": "vortex",
+      "attributes": {}
+    },
+    {
+      "gallery": "Vortex",
+      "menu_option": "From Bottom",
+      "author": "vortex//up",
+      "duration_ms": 4000,
+      "namespace": "http://schemas.microsoft.com/office/powerpoint/2010/main",
+      "element": "vortex",
+      "attributes": {
+        "dir": "u"
+      }
+    },
+    {
+      "gallery": "Shred",
+      "menu_option": null,
+      "author": "shred/strips-in",
+      "duration_ms": 3000,
+      "namespace": "http://schemas.microsoft.com/office/powerpoint/2010/main",
+      "element": "shred",
+      "attributes": {}
+    },
+    {
+      "gallery": "Shred",
+      "menu_option": "Strips In",
+      "author": "shred/strips-in",
+      "duration_ms": 3000,
+      "namespace": "http://schemas.microsoft.com/office/powerpoint/2010/main",
+      "element": "shred",
+      "attributes": {}
+    },
+    {
+      "gallery": "Shred",
+      "menu_option": "Strips Out",
+      "author": "shred/strips-out",
+      "duration_ms": 3000,
+      "namespace": "http://schemas.microsoft.com/office/powerpoint/2010/main",
+      "element": "shred",
+      "attributes": {
+        "dir": "out"
+      }
+    },
+    {
+      "gallery": "Shred",
+      "menu_option": "Particles In",
+      "author": "shred/rectangle-in",
+      "duration_ms": 3000,
+      "namespace": "http://schemas.microsoft.com/office/powerpoint/2010/main",
+      "element": "shred",
+      "attributes": {
+        "pattern": "rectangle"
+      }
+    },
+    {
+      "gallery": "Shred",
+      "menu_option": "Particles Out",
+      "author": "shred/rectangle-out",
+      "duration_ms": 3000,
+      "namespace": "http://schemas.microsoft.com/office/powerpoint/2010/main",
+      "element": "shred",
+      "attributes": {
+        "pattern": "rectangle",
+        "dir": "out"
+      }
+    },
+    {
+      "gallery": "Switch",
+      "menu_option": null,
+      "author": "switch//right",
+      "duration_ms": 1250,
+      "namespace": "http://schemas.microsoft.com/office/powerpoint/2010/main",
+      "element": "switch",
+      "attributes": {
+        "dir": "r"
+      }
+    },
+    {
+      "gallery": "Switch",
+      "menu_option": "Right",
+      "author": "switch//right",
+      "duration_ms": 1250,
+      "namespace": "http://schemas.microsoft.com/office/powerpoint/2010/main",
+      "element": "switch",
+      "attributes": {
+        "dir": "r"
+      }
+    },
+    {
+      "gallery": "Switch",
+      "menu_option": "Left",
+      "author": "switch//left",
+      "duration_ms": 1250,
+      "namespace": "http://schemas.microsoft.com/office/powerpoint/2010/main",
+      "element": "switch",
+      "attributes": {
+        "dir": "l"
+      }
+    },
+    {
+      "gallery": "Flip",
+      "menu_option": null,
+      "author": "flip//right",
+      "duration_ms": 1250,
+      "namespace": "http://schemas.microsoft.com/office/powerpoint/2010/main",
+      "element": "flip",
+      "attributes": {
+        "dir": "r"
+      }
+    },
+    {
+      "gallery": "Flip",
+      "menu_option": "Right",
+      "author": "flip//right",
+      "duration_ms": 1250,
+      "namespace": "http://schemas.microsoft.com/office/powerpoint/2010/main",
+      "element": "flip",
+      "attributes": {
+        "dir": "r"
+      }
+    },
+    {
+      "gallery": "Flip",
+      "menu_option": "Left",
+      "author": "flip//left",
+      "duration_ms": 1250,
+      "namespace": "http://schemas.microsoft.com/office/powerpoint/2010/main",
+      "element": "flip",
+      "attributes": {
+        "dir": "l"
+      }
+    },
+    {
+      "gallery": "Gallery",
+      "menu_option": null,
+      "author": "gallery//left",
+      "duration_ms": 1600,
+      "namespace": "http://schemas.microsoft.com/office/powerpoint/2010/main",
+      "element": "gallery",
+      "attributes": {
+        "dir": "l"
+      }
+    },
+    {
+      "gallery": "Gallery",
+      "menu_option": "From Right",
+      "author": "gallery//left",
+      "duration_ms": 1600,
+      "namespace": "http://schemas.microsoft.com/office/powerpoint/2010/main",
+      "element": "gallery",
+      "attributes": {
+        "dir": "l"
+      }
+    },
+    {
+      "gallery": "Gallery",
+      "menu_option": "From Left",
+      "author": "gallery//right",
+      "duration_ms": 1600,
+      "namespace": "http://schemas.microsoft.com/office/powerpoint/2010/main",
+      "element": "gallery",
+      "attributes": {
+        "dir": "r"
+      }
+    },
+    {
+      "gallery": "Cube",
+      "menu_option": null,
+      "author": "prism/smooth/left",
+      "duration_ms": 1200,
+      "namespace": "http://schemas.microsoft.com/office/powerpoint/2010/main",
+      "element": "prism",
+      "attributes": {}
+    },
+    {
+      "gallery": "Cube",
+      "menu_option": "From Right",
+      "author": "prism/smooth/left",
+      "duration_ms": 1200,
+      "namespace": "http://schemas.microsoft.com/office/powerpoint/2010/main",
+      "element": "prism",
+      "attributes": {}
+    },
+    {
+      "gallery": "Cube",
+      "menu_option": "From Bottom",
+      "author": "prism/smooth/up",
+      "duration_ms": 1200,
+      "namespace": "http://schemas.microsoft.com/office/powerpoint/2010/main",
+      "element": "prism",
+      "attributes": {
+        "dir": "u"
+      }
+    },
+    {
+      "gallery": "Cube",
+      "menu_option": "From Left",
+      "author": "prism/smooth/right",
+      "duration_ms": 1200,
+      "namespace": "http://schemas.microsoft.com/office/powerpoint/2010/main",
+      "element": "prism",
+      "attributes": {
+        "dir": "r"
+      }
+    },
+    {
+      "gallery": "Cube",
+      "menu_option": "From Top",
+      "author": "prism/smooth/down",
+      "duration_ms": 1200,
+      "namespace": "http://schemas.microsoft.com/office/powerpoint/2010/main",
+      "element": "prism",
+      "attributes": {
+        "dir": "d"
+      }
+    },
+    {
+      "gallery": "Doors",
+      "menu_option": null,
+      "author": "doors/vertical",
+      "duration_ms": 1400,
+      "namespace": "http://schemas.microsoft.com/office/powerpoint/2010/main",
+      "element": "doors",
+      "attributes": {
+        "dir": "vert"
+      }
+    },
+    {
+      "gallery": "Doors",
+      "menu_option": "Vertical",
+      "author": "doors/vertical",
+      "duration_ms": 1400,
+      "namespace": "http://schemas.microsoft.com/office/powerpoint/2010/main",
+      "element": "doors",
+      "attributes": {
+        "dir": "vert"
+      }
+    },
+    {
+      "gallery": "Doors",
+      "menu_option": "Horizontal",
+      "author": "doors/horizontal",
+      "duration_ms": 1400,
+      "namespace": "http://schemas.microsoft.com/office/powerpoint/2010/main",
+      "element": "doors",
+      "attributes": {}
+    },
+    {
+      "gallery": "Box",
+      "menu_option": null,
+      "author": "prism/inverted/left",
+      "duration_ms": 1600,
+      "namespace": "http://schemas.microsoft.com/office/powerpoint/2010/main",
+      "element": "prism",
+      "attributes": {
+        "isInverted": "1"
+      }
+    },
+    {
+      "gallery": "Box",
+      "menu_option": "From Right",
+      "author": "prism/inverted/left",
+      "duration_ms": 1600,
+      "namespace": "http://schemas.microsoft.com/office/powerpoint/2010/main",
+      "element": "prism",
+      "attributes": {
+        "isInverted": "1"
+      }
+    },
+    {
+      "gallery": "Box",
+      "menu_option": "From Bottom",
+      "author": "prism/inverted/up",
+      "duration_ms": 1600,
+      "namespace": "http://schemas.microsoft.com/office/powerpoint/2010/main",
+      "element": "prism",
+      "attributes": {
+        "dir": "u",
+        "isInverted": "1"
+      }
+    },
+    {
+      "gallery": "Box",
+      "menu_option": "From Left",
+      "author": "prism/inverted/right",
+      "duration_ms": 1600,
+      "namespace": "http://schemas.microsoft.com/office/powerpoint/2010/main",
+      "element": "prism",
+      "attributes": {
+        "dir": "r",
+        "isInverted": "1"
+      }
+    },
+    {
+      "gallery": "Box",
+      "menu_option": "From Top",
+      "author": "prism/inverted/down",
+      "duration_ms": 1600,
+      "namespace": "http://schemas.microsoft.com/office/powerpoint/2010/main",
+      "element": "prism",
+      "attributes": {
+        "dir": "d",
+        "isInverted": "1"
+      }
+    },
+    {
+      "gallery": "Comb",
+      "menu_option": null,
+      "author": "comb/horizontal",
+      "duration_ms": 1000,
+      "namespace": "http://schemas.openxmlformats.org/presentationml/2006/main",
+      "element": "comb",
+      "attributes": {},
+      "legacy_speed": "slow"
+    },
+    {
+      "gallery": "Comb",
+      "menu_option": "Horizontal",
+      "author": "comb/horizontal",
+      "duration_ms": 1000,
+      "namespace": "http://schemas.openxmlformats.org/presentationml/2006/main",
+      "element": "comb",
+      "attributes": {},
+      "legacy_speed": "slow"
+    },
+    {
+      "gallery": "Comb",
+      "menu_option": "Vertical",
+      "author": "comb/vertical",
+      "duration_ms": 1000,
+      "namespace": "http://schemas.openxmlformats.org/presentationml/2006/main",
+      "element": "comb",
+      "attributes": {
+        "dir": "vert"
+      },
+      "legacy_speed": "slow"
+    },
+    {
+      "gallery": "Zoom",
+      "menu_option": null,
+      "author": "warp/in",
+      "duration_ms": 900,
+      "namespace": "http://schemas.microsoft.com/office/powerpoint/2010/main",
+      "element": "warp",
+      "attributes": {
+        "dir": "in"
+      }
+    },
+    {
+      "gallery": "Zoom",
+      "menu_option": "In",
+      "author": "warp/in",
+      "duration_ms": 900,
+      "namespace": "http://schemas.microsoft.com/office/powerpoint/2010/main",
+      "element": "warp",
+      "attributes": {
+        "dir": "in"
+      }
+    },
+    {
+      "gallery": "Zoom",
+      "menu_option": "Out",
+      "author": "warp/out",
+      "duration_ms": 900,
+      "namespace": "http://schemas.microsoft.com/office/powerpoint/2010/main",
+      "element": "warp",
+      "attributes": {}
+    },
+    {
+      "gallery": "Zoom",
+      "menu_option": "Zoom and Rotate",
+      "author": "newsflash",
+      "duration_ms": 1500,
+      "namespace": "http://schemas.openxmlformats.org/presentationml/2006/main",
+      "element": "newsflash",
+      "attributes": {},
+      "ribbon_duration_ms": 900
+    },
+    {
+      "gallery": "Random",
+      "menu_option": null,
+      "author": "random",
+      "duration_ms": 1500,
+      "namespace": "http://schemas.openxmlformats.org/presentationml/2006/main",
+      "element": "random",
+      "attributes": {}
+    },
+    {
+      "gallery": "Pan",
+      "menu_option": null,
+      "author": "pan//up",
+      "duration_ms": 1300,
+      "namespace": "http://schemas.microsoft.com/office/powerpoint/2010/main",
+      "element": "pan",
+      "attributes": {
+        "dir": "u"
+      }
+    },
+    {
+      "gallery": "Pan",
+      "menu_option": "From Bottom",
+      "author": "pan//up",
+      "duration_ms": 1300,
+      "namespace": "http://schemas.microsoft.com/office/powerpoint/2010/main",
+      "element": "pan",
+      "attributes": {
+        "dir": "u"
+      }
+    },
+    {
+      "gallery": "Pan",
+      "menu_option": "From Left",
+      "author": "pan//right",
+      "duration_ms": 1300,
+      "namespace": "http://schemas.microsoft.com/office/powerpoint/2010/main",
+      "element": "pan",
+      "attributes": {
+        "dir": "r"
+      }
+    },
+    {
+      "gallery": "Pan",
+      "menu_option": "From Right",
+      "author": "pan//left",
+      "duration_ms": 1300,
+      "namespace": "http://schemas.microsoft.com/office/powerpoint/2010/main",
+      "element": "pan",
+      "attributes": {}
+    },
+    {
+      "gallery": "Pan",
+      "menu_option": "From Top",
+      "author": "pan//down",
+      "duration_ms": 1300,
+      "namespace": "http://schemas.microsoft.com/office/powerpoint/2010/main",
+      "element": "pan",
+      "attributes": {
+        "dir": "d"
+      }
+    },
+    {
+      "gallery": "Ferris Wheel",
+      "menu_option": null,
+      "author": "ferris-wheel//left",
+      "duration_ms": 2000,
+      "namespace": "http://schemas.microsoft.com/office/powerpoint/2010/main",
+      "element": "ferris",
+      "attributes": {
+        "dir": "l"
+      }
+    },
+    {
+      "gallery": "Ferris Wheel",
+      "menu_option": "From Right",
+      "author": "ferris-wheel//left",
+      "duration_ms": 2000,
+      "namespace": "http://schemas.microsoft.com/office/powerpoint/2010/main",
+      "element": "ferris",
+      "attributes": {
+        "dir": "l"
+      }
+    },
+    {
+      "gallery": "Ferris Wheel",
+      "menu_option": "From Left",
+      "author": "ferris-wheel//right",
+      "duration_ms": 2000,
+      "namespace": "http://schemas.microsoft.com/office/powerpoint/2010/main",
+      "element": "ferris",
+      "attributes": {
+        "dir": "r"
+      }
+    },
+    {
+      "gallery": "Conveyor",
+      "menu_option": null,
+      "author": "conveyor//left",
+      "duration_ms": 1600,
+      "namespace": "http://schemas.microsoft.com/office/powerpoint/2010/main",
+      "element": "conveyor",
+      "attributes": {
+        "dir": "l"
+      }
+    },
+    {
+      "gallery": "Conveyor",
+      "menu_option": "From Right",
+      "author": "conveyor//left",
+      "duration_ms": 1600,
+      "namespace": "http://schemas.microsoft.com/office/powerpoint/2010/main",
+      "element": "conveyor",
+      "attributes": {
+        "dir": "l"
+      }
+    },
+    {
+      "gallery": "Conveyor",
+      "menu_option": "From Left",
+      "author": "conveyor//right",
+      "duration_ms": 1600,
+      "namespace": "http://schemas.microsoft.com/office/powerpoint/2010/main",
+      "element": "conveyor",
+      "attributes": {
+        "dir": "r"
+      }
+    },
+    {
+      "gallery": "Rotate",
+      "menu_option": null,
+      "author": "prism/content/left",
+      "duration_ms": 2000,
+      "namespace": "http://schemas.microsoft.com/office/powerpoint/2010/main",
+      "element": "prism",
+      "attributes": {
+        "isContent": "1"
+      }
+    },
+    {
+      "gallery": "Rotate",
+      "menu_option": "From Right",
+      "author": "prism/content/left",
+      "duration_ms": 2000,
+      "namespace": "http://schemas.microsoft.com/office/powerpoint/2010/main",
+      "element": "prism",
+      "attributes": {
+        "isContent": "1"
+      }
+    },
+    {
+      "gallery": "Rotate",
+      "menu_option": "From Bottom",
+      "author": "prism/content/up",
+      "duration_ms": 2000,
+      "namespace": "http://schemas.microsoft.com/office/powerpoint/2010/main",
+      "element": "prism",
+      "attributes": {
+        "dir": "u",
+        "isContent": "1"
+      }
+    },
+    {
+      "gallery": "Rotate",
+      "menu_option": "From Left",
+      "author": "prism/content/right",
+      "duration_ms": 1600,
+      "namespace": "http://schemas.microsoft.com/office/powerpoint/2010/main",
+      "element": "prism",
+      "attributes": {
+        "dir": "r",
+        "isContent": "1"
+      },
+      "ribbon_duration_ms": 2000
+    },
+    {
+      "gallery": "Rotate",
+      "menu_option": "From Top",
+      "author": "prism/content/down",
+      "duration_ms": 1600,
+      "namespace": "http://schemas.microsoft.com/office/powerpoint/2010/main",
+      "element": "prism",
+      "attributes": {
+        "dir": "d",
+        "isContent": "1"
+      },
+      "ribbon_duration_ms": 2000
+    },
+    {
+      "gallery": "Window",
+      "menu_option": null,
+      "author": "window/vertical",
+      "duration_ms": 1500,
+      "namespace": "http://schemas.microsoft.com/office/powerpoint/2010/main",
+      "element": "window",
+      "attributes": {
+        "dir": "vert"
+      }
+    },
+    {
+      "gallery": "Window",
+      "menu_option": "Vertical",
+      "author": "window/vertical",
+      "duration_ms": 1500,
+      "namespace": "http://schemas.microsoft.com/office/powerpoint/2010/main",
+      "element": "window",
+      "attributes": {
+        "dir": "vert"
+      }
+    },
+    {
+      "gallery": "Window",
+      "menu_option": "Horizontal",
+      "author": "window/horizontal",
+      "duration_ms": 1500,
+      "namespace": "http://schemas.microsoft.com/office/powerpoint/2010/main",
+      "element": "window",
+      "attributes": {}
+    },
+    {
+      "gallery": "Orbit",
+      "menu_option": null,
+      "author": "prism/content-inverted/left",
+      "duration_ms": 1600,
+      "namespace": "http://schemas.microsoft.com/office/powerpoint/2010/main",
+      "element": "prism",
+      "attributes": {
+        "isContent": "1",
+        "isInverted": "1"
+      }
+    },
+    {
+      "gallery": "Orbit",
+      "menu_option": "From Right",
+      "author": "prism/content-inverted/left",
+      "duration_ms": 1600,
+      "namespace": "http://schemas.microsoft.com/office/powerpoint/2010/main",
+      "element": "prism",
+      "attributes": {
+        "isContent": "1",
+        "isInverted": "1"
+      }
+    },
+    {
+      "gallery": "Orbit",
+      "menu_option": "From Bottom",
+      "author": "prism/content-inverted/up",
+      "duration_ms": 1600,
+      "namespace": "http://schemas.microsoft.com/office/powerpoint/2010/main",
+      "element": "prism",
+      "attributes": {
+        "dir": "u",
+        "isContent": "1",
+        "isInverted": "1"
+      }
+    },
+    {
+      "gallery": "Orbit",
+      "menu_option": "From Left",
+      "author": "prism/content-inverted/right",
+      "duration_ms": 1600,
+      "namespace": "http://schemas.microsoft.com/office/powerpoint/2010/main",
+      "element": "prism",
+      "attributes": {
+        "dir": "r",
+        "isContent": "1",
+        "isInverted": "1"
+      }
+    },
+    {
+      "gallery": "Orbit",
+      "menu_option": "From Top",
+      "author": "prism/content-inverted/down",
+      "duration_ms": 1600,
+      "namespace": "http://schemas.microsoft.com/office/powerpoint/2010/main",
+      "element": "prism",
+      "attributes": {
+        "dir": "d",
+        "isContent": "1",
+        "isInverted": "1"
+      }
+    },
+    {
+      "gallery": "Fly Through",
+      "menu_option": null,
+      "author": "fly-through/in",
+      "duration_ms": 800,
+      "namespace": "http://schemas.microsoft.com/office/powerpoint/2010/main",
+      "element": "flythrough",
+      "attributes": {}
+    },
+    {
+      "gallery": "Fly Through",
+      "menu_option": "In",
+      "author": "fly-through/in",
+      "duration_ms": 800,
+      "namespace": "http://schemas.microsoft.com/office/powerpoint/2010/main",
+      "element": "flythrough",
+      "attributes": {}
+    },
+    {
+      "gallery": "Fly Through",
+      "menu_option": "Out",
+      "author": "fly-through/out",
+      "duration_ms": 800,
+      "namespace": "http://schemas.microsoft.com/office/powerpoint/2010/main",
+      "element": "flythrough",
+      "attributes": {
+        "dir": "out"
+      }
+    },
+    {
+      "gallery": "Fly Through",
+      "menu_option": "In with Bounce",
+      "author": "fly-through/in-bounce",
+      "duration_ms": 900,
+      "namespace": "http://schemas.microsoft.com/office/powerpoint/2010/main",
+      "element": "flythrough",
+      "attributes": {
+        "hasBounce": "1"
+      },
+      "ribbon_duration_ms": 800
+    },
+    {
+      "gallery": "Fly Through",
+      "menu_option": "Out with Bounce",
+      "author": "fly-through/out-bounce",
+      "duration_ms": 900,
+      "namespace": "http://schemas.microsoft.com/office/powerpoint/2010/main",
+      "element": "flythrough",
+      "attributes": {
+        "dir": "out",
+        "hasBounce": "1"
+      },
+      "ribbon_duration_ms": 800
+    }
+  ],
+  "legacy_speed_ms": {
+    "fast": 500,
+    "med": 750,
+    "slow": 1000
+  }
+}

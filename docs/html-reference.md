@@ -23,7 +23,7 @@ presentlib reads a slide-oriented HTML dialect and compiles it to native `.pptx`
 - Void elements never need a closing tag: `img image hr divider br link meta spacer include slide-number slide-count connector ref-line trendline icon input source wbr`. Any tag can self-close with `/>`. (Note: `<slot>` is not void so it can hold fallback content inside a `<component>` or `<template>`; write `<slot />` for empty slots.)
 - The content of `<style>`, `<script>`, `<math>`, `<m>`, `<codeblock>`, `<svg>`, `<diagram>`, and `<pre>` (or `<pre><code>`) is raw text and is not parsed as HTML.
 - HTML comments and `<!doctype>` are ignored.
-- Only these entities are decoded: `&amp; &lt; &gt; &quot; &#39; &apos; &nbsp; &mdash; &ndash; &ge; &le;`. Write other characters directly.
+- Supported named references include `&amp; &lt; &gt; &quot; &apos; &nbsp; &mdash; &ndash; &ge; &le;`. Use a trailing semicolon for decimal and hexadecimal numeric references such as `&#169;` and `&#xA9;`. Use `&nbsp;` or `&#160;` for a non-breaking space.
 - A `<` that is not followed by a tag name is a parse error that reports the line and column.
 
 ## Document structure
@@ -101,9 +101,13 @@ The PPTX uses Microsoft's MS-PPTX section 2.2.15 `mc:AlternateContent` Zoom exte
 | `notes` | Speaker notes. A `<notes>` child overrides it. |
 | `layout` | `column` (default), `row`, `grid`, `stack`. |
 | `columns` | Grid track definition when `layout="grid"`. See [`<grid>`](#layout-containers). |
-| `transition` | `fade`, `push`, `wipe`, `cut`, `zoom`, `morph`, `split`, `reveal`, `cover`, `none`. Set `transition` on `<deck>` for a deck-wide default. |
-| `transition-dir` | `left`, `right`, `up`, `down` (for directional transitions such as `push`, `wipe`, `cover`, `reveal`). |
-| `transition-duration` | Milliseconds, an optional `ms` suffix is allowed. Default `500`. |
+| `transition` | Native slide effect or `none`. See the [effect catalog and supported options](transitions.md). Set on `<deck>` to supply a deck-wide default. |
+| `transition-dir` | Direction of the effect. `transition-direction` is an alias. |
+| `transition-option` | Effect-specific choice, such as `words` for Morph, `through-black` for Fade, or `double` for Page Curl. |
+| `transition-duration` | Whole milliseconds such as `850` or `850ms`, or seconds such as `0.85s`. |
+| `transition-speed` | Legacy `fast`, `medium`, or `slow` timing. |
+| `advance-on-click` | `true` or `false`. Defaults to `true`. |
+| `advance-after` | Time from the end of the incoming transition to automatic slide advance, or `none`. Object animations run during this interval. |
 | `layout` | Container mode (`column`, `row`, `grid`, `stack`) or the name of a `<layout name="...">` template defined on `<deck>`. |
 | `no-header`, `no-footer`, `no-master` | Skip the deck `<header>`, `<footer>`, or both. |
 | `src` | Load the slide body from a file. See [Composing files](#composing-files). |
@@ -182,6 +186,7 @@ These work on any element that becomes a slide node.
 | `dir` | Text direction (`ltr` or `rtl`), inherited by descendants and emitted as OOXML `<a:pPr rtl="1">` when `rtl`. |
 | `title` | Tooltip text attached to links (`a:hlinkClick`) and `<abbr>` spans. |
 | `aria-label`, `aria-hidden` | Accessibility parity with `alt` and `decorative`. |
+| `morph-id` | Match an editable object or explicit group to the object with the same name on an adjacent slide. |
 | `group` | Emit the element's children as one PowerPoint group. `group="false"` turns it off. The `<group>` tag does the same. |
 | `animate` | `appear`, `fade`, `fly-in` (`fly_in`, `fly`), `wipe`, `zoom`, `float-in`, `split`, `fade-out`, `disappear`, `pulse`, `grow`. |
 | `animate-trigger` | `on-click` (default), `with-previous`, `after-previous` (aliases `click`, `with`, `after`). |
@@ -354,11 +359,13 @@ Whitespace is collapsed.
 
 ## Shapes, images, dividers, math
 
+Use `allow-offslide` on an object or group when its placement intentionally extends beyond the canvas. Strict lint still checks text and table fit and warns about other out-of-bounds objects.
+
 ### `<shape>`
 
 | Attribute | Values |
 |---|---|
-| `kind` (alias `shape`) | `rect` (default), `rounded`, `ellipse`, `circle`, `chevron`, `pentagon`, `arrow`, `triangle`, `diamond`, `line`, `brace-left`, `brace-right`, `brace-up`, `brace-down` |
+| `kind` (aliases `shape` and `type`) | `rect` (default), `rounded`, `ellipse`, `circle`, `chevron`, `pentagon`, `arrow`, `triangle`, `diamond`, `hexagon`, `octagon`, `trapezoid`, `parallelogram`, `star`, `plus`, `left-arrow`, `up-arrow`, `down-arrow`, `line`, `brace-left`, `brace-right`, `brace-up`, `brace-down` |
 
 Children are the shape's label and use [inline markup](#text-and-inline-markup). Style with `bg`, `color`, `line`, `radius`, `text-align`, `valign`, `width`, `height`.
 
@@ -403,7 +410,7 @@ Inline SVG markup, including nested viewports. Give it `width` and `height` or l
 </svg>
 ```
 
-In the `.pptx` the SVG is stored as `ppt/media/*.svg` and referenced through `asvg:svgBlip` (PowerPoint 2019 / Microsoft 365 render it as a crisp vector), together with a small PNG fallback for older viewers. The fallback is drawn by a built-in rasterizer that supports `rect`, `circle`, `ellipse`, `line`, `polyline`, `polygon` and `path` (`M L H V C Q Z`); anything else is simply absent from the fallback only. Gradients, text and filters inside SVG are not rasterized.
+In the `.pptx` the SVG is stored as `ppt/media/*.svg` and referenced through `asvg:svgBlip` (PowerPoint 2019 / Microsoft 365 render it as a crisp vector), together with a small PNG fallback for older viewers. The fallback is drawn by a built-in rasterizer that supports `rect`, `circle`, `ellipse`, `line`, `polyline`, `polygon` and `path` (`M L H V C Q Z`). Shapes inherit `fill`, `stroke`, `stroke-width` and `fill-rule` from their groups, and `transform` applies to any element. Anything else is absent from the fallback only, and rounded rectangle corners are drawn square. Gradients, text and filters inside SVG are not rasterized.
 
 ### `<icon />`
 
@@ -781,7 +788,7 @@ Run `presentlib lint deck.html --strict` to catch text overflow and elements out
 |---|---|
 | Text and lists | `paragraph-margin`, `first-line-indent`, and `hanging-indent` accept point lengths. `tab-stops="48pt:left,120pt:decimal"` sets native tab positions. `bullet-char` takes one character or `none`. `numbering` accepts `decimal`, `decimal-paren`, `lower-alpha`, `upper-alpha`, `lower-roman`, or `upper-roman` with optional `numbering-start`. |
 | Text boxes and lists | `text-columns="2"` and `text-column-gap="16pt"` set native column flow. `text-writing` accepts `vertical`, `vertical-270`, and `stacked`. Give native text boxes an explicit height when setting column flow. |
-| Animations | Use `animate-by="paragraph"` on animated text and lists. Name a set of objects with `animate-group="name"` to start them on one click. `blinds-in` and `fly-out` extend the effect list. Static previews show all objects. |
+| Animations | Use `animate-sequence` for a JSON array of ordered effects. See [object animations](animations.md) for CSS presets, object triggers and motion paths. Legacy `animate-by="paragraph"` and `animate-group="name"` still work. |
 | Corporate layouts | `show-master-artwork="false"` toggles master artwork on a slide. Use a placeholder type or `idx:N` to bind a specific slot. `presentlib inspect --native` lists the template layouts and placeholder bounds. |
 | Preset shapes | Set `corner-adjustment` on rounded rectangles up to 50%, `tip-adjustment` on chevrons and block arrows, and `shaft-adjustment` on block arrows up to 100%. Use a percentage. |
 | Connectors | Set `line-cap="butt|round|square"` and `line-join="miter|round|bevel"`. `arrow-start` and `arrow-end` accept `none`, `triangle`, `stealth`, `diamond`, `oval`, or `open`. Add `-width` or `-length` with `small`, `medium`, or `large`. |

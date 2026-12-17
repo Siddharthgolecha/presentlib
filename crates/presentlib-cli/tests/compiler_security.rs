@@ -1,6 +1,7 @@
 use std::io::Cursor;
 use std::path::{Path, PathBuf};
 
+use presentlib_ir::DiagnosticLevel;
 use presentlib_ir::security::{CompileOptions, ResourceLimits, SecurityPolicy, read_asset};
 use presentlib_layout::{LayoutOptions, layout_deck_with};
 use presentlib_parse::parse_deck_str;
@@ -137,6 +138,50 @@ fn related_text_files_share_the_deck_source_budget() {
             let error = parse_deck_str(source, None).unwrap_err();
             assert!(error.to_string().contains("combined deck sources"));
         }
+    });
+}
+
+#[test]
+fn animation_bytes_are_bounded_during_cascade_and_paragraph_layout() {
+    let options = CompileOptions {
+        security: SecurityPolicy::untrusted(),
+        limits: ResourceLimits {
+            input_bytes: 4096,
+            ..ResourceLimits::default()
+        },
+        ..CompileOptions::default()
+    };
+    options.run(|| {
+        let source = |text: &str| {
+            format!(
+                "<deck><style>p {{ animation: pptx-entrance-fade }}</style><slide>{text}</slide></deck>"
+            )
+        };
+        let normal = parse_deck_str(&source("<p>First</p><p>Second</p>"), None).unwrap();
+        let layout = layout_deck_with(&style_deck(&normal), LayoutOptions::default());
+        assert_eq!(layout.slides[0].animations.effects().count(), 2);
+
+        let wide = parse_deck_str(&source(&"<p>Agenda</p>".repeat(40)), None).unwrap();
+        let styled = style_deck(&wide);
+        assert!(styled.diagnostics.iter().any(|diagnostic| {
+            diagnostic.level == DiagnosticLevel::Error
+                && diagnostic.message.contains("deck animation byte limit")
+        }));
+
+        let paragraphs = format!(
+            "<ol style='animation:pptx-entrance-fade; animation-build:paragraph'>{}</ol>",
+            "<li>Agenda item</li>".repeat(40)
+        );
+        let deck = parse_deck_str(&source(&paragraphs), None).unwrap();
+        let styled = style_deck(&deck);
+        assert!(styled.diagnostics.iter().all(|d| d.level != DiagnosticLevel::Error));
+        let layout = layout_deck_with(&styled, LayoutOptions::default());
+        assert!(layout.slides[0].animations.is_empty());
+        assert!(layout.diagnostics.iter().any(|diagnostic| {
+            diagnostic.level == DiagnosticLevel::Error
+                && diagnostic.slide == Some(1)
+                && diagnostic.message.contains("timeline limit")
+        }));
     });
 }
 
