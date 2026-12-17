@@ -193,7 +193,7 @@ Limits of the WebAssembly build:
 
 - **Fonts.** Layout and SVG use only the bundled, open-licensed fonts (Liberation, Carlito, Caladea) plus fonts you add to the session; the browser has no operating-system font database. Other family names fall back predictably to a bundled face. See [Playground fonts](playground-fonts.md) for the fallback table and for how PowerPoint substitutes fonts.
 - **No script engine.** `<script>`, `<component>`, `p-for`, `p-if` and `{{ }}` are not processed and produce an `unsupported-script` diagnostic. Pre-expand the deck first if you need them. [Playground architecture](playground-architecture.md) describes the plan for scripting.
-- **No file system.** There is no base directory. File references (`<include src>`, `<slide src>`, `<link href>`, `<img src>`, `@font-face`) resolve against the files and assets given to the session, not the disk. A missing file is a `missing-asset` diagnostic. `<video>` and `<audio>` need files that a browser session cannot supply.
+- **Project assets.** File references resolve against the source files and assets registered with the session. Register binary assets for embedded media, animation sounds, transition sounds, and background music. A missing file produces a `missing-asset` diagnostic.
 
 The WASM bindings apply the untrusted compiler profile. The one-shot functions also offer `compile_to_svgs_with_assets`, `compile_to_pptx_with_assets`, and `lint_html_with_assets` with a JSON map from project-relative paths to byte arrays.
 

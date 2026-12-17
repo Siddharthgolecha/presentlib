@@ -43,7 +43,8 @@ function enclosingBox(boxes) {
 }
 
 export class ObjectPlayer {
-  constructor(artwork, reduced) {
+  constructor(artwork, reduced, onCue) {
+    this.onCue = onCue;
     this.artwork = artwork.animation;
     this.timeline = this.artwork.timeline;
     this.scene = new ObjectScene(artwork.svg, this.timeline.targets);
@@ -156,6 +157,7 @@ export class ObjectPlayer {
       if (index && effect.authored.trigger === "after-previous") offset = blockEnd;
       const groups = this.scene.unitsFor(effect);
       let stagger = 0;
+      let cue = effect.authored.sound;
       for (const group of groups) {
         const bounds = enclosingBox(group.map((unit) => unit.bounds));
         let duration = 0;
@@ -163,8 +165,9 @@ export class ObjectPlayer {
           const sample = sampler(spec,effect.authored,bounds,this.artwork,effect.target);
           const start = offset+stagger+(effect.authored.delayMs ?? 0);
           list.push({
-            unit,sample,start,step:effect.authored,target:effect.target,media:spec.class === "mediacall",
+            unit,sample,start,step:effect.authored,target:effect.target,media:spec.class === "mediacall",cue,
           });
+          cue = null;
           duration = Math.max(sample.duration,duration);
           blockEnd = Math.max(blockEnd,start+sample.duration);
         }
@@ -181,6 +184,10 @@ export class ObjectPlayer {
     const sampled = new Map(block.baseline);
     for (const step of block.steps) {
       if (moment < step.start) continue;
+      if (step.cue && !step.cuePlayed && playMedia && !handoff) {
+        step.cuePlayed = true;
+        this.onCue?.(step.cue);
+      }
       const {unit} = step;
       if (!block.baseline.has(unit)) block.baseline.set(unit,this.states.get(unit) ?? neutral());
       const state = sampled.get(unit) ?? block.baseline.get(unit);
@@ -216,6 +223,7 @@ export class ObjectPlayer {
     for (const step of block.steps) {
       delete step.base;
       delete step.committed;
+      delete step.cuePlayed;
     }
   }
 

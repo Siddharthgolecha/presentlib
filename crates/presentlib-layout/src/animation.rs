@@ -228,6 +228,7 @@ pub(crate) fn compile(
     slide: usize,
     diagnostics: &mut Vec<Diagnostic>,
     remaining_bytes: &mut usize,
+    audio: &mut crate::audio::Validation<'_>,
 ) -> Timeline {
     let nodes = target_nodes(root);
     let mut named_targets = HashMap::new();
@@ -270,7 +271,14 @@ pub(crate) fn compile(
     };
 
     let mut imported_builds = HashMap::new();
-    for (index, item) in steps.into_iter().enumerate() {
+    for (index, mut item) in steps.into_iter().enumerate() {
+        audio.check(
+            &mut item.authored.sound,
+            presentlib_ir::audio::AudioUse::Cue,
+            &item.node.node,
+            slide,
+            diagnostics,
+        );
         let build_group = item.authored.build_group.map_or(index, |id| {
             *imported_builds.entry((item.target, id)).or_insert(index)
         });
@@ -445,6 +453,16 @@ impl<'a> TimelineBuilder<'a> {
             .into_iter()
             .enumerate()
         {
+            let separate_paragraphs = by_paragraph && !matches!(self.active, Chain::Interactive(_));
+            if effect.text_build.is_some()
+                && if separate_paragraphs {
+                    effect.authored.background == Some(true)
+                } else {
+                    index > 0
+                }
+            {
+                effect.authored.sound = None;
+            }
             if index > 0 {
                 let trigger = if by_paragraph && !matches!(self.active, Chain::Interactive(_)) {
                     self.active = self.new_click();

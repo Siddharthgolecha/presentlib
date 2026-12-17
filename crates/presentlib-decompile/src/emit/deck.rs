@@ -169,6 +169,25 @@ fn push_slide_open_tag(inf: &InferredSlide, slide_cls: &str, out: &mut String) {
     if let Some(name) = &inf.slide.name {
         put!(out, " name=\"{}\"", html_attr_escape(name));
     }
+    let audio = &inf.slide.audio;
+    if let Some(cue) = &audio.transition {
+        put!(out, " transition-sound=\"{}\"", html_attr_escape(cue));
+    }
+    if let Some(track) = &audio.background {
+        put!(out, " background-audio=\"{}\"", html_attr_escape(track));
+        match audio.range {
+            presentlib_ir::audio::MusicRange::Slides(count) if count != 1 => {
+                put!(out, " background-audio-slides=\"{count}\"");
+            }
+            presentlib_ir::audio::MusicRange::End => {
+                out.push_str(r#" background-audio-slides="end""#);
+            }
+            _ => {}
+        }
+        if audio.loop_playback {
+            out.push_str(r#" background-audio-loop="true""#);
+        }
+    }
     if !inf.slide.advance.on_click {
         out.push_str(r#" advance-on-click="false""#);
     }

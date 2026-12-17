@@ -121,7 +121,7 @@ test("the browser plays each PowerPoint gallery option deterministically", async
   }
   const html = '<!doctype html><title>Transition frames</title><link rel="stylesheet" href="./transition-assets/transitions.css">';
   await page.route("**/transition-harness.html", (route) => route.fulfill({contentType:"text/html",body:html}));
-  for (const file of ["effects.mjs","object-effects.mjs","object-player.mjs","object-scene.mjs","player.mjs","transitions.css"]) {
+  for (const file of ["audio.mjs","effects.mjs","object-effects.mjs","object-player.mjs","object-scene.mjs","player.mjs","transitions.css"]) {
     const contentType = file.endsWith(".css") ? "text/css" : "text/javascript";
     await page.route(`**/transition-assets/${file}`, (route) => route.fulfill({contentType,body:readPlayer(file)}));
   }

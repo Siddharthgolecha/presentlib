@@ -78,19 +78,47 @@ fn extract_asset(
     scope: &SlideScope<'_>,
     ctx: &mut ParseContext<'_, '_>,
 ) -> Option<String> {
+    extract_part(rid, scope, ctx, None)
+}
+
+pub(super) fn extract_sound(
+    rid: &str,
+    scope: &SlideScope<'_>,
+    ctx: &mut ParseContext<'_, '_>,
+) -> Option<String> {
+    extract_part(rid, scope, ctx, Some(presentlib_ir::audio::AudioUse::Cue))
+}
+
+fn extract_part(
+    rid: &str,
+    scope: &SlideScope<'_>,
+    ctx: &mut ParseContext<'_, '_>,
+    audio: Option<presentlib_ir::audio::AudioUse>,
+) -> Option<String> {
     let rel = scope.rels.get(rid)?;
     if rel.external {
         return None;
     }
     let media_zip_path = resolve_rel_target(scope.slide_path, &rel.target);
+    let ext = safe_media_extension(&media_zip_path)?;
     if let Some(existing) = ctx.asset_map.get(&media_zip_path) {
+        if let Some(use_as) = audio {
+            let bytes = &ctx
+                .assets
+                .iter()
+                .find(|asset| asset.rel_path == *existing)?
+                .bytes;
+            return use_as.supports_bytes(&ext, bytes).then(|| existing.clone());
+        }
         return Some(existing.clone());
     }
     let bytes = ctx.pkg.read_bytes(&media_zip_path)?;
     if !presentlib_ir::security::validate_package_part(&media_zip_path, &bytes) {
         return None;
     }
-    let ext = safe_media_extension(&media_zip_path)?;
+    if audio.is_some_and(|use_as| !use_as.supports_bytes(&ext, &bytes)) {
+        return None;
+    }
     let idx = ctx.assets.len() + 1;
     let rel_path = format!("assets/image-{idx:02}.{ext}");
     ctx.assets.push(ExtractedAsset {

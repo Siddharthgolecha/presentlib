@@ -72,7 +72,7 @@ The playground is the WebAssembly build of the compiler, so it supports a subset
 | --- | --- |
 | HTML and CSS | The same parser, cascade and layout as the CLI, including Flexbox, Grid, tables, charts, shapes, equations and diagrams that need no external tool |
 | Scripting | **Not available.** `<script>`, `<component>`, `p-for`, `p-if` and `{{ }}` are not processed. See [JavaScript and templates](js-templates.md) |
-| Playback | Fullscreen plays [transitions](transitions.md) and [object animations](animations.md). Pass literal JSON to `animate-sequence`. |
+| Playback | Fullscreen plays [transitions](transitions.md) and [object animations](animations.md), including sounds and music from imported project assets. Pass literal JSON to `animate-sequence`. |
 | File system | **None.** There is no base directory. `<include>`, `<slide src>`, `<link href>` and templates cannot read files. Put text files in the project and add images and fonts through the editor |
 | Fonts | Only the **bundled** fonts, plus fonts you add. Operating-system fonts are never used |
 | External diagram engines | Not available. The default diagram provider is used |

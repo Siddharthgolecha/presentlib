@@ -1,95 +1,95 @@
-align: 58 values, 0 change the style, hash 982d3594c445f63d
-align-items: 58 values, 3 change the style, hash ac4f6e3ae764f8fa
-align-self: 58 values, 4 change the style, hash b2735c28f388d3c6
-background: 58 values, 7 change the style, hash 565bfe6093365f22
-background-color: 58 values, 7 change the style, hash 565bfe6093365f22
-background-image: 58 values, 1 change the style, hash 937629b5470b01c7
-background-size: 58 values, 1 change the style, hash 26ea7f22ae689bf1
-bg: 58 values, 0 change the style, hash 982d3594c445f63d
-border: 58 values, 21 change the style, hash 6f4aeb4867e9000b
-border-top: 58 values, 58 change the style, hash de725a542c463249
-border-right: 58 values, 58 change the style, hash 3e5a212f3a933da5
-border-bottom: 58 values, 58 change the style, hash 71d054300371b315
-border-left: 58 values, 58 change the style, hash cfcc8212fc543101
-border-color: 58 values, 7 change the style, hash e878f90ff191e2bb
-border-style: 58 values, 1 change the style, hash 65a5630b6c39a5c5
-border-width: 58 values, 7 change the style, hash 8cdd2b64fff7cf9e
-border-top-width: 58 values, 8 change the style, hash a58592ee3e8b81c4
-border-left-color: 58 values, 7 change the style, hash ca46967c78550c03
-border-bottom-style: 58 values, 2 change the style, hash e3c9dcf6afd2b991
-border-radius: 58 values, 10 change the style, hash 769659cd5653736d
-bottom: 58 values, 10 change the style, hash 55c832a0183a8784
-box-shadow: 58 values, 3 change the style, hash 3e7fe803900a219f
-color: 58 values, 7 change the style, hash 64b2496f6bf2c413
-column-gap: 58 values, 7 change the style, hash 25e08d97e381c1d7
-display: 58 values, 3 change the style, hash 3988382a49d8c3d6
-fill: 58 values, 0 change the style, hash 982d3594c445f63d
-flex: 58 values, 10 change the style, hash dd370a78cbf7f83b
-flex-direction: 58 values, 1 change the style, hash b44548d26a1b4d9d
-flex-grow: 58 values, 3 change the style, hash da42cbcd2200aea5
-flex-shrink: 58 values, 3 change the style, hash 893ca4c7e01423c5
-flex-wrap: 58 values, 1 change the style, hash a690260c47afc9d6
-font: 58 values, 58 change the style, hash 18ae79450b22c849
-font-family: 58 values, 58 change the style, hash 18ae79450b22c849
-font-size: 58 values, 8 change the style, hash 878debab06118980
-font-style: 58 values, 1 change the style, hash 68d4869e72441862
-font-weight: 58 values, 2 change the style, hash b3baa17e9405ad0b
-gap: 58 values, 8 change the style, hash 2296a577e2dc5c26
-grid-column: 58 values, 4 change the style, hash 0c015946514610b8
-grid-template-columns: 58 values, 15 change the style, hash a48458ff31e61814
-height: 58 values, 9 change the style, hash caf03716a34cf2cc
-justify: 58 values, 0 change the style, hash 982d3594c445f63d
-justify-content: 58 values, 3 change the style, hash c21ecbbc16bf3722
-left: 58 values, 10 change the style, hash bd7c8fe0e1691354
-letter-spacing: 58 values, 7 change the style, hash 57a48deef7da1f40
-line: 58 values, 0 change the style, hash 982d3594c445f63d
-line-height: 58 values, 8 change the style, hash 617930734adc1d02
-line-width: 58 values, 0 change the style, hash 982d3594c445f63d
-margin: 58 values, 12 change the style, hash 9576114e880c16fb
-margin-bottom: 58 values, 9 change the style, hash e2460817a2810862
-margin-left: 58 values, 9 change the style, hash e59bcb7ee812e422
-margin-right: 58 values, 9 change the style, hash f57b81d81a447db2
-margin-top: 58 values, 9 change the style, hash e95e4c9f1801ba12
-max-height: 58 values, 9 change the style, hash d0a4d0cb8241e6bb
-max-width: 58 values, 9 change the style, hash 056db497e8122dbf
-min-height: 58 values, 9 change the style, hash f6262db2cfa5501b
-min-width: 58 values, 9 change the style, hash f8c9eea6b49a6e97
-opacity: 58 values, 1 change the style, hash 5e7a3edfcc796f96
-padding: 58 values, 10 change the style, hash 0c1cb1566e99fad7
-padding-bottom: 58 values, 7 change the style, hash 5f43e68d2b2605e5
-padding-left: 58 values, 7 change the style, hash dc8079eec05fd971
-padding-right: 58 values, 7 change the style, hash f139bfcaf2435961
-padding-top: 58 values, 7 change the style, hash 38c64747fc2f5695
-position: 58 values, 1 change the style, hash befffc1e84f826c8
-radius: 58 values, 0 change the style, hash 982d3594c445f63d
-right: 58 values, 10 change the style, hash 31059e86c27ed7ac
-row-gap: 58 values, 7 change the style, hash dd53d48f4d350101
-size: 58 values, 0 change the style, hash 982d3594c445f63d
-smartart: 58 values, 56 change the style, hash 1bf64198580d1beb
-smartart-color-scheme: 58 values, 57 change the style, hash 9e18fc83e99a8db6
-smartart-colors: 58 values, 57 change the style, hash 9e18fc83e99a8db6
-smartart-layout: 58 values, 56 change the style, hash 1bf64198580d1beb
-smartart-quick-style: 58 values, 57 change the style, hash 9a58856810e07a08
-smartart-style: 58 values, 57 change the style, hash 9a58856810e07a08
-text-align: 58 values, 3 change the style, hash c9ca36ad0c592d21
-text-decoration: 58 values, 2 change the style, hash 7ae2208bcfca218e
-text-transform: 58 values, 2 change the style, hash 23492cac92e07a6f
-top: 58 values, 10 change the style, hash ea3629e5da62c2a6
-transform: 58 values, 1 change the style, hash 95830be34129bf1f
-valign: 58 values, 0 change the style, hash 982d3594c445f63d
-vertical-align: 58 values, 2 change the style, hash b6d210ff0f1ecfd9
-weight: 58 values, 0 change the style, hash 982d3594c445f63d
-width: 58 values, 9 change the style, hash 06b6318229e51544
-wrap: 58 values, 0 change the style, hash 982d3594c445f63d
-z-index: 58 values, 2 change the style, hash 67c77b3082519ce9
-not-a-property: 58 values, 0 change the style, hash 982d3594c445f63d
-sequence 0 [("border", "1pt solid red"), ("border-left", "4pt dashed blue")] hash 441eaa9ae27f9c52
-sequence 1 [("border-left", "4pt dashed blue"), ("border", "1pt solid red")] hash 95c1cc4363d4db4c
-sequence 2 [("margin", "8pt"), ("margin-left", "0")] hash 04a6e9eb99b979bb
-sequence 3 [("margin-left", "0"), ("margin", "8pt")] hash a70bfab698aef803
-sequence 4 [("padding", "4pt 8pt"), ("padding-top", "1pt")] hash b1411098e0f5960a
-sequence 5 [("font", "bold 14pt Georgia"), ("font-size", "20pt"), ("font-weight", "normal")] hash 2c7c64e8ac13a1b6
-sequence 6 [("background", "#112233"), ("background-image", "url(a.png)"), ("background", "none")] hash 7c7a5e12377d9133
-sequence 7 [("flex", "1 1 auto"), ("flex-grow", "3")] hash c46e140158dd34a6
-sequence 8 [("display", "grid"), ("grid-template-columns", "repeat(2, 1fr)"), ("display", "flex")] hash d8c71638cee3c45e
-sequence 9 [("border-radius", "999pt"), ("border-radius", "0")] hash 7c7a5e12377d9133
+align: 58 values, 0 change the style, hash e04c189ac9e09e8d
+align-items: 58 values, 3 change the style, hash a33f0d83ffb1913a
+align-self: 58 values, 4 change the style, hash 14a89d04b1e5cd7e
+background: 58 values, 7 change the style, hash 8aa297fce3123d9a
+background-color: 58 values, 7 change the style, hash 8aa297fce3123d9a
+background-image: 58 values, 1 change the style, hash 7e4a41aa0b64738f
+background-size: 58 values, 1 change the style, hash 85a6cce7292c72e1
+bg: 58 values, 0 change the style, hash e04c189ac9e09e8d
+border: 58 values, 21 change the style, hash 195590003eb3f90b
+border-top: 58 values, 58 change the style, hash 98d4fc34418de0d9
+border-right: 58 values, 58 change the style, hash 79e491590d4fddb5
+border-bottom: 58 values, 58 change the style, hash 736993a8f4df5c35
+border-left: 58 values, 58 change the style, hash 57779be86f789691
+border-color: 58 values, 7 change the style, hash d215e787f2fd13fb
+border-style: 58 values, 1 change the style, hash e273cdc979b1c805
+border-width: 58 values, 7 change the style, hash 529f2f123b26b66e
+border-top-width: 58 values, 8 change the style, hash 02cf39422a2d0044
+border-left-color: 58 values, 7 change the style, hash cbd0d26f227bdecb
+border-bottom-style: 58 values, 2 change the style, hash de7a9002c67c60c1
+border-radius: 58 values, 10 change the style, hash 309696c169db410d
+bottom: 58 values, 10 change the style, hash 8ad1dab6974342dc
+box-shadow: 58 values, 3 change the style, hash fee88e074acf48af
+color: 58 values, 7 change the style, hash e5a4973924477d2b
+column-gap: 58 values, 7 change the style, hash b5f48df5d63329af
+display: 58 values, 3 change the style, hash 0a59eff6e562313e
+fill: 58 values, 0 change the style, hash e04c189ac9e09e8d
+flex: 58 values, 10 change the style, hash 5186340bd616de23
+flex-direction: 58 values, 1 change the style, hash 251f66b99959592d
+flex-grow: 58 values, 3 change the style, hash d1b31668a3e25ced
+flex-shrink: 58 values, 3 change the style, hash b1b4267999afdd6d
+flex-wrap: 58 values, 1 change the style, hash 999af77575e5bc06
+font: 58 values, 58 change the style, hash a91ef15ab4cb3949
+font-family: 58 values, 58 change the style, hash a91ef15ab4cb3949
+font-size: 58 values, 8 change the style, hash 018b532e18a00438
+font-style: 58 values, 1 change the style, hash a0ce58e78a521cc2
+font-weight: 58 values, 2 change the style, hash 2f0c04520fd3378b
+gap: 58 values, 8 change the style, hash 263a6501313b11ee
+grid-column: 58 values, 4 change the style, hash fbc14933a6465230
+grid-template-columns: 58 values, 15 change the style, hash 811db53c7a33a064
+height: 58 values, 9 change the style, hash f4f0c7281ba97c9c
+justify: 58 values, 0 change the style, hash e04c189ac9e09e8d
+justify-content: 58 values, 3 change the style, hash feb5fb15411569aa
+left: 58 values, 10 change the style, hash 3c78b59faef42d64
+letter-spacing: 58 values, 7 change the style, hash 4f80dcb8c96393c8
+line: 58 values, 0 change the style, hash e04c189ac9e09e8d
+line-height: 58 values, 8 change the style, hash 2db17bfaa370c2ca
+line-width: 58 values, 0 change the style, hash e04c189ac9e09e8d
+margin: 58 values, 12 change the style, hash 8f8ed58574df1983
+margin-bottom: 58 values, 9 change the style, hash 355e8837ebb73ff2
+margin-left: 58 values, 9 change the style, hash bbf0eff4ff6a4262
+margin-right: 58 values, 9 change the style, hash c7ebdbca365761a2
+margin-top: 58 values, 9 change the style, hash 14c6a804349c7782
+max-height: 58 values, 9 change the style, hash 0be68ba0ecb5a43b
+max-width: 58 values, 9 change the style, hash af8820ab2552951f
+min-height: 58 values, 9 change the style, hash e6eb7ebc60c6ed8b
+min-width: 58 values, 9 change the style, hash d04d7d256d619a8f
+opacity: 58 values, 1 change the style, hash d51e88994cabee66
+padding: 58 values, 10 change the style, hash 3aede346f71f30ef
+padding-bottom: 58 values, 7 change the style, hash 74c1afbe42436755
+padding-left: 58 values, 7 change the style, hash 6c4333253fa70c61
+padding-right: 58 values, 7 change the style, hash 05c9a77fdf030e61
+padding-top: 58 values, 7 change the style, hash e599c4e9d3f52505
+position: 58 values, 1 change the style, hash 90597bd194394c00
+radius: 58 values, 0 change the style, hash e04c189ac9e09e8d
+right: 58 values, 10 change the style, hash 1d193234d3a09edc
+row-gap: 58 values, 7 change the style, hash 904fd39f35db7241
+size: 58 values, 0 change the style, hash e04c189ac9e09e8d
+smartart: 58 values, 56 change the style, hash 24c02f79b5020d4b
+smartart-color-scheme: 58 values, 57 change the style, hash f22c0e042ea18b16
+smartart-colors: 58 values, 57 change the style, hash f22c0e042ea18b16
+smartart-layout: 58 values, 56 change the style, hash 24c02f79b5020d4b
+smartart-quick-style: 58 values, 57 change the style, hash 0285af22f45c11a8
+smartart-style: 58 values, 57 change the style, hash 0285af22f45c11a8
+text-align: 58 values, 3 change the style, hash 8f73996d948b7001
+text-decoration: 58 values, 2 change the style, hash c77a31d87a9516de
+text-transform: 58 values, 2 change the style, hash 09e88df01aeb3707
+top: 58 values, 10 change the style, hash 800c02df84d3891e
+transform: 58 values, 1 change the style, hash bb7792b61e650317
+valign: 58 values, 0 change the style, hash e04c189ac9e09e8d
+vertical-align: 58 values, 2 change the style, hash b1458d68a7c3f891
+weight: 58 values, 0 change the style, hash e04c189ac9e09e8d
+width: 58 values, 9 change the style, hash 5bde97f21bccc7c4
+wrap: 58 values, 0 change the style, hash e04c189ac9e09e8d
+z-index: 58 values, 2 change the style, hash f2b3aa37d47824a9
+not-a-property: 58 values, 0 change the style, hash e04c189ac9e09e8d
+sequence 0 [("border", "1pt solid red"), ("border-left", "4pt dashed blue")] hash 8f17845d7aadfb0a
+sequence 1 [("border-left", "4pt dashed blue"), ("border", "1pt solid red")] hash 8e4b00bcf10c7604
+sequence 2 [("margin", "8pt"), ("margin-left", "0")] hash 75e900931702fb23
+sequence 3 [("margin-left", "0"), ("margin", "8pt")] hash 394f29118b342d7b
+sequence 4 [("padding", "4pt 8pt"), ("padding-top", "1pt")] hash 67c469cdea03a252
+sequence 5 [("font", "bold 14pt Georgia"), ("font-size", "20pt"), ("font-weight", "normal")] hash 361a0d3dd1818cfe
+sequence 6 [("background", "#112233"), ("background-image", "url(a.png)"), ("background", "none")] hash 76c0a4701f00240b
+sequence 7 [("flex", "1 1 auto"), ("flex-grow", "3")] hash ba1ad1f1ced24c4e
+sequence 8 [("display", "grid"), ("grid-template-columns", "repeat(2, 1fr)"), ("display", "flex")] hash 187b4a071be64ab6
+sequence 9 [("border-radius", "999pt"), ("border-radius", "0")] hash 76c0a4701f00240b

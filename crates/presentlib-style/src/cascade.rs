@@ -164,6 +164,15 @@ impl StyleCtx<'_> {
             );
             return false;
         }
+        if node.tag == "slide"
+            && let Some(valid) =
+                crate::declarations::audio::apply(&decl.name, &value, &mut style.slide_audio, false)
+        {
+            if !valid {
+                self.notice(entry, format!("invalid value for `{}`: {value}", decl.name));
+            }
+            return valid;
+        }
         if let Some(result) = animations.apply(&decl.name, &value) {
             if let Err(message) = result {
                 self.notice(entry, message);
@@ -283,7 +292,22 @@ impl StyleCtx<'_> {
                         on_declaration(name);
                     }
                 } else if self.generated.is_none() {
-                    apply_html_attrs(input.node, style, attr_cx, pass, &mut on_declaration);
+                    apply_html_attrs(
+                        input.node,
+                        style,
+                        attr_cx,
+                        pass,
+                        &mut on_declaration,
+                        |name, value| {
+                            self.diagnostics.borrow_mut().push(Diagnostic {
+                                level: DiagnosticLevel::Warning,
+                                slide: None,
+                                node_id: input.node.id.clone(),
+                                span: input.node.span,
+                                message: format!("invalid value for `{name}`: {value}"),
+                            });
+                        },
+                    );
                 }
             }
             env.font = style.font_size;

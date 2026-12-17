@@ -15,7 +15,15 @@ fn is_presentation(node: &XmlNode) -> bool {
     )
 }
 
-fn candidate(node: &XmlNode) -> Option<(Option<Transition>, SlideAdvance)> {
+type EffectiveTransition<'a> = (Option<Transition>, SlideAdvance, Option<&'a str>);
+
+fn candidate(node: &XmlNode) -> Option<EffectiveTransition<'_>> {
+    let sound = node
+        .child("sndAc")
+        .and_then(|action| action.child("stSnd"))
+        .filter(|start| !matches!(start.attr("loop"), Some("1" | "true")))
+        .and_then(|start| start.child("snd"))
+        .and_then(|sound| sound.attr("embed"));
     let advance = SlideAdvance {
         on_click: !matches!(node.attr("advClick"), Some("false" | "0")),
         after_ms: node.attr("advTm").and_then(|value| value.parse().ok()),
@@ -23,7 +31,7 @@ fn candidate(node: &XmlNode) -> Option<(Option<Transition>, SlideAdvance)> {
     let Some(effect) = node.children_elements().find(|child| {
         !matches!(child.local_name.as_str(), "sndAc" | "extLst") || !is_presentation(child)
     }) else {
-        return Some((None, advance));
+        return Some((None, advance, sound));
     };
     let namespace = effect.namespace?;
     let kind = TransitionKind::ALL.iter().copied().find(|kind| {
@@ -52,6 +60,7 @@ fn candidate(node: &XmlNode) -> Option<(Option<Transition>, SlideAdvance)> {
             .resolved(),
         ),
         advance,
+        sound,
     ))
 }
 
@@ -59,7 +68,7 @@ fn presentation_transition(node: &XmlNode) -> bool {
     node.local_name == "transition" && is_presentation(node)
 }
 
-fn from_compatibility(node: &XmlNode) -> Option<(Option<Transition>, SlideAdvance)> {
+fn from_compatibility(node: &XmlNode) -> Option<EffectiveTransition<'_>> {
     node.children_elements()
         .filter(|branch| {
             branch.namespace == Some(COMPATIBILITY_NS)
@@ -74,7 +83,7 @@ fn from_compatibility(node: &XmlNode) -> Option<(Option<Transition>, SlideAdvanc
         })
 }
 
-pub(crate) fn parse_transition(root: &XmlNode) -> (Option<Transition>, SlideAdvance) {
+pub(crate) fn parse_transition(root: &XmlNode) -> EffectiveTransition<'_> {
     root.children_elements()
         .find_map(|node| {
             if presentation_transition(node) {
@@ -109,5 +118,8 @@ pub(crate) fn compatible_namespace(uri: &[u8]) -> bool {
 
 /// Decode the effective transition and advance values from a single slide XML part.
 pub fn slide_transition(xml: &str) -> Result<(Option<Transition>, SlideAdvance), String> {
-    parse_xml(xml).map(|root| parse_transition(&root))
+    parse_xml(xml).map(|root| {
+        let (transition, advance, _) = parse_transition(&root);
+        (transition, advance)
+    })
 }

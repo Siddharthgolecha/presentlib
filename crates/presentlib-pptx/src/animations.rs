@@ -4,6 +4,7 @@ use presentlib_ir::{Animation, AnimationKind, AnimationTrigger, Direction};
 use presentlib_pptx_core::MediaTiming;
 use presentlib_xml::El;
 
+pub(crate) mod audio;
 pub(crate) mod timeline;
 
 /// Shortest effect duration (ms).
@@ -266,8 +267,9 @@ pub fn timing_xml(
     animated_shapes: &[presentlib_pptx_core::AnimatedShape],
     companions: &std::collections::HashMap<u32, Vec<u32>>,
     media: &[MediaTiming],
+    music: Option<audio::MusicTiming>,
 ) -> String {
-    if animated_shapes.is_empty() && media.is_empty() {
+    if animated_shapes.is_empty() && media.is_empty() && music.is_none() {
         return String::new();
     }
     let mut items: Vec<_> = animated_shapes.iter().collect();
@@ -310,7 +312,11 @@ pub fn timing_xml(
     }
 
     let mut ids = IdGen(FIRST_SHAPE_TIMING_ID);
-    let mut clicks: Vec<El> = groups.iter().map(|g| click_group_el(g, &mut ids)).collect();
+    let mut clicks: Vec<El> = music
+        .into_iter()
+        .map(|track| track.entry(&mut ids))
+        .collect();
+    clicks.extend(groups.iter().map(|g| click_group_el(g, &mut ids)));
 
     clicks.extend(media_par(media, &mut ids));
 
@@ -328,7 +334,11 @@ pub fn timing_xml(
         .attr("dur", "indefinite")
         .attr("restart", "never")
         .attr("nodeType", "tmRoot")
-        .child(El::new("p:childTnLst").child(seq));
+        .child(
+            El::new("p:childTnLst")
+                .child(seq)
+                .child_opt(music.map(|track| track.node(&mut ids))),
+        );
     let builds = animated_shapes
         .iter()
         .filter(|shape| shape.paragraphs.is_some())

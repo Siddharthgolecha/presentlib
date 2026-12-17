@@ -33,6 +33,7 @@ The shorthand takes the preset name, duration, optional delay and iteration coun
 | `animation-build` | Target-specific build, such as `paragraph` for a list or `series` for a chart |
 | `animation-after-effect` | `hide` or `hide-on-next-click` |
 | `animation-repeat-until` | `next-click` or `slide-end` |
+| `animation-sound` | A list of PCM WAV `url(…)` values or `none` |
 | `animation-path` | `path("…")` with SVG path data |
 
 A motion path starts from the object's center. Unitless coordinates inside `path()` are slide CSS pixels. Positive x moves right and positive y moves down. A move of `L 100 100` is diagonal even on a widescreen slide. PowerPoint stores the converted slide fractions.
@@ -97,6 +98,35 @@ Each authored animation list is limited to 256 entries and 512 KiB. The compiler
 | `emphasis-grow-shrink` | Set the option to `tiny`, `smaller`, `larger` or `huge`. |
 | `emphasis-transparency` | Set the option to `25`, `50`, `75` or `100`. |
 | `motion-path-loops`, `motion-path-star` | Select a path with an option such as `loop-the-loop` or `8-point-star`. |
+
+## Animation sounds
+
+Set `animation-sound` to a project WAV file. It plays when the effect starts, including its click trigger and delay. A sound list cycles across the CSS effects. Use `none` on steps that should be silent.
+
+```css
+.gate-status {
+  animation: pptx-entrance-fade 350ms 650ms;
+  animation-trigger: with-previous;
+  animation-sound: url("gate.wav");
+}
+```
+
+Set `sound` on steps in literal `animate-sequence` JSON or pass it through a deck script.
+
+```js
+const gate = presentlib.motion.enter(650, "fade", 350, { sound: "gate.wav" });
+```
+
+Bind the resulting list with `animate-sequence="{{ gate }}"`. A simultaneous text build plays a single cue. Separate paragraph clicks each play the cue. The sound plays once per step start, including a step with repeating visual motion.
+
+Try the complete West Pier rehearsal in [CSS](../examples/animations/audio/deck.html) and [deck JavaScript](../examples/animations/audio/scripted.html). Both versions use the same three bundled audio files and visual styles. Start the first slide, listen for the gate chime as its announcement fades in, then advance to hear the boarding cue over the continuing score. The score stops on the third slide.
+
+```sh
+presentlib dev examples/animations/audio/deck.html
+presentlib build examples/animations/audio/scripted.html -o west-pier.pptx
+```
+
+To load the CSS example in Playground, zip `deck.html`, `styles.css`, `gate.wav`, `boarding.wav`, and `harbor-loop.mp3` at the archive root and import the project. Open fullscreen to hear it. If your browser blocks playback, select **Enable audio**. The Presenter can resume active music and play upcoming cues.
 
 ## Examples and verification
 

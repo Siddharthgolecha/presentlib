@@ -48,6 +48,7 @@ pub(crate) fn layout_with_fonts(
         img_cache: &mut img_cache,
         diagnostics: &mut diagnostics,
         animation_bytes: presentlib_ir::security::limits().input_bytes as usize,
+        audio: crate::audio::Validation::new(assets),
     };
 
     let layouts: Vec<LayoutTemplate> = styled
@@ -128,6 +129,7 @@ struct LayoutPass<'a> {
     img_cache: &'a mut ImageDimsCache,
     diagnostics: &'a mut Vec<Diagnostic>,
     animation_bytes: usize,
+    audio: crate::audio::Validation<'a>,
 }
 
 impl LayoutPass<'_> {
@@ -195,12 +197,19 @@ impl LayoutPass<'_> {
             index: slide_idx,
             layout: s.layout.as_deref(),
         };
-        let root = self.layout_tree(&s.root, key, slot);
+        let mut root = self.layout_tree(&s.root, key, slot);
+        self.audio.slide(
+            &mut root,
+            slide_idx + 1,
+            styled.slides.len() - slide_idx,
+            self.diagnostics,
+        );
         let animations = crate::animation::compile(
             &root,
             slide_idx + 1,
             self.diagnostics,
             &mut self.animation_bytes,
+            &mut self.audio,
         );
         LayoutSlide {
             index: slide_idx,

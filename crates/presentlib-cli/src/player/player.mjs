@@ -1,5 +1,6 @@
 import { artworkMode, canvasFrame, cssEffects, directionVector, svgMorphFrame } from "./effects.mjs";
 import { ObjectPlayer } from "./object-player.mjs";
+import { PresentationAudio } from "./audio.mjs";
 import { svgElement } from "./object-effects.mjs";
 
 const DEFAULT_ADVANCE = {onClick:true, afterMs:null};
@@ -119,6 +120,7 @@ export class SlidePlayer {
   constructor(stage, callbacks) {
     this.stage = stage;
     this.callbacks = callbacks;
+    this.audio = new PresentationAudio(stage, callbacks.onError);
     this.revision = null;
     this.count = 0;
     this.phase = null;
@@ -144,6 +146,7 @@ export class SlidePlayer {
 
   stop() {
     this.cancel();
+    this.audio.stop();
     this.objects?.stop();
     this.objects = null;
     this.backTarget = null;
@@ -237,6 +240,7 @@ export class SlidePlayer {
       this.stage.classList.remove("pl-playing");
       this.stage.style.removeProperty("background");
     }
+    this.audio.move(index);
     this.target = index;
     const effect = this.effect(index);
     const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -246,6 +250,7 @@ export class SlidePlayer {
     this.backTarget = null;
     let incoming = null;
     let objectPlayback = null;
+    let audio = null;
     this.stage.classList.add("pl-stage");
     document.addEventListener("visibilitychange",this.visibility);
     const report = (error) => {
@@ -253,12 +258,19 @@ export class SlidePlayer {
     };
     try {
       const settings = this.callbacks.settings(index);
-      const animation = settings?.hasAnimations
-        ? await this.artwork(index,"animation").catch((error) => { report(error); return null; })
-        : null;
+      const [animation, soundArtwork] = await Promise.all([
+        settings?.hasAnimations
+          ? this.artwork(index,"animation").catch((error) => { report(error); return null; })
+          : null,
+        settings?.hasAudio
+          ? this.callbacks.prepare(this.revision,index,"audio").catch((error) => { report(error); return null; })
+          : null,
+      ]);
       if (signal.aborted) return;
+      audio = soundArtwork?.audio;
+      this.audio.prepare(audio);
       if (animation?.animation) {
-        objectPlayback = new ObjectPlayer(animation,reduced);
+        objectPlayback = new ObjectPlayer(animation,reduced,source => this.audio.playCue(source));
       } else {
         incoming = await this.artwork(index,mode ?? this.restingMode(index));
       }
@@ -269,6 +281,7 @@ export class SlidePlayer {
         objectPlayback ? decodeArtwork(objectPlayback.transitionArtwork(mode)) : incoming,
       ]) : [null,incoming];
       if (signal.aborted) return;
+      this.audio.playCue(audio?.transition);
       if (animating && mode === "morph") {
         const scene = svgElement("svg");
         scene.classList.add("pl-morph");
@@ -305,6 +318,8 @@ export class SlidePlayer {
     this.objects = objectPlayback;
     this.remaining = (this.callbacks.settings(index)?.advance ?? DEFAULT_ADVANCE).afterMs;
     this.armTimer();
+    this.audio.startMusic(index,audio?.background);
+    this.audio.updateControl();
     objectPlayback?.initial(complete);
     const next = index+1;
     if (next < this.count) {
@@ -332,7 +347,10 @@ export class SlidePlayer {
 
   backward() {
     if (this.index === null || this.index !== this.target) return;
-    if (this.objects?.backward()) return;
+    if (this.objects?.backward()) {
+      this.audio.stopCues();
+      return;
+    }
     if (this.index > 0) {
       this.backTarget = this.index-1;
       this.callbacks.backward?.(this.backTarget);
@@ -355,6 +373,7 @@ export class SlidePlayer {
 
   visibilityChanged() {
     this.objects?.visibility(document.hidden);
+    this.audio.visibility(document.hidden);
     if (document.hidden) {
       if (this.timer !== null && this.deadline !== null) {
         this.remaining = Math.max(0,this.deadline - performance.now());

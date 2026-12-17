@@ -6,6 +6,7 @@
 
 import { AppStore, getExportFileName } from "./state";
 import { PresentlibClient } from "../sdk/client";
+import type { Project } from "../sdk/types";
 import { encodeShare } from "./lib/share";
 import { examples } from "../examples";
 import { exportProjectZip, importProjectZip } from "./lib/archive";
@@ -579,14 +580,7 @@ export class DialogManager {
         title: "Import Project Zip",
         message: `Importing "${result.name}" will replace your current project. Continue?`,
         confirmLabel: "Import",
-        onConfirm: () => {
-          this.store.setState({
-            project: result,
-            activeFile: result.entry,
-            currentSlide: 1,
-          });
-          this.toast.show({ message: `Imported project "${result.name}"`, type: "success" });
-        },
+        onConfirm: () => void this.applyImportedProject(result),
       });
       return;
     }
@@ -625,6 +619,30 @@ export class DialogManager {
     }
 
     this.toast.show({ message: "Please select a .zip archive or .html file to import", type: "warning" });
+  }
+
+  private async applyImportedProject(project: Project): Promise<void> {
+    const previous = this.store.getState().project;
+    const register = async (assets: Project["assets"]) => {
+      // Post the asset operations together so the WASM worker receives them in order.
+      await Promise.all([
+        this.client.clearAssets(),
+        ...Object.entries(assets).map(([path, bytes]) => this.client.addAsset(path, bytes)),
+      ]);
+    };
+    try {
+      await register(project.assets);
+    } catch (error) {
+      await register(previous.assets).catch(() => {});
+      this.toast.show({ message: `Could not import project assets: ${String(error)}`, type: "error" });
+      return;
+    }
+    this.store.setState({
+      project,
+      activeFile: project.entry,
+      currentSlide: 1,
+    });
+    this.toast.show({ message: `Imported project "${project.name}"`, type: "success" });
   }
 
   resetProject(): void {

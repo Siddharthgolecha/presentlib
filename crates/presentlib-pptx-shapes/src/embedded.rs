@@ -139,13 +139,63 @@ pub fn emit_media(em: &mut SlideEmitter<'_>, inputs: &MediaInputs<'_>) {
     else {
         return;
     };
-    let is_video = inputs.kind == MediaKind::Video;
-    let poster_target = inputs
-        .poster
+    let id = emit_media_with_target(em, inputs.ln, inputs.kind, inputs.poster, media_target);
+    if inputs.autoplay || inputs.loop_playback || inputs.muted {
+        em.media_timing.push(MediaTiming {
+            spid: id,
+            is_video: inputs.kind == MediaKind::Video,
+            autoplay: inputs.autoplay,
+            loop_playback: inputs.loop_playback,
+            muted: inputs.muted,
+        });
+    }
+}
+
+/// Add an editable media picture for an embedded background track.
+pub fn emit_background_audio(
+    em: &mut SlideEmitter<'_>,
+    src: &str,
+    width_pt: f32,
+    height_pt: f32,
+) -> Option<u32> {
+    let target = em
+        .parts
+        .embed_sound(em.assets, src, presentlib_ir::audio::AudioUse::Music)?;
+    let size = 28.0_f32.min(width_pt).min(height_pt);
+    let mut node = presentlib_ir::Node::new("audio", presentlib_ir::NodeKind::Spacer);
+    node.id = Some("Background audio".into());
+    let icon = LayoutNode::leaf(
+        presentlib_layout::Rect {
+            x: (width_pt - size - 8.0).max(0.0),
+            y: (height_pt - size - 8.0).max(0.0),
+            width: size,
+            height: size,
+        },
+        node,
+        presentlib_style::ComputedStyle::root_default(em.theme),
+        12.0,
+    );
+    Some(emit_media_with_target(
+        em,
+        &icon,
+        MediaKind::Audio,
+        None,
+        target,
+    ))
+}
+
+fn emit_media_with_target(
+    em: &mut SlideEmitter<'_>,
+    ln: &LayoutNode,
+    kind: MediaKind,
+    poster: Option<&str>,
+    media_target: String,
+) -> u32 {
+    let is_video = kind == MediaKind::Video;
+    let poster_target = poster
         .and_then(|p| em.parts.embed_media_from(em.assets, p))
         .unwrap_or_else(|| {
-            let bytes =
-                generate_media_poster_png(is_video, inputs.ln.rect.width, inputs.ln.rect.height);
+            let bytes = generate_media_poster_png(is_video, ln.rect.width, ln.rect.height);
             em.parts.embed_media_bytes("png", bytes)
         });
     let poster_rid = add_rel(&mut em.rels, office_rel_type("image"), poster_target, false);
@@ -167,22 +217,14 @@ pub fn emit_media(em: &mut SlideEmitter<'_>, inputs: &MediaInputs<'_>) {
         em,
         &MediaPictureInputs {
             id,
-            ln: inputs.ln,
+            ln,
             poster_rid: &poster_rid,
             media_link_rid: &media_link_rid,
             media_embed_rid: &media_embed_rid,
             is_video,
         },
     );
-    if inputs.autoplay || inputs.loop_playback || inputs.muted {
-        em.media_timing.push(MediaTiming {
-            spid: id,
-            is_video,
-            autoplay: inputs.autoplay,
-            loop_playback: inputs.loop_playback,
-            muted: inputs.muted,
-        });
-    }
+    id
 }
 
 /// Build a native chart part (with embedded workbook) and emit its graphic frame.

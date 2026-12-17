@@ -108,6 +108,10 @@ The PPTX uses Microsoft's MS-PPTX section 2.2.15 `mc:AlternateContent` Zoom exte
 | `transition-speed` | Legacy `fast`, `medium`, or `slow` timing. |
 | `advance-on-click` | `true` or `false`. Defaults to `true`. |
 | `advance-after` | Time from the end of the incoming transition to automatic slide advance, or `none`. Object animations run during this interval. |
+| `transition-sound` | Local PCM WAV cue for the incoming slide. Use `none` to clear a matching CSS declaration. |
+| `background-audio` | Local MP3, PCM WAV, or AAC M4A track. Use `none` to clear a matching CSS declaration. |
+| `background-audio-slides` | Number of slides to play across, including this slide, or `end`. Defaults to `1`. |
+| `background-audio-loop` | `true` repeats the track while in range. Defaults to `false`. |
 | `layout` | Container mode (`column`, `row`, `grid`, `stack`) or the name of a `<layout name="...">` template defined on `<deck>`. |
 | `no-header`, `no-footer`, `no-master` | Skip the deck `<header>`, `<footer>`, or both. |
 | `src` | Load the slide body from a file. See [Composing files](#composing-files). |

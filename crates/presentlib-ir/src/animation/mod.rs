@@ -206,6 +206,8 @@ pub struct AnimationStep {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub path: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sound: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub options: Option<AnimationOptions>,
 }
 
@@ -244,6 +246,7 @@ impl AnimationStep {
             self.build.as_deref(),
             self.after.as_deref(),
             self.path.as_deref(),
+            self.sound.as_deref(),
             self.options
                 .as_ref()
                 .and_then(|options| options.color.as_deref()),
@@ -272,6 +275,7 @@ impl AnimationStep {
             iterations: None,
             repeat_until: None,
             path: None,
+            sound: None,
             options: None,
         }
     }

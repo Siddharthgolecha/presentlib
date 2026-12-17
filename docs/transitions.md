@@ -34,6 +34,24 @@ Click advance defaults to enabled. Set `advance-after="3s"` for timed advance or
 
 Use `transition-dir` for direction. The older `transition-direction` spelling is accepted. If both disagree, the compiler uses `transition-dir` and issues a warning. Invalid effects, settings, and duplicate Morph names fail a build in strict mode.
 
+## Transition sounds and background music
+
+Set `transition-sound="boarding.wav"` on an incoming slide or set `transition-sound: url("boarding.wav")` in CSS. The PCM WAV cue can accompany a visual effect or play on its own.
+
+```css
+slide.opening {
+  background-audio: url("harbor-loop.mp3");
+  background-audio-slides: 2;
+  background-audio-loop: true;
+}
+```
+
+The music starts on the opening slide and continues onto the second slide. The count includes the declaring slide and defaults to one. Use `end` to count through the last slide. Looping defaults to `false`. MP3, PCM WAV, and AAC M4A are supported for music. A slideshow that begins inside a range starts music only if the current slide declares a track.
+
+Declare slide audio on an HTML-authored slide. The slide attributes `background-audio`, `background-audio-slides`, and `background-audio-loop` use the same settings. Script expressions can set these attributes from deck data. PowerPoint shows an editable audio object for the track in the editor and hides its icon during Slide Show. Find the transition cue on the **Transitions** tab.
+
+[Rehearse the complete audio example](animations.md#animation-sounds).
+
 ## Effect names and options
 
 | PowerPoint effect | Presentlib value | Settings |

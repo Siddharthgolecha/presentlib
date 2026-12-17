@@ -2,6 +2,7 @@
 
 pub mod animation;
 pub mod assets;
+pub mod audio;
 pub mod chart;
 #[doc(hidden)]
 pub mod component;

@@ -1,0 +1,38 @@
+<!doctype html>
+<deck title="West Pier evening departures" size="16:9">
+  <link rel="stylesheet" href="styles.css" />
+  <style>
+    slide.opening {
+      background-audio: url("harbor-loop.mp3");
+      background-audio-slides: 2;
+      background-audio-loop: true;
+    }
+    slide.boarding { transition-sound: url("boarding.wav"); }
+    .status.open {
+      animation: pptx-entrance-fade 350ms 650ms;
+      animation-trigger: with-previous;
+      animation-sound: url("gate.wav");
+    }
+  </style>
+  <slide name="Evening departures" class="opening">
+    <p class="eyebrow">WEST PIER FERRY SERVICE</p>
+    <h1>Evening departures</h1>
+    <p class="summary">The final shuttle to Market Landing leaves from Gate 4 at 19:40.</p>
+    <p class="status open">Gate 4 is open</p>
+    <notes>A short chime accompanies the gate announcement. The score continues onto the boarding slide.</notes>
+  </slide>
+  <slide name="Boarding" class="boarding" transition="fade" transition-duration="450ms">
+    <p class="eyebrow">WEST PIER FERRY SERVICE</p>
+    <h1>Now boarding</h1>
+    <p class="summary">Have your ticket ready. The crossing to Market Landing takes twelve minutes.</p>
+    <p class="status">19:40 · Gate 4</p>
+    <notes>The boarding cue plays during the transition. The existing score keeps playing.</notes>
+  </slide>
+  <slide name="Service closed">
+    <p class="eyebrow">WEST PIER FERRY SERVICE</p>
+    <h1>Service closed</h1>
+    <p class="summary">The first morning shuttle leaves West Pier at 06:20.</p>
+    <p class="status">Next departure · 06:20</p>
+    <notes>The music range ends as this slide enters.</notes>
+  </slide>
+</deck>

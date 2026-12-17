@@ -1,6 +1,9 @@
 //! Bounded presentation artwork with text outlined in the compiler's fonts.
 
+use std::collections::BTreeMap;
+
 use cosmic_text::FontSystem;
+use presentlib_ir::audio::AudioUse;
 use presentlib_ir::{SlideAdvance, Transition, TransitionKind};
 use presentlib_layout::{LayoutDeck, LayoutSlide, Rect};
 use resvg::usvg;
@@ -9,6 +12,7 @@ use serde::{Deserialize, Serialize};
 use crate::SvgOptions;
 use crate::renderer::{RenderSlideInputs, render_slide_with_layers};
 
+const MAX_AUDIO_PAYLOAD_BYTES: usize = 24 * 1024 * 1024;
 const MAX_ARTWORK_BYTES: usize = 8 * 1024 * 1024;
 const MAX_OBJECTS: usize = 64;
 const MAX_TEXT_CLUSTERS: usize = 512;
@@ -21,6 +25,8 @@ pub struct PlaybackSettings {
     pub advance: SlideAdvance,
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub has_animations: bool,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub has_audio: bool,
 }
 
 impl PlaybackSettings {
@@ -36,12 +42,20 @@ impl PlaybackSettings {
                 }),
             advance,
             has_animations: false,
+            has_audio: false,
         }
     }
 
     pub fn for_slide(slide: &LayoutSlide) -> Self {
         let mut settings = Self::new(slide.transition, slide.advance);
         settings.has_animations = !slide.animations.is_empty();
+        let audio = &slide.root.style.slide_audio;
+        settings.has_audio = audio.transition.is_some()
+            || audio.background.is_some()
+            || slide
+                .animations
+                .effects()
+                .any(|effect| effect.authored.sound.is_some());
         settings
     }
 }
@@ -62,9 +76,10 @@ pub enum LayerMode {
     Morph,
     Foreground,
     Animation,
+    Audio,
 }
 
-#[derive(Serialize)]
+#[derive(Default, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PlaybackArtwork {
     pub svg: String,
@@ -73,17 +88,19 @@ pub struct PlaybackArtwork {
     pub objects: Vec<MotionObject>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub animation: Option<AnimationArtwork>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub audio: Option<AudioArtwork>,
 }
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AnimationArtwork {
     timeline: presentlib_layout::animation::Timeline,
-    presets: std::collections::BTreeMap<String, &'static presentlib_ir::animation::Preset>,
+    presets: BTreeMap<String, &'static presentlib_ir::animation::Preset>,
     width: f32,
     height: f32,
-    paths: std::collections::BTreeMap<String, String>,
-    media: std::collections::BTreeMap<u32, MediaArtwork>,
+    paths: BTreeMap<String, String>,
+    media: BTreeMap<u32, MediaArtwork>,
     morph: Vec<SceneMorphObject>,
 }
 
@@ -197,6 +214,9 @@ pub fn prepare_playback_slide(
         .slides
         .get(slide_index)
         .ok_or("Slide is outside the presentation")?;
+    if mode == LayerMode::Audio {
+        return audio_artwork(slide, deck.slides.len() - slide_index, opts);
+    }
     let tpl = slide
         .layout
         .as_deref()
@@ -252,6 +272,7 @@ pub fn prepare_playback_slide(
             foreground: None,
             objects: Vec::new(),
             animation: None,
+            audio: None,
         });
     }
     let layers =
@@ -266,6 +287,7 @@ pub fn prepare_playback_slide(
         foreground: None,
         objects: Vec::new(),
         animation: None,
+        audio: None,
     };
     if mode == LayerMode::Foreground {
         let (bg, fg) = layers.body.split_at(layers.capture.background_end);
@@ -300,7 +322,7 @@ fn animation_artwork(
             clusters: object.clusters,
         })
         .collect();
-    let presets: std::collections::BTreeMap<_, _> = slide
+    let presets: BTreeMap<_, _> = slide
         .animations
         .effects()
         .filter_map(|effect| {
@@ -322,7 +344,7 @@ fn animation_artwork(
             Some((source.clone(), path.svg_points()))
         })
         .collect();
-    let mut media = std::collections::BTreeMap::new();
+    let mut media = BTreeMap::new();
     for (key, node) in presentlib_layout::animation::target_nodes(&slide.root) {
         if slide.animations.targets.contains_key(&key)
             && let Some(asset) = media_source(node, inputs.opts)
@@ -360,6 +382,87 @@ fn animation_artwork(
         foreground: None,
         objects: Vec::new(),
         animation: Some(animation),
+        audio: None,
+    })
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AudioArtwork {
+    transition: Option<String>,
+    background: Option<BackgroundAudio>,
+    assets: BTreeMap<String, AudioSource>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct BackgroundAudio {
+    source: String,
+    slides: u32,
+    loop_playback: bool,
+}
+
+#[derive(Serialize)]
+struct AudioSource {
+    mime: &'static str,
+    data: String,
+}
+
+fn audio_artwork(
+    slide: &LayoutSlide,
+    remaining_slides: usize,
+    opts: &SvgOptions,
+) -> Result<PlaybackArtwork, String> {
+    let audio = &slide.root.style.slide_audio;
+    let mut sources = BTreeMap::new();
+    let mut remaining = MAX_AUDIO_PAYLOAD_BYTES;
+    let mut add = |source: &str, use_as: AudioUse| -> Result<(), String> {
+        if sources.contains_key(source) {
+            return Ok(());
+        }
+        let asset = use_as.read(opts.asset_source(), source)?;
+        let encoded_bytes = asset.bytes.len().div_ceil(3) * 4;
+        remaining = remaining
+            .checked_sub(encoded_bytes + source.len())
+            .ok_or("Audio assets exceed the slide playback byte limit")?;
+        sources.insert(
+            source.to_owned(),
+            AudioSource {
+                mime: asset.mime,
+                data: presentlib_ir::text::base64_encode(&asset.bytes),
+            },
+        );
+        Ok(())
+    };
+    for source in audio.transition.as_deref().into_iter().chain(
+        slide
+            .animations
+            .effects()
+            .filter_map(|effect| effect.authored.sound.as_deref()),
+    ) {
+        add(source, AudioUse::Cue)?;
+    }
+    let background = if let Some((source, slides)) = audio
+        .background
+        .as_ref()
+        .zip(audio.range.count(remaining_slides))
+    {
+        add(source, AudioUse::Music)?;
+        Some(BackgroundAudio {
+            source: source.clone(),
+            slides,
+            loop_playback: audio.loop_playback,
+        })
+    } else {
+        None
+    };
+    Ok(PlaybackArtwork {
+        audio: Some(AudioArtwork {
+            transition: audio.transition.clone(),
+            background,
+            assets: sources,
+        }),
+        ..PlaybackArtwork::default()
     })
 }
 

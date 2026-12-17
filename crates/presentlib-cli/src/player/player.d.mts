@@ -1,9 +1,10 @@
-export type LayerMode = "slide" | "morph" | "foreground" | "animation";
+export type LayerMode = "slide" | "morph" | "foreground" | "animation" | "audio";
 
 export interface PlaybackSettings {
   effect: { kind: string; direction: string | null; option: string | null; durationMs: number } | null;
   advance: { onClick: boolean; afterMs: number | null };
   hasAnimations?: boolean;
+  hasAudio?: boolean;
 }
 
 interface Bounds {
@@ -29,6 +30,11 @@ export interface PlaybackArtwork {
     clusters: Array<{ text: string; word: number; bounds: Bounds }>;
   }>;
   animation?: unknown;
+  audio?: {
+    transition: string | null;
+    background: {source: string; slides: number; loopPlayback: boolean} | null;
+    assets: Record<string, {mime: string; data: string}>;
+  };
 }
 
 export class SlidePlayer {

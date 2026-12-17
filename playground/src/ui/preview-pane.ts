@@ -57,6 +57,7 @@ export class PreviewPane {
       prepare: async (revision, index, mode) => {
         if (!this.callbacks.preparePlayback) throw new Error("Playback artwork is unavailable");
         const artwork = await this.callbacks.preparePlayback(revision, index, mode);
+        if (mode === "audio") return artwork;
         const sanitize = (svg: string, label: string) => sanitizeSvg(svg, {idPrefix: label}).svg;
         return {
           svg: sanitize(artwork.svg,"art-"),

@@ -49,6 +49,7 @@ const PROPERTIES: &[&str] = &[
     "animation-after-effect",
     "animation-repeat-until",
     "animation-path",
+    "animation-sound",
 ];
 
 impl AnimationDeclarations {
@@ -72,6 +73,15 @@ impl AnimationDeclarations {
         let values = split_top_level_commas(value);
         if values.len() > MAX_OBJECT_EFFECTS {
             return Some(Err("animation declaration contains too many values".into()));
+        }
+        if property == "animation-sound"
+            && values
+                .iter()
+                .any(|value| *value != "none" && crate::values::parse_css_url(value).is_none())
+        {
+            return Some(Err(
+                "animation-sound expects a list of url(...) or none".into()
+            ));
         }
         self.0
             .insert(property, values.into_iter().map(str::to_owned).collect());
@@ -190,6 +200,7 @@ impl AnimationDeclarations {
         step.direction = text("animation-effect-direction");
         step.option = text("animation-effect-option");
         step.build = text("animation-build");
+        step.sound = value("animation-sound").and_then(crate::values::parse_css_url);
         step.after = text("animation-after-effect");
         step.iterations = value("animation-iteration-count")
             .map(|value| {

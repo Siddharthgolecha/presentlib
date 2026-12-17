@@ -476,10 +476,9 @@ impl Session {
                     diagnostics,
                 };
                 if ok
-                    && response
-                        .playback
-                        .iter()
-                        .any(|slide| slide.effect.is_some() || slide.has_animations)
+                    && response.playback.iter().any(|slide| {
+                        slide.effect.is_some() || slide.has_animations || slide.has_audio
+                    })
                 {
                     self.playback_source = Some((built.deck, built.project));
                 }

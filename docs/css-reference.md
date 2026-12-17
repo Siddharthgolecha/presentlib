@@ -342,6 +342,18 @@ Use `animation: pptx-entrance-fade 350ms` to apply a PowerPoint preset. The
 | `animation-after-effect` | Visibility after the effect |
 | `animation-repeat-until` | Repeat until next click or slide end |
 | `animation-path` | SVG path in slide CSS pixels |
+| `animation-sound` | List of local PCM WAV `url(…)` values or `none`. Plays each cue at the start of its effect. |
+
+### Slide audio
+
+Apply these properties to a `slide` selector or a slide’s inline style. See the [audio rehearsal](animations.md#animation-sounds).
+
+| Property | Values |
+| --- | --- |
+| `transition-sound` | A local PCM WAV `url(…)` or `none`. |
+| `background-audio` | A local MP3, PCM WAV, or AAC M4A `url(…)`, or `none`. |
+| `background-audio-slides` | A positive slide count, including the slide declaring the track, or `end`. Defaults to `1`. |
+| `background-audio-loop` | `true` or `false`. Defaults to `false`. |
 
 ## Compatibility and editability
 

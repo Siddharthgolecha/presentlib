@@ -8,6 +8,7 @@ mod charts;
 mod codeblock;
 mod connections;
 mod embedded;
+pub use embedded::emit_background_audio;
 mod native_text;
 mod shapes;
 mod smartart;

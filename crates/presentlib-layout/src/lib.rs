@@ -3,6 +3,7 @@
 use presentlib_ir::SlideAdvance;
 
 pub mod animation;
+mod audio;
 mod connectors;
 mod corners;
 pub use corners::{RoundedPathStep, rounded_path};
@@ -92,12 +93,7 @@ pub struct LayoutNode {
 
 impl LayoutNode {
     /// A childless node with no image crop, connector geometry or placeholder binding.
-    pub(crate) fn leaf(
-        rect: Rect,
-        node: Node,
-        style: ComputedStyle,
-        effective_font_size: f32,
-    ) -> Self {
+    pub fn leaf(rect: Rect, node: Node, style: ComputedStyle, effective_font_size: f32) -> Self {
         Self {
             rect,
             node,

@@ -203,7 +203,7 @@ The craft is centred on the first point of the orbit, so it travels along the li
 
 | Function | Returns |
 |---|---|
-| `fx(effect, at, duration, extra?)` | One step for a full preset name, such as `"entrance-fade"`. `extra` adds fields such as `direction` or `options`. |
+| `fx(effect, at, duration, extra?)` | One step for a full preset name, such as `"entrance-fade"`. `extra` adds fields such as `direction`, `options`, or `sound: "chime.wav"`. |
 | `enter(at, kind = "fade", duration = 500, extra?)` | A list with one `entrance-<kind>` step. |
 | `leave(at, kind = "fade", duration = 500, extra?)` | A list with one exit step. `float-in` maps to `exit-float-out`. |
 | `emphasis(kind, at, duration = 500, extra?)` | A list with one `emphasis-<kind>` step. |
@@ -227,6 +227,7 @@ The craft is centred on the first point of the orbit, so it travels along the li
 Important considerations:
 
 - Set `advance-after` from `end()` when a slide plays on its own. The timer starts after the incoming transition and cuts off anything still running. `presentlib lint` warns when it does, but it cannot add reading time for a caption that only fades in.
+- Use `sound` for a PCM WAV cue at an effect’s start. Bind a transition cue and background music to the corresponding slide attributes, as in the [scripted audio example](../examples/animations/audio/scripted.html).
 - Every helper writes an explicit `durationMs`, so the timing does not depend on preset defaults.
 - The helpers need the script engine, which the WASM build and Playground do not have. There, write the steps as CSS `animation` properties or as literal `animate-sequence` JSON.
 - The [Escape Velocity film](guide/10-cookbook.md#scenario-5-self-running-cinematic-film) builds all 33 of its scenes this way.

@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Add sounds to animation steps and slide transitions, and play background music across a range of slides. Author cues in CSS or deck JavaScript, export editable audio to PowerPoint, and rehearse in Studio Presenter or Playground fullscreen.
+
 ## [0.8.0] - 2026-12-17
 
 ### Added

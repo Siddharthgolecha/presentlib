@@ -298,6 +298,7 @@ mod tests {
             background: None,
             transition: None,
             advance: Default::default(),
+            audio: Default::default(),
             elements,
         }
     }

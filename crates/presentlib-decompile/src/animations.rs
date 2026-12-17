@@ -195,7 +195,8 @@ pub(crate) fn parse_timeline(root: &XmlNode, dimensions: (f32, f32)) -> ParsedTi
 }
 
 fn is_legacy_effect(node: &XmlNode, class: &str) -> bool {
-    if node.attr("presetSubtype") != Some("0")
+    if effect_sound_relationship(node).is_some()
+        || node.attr("presetSubtype") != Some("0")
         || node.attr("repeatCount").is_some()
         || node.attr("autoRev").is_some()
         || node.attr("fill") != Some("hold")
@@ -234,6 +235,12 @@ fn is_legacy_effect(node: &XmlNode, class: &str) -> bool {
     }
 }
 
+fn effect_sound_relationship(node: &XmlNode) -> Option<&str> {
+    node.child("subTnLst")?
+        .find_descendant("sndTgt")?
+        .attr("embed")
+}
+
 fn parse_step(
     timing: &XmlNode,
     node: &XmlNode,
@@ -265,6 +272,8 @@ fn parse_step(
         spec?.name.as_str()
     };
     let mut step = AnimationStep::new(effect);
+    // The relationship is resolved to a local asset by the slide parser.
+    step.sound = effect_sound_relationship(node).map(str::to_owned);
     step.direction = spec.and_then(|preset| preset.direction.clone());
     step.option = spec.and_then(|preset| preset.option.clone());
     step.trigger = Some(if let Some(trigger) = trigger {

@@ -125,5 +125,6 @@ pub struct ParsedSlide {
     pub background: Option<Background>,
     pub transition: Option<Transition>,
     pub advance: SlideAdvance,
+    pub audio: presentlib_ir::audio::SlideAudio,
     pub elements: Vec<ParsedElement>,
 }

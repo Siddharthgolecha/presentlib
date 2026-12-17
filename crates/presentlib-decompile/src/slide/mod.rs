@@ -1,5 +1,6 @@
 //! OOXML slide and `<p:spTree>` shape-tree parser.
 
+mod audio;
 mod connector;
 mod frame;
 mod group;
@@ -61,17 +62,18 @@ pub fn parse_slide(
         }
     }
 
-    let (transition, advance) = parse_transition(&slide_xml);
+    let (transition, advance, transition_sound) = parse_transition(&slide_xml);
     if transition.is_some() {
         ctx.stats.transitions += 1;
     }
     let mut animations = parse_animations(&slide_xml);
-    let timeline = crate::animations::parse_timeline(&slide_xml, dimensions);
+    let mut timeline = crate::animations::parse_timeline(&slide_xml, dimensions);
     animations.retain(|id, _| !timeline.effects.contains_key(id));
 
     // Speaker notes
     let (notes, rich_notes) = extract_notes(ctx.pkg, slide_path, &rels, ctx.theme);
 
+    let mut audio = presentlib_ir::audio::SlideAudio::default();
     let mut elements = Vec::new();
     if let Some(sp_tree) = csld.child("spTree") {
         let mut connection_nodes = Vec::new();
@@ -96,6 +98,8 @@ pub fn parse_slide(
             ctx,
             &mut elements,
         );
+        audio::resolve_cues(&scope, ctx, transition_sound, &mut timeline, &mut audio);
+        audio::recover_background(&slide_xml, &mut elements, &mut timeline, &mut audio);
     }
 
     connector::resolve_attachments(&mut elements);
@@ -109,6 +113,7 @@ pub fn parse_slide(
         background,
         transition,
         advance,
+        audio,
         elements,
     })
 }

@@ -1,0 +1,37 @@
+slide {
+  background: #102237;
+  color: #eef3f6;
+  font-family: Calibri;
+  padding: 54pt;
+  gap: 20pt;
+}
+
+.eyebrow {
+  color: #90c4d4;
+  font-size: 17pt;
+  font-weight: bold;
+  letter-spacing: 1.4pt;
+}
+
+h1 {
+  color: #ffffff;
+  font-size: 58pt;
+  width: 820pt;
+}
+
+.summary {
+  color: #c3d4df;
+  font-size: 24pt;
+  width: 720pt;
+}
+
+.status {
+  margin-top: 26pt;
+  width: 490pt;
+  padding: 19pt 22pt;
+  background: #24435c;
+  border-left: 4pt solid #f7c074;
+  color: #ffffff;
+  font-size: 26pt;
+  font-weight: bold;
+}
