@@ -122,7 +122,11 @@ fn name_utf16le(name: &[u8], id: u16) -> Option<Vec<u8>> {
                 };
                 (
                     rank,
-                    raw.chunks_exact(2).flat_map(|c| [c[1], c[0]]).collect(),
+                    raw.as_chunks::<2>()
+                        .0
+                        .iter()
+                        .flat_map(|&[high, low]| [low, high])
+                        .collect(),
                 )
             }
             (1, 0) => (2, raw.iter().flat_map(|&b| [b, 0]).collect()),

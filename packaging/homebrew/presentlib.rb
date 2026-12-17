@@ -11,10 +11,10 @@ class Presentlib < Formula
   on_macos do
     if Hardware::CPU.arm?
       url "https://github.com/siddharthgolecha/presentlib/releases/download/v#{version}/presentlib-aarch64-apple-darwin.tar.gz"
-      sha256 "f126f1c5227c7276c788624512de804230e2741e93a68ad2768123c3d07345e9"
+      sha256 "8b8846e3d074b78f95828ed381e4be246d965f85ece4fadb54bb31ccac1ddbb5"
     else
       url "https://github.com/siddharthgolecha/presentlib/releases/download/v#{version}/presentlib-x86_64-apple-darwin.tar.gz"
-      sha256 "a3145c1beb07767d79da558e23a557ca34664c2e570a587c0ba77c1cf4a08591"
+      sha256 "3424a8c71d3a0363f8ff40b4313e378b0c887705ea82263fa694d864f00bcf32"
     end
   end
 

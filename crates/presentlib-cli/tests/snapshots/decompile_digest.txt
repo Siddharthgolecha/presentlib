@@ -33,7 +33,7 @@ examples/hello.html
   warnings: len=2 hash=09612b07b5ecb5a5
 examples/v02_features.html
  hybrid split=false
-  deck.html: len=8974 hash=985a8c37eefc94d8
+  deck.html: len=9078 hash=2f6c67dc2bdf6312
   styles.css: len=6547 hash=ee886d6952e3da8b
   data.js: len=246 hash=25628bb8bfcfce92
   warnings: len=2 hash=09612b07b5ecb5a5
@@ -44,10 +44,10 @@ examples/v02_features.html
   slides/slide-01.html: len=1794 hash=ea2d240aa3c30ea9
   slides/slide-02.html: len=3884 hash=4ec8b9526100c4b1
   slides/slide-03.html: len=1605 hash=4f51e981fec13fdc
-  slides/slide-04.html: len=1326 hash=180f7fda9a8e62c9
+  slides/slide-04.html: len=1430 hash=e6c092bef168c74b
   warnings: len=2 hash=09612b07b5ecb5a5
  hybrid+exact split=false
-  deck.html: len=9147 hash=1c4798e7b0ae94f5
+  deck.html: len=9251 hash=9d72b46b863156c7
   styles.css: len=6547 hash=ee886d6952e3da8b
   exact-overrides.css: len=6079 hash=1a45c20416412ef3
   data.js: len=246 hash=25628bb8bfcfce92
@@ -60,10 +60,10 @@ examples/v02_features.html
   slides/slide-01.html: len=1827 hash=e836a28301a65d34
   slides/slide-02.html: len=3918 hash=0f11643b8a611f79
   slides/slide-03.html: len=1639 hash=0a617c5a2dc3b1de
-  slides/slide-04.html: len=1343 hash=a227a10e7a2e913a
+  slides/slide-04.html: len=1447 hash=08181c80703a0340
   warnings: len=2 hash=09612b07b5ecb5a5
  exact split=false
-  deck.html: len=8955 hash=f44c8fbbfa60e407
+  deck.html: len=9059 hash=eaf6c7fd300d3f69
   styles.css: len=8769 hash=60c70026a8310922
   data.js: len=246 hash=25628bb8bfcfce92
   warnings: len=2 hash=09612b07b5ecb5a5
@@ -74,66 +74,66 @@ examples/v02_features.html
   slides/slide-01.html: len=1866 hash=55d2127475256911
   slides/slide-02.html: len=3877 hash=9353f83b2a7a867c
   slides/slide-03.html: len=1596 hash=89391fdf1f1bcca0
-  slides/slide-04.html: len=1295 hash=d76eabe458ac5dd1
+  slides/slide-04.html: len=1399 hash=e1688821d80865ab
   warnings: len=2 hash=09612b07b5ecb5a5
 examples/v021_features.html
  hybrid split=false
-  deck.html: len=7244 hash=6203d5942a617157
-  styles.css: len=7087 hash=f5383003c3c71498
+  deck.html: len=7840 hash=ada2f381fae4f506
+  styles.css: len=7187 hash=871cc42b7e2989bb
   asset assets/image-01.svg: len=500 hash=719f4d1a4153f875
   asset assets/image-02.svg: len=278 hash=3acfcc2e86afebb2
-  asset assets/image-03.svg: len=236 hash=4860a4ba29c6da31
+  asset assets/image-03.svg: len=265 hash=fe4b4e20ec1dde74
   asset assets/image-04.png: len=8534 hash=7dd41ddcd11726e2
   warnings: len=2 hash=09612b07b5ecb5a5
  hybrid split=true
   deck.html: len=504 hash=87b09fc7c8f90b8a
-  styles.css: len=7087 hash=f5383003c3c71498
-  slides/slide-01.html: len=2802 hash=7b152703389a1772
-  slides/slide-02.html: len=1847 hash=6bd7396f2b741793
-  slides/slide-03.html: len=1837 hash=9d6b51721281af0d
+  styles.css: len=7187 hash=871cc42b7e2989bb
+  slides/slide-01.html: len=2909 hash=5ecf5a0d4e313a60
+  slides/slide-02.html: len=2065 hash=204f3fa828718e33
+  slides/slide-03.html: len=2092 hash=1643a11cb6a4c526
   asset assets/image-01.svg: len=500 hash=719f4d1a4153f875
   asset assets/image-02.svg: len=278 hash=3acfcc2e86afebb2
-  asset assets/image-03.svg: len=236 hash=4860a4ba29c6da31
+  asset assets/image-03.svg: len=265 hash=fe4b4e20ec1dde74
   asset assets/image-04.png: len=8534 hash=7dd41ddcd11726e2
   warnings: len=2 hash=09612b07b5ecb5a5
  hybrid+exact split=false
-  deck.html: len=7535 hash=7fc0c48a51fa197c
-  styles.css: len=7087 hash=f5383003c3c71498
-  exact-overrides.css: len=6876 hash=0826383e7edb3bd5
+  deck.html: len=8131 hash=0e355eadf37e108b
+  styles.css: len=7187 hash=871cc42b7e2989bb
+  exact-overrides.css: len=7122 hash=e343def23103c6c8
   asset assets/image-01.svg: len=500 hash=719f4d1a4153f875
   asset assets/image-02.svg: len=278 hash=3acfcc2e86afebb2
-  asset assets/image-03.svg: len=236 hash=4860a4ba29c6da31
+  asset assets/image-03.svg: len=265 hash=fe4b4e20ec1dde74
   asset assets/image-04.png: len=8534 hash=7dd41ddcd11726e2
   warnings: len=2 hash=09612b07b5ecb5a5
  hybrid+exact split=true
   deck.html: len=559 hash=a98dafe5da58f9fb
-  styles.css: len=7087 hash=f5383003c3c71498
-  exact-overrides.css: len=6876 hash=0826383e7edb3bd5
-  slides/slide-01.html: len=2919 hash=01afb32d50f96c9d
-  slides/slide-02.html: len=1898 hash=cc4ebaece164179b
-  slides/slide-03.html: len=1905 hash=bca2d71eaa25e702
+  styles.css: len=7187 hash=871cc42b7e2989bb
+  exact-overrides.css: len=7122 hash=e343def23103c6c8
+  slides/slide-01.html: len=3026 hash=534386c72e80b5a9
+  slides/slide-02.html: len=2116 hash=6f75fab82542c223
+  slides/slide-03.html: len=2160 hash=14bacbd1e758522b
   asset assets/image-01.svg: len=500 hash=719f4d1a4153f875
   asset assets/image-02.svg: len=278 hash=3acfcc2e86afebb2
-  asset assets/image-03.svg: len=236 hash=4860a4ba29c6da31
+  asset assets/image-03.svg: len=265 hash=fe4b4e20ec1dde74
   asset assets/image-04.png: len=8534 hash=7dd41ddcd11726e2
   warnings: len=2 hash=09612b07b5ecb5a5
  exact split=false
-  deck.html: len=6551 hash=f960eedf08459112
-  styles.css: len=9817 hash=b8330312b654cb21
+  deck.html: len=7127 hash=ad9a27e4ead0be5d
+  styles.css: len=9996 hash=9f3ffd66b8f88ffd
   asset assets/image-01.svg: len=500 hash=719f4d1a4153f875
   asset assets/image-02.svg: len=278 hash=3acfcc2e86afebb2
-  asset assets/image-03.svg: len=236 hash=4860a4ba29c6da31
+  asset assets/image-03.svg: len=265 hash=fe4b4e20ec1dde74
   asset assets/image-04.png: len=8534 hash=7dd41ddcd11726e2
   warnings: len=2 hash=09612b07b5ecb5a5
  exact split=true
   deck.html: len=504 hash=87b09fc7c8f90b8a
-  styles.css: len=9817 hash=b8330312b654cb21
-  slides/slide-01.html: len=2506 hash=03098933dcf5c9b1
-  slides/slide-02.html: len=1727 hash=74a2fb25700dfb2a
-  slides/slide-03.html: len=1680 hash=611839ed962fa5a6
+  styles.css: len=9996 hash=9f3ffd66b8f88ffd
+  slides/slide-01.html: len=2613 hash=b059582ae2337f79
+  slides/slide-02.html: len=1937 hash=3bc7bcbe2240399b
+  slides/slide-03.html: len=1923 hash=b62ede7b33935498
   asset assets/image-01.svg: len=500 hash=719f4d1a4153f875
   asset assets/image-02.svg: len=278 hash=3acfcc2e86afebb2
-  asset assets/image-03.svg: len=236 hash=4860a4ba29c6da31
+  asset assets/image-03.svg: len=265 hash=fe4b4e20ec1dde74
   asset assets/image-04.png: len=8534 hash=7dd41ddcd11726e2
   warnings: len=2 hash=09612b07b5ecb5a5
 examples/charts_gallery.html
@@ -216,7 +216,7 @@ examples/smartart_gallery.html
   warnings: len=2 hash=09612b07b5ecb5a5
 examples/data_driven.html
  hybrid split=false
-  deck.html: len=2321 hash=96c5969d0ad1ca6c
+  deck.html: len=2385 hash=86f0a27d4f978e58
   styles.css: len=3515 hash=bcb84f136830c3c4
   data.js: len=215 hash=576b9373051d01fd
   warnings: len=2 hash=09612b07b5ecb5a5
@@ -224,10 +224,10 @@ examples/data_driven.html
   deck.html: len=195 hash=a39e98ee66bf33b3
   styles.css: len=3515 hash=bcb84f136830c3c4
   data.js: len=215 hash=576b9373051d01fd
-  slides/slide-01.html: len=2074 hash=58cc6f5019928f4d
+  slides/slide-01.html: len=2138 hash=783c88577db0eab1
   warnings: len=2 hash=09612b07b5ecb5a5
  hybrid+exact split=false
-  deck.html: len=2442 hash=8d5326126ee6db5e
+  deck.html: len=2506 hash=53b6ae329ca8631a
   styles.css: len=3515 hash=bcb84f136830c3c4
   exact-overrides.css: len=3190 hash=8a0877b96464f4a5
   data.js: len=215 hash=576b9373051d01fd
@@ -237,10 +237,10 @@ examples/data_driven.html
   styles.css: len=3515 hash=bcb84f136830c3c4
   exact-overrides.css: len=3190 hash=8a0877b96464f4a5
   data.js: len=215 hash=576b9373051d01fd
-  slides/slide-01.html: len=2140 hash=7ec0e462561ff45a
+  slides/slide-01.html: len=2204 hash=b8dddee41b38bbb6
   warnings: len=2 hash=09612b07b5ecb5a5
  exact split=false
-  deck.html: len=2339 hash=d4edefe8e6bc4ffe
+  deck.html: len=2403 hash=bae9a851023326fa
   styles.css: len=4765 hash=09b2674257099187
   data.js: len=215 hash=576b9373051d01fd
   warnings: len=2 hash=09612b07b5ecb5a5
@@ -248,7 +248,7 @@ examples/data_driven.html
   deck.html: len=195 hash=a39e98ee66bf33b3
   styles.css: len=4765 hash=09b2674257099187
   data.js: len=215 hash=576b9373051d01fd
-  slides/slide-01.html: len=2116 hash=8eb03c5b294409c3
+  slides/slide-01.html: len=2180 hash=ca4bc2a87ea9dc87
   warnings: len=2 hash=09612b07b5ecb5a5
 examples/multifile/deck.html
  hybrid split=false
