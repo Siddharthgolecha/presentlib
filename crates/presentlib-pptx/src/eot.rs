@@ -197,8 +197,11 @@ mod tests {
         assert_eq!(le32(60), 0xAABB_CCDD, "checkSumAdjustment");
         let family_len = u16::from_le_bytes([out[82], out[83]]) as usize;
         let family: Vec<u16> = out[84..84 + family_len]
-            .chunks_exact(2)
-            .map(|c| u16::from_le_bytes([c[0], c[1]]))
+            .as_chunks::<2>()
+            .0
+            .iter()
+            .copied()
+            .map(u16::from_le_bytes)
             .collect();
         assert_eq!(String::from_utf16(&family).unwrap(), "Brand");
         assert!(out.ends_with(&font));
