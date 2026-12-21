@@ -35,13 +35,32 @@ Both decks are in the cookbook and build from their source with one command. The
 
 ## Quickstart
 
-```bash
-# Clone and build the CLI (requires a Rust toolchain and native build dependencies)
-git clone https://github.com/Siddharthgolecha/presentlib.git
-cd presentlib
-cargo build --release -p presentlib-cli
-export PATH="$PWD/target/release:$PATH"
+### Install the CLI
 
+On macOS (Apple Silicon or Intel), install presentlib with Homebrew.
+
+```bash
+brew install siddharthgolecha/presentlib/presentlib
+```
+
+You can also [build the CLI from source](docs/api-reference.md#command-line) and add `target/release` to your `PATH`.
+
+### Agent skill
+
+If you use an AI coding agent to make slides, install the [`presentlib-deck` skill](plugins/presentlib/skills/presentlib-deck/SKILL.md) alongside the CLI. It guides your agent through planning the deck, using supported HTML and CSS, and checking the rendered slides before delivery. The skill requires presentlib 0.8.0 or later.
+
+| Agent | Install |
+|---|---|
+| Claude Code 2.1.275 or later | `/plugin install presentlib --marketplace Siddharthgolecha/presentlib` |
+| Earlier Claude Code | `/plugin marketplace add Siddharthgolecha/presentlib`, then `/plugin install presentlib@presentlib` |
+| Agents supported by the `skills` CLI | `npx skills add Siddharthgolecha/presentlib` |
+| GitHub CLI | `gh skill install Siddharthgolecha/presentlib plugins/presentlib/skills/presentlib-deck` |
+
+For installers that offer a download method, choose Git. For example, use `--method git` with the Codex skill installer. GitHub's source archives omit the skill files.
+
+### Build your first deck
+
+```bash
 # Scaffold a starter deck, then preview it with live reload
 presentlib init my-deck
 presentlib dev my-deck/deck.html
@@ -67,13 +86,7 @@ A minimal deck:
 
 Author → Preview → Validate → Compile → Present → Iterate
 
-Install the CLI on macOS (Apple Silicon or Intel) with Homebrew.
-
-```bash
-brew install siddharthgolecha/presentlib/presentlib
-```
-
-See the [API reference](docs/api-reference.md#command-line) for source builds and command options.
+See the [CLI reference](docs/api-reference.md#command-line) for command options.
 
 | Command | Purpose |
 | --- | --- |
@@ -141,19 +154,6 @@ The documentation is published at <https://siddharthgolecha.github.io/presentlib
 | [Changelog](CHANGELOG.md) | Release notes for every version |
 
 Follow the [technical guide](docs/guide/index.md) for complete runnable examples and programmatic integrations.
-
-## Agent skill
-
-The repository publishes a `presentlib-deck` skill for AI coding agents. It covers planning a deck, composing slides, timing motion and checking the result, with links into the reference above. It needs the presentlib CLI 0.8.0 or later. It is installed from this repository and is not included in release downloads.
-
-| Agent | Install |
-|---|---|
-| Claude Code 2.1.275 or later | `/plugin install presentlib --marketplace Siddharthgolecha/presentlib` |
-| Earlier Claude Code | `/plugin marketplace add Siddharthgolecha/presentlib`, then `/plugin install presentlib@presentlib` |
-| Agents supported by the `skills` CLI | `npx skills add Siddharthgolecha/presentlib` |
-| GitHub CLI | `gh skill install Siddharthgolecha/presentlib` |
-
-Installers that download GitHub's source archive instead of cloning will not find the skill, because the archive leaves it out. Use their git option, for example `--method git` for the Codex skill installer.
 
 ## Contributing
 
