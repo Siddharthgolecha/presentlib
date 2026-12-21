@@ -1,6 +1,6 @@
 {
   "name": "presentlib",
-  "version": "0.8.0",
+  "version": "0.9.0",
   "description": "Plan, write, animate and check presentlib decks so they compile to well-designed, editable PowerPoint files.",
   "author": {
     "name": "Siddharth Golecha",

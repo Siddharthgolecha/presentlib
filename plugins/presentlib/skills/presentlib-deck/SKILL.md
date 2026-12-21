@@ -1,6 +1,6 @@
 ---
 name: presentlib-deck
-description: Plan, write, animate and check presentation decks with presentlib, which compiles slide HTML, CSS and build-time JavaScript into native, editable PowerPoint (.pptx). Use when asked for a presentation, slide deck, PowerPoint or self-running film made with presentlib, including corporate decks such as annual or quarterly results, investor and board updates, business reviews and sustainability reports, decks that ask for a decision such as proposals, business cases and pitches to leadership, or to improve, animate, lint or verify a presentlib deck.html.
+description: Plan, write, animate and check presentation decks with presentlib, which compiles slide HTML, CSS and build-time JavaScript into native, editable PowerPoint (.pptx). Use when asked for a presentation, slide deck, PowerPoint or self-running film made with presentlib, including corporate decks such as annual or quarterly results, investor and board updates, business reviews and sustainability reports, decks that ask for a decision such as proposals, business cases and pitches to leadership, or to improve, restyle, animate, lint or verify an existing deck, whether a presentlib deck.html or a draft .pptx.
 license: Apache-2.0
 compatibility: Requires the presentlib CLI 0.8.0 or later, for presentlib.motion and lint --typography.
 ---
@@ -23,7 +23,7 @@ Look things up in the full references when the cheat sheet is not enough:
 [CLI](https://github.com/Siddharthgolecha/presentlib/blob/main/docs/api-reference.md).
 The [cookbook](https://github.com/Siddharthgolecha/presentlib/blob/main/docs/guide/10-cookbook.md) has complete decks to copy from. `presentlib <command> --help` shows the flags of the installed version.
 
-For a deck that plays on its own (a kiosk loop, a recorded walk-through, a film), also read [references/self-running.md](references/self-running.md). For a corporate deck about any company, your own or another (results, investor or board updates, business reviews, plans, sustainability reports), also read [references/corporate.md](references/corporate.md). For a deck whose purpose is a decision (a proposal, a business case, an investment request, a pitch to leadership, a board paper), also read [references/decision.md](references/decision.md). Before handing any deck over, run the visual review in [references/review.md](references/review.md).
+For a deck that plays on its own (a kiosk loop, a recorded walk-through, a film), also read [references/self-running.md](references/self-running.md). For a corporate deck about any company, your own or another (results, investor or board updates, business reviews, plans, sustainability reports), also read [references/corporate.md](references/corporate.md). For a deck whose purpose is a decision (a proposal, a business case, an investment request, a pitch to leadership, a board paper), also read [references/decision.md](references/decision.md). To improve a deck the user has already drafted, including a `.pptx`, start with [references/improve.md](references/improve.md). Before handing any deck over, run the visual review in [references/review.md](references/review.md).
 
 ## 1. Settle the brief
 
@@ -46,12 +46,37 @@ List the slides as sentences, one idea each. Each sentence becomes the slide's h
 
 Keep facts in JSON or CSV next to the deck (`loadJSON`, `loadCSV`). Generate repeated slides with `p-for` and components, so a change to the data changes every slide.
 
+### Plan every slide before writing markup
+
+Write one line per slide, and show the plan to the user before you build, unless they told you to go ahead:
+
+- **Claim.** The slide's one point, as a sentence with its number. This becomes the headline.
+- **Form.** What carries the claim, picked for what the numbers do: a native chart, a proportional bar, a pictogram, a table with sparklines, a map, a diagram, a photograph. If the form is a bulleted list, say why nothing visual fits.
+- **Data and source.** Which figures, from where. A figure without a source is a question for the user, not something to fill in.
+- **Density.** What else belongs on the slide, so it is full and not decorated: the comparison, the cause, the context numbers, the source line.
+
+Check the plan against the standard below. Fix the plan, not the finished slides.
+
+### The standard every slide meets
+
+The same standard applies when you write a deck, when you check your plan, and when you review a draft someone else made (see [references/improve.md](references/improve.md)).
+
+- **Story.** The headlines, read alone and in order, tell the deck's story. Each is a claim with its number, not a topic.
+- **Facts.** Every number has a source on the slide. Totals and percentages are computed from the data and checked, and no figure conflicts with another slide.
+- **Density.** No slide is more than about a third empty and none is built from empty cards. Numbers that a text list carries are shown by a chart, a proportional bar, a pictogram, a table or a map instead.
+- **Charts.** Native and editable, never a picture. One axis. Direct labels. Readable ticks. A title that states the finding. Only the focal series carries the accent colour.
+- **Look.** None of the patterns in section 4. Colour comes from the theme or template, not scattered hex values. The type sizes stay the same from slide to slide.
+- **Text.** No short text that wraps and no number split from its unit (`lint --typography`).
+- **Accessibility.** Alt text, contrast and reading order (`lint --accessibility`).
+- **No interaction.** No clickable tabs, buttons or hidden panels, which a forwarded or printed deck would lose.
+
+
 ## 3. Compose each slide
 
 - **One focal point.** The chart, the photo, the big number or the diagram. Everything else is smaller and quieter, and supports it.
 - **A grid.** Fixed margins (at least 32 pt on a 960 × 540 pt slide), a few columns, aligned edges. Use `x`/`y` placement for designed slides and `row`/`column`/`grid` for document-like ones.
 - **Type hierarchy.** Three or four sizes for the whole deck: headline 28–40 pt, body 14–18 pt, labels 8–11 pt. Weight and colour do the rest. Short labels may be uppercase and letter-spaced. Sentences should not be.
-- **Density by setting.** For a live talk, use few words on the slide and put the rest in speaker notes (`<notes>`). For a deck read alone or self-running, add more, in layers revealed in reading order.
+- **Density by setting.** For a live talk, use few words on the slide and put the rest in speaker notes (`<notes>`). For a deck read alone or self-running, add more, in layers revealed in reading order, shown visually: proportional bars, pictograms, annotated charts, small multiples, a map for a geographic split. A slide more than about a third empty needs a reason, and an empty card never does.
 - **Numbers.** Give the unit, round sensibly, and compare to something the audience knows: to-scale figures, "same scale" overlays, per person or per day. Put the source on the slide in small type or in the notes.
 - **Charts.** Use native charts, so they stay editable. Chart the comparison that matters, label series directly instead of with a distant legend, and give every informative chart `alt` text.
 - **Photographs.** Crop them on purpose, or run them full-bleed as a plate behind text. Keep the credit and licence with the file. Put text over the quiet part of the image, or on a solid panel.
@@ -87,7 +112,7 @@ Test each data slide: within about ten seconds, can a busy reader say what happe
 These are the patterns that make a deck look generated. Do not use them unless the brief asks:
 
 - The same grid of cards on slide after slide, each with an icon, a bold title and two lines.
-- Decorative lines, title underlines, dividers, ornamental shapes, gradient blobs, and shadows on everything.
+- Decorative lines, title underlines, dividers, ornamental shapes, gradient blobs, and shadows on everything. In particular, no short coloured bar above a headline or label. A bar or underline is for marking an active selection only, and then it spans the whole word.
 - Emoji or icons used as bullets. Three bullets of equal weight on every slide.
 - Filler slides ("Agenda", "Key takeaways", "Thank you") that carry no content, a background slide ("About us") before the point, and a close of "Any questions?" or "Next steps" where the decision belongs.
 - Vague headlines ("Our approach", "Results") where a claim belongs ("Delivery time fell from 14 days to 4").
@@ -137,6 +162,7 @@ presentlib verify --native deck.html      # compare the .pptx after a decompile 
 
 ## Before handing over
 
+- [ ] Every slide was planned (claim, form, data and source, density) and met the standard in section 2 before it was built.
 - [ ] `lint --strict --accessibility --typography` and `build --strict` are clean.
 - [ ] You looked at every slide image and went through the review list.
 - [ ] Every number has a source, and every informative visual has `alt` text.
