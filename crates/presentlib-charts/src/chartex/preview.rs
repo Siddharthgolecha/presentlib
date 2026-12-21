@@ -414,6 +414,12 @@ impl super::TreemapNode {
         text: &mut ChartText<'_>,
         out: &mut String,
     ) {
+        #[allow(
+            clippy::approx_constant,
+            reason = "Keep the rounded layout target used by existing previews"
+        )]
+        const NARROW_TILE_RATIO: f64 = 1.618_034;
+
         let mut children: Vec<_> = self
             .children
             .iter()
@@ -427,11 +433,6 @@ impl super::TreemapNode {
         let weights: Vec<_> = children.iter().map(|(_, child)| child.value).collect();
         // Wide groups favour square tiles. Narrow groups and the overall chart
         // favour keeping near-equal neighbours in the same strip.
-        #[allow(
-            clippy::approx_constant,
-            reason = "Keep the rounded layout target used by existing previews"
-        )]
-        const NARROW_TILE_RATIO: f64 = 1.618_034;
         let target_ratio = if parent_color.is_none() || area.w < area.h {
             NARROW_TILE_RATIO
         } else {
