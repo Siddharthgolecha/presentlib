@@ -951,12 +951,12 @@ The talk has five sections and a slide number on every slide. Every slide has sp
 | Section | Slide | What it shows |
 |---|---|---|
 | Why native | 1. Cover | The headline counts (19 crates, 86,712 lines, 467 tests, 9 releases), the table of contents and the lines of Rust per compiler stage |
-| | 2. Native objects | 95.3% of the 6,845 objects in 12 example decks are native text, shapes, charts and tables, as a 100% stacked bar per deck |
+| | 2. Native objects | 95.3% of the 6,846 objects in 12 example decks are native text, shapes, charts and tables, as a 100% stacked bar per deck |
 | The pipeline | 3. Pipeline | The Mermaid flowchart and the stage table with share-of-code data bars |
 | | 4. Crate layers | Each crate as a box as wide as its code, in eight layers; 69 of 70 dependencies point down, and the sideways one is drawn in red |
 | One box, end to end | 5–8. Parse, Style, Layout, Write | The same two code blocks with different highlighted lines, joined by Morph, and the facts of each stage |
 | | 9. Demo | The rebuild video, the three steps that made it and the rebuild log |
-| Keeping it honest | 10. Round trip | 99.9% of native signatures and all 102 transitions survive decompile and rebuild; 12 of 555 animated slides change |
+| Keeping it honest | 10. Round trip | 99.9% of native signatures and all 102 transitions survive decompile and rebuild; 12 of 556 animated slides change |
 | | 11. Tests and CI | Tests per crate, the steps of the latest CI run on main, and every CI run as a strip of squares |
 | | 12. Build times | Median build time per deck, and time per slide |
 | History and next | 13. Releases | Changelog entries per release by section, and commits per day |
@@ -972,7 +972,7 @@ The talk has five sections and a slide number on every slide. Every slide has sp
 | Hand-drawn boxes and SVG edges for the crate layers | Box widths encode lines of code and rows encode layers, which a flowchart layout would not keep. |
 | Bars for objects, not time, in the demo's rebuild log | Time hardly changes from step to step; the number of objects is what changes. The note states the time range. |
 | No error bars on the build-time chart | The labels sit at the bar ends, where the whiskers would cross them. The note gives the spread instead: how far the furthest run strays from its deck's median. |
-| Wall-clock time, with the CLI's own timer reported beside it | Wall time is what an engineer waits for. The median difference was 13 ms. The run sampled a one-minute system load of 20.45–21.11. |
+| Wall-clock time, with the CLI's own timer reported beside it | Wall time is what an engineer waits for. The median difference was 14 ms. The run sampled a one-minute system load of 23.96–25.11. |
 | Closing panels enter with `after-previous` | The last slide builds itself without clicks while the speaker takes questions. |
 | Inter for text and Liberation Mono for code, embedded | The slides look the same on any machine, and both fonts are under the SIL Open Font License. |
 

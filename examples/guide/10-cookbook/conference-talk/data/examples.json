@@ -17,18 +17,18 @@
    "label": "Hello",
    "path": "examples/hello.html",
    "wallMs": [
-    62.0,
-    61.8,
-    63.2,
-    64.6,
-    65.5
+    64.8,
+    71.6,
+    65.8,
+    65.0,
+    68.6
    ],
    "reportedMs": [
-    49.3,
-    49.3,
-    51.2,
-    52.1,
-    51.9
+    52.3,
+    58.8,
+    53.3,
+    52.2,
+    56.1
    ],
    "bytes": 10978,
    "objects": {
@@ -59,18 +59,18 @@
    "label": "SmartArt gallery",
    "path": "examples/smartart_gallery.html",
    "wallMs": [
-    96.4,
-    99.8,
-    109.7,
-    109.0,
-    98.4
+    103.8,
+    120.3,
+    137.4,
+    109.5,
+    104.5
    ],
    "reportedMs": [
-    83.4,
-    86.4,
-    95.0,
+    90.7,
+    106.6,
+    122.1,
     96.5,
-    84.3
+    91.3
    ],
    "bytes": 750809,
    "objects": {
@@ -103,18 +103,18 @@
    "label": "Layout and styling",
    "path": "examples/guide/02-layout-and-styling/deck.html",
    "wallMs": [
-    125.8,
-    125.3,
-    122.1,
-    127.0,
-    123.8
+    134.5,
+    126.8,
+    127.2,
+    130.5,
+    131.6
    ],
    "reportedMs": [
-    112.7,
-    110.6,
-    109.0,
-    113.7,
-    109.7
+    118.1,
+    113.2,
+    113.8,
+    116.6,
+    116.8
    ],
    "bytes": 241552,
    "objects": {
@@ -145,18 +145,18 @@
    "label": "Content",
    "path": "examples/guide/03-content/deck.html",
    "wallMs": [
-    109.5,
-    112.6,
-    112.0,
-    112.9,
-    128.0
+    113.7,
+    116.2,
+    116.4,
+    121.2,
+    116.4
    ],
    "reportedMs": [
-    96.8,
-    99.9,
-    98.6,
-    100.1,
-    115.1
+    100.8,
+    103.1,
+    103.2,
+    107.7,
+    100.1
    ],
    "bytes": 510692,
    "objects": {
@@ -190,18 +190,18 @@
    "label": "Charts and tables",
    "path": "examples/guide/04-data-visualization/charts-tables.html",
    "wallMs": [
-    109.1,
-    106.0,
-    106.5,
-    105.4,
-    114.1
+    107.5,
+    104.8,
+    110.6,
+    110.7,
+    104.8
    ],
    "reportedMs": [
     95.0,
-    93.6,
-    93.0,
-    91.9,
-    100.2
+    92.2,
+    98.2,
+    97.8,
+    92.1
    ],
    "bytes": 94891,
    "objects": {
@@ -232,18 +232,18 @@
    "label": "Structure",
    "path": "examples/guide/06-structure-and-presentation/deck.html",
    "wallMs": [
-    94.9,
-    95.1,
-    93.3,
-    98.6,
-    96.6
+    98.9,
+    100.6,
+    99.7,
+    99.5,
+    97.4
    ],
    "reportedMs": [
-    82.2,
-    82.6,
-    80.9,
-    85.1,
-    82.8
+    85.5,
+    88.2,
+    85.4,
+    86.6,
+    83.8
    ],
    "bytes": 307570,
    "objects": {
@@ -274,18 +274,18 @@
    "label": "Transit ridership",
    "path": "examples/guide/10-cookbook/transit-ridership/deck.html",
    "wallMs": [
-    122.2,
-    119.4,
-    121.1,
-    118.7,
-    116.4
+    124.4,
+    128.6,
+    121.7,
+    120.0,
+    120.5
    ],
    "reportedMs": [
-    109.2,
-    105.7,
-    108.3,
-    105.7,
-    103.5
+    110.9,
+    111.2,
+    107.5,
+    107.8,
+    107.2
    ],
    "bytes": 82676,
    "objects": {
@@ -316,18 +316,18 @@
    "label": "Decision brief",
    "path": "examples/guide/10-cookbook/decision-brief/deck.html",
    "wallMs": [
-    99.9,
-    104.6,
-    96.6,
-    96.2,
-    96.8
+    105.5,
+    112.2,
+    103.3,
+    106.9,
+    98.7
    ],
    "reportedMs": [
-    85.9,
-    91.4,
-    83.9,
-    83.1,
-    84.1
+    91.3,
+    97.9,
+    90.1,
+    93.4,
+    85.7
    ],
    "bytes": 34784,
    "objects": {
@@ -358,18 +358,18 @@
    "label": "Annual review",
    "path": "examples/guide/10-cookbook/annual-review/deck.html",
    "wallMs": [
-    275.1,
-    279.0,
-    283.0,
-    274.1,
-    272.1
+    285.5,
+    288.0,
+    281.7,
+    286.3,
+    283.9
    ],
    "reportedMs": [
-    262.3,
-    266.7,
-    270.8,
-    262.1,
-    260.1
+    272.6,
+    273.7,
+    268.9,
+    273.2,
+    270.9
    ],
    "bytes": 290949,
    "objects": {
@@ -400,20 +400,20 @@
    "label": "Launch film",
    "path": "examples/transitions/presentlib-trailer/deck.html",
    "wallMs": [
-    181.2,
-    179.7,
-    181.4,
-    175.2,
-    177.8
+    231.8,
+    239.6,
+    233.6,
+    246.9,
+    234.2
    ],
    "reportedMs": [
-    167.7,
-    166.6,
-    167.8,
-    162.8,
-    165.7
+    217.4,
+    225.5,
+    219.4,
+    233.4,
+    220.9
    ],
-   "bytes": 181542,
+   "bytes": 2043484,
    "objects": {
     "text": 215,
     "shapes": 187,
@@ -423,18 +423,18 @@
     "smartart": 1,
     "svg": 16,
     "raster": 0,
-    "media": 0,
+    "media": 1,
     "groups": 0,
     "slides": 41
    },
    "roundTrip": {
-    "signatures": 666,
+    "signatures": 667,
     "lost": 0,
     "lostByKind": {},
     "transitions": 41,
     "transitionsKept": 41,
-    "animatedSlides": 36,
-    "animatedSlidesKept": 36,
+    "animatedSlides": 37,
+    "animatedSlidesKept": 37,
     "rebuildError": null
    }
   },
@@ -442,18 +442,18 @@
    "label": "Escape Velocity film",
    "path": "examples/guide/10-cookbook/escape-velocity/deck.html",
    "wallMs": [
-    1256.1,
-    1282.9,
-    1280.9,
-    1274.6,
-    1293.6
+    1277.1,
+    1232.8,
+    1248.0,
+    1235.3,
+    1257.3
    ],
    "reportedMs": [
-    1233.2,
-    1258.6,
-    1257.4,
-    1258.2,
-    1268.7
+    1254.5,
+    1216.8,
+    1225.0,
+    1212.2,
+    1233.9
    ],
    "bytes": 26358307,
    "objects": {
@@ -484,18 +484,18 @@
    "label": "Animation catalog",
    "path": "examples/animations/catalog.html",
    "wallMs": [
-    309.3,
-    354.1,
-    304.8,
-    304.8,
-    300.6
+    302.4,
+    298.3,
+    300.0,
+    306.8,
+    309.9
    ],
    "reportedMs": [
-    295.8,
-    340.2,
-    291.3,
-    289.3,
-    287.0
+    288.6,
+    284.9,
+    286.7,
+    293.2,
+    295.0
    ],
    "bytes": 930075,
    "objects": {
@@ -524,8 +524,8 @@
   }
  ],
  "oneMinuteLoad": {
-  "min": 20.45,
-  "max": 21.11,
+  "min": 23.96,
+  "max": 25.11,
   "samples": 26
  }
 }

@@ -1,6 +1,6 @@
 /* presentlib: the launch film. Five tiles (tile-1 to tile-5) carry continuity: each scene places
    them with the rules at the end of this file, and Morph animates the move. Content without a
-   morph-id enters on a sixteenth-note grid at 130 bpm (.s1 to .s21, 115 ms apart) after each transition. Palette and wordmark
+   morph-id enters on a sixteenth-note grid at the soundtrack's 130 bpm (.s1 to .s21, 115 ms apart) after each transition. Palette and wordmark
    follow BRANDING.md. */
 :root {
   --font-heading: "Arial";
@@ -275,3 +275,4 @@ slide.rt .t5 { left: 711pt; width: 150pt; }
 .pl.pl-verbs { left: 584.8pt; top: 123.6pt; width: 281.6pt; height: 246.4pt; }
 .pl.pl-end { left: 248.28pt; top: 148.28pt; width: 105.93pt; height: 92.69pt; }
 
+/* Background soundtrack is embedded natively on slide 1 via background-audio="audio/soundtrack.mp3". */
