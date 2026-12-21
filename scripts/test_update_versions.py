@@ -1,7 +1,9 @@
 """Regression tests for the generated landing page and versioned docs chrome."""
 
+import html
 import importlib.util
 import json
+import re
 import tempfile
 import unittest
 from pathlib import Path
@@ -208,6 +210,40 @@ class PlaygroundTests(unittest.TestCase):
             self.assertFalse((site / "index.html").exists())
             self.assertFalse((site / "versions.json").exists())
             self.assertTrue((site / "playground" / "index.html").exists())
+
+
+class LandingExhibitTests(unittest.TestCase):
+    def test_compiled_slides_are_copied_and_linked_locally(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            site = Path(tmp)
+            make_site(site)
+            update_all(site)
+            landing = (site / "index.html").read_text()
+            for relative, name in module.LANDING_IMAGES:
+                with self.subTest(image=name):
+                    copied = site / "assets" / "landing" / name
+                    self.assertEqual(copied.read_bytes(), (module.ROOT / relative).read_bytes())
+                    self.assertIn(f'src="assets/landing/{name}"', landing)
+            self.assertNotIn("raw.githubusercontent.com", landing)
+
+    def test_source_exhibit_matches_the_quantum_tutorial(self):
+        # The landing page shows the code that builds the tutorial's Grover slide next to its render. The
+        # slide quotes the same lines in a <codeblock>; both must be the deck's real markup.
+        landing = module.LANDING.read_text(encoding="utf-8")
+        pre = re.search(r"<pre>(.*?)</pre>", landing, re.S)
+        self.assertIsNotNone(pre)
+        shown = html.unescape(re.sub(r"<[^>]+>", "", pre.group(1)))
+        deck = (module.ROOT / "examples/guide/10-cookbook/quantum-tutorial/deck.html").read_text(encoding="utf-8")
+        quoted = re.search(r'<codeblock lang="html" title="deck.html"[^>]*>\n(.*?)\n\s*</codeblock>', deck, re.S)
+        self.assertIsNotNone(quoted)
+        self.assertEqual(shown, quoted.group(1))
+        # Outside the codeblock, the quoted lines appear in order, indented as the deck needs them.
+        built = [line.strip() for line in deck.replace(quoted.group(0), "").splitlines()]
+        wanted = [line.strip() for line in quoted.group(1).splitlines()]
+        at = built.index(wanted[1]) - 1
+        for line in wanted:
+            at = built.index(line, at)
+            at += 1
 
 
 if __name__ == "__main__":

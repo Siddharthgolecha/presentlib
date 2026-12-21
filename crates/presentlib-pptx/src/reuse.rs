@@ -6,7 +6,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::io::{Cursor, Read, Seek};
 use std::path::{Path, PathBuf};
 
-use presentlib_ir::units::pt_to_emu;
+use presentlib_ir::{TemplatePackage, units::pt_to_emu};
 use presentlib_layout::LayoutDeck;
 use presentlib_xml::El;
 use zip::ZipArchive;
@@ -114,7 +114,13 @@ impl ImportedSlides {
             let (_, bytes) = presentlib_ir::security::read_asset(base_dir, path)
                 .map_err(|error| ImportError::new(format!("{}: {error}", path.display())))?;
             imported
-                .copy_deck(&bytes, slides, size, &mut remaining)
+                .copy_deck(
+                    &bytes,
+                    slides,
+                    size,
+                    deck.template_pkg.as_deref(),
+                    &mut remaining,
+                )
                 .map_err(|error| ImportError::new(format!("{}: {error}", path.display())))?;
         }
         Ok(imported)
@@ -125,6 +131,7 @@ impl ImportedSlides {
         bytes: &[u8],
         selections: &[(usize, usize)],
         size: (i64, i64),
+        template: Option<&TemplatePackage>,
         remaining: &mut u64,
     ) -> Result<(), ImportError> {
         let mut zip =
@@ -170,6 +177,7 @@ impl ImportedSlides {
             None,
             remaining,
         )?)?;
+        let shared = matching_template_parts(&mut zip, template, &types, remaining)?;
         let mut targets = BTreeMap::new();
         for (source, dest) in &selected {
             targets.entry(source.as_str()).or_insert(dest.as_str());
@@ -181,7 +189,11 @@ impl ImportedSlides {
                 depth: 0,
                 output: self,
                 types: &types,
-                known: BTreeMap::from([(source.clone(), dest.clone())]),
+                known: shared
+                    .iter()
+                    .cloned()
+                    .chain([(source.clone(), dest.clone())])
+                    .collect(),
                 targets: &targets,
                 prefix: format!(
                     "reuse-{}",
@@ -242,6 +254,41 @@ impl ImportedSlides {
 
 const MAX_REUSE_ZIP_ENTRIES: usize = 10_000;
 const MAX_REUSE_OUTPUT_PARTS: usize = 10_000;
+
+/// Reuse a preserved master/layout graph only when all its package parts match.
+fn matching_template_parts(
+    zip: &mut ZipArchive<impl Read + Seek>,
+    template: Option<&TemplatePackage>,
+    types: &ContentTypes,
+    remaining: &mut u64,
+) -> Result<Vec<(String, String)>, ImportError> {
+    let Some(template) = template else {
+        return Ok(Vec::new());
+    };
+    for entry in &template.preserved_entries {
+        if zip
+            .by_name(&entry.zip_path)
+            .ok()
+            .is_none_or(|part| part.size() != entry.bytes.len() as u64)
+        {
+            return Ok(Vec::new());
+        }
+        if read_part(
+            zip,
+            &entry.zip_path,
+            types.for_part(&entry.zip_path),
+            remaining,
+        )? != entry.bytes
+        {
+            return Ok(Vec::new());
+        }
+    }
+    Ok(template
+        .preserved_entries
+        .iter()
+        .map(|entry| (entry.zip_path.clone(), entry.zip_path.clone()))
+        .collect())
+}
 
 struct SlideGraph<'a, R: Read + Seek> {
     zip: &'a mut ZipArchive<R>,

@@ -1,0 +1,218 @@
+<!doctype html>
+<!--
+  Child survival, 1990 to the latest year, from the World Bank's World Development Indicators.
+  One source for three editions: built on its own, this file is the English deck. deck-fr.html and
+  deck-ar.html set LOCALE and include it, so every presentlib command picks the language by path.
+
+  deck.js         locale checks, number and date formats, reconciliation and every figure (build time)
+  locales/*.json  every visible string: English, French and Arabic
+  data/wdi.json   the World Bank extract, from tools/fetch-wdi.py
+  styles.css      Noto Sans, region colours, mirrored rows for right-to-left
+  arabic.css      Noto Sans Arabic, linked by the Arabic edition only
+  fonts/          Noto Sans (Latin subset) and Noto Sans Arabic, SIL Open Font License
+  build.sh        builds, previews and checks all three editions into build/
+
+  Each slide repeats the edition's lang and dir: the deck-level attributes reach the text, but not
+  the :lang() and :dir() selectors in styles.css.
+-->
+<deck title="{{ TITLE }}" author="{{ L.deck.author }}" size="16:9" lang="{{ L.lang }}" dir="{{ L.dir }}">
+  <script src="deck.js"></script>
+  <link rel="stylesheet" href="styles.css" />
+  <link p-if="L.code === 'ar'" rel="stylesheet" href="arabic.css" />
+
+  <!-- The source line and page number. The licence code is Latin in every edition. -->
+  <component name="page-foot">
+    <row class="foot">
+      <p class="src" flex="1">{{ SOURCE }} <span class="latin">{{ D.source.licence }}</span></p>
+      <p class="pn">{{ page(n) }}</p>
+    </row>
+  </component>
+
+  <!-- 1 · The world: under-5 and neonatal rates since 1990, with three figures beside the chart. -->
+  <slide name="trend" lang="{{ L.lang }}" dir="{{ L.dir }}" notes="{{ trend.notes }}">
+    <h1 class="t">{{ trend.title }}</h1>
+    <p class="st">{{ trend.subtitle }}</p>
+    <row class="body" flex="1">
+      <column flex="1.7" gap="6pt">
+        <row class="legend">
+          <row class="key"><shape class="swatch line" bg="wld" decorative /><p>{{ trend.u5Name }}</p></row>
+          <row class="key"><shape class="swatch line" bg="ssf" decorative /><p>{{ trend.nmrName }}</p></row>
+          <spacer />
+        </row>
+        <chart flex="1" kind="line" categories="{{ trend.categories }}" show-legend="false" alt="{{ trend.alt }}">
+          <series name="{{ trend.u5Name }}" color="wld" values="{{ trend.u5 }}" marker="none" show-values="true" label-points="{{ trend.labels }}" format="0" />
+          <series name="{{ trend.nmrName }}" color="ssf" values="{{ trend.nmr }}" marker="none" show-values="true" label-points="{{ trend.labels }}" format="0" />
+          <axis pos="left" visible="false" gridlines="false" min="0" max="{{ trend.max }}" />
+          <!-- Every second year from 1990 to 2024. Without an interval, PowerPoint picks its own -->
+          <axis pos="bottom" label-interval="2" />
+          <!-- Above the point, so a label clears its line at either end and in either direction -->
+          <data-labels position="above" />
+          <ref-line axis="left" value="{{ TARGET }}" label="{{ trend.targetLabel }}" color="muted" />
+        </chart>
+      </column>
+      <column class="stats" flex="1">
+        <column class="stat" p-for="s in trend.stats">
+          <p class="fig">{{ s.fig }}</p>
+          <p class="lede">{{ s.text }}</p>
+        </column>
+      </column>
+    </row>
+    <page-foot n="1" />
+  </slide>
+
+  <!-- 2 · Seven regions on one scale, ranked by their latest rate. -->
+  <slide name="regions" lang="{{ L.lang }}" dir="{{ L.dir }}" notes="{{ regions.notes }}">
+    <h1 class="t">{{ regions.title }}</h1>
+    <p class="st">{{ regions.subtitle }}</p>
+    <row class="minis" flex="1">
+      <column class="mini" flex="1" p-for="m in regions.minis">
+        <p class="k">{{ m.label }}</p>
+        <chart flex="1" kind="column" categories="{{ regions.categories }}" show-legend="false" gap-width="35" alt="{{ m.alt }}">
+          <series name="{{ m.name }}" color="{{ m.color }}" values="{{ m.values }}" show-values="true" format="0" />
+          <axis pos="left" visible="false" gridlines="false" min="0" max="{{ regions.max }}" />
+        </chart>
+        <p class="note">{{ m.drop }}</p>
+      </column>
+    </row>
+    <row class="facts">
+      <column class="stat" flex="1" p-for="f in regions.facts">
+        <p class="fig s">{{ f.fig }}</p>
+        <p class="lede">{{ f.text }}</p>
+      </column>
+    </row>
+    <page-foot n="2" />
+  </slide>
+
+  <!-- 3 · Where children are born against where they die, as two 100% columns. -->
+  <slide name="share" lang="{{ L.lang }}" dir="{{ L.dir }}" notes="{{ shares.notes }}">
+    <h1 class="t">{{ shares.title }}</h1>
+    <p class="st">{{ shares.subtitle }}</p>
+    <row class="body" flex="1">
+      <chart flex="1" kind="stacked_column_100" categories="{{ shares.categories }}" show-legend="false" gap-width="45" alt="{{ shares.alt }}">
+        <series p-for="s in shares.series" name="{{ s.name }}" color="{{ s.color }}" values="{{ s.values }}"
+                show-values="{{ s.show }}" label-points="{{ s.points }}" label-color="{{ s.ink }}" format="0" />
+        <axis pos="left" visible="false" gridlines="false" />
+      </chart>
+      <column class="table" flex="1.25">
+        <row class="tr th">
+          <shape class="swatch blank" decorative />
+          <p class="name" flex="1">{{ shares.region }}</p>
+          <p class="v">{{ shares.births }}</p>
+          <p class="v">{{ shares.deaths }}</p>
+        </row>
+        <row class="tr" p-for="r in shares.key">
+          <shape class="swatch" bg="{{ r.color }}" decorative />
+          <p class="name" flex="1">{{ r.name }}</p>
+          <p class="v">{{ r.births }}</p>
+          <p class="v">{{ r.deaths }}</p>
+        </row>
+        <p class="lede">{{ shares.both }}</p>
+        <row class="facts">
+          <column class="stat" flex="1" p-for="f in shares.facts">
+            <p class="fig s">{{ f.fig }}</p>
+            <p class="lede">{{ f.text }}</p>
+          </column>
+        </row>
+      </column>
+    </row>
+    <page-foot n="3" />
+  </slide>
+
+  <!-- 4 · The SDG target: economies above it, and one dot for each economy still above it. -->
+  <slide name="target" lang="{{ L.lang }}" dir="{{ L.dir }}" notes="{{ target.notes }}">
+    <h1 class="t">{{ target.title }}</h1>
+    <p class="st">{{ target.subtitle }}</p>
+    <row class="body" flex="1">
+      <column flex="1" gap="6pt">
+        <row class="legend">
+          <row class="key"><shape class="swatch" bg="wld" decorative /><p>{{ target.aboveName }}</p></row>
+          <row class="key"><shape class="swatch" bg="neutral" decorative /><p>{{ target.metName }}</p></row>
+          <spacer />
+        </row>
+        <chart flex="1" kind="stacked_column" categories="{{ target.categories }}" show-legend="false" gap-width="55" alt="{{ target.alt }}">
+          <series name="{{ target.aboveName }}" color="wld" values="{{ target.above }}" show-values="true" label-color="background" format="0" />
+          <series name="{{ target.metName }}" color="neutral" values="{{ target.met }}" show-values="true" format="0" />
+          <axis pos="left" visible="false" gridlines="false" min="0" max="{{ target.max }}" />
+        </chart>
+      </column>
+      <column flex="1.55" gap="5pt">
+        <p class="note">{{ target.stripsHead }}</p>
+        <row class="strip" p-for="s in target.strips">
+          <p class="name">{{ s.name }}</p>
+          <p class="v">{{ s.n }}</p>
+          <row class="dots" flex="1"><shape p-for="d in s.dots" kind="ellipse" class="dot {{ d }}" decorative /></row>
+        </row>
+        <spacer />
+        <row class="facts">
+          <column class="stat" flex="1" p-for="f in target.facts">
+            <p class="fig s">{{ f.fig }}</p>
+            <p class="lede">{{ f.text }}</p>
+          </column>
+        </row>
+      </column>
+    </row>
+    <page-foot n="4" />
+  </slide>
+
+  <!-- 5 · Life expectancy since 1990, one small line chart per region on one scale. -->
+  <slide name="life" lang="{{ L.lang }}" dir="{{ L.dir }}" notes="{{ life.notes }}">
+    <h1 class="t">{{ life.title }}</h1>
+    <p class="st">{{ life.subtitle }}</p>
+    <row class="minis" flex="1">
+      <column class="mini" flex="1" p-for="m in life.minis">
+        <p class="k">{{ m.label }}</p>
+        <chart flex="1" kind="line" categories="{{ life.categories }}" show-legend="false" alt="{{ m.alt }}">
+          <series name="{{ m.name }}" color="{{ m.color }}" values="{{ m.values }}" marker="none" show-values="true" label-points="{{ life.labels }}" format="0" />
+          <axis pos="left" visible="false" gridlines="false" min="{{ life.lo }}" max="{{ life.hi }}" />
+          <axis pos="bottom" visible="false" />
+          <data-labels position="{{ OUTWARD }}" />
+        </chart>
+        <row class="ends"><p>{{ life.ends[0] }}</p><spacer /><p>{{ life.ends[1] }}</p></row>
+        <p class="note">{{ m.gain }}</p>
+      </column>
+    </row>
+    <row class="facts">
+      <column class="stat" flex="1" p-for="f in life.facts">
+        <p class="fig s">{{ f.fig }}</p>
+        <p class="lede">{{ f.text }}</p>
+      </column>
+    </row>
+    <page-foot n="5" />
+  </slide>
+
+  <!-- 6 · Sources, indicator codes and the reconciliation the build ran. Codes are Latin in every edition. -->
+  <slide name="sources" lang="{{ L.lang }}" dir="{{ L.dir }}" notes="{{ notesSlide.notes }}">
+    <h1 class="t">{{ notesSlide.title }}</h1>
+    <p class="st">{{ notesSlide.subtitle }}</p>
+    <row class="body" flex="1">
+      <column class="notes" flex="1">
+        <column class="note-item" p-for="n in notesSlide.left"><p class="h">{{ n.h }}</p><p>{{ n.p }}</p></column>
+        <column class="codes">
+          <row class="code" p-for="c in notesSlide.codes"><p class="latin c">{{ c.code }}</p><p flex="1">{{ c.name }}</p></row>
+        </column>
+        <column class="note-item" p-for="n in notesSlide.after"><p class="h">{{ n.h }}</p><p>{{ n.p }}</p></column>
+      </column>
+      <column class="notes" flex="1">
+        <column class="note-item"><p class="h">{{ notesSlide.method.h }}</p><p>{{ notesSlide.method.p }}</p></column>
+        <column class="checks">
+          <row class="ck th">
+            <p class="what" flex="1">{{ notesSlide.head.what }}</p>
+            <p class="v">{{ notesSlide.head.regions }}</p>
+            <p class="v">{{ notesSlide.head.world }}</p>
+            <p class="v">{{ notesSlide.head.diff }}</p>
+            <p class="v">{{ notesSlide.head.tol }}</p>
+          </row>
+          <row class="ck" p-for="c in notesSlide.checks">
+            <p class="what" flex="1">{{ c.what }}</p>
+            <p class="v">{{ c.regions }}</p>
+            <p class="v">{{ c.world }}</p>
+            <p class="v">{{ c.diff }}</p>
+            <p class="v">{{ c.tol }}</p>
+          </row>
+        </column>
+        <column class="note-item" p-for="n in notesSlide.right"><p class="h">{{ n.h }}</p><p>{{ n.p }}</p></column>
+      </column>
+    </row>
+    <page-foot n="6" />
+  </slide>
+</deck>

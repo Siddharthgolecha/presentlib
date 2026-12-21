@@ -1,16 +1,16 @@
 //! Text boxes, bullet lists and display math.
 
-use presentlib_ir::text::flatten_bullets;
+use presentlib_ir::text::flatten_list_items;
 use presentlib_ir::units::{pt_to_emu, pt_to_hundredths};
-use presentlib_ir::{BulletItem, BulletMarker, OrderedListType, RichSpan, TextDir};
+use presentlib_ir::{BulletItem, BulletMarker, Length, OrderedListType, RichSpan, TextDir};
 use presentlib_layout::LayoutNode;
 use presentlib_xml::El;
 
-use crate::text_body::{body_pr, build_run_xml, build_tx_body, styled_line_spacing};
+use crate::text_body::{body_pr, build_run_xml, build_tx_body, mixed_line_spacing};
 use presentlib_pptx_core::SlideEmitter;
 use presentlib_pptx_core::drawingml::{
     Insets, RECT_GEOM, effect_xml, fill_or_none, line_xml, node_name, shape_with_properties,
-    sp_xml, xfrm_xml,
+    xfrm_xml,
 };
 
 use super::geometry::{box_geometry, emit_with_side_borders};
@@ -32,7 +32,7 @@ fn bullet_marker_el(marker: BulletMarker, list_type: OrderedListType, start_at: 
         BulletMarker::Dash => El::new("a:buChar").attr("char", "–"),
         BulletMarker::Number => {
             let mut el = El::new("a:buAutoNum").attr("type", list_type.ooxml_autonum_type());
-            if let Some(s) = start_at.filter(|&n| n > 1) {
+            if let Some(s) = start_at {
                 el = el.attr("startAt", s.min(32_767));
             }
             el
@@ -48,6 +48,12 @@ pub fn emit_text_shape(
     paragraphs: &[Vec<RichSpan>],
     wrap: bool,
 ) {
+    // PowerPoint can reflow text boxes that were sized to their own measured text because
+    // its font metrics differ slightly from the preview's. Such boxes have a shrink-to-fit
+    // frame (absolute positioning with no authored width), so disable wrapping there.
+    let wrap = wrap
+        && !(ln.style.position == presentlib_style::Position::Absolute
+            && matches!(ln.style.width, Length::Auto));
     let body = build_tx_body(em, ln, paragraphs, wrap);
     let sp_pr = format!(
         "{xfrm}{geom}{fill}{line}{eff}",
@@ -70,10 +76,11 @@ pub fn emit_text_shape(
 }
 
 pub fn emit_math_shape(em: &mut SlideEmitter<'_>, id: u32, ln: &LayoutNode, latex: &str) {
-    let omml = presentlib_math::latex_to_omml_display(
+    let omml = presentlib_math::latex_to_omml_display_aligned(
         latex,
         ln.effective_font_size,
         &ln.style.color.to_ooxml_hex(),
+        ln.style.text_align,
     );
     let sp_pr = format!(
         "{xfrm}{RECT_GEOM}{fill}{line}",
@@ -86,12 +93,19 @@ pub fn emit_math_shape(em: &mut SlideEmitter<'_>, id: u32, ln: &LayoutNode, late
         .child(El::new("a:lstStyle"))
         .child(
             El::new("a:p")
-                .child(El::new("a:pPr").attr("algn", "ctr"))
+                .child(El::new("a:pPr").attr("algn", crate::text_body::paragraph_align(ln)))
                 .raw(omml),
         )
         .to_xml();
     emit_with_side_borders(em, id, ln, "math", |em, sid| {
-        em.out.push_str(&sp_xml(sid, "math", true, &sp_pr, &body));
+        let props = em.shape_props(sid, node_name(ln, "math"), ln);
+        em.out.push_str(&shape_with_properties(
+            props,
+            true,
+            ln.placeholder_match.as_ref(),
+            &sp_pr,
+            &body,
+        ));
     });
 }
 
@@ -121,9 +135,7 @@ pub fn emit_bullets_shape(
 }
 
 fn bullets_tx_body(em: &mut SlideEmitter<'_>, ln: &LayoutNode, list: &BulletList<'_>) -> String {
-    let mut flat: Vec<(usize, &[RichSpan])> = Vec::new();
-    flatten_bullets(list.items, 0, &mut flat);
-    let spc_aft = pt_to_hundredths(list.item_gap_pt);
+    let flat = flatten_list_items(list.items, list.indent_pt, list.item_gap_pt);
     let rtl = ln.style.dir == TextDir::Rtl;
     let use_explicit_nums = list.marker == BulletMarker::Number
         && (list.reversed || list.items.iter().any(|it| it.value.is_some()));
@@ -145,31 +157,59 @@ fn bullets_tx_body(em: &mut SlideEmitter<'_>, ln: &LayoutNode, list: &BulletList
     } else {
         list.start
     };
-    for (depth, spans) in flat {
-        let marker_el = if use_explicit_nums && depth == 0 {
+    for row in flat {
+        let presentlib_ir::text::ListRow {
+            depth,
+            item,
+            margin,
+            indent,
+            gap,
+        } = row;
+        let marker = item.nested_marker.unwrap_or(list.marker);
+        let list_type = item.nested_list_type.unwrap_or(list.list_type);
+        let nested_literal = item
+            .nested_number
+            .filter(|number| !(1..=32767).contains(number));
+        let literal = nested_literal.is_some() || (use_explicit_nums && depth == 0);
+        let marker_el = if literal {
             El::new("a:buNone")
+        } else if let Some(marker) = item
+            .nested_bullet_char
+            .as_deref()
+            .and_then(crate::native_text::custom_bullet)
+        {
+            marker
         } else {
-            let start_at = (depth == 0 && top_idx == 0).then_some(list.start);
-            bullet_marker_el(list.marker, list.list_type, start_at)
+            let start_at = item
+                .nested_number
+                .or((depth == 0 && top_idx == 0 && list.start > 1).then_some(list.start));
+            bullet_marker_el(marker, list_type, start_at)
         };
-        let safe_indent = if list.indent_pt.is_finite() {
-            list.indent_pt.clamp(-1000.0, 1000.0)
-        } else {
-            0.0
-        };
+        let safe_indent = indent.clamp(-1000.0, 1000.0);
         let ppr = crate::native_text::apply_indent(
             El::new("a:pPr")
                 .attr("lvl", depth)
                 .attr_opt("rtl", rtl.then_some(1)),
             ln,
             Some((
-                pt_to_emu(safe_indent * (depth as f32 + 1.0)),
+                pt_to_emu(margin.clamp(-1000.0, 9000.0)),
                 pt_to_emu(safe_indent * 0.75).saturating_neg(),
             )),
         )
-        .child(styled_line_spacing(&ln.style))
-        .child(El::new("a:spcAft").child(El::new("a:spcPts").attr("val", spc_aft)))
-        .child_opt(if use_explicit_nums && depth == 0 {
+        .child(mixed_line_spacing(
+            &ln.style,
+            &item.spans,
+            ln.effective_font_size,
+        ))
+        .child(El::new("a:spcAft").child(El::new("a:spcPts").attr("val", pt_to_hundredths(gap))))
+        .child_opt(if literal {
+            None
+        } else if depth > 0 {
+            crate::native_text::bullet_font(item.nested_bullet_char.as_deref())
+        } else {
+            crate::native_text::paragraph_bullet_font(ln)
+        })
+        .child_opt(if literal || depth > 0 {
             Some(marker_el)
         } else {
             crate::native_text::bullet(ln, Some(marker_el), depth == 0 && top_idx == 0)
@@ -189,7 +229,15 @@ fn bullets_tx_body(em: &mut SlideEmitter<'_>, ln: &LayoutNode, list: &BulletList
         if depth == 0 {
             top_idx += 1;
         }
-        for span in spans {
+        if let Some(number) = nested_literal {
+            let prefix = presentlib_ir::native_shape::format_ordered_marker(number, list_type);
+            runs.push_str(&build_run_xml(
+                em,
+                &RichSpan::plain(format!("{prefix} ")),
+                ln,
+            ));
+        }
+        for span in &item.spans {
             runs.push_str(&build_run_xml(em, span, ln));
         }
         tx_body = tx_body.child(El::new("a:p").child(ppr).raw(runs));

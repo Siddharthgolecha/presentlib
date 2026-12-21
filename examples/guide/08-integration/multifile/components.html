@@ -1,7 +1,11 @@
 <component name="metric-card">
-  <col class="card">
-    <p size="12" weight="bold" color="{{ accent }}">{{ label }}</p>
-    <p class="value" color="{{ accent }}">{{ value }}</p>
-    <p size="12" color="muted">{{ note }}</p>
+  <col group class="card" justify="center">
+    <row gap="8pt" align="center">
+      <shape kind="ellipse" fill="{{ accent }}" width="12pt" height="12pt" decorative />
+      <p class="label">{{ label }}</p>
+    </row>
+    <p class="value">{{ value }}</p>
+    <p class="note">{{ note }}</p>
+    <p class="detail">{{ detail }}</p>
   </col>
 </component>

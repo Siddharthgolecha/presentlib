@@ -48,6 +48,9 @@ impl LeafParts {
 
 pub(super) fn format_accessibility_attrs(style: &ElementStyle) -> String {
     let mut out = String::new();
+    if let Some(binding) = style.placeholder.as_deref() {
+        put!(out, r#" placeholder="{}""#, html_attr_escape(binding));
+    }
     if let Some(id) = style.morph_id.as_deref() {
         let _ = write!(out, r#" morph-id="{}""#, html_attr_escape(id));
     }
@@ -64,6 +67,9 @@ pub(super) fn format_accessibility_attrs(style: &ElementStyle) -> String {
     }
     if let Some(id) = style.animation_target {
         let _ = write!(out, r#" id="shape-{id}""#);
+    }
+    if style.animate_by_paragraph {
+        out.push_str(r#" animate-by="paragraph""#);
     }
     if !style.animation_sequence.is_empty()
         && let Ok(sequence) = serde_json::to_string(&style.animation_sequence)
@@ -120,13 +126,29 @@ pub(super) fn emit_leaf(
             kind,
             asset_rel_path,
             poster_rel_path,
-        } => leaf.media(*kind, asset_rel_path, poster_rel_path.as_deref()),
+            autoplay,
+            loop_playback,
+            muted,
+        } => leaf.media(
+            *kind,
+            asset_rel_path,
+            poster_rel_path.as_deref(),
+            *autoplay,
+            *loop_playback,
+            *muted,
+        ),
         ElementPayload::Divider {
             vertical,
             thickness_pt,
         } => leaf.divider(*vertical, *thickness_pt),
         ElementPayload::Connector(connector) => {
-            emit_connector(el, connector, &leaf.parts, leaf.out);
+            emit_connector(
+                el,
+                connector,
+                &leaf.parts,
+                leaf.cx.connector_origin,
+                leaf.out,
+            );
         }
         ElementPayload::Table(tbl) => {
             emit_table_leaf(tbl, &mut leaf.parts, leaf.cx, leaf.out);
@@ -141,6 +163,7 @@ fn emit_connector(
     el: &ParsedElement,
     connector: &ParsedConnector,
     parts: &LeafParts,
+    (ox, oy): (f32, f32),
     out: &mut String,
 ) {
     let routing = match connector.routing {
@@ -159,13 +182,28 @@ fn emit_connector(
         if let (Some(id), Some(anchor)) = (end.reference, end.anchor) {
             put!(attrs, r##" {side}="#shape-{id}" {side}-anchor="{anchor}""##);
         } else {
-            let (x, y) = (fmt_f(end.position.0), fmt_f(end.position.1));
+            let (x, y) = (fmt_f(end.position.0 - ox), fmt_f(end.position.1 - oy));
             let n = index + 1;
             put!(attrs, r#" x{n}="{x}" y{n}="{y}""#);
         }
     }
     if let Some(color) = el.style.border_color {
         put!(attrs, r##" border-color="#{}""##, color.to_ooxml_hex());
+    }
+    for &(name, ref value) in &connector.arrow_attrs {
+        put!(attrs, " {name}=\"{}\"", html_attr_escape(value));
+    }
+    if !connector.points.is_empty() {
+        let points = connector
+            .points
+            .iter()
+            .map(|&(x, y)| format!("{},{}", fmt_f(x - ox), fmt_f(y - oy)))
+            .collect::<Vec<_>>()
+            .join(" ");
+        put!(attrs, " points=\"{points}\"");
+    }
+    if let Some(bend) = connector.bend {
+        put!(attrs, " elbow-bend=\"{bend}\"");
     }
     if connector.dashed {
         attrs.push_str(" dashed");
@@ -185,7 +223,13 @@ fn leaf_layout_decls(el: &ParsedElement, site: &NodeSite<'_>) -> String {
         append_abs_rect(&mut decls, site.node.rel_rect);
     } else {
         putln!(decls, "  width: {}pt;", fmt_extent(el.rect.width));
-        if !matches!(&el.payload, ElementPayload::Text(tx) if !tx.display_math) {
+        let plain_text = matches!(&el.payload, ElementPayload::Text(tx) if !tx.display_math)
+            && el.style.background.is_none()
+            && el.style.background_image.is_none()
+            && el.style.border_width_pt == 0.0
+            && el.style.border_radius_pt == 0.0
+            && el.style.corner_radii_pt.is_none();
+        if !plain_text {
             putln!(decls, "  height: {}pt;", fmt_extent(el.rect.height));
         }
     }
@@ -209,6 +253,7 @@ impl LeafEmitter<'_, '_> {
         let cls_attr = self.parts.class_attr();
         let object_attrs = &self.parts.object_attrs;
         let lang_dir = lang_dir_attrs(tx);
+        let native = native_text_attrs(tx);
         let tag = if tx.bullet_marker == BulletMarker::Number {
             "ol"
         } else {
@@ -222,7 +267,7 @@ impl LeafEmitter<'_, '_> {
         let ol_attrs = ordered_list_attrs(tx);
         putln!(
             self.out,
-            "{pad}<{tag}{cls_attr}{marker_attr}{ol_attrs}{lang_dir}{object_attrs}>"
+            "{pad}<{tag}{cls_attr}{marker_attr}{ol_attrs}{lang_dir}{native}{object_attrs}>"
         );
         emit_bullet_items(&tx.bullet_items, self.parts.indent + 1, self.out);
         putln!(self.out, "{pad}</{tag}>");
@@ -244,10 +289,11 @@ impl LeafEmitter<'_, '_> {
         let tag = infer_heading_tag(tx);
         let wrap_attr = if !tx.wrap { " wrap=\"false\"" } else { "" };
         let autofit_attr = if tx.autofit { " autofit=\"true\"" } else { "" };
+        let native = native_text_attrs(tx);
         let body = format_rich_paragraphs(&tx.paragraphs);
         putln!(
             self.out,
-            "{pad}<{tag}{cls_attr}{wrap_attr}{autofit_attr}{lang_dir}{object_attrs}>{body}</{tag}>"
+            "{pad}<{tag}{cls_attr}{wrap_attr}{autofit_attr}{lang_dir}{native}{object_attrs}>{body}</{tag}>"
         );
     }
 
@@ -261,22 +307,36 @@ impl LeafEmitter<'_, '_> {
         let cls_attr = self.parts.class_attr();
         let object_attrs = &self.parts.object_attrs;
         let kind_str = kind.html_name();
-        // An explicit preset adjustment also preserves radii below the rounded shape's default.
-        let corner_adjustment = if kind == ShapeKind::Rounded
+        let names = match kind {
+            ShapeKind::Rounded => ["corner-adjustment", ""],
+            ShapeKind::Chevron => ["tip-adjustment", ""],
+            _ => ["shaft-adjustment", "tip-adjustment"],
+        };
+        let mut adjustments = String::new();
+        for (name, value) in names.into_iter().zip(self.el.style.preset_adjustments) {
+            if let Some(value) = value {
+                put!(
+                    adjustments,
+                    r#" {name}="{:.3}%""#,
+                    f64::from(value) / 1000.0
+                );
+            }
+        }
+        if kind == ShapeKind::Rounded
+            && adjustments.is_empty()
             && self.el.style.border_radius_pt < MIN_ROUNDED_RADIUS_PT
         {
             let min_side = self.el.rect.width.min(self.el.rect.height).max(1.0);
             let percent = self.el.style.border_radius_pt / min_side * 100.0;
-            format!(r#" corner-adjustment="{percent:.3}%""#)
-        } else {
-            String::new()
-        };
+            put!(adjustments, r#" corner-adjustment="{percent:.3}%""#);
+        }
+        let native = text.map(native_text_attrs).unwrap_or_default();
         let body = text
             .map(|tx| format_rich_paragraphs(&tx.paragraphs))
             .unwrap_or_default();
         putln!(
             self.out,
-            "{pad}<shape kind=\"{kind_str}\"{cls_attr}{object_attrs}{corner_adjustment}>{body}</shape>"
+            "{pad}<shape kind=\"{kind_str}\"{cls_attr}{object_attrs}{adjustments}{native}>{body}</shape>"
         );
     }
 
@@ -298,7 +358,15 @@ impl LeafEmitter<'_, '_> {
         );
     }
 
-    fn media(&mut self, kind: MediaKind, asset_rel_path: &str, poster_rel_path: Option<&str>) {
+    fn media(
+        &mut self,
+        kind: MediaKind,
+        asset_rel_path: &str,
+        poster_rel_path: Option<&str>,
+        autoplay: bool,
+        loop_playback: bool,
+        muted: bool,
+    ) {
         let pad = self.parts.pad();
         let tag = match kind {
             MediaKind::Video => "video",
@@ -311,8 +379,11 @@ impl LeafEmitter<'_, '_> {
             .unwrap_or_default();
         putln!(
             self.out,
-            "{pad}<{tag} src=\"{}\"{poster_attr}{}{} />",
+            "{pad}<{tag} src=\"{}\"{poster_attr}{}{}{}{}{} />",
             html_attr_escape(asset_rel_path),
+            if autoplay { " autoplay" } else { "" },
+            if loop_playback { " loop" } else { "" },
+            if muted { " muted" } else { "" },
             self.parts.class_attr(),
             self.parts.object_attrs
         );
@@ -362,6 +433,14 @@ fn lang_dir_attrs(tx: &ParsedTextBody) -> String {
 }
 
 /// ` type="…"` and ` start="…"` attributes of a numbered list that deviates from the defaults.
+fn native_text_attrs(tx: &ParsedTextBody) -> String {
+    let mut out = String::new();
+    for (name, value) in &tx.native_controls.attrs {
+        put!(out, r#" {name}="{}""#, html_attr_escape(value));
+    }
+    out
+}
+
 fn ordered_list_attrs(tx: &ParsedTextBody) -> String {
     let mut ol_attrs = String::new();
     if tx.bullet_marker == BulletMarker::Number {

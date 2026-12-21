@@ -1,4 +1,4 @@
-use presentlib_ir::{Align, Color, HAlign, Length, Node, NodeKind, Spacing, TextDir, Theme};
+use presentlib_ir::{Align, Color, HAlign, Length, Node, NodeKind, Spacing, Theme};
 
 use crate::{BorderSide, BorderStyle, ComputedStyle, Display, FlexDirection};
 
@@ -13,6 +13,7 @@ impl TypographyOverrides {
             "weight" | "font-weight" => 4,
             "color" => 8,
             "line-height" => 16,
+            "text-align" => 32,
             _ => 0,
         }
     }
@@ -21,7 +22,7 @@ impl TypographyOverrides {
         self.0 |= Self::bit(name);
     }
 
-    fn contains(self, name: &str) -> bool {
+    pub(crate) fn contains(self, name: &str) -> bool {
         self.0 & Self::bit(name) != 0
     }
 }
@@ -63,6 +64,9 @@ pub(crate) fn apply_kind_defaults(
         NodeKind::Text { text_style, .. } => {
             apply_text_defaults(node, text_style.as_deref(), style, theme, typography);
         }
+        NodeKind::Math { .. } if !typography.contains("text-align") => {
+            style.text_align = HAlign::Center;
+        }
         NodeKind::Divider { vertical, .. } => apply_divider_defaults(*vertical, style, theme),
         NodeKind::CodeBlock { .. } => apply_code_block_defaults(style, theme),
         _ => {}
@@ -78,9 +82,7 @@ fn apply_language_and_direction(node: &Node, style: &mut ComputedStyle) {
     }
     if let Some(dir) = node.dir {
         style.dir = dir;
-        if dir == TextDir::Rtl {
-            style.text_align = HAlign::Right;
-        }
+        style.resolve_logical_alignment();
     }
 }
 

@@ -1,0 +1,498 @@
+<!doctype html>
+<!--
+  Quantum algorithm walkthrough: a Bell state, then Grover search on three qubits.
+
+  tutorial.js         an exact state-vector simulator, the Grover circuits, every number on the
+                      slides and the checks that stop the build (build-time only)
+  circuit.js, .html   the <q-circuit> component: circuit diagrams as native shapes and connectors.
+                      Byte-identical copies of examples/guide/10-cookbook/quantum-circuit/
+  data/qiskit.json    Qiskit's Statevector results for the two listings on slide 11, written by
+                      tools/qiskit_check.py; the build stops if they differ from the simulation
+  styles.css          type scale and the theme tokens
+
+  Bit order follows Qiskit throughout: kets and bit strings list q1 q0 (or q2 q1 q0), so q0 is the
+  rightmost bit. Each circuit keeps one prefix for its Morph names, so the highlighted column
+  slides along the same diagram from step to step, and the Grover bars change height.
+-->
+<deck title="Bell states and Grover search, simulated as the deck builds" author="presentlib example" size="16:9"
+      transition="morph" transition-option="objects" transition-duration="700ms">
+  <link rel="stylesheet" href="styles.css" />
+  <script src="circuit.js"></script>
+  <link rel="component" href="circuit.html" />
+  <script src="tutorial.js"></script>
+
+  <!-- The amplitude bars of the Grover slides. Bars, value labels and the mean line keep their
+       names from slide to slide, so Morph changes their heights; dashed outlines show the step before. -->
+  <component name="amp-bars">
+    <p class="h" x="32pt" y="210pt" width="568pt">Amplitude of each item, outcome q2 q1 q0</p>
+    <p p-for="t in TICKS" class="tick" x="32pt" y="{{ t.y - 6 }}pt" width="32pt" height="12pt" valign="middle">{{ t.text }}</p>
+    <connector p-for="t in TICKS" x1="{{ BARS.x }}pt" y1="{{ t.y }}pt" x2="{{ BARS.x + BARS.w }}pt" y2="{{ t.y }}pt" arrow="none"
+               line="{{ t.v === 0 ? 'subtle' : 'border' }}" line-width="{{ t.v === 0 ? 1 : 0.5 }}pt" />
+    <shape p-for="g in bars(props.stage).ghosts" morph-id="{{ g.name }}" kind="rect" x="{{ g.x }}pt" y="{{ g.y }}pt" width="{{ g.w }}pt"
+           height="{{ g.h }}pt" fill="none" line="subtle" line-width="0.75pt" dashed decorative />
+    <shape p-for="b in bars(props.stage).bars" morph-id="{{ b.name }}" kind="rect" x="{{ b.x }}pt" y="{{ b.y }}pt" width="{{ b.w }}pt"
+           height="{{ b.h }}pt" fill="{{ b.fill }}" line="none" decorative />
+    <group morph-id="amp-mean" x="{{ BARS.x - 4 }}pt" y="{{ bars(props.stage).mean.y - 1 }}pt" width="{{ BARS.w + 8 }}pt" height="2pt">
+      <connector x1="0pt" y1="1pt" x2="{{ BARS.w + 8 }}pt" y2="1pt" arrow="none" line="text" line-width="1pt" dashed />
+    </group>
+    <p morph-id="amp-mean-label" class="small" x="{{ BARS.x + BARS.w + 6 }}pt" y="{{ bars(props.stage).mean.y - 7 }}pt" width="60pt" height="14pt"
+       valign="middle" color="text" wrap="false">{{ bars(props.stage).mean.text }}</p>
+    <p p-for="v in bars(props.stage).values" morph-id="{{ v.name }}" class="val {{ v.marked ? 'w' : '' }}" x="{{ v.x }}pt" y="{{ v.y }}pt"
+       width="76pt" height="14pt" wrap="false">{{ v.text }}</p>
+    <p p-for="c in bars(props.stage).cats" class="cat {{ c.marked ? 'w' : '' }}" x="{{ c.x }}pt" y="476pt" width="52pt">{{ c.text }}</p>
+  </component>
+
+  <!-- 1 · Opening: both circuits, their results, and how every number is made. -->
+  <slide name="open">
+    <h1 class="t" morph-id="title">Bell states and Grover search, computed from the state vector as the deck builds</h1>
+    <p class="st" morph-id="subtitle">Two circuits, one per part. Every amplitude, probability and ket in this deck comes from the deck script, which simulates each circuit gate by gate.</p>
+
+    <p class="h" x="32pt" y="92pt" width="432pt">Part 1 · Two qubits: superposition, then entanglement</p>
+    <q-circuit spec="{{ BELL }}" x="32" y="112" width="432" height="96" prefix="bell" />
+    <math x="32pt" y="216pt" width="432pt" height="36pt" size="15pt">\left|00\right\rangle \;\to\; {{ dirac(PHI) }}</math>
+    <p class="fig t2" x="32pt" y="262pt" width="130pt">{{ pct(marginal(PHI, 0, 1), 0) }}</p>
+    <p class="figl" x="32pt" y="290pt" width="130pt">chance that either qubit alone reads 1</p>
+    <p class="fig t2" x="182pt" y="262pt" width="130pt">{{ pct(agree(PHI), 0) }}</p>
+    <p class="figl" x="182pt" y="290pt" width="130pt">chance the two outcomes agree</p>
+    <p class="fig t2" x="332pt" y="262pt" width="132pt">{{ WITNESS[0].sum.toFixed(0) }} &gt; 1</p>
+    <p class="figl" x="332pt" y="290pt" width="132pt">ZZ plus XX correlation; no unentangled state exceeds 1</p>
+
+    <p class="h" x="496pt" y="92pt" width="432pt">Part 2 · Three qubits: Grover search for 1 item in {{ N }}</p>
+    <q-circuit spec="{{ GROVER_BLOCKS }}" x="496" y="112" width="432" height="96" prefix="blocks" />
+    <math x="496pt" y="216pt" width="432pt" height="36pt" size="15pt">P_{110} = \sin^{2}\left(5\theta\right) = \frac{ {{ fraction(P_SIM[K_OPT]).split("/")[0] }} }{ {{ fraction(P_SIM[K_OPT]).split("/")[1] }} }</math>
+    <p class="fig w" x="496pt" y="262pt" width="130pt">{{ K_OPT }}</p>
+    <p class="figl" x="496pt" y="290pt" width="130pt">oracle calls, the optimum for N = {{ N }}</p>
+    <p class="fig w" x="646pt" y="262pt" width="130pt">{{ pct(P_SIM[K_OPT]) }}</p>
+    <p class="figl" x="646pt" y="290pt" width="130pt">chance that measuring returns the marked item 110</p>
+    <p class="fig p" x="796pt" y="262pt" width="132pt">{{ pct(P_CLASSICAL) }}</p>
+    <p class="figl" x="796pt" y="290pt" width="132pt">best classical chance with {{ K_OPT }} calls: query {{ K_OPT }} items, then guess</p>
+
+    <p class="h" x="32pt" y="340pt" width="896pt">How every number on these slides is made</p>
+    <column class="step" id="how1" x="32pt" y="362pt" width="264pt" height="132pt">
+      <p class="h">1 · A circuit is JSON</p>
+      <p>Qubit labels, then one array of gates per column. circuit.js draws it as native shapes and connectors, and the simulator reads the same description.</p>
+      <p class="code">{ gate: "CNOT", control: 0, target: 1 }</p>
+    </column>
+    <column class="step" id="how2" x="348pt" y="362pt" width="264pt" height="132pt">
+      <p class="h">2 · Gates multiply the state vector</p>
+      <p>tutorial.js keeps all 2<sup>n</sup> complex amplitudes and applies each gate exactly. The build stops if the probabilities do not sum to 1 within 10<sup>−12</sup>.</p>
+      <p class="code">simulate(BELL).probabilities()<br />// [{{ PHI.probabilities().map((p) => +p.toFixed(12)).join(", ") }}]</p>
+    </column>
+    <column class="step" id="how3" x="664pt" y="362pt" width="264pt" height="132pt">
+      <p class="h">3 · Slides read the results</p>
+      <p>Kets are written from the amplitudes, and charts are native with their data in the workbook. Qiskit's Statevector, run on the same circuits, agrees to {{ SCI.m }}&nbsp;×&nbsp;10<sup>{{ SCI.e }}</sup>.</p>
+      <p class="code">&#123;{ pct(state.probability("110")) }}<br />// {{ pct(P_SIM[K_OPT]) }}</p>
+    </column>
+    <connector from="#how1" to="#how2" from-anchor="right" to-anchor="left" line="subtle" line-width="1.25pt" />
+    <connector from="#how2" to="#how3" from-anchor="right" to-anchor="left" line="subtle" line-width="1.25pt" />
+    <p class="src" morph-id="footer">Simulated at build time by the deck script. Notation and algorithms follow Nielsen and Chuang (2010) and Grover (1996); full references on slide 12.</p>
+    <p class="pn" morph-id="page">1</p>
+    <notes>
+      <p>This deck walks through two small quantum circuits. Every number you will see was computed while the deck was built: the deck script holds the full state vector and applies each gate exactly.</p>
+      <p>Part one: two qubits. A Hadamard and a CNOT turn 00 into a Bell state, where each qubit alone is a fair coin but the pair always agrees.</p>
+      <p>Part two: Grover search over eight items. Two oracle calls find the marked item 94.5 percent of the time. With two classical lookups and a guess you would manage 37.5 percent.</p>
+    </notes>
+  </slide>
+
+  <!-- 2 · Bell, step 1: H on q0. The circuit grows out of the opening and the first column lights up. -->
+  <slide name="bell-h">
+    <h1 class="t" morph-id="title">A Hadamard on q0 makes a superposition: 00 and 01 are now equally likely</h1>
+    <p class="st" morph-id="subtitle">Step 1 of 3. Kets and bit strings list the qubits as q1 q0, so q0 is the rightmost bit: the order Qiskit prints. The chart and the code use the same order.</p>
+    <q-circuit spec="{{ BELL }}" x="32" y="92" width="432" height="96" prefix="bell" highlight="0" />
+    <p class="h" x="32pt" y="204pt" width="432pt">State</p>
+    <math morph-id="psi0" x="32pt" y="226pt" width="432pt" height="26pt" size="13pt" color="muted" text-align="left">\left|\psi_0\right\rangle = {{ dirac(BELL_STATES[0]) }}</math>
+    <math morph-id="psi1" x="32pt" y="258pt" width="432pt" height="40pt" size="16pt" text-align="left">\left|\psi_1\right\rangle = {{ dirac(BELL_STATES[1]) }} = {{ AFTER_H.q1 }} \;\otimes\; {{ AFTER_H.q0 }}</math>
+    <p class="small" x="32pt" y="304pt" width="432pt">The same state written as q1 times q0: q1 in 0, q0 in an equal superposition of 0 and 1.</p>
+    <p class="lede" x="32pt" y="352pt" width="432pt">Product test: c<sub>00</sub>c<sub>11</sub> − c<sub>01</sub>c<sub>10</sub> = {{ fix(BELL_TESTS[1].det, 1) }}, so the state factors into one state per qubit. Here c<sub>x</sub> is the amplitude of x.</p>
+    <p class="fig p" x="32pt" y="414pt" width="130pt">{{ pct(marginal(BELL_STATES[1], 0, 1)) }}</p>
+    <p class="figl" x="32pt" y="442pt" width="130pt">P(q0 = 1)</p>
+    <p class="fig p" x="182pt" y="414pt" width="130pt">{{ pct(marginal(BELL_STATES[1], 1, 1)) }}</p>
+    <p class="figl" x="182pt" y="442pt" width="130pt">P(q1 = 1)</p>
+    <p class="fig p" x="332pt" y="414pt" width="132pt">{{ pct(agree(BELL_STATES[1])) }}</p>
+    <p class="figl" x="332pt" y="442pt" width="132pt">P(q0 = q1): no better than chance</p>
+
+    <p class="h" x="496pt" y="92pt" width="432pt">Measurement probabilities, outcome q1 q0</p>
+    <chart morph-id="bell-chart" x="496pt" y="110pt" width="432pt" height="290pt" kind="column" categories="{{ BELL_STATES[1].labels.join(', ') }}"
+           show-legend="false" gap-width="60" alt="{{ BELL_ALT[1] }}">
+      <series name="Probability" values="{{ BELL_CHART[1] }}" color="primary" format="0.0%" show-values="true" />
+      <axis pos="left" visible="false" gridlines="false" min="0" max="1" />
+    </chart>
+    <p class="lede" x="496pt" y="412pt" width="432pt">Measured now, q0 reads 0 or 1 at random and q1 always reads 0. Learning q0 tells you nothing new about q1: the two qubits are independent.</p>
+    <p class="src" morph-id="footer">Simulated at build time by the deck script (tutorial.js): exact state vector, complex amplitudes. Composite systems: Nielsen and Chuang (2010), §2.2.8.</p>
+    <p class="pn" morph-id="page">2</p>
+    <notes>
+      <p>We start with both qubits in 0. One convention first: kets and bit strings are written q1 then q0, so q0 is the bit on the right. That is the order Qiskit prints, and the chart uses it too.</p>
+      <p>A Hadamard on q0 sends 0 to an equal superposition of 0 and 1. The two-qubit state is now one over root two, 00 plus 01.</p>
+      <p>This is still a product state: q1 is 0, q0 is plus. The determinant test confirms it. Measuring would give 00 or 01, half the time each.</p>
+    </notes>
+  </slide>
+
+  <!-- 3 · Bell, step 2: CNOT entangles. -->
+  <slide name="bell-cnot">
+    <h1 class="t" morph-id="title">CNOT entangles the pair: only 00 and 11 remain</h1>
+    <p class="st" morph-id="subtitle">Step 2 of 3. CNOT flips q1 when q0 is 1, so 01 becomes 11 and 00 is unchanged. The result is the Bell state Φ<sup>+</sup>.</p>
+    <q-circuit spec="{{ BELL }}" x="32" y="92" width="432" height="96" prefix="bell" highlight="1" />
+    <p class="h" x="32pt" y="204pt" width="432pt">State</p>
+    <math morph-id="psi1" x="32pt" y="226pt" width="432pt" height="26pt" size="13pt" color="muted" text-align="left">\left|\psi_1\right\rangle = {{ dirac(BELL_STATES[1]) }}</math>
+    <math morph-id="psi2" x="32pt" y="258pt" width="432pt" height="40pt" size="16pt" text-align="left">\left|\psi_2\right\rangle = {{ dirac(PHI) }} = \left|\Phi^{+}\right\rangle \neq \left|a\right\rangle \;\otimes\; \left|b\right\rangle</math>
+    <p class="small" x="32pt" y="304pt" width="432pt">Φ<sup>+</sup> is one of the four Bell states, a basis of maximally entangled two-qubit states.</p>
+    <p class="lede" x="32pt" y="352pt" width="432pt">Product test: c<sub>00</sub>c<sub>11</sub> − c<sub>01</sub>c<sub>10</sub> = {{ fix(BELL_TESTS[2].det, 1) }}, not 0, so no pair of one-qubit states gives this state. The qubits no longer have states of their own.</p>
+    <p class="fig t2" x="32pt" y="414pt" width="130pt">{{ pct(marginal(PHI, 0, 1)) }}</p>
+    <p class="figl" x="32pt" y="442pt" width="130pt">P(q0 = 1)</p>
+    <p class="fig t2" x="182pt" y="414pt" width="130pt">{{ pct(marginal(PHI, 1, 1)) }}</p>
+    <p class="figl" x="182pt" y="442pt" width="130pt">P(q1 = 1)</p>
+    <p class="fig t2" x="332pt" y="414pt" width="132pt">{{ pct(agree(PHI)) }}</p>
+    <p class="figl" x="332pt" y="442pt" width="132pt">P(q0 = q1): the outcomes<br />always agree</p>
+
+    <p class="h" x="496pt" y="92pt" width="432pt">Measurement probabilities, outcome q1 q0</p>
+    <chart morph-id="bell-chart" x="496pt" y="110pt" width="432pt" height="290pt" kind="column" categories="{{ PHI.labels.join(', ') }}"
+           show-legend="false" gap-width="60" alt="{{ BELL_ALT[2] }}">
+      <series name="Probability" values="{{ BELL_CHART[2] }}" color="teal" format="0.0%" show-values="true" />
+      <axis pos="left" visible="false" gridlines="false" min="0" max="1" />
+    </chart>
+    <p class="lede" x="496pt" y="412pt" width="432pt">Each qubit on its own is now a fair coin, yet the two coins never disagree. 01 and 10 have probability exactly 0.</p>
+    <p class="src" morph-id="footer">Simulated at build time by the deck script (tutorial.js): exact state vector, complex amplitudes. Bell states: Nielsen and Chuang (2010), §1.3.6.</p>
+    <p class="pn" morph-id="page">3</p>
+    <notes>
+      <p>Now the CNOT, with q0 as control and q1 as target. It flips q1 only when q0 is 1. So 00 stays 00, and 01 becomes 11.</p>
+      <p>The result is the Bell state phi plus: one over root two, 00 plus 11. The determinant is one half, not zero, so this state cannot be written as a state of q1 times a state of q0. That is entanglement.</p>
+      <p>Look at the chart. Each qubit alone is 50-50, but 01 and 10 never happen.</p>
+    </notes>
+  </slide>
+
+  <!-- 4 · Bell, step 3: measurement fixes the partner, and the XX correlation rules out a shared coin. -->
+  <slide name="bell-measure">
+    <h1 class="t" morph-id="title">Measuring q0 fixes q1: the outcomes agree every time</h1>
+    <p class="st" morph-id="subtitle">Step 3 of 3. Whichever result q0 gives, q1 then has that value with certainty. A shared random bit could copy that, but not the matching XX correlation as well.</p>
+    <q-circuit spec="{{ BELL }}" x="32" y="92" width="432" height="96" prefix="bell" highlight="2" />
+    <p class="h" x="32pt" y="204pt" width="432pt">Measure q0 first</p>
+    <shape kind="rounded" id="root" x="32pt" y="262pt" width="88pt" height="60pt" fill="surface" line="none" corner-adjustment="14%" decorative />
+    <math x="32pt" y="276pt" width="88pt" height="32pt" size="16pt">\left|\Phi^{+}\right\rangle</math>
+    <shape p-for="b in BRANCHES" kind="rounded" id="leaf{{ b.bit }}" x="220pt" y="{{ 222 + b.bit * 78 }}pt" width="244pt" height="62pt" fill="surface" line="none" corner-adjustment="10%" decorative />
+    <connector p-for="b in BRANCHES" from="#root" to="#leaf{{ b.bit }}" from-anchor="right" to-anchor="left" routing="elbow" line="subtle" line-width="1.25pt" />
+    <p p-for="b in BRANCHES" class="small" x="230pt" y="{{ 227 + b.bit * 78 }}pt" width="226pt">q0 reads {{ b.bit }}, probability {{ pct(b.p) }}. The state becomes</p>
+    <math p-for="b in BRANCHES" x="230pt" y="{{ 243 + b.bit * 78 }}pt" width="52pt" height="36pt" size="16pt">{{ ket(b.label) }}</math>
+    <p p-for="b in BRANCHES" class="lede" x="290pt" y="{{ 245 + b.bit * 78 }}pt" width="168pt">so q1 then reads {{ b.bit }} with probability {{ pct(b.then) }}</p>
+    <p class="lede" x="32pt" y="382pt" width="432pt">Before the measurement neither qubit has a value of its own. Afterwards both do, and they match. Nothing travels between the qubits: q1 measured alone still reads 0 or 1 half the time.</p>
+
+    <p class="h" x="496pt" y="92pt" width="432pt">Outcomes of measuring both qubits</p>
+    <chart morph-id="bell-chart" x="496pt" y="110pt" width="432pt" height="150pt" kind="column" categories="q0 = 0, q0 = 1" gap-width="60"
+           alt="Joint outcomes: q0 = 0 with q1 = 0, {{ pct(PHI.probability('00')) }}; q0 = 1 with q1 = 1, {{ pct(PHI.probability('11')) }}; mismatched outcomes 0%.">
+      <series name="q1 = 0" values="{{ PHI.probability('00') }}, {{ PHI.probability('01') }}" color="teal" format="0.0%" show-values="true" />
+      <series name="q1 = 1" values="{{ PHI.probability('10') }}, {{ PHI.probability('11') }}" color="primary-light" format="0.0%" show-values="true" />
+      <axis pos="left" visible="false" gridlines="false" min="0" max="0.6" />
+      <legend pos="right" />
+    </chart>
+    <p class="h" x="496pt" y="276pt" width="432pt">Correlations rule out a shared coin</p>
+    <table class="tbl" x="496pt" y="296pt" width="432pt" height="112pt" borders="horizontal" col-widths="2.4, 1, 1, 1">
+      <thead><tr><th>State</th><th align="right">ZZ</th><th align="right">XX</th><th align="right">ZZ + XX</th></tr></thead>
+      <tbody>
+        <tr p-for="w in WITNESS"><td>{{ w.name }}</td><td align="right">{{ corrFmt(w.z) }}</td><td align="right">{{ corrFmt(w.x) }}</td><td align="right"><span class="{{ w.sum > 1 + 1e-9 ? 'b' : '' }}">{{ corrFmt(w.sum) }}</span></td></tr>
+      </tbody>
+    </table>
+    <math x="496pt" y="418pt" width="432pt" height="28pt" size="13pt">\left\langle \mathrm{ZZ}\right\rangle + \left\langle \mathrm{XX}\right\rangle \le 1 \;\text{ for every separable state}</math>
+    <p class="small" x="496pt" y="452pt" width="432pt">For a product state the sum is a<sub>x</sub>b<sub>x</sub> + a<sub>z</sub>b<sub>z</sub> ≤ 1 for Bloch vectors a and b, and mixing cannot raise it. The Bell state reaches 2. Measuring and forgetting the result keeps ZZ but loses XX.</p>
+    <p class="src" morph-id="footer">Simulated at build time by the deck script (tutorial.js): projective measurement and Pauli expectation values. Entanglement witnesses: Gühne and Tóth (2009).</p>
+    <p class="pn" morph-id="page">4</p>
+    <notes>
+      <p>Now measure. Suppose we read q0 first. Half the time it gives 0, and the state collapses to 00; then q1 is 0 with certainty. The other half, 11, and q1 is 1.</p>
+      <p>Is that just a shared coin? The table says no. A coin flipped in advance and copied to both qubits reproduces the ZZ agreement, but gives zero XX correlation. The Bell state has both at plus one.</p>
+      <p>For any unentangled state, ZZ plus XX is at most one. The Bell state reaches two. That is a measurable signature of entanglement, and the deck computes every entry.</p>
+    </notes>
+  </slide>
+
+  <!-- 5 · Grover, step 1: the uniform superposition. -->
+  <slide name="grover-start">
+    <h1 class="t" morph-id="title">Grover search starts with all {{ N }} items equally likely</h1>
+    <p class="st" morph-id="subtitle">N = {{ N }} basis states and one marked item, w = 110. The oracle only says whether an item is w; the aim is to find w with as few oracle calls as possible. The iteration below runs {{ K_OPT }} times.</p>
+    <q-circuit spec="{{ GROVER_ONE }}" x="32" y="86" width="568" height="116" prefix="iter" highlight="{{ HL.h }}" />
+    <math x="624pt" y="92pt" width="304pt" height="40pt" size="14pt">\left|s\right\rangle = H^{\otimes\,3}\left|000\right\rangle = {{ dirac(stage('uniform').state) }}</math>
+    <p class="small" x="624pt" y="140pt" width="304pt">H on every qubit gives the equal superposition s. Each item has amplitude 1/√{{ N }}.</p>
+    <amp-bars stage="uniform" />
+    <p class="fig w" morph-id="fig1" x="624pt" y="218pt" width="140pt">{{ fix(bars('uniform').amp) }}</p>
+    <p class="figl" morph-id="fig1l" x="624pt" y="246pt" width="140pt">amplitude of 110, the same as every other item</p>
+    <p class="fig w" morph-id="fig2" x="788pt" y="218pt" width="140pt">{{ pct(bars('uniform').pMarked) }}</p>
+    <p class="figl" morph-id="fig2l" x="788pt" y="246pt" width="140pt">chance of 110 if measured now: a blind guess</p>
+    <p class="lede" morph-id="note" x="624pt" y="300pt" width="304pt">One Grover iteration is an oracle call and a diffuser. The oracle marks w by flipping its sign; the diffuser turns that sign into amplitude.</p>
+    <p class="lede" morph-id="note2" x="624pt" y="372pt" width="304pt">With {{ K_OPT }} oracle calls Grover finds w with probability {{ pct(P_SIM[K_OPT]) }}. A classical search with {{ K_OPT }} lookups, then a guess among the other {{ N - K_OPT }}, succeeds {{ pct(P_CLASSICAL) }} of the time.</p>
+    <p class="src" morph-id="footer">Simulated at build time by the deck script (tutorial.js): exact state vector of 8 amplitudes. Algorithm: Grover (1996); Nielsen and Chuang (2010), §6.1.</p>
+    <p class="pn" morph-id="page">5</p>
+    <notes>
+      <p>Part two. We have eight items, labelled by three bits, and one of them, 110, is marked. The oracle is a black box that recognises it. The question is how many oracle calls we need.</p>
+      <p>Hadamards on all three qubits give the equal superposition. Every bar is one over root eight, about 0.354, so measuring now is a blind guess: 12.5 percent.</p>
+      <p>The circuit above is one Grover iteration: an oracle, then a diffuser. We will run it twice.</p>
+    </notes>
+  </slide>
+
+  <!-- 6 · Grover, step 2: the oracle flips the sign of the marked amplitude. -->
+  <slide name="grover-oracle">
+    <h1 class="t" morph-id="title">The oracle flips the sign of 110 and leaves every probability as it was</h1>
+    <p class="st" morph-id="subtitle">Iteration 1, the oracle. X on q0 turns 110 into 111, the controlled-controlled-Z flips the sign of 111 only, and X on q0 turns it back.</p>
+    <q-circuit spec="{{ GROVER_ONE }}" x="32" y="86" width="568" height="116" prefix="iter" highlight="{{ HL.oracle }}" />
+    <math x="624pt" y="92pt" width="304pt" height="40pt" size="14pt">O_w = I - 2\left|w\right\rangle\left\langle w\right|</math>
+    <math x="624pt" y="136pt" width="304pt" height="44pt" size="14pt">O_w\left|s\right\rangle = {{ dirac(stage('oracle 1').state) }}</math>
+    <amp-bars stage="oracle 1" />
+    <p class="fig w" morph-id="fig1" x="624pt" y="218pt" width="140pt">{{ fix(bars('oracle 1').amp) }}</p>
+    <p class="figl" morph-id="fig1l" x="624pt" y="246pt" width="140pt">amplitude of 110, now negative</p>
+    <p class="fig w" morph-id="fig2" x="788pt" y="218pt" width="140pt">{{ pct(bars('oracle 1').pMarked) }}</p>
+    <p class="figl" morph-id="fig2l" x="788pt" y="246pt" width="140pt">chance of 110: unchanged, a sign cannot be measured</p>
+    <p class="lede" morph-id="note" x="624pt" y="300pt" width="304pt">The oracle is a reflection: it multiplies the amplitude of w by −1 and leaves the other seven alone. The mean amplitude falls from {{ fix(bars('uniform').mean.value) }} to {{ fix(bars('oracle 1').mean.value) }}: seven items at {{ fix(bars('oracle 1').rest) }} and one at {{ fix(bars('oracle 1').amp) }}, divided by {{ N }}.</p>
+    <p class="lede" morph-id="note2" x="624pt" y="372pt" width="304pt">On its own the oracle has changed nothing you could observe. The diffuser makes the difference visible.</p>
+    <p class="src" morph-id="footer">Simulated at build time by the deck script (tutorial.js); the build stops unless this step is exactly a sign flip of 110. Phase oracle: Nielsen and Chuang (2010), §6.1.1.</p>
+    <p class="pn" morph-id="page">6</p>
+    <notes>
+      <p>The oracle. Written as gates, it is an X on q0, which maps 110 to 111, a doubly controlled Z, which flips the sign of 111, and the X again.</p>
+      <p>The result: the bar for 110 is now negative. Every probability is the same as before, because a sign does not change a squared magnitude. If you measured now, you would still have a 1 in 8 chance.</p>
+      <p>But the mean has dropped, to about 0.265. Keep an eye on the dashed line.</p>
+    </notes>
+  </slide>
+
+  <!-- 7 · Grover, step 3: the diffuser inverts about the mean. -->
+  <slide name="grover-diffuser">
+    <h1 class="t" morph-id="title">The diffuser reflects each amplitude about the mean, lifting 110 to {{ fix(bars('diffuser 1').amp) }}</h1>
+    <p class="st" morph-id="subtitle">Iteration 1, the diffuser. Each amplitude a becomes 2&nbsp;×&nbsp;mean − a. The mean, {{ fix(bars('oracle 1').mean.value) }}, stays where it is: {{ fix(bars('oracle 1').rest) }} becomes {{ fix(bars('diffuser 1').rest) }}, and {{ fix(bars('oracle 1').amp) }} becomes {{ fix(bars('diffuser 1').amp) }}.</p>
+    <q-circuit spec="{{ GROVER_ONE }}" x="32" y="86" width="568" height="116" prefix="iter" highlight="{{ HL.diffuser }}" />
+    <math x="624pt" y="92pt" width="304pt" height="40pt" size="14pt">\alpha_x \;\to\; 2\left\langle\alpha\right\rangle - \alpha_x \qquad D = 2\left|s\right\rangle\left\langle s\right| - I</math>
+    <math x="624pt" y="136pt" width="304pt" height="44pt" size="14pt">D\,O_w\left|s\right\rangle = {{ dirac(stage('diffuser 1').state) }}</math>
+    <amp-bars stage="diffuser 1" />
+    <p class="fig w" morph-id="fig1" x="624pt" y="218pt" width="140pt">{{ fix(bars('diffuser 1').amp) }}</p>
+    <p class="figl" morph-id="fig1l" x="624pt" y="246pt" width="140pt">amplitude of 110, up from {{ fix(bars('uniform').amp) }}</p>
+    <p class="fig w" morph-id="fig2" x="788pt" y="218pt" width="140pt">{{ pct(bars('diffuser 1').pMarked) }}</p>
+    <p class="figl" morph-id="fig2l" x="788pt" y="246pt" width="140pt">chance of 110 after one iteration, {{ fraction(bars('diffuser 1').pMarked) }}</p>
+    <p class="lede" morph-id="note" x="624pt" y="300pt" width="304pt">The gates are H, X, a controlled-controlled-Z, X and H on every qubit. They make −D: the same reflection times a global phase of −1, which no measurement can see.</p>
+    <p class="lede" morph-id="note2" x="624pt" y="372pt" width="304pt">The simulation and the Qiskit code add that phase back (global_phase = π), so these bars show D itself, the inversion about the mean.</p>
+    <p class="src" morph-id="footer">Simulated at build time by the deck script (tutorial.js); the build stops unless this step is exactly 2&nbsp;×&nbsp;mean − a and keeps the mean. Inversion about the mean: Grover (1996).</p>
+    <p class="pn" morph-id="page">7</p>
+    <notes>
+      <p>The diffuser reflects every amplitude about the mean. An amplitude a becomes two times the mean, minus a.</p>
+      <p>The seven unmarked items sit just above the mean, so they drop to about 0.177. The marked item sits far below it, at minus 0.354, so it jumps to 0.884. The mean itself does not move.</p>
+      <p>One detail for the experts: the usual gate sequence implements minus D. That global phase is unobservable, but it would flip every bar, so the code adds it back.</p>
+      <p>After one iteration, the chance of finding 110 is 25 over 32, about 78 percent.</p>
+    </notes>
+  </slide>
+
+  <!-- 8 · Grover, iteration 2: both reflections again. -->
+  <slide name="grover-second">
+    <h1 class="t" morph-id="title">A second iteration lifts the chance of 110 from {{ pct(P_SIM[1]) }} to {{ pct(P_SIM[2]) }}</h1>
+    <p class="st" morph-id="subtitle">Iteration 2. The oracle sends 110 to {{ fix(bars('oracle 2').amp) }} and the mean down to {{ fix(bars('oracle 2').mean.value) }}. Reflecting about that mean gives {{ fix(bars('diffuser 2').amp) }} for 110 and {{ fix(bars('diffuser 2').rest) }} for each other item.</p>
+    <q-circuit spec="{{ GROVER_ONE }}" x="32" y="86" width="568" height="116" prefix="iter" highlight="{{ HL.iteration }}" />
+    <math x="624pt" y="92pt" width="304pt" height="40pt" size="14pt">O_w\left|\psi_1\right\rangle = {{ dirac(stage('oracle 2').state) }}</math>
+    <math x="624pt" y="136pt" width="304pt" height="44pt" size="14pt">D\,O_w\left|\psi_1\right\rangle = {{ dirac(stage('diffuser 2').state) }}</math>
+    <amp-bars stage="diffuser 2" />
+    <p class="fig w" morph-id="fig1" x="624pt" y="218pt" width="140pt">{{ fix(bars('diffuser 2').amp) }}</p>
+    <p class="figl" morph-id="fig1l" x="624pt" y="246pt" width="140pt">amplitude of 110 after two iterations</p>
+    <p class="fig w" morph-id="fig2" x="788pt" y="218pt" width="140pt">{{ pct(bars('diffuser 2').pMarked) }}</p>
+    <p class="figl" morph-id="fig2l" x="788pt" y="246pt" width="140pt">chance of 110, {{ fraction(bars('diffuser 2').pMarked) }}</p>
+    <p class="h" x="624pt" y="300pt" width="304pt">Between the two steps: after the second oracle</p>
+    <shape kind="rect" x="624pt" y="320pt" width="304pt" height="64pt" fill="surface" line="none" decorative />
+    <shape p-for="b in miniBars('oracle 2', { x: 632, y: 322, w: 288, h: 60 })" x="{{ b.x }}pt" y="{{ b.y }}pt" width="{{ b.w }}pt" height="{{ b.h }}pt" fill="{{ b.fill }}" line="none" decorative />
+    <p class="small" x="624pt" y="388pt" width="304pt">Same scale as the large bars. The marked bar points down at {{ fix(bars('oracle 2').amp) }}; the seven others stand at {{ fix(bars('oracle 2').rest) }}.</p>
+    <p class="lede" morph-id="note2" x="624pt" y="430pt" width="304pt">The other seven items now have small negative amplitudes: the state has turned slightly past w.</p>
+    <p class="src" morph-id="footer">Simulated at build time by the deck script (tutorial.js); every step is checked against its closed form before the slide is drawn. Grover (1996); Boyer, Brassard, Høyer and Tapp (1998).</p>
+    <p class="pn" morph-id="page">8</p>
+    <notes>
+      <p>Run the iteration again. The oracle flips 110 down to minus 0.884, which drags the mean down to about 0.044.</p>
+      <p>Reflect about that mean, and 110 lands at 0.972, while the other seven go slightly negative, to minus 0.088.</p>
+      <p>The chance of 110 is now 121 over 128, 94.5 percent. Notice the other bars are negative: we have turned a little past the target. That matters on the next slides.</p>
+    </notes>
+  </slide>
+
+  <!-- 9 · The showpiece: these lines are quoted on the slide, and on presentlib's landing page. -->
+  <script>
+    const circuit = grover({ marked: "110", iterations: 2 });
+    const state = simulate(circuit);
+    const probs = state.probabilities();
+  </script>
+  <slide name="found">
+    <h1 class="t" morph-id="title">Grover search finds {{ circuit.marked }} with probability {{ pct(state.probability(circuit.marked)) }} after {{ circuit.iterations === 1 ? "one iteration" : circuit.iterations + " iterations" }}</h1>
+    <p class="st" morph-id="subtitle">Three lines of deck script build the circuit, simulate it and bind the result. The circuit is drawn from the same JSON, and the chart is a native chart with its data in the workbook.</p>
+    <codeblock lang="html" title="deck.html" line-numbers highlight="2-4" x="32pt" y="92pt" width="420pt" height="206pt">
+<script>
+  const circuit = grover({ marked: "110", iterations: 2 });
+  const state = simulate(circuit);
+  const probs = state.probabilities();
+</script>
+<q-circuit spec="{{ circuit }}" prefix="found"
+           x="484" y="92" width="444" height="96" />
+<chart class="found" kind="column" alt="{{ chartAlt(state) }}"
+       categories="{{ state.labels.join() }}" show-legend="false">
+  <series name="P(x)" values="{{ probs.join() }}"
+          format="0.0%" show-values="true" />
+  <axis pos="left" visible="false" />
+</chart>
+    </codeblock>
+    <q-circuit spec="{{ circuit }}" prefix="found"
+               x="484" y="92" width="444" height="96" />
+    <chart class="found" kind="column" alt="{{ chartAlt(state) }}"
+           categories="{{ state.labels.join() }}" show-legend="false">
+      <series name="P(x)" values="{{ probs.join() }}"
+              format="0.0%" show-values="true" />
+      <axis pos="left" visible="false" />
+    </chart>
+    <p class="lede" x="32pt" y="314pt" width="420pt"><span class="b">grover()</span> returns the circuit as JSON: H on each qubit, then an oracle and a diffuser per iteration, each a block with its own gates. <span class="b">simulate()</span> multiplies the state vector through every gate. <span class="b">probabilities()</span> applies the Born rule, |α<sub>x</sub>|², in Qiskit's bit order.</p>
+    <p class="lede" x="32pt" y="370pt" width="420pt">Change the marked item or the iteration count and rebuild: the diagram, the bars and the title follow. A state that does not sum to 1 stops the build.</p>
+    <table class="tbl" x="32pt" y="410pt" width="420pt" height="94pt" borders="horizontal" col-widths="1, 4.2">
+      <thead><tr><th>Name</th><th>What the three lines return</th></tr></thead>
+      <tbody>
+        <tr><td>circuit</td><td>{{ circuit.steps.length }} columns, {{ countGates(circuit) }} gates and measurements once the blocks are opened</td></tr>
+        <tr><td>state</td><td>{{ state.amps.length }} complex amplitudes: {{ fix(state.amplitude(circuit.marked).re) }} for {{ circuit.marked }}, {{ fix(state.amplitude(otherThan(circuit.marked)).re) }} for each other item</td></tr>
+        <tr><td>probs</td><td>{{ probs.length }} probabilities in the order {{ state.labels[0] }} to {{ state.labels[probs.length - 1] }}, summing to 1 within 10<sup>−12</sup></td></tr>
+      </tbody>
+    </table>
+    <p class="src" morph-id="footer">Simulated at build time by the deck script (tutorial.js). Probabilities in bit order q2 q1 q0. Each of the other seven outcomes has probability {{ pct(state.probability(otherThan(circuit.marked)), 2) }}.</p>
+    <p class="pn" morph-id="page">9</p>
+    <notes>
+      <p>Here is the whole pipeline on one slide. Three lines of deck script: build the Grover circuit as JSON, simulate it, and take the probabilities.</p>
+      <p>The diagram above the chart is drawn from that same JSON, as native shapes. The chart is a native PowerPoint chart, so its data opens in the workbook.</p>
+      <p>The marked item, 110, comes out with probability 94.5 percent. Each of the other seven has 1 in 128.</p>
+    </notes>
+  </slide>
+
+  <!-- 10 · How many iterations: the rotation picture and the success probability for k = 0..7. -->
+  <slide name="iterations">
+    <h1 class="t" morph-id="title">Two iterations is optimal; a third over-rotates and the chance falls to {{ pct(P_SIM[3]) }}</h1>
+    <p class="st" morph-id="subtitle">Each iteration turns the state by 2θ toward w, in the plane of w and s′, the equal superposition of the other seven items. sin θ = 1/√{{ N }}, so θ = {{ deg(THETA) }}.</p>
+    <p class="h" x="32pt" y="92pt" width="400pt">The state after k iterations, at angle (2k + 1)θ from s′</p>
+    <connector x1="{{ WHEEL.cx - WHEEL.r - 14 }}pt" y1="{{ WHEEL.cy }}pt" x2="{{ WHEEL.cx + WHEEL.r + 14 }}pt" y2="{{ WHEEL.cy }}pt" arrow="none" line="border" line-width="1pt" />
+    <connector x1="{{ WHEEL.cx }}pt" y1="{{ WHEEL.cy }}pt" x2="{{ WHEEL.cx }}pt" y2="{{ WHEEL.cy - WHEEL.r - 18 }}pt" arrow="none" line="border" line-width="1pt" />
+    <connector points="{{ ARC }}" arrow="none" line="border" line-width="1pt" dashed />
+    <connector p-for="r in ROTATION" x1="{{ WHEEL.cx }}pt" y1="{{ WHEEL.cy }}pt" x2="{{ r.x }}pt" y2="{{ r.y }}pt" arrow="end"
+               line="{{ r.k === K_OPT ? 'orange' : r.k > K_OPT ? 'subtle' : 'primary' }}" line-width="{{ r.k === K_OPT ? 2.25 : 1.5 }}pt" />
+    <p p-for="r in ROTATION" class="small" x="{{ r.bx }}pt" y="{{ r.by }}pt" width="{{ r.bw }}pt" text-align="{{ r.align }}"><span class="{{ r.k === K_OPT ? 'w' : r.k > K_OPT ? '' : 'b' }}">k = {{ r.k }}</span><br />{{ pct(r.p) }}</p>
+    <math x="{{ WHEEL.cx + 4 }}pt" y="{{ WHEEL.cy - WHEEL.r - 30 }}pt" width="40pt" height="24pt" size="12pt">\left|w\right\rangle</math>
+    <math x="{{ WHEEL.cx + WHEEL.r + 12 }}pt" y="{{ WHEEL.cy - 12 }}pt" width="40pt" height="24pt" size="12pt">\left|s′\right\rangle</math>
+    <p class="small" x="32pt" y="418pt" width="400pt">Each arrow has length 1. Its height is the amplitude of w, sin((2k + 1)θ), and its square is the chance of measuring w. Angles: {{ ROTATION.map((r) => deg(r.angle)).join(", ") }}. Checked against the simulated amplitudes.</p>
+
+    <p class="h" x="480pt" y="92pt" width="448pt">Chance of measuring 110 after k iterations, simulated</p>
+    <chart x="480pt" y="110pt" width="448pt" height="238pt" kind="column" categories="{{ K_RANGE.join(', ') }}" show-legend="false" gap-width="50" alt="{{ P_ALT }}">
+      <series name="P(110)" values="{{ P_CHART }}" color="primary" format="0.0%" show-values="true" />
+      <axis pos="left" visible="false" gridlines="false" min="0" max="1.2" />
+      <axis pos="bottom" title="k, the number of Grover iterations" />
+      <callout series="0" point="{{ K_OPT }}" dx="34pt" dy="10pt">optimal</callout>
+      <callout series="0" point="{{ K_OPT + 1 }}" dx="22pt" dy="12pt">over-rotated</callout>
+    </chart>
+    <math x="480pt" y="360pt" width="448pt" height="30pt" size="14pt">P_k = \sin^{2}\left((2k+1)\theta\right) \qquad k_{\mathrm{opt}} = \left\lfloor \frac{\pi}{4}\sqrt{N} \right\rfloor = {{ K_OPT }}</math>
+    <p class="lede" x="480pt" y="404pt" width="448pt">The simulated chance equals sin²((2k + 1)θ) for every k from 0 to 7, within 10<sup>−12</sup>; the build stops otherwise. At k = 6 it climbs to {{ pct(P_SIM[6], 2) }}, but for three times the oracle calls. Stop at the first peak.</p>
+    <p class="src" morph-id="footer">Simulated at build time by the deck script (tutorial.js). Success probability and optimal count: Boyer, Brassard, Høyer and Tapp (1998); Nielsen and Chuang (2010), §6.1.3–6.1.4.</p>
+    <p class="pn" morph-id="page">10</p>
+    <notes>
+      <p>Why two? Grover's state never leaves a plane: the marked item w, and s prime, the equal mix of the other seven. It starts at angle theta, about 20.7 degrees, and each iteration turns it by two theta.</p>
+      <p>After one iteration it is at 62 degrees; after two, at 103.5, just past w. The chance of w is the sine squared of that angle: 94.5 percent.</p>
+      <p>A third iteration keeps turning, to 145 degrees, and the chance falls to 33 percent. The formula floor of pi over four root N gives two. The deck checks the formula against the simulation for k from 0 to 7.</p>
+    </notes>
+  </slide>
+
+  <!-- 11 · The same circuits in Qiskit. tools/qiskit_check.py runs these two listings as written. -->
+  <slide name="qiskit">
+    <h1 class="t" morph-id="title">The same circuits in Qiskit give the same state, to within {{ SCI.m }}&nbsp;×&nbsp;10<sup>{{ SCI.e }}</sup></h1>
+    <p class="st" morph-id="subtitle">Qiskit {{ QISKIT.qiskit }} prints bit strings with q0 on the right, the order used throughout this deck. tools/qiskit_check.py runs both listings as they appear here and records the results in data/qiskit.json.</p>
+    <codeblock lang="python" title="bell.py" x="32pt" y="92pt" width="292pt" height="150pt">
+from qiskit import QuantumCircuit
+from qiskit.quantum_info import Statevector
+
+bell = QuantumCircuit(2)
+bell.h(0)
+bell.cx(0, 1)
+probs = Statevector(bell).probabilities_dict()
+# '00' and '11', 0.5 each to within 1e-16
+    </codeblock>
+    <codeblock lang="python" title="grover.py" highlight="8-11,13-18" x="340pt" y="92pt" width="348pt" height="376pt">
+from math import pi
+from qiskit import QuantumCircuit
+from qiskit.quantum_info import Statevector
+
+marked = "110"                # q2 q1 q0
+zeros = [q for q in range(3) if marked[2 - q] == "0"]
+
+oracle = QuantumCircuit(3)    # flips the sign of marked
+oracle.x(zeros)
+oracle.ccz(0, 1, 2)
+oracle.x(zeros)
+
+diffuser = QuantumCircuit(3, global_phase=pi)
+diffuser.h(range(3))
+diffuser.x(range(3))
+diffuser.ccz(0, 1, 2)
+diffuser.x(range(3))
+diffuser.h(range(3))
+
+grover = QuantumCircuit(3)
+grover.h(range(3))
+for _ in range(2):            # floor(pi / 4 * sqrt(8))
+    grover.compose(oracle, inplace=True)
+    grover.compose(diffuser, inplace=True)
+probs = Statevector(grover).probabilities_dict()
+    </codeblock>
+    <p class="h" x="32pt" y="258pt" width="292pt">Deck simulation against Qiskit</p>
+    <table class="tbl" x="32pt" y="278pt" width="292pt" height="210pt" borders="horizontal" col-widths="1, 1.3, 1.3">
+      <thead><tr><th>Outcome</th><th align="right">tutorial.js</th><th align="right">Qiskit</th></tr></thead>
+      <tbody>
+        <tr p-for="(l, i) in QISKIT_RUNS[1].state.labels"><td><span class="{{ l === MARKED ? 'w' : '' }}">{{ l }}</span></td><td align="right">{{ QISKIT_RUNS[1].state.probabilities()[i].toFixed(7) }}</td><td align="right">{{ QISKIT_RUNS[1].rec.probabilities[l].toFixed(7) }}</td></tr>
+      </tbody>
+    </table>
+    <p class="h" x="704pt" y="92pt" width="224pt">Reading the code</p>
+    <column x="704pt" y="112pt" width="224pt" gap="8pt">
+      <p class="small">marked[2 − q] is the bit of qubit q, because Qiskit's strings put q0 last. For 110 that is q0, so the oracle wraps its ccz in X on q0.</p>
+      <p class="small">The diffuser's gates make −D, the reflection times −1. global_phase = π restores the sign, so Qiskit's amplitudes match the bars on slides 7 and 8, not only its probabilities.</p>
+      <p class="small">compose() carries each block's global phase into grover, so the comparison covers the signs of the amplitudes as well as the probabilities.</p>
+      <p class="small">Over four runs (Bell, and Grover with 1, 2 and 3 iterations) the largest difference in any amplitude or probability is {{ SCI.m }}&nbsp;×&nbsp;10<sup>{{ SCI.e }}</sup>. The build stops above 10<sup>−12</sup>.</p>
+      <p class="small">qiskit.qasm3.dumps(grover) exports the circuit as OpenQASM 3. The export leaves out the global phase, which no measurement sees.</p>
+    </column>
+    <p class="src" morph-id="footer">Qiskit {{ QISKIT.qiskit }} (Javadi-Abhari et al., 2024), Statevector simulation, run by tools/qiskit_check.py with Python {{ QISKIT.python }}. Compared at build time with tutorial.js.</p>
+    <p class="pn" morph-id="page">11</p>
+    <notes>
+      <p>The same two circuits in Qiskit. Qiskit writes bit strings with q0 on the right, which is why this deck has used that order from the start.</p>
+      <p>The oracle and diffuser are written out gate by gate. Note the global phase of pi on the diffuser: it makes the Qiskit amplitudes match the bars exactly, not just the probabilities.</p>
+      <p>A script runs these listings, as they appear on the slide, and records Qiskit's state vector. The deck compares it with its own simulation at build time: they agree to about ten to the minus fifteen.</p>
+    </notes>
+  </slide>
+
+  <!-- 12 · References and what the build checks. -->
+  <slide name="references">
+    <h1 class="t" morph-id="title">Where the methods come from, and what the build checks</h1>
+    <p class="st" morph-id="subtitle">Standard sources for the notation and the algorithm, and the tests that run every time this deck is compiled.</p>
+    <column class="ref" x="32pt" y="92pt" width="520pt">
+      <p class="h">References</p>
+      <p><span class="b">Nielsen, M. A. and Chuang, I. L.</span> (2010). Quantum Computation and Quantum Information, 10th anniversary edition. Cambridge University Press. doi:10.1017/CBO9780511976667. Notation, Bell states (§1.3.6), Grover's algorithm (§6.1).</p>
+      <p><span class="b">Grover, L. K.</span> (1996). A fast quantum mechanical algorithm for database search. Proceedings of the 28th Annual ACM Symposium on Theory of Computing (STOC), 212–219. doi:10.1145/237814.237866.</p>
+      <p><span class="b">Boyer, M., Brassard, G., Høyer, P. and Tapp, A.</span> (1998). Tight bounds on quantum searching. Fortschritte der Physik 46, 493–505. arXiv:quant-ph/9605034. The success probability sin²((2k + 1)θ).</p>
+      <p><span class="b">Gühne, O. and Tóth, G.</span> (2009). Entanglement detection. Physics Reports 474, 1–75. doi:10.1016/j.physrep.2009.02.004. Entanglement witnesses.</p>
+      <p><span class="b">Cross, A. et al.</span> (2022). OpenQASM 3: A broader and deeper quantum assembly language. ACM Transactions on Quantum Computing 3(3), 12:1–12:50. doi:10.1145/3505636.</p>
+      <p><span class="b">Javadi-Abhari, A. et al.</span> (2024). Quantum computing with Qiskit. arXiv:2405.08810. Qiskit {{ QISKIT.qiskit }} ran the listings on slide 11.</p>
+    </column>
+    <column class="ref" x="592pt" y="92pt" width="336pt">
+      <p class="h">Checked at every build</p>
+      <p>Every simulated state sums to probability 1 within 10<sup>−12</sup>, after every column of gates.</p>
+      <p>Each oracle step is exactly a sign flip of 110, and each diffuser step is exactly a → 2&nbsp;×&nbsp;mean − a, keeping the mean.</p>
+      <p>The chance of 110 equals sin²((2k + 1)θ) for k = 0 to 7, and the rotation angles match the amplitudes.</p>
+      <p>H alone leaves a product state and CNOT entangles it; ZZ + XX exceeds 1 only for the Bell state.</p>
+      <p>Qiskit's amplitudes and probabilities for the Bell circuit and for Grover with 1, 2 and 3 iterations match the simulation within 10<sup>−12</sup>.</p>
+      <p class="small">Any failure stops the build with a message naming the check. Built with presentlib; the circuit diagrams are native shapes from circuit.js.</p>
+    </column>
+    <p class="h" x="32pt" y="318pt" width="896pt">Notation used in this deck</p>
+    <shape kind="rounded" x="32pt" y="340pt" width="288pt" height="78pt" fill="surface" line="none" corner-adjustment="8%" decorative />
+    <math x="40pt" y="346pt" width="272pt" height="30pt" size="13pt">\left|q_1 q_0\right\rangle,\; \left|q_2 q_1 q_0\right\rangle</math>
+    <p class="small" x="44pt" y="380pt" width="264pt" color="text">Kets and bit strings list q0 last, as Qiskit prints them. Basis state x has amplitude α<sub>x</sub>.</p>
+    <shape kind="rounded" x="336pt" y="340pt" width="288pt" height="78pt" fill="surface" line="none" corner-adjustment="8%" decorative />
+    <math x="344pt" y="346pt" width="272pt" height="30pt" size="13pt">P(x) = \left|\alpha_x\right|^{2}</math>
+    <p class="small" x="348pt" y="380pt" width="264pt" color="text">Born rule: the chance of outcome x. Every state in this deck sums to 1 within 10<sup>−12</sup>.</p>
+    <shape kind="rounded" x="640pt" y="340pt" width="288pt" height="78pt" fill="surface" line="none" corner-adjustment="8%" decorative />
+    <math x="648pt" y="346pt" width="272pt" height="30pt" size="13pt">\left\langle \mathrm{ZZ}\right\rangle + \left\langle \mathrm{XX}\right\rangle \le 1</math>
+    <p class="small" x="652pt" y="380pt" width="264pt" color="text">Holds for every separable two-qubit state. The Bell state Φ<sup>+</sup> gives 2, the most any state can.</p>
+    <shape kind="rounded" x="32pt" y="426pt" width="288pt" height="78pt" fill="surface" line="none" corner-adjustment="8%" decorative />
+    <math x="40pt" y="432pt" width="272pt" height="30pt" size="13pt">O_w = I - 2\left|w\right\rangle\left\langle w\right|</math>
+    <p class="small" x="44pt" y="466pt" width="264pt" color="text">The oracle flips the sign of the marked item, w = 110, and leaves every other amplitude alone.</p>
+    <shape kind="rounded" x="336pt" y="426pt" width="288pt" height="78pt" fill="surface" line="none" corner-adjustment="8%" decorative />
+    <math x="344pt" y="432pt" width="272pt" height="30pt" size="13pt">D = 2\left|s\right\rangle\left\langle s\right| - I</math>
+    <p class="small" x="348pt" y="466pt" width="264pt" color="text">The diffuser: each amplitude a becomes 2&nbsp;×&nbsp;mean − a. s is the equal superposition of all {{ N }} items.</p>
+    <shape kind="rounded" x="640pt" y="426pt" width="288pt" height="78pt" fill="surface" line="none" corner-adjustment="8%" decorative />
+    <math x="648pt" y="432pt" width="272pt" height="30pt" size="13pt">\sin\theta = \frac{1}{\sqrt{N}}</math>
+    <p class="small" x="652pt" y="466pt" width="264pt" color="text">θ = {{ deg(THETA) }} for N = {{ N }}. After k iterations the state is at (2k + 1)θ from s′, the unmarked items.</p>
+    <p class="src" morph-id="footer">Simulated at build time by the deck script (tutorial.js). Qiskit results recorded by tools/qiskit_check.py in data/qiskit.json.</p>
+    <p class="pn" morph-id="page">12</p>
+    <notes>
+      <p>The standard references: Nielsen and Chuang for notation and both algorithms; Grover's 1996 paper; Boyer, Brassard, Høyer and Tapp for the exact success probability; Gühne and Tóth for entanglement witnesses; and the OpenQASM 3 and Qiskit papers for the code.</p>
+      <p>On the right, the checks that run every time this deck builds. If any of them fails, there is no deck.</p>
+    </notes>
+  </slide>
+</deck>

@@ -38,13 +38,14 @@ pub(super) fn parse_cxn_sp(
     let animate = scope.animation_for(spid, ctx);
     ctx.stats.shapes += 1;
 
+    let connector = parse_attachment(cxn, sp_pr, transform, rect, name.as_deref());
     Some(ParsedElement {
         spid,
         name,
         rect,
         style,
         animate,
-        payload: parse_attachment(cxn, sp_pr, transform, rect).map_or(
+        payload: connector.map_or(
             ElementPayload::Divider {
                 vertical,
                 thickness_pt,
@@ -59,11 +60,12 @@ fn parse_attachment(
     properties: &XmlNode,
     transform: &XmlNode,
     rect: presentlib_layout::Rect,
+    name: Option<&str>,
 ) -> Option<ParsedConnector> {
     let nv = cxn.child("nvCxnSpPr")?.child("cNvCxnSpPr")?;
     let tail = nv.child("stCxn");
     let head = nv.child("endCxn");
-    if tail.is_none() && head.is_none() {
+    if tail.is_none() && head.is_none() && name == Some("divider") {
         return None;
     }
     let flipped = |tag| matches!(transform.attr(tag), Some("1" | "true"));
@@ -91,26 +93,141 @@ fn parse_attachment(
         Some(name) if name.starts_with("curvedConnector") => ConnectorRouting::Curved,
         _ => ConnectorRouting::Straight,
     };
-    let line = properties.child("ln");
-    let arrow_at = |tag| {
-        line.and_then(|line| line.child(tag))
-            .and_then(|end| end.attr("type"))
-            .is_some_and(|kind| kind != "none")
+    let cx = rect.x + rect.width / 2.0;
+    let cy = rect.y + rect.height / 2.0;
+    let angle = (transform.attr_f32("rot").unwrap_or(0.0) / 60000.0).to_radians();
+    let (sin, cos) = angle.sin_cos();
+    let rotate = |(x, y): (f32, f32)| {
+        (
+            cx + (x - cx) * cos - (y - cy) * sin,
+            cy + (x - cx) * sin + (y - cy) * cos,
+        )
     };
-    let arrow = match (arrow_at("headEnd"), arrow_at("tailEnd")) {
-        (true, true) => ArrowHead::Both,
-        (true, false) => ArrowHead::Start,
-        (false, true) => ArrowHead::End,
-        (false, false) => ArrowHead::None,
+    let bend = properties
+        .child("prstGeom")
+        .filter(|geom| geom.attr("prst") == Some("bentConnector3"))
+        .and_then(|geom| geom.child("avLst"))
+        .and_then(|guides| {
+            guides
+                .children_named("gd")
+                .find(|guide| guide.attr("name") == Some("adj1"))
+        })
+        .and_then(|guide| {
+            guide
+                .attr("fmla")?
+                .strip_prefix("val ")?
+                .parse::<f32>()
+                .ok()
+        })
+        .map(|value| value / presentlib_ir::units::OOXML_PCT_UNITS)
+        .filter(|value| (0.0..=1.0).contains(value) && (*value - 0.5).abs() > 0.00001);
+    let (arrow, arrow_attrs, dashed) = line_style(properties);
+    Some(ParsedConnector {
+        ends: [
+            endpoint(tail, rotate((left, top))),
+            endpoint(head, rotate((right, bottom))),
+        ],
+        routing,
+        arrow,
+        arrow_attrs,
+        dashed,
+        points: Vec::new(),
+        bend,
+    })
+}
+
+fn line_style(properties: &XmlNode) -> (ArrowHead, Vec<(&'static str, String)>, bool) {
+    let line = properties.child("ln");
+    let mut sides = [false; 2];
+    let mut attrs = Vec::new();
+    for (side, (tag, html)) in [
+        (
+            "headEnd",
+            ["arrow-start", "arrow-start-width", "arrow-start-length"],
+        ),
+        (
+            "tailEnd",
+            ["arrow-end", "arrow-end-width", "arrow-end-length"],
+        ),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        if let Some(end) = line.and_then(|line| line.child(tag))
+            && let Some(kind) = end.attr("type").filter(|kind| *kind != "none")
+        {
+            sides[side] = true;
+            let kind = if kind == "arrow" { "open" } else { kind };
+            attrs.push((html[0], kind.to_owned()));
+            for (xml, html) in ["w", "len"].into_iter().zip(&html[1..]) {
+                if let Some(value) = end.attr(xml) {
+                    let size = match value {
+                        "sm" => "small",
+                        "med" => "medium",
+                        "lg" => "large",
+                        _ => continue,
+                    };
+                    attrs.push((*html, size.to_owned()));
+                }
+            }
+        }
+    }
+    let arrow = match sides {
+        [true, true] => ArrowHead::Both,
+        [true, false] => ArrowHead::Start,
+        [false, true] => ArrowHead::End,
+        [false, false] => ArrowHead::None,
     };
     let dashed = line
         .and_then(|line| line.child("prstDash"))
         .and_then(|dash| dash.attr("val"))
         .is_some_and(|value| value != "solid");
+    (arrow, attrs, dashed)
+}
+
+pub(super) fn parse_custom_route(
+    properties: &XmlNode,
+    rect: presentlib_layout::Rect,
+) -> Option<ParsedConnector> {
+    let mut paths = properties
+        .child("custGeom")?
+        .child("pathLst")?
+        .children_named("path");
+    let path = paths.next()?;
+    if paths.next().is_some() || path.attr("fill") != Some("none") {
+        return None;
+    }
+    let w = path.attr_f32("w")?.max(1.0);
+    let h = path.attr_f32("h")?.max(1.0);
+    let mut points = Vec::new();
+    for (index, command) in path.children_elements().enumerate() {
+        let expected = if index == 0 { "moveTo" } else { "lnTo" };
+        if command.local_name != expected || index >= 512 {
+            return None;
+        }
+        let pt = command.child("pt")?;
+        points.push((
+            rect.x + pt.attr_f32("x")? / w * rect.width,
+            rect.y + pt.attr_f32("y")? / h * rect.height,
+        ));
+    }
+    if points.len() < 2 {
+        return None;
+    }
+    let endpoint = |position| ConnectorEnd {
+        position,
+        reference: None,
+        site: None,
+        anchor: None,
+    };
+    let (arrow, arrow_attrs, dashed) = line_style(properties);
     Some(ParsedConnector {
-        ends: [endpoint(tail, (left, top)), endpoint(head, (right, bottom))],
-        routing,
+        ends: [endpoint(points[0]), endpoint(*points.last()?)],
+        routing: ConnectorRouting::Elbow,
         arrow,
+        arrow_attrs,
+        points,
+        bend: None,
         dashed,
     })
 }

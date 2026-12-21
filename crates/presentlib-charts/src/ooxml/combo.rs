@@ -1,24 +1,13 @@
 //! Combo charts: series of different kinds and axis groups in one plot area.
 
-use presentlib_ir::{ChartKind, ChartSeries, ChartSpec, SeriesKind, Theme};
+use crate::effective_series_kind;
+use presentlib_ir::{ChartSpec, SeriesKind, Theme};
 use presentlib_xml::El;
 
 use super::axes::{axes_els, secondary_axes_els};
-use super::elements::{CAT_AXIS_2_ID, MAX_GAP_WIDTH, VAL_AXIS_2_ID, val_el};
+use super::elements::{CAT_AXIS_2_ID, VAL_AXIS_2_ID, val_el};
 use super::plots::{AxisIds, build_ref_lines_overlay, plot_chart_axes};
 use super::series::build_one_category_series;
-
-pub(super) fn effective_series_kind(spec: &ChartSpec, s: &ChartSeries) -> SeriesKind {
-    if let Some(k) = s.kind {
-        return k;
-    }
-    match spec.kind {
-        ChartKind::Line => SeriesKind::Line,
-        ChartKind::Area => SeriesKind::Area,
-        ChartKind::Combo if s.secondary_axis => SeriesKind::Line,
-        _ => SeriesKind::Column,
-    }
-}
 
 /// Series kind × axis pairs in emission order; one chart element is built per non-empty pair.
 pub(super) const COMBO_BUCKETS: [(SeriesKind, bool); 6] = [
@@ -36,14 +25,14 @@ pub(super) fn combo_bucket_chart(
     theme: &Theme,
     kind: SeriesKind,
     secondary: bool,
+    layouts: &super::TrendlineLayouts,
 ) -> Option<El> {
-    let is_line = kind == SeriesKind::Line;
     let bucket: Vec<El> = spec
         .series
         .iter()
         .enumerate()
         .filter(|(_, s)| effective_series_kind(spec, s) == kind && s.secondary_axis == secondary)
-        .map(|(s_idx, s)| build_one_category_series(spec, theme, s_idx, s, is_line))
+        .map(|(s_idx, s)| build_one_category_series(spec, theme, s_idx, s, kind, layouts))
         .collect();
     if bucket.is_empty() {
         return None;
@@ -65,7 +54,10 @@ pub(super) fn combo_bucket_chart(
                 val_el("c:varyColors", 0),
             ],
             bucket,
-            vec![val_el("c:gapWidth", spec.gap_width.min(MAX_GAP_WIDTH))],
+            vec![val_el(
+                "c:gapWidth",
+                spec.gap_width.min(crate::MAX_GAP_WIDTH),
+            )],
             axes,
         ),
         SeriesKind::Area => plot_chart_axes(
@@ -86,11 +78,15 @@ pub(super) fn combo_bucket_chart(
     Some(chart)
 }
 
-pub(super) fn build_combo_plot(spec: &ChartSpec, theme: &Theme) -> Vec<El> {
+pub(super) fn build_combo_plot(
+    spec: &ChartSpec,
+    theme: &Theme,
+    layouts: &super::TrendlineLayouts,
+) -> Vec<El> {
     let has_secondary = spec.series.iter().any(|s| s.secondary_axis);
     let mut charts: Vec<El> = COMBO_BUCKETS
         .iter()
-        .filter_map(|&(kind, secondary)| combo_bucket_chart(spec, theme, kind, secondary))
+        .filter_map(|&(kind, secondary)| combo_bucket_chart(spec, theme, kind, secondary, layouts))
         .collect();
 
     charts.extend(build_ref_lines_overlay(spec, theme));

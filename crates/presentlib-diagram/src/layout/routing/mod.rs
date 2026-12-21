@@ -41,7 +41,7 @@ mod tests {
 
     fn geometry(source: &str) -> (FlowGraph, Geometry) {
         let lines: Vec<&str> = source.lines().collect();
-        let graph = parse_flowchart(&lines).unwrap();
+        let graph = parse_flowchart(&lines, &mut |_| {}).unwrap();
         let mut layered = LayeredGraph::build(&graph).unwrap();
         let (up, down) = layered.adjacency();
         minimize_crossings(&mut layered.layers, &up, &down);

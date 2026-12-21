@@ -55,6 +55,19 @@ second line</p>
 </deck>
 "##;
 
+const INTRINSIC_SINGLE_LINE: &str = r##"
+<deck>
+  <style>
+    p { position: absolute; top: 20pt; font-size: 18pt }
+    .center { left: 20pt; text-align: center }
+    .right { left: 220pt; text-align: right }
+  </style>
+<slide>
+  <p class="center">arrow-process</p>
+  <p class="right">arrow-process</p>
+</slide></deck>
+"##;
+
 fn part(pptx: &[u8], name: &str) -> String {
     let mut archive = zip::ZipArchive::new(Cursor::new(pptx)).expect("PPTX package");
     let mut xml = String::new();
@@ -64,6 +77,37 @@ fn part(pptx: &[u8], name: &str) -> String {
         .read_to_string(&mut xml)
         .unwrap();
     xml
+}
+
+#[test]
+fn intrinsic_absolute_text_does_not_wrap_and_keeps_alignment() {
+    let deck = parse_deck_str(INTRINSIC_SINGLE_LINE, None).unwrap();
+    let layout = layout_deck_with(&style_deck(&deck), LayoutOptions::default());
+    let pptx = render_pptx_bytes(&layout, None).unwrap();
+    let xml = part(&pptx, "ppt/slides/slide1.xml");
+    let doc = roxmltree::Document::parse(&xml).unwrap();
+    let shapes: Vec<_> = doc
+        .descendants()
+        .filter(|node| {
+            node.has_tag_name("sp")
+                && node
+                    .descendants()
+                    .any(|n| n.has_tag_name("t") && n.text() == Some("arrow-process"))
+        })
+        .collect();
+    assert_eq!(shapes.len(), 2);
+    for (shape, expected_align) in shapes.into_iter().zip(["ctr", "r"]) {
+        let body_pr = shape
+            .descendants()
+            .find(|node| node.has_tag_name("bodyPr"))
+            .unwrap();
+        assert_eq!(body_pr.attribute("wrap"), Some("none"));
+        let ppr = shape
+            .descendants()
+            .find(|node| node.has_tag_name("pPr"))
+            .unwrap();
+        assert_eq!(ppr.attribute("algn"), Some(expected_align));
+    }
 }
 
 #[test]

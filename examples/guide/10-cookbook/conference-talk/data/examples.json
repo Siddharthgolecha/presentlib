@@ -1,0 +1,531 @@
+{
+ "source": "target/release/presentlib build <deck> -o <file>.pptx, 5 timed runs after one warm-up; object counts from the slide XML of the last build; presentlib verify --native --json",
+ "retrieved": "2026-12-21",
+ "binary": "presentlib 0.9.0",
+ "machine": {
+  "os": "macOS-27.2.1-arm64-arm-64bit-Mach-O",
+  "python": "3.15.2",
+  "model": "MacBookPro18,1",
+  "cpu": "Apple M1 Pro",
+  "cores": 10,
+  "memoryGB": 32,
+  "macos": "27.2.1"
+ },
+ "runs": 5,
+ "decks": [
+  {
+   "label": "Hello",
+   "path": "examples/hello.html",
+   "wallMs": [
+    62.0,
+    61.8,
+    63.2,
+    64.6,
+    65.5
+   ],
+   "reportedMs": [
+    49.3,
+    49.3,
+    51.2,
+    52.1,
+    51.9
+   ],
+   "bytes": 10978,
+   "objects": {
+    "text": 35,
+    "shapes": 10,
+    "connectors": 0,
+    "charts": 0,
+    "tables": 1,
+    "smartart": 0,
+    "svg": 0,
+    "raster": 0,
+    "media": 0,
+    "groups": 0,
+    "slides": 2
+   },
+   "roundTrip": {
+    "signatures": 29,
+    "lost": 0,
+    "lostByKind": {},
+    "transitions": 0,
+    "transitionsKept": 0,
+    "animatedSlides": 0,
+    "animatedSlidesKept": 0,
+    "rebuildError": null
+   }
+  },
+  {
+   "label": "SmartArt gallery",
+   "path": "examples/smartart_gallery.html",
+   "wallMs": [
+    96.4,
+    99.8,
+    109.7,
+    109.0,
+    98.4
+   ],
+   "reportedMs": [
+    83.4,
+    86.4,
+    95.0,
+    96.5,
+    84.3
+   ],
+   "bytes": 750809,
+   "objects": {
+    "text": 68,
+    "shapes": 0,
+    "connectors": 0,
+    "charts": 0,
+    "tables": 0,
+    "smartart": 24,
+    "svg": 0,
+    "raster": 0,
+    "media": 0,
+    "groups": 0,
+    "slides": 10
+   },
+   "roundTrip": {
+    "signatures": 250,
+    "lost": 7,
+    "lostByKind": {
+     "smartArt picture": 7
+    },
+    "transitions": 0,
+    "transitionsKept": 0,
+    "animatedSlides": 0,
+    "animatedSlidesKept": 0,
+    "rebuildError": null
+   }
+  },
+  {
+   "label": "Layout and styling",
+   "path": "examples/guide/02-layout-and-styling/deck.html",
+   "wallMs": [
+    125.8,
+    125.3,
+    122.1,
+    127.0,
+    123.8
+   ],
+   "reportedMs": [
+    112.7,
+    110.6,
+    109.0,
+    113.7,
+    109.7
+   ],
+   "bytes": 241552,
+   "objects": {
+    "text": 271,
+    "shapes": 254,
+    "connectors": 0,
+    "charts": 0,
+    "tables": 0,
+    "smartart": 0,
+    "svg": 0,
+    "raster": 1,
+    "media": 0,
+    "groups": 5,
+    "slides": 8
+   },
+   "roundTrip": {
+    "signatures": 219,
+    "lost": 0,
+    "lostByKind": {},
+    "transitions": 0,
+    "transitionsKept": 0,
+    "animatedSlides": 0,
+    "animatedSlidesKept": 0,
+    "rebuildError": null
+   }
+  },
+  {
+   "label": "Content",
+   "path": "examples/guide/03-content/deck.html",
+   "wallMs": [
+    109.5,
+    112.6,
+    112.0,
+    112.9,
+    128.0
+   ],
+   "reportedMs": [
+    96.8,
+    99.9,
+    98.6,
+    100.1,
+    115.1
+   ],
+   "bytes": 510692,
+   "objects": {
+    "text": 158,
+    "shapes": 65,
+    "connectors": 35,
+    "charts": 0,
+    "tables": 0,
+    "smartart": 0,
+    "svg": 5,
+    "raster": 7,
+    "media": 0,
+    "groups": 6,
+    "slides": 10
+   },
+   "roundTrip": {
+    "signatures": 170,
+    "lost": 3,
+    "lostByKind": {
+     "roundRect corner-radius=12.91pt": 2,
+     "roundRect corner-radius=22.31pt": 1
+    },
+    "transitions": 0,
+    "transitionsKept": 0,
+    "animatedSlides": 0,
+    "animatedSlidesKept": 0,
+    "rebuildError": null
+   }
+  },
+  {
+   "label": "Charts and tables",
+   "path": "examples/guide/04-data-visualization/charts-tables.html",
+   "wallMs": [
+    109.1,
+    106.0,
+    106.5,
+    105.4,
+    114.1
+   ],
+   "reportedMs": [
+    95.0,
+    93.6,
+    93.0,
+    91.9,
+    100.2
+   ],
+   "bytes": 94891,
+   "objects": {
+    "text": 76,
+    "shapes": 30,
+    "connectors": 121,
+    "charts": 17,
+    "tables": 4,
+    "smartart": 0,
+    "svg": 0,
+    "raster": 0,
+    "media": 0,
+    "groups": 0,
+    "slides": 12
+   },
+   "roundTrip": {
+    "signatures": 168,
+    "lost": 0,
+    "lostByKind": {},
+    "transitions": 0,
+    "transitionsKept": 0,
+    "animatedSlides": 0,
+    "animatedSlidesKept": 0,
+    "rebuildError": null
+   }
+  },
+  {
+   "label": "Structure",
+   "path": "examples/guide/06-structure-and-presentation/deck.html",
+   "wallMs": [
+    94.9,
+    95.1,
+    93.3,
+    98.6,
+    96.6
+   ],
+   "reportedMs": [
+    82.2,
+    82.6,
+    80.9,
+    85.1,
+    82.8
+   ],
+   "bytes": 307570,
+   "objects": {
+    "text": 121,
+    "shapes": 20,
+    "connectors": 0,
+    "charts": 0,
+    "tables": 0,
+    "smartart": 0,
+    "svg": 0,
+    "raster": 6,
+    "media": 0,
+    "groups": 4,
+    "slides": 5
+   },
+   "roundTrip": {
+    "signatures": 56,
+    "lost": 0,
+    "lostByKind": {},
+    "transitions": 4,
+    "transitionsKept": 4,
+    "animatedSlides": 2,
+    "animatedSlidesKept": 2,
+    "rebuildError": null
+   }
+  },
+  {
+   "label": "Transit ridership",
+   "path": "examples/guide/10-cookbook/transit-ridership/deck.html",
+   "wallMs": [
+    122.2,
+    119.4,
+    121.1,
+    118.7,
+    116.4
+   ],
+   "reportedMs": [
+    109.2,
+    105.7,
+    108.3,
+    105.7,
+    103.5
+   ],
+   "bytes": 82676,
+   "objects": {
+    "text": 106,
+    "shapes": 34,
+    "connectors": 109,
+    "charts": 13,
+    "tables": 2,
+    "smartart": 0,
+    "svg": 0,
+    "raster": 0,
+    "media": 0,
+    "groups": 0,
+    "slides": 7
+   },
+   "roundTrip": {
+    "signatures": 182,
+    "lost": 0,
+    "lostByKind": {},
+    "transitions": 7,
+    "transitionsKept": 7,
+    "animatedSlides": 0,
+    "animatedSlidesKept": 0,
+    "rebuildError": null
+   }
+  },
+  {
+   "label": "Decision brief",
+   "path": "examples/guide/10-cookbook/decision-brief/deck.html",
+   "wallMs": [
+    99.9,
+    104.6,
+    96.6,
+    96.2,
+    96.8
+   ],
+   "reportedMs": [
+    85.9,
+    91.4,
+    83.9,
+    83.1,
+    84.1
+   ],
+   "bytes": 34784,
+   "objects": {
+    "text": 64,
+    "shapes": 108,
+    "connectors": 0,
+    "charts": 3,
+    "tables": 1,
+    "smartart": 0,
+    "svg": 0,
+    "raster": 0,
+    "media": 0,
+    "groups": 0,
+    "slides": 4
+   },
+   "roundTrip": {
+    "signatures": 78,
+    "lost": 0,
+    "lostByKind": {},
+    "transitions": 3,
+    "transitionsKept": 3,
+    "animatedSlides": 0,
+    "animatedSlidesKept": 0,
+    "rebuildError": null
+   }
+  },
+  {
+   "label": "Annual review",
+   "path": "examples/guide/10-cookbook/annual-review/deck.html",
+   "wallMs": [
+    275.1,
+    279.0,
+    283.0,
+    274.1,
+    272.1
+   ],
+   "reportedMs": [
+    262.3,
+    266.7,
+    270.8,
+    262.1,
+    260.1
+   ],
+   "bytes": 290949,
+   "objects": {
+    "text": 255,
+    "shapes": 136,
+    "connectors": 45,
+    "charts": 11,
+    "tables": 1,
+    "smartart": 0,
+    "svg": 50,
+    "raster": 0,
+    "media": 0,
+    "groups": 2,
+    "slides": 14
+   },
+   "roundTrip": {
+    "signatures": 1064,
+    "lost": 0,
+    "lostByKind": {},
+    "transitions": 14,
+    "transitionsKept": 14,
+    "animatedSlides": 13,
+    "animatedSlidesKept": 11,
+    "rebuildError": null
+   }
+  },
+  {
+   "label": "Launch film",
+   "path": "examples/transitions/presentlib-trailer/deck.html",
+   "wallMs": [
+    181.2,
+    179.7,
+    181.4,
+    175.2,
+    177.8
+   ],
+   "reportedMs": [
+    167.7,
+    166.6,
+    167.8,
+    162.8,
+    165.7
+   ],
+   "bytes": 181542,
+   "objects": {
+    "text": 215,
+    "shapes": 187,
+    "connectors": 0,
+    "charts": 4,
+    "tables": 1,
+    "smartart": 1,
+    "svg": 16,
+    "raster": 0,
+    "media": 0,
+    "groups": 0,
+    "slides": 41
+   },
+   "roundTrip": {
+    "signatures": 666,
+    "lost": 0,
+    "lostByKind": {},
+    "transitions": 41,
+    "transitionsKept": 41,
+    "animatedSlides": 36,
+    "animatedSlidesKept": 36,
+    "rebuildError": null
+   }
+  },
+  {
+   "label": "Escape Velocity film",
+   "path": "examples/guide/10-cookbook/escape-velocity/deck.html",
+   "wallMs": [
+    1256.1,
+    1282.9,
+    1280.9,
+    1274.6,
+    1293.6
+   ],
+   "reportedMs": [
+    1233.2,
+    1258.6,
+    1257.4,
+    1258.2,
+    1268.7
+   ],
+   "bytes": 26358307,
+   "objects": {
+    "text": 1646,
+    "shapes": 386,
+    "connectors": 0,
+    "charts": 0,
+    "tables": 0,
+    "smartart": 0,
+    "svg": 184,
+    "raster": 42,
+    "media": 12,
+    "groups": 331,
+    "slides": 33
+   },
+   "roundTrip": {
+    "signatures": 3141,
+    "lost": 0,
+    "lostByKind": {},
+    "transitions": 33,
+    "transitionsKept": 33,
+    "animatedSlides": 33,
+    "animatedSlidesKept": 23,
+    "rebuildError": null
+   }
+  },
+  {
+   "label": "Animation catalog",
+   "path": "examples/animations/catalog.html",
+   "wallMs": [
+    309.3,
+    354.1,
+    304.8,
+    304.8,
+    300.6
+   ],
+   "reportedMs": [
+    295.8,
+    340.2,
+    291.3,
+    289.3,
+    287.0
+   ],
+   "bytes": 930075,
+   "objects": {
+    "text": 1883,
+    "shapes": 0,
+    "connectors": 0,
+    "charts": 0,
+    "tables": 0,
+    "smartart": 0,
+    "svg": 0,
+    "raster": 0,
+    "media": 1,
+    "groups": 0,
+    "slides": 471
+   },
+   "roundTrip": {
+    "signatures": 1137,
+    "lost": 0,
+    "lostByKind": {},
+    "transitions": 0,
+    "transitionsKept": 0,
+    "animatedSlides": 471,
+    "animatedSlidesKept": 471,
+    "rebuildError": null
+   }
+  }
+ ],
+ "oneMinuteLoad": {
+  "min": 20.45,
+  "max": 21.11,
+  "samples": 26
+ }
+}

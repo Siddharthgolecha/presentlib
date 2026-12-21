@@ -1,0 +1,94 @@
+{
+ "source": "tools/make_demo_video.py: presentlib build --png for each step, then a frames deck built the same way, joined with ffmpeg",
+ "binary": "presentlib 0.8.0",
+ "video": {
+  "file": "media/rebuild-demo.mp4",
+  "poster": "media/rebuild-demo-poster.png",
+  "seconds": 11.4,
+  "bytes": 179205,
+  "width": 960,
+  "height": 540,
+  "streams": [
+   "video"
+  ],
+  "fps": 25,
+  "holdSeconds": 2.2
+ },
+ "steps": [
+  {
+   "n": 1,
+   "change": "Start with a title",
+   "lines": 8,
+   "changed": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8
+   ],
+   "ms": 37.2,
+   "slides": 1,
+   "objects": 1,
+   "terminal": "$ presentlib build step-1.html --strict -o step-1.pptx --png step-1\nwrote step-1.pptx (1 slides in 37.2ms)\nwrote step-1/slide-1.png"
+  },
+  {
+   "n": 2,
+   "change": "Add three stat cards",
+   "lines": 13,
+   "changed": [
+    7,
+    8,
+    9,
+    10,
+    11
+   ],
+   "ms": 39.3,
+   "slides": 1,
+   "objects": 7,
+   "terminal": "$ presentlib build step-2.html --strict -o step-2.pptx --png step-2\nwrote step-2.pptx (1 slides in 39.3ms)\nwrote step-2/slide-1.png"
+  },
+  {
+   "n": 3,
+   "change": "Add a native chart",
+   "lines": 18,
+   "changed": [
+    12,
+    13,
+    14,
+    15,
+    16
+   ],
+   "ms": 37.2,
+   "slides": 1,
+   "objects": 8,
+   "terminal": "$ presentlib build step-3.html --strict -o step-3.pptx --png step-3\nwrote step-3.pptx (1 slides in 37.2ms)\nwrote step-3/slide-1.png"
+  },
+  {
+   "n": 4,
+   "change": "Give the cards a background in CSS",
+   "lines": 19,
+   "changed": [
+    4
+   ],
+   "ms": 37.7,
+   "slides": 1,
+   "objects": 11,
+   "terminal": "$ presentlib build step-4.html --strict -o step-4.pptx --png step-4\nwrote step-4.pptx (1 slides in 37.7ms)\nwrote step-4/slide-1.png"
+  },
+  {
+   "n": 5,
+   "change": "Change the slide size to 4:3",
+   "lines": 19,
+   "changed": [
+    1
+   ],
+   "ms": 37.5,
+   "slides": 1,
+   "objects": 11,
+   "terminal": "$ presentlib build step-5.html --strict -o step-5.pptx --png step-5\nwrote step-5.pptx (1 slides in 37.5ms)\nwrote step-5/slide-1.png"
+  }
+ ]
+}

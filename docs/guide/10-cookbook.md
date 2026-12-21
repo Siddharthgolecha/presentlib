@@ -1,603 +1,57 @@
 # 10. Cookbook
 
-The earlier chapters teach one feature family at a time. This chapter combines them into seven complete decks you can copy and adapt, then points to two larger reference decks.
+The earlier chapters teach one feature family at a time. This chapter combines them into ten complete decks you can copy and adapt.
 
 | I need to... | Scenario | Chapters combined |
 |---|---|---|
-| Refresh a recurring report from a data extract | [Quarterly report from CSV](#scenario-1-quarterly-report-from-csv) | [05](05-data-driven-decks.md), [04](04-data-visualization.md), [06](06-structure-and-presentation.md), [02](02-layout-and-styling.md) |
-| Tell a story and make an ask | [Pitch deck](#scenario-2-pitch-deck) | [02](02-layout-and-styling.md), [03](03-content.md), [04](04-data-visualization.md), [06](06-structure-and-presentation.md) |
-| Deliver decks that must use the company template | [Branded deck on a template](#scenario-3-branded-deck-on-a-template) | [07](07-templates-and-reuse.md), [02](02-layout-and-styling.md), [06](06-structure-and-presentation.md) |
-| Keep an interactive roadmap current as milestones change | [Data-driven interactive Morph deck](#scenario-4-data-driven-interactive-morph-deck) | [02](02-layout-and-styling.md), [05](05-data-driven-decks.md), [06](06-structure-and-presentation.md) |
-| Play a long, sourced story on its own, like a film | [Self-running cinematic film](#scenario-5-self-running-cinematic-film) | [02](02-layout-and-styling.md), [03](03-content.md), [05](05-data-driven-decks.md), [06](06-structure-and-presentation.md) |
-| Present a company's published results with dense infographics | [Annual results review from published statements](#scenario-6-annual-results-review-from-published-statements) | [04](04-data-visualization.md), [05](05-data-driven-decks.md), [02](02-layout-and-styling.md), [06](06-structure-and-presentation.md) |
-| Ask a director to choose between a pilot and a change to the release plan | [Decision brief for a test pilot](#scenario-7-decision-brief-for-a-test-pilot) | [04](04-data-visualization.md), [05](05-data-driven-decks.md), [06](06-structure-and-presentation.md) |
+| Present a company's published results with dense infographics | [Annual results review from published statements](#scenario-1-annual-results-review-from-published-statements) | [04](04-data-visualization.md), [05](05-data-driven-decks.md), [02](02-layout-and-styling.md), [06](06-structure-and-presentation.md) |
+| Play a long, sourced story on its own, like a film | [Self-running cinematic film](#scenario-2-self-running-cinematic-film) | [02](02-layout-and-styling.md), [03](03-content.md), [05](05-data-driven-decks.md), [06](06-structure-and-presentation.md) |
+| Teach an algorithm step by step, with every number computed as the deck builds | [Quantum algorithm walkthrough, simulated as the deck builds](#scenario-3-quantum-algorithm-walkthrough-simulated-as-the-deck-builds) | [03](03-content.md), [04](04-data-visualization.md), [05](05-data-driven-decks.md), [06](06-structure-and-presentation.md) |
+| Give a research talk whose numbers are recomputed from open data and checked against the papers | [Research talk on quantum error correction below threshold](#scenario-4-research-talk-on-quantum-error-correction-below-threshold) | [04](04-data-visualization.md), [05](05-data-driven-decks.md), [03](03-content.md), [06](06-structure-and-presentation.md) |
+| Explain how a system works to engineers, with its own numbers | [Engineering conference talk from the repository](#scenario-5-engineering-conference-talk-from-the-repository) | [03](03-content.md), [04](04-data-visualization.md), [05](05-data-driven-decks.md), [06](06-structure-and-presentation.md) |
+| Build the same deck in several languages, including a right-to-left one, in CI | [Child survival report in English, French and Arabic from one source](#scenario-6-child-survival-report-in-english-french-and-arabic-from-one-source) | [05](05-data-driven-decks.md), [03](03-content.md), [08](08-integration.md), [09](09-quality-and-pitfalls.md) |
+| Refresh a recurring report from open data | [Transit ridership report from open data](#scenario-7-transit-ridership-report-from-open-data) | [05](05-data-driven-decks.md), [04](04-data-visualization.md), [06](06-structure-and-presentation.md), [02](02-layout-and-styling.md) |
+| Ship one deck under more than one brand template | [Board pack on two brand templates](#scenario-8-board-pack-on-two-brand-templates) | [07](07-templates-and-reuse.md), [04](04-data-visualization.md), [05](05-data-driven-decks.md) |
+| Run a touch-screen explorer of public data with no presenter | [Kiosk explorer for public climate records](#scenario-9-kiosk-explorer-for-public-climate-records) | [02](02-layout-and-styling.md), [04](04-data-visualization.md), [05](05-data-driven-decks.md), [06](06-structure-and-presentation.md) |
+| Ask for a decision on a CI change, from the repository's own run history | [Decision brief for a CI pilot](#scenario-10-decision-brief-for-a-ci-pilot) | [04](04-data-visualization.md), [05](05-data-driven-decks.md), [06](06-structure-and-presentation.md) |
 
-Every scenario folder is self-contained. It copies nothing from other chapters, so you can copy a folder out of the repository and build it. All commands below run from the repository root with `presentlib` on `PATH`.
-
-```mermaid
-flowchart LR
-  subgraph S1[Scenario 1: Quarterly report]
-    A1[metrics.csv] --> A2[script derives figures] --> A3[charts, table and insights]
-  end
-  subgraph S2[Scenario 2: Pitch deck]
-    B1[Theme and components] --> B2[Diagram, chart and SmartArt] --> B3[Animation, transitions and notes]
-  end
-  subgraph S3[Scenario 3: Branded deck]
-    C1[template-source.html] --> C2[brand-template.pptx] --> C3[Slides bound to placeholders]
-  end
-  subgraph S4[Scenario 4: Interactive Morph deck]
-    D1[tabs.json] --> D2[script computes slide states] --> D3[Linked slides with Morph]
-  end
-  subgraph S5[Scenario 5: Self-running film]
-    E1[Narration and facts in JSON] --> E2[reading time sets every cue] --> E3[Scenes that advance on their own]
-  end
-  subgraph S6[Scenario 6: Annual results review]
-    G1[Statement lines in JSON] --> G2[script reconciles and derives figures] --> G3[Flows, map, charts and table]
-  end
-  subgraph S7[Scenario 7: Decision brief]
-    G1[CI timing data] --> G2[Causes and fixes] --> G3[Pilot or revised release plan]
-  end
-```
-
-## Scenario 1: Quarterly report from CSV
-
-**Problem.** A report is rebuilt every period from a spreadsheet export. Retyping figures, redrawing charts and re-checking totals by hand wastes time and introduces mismatches between slides.
-
-**Files.** [`deck.html`](../../examples/guide/10-cookbook/quarterly-report/deck.html) and [`metrics.csv`](../../examples/guide/10-cookbook/quarterly-report/metrics.csv).
-
-```sh
-presentlib lint  examples/guide/10-cookbook/quarterly-report/deck.html --strict --accessibility
-presentlib build examples/guide/10-cookbook/quarterly-report/deck.html --strict \
-  -o report.pptx --svg report-preview
-```
-
-**Features combined.**
-
-- `loadCSV` and one `<script>` that derives every figure ([chapter 5](05-data-driven-decks.md)).
-- A custom `insight` component with a `<slot />`, plus built-in `stat` ([chapter 5](05-data-driven-decks.md)).
-- `p-if` to switch the churn sentence between two states, and `p-for` to generate table rows.
-- Native column and line charts with `alt` text, and a table ([chapter 4](04-data-visualization.md)).
-- `<section>`, `<footer>` with `<slide-number />`, and speaker notes ([chapter 6](06-structure-and-presentation.md)).
-
-### The core: load once, derive everything
-
-```html
-<script>
-  export const rows = loadCSV("metrics.csv");
-  const sum = (key) => rows.reduce((total, r) => total + r[key], 0);
-  export const margin = Math.round(((sum("revenue") - sum("cost")) / sum("revenue")) * 100);
-  export const months = rows.map(r => r.month).join(", ");
-  export const revenueSeries = rows.map(r => r.revenue).join(", ");
-  export const watch = rows.filter(r => r.churned > 12);
-</script>
-
-<chart kind="column" categories="{{ months }}" alt="...">
-  <series name="Revenue ($M)" values="{{ revenueSeries }}" />
-</chart>
-<tr p-for="t in table"><td>{{ t.month }}</td><td>{{ t.margin }}%</td></tr>
-```
-
-The script runs at build time. The `.pptx` contains no JavaScript, only the resulting text, native charts and table cells. Chart `categories` and `values` take comma-separated text, so the script joins arrays into strings.
+Every scenario folder is self-contained. It reads no files outside its folder, so you can copy a folder out of the repository and build it. The branded deck keeps identical copies of chapter 7's template source and data, and the two quantum talks keep identical copies of the circuit component in [`quantum-circuit/`](../../examples/guide/10-cookbook/quantum-circuit/README.md). CI checks that the copies still match. All commands below run from the repository root with `presentlib` on `PATH`.
 
 ```mermaid
 flowchart LR
-  Csv[metrics.csv] -->|loadCSV| Rows[rows]
-  Rows --> Derived[growth, margin, best month, watch list]
-  Derived --> Text[Headline and insight cards]
-  Derived --> Chart[Native charts]
-  Derived --> Table[Table rows with p-for]
-  Text --> Pptx[report.pptx]
-  Chart --> Pptx
-  Table --> Pptx
+  subgraph S1[Scenario 1: Annual results review]
+    N1a[Statement lines in JSON] --> N1b[script reconciles and derives figures] --> N1c[Flows, map, charts and table]
+  end
+  subgraph S2[Scenario 2: Self-running film]
+    N2a[Narration and facts in JSON] --> N2b[reading time sets every cue] --> N2c[Scenes that advance on their own]
+  end
+  subgraph S3[Scenario 3: Quantum algorithm walkthrough]
+    N3a[Circuits as JSON] --> N3b[state-vector simulation in the deck script] --> N3c[Circuits, Dirac states and probability charts]
+  end
+  subgraph S4[Scenario 4: QEC research talk]
+    N4a[Zenodo decoder predictions in JSON] --> N4b[script fits Lambda and checks the papers] --> N4c[Log charts, circuits, equations and references]
+  end
+  subgraph S5[Scenario 5: Conference talk]
+    N5a[Crate graph, builds, CI and releases in JSON] --> N5b[script checks layers and derives figures] --> N5c[Morph code walk, diagrams and a video demo]
+  end
+  subgraph S6[Scenario 6: Multilingual report]
+    N6a[wdi.json and three locale files] --> N6b[script checks translations, reconciles and formats] --> N6c[English, French and Arabic decks from CI]
+  end
+  subgraph S7[Scenario 7: Ridership report]
+    N7a[journeys.csv from fetch_data.py] --> N7b[script reconciles and derives figures] --> N7c[Baseline, small multiples, table and exceptions]
+  end
+  subgraph S8[Scenario 8: Board pack on two brands]
+    N8a[template-source.html and a brand stylesheet] --> N8b[One template per brand] --> N8c[One deck built against each]
+  end
+  subgraph S9[Scenario 9: Kiosk explorer]
+    N9a[Public climate data and tabs.json] --> N9b[script checks and derives figures] --> N9c[Linked slides with Morph]
+  end
+  subgraph S10[Scenario 10: Decision brief]
+    N10a[Actions run history in JSON] --> N10b[script reconciles, traces and projects] --> N10c[Pilot or keep the workflows]
+  end
 ```
 
-![Preview of the trend slide of the quarterly report, a native column chart of revenue and cost](../images/guide/10-cookbook/quarterly-trend.png)
-
-*The trend slide of the quarterly report: revenue and cost columns for six months, produced from `metrics.csv`. This is a preview rendered by presentlib, not a PowerPoint screenshot.*
-
-### What the example does and why it matters
-
-- **Headline from data.** The title `Revenue grew {{ growth }}% across the half` is computed. When the CSV changes, the claim changes with it, so a headline can no longer disagree with the chart.
-- **Best month and churn watch-list from data.** `best` and `watch` are found by `reduce` and `filter`. The churn threshold is one constant, `churnLimit`.
-- **Two `p-if` paragraphs with opposite conditions.** There is no `else` in the template language, so the example writes `watch.length > 0` and `watch.length == 0`.
-- **Sections.** The slides are grouped into `Summary`, `Trends` and `Detail`, which shows as native PowerPoint sections. Sections do not change layout.
-
-Result with the supplied CSV: 4 slides, `$27.7M` revenue, 47% growth, 29% margin, 61 customers lost, and April flagged as the only month above the churn limit of 12.
-
-### Design decisions
-
-| Decision | Reason |
-|---|---|
-| One script block at the top, no logic in the slides | The slides stay readable markup. A reviewer checks arithmetic in one place. |
-| Derived columns computed once in `table` | `toFixed` and margin rounding happen once, so every slide that shows them agrees. |
-| Native chart instead of an image | Recipients can open **Edit Data** in PowerPoint. Edits that should survive the next build belong in the CSV. |
-| `alt` on charts | `lint --accessibility` reports charts without a description. The text can use `{{ }}`. |
-| `insight` as a component | The two cards share one structure and style. A third card is one more tag. |
-
-### Alternative: no data loading
-
-Without the script, the same deck needs the numbers typed in four places (cards, headline, chart attributes and table rows). Each period you edit all four, and nothing stops them drifting. With the CSV the edit is one file. A misspelt column name is not an error: a missing property on an object gives an empty string (see [JavaScript and templates](../js-templates.md#errors)), so check the rendered numbers after any rename. See the before and after in [chapter 5](05-data-driven-decks.md).
-
-### Edge cases
-
-- **Empty CSV cells stay `""`.** `loadCSV` converts only values that parse as numbers. `total + ""` concatenates text in JavaScript, so guard or convert a column before summing it if it can be empty.
-- **Paths are relative to the main deck.** `loadCSV("metrics.csv")` resolves against `deck.html`'s directory. Absolute paths and paths containing `..` are rejected.
-- **The script has a 500 ms budget** for the whole expansion. Pre-aggregate very large extracts before they reach the deck.
-- **The `p-for` table has a fixed slide height.** Six rows fit in the supplied CSV. If the period grows, check the slide with `build --svg`, or split the table over two slides with a second `p-for` over a slice, such as `table.slice(0, 6)`.
-- **`{{ }}` is never interpolated in `<style>`.** To colour from data, set the value in an attribute, as the `insight` component does with `color="{{ accent }}"`.
-- **Component attributes named like JavaScript reserved words** (`class`, `for`, `default`) can fail. The `insight` props are `label`, `value` and `accent` for that reason.
-
-### Adaptation checklist
-
-1. Replace `metrics.csv`. Keep the column names, or rename them in the script in one pass.
-2. Keep rows in chronological order. `first` and `last` depend on it.
-3. Update the title, `author`, `company` and footer text.
-4. Change `--accent` in `:root` and the series colours to your palette.
-5. Decide the churn threshold, or replace the watch-list with the exception that matters to you.
-6. Re-read every narrative sentence. A computed headline is still an editorial claim.
-7. Run `lint --strict --accessibility`, then `build --strict --svg` and look at every slide.
-
-## Scenario 2: Pitch deck
-
-**Problem.** A pitch has few slides and a lot of design. It must stay consistent, show a product flow and a roadmap, and carry the presenter's script.
-
-**Files.** [`deck.html`](../../examples/guide/10-cookbook/pitch-deck/deck.html).
-
-```sh
-presentlib lint  examples/guide/10-cookbook/pitch-deck/deck.html --strict --accessibility
-presentlib build examples/guide/10-cookbook/pitch-deck/deck.html --strict \
-  -o pitch.pptx --svg pitch-preview
-presentlib dev examples/guide/10-cookbook/pitch-deck/deck.html
-```
-
-**Features combined.**
-
-- Dark theme, one `:root` accent variable and a small set of classes ([chapter 2](02-layout-and-styling.md)).
-- `row` and `column` with `flex` for the card rows and the chart plus statistics split ([chapter 2](02-layout-and-styling.md)).
-- A `benefit` component using `<icon>` ([chapters 3](03-content.md) and [5](05-data-driven-decks.md)).
-- A Mermaid `<diagram>` that becomes native shapes and connectors ([chapter 3](03-content.md)).
-- A line chart and `stat` figures ([chapter 4](04-data-visualization.md)).
-- A native `<smartart>` roadmap ([chapter 4](04-data-visualization.md)).
-- A deck-wide Fade transition, per-slide Push with an exact duration, and grouped cards with CSS animation presets. Each slide has `<notes>` ([chapter 6](06-structure-and-presentation.md)).
-
-### Key fragments
-
-```html
-<style>
-  .problem-card { animation: pptx-entrance-fade 350ms; }
-  .follow-on { animation-trigger: after-previous; }
-</style>
-
-<!-- Inside the Problem slide -->
-<box class="card problem-card" flex="1" group style="animation-order: 1">...</box>
-<box class="card problem-card follow-on" flex="1" group style="animation-order: 2">...</box>
-
-<!-- Roadmap as native, editable SmartArt -->
-<smartart type="chevron" quick-style="gradient" color-scheme="colorful" height="130pt"
-          alt="Roadmap in four steps: pilot, launch, scale and break-even.">
-  <item title="Q1: Pilot">Five carriers live</item>
-  ...
-</smartart>
-```
-
-```mermaid
-flowchart LR
-  P[Problem: three cards fade in] --> S[Solution: three benefit cards]
-  S --> A[Architecture: flowchart diagram]
-  A --> T[Traction: chart and stats]
-  T --> R[Roadmap: SmartArt]
-```
-
-![Preview of the pitch deck architecture slide, a flowchart drawn from text as shapes and connectors](../images/guide/10-cookbook/pitch-architecture.png)
-
-*The architecture slide of the pitch deck: a flowchart written as text and laid out by presentlib. This is a preview rendered by presentlib, not a PowerPoint screenshot.*
-
-![Preview of the pitch deck roadmap slide, a four-step chevron SmartArt](../images/guide/10-cookbook/pitch-roadmap.png)
-
-*The roadmap slide of the pitch deck: four chevron steps from native SmartArt. This is a preview rendered by presentlib, not a PowerPoint screenshot.*
-
-### What the example does and why it matters
-
-- **Slide 2, Problem.** Three big-number cards fade in in order. The first card starts on click, the others follow it automatically (`after-previous`), so the presenter clicks once.
-- **Slide 3, Solution.** One `benefit` component is used three times. Changing the card style means editing the component.
-- **Slide 4, Architecture.** The flowchart is text in the file. The layout engine places and routes it, and the result is editable shapes in PowerPoint.
-- **Slide 5, Traction.** A chart takes two thirds and three `stat` figures one third. The numbers carry the claim and the chart carries the shape.
-- **Slide 6, Roadmap.** SmartArt lets a non-author change the text in PowerPoint when dates move, without rebuilding.
-- **Speaker notes.** Every slide has `<notes>`. The slide shows the point and the notes hold what to say.
-
-### Design decisions
-
-| Decision | Reason |
-|---|---|
-| Animation only on the Problem slide | Reveal where the sequence is the message. Elsewhere it adds clicks. |
-| `after-previous` for the second and third card | One click reveals the whole sequence. |
-| 350 ms Fade by default, 550 ms Push into Solution and Traction, `transition="none"` on Ask | The two pushes mark changes in the topic, and the final ask appears immediately. |
-| Icons marked `decorative` | The card heading already names each benefit, so a screen reader should skip the glyph. |
-| `alt` on the diagram, chart and SmartArt | `lint --accessibility` flags these without a description. |
-| SmartArt for the roadmap, shapes for the flow | A process list fits SmartArt. A branching flow needs connectors, so it is a diagram. |
-
-### Alternative: hand-placed shapes
-
-Drawing the flow with positioned boxes and connectors needs coordinates for every node and rerouted arrows when a label grows. The `<diagram>` form states only the relationships. See the before and after in [chapter 3](03-content.md).
-
-### Edge cases
-
-- **Row alignment changes card height.** With `align="start"` on a row, cards are only as tall as their content, so cards with different text lengths end up uneven. The Problem row omits it so the cards stretch to the same height, and omits `flex="1"` so the row does not fill the slide. This was found by reviewing the rendered slides.
-- **Rehearse the Problem slide.** In Studio Presenter or PowerPoint Slide Show, advance once and check that all three cards fade in as complete groups. `animation-order` sets their order. `animation-trigger` lets the second and third cards follow automatically.
-- **Mermaid is a subset.** A Mermaid syntax error is reported as a lint warning (see [chapter 3](03-content.md)). Keep `--strict` on.
-- **Unknown icon names render nothing.** The names in the example are built-in Lucide names.
-- **Component props arrive as strings.** `{{ icon }}` is passed through as text.
-- **SmartArt text must fit.** `lint` reports items whose text does not fit, so shorten labels or raise `height`.
-
-### Adaptation checklist
-
-1. Replace the copy and the three problem statistics. Keep each number on one line.
-2. Change `--accent` and the `theme` (`default`, `plex` or `dark`).
-3. Rewrite the flowchart. Keep node labels short.
-4. Replace the traction numbers, the chart categories and the `stat` figures together, and keep their units consistent.
-5. Rewrite the notes last. They are the part reviewers skip.
-6. Run `lint --strict --accessibility` and review each SVG.
-
-## Scenario 3: Branded deck on a template
-
-**Problem.** The organisation requires its own `.pptx` template. Slides must inherit its theme, fonts, masters and layouts, and text must land in native placeholders instead of free-floating text boxes.
-
-**Files.** In [`branded-deck/`](../../examples/guide/10-cookbook/branded-deck/deck.html):
-
-| File | Role |
-|---|---|
-| [`deck.html`](../../examples/guide/10-cookbook/branded-deck/deck.html) | The content deck. It sets `template="brand-template.pptx"`. |
-| [`template-source.html`](../../examples/guide/10-cookbook/branded-deck/template-source.html) | A presentlib deck that defines three `<layout>` elements. |
-| [`make-template.py`](../../examples/guide/10-cookbook/branded-deck/make-template.py) | Adds placeholders and brand colours and fonts to the built file. |
-| [`make-template.sh`](../../examples/guide/10-cookbook/branded-deck/make-template.sh) | Runs the two steps above. |
-| `brand-template.pptx` | The generated template. It is build output and is not stored in the repository. Generate it with `make-template.sh` before building `deck.html`, and regenerate it instead of editing it by hand. |
-
-**Features combined.** `template=`, `<slide layout="...">` by template layout name, `placeholder="title"`, `subTitle`, `body` and `idx:N`, theme inheritance, and `<layout>` as the way to author a template ([chapter 7](07-templates-and-reuse.md), [chapter 2](02-layout-and-styling.md) and [chapter 6](06-structure-and-presentation.md) for notes and transitions).
-
-### Generating the template
-
-No hand-made binary is committed. The template is built from a presentlib deck, so run this step first. `deck.html` fails to build until `brand-template.pptx` exists:
-
-```sh
-# From the repository root, with presentlib on PATH
-bash examples/guide/10-cookbook/branded-deck/make-template.sh
-```
-
-which runs:
-
-```sh
-presentlib build examples/guide/10-cookbook/branded-deck/template-source.html --strict -o "$work/base.pptx"
-python3 examples/guide/10-cookbook/branded-deck/make-template.py "$work/base.pptx" \
-  examples/guide/10-cookbook/branded-deck/brand-template.pptx
-```
-
-Why two steps. In this run, a deck-level `<layout name="Content">` was written to the file as a real slide layout (`ppt/slideLayouts/slideLayout2.xml`, `<p:cSld name="Content">`) with its shapes, such as the thin colour rail. But the layout contained no placeholder shapes, and the theme used presentlib's own colours and fonts. A corporate template needs both, so `make-template.py` (standard library only) adds:
-
-- `title`, `subTitle` and `body` placeholders with fixed positions to each layout, selected by layout name.
-- Brand values for `accent1`, `accent5` and `accent6` in the theme, and `Georgia` and `Arial` as heading and body fonts.
-
-If you already have a corporate `.pptx` or `.potx`, skip this section and point `template=` at it.
-
-```mermaid
-flowchart LR
-  Src[template-source.html with three layout elements] -->|presentlib build| Base[base.pptx]
-  Base -->|make-template.py adds placeholders, colours and fonts| Tpl[brand-template.pptx]
-  Tpl -->|template attribute| Deck[deck.html]
-  Deck -->|presentlib build --strict| Out[Branded deck.pptx]
-```
-
-No slide preview is shown for this scenario. The generated template is not stored in the repository, and in this run the preview did not draw the template layout's artwork (see the edge cases below), so a preview would not show what PowerPoint shows.
-
-### The content deck
-
-```html
-<deck title="Project Atlas: steering update" template="brand-template.pptx" size="16:9">
-  <slide name="Title" layout="Title Slide">
-    <h1 placeholder="title" font-size="40">Project Atlas steering update</h1>
-    <p placeholder="subTitle" class="lead">Programme status for the quarter</p>
-  </slide>
-
-  <slide name="Next steps" layout="Two Content">
-    <h1 placeholder="title">Decisions needed</h1>
-    <box placeholder="idx:1" class="card">...</box>
-    <box placeholder="idx:2" class="card">...</box>
-  </slide>
-</deck>
-```
-
-### What the example does and why it matters
-
-- **Theme inheritance.** The deck has no `theme` attribute, so the template's theme colours and fonts become the deck theme. The `primary` token resolves to the template's `accent1` (`#0B6E69`), `orange` to `accent6` and `red` to `accent5`. The headings render in Georgia and the body in Arial, with no font declarations in the deck.
-- **Layout by name.** `layout="Title Slide"` selects the template layout, case-insensitively. Layouts and masters are copied unchanged into the output.
-- **Placeholders.** `placeholder="title"` places the element at the layout placeholder's position and size and writes it as a native placeholder. Slide 3 uses `idx:1` and `idx:2` for the two content areas. Elements without a `placeholder` lay out normally.
-- **Result.** Slide 1 has `title` and `subTitle` placeholders, slide 2 a `title`, and slide 3 a `title` plus `body` idx 1 and 2 (checked in `ppt/slides/slideN.xml`).
-- **Why it matters.** Restyling the brand means regenerating or replacing one file. The content deck does not change.
-
-### Design decisions
-
-| Decision | Reason |
-|---|---|
-| Template generated from a deck | The workflow is reviewable text, and the template can be rebuilt in CI. |
-| Layout names match standard PowerPoint names (`Title Slide`, `Content`, `Two Content`) | Readers and tools expect these names. |
-| Content deck holds no theme, font or colour overrides | Overrides would fight the template. The `.card` class uses only theme tokens. |
-| `placeholder` on the heading and the body container | The title becomes a native title placeholder. A `box` with children can fill a body placeholder. |
-
-### Alternative: no template, one deck-level `<layout>`
-
-When PowerPoint masters are not required, define `<layout name="content"><slot /></layout>` in the deck and use `<slide layout="content">`. That is the same mechanism that `template-source.html` uses to author the template, but the output has no corporate theme or placeholders. Choose a template when the organisation provides one. Choose a deck-level `<layout>` for repeated structure in a standalone deck. See [chapter 7](07-templates-and-reuse.md).
-
-### Edge cases
-
-Observed in this environment, with `presentlib lint ... --strict`:
-
-- **Unknown layout name.** `<slide layout="Nope">` with a template gave `warning: <slide> references unknown layout 'Nope'` and exit code 1 under `--strict`.
-- **Template and deck layout together.** A deck with `template=` and a `<layout>` used by a slide gave `warning: HTML layout 'x' cannot be used with a corporate template` and exit code 1. Use the template's layouts or drop the template.
-- **Theme tokens beyond the six accents keep built-in values.** `green`, `neutral` and others are not mapped from the template. The deck's `stat` figure for `green` still uses the built-in green. Set a custom token in `:root` (for example `--green: #...`) if you need it to match.
-- **Preview versus PowerPoint.** In this run the SVG and PNG preview from `build --svg` and `--png` did not draw the template layout's rail shape. A LibreOffice render made by `presentlib verify` did. Judge template artwork in the real viewer, not only in the preview.
-- **Templates are read from disk.** They are not available in the WebAssembly build.
-- **`--template FILE` overrides** `<deck template>`, so CI can swap the template without editing the deck.
-
-`presentlib verify` needs LibreOffice. It was run on this deck in this environment (`soffice` was present) and produced a PDF with the layout, fonts and placeholders as expected.
-
-### Adaptation checklist
-
-1. Start from your own `.pptx` or `.potx`, or edit `template-source.html` and `make-template.py` for the layouts, positions, colours and fonts you need.
-2. Keep layout names unchanged between the template and every `<slide layout>`.
-3. Put `placeholder` on exactly the elements that should become native placeholders.
-4. Remove `theme`, font and colour overrides from the content deck.
-5. Rebuild the template after any brand change, then run `lint --strict` on the deck.
-6. Open the result in PowerPoint and confirm the text sits in the placeholders you expect.
-
-## Scenario 4: Data-driven interactive Morph deck
-
-**Problem.** A roadmap uses the same tabs and milestones across five slides. Editing each slide by hand can leave highlights out of place, links pointing to old destinations, and PowerPoint's `!!` names out of sync.
-
-**Files.** [`deck.html`](../../examples/guide/10-cookbook/morph-tabs/deck.html) and [`tabs.json`](../../examples/guide/10-cookbook/morph-tabs/tabs.json).
-
-```sh
-presentlib lint examples/guide/10-cookbook/morph-tabs/deck.html --strict --accessibility
-presentlib build examples/guide/10-cookbook/morph-tabs/deck.html --strict \
-  -o orbital-relay.pptx --svg orbital-relay-svg --png orbital-relay-png
-presentlib verify --native examples/guide/10-cookbook/morph-tabs/deck.html
-presentlib dev examples/guide/10-cookbook/morph-tabs/deck.html
-```
-
-**Features combined.**
-
-- Flexbox accordion layout (`.panel` at `72pt` vs. `.panel.open` at `flex: 1`) with layered `box-shadow` depth and gradients ([chapter 2](02-layout-and-styling.md)).
-- A `loadJSON` script and nested `p-for` / `p-if` loops to generate the cover and all five accordion states with zero coordinate math ([chapter 5](05-data-driven-decks.md)).
-- Full-height clickable tab spines (`<a href="#...">`), object Morph, and speaker notes ([chapter 6](06-structure-and-presentation.md)).
-
-### The core: let Flexbox compute accordion geometry, loop slides with `p-for`
-
-Each JSON row describes one phase, including its tonal gradient stops, accent, summary, two KPI figures, and speaker notes. Instead of calculating `x` coordinates in JavaScript, a Flexbox `<row class="accordion">` lays out all five `<box>` panels: collapsed panels use `.panel` (`width: 72pt`) and the active panel adds `.open` (`flex: 1`). Every panel carries stable `morph-id` values (`panel-{{ t.id }}`, `bar-{{ t.id }}`, `num-{{ t.id }}`, `vlabel-{{ t.id }}`), so PowerPoint and Studio sweep the vertical curtains across the canvas smoothly.
-
-```html
-<script>
-  export const tabs = loadJSON("tabs.json").map((t) => ({
-    ...t,
-    grad: `linear-gradient(165deg, ${t.bgTop} 0%, ${t.bgBottom} 100%)`,
-  }));
-</script>
-
-<slide p-for="(active, activeIdx) in tabs" name="{{ active.slug }}"
-       transition="morph" transition-option="objects" transition-duration="750ms">
-  <row class="accordion">
-    <box p-for="(t, idx) in tabs" class="{{ idx === activeIdx ? 'panel open' : 'panel' }}">
-      <shape class="bg" style="background: {{ t.grad }};" morph-id="panel-{{ t.id }}" />
-      <shape class="bar" fill="{{ t.accent }}" morph-id="bar-{{ t.id }}" />
-      <p class="num" morph-id="num-{{ t.id }}">{{ t.num }}</p>
-      <a p-if="idx !== activeIdx" href="#{{ t.slug }}"><shape class="hit" /></a>
-      <!-- Editorial content rendered inside the active panel with p-if -->
-    </box>
-  </row>
-</slide>
-```
-
-```mermaid
-flowchart LR
-  Data[tabs.json] --> Script[Build tonal gradients]
-  Script --> Loop[Generate five slides with p-for]
-  Loop --> Flex[Flexbox sizes .panel vs .panel.open]
-  Loop --> Links[Link each collapsed spine to its slug]
-  Loop --> Morph[Reuse Morph names across states]
-  Flex --> Deck[Editable PowerPoint deck]
-  Links --> Deck
-  Morph --> Deck
-```
-
-![Orbital Relay Phase 03 expanded between two collapsed vertical tabs on the left and two on the right](../images/guide/10-cookbook/morph-tabs.png)
-
-*Phase 03 of the Orbital Relay accordion. In Studio Presenter or PowerPoint Slide Show, click any vertical strip to sweep the panels left or right and open that phase.*
-
-### What the example does and why it matters
-
-- **Closed-book cover.** All five color-graded vertical tabs park along the right edge (`600..960pt`) alongside the hero title. Advancing or clicking **Open Phase 01** sweeps the first panel open across the canvas.
-- **Five full-height accordion slides.** Every slide renders all five `540pt`-tall panels with cast shadows (`box-shadow`) and rotated vertical spine labels. Switching tabs slides the intervening curtains across the entire slide.
-- **Editorial content band.** The active panel renders a giant tonal watermark numeral, headline, summary, dual KPI figures, and a `← COVER` return link, while speaker notes give the presenter a discussion cue.
-
-### Design decisions
-
-| Decision | Reason |
-|---|---|
-| Use Flexbox `.panel` / `.panel.open` instead of manual `x` math | Adding or resizing a tab updates every slide automatically without coordinate drift. |
-| Put `morph-id` on `<shape class="bg">` inside `<box class="panel">` | `presentlib` requires `morph-id` on a single editable element or explicit `<group>`, not a layout container. |
-| Use each row's `slug` for slide names and full-height `<a href>` hitboxes | Clicking anywhere along a collapsed vertical strip jumps straight to that phase, even if phases are reordered. |
-| Derive `morph-id` values from each row's `id` | Editing a title or label leaves its PowerPoint `!!` Morph match intact. |
-
-### Alternative: static Morph in Playground
-
-The **Interactive 5-tab deck** uses the same `.panel` / `.panel.open` Flexbox accordion pattern with each slide written out statically in HTML and CSS. Choose that version when you want to edit and present directly in Playground. [Static example](../../playground/src/examples/morph-tabs/deck.html)
-
-### Edge cases
-
-- **Duplicate Morph names.** Duplicate `morph-id` values on a single slide fail strict builds. Prefix every Morph ID by role (`panel-`, `bar-`, `num-`, `vlabel-`) plus the row's unique `id`.
-- **Objects outside the slide.** Keep every bounding box within the 960 by 540 pt canvas. Rotated vertical labels are wrapped in in-bounds `72pt × 160pt` inline `<svg>` elements so `lint --strict` passes with zero warnings.
-- **Build-time scripts in the browser.** Playground compiles hand-written states. Generate the JSON-driven slides with the CLI or Studio.
-- **Rehearsal versus round trip.** `verify --native` checks the saved transition settings after decompiling and rebuilding the PPTX. Test the tab destinations and pacing in a presenter.
-
-### Adaptation checklist
-
-1. Replace the five rows in `tabs.json` with your phases. Keep their `id` and `slug` values unique and stable.
-2. Adjust each row's `bgTop`, `bgBottom`, `watermark`, and `accent` colors to match your brand's tonal ramp.
-3. Keep `shortLabel` concise enough to fit inside the vertical `160pt` spine.
-4. Run strict lint and native verification, then click through the vertical tabs in Studio Present and PowerPoint Slide Show.
-
-## Scenario 5: Self-running cinematic film
-
-**Problem.** A history, a launch review or a product story has to play on its own: in a lobby, before a keynote or as a recorded walk-through. It still has to carry dozens of facts per scene. If every fact appears at once, nobody can read the scene. If every effect is timed by hand, the timing breaks as soon as one sentence changes.
-
-**Files.** [`deck.html`](../../examples/guide/10-cookbook/escape-velocity/deck.html) links one scene file, stylesheet and script per chapter from [`chapters/`](../../examples/guide/10-cookbook/escape-velocity/chapters) and one JSON file per chapter from [`data/`](../../examples/guide/10-cookbook/escape-velocity/data).
-- [`film.js`](../../examples/guide/10-cookbook/escape-velocity/film.js) holds the film's timeline, reading-time and path helpers, built on [`presentlib.motion`](../js-templates.md#motion-helpers).
-- [`art.js`](../../examples/guide/10-cookbook/escape-velocity/art.js) draws the vector artwork.
-- [`components.html`](../../examples/guide/10-cookbook/escape-velocity/components.html) defines the letterbox, narration track and starfield.
-- [`assets/`](../../examples/guide/10-cookbook/escape-velocity/assets) holds 25 NASA photographs and a public-domain Statue of Liberty cut-out from Wikimedia Commons, each listed in [`CREDITS.md`](../../examples/guide/10-cookbook/escape-velocity/assets/CREDITS.md).
-- [`deck.pptx`](../../examples/guide/10-cookbook/escape-velocity/deck.pptx) is the built film, ready to open in PowerPoint. The build command below refreshes it; run it after editing the deck.
-
-```sh
-presentlib lint  examples/guide/10-cookbook/escape-velocity/deck.html --strict --accessibility --typography
-presentlib build examples/guide/10-cookbook/escape-velocity/deck.html --strict \
-  -o examples/guide/10-cookbook/escape-velocity/deck.pptx
-presentlib verify --native examples/guide/10-cookbook/escape-velocity/deck.html -o /tmp/escape-velocity-verify
-presentlib dev examples/guide/10-cookbook/escape-velocity/deck.html
-```
-
-**Features combined.**
-
-- **Data** ([chapter 5](05-data-driven-decks.md)): JSON holds each scene's captions, stats, hotspots and source keys. Build-time JavaScript turns them into timing, and components are linked with `rel="component"`.
-- **Motion** ([chapter 6](06-structure-and-presentation.md)): every effect runs With Previous at an absolute delay. The film adds motion paths, Ken Burns emphasis and timed advance. It uses Morph within a chapter and Fade through black between chapters. Speaker notes are generated from the captions and sources.
-- **Layout and images** ([chapter 2](02-layout-and-styling.md), [chapter 3](03-content.md)): absolute positioning, a fixed type scale, explicit tonal colours, photographs as cropped plates and inline SVG silhouettes.
-
-### The core: the narration sets the clock
-
-A scene's captions are its script. `readMs()` gives each caption time to be read at 200 words a minute, and never less than 3 s. The caption track therefore decides when everything else happens. Each fact pins itself to a caption with `"at": [caption, offsetMs]`:
-
-```json
-{ "id": "saturn-v", "year": "1967 – 1973", "lead": 800,
-  "captions": ["To reach the Moon, NASA built the Saturn V: 110.6 metres tall, higher than the Statue of Liberty.", "..."],
-  "hots":  [{ "m": 5, "at": [1, 300], "b": "Escape tower", "t": "pulls the capsule clear if the rocket fails" }],
-  "stats": [{ "v": "33.4", "u": "MN", "l": "THRUST AT LIFTOFF", "at": [2, 600] }],
-  "sources": ["nasa-saturn-v", "nasa-f1", "nps-liberty"] }
-```
-
-```js
-const WPM = 200;
-function readMs(text) { return Math.max(3000, Math.round(text.split(/\s+/).length * 60000 / WPM) + 1100); }
-const track = memo(function (id) {
-  const b = beat(id);
-  let t = b.lead === undefined ? 900 : b.lead;
-  return b.captions.map((text, i) => {
-    const start = t;
-    t += readMs(text) + ((b.linger && b.linger[i]) || 0);
-    return { text, start, end: t, i };
-  });
-});
-function cue(id, i) { return track(id)[i].start; }
-const sceneMs = memo(function (id) {
-  const tr = track(id);
-  return tr[tr.length - 1].end + (beat(id).tail || 400);
-});
-// One effect, With Previous, at an absolute delay from the start of the slide.
-const M = presentlib.motion;
-function fx(effect, at, durationMs, extra) { return M.fx(effect, Math.max(0, at), durationMs, extra); }
-```
-
-Every scene ends with the `film-bars` component. It draws the letterbox and narration track. The slide sets `advance-after` to its narration length plus a 400 ms hold.
-
-```html
-<component name="film-bars">
-  <shape class="bar top {{ props.state }}" morph-id="bar-top" decorative />
-  <shape class="bar bottom {{ props.state }}" morph-id="bar-bottom" decorative />
-  <p class="caption" p-for="c in captions(scene)" animate-sequence="{{ c.seq }}">{{ c.text }}</p>
-  <notes>{{ beat(scene).captions.join(" ") }} Sources: ...</notes>
-</component>
-
-<slide name="saturn-v" class="ch-race" transition="morph" transition-option="objects"
-       transition-duration="1100ms" advance-after="{{ sceneMs('saturn-v') + 400 }}ms">
-  <shape kind="ellipse" class="hot" p-for="h in raceSaturnHots()" x="{{ h.x }}pt" y="{{ h.y }}pt"
-         animate-sequence="{{ h.seq }}">{{ h.n }}</shape>
-  <group class="stat" p-for="s in stats('saturn-v')" animate-sequence="{{ s.seq }}">...</group>
-  <film-bars scene="saturn-v" />
-</slide>
-```
-
-Edit a caption and everything pinned to it moves with it: hotspots, stats and photos. The scene's length and its advance adjust as well.
-
-```mermaid
-flowchart LR
-  Data[data/*.json: captions, stats, hotspots, sources] --> Track[readMs builds the narration track]
-  Track --> Cues[cue pins each reveal to a caption]
-  Track --> Advance[sceneMs plus a 400 ms hold]
-  Cues --> Block[With Previous effects]
-  Block --> Deck
-  Advance --> Deck[33 self-running scenes]
-```
-
-![Preview of the Saturn V scene: the rocket beside the Statue of Liberty with seven numbered stages, an F-1 engine photograph and four stats](../images/guide/10-cookbook/escape-velocity.png)
-
-*A static preview of the Saturn V scene. Static previews show every animated state at once, so all four narration captions are stacked in the lower bar. In Studio Presenter or PowerPoint Slide Show, they play in order:*
-1. *The rocket wipes up beside the Statue of Liberty.*
-2. *Each numbered hotspot and its key line appear as the second caption names that part.*
-3. *The F-1 photograph and the stats follow the third and fourth captions.*
-
-### What the example does and why it matters
-
-- **The film runs for about 17 minutes across 33 scenes.** A prologue (Sputnik, Newton's cannon and the title) leads into four chapters: the Moon race, living in orbit, seeing further (Hubble, Voyager and Webb), and Mars and the return to the Moon with Artemis II. A finale of seventy years in numbers and a credits roll closes it.
-- **Six information layers per scene:**
-  - a hero visual (a diagram, cutaway or photograph);
-  - numbered hotspots keyed to labels;
-  - a row of stats;
-  - a comparison against familiar objects;
-  - the narration in the lower letterbox bar;
-  - the chapter, year and scene number in the upper bar.
-
-  The layers appear in reading order, so a dense scene never arrives all at once.
-- **Film grammar:**
-  - The letterbox bars close and reopen with Morph.
-  - Photographs drift with a slow Ken Burns push.
-  - The Moon pushes in until it fills the frame, and Earth pulls back to a single dot.
-  - A countdown chains into liftoff.
-  - Spacecraft follow motion paths generated from the same points as the trajectories drawn beneath them.
-- **Sourced facts.** Each scene's speaker notes repeat its narration and cite its sources. Approximate values carry ≈. The closing credits roll lists each chapter's photographs and sources.
-
-### Design decisions
-
-| Decision | Reason |
-|---|---|
-| Captions set scene length through `readMs()` | Edit the narration and the reveals, the scene length and the advance all follow. No effect is retimed by hand. |
-| Every effect runs With Previous at an absolute delay, and `advance-after` sets the scene length | PowerPoint and the browser use the same timing. A click skips ahead. |
-| Pin reveals to captions with `"at": [caption, offsetMs]` | Each label appears while the narration names it. |
-| One JSON file and one HTML, CSS and JS file per chapter | Chapters can be written, previewed and fact-checked separately. `deck.html` only links them. |
-| Draw each trajectory and its motion path from one point list (`svgD()` and `motionD()`, which wrap `svgPath()` and `motionPath()`) | A spacecraft always flies the line the viewer sees. |
-| Wrap pure helpers in `memo()`, from `presentlib.motion` | Template expressions call the same helpers many times per slide, and deck scripts have a 500 ms budget by default. Caching computes each scene's tracks, paths and layouts once. |
-| Space credits blocks `(height + gap) / speed` apart | PowerPoint's Credits entrance moves every block the same distance, from below the slide to above it. With equal durations, this spacing scrolls the whole list at one speed. |
-| Use photographs as plates with their own credit line, and vectors for diagrams and silhouettes | Photographs carry the texture of the film, and vectors stay editable at any scale. |
-
-### Alternative: static trailer in Playground
-
-The **Escape Velocity: a self-running film** Playground example is a nine-scene trailer of the same film. It is written out statically in HTML and CSS to fit the Playground's 64 KiB limit. It keeps the film grammar: the letterbox iris, layered reveals, the countdown, motion paths along the mission profile and auto-advance. CSS animation presets with inline `animation-delay` values replace the generated timing, and inline SVG art replaces the photographs. [Static example](../../playground/src/examples/cinematic-timeline/deck.html)
-
-### Edge cases
-
-- **Script budget.** Deck scripts and template expansion share 500 ms of wall-clock time by default. Set `--script-timeout-ms` for a local build that needs more. Memoise helpers that template expressions call repeatedly.
-- **Static previews.** By default, PNG, SVG and PDF previews draw every animated state at once: captions stack in the lower bar, and exits never run. `build --initial-preview` hides entrance-animated objects instead, which shows each scene's opening frame. Review timing in Studio Presenter (`presentlib dev`) or PowerPoint Slide Show.
-- **Off-slide motion.** Strict lint rejects objects outside the slide unless they carry `allow-offslide`. Keep resting states inside the 960 × 540 pt canvas, and mark only objects that extend past the frame on purpose, such as an overscaled push-in.
-- **Timing check.** `lint` warns when a slide's automatic effects outlast its `advance-after`. It cannot see reading time, which is why `sceneMs()` comes from the caption track.
-- **Labels.** `lint --typography` reports short labels that wrap and numbers split from their units. The film breaks its two-line labels with `<br />` and joins numbers to units with `&nbsp;`.
-- **Repeating effects.** A repeat that outlasts the scene is cut off when the slide advances. The `star-field` component takes a `scene` prop and ends its twinkles before `sceneMs()`.
-- **JSON sequences.** An `animate-sequence` step without a `trigger` takes the CSS `animation-trigger` for that step, with click as the default. The JSON sequence supplies the effects. `fx()` always sets `trigger: "with-previous"`.
-- **Photographs.** Keep each photograph's credit with the asset. NASA imagery is generally free of copyright, but it must not suggest NASA endorsement. [`CREDITS.md`](../../examples/guide/10-cookbook/escape-velocity/assets/CREDITS.md) lists every file.
-- **Facts that change.** Label planned missions as planned and date their status. The film's last chapter reflects the programme as of December 2026.
-
-### Adaptation checklist
-
-1. Write each scene's narration first in `data/*.json`, one caption per idea. Give every stat and hotspot an `"at"` cue and a source key.
-2. Keep `film.js` and `components.html`. Replace the chapter files with your own scenes, each with an `advance-after` value based on `sceneMs()` and a closing `<film-bars scene="..." />`.
-3. Place each scene's layers on a fixed grid and reveal them in reading order from `cue()`.
-4. Add your photographs to `assets/`, each with a credit line, and add their sources to the data.
-5. Run strict lint with `--typography`, then build and native verification. Then watch the whole film in Studio Presenter and in PowerPoint Slide Show.
-
-## Scenario 6: Annual results review from published statements
+## Scenario 1: Annual results review from published statements
 
 **Problem.** A results review puts a hundred or more figures on ten slides: shares, margins, growth rates, per-dollar splits and a balance sheet. Every one must match the filing. Typed by hand, the figures drift apart from the charts and from each other, and next year's review starts from scratch.
 
@@ -620,6 +74,8 @@ presentlib build examples/guide/10-cookbook/annual-review/deck.html --strict \
 presentlib verify --native examples/guide/10-cookbook/annual-review/deck.html -o /tmp/annual-review-verify
 presentlib dev examples/guide/10-cookbook/annual-review/deck.html
 ```
+
+To export the review as a video file, see [Turn a deck into a video](06-structure-and-presentation.md#turn-a-deck-into-a-video) in chapter 6. The review's narrated video keeps the deck silent: its narration, captions and effects are made by the tools in [`video/`](../../examples/guide/10-cookbook/annual-review/video/README.md), and mixed into PowerPoint's export afterwards.
 
 **Features combined.**
 
@@ -769,13 +225,1643 @@ const trendBuild = enter(TREND.at, "wipe", TREND.layer, { direction: "right", bu
 4. Rewrite the headlines and notes in `deck.html` for the new figures.
 5. Run strict lint with `--accessibility` and `--typography`, then build and native verification, and read every slide against the key-figures table.
 
-## Scenario 7: Decision brief for a test pilot
+## Scenario 2: Self-running cinematic film
 
-An engineering director has to choose between moving an April milestone to fund a four-week test pilot and keeping the roadmap while moving gated releases to the next business day. The deck uses fictional CI timings and costs to show how to present that choice.
+**Problem.** A history, a launch review or a product story has to play on its own: in a lobby, before a keynote or as a recorded walk-through. It still has to carry dozens of facts per scene. If every fact appears at once, nobody can read the scene. If every effect is timed by hand, the timing breaks as soon as one sentence changes.
 
-[Deck source](../../examples/guide/10-cookbook/decision-brief/deck.html) · [Timing and cost data](../../examples/guide/10-cookbook/decision-brief/decision.json)
+**Files.** [`deck.html`](../../examples/guide/10-cookbook/escape-velocity/deck.html) links one scene file, stylesheet and script per chapter from [`chapters/`](../../examples/guide/10-cookbook/escape-velocity/chapters) and one JSON file per chapter from [`data/`](../../examples/guide/10-cookbook/escape-velocity/data).
+- [`film.js`](../../examples/guide/10-cookbook/escape-velocity/film.js) holds the film's timeline, reading-time and path helpers, built on [`presentlib.motion`](../js-templates.md#motion-helpers).
+- [`art.js`](../../examples/guide/10-cookbook/escape-velocity/art.js) draws the vector artwork.
+- [`components.html`](../../examples/guide/10-cookbook/escape-velocity/components.html) defines the letterbox, narration track and starfield.
+- [`preview-still.css`](../../examples/guide/10-cookbook/escape-velocity/preview-still.css) is for still images of a scene only, such as the preview below: a still shows every caption of a scene at once, so it keeps the first. Pass it with `build --css`; the film never loads it.
+- [`assets/`](../../examples/guide/10-cookbook/escape-velocity/assets) holds 25 NASA photographs and a public-domain Statue of Liberty cut-out from Wikimedia Commons, each listed in [`CREDITS.md`](../../examples/guide/10-cookbook/escape-velocity/assets/CREDITS.md).
+- [`audio/`](../../examples/guide/10-cookbook/escape-velocity/audio) holds the sound: a narration clip per caption, four NASA Apollo 11 recordings, 38 effects and a mixed track per act, listed in [`audio/CREDITS.md`](../../examples/guide/10-cookbook/escape-velocity/audio/CREDITS.md). The narrator is a machine-generated voice.
+- [`tools/`](../../examples/guide/10-cookbook/escape-velocity/tools) holds the Python scripts that make every sound; its [`README.md`](../../examples/guide/10-cookbook/escape-velocity/tools/README.md) gives the order to run them in.
+- [`deck.pptx`](../../examples/guide/10-cookbook/escape-velocity/deck.pptx) is the built film, ready to open in PowerPoint. The build command below refreshes it; run it after editing the deck.
 
-![The pilot decision compares $24,000 in internal time with keeping the April roadmap and delaying gated releases](../images/guide/10-cookbook/decision-brief.png)
+```sh
+presentlib lint  examples/guide/10-cookbook/escape-velocity/deck.html --strict --accessibility --typography
+presentlib build examples/guide/10-cookbook/escape-velocity/deck.html --strict \
+  -o examples/guide/10-cookbook/escape-velocity/deck.pptx
+presentlib verify --native examples/guide/10-cookbook/escape-velocity/deck.html -o /tmp/escape-velocity-verify
+presentlib dev examples/guide/10-cookbook/escape-velocity/deck.html
+```
+
+To export the film as a video file, see [Turn a deck into a video](06-structure-and-presentation.md#turn-a-deck-into-a-video) in chapter 6. [`scripts/video/`](../../scripts/video/README.md) has the export, speech-check and mastering tools both cookbook videos use.
+
+**Features combined.**
+
+- **Data** ([chapter 5](05-data-driven-decks.md)): JSON holds each scene's captions, stats, hotspots and source keys. Build-time JavaScript turns them into timing, and components are linked with `rel="component"`.
+- **Motion** ([chapter 6](06-structure-and-presentation.md)): every effect runs With Previous at an absolute delay. The film adds motion paths, Ken Burns emphasis and timed advance. It uses Morph within a chapter and Fade through black between chapters. Speaker notes are generated from the captions and sources.
+- **Layout and images** ([chapter 2](02-layout-and-styling.md), [chapter 3](03-content.md)): absolute positioning, a fixed type scale, explicit tonal colours, photographs as cropped plates and inline SVG silhouettes.
+
+### The core: the narration sets the clock
+
+A scene's captions are its script. Each caption holds for its spoken clip plus a 450 ms breath, or for its reading time at 200 words a minute (never less than 2.5 s), whichever is longer. The caption track therefore decides when everything else happens. Each fact pins itself to a caption, either at an offset from the caption's start, `"at": [caption, offsetMs]`, or at the moment the narrator says a phrase, `"at": [caption, "phrase"]`:
+
+```json
+{ "id": "saturn-v", "year": "1967 – 1973", "lead": 800,
+  "captions": ["To reach the Moon, NASA built the Saturn V: 110.6 metres tall, higher than the Statue of Liberty.", "..."],
+  "hots":  [{ "m": 5, "at": [1, 300], "b": "Escape tower", "t": "pulls the capsule clear if the rocket fails" }],
+  "stats": [{ "v": "33.4", "u": "MN", "l": "THRUST AT LIFTOFF", "at": [2, "thirty three point four"] }],
+  "sources": ["nasa-saturn-v", "nasa-f1", "nps-liberty"] }
+```
+
+```js
+const WPM = 200;
+const BREATH = 450;
+function readMs(text) { return Math.max(2500, Math.round(text.split(/\s+/).length * 60000 / WPM) + 500); }
+const track = memo(function (id) {
+  const b = beat(id);
+  let t = b.lead === undefined ? 900 : b.lead;
+  return b.captions.map((text, i) => {
+    const start = t;
+    // voiceMs() reads the clip lengths in audio/narration.json.
+    t += Math.max(readMs(text), voiceMs(id, i) + BREATH) + ((b.linger && b.linger[i]) || 0);
+    return { text, start, end: t, i };
+  });
+});
+function cue(id, i) { return track(id)[i].start; }
+// tools/align.py writes when each spoken word starts in its clip (audio/words.json).
+// said() finds the phrase and returns its start, 150 ms early so the picture settles on the word.
+const said = memo(function (id, i, phrase) { /* cue(id, i) + start of the phrase - SAY_LEAD */ });
+const sceneMs = memo(function (id) {
+  const tr = track(id);
+  return tr[tr.length - 1].end + (beat(id).tail || 400);
+});
+// One effect, With Previous, at an absolute delay from the start of the slide.
+const M = presentlib.motion;
+function fx(effect, at, durationMs, extra) { return M.fx(effect, Math.max(0, at), durationMs, extra); }
+```
+
+Every scene ends with the `film-bars` component. It draws the letterbox and narration track. The slide sets `advance-after` to its narration length plus a 400 ms hold.
+
+```html
+<component name="film-bars">
+  <shape class="bar top {{ props.state }}" morph-id="bar-top" decorative />
+  <shape class="bar bottom {{ props.state }}" morph-id="bar-bottom" decorative />
+  <p class="caption" p-for="c in captions(scene)" animate-sequence="{{ c.seq }}">{{ c.text }}</p>
+  <notes>{{ beat(scene).captions.join(" ") }} Sources: ...</notes>
+</component>
+
+<slide name="saturn-v" class="ch-race" transition="morph" transition-option="objects"
+       transition-duration="1100ms" advance-after="{{ sceneMs('saturn-v') + 400 }}ms">
+  <shape kind="ellipse" class="hot" p-for="h in raceSaturnHots()" x="{{ h.x }}pt" y="{{ h.y }}pt"
+         animate-sequence="{{ h.seq }}">{{ h.n }}</shape>
+  <group class="stat" p-for="s in stats('saturn-v')" animate-sequence="{{ s.seq }}">...</group>
+  <film-bars scene="saturn-v" />
+</slide>
+```
+
+Edit a caption and everything pinned to it moves with it: hotspots, stats and photos. The scene's length and its advance adjust as well.
+
+```mermaid
+flowchart LR
+  Data[data/*.json: captions, stats, hotspots, sources] --> Track[readMs builds the narration track]
+  Track --> Cues[cue pins each reveal to a caption]
+  Track --> Advance[sceneMs plus a 400 ms hold]
+  Cues --> Block[With Previous effects]
+  Block --> Deck
+  Advance --> Deck[33 self-running scenes]
+```
+
+![Preview of the Saturn V scene: the rocket beside the Statue of Liberty with seven numbered parts, an F-1 engine photograph and four stats](../images/guide/10-cookbook/escape-velocity.png)
+
+*A static preview of the Saturn V scene. Static previews show every animated state at once, so this one is built with `preview-still.css`, and the lower bar shows only the first of the scene's four narration captions. In Studio Presenter or PowerPoint Slide Show, they play in order:*
+1. *The rocket wipes up beside the Statue of Liberty.*
+2. *Each numbered hotspot and its key line appear as the second caption names that part.*
+3. *The F-1 photograph and the stats follow the third and fourth captions.*
+
+### What the example does and why it matters
+
+- **The film runs for about 20 minutes across 33 scenes.** A prologue (Sputnik, Newton's cannon and the title) leads into four chapters: the Moon race, living in orbit, seeing further (Hubble, Voyager and Webb), and Mars and the return to the Moon with Artemis II. A finale of seventy years in numbers and a credits roll closes it.
+- **Six information layers per scene:**
+  - a hero visual (a diagram, cutaway or photograph);
+  - numbered hotspots keyed to labels;
+  - a row of stats;
+  - a comparison against familiar objects;
+  - the narration in the lower letterbox bar;
+  - the chapter, year and scene number in the upper bar.
+
+  The layers appear in reading order, so a dense scene never arrives all at once.
+- **Film grammar:**
+  - The letterbox bars close and reopen with Morph.
+  - Photographs drift with a slow Ken Burns push.
+  - The Moon pushes in until it fills the frame, and Earth pulls back to a single dot.
+  - NASA's own launch commentary counts down to liftoff, and the big digits land on its words.
+  - Spacecraft follow motion paths generated from the same points as the trajectories drawn beneath them.
+- **Sound, embedded in the deck:**
+  - each act's track is background audio on its first slide and plays across the act's slides. It holds the original score, the narration and the repeated effects such as blips, ticks and docking clunks;
+  - four narration lines are NASA's Apollo 11 recordings: the launch countdown, the liftoff call, "The Eagle has landed" and "one small step";
+  - 79 signature effects, such as liftoff, touchdown and the camera shutter, play on the animations of the elements they belong to.
+
+  PowerPoint's movie export fails on a presentation with more than 100 sounds, counting each background track as one. So `tools/score.py` mixes the narration and the repeated effects into each act's track, at the times `tools/timeline.py` computes for PowerPoint's movie export. It also ducks the music under the voice, which PowerPoint can't do. The deck has 91 sounds.
+- **Sourced facts.** Each scene's speaker notes repeat its narration and cite its sources. Approximate values carry ≈. The closing credits roll lists each chapter's photographs and sources.
+
+### Design decisions
+
+| Decision | Reason |
+|---|---|
+| Captions set scene length through `readMs()` and the length of each spoken clip | Edit the narration and the reveals, the scene length and the advance all follow. No effect is retimed by hand. |
+| Mix the narration and repeated effects into one track per act, and keep the signature effects on their elements | PowerPoint's movie export fails above 100 sounds per presentation. One track per act carries 271 cues as 12 sounds, and the effects that mark single events stay editable on their elements. `MIXED_SFX` in `film.js` decides which effects are mixed in. |
+| Every effect runs With Previous at an absolute delay, and `advance-after` sets the scene length | PowerPoint and the browser use the same timing. A click skips ahead. |
+| Pin reveals to the spoken word with `"at": [caption, "phrase"]`, or to a caption with `"at": [caption, offsetMs]` | A number appears as the narrator says it. Re-narrate a line and its reveals move with the voice. |
+| One JSON file and one HTML, CSS and JS file per chapter | Chapters can be written, previewed and fact-checked separately. `deck.html` only links them. |
+| Draw each trajectory and its motion path from one point list (`svgD()` and `motionD()`, which wrap `svgPath()` and `motionPath()`) | A spacecraft always flies the line the viewer sees. |
+| Wrap pure helpers in `memo()`, from `presentlib.motion` | Template expressions call the same helpers many times per slide, and deck scripts have a 500 ms budget by default. Caching computes each scene's tracks, paths and layouts once. |
+| Space credits blocks `(height + gap) / speed` apart | PowerPoint's Credits entrance moves every block the same distance, from below the slide to above it. With equal durations, this spacing scrolls the whole list at one speed. |
+| Use photographs as plates with their own credit line, and vectors for diagrams and silhouettes | Photographs carry the texture of the film, and vectors stay editable at any scale. |
+
+### Alternative: static trailer in Playground
+
+The **Escape Velocity: a self-running film** Playground example is a nine-scene trailer of the same film. It is written out statically in HTML and CSS to fit the Playground's 64 KiB limit. It keeps the film grammar: the letterbox iris, layered reveals, the countdown, motion paths along the mission profile and auto-advance. CSS animation presets with inline `animation-delay` values replace the generated timing, and inline SVG art replaces the photographs. [Static example](../../playground/src/examples/cinematic-timeline/deck.html)
+
+### Edge cases
+
+- **Script budget.** Deck scripts and template expansion share 500 ms of wall-clock time by default. Set `--script-timeout-ms` for a local build that needs more. Memoise helpers that template expressions call repeatedly.
+- **Static previews.** By default, PNG, SVG and PDF previews draw every animated state at once: captions stack in the lower bar, and exits never run. `build --initial-preview` hides entrance-animated objects instead, which shows each scene's opening frame. Review timing in Studio Presenter (`presentlib dev`) or PowerPoint Slide Show.
+- **Off-slide motion.** Strict lint rejects objects outside the slide unless they carry `allow-offslide`. Keep resting states inside the 960 × 540 pt canvas, and mark only objects that extend past the frame on purpose, such as an overscaled push-in.
+- **Timing check.** `lint` warns when a slide's automatic effects outlast its `advance-after`. It cannot see reading time, which is why `sceneMs()` comes from the caption track.
+- **Labels.** `lint --typography` reports short labels that wrap and numbers split from their units. The film breaks its two-line labels with `<br />` and joins numbers to units with `&nbsp;`.
+- **Repeating effects.** A repeat that outlasts the scene is cut off when the slide advances. The `star-field` component takes a `scene` prop and ends its twinkles before `sceneMs()`.
+- **JSON sequences.** An `animate-sequence` step without a `trigger` takes the CSS `animation-trigger` for that step, with click as the default. The JSON sequence supplies the effects. `fx()` always sets `trigger: "with-previous"`.
+- **Photographs.** Keep each photograph's credit with the asset. NASA imagery is generally free of copyright, but it must not suggest NASA endorsement. [`CREDITS.md`](../../examples/guide/10-cookbook/escape-velocity/assets/CREDITS.md) lists every file.
+- **Facts that change.** Label planned missions as planned and date their status. The film's last chapter reflects the programme as of December 2026.
+
+### Adaptation checklist
+
+1. Write each scene's narration first in `data/*.json`, one caption per idea. Give every stat and hotspot an `"at"` cue and a source key.
+2. Keep `film.js` and `components.html`. Replace the chapter files with your own scenes, each with an `advance-after` value based on `sceneMs()` and a closing `<film-bars scene="..." />`.
+3. Place each scene's layers on a fixed grid and reveal them in reading order from `cue()`.
+4. Add your photographs to `assets/`, each with a credit line, and add their sources to the data.
+5. Run strict lint with `--typography`, then build and native verification. Then watch the whole film in Studio Presenter and in PowerPoint Slide Show.
+
+## Scenario 3: Quantum algorithm walkthrough, simulated as the deck builds
+
+### The problem
+
+A tutorial on quantum algorithms is full of numbers that are easy to get wrong: amplitudes, probabilities, kets, the optimal number of Grover iterations. Typed by hand they drift from the circuit diagrams, and the diagrams themselves are usually pictures that cannot be edited or animated gate by gate.
+
+This deck walks through a Bell state and then Grover search on three qubits in 12 slides. A state-vector simulator in the deck script computes every number while the deck builds, from the same JSON description that draws each circuit. Circuits are native shapes and connectors, so Morph moves the highlighted column from step to step and changes the height of the amplitude bars.
+
+**Files.** [`deck.html`](../../examples/guide/10-cookbook/quantum-tutorial/deck.html), [`tutorial.js`](../../examples/guide/10-cookbook/quantum-tutorial/tutorial.js) (the simulator and every derived number), [`styles.css`](../../examples/guide/10-cookbook/quantum-tutorial/styles.css), [`data/qiskit.json`](../../examples/guide/10-cookbook/quantum-tutorial/data/qiskit.json), [`tools/qiskit_check.py`](../../examples/guide/10-cookbook/quantum-tutorial/tools/qiskit_check.py) and [`SOURCES.md`](../../examples/guide/10-cookbook/quantum-tutorial/SOURCES.md). The circuit component is [`circuit.js`](../../examples/guide/10-cookbook/quantum-circuit/circuit.js) with [`circuit.html`](../../examples/guide/10-cookbook/quantum-circuit/circuit.html), documented in [its README](../../examples/guide/10-cookbook/quantum-circuit/README.md); the recipe keeps byte-identical copies next to its deck.
+
+### The data
+
+There is no external data. The deck computes its own:
+
+- **Bell state.** |00⟩, then H on q0, then CNOT from q0 to q1, then measurement. The deck shows the state after each step, the product test c₀₀c₁₁ − c₀₁c₁₀ (0 after H, 0.5 after CNOT), both measurement branches, and ⟨ZZ⟩ + ⟨XX⟩, which is 2 for the Bell state and at most 1 for any separable state.
+- **Grover search.** N = 8 items, marked item w = 110. The oracle is a phase flip of w; the diffuser is the inversion about the mean, a ↦ 2 × mean − a. With sin θ = 1/√N, θ = 20.7°, the optimal count is ⌊(π/4)√N⌋ = 2 and the success probability after k iterations is sin²((2k + 1)θ): 78.1% after one, 94.5% (121/128) after two, and 33.0% after an over-rotating third.
+- **Qiskit cross-check.** Slide 11 shows both circuits as Qiskit code. `tools/qiskit_check.py` runs those listings as they appear in `deck.html` and records Qiskit's `Statevector` in `data/qiskit.json`. The deck compares it with its own simulation at build time: the largest difference is 3.9 × 10⁻¹⁵.
+
+Bit order follows Qiskit: a bit string or ket lists q(n−1) … q0, so q0 is the rightmost character. Slide 2 says so once, and the kets, the chart categories and the code all use that order.
+
+### Build it
+
+```sh
+presentlib lint  examples/guide/10-cookbook/quantum-tutorial/deck.html --strict --accessibility --typography
+presentlib build examples/guide/10-cookbook/quantum-tutorial/deck.html --strict \
+  -o quantum-tutorial.pptx --png quantum-tutorial-preview
+```
+
+The deck needs no network and no Python. To refresh the Qiskit results after editing a listing on slide 11:
+
+```sh
+cd examples/guide/10-cookbook/quantum-tutorial
+python3 -m venv venv
+venv/bin/python -I -m pip install qiskit
+venv/bin/python -I tools/qiskit_check.py
+```
+
+![Opening slide: the Bell and Grover circuits side by side with their results and key figures](../images/guide/10-cookbook/quantum-tutorial-opening.png)
+
+*The opening slide. Both circuits are drawn by the q-circuit component from the JSON that the simulator runs. This is a preview rendered by presentlib, not a PowerPoint screenshot.*
+
+### The core: one description, drawn and simulated
+
+The showpiece slide is three lines of deck script and two tags. `grover()` returns the circuit as JSON, `simulate()` multiplies the state vector through every gate, and the component and the chart read the results:
+
+```html
+  <script>
+    const circuit = grover({ marked: "110", iterations: 2 });
+    const state = simulate(circuit);
+    const probs = state.probabilities();
+  </script>
+```
+
+```html
+    <q-circuit spec="{{ circuit }}" prefix="found"
+               x="484" y="92" width="444" height="96" />
+    <chart class="found" kind="column" alt="{{ chartAlt(state) }}"
+           categories="{{ state.labels.join() }}" show-legend="false">
+      <series name="P(x)" values="{{ probs.join() }}"
+              format="0.0%" show-values="true" />
+      <axis pos="left" visible="false" />
+    </chart>
+```
+
+The slide's title, `Grover search finds {{ circuit.marked }} with probability {{ pct(state.probability(circuit.marked)) }} after …`, follows the same values, so changing the marked item or the iteration count changes the diagram, the chart and the claim together.
+
+![The showpiece slide: the deck markup on the left, the circuit and a native chart of the outcome probabilities on the right](../images/guide/10-cookbook/quantum-tutorial-showpiece.png)
+
+*Slide 9: the quoted markup is the markup that built the slide. The chart is a native PowerPoint chart with its data in the workbook.*
+
+The simulator is exact and small. Basis state *i* has qubit *q* equal to bit *q* of *i*, so a gate on qubit q pairs amplitudes whose indices differ in that bit:
+
+```js
+// U on qubit q, applied only where every control bit is 1.
+function applyU(amps, q, U, controls = []) {
+  const out = amps.slice(), bit = 1 << q;
+  const mask = controls.reduce((m, c) => m | (1 << c), 0);
+  for (let i = 0; i < amps.length; i++) {
+    if (i & bit || (i & mask) !== mask) continue;
+    const j = i | bit, a = amps[i], b = amps[j];
+    out[i] = cadd(cmul(U[0][0], a), cmul(U[0][1], b));
+    out[j] = cadd(cmul(U[1][0], a), cmul(U[1][1], b));
+  }
+  return out;
+}
+```
+
+Every column of gates is followed by a normalisation check, and the closed forms are checked against the simulation before any slide is drawn:
+
+```js
+const K_RANGE = Array.from({ length: 8 }, (_, k) => k);
+const P_SIM = K_RANGE.map((k) => simulate(grover({ marked: MARKED, iterations: k })).probability(MARKED));
+K_RANGE.forEach((k) => check(Math.abs(P_SIM[k] - P_SUCCESS(k)) < TOL, `k = ${k}: simulated ${P_SIM[k]}, sin^2((2k+1)theta) = ${P_SUCCESS(k)}`));
+```
+
+### The q-circuit component
+
+`circuit.js` lays a circuit out from a description: `qubits` (wire labels, top to bottom) and `steps` (columns of simultaneous gates). Single-qubit gates are boxes with any short label; `CNOT` draws control dots, a vertical connector and a target circle, and takes `controls` for a Toffoli or more; `CZ` draws a dot on every qubit it touches; `BARRIER` is a dashed line; `M` is a meter, after which the wire turns double. A gate `on` several qubits is one tall box, which the tutorial uses for its Oracle and Diffuser blocks. Optional `highlight` tints columns and `groups` draws a labelled brace over a run of columns.
+
+Every element gets a stable name from the component's `prefix`: `bell-wires`, `bell-label0`, `bell-hl0` for the tint, `bell-s1-cx01` for the CNOT in column 1 on qubits 0 and 1. Two slides that draw the same description with the same prefix therefore match every gate, and Morph slides the tint along as the highlighted column changes. The component also writes the circuit's alternative text from the description.
+
+![The component gallery: a four-qubit circuit with every element, above a table of each gate's JSON, its drawing and its Morph name](../images/guide/10-cookbook/quantum-tutorial-circuit-gallery.png)
+
+*[`gallery.html`](../../examples/guide/10-cookbook/quantum-circuit/gallery.html) shows every element on one slide. The table is generated from the same description as the circuit.*
+
+### What it shows
+
+![Bell step 2: the CNOT column tinted, the state and a column chart with 50% on 00 and 11](../images/guide/10-cookbook/quantum-tutorial-bell-cnot.png)
+
+*Slide 3: after CNOT the product test is 0.5, not 0, so the state no longer factors. The tint has moved from the H column by Morph.*
+
+![Bell step 3: measurement branches, joint outcomes and the correlation table](../images/guide/10-cookbook/quantum-tutorial-bell-measure.png)
+
+*Slide 4: measuring q0 fixes q1. A shared random bit would match the ZZ column but not XX; only the Bell state exceeds the separable bound of 1.*
+
+![Grover diffuser step: amplitude bars with outlines of the previous step and the mean line](../images/guide/10-cookbook/quantum-tutorial-grover-diffuser.png)
+
+*Slide 7: the diffuser reflects every amplitude about the mean. The bars are native rectangles with the same names on slides 5 to 8, so Morph changes their heights; dashed outlines keep the previous step in view.*
+
+![Iteration count: a rotation diagram and the success probability for k = 0 to 7](../images/guide/10-cookbook/quantum-tutorial-iterations.png)
+
+*Slide 10: each iteration turns the state by 2θ. Two iterations reach 94.5%; a third turns past the marked state and the chance falls to 33.0%.*
+
+![Qiskit slide: the two circuits as Qiskit code and a table comparing the probabilities](../images/guide/10-cookbook/quantum-tutorial-qiskit.png)
+
+*Slide 11: the listings use only `QuantumCircuit` and `Statevector`. They were run with Qiskit 2.6.3 and 1.4.6, with identical results.*
+
+The 12 slides: an opening with both circuits; three Bell steps (H, CNOT, measurement); four Grover steps (the uniform superposition, the oracle, the diffuser, the second iteration); the showpiece; the iteration count; the Qiskit code; and references with the list of build-time checks and a notation panel. Every slide has presenter notes, and every slide with numbers has a source line.
+
+### Design decisions
+
+| Decision | Reason |
+|---|---|
+| The simulator reads the drawing's own description | `qcircuit.gate()` normalises a gate once for both. A diagram cannot show a gate that the numbers did not use. |
+| An exact state vector, not sampling | Two and three qubits are 4 and 8 complex amplitudes. Exact values let the deck write kets such as 1/(8√2)(−Σ\|x⟩ + 11\|110⟩) and check closed forms to 10⁻¹². |
+| Kets written from the amplitudes | `dirac()` finds the exact form (integers over D or D√2) and groups the seven equal amplitudes into a sum. |
+| The diffuser carries a global phase of π | The gates H X CCZ X H give −D. Adding the phase makes the bars show the inversion about the mean itself, and Qiskit's `global_phase=pi` makes its amplitudes, not only its probabilities, match. |
+| Qiskit bit order everywhere | Practitioners will compare the slides with Qiskit output. q0 is the rightmost bit in kets, chart categories and code. |
+| Qiskit results recorded, not run at build time | The deck builds without Python or a network. The tool reruns the listings exactly as quoted, so the recorded file cannot drift from the code on the slide unless someone forgets to rerun it, and then the build stops. |
+| Bars as shapes, not a chart | Morph changes a shape's height smoothly between slides. A native chart would cross-fade. |
+| One component, copied per recipe | A deck may not load `../` paths. The copies are byte-identical, and `check-examples.sh` compares them. |
+
+### Edge cases
+
+- **Kets in plain text.** Arial has no ⟩, ⟨, ⊗ or ⊕, so those glyphs come from a fallback font and look out of place beside the Arial around them. The deck writes bit strings in text and titles, and kets only in `<math>`, which sets them in the math font.
+- **`<math>` is centred in its box** unless it has `text-align`. The state equations on the Bell slides are `text-align="left"`, so they line up with the State heading.
+- **Equations morph by name.** |ψ₁⟩ carries `morph-id="psi1"` on slides 2 and 3, so it moves up and shrinks into the previous-state line instead of cross-fading. `morph-id` also works on connectors.
+- **`p-for` items are copied as data.** Methods on a loop item are gone inside the template, so `tutorial.js` stores the values the slides need, such as `b.then`, instead of calling `b.state.measure()` in markup.
+- **A gate after a measurement on the same qubit stops the build.** So does any amplitude that is not real where the bars expect real values.
+- **Changing the marked item** on slide 9 is safe. Changing `MARKED` in `tutorial.js` also changes the Qiskit comparison, so edit `marked` in `grover.py` on slide 11 and rerun the tool, or the build stops.
+
+### Adaptation checklist
+
+1. Write your circuit as a description: `qubits`, then one array of gates per column. Draw it with `<q-circuit>` and simulate it with `simulate()`.
+2. Keep q0 as the rightmost bit, or change `makeState()`, the chart categories and the subtitle on slide 2 together.
+3. Add a gate by giving it a matrix in `MATRIX`. Boxes with their own `steps` are simulated in place and drawn as one box.
+4. For a different marked item, change `MARKED` in `tutorial.js`, `marked` in `grover.py` on slide 11 and the inline script on slide 9, then rerun `tools/qiskit_check.py`.
+5. For more qubits, widen the circuits and the bars: `BARS` sets the bar panel, and `exactForm()` searches denominators up to 256.
+6. Keep one prefix per circuit across the slides that should morph, and a different prefix for an unrelated circuit.
+7. Run `lint --strict --accessibility --typography`, then `build --strict --png` and look at every slide.
+
+## Scenario 4: Research talk on quantum error correction below threshold
+
+### The problem
+
+A research talk on a recent result has to get every number, symbol and citation right, and a
+specialist audience will check them. Values copied by hand from a PDF lose their uncertainties and
+drift from the source. A summary figure such as Λ is easy to state and hard to check. This deck reads
+two published surface-code memory experiments, from 2023 and 2025, and recomputes their headline
+numbers from the open data at build time. The build stops if a recomputed value does not match the
+published one.
+
+**Files.** [`deck.html`](../../examples/guide/10-cookbook/qec-threshold/deck.html),
+[`qec.js`](../../examples/guide/10-cookbook/qec-threshold/qec.js), the
+[`data/`](../../examples/guide/10-cookbook/qec-threshold/data) folder,
+[`references.json`](../../examples/guide/10-cookbook/qec-threshold/references.json), the
+[`tools/`](../../examples/guide/10-cookbook/qec-threshold/tools) scripts and
+[`SOURCES.md`](../../examples/guide/10-cookbook/qec-threshold/SOURCES.md).
+
+The deck is an independent example. It is not affiliated with or endorsed by any cited group, and it
+shows no lab or company logo.
+
+### The data
+
+| File | Contents | Source |
+|---|---|---|
+| `data/zenodo-logical-errors.json` | 858 rows of shots and logical errors, one per experiment, patch, basis, number of cycles and decoder | Two Zenodo records, CC BY 4.0 |
+| `data/zenodo-patches.json` | Qubit coordinates of the 14 surface code patches on the 105-qubit processor | The 2025 Zenodo record |
+| `data/published.json` | Values quoted from the papers, each with a `where` field naming the table, figure or section | The papers |
+| `references.json` | 11 references with authors, title, journal, volume, pages, year, DOI and arXiv number | The papers |
+
+The Zenodo archives are 5.7 GB and 315 MB. `tools/fetch_zenodo.py` uses only the standard library.
+It reads each zip's central directory with HTTP Range requests and fetches the 1,366 members it
+needs, about 11 MB compressed. It checks every member against its CRC-32. The committed JSON is
+77 KB, and the deck builds offline from it.
+
+The 2025 article is CC BY-NC-ND 4.0, so the deck quotes its numbers and redraws none of its figures.
+Every chart is drawn from the Zenodo data or from tabulated values.
+
+### Build it
+
+```sh
+presentlib lint  examples/guide/10-cookbook/qec-threshold/deck.html --strict --accessibility --typography
+presentlib build examples/guide/10-cookbook/qec-threshold/deck.html --strict -o qec.pptx --png qec-preview
+python3 -I examples/guide/10-cookbook/qec-threshold/tools/fit_lambda.py
+```
+
+`fit_lambda.py` prints the same fits in Python. It exits with an error if the fitting-code slide no
+longer quotes its functions verbatim. `tools/stabilizer_qiskit.py` does the same for the circuit
+slide and needs Qiskit. `SOURCES.md` gives the commands to refetch the data and to run both checks.
+
+### The core
+
+The deck script fits Λ the way the paper does. It takes a weighted least-squares fit of ln ε_d
+against (d + 1)/2, where the slope is −ln Λ. It then compares the result with the published value:
+
+```js
+function fitLambda(distances, eps, sigma) {
+  const x = distances.map((d) => (d + 1) / 2);
+  const f = weightedLine(x, eps.map(Math.log), eps.map((e, i) => (e / sigma[i]) ** 2));
+  return { lambda: Math.exp(-f.m), sigma: Math.exp(-f.m) * f.sm, lnA: f.c, at: (d) => Math.exp(f.c + f.m * (d + 1) / 2) };
+}
+```
+
+```js
+const FIT_NN = fitLambda(D, NN.eps, NN.sigma);
+check(within(FIT_NN.lambda, P25.lambda.nn.value, P25.lambda.nn.sigma),
+  `Lambda fitted to SI Table S1 (neural network), ${FIT_NN.lambda.toFixed(3)}, is not ${P25.lambda.nn.value} ± ${P25.lambda.nn.sigma}`);
+```
+
+`check()` throws, and a throw stops the build. The same pattern covers every other figure:
+- the Libra decoder's ε_d recomputed from 18.2 million Zenodo shots, against SI Table S1;
+- Λ from those values, against the published 2.04 ± 0.02;
+- the 2023 distance-3 and distance-5 errors;
+- patch, shot and qubit counts;
+- the distance-27 extrapolation.
+
+The fit gives Λ = 2.137 ± 0.021 from Table S1, where the paper reports 2.14 ± 0.02. The
+recomputation gives 2.038 ± 0.020, where the paper reports 2.04 ± 0.02.
+
+The stabiliser slide uses the shared `<q-circuit>` component from
+[`quantum-circuit`](../../examples/guide/10-cookbook/quantum-circuit). The script describes the two
+checks, and the component draws them as native shapes and connectors:
+
+```js
+function stabilizerSpec(basis) {
+  const x = basis === "X";
+  const h = x ? [{ gate: "H", on: ANCILLA }] : [];
+  return {
+    qubits: ["q_0", "q_1", "q_2", "q_3", "q_4"],
+    steps: [
+      [{ gate: "reset", on: ANCILLA, label: "|0⟩" }],
+      h,
+      ...DATA_WIRES.map((q) => [x ? { gate: "CNOT", control: ANCILLA, target: q } : { gate: "CNOT", control: q, target: ANCILLA }]),
+      h,
+      [{ gate: "M", on: ANCILLA }],
+    ],
+    groups: [{ from: 2, to: 5, label: x ? "q₄ controls, data targets" : "data controls, q₄ targets" }],
+  };
+}
+const Z_CHECK = stabilizerSpec("Z"), X_CHECK = stabilizerSpec("X");
+```
+
+```html
+    <q-circuit spec="{{ Z_CHECK }}" x="40" y="108" width="430" height="134" prefix="zc"
+               alt="Z-type check on wires q0 to q4: reset q4 to 0, then CNOTs from q0, q1, q2 and q3 in turn onto q4, then measure q4." />
+```
+
+The Z check leaves the two Hadamard columns empty, so both circuits share one column grid. The
+script also simulates both drawn circuits on real amplitudes. The measure qubit must return the data
+parity on all 16 computational basis states and all 16 X-basis product states, and must read 0 on a
+four-qubit GHZ state.
+
+![Preview of the QEC talk's main result: logical error per cycle against code distance 3, 5 and 7 on a log scale, published neural-network values and Libra values recomputed from Zenodo, with error bars, the divide-by-Lambda steps, a comparison table and maps of the averaged patches](../images/guide/10-cookbook/qec-threshold-distance.png)
+
+*The main result. Logical error per cycle against code distance, with the published values and the
+values recomputed from Zenodo, which reproduce SI Table S1. This is a preview rendered by presentlib,
+not a PowerPoint screenshot.*
+
+![Preview of the stabiliser slide: Z-type and X-type weight-4 check circuits drawn as native shapes by the shared circuit component, the same circuits as a Qiskit code block, and one plaquette of the rotated surface code with its CNOT order](../images/guide/10-cookbook/qec-threshold-stabiliser.png)
+
+*The stabiliser slide. The circuits are native shapes from the shared component, and
+`tools/stabilizer_qiskit.py` checks the Qiskit code beside them. Preview.*
+
+![Preview of the fitting-code slide: the Python fitting functions in a code block beside a log-scale chart of logical fidelity against cycles for distances 3, 5 and 7 and three numbered method steps](../images/guide/10-cookbook/qec-threshold-fit.png)
+
+*The fitting-code slide. The listing is `tools/fit_lambda.py`, the Python equivalent of the deck
+script's fits. Preview.*
+
+![Preview of the scaling slide: the definition of Lambda and the surface-code scaling law as native equations, and the fitted line carried from distance 7 to 27 in a shaded extrapolation band, crossing a dashed 10 to the minus 6 target](../images/guide/10-cookbook/qec-threshold-scaling.png)
+
+*The scaling law as native equations, and the fit carried to d = 27 inside a band marked as an
+extrapolation. Preview.*
+
+![Preview of the 2023 to 2025 slide: logical error against distance for both experiments on one log scale, a comparison table, and lifetimes of the distance-7 logical qubit and the median and best physical qubits as bars with error bars](../images/guide/10-cookbook/qec-threshold-step.png)
+
+*The step from 2023 to 2025 on one log scale, with the lifetimes that put the 2025 memory beyond
+breakeven. Preview.*
+
+### What it shows
+
+1. **Cover.** Λ = 2.14 ± 0.02, ε₇ = 0.143% per cycle, a logical lifetime 2.4 ± 0.3 times the best
+   physical qubit's, and 63 ± 17 μs real-time decoder latency. The distance-7 patch is drawn from the
+   Zenodo qubit coordinates.
+2. **Stabiliser cycle.** Z- and X-type weight-4 checks, the same circuits in Qiskit, and one cycle of
+   the distance-7 memory.
+3. **Main result.** ε_d against d on a log scale, with the published neural-network values and Libra
+   values recomputed from Zenodo.
+4. **Fitting code.** The Python fits, logical fidelity against cycles, and the three method steps.
+5. **Scaling law.** Λ = ε_d/ε_{d+2}, ε_d ≈ A(p/p_th)^((d+1)/2) and Λ ≈ p_th/p, with the fit carried
+   to d = 27 and marked as an extrapolation.
+6. **2023 to 2025.** Λ rises from 1.04 ± 0.01 to 2.14 ± 0.02, and the logical qubit outlives the
+   best physical qubit.
+7. **Decoders.** Λ by decoder, real-time against offline decoding, throughput and latency.
+8. **Limits.** The error budget, leakage removal, rare correlated bursts and the power of p under
+   injected errors, each sourced to the paper.
+9. **Code overhead.** 288 qubits for 12 logical qubits in a bivariate bicycle code, against 2,892 in
+   distance-11 surface code patches, in circuit-noise simulation.
+10. **References.** Generated from `references.json`.
+
+### Design decisions
+
+| Decision | Reason |
+|---|---|
+| Fit Λ in the deck script, and stop the build on disagreement | A typed Λ cannot be checked. A fitted one is checked against the paper on every build. |
+| Values the deck cannot recompute live in `published.json` with a `where` field | A reviewer can find each quoted number in the paper. |
+| Blue for the published neural-network results, teal for values recomputed from Zenodo, orange for 2023 | Colour follows the source on every slide. The three hues pass an all-pairs colour-vision check, and every series also has a direct label or its own marker. |
+| Log value axis hidden, with the gridlines and 10ⁿ labels drawn by the script | The native log-axis labels print as decimals or as 1E-07. The plot area is fixed with `<plot-area>`, so the drawn grid lines up in the preview and in PowerPoint. |
+| Value labels placed beyond each error bar, not native data labels | Native labels sit on the error-bar caps. |
+| The Λ = 1 threshold is a native `<ref-line>` with its own `label` | The line and its label belong to the chart, so they move and scale with it in PowerPoint. On a horizontal bar chart the label sits above the plot, clear of the first bar. |
+| Extrapolation in a shaded band labelled "not measured" | The talk states what was measured and what is assumed. |
+| Fitting code shown as Python, checked by a script | Code blocks are not interpolated, so `fit_lambda.py` and `stabilizer_qiskit.py` compare the slide text with their own source. |
+| Wires numbered q₀ to q₄ as in Qiskit | The drawn circuit, the Qiskit code and the text use the same indices. Qiskit bitstrings are little-endian, so the check scripts index qubits explicitly. |
+| Footnote numbers from the order of `references.json` | A new reference renumbers every slide consistently. |
+
+### Edge cases
+
+- **Commas split categories.** Quote a category name that contains a comma using CSV-style double quotes.
+- **Kets in running text.** U+27E9 (⟩) is not in the default font, so a ket typed as plain text
+  takes that glyph from a fallback font. Inside an inline `<m>` it is drawn as math, and the text
+  after it keeps the paragraph's font.
+- **Fit windows.** The 2025 fit uses cycles 10 to 250. The 13-cycle runs are decoder calibration
+  data, and only Libra and correlated matching predictions are on Zenodo. The 2023 fit starts at
+  t = 3, as in the paper.
+- **The script budget.** The deck builds in about 160 ms at the default 500 ms budget, because the
+  heavy reading happens once in `fetch_zenodo.py`.
+
+### Adaptation checklist
+
+1. Fetch your own data with a script, and commit only the small derived JSON.
+2. Put every quoted value in `published.json` with a `where` field. Add a `check()` for each value
+   the deck can recompute.
+3. Re-read every title. A computed number in a title is still an editorial claim.
+4. Order `references.json` the way the footnotes should number.
+5. Keep `circuit.js` and `circuit.html` byte-identical to `../quantum-circuit/`.
+6. After editing code shown on a slide, run `tools/fit_lambda.py` and `tools/stabilizer_qiskit.py`.
+7. Change the palette in `:root`, and the mirrored `INK` values in `qec.js` for the inline SVG.
+8. Keep the disclaimer when the data comes from another group, and show no logos.
+9. Run `lint --strict --accessibility --typography`, `build --strict` and `verify --native`, then look
+   at every slide.
+
+## Scenario 5: Engineering conference talk from the repository
+
+### The problem
+
+An engineering talk about a system has to show how the system works and back each claim with a number. Slides made by hand go stale as the code changes. This recipe is a 14-slide talk, "Compiling HTML to native PowerPoint", built from presentlib's own repository: the crate graph, lines of code, tests, timed builds of the example decks, the decompile round trip, CI runs and releases. It follows one HTML element through the compiler to the DrawingML the CLI writes, with Morph moving the code highlights from step to step, and it plays a short video made from presentlib's own previews.
+
+**Files.** In [`conference-talk/`](../../examples/guide/10-cookbook/conference-talk/deck.html): `deck.html`, `talk.js`, `styles.css`, `snippet/card.html`, `data/*.json`, `media/`, `fonts/`, `tools/fetch_repo_data.py`, `tools/make_demo_video.py` and [`SOURCES.md`](../../examples/guide/10-cookbook/conference-talk/SOURCES.md).
+
+### The data
+
+Every figure comes from the repository, read on 19 December 2026. Two standard-library Python scripts write the JSON; the deck reads only the committed files, so it builds offline.
+
+| File | Written by | From |
+|---|---|---|
+| `data/crates.json` | `tools/fetch_repo_data.py` | `cargo metadata --no-deps --format-version 1`, non-blank lines and `#[test]` attributes in `crates/*/src` and `crates/*/tests` |
+| `data/examples.json` | `tools/fetch_repo_data.py` | One warm-up and 5 timed `target/release/presentlib build` runs of 12 example decks, the objects in each deck's slide XML, and `verify --native --json` on each deck |
+| `data/releases.json` | `tools/fetch_repo_data.py` | `CHANGELOG.md` sections, git tags and commits |
+| `data/ci.json` | `tools/fetch_repo_data.py` | `gh run list --json` and `gh run view --json jobs` for `ci.yml` (read only; `--skip-ci` keeps the committed file) |
+| `data/drawingml.json` | `tools/fetch_repo_data.py` | `snippet/card.html`, built with `--strict`, an excerpt of its `ppt/slides/slide1.xml`, and `inspect --layout` |
+| `data/demo.json` | `tools/make_demo_video.py` | The five rebuilds in `media/rebuild-demo.mp4` |
+
+The line and test counts are of the working tree, and `data/crates.json` records the commit and how many files under `crates/` differ from it, so the source lines say "the working tree of commit 5f0fdf7a" rather than claiming the commit. `talk.js` derives every figure and stops the build when the data does not reconcile: every crate is in exactly one stage and one layer, stage lines add up to the workspace, every dependency points down a layer, every deck has its five timed runs and decompiled cleanly, the census adds up per deck, and the snippet's geometry matches the EMU values in the XML excerpt.
+
+### Build it
+
+From the repository root:
+
+```sh
+presentlib lint   examples/guide/10-cookbook/conference-talk/deck.html --strict --accessibility --typography
+presentlib build  examples/guide/10-cookbook/conference-talk/deck.html --strict \
+  -o talk.pptx --png talk-preview
+presentlib verify --native examples/guide/10-cookbook/conference-talk/deck.html
+```
+
+To refresh the data and the video (needs `target/release/presentlib`, the GitHub CLI for the CI data, and ffmpeg for the video):
+
+```sh
+python3 examples/guide/10-cookbook/conference-talk/tools/fetch_repo_data.py
+python3 examples/guide/10-cookbook/conference-talk/tools/make_demo_video.py
+```
+
+`fetch_repo_data.py` exits with status 1 if the code blocks in `deck.html` no longer match `snippet/card.html` and the excerpt it just extracted.
+
+### The core
+
+**One element, four slides.** The walk-through follows this deck, `snippet/card.html`:
+
+```html
+<deck title="One card">
+  <style>
+    :root { --surface: #F7F9F8; --text: #172D38; }
+    .card { width: 288pt; height: 120pt; padding: 16pt;
+            background: surface; border-radius: 12pt; }
+  </style>
+  <slide>
+    <box class="card" x="48pt" y="64pt">
+      <h2>Parse once</h2>
+      <p>Every box is a native shape.</p>
+    </box>
+  </slide>
+</deck>
+```
+
+One `<slide p-for>` makes the four walk-through slides. Both code blocks are identical on each slide; only `highlight` changes. A `morph-id` on a code block also names its title, text and highlight bands (`code-html-highlight-9` and so on), so Morph pairs each block's bands only with the same block. The surrounding text has `morph-id`s, so the title, the step labels and the panel change in place. The start of the template:
+
+```html
+<!-- Four slides from one template. The two code blocks are identical on each; only their
+     highlighted lines change. Each block's morph-id also names its title, text and highlight
+     bands, so Morph pairs the bands of each block only with that block. -->
+<slide p-for="s in WALK" name="{{ s.name }}" transition="morph" transition-option="objects" transition-duration="700ms" notes="{{ s.notes }}">
+  <h1 class="t" morph-id="walk-title">{{ s.title }}</h1>
+  <p p-for="(n, i) in STEPS" class="{{ i === s.step ? 'step on' : 'step' }}" morph-id="{{ 'walk-step-' + i }}" x="{{ 32 + i * 72 }}pt" y="56pt" width="70pt">{{ i + 1 }} {{ n }}</p>
+  <p class="fine" morph-id="walk-crate" x="330pt" y="58pt" width="598pt">Stage {{ s.step + 1 }} of 4, in {{ s.crate }}. Left: the input. Right: an excerpt of the slide XML the CLI writes for it.</p>
+  <codeblock morph-id="code-html" lang="html" title="snippet/card.html" line-numbers highlight="{{ s.html }}" x="32pt" y="80pt" width="404pt" height="214pt">
+```
+
+Each step names the lines to highlight in the HTML and in the XML, and its facts are computed from the data:
+
+```js
+{ name: "Walk 2 Style", step: 1, html: "3-5", xml: "18-22,28",
+  title: `Style: the cascade turns "surface" into F7F9F8 and the radius into a preset adjustment`,
+  crate: "presentlib-style",
+  facts: [
+    `.card sets background: surface, and :root defines --surface as #${SNIP.surface}, so the fill is <a:srgbClr val="${V.box.fill}"/>.`,
+    `border-radius ${SNIP.radius}pt on a card with a shorter side of ${Math.min(SNIP.w, SNIP.h)}pt is ${pct(SNIP.radius, Math.min(SNIP.w, SNIP.h), 0)}. DrawingML counts 100,000 as 100%, so adj is ${fmt(V.box.adj)}.`,
+    `The text colour comes from --text the same way: the run's fill is ${SNIP.text.toUpperCase()}. No border is set, so the outline is <a:noFill/>.`,
+  ],
+  notes: `This is the cascade. The class rule names a theme token, the root rule redefines the token, and the writer only ever sees the resolved colour. The radius is the interesting one: PowerPoint stores rounded corners as a fraction of the shorter side, so 12 points on a 120-point card is ten per cent, written as ten thousand.` },
+```
+
+The contents of a `<codeblock>` are raw text: `{{ }}` inside it is shown, not evaluated. So both blocks are literal copies in `deck.html`, and the fetch script compares them with the files they quote. The numbers the slides state about the XML are checked against the snippet:
+
+```js
+check(V.box.off[0] === SNIP.x * EMU_PER_PT && V.box.off[1] === SNIP.y * EMU_PER_PT, "card offset in EMU");
+check(V.box.ext[0] === SNIP.w * EMU_PER_PT && V.box.ext[1] === SNIP.h * EMU_PER_PT, "card size in EMU");
+check(V.h2.off[0] === (SNIP.x + SNIP.pad) * EMU_PER_PT && V.h2.off[1] === (SNIP.y + SNIP.pad) * EMU_PER_PT, "heading inset by the padding");
+check(V.h2.ext[1] === L("h2").height * EMU_PER_PT, "heading height in EMU");
+check(V.box.adj === Math.round(SNIP.radius / Math.min(SNIP.w, SNIP.h) * 100000), "corner radius as a preset adjustment");
+check(V.box.fill === SNIP.surface.toUpperCase(), "surface token resolved to its colour");
+check(V.h2.sz === DML.layout.find((b) => b.tag === "h2").fontSize * 100, "font size in hundredths of a point");
+```
+
+**The layer rule, checked at build time.** `talk.js` places each crate in a layer from `docs/rust-architecture.md` and checks every dependency from `cargo metadata`. One edge runs sideways, because the guide's table has no row for `presentlib-fonts`; it is listed, and the build fails if it disappears or another one appears:
+
+```js
+const SIDEWAYS = ["presentlib-charts -> presentlib-fonts"];
+const EDGES = [];
+CRATES.forEach((c) => c.deps.filter((d) => d.kind === "normal").forEach((d) => {
+  const e = { from: c.name, to: d.name, optional: d.optional, id: c.name + " -> " + d.name };
+  e.down = layerOf(d.name) < layerOf(c.name);
+  check(e.down || SIDEWAYS.includes(e.id), e.id + " points down a layer");
+  EDGES.push(e);
+}));
+check(SIDEWAYS.every((id) => EDGES.some((e) => e.id === id && !e.down)), "the known sideways edge is still there");
+const DOWN = EDGES.filter((e) => e.down).length;
+```
+
+**Mermaid from the script.** The pipeline diagram is a string in `talk.js`. `<diagram>` text is expanded, unlike `<codeblock>`, so it can come from a variable. Classes name the deck's theme tokens:
+
+```js
+const PIPELINE = [
+  "flowchart LR",
+  "  src[deck.html] --> tok[Parse]",
+  "  tok --> exp[Expand]",
+  "  exp --> ir[IR]",
+  "  ir --> sty[Style]",
+  "  sty --> lay[Layout]",
+  "  lay --> pptx[PPTX writer]",
+  "  lay --> svg[SVG writer]",
+  "  pptx --> out[(deck.pptx)]",
+  "  svg --> png[PNG and PDF]",
+  "  out -.-> dec[Decompile]",
+  "  classDef write fill:ink,color:white,stroke:ink",
+  "  classDef back fill:canvas,color:ink,stroke:plum",
+  "  class pptx,svg write",
+  "  class dec back",
+].join("\n");
+```
+
+```html
+<diagram x="32pt" y="80pt" width="896pt" height="146pt"
+         alt="Flowchart of the presentlib pipeline: deck.html, CSS and data are parsed, expanded, lowered to the IR, styled and laid out; the layout feeds a PPTX writer and an SVG writer; the PPTX can be decompiled back to HTML.">{{ PIPELINE }}</diagram>
+```
+
+**SmartArt where the steps are a cycle.** `verify --native` runs build, count, decompile, rebuild and compare in turn, so the round-trip slide shows it as a native cycle beside the table:
+
+```html
+<smartart type="cycle" x="652pt" y="84pt" width="276pt" height="236pt" quick-style="flat" colors="ink, teal, mint, plum, slate"
+          alt="Cycle of five steps that verify --native runs: build the deck, count native signatures, decompile to HTML, rebuild, compare per slide.">
+  <item title="Build" />
+  <item title="Count signatures" />
+  <item title="Decompile" />
+  <item title="Rebuild" />
+  <item title="Compare" />
+</smartart>
+```
+
+**The video demo.** `make_demo_video.py` builds five versions of one slide with `presentlib build --png`, builds a frames deck that shows each version's source, preview and terminal output, and joins the frames with ffmpeg: 11.4 s, 960 × 540, 175 KB, no audio track. `talk.js` checks that the file has only a video stream and is under 1 MB. The poster is the last frame, and a hairline frame keeps it apart from the slide:
+
+```html
+<shape class="frame" x="31.5pt" y="83.5pt" width="577pt" height="325pt" decorative />
+<video src="media/rebuild-demo.mp4" poster="media/rebuild-demo-poster.png" x="32pt" y="84pt" width="576pt" height="324pt"
+       alt="Video, {{ DEMO.video.seconds }} seconds, no sound: five versions of a slide and their presentlib previews, from a title to a styled chart in 4:3." />
+```
+
+**The footer.** A multi-root component draws the hairline, the source line and a live slide number on every slide:
+
+```html
+<component name="foot">
+  <shape class="rule" x="32pt" y="505pt" width="896pt" height="0.75pt" decorative />
+  <p class="src" x="32pt" y="511pt" width="824pt">{{ props.src }}</p>
+  <p class="pn" x="864pt" y="511pt" width="64pt"><slide-number /></p>
+</component>
+```
+
+### What it shows
+
+![Preview of the pipeline slide of the conference talk: a Mermaid flowchart from deck.html through parse, expand, IR, style and layout to the PPTX and SVG writers, above a table of lines of Rust and tests per stage](../images/guide/10-cookbook/conference-talk-pipeline.png)
+
+*The pipeline slide: a Mermaid flowchart laid out as native shapes, and a table that sizes each stage from its crates. This is a preview rendered by presentlib, not a PowerPoint screenshot.*
+
+![Preview of the second code-walk slide: snippet/card.html with its style rules highlighted, beside the slide XML the CLI wrote for it with the fill and corner adjustment highlighted](../images/guide/10-cookbook/conference-talk-code-walk.png)
+
+*The second of the four code-walk slides. The two code blocks stay in place; Morph moves their highlighted lines to the next step. This is a preview rendered by presentlib, not a PowerPoint screenshot.*
+
+![Preview of the round-trip slide: native signatures, transitions and animated slides kept by verify --native for each of twelve example decks, beside a five-step SmartArt cycle](../images/guide/10-cookbook/conference-talk-round-trip.png)
+
+*The round-trip slide: what `verify --native` keeps for each example deck, and the cycle it runs as native SmartArt. This is a preview rendered by presentlib, not a PowerPoint screenshot.*
+
+The talk has five sections and a slide number on every slide. Every slide has speaker notes.
+
+| Section | Slide | What it shows |
+|---|---|---|
+| Why native | 1. Cover | The headline counts (19 crates, 86,712 lines, 467 tests, 9 releases), the table of contents and the lines of Rust per compiler stage |
+| | 2. Native objects | 95.3% of the 6,845 objects in 12 example decks are native text, shapes, charts and tables, as a 100% stacked bar per deck |
+| The pipeline | 3. Pipeline | The Mermaid flowchart and the stage table with share-of-code data bars |
+| | 4. Crate layers | Each crate as a box as wide as its code, in eight layers; 69 of 70 dependencies point down, and the sideways one is drawn in red |
+| One box, end to end | 5–8. Parse, Style, Layout, Write | The same two code blocks with different highlighted lines, joined by Morph, and the facts of each stage |
+| | 9. Demo | The rebuild video, the three steps that made it and the rebuild log |
+| Keeping it honest | 10. Round trip | 99.9% of native signatures and all 102 transitions survive decompile and rebuild; 12 of 555 animated slides change |
+| | 11. Tests and CI | Tests per crate, the steps of the latest CI run on main, and every CI run as a strip of squares |
+| | 12. Build times | Median build time per deck, and time per slide |
+| History and next | 13. Releases | Changelog entries per release by section, and commits per day |
+| | 14. Next | The two most recent releases and the two open gaps as a chevron SmartArt, the build commands, and the close |
+
+### Design decisions
+
+| Decision | Reason |
+|---|---|
+| A real snippet and the real XML, both quoted literally | The talk claims the compiler writes what a person would. Showing the CLI's own output, checked against the snippet, is the proof. |
+| Morph only between the four walk-through slides | The code blocks stay put and only the highlights move, so the eye follows the step. Elsewhere a 300 ms Fade is the default, and a 500 ms Push opens three of the five sections. |
+| Mermaid for the pipeline, SmartArt for the round trip and the roadmap | The pipeline is a graph with a branch, which needs connectors. The round trip is a fixed cycle and the roadmap a sequence of steps that someone may edit in PowerPoint. |
+| Hand-drawn boxes and SVG edges for the crate layers | Box widths encode lines of code and rows encode layers, which a flowchart layout would not keep. |
+| Bars for objects, not time, in the demo's rebuild log | Time hardly changes from step to step; the number of objects is what changes. The note states the time range. |
+| No error bars on the build-time chart | The labels sit at the bar ends, where the whiskers would cross them. The note gives the spread instead: how far the furthest run strays from its deck's median. |
+| Wall-clock time, with the CLI's own timer reported beside it | Wall time is what an engineer waits for. The median difference was 13 ms. The run sampled a one-minute system load of 20.45–21.11. |
+| Closing panels enter with `after-previous` | The last slide builds itself without clicks while the speaker takes questions. |
+| Inter for text and Liberation Mono for code, embedded | The slides look the same on any machine, and both fonts are under the SIL Open Font License. |
+
+### Edge cases
+
+- **Code blocks do not expand templates.** Writing `{{ }}` inside `<codeblock>` shows the braces, so the code cannot come from a variable. Keep it literal, and let the fetch script tell you when it drifts from the file it quotes.
+- **Chart categories are a comma-separated list.** Quote a label such as `"Hello, 2 slides"` to keep it in one category. `timing()` uses the shorter "Hello (2)" for the chart.
+- **A back edge reshapes a Mermaid layout.** A dashed edge from Decompile back to Parse put the flowchart on two rows. The pipeline runs one way and ends at Decompile; the round trip has its own slide.
+- **The demo times are the CLI's own.** Each rebuild's time comes from the "N slides in X ms" line the CLI prints, so process start is not included; the build-time slide uses wall-clock time and says how much the two differ.
+- **Timings belong to one machine.** Rerunning `fetch_repo_data.py` elsewhere changes the build-time slide. The numbers in the titles follow the data, but read the wording again.
+- **Typography lint checks units.** `lint --typography` reports a number split from its unit, so the machine line joins "32 GB" with a non-breaking space in `talk.js`.
+- **The talk's own round trip.** `verify --native` on this deck loses nothing: every signature, transition and the closing animation come back after decompile and rebuild.
+
+### Adaptation checklist
+
+1. Change `STAGES` and `LAYERS` in `talk.js` to your workspace and architecture document. The build fails until every crate is placed and every dependency points down.
+2. Change `DECKS` in `tools/fetch_repo_data.py` to the inputs you want to time, then run it. Read every title again.
+3. Replace `snippet/card.html` with your own example, run `fetch_repo_data.py --only drawingml`, paste the snippet and the new excerpt into the two code blocks, and update the `html` and `xml` line ranges in `WALK`.
+4. Edit `steps()` in `tools/make_demo_video.py` and run it for a new demo video.
+5. Rewrite the speaker notes last.
+6. Run `lint --strict --accessibility --typography`, `build --strict` and `verify --native`, and look at every PNG.
+
+## Scenario 6: Child survival report in English, French and Arabic from one source
+
+### The problem
+
+A report that goes out in several languages is usually kept as one deck per language. Each copy is edited by hand, so a corrected figure reaches one language and not the others, numbers are formatted the English way in every edition, and the right-to-left edition is a mirror image someone makes the day before it is due.
+
+This scenario builds a six-slide report on child survival from the World Bank's World Development Indicators, in English, French and Arabic, from one deck source. Every visible string comes from a locale file, every number from one committed data file, and the deck script formats the numbers for each language. The Arabic edition reads right to left: text, rows, legends and chart categories are mirrored, and it embeds an Arabic typeface. A build script makes and checks all three editions, so CI can publish the three `.pptx` files on every change.
+
+### The data
+
+| File | Role |
+|---|---|
+| [`deck.html`](../../examples/guide/10-cookbook/multilingual/deck.html) | The one deck source: six slide templates. Built on its own, it is the English edition. |
+| [`deck-fr.html`](../../examples/guide/10-cookbook/multilingual/deck-fr.html), [`deck-ar.html`](../../examples/guide/10-cookbook/multilingual/deck-ar.html) | Entry files for the French and Arabic editions. Each sets the locale and includes `deck.html`. |
+| [`deck.js`](../../examples/guide/10-cookbook/multilingual/deck.js) | Locale checks, number and date formatting, plural forms, reconciliation and every figure. |
+| [`locales/en.json`](../../examples/guide/10-cookbook/multilingual/locales/en.json), [`fr.json`](../../examples/guide/10-cookbook/multilingual/locales/fr.json), [`ar.json`](../../examples/guide/10-cookbook/multilingual/locales/ar.json) | Every visible string, the number conventions and the plural forms of each language. |
+| [`styles.css`](../../examples/guide/10-cookbook/multilingual/styles.css), [`arabic.css`](../../examples/guide/10-cookbook/multilingual/arabic.css) | The type scale, region colours and mirrored rows; the Arabic typeface, linked by the Arabic edition only. |
+| [`data/wdi.json`](../../examples/guide/10-cookbook/multilingual/data/wdi.json) | The World Bank extract: the world and seven regions from 1990 to 2024, and 196 economies in 2000, 2015 and 2024. |
+| [`tools/fetch-wdi.py`](../../examples/guide/10-cookbook/multilingual/tools/fetch-wdi.py) | Rebuilds `wdi.json` from the World Bank API, using only the Python standard library. |
+| [`fonts/`](../../examples/guide/10-cookbook/multilingual/fonts/) | Noto Sans, subset to Latin, and Noto Sans Arabic, with their SIL Open Font License files. |
+| [`build.sh`](../../examples/guide/10-cookbook/multilingual/build.sh) | Lints, builds, previews and verifies all three editions into `build/`. |
+| [`SOURCES.md`](../../examples/guide/10-cookbook/multilingual/SOURCES.md) | The API endpoints, the licences, the font releases and hashes, and the translation note. |
+
+The source is the World Bank's World Development Indicators, under [Creative Commons Attribution 4.0](https://datacatalog.worldbank.org/public-licenses#cc-by). The fetch script reads each indicator's licence from its WDI metadata and stops if it is not CC BY 4.0. The deck uses seven indicators: the under-5 and neonatal mortality rates and death counts, estimated by the UN Inter-agency Group for Child Mortality Estimation, and the crude birth rate, population and life expectancy at birth. The committed file was retrieved on 19 December 2026, from the WDI update of 16 December 2026.
+
+The French and Arabic text was translated for this example and has not been reviewed by a professional translator. `SOURCES.md` says so too.
+
+### Build it
+
+```sh
+examples/guide/10-cookbook/multilingual/build.sh
+```
+
+`build.sh` runs the same three checks on each edition, then checks that the fonts are embedded:
+
+```sh
+  pl lint "$deck" --strict --accessibility --typography
+  pl build "$deck" --strict -o "build/deck-$code.pptx" --png "build/png-$code"
+  pl verify --native "$deck"
+```
+
+`pl` is the `presentlib` binary, or the one `PRESENTLIB` names. The output is `build/deck-en.pptx`, `build/deck-fr.pptx`, `build/deck-ar.pptx` and a folder of PNG previews for each. To build one edition, give its entry file to any command:
+
+```sh
+presentlib build examples/guide/10-cookbook/multilingual/deck-ar.html --strict -o deck-ar.pptx
+```
+
+To refresh the data, run the fetch script from the recipe folder, then `build.sh`, and read every title in all three languages again:
+
+```sh
+python3 -I tools/fetch-wdi.py data/wdi.json
+```
+
+```mermaid
+flowchart LR
+  Api[World Bank API] -->|fetch-wdi.py, by hand| Json[data/wdi.json]
+  En[deck.html] --> Js[deck.js]
+  Fr[deck-fr.html: LOCALE = fr] -->|include| En
+  Ar[deck-ar.html: LOCALE = ar] -->|include| En
+  Json --> Js
+  Loc[locales/*.json] --> Js
+  Js --> Check{Shapes match and data reconciles?}
+  Check -->|no| Stop[build stops with a message]
+  Check -->|yes| Out[deck-en, deck-fr, deck-ar .pptx]
+```
+
+### The core
+
+**One source, the locale picked by path.** The CLI has no option that passes a value into the deck script, and the script cannot read the environment. So each edition is a two-line entry file that sets a constant and includes the shared deck. This is `deck-fr.html`:
+
+```html
+<!doctype html>
+<!-- The French edition. It sets the locale, then includes deck.html, the one <deck> source for all three. -->
+<script>const LOCALE = "fr";</script>
+<include src="deck.html" />
+```
+
+The entry file's script runs before the included deck's script, so `deck.js` sees `LOCALE`. Built on its own, `deck.html` has no `LOCALE` and is the English edition:
+
+```js
+const CODE = typeof LOCALE === "string" ? LOCALE : "en";
+const LOCALES = { en: loadJSON("locales/en.json"), fr: loadJSON("locales/fr.json"), ar: loadJSON("locales/ar.json") };
+if (!LOCALES[CODE]) throw new Error(`Unknown locale '${CODE}': expected one of ${Object.keys(LOCALES).join(", ")}`);
+const L = LOCALES[CODE];
+```
+
+Because the language is in the path, every command works on every edition without a wrapper: `lint`, `build`, `verify`, the docs image manifest and `scripts/check-examples.sh`, which finds the entry files by the `<deck` in their comment. The editions can build in parallel, and nothing is generated before the build. The Python module was the other route, but it is not on PyPI, and building it needs a Rust toolchain.
+
+**Translations must match the English file.** `deck.js` loads all three locale files and compares the translation with the English one: the same keys, the same list lengths, and the same placeholders in every string. A missing key or a dropped `{yN}` stops the build with the path of the string. Then it checks each language's own rules. In French, a plain space before `: ; ! ? %` and a straight apostrophe are errors. In Arabic, Latin letters and the punctuation that Noto Sans Arabic lacks are errors, in the locale file and again in every formatted string the slides show.
+
+**Numbers formatted from the locale file.** The script sandbox has no `Intl`. `toLocaleString` knows English, Indian, German and French conventions, but other tags such as `ar` fall back to US English without an error, while `toLocaleDateString` supports numeric dates for a limited set of locales. So `deck.js` formats every number from the edition's `number` settings and checks the English and French results against `toLocaleString`:
+
+```js
+function num(x, d = 0) {
+  if (!Number.isFinite(x)) throw new Error(`cannot format ${x}`);
+  const [int, frac] = Math.abs(x).toFixed(d).split(".");
+  const grouped = int.length > 3 ? int.replace(/\B(?=(\d{3})+$)/g, NF.group) : int;
+  const negative = x < 0 && /[1-9]/.test(int + (frac || ""));   // no sign on a value that rounds to zero
+  return (negative ? NF.minus : "") + grouped + (frac ? NF.decimal + frac : "");
+}
+```
+
+| Edition | `decimal` | `group` | `percent` | `minus` |
+|---|---|---|---|---|
+| English | `.` | `,` | `{n}%` | U+2212 |
+| French | `,` | U+202F | `{n}` U+202F `%` | U+2212 |
+| Arabic | `.` | `,` | U+061C `{n}٪` | U+061C `-` |
+
+Dates use the locale's month names and pattern. Counted nouns use the CLDR plural categories: one and other in English, the French rule that keeps 1,9 *million* singular, and the six Arabic forms, from *اقتصاد واحد* to *66 اقتصادًا*.
+
+**Right to left.** The deck sets `lang` and `dir` for the edition. The Arabic paragraphs get `rtl="1"` and right alignment, and runs get `lang="ar"`. Rows follow the inline direction, and horizontal category axes place the first category on the right. The script keeps categories, values, and labelled point indices in the same data order for all three editions.
+
+Data label positions do not mirror: `right` is right of the point in every edition. The trend chart puts its labels `above` their points, which reads the same both ways. The small line charts label each end beside its point, so `deck.js` sets `OUTWARD` to `right` for English and French and `left` for Arabic, and the 2024 label sits beyond the end of its line:
+
+```html
+          <data-labels position="{{ OUTWARD }}" />
+```
+
+Legends are slide objects in a row rather than the chart's own legend, so they mirror with the row.
+
+**An Arabic typeface for the Arabic edition only.** `arabic.css` holds the `@font-face` rules for Noto Sans Arabic and the `:lang(ar)` rule that applies it. It also makes Noto Sans Arabic the theme's body and heading font, so charts and other shapes use the same face by default. The deck links the file only when the locale is Arabic, so the English and French files do not embed a typeface they never use:
+
+```html
+  <link rel="stylesheet" href="styles.css" />
+  <link p-if="L.code === 'ar'" rel="stylesheet" href="arabic.css" />
+```
+
+**Reconcile, then claim.** Before it formats anything, `deck.js` checks that in every year from 1990 the seven regions reproduce the world: population, births and deaths within 0.1%, the birth-weighted under-5 rate within 2%, and life expectancy within 0.1%. Each title's claim is checked too, such as "rose in every region". The sources slide prints the latest year of these checks, so a reader sees them in their own language.
+
+### What it shows
+
+![English edition of the births and deaths slide: two 100 percent stacked columns on the left show Sub-Saharan Africa with 32 percent of live births and 60 percent of under-5 deaths in 2024, beside a region key with both shares and two figures](../images/guide/10-cookbook/multilingual-share-en.png)
+
+![French edition of the same slide: the title reads 32 % and 60 % with a narrow no-break space before each percent sign, and figures use a decimal comma, such as 2,9 millions](../images/guide/10-cookbook/multilingual-share-fr.png)
+
+![Arabic edition of the same slide, mirrored for right-to-left reading: the chart is on the right with the live births column rightmost, the key is on the left with each swatch to the right of its region name, and the text is set in Noto Sans Arabic](../images/guide/10-cookbook/multilingual-share-ar.png)
+
+*The births and deaths slide in the three editions. Previews approximate PowerPoint.*
+
+1. **Under-5 mortality fell by 60% between 1990 and 2024, to 37 per 1,000 live births.** World under-5 and neonatal rates since 1990 against the SDG target of 25. Beside the chart: 4.9 million deaths in 2024, 47% of them in the first 28 days, a yearly fall of 1.5% since 2015 against 3.8% from 2000 to 2015, and 7.5 million fewer deaths than the 1990 rate would give.
+2. **Sub-Saharan Africa still has the highest rate, 71 per 1,000, after a fall of 53% since 2000.** Seven small column charts on one scale, ranked by the 2024 rate. The rate is 11 times the rate in North America, where it is lowest.
+3. **Sub-Saharan Africa has 32% of the world's births but 60% of its under-5 deaths.** Births and deaths as two 100% columns. Its 2.9 million deaths outnumber those of all other regions together, and its share of births has risen from 17% in 1990.
+4. **66 economies were still above the SDG target of 25 in 2024, 44 of them in Sub-Saharan Africa.** Economies above and below the target in 2000, 2015 and 2024, and one dot per economy still above it. At their 2015 to 2024 pace, 61 would miss the target in 2030; the median one needs a fall of 10.1% a year and managed 3.0%.
+5. **Life expectancy at birth rose in every region since 2000, most in Sub-Saharan Africa: 11.2 years more.** Seven small line charts on one scale, with the 2021 dip and the recovery in 2022.
+6. **Sources and notes.** The source and licence, the seven indicator codes, the method, and the 2024 reconciliation table.
+
+![Arabic edition of the regions slide: seven small column charts run from Sub-Saharan Africa at the right to North America at the left, each with its 2000 column on the right and its 2024 column on the left](../images/guide/10-cookbook/multilingual-regions-ar.png)
+
+*The Arabic regions slide. The rank runs from right to left, and so do the years inside each chart.*
+
+![English sources slide: the source and licence, the seven World Bank indicator codes with their names, and a table of the 2024 reconciliation checks comparing the sum of the regions with the world for population, births, deaths, the under-5 rate and life expectancy](../images/guide/10-cookbook/multilingual-sources-en.png)
+
+*The sources slide shows the checks the build ran, formatted for the edition.*
+
+### Design decisions
+
+- **Western digits in Arabic.** Native chart labels come from the chart's workbook numbers, so they show Western digits. Using Western digits in the text too keeps the figure in a sentence identical to the label on the chart. The percent sign is the Arabic `٪`.
+- **A letter mark before Arabic percentages.** After Arabic letters, Western digits take the bidi class of Arabic numbers, and the sign moves after the number in reading order. A standalone figure has no letter before it, so it would show the sign on the other side. The Arabic letter mark (U+061C) at the start of the pattern makes both read the same.
+- **No decimals or grouping in chart labels.** OOXML number formats use the viewer's system separators, not the deck's language, so a French label could show a decimal point. Chart labels are whole numbers with format `0`, and units go in the title or subtitle.
+- **Region names outside the charts.** Previews fit category labels on one line, and the Arabic region names are long. Region names are slide text above each small chart, and the categories are only years or two short words.
+- **No tables, no horizontal bars, no chart legends.** The deck uses rows to control the layout of its keys and checks, including their reading direction. The key on slide 3 and the checks on slide 6 are rows, which mirror.
+- **Line breaks chosen by the translator.** Long region names in the narrow small-multiple headings break where the locale file puts a `\n`, with `white-space: pre-line`. Each language breaks its own names in a sensible place, and `lint --typography` does not report an unplanned wrap.
+- **One colour per region on every slide.** The seven region colours are fixed by region, not by rank, and were checked for colour-vision separation. The lighter ones always have a direct label or a key with the value.
+
+### Edge cases
+
+- **Language and direction inherit from the deck.** Use `:lang(ar)` and `:dir(rtl)` to match the edition, and set either attribute on a slide or object to override it.
+- **Some characters are missing from Noto Sans Arabic.** It has no Latin letters, no brackets and no `%` or `−`. The Arabic text avoids them, and the build stops if a translation or a formatted value uses one. Latin text in the Arabic edition, the indicator codes and the licence code, is set in Noto Sans with `class="latin"`.
+- **Missing translations.** A key, list item or placeholder missing from `fr.json` or `ar.json` stops the build with its path, for example `locales/ar.json: share.both uses {...}, English uses {...}`.
+- **The World Bank API was unreliable.** On 19 December 2026 most v2 indicator requests returned HTTP 502 or 503. `fetch-wdi.py` retries, can resume from `--cache`, and has `--api data360` for the same values from the Data360 API. The committed file came from Data360.
+- **Region names in sentences.** French and Arabic region names need articles and prepositions that depend on the name. Each region has `name`, `the` and `in` forms in each locale file, and the templates use `{Top}`, `{top}` and `{inTop}`. The Arabic templates are phrased so that no adjective has to agree with a region.
+
+### Adaptation checklist
+
+1. Write `locales/en.json` first, then copy it for each language and translate the values. Keep the keys and placeholders.
+2. Add an entry file per language that sets `LOCALE` and includes `deck.html`, and add it to `build.sh`.
+3. Fill in `number`, `months`, `date`, `list` and `counts` for each language, and add its CLDR plural rule to `category()`. Set `number.builtin` only for a tag that `toLocaleString` supports.
+4. For a right-to-left language, set `dir` to `rtl` on the deck and keep the chart lists in data order.
+5. Choose a typeface that covers the script, check its licence and `fsType`, and list the characters it lacks in the glyph check.
+6. Keep chart labels to whole numbers and short categories. Put units and long names in slide text.
+7. Run `build.sh`, then read every slide of every edition in the preview, ideally with a native speaker.
+
+## Scenario 7: Transit ridership report from open data
+
+### The problem
+
+A recurring report is rebuilt every month from a fresh extract. Each time, someone retypes the headline figures, redraws the charts, checks that the parts add up to the totals and decides what needs a comment. Typed by hand, the figures drift from the charts and from each other, and an unusual month is easy to miss.
+
+This scenario builds a seven-slide ridership report for London's public transport from Transport for London's open data. A fetch script turns the download into one small CSV, which is committed. The deck loads that CSV once, checks it, and derives every figure, chart series, table row and exception from it. CI rebuilds the deck from the committed file, so a refresh is one command and a review of the headlines.
+
+### The data
+
+| File | Role |
+|---|---|
+| [`deck.html`](../../examples/guide/10-cookbook/transit-ridership/deck.html) | Seven slide templates. They place names from `ridership.js` and do no arithmetic of their own. |
+| [`ridership.js`](../../examples/guide/10-cookbook/transit-ridership/ridership.js) | Reconciliation checks, the baseline and exception rules, and every derived figure. |
+| [`styles.css`](../../examples/guide/10-cookbook/transit-ridership/styles.css) | The type scale and the colour tokens, one per mode. |
+| [`data/journeys.csv`](../../examples/guide/10-cookbook/transit-ridership/data/journeys.csv) | Journeys by mode, in millions, for every four-week period since April 2018. |
+| [`data/fetch_data.py`](../../examples/guide/10-cookbook/transit-ridership/data/fetch_data.py) | Rebuilds `journeys.csv` from TfL's download, using only the Python standard library. |
+| [`ci.sh`](../../examples/guide/10-cookbook/transit-ridership/ci.sh) | Lints, builds and verifies the deck from the committed data. |
+| [`SOURCES.md`](../../examples/guide/10-cookbook/transit-ridership/SOURCES.md) | The dataset, its licence, the corrections the fetch script makes, and the datasets considered and not used. |
+
+The source is TfL's [Public Transport Journeys by Type of Transport](https://data.london.gov.uk/dataset/public-transport-journeys-by-type-of-transport-ep8ow) on the London Datastore, under the Open Government Licence v2.0. It counts journeys on the bus, Underground, Elizabeth line, Overground, DLR, tram and cable car. TfL reports by financial year, 1 April to 31 March, in 13 reporting periods of about four weeks, so the report covers a period rather than a calendar month. The committed file was retrieved on 19 December 2026 and runs to period 8 of 2026/27, which ended on 14 November 2026.
+
+The MTA's daily ridership data for New York was considered first. Its datasets on data.ny.gov carry no licence, and the MTA's data feed terms forbid modifying the data, so it is not clearly open for reuse. `SOURCES.md` gives the details.
+
+The deck is an independent example. It is not TfL material and is not affiliated with or endorsed by Transport for London; every slide's footer says so. It uses no TfL logos or typefaces, and its mode colours are its own.
+
+### Build it
+
+```sh
+presentlib lint  examples/guide/10-cookbook/transit-ridership/deck.html --strict --accessibility --typography
+presentlib build examples/guide/10-cookbook/transit-ridership/deck.html --strict \
+  -o ridership.pptx --png ridership-png
+presentlib verify --native examples/guide/10-cookbook/transit-ridership/deck.html -o ridership-verify
+```
+
+`ci.sh` runs the same three checks, so CI can rebuild the report from the committed data:
+
+```sh
+PRESENTLIB=target/debug/presentlib examples/guide/10-cookbook/transit-ridership/ci.sh
+```
+
+To refresh the data, run the fetch script, then the checks, and read every headline again:
+
+```sh
+python3 -I examples/guide/10-cookbook/transit-ridership/data/fetch_data.py
+examples/guide/10-cookbook/transit-ridership/ci.sh
+```
+
+The fetch stays manual. CI never downloads anything, so a build works offline and a change to the data arrives as a reviewed commit of `journeys.csv`.
+
+```mermaid
+flowchart LR
+  Tfl[TfL download] -->|fetch_data.py, by hand| Csv[data/journeys.csv]
+  Csv -->|loadCSV once| Rows[ROWS]
+  Rows --> Check{Reconciles?}
+  Check -->|no| Stop[build stops with a message]
+  Check -->|yes| Derived[figures, series, rows, exceptions]
+  Derived --> Slides[seven native slides]
+  Csv -->|ci.sh in CI| Slides
+```
+
+### The core
+
+**Load once, check first.** `ridership.js` reads the CSV in one call. Before it computes anything, it checks that every period has a number for each mode, that its day count matches its dates, and that each period starts the day after the one before it ends:
+
+```js
+const ROWS = loadCSV("data/journeys.csv");
+```
+
+```js
+ROWS.forEach((r, i) => {
+  const at = name(r);
+  MODES.forEach((m) => check(typeof r[m.key] === "number" && r[m.key] >= 0, at + " has a number for " + m.name));
+  check((time(r.end) - time(r.start)) / DAY + 1 === r.days, at + " has as many days as its dates");
+  if (i === 0) {
+    check(r.period === 1 && r.start === r.year + "-04-01", "the file starts on 1 April, in period 1");
+    return;
+  }
+  const p = ROWS[i - 1];
+  check(time(r.start) - time(p.end) === DAY, at + " starts the day after " + name(p) + " ends");
+  check(r.period === p.period % 13 + 1 && r.year === p.year + (p.period === 13 ? 1 : 0), at + " follows " + name(p));
+});
+```
+
+A row edited by hand, or a bad refresh, stops the build:
+
+```text
+error: Script error: JavaScript error: ridership.js (script at deck.html:16:3): data/journeys.csv does not reconcile: period 7 of 2026/27 has as many days as its dates
+```
+
+**Compare like with like.** Periods 1 and 13 vary in length, so every comparison uses journeys a day. The baseline is the same period of 2019/20, the last full year before the pandemic, except period 13, which ran into the first lockdown in March 2020:
+
+```js
+const BASE_YEAR = 2019;
+const baseOf = (r) => row(r.period === 13 ? BASE_YEAR - 1 : BASE_YEAR, r.period);
+const priorOf = (r) => row(r.year - 1, r.period);
+```
+
+```js
+const daily = (s, r) => s.value(r) / r.days * 1000;                      // thousand journeys a day
+const ofBase = (s, r) => daily(s, r) / daily(s, baseOf(r)) * 100;        // % of the 2019/20 level
+const vsPrior = (s, r) => (daily(s, r) / daily(s, priorOf(r)) - 1) * 100; // % change on a year earlier
+```
+
+**Derived totals reconcile too.** The bridge from 2019/20 to now puts every mode in exactly one step, and its steps must add up to the change in all-mode journeys a day:
+
+```js
+check(Math.abs(start + sum(items.map((i) => i.value)) - end) < 1e-6, "the bridge steps add up to the change in journeys a day");
+```
+
+**One rule decides the exceptions.** A mode is flagged when its journeys a day move by more than 10% from the same period a year earlier. Modes with fewer than 0.5 million journeys in the period are not flagged, because TfL now publishes to the nearest 0.1 million and rounding alone can move them by 10%:
+
+```js
+const LIMIT = 10;
+const WATCH_FROM = 5;
+const MIN_JOURNEYS = 0.5;
+```
+
+```js
+function statusOf(m) {
+  if (m.value(NOW) < MIN_JOURNEYS) return STATUS.small;
+  const change = vsPrior(m, NOW);
+  if (change < -LIMIT) return STATUS.fell;
+  if (change > LIMIT) return STATUS.rose;
+  return STATUS.within;
+}
+```
+
+The reason for 10% is computed and printed on the slide: over the previous 26 periods, all modes together moved by at most 6.0% on a year earlier. If the network's own range ever reaches the limit, the slide says so instead of repeating the reason.
+
+**`p-if` shows a callout only when the rule fires.** There is no `else`, so the exceptions slide has two titles with opposite conditions:
+
+```html
+    <h1 p-if="EXCEPTIONS.length > 0">{{ EXCEPTION_TITLE }}</h1>
+    <h1 p-if="EXCEPTIONS.length == 0">No mode moved by more than {{ LIMIT }}% on a year earlier in {{ PERIOD.name }}</h1>
+```
+
+Each small multiple gets a chart callout only when its mode is flagged:
+
+```html
+          <callout p-if="c.flagged" series="0" point="12" dx="-64pt" dy="18pt">{{ c.chip }}</callout>
+```
+
+**A native table with in-cell visuals.** Each mode's row has a data bar for its share of journeys, a sparkline of the last 13 periods and a status cell whose fill, ink and label come from the same rule:
+
+```html
+        <tr p-for="r in MODE_ROWS">
+          <th scope="row">{{ r.name }}</th>
+          <td align="right">{{ r.journeys }}</td>
+          <td align="right">{{ r.daily }}</td>
+          <td align="right">{{ r.share }}</td>
+          <td><data-bar value="{{ r.shareValue }}" max="50" color="{{ r.color }}" track="border" /></td>
+          <td align="right">{{ r.change }}</td>
+          <td align="right">{{ r.key === "elizabeth" ? r.times + "×" : r.index + "%" }}</td>
+          <td><sparkline values="{{ r.spark }}" color="{{ r.color }}" /></td>
+          <td align="center" bg="{{ r.status.fill }}" color="{{ r.status.ink }}"><b p-if="r.flagged">{{ r.chip }}</b><span p-if="!r.flagged">{{ r.status.label }}</span></td>
+        </tr>
+```
+
+**The fetch script fixes the source, not the deck.** TfL's download labels the 13 periods of 2020/21 as 2019/20, and six of its day counts disagree with their dates. `fetch_data.py` takes the financial year and the day count from each period's dates, and prints what it changed:
+
+```python
+        year = start.year if start.month >= 4 else start.year - 1
+        period, days = int(r[PERIOD]), (end - start).days + 1
+        label = f"{period:02d}_{year % 100:02d}/{(year + 1) % 100:02d}"
+```
+
+**CI rebuilds from the committed file.** `ci.sh` checks that the fetch script still parses, then runs the three checks:
+
+```sh
+"$PRESENTLIB" "${budget[@]}" lint deck.html --strict --accessibility --typography
+"$PRESENTLIB" "${budget[@]}" build deck.html --strict -o "$OUT/report.pptx"
+# check the package and compare a decompile and rebuild (no LibreOffice needed)
+"$PRESENTLIB" "${budget[@]}" verify --native deck.html -o "$OUT/verify"
+```
+
+### What it shows
+
+Seven slides for period 8 of 2026/27, 18 October to 14 November 2026:
+
+1. **Summary.** 276.1 million journeys, 87% of the same period in 2019/20 and 1.5% fewer a day than a year earlier. Four headline figures, a 13-period line against the 2019/20 level, a to-scale bar of journeys by mode, and three findings.
+2. **Against 2019/20.** Journeys a day as a share of the same period in 2019/20 over 39 periods, between 85 and 94%, with a dashed reference line at the 2019/20 level. Beside it, journeys a day for the last 13 periods against the same periods of 2019/20.
+3. **By mode.** Six small multiples, one per mode, each against a grey line for 2019/20. Buses run 20% below their 2019/20 level and the Underground 13%, while the Elizabeth line carries 4.1 times TfL Rail's load.
+4. **Bridge.** A waterfall from 11.29 to 9.86 million journeys a day: buses account for 87% of the fall, and the Elizabeth line's gain more than makes up the Underground's loss. Beside it, shares of journeys then and now.
+5. **Modes table.** Every mode with its journeys, share, change on a year, level against 2019/20, sparkline and exception status, with all modes and all modes without the Elizabeth line in the total rows.
+6. **Exceptions.** Tram journeys fell 33% on a year earlier, the only mode past the ±10% limit. The tram's card and its 26-period line appear because the rule fired. The rule, its reason and a watch list of modes past 5% (the DLR, down 6.5%) are always shown.
+7. **Sources and method.** The source and licence, the period and baseline definitions, the corrections, the exception rule and the refresh steps.
+
+![Preview of the summary slide of the London ridership report: four headline figures for period 8 of 2026/27, a line of all-mode journeys as a share of 2019/20 over 13 periods, a to-scale bar of journeys by mode, and three findings](../images/guide/10-cookbook/transit-ridership-summary.png)
+
+![Preview of the baseline slide: journeys a day as a share of the same period in 2019/20 over 39 periods, with a dashed reference line at the 2019/20 level, beside journeys a day for the last 13 periods against the same periods of 2019/20](../images/guide/10-cookbook/transit-ridership-baseline.png)
+
+![Preview of the small multiples slide: six line charts of journeys a day for bus, Underground, Elizabeth line, Overground, DLR and tram, each against a grey line for 2019/20, with a callout on the tram's fall](../images/guide/10-cookbook/transit-ridership-by-mode.png)
+
+![Preview of the modes table: a native table with journeys, journeys a day, a share data bar, the change on a year, the share of 2019/20, a 13-period sparkline and an exception cell for each mode, with total rows](../images/guide/10-cookbook/transit-ridership-table.png)
+
+![Preview of the exceptions slide: a column chart of the change on a year by mode with dashed limits at plus and minus 10 percent, the tram column in red, an exception card for the tram and the rule that sets the limit](../images/guide/10-cookbook/transit-ridership-exceptions.png)
+
+*Slide previews rendered by presentlib, not PowerPoint screenshots.*
+
+The `.pptx` contains no JavaScript. Every chart is a native chart with its workbook, so its numbers open in Edit Data, and the table, data bars and sparklines are editable slide objects. Edits made in PowerPoint do not survive the next build, so make lasting changes in the data or the script.
+
+### Design decisions
+
+| Decision | Reason |
+|---|---|
+| Commit a small derived CSV and keep the fetch manual | Builds work offline and in CI, and a change to the data is a reviewed commit, not a side effect of a build. |
+| Correct the download in the fetch script, and check the result in the deck | The fetch script knows the source's faults and reports what it changed. The deck checks the committed file, so a hand edit or a bad refresh stops the build. |
+| Compare journeys a day, not journeys per period | Periods 1 and 13 vary in length, from 25 to 32 days in this file. |
+| Use the same period of 2019/20 as the baseline, and 2018/19 for period 13 | It is the last full year before the pandemic, and it compares like seasons. March 2020 was partly in lockdown. |
+| Show all modes with and without the Elizabeth line | The Elizabeth line's 2019/20 figures are TfL Rail's, so its growth is not a like-for-like recovery. |
+| One exception rule with its reason on the slide | A reader can check why a mode was flagged. The reason is computed, so it stays true when the data changes, and the slide says so when it no longer holds. |
+| A floor of 0.5 million journeys for exceptions | The cable car carries about 0.1 million a period, and rounding to 0.1 million moves it by up to 100%. |
+| Colour follows the mode | Each mode keeps one colour token from the share bar to the small multiples and the table. The 2019/20 baseline is always grey, all modes are dark ink, and red only marks exceptions, always with a label. |
+| Sentence titles built in the script, with two forms where a number could read wrongly | "Buses account for 87% of the fall" becomes "more than the net fall" if buses lose more than all modes together, instead of printing a share over 100%. |
+| Separate charts with one value axis each | Index and journey counts have different scales, so they get two charts, never a dual axis. |
+
+### Edge cases
+
+- **Not a calendar month.** TfL's periods are four weeks long, and a period can span two months or two years. Say "period" in titles, and give the dates.
+- **Source faults.** On 19 December 2026 the download labelled the 13 periods of 2020/21 as 2019/20 and had six day counts that disagree with their dates. `fetch_data.py` prints every period it relabels or recounts. Read that output after each refresh.
+- **Rounding.** Since April 2025 every value is published to the nearest 0.1 million. Percentages for small modes are coarse, which is why the cable car has no panel and is never flagged.
+- **More than one exception.** The cards drop their line charts when two or three modes are flagged, and a fourth or later is listed in a sentence. The deck passes strict lint with the data cut off at every period from period 4 of 2024/25 to period 8 of 2026/27, and at period 8 of 2023/24, including periods with no exceptions and with three.
+- **A rebound is not news.** A large rise can follow a fall a year earlier, for example after a strike. The card then says that the comparison period was itself past the limit the other way.
+- **"The lowest since".** The phrase only appears when the last period with as few journeys is more than a year back.
+- **Editorial words.** Expressions keep the numbers current, but words such as "held", "furthest" and "more than make up" are claims. The deck computes the ones that can flip, and the rest need reading after each refresh.
+- **Script budget.** The deck script runs inside the default 500 ms budget with a release build. `ci.sh` allows 5,000 ms, because debug builds and CI runners are slower; set `SCRIPT_TIMEOUT_MS=500` to test the default.
+- **Empty values.** `loadCSV` keeps an empty cell as `""`, and the deck's first check rejects it. `fetch_data.py` stops on an empty cell rather than writing one.
+- **Paths are relative to the main deck.** `loadCSV("data/journeys.csv")` resolves against `deck.html`'s directory. Absolute paths and paths containing `..` are rejected.
+
+### Adaptation checklist
+
+1. Point `fetch_data.py` at your source and write the same columns: `year`, `period`, `start`, `end` and `days`, then one column per series.
+2. Rename the modes in `MODES` in `ridership.js`, and give each a colour token in `styles.css`.
+3. Set `BASE_YEAR` and the exception rule (`LIMIT`, `WATCH_FROM`, `MIN_JOURNEYS`) for your data, and check that the reason printed on the exceptions slide still holds.
+4. Change `STEPS` if your bridge groups series differently. The build stops if a series is missing from it.
+5. Rewrite the titles and notes in `deck.html` and `ridership.js` for your story, and replace the disclaimer and source line with your publisher's attribution.
+6. Run `ci.sh`, then build with `--png` and read every slide against the table.
+
+## Scenario 8: Board pack on two brand templates
+
+### The problem
+
+A portfolio office writes one board pack, and it has to go out under more than one brand: the department's own template, and a partner's for a joint review. Each brand has its own theme colours, fonts and layouts. Copying the pack per brand means fixing every figure twice, and the copies drift. Recolouring by hand misses charts and tables. And a slide that fits in one brand can overflow in the other, because a different typeface is wider.
+
+This recipe keeps one content deck with no colours or fonts of its own. It binds the content to the template's placeholders and names only theme tokens. The templates are generated from chapter 7's reviewable source, once per brand, and a CI script builds the same deck against both with `--template`. It lints both, verifies both and checks that the two decks carry the same slides and text under different themes.
+
+### The data
+
+In [`branded-deck/`](../../examples/guide/10-cookbook/branded-deck/deck.html):
+
+| File | Role |
+|---|---|
+| [`deck.html`](../../examples/guide/10-cookbook/branded-deck/deck.html) | The board pack: six slides bound to the template's layouts and placeholders. It sets `template="corporate-template.pptx"` and uses theme tokens only. |
+| [`pack.js`](../../examples/guide/10-cookbook/branded-deck/pack.js) | Reconciliation checks and every figure in the pack. Nothing in it depends on the brand. |
+| [`brands/heritage.css`](../../examples/guide/10-cookbook/branded-deck/brands/heritage.css) | The second brand: a theme palette and two typefaces, applied to the template source with `--css`. |
+| [`make-template.sh`](../../examples/guide/10-cookbook/branded-deck/make-template.sh) | Generates `corporate-template.pptx` and `.potx`, and `heritage-template.pptx` and `.potx`, next to the deck. Git ignores them. |
+| [`ci.sh`](../../examples/guide/10-cookbook/branded-deck/ci.sh) | Builds and checks the deck against both templates. |
+| [`template-source.html`](../../examples/guide/10-cookbook/branded-deck/template-source.html), [`make-template.py`](../../examples/guide/10-cookbook/branded-deck/make-template.py), [`portfolio.css`](../../examples/guide/10-cookbook/branded-deck/portfolio.css) | Chapter 7's template source, placeholder script and rating colours, copied byte for byte. |
+| [`data/gmpp-2026.csv`](../../examples/guide/10-cookbook/branded-deck/data/gmpp-2026.csv), [`data/report-2026.json`](../../examples/guide/10-cookbook/branded-deck/data/report-2026.json), [`tools/derive-gmpp.py`](../../examples/guide/10-cookbook/branded-deck/tools/derive-gmpp.py) | Chapter 7's data and the script that derives it, copied byte for byte. |
+| [`SOURCES.md`](../../examples/guide/10-cookbook/branded-deck/SOURCES.md) | Sources, licence, the shared files and what each figure means. |
+
+The data is the UK Government Major Projects Portfolio at 31 March 2026: one row for each of its 189 projects from the NISTA Major Projects Annual Report 2025-26 data file, and the report's headline figures. It is published on GOV.UK under the [Open Government Licence v3.0](https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/) and was retrieved on 19 December 2026. Every slide carries the OGL attribution and "Not an official publication", and the sources slide says that the pack implies no endorsement by NISTA or any department.
+
+**Why copies.** A deck reads files only inside its own folder; a path with `..` is refused. So `deck.html` cannot point at chapter 7's template source or data. The recipe could generate its templates from chapter 7's folder, but then it would stop building when copied out of the repository. It keeps identical copies instead, and `ci.sh` stops when one of them differs from chapter 7's:
+
+```sh
+  for f in template-source.html make-template.py portfolio.css data/gmpp-2026.csv data/report-2026.json tools/derive-gmpp.py; do
+    cmp -s "$dir/$f" "$ch7/$f" || { echo "$f differs from chapter 7's $f: copy it again" >&2; exit 1; }
+  done
+```
+
+### Build it
+
+Run the whole check from the repository root. It uses `$PRESENTLIB`, else `target/debug/presentlib`, else `presentlib` on PATH, and needs `python3`:
+
+```sh
+bash examples/guide/10-cookbook/branded-deck/ci.sh
+```
+
+It ends with:
+
+```text
+==> 4. Same slides and text, different theme colours and fonts
+6 slides with the same text; accent1 00739C and 8A2846; fonts Arial / Arial and Georgia / Trebuchet MS
+```
+
+Step by step, generate the templates first; `deck.html` does not build until `corporate-template.pptx` exists. Then build in either brand:
+
+```sh
+dir=examples/guide/10-cookbook/branded-deck
+bash "$dir/make-template.sh"
+presentlib lint "$dir/deck.html" --strict --accessibility --typography
+presentlib build "$dir/deck.html" --strict -o board-pack.pptx --png board-pack-png
+presentlib lint "$dir/deck.html" --strict --accessibility --typography --template "$dir/heritage-template.potx"
+presentlib build "$dir/deck.html" --strict --template "$dir/heritage-template.potx" -o board-pack-heritage.pptx
+presentlib verify --native "$dir/deck.html" --template "$dir/heritage-template.potx" -o board-pack-verify
+```
+
+`verify` takes `--template` like `build`, so each brand is checked from the same `deck.html`.
+
+### The core
+
+**A second brand is a stylesheet.** Both templates come from the same `template-source.html`, so their layouts, placeholder names and positions are identical. The heritage brand adds `--css brands/heritage.css` to the build. An extra stylesheet overrides the source's `:root`, and the `:root` tokens become the template's theme colours and fonts:
+
+```sh
+for brand in corporate heritage; do
+  css=()
+  if [[ $brand != corporate ]]; then css=(--css "$dir/brands/$brand.css"); fi
+  "$presentlib" build "$dir/template-source.html" --strict ${css[@]+"${css[@]}"} \
+    -o "$out/$brand-base.pptx" --svg "$out/$brand-template"
+  python3 "$dir/make-template.py" "$out/$brand-base.pptx" "$dir/$brand-template.pptx" "$dir/$brand-template.potx"
+done
+```
+
+```css
+:root {
+  --font-heading: "Georgia";
+  --font-body: "Trebuchet MS";
+  --text: #2A2522;
+  --muted: #6B5F57;
+  --background: #FFFFFF;
+  --surface: #F4EEE8;
+  --primary: #8A2846;
+  --purple: #5D4B8A;
+  --teal: #2F7F78;
+  --navy: #46505E;
+  --red: #B5462F;
+  --border: #DDD2C6;
+}
+```
+
+**The content deck names layouts, placeholders and tokens.** Each slide picks a template layout by name and binds its title, chart, table or list to a placeholder. Colours are theme tokens such as `primary` and `navy`, so they resolve to the template's theme in either brand:
+
+```html
+  <slide name="Cost by rating" layout="Two Content">
+    <h1 placeholder="title">Amber projects are {{ PROJECT_SHARES[1] }}% of the portfolio but carry {{ COST_SHARES[1] }}% of its
+      published cost</h1>
+    <chart placeholder="idx:1" kind="column" categories="{{ RATINGS.join(', ') }}" gap-width="50" show-values
+           format='0"%"' alt="{{ RATING_ALT }}">
+      <series name="Share of projects" color="navy" values="{{ PROJECT_SHARES.join(', ') }}" />
+      <series name="Share of published cost" color="primary" values="{{ COST_SHARES.join(', ') }}" />
+      <axis pos="left" min="0" max="80" major-interval="20" title="Share (%)" />
+      <legend pos="top" />
+    </chart>
+```
+
+**Swap the template in CI.** `--template` overrides the deck's `template=` attribute, so the loop lints, builds and verifies the same file in each brand. A failure in either brand stops the script:
+
+```sh
+for brand in corporate heritage; do
+  template="$dir/$brand-template.potx"
+  echo "==> 3. Content deck on the $brand brand"
+  "$presentlib" ${budget[@]+"${budget[@]}"} lint "$dir/deck.html" --strict --accessibility --typography --template "$template"
+  "$presentlib" ${budget[@]+"${budget[@]}"} build "$dir/deck.html" --strict --template "$template" -o "$out/deck-$brand.pptx" --png "$out/$brand"
+  "$presentlib" ${budget[@]+"${budget[@]}"} verify --native "$dir/deck.html" --template "$template" -o "$out/verify-$brand"
+done
+```
+
+`budget` is empty unless `SCRIPT_TIMEOUT_MS` is set; a debug build on a slow CI runner may need `SCRIPT_TIMEOUT_MS=5000`.
+
+The last step opens both `.pptx` files and compares the text of every slide, then reads `accent1` and the heading and body fonts from each theme. It fails if the text differs or if the two builds share a theme.
+
+**Reconcile, then derive.** `pack.js` checks the project rows against the report before it computes anything. These are chapter 7's checks:
+
+```js
+check(PROJECTS.length === REPORT.projects, REPORT.projects + " projects");
+check(DEPARTMENTS.length === REPORT.departments, REPORT.departments + " departments");
+check(DEPARTMENTS.every((d) => REPORT.departmentNames[d]), "every department has a name");
+RATINGS.forEach((r) => check(ofRating(PROJECTS, r) === REPORT.ratings[r], REPORT.ratings[r] + " rated " + r));
+```
+
+It also checks the claims the headlines make, such as "nearly three times as long" and "a third of it", and the totals of every table.
+
+```mermaid
+flowchart LR
+  Src[template-source.html] -->|presentlib build| Base1[corporate base]
+  Src -->|presentlib build --css brands/heritage.css| Base2[heritage base]
+  Base1 -->|make-template.py| T1[corporate-template.potx]
+  Base2 -->|make-template.py| T2[heritage-template.potx]
+  Deck[deck.html and pack.js] -->|build --template| Out1[Corporate deck]
+  Deck -->|build --template| Out2[Heritage deck]
+  T1 --> Out1
+  T2 --> Out2
+  Out1 --> Check[Same slides and text, different themes]
+  Out2 --> Check
+```
+
+### What it shows
+
+![Preview of slide 2 of the major projects deck on the corporate template: teal columns of published cost by project size band beside a table of the ten largest projects, set in Arial](../images/guide/10-cookbook/branded-deck-corporate.png)
+
+![The same slide on the heritage template: burgundy columns, Georgia headings and Trebuchet MS text, with the same figures in the same places](../images/guide/10-cookbook/branded-deck-heritage.png)
+
+*Slide 2 in each brand. The content deck is the same file; only `--template` changes.*
+
+The pack has six slides:
+
+1. **Cover** (`Title Slide`). "Ten projects carry 51% of the £437.7bn of published whole-life cost." Four figures (189 projects, 20 departments, £924.2bn reported, £437.7bn published for 132 projects) and two bars that split the projects and the published cost by rating.
+2. **Largest projects** (`Chart and Table`). "The ten largest projects carry 51% of the published cost; 8 of them are rated amber." Shares of published cost by size band, and the ten largest projects with totals that add back to £437.7bn.
+3. **Cost by rating** (`Two Content`). "Amber projects are 57% of the portfolio but carry 73% of its published cost." Share of projects against share of cost for each rating, with four findings.
+4. **Departments** (`Title and Content`). "Five departments run 60% of the projects, and Defence alone holds 16 of the 34 red ratings." Projects, ratings and published cost for the eleven departments with the most projects and the other nine together, with data bars for cost.
+5. **Planned duration** (`Two Content`). "Military projects are planned to run a median 17.3 years, nearly three times as long as transformation programmes." Median planned duration by category with the middle half as error bars, and five findings.
+6. **Sources and definitions** (`Title and Content`). Sources, rating definitions with their colours and the method, above a table that reconciles each category with the report.
+
+### Design decisions
+
+| Decision | Reason |
+|---|---|
+| Templates generated from `template-source.html` | The brand is reviewable text, and CI rebuilds it. No binary template is committed. |
+| The second brand is a stylesheet applied with `--css` | Both templates get the same layouts and placeholder positions, so the content deck binds the same way in either. Only the theme differs. |
+| Identical copies of chapter 7's files, checked with `cmp` | A deck cannot read outside its folder, and the recipe must build when copied out of the repository. The check keeps the copies from drifting. |
+| Content deck with no `theme`, font or colour values | Anything set in the deck would override the template, and the two brands would no longer differ. |
+| Rating colours in `portfolio.css`, the same in both brands | A theme has no slot for a delivery confidence rating, and red, amber and green must mean the same thing in every brand. Each colour appears beside its rating's name. |
+| Lint in both brands | Trebuchet MS is wider than Arial. A slide that fits in one brand can overflow in the other, and only a lint in that brand finds it. |
+| The department table is bound to the content placeholder | It takes the placeholder's position from each template. Its data bars are separate shapes over the cells and do not claim the placeholder. |
+| The sources grid is not bound | Presentlib reports a diagnostic for `placeholder` on a `<grid>`. To bind content inside a grid, put the attribute on an editable child element. |
+| No value labels on the duration bars | They overlapped the error bars. The medians and quartiles are in the findings. |
+| No buttons | A board pack is read or presented in order. Slide numbers sit in the template's `sldNum` placeholder and sources in its `ftr` placeholder. |
+
+### Edge cases
+
+- **The template has not been generated.** `deck.html` fails with `Error: Template error: failed to read template 'corporate-template.pptx': No such file or directory (os error 2)`. Run `make-template.sh` first.
+- **A slide fits in one brand only.** With the sources slide's notes at 10.5 pt, the corporate lint passes and the heritage lint fails with `warning [slide 6 (208:5)]: <table> extends 6.1pt below the <slide> content area`. The notes are 10 pt so that both brands fit.
+- **Unknown layout name.** `layout="Two Columns"` gives `<slide> references unknown layout 'Two Columns'` and `cannot bind placeholder 'idx:2': no match on the selected layout`, and `--strict` exits with code 1. Both templates come from one source, so a layout name that works in one works in the other.
+- **Placeholder bindings in the native report.** Decompile drops `placeholder=`, so `verify --native` lists every bound title, chart, table, footer and slide number as lost on rebuild, and the layout artwork as flattened (see [what decompile keeps](07-templates-and-reuse.md#what-decompile-keeps)). The build keeps them, and the report exits with status 0.
+- **Chapter 7 changes.** When chapter 7's template source or data changes, `ci.sh` stops with `<file> differs from chapter 7's <file>: copy it again`.
+- **Tokens the theme does not carry.** A template's theme has twelve colour slots. Tokens outside them, such as the rating colours, come from `portfolio.css` and stay the same in both brands.
+- **Templates are read from disk.** They are not available in the WebAssembly build.
+
+### Adaptation checklist
+
+1. Start from your own template, or edit `template-source.html` and `make-template.py` for your layouts and placeholder positions.
+2. For each further brand, write a stylesheet with its `:root` theme tokens and add it to the loop in `make-template.sh`.
+3. In the content deck, select layouts by name, bind titles, charts, tables and lists with `placeholder=`, and use theme tokens only.
+4. Put colours that must not change between brands, such as status colours, in a shared stylesheet, and show each next to its label.
+5. Add the brand to the loop in `ci.sh`, and keep the text comparison so a brand cannot change the content.
+6. Run `ci.sh`, look at every slide in every brand, and fix overflow in the widest typeface.
+7. Open each build in PowerPoint and check that the text sits in the placeholders you expect.
+
+## Scenario 9: Kiosk explorer for public climate records
+
+### The problem
+
+A screen in a lobby or a museum runs one deck all day. Visitors touch a tab to open one record, read it, and touch another. Nobody presents it, so a touch on the stage must not move the deck on, and every state must look finished on its own. Each state is the same page with a different tab active and a different panel open. Built by hand, five copies of that page drift apart: a panel ends up a few points wider on one slide, a tab marker sits under the wrong label, a link still points at a slide that was renamed, and PowerPoint's `!!` names no longer match, so Morph fades instead of moving.
+
+This recipe builds a climate explorer from four public records: carbon dioxide at Mauna Loa, global surface temperature, global mean sea level and Arctic sea ice. One slide template repeats once per tab, Flexbox sizes the tabs and the accordion, and Morph moves the panels and the tab marker between states. Every figure and every headline number is computed from the published data when the deck is built.
+
+### The data
+
+In [`morph-tabs/`](../../examples/guide/10-cookbook/morph-tabs/deck.html):
+
+| File | Role |
+|---|---|
+| [`deck.html`](../../examples/guide/10-cookbook/morph-tabs/deck.html) | One slide template, repeated once per tab with `p-for`. It places the figures and has no arithmetic of its own. |
+| [`tabs.json`](../../examples/guide/10-cookbook/morph-tabs/tabs.json) | One row per tab: its slug, label, colour token, headline, card text, facts, source line and speaker notes. A `{name}` in the text is a computed figure. |
+| [`explorer.js`](../../examples/guide/10-cookbook/morph-tabs/explorer.js) | Reconciliation checks, the derived figures, the chart series and axes, and the wording filled in from `tabs.json`. |
+| [`explorer.css`](../../examples/guide/10-cookbook/morph-tabs/explorer.css) | Theme tokens, one colour per record, and the Flexbox rules for the tabs and the accordion. |
+| [`data/`](../../examples/guide/10-cookbook/morph-tabs/data/sea-ice.csv) | Five small CSV files derived from the published ones, values as published. |
+| [`tools/fetch-data.py`](../../examples/guide/10-cookbook/morph-tabs/tools/fetch-data.py) | Downloads the six source files and rebuilds `data/`. Standard library only. |
+| [`SOURCES.md`](../../examples/guide/10-cookbook/morph-tabs/SOURCES.md) | URLs, licences, citations, file hashes and how each figure is computed. |
+
+| Record | Publisher | Licence | Shown |
+|---|---|---|---|
+| Carbon dioxide | NOAA Global Monitoring Laboratory, with Scripps Institution of Oceanography data before May 1974 | NOAA: public domain, CC0 1.0. Scripps: CC BY 4.0 | Annual means 1959 to 2025, the latest monthly mean, the seasonal swing, the rise per year by decade |
+| Global temperature | NASA Goddard Institute for Space Studies, GISTEMP v4 | A NASA work, not subject to copyright in the United States; credit requested | Annual anomalies 1880 to 2025 against 1951 to 1980, the record, the months of 2026 published so far, decade averages |
+| Sea level | NOAA Laboratory for Satellite Altimetry | A NOAA work; the data use policy asks for an acknowledgment, which the slide carries | Annual means 1993 to 2024, the rise since 1993, the rate in each decade |
+| Arctic sea ice | National Snow and Ice Data Center, Sea Ice Index v4 | Listed as a US Government work; citing the data set is a condition of use, and the slide gives the citation | September extent 1979 to 2026, the 1981 to 2010 average, the record low, the trend, the March maximum |
+
+All sources were retrieved on 19 December 2026. The deck reads only the committed files and needs no network access. It is an independent example, and each slide says that it is not an official NOAA, NASA or NSIDC product.
+
+### Build it
+
+```sh
+deck=examples/guide/10-cookbook/morph-tabs/deck.html
+presentlib lint "$deck" --strict --accessibility --typography
+presentlib build "$deck" --strict -o climate-explorer.pptx --png climate-explorer-png
+presentlib verify --native "$deck" -o climate-explorer-verify
+```
+
+To refresh the data, run the fetch script from the recipe folder. `--download` needs a new, empty folder, and `--from` reads files you downloaded yourself:
+
+```sh
+cd examples/guide/10-cookbook/morph-tabs
+python3 -I tools/fetch-data.py --download ~/Downloads/climate-sources
+```
+
+Then rebuild and read every slide again.
+
+### The core
+
+**One slide, repeated per tab.** `VIEWS` has one entry per row of `tabs.json`, and the slide repeats over it. The index `active` says which tab is open. Each tab is a link to the slide named after its slug, and the active tab's marker is a child of that tab's column, so it is as wide as the label and underlines the whole word. The marker keeps one `morph-id` on every slide, so Morph slides it from tab to tab:
+
+```html
+  <slide p-for="(view, active) in VIEWS" name="{{ view.slug }}"
+         transition="morph" transition-option="objects" transition-duration="700ms">
+    <row class="top">
+      <column>
+        <p class="app" morph-id="app">Climate indicators</p>
+        <p class="app-sub" morph-id="app-sub">Public records from NOAA, NASA and NSIDC</p>
+      </column>
+      <row class="tabs">
+        <a p-for="(t, i) in TABS" href="#{{ t.slug }}" title="Open {{ t.tab }}">
+          <column class="{{ i === active ? 'tab on' : 'tab' }}">
+            <p morph-id="tab-{{ t.id }}">{{ t.tab }}</p>
+            <shape p-if="i === active" class="marker" fill="{{ t.color }}" morph-id="marker" decorative />
+          </column>
+        </a>
+      </row>
+    </row>
+```
+
+**Flexbox computes the accordion.** The overview shows four equal cards. On the other slides one panel is open and the other three are closed. The class is the only thing that changes; the geometry comes from three rules:
+
+```html
+    <row class="accordion">
+      <column p-for="(p, i) in PANELS"
+              class="{{ active === 0 ? 'panel card' : (i + 1 === active ? 'panel open' : 'panel') }}">
+        <shape class="bg" morph-id="panel-{{ p.id }}" decorative />
+        <p class="name" morph-id="name-{{ p.id }}">{{ p.tab }}</p>
+```
+
+```css
+.accordion { flex: 1; gap: 8pt; }
+.panel { position: relative; width: 104pt; padding: 12pt 10pt 10pt; gap: 2pt; }
+.panel.card { flex: 1; padding: 14pt 14pt 12pt; gap: 4pt; }
+.panel.open { flex: 1; padding: 14pt 16pt 12pt; }
+```
+
+A closed panel keeps 104 pt and the open one takes the rest. Each panel's background shape and name keep their `morph-id`s on every slide, and a closed panel's value and sparkline keep theirs while it stays closed, so Morph moves and resizes them. A closed panel or card also carries a transparent full-size shape inside a link to its slide, so a touch anywhere on it opens it.
+
+**Kiosk advance.** The deck turns off click advance, so the tabs and the panels are the only way to move:
+
+```html
+<deck title="Climate indicators explorer" author="presentlib examples" size="16:9" lang="en"
+      advance-on-click="false">
+```
+
+**Reconcile, then derive.** `explorer.js` checks each file before it computes anything. Each carbon dioxide annual mean must be the mean of its twelve monthly means, within the 0.01 that rounding allows. The sea level rate fitted to every 10-day value must agree with the rate the publisher states in the file:
+
+```js
+  const rate = fit(first, last);
+  check(Math.abs(rate - PUBLISHED_SEA_LEVEL_RATE) < 0.1, "the fitted sea level rate matches the published " + PUBLISHED_SEA_LEVEL_RATE + " mm a year");
+```
+
+Headlines are sentences in `tabs.json` with named figures:
+
+```json
+    "title": "The {streak} warmest years since {firstYear} are the last {streak}, {streakFrom} to {lastYear}",
+```
+
+`streak` is the largest *k* for which the *k* warmest years are exactly the last *k*:
+
+```js
+  const isRun = (k) => ranked.slice(0, k).every((r) => r.year > last.year - k) && ranked[k].annual < ranked[k - 1].annual;
+  const streak = Math.max(0, ...range(1, 40).filter(isRun));
+  check(streak >= 5, "the last years are the warmest on record");
+```
+
+A claim that only holds for some data is checked too. "Three times as fast" comes from `times()`, which stops the build when the ratio is not close to a whole number:
+
+```js
+function times(ratio) {
+  const n = Math.round(ratio);
+  check(n >= 2 && n <= 5 && Math.abs(ratio - n) < 0.25, "a rate ratio of " + ratio.toFixed(2) + " has no plain name");
+  return ["", "", "twice", "three times", "four times", "five times"][n];
+}
+```
+
+**Charts.** Each open panel has a native line chart with one value axis, a fixed range and round steps, and one direct label above its point. `label-interval` labels every 10th or 20th year, so the preview and PowerPoint label the same years. The decade summary is a bar chart with value labels and a hidden value axis:
+
+```html
+          <chart class="full" kind="line" categories="{{ p.chart.categories }}" show-legend="false" alt="{{ p.chart.alt }}">
+            <series name="{{ p.name }}" color="{{ p.color }}" values="{{ p.chart.values }}" marker="none"
+                    label-points="{{ p.chart.labelPoint }}" format="{{ p.chart.format }}" />
+            <axis pos="left" min="{{ p.chart.min }}" max="{{ p.chart.max }}" major-interval="{{ p.chart.step }}"
+                  title="{{ p.chart.title }}" />
+            <axis pos="bottom" label-interval="{{ p.chart.every }}" />
+            <data-labels visible="false" position="above" />
+            <ref-line p-if="p.chart.ref" axis="left" value="{{ p.chart.ref.value }}" label="{{ p.chart.ref.label }}" />
+          </chart>
+```
+
+`visible="false"` keeps the value labels off every other point; the one `label-points` label still takes the position.
+
+```mermaid
+flowchart LR
+  Src[Published CSV files] -->|tools/fetch-data.py| Data[data/*.csv]
+  Data --> JS[explorer.js: checks and figures]
+  Tabs[tabs.json: wording] --> JS
+  JS --> Loop[One slide per tab with p-for]
+  Loop --> Flex[Flexbox sizes the tabs and panels]
+  Loop --> Links[Tabs and panels link to slugs]
+  Loop --> Morph[Stable morph-id values]
+  Flex --> Deck[Editable PowerPoint deck]
+  Links --> Deck
+  Morph --> Deck
+```
+
+### What it shows
+
+![Preview of the climate indicators explorer with the Temperature tab underlined and its panel open: global temperature from 1880 to 2025 labelled at the 2024 record of 1.28 °C, three facts and decade averages, between collapsed panels for carbon dioxide, sea level and Arctic sea ice](../images/guide/10-cookbook/morph-tabs.png)
+
+*The Temperature tab. In PowerPoint Slide Show, touch another tab or a closed panel to open it; Morph moves the panels and the marker.*
+
+![Preview of the explorer's overview slide: four equal cards for carbon dioxide, temperature, sea level and Arctic sea ice, each with its latest value, change, sparkline and finding](../images/guide/10-cookbook/morph-tabs-overview.png)
+
+The deck has five slides, one per tab:
+
+1. **Overview.** "Four public records agree: more carbon dioxide, more heat, higher seas, less ice." Four cards, each with the latest value, the change, a sparkline and the record's finding.
+2. **Carbon dioxide.** "Carbon dioxide at Mauna Loa is rising 2.6 ppm a year, three times as fast as in the 1960s." Annual means 1959 to 2025, the November 2026 monthly mean, the rise since 1959, the 2025 seasonal swing and the rise per year in each decade.
+3. **Temperature.** "The 12 warmest years since 1880 are the last 12, 2014 to 2025." Annual anomalies 1880 to 2025, labelled at the 2024 record, with 2026 so far and decade averages from the 1970s.
+4. **Sea level.** "The sea is 101 mm higher than in 1993 and has risen 3.8 mm a year since 2013." Annual means 1993 to 2024, the fitted rate and the rate in each decade.
+5. **Arctic sea ice.** "Arctic sea ice in September covers 25% less ocean than its 1981–2010 average." September extent 1979 to 2026 against the 1981 to 2010 average, the 2012 record low, the trend per decade and the March maximum.
+
+Every slide has a source line for its record and the "not an official product" note. The speaker notes on the four record slides explain how their figures are computed.
+
+### Design decisions
+
+| Decision | Reason |
+|---|---|
+| One slide template over `VIEWS`, not five written-out slides | Adding a record means adding a row to `tabs.json`, a data file and its figures in `explorer.js`. The tabs, panels, links and Morph names follow. |
+| The marker is a child of the active tab's column | The tab is as wide as its label, so the marker underlines the whole word at every label length. It is the deck's only selection marker. |
+| One `morph-id="marker"` on every slide | Morph moves and recolours one shape from tab to tab instead of fading one out and another in. |
+| `advance-on-click="false"` and no buttons | A touch on the stage does nothing; the tabs and the panels are the navigation. |
+| Closed panels show the value, a sparkline and the finding | A closed panel is a preview, not an empty strip, and its sparkline morphs with the panel. |
+| One colour token per record, used by the tab marker, the sparkline and the charts | The colour follows the record on every slide. The four colours were checked for colour-vision separation on white, and the text stays in the text inks. |
+| Headlines in `tabs.json`, figures from `explorer.js` | The wording can be edited without touching the computation, and the build stops if a sentence names a figure that does not exist. |
+| Fixed axis ranges with round steps | Each chart reads at a glance, and a check stops the build when new data falls outside the range. |
+| The temperature chart labels the 2024 record, not the latest year | The headline is about the warmest years. In the preview a label on 2025 also sat on the line from 2024. |
+| Temperature decades start in the 1970s | A negative bar's value label lands on the category labels. The 1960s average is −0.03 °C, so a check requires every decade bar to be positive. |
+
+### Edge cases
+
+- **A missing figure.** A `{name}` in `tabs.json` that `explorer.js` does not compute stops the build. With `{hottest}` in the temperature title: `data/ does not reconcile: temperature.title uses {hottest}, which the data does not provide`.
+- **Duplicate slugs.** Two tabs with the same slug would give two slides the same name. The script stops with `data/ does not reconcile: every tab has its own slug`.
+- **A link to a slide that does not exist.** `<a href="#two">` with no slide named `two` fails `lint --strict` with `slide link target "#two" was not found`. The slugs here come from the same rows as the slide names, so they cannot drift apart.
+- **Duplicate Morph names.** Two elements with the same `morph-id` on one slide fail `lint --strict` with `Invalid morph-id 'x'. Use each morph-id only once per slide.` Prefix each `morph-id` with its role and the row's `id`.
+- **New data.** When a new year arrives, a figure can move out of a chart's range, or a ratio can stop being near a whole number. Both stop the build instead of producing a wrong slide. Read every headline after a refresh.
+- **A year in progress.** GISTEMP publishes 2026 month by month. Only complete years are charted; the months published so far appear as a fact, and only the last year may be incomplete.
+- **Category labels count from the first year.** `label-interval="10"` on the carbon dioxide chart labels 1959, 1969 and so on, because the record starts in 1959. Round decades need a series that starts on one, as the temperature record does in 1880. Without `label-interval`, the preview leaves out overlapping labels by itself and PowerPoint picks its own interval.
+- **Keyboard navigation.** `advance-on-click="false"` stops clicks on the stage. The keyboard still moves to the next slide. presentlib does not set PowerPoint's kiosk show type; set it in PowerPoint if the screen has a keyboard.
+- **Round trip.** `verify --native` checks that each slide's Morph transition and advance settings survive a decompile and rebuild. Test the links and the pacing in Slide Show.
+
+### Adaptation checklist
+
+1. Put each data set's derived CSV in `data/`, and record its URL, licence and retrieval date in `SOURCES.md`.
+2. Add a row to `tabs.json` with a unique `id` and `slug`, a colour token and the wording, using `{name}` for every figure.
+3. In `explorer.js`, reconcile the new file against its own totals or published figures, compute the figures the row names, and add its axes to `AXES` and `DECADE_AXES`.
+4. Add the colour token to `explorer.css`, and check it against the other record colours for colour-vision separation.
+5. Keep the closed panel width so the labels and the finding still fit; with more than five tabs, narrow `.panel` and shorten the labels.
+6. Run strict lint with `--accessibility` and `--typography`, build the previews and look at every slide.
+7. Run `verify --native`, then touch every tab and panel in PowerPoint Slide Show.
+
+## Scenario 10: Decision brief for a CI pilot
+
+### The problem
+
+A deck that asks for a decision has to survive the question "how do you know?". "CI is slow" and "the checks keep failing" are complaints. A decision needs the wait in minutes, where those minutes go, what fails and how often, what a change would save, what it costs, and what happens if nobody changes anything. Typed by hand, those figures go stale with the next run. And a projection presented as a measurement misleads the person who has to approve it.
+
+This brief asks the presentlib maintainer to approve a 20-run pilot for this repository's own continuous integration. It is four slides, in the four beats of a decision deck: the situation and its consequence, two causes, one fix for each cause, and the decision between the pilot and keeping the workflows as they are. Every figure comes from the repository's GitHub Actions history.
+
+### The data
+
+In [`decision-brief/`](../../examples/guide/10-cookbook/decision-brief/deck.html):
+
+| File | Role |
+|---|---|
+| [`deck.html`](../../examples/guide/10-cookbook/decision-brief/deck.html) | Four slides. They place the figures `brief.js` computes and hold the headlines, which are claims and are written by hand. |
+| [`data/ci-history.json`](../../examples/guide/10-cookbook/decision-brief/data/ci-history.json) | Every CI, Playground and Docs run created before 19 December 2026, one run per line: job and step times, per-browser test results and the reason each failed CI run stopped. |
+| [`decision.json`](../../examples/guide/10-cookbook/decision-brief/decision.json) | The ask: owner, deadline, pilot length, the causes with their fixes, and the pilot's measures. |
+| [`brief.js`](../../examples/guide/10-cookbook/decision-brief/brief.js) | Reconciliation checks, derived figures, the critical-path phases of each run and the projection. |
+| [`styles.css`](../../examples/guide/10-cookbook/decision-brief/styles.css) | Type scale and the colour tokens for the phases and the CI outcomes. |
+| [`tools/fetch-ci.py`](../../examples/guide/10-cookbook/decision-brief/tools/fetch-ci.py) | Rebuilds the JSON with the GitHub CLI. It only reads. |
+| [`SOURCES.md`](../../examples/guide/10-cookbook/decision-brief/SOURCES.md) | Sources, licences, the checks and how each figure is computed. |
+
+The history covers 8 to 17 December 2026: 48 CI runs, 18 Playground runs and 50 Docs runs. `tools/fetch-ci.py` reads three things for each run:
+
+- `gh run list` and `gh run view <id> --json jobs`: the trigger, branch, commit, conclusion, and every job's and step's start and end time;
+- the log of each browser-test job: Playwright's list reporter prints one line per test, with its browser, outcome and duration;
+- the log of each failed CI job: the Clippy lint, the files rustfmt would change, or the failing test, and the `rustc` version the job installed.
+
+The history is short. Nine days hold 13 passing Playground runs and 5 pushes to main, so it cannot show a trend with confidence. It does show which job sets the wait, what each phase costs, and which checks fail. The brief therefore asks for a measured pilot with pass marks, not a permanent change.
+
+### Build it
 
 ```sh
 deck=examples/guide/10-cookbook/decision-brief/deck.html
@@ -784,16 +1870,157 @@ presentlib build "$deck" --strict -o decision-brief.pptx --png decision-previews
 presentlib verify --native "$deck"
 ```
 
-The first slide shows weekly median runtime against the release cutoff. The second slide uses a run trace to distinguish database setup from serial browser tests. The third builds one fix per cause from the same JSON array and carries the numerals across with Morph. The fourth gives the decision owner, deadline, internal cost and consequence of each option.
+The build reads only the committed files. To refresh the history, run the fetch script from the recipe folder with the GitHub CLI signed in to github.com:
 
-The script checks that the measured components add up to the latest weekly median and that every cause has a fix. The projected runtime comes from illustrative component replays. The slide asks the team to verify it against ten complete runs. When adapting the deck, update the data, rewrite the claims and notes, and keep the alternative something the decision owner could choose.
+```sh
+cd examples/guide/10-cookbook/decision-brief
+python3 tools/fetch-ci.py --raw ~/Library/Caches/ci-history --until 2026-12-19
+```
 
-## Larger references: the showcase decks
+`--raw` keeps every download, and `--offline` rebuilds the JSON from it without the network. `--until` fixes the window. Move it forward to bring in newer runs, then read every headline again.
 
-The curated decks in [`examples/showcase/`](../../examples/showcase/README.md) show how the same features support a decision, not only a layout. They use invented companies and figures, and the README explains how the preview images were produced.
+### The core
 
-- **Harbor Market, operating review.** [Source](../../examples/showcase/harbor/deck.html), [CSV data](../../examples/showcase/harbor/metrics.csv) and [PowerPoint](../../examples/showcase/harbor/deck.pptx). Build-time CSV and JavaScript, a native chart and table, a flow diagram, speaker notes and custom styling. It extends scenario 1.
-- **Clinic access, service-design proposal.** [Source](../../examples/showcase/clinic/deck.html) and [PowerPoint](../../examples/showcase/clinic/deck.pptx). A journey, a native bar chart and a measurement table. Its pilot target is a hypothesis, not a result.
+**Reconcile, then derive.** `brief.js` checks the history before it computes anything. Each run must end with its last job, and its runner time must equal the sum of its jobs. Playground stages must start after the stage they need. Each browser-test job's per-browser outcomes must add up to the number of tests Playwright announced and match Playwright's own summary:
+
+```js
+  stage("e2e").filter((j) => j.tests).forEach((j) => {
+    const b = j.browsers, count = (k) => sum(BROWSERS.map((x) => b[x][k]));
+    check(j.startS <= j.testStartS && j.testStartS <= j.testEndS && j.testEndS <= j.endS, id + " test step sits inside its job");
+    check(count("passed") + count("flaky") + count("failed") + count("skipped") === j.tests, id + " " + j.variant + " outcomes add up to its tests");
+    ["passed", "failed", "flaky", "skipped"].forEach((k) => {
+      check(count(k) === (j.summary[k] || 0), id + " " + j.variant + " " + k + " matches Playwright's summary");
+    });
+```
+
+A miscounted test stops the build:
+
+```text
+data/ci-history.json does not reconcile: Playground run 50070048976 release outcomes add up to its tests
+```
+
+**Split each run along its critical path.** The browser-test job that ends last sets the pace. A run becomes the time to the end of the WebAssembly stage, then the web stage, then that job's setup, its test step and whatever follows. The test step is divided between the three browsers by their share of summed test time. The phases must add up to the run exactly:
+
+```js
+function phases(r) {
+  const stage = (s) => r.jobs.filter((j) => j.stage === s);
+  const wasmEnd = max(stage("wasm").map((j) => j.endS)), webEnd = max(stage("web").map((j) => j.endS));
+  const crit = stage("e2e").reduce((a, j) => (j.endS > a.endS ? j : a));
+  const step = crit.testEndS - crit.testStartS, ms = sum(BROWSERS.map((b) => crit.browsers[b].ms));
+  const chromium = Math.round(step * crit.browsers.chromium.ms / ms), firefox = Math.round(step * crit.browsers.firefox.ms / ms);
+  const p = {
+    wasm: wasmEnd, web: webEnd - wasmEnd, setup: crit.testStartS - webEnd,
+    chromium, firefox, webkit: step - chromium - firefox, wrap: r.endS - crit.testEndS,
+  };
+  check(sum(Object.values(p)) === r.endS, "Playground run " + r.id + " phases add up to its duration");
+  return Object.assign(p, { step, tests: crit.tests });
+}
+```
+
+The trace on the causes slide is a native stacked bar chart, one series per phase, so it opens in PowerPoint's Edit Data with its numbers:
+
+```html
+        <chart kind="stacked_bar" morph-id="trace" flex="1" categories="{{ traceChart.categories }}" gap-width="35" alt="{{ traceChart.alt }}">
+          <plot-area x="0.17" y="0.02" w="0.80" h="0.79" />
+          <series p-for="s in traceChart.series" name="{{ s.name }}" color="{{ s.color }}" values="{{ s.values }}"
+                  show-values="{{ s.labels ? 'true' : 'false' }}" label-color="text" format="0.0" />
+          <axis pos="bottom" min="0" max="10" major-interval="1" gridline-color="border" />
+          <legend pos="bottom" />
+        </chart>
+```
+
+**State the projection's method next to it.** The pilot's saving is computed from the same runs, under stated assumptions: each of the six shards keeps its variant's observed setup and clean-up and runs its browser's share of the observed test step. The slide calls it a projection and prints the method in its footer:
+
+```js
+  stage("e2e").forEach((j) => {
+    const step = j.testEndS - j.testStartS, ms = sum(BROWSERS.map((b) => j.browsers[b].ms));
+    BROWSERS.forEach((b) => {
+      const test = Math.round(step * j.browsers[b].ms / ms), setup = j.testStartS - webEnd, post = j.endS - j.testEndS;
+      shards.push({ browser: b, variant: j.variant, setup, test, post, total: setup + test + post });
+    });
+  });
+  const slow = shards.reduce((a, s) => (s.total > a.total ? s : a));
+```
+
+**Keep causes and fixes in one list.** `decision.json` holds each cause beside its fix, and `brief.js` stops the build if a cause has no fix or a `[TBD: …]` placeholder survives into a handover build:
+
+```json
+  "causes": [
+    {
+      "id": "browsers",
+      "cause": "Each browser job runs three browsers in turn",
+      "fix": "Run each browser as its own job",
+      "fit": "A variant × browser matrix in playground.yml: six jobs instead of two, each running one Playwright project. No test changes."
+    },
+```
+
+```js
+const CAUSES = D.causes.map((c, i) => {
+  if (!c.fix || !c.fit) throw new Error("decision.json: cause " + (i + 1) + " has no resolution");
+  return Object.assign({ n: i + 1 }, c);
+});
+const OPEN = JSON.stringify(D).match(/\[TBD:[^\]]*\]/g) || [];
+if (OPEN.length && !D.draft) throw new Error("decision.json is unresolved: " + OPEN.join(", "));
+```
+
+**Let Morph show what each fix changes.** The causes and resolution slides share their layout, and each object keeps its `morph-id`: the numerals, the headings, the chart and each of the 48 cells of the CI strip. On the resolution slide the rustfmt and Clippy cells change from a fill to an outline, so Morph shows which runs the second fix would have stopped:
+
+```html
+          <shape p-for="c in CELLS" morph-id="{{ c.morph }}" bg="{{ c.fill }}" height="25pt" decorative />
+```
+
+```html
+          <shape p-for="c in CELLS" morph-id="{{ c.morph }}" bg="{{ c.after }}" line="{{ c.line }}" height="25pt" decorative />
+```
+
+### What it shows
+
+![Preview of the situation slide: a column chart of the 13 passing Playground runs from 13 to 17 December, rising from 6.7 to 9.0 minutes, beside three figures: 225 browser tests, 14.4 runner-minutes a run and 14 of 48 CI runs passed](../images/guide/10-cookbook/decision-brief-situation.png)
+
+![Preview of the causes slide: a stacked bar trace of the five pushes to main, split into build, setup, Chromium, Firefox and WebKit tests and publishing, beside a strip of all 48 CI runs coloured by the check that failed](../images/guide/10-cookbook/decision-brief-causes.png)
+
+![Preview of the resolution slide: the same five pushes projected with one job per browser, the saved time shown as a pale segment, beside the CI strip with the 26 rustfmt and Clippy failures drawn hollow](../images/guide/10-cookbook/decision-brief-resolution.png)
+
+![Preview of the decision slide: Option A runs a 20-run CI pilot for 3.9 extra runner-minutes a run, Option B keeps the current workflows, above a table of the pilot's four pass marks](../images/guide/10-cookbook/decision-brief.png)
+
+- **Situation.** A change to `crates/` now waits 9.2 minutes for its last check, up from 7.2, because the Playground workflow finishes last in every commit that starts all three workflows. The browser suite grew from 171 to 225 tests on 17 December. Each Playground run uses 14.4 runner-minutes, against 2.2 for a passing CI run. Only 14 of 48 CI runs passed, and the longest failing streak ran 30 runs over 38 hours.
+- **Causes.** The trace splits each push to main into its phases: the test step is 37 to 61 percent of the run, with Chromium, Firefox and WebKit queued inside one job, and WebKit takes 43 percent of all browser-test time. A footnote names the setup outliers: a wasm-bindgen cache miss and a slow install of the browsers' system packages. The strip shows that 26 of the 34 failures stopped at rustfmt or Clippy. All 15 Clippy failures were one lint, `clippy::chunks_exact_to_as_chunks`, from the stable toolchain that CI installs on every run (Rust 1.100.1), and the 11 rustfmt failures came within 19 minutes.
+- **Resolution.** With one job per browser, the projected median of the 17 December runs falls from 9.2 to 5.9 minutes, and the saved time stays visible as a pale segment. A pinned toolchain and a pre-push hook would have stopped the 26 runs drawn hollow. The other 8 failures still belong in CI.
+- **Decision.** Option A runs the pilot for 3.9 extra runner-minutes a run, which costs nothing on a public repository's standard runners. Option B keeps the workflows and states what that means: about 9.2 minutes per change and format failures reported by CI. A table sets the pass marks: the median run, the test count per variant, rustfmt and Clippy failures in CI, and the extra runner time. The slide names the owner and the date and gives a stop rule.
+
+### Design decisions
+
+| Decision | Reason |
+|---|---|
+| Use the repository's own Actions history, read with `gh` | The data is real, public and about the thing being decided. The fetch script only reads. |
+| Commit one run per line, plus a fetch script with a download cache | The build stays offline and the diff of a refresh is readable. GitHub expires job logs, so the cache is what can rebuild old per-browser results. |
+| Reconcile against Playwright's own summary | Counting test lines from a log is fragile. A second count from the same log catches a parsing error. |
+| Split runs along the critical path, not by summing jobs | The release and debug jobs run side by side. Adding them would double-count the wait. |
+| Label the projection and print its method on the slide | A saving that has not happened yet is an estimate. The pilot's pass marks test it. |
+| Medians, not means | With 4 runs on the last day, one slow runner would move a mean. |
+| Greys and sand for build and setup, three greens for the browsers | The browser tests read as one block, which is the first cause. Neighbouring colours were checked for colour-vision separation. |
+| One cell per CI run, in time order | The strip shows how many runs failed, at which check and when. The rustfmt burst and the Clippy streak are visible without a second chart. |
+| Morph between causes and resolution, with the same IDs | Each fix lands where its cause was, and only the cells the fix would stop change. |
+| Option B is a real choice | Keeping the workflows saves runner time and leaves the toolchain alone. The slide names that cost and the wait it accepts. |
+| No click-buttons and no eyebrow labels | The brief is read in order and may be forwarded. The decision slide names the owner, the date, the cost and the stop rule on its own. |
+
+### Edge cases
+
+- **A short history.** Nine days and 13 passing Playground runs support "which job sets the wait" and "which checks fail", not a growth rate. The brief compares the last day with the days before it and asks for a pilot. With a longer history, compare weeks instead.
+- **The projection is conservative in one way and optimistic in another.** Each shard keeps the full setup, which installs system packages for all three browsers, so a single-browser shard is likely faster. It also assumes a browser's tests take the same time on their own as in a shared job, which runner contention can change. The pilot measures both.
+- **The next long pole.** With sharding, the Rust job in the CI workflow (3.8 to 4.5 minutes on 17 December) is close behind the projected Playground run. Check it before you promise more.
+- **Runner minutes are not free everywhere.** Standard GitHub-hosted runners are free for public repositories. A private repository pays per minute, so price the extra runner time before you adapt the cost line.
+- **Times are UTC**, as GitHub reports them. Day boundaries in another time zone can move a run to the previous or the next day.
+- **Editorial headlines.** The expressions keep the numbers current, but "now waits", "up from" and "the browsers run in turn" are claims. Read every headline again after a refresh.
+
+### Adaptation checklist
+
+1. Point `REPO` and `WORKFLOWS` in `tools/fetch-ci.py` at your repository and workflows, and change `CI_STEPS` and the stage names to match your jobs.
+2. Run the fetch script with `--until` set to the date of your snapshot, and keep the `--raw` folder.
+3. Replace the reconciliation checks in `brief.js` with the rules your workflows guarantee, such as `needs:` order or test counts.
+4. Rewrite the causes, fixes and measures in `decision.json`. Set the owner, the date and the pass marks with the person who decides, and keep Option B something they could choose.
+5. Rewrite the headlines and notes in `deck.html` for your figures, and keep the projection's method on the slide that shows it.
+6. Run strict lint with `--accessibility` and `--typography`, then build and native verification, and read every slide against the data.
 
 ## Choosing what to automate
 

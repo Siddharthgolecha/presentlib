@@ -11,8 +11,11 @@ use crate::theme::PptxTheme;
 use crate::xml_util::XmlNode;
 use presentlib_ir::units::EMU_PER_PT;
 
+mod native_controls;
+
 #[derive(Debug, Clone)]
 pub struct ParsedTextBody {
+    pub(crate) native_controls: native_controls::NativeControls,
     pub paragraphs: Vec<Vec<RichSpan>>,
     pub display_math: bool,
     pub unsupported_math: bool,
@@ -50,10 +53,11 @@ impl ParsedTextBody {
 
     pub fn plain_text(&self) -> String {
         if self.is_bullets {
-            return self
-                .bullet_items
-                .iter()
-                .map(|b| b.spans.iter().map(|s| s.text.as_str()).collect::<String>())
+            let mut rows = Vec::new();
+            presentlib_ir::text::flatten_bullets(&self.bullet_items, 0, &mut rows);
+            return rows
+                .into_iter()
+                .map(|(_, spans)| spans.iter().map(|s| s.text.as_str()).collect::<String>())
                 .collect::<Vec<_>>()
                 .join("\n");
         }
@@ -234,6 +238,10 @@ fn parse_run(
     apply_color(&mut span, rpr, dominant, cx);
     apply_baseline(&mut span, rpr);
     span.href = resolve_hyperlink(rpr, cx.rels);
+    span.abbr = rpr
+        .child("hlinkMouseOver")
+        .and_then(|link| link.attr("tooltip"))
+        .map(str::to_owned);
     Some(span)
 }
 
@@ -490,13 +498,23 @@ fn parse_paragraph_spans(
                 let is_first_run = is_first_paragraph && spans.is_empty();
                 spans.extend(parse_run(child, def_rpr, is_first_run, dominant, cx));
             }
-            // Slide number or date field
+            "fld"
+                if child
+                    .attr("type")
+                    .is_some_and(|kind| kind.eq_ignore_ascii_case("slidenum")) =>
+            {
+                let first = is_first_paragraph && spans.is_empty();
+                let mut number = parse_run(child, def_rpr, first, dominant, cx)
+                    .unwrap_or_else(|| RichSpan::plain("1"));
+                number.field = Some(presentlib_ir::TextField::SlideNumber);
+                spans.push(number);
+            }
             "fld" => {
-                let text = child
+                if let Some(text) = child
                     .child("t")
                     .map(|t| t.text_content())
-                    .unwrap_or_default();
-                if !text.is_empty() {
+                    .filter(|text| !text.is_empty())
+                {
                     spans.push(RichSpan::plain(text));
                 }
             }
@@ -511,8 +529,48 @@ fn is_blank(paragraph: &[RichSpan]) -> bool {
     paragraph.iter().all(|s| s.text.trim().is_empty())
 }
 
-/// A bulleted paragraph before nesting: (indent level, marker, spans).
-type RawBullet = (usize, BulletMarker, Vec<RichSpan>);
+/// A bulleted paragraph before nesting.
+struct RawBullet {
+    level: usize,
+    marker: BulletMarker,
+    item: BulletItem,
+}
+
+impl RawBullet {
+    fn new(
+        props: &ParagraphProps,
+        ppr: Option<&XmlNode>,
+        marker: BulletMarker,
+        spans: Vec<RichSpan>,
+    ) -> Self {
+        let auto = ppr.and_then(|p| p.child("buAutoNum"));
+        let character = ppr
+            .and_then(|p| p.child("buChar"))
+            .and_then(|b| b.attr("char"));
+        let nested = props.level > 0;
+        Self {
+            level: props.level.min(8),
+            marker,
+            item: BulletItem {
+                spans,
+                children: Vec::new(),
+                value: None,
+                nested_marker: nested.then_some(marker),
+                nested_list_type: auto
+                    .and_then(|a| a.attr("type"))
+                    .map(OrderedListType::from_ooxml_autonum),
+                nested_number: auto
+                    .and_then(|a| a.attr("startAt"))
+                    .and_then(|n| n.parse().ok()),
+                nested_bullet_char: character
+                    .filter(|c| !matches!(*c, "•" | "–"))
+                    .map(str::to_owned),
+                nested_indent_pt: None,
+                nested_item_gap_pt: None,
+            },
+        }
+    }
+}
 
 pub fn parse_text_body(
     tx_body: &XmlNode,
@@ -539,7 +597,12 @@ pub fn parse_text_body(
         if let Some(marker) = props.bullet
             && !spans.is_empty()
         {
-            raw_bullets.push((props.level, marker, spans.clone()));
+            raw_bullets.push(RawBullet::new(
+                &props,
+                p.child("pPr"),
+                marker,
+                spans.clone(),
+            ));
         }
         paragraphs.push(spans);
     }
@@ -553,13 +616,19 @@ pub fn parse_text_body(
             })
         });
 
-    let is_bullets = is_bullet_list(&raw_bullets, &paragraphs);
+    let explicit_list = tx_body.children_named("p").any(|paragraph| {
+        paragraph
+            .child("pPr")
+            .is_some_and(|props| props.attr("lvl").is_some())
+    });
+    let is_bullets =
+        (explicit_list || paragraphs.len() > 1) && is_bullet_list(&raw_bullets, &paragraphs);
     let bullet_marker = raw_bullets
         .first()
-        .map(|(_, m, _)| *m)
+        .map(|bullet| bullet.marker)
         .unwrap_or(BulletMarker::Bullet);
     let bullet_items = if is_bullets {
-        build_bullet_tree(&raw_bullets)
+        build_bullet_tree(raw_bullets)
     } else {
         Vec::new()
     };
@@ -567,6 +636,7 @@ pub fn parse_text_body(
     let rtl = is_right_to_left(tx_body);
     let lang = first_non_default_lang(tx_body);
     ParsedTextBody {
+        native_controls: native_controls::read(tx_body, is_bullets),
         paragraphs,
         display_math,
         unsupported_math,
@@ -619,8 +689,8 @@ fn ordered_list_numbering(tx_body: &XmlNode) -> (OrderedListType, i32) {
     tx_body
         .children_named("p")
         .filter_map(|p| p.child("pPr"))
-        .filter_map(|ppr| ppr.child("buAutoNum"))
-        .next()
+        .filter(|ppr| ppr.attr_i64("lvl").unwrap_or(0) == 0)
+        .find_map(|ppr| ppr.child("buAutoNum"))
         .map_or((OrderedListType::Decimal, 1), |auto| {
             let lt = auto.attr("type").map_or(
                 OrderedListType::Decimal,
@@ -647,19 +717,20 @@ fn is_bullet_list(raw_bullets: &[RawBullet], paragraphs: &[Vec<RichSpan>]) -> bo
     !raw_bullets.is_empty() && raw_bullets.len() * 2 >= non_empty_para_count.max(1)
 }
 
-fn build_bullet_tree(items: &[RawBullet]) -> Vec<BulletItem> {
-    let mut roots: Vec<BulletItem> = Vec::new();
-    for (lvl, _, spans) in items {
-        let item = BulletItem {
-            spans: spans.clone(),
-            children: Vec::new(),
-            value: None,
-        };
-        if *lvl == 0 || roots.is_empty() {
-            roots.push(item);
-        } else if let Some(last) = roots.last_mut() {
-            last.children.push(item);
+fn build_bullet_tree(items: Vec<RawBullet>) -> Vec<BulletItem> {
+    fn insert(items: &mut Vec<BulletItem>, level: usize, item: BulletItem) {
+        if level > 0
+            && let Some(parent) = items.last_mut()
+        {
+            insert(&mut parent.children, level - 1, item);
+        } else {
+            items.push(item);
         }
+    }
+
+    let mut roots = Vec::new();
+    for raw in items {
+        insert(&mut roots, raw.level, raw.item);
     }
     roots
 }

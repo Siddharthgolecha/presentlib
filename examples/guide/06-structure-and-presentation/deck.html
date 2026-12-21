@@ -1,38 +1,49 @@
 <!doctype html>
-<deck title="Structure and presentation" author="Docs Team" company="Example Co" theme="default" size="16:9" transition="fade">
+<deck title="Artemis II: four people around the Moon" author="presentlib examples" theme="default" size="16:9" transition="fade">
+  <script src="artemis.js"></script>
   <style>
-    :root { --accent: #0F62FE; }
+    slide { padding: 30pt 48pt 24pt; gap: 12pt; }
+    h1 { font-size: 26pt; line-height: 1.15; }
+    h3 { font-size: 15pt; }
+    p, li { font-size: 13pt; line-height: 1.3; }
+    .lead { font-size: 15pt; color: muted; }
+    .card { background: surface; border-radius: 6pt; padding: 14pt 16pt; gap: 6pt; }
+    .when { font-size: 12pt; font-weight: bold; color: primary; }
+    .stat { font-size: 28pt; font-weight: bold; line-height: 1.05; color: navy; }
+    .label { font-size: 12pt; color: muted; }
+    .credit { font-size: 9pt; color: subtle; }
 
-    slide { padding: 30pt 44pt; gap: 12pt; }
-
-    .kicker { color: var(--accent); font-size: 11pt; font-weight: bold; letter-spacing: 1pt; text-transform: uppercase; }
-    .note   { color: muted; font-size: 12pt; }
-    .card   { background: surface; border: 1pt solid border; border-radius: 8pt; padding: 14pt; gap: 4pt; }
-    .jump   { font-size: 12pt; }
-
-    #first { animation: pptx-entrance-fade 350ms; animation-order: 1; }
-    #second {
+    /* Trajectory: one click starts the chain. */
+    #launch { animation: pptx-entrance-fade 350ms; animation-order: 1; }
+    #burn {
       animation: pptx-entrance-fly 450ms;
       animation-effect-direction: bottom;
       animation-trigger: after-previous;
       animation-order: 2;
     }
-    #third {
+    #flyby {
       animation: pptx-entrance-zoom 350ms 300ms;
       animation-trigger: with-previous;
       animation-order: 3;
+    }
+
+    /* Record: the cue rides on an entrance that starts with the slide, so an MP4 export keeps it. */
+    .record {
+      animation: pptx-entrance-zoom 400ms 250ms;
+      animation-trigger: with-previous;
+      animation-sound: url("audio/ping.wav");
     }
   </style>
 
   <!-- Repeated on every slide unless the slide opts out. -->
   <header>
     <row align="center">
-      <caption color="muted">Structure and presentation</caption>
+      <caption color="muted">Artemis II, the first crew sent toward the Moon since 1972</caption>
     </row>
   </header>
   <footer>
     <row align="center">
-      <caption color="muted">Example Co</caption>
+      <caption color="muted">Figures from NASA mission updates, listed on the last slide</caption>
       <spacer />
       <caption color="muted">Slide <slide-number /> of <slide-count /></caption>
     </row>
@@ -40,72 +51,183 @@
 
   <section name="Opening">
     <!-- no-master skips both the header and the footer. -->
-    <slide name="Title" no-master transition="none" justify="center">
-      <p class="kicker">Part one</p>
-      <h1>Structure and presentation</h1>
-      <p class="note">This slide skips the header and the footer with <code>no-master</code>.</p>
+    <slide name="Title" no-master transition="none" layout="row" padding="0" gap="0">
+      <column flex="1" padding="48pt 40pt 28pt 48pt" gap="14pt">
+        <h1 size="34pt">Artemis II flew four astronauts around the Moon and home</h1>
+        <p class="lead">{{ A.launch.local }} on 1 April 2026 to {{ A.splashdown.local }} on 10 April: the first crewed flight of NASA's SLS rocket and Orion spacecraft.</p>
+        <grid columns="2" gap="16pt 24pt" margin="8pt 0 0 0">
+          <column gap="2pt"><p class="stat">4</p><p class="label">crew, three from NASA and one from CSA</p></column>
+          <column gap="2pt"><p class="stat">{{ fig.met }}</p><p class="label">from liftoff to splashdown</p></column>
+          <column gap="2pt"><p class="stat">{{ fig.farthestKm }} km</p><p class="label">farthest from Earth, a record</p></column>
+          <column gap="2pt"><p class="stat">{{ fig.totalMillionKm }} M km</p><p class="label">flown in total</p></column>
+        </grid>
+        <p class="label">Crew: {{ A.crew.slice().reverse().map(c => c.name).join(", ") }}. They named their Orion capsule Integrity.</p>
+        <spacer />
+        <p class="credit">Photo: {{ A.photos.launch.credit }}, {{ A.photos.launch.id }}. Public domain.</p>
+      </column>
+      <img src="{{ A.photos.launch.file }}" width="400pt" height="540pt" fit="cover"
+           alt="The orange SLS rocket lifts off between two lightning towers, its boosters firing white flame." />
       <notes>
-        <p>Pause here. The slide opts out of the deck header and footer with <b>no-master</b>.</p>
+        <p>Open on the launch: <b>{{ A.launch.local }} on 1 April 2026</b>, from {{ A.launch.site }}.</p>
+        <ul>
+          <li>The crew named their Orion capsule <i>Integrity</i>.</li>
+          <li>Every figure in the talk is listed with its NASA source on the last slide.</li>
+        </ul>
       </notes>
     </slide>
 
-    <slide name="Agenda" notes="Walk through the links. A notes child would override this attribute.">
-      <p class="kicker">Navigation</p>
-      <h1>Jump around inside the deck</h1>
-      <ul item-gap="6pt">
-        <li><a href="#Reveal">Build up a slide step by step</a></li>
-        <li><a href="#slide-4">Transitions, by slide number</a></li>
-        <li><a href="https://example.com/handbook">An external link</a></li>
-      </ul>
-      <p class="note">A link that starts with <code>#</code> becomes a native slide jump in PowerPoint.</p>
-      <spacer />
+    <slide name="Agenda" notes="Each link jumps. The first two are slide jumps that work in Slide Show; the third opens NASA's mission page in a browser.">
+      <h1>Four astronauts flew farther from Earth than anyone before them</h1>
+      <row gap="28pt" flex="1" align="stretch">
+        <column flex="3" gap="12pt">
+          <row class="card" flex="1" align="center" gap="16pt">
+            <column flex="1" gap="4pt">
+              <h3><a href="#Trajectory">The flight</a></h3>
+              <p class="label">Launch on 1 April, translunar injection on 2 April, the far side on 6 April. After the burn, the Moon's gravity turned Orion home.</p>
+            </column>
+            <p class="stat" size="22pt" width="150pt" text-align="right">{{ fig.burn.replace(/ /g, "\u00a0") }}</p>
+          </row>
+          <row class="card" flex="1" align="center" gap="16pt">
+            <column flex="1" gap="4pt">
+              <h3><a href="#slide-4">The record</a></h3>
+              <p class="label">The crew passed the distance Apollo 13 reached in {{ A.flyby.apollo13Year }} and kept going.</p>
+            </column>
+            <p class="stat" size="22pt" width="150pt" text-align="right">+{{ fig.beyondKm }}&nbsp;km</p>
+          </row>
+          <row class="card" flex="1" align="center" gap="16pt">
+            <column flex="1" gap="4pt">
+              <h3><a href="{{ src('mission').url }}">NASA's mission page</a></h3>
+              <p class="label">Galleries from launch, the lunar flyby and splashdown, with the flight-day blog.</p>
+            </column>
+            <p class="stat" size="22pt" width="150pt" text-align="right">nasa.gov</p>
+          </row>
+        </column>
+        <column flex="2" gap="8pt">
+          <img src="{{ A.photos.crew.file }}" height="150pt" fit="contain"
+               alt="The four Artemis II astronauts in blue flight suits, smiling; Wiseman raises a fist." />
+          <p class="credit">Back in Houston on 11 April. Photo: {{ A.photos.crew.credit }}, {{ A.photos.crew.id }}</p>
+          <row p-for="c in A.crew" gap="8pt" align="baseline">
+            <p size="12.5pt" weight="bold" width="118pt">{{ c.name }}</p>
+            <p class="label" flex="1">{{ c.role }}, {{ c.agency }}</p>
+          </row>
+        </column>
+      </row>
     </slide>
   </section>
 
-  <section name="Motion">
-    <slide name="Reveal" notes="Click once for the first card. The other two follow automatically.">
-      <p class="kicker">Animation</p>
-      <h1>Reveal in order</h1>
-      <row gap="14pt" flex="1" align="start">
-        <box id="first" class="card" flex="1" group>
-          <h3>First</h3>
-          <p>Appears on click.</p>
+  <section name="Flight">
+    <slide name="Trajectory" notes="Click once for the launch card. The burn card flies in when the fade ends, and the far-side card starts 300 ms after the burn card.">
+      <h1>A {{ fig.burn }} burn put Integrity on a free return around the Moon</h1>
+      <row gap="14pt" flex="1" align="stretch">
+        <box id="launch" class="card" flex="1" group>
+          <p class="when">Day 1 · 1 April, {{ A.launch.local }}</p>
+          <h3>Launch from pad 39B</h3>
+          <p class="stat">{{ fig.slsThrustMn }} MN</p>
+          <p class="label">SLS thrust at liftoff, 15% above Saturn V.</p>
+          <ul item-gap="4pt">
+            <li>{{ fig.slsHeightM }} m tall, {{ fig.slsMassT }} t fuelled</li>
+            <li>The two boosters give more than {{ A.launch.boosterSharePct }}% of the liftoff thrust</li>
+            <li>The core stage drops away about 8 minutes after liftoff</li>
+          </ul>
         </box>
-        <box id="second" class="card" flex="1" group>
-          <h3>Second</h3>
-          <p>Flies in after the first one finishes.</p>
+        <box id="burn" class="card" flex="1" group>
+          <p class="when">Day 2 · 2 April, {{ A.tli.local }}</p>
+          <h3>Translunar injection</h3>
+          <p class="stat">{{ fig.burn }}</p>
+          <p class="label">Orion's main engine, {{ fig.engineKn }} kN, fires once.</p>
+          <ul item-gap="4pt">
+            <li>Sets up a free return: Earth's gravity pulls Orion home</li>
+            <li>About four days out, and four days back</li>
+            <li>The path traces a figure eight around Earth and the Moon</li>
+          </ul>
         </box>
-        <box id="third" class="card" flex="1" group>
-          <h3>Third</h3>
-          <p>Zooms in with the second, after a short delay.</p>
+        <box id="flyby" class="card" flex="1" group>
+          <p class="when">Day 6 · {{ A.flyby.date }}</p>
+          <h3>Around the far side</h3>
+          <p class="stat">{{ fig.closestKm }} km</p>
+          <p class="label">Closest approach above the lunar surface.</p>
+          <ul item-gap="4pt">
+            <li>A {{ A.flyby.flybyHours }}-hour flyby, photographing the far side</li>
+            <li>Earth set behind the Moon's horizon</li>
+            <li>Apollo 13's 1970 distance record fell at {{ A.flyby.recordLocal }}</li>
+          </ul>
         </box>
       </row>
-      <p class="jump"><a href="#Agenda">Back to the agenda</a></p>
+      <row gap="4pt">
+        <column p-for="d in A.flightDays" flex="1" gap="1pt" padding="6pt"
+                bg="{{ d.key ? 'navy' : 'surface' }}" radius="4pt">
+          <p size="10pt" weight="bold" color="{{ d.key ? 'white' : 'muted' }}">Day {{ d.day }}</p>
+          <p size="9.5pt" color="{{ d.key ? 'white' : 'muted' }}">{{ d.event }}</p>
+        </column>
+      </row>
+      <p size="12pt"><a href="#Agenda">Back to the agenda</a></p>
     </slide>
 
-    <slide name="Slide transitions" transition="push" transition-dir="left" transition-duration="700ms">
-      <p class="kicker">Transitions</p>
-      <h1>A directional transition</h1>
-      <p>The deck sets <code>transition="fade"</code> as a default. This slide overrides it with a directional push.</p>
-      <table borders="horizontal" header-fill="surface" col-widths="1, 2">
-        <thead><tr><th>Value</th><th>Notes</th></tr></thead>
-        <tbody>
-          <tr><td><code>fade</code></td><td>Cross-fade. Used as the deck default here.</td></tr>
-          <tr><td><code>push</code>, <code>wipe</code>, <code>cover</code>, <code>reveal</code></td><td>Take <code>transition-dir</code>.</td></tr>
-          <tr><td><code>none</code></td><td>Turns the deck default off for one slide.</td></tr>
-        </tbody>
-      </table>
-      <spacer />
+    <slide name="Record" transition="push" transition-dir="left" transition-duration="700ms"
+           notes="The push enters from the right. The record figure zooms in with the slide and plays a short chime.">
+      <h1>Integrity flew {{ fig.beyondKm }} km farther from Earth than Apollo 13</h1>
+      <row gap="28pt" flex="1" align="stretch">
+        <column flex="5" gap="6pt">
+          <img src="{{ A.photos.earthset.file }}" flex="1" fit="cover"
+               alt="Earth, half lit, sets behind the grey cratered horizon of the Moon's far side." />
+          <p class="credit">Earthset from Orion behind the Moon, {{ A.flyby.date }}. Photo: {{ A.photos.earthset.credit }}, {{ A.photos.earthset.id }}</p>
+        </column>
+        <column flex="3" gap="16pt" justify="center">
+          <column class="record" gap="2pt" group>
+            <p class="stat" size="34pt" color="primary">{{ fig.farthestKm }} km</p>
+            <p class="label">farthest from Earth, reached on {{ A.flyby.date }}</p>
+          </column>
+          <column gap="2pt">
+            <p class="stat">{{ fig.apollo13Km }} km</p>
+            <p class="label">the Apollo 13 record, set in {{ A.flyby.apollo13Year }}</p>
+          </column>
+          <column gap="2pt">
+            <p class="stat">{{ fig.closestKm }} km</p>
+            <p class="label">above the lunar surface at closest approach</p>
+          </column>
+          <column gap="2pt">
+            <p class="stat">{{ fig.totalMillionKm }} million km</p>
+            <p class="label">flown in {{ fig.met }}</p>
+          </column>
+        </column>
+      </row>
+      <p class="label">NASA published the distances in miles ({{ fmt(A.flyby.farthestMiles) }}, {{ fmt(A.flyby.apollo13Miles) }}, {{ fmt(A.flyby.closestMiles) }} and {{ fmt(A.splashdown.totalMiles) }}). The deck converts them at 1.609344 km per mile.</p>
     </slide>
   </section>
 
   <section name="Appendix">
     <!-- no-footer keeps the header and drops only the footer. -->
-    <slide name="Closing" no-footer>
-      <p class="kicker">Appendix</p>
-      <h1>Sections do not change layout</h1>
-      <p>This slide sits in its own section. Removing the section tags moves no object on any slide.</p>
-      <spacer />
+    <slide name="Sources" no-footer>
+      <h1>Every figure in this talk comes from NASA's own mission updates</h1>
+      <row gap="36pt" flex="1" align="start">
+        <column flex="3" gap="9pt">
+          <h3>Mission updates, retrieved {{ A.retrieved }}</h3>
+          <p p-for="s in sourceList.filter(s => s.key !== 'mission')" size="12pt">
+            <a href="{{ s.url }}">{{ s.title }}</a> <span color="muted">· {{ s.date }}</span>
+          </p>
+        </column>
+        <column flex="2" gap="12pt">
+          <h3>Photographs, public domain</h3>
+          <row p-for="p in [A.photos.launch, A.photos.crew, A.photos.earthset]" gap="12pt" align="center">
+            <img src="{{ p.file }}" width="96pt" height="54pt" fit="cover" alt="Thumbnail: {{ p.title }}" />
+            <column flex="1" gap="1pt">
+              <p size="12pt">{{ p.title }}</p>
+              <p size="10.5pt" color="muted">{{ p.credit }}</p>
+              <p size="10.5pt" color="muted">{{ p.id }}</p>
+            </column>
+          </row>
+          <p class="credit" margin="4pt 0 0 0">NASA does not endorse this deck. The chime is an original sound from the Escape Velocity cookbook example.</p>
+        </column>
+      </row>
+      <column gap="6pt">
+        <h3>Conversions from NASA's published units</h3>
+        <row gap="10pt">
+          <column p-for="u in units" class="card" flex="1" gap="2pt" padding="10pt 12pt">
+            <p size="12pt" weight="bold">{{ u.from }} to {{ u.to }}</p>
+            <p size="11pt" color="muted">× {{ u.factor }}</p>
+          </column>
+        </row>
+      </column>
     </slide>
   </section>
 </deck>

@@ -107,7 +107,7 @@ fn build_package(
     let (drawing_xml, drawing_rels_xml) = drawing::build_drawing_xml(layout, media_targets, theme);
     let mut native = size
         .filter(|_| spec.kind != SmartArtKind::Chevron)
-        .map(|size| NativeLayout::new(layout, size, media_targets));
+        .map(|size| NativeLayout::new(layout, size, media_targets, spec.kind));
 
     SmartArtPackage {
         data_xml: data::build_data_xml(spec, layout, drawing_rel_id, theme, native.as_mut()),

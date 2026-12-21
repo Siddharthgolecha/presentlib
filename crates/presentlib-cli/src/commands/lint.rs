@@ -6,7 +6,9 @@ use presentlib_ir::{Diagnostic, DiagnosticLevel, NodeKind};
 use presentlib_layout::{LayoutNode, LayoutSlide};
 use presentlib_svg::{SvgOptions, TextWrap, text_wraps};
 
-use crate::pipeline::{CliResult, compile_layout, has_strict_diagnostics, print_diagnostics};
+use crate::pipeline::{
+    CliResult, compile_layout, has_errors, has_strict_diagnostics, print_diagnostics,
+};
 
 #[derive(Args)]
 pub(crate) struct LintArgs {
@@ -31,6 +33,7 @@ pub(crate) struct LintArgs {
 
 pub(crate) fn run(args: LintArgs) -> CliResult<ExitCode> {
     let mut laid = compile_layout(&args.input, &args.css, args.template.as_deref())?;
+    check_slide_links(&mut laid);
     for slide in &laid.slides {
         for node in &slide.root.children {
             check_accessibility(node, slide.index, args.accessibility, &mut laid.diagnostics);
@@ -45,7 +48,19 @@ pub(crate) fn run(args: LintArgs) -> CliResult<ExitCode> {
         let wraps = text_wraps(&laid, &opts);
         laid.diagnostics.extend(wraps.iter().filter_map(check_wrap));
     }
+    if let Err(error) = presentlib_pptx::validate_zoom_targets(&laid) {
+        laid.diagnostics.push(Diagnostic {
+            level: DiagnosticLevel::Error,
+            slide: None,
+            node_id: None,
+            span: None,
+            message: error.to_string(),
+        });
+    }
     print_diagnostics(&laid.diagnostics);
+    if has_errors(&laid.diagnostics) {
+        return Ok(ExitCode::FAILURE);
+    }
     if !has_strict_diagnostics(&laid.diagnostics) {
         println!("ok: no layout warnings ({} slides)", laid.slides.len());
         return Ok(ExitCode::SUCCESS);
@@ -55,6 +70,53 @@ pub(crate) fn run(args: LintArgs) -> CliResult<ExitCode> {
     } else {
         ExitCode::SUCCESS
     })
+}
+
+pub(super) fn check_slide_links(laid: &mut presentlib_layout::LayoutDeck) {
+    let targets = presentlib_layout::slide_links::build_slide_targets(&laid.slides);
+    for slide in &laid.slides {
+        check_slide_node_links(&slide.root, slide.index, &targets, &mut laid.diagnostics);
+    }
+}
+
+fn check_slide_node_links(
+    node: &LayoutNode,
+    slide: usize,
+    targets: &std::collections::HashMap<String, usize>,
+    diagnostics: &mut Vec<Diagnostic>,
+) {
+    if node.style.display == presentlib_style::Display::None {
+        return;
+    }
+    let mut check = |href: Option<&str>| {
+        if let Some(href) = href.filter(|value| value.trim().starts_with('#'))
+            && presentlib_layout::slide_links::resolve_slide_target(href, targets).is_none()
+        {
+            diagnostics.push(Diagnostic {
+                level: DiagnosticLevel::Warning,
+                slide: Some(slide + 1),
+                node_id: node.node.id.clone(),
+                span: node.node.span,
+                message: format!("slide link target {href:?} was not found"),
+            });
+        }
+    };
+    check(node.node.href.as_deref());
+    match &node.node.kind {
+        NodeKind::Text { paragraphs, .. }
+        | NodeKind::Shape {
+            label: Some(paragraphs),
+            ..
+        } => {
+            for span in paragraphs.iter().flatten() {
+                check(span.href.as_deref());
+            }
+        }
+        _ => {}
+    }
+    for child in &node.children {
+        check_slide_node_links(child, slide, targets, diagnostics);
+    }
 }
 
 fn check_accessibility(

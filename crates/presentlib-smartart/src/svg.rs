@@ -440,7 +440,10 @@ fn wrap_rich_spans(
                 lines.push(std::mem::take(&mut cur_line));
                 cur_len = 0;
             }
-            for word in raw.split_whitespace() {
+            for word in raw
+                .split(crate::layout::text_fit::is_breaking_space)
+                .filter(|word| !word.is_empty())
+            {
                 let wlen = word.chars().count();
                 if cur_len > 0 && cur_len + 1 + wlen > max_chars {
                     lines.push(std::mem::take(&mut cur_line));

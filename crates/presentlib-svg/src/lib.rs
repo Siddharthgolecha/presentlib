@@ -320,6 +320,27 @@ mod tests {
     }
 
     #[test]
+    fn table_previews_wrap_text_within_weighted_columns() {
+        let deck = parse_deck_str(
+            r#"<deck><slide><table width="350pt" col-widths="1,1,3">
+              <tr><td>Item A</td><td>Chart</td><td>From the early decades onwards, this long description needs several lines in the weighted column.</td></tr>
+            </table></slide></deck>"#,
+            None,
+        ).unwrap();
+        let layout = layout_deck(&style_deck(&deck));
+        let pages = render_deck_svgs(&layout, SvgOptions::default());
+        let svg = &pages[0];
+        for (start, end) in [("0.00", "70.00"), ("70.00", "140.00"), ("140.00", "350.00")] {
+            assert!(svg.lines().any(|line| {
+                line.contains("data-side=\"bottom\"")
+                    && line.contains(&format!("x1=\"{start}\""))
+                    && line.contains(&format!("x2=\"{end}\""))
+            }));
+        }
+        assert!(svg.matches(r#"<text x="146.00""#).count() >= 2);
+    }
+
+    #[test]
     fn renders_table_overlays_with_build_time_conditional_cell() {
         let html = r##"<deck><script>export const useGood = true;</script><slide><table col-widths="auto"><tr>
           <td colspan="2" p-if="true" bg="{{ useGood ? '#ffeecc' : '#000000' }}">Conditional
@@ -453,7 +474,7 @@ mod tests {
         );
         assert!(svg.contains("marker-end"));
         assert!(svg.contains("<text x=\"150.00\""));
-        assert!(svg.contains("paint-order=\"stroke\""));
+        assert!(svg.contains("<rect x=\"135.25\" y=\"142.00\""));
         // Without a route the existing straight-line renderer is used.
         set_route(&mut laid.slides[0].root, None);
         let svg = &render_deck_svgs(&laid, SvgOptions::default())[0];

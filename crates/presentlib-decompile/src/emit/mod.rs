@@ -58,8 +58,10 @@ pub struct EmittedFiles {
 /// Mutable state shared by every emit function while rendering a project.
 struct EmitCtx<'a> {
     opts: &'a DecompileOptions,
+    preserve_template: bool,
     sc: &'a mut StyleCollector,
     chart_js: &'a mut Vec<String>,
+    connector_origin: (f32, f32),
 }
 
 impl EmitCtx<'_> {
@@ -84,6 +86,7 @@ impl EmitCtx<'_> {
 #[derive(Debug, Clone, Copy)]
 pub struct ProjectEmitInputs<'a> {
     pub title: Option<&'a str>,
+    pub template: Option<&'a str>,
     pub metadata: &'a DeckMetadata,
     pub sections: &'a [SlideSection],
     pub slide_w: f32,
@@ -102,7 +105,9 @@ pub fn emit_project(inputs: &ProjectEmitInputs<'_>) -> EmittedFiles {
         let slide_num = inf_slide.slide.index + 1;
         let mut buf = String::new();
         let mut cx = EmitCtx {
+            connector_origin: (0.0, 0.0),
             opts: inputs.opts,
+            preserve_template: inputs.template.is_some(),
             sc: &mut sc,
             chart_js: &mut chart_js_entries,
         };
@@ -118,6 +123,7 @@ pub fn emit_project(inputs: &ProjectEmitInputs<'_>) -> EmittedFiles {
 
     let (deck_html, slide_files) = deck::build_deck_html(deck::DeckHtmlInputs {
         title: inputs.title,
+        template: inputs.template,
         metadata: inputs.metadata,
         sections: inputs.sections,
         size_attr: format::format_slide_size(inputs.slide_w, inputs.slide_h),

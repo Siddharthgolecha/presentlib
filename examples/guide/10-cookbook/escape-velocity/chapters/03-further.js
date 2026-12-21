@@ -63,7 +63,7 @@ const furRungs = memo(function () {
       text: { x: r1(right ? x - 156 : x + 36), y: top },
       icon: { x: r1(right ? x - 32 : x + 6), y: top + 2, art: furIcon(r.icon) },
       span: r.km2 ? { x: x, w: r1(furLogX(r.km2) - x) } : null,
-      dotSeq: seq(enter(t, "zoom", 300), r.id === "voy" ? loop("emphasis-pulse", t + 400, 700, 6) : []),
+      dotSeq: seq(enter(t, "zoom", 300, sfx("blip")), r.id === "voy" ? loop("emphasis-pulse", t + 400, 700, 6) : []),
       stemSeq: enter(t + 80, "wipe", 380, { direction: up ? "bottom" : "top" }),
       iconSeq: enter(t + 200, "fade-zoom", 420),
       textSeq: enter(t + 260, "float-in", 420),
@@ -97,7 +97,7 @@ const furService = memo(function () {
   const x0 = 40, step = 88;
   return list.map((s, i) => {
     const t = when(id, s, cue(id, 3) + i * 400);
-    return Object.assign({}, s, { x: x0 + i * step, dotX: x0 + i * step + 1, seq: enter(t, "zoom", 320), textSeq: enter(t + 120, "float-in", 420) });
+    return Object.assign({}, s, { x: x0 + i * step, dotX: x0 + i * step + 1, seq: enter(t, "zoom", 320, sfx("servo")), textSeq: enter(t + 120, "float-in", 420) });
   });
 });
 
@@ -125,7 +125,7 @@ const furDipper = memo(function () {
     box, d, lineSeq: enter(t0 + 700, "wipe", 1600, { direction: "left" }),
     stars: stars.map((s, i) => Object.assign(s, {
       x: r1(s.cx - s.size / 2), y: r1(s.cy - s.size / 2), lx: r1(s.cx + (s.lx || 6)), ly: r1(s.cy + (s.ly || -16)),
-      seq: enter(t0 + i * 160, "zoom", 320), labelSeq: enter(t0 + 900 + i * 160, "fade", 360),
+      seq: enter(t0 + i * 160, "zoom", 320, sfx("ting-" + (1 + (i % 3)))), labelSeq: enter(t0 + 900 + i * 160, "fade", 360),
     })),
   };
 });
@@ -145,7 +145,7 @@ const furRings = memo(function () {
   return data("furGalaxies").slice(0, 36).map(([x, y, d], i) => {
     const s = Math.max(9, d + 6);
     const t = t0 + i * 90;
-    return { x: r1(x - s / 2), y: r1(y - s / 2), s: r1(s), seq: seq(enter(t, "zoom", 220), leave(t + 1100, "fade", 400)) };
+    return { x: r1(x - s / 2), y: r1(y - s / 2), s: r1(s), seq: seq(enter(t, "zoom", 220, sfx(i % 4 ? null : "ting-" + (1 + ((i / 4) % 3)))), leave(t + 1100, "fade", 400)) };
   });
 });
 
@@ -188,7 +188,7 @@ const furProbes = memo(function () {
     return Object.assign({}, p, {
       legs, route: { box: bbox(all, 3), d: svgD(all, 0, 0) },
       tag: { x: r1(start[0] - 4), y: r1(start[1] - 7) },
-      seq: seq(enter(stops[0].t, "zoom", 300), ...legs.map((l) => along(l.t, l.dur, l.pts, { options: { smoothStart: 0, smoothEnd: 0 } }))),
+      seq: seq(enter(stops[0].t, "zoom", 300, sfx("launch-far")), ...legs.map((l) => alongFrom(start, l.t, l.dur, l.pts, { options: { smoothStart: 0, smoothEnd: 0 } }))),
     });
   });
 });
@@ -216,7 +216,7 @@ const furPlanets = memo(function () {
       art: A.planet("fur-" + p.id, p.c[0], p.c[1], p.c[2], !!p.ringed),
       x: r1(c[0] - w / 2), y: r1(c[1] - p.size / 2), w, h: p.size,
       lx: r1(c[0] + p.lx), ly: r1(c[1] + p.ly),
-      seq: seq(enter(300 + p.order * 160, "fade-zoom", 500), loop("emphasis-pulse", t, 600, 1)),
+      seq: seq(enter(300 + p.order * 160, "fade-zoom", 500), loop("emphasis-pulse", t, 600, 1, sfx("chirp"))),
       labelSeq: enter(t, "fade", 360),
     });
   });
@@ -236,7 +236,7 @@ const furFrames = memo(function () {
   for (let i = 0; i < 10; i++) cells.push('<rect x="' + (i * 29 + 0.5) + '" y="0.5" width="24" height="15" fill="#23264a" stroke="#5b6199" stroke-width="0.75"/>');
   const tiles = cells.join("");
   const out = [];
-  for (let r = 0; r < 6; r++) out.push({ y: 304 + r * 21, svg: tiles, seq: enter(t0 + r * 450, "wipe", 450, { direction: "left" }) });
+  for (let r = 0; r < 6; r++) out.push({ y: 304 + r * 21, svg: tiles, seq: enter(t0 + r * 450, "wipe", 450, sfx("shutter", { direction: "left" })) });
   return out;
 });
 
@@ -271,7 +271,7 @@ const furSegments = memo(function () {
   const m = furMirror();
   return m.cells.filter((c) => !c.wing)
     .sort((a, b) => a.d - b.d || Math.atan2(a.cy - FUR_MIRROR.cy, a.cx - FUR_MIRROR.cx) - Math.atan2(b.cy - FUR_MIRROR.cy, b.cx - FUR_MIRROR.cx))
-    .map((c, i) => ({ x: r1(c.cx - m.w / 2), y: r1(c.cy - FUR_MIRROR.s), w: r1(m.w), h: FUR_MIRROR.s * 2, seq: enter(t0 + i * 120, "zoom", 360) }));
+    .map((c, i) => ({ x: r1(c.cx - m.w / 2), y: r1(c.cy - FUR_MIRROR.s), w: r1(m.w), h: FUR_MIRROR.s * 2, seq: enter(t0 + i * 120, "zoom", 360, sfx("latch-click")) }));
 });
 // Each wing is one picture so its three segments unfold together from the hinge.
 const furWings = memo(function () {
@@ -285,7 +285,7 @@ const furWings = memo(function () {
     const w = Math.ceil(Math.max(...xs) + m.w / 2) - x, h = Math.ceil(Math.max(...ys) + FUR_MIRROR.s) - y;
     const polys = cells.map((c) => '<polygon points="' + furHexPoints(c.cx - x, c.cy - y, FUR_MIRROR.s) + '" fill="#f2c14e"/>' +
       '<polygon points="' + furHexPoints(c.cx - x, c.cy - y - FUR_MIRROR.s * 0.45, FUR_MIRROR.s * 0.42) + '" fill="#fff3c4" fill-opacity="0.35"/>').join("");
-    return { side, x, y, w, h, vb: "0 0 " + w + " " + h, svg: polys, seq: enter(t + i * 500, "stretch", 900, { direction: side === "left" ? "right" : "left" }) };
+    return { side, x, y, w, h, vb: "0 0 " + w + " " + h, svg: polys, seq: enter(t + i * 500, "stretch", 900, sfx("latch-clank", { direction: side === "left" ? "right" : "left" })) };
   });
 });
 const furSegmentArt = memo(function () {

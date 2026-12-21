@@ -4,6 +4,15 @@
  * Toast notification manager with aria-live polite region for screen readers.
  */
 
+import { icon, type IconName } from "./icons";
+
+const TOAST_ICON: Record<NonNullable<ToastOptions["type"]>, IconName> = {
+  info: "info",
+  success: "check",
+  warning: "alert-triangle",
+  error: "x-circle",
+};
+
 export interface ToastOptions {
   message: string;
   type?: "info" | "success" | "warning" | "error";
@@ -37,6 +46,7 @@ export class ToastManager {
     const toast = document.createElement("div");
     toast.className = `toast toast-${type}`;
     toast.setAttribute("role", "status");
+    toast.appendChild(icon(TOAST_ICON[type], 14));
 
     const textSpan = document.createElement("span");
     textSpan.textContent = message;
@@ -45,8 +55,7 @@ export class ToastManager {
     this.container.appendChild(toast);
 
     setTimeout(() => {
-      toast.style.opacity = "0";
-      toast.style.transition = "opacity 200ms ease";
+      toast.classList.add("leaving");
       setTimeout(() => {
         toast.remove();
       }, 200);

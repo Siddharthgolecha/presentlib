@@ -1,49 +1,84 @@
 <!doctype html>
 <!-- Informative visuals carry `alt`; decorative ones carry `decorative`.
-     Passes `presentlib lint accessibility.html --accessibility --strict`. -->
-<deck title="Accessible visuals" theme="default" size="16:9">
+     Passes `presentlib lint accessibility.html --accessibility --strict`.
+     Figures: HadCRUT5 via Our World in Data, checked by make-data.py. See SOURCES.md. -->
+<deck title="Accessible visuals" size="16:9">
   <style>
     slide { padding: 30pt 44pt; gap: 14pt; }
-    .card { background: surface; border-radius: 8pt; padding: 12pt; }
-    .rule { height: 3pt; background: primary; }
+    h1 { font-size: 28pt; }
+    .lead { font-size: 15pt; color: muted; }
+    .caption { font-size: 12pt; color: muted; }
+    .fact { font-size: 15pt; }
+    .source { font-size: 10.5pt; color: muted; }
+    .alt-table { grid-template-columns: 1.1fr 1.1fr 2.8fr; gap: 18pt 20pt; }
+    .alt-table p { font-size: 15pt; }
+    .alt-table .head { font-weight: bold; color: muted; }
   </style>
 
   <slide name="Informative">
-    <h1>Informative visuals describe the point</h1>
-    <row gap="16pt" flex="1">
-      <chart kind="line" categories="Jan, Feb, Mar, Apr, May" width="430pt" height="240pt"
-             alt="Monthly demand rises from 120 units in January to 310 units in May.">
-        <series name="Units" values="120, 160, 210, 260, 310" color="primary" />
-        <legend visible="false" />
+    <h1>Each decade since the 1960s was warmer than the one before</h1>
+    <p class="lead">Global average near-surface temperature by decade, compared with 1861 to 1890.</p>
+    <row gap="24pt" flex="1">
+      <!-- informative: the description states the point, not "a chart" -->
+      <chart kind="column" flex="1" show-legend="false" gap-width="40"
+             categories="1850s, 1860s, 1870s, 1880s, 1890s, 1900s, 1910s, 1920s, 1930s, 1940s, 1950s, 1960s, 1970s, 1980s, 1990s, 2000s, 2010s, 2020s"
+             alt="Column chart of decade averages. From the 1850s to the 1910s they stay within 0.1 °C of the 1861 to 1890 average. They reach 0.34 °C in the 1940s, then rise every decade from the 1960s, to 1.09 °C in the 2010s and 1.33 °C in 2020 to 2025.">
+        <series name="Temperature anomaly (°C)" color="primary" format="0.00" show-values="true" label-points="17"
+                values="0.04, -0.05, 0.08, 0.01, -0.05, -0.07, -0.05, 0.09, 0.23, 0.34, 0.27, 0.25, 0.30, 0.52, 0.68, 0.88, 1.09, 1.33" />
+        <axis pos="left" title="°C" min="-0.5" max="1.5" major-interval="0.5" />
       </chart>
-      <column flex="1" gap="10pt">
-        <image src="assets/sample.png" width="150pt" height="100pt" fit="contain"
-               alt="Illustration of a dashboard with a white panel and two coloured bars." />
-        <row gap="8pt" align="center">
-          <icon name="check-circle" size="28pt" color="primary"
-                alt="Check mark: the shipment passed inspection." />
-          <p>Shipment passed inspection</p>
-        </row>
+      <column width="230pt" gap="10pt">
+        <image src="assets/earth-apollo-17.png" width="200pt" height="203pt" fit="contain"
+               alt="Earth photographed from Apollo 17: Africa, the Arabian Peninsula and Madagascar under scattered cloud, with the Antarctic ice cap at the bottom." />
+        <p class="caption">Earth from Apollo 17, 7 December 1972. NASA photograph AS17-148-22727.</p>
       </column>
     </row>
+    <p class="source">Source: Met Office Hadley Centre, HadCRUT5 (2026), processed by Our World in Data. Open Government Licence v3.0. The 2020s bar covers 2020 to 2025.</p>
   </slide>
 
   <slide name="Decorative">
-    <h1>Decorative visuals stay out of the reading order</h1>
-    <!-- A divider line and a badge add no information, so they are decorative.
-         The badge is white, so it sits on a coloured box. -->
-    <box class="rule" decorative />
-    <row gap="12pt" align="center">
-      <box bg="primary" width="48pt" height="48pt" align="center" justify="center">
-        <image src="assets/badge.svg" width="32pt" height="32pt" decorative />
-      </box>
-      <p>The badge repeats the page style. The text carries the message.</p>
-    </row>
-    <smartart type="chevron" height="90pt"
-              alt="Three steps in order: collect, review, publish.">
-      <item title="Collect" />
-      <item title="Review" />
-      <item title="Publish" />
+    <h1>An icon that repeats its label is decorative</h1>
+    <p class="lead">The text carries each fact, so the icons stay out of the reading order. The SmartArt adds steps the text does not, so it has a description.</p>
+    <grid columns="3" gap="20pt">
+      <row gap="10pt" align="start">
+        <!-- decorative: no alt, excluded from the reading order -->
+        <icon name="flame" size="26pt" color="primary" decorative />
+        <p class="fact" flex="1"><b>2024</b> was the warmest year on record, 1.53&nbsp;°C above 1861 to 1890.</p>
+      </row>
+      <row gap="10pt" align="start">
+        <icon name="calendar" size="26pt" color="primary" decorative />
+        <p class="fact" flex="1">The <b>11 warmest years</b> are the last 11, from 2015 to 2025.</p>
+      </row>
+      <row gap="10pt" align="start">
+        <icon name="trending-up" size="26pt" color="primary" decorative />
+        <p class="fact" flex="1"><b>2010</b> was the first year more than 1&nbsp;°C above 1861 to 1890.</p>
+      </row>
+    </grid>
+    <smartart type="chevron" quick-style="subtle" flex="1"
+              alt="How the global figure is built, in four steps: land stations and ships measure temperature, the measurements are averaged onto a fixed grid, each hemisphere is averaged, and the global figure is the mean of the two hemispheres.">
+      <item title="Measure">Land stations, ships and buoys</item>
+      <item title="Grid">Average onto a fixed grid</item>
+      <item title="Hemispheres">Average north and south</item>
+      <item title="Global">Mean of the two</item>
     </smartart>
+    <p class="source">Source: Met Office Hadley Centre, HadCRUT5 (2026), processed by Our World in Data. Open Government Licence v3.0.</p>
+  </slide>
+
+  <slide name="Weak and useful alt text">
+    <h1>Lint checks that alt text exists, not that it helps</h1>
+    <p class="lead">Each weak description below passes <b>lint --accessibility</b>. Only a reader can tell it apart from the useful one.</p>
+    <grid class="alt-table">
+      <p class="head">Visual</p><p class="head">Weak alt text</p><p class="head">Useful alt text</p>
+      <p>Decade chart</p><p>"Chart"</p>
+      <p>From the 1850s to the 1910s, decade averages stay within 0.1&nbsp;°C of 1861 to 1890, then rise every decade from the 1960s to 1.33&nbsp;°C in 2020 to 2025.</p>
+      <p>Earth photograph</p><p>"earth-apollo-17.png"</p>
+      <p>Earth from Apollo 17: Africa, the Arabian Peninsula and Madagascar under scattered cloud, with the Antarctic ice cap at the bottom.</p>
+      <p>Flame icon beside "2024 was the warmest year"</p><p>"Flame icon"</p>
+      <p>None. Mark it decorative, because the text beside it says the same.</p>
+      <p>Process SmartArt</p><p>"Diagram"</p>
+      <p>The four steps in order: measure, grid, average each hemisphere, take the mean of the two.</p>
+    </grid>
+    <spacer />
+    <p class="source">Lint reports a missing description with --accessibility, and a decorative object that also has alt text on every run.</p>
   </slide>
 </deck>

@@ -1,0 +1,36 @@
+{
+  "note": "Headline figures transcribed from the NISTA Major Projects Annual Report 2025-26 (sections 5, 6 and 8) and department names from Annex B of the NISTA Annual Report 2024-25. See SOURCES.md.",
+  "snapshot": "31 March 2026",
+  "projects": 189,
+  "departments": 20,
+  "wholeLifeCostBn": 924.2,
+  "ratings": { "Green": 29, "Amber": 109, "Red": 34, "Exempt": 17 },
+  "categories": [
+    { "name": "Infrastructure and Construction", "short": "Infrastructure", "projects": 68, "wholeLifeCostBn": 450.0 },
+    { "name": "Military Capability", "short": "Military", "projects": 38, "wholeLifeCostBn": 305.1 },
+    { "name": "Government Transformation and Service Delivery", "short": "Transformation", "projects": 61, "wholeLifeCostBn": 126.7 },
+    { "name": "Information and Communications Technology (ICT)", "short": "ICT", "projects": 22, "wholeLifeCostBn": 42.5 }
+  ],
+  "departmentNames": {
+    "CO": "Cabinet Office",
+    "DBT": "Department for Business and Trade",
+    "DCMS": "Department for Culture, Media & Sport",
+    "DEFRA": "Department for Environment, Food and Rural Affairs",
+    "DESNZ": "Department for Energy Security and Net Zero",
+    "DFE": "Department for Education",
+    "DFT": "Department for Transport",
+    "DHSC": "Department of Health and Social Care",
+    "DSIT": "Department for Science, Innovation & Technology",
+    "DWP": "Department for Work and Pensions",
+    "FCDO": "Foreign, Commonwealth and Development Office",
+    "HMLR": "His Majesty’s Land Registry",
+    "HMRC": "His Majesty’s Revenue & Customs",
+    "HMT": "His Majesty’s Treasury",
+    "HO": "Home Office",
+    "MHCLG": "Ministry of Housing, Communities & Local Government",
+    "MOD": "Ministry of Defence",
+    "MOJ": "Ministry of Justice",
+    "NCA": "National Crime Agency",
+    "VOA": "Valuation Office Agency"
+  }
+}

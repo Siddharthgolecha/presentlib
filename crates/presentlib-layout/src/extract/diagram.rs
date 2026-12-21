@@ -59,7 +59,7 @@ fn render_diagram(
     }
     let source = load_diagram_source(inline, src, cx.env.assets)?;
     if engine == "presentlib" {
-        return compile_presentlib_diagram(&source, mode, styled, rect, cx.theme);
+        return compile_presentlib_diagram(&source, mode, styled, rect, cx);
     }
     if !presentlib_ir::security::allows_external_diagrams() {
         return Err(
@@ -102,19 +102,32 @@ fn compile_presentlib_diagram(
     mode: DiagramOutputMode,
     styled: &StyledNode,
     rect: Rect,
-    theme: &Theme,
+    cx: &mut ExtractCtx<'_>,
 ) -> Result<Vec<LayoutNode>, String> {
     if mode == DiagramOutputMode::Svg {
         return Err("the Presentlib provider supplies native shapes; use output=\"native\"".into());
     }
-    presentlib_diagram::compile_diagram(source, rect.width, rect.height, theme)
-        .map(|elements| {
-            elements
-                .into_iter()
-                .map(|el| diagram_element_to_layout_node(el, rect, &styled.style, theme))
-                .collect()
-        })
-        .map_err(|err| err.to_string())
+    let theme = cx.theme;
+    presentlib_diagram::compile_diagram_with_warnings(
+        source,
+        rect.width,
+        rect.height,
+        theme,
+        |warning| {
+            cx.diagnostic(
+                styled,
+                DiagnosticLevel::Advisory,
+                format!("<diagram>: {warning}"),
+            );
+        },
+    )
+    .map(|elements| {
+        elements
+            .into_iter()
+            .map(|el| diagram_element_to_layout_node(el, rect, &styled.style, theme))
+            .collect()
+    })
+    .map_err(|err| err.to_string())
 }
 
 /// Convert an external provider's output into layout nodes, honoring the requested `mode`.
@@ -284,7 +297,12 @@ fn diagram_style(
     style.color = el.text_color;
     style.text_align = HAlign::Center;
     style.vertical_align = VAlign::Middle;
-    style.padding = Spacing::all(DIAGRAM_ELEMENT_PADDING_PT);
+    let padding = if el.font_size < 8.0 {
+        el.font_size * 0.35
+    } else {
+        DIAGRAM_ELEMENT_PADDING_PT
+    };
+    style.padding = Spacing::all(padding);
     style.background = el.bg.map(Background::Solid);
     if let Some(border) = el.border {
         style.border_color = Some(border);

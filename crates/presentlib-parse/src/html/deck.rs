@@ -3,13 +3,13 @@ use std::path::{Path, PathBuf};
 
 use presentlib_ir::{
     Deck, Node, NodeKind, NoteBlock, RawElement as Element, RawNode as DomNode, RichSpan, Slide,
-    SlideAdvance, SlideLayoutDef, SlideSection, Stylesheet, Transition, security,
+    SlideAdvance, SlideLayoutDef, SlideSection, Stylesheet, Theme, Transition, security,
 };
 
 use crate::ParseError;
 use crate::css::parse_stylesheet_at;
 
-use super::advisories::collect_html_advisories;
+use super::advisories::collect_slide_advisories;
 use super::files::Files;
 use super::inline::{collect_plain_text, collect_raw_text, extract_rich_paragraphs};
 use super::lower::{build_ir_node, lower_children, lower_node, parse_grid_columns};
@@ -34,6 +34,7 @@ struct DeckCollectCtx<'a> {
     deck_header: &'a mut Vec<Node>,
     deck_footer: &'a mut Vec<Node>,
     seen_stylesheets: HashSet<PathBuf>,
+    theme: Theme,
     lowered_nodes: usize,
     lowered_bytes: u64,
 }
@@ -47,6 +48,7 @@ pub(super) fn collect_deck_items(
 ) -> Result<(), ParseError> {
     let mut ctx = DeckCollectCtx {
         files,
+        theme: Theme::by_name(&deck.theme),
         deck,
         deck_header,
         deck_footer,
@@ -191,7 +193,7 @@ fn collect_deck_element(el: &Element, ctx: &mut DeckCollectCtx<'_>) -> Result<()
         }
         "slide" => {
             let slide_idx = ctx.deck.slides.len();
-            collect_html_advisories(&el.children, Some(slide_idx), &mut ctx.deck.diagnostics);
+            collect_slide_advisories(el, slide_idx + 1, &mut ctx.deck.diagnostics, &ctx.theme);
             let settings = if el.attrs.contains_key("pptx") {
                 (None, SlideAdvance::default())
             } else {
@@ -445,9 +447,9 @@ fn lower_reused_slide(el: &Element) -> Result<Slide, ParseError> {
     if !path
         .extension()
         .and_then(|ext| ext.to_str())
-        .is_some_and(|ext| ext.eq_ignore_ascii_case("pptx"))
+        .is_some_and(|ext| ext.eq_ignore_ascii_case("pptx") || ext.eq_ignore_ascii_case("potx"))
     {
-        return Err(error("pptx must be a local .pptx file"));
+        return Err(error("pptx must be a local .pptx or .potx file"));
     }
     if !el
         .attrs

@@ -1,3 +1,4 @@
+use std::io::{self, Write};
 use std::path::PathBuf;
 use std::process::ExitCode;
 
@@ -26,7 +27,7 @@ pub(crate) struct InspectArgs {
 pub(crate) fn run(args: InspectArgs) -> CliResult<ExitCode> {
     let deck =
         parse_deck_file_with_options(&args.input, &native_host_options(args.template.as_deref()))?;
-    if args.native {
+    let json = if args.native {
         let templates = deck.template_pkg.as_ref().map(|package| &package.layouts);
         let laid = layout_deck_with(
             &style_deck(&deck),
@@ -36,15 +37,12 @@ pub(crate) fn run(args: InspectArgs) -> CliResult<ExitCode> {
             },
         );
         let features = super::native_report::authored_features(&laid);
-        println!(
-            "{}",
-            serde_json::to_string_pretty(&serde_json::json!({
-                "template_layouts": templates,
-                "authored_native_attributes": super::native_report::count_authored(&features),
-                "features": features,
-                "diagnostics": laid.diagnostics,
-            }))?
-        );
+        serde_json::to_string_pretty(&serde_json::json!({
+            "template_layouts": templates,
+            "authored_native_attributes": super::native_report::count_authored(&features),
+            "features": features,
+            "diagnostics": laid.diagnostics,
+        }))?
     } else if args.layout {
         let styled = style_deck(&deck);
         let laid = layout_deck_with(
@@ -54,9 +52,15 @@ pub(crate) fn run(args: InspectArgs) -> CliResult<ExitCode> {
                 ..Default::default()
             },
         );
-        println!("{}", serde_json::to_string_pretty(&laid)?);
+        serde_json::to_string_pretty(&laid)?
     } else {
-        println!("{}", serde_json::to_string_pretty(&deck)?);
+        serde_json::to_string_pretty(&deck)?
+    };
+    let mut stdout = io::stdout().lock();
+    if let Err(error) = writeln!(stdout, "{json}").and_then(|()| stdout.flush())
+        && error.kind() != io::ErrorKind::BrokenPipe
+    {
+        return Err(error.into());
     }
     Ok(ExitCode::SUCCESS)
 }

@@ -1,23 +1,25 @@
+/* The deck's colours, named once. Each value is a theme token, so the deck follows its theme;
+   a hex value such as #0F62FE works here too. */
 :root {
-  --accent: #0F62FE;
-  --surface: #F4F4F4;
-  --border: #E0E0E0;
-  --muted: #525252;
+  --accent: primary;
+  --surface: surface;
+  --border: border;
+  --muted: muted;
 }
 
 slide {
   padding: 28pt 36pt;
-  gap: 18pt;
+  gap: 14pt;
 }
 
 .topbar {
   align-items: center;
-  gap: 12pt;
+  gap: 16pt;
 }
 
 .badge {
   background: var(--accent);
-  color: #FFFFFF;
+  color: white;
   font-size: 11pt;
   font-weight: bold;
   padding: 4pt 10pt;
@@ -25,12 +27,12 @@ slide {
 }
 
 .hero-title {
-  font-size: 34pt;
+  font-size: 28pt;
   font-weight: bold;
 }
 
 .subtitle {
-  font-size: 15pt;
+  font-size: 14pt;
   color: var(--muted);
 }
 
@@ -38,26 +40,75 @@ slide {
   background: var(--surface);
   border: 1pt solid var(--border);
   border-radius: 8pt;
-  padding: 18pt;
-  gap: 8pt;
-}
-
-.card-kicker {
-  color: var(--accent);
-  font-size: 11pt;
-  font-weight: bold;
+  padding: 14pt 16pt;
+  gap: 6pt;
+  font-size: 12pt;
 }
 
 .card-title {
-  font-size: 18pt;
+  font-size: 16pt;
   font-weight: bold;
 }
 
+.code {
+  font-family: mono;
+  font-size: 10.5pt;
+  color: var(--accent);
+}
+
+.native {
+  font-size: 12pt;
+}
+
+.native th {
+  font-weight: bold;
+  color: var(--muted);
+}
+
+.native .mono {
+  font-family: mono;
+  font-size: 11pt;
+  color: var(--accent);
+}
+
+.principles {
+  font-size: 12pt;
+}
+
+.pipeline {
+  gap: 10pt;
+}
+
+.stage {
+  flex: 1;
+  background: var(--surface);
+  border: 1pt solid var(--border);
+  border-radius: 8pt;
+  padding: 12pt;
+  gap: 5pt;
+  font-size: 11pt;
+}
+
 .accent-panel {
-  background: linear-gradient(135deg, #0F62FE 0%, #8A3FFC 100%);
-  color: #FFFFFF;
+  background: linear-gradient(135deg, var(--accent) 0%, navy 100%);
   border-radius: 10pt;
-  padding: 24pt;
-  gap: 12pt;
-  width: 280pt;
+  padding: 22pt;
+  gap: 10pt;
+  width: 300pt;
+}
+
+.panel-title {
+  color: white;
+  font-size: 20pt;
+  font-weight: bold;
+}
+
+.panel-text {
+  color: white;
+  font-size: 13pt;
+}
+
+.foot {
+  font-size: 10pt;
+  color: var(--muted);
 }

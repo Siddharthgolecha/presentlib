@@ -1,0 +1,104 @@
+{
+  "about": "Bibliography for the talk. qec.js numbers the entries in this order and builds the footnotes and the reference slide from them.",
+  "references": [
+    {
+      "id": "qec2025",
+      "short": "Google Quantum AI and Collaborators, Nature 638, 920 (2025)",
+      "authors": "Google Quantum AI and Collaborators",
+      "title": "Quantum error correction below the surface code threshold",
+      "journal": "Nature", "volume": "638", "pages": "920–926", "year": 2025,
+      "doi": "10.1038/s41586-024-08449-y", "arxiv": "2408.13687",
+      "note": "Open access (CC BY-NC-ND 4.0). Supplementary Information, Tables S1 and S7. Author Correction: Nature 653, E5 (2026), doi:10.1038/s41586-026-10559-8, relabels Fig. 3a only."
+    },
+    {
+      "id": "zenodo2025",
+      "short": "Zenodo 10.5281/zenodo.13273331 (2024)",
+      "authors": "Google Quantum AI",
+      "title": "Data for “Quantum error correction below the surface code threshold”",
+      "journal": "Zenodo", "volume": "", "pages": "", "year": 2024,
+      "doi": "10.5281/zenodo.13273331", "arxiv": "",
+      "note": "Dataset, version 1.0.0, CC BY 4.0. Archive google_105Q_surface_code_d3_d5_d7.zip: observable flips and decoder predictions, read for this talk."
+    },
+    {
+      "id": "qec2023",
+      "short": "Google Quantum AI, Nature 614, 676 (2023)",
+      "authors": "Google Quantum AI",
+      "title": "Suppressing quantum errors by scaling a surface code logical qubit",
+      "journal": "Nature", "volume": "614", "pages": "676–681", "year": 2023,
+      "doi": "10.1038/s41586-022-05434-1", "arxiv": "2207.06431",
+      "note": "Open access (CC BY 4.0)."
+    },
+    {
+      "id": "zenodo2023",
+      "short": "Zenodo 10.5281/zenodo.6804040 (2022)",
+      "authors": "Google Quantum AI Team",
+      "title": "Data for “Suppressing quantum errors by scaling a surface code logical qubit”",
+      "journal": "Zenodo", "volume": "", "pages": "", "year": 2022,
+      "doi": "10.5281/zenodo.6804040", "arxiv": "",
+      "note": "Dataset, CC BY 4.0. Archive google_qec3v5_experiment_data.zip: observable flips and tensor-network decoder predictions, read for this talk."
+    },
+    {
+      "id": "fowler2012",
+      "short": "Fowler et al., Phys. Rev. A 86, 032324 (2012)",
+      "authors": "Fowler, A. G., Mariantoni, M., Martinis, J. M. & Cleland, A. N.",
+      "title": "Surface codes: towards practical large-scale quantum computation",
+      "journal": "Phys. Rev. A", "volume": "86", "pages": "032324", "year": 2012,
+      "doi": "10.1103/PhysRevA.86.032324", "arxiv": "1208.0928",
+      "note": "The scaling law for the logical error rate of the surface code, and the stabiliser circuits."
+    },
+    {
+      "id": "bonilla2021",
+      "short": "Bonilla Ataides et al., Nat. Commun. 12, 2172 (2021)",
+      "authors": "Bonilla Ataides, J. P., Tuckett, D. K., Bartlett, S. D., Flammia, S. T. & Brown, B. J.",
+      "title": "The XZZX surface code",
+      "journal": "Nat. Commun.", "volume": "12", "pages": "2172", "year": 2021,
+      "doi": "10.1038/s41467-021-22274-1", "arxiv": "2009.07851",
+      "note": "The ZXXZ variant measured in the 2025 experiment."
+    },
+    {
+      "id": "bausch2024",
+      "short": "Bausch et al., Nature 635, 834 (2024)",
+      "authors": "Bausch, J. et al.",
+      "title": "Learning high-accuracy error decoding for quantum processors",
+      "journal": "Nature", "volume": "635", "pages": "834–840", "year": 2024,
+      "doi": "10.1038/s41586-024-08148-8", "arxiv": "2310.05900",
+      "note": "The neural-network decoder."
+    },
+    {
+      "id": "jones2024",
+      "short": "Jones, arXiv:2408.12135 (2024)",
+      "authors": "Jones, C.",
+      "title": "Improved accuracy for decoding surface codes with matching synthesis",
+      "journal": "Preprint", "volume": "", "pages": "", "year": 2024,
+      "doi": "", "arxiv": "2408.12135",
+      "note": "Libra, the ensembled matching synthesis decoder."
+    },
+    {
+      "id": "shutty2024",
+      "short": "Shutty, Newman & Villalonga, arXiv:2401.12434 (2024)",
+      "authors": "Shutty, N., Newman, M. & Villalonga, B.",
+      "title": "Efficient near-optimal decoding of the surface code through ensembling",
+      "journal": "Preprint", "volume": "", "pages": "", "year": 2024,
+      "doi": "", "arxiv": "2401.12434",
+      "note": "Ensembles of correlated matching decoders."
+    },
+    {
+      "id": "fowler2013",
+      "short": "Fowler, arXiv:1310.0863 (2013)",
+      "authors": "Fowler, A. G.",
+      "title": "Optimal complexity correction of correlated errors in the surface code",
+      "journal": "Preprint", "volume": "", "pages": "", "year": 2013,
+      "doi": "", "arxiv": "1310.0863",
+      "note": "Correlated minimum-weight perfect matching."
+    },
+    {
+      "id": "bravyi2024",
+      "short": "Bravyi et al., Nature 627, 778 (2024)",
+      "authors": "Bravyi, S., Cross, A. W., Gambetta, J. M., Maslov, D., Rall, P. & Yoder, T. J.",
+      "title": "High-threshold and low-overhead fault-tolerant quantum memory",
+      "journal": "Nature", "volume": "627", "pages": "778–782", "year": 2024,
+      "doi": "10.1038/s41586-024-07107-7", "arxiv": "2308.07915",
+      "note": "Open access (CC BY 4.0)."
+    }
+  ]
+}

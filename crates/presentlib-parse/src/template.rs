@@ -423,20 +423,10 @@ fn parse_clr_attr(e: &BytesStart<'_>, tag: &str) -> Option<Color> {
 }
 
 fn insert_theme_color(colors: &mut HashMap<String, Color>, slot: &str, color: Color) {
-    let token = match slot {
-        "dk1" => Some("text"),
-        "lt1" => Some("background"),
-        "dk2" => Some("muted"),
-        "lt2" => Some("surface"),
-        "accent1" => Some("primary"),
-        "accent2" => Some("purple"),
-        "accent3" => Some("teal"),
-        "accent4" => Some("navy"),
-        "accent5" => Some("red"),
-        "accent6" => Some("orange"),
-        _ => None,
-    };
-    if let Some(t) = token {
+    if let Some((_, t)) = presentlib_ir::theme::DRAWINGML_THEME_TOKENS
+        .into_iter()
+        .find(|(key, _)| *key == slot)
+    {
         colors.insert(t.to_string(), color);
         if t == "background" {
             colors.insert("bg".to_string(), color);

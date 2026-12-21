@@ -10,6 +10,7 @@ import { PresentlibClient } from "../sdk/client";
 import { checkAddAssetFile, checkAddTextFile, checkProjectPath, extensionOf, isTextPath } from "./lib/project";
 import { readFileAsBytes } from "./lib/download";
 import { ToastManager } from "./toast";
+import { icon, setIconLabel } from "./icons";
 
 export interface EditorPaneCallbacks {
   onDocChange(newDoc: string): void;
@@ -80,9 +81,9 @@ export class EditorPane {
 
     const addFileBtn = document.createElement("button");
     addFileBtn.className = "btn-tab-action";
-    addFileBtn.title = "New file (+)";
+    addFileBtn.title = "New file";
     addFileBtn.setAttribute("aria-label", "Add new file");
-    addFileBtn.innerHTML = "+ File";
+    addFileBtn.appendChild(icon("plus"));
     addFileBtn.addEventListener("click", () => this.callbacks.onPromptNewFile());
     tabActions.appendChild(addFileBtn);
 
@@ -90,7 +91,7 @@ export class EditorPane {
     assetsBtn.className = "btn-tab-action";
     assetsBtn.title = "Manage assets and fonts";
     assetsBtn.setAttribute("aria-label", "Manage assets");
-    assetsBtn.innerHTML = "Assets";
+    setIconLabel(assetsBtn, "image", "Assets");
     assetsBtn.addEventListener("click", () => this.callbacks.onOpenAssets());
     tabActions.appendChild(assetsBtn);
 
@@ -146,7 +147,7 @@ export class EditorPane {
 
     for (const file of files) {
       const tab = document.createElement("button");
-      tab.className = `file-tab ${file === state.activeFile ? "active" : ""}`;
+      tab.className = `file-tab underline-tab${file === state.activeFile ? " active" : ""}`;
       tab.setAttribute("role", "tab");
       tab.setAttribute("aria-selected", file === state.activeFile ? "true" : "false");
       tab.setAttribute("data-testid", `file-tab-${file}`);
@@ -170,7 +171,7 @@ export class EditorPane {
       if (file !== state.project.entry) {
         const closeBtn = document.createElement("span");
         closeBtn.className = "tab-close-btn";
-        closeBtn.innerHTML = "&times;";
+        closeBtn.appendChild(icon("x", 12));
         closeBtn.title = `Delete ${file}`;
         closeBtn.setAttribute("role", "button");
         closeBtn.setAttribute("aria-label", `Delete file ${file}`);

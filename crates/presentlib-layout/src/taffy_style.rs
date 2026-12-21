@@ -14,8 +14,9 @@ pub(crate) fn build_taffy_node(
     styled: &StyledNode,
     parent_is_stack: bool,
     parent_areas: Option<&GridAreas>,
+    protect_flex_row: bool,
 ) -> taffy::TaffyResult<NodeId> {
-    let mut tstyle = to_taffy_style(&styled.node, &styled.style);
+    let mut tstyle = to_taffy_style(&styled.node, &styled.style, protect_flex_row);
     apply_placement(&mut tstyle, &styled.style, parent_areas);
     if parent_is_stack {
         tstyle.position = taffy::Position::Absolute;
@@ -42,9 +43,27 @@ pub(crate) fn build_taffy_node(
     } else {
         let is_stack = styled.style.display == Display::Stack;
         let areas = (styled.style.display == Display::Grid).then_some(&styled.style.grid_areas);
+        let protect_flex_row = styled.style.display == Display::Flex
+            && matches!(
+                styled.style.flex_direction,
+                FlexDirection::Column | FlexDirection::ColumnReverse
+            )
+            && styled.children.iter().any(|child| {
+                matches!(child.node.kind, NodeKind::Spacer)
+                    && child.style.display != Display::None
+                    && child.style.flex_grow > 0.0
+            });
         let child_ids: Vec<NodeId> = layout_child_order(styled)
             .into_iter()
-            .map(|index| build_taffy_node(tree, &styled.children[index], is_stack, areas))
+            .map(|index| {
+                build_taffy_node(
+                    tree,
+                    &styled.children[index],
+                    is_stack,
+                    areas,
+                    protect_flex_row,
+                )
+            })
             .collect::<taffy::TaffyResult<_>>()?;
         tree.new_with_children(tstyle, &child_ids)
     }
@@ -59,7 +78,7 @@ pub(crate) fn layout_child_order(styled: &StyledNode) -> Vec<usize> {
     indices
 }
 
-fn to_taffy_style(node: &Node, style: &ComputedStyle) -> Style {
+fn to_taffy_style(node: &Node, style: &ComputedStyle, protect_flex_row: bool) -> Style {
     let mut ts = Style {
         display: match style.display {
             Display::None => taffy::Display::None,
@@ -68,6 +87,12 @@ fn to_taffy_style(node: &Node, style: &ComputedStyle) -> Style {
             Display::Flex | Display::Stack | Display::Block => taffy::Display::Flex,
         },
         flex_direction: match style.flex_direction {
+            FlexDirection::Row if style.dir == presentlib_ir::TextDir::Rtl => {
+                taffy::FlexDirection::RowReverse
+            }
+            FlexDirection::RowReverse if style.dir == presentlib_ir::TextDir::Rtl => {
+                taffy::FlexDirection::Row
+            }
             FlexDirection::Row => taffy::FlexDirection::Row,
             FlexDirection::Column => taffy::FlexDirection::Column,
             FlexDirection::RowReverse => taffy::FlexDirection::RowReverse,
@@ -90,7 +115,7 @@ fn to_taffy_style(node: &Node, style: &ComputedStyle) -> Style {
         },
         ..Default::default()
     };
-    apply_flex_growth(&mut ts, style);
+    apply_flex_growth(&mut ts, style, protect_flex_row);
     apply_alignment(&mut ts, style);
     apply_grid(&mut ts, node, style);
 
@@ -103,14 +128,27 @@ fn to_taffy_style(node: &Node, style: &ComputedStyle) -> Style {
         return ts;
     }
 
+    if matches!(node.kind, NodeKind::Spacer)
+        && style.flex_grow > 0.0
+        && style.width == Length::Auto
+        && style.height == Length::Auto
+    {
+        // Taffy floors a flexible item's intrinsic contribution by the parent's
+        // insets. Empty spacers contribute only their flex basis and can still grow.
+        ts.overflow = taffy::geometry::Point {
+            x: taffy::Overflow::Hidden,
+            y: taffy::Overflow::Hidden,
+        };
+    }
+
     apply_sizing(&mut ts, node, style);
     apply_box_model(&mut ts, style);
     apply_positioning(&mut ts, style);
     ts
 }
 
-/// Growing items start from a zero basis and may shrink below their content size.
-fn apply_flex_growth(ts: &mut Style, style: &ComputedStyle) {
+/// Growing items share free space from a zero basis, subject to their minimum size.
+fn apply_flex_growth(ts: &mut Style, style: &ComputedStyle, protect_flex_row: bool) {
     if let Some(basis) = style.flex_basis {
         ts.flex_basis = to_dim(basis);
         return;
@@ -119,10 +157,15 @@ fn apply_flex_growth(ts: &mut Style, style: &ComputedStyle) {
         return;
     }
     ts.flex_basis = Dimension::Length(0.0);
-    if style.min_width.is_none() {
-        ts.min_size.width = Dimension::Length(0.0);
-    }
-    if style.min_height.is_none() {
+    ts.min_size.width = Dimension::Length(0.0);
+    // A spacer only gets the free space left after a growing row fits its content.
+    if !protect_flex_row
+        || style.display != Display::Flex
+        || !matches!(
+            style.flex_direction,
+            FlexDirection::Row | FlexDirection::RowReverse
+        )
+    {
         ts.min_size.height = Dimension::Length(0.0);
     }
 }

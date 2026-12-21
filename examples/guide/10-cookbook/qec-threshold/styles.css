@@ -1,0 +1,67 @@
+/* QEC below threshold: a research talk. White slides, 40pt margins, an 8pt base unit.
+   The palette replaces the theme tokens, so markup names roles (primary, teal, orange, muted …) rather
+   than colours. Colour follows the entity on every slide: blue for the 2025 neural-network results,
+   teal for values recomputed here from the Zenodo data, orange for 2023. The three hues pass an
+   all-pairs colour-vision check, and every series also has a direct label or its own marker. */
+:root {
+  --text: #1b1f24;
+  --muted: #59626c;
+  --subtle: #8c949c;
+  --border: #dfe3e7;
+  --surface: #f4f6f8;
+  --background: #ffffff;
+  --primary: #2a62b8;
+  --primary-mid: #6a92d2;
+  --primary-light: #c9d8ef;
+  --teal: #0e9480;
+  --orange: #d4652a;
+  --navy: #1d2a3a;
+  --purple: #6a4cc2;
+  --neutral: #c9cfd5;
+}
+slide { padding: 0; background: background; }
+p { color: text; font-size: 10pt; line-height: 1.3; }
+.b { font-weight: bold; }
+
+/* Page furniture */
+.t { position: absolute; left: 40pt; top: 24pt; width: 880pt; font-size: 20pt; font-weight: bold; line-height: 1.15; color: text; }
+.st { position: absolute; left: 40pt; top: 56pt; width: 880pt; font-size: 10.5pt; color: muted; }
+.src { position: absolute; left: 40pt; top: 512pt; width: 820pt; font-size: 6.5pt; line-height: 1.3; color: muted; }
+.pn { position: absolute; left: 872pt; top: 512pt; width: 48pt; font-size: 6.5pt; text-align: right; color: muted; }
+
+/* Text roles */
+.lab { font-size: 9pt; font-weight: bold; color: muted; }
+.fine { font-size: 8.5pt; color: muted; line-height: 1.3; }
+.note { font-size: 9.5pt; color: text; line-height: 1.35; }
+.val { font-size: 20pt; font-weight: bold; color: text; line-height: 1.1; }
+.val.blue { color: primary; }
+.val.teal { color: teal; }
+.val.orange { color: orange; }
+.pt { font-size: 8.5pt; color: text; }
+.pt.teal { color: teal; }
+.step { font-size: 10pt; font-weight: bold; color: primary; }
+.r { text-align: right; }
+.c { text-align: center; }
+
+/* Cover */
+.hero { font-size: 32pt; font-weight: bold; line-height: 1.1; color: text; }
+.lede { font-size: 13pt; line-height: 1.4; color: muted; }
+.kv { font-size: 22pt; font-weight: bold; color: primary; line-height: 1.1; }
+.disc { font-size: 8pt; line-height: 1.35; color: muted; }
+
+/* Tables */
+.tbl { font-size: 9pt; color: text; }
+.tbl td, .tbl th { font-size: 9pt; color: text; }
+.tbl th { font-weight: bold; color: muted; }
+
+/* Math and code */
+math { color: text; }
+.bib p { font-size: 10.5pt; line-height: 1.38; color: text; }
+.bib { gap: 12pt; }
+codeblock { font-size: 7.8pt; line-height: 1.3; }
+codeblock.fit { font-size: 8.4pt; }  /* the fitting code has room to spare */
+
+/* The shared circuit component (circuit.html) */
+.q-circuit-label { color: text; }
+.q-circuit-group { color: muted; }
+.q-circuit-gate { font-weight: bold; }

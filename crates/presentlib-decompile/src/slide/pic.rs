@@ -27,7 +27,7 @@ pub(super) fn parse_pic(
 
     let media = nv_pic_pr
         .and_then(|n| n.child("nvPr"))
-        .and_then(|nv_pr| parse_media_payload(pic, nv_pr, scope, ctx));
+        .and_then(|nv_pr| parse_media_payload(pic, nv_pr, spid, scope, ctx));
     if let Some(payload) = media {
         let style = parse_shape_style(Some(sp_pr), ctx.theme, clr_ovr);
         let animate = scope.animation_for(spid, ctx);
@@ -136,6 +136,7 @@ fn extract_part(
 fn parse_media_payload(
     pic: &XmlNode,
     nv_pr: &XmlNode,
+    spid: Option<u32>,
     scope: &SlideScope<'_>,
     ctx: &mut ParseContext<'_, '_>,
 ) -> Option<ElementPayload> {
@@ -161,10 +162,17 @@ fn parse_media_payload(
         .and_then(|bf| bf.child("blip"))
         .and_then(|b| b.attr("r:embed").or_else(|| b.attr("embed")))
         .and_then(|prid| extract_asset(prid, scope, ctx));
+    let playback = spid
+        .and_then(|id| scope.media.get(&id))
+        .copied()
+        .unwrap_or_default();
     Some(ElementPayload::Media {
         kind,
         asset_rel_path,
         poster_rel_path,
+        autoplay: playback.autoplay,
+        loop_playback: playback.loop_playback,
+        muted: playback.muted,
     })
 }
 
@@ -178,6 +186,27 @@ fn image_rel_id(blip: &XmlNode) -> Option<&str> {
 }
 
 /// Cropped pictures fill their box; uncropped ones are fitted inside it.
+pub(super) fn shape_background_image(
+    fill: &XmlNode,
+    scope: &SlideScope<'_>,
+    ctx: &mut ParseContext<'_, '_>,
+) -> Option<(String, ImageFit)> {
+    let rid = image_rel_id(fill.child("blip")?)?;
+    let path = extract_asset(rid, scope, ctx)?;
+    let fit = if fill.child("srcRect").is_some() {
+        ImageFit::Cover
+    } else if fill
+        .child("stretch")
+        .and_then(|s| s.child("fillRect"))
+        .is_some_and(|r| !r.attrs.is_empty())
+    {
+        ImageFit::Contain
+    } else {
+        ImageFit::Stretch
+    };
+    Some((path, fit))
+}
+
 fn image_fit(blip_fill: &XmlNode) -> ImageFit {
     if blip_fill
         .child("srcRect")

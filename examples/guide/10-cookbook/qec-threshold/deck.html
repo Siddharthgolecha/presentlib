@@ -1,0 +1,434 @@
+<!doctype html>
+<!--
+  Quantum error correction below the surface-code threshold: a research talk built from published
+  surface-code memory experiments and their open data.
+
+  An independent presentlib example. It is not affiliated with or endorsed by Google Quantum AI, its
+  collaborators or any other cited group, and it shows no lab or company logo.
+
+  data/zenodo-logical-errors.json  shots and logical errors per experiment, from Zenodo (tools/fetch_zenodo.py)
+  data/zenodo-patches.json         qubit coordinates of each surface code patch, from the same records
+  data/published.json              values quoted from the papers, each with the place it appears
+  references.json                  bibliography; qec.js builds the footnotes and the reference slide from it
+  qec.js                           fits, reconciliation checks and chart geometry (build time only)
+  circuit.js, circuit.html         the shared circuit component, byte-identical copies of ../quantum-circuit/
+  tools/fit_lambda.py              the Python equivalent of the fits, quoted on the fitting-code slide
+  tools/stabilizer_qiskit.py       checks the stabiliser circuits with Qiskit, quoted on the circuit slide
+  SOURCES.md                       every source, its licence, and how to rerun the tools
+
+  Titles are editorial: read them again if the data changes.
+-->
+<deck title="Quantum error correction below the surface-code threshold" author="presentlib example" size="16:9">
+  <link rel="stylesheet" href="styles.css" />
+  <script src="circuit.js"></script>
+  <link rel="component" href="circuit.html" />
+  <script src="qec.js"></script>
+
+  <!-- 1 · Cover: the result in four numbers, and the distance-7 patch drawn from the Zenodo metadata -->
+  <slide name="cover" notes="This talk reads two published surface-code memory experiments, from 2023 and 2025, and recomputes their key numbers from the open data. The headline: each time the code distance grows by two, the logical error per cycle falls by a factor Λ = {{ P25.lambda.nn.value }}. That is what operating below threshold means. The talk is independent and not affiliated with or endorsed by the groups whose work it cites.">
+    <h1 class="hero" x="40pt" y="56pt" width="520pt">Surface-code memories now get better as they get bigger</h1>
+    <p class="lede" x="40pt" y="160pt" width="500pt">Quantum error correction below the surface-code threshold: what the 2023 and 2025 memory experiments measured, recomputed from their open data</p>
+    <p class="kv" x="40pt" y="262pt" width="240pt">Λ = {{ P25.lambda.nn.value }} ± {{ P25.lambda.nn.sigma }}</p>
+    <p class="fine" x="40pt" y="292pt" width="230pt">the factor by which logical error per cycle falls each time the code distance grows by two, d = 3 to 7<sup>{{ ref('qec2025') }}</sup></p>
+    <p class="kv" x="300pt" y="262pt" width="240pt">{{ pct(NN.eps[2]) }} per cycle</p>
+    <p class="fine" x="300pt" y="292pt" width="230pt">logical error ε₇ = {{ pm(NN.eps[2], NN.sigma[2]) }} of the {{ Q7.total }}-qubit distance-7 memory<sup>{{ ref('qec2025') }}</sup></p>
+    <p class="kv" x="40pt" y="348pt" width="240pt">{{ LT.factor[0] }} ± {{ LT.factor[1] }} ×</p>
+    <p class="fine" x="40pt" y="378pt" width="230pt">its logical lifetime, {{ LT.logical[0] }} ± {{ LT.logical[1] }} μs, over the best physical qubit's, {{ LT.best[0] }} ± {{ LT.best[1] }} μs<sup>{{ ref('qec2025') }}</sup></p>
+    <p class="kv" x="300pt" y="348pt" width="240pt">{{ RT.latency[0] }} ± {{ RT.latency[1] }} μs</p>
+    <p class="fine" x="300pt" y="378pt" width="230pt">average real-time decoder latency at d = 5, for up to 10⁶ cycles of {{ RT.cycleTime }} μs<sup>{{ ref('qec2025') }}</sup></p>
+    <svg viewBox="{{ COVER.viewBox }}" x="600pt" y="64pt" width="320pt" height="320pt"
+         alt="The distance-7 surface code patch: 49 data qubits and 48 measure qubits on a square grid, with one tile per stabiliser">{{ COVER.svg }}</svg>
+    <p class="fine c" x="600pt" y="392pt" width="320pt">The distance-7 patch: {{ Q7.data }} data qubits (dark) and {{ Q7.measure }} measure qubits (teal), one tile per stabiliser. Positions from the Zenodo metadata<sup>{{ ref('zenodo2025') }}</sup>.</p>
+    <p class="disc" x="40pt" y="448pt" width="880pt">{{ DISCLAIMER }} Data: Zenodo records 10.5281/zenodo.13273331 and 10.5281/zenodo.6804040 (CC BY 4.0). Papers cited in full on the last slide.</p>
+    <p class="src">{{ foot("qec2025", "zenodo2025") }}</p>
+    <p class="pn">1</p>
+  </slide>
+
+  <!-- 2 · The stabiliser cycle: two circuits drawn by the shared component, and the same checks in Qiskit -->
+  <slide name="stabiliser" notes="Each cycle of the surface code measures every stabiliser. Here is one weight-4 check of each type, as in Fowler and colleagues' 2012 review. For a Z check, the four data qubits control CNOTs onto the measure qubit, which then holds their parity; for an X check, Hadamards on the measure qubit before and after reverse the roles. Nothing measures the data qubits, so the encoded state survives. In the 2025 device every check measures ZXXZ, a variant of the XZZX code, with Hadamard and CZ gates, and the X- and Z-type checks apply their CZs in different orders to manage hook errors, where one fault on the measure qubit spreads to two data qubits. A cycle takes 1.1 microseconds: the measure qubits are measured and reset, then leakage is removed from the data qubits. The Qiskit code builds the same two circuits, and its script asserts both parities on every basis state.">
+    <h1 class="t">One measure qubit and four CNOTs read a parity without reading the data</h1>
+    <p class="st">The Z- and X-type stabiliser measurements of the surface code<sup>{{ ref('fowler2012') }}</sup>. Wires q₀ to q₃ are data qubits and q₄ is the measure qubit, numbered as in the Qiskit code.</p>
+    <p class="lab" x="40pt" y="92pt" width="430pt">Z-type check Z₀Z₁Z₂Z₃: the data parity is copied onto q₄</p>
+    <q-circuit spec="{{ Z_CHECK }}" x="40" y="108" width="430" height="134" prefix="zc"
+               alt="Z-type check on wires q0 to q4: reset q4 to 0, then CNOTs from q0, q1, q2 and q3 in turn onto q4, then measure q4." />
+    <p class="lab" x="40pt" y="256pt" width="430pt">X-type check X₀X₁X₂X₃: Hadamards on q₄ turn the same CNOTs into a phase readout</p>
+    <q-circuit spec="{{ X_CHECK }}" x="40" y="272" width="430" height="134" prefix="xc"
+               alt="X-type check on wires q0 to q4: reset q4 to 0, Hadamard on q4, CNOTs from q4 onto q0, q1, q2 and q3 in turn, Hadamard on q4, then measure q4." />
+    <p class="note" x="40pt" y="420pt" width="430pt">q₄ reads 1 when the parity is odd. The data qubits are never measured, so a code state, a +1 eigenstate of every check, passes through unchanged. The deck script simulates both drawn circuits on all 16 computational basis states, all 16 X-basis product states and a four-qubit GHZ state, and stops the build if a parity is wrong.</p>
+
+    <p class="lab" x="500pt" y="92pt" width="420pt">The same circuits in Qiskit, checked with Qiskit 2.6.3</p>
+    <codeblock lang="python" title="tools/stabilizer_qiskit.py" x="500pt" y="108pt" width="420pt" height="196pt">
+def stabilizer_circuit(basis="Z"):
+    qc = QuantumCircuit(5, 1)  # q0-q3 data, q4 ancilla
+    qc.reset(4)
+    if basis == "X":
+        qc.h(4)
+    for q in range(4):  # gate order sets how ancilla faults spread
+        if basis == "Z":
+            qc.cx(q, 4)  # data controls, ancilla target
+        else:
+            qc.cx(4, q)  # ancilla controls, data target
+    if basis == "X":
+        qc.h(4)
+    qc.measure(4, 0)
+    return qc
+    </codeblock>
+    <p class="lab" x="500pt" y="320pt" width="420pt">One weight-4 stabiliser, and one cycle of the distance-7 memory</p>
+    <shape x="{{ PLAQ.tile.x }}pt" y="{{ PLAQ.tile.y }}pt" width="{{ PLAQ.tile.s }}pt" height="{{ PLAQ.tile.s }}pt" fill="primary-light" decorative />
+    <connector p-for="d in PLAQ.data" x1="{{ PLAQ.mid[0] }}pt" y1="{{ PLAQ.mid[1] }}pt" x2="{{ d.cx }}pt" y2="{{ d.cy }}pt" arrow="none" line="muted" line-width="1pt" />
+    <shape p-for="d in PLAQ.data" kind="ellipse" x="{{ d.cx - PLAQ.r }}pt" y="{{ d.cy - PLAQ.r }}pt" width="{{ 2 * PLAQ.r }}pt" height="{{ 2 * PLAQ.r }}pt" fill="navy" decorative />
+    <shape kind="ellipse" x="{{ PLAQ.mid[0] - PLAQ.r }}pt" y="{{ PLAQ.mid[1] - PLAQ.r }}pt" width="{{ 2 * PLAQ.r }}pt" height="{{ 2 * PLAQ.r }}pt" fill="teal" decorative />
+    <p p-for="d in PLAQ.data" class="pt" x="{{ d.lx }}pt" y="{{ d.ly }}pt" width="20pt">q<sub>{{ d.q }}</sub></p>
+    <p class="pt" x="{{ PLAQ.mid[0] + 12 }}pt" y="{{ PLAQ.mid[1] - 6 }}pt" width="20pt">q<sub>4</sub></p>
+    <p p-for="o in PLAQ.order" class="fine" x="{{ o.x }}pt" y="{{ o.y }}pt" width="12pt">{{ o.n }}</p>
+    <table class="tbl" x="684pt" y="336pt" width="236pt" borders="horizontal" col-widths="0.95, 1.4">
+      <tbody>
+        <tr><td>Data qubits</td><td>{{ Q7.data }}</td></tr>
+        <tr><td>Measure qubits</td><td>{{ Q7.measure }}: {{ COVER.weight4 }} weight-4, {{ COVER.weight2 }} weight-2</td></tr>
+        <tr><td>Leakage removal</td><td>{{ Q7.leakageRemoval }} more qubits</td></tr>
+        <tr><td>Cycle</td><td>{{ RT.cycleTime }} μs, ending in measure and reset, then data leakage removal</td></tr>
+      </tbody>
+    </table>
+    <p class="fine" x="500pt" y="474pt" width="420pt">Numbers on the spokes give the CNOT order above. In the 2025 device every check measures ZXXZ<sup>{{ ref('bonilla2021') }}</sup> with H and CZ gates, and X- and Z-type checks order their CZs differently to manage hook errors.</p>
+    <p class="src">{{ foot("fowler2012: Figs. 1b and 1c", "bonilla2021", "qec2025: SI Fig. S21") }}</p>
+    <p class="pn">2</p>
+  </slide>
+
+  <!-- 3 · The main result -->
+  <slide name="distance" notes="The main result. On a log scale, logical error per cycle against code distance is a straight line: each step of two in distance divides the error by about 2.1. Blue is the published neural-network decoder; teal is the ensembled matching synthesis decoder, Libra, which I recomputed from the decoder predictions on Zenodo. The recomputation matches the paper's Table S1 within its uncertainty. The error bars are one standard deviation; at this scale they are about the size of the markers.">
+    <h1 class="t">Logical error per cycle more than halves each time the code distance grows by two</h1>
+    <p class="st">Logical error per cycle ε<sub>d</sub> of the 105-qubit processor's surface codes, averaged over patches and the X<sub>L</sub> and Z<sub>L</sub> bases. Log scale; error bars are 1σ.</p>
+    <shape kind="ellipse" x="48pt" y="94pt" width="8pt" height="8pt" fill="primary" decorative />
+    <p class="pt" x="62pt" y="91pt" width="230pt">Neural-network decoder, published<sup>{{ ref('qec2025') }},{{ ref('bausch2024') }}</sup></p>
+    <shape x="278pt" y="94pt" width="8pt" height="8pt" fill="teal" decorative />
+    <p class="pt" x="292pt" y="91pt" width="230pt">Libra, recomputed here from Zenodo<sup>{{ ref('zenodo2025') }},{{ ref('jones2024') }}</sup></p>
+    <shape p-for="t in MAIN.grid" x="{{ t.x }}pt" y="{{ t.y - 0.3 }}pt" width="{{ t.w }}pt" height="0.6pt" fill="{{ t.major ? 'neutral' : 'border' }}" decorative />
+    <p p-for="t in MAIN.grid" class="{{ t.major ? 'pt r' : 'fine r' }}" x="{{ t.lx }}pt" y="{{ t.y - 6.5 }}pt" width="60pt">{{ t.label }}</p>
+    <p class="fine" x="{{ MAIN.grid[0].lx + 20 }}pt" y="{{ MAIN.top - 19 }}pt" width="220pt">Logical error per cycle, ε<sub>d</sub></p>
+    <chart x="{{ MAIN_BOX.x }}pt" y="{{ MAIN_BOX.y }}pt" width="{{ MAIN_BOX.w }}pt" height="{{ MAIN_BOX.h }}pt" kind="line" categories="3, 5, 7"
+           show-legend="false" alt="{{ MAIN.alt }}">
+      <plot-area x="{{ MAIN_PLOT.x }}" y="{{ MAIN_PLOT.y }}" w="{{ MAIN_PLOT.w }}" h="{{ MAIN_PLOT.h }}" />
+      <series name="Neural network (SI Table S1)" color="primary" values="{{ MAIN.nn }}" marker="circle">
+        <error-bars type="custom" plus="{{ MAIN.nnErr }}" minus="{{ MAIN.nnErr }}" />
+      </series>
+      <series name="Libra (recomputed from Zenodo)" color="teal" values="{{ MAIN.zl }}" marker="square">
+        <error-bars type="custom" plus="{{ MAIN.zlErr }}" minus="{{ MAIN.zlErr }}" />
+      </series>
+      <axis pos="left" scale="log" visible="false" />
+      <axis pos="bottom" title="Code distance d" />
+    </chart>
+    <p p-for="l in MAIN.labels" class="pt {{ l.teal ? 'teal' : 'r' }}" x="{{ l.x }}pt" y="{{ l.y }}pt" width="72pt">{{ l.v }} × 10⁻³</p>
+    <p p-for="s in MAIN.steps" class="step" x="{{ s.x }}pt" y="{{ s.y }}pt" width="60pt">{{ s.t }}</p>
+
+    <p class="lab" x="548pt" y="96pt" width="180pt">Fitted suppression factor</p>
+    <p class="val blue" x="548pt" y="112pt" width="180pt">Λ = {{ FIT_NN.lambda.toFixed(2) }} ± {{ FIT_NN.sigma.toFixed(2) }}</p>
+    <p class="fine" x="548pt" y="138pt" width="172pt">Neural network. Weighted fit to SI Table S1; the paper reports {{ P25.lambda.nn.value }} ± {{ P25.lambda.nn.sigma }}.</p>
+    <p class="val teal" x="740pt" y="112pt" width="180pt">Λ = {{ FIT_ZL.lambda.toFixed(2) }} ± {{ FIT_ZL.sigma.toFixed(2) }}</p>
+    <p class="fine" x="740pt" y="138pt" width="180pt">Libra, from {{ (SHOTS / 1e6).toFixed(1) }} million Zenodo shots; the paper reports {{ P25.lambda.libra.value }} ± {{ P25.lambda.libra.sigma }}.</p>
+    <table class="tbl" x="548pt" y="186pt" width="372pt" borders="horizontal" col-widths="0.5, 0.7, 1.45, 1.45, 1.45">
+      <thead><tr><th>d</th><th align="right">qubits</th><th align="right">Network, paper</th><th align="right">Libra, Zenodo</th><th align="right">Libra, paper</th></tr></thead>
+      <tbody>
+        <tr p-for="r in MAIN_ROWS"><td>{{ r.d }}</td><td align="right">{{ r.q }}</td><td align="right">{{ r.nn }}</td><td align="right" color="teal">{{ r.zl }}</td><td align="right">{{ r.lib }}</td></tr>
+      </tbody>
+    </table>
+    <p class="fine" x="548pt" y="278pt" width="372pt">ε<sub>d</sub> per cycle. Qubits are 2d² − 1 data and measure qubits; the distance-7 memory adds {{ Q7.leakageRemoval }} leakage-removal qubits. Every recomputed value lies within the combined 1σ of the published one, or the build stops.</p>
+    <p class="lab" x="548pt" y="330pt" width="372pt">Where the codes sit: patches averaged at each distance</p>
+    <svg p-for="(a, i) in ATLAS" viewBox="0 0 {{ a.cols }} {{ a.rows }}" x="{{ 548 + i * 128 }}pt" y="348pt" width="116pt" height="116pt"
+         alt="{{ a.n }} distance-{{ a.d }} patches outlined on the qubits of the distance-7 patch">{{ a.svg }}</svg>
+    <p p-for="(a, i) in ATLAS" class="fine c" x="{{ 548 + i * 128 }}pt" y="468pt" width="116pt">{{ a.n }} × d = {{ a.d }}</p>
+    <p class="src">{{ foot("qec2025: Fig. 1d and SI Table S1", "zenodo2025", "bausch2024", "jones2024") }}</p>
+    <p class="pn">3</p>
+  </slide>
+
+  <!-- 4 · The fitting code -->
+  <slide name="fit" notes="How the numbers are made. Each memory experiment prepares a logical state, runs t cycles and checks whether the decoded logical outcome is right. The fraction wrong, p_L, grows with t; ln(1 − 2 p_L) falls on a straight line whose slope gives ε. I fit each patch and basis separately, average, and then fit ln ε_d against (d + 1)/2 to get Λ. This is the Python equivalent of what the deck script does at build time; it gives the same numbers to the last digit shown.">
+    <h1 class="t">Two weighted line fits turn {{ (SHOTS / 1e6).toFixed(1) }} million shots into Λ</h1>
+    <p class="st">The fits behind every ε<sub>d</sub> and Λ on these slides, in Python. The deck script runs the same steps in JavaScript at build time; tools/fit_lambda.py checks that this listing matches.</p>
+    <codeblock lang="python" title="tools/fit_lambda.py" class="fit" x="40pt" y="88pt" width="500pt" height="412pt">
+def weighted_line(x, y, w):
+    """Slope, its standard error and chi-squared of a weighted straight-line fit."""
+    sw = sum(w)
+    xm = sum(wi * xi for wi, xi in zip(w, x)) / sw
+    ym = sum(wi * yi for wi, yi in zip(w, y)) / sw
+    sxx = sum(wi * (xi - xm) ** 2 for wi, xi in zip(w, x))
+    m = sum(wi * (xi - xm) * (yi - ym) for wi, xi, yi in zip(w, x, y)) / sxx
+    chi2 = sum(wi * (yi - ym - m * (xi - xm)) ** 2 for wi, xi, yi in zip(w, x, y))
+    return m, 1 / math.sqrt(sxx), chi2
+
+
+def error_per_cycle(rounds, shots, errors):
+    """One code and basis: ln(1 - 2 p_L) = c + t ln(1 - 2 eps)."""
+    x, y, w = [], [], []
+    for t, n, k in zip(rounds, shots, errors):
+        p = k / n
+        x.append(t)
+        y.append(math.log(1 - 2 * p))
+        w.append((1 - 2 * p) ** 2 * n / (4 * p * (1 - p)))
+    m, sm, chi2 = weighted_line(x, y, w)
+    sm *= max(1.0, math.sqrt(chi2 / (len(x) - 2)))  # drift: excess residuals
+    return (1 - math.exp(m)) / 2, math.exp(m) * sm / 2
+
+
+def fit_lambda(distances, eps, sigma):
+    """ln eps_d against x = (d + 1) / 2; the slope is m = -ln Lambda."""
+    x = [(d + 1) / 2 for d in distances]
+    y = [math.log(e) for e in eps]
+    w = [(e / s) ** 2 for e, s in zip(eps, sigma)]
+    m, sm, _ = weighted_line(x, y, w)
+    return math.exp(-m), math.exp(-m) * sm
+    </codeblock>
+    <p class="lab" x="572pt" y="88pt" width="348pt">Logical fidelity 1 − 2p<sub>L</sub> against cycles, Libra, Zenodo</p>
+    <chart x="{{ DECAY_BOX.x }}pt" y="{{ DECAY_BOX.y }}pt" width="{{ DECAY_BOX.w }}pt" height="{{ DECAY_BOX.h }}pt" kind="line" categories="{{ ROUNDS.join(', ') }}" show-legend="false"
+           alt="Logical fidelity against the number of cycles, 10 to 250, on a logarithmic axis, for distances 3, 5 and 7. Larger codes decay more slowly.">
+      <plot-area x="{{ DECAY_PLOT.x }}" y="{{ DECAY_PLOT.y }}" w="{{ DECAY_PLOT.w }}" h="{{ DECAY_PLOT.h }}" />
+      <series p-for="(s, i) in DECAY" name="d = {{ s.d }}" color="{{ ['primary-mid', 'primary', 'navy'][i] }}" values="{{ s.values }}" marker="none" />
+      <axis pos="left" scale="log" />
+      <axis pos="bottom" title="Cycles t" />
+    </chart>
+    <p p-for="l in DECAY_LABELS" class="pt" x="{{ l.x }}pt" y="{{ l.y }}pt" width="48pt">d = {{ l.d }}</p>
+    <p class="step" x="572pt" y="316pt" width="24pt">1</p>
+    <p class="note" x="592pt" y="316pt" width="328pt">Count logical errors. {{ RUNS }} runs (14 patches, 2 bases, 13 durations) of {{ grp(P25.cycles.shotsPerBasis) }} shots; an error is a shot whose decoded observable disagrees with the measured one.</p>
+    <p class="step" x="572pt" y="370pt" width="24pt">2</p>
+    <p class="note" x="592pt" y="370pt" width="328pt">Fit each patch and basis: the slope of ln(1 − 2p<sub>L</sub>) against t is ln(1 − 2ε). Binomial weights, scaled up by any excess scatter from drift.</p>
+    <p class="step" x="572pt" y="424pt" width="24pt">3</p>
+    <p class="note" x="592pt" y="424pt" width="328pt">Average over patches and bases, with σ = √(Σσ<sub>i</sub>²) / n, then fit ln ε<sub>d</sub> against (d + 1)/2. The slope is −ln Λ.</p>
+    <p class="src">{{ foot("qec2025: SI section VI", "zenodo2025") }}</p>
+    <p class="pn">4</p>
+  </slide>
+
+  <!-- 5 · Scaling law and extrapolation -->
+  <slide name="scaling" notes="Equation one of the paper: the logical error falls as (p/p_th) to the power (d + 1)/2, so Λ is roughly p_th over p. Fitting the three measured points and extending the line, a distance-27 code would reach one error per million cycles with 1,457 physical qubits, the paper's own extrapolation. This is an extrapolation, not a measurement: it assumes Λ stays constant to distance 27, and the repetition-code floor at high distance is one reason it may not. The paper's four orders of magnitude from halving p also use the ideal law; under injected errors the measured power of p was about 80% of (d + 1)/2, which would make the gain smaller.">
+    <h1 class="t">If Λ held at {{ FIT_NN.lambda.toFixed(2) }}, a distance-{{ D_TARGET }} code would reach 10⁻⁶ per cycle with {{ grp(qubits(D_TARGET)) }} qubits</h1>
+    <p class="st">The scaling law behind Λ, the fit to the three measured distances, and the fit carried to larger codes. Everything right of d = 7 is an extrapolation, not a measurement.</p>
+    <math size="17pt" x="40pt" y="96pt" width="380pt" height="36pt">\Lambda = \varepsilon_d / \varepsilon_{d+2}</math>
+    <math size="17pt" x="40pt" y="136pt" width="380pt" height="46pt">\varepsilon_d \approx A \left( p / p_{\mathrm{th}} \right)^{(d+1)/2}</math>
+    <math size="17pt" x="40pt" y="186pt" width="380pt" height="36pt">\Lambda \approx p_{\mathrm{th}} / p</math>
+    <p class="note" x="40pt" y="236pt" width="380pt">Here d is the code distance, ε<sub>d</sub> the logical error per cycle, p the physical error rate and p<sub>th</sub> the threshold<sup>{{ ref('fowler2012') }},{{ ref('qec2025') }}</sup>. Below threshold, p &lt; p<sub>th</sub> and Λ &gt; 1.</p>
+    <p class="lab" x="40pt" y="290pt" width="380pt">Fit to the measured points</p>
+    <p class="note" x="40pt" y="306pt" width="380pt">ln ε<sub>d</sub> = ln A − ((d + 1)/2) ln Λ, weighted by the published 1σ: ln A = {{ fx(FIT_NN.lnA, 3) }}, Λ = {{ FIT_NN.lambda.toFixed(3) }} ± {{ FIT_NN.sigma.toFixed(3) }}.</p>
+    <p class="lab" x="40pt" y="350pt" width="380pt">What the extrapolation assumes</p>
+    <p class="note" x="40pt" y="366pt" width="380pt">That Λ holds to d = {{ D_TARGET }}. A simulation to d = 11 gives Λ<sub>sim</sub> = {{ P25.lambdaSim.value }} ± {{ P25.lambdaSim.sigma }}, but a repetition code departs from exponential suppression at d ≥ 15, at an apparent floor of 10⁻¹⁰ per cycle<sup>{{ ref('qec2025') }}</sup>.</p>
+    <p class="lab" x="40pt" y="424pt" width="380pt">The leverage</p>
+    <p class="note" x="40pt" y="440pt" width="380pt">Halving p doubles Λ, so by equation (1) ε<sub>{{ D_TARGET }}</sub> would fall by 2<sup>{{ (D_TARGET + 1) / 2 }}</sup> ≈ {{ sci(HALVING) }}, the paper's four orders of magnitude<sup>{{ ref('qec2025') }}</sup>. Under injected errors the fitted power of p was about {{ P25.limits.powerLawFraction * 100 }}% of (d + 1)/2; at that power the gain would be 2<sup>{{ fx(P25.limits.powerLawFraction * (D_TARGET + 1) / 2, 1) }}</sup> ≈ {{ sci(HALVING_80) }}.</p>
+
+    <shape x="{{ FAR.band.x }}pt" y="{{ FAR.band.y }}pt" width="{{ FAR.band.w }}pt" height="{{ FAR.band.h }}pt" fill="surface" decorative />
+    <p class="fine" x="{{ FAR.band.x + 8 }}pt" y="{{ FAR.band.y + 6 }}pt" width="240pt">Extrapolation of the fit, not measured</p>
+    <shape p-for="t in FAR.grid" x="{{ t.x }}pt" y="{{ t.y - 0.3 }}pt" width="{{ t.w }}pt" height="0.6pt" fill="{{ t.major ? 'neutral' : 'border' }}" decorative />
+    <p p-for="t in FAR.grid" class="{{ t.major ? 'pt r' : 'fine r' }}" x="{{ t.lx }}pt" y="{{ t.y - 6.5 }}pt" width="60pt">{{ t.label }}</p>
+    <p class="fine" x="{{ FAR.grid[0].lx + 20 }}pt" y="{{ FAR.top - 19 }}pt" width="220pt">Logical error per cycle, ε<sub>d</sub></p>
+    <chart x="{{ FAR_BOX.x }}pt" y="{{ FAR_BOX.y }}pt" width="{{ FAR_BOX.w }}pt" height="{{ FAR_BOX.h }}pt" kind="line" categories="{{ FAR.cats }}"
+           show-legend="false" alt="{{ FAR.alt }}">
+      <plot-area x="{{ FAR_PLOT.x }}" y="{{ FAR_PLOT.y }}" w="{{ FAR_PLOT.w }}" h="{{ FAR_PLOT.h }}" />
+      <series name="Fit, extended" color="subtle" values="{{ FAR.fit }}" marker="none" />
+      <series name="Measured, neural network" color="primary" values="{{ MAIN.nn }}" marker="circle">
+        <error-bars type="custom" plus="{{ MAIN.nnErr }}" minus="{{ MAIN.nnErr }}" />
+      </series>
+      <axis pos="left" scale="log" visible="false" />
+      <axis pos="bottom" title="Code distance d" />
+      <ref-line axis="left" value="{{ TARGET }}" color="orange" />
+    </chart>
+    <p class="pt" x="{{ FAR.target.x }}pt" y="{{ FAR.target.y }}pt" width="112pt"><span class="b">d = {{ D_TARGET }}:</span> {{ sci(FIT_NN.at(D_TARGET)) }}</p>
+    <table class="tbl" x="456pt" y="424pt" width="464pt" borders="horizontal" col-widths="1.3, 1, 1, 1, 1, 1, 1">
+      <tbody>
+        <tr><th>Code distance</th><td p-for="r in FAR_ROWS" align="right">{{ r.d }}</td></tr>
+        <tr><th>Qubits, 2d² − 1</th><td p-for="r in FAR_ROWS" align="right">{{ r.q }}</td></tr>
+        <tr><th>ε<sub>d</sub> from the fit</th><td p-for="r in FAR_ROWS" align="right">{{ r.e }}</td></tr>
+      </tbody>
+    </table>
+    <p class="src">{{ foot("qec2025: eq. (1), Fig. 1d, Outlook", "fowler2012") }}</p>
+    <p class="pn">5</p>
+  </slide>
+
+  <!-- 6 · 2023 to 2025 -->
+  <slide name="step" notes="Two years earlier, on a 72-qubit processor, distance 5 beat the average distance 3 by only about 4%, Λ of 1.04. The authors judged the device close to threshold and estimated components had to improve by at least 20% to move below it. In 2025, with three times the coherence, ten times the cycles and leakage removal every cycle, Λ is 2.14, and the distance-7 logical qubit outlives every physical qubit it is made of.">
+    <h1 class="t">From 2023 to 2025, Λ rose from {{ L23.toFixed(2) }} to {{ P25.lambda.nn.value }} and the memory moved beyond breakeven</h1>
+    <p class="st">Logical error per cycle against code distance in the two experiments, each with the decoder its paper headlines. Log scale; error bars are 1σ.</p>
+    <shape p-for="t in STEP.grid" x="{{ t.x }}pt" y="{{ t.y - 0.3 }}pt" width="{{ t.w }}pt" height="0.6pt" fill="{{ t.major ? 'neutral' : 'border' }}" decorative />
+    <p p-for="t in STEP.grid" class="{{ t.major ? 'pt r' : 'fine r' }}" x="{{ t.lx }}pt" y="{{ t.y - 6.5 }}pt" width="60pt">{{ t.label }}</p>
+    <p class="fine" x="{{ STEP.grid[0].lx + 20 }}pt" y="{{ STEP.top - 19 }}pt" width="220pt">Logical error per cycle, ε<sub>d</sub></p>
+    <chart x="{{ STEP_BOX.x }}pt" y="{{ STEP_BOX.y }}pt" width="{{ STEP_BOX.w }}pt" height="{{ STEP_BOX.h }}pt" kind="line" categories="3, 5, 7"
+           show-legend="false" alt="{{ STEP.alt }}">
+      <plot-area x="{{ STEP_PLOT.x }}" y="{{ STEP_PLOT.y }}" w="{{ STEP_PLOT.w }}" h="{{ STEP_PLOT.h }}" />
+      <series name="2023, 72-qubit processor" color="orange" values="{{ STEP.v23 }}" marker="square">
+        <error-bars type="custom" plus="{{ STEP.s23 }}" minus="{{ STEP.s23 }}" />
+      </series>
+      <series name="2025, 105-qubit processor" color="primary" values="{{ MAIN.nn }}" marker="circle">
+        <error-bars type="custom" plus="{{ MAIN.nnErr }}" minus="{{ MAIN.nnErr }}" />
+      </series>
+      <axis pos="left" scale="log" visible="false" />
+      <axis pos="bottom" title="Code distance d" />
+    </chart>
+    <p class="pt" x="{{ STEP.l23.x }}pt" y="{{ STEP.l23.y }}pt" width="200pt" color="orange"><span class="b">2023:</span> Λ<sub>3/5</sub> = ε₃/ε₅ = {{ L23.toFixed(2) }} ± {{ L23_SIGMA.toFixed(2) }}</p>
+    <p class="pt" x="{{ STEP.l25.x }}pt" y="{{ STEP.l25.y }}pt" width="110pt" color="primary"><span class="b">2025:</span> Λ = {{ P25.lambda.nn.value }} ± {{ P25.lambda.nn.sigma }}</p>
+    <table class="tbl" x="492pt" y="92pt" width="428pt" borders="horizontal" col-widths="1.35, 1.1, 1.1">
+      <thead><tr><th></th><th color="orange">2023<sup>{{ ref('qec2023') }}</sup></th><th color="primary">2025<sup>{{ ref('qec2025') }}</sup></th></tr></thead>
+      <tbody>
+        <tr><td>Processor</td><td>{{ P23.processorQubits }} qubits</td><td>{{ P25.processorQubits.large }} qubits</td></tr>
+        <tr><td>Mean T₁ / T<sub>2,CPMG</sub></td><td>{{ P23.coherence.T1 }} / {{ P23.coherence.T2cpmg }} μs</td><td>{{ P25.coherence.T1 }} / {{ P25.coherence.T2cpmg }} μs</td></tr>
+        <tr><td>Largest code</td><td>d = 5, {{ P23.d5Qubits.data + P23.d5Qubits.measure }} qubits</td><td>d = 7, {{ Q7.total }} qubits</td></tr>
+        <tr><td>Cycles per experiment</td><td>up to {{ P23.cycles }}</td><td>up to {{ P25.cycles.max }}</td></tr>
+        <tr><td>Weight-4 detection probability</td><td>{{ (P23.pdetW4.d5 * 100).toFixed(1) }}% (d = 5)</td><td>{{ P25.pdet.value[2] }}% (d = 7)</td></tr>
+        <tr><td>ε<sub>d</sub>, largest code</td><td>({{ (P23.eps5[0] * 100).toFixed(3) }} ± {{ (P23.eps5[1] * 100).toFixed(3) }})%</td><td>({{ (NN.eps[2] * 100).toFixed(3) }} ± {{ (NN.sigma[2] * 100).toFixed(3) }})%</td></tr>
+        <tr><td>Recomputed from Zenodo</td><td color="teal">ε₃ {{ pct(Z23[3].eps) }}, ε₅ {{ pct(Z23[5].eps) }}</td><td color="teal">ε₇ {{ pct(ZL[7].eps) }} (Libra)</td></tr>
+        <tr><td>The authors' reading</td><td>close to threshold</td><td>below threshold</td></tr>
+      </tbody>
+    </table>
+    <p class="fine" x="492pt" y="316pt" width="428pt">2023: approximate maximum-likelihood decoder, fit from t = {{ P23.fitFrom }}; the authors estimated components had to improve by at least {{ P23.improveNeededPct }}% to move below threshold. 2025: neural-network decoder, and leakage removal on every data qubit each cycle.</p>
+    <p class="lab" x="492pt" y="364pt" width="428pt">Beyond breakeven in 2025: lifetimes on the distance-7 patch, μs</p>
+    <chart x="{{ LIFE_BOX.x }}pt" y="{{ LIFE_BOX.y }}pt" width="{{ LIFE_BOX.w }}pt" height="{{ LIFE_BOX.h }}pt" kind="bar" categories="Median physical qubit, Best physical qubit, Distance-7 logical qubit" show-legend="false"
+           alt="Lifetimes in microseconds: distance-7 logical qubit {{ LT.logical[0] }} ± {{ LT.logical[1] }}, best physical qubit {{ LT.best[0] }} ± {{ LT.best[1] }}, median physical qubit {{ LT.median[0] }} ± {{ LT.median[1] }}.">
+      <plot-area x="{{ LIFE_PLOT.x }}" y="{{ LIFE_PLOT.y }}" w="{{ LIFE_PLOT.w }}" h="{{ LIFE_PLOT.h }}" />
+      <series name="Lifetime, μs" color="primary" values="{{ LIFE.values }}">
+        <error-bars type="custom" plus="{{ LIFE.errs }}" minus="{{ LIFE.errs }}" />
+      </series>
+      <axis pos="bottom" min="0" max="350" major-interval="50" />
+    </chart>
+    <p p-for="l in LIFE_BARS.labels" class="pt" x="{{ l.x }}pt" y="{{ l.y }}pt" width="80pt">{{ l.t }}</p>
+    <p class="src">{{ foot("qec2023: Fig. 3 and main text", "zenodo2023", "qec2025") }}</p>
+    <p class="pn">6</p>
+  </slide>
+
+  <!-- 7 · Decoders and real time -->
+  <slide name="decoders" notes="Λ is a property of the processor and the decoder together. On exactly the same shots, correlated matching gives a lower Λ than Libra, and the neural network is better again. The catch is speed. The neural network needs 24 microseconds per cycle; the processor produces a cycle every 1.1 microseconds. The real-time decoder keeps up, with 63 microseconds of latency at distance 5, but gives up some accuracy: Λ of 2.0 against 2.18 offline on the same 72-qubit data.">
+    <h1 class="t">Better decoding raises Λ, but the most accurate decoders are not yet real-time</h1>
+    <p class="st">Λ for the 105-qubit distance-3, 5 and 7 data by decoder, and the real-time distance-5 experiment on the 72-qubit processor</p>
+    <p class="lab" x="40pt" y="92pt" width="440pt">Λ on the 105-qubit data, by decoder</p>
+    <chart x="{{ DEC_BOX.x }}pt" y="{{ DEC_BOX.y }}pt" width="{{ DEC_BOX.w }}pt" height="{{ DEC_BOX.h }}pt" kind="bar" categories="{{ DECODERS.map((r) => r.name).join(', ') }}" show-legend="false"
+           alt="Lambda by decoder: {{ DECODERS.map((r) => r.name + ' ' + r.v.toFixed(2) + ' ± ' + r.s.toFixed(2)).join('; ') }}. Lambda = 1 marks the threshold.">
+      <plot-area x="{{ DEC_PLOT.x }}" y="{{ DEC_PLOT.y }}" w="{{ DEC_PLOT.w }}" h="{{ DEC_PLOT.h }}" />
+      <series name="Λ" color="primary" values="{{ DECODERS.map((r) => r.v.toFixed(4)).join(', ') }}">
+        <error-bars type="custom" plus="{{ DECODERS.map((r) => r.s.toFixed(4)).join(', ') }}" minus="{{ DECODERS.map((r) => r.s.toFixed(4)).join(', ') }}" />
+      </series>
+      <axis pos="bottom" min="0" max="2.5" major-interval="0.5" />
+      <ref-line axis="bottom" value="1" color="orange" dashed="false" label="threshold, Λ = 1" />
+    </chart>
+    <p p-for="l in DEC_BARS.labels" class="pt" x="{{ l.x }}pt" y="{{ l.y }}pt" width="80pt">{{ l.t }}</p>
+    <p class="fine" x="40pt" y="332pt" width="440pt">“Zenodo” bars are fitted here from the published decoder predictions, cycles 10 to 250; “paper” bars are the published values. Error bars are 1σ. Neural network<sup>{{ ref('bausch2024') }}</sup>; Libra<sup>{{ ref('jones2024') }}</sup>, matching synthesis over a harmonised ensemble<sup>{{ ref('shutty2024') }}</sup> of 51 correlated matching decoders<sup>{{ ref('fowler2013') }}</sup>. Both matching decoders use a prior learned from a 13-cycle calibration run.</p>
+    <p class="lab" x="40pt" y="388pt" width="440pt">Syndrome to decode each cycle: d² − 1 measure qubits</p>
+    <shape p-for="(m, i) in MEASURE_PER_CYCLE" x="40pt" y="{{ 406 + i * 26 }}pt" width="{{ Math.max(2, m.n * 0.5) }}pt" height="16pt" fill="{{ m.d === D_TARGET ? 'primary-light' : 'primary' }}" decorative />
+    <p p-for="(m, i) in MEASURE_PER_CYCLE" class="pt" x="{{ 46 + Math.max(2, m.n * 0.5) }}pt" y="{{ 407 + i * 26 }}pt" width="160pt">{{ m.n }} at d = {{ m.d }}{{ m.d === D_TARGET ? ', extrapolated' : '' }}</p>
+
+    <p class="lab" x="520pt" y="92pt" width="400pt">Real time against offline, distance 5, 72-qubit processor</p>
+    <p class="val blue" x="520pt" y="110pt" width="190pt">Λ = {{ RT.rt.lambda[0].toFixed(1) }} ± {{ RT.rt.lambda[1] }}</p>
+    <p class="fine" x="520pt" y="136pt" width="190pt">real-time decoder, ε₅ = ({{ (RT.rt.eps5[0] * 100).toFixed(2) }} ± {{ (RT.rt.eps5[1] * 100).toFixed(2) }})%, with a prior independent of device data</p>
+    <p class="val blue" x="730pt" y="110pt" width="190pt">Λ = {{ RT.nn.lambda[0] }} ± {{ RT.nn.lambda[1] }}</p>
+    <p class="fine" x="730pt" y="136pt" width="190pt">the same shots decoded offline by the neural network, ε₅ = ({{ (RT.nn.eps5[0] * 100).toFixed(3) }} ± {{ (RT.nn.eps5[1] * 100).toFixed(3) }})%</p>
+    <p class="lab" x="520pt" y="196pt" width="400pt">Time per cycle, to scale</p>
+    <shape x="520pt" y="214pt" width="{{ RT.cycleTime * 14 }}pt" height="20pt" fill="navy" decorative />
+    <p class="pt" x="{{ 526 + RT.cycleTime * 14 }}pt" y="217pt" width="320pt"><span class="b">{{ RT.cycleTime }} μs</span>: one error-correction cycle, the throughput the decoder must match</p>
+    <shape x="520pt" y="242pt" width="{{ RT.nnPerCycle * 14 }}pt" height="20pt" fill="primary" decorative />
+    <p class="pt" x="{{ 526 + RT.nnPerCycle * 14 }}pt" y="245pt" width="64pt"><span class="b">{{ RT.nnPerCycle }} μs</span></p>
+    <p class="fine" x="520pt" y="268pt" width="400pt">The neural network decodes at {{ RT.nnPerCycle }} μs per cycle, {{ THROUGHPUT.ratio.toFixed(0) }} times too slow for real time; the authors expect windowed or layered decoding to close the gap.</p>
+    <p class="lab" x="520pt" y="318pt" width="400pt">Latency</p>
+    <p class="val" x="520pt" y="334pt" width="190pt">{{ RT.latency[0] }} ± {{ RT.latency[1] }} μs</p>
+    <p class="fine" x="520pt" y="360pt" width="400pt">average real-time latency at d = 5, roughly constant for experiments of up to {{ grp(RT.latencyCycles) }} cycles (1.1 s): the decoder keeps up. Latency will set a lower bound on the reaction time of non-Clifford gates, and it grows with code size.</p>
+    <p class="lab" x="520pt" y="412pt" width="400pt">Same data, three decoders (SI Table S1)</p>
+    <table class="tbl" x="520pt" y="428pt" width="400pt" borders="horizontal" col-widths="1, 1.2, 1.2, 1.2">
+      <thead><tr><th></th><th align="right">real time</th><th align="right">Libra</th><th align="right">network</th></tr></thead>
+      <tbody>
+        <tr><td>ε₃</td><td align="right">{{ pm(RT.rt.eps3[0], RT.rt.eps3[1], -3, 1) }}</td><td align="right">{{ pm(RT.libra.eps3[0], RT.libra.eps3[1], -3, 1) }}</td><td align="right">{{ pm(RT.nn.eps3[0], RT.nn.eps3[1], -3, 1) }}</td></tr>
+        <tr><td>ε₅</td><td align="right">{{ pm(RT.rt.eps5[0], RT.rt.eps5[1], -3, 1) }}</td><td align="right">{{ pm(RT.libra.eps5[0], RT.libra.eps5[1], -3, 2) }}</td><td align="right">{{ pm(RT.nn.eps5[0], RT.nn.eps5[1], -3, 2) }}</td></tr>
+      </tbody>
+    </table>
+    <p class="src">{{ foot("qec2025: Fig. 4 and SI", "zenodo2025", "bausch2024", "jones2024", "shutty2024", "fowler2013") }}</p>
+    <p class="pn">7</p>
+  </slide>
+
+  <!-- 8 · Limits -->
+  <slide name="limits" notes="What stands between Λ of 2 and practical error rates, all from the 2025 paper. First, the error budget: CZ gates are the largest contributors, and the model still overpredicts Λ by 14%. Second, leakage: removing it every cycle bought 35% in Λ. Third, rare correlated bursts: a distance-29 repetition code shows a floor near 10⁻¹⁰, set by six bursts in 5.5 hours whose cause is not yet understood. Fourth, under injected errors the power of p is about 80% of the ideal, which the authors put down, as a hypothesis, to excess correlations.">
+    <h1 class="t">Gate errors, leakage, rare bursts and weak scaling with p limit further suppression</h1>
+    <p class="st">What the 2025 paper's error budget, leakage-removal, repetition-code and error-injection experiments show</p>
+
+    <p class="lab" x="40pt" y="92pt" width="200pt">1 · CZ gates are the largest term</p>
+    <p class="val orange" x="40pt" y="110pt" width="200pt">{{ P25.limits.budgetLeakageStrayPct }}%</p>
+    <p class="fine" x="40pt" y="136pt" width="200pt">of the error budget for 1/Λ is leakage and stray interactions</p>
+    <shape x="40pt" y="172pt" width="{{ 200 * (1 - P25.limits.budgetLeakageStrayPct / 100) - 1 }}pt" height="18pt" fill="primary" decorative />
+    <shape x="{{ 41 + 200 * (1 - P25.limits.budgetLeakageStrayPct / 100) }}pt" y="172pt" width="{{ 200 * P25.limits.budgetLeakageStrayPct / 100 - 1 }}pt" height="18pt" fill="orange" decorative />
+    <p class="fine" x="40pt" y="194pt" width="200pt">rest of the budget {{ 100 - P25.limits.budgetLeakageStrayPct }}% · leakage and stray {{ P25.limits.budgetLeakageStrayPct }}%</p>
+    <p class="note" x="40pt" y="226pt" width="200pt">The budget models the 72-qubit processor with correlated matching, which gives Λ = {{ P25.limits.cmLambda72[0] }} ± {{ P25.limits.cmLambda72[1] }} on its data. Local and correlated CZ errors are the largest contributors. The authors expect leakage and stray interactions to matter more as other errors fall. The model overpredicts Λ by {{ P25.limits.budgetExcessPct }}%, so some error is not yet captured.</p>
+
+    <p class="lab" x="270pt" y="92pt" width="200pt">2 · Leakage must go every cycle</p>
+    <p class="val blue" x="270pt" y="110pt" width="200pt">+{{ P25.limits.dqlrLambdaGainPct }}%</p>
+    <p class="fine" x="270pt" y="136pt" width="200pt">in Λ between d = 3 and d = 5 from removing data-qubit leakage each cycle</p>
+    <shape x="270pt" y="172pt" width="{{ P25.limits.dqlrLambdaGainPct * 4 }}pt" height="12pt" fill="primary" decorative />
+    <p class="fine" x="{{ 276 + P25.limits.dqlrLambdaGainPct * 4 }}pt" y="171pt" width="60pt">Λ +{{ P25.limits.dqlrLambdaGainPct }}%</p>
+    <shape x="270pt" y="188pt" width="{{ P25.limits.dqlrPdetDropPct * 4 }}pt" height="12pt" fill="neutral" decorative />
+    <p class="fine" x="{{ 276 + P25.limits.dqlrPdetDropPct * 4 }}pt" y="187pt" width="140pt">detection probability −{{ P25.limits.dqlrPdetDropPct }}%</p>
+    <p class="note" x="270pt" y="226pt" width="200pt">Data-qubit leakage removal (DQLR) barely changes distance 3 but substantially improves distance 5, while the detection probability falls by only {{ P25.limits.dqlrPdetDropPct }}%: detection probability is a good proxy for logical error only if errors are uncorrelated. Measure qubits are cleared with multilevel reset.</p>
+
+    <p class="lab" x="500pt" y="92pt" width="200pt">3 · Rare bursts set a floor</p>
+    <p class="val orange" x="500pt" y="110pt" width="200pt">10⁻¹⁰</p>
+    <p class="fine" x="500pt" y="136pt" width="200pt">per cycle, the apparent floor of a distance-{{ P25.limits.repDistance }} repetition code</p>
+    <shape p-for="b in P25.limits.bursts" x="{{ 500 + b * 22 }}pt" y="172pt" width="16pt" height="16pt" fill="orange" decorative />
+    <p class="fine" x="500pt" y="194pt" width="200pt">one square per burst in {{ sci(P25.limits.repCycles, 0) }} cycles ({{ P25.limits.repHours }} h)</p>
+    <p class="note" x="500pt" y="226pt" width="200pt">Λ = {{ P25.limits.repLambda[0] }} ± {{ P25.limits.repLambda[1] }} from d = 5 to 11, then a floor from d = 15. The bursts come about once an hour, every {{ sci(P25.limits.burstEveryCycles, 0) }} cycles; each spans about {{ P25.limits.burstQubits }} qubits and decays in about 400 μs. Their cause is not yet understood, and surface codes may respond to them differently.</p>
+
+    <p class="lab" x="730pt" y="92pt" width="190pt">4 · Scaling with p falls short</p>
+    <p class="val blue" x="730pt" y="110pt" width="190pt">≈ {{ P25.limits.powerLawFraction * 100 }}%</p>
+    <p class="fine" x="730pt" y="136pt" width="190pt">of the ideal power (d + 1)/2 of p, fitted under injected errors</p>
+    <shape x="730pt" y="172pt" width="190pt" height="18pt" fill="primary-light" decorative />
+    <shape x="730pt" y="172pt" width="{{ 190 * P25.limits.powerLawFraction }}pt" height="18pt" fill="primary" decorative />
+    <p class="fine" x="730pt" y="194pt" width="190pt">measured power against the ideal, 100%</p>
+    <p class="note" x="730pt" y="226pt" width="190pt">With coherent errors injected, the d = 3, 5 and 7 curves cross near a detection probability of {{ P25.limits.crossingPdet }}%. Below the crossing, logical error falls more slowly with p than equation (1) predicts. The authors hypothesise that excess correlations in the device cause this.</p>
+
+    <shape x="40pt" y="404pt" width="880pt" height="88pt" fill="surface" decorative />
+    <p class="lab" x="56pt" y="414pt" width="270pt">Stable for hours</p>
+    <p class="note" x="56pt" y="430pt" width="260pt">Λ = {{ P25.limits.driftLambda[0] }} ± {{ P25.limits.driftLambda[1] }} (standard deviation) over {{ P25.limits.driftRuns }} runs in {{ P25.limits.driftHours }} h on the 72-qubit processor, best {{ P25.limits.driftBest[0] }} ± {{ P25.limits.driftBest[1] }}.</p>
+    <p class="lab" x="352pt" y="414pt" width="270pt">The earlier floor is gone</p>
+    <p class="note" x="352pt" y="430pt" width="260pt">High-energy impacts every ~{{ P25.limits.previousImpactEverySeconds }} s set a 10⁻⁶ floor in 2023; gap-engineered Josephson junctions mitigate them.</p>
+    <p class="lab" x="648pt" y="414pt" width="260pt">Scale is still expensive</p>
+    <p class="note" x="648pt" y="430pt" width="260pt">At today's Λ, 10⁻⁶ needs d = {{ D_TARGET }} and {{ grp(qubits(D_TARGET)) }} qubits, with a syndrome that grows as d² per cycle.</p>
+    <p class="src">{{ foot("qec2025: Figs. 2 and 3, main text and Outlook") }}</p>
+    <p class="pn">8</p>
+  </slide>
+
+  <!-- 9 · qLDPC comparison -->
+  <slide name="overhead" notes="A different direction: change the code. Bravyi and colleagues proposed bivariate bicycle codes. In simulation, the 144-qubit code stores 12 logical qubits with 288 physical qubits at a physical error rate of 0.1%, where 12 surface-code patches need nearly 3,000. The price is connectivity: each qubit talks to six others, including long-range links, on two planar layers. This is a comparison of codes under a circuit noise model, not of experiments.">
+    <h1 class="t">A bivariate bicycle code could hold 12 logical qubits in {{ BB_TOTAL }} qubits, a tenth as many</h1>
+    <p class="st">Physical qubits for 12 logical qubits at a physical error rate p = 10⁻³ in circuit-noise simulations, one square per qubit, to the same scale</p>
+    <svg viewBox="0 0 {{ OVERHEAD.bb.w }} {{ OVERHEAD.bb.h }}" x="40pt" y="112pt" width="{{ OVERHEAD.bb.w }}pt" height="{{ OVERHEAD.bb.h }}pt"
+         alt="{{ BB_TOTAL }} squares, one per physical qubit of the bivariate bicycle code">{{ OVERHEAD.bb.svg }}</svg>
+    <p class="val teal" x="{{ 56 + OVERHEAD.bb.w }}pt" y="110pt" width="260pt">{{ BB_TOTAL }}</p>
+    <p class="note" x="{{ 56 + OVERHEAD.bb.w }}pt" y="136pt" width="260pt">[[{{ BB.code.n }}, {{ BB.code.k }}, {{ BB.code.d }}]] bivariate bicycle code: {{ BB.code.n }} data and {{ BB.code.n }} check qubits<sup>{{ ref('bravyi2024') }}</sup></p>
+    <svg viewBox="0 0 {{ OVERHEAD.sc.w }} {{ OVERHEAD.sc.h }}" x="40pt" y="204pt" width="{{ OVERHEAD.sc.w }}pt" height="{{ OVERHEAD.sc.h }}pt"
+         alt="{{ grp(SC_TOTAL) }} squares, one per physical qubit of twelve distance-11 surface code patches">{{ OVERHEAD.sc.svg }}</svg>
+    <p class="val blue" x="40pt" y="{{ 212 + OVERHEAD.sc.h }}pt" width="200pt">{{ grp(SC_TOTAL) }}</p>
+    <p class="note" x="40pt" y="{{ 238 + OVERHEAD.sc.h }}pt" width="{{ OVERHEAD.sc.w }}pt">12 distance-{{ SC_D }} surface code patches of {{ qubits(SC_D) }} qubits. The bivariate bicycle code outperforms them at these error rates; the paper puts the surface code's need at {{ BB.surfaceAbstract }} (abstract) to {{ BB.surfaceText }} qubits (main text)<sup>{{ ref('bravyi2024') }}</sup>.</p>
+    <table class="tbl" x="460pt" y="100pt" width="460pt" borders="horizontal" col-widths="1.05, 1.25, 1.25">
+      <thead><tr><th></th><th color="teal">Bivariate bicycle</th><th color="primary">Surface code</th></tr></thead>
+      <tbody>
+        <tr><td>Checks</td><td>weight {{ BB.checkWeight }}</td><td>weight 4 (2 at the edges)</td></tr>
+        <tr><td>Connections per qubit</td><td>{{ BB.degree }}, some long-range, on {{ BB.thickness }} planar layers</td><td>4, nearest neighbours</td></tr>
+        <tr><td>Syndrome circuit</td><td>depth {{ BB.depth }}: {{ BB.cnotLayers }} CNOT layers plus preparation and measurement</td><td>4 CNOT layers<sup>{{ ref('fowler2012') }}</sup></td></tr>
+        <tr><td>Threshold, circuit noise</td><td>≈ {{ BB.threshold }}%</td><td>comparable, “on par”</td></tr>
+        <tr><td>At p = 10⁻³</td><td>{{ sci(BB.pL, 0) }} per cycle: 12 qubits kept for {{ BB.cycles }} cycles</td><td>needs about 10 × the qubits for 10⁻⁷</td></tr>
+        <tr><td>Evidence</td><td>simulation, 2024</td><td>experiments to d = 7, 2025<sup>{{ ref('qec2025') }}</sup></td></tr>
+      </tbody>
+    </table>
+    <p class="lab" x="460pt" y="382pt" width="460pt">Physical qubits per logical qubit, to scale</p>
+    <shape x="460pt" y="400pt" width="{{ PER_LOGICAL.sc * PER_LOGICAL.scale }}pt" height="18pt" fill="primary" decorative />
+    <p class="pt" x="{{ 466 + PER_LOGICAL.sc * PER_LOGICAL.scale }}pt" y="402pt" width="160pt"><span class="b">{{ PER_LOGICAL.sc }}</span>, surface code, d = {{ SC_D }}</p>
+    <shape x="460pt" y="424pt" width="{{ PER_LOGICAL.bb * PER_LOGICAL.scale }}pt" height="18pt" fill="teal" decorative />
+    <p class="pt" x="{{ 466 + PER_LOGICAL.bb * PER_LOGICAL.scale }}pt" y="426pt" width="300pt"><span class="b">{{ PER_LOGICAL.bb }}</span>, bivariate bicycle, {{ BB_TOTAL }} qubits shared by {{ BB.code.k }} logical qubits</p>
+    <p class="fine" x="460pt" y="452pt" width="460pt">The inverse of the paper's net encoding rate, which counts check qubits: r = k/(2n) = 1/{{ PER_LOGICAL.bb }} for the [[{{ BB.code.n }}, {{ BB.code.k }}, {{ BB.code.d }}]] code and r = 1/{{ PER_LOGICAL.sc }} for one distance-{{ SC_D }} surface code patch.</p>
+    <p class="note" x="460pt" y="312pt" width="460pt">A comparison of codes under a circuit noise model, not of experiments. The bivariate bicycle code still needs long-range couplers, a second low-loss wiring layer and qubits with {{ BB.connectionsPerQubit }} connections ({{ BB.degree }} buses and a control line), which the authors list as open hardware challenges.</p>
+    <p class="src">{{ foot("bravyi2024: abstract, Table 1, Fig. 3", "qec2025", "fowler2012") }}</p>
+    <p class="pn">9</p>
+  </slide>
+
+  <!-- 10 · References -->
+  <slide name="references" notes="Every number in this talk comes from these papers and datasets. The Zenodo data is CC BY 4.0; the 2025 article is CC BY-NC-ND 4.0, so this talk cites its numbers and redraws nothing from its figures.">
+    <h1 class="t">References</h1>
+    <p class="st">Footnote numbers on every slide refer to this list. Built from references.json.</p>
+    <column class="bib" group x="40pt" y="88pt" width="430pt">
+      <p p-for="r in BIBLIO.slice(0, 6)"><span class="b">{{ r.n }}.</span> {{ r.head }} <i>{{ r.where }}</i> {{ r.note }}</p>
+    </column>
+    <column class="bib" group x="490pt" y="88pt" width="430pt">
+      <p p-for="r in BIBLIO.slice(6)"><span class="b">{{ r.n }}.</span> {{ r.head }} <i>{{ r.where }}</i> {{ r.note }}</p>
+      <p><span class="b">Data and method.</span> Logical errors were counted from the decoder predictions in the two Zenodo records and fitted as on slide 4. Values marked “paper” are quoted from the articles and their Supplementary Information.</p>
+      <p><span class="b">Notes.</span> {{ DISCLAIMER }} The Qiskit code on slide 2 was checked with Qiskit 2.6.3; SOURCES.md lists every tool version.</p>
+    </column>
+    <p class="src">Data: Zenodo 10.5281/zenodo.13273331 and 10.5281/zenodo.6804040, CC BY 4.0. Independent talk, not affiliated with or endorsed by the cited groups.</p>
+    <p class="pn">10</p>
+  </slide>
+</deck>

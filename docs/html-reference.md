@@ -175,7 +175,7 @@ Templates are read from disk, so they are not available in the WebAssembly build
 | `<link rel="component" href="components.html" />` | Loads `<component>` definitions (see [JS and Templates](js-templates.md)). |
 | `<script src="scripts/data.js"></script>` | Loads a script (see [JS and Templates](js-templates.md)). |
 
-Paths are relative to the file that contains the reference, except script and data-file paths, which are relative to the main deck (see [JS and Templates](js-templates.md#sandbox)). Includes are resolved before scripts and templates run. Example: [`examples/multifile/`](../examples/multifile/deck.html).
+Paths are relative to the file that contains the reference, except script and data-file paths, which are relative to the main deck (see [JS and Templates](js-templates.md#sandbox)). Includes are resolved before scripts and templates run. Example: [`examples/guide/08-integration/multifile/`](../examples/guide/08-integration/multifile/deck.html).
 
 ## Attributes on every element
 
@@ -406,7 +406,7 @@ Standard HTML5 status and form-display widgets compile to grouped, directly edit
 
 ### `<svg>`
 
-Inline SVG markup, including nested viewports. Give it `width` and `height` or let its `viewBox` determine the aspect ratio (default 120×120 pt). Browser previews display the SVG as an image. Include its styles and artwork in the SVG itself.
+Inline SVG markup, including nested viewports. Give it `width` and `height` or let its `viewBox` determine the aspect ratio (default 120×120 pt). When the box and the `viewBox` differ in shape, PowerPoint draws the SVG the way a browser does: fitted and centred by `preserveAspectRatio` (default `xMidYMid meet`), or stretched with `preserveAspectRatio="none"`. Browser previews display the SVG as an image. Include its styles and artwork in the SVG itself.
 
 ```html
 <svg width="48pt" height="48pt" viewBox="0 0 24 24">
@@ -468,7 +468,7 @@ Layout is automatic (layered, cycles are routed back, and edges that skip a laye
 
 **Sequence diagrams** (`sequenceDiagram`): `participant A as Name`, `actor`, messages `->>` (solid), `-->>` (dashed), `->`, `-->`, self-messages, `+`/`-` activation markers (`A->>+B: hi`, `B-->>-A: ok`), and `Note right of A: text`, `Note left of A: text`, `Note over A,B: text`.
 
-Not supported: other Mermaid diagram types, `loop`/`alt`/`opt` blocks, click handlers and theming directives. A syntax problem reports a lint warning and renders an empty box.
+Not supported: other Mermaid diagram types, `loop`/`alt`/`opt` blocks, click handlers and theming directives. An unrecognized diagram header, such as `classDiagram`, reports the lint warning `<diagram> failed to compile: unsupported or unrecognized diagram header` and renders an empty box. Inside a supported diagram, each `loop`, `alt`, `else`, `opt`, `par` or `end` line gives an advisory, such as `<diagram>: unsupported Mermaid sequence directive "loop"`, and the block's messages are drawn as plain messages. Advisories don't fail `lint --strict`.
 
 ### `<connector />`
 
@@ -478,7 +478,9 @@ Connects two elements by `id` (`from="#a" to="#b"`) or explicit coordinates (`x1
 |---|---|---|
 | `from`, `to` | Element IDs (optional leading `#`) | none |
 | `from-anchor`, `to-anchor` | `top`, `right`, `bottom`, `left`, `center` | auto |
+| `points` | Space-separated `x,y` pairs in slide points for an explicit polyline | none |
 | `routing` | `straight`, `elbow` (`bent`), `curved` | `straight` |
+| `elbow-bend` | Fraction from 0 to 1 along the first axis of a two-bend elbow | 0.5 |
 | `arrow` | `end`, `start`, `both`, `none` | `end` |
 | `dashed` | bare or `true` | off |
 | `label` | midpoint text label | none |
@@ -556,9 +558,9 @@ descriptions and conflicting attributes.
 </table>
 ```
 
-![Preview of a slide with two native tables: a striped table with a footnote row and a table with merged cells](images/reference/tables.png)
+![Preview of a slide with two native tables: a ranked table of the ten largest electricity producers with total rows in its footer, and a UK table that merges its source groups into tall cells](images/reference/tables.png)
 
-*Preview of the "Tables" slide in [`examples/guide/04-data-visualization/charts-tables.html`](../examples/guide/04-data-visualization/charts-tables.html). The left table uses `zebra` and a `colspan` footnote row. The right table uses `header-fill="primary"` and a `rowspan` cell. Previews approximate PowerPoint.*
+*Preview of the "Tables" slide in [`examples/guide/04-data-visualization/charts-tables.html`](../examples/guide/04-data-visualization/charts-tables.html). The left table uses `caption`, `colgroup`, `scope` and a two-row `tfoot`. The right table uses `borders="all"`, `header-fill="primary"`, `rowspan` group cells and a `colspan` total row. Previews approximate PowerPoint.*
 
 | Attribute | Values | Default |
 |---|---|---|
@@ -590,9 +592,13 @@ after export.
 </chart>
 ```
 
-![Preview of a slide with six native charts: 100 percent stacked bar, area, doughnut, scatter, bubble and radar](images/reference/chart-gallery.png)
+![Preview of the chart gallery's first slide, six native charts that compare categories: a column chart of global temperature by decade, a bar chart of under-5 mortality by region in 1990 and 2024, a stacked column chart of electricity by source in six countries, a stacked bar chart of published and unpublished major project cost, a 100 percent stacked column chart of the fossil share of power in seven countries and a 100 percent stacked bar chart of emergency department waits in eight Scottish health boards](images/reference/chart-gallery.png)
 
-*Preview of [`examples/charts_gallery.html`](../examples/charts_gallery.html). Each chart is a native PowerPoint chart with an embedded workbook. Previews approximate PowerPoint.*
+![Preview of the chart gallery's second slide, six native charts of change over time: a line chart of Scotland's monthly A&E four-hour performance against the 95% standard, an area chart of global sea-level rise since 1993, a stacked area chart of under-5 deaths by region, a combo chart of EU fossil and wind and solar generation on one axis, a waterfall of the change in TfL journeys from 2018/19 to 2025/26 and a radar chart of monthly CO₂ at Mauna Loa in 2025](images/reference/chart-gallery-2.png)
+
+![Preview of the chart gallery's third slide, six native charts of parts and relationships: a pie chart of major project delivery ratings, a doughnut chart of TfL journeys by service with the total in the hole, a treemap of published project cost by category, a funnel of this repository's CI runs, a scatter chart of temperature against CO₂ with a linear trendline and a bubble chart of child mortality against life expectancy by region on a log axis](images/reference/chart-gallery-3.png)
+
+*Previews of the three slides of [`examples/charts_gallery.html`](../examples/charts_gallery.html), which draws all 18 chart kinds, one per card: the 15 `kind` values in the table below and the [waterfall, funnel and treemap](#waterfall-funnel-and-treemap) kinds. Each card names the markup it uses, and every value comes from a data file committed under `examples/guide/`: public datasets and this repository's CI history. Each chart is a native PowerPoint chart with an embedded workbook. Previews approximate PowerPoint.*
 
 ### `<chart>` attributes
 
@@ -609,31 +615,38 @@ after export.
 | `label-color` | colour for data labels | auto |
 | `format` | number format for data labels | none |
 | `hole` | doughnut hole size, 10 to 90, optional `%` | `65` |
-| `gap-width` | bar and column gap, integer | `80` |
+| `gap-width` | Gap between categories as a percentage of one bar or column width, from 0 to 500. Also applies to columns in combo charts. | `80` |
 | `first-angle` | pie and doughnut start angle in degrees | `0` |
 
 ### Child elements
 
 | Element | Attributes |
 |---|---|
-| `<categories>` | Text content: comma-separated labels. |
-| `<series>` | `name`, `color`, `values`, `kind` (`column`, `line`, `area` for `combo` charts), `axis` (`right` / `secondary`), `x` (alias `x-values`, for `scatter` and `bubble`), `sizes` (for `bubble`), `marker` (`none`, `circle`, `square`, `diamond`, `triangle`, `auto`), `show-values` (`false` hides), `label-points` (0-based indices), `label-color`, `format`. `labels` and `colors` fill the chart-level lists if those are empty. Accepts `<trendline>` children. |
+| `<categories>` | Comma-separated labels, with optional CSV-style double quotes. |
+| `<series>` | `name`, `color`, `values`, `kind` (`column`, `line`, `area` for `combo` charts), `axis` (`right` / `secondary`), `x` (alias `x-values`, for `scatter` and `bubble`), `sizes` (for `bubble`), `marker` (`none`, `circle`, `square`, `diamond`, `triangle`, `auto`), `smooth="true"` (curve line or scatter segments), `show-values` (`false` hides), `label-points` (0-based indices), `label-color`, `format`. `labels` and `colors` fill the chart-level lists if those are empty. Accepts `<trendline>` children. |
 | `<trendline>` | Child of `<series>`: `type` (`linear`, `exponential`, `logarithmic`, `polynomial`, `power`, `moving-average`), `order` (polynomial degree 2–6), `period` (moving average window), `color`, `dashed` (`true` default), `label`, `display-eq`, `display-r2`. |
-| `<axis>` | `pos` (`left` default, `bottom` or `x`, `top`, `right`), `title`, `visible`, `gridlines`, `major-gridlines`, `minor-gridlines`, `min`, `max`, `major-interval` (alias `major-unit`), `minor-interval` (alias `minor-unit`), `tick-direction` (`none`, `inside`/`in`, `outside`/`out`, `cross`), `minor-tick-direction`, `autoscale` (`locked` default vs `auto` for PowerPoint Edit Data rescaling), `scale` (`linear`, `log`), `log-base`, `gridline-color`, `gridline-width`, `gridline-dash` (`solid`, `dashed`, `dotted`). |
+| `<axis>` | `pos` (`left` default, `bottom` or `x`, `top`, `right`), `title`, `visible`, `gridlines`, `major-gridlines`, `minor-gridlines`, `min`, `max`, `major-interval` (alias `major-unit`), `minor-interval` (alias `minor-unit`), `label-interval` (category axes: label every nth category, counting from the first; without it the preview leaves out overlapping labels, while PowerPoint may rotate every label or choose its own interval), `tick-direction` (`none`, `inside`/`in`, `outside`/`out`, `cross`), `minor-tick-direction`, `autoscale` (`locked` default vs `auto` for PowerPoint Edit Data rescaling), `scale` (`linear`, `log`), `log-base`, `gridline-color`, `gridline-width`, `gridline-dash` (`solid`, `dashed`, `dotted`). |
 | `<ref-line>` | `axis` (`left`, `bottom`), `value`, `label`, `color`, `dashed` (`true` default). |
 | `<legend>` | `visible`, `pos` (`bottom` default, `top`, `left`, `right`). |
-| `<datalabels>` (alias `<data-labels>`) | `visible`, `color`, `show-percent`, `format`. |
-| `<plot-area>` | `x`, `y`, `w`, `h` as fractions of the chart (defaults `0.08 0.08 0.84 0.82`). |
+| `<datalabels>` (alias `<data-labels>`) | `visible`, `color`, `show-percent`, `format`, `position` (`above`, `below`, `left`, `right`). Line and combo-line series default to `right`. Scatter series default to `above`. |
+| `<plot-area>` | `x`, `y`, `w`, `h` as fractions of the full chart frame, including the space used by its legend and title (defaults `0.08 0.08 0.84 0.82`). |
 
-Charts are native OOXML charts. The examples [`examples/charts_gallery.html`](../examples/charts_gallery.html) and [`examples/data_driven.html`](../examples/data_driven.html) show more variants.
+For labels containing commas, use `categories='"Paris, France", London'` or `<categories>"Paris, France", London</categories>`. Double a quote inside a quoted label, as in `"A ""quoted"" label"`.
+
+Standard chart text inherits `lang`, `dir`, and CSS `font-family`. On horizontal category axes, `dir="rtl"` puts the first category on the right. Use `<axis pos="right" />` to put a single vertical value axis on the right.
+
+For a locked value axis, presentlib records which bounds and intervals it computed. Decompile can then leave those settings implicit in the rebuilt source. Older PPTX files without this information retain the values stored in the package.
+
+Charts are native OOXML charts. [`examples/charts_gallery.html`](../examples/charts_gallery.html) draws one chart of each kind, and [`examples/data_driven.html`](../examples/data_driven.html) fills a column chart from a CSV file when the deck builds.
 
 ### Chart uncertainty and category data
 
 Inside a series, add `<error-bars type="fixed" value="2" />`,
 `<error-bars type="percentage" value="10" />`, or
 `<error-bars type="custom" plus="1,2" minus="0.5,1" />`.
-Custom values need one value per series point. Ordinary column and line
-previews draw the error bars. Add `<data-table />` to a category bar, column,
+Custom values need one value per series point. Previews draw the error bars on
+column, bar, line, area and combo charts, stacked ones included. Custom amounts
+are stored as workbook columns, so they appear in PowerPoint's Edit Data. Add `<data-table />` to a category bar, column,
 line, or area chart to show series values under the plot. A data table requires
 one axis group and no per-series chart kind overrides.
 
@@ -658,26 +671,29 @@ reposition the callout as needed.
 
 SmartArt produces native, editable PowerPoint SmartArt diagrams. There are three ways to author one. The same layouts, styles and items apply to all three.
 
-![Preview of a slide with SmartArt process layouts in gradient, subtle and outline quick styles](images/reference/smartart-process.png)
+![Preview of a slide that draws the four stages of the presentlib compiler three ways: a chevron smartart element in the gradient quick style, an arrow-process list in the subtle quick style and a CSS-driven steps diagram in the outline quick style](images/reference/smartart-process.png)
 
-*Preview of [`examples/smartart_gallery.html`](../examples/smartart_gallery.html), slide 1. It shows the three authoring forms below: a `<smartart>` element, a `smartart` attribute on a list and CSS-driven SmartArt. Previews approximate PowerPoint.*
+*Preview of [`examples/smartart_gallery.html`](../examples/smartart_gallery.html), slide 1. It writes the same four items, the stages of the presentlib compiler, in the three authoring forms below: a `<smartart>` element (`chevron`, `gradient` quick style), a `smartart` attribute on a list (`arrow-process`, `subtle`) and CSS-driven SmartArt (`steps`, `outline`). Previews approximate PowerPoint.*
 
 ### 1. Explicit element
 
 ```html
-<smartart type="chevron" quick-style="gradient" color-scheme="colorful" height="105pt">
-  <item title="1. Discover">Research <b>users</b> &amp; constraints</item>
-  <item title="2. Build">Shared Rust layout engine</item>
-  <item title="3. Ship">Native PPTX and SVG</item>
+<smartart type="chevron" quick-style="gradient" height="90pt" alt="The presentlib compiler in four stages">
+  <item title="Parse">HTML and CSS into the IR</item>
+  <item title="Style">Cascade and theme tokens</item>
+  <item title="Layout">Flexbox, grid and text shaping</item>
+  <item title="Write">Native PPTX and an SVG preview</item>
 </smartart>
 ```
 
 ### 2. `smartart` attribute on a list
 
 ```html
-<ul smartart="arrow-process" quick-style="subtle" colors="navy, primary, purple, teal" height="105pt">
-  <li><b>Parse</b> HTML and CSS</li>
-  <li><b>Layout</b> Taffy and autofit</li>
+<ul smartart="arrow-process" quick-style="subtle" colors="navy, primary, purple, teal" height="90pt">
+  <li><p>Parse</p><p>HTML and CSS into the IR</p></li>
+  <li><p>Style</p><p>Cascade and theme tokens</p></li>
+  <li><p>Layout</p><p>Flexbox, grid and text shaping</p></li>
+  <li><p>Write</p><p>Native PPTX and an SVG preview</p></li>
 </ul>
 ```
 
@@ -686,9 +702,11 @@ SmartArt produces native, editable PowerPoint SmartArt diagrams. There are three
 Put `smartart: <layout>;` on a container, list, or group of boxes in CSS. The children become the items. See the [CSS Reference](css-reference.md#smartart-properties).
 
 ```html
-<row class="css-steps" height="125pt">
-  <box><p>Phase 1</p><p>Foundation</p></box>
-  <box><p>Phase 2</p><p>Core layouts</p></box>
+<row class="css-steps" height="98pt">
+  <box><p>Parse</p><p>HTML and CSS into the IR</p></box>
+  <box><p>Style</p><p>Cascade and theme tokens</p></box>
+  <box><p>Layout</p><p>Flexbox, grid and text shaping</p></box>
+  <box><p>Write</p><p>Native PPTX and an SVG preview</p></box>
 </row>
 ```
 
@@ -706,7 +724,8 @@ Put `smartart: <layout>;` on a container, list, or group of boxes in CSS. The ch
 | `colors` | Comma-separated theme tokens or hex colours, used to colour items in turn | `primary, purple, teal, navy, orange, red, neutral` |
 | `direction` (alias `dir`) | `ltr`, `rtl` | `ltr` |
 | `gap` | Space between shapes | layout default |
-| `x-axis` (alias `top-label`), `y-axis` (alias `left-label`) | Axis labels, used by `titled-matrix` | none |
+| `x-axis` (alias `top-label`), `y-axis` (alias `left-label`) | Axis titles for `titled-matrix`. Can be combined with individual row and column labels. | none |
+| `x-axis-labels`, `y-axis-labels` | Two labels for the columns or rows of a titled matrix, separated by a vertical bar as in `x-axis-labels="Same unit &#124; Different units"` | none |
 | `height` | Diagram height. When `auto`, the layout's default height is used. | `auto` |
 
 Aliases accepted for the style and colour values:
@@ -714,7 +733,7 @@ Aliases accepted for the style and colour values:
 - **Quick style:** `flat` (`simple`, `default`), `subtle` (`subtle-effect`, `soft`), `elevated` (`moderate`, `moderate-effect`, `shadow`, `card`), `outline` (`outlined`, `wireframe`), `gradient` (`polished`, `intense`).
 - **Colour scheme:** `colorful` (`multi`, `default`), `monochrome` (`mono`, `tint`, `shades`), `accent-gradient` (`gradient`, `blend`, `ramp`), `dark-outline` (`outline`, `light`).
 
-An unrecognised `quick-style` or `color-scheme` is ignored and the default is used. No warning is printed.
+An unrecognised `quick-style` or `color-scheme` falls back to the default and prints an advisory, for example `Unknown quick-style='fancy' on <smartart> (using the default quick style)`. The advisory does not fail `--strict`.
 
 ### Item attributes
 
@@ -724,7 +743,7 @@ An unrecognised `quick-style` or `color-scheme` is ignored and the default is us
 | `role` | `node` (default) or `assistant` (alias `asst`). A bare `assistant` attribute also works. An assistant is a side branch in `org-chart`. |
 | `img` (aliases `image`, `src`) | Image path. A child `<img src>` also works. Used by the picture layouts. |
 | `href` | Hyperlink for the item. |
-| `class`, `style` | Per-item styling, for example `.highlight { background: #6929c4; color: #fff; }`. |
+| `class`, `style` | Per-item styling, for example `.highlight { background: green; color: white; }`. |
 
 Nested `<item>` (or `<li>`) elements are child items. The rest of an item's content, after the title, is the body text and supports [inline markup](#text-and-inline-markup).
 
@@ -766,7 +785,7 @@ Notes:
 - Picture layouts draw each item's image. An item without an image is drawn as an empty tile.
 - `presentlib lint` reports SmartArt text that does not fit.
 
-The complete working gallery is [`examples/smartart_gallery.html`](../examples/smartart_gallery.html) with [`smartart_gallery.css`](../examples/smartart_gallery.css).
+[`examples/smartart_gallery.html`](../examples/smartart_gallery.html) shows all 23 layouts, grouped by family over ten slides, and uses every quick style and colour scheme. Each diagram is captioned with the markup that draws it, and each slide names its sources. [`smartart_gallery.css`](../examples/smartart_gallery.css) holds the CSS-driven `steps` and `matrix` rules and a per-item `.highlight` rule.
 
 ## Common mistakes
 
@@ -775,13 +794,12 @@ The parser accepts almost anything, so mistakes often produce a slide that build
 | Mistake | What happens | Fix |
 |---|---|---|
 | Unsupported HTML tag (such as `<canvas>`, `<iframe>`, `<form>`, `<select>`, `<input type="text">`) | Lowered as a generic box and reports a non-fatal `advisory` diagnostic with line/column | Use a supported native element from the [index](#element-index) |
-| `<style>` or `<script>` inside a `<slide>` | `<style>` is ignored there. `<script>` is not output. | Put `<style>` and `<script>` at deck level |
-| `size` or `theme` on `<slide>` | Ignored | Put them on `<deck>` |
+| `<style>` or `<script>` inside a `<slide>` | Advisory. The style is ignored. Scripts use the shared deck scope. | Put `<style>` and `<script>` at deck level |
+| `size` or `theme` on `<slide>` | Advisory. The deck settings apply. | Put them on `<deck>` |
 | `align="center"` expecting centred text | Aligns children across the container | Use `text-align="center"` for text |
-| CSS selector `col { }` or `img { }` | Never matches | Use `column`, `image`, `divider` |
 | `borders="horizontal"` on a table | Works because it is the fallback | Use `all` or `none` for other styles |
 | `**bold**`, `{color:text}` | Printed literally | Use `<b>` and `color` |
-| `quick-style="fancy"` | Ignored silently | Use a listed value |
+| `quick-style="fancy"` | Advisory. Uses the default quick style. | Use a listed value |
 | `<legend>`, `<donut>`, `<stacked_bars>` outside a chart | Generic container | `<legend>` is only valid inside `<chart>`. For a legend entry use the `legend-item` component. |
 
 Run `presentlib lint deck.html --strict` to catch text overflow and elements outside the slide. See the [API Reference](api-reference.md).
@@ -809,6 +827,7 @@ the same slide, so identical settings on different objects can share evidence.
 Inspect the native PowerPoint slideshow for timing, editing, and text flow.
 
 Keep the authored deck when you need to regenerate these controls. A decompile
-and rebuild can lose text columns, list numbering and indents, paragraph
-animations, and preset shape adjustments. Run native verification on your deck
-to see which signatures survive. [Quarterly review example](../examples/v070-review/README.md)
+and rebuild keeps text columns, writing modes, paragraph indents, tab stops,
+list numbering, preset shape adjustments and paragraph animations, but it
+flattens a nested list to one level and loses its markers. Run native
+verification on your deck to see which signatures survive. [Extension example](../examples/guide/08-integration/extensions/README.md)

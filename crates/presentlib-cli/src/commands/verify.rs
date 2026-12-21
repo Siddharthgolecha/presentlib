@@ -2,10 +2,7 @@ use std::path::PathBuf;
 use std::process::{Command, ExitCode};
 
 use clap::Args;
-use presentlib_layout::{LayoutOptions, layout_deck_with};
-use presentlib_parse::{native_host_options, parse_deck_file_with_options};
 use presentlib_pptx::write_pptx_file;
-use presentlib_style::style_deck;
 
 use crate::diagrams::process;
 use crate::pipeline::{CliResult, file_stem_or_deck, has_errors, print_diagnostics};
@@ -17,6 +14,12 @@ pub(crate) struct VerifyArgs {
     /// Output directory for .pptx and rendered PDF
     #[arg(short, long)]
     output: Option<PathBuf>,
+    /// Extra .css / .pcss stylesheet file(s) to apply (repeatable).
+    #[arg(long)]
+    css: Vec<PathBuf>,
+    /// Corporate .pptx or .potx template used to compile the deck.
+    #[arg(long)]
+    template: Option<PathBuf>,
     /// Check generated package features and compare a decompile/rebuild.
     #[arg(long)]
     native: bool,
@@ -42,15 +45,7 @@ pub(crate) fn run(args: VerifyArgs) -> CliResult<ExitCode> {
     });
     std::fs::create_dir_all(&dir)?;
 
-    let deck = parse_deck_file_with_options(&args.input, &native_host_options(None))?;
-    let styled = style_deck(&deck);
-    let laid = layout_deck_with(
-        &styled,
-        LayoutOptions {
-            base_dir: args.input.parent(),
-            ..Default::default()
-        },
-    );
+    let laid = crate::pipeline::compile_layout(&args.input, &args.css, args.template.as_deref())?;
     print_diagnostics(&laid.diagnostics);
     if has_errors(&laid.diagnostics) {
         return Ok(ExitCode::FAILURE);

@@ -8,7 +8,7 @@ This covers proposals, business cases, investment requests, pitches to leadershi
 
 If one of the three is missing, the decision stalls. The structure below makes each one a slide.
 
-The [nightly test pilot](https://github.com/Siddharthgolecha/presentlib/blob/main/docs/guide/10-cookbook.md#scenario-7-decision-brief-for-a-test-pilot) is a complete four-slide example. It uses illustrative figures, a shared list of causes and fixes, and two options the director can choose between.
+The [CI pilot brief](https://github.com/Siddharthgolecha/presentlib/blob/main/docs/guide/10-cookbook.md#scenario-10-decision-brief-for-a-ci-pilot) is a complete four-slide example. It uses the repository's own GitHub Actions history, a shared list of causes and fixes, a labelled projection, and two options the maintainer can choose between.
 
 ## Write the decision first
 

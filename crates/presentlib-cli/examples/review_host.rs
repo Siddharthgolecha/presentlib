@@ -17,8 +17,7 @@ fn main() -> Result<(), Box<dyn Error>> {
             .iter_mut()
             .find(|node| matches!(node, presentlib_ir::RawNode::Element(el) if el.tag == "deck"))
         {
-            deck.attrs
-                .insert("author".into(), "Harbor operations".into());
+            deck.attrs.insert("author".into(), "Review host".into());
         }
         Ok(())
     })?;

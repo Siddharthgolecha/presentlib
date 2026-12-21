@@ -1,4 +1,4 @@
-/* Problems and Output Panels */
+/* Problems and Output panels */
 .problems-panel {
   display: flex;
   flex-direction: column;
@@ -9,25 +9,33 @@
 .problems-toolbar {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 2px;
   padding: 4px 8px;
-  background-color: var(--bg-surface-subtle);
   border-bottom: 1px solid var(--border-color);
-  font-size: var(--font-size-xs);
+  font-size: var(--font-size-sm);
+  flex-shrink: 0;
 }
 
 .filter-btn {
-  height: 20px;
-  padding: 0 6px;
-  border-radius: var(--radius-xs);
-  font-size: var(--font-size-xs);
+  height: 22px;
+  padding: 0 8px;
+  border-radius: var(--radius-sm);
+  font-size: var(--font-size-sm);
   color: var(--text-muted);
+}
+
+.filter-btn:hover {
+  color: var(--text-main);
+  background-color: var(--bg-surface-hover);
 }
 
 .filter-btn.active {
   background-color: var(--bg-surface-active);
   color: var(--text-main);
-  font-weight: 500;
+}
+
+.bottom-panel-tab {
+  font-size: var(--font-size-sm);
 }
 
 .problems-list {
@@ -38,13 +46,13 @@
 
 .problem-item {
   display: flex;
-  align-items: flex-start;
-  gap: 8px;
-  padding: 4px 8px;
+  align-items: baseline;
+  gap: 10px;
+  padding: 6px 12px;
   border-bottom: 1px solid var(--border-color);
   cursor: pointer;
-  font-size: var(--font-size-xs);
-  line-height: 1.4;
+  font-size: var(--font-size-sm);
+  line-height: 1.45;
 }
 
 .problem-item:hover {
@@ -54,47 +62,33 @@
 .problem-item:focus-visible {
   background-color: var(--bg-surface-hover);
   outline: 2px solid var(--border-focus);
+  outline-offset: -2px;
 }
 
-.problem-badge {
-  font-size: 10px;
-  font-weight: 600;
-  padding: 1px 4px;
-  border-radius: var(--radius-xs);
-  text-transform: uppercase;
+.problem-severity {
+  display: inline-flex;
+  align-self: center;
   flex-shrink: 0;
 }
 
-.problem-badge.error {
-  background-color: var(--color-error-bg);
-  color: var(--color-error-text);
-  border: 1px solid var(--color-error-border);
-}
-
-.problem-badge.warning {
-  background-color: var(--color-warning-bg);
-  color: var(--color-warning-text);
-  border: 1px solid var(--color-warning-border);
-}
-
-.problem-badge.info {
-  background-color: var(--color-info-bg);
-  color: var(--color-info-text);
-  border: 1px solid var(--color-info-border);
-}
+.problem-severity.error { color: var(--color-error); }
+.problem-severity.warning { color: var(--color-warning); }
+.problem-severity.info { color: var(--color-info); }
 
 .problem-location {
   font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: var(--font-size-xs);
   color: var(--text-muted);
   flex-shrink: 0;
 }
 
 .problem-code {
   font-family: var(--font-mono);
-  color: var(--text-dim);
-  font-size: 10px;
+  font-size: var(--font-size-xs);
+  color: var(--text-muted);
   padding: 0 4px;
-  background-color: var(--bg-surface-subtle);
+  border: 1px solid var(--border-color);
   border-radius: var(--radius-xs);
   flex-shrink: 0;
 }
@@ -106,49 +100,68 @@
 }
 
 .problems-empty {
-  padding: 24px;
-  text-align: center;
+  padding: 16px 12px;
   color: var(--text-muted);
   font-size: var(--font-size-sm);
 }
 
-/* Output Tab */
+/* Output tab */
 .output-panel {
   padding: 12px;
   overflow-y: auto;
   height: 100%;
-  font-family: var(--font-mono);
-  font-size: var(--font-size-xs);
+  font-size: var(--font-size-sm);
   color: var(--text-main);
   display: flex;
-  flex-direction: column;
-  gap: 12px;
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 24px 40px;
+}
+
+.output-panel > div {
+  min-width: 240px;
+  flex: 0 1 360px;
 }
 
 .output-section-title {
   font-weight: 600;
+  color: var(--text-main);
+  margin-bottom: 6px;
+  font-size: var(--font-size-sm);
+}
+
+.output-note {
   color: var(--text-muted);
-  margin-bottom: 4px;
-  font-size: var(--font-size-xs);
-  font-family: var(--font-sans);
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
+  margin-top: 4px;
 }
 
 .output-table {
   width: 100%;
   border-collapse: collapse;
-  font-size: var(--font-size-xs);
+  font-size: var(--font-size-sm);
+}
+
+.output-table-spaced {
+  margin-top: 6px;
 }
 
 .output-table th,
 .output-table td {
-  padding: 4px 8px;
+  padding: 4px 0;
   text-align: left;
-  border: 1px solid var(--border-color);
+  border-bottom: 1px solid var(--border-color);
+}
+
+.output-table td:last-child,
+.output-table th:last-child {
+  text-align: right;
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
 }
 
 .output-table th {
-  background-color: var(--bg-surface-subtle);
-  font-weight: 500;
+  font-weight: 400;
+  color: var(--text-muted);
+  border-bottom-color: var(--border-subtle);
 }

@@ -20,6 +20,9 @@ use self::geometry::{separate_overlaps, union_rects};
 use crate::LayoutMode;
 use crate::slide::{ElementPayload, ElementStyle, ParsedElement, ParsedSlide};
 
+const MAX_ROOT_ALIGNMENT_SHIFT_PT: f32 = 48.0;
+const MAX_ROW_SPACING_SHIFT_PT: f32 = 24.0;
+
 #[derive(Debug, Clone)]
 pub enum InferredKind {
     Row {
@@ -74,6 +77,7 @@ pub struct InferredSlide {
     pub slide: ParsedSlide,
     pub padding_pt: (f32, f32, f32, f32),
     pub gap_pt: f32,
+    pub background_children: Vec<InferredNode>,
     pub flow_children: Vec<InferredNode>,
     pub overlay_children: Vec<InferredNode>,
 }
@@ -101,6 +105,16 @@ pub fn reconstruct_slide(
 
     // Pass 3: Recursively cluster flow items into <grid>/<col>/<row>
     let (flow_children, root_gap) = cluster_flow(flow_items);
+    // Preserve coordinates when a shared left edge or a uniform row gap would
+    // move objects substantially.
+    if mode == LayoutMode::Hybrid
+        && flow_children.iter().any(|node| {
+            node.slide_rect.x - padding_pt.3 > MAX_ROOT_ALIGNMENT_SHIFT_PT
+                || has_irregular_row_spacing(node)
+        })
+    {
+        return exact_slide(slide);
+    }
 
     // Pass 4: Populate rel_rect for every node in flow_children (relative to slide root padding box)
     let flow_children = flow_children
@@ -117,12 +131,33 @@ pub fn reconstruct_slide(
         .collect();
 
     InferredSlide {
+        background_children: inherited_nodes(&slide),
         slide,
         padding_pt,
         gap_pt: root_gap,
         flow_children,
         overlay_children,
     }
+}
+
+fn has_irregular_row_spacing(node: &InferredNode) -> bool {
+    let children = match &node.kind {
+        InferredKind::Row { gap_pt, children } => {
+            let mut x = node.slide_rect.x;
+            for child in children {
+                if (child.slide_rect.x - x).abs() > MAX_ROW_SPACING_SHIFT_PT {
+                    return true;
+                }
+                x += child.slide_rect.width + gap_pt;
+            }
+            children
+        }
+        InferredKind::Col { children, .. }
+        | InferredKind::Grid { children, .. }
+        | InferredKind::Box { children, .. } => children,
+        InferredKind::Leaf(_) => return false,
+    };
+    children.iter().any(has_irregular_row_spacing)
 }
 
 /// `Exact` layout: every element is pinned absolutely, nothing flows.
@@ -134,12 +169,22 @@ fn exact_slide(slide: ParsedSlide) -> InferredSlide {
         .map(|el| build_exact_node(el, 0.0, 0.0))
         .collect();
     InferredSlide {
+        background_children: inherited_nodes(&slide),
         slide,
         padding_pt: (0.0, 0.0, 0.0, 0.0),
         gap_pt: 0.0,
         flow_children: Vec::new(),
         overlay_children,
     }
+}
+
+fn inherited_nodes(slide: &ParsedSlide) -> Vec<InferredNode> {
+    slide
+        .inherited_elements
+        .iter()
+        .cloned()
+        .map(|element| build_exact_node(element, 0.0, 0.0))
+        .collect()
 }
 
 /// Slide padding `(top, right, bottom, left)` that places the flow content where it sits today.
@@ -187,6 +232,7 @@ fn promote_full_bleed_background(slide: &mut ParsedSlide, width: f32, height: f3
         || style.corner_radii_pt.is_some()
         || style.box_shadow.is_some()
         || style.connector_target
+        || style.authored_absolute
         || style.alt.is_some()
         || first.animate.is_some()
         || first.style.animation_target.is_some()
@@ -291,6 +337,9 @@ mod tests {
 
     fn slide(elements: Vec<ParsedElement>) -> ParsedSlide {
         ParsedSlide {
+            source_layout: None,
+            show_master_artwork: true,
+            has_inherited_artwork: false,
             index: 0,
             name: None,
             notes: None,
@@ -299,6 +348,7 @@ mod tests {
             transition: None,
             advance: Default::default(),
             audio: Default::default(),
+            inherited_elements: Vec::new(),
             elements,
         }
     }
@@ -339,6 +389,28 @@ mod tests {
         let inferred = reconstruct_slide(slide(vec![background]), LayoutMode::Exact, 960.0, 540.0);
         assert!(inferred.slide.background.is_none());
         assert_eq!(inferred.overlay_children.len(), 1);
+    }
+
+    #[test]
+    fn hybrid_preserves_separate_heading_rows_with_uneven_gaps() {
+        let elements = [(0.0, 26.0), (36.0, 310.0), (538.0, 26.0), (574.0, 314.0)]
+            .into_iter()
+            .map(|(x, width)| {
+                rectangle(Rect {
+                    x: x + 40.0,
+                    y: 90.0,
+                    width,
+                    height: 26.0,
+                })
+            })
+            .collect();
+        let inferred = reconstruct_slide(slide(elements), LayoutMode::Hybrid, 960.0, 540.0);
+        assert!(inferred.flow_children.is_empty());
+        assert_eq!(inferred.overlay_children.len(), 4);
+        let second_badge = &inferred.overlay_children[2];
+        assert!(second_badge.is_absolute);
+        assert_eq!(second_badge.rel_rect.x, 578.0);
+        assert_eq!(second_badge.rel_rect.height, 26.0);
     }
 
     #[test]

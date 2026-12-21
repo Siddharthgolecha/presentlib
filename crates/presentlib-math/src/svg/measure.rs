@@ -85,12 +85,22 @@ impl MathBox {
 pub fn measure_node(node: &MathNode, fs: f32) -> MathBox {
     match node {
         MathNode::Row(items) => measure_row(items, fs),
-        MathNode::Ident(s) => MathBox::glyphs(char_count(s) * fs * IDENT_ADVANCE_RATIO + 1.0, fs),
+        MathNode::Ident(s) => MathBox::glyphs(fs * text_em(s, IDENT_ADVANCE_RATIO) + 1.0, fs),
+        MathNode::Text(s) if s == "\u{200b}" => MathBox {
+            width: -fs / 6.0,
+            ..MathBox::EMPTY
+        },
+        MathNode::Text(s) if s.chars().all(char::is_whitespace) => MathBox {
+            width: fs * text_em(s, NUMBER_ADVANCE_RATIO),
+            ..MathBox::EMPTY
+        },
         MathNode::Number(s) | MathNode::Text(s) => {
-            MathBox::glyphs(char_count(s) * fs * NUMBER_ADVANCE_RATIO + 1.0, fs)
+            MathBox::glyphs(fs * text_em(s, NUMBER_ADVANCE_RATIO) + 1.0, fs)
         }
         MathNode::Operator(s) => measure_operator(s, fs),
-        MathNode::Bold(inner) => measure_node(inner, fs),
+        MathNode::Bold(inner) | MathNode::Upright(inner) | MathNode::Phantom(inner) => {
+            measure_node(inner, fs)
+        }
         MathNode::Frac(num, den) => measure_frac(num, den, fs),
         MathNode::Sqrt(rad) => measure_sqrt(rad, fs),
         MathNode::Sup(base, sup) => measure_sup(base, sup, fs),
@@ -103,11 +113,32 @@ pub fn measure_node(node: &MathNode, fs: f32) -> MathBox {
             label,
             ..
         } => measure_group(*pos_bottom, expr, label.as_deref(), fs),
-        MathNode::Delim { inner, .. } => measure_delim(inner, fs),
+        MathNode::Delim { left, right, inner } => {
+            measure_delim(inner, fs, !left.is_empty(), !right.is_empty())
+        }
         MathNode::Cases(rows) => measure_cases(rows, fs),
         MathNode::Aligned(rows) => measure_aligned(rows, fs),
         MathNode::Matrix { rows, .. } => measure_matrix(rows, fs),
     }
+}
+
+fn text_em(text: &str, default_advance: f32) -> f32 {
+    text.chars()
+        .map(|c| match c {
+            'm' | 'M' | 'W' => 0.93,
+            'w' | 'G' => 0.77,
+            'X' | 'Z' => 0.71,
+            'H' => 0.82,
+            '1' => 0.41,
+            '0' | '2'..='9' => 0.58,
+            '.' | ' ' => 0.27,
+            's' => 0.45,
+            'i' | 'l' => 0.31,
+            '/' => 0.48,
+            '\u{2009}' => 1.0 / 6.0,
+            _ => default_advance,
+        })
+        .sum()
 }
 
 fn measure_operator(s: &str, fs: f32) -> MathBox {
@@ -116,7 +147,13 @@ fn measure_operator(s: &str, fs: f32) -> MathBox {
     } else {
         PLAIN_OPERATOR_PAD_PT
     };
-    MathBox::glyphs(char_count(s) * fs * OPERATOR_ADVANCE_RATIO + extra, fs)
+    let ratio = match s {
+        "⊗" | "⊕" => 0.83,
+        "⟨" | "⟩" => 0.48,
+        "|" | "′" => 0.3,
+        _ => OPERATOR_ADVANCE_RATIO,
+    };
+    MathBox::glyphs(char_count(s) * fs * ratio + extra, fs)
 }
 
 fn measure_sqrt(rad: &MathNode, fs: f32) -> MathBox {
@@ -159,10 +196,11 @@ fn measure_subsup(base: &MathNode, sub: &MathNode, sup: &MathNode, fs: f32) -> M
     }
 }
 
-fn measure_delim(inner: &MathNode, fs: f32) -> MathBox {
+fn measure_delim(inner: &MathNode, fs: f32, left: bool, right: bool) -> MathBox {
     let ib = measure_node(inner, fs);
     MathBox {
-        width: ib.width + fs * DELIM_WIDTH_RATIO,
+        width: ib.width
+            + fs * DELIM_WIDTH_RATIO * 0.5 * f32::from(u8::from(left) + u8::from(right)),
         ascent: ib.ascent + DELIM_EXTENT_PT,
         descent: ib.descent + DELIM_EXTENT_PT,
     }

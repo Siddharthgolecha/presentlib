@@ -22,7 +22,7 @@ function finArt(key) {
 const finCraft = memo(function () {
   return data("finCraft").map((c, i) => {
     const art = finArt(c.art);
-    const pulse = c.pulse ? loop("emphasis-pulse", cue("finale", c.pulse[0]) + c.pulse[1], 700, 1) : [];
+    const pulse = c.pulse ? loop("emphasis-pulse", cue("finale", c.pulse[0]) + c.pulse[1], 700, 1, sfx("ting-" + (1 + (i % 3)))) : [];
     return Object.assign({}, c, {
       x: FIN_ROW.x + i * FIN_ROW.slot, vb: art.vb, svg: art.svg,
       seq: seq(enter(FIN_ROW.t0 + i * FIN_ROW.step, "rise-up", 700), pulse),
@@ -37,7 +37,7 @@ const finCraft = memo(function () {
 // like one continuous roll. Heights are estimated from text length; strict lint catches a block
 // that grows past the slide.
 // ---------------------------------------------------------------------------------------------
-const FIN_ROLL = { top: 40, speed: 0.09, gap: 44, t0: 1900, titleH: 104, photoW: 330, sourceW: 466, line: 10, itemGap: 3 };
+const FIN_ROLL = { top: 40, speed: 0.09, gap: 44, t0: 1900, titleH: 122, photoW: 330, sourceW: 466, line: 10, itemGap: 3 };
 function finRollMs() { return Math.round(1080 / FIN_ROLL.speed); }
 function finLines(text, width) { return Math.max(1, Math.ceil(text.length * 8 * 0.5 / width)); }
 function finColH(items, width) {
@@ -73,7 +73,7 @@ const finRoll = memo(function () {
   });
   // The end card fades in once the last block has climbed above it.
   const endAt = Math.round(t + (FIN_ROLL.top + prevH + 540 - 140) / FIN_ROLL.speed);
-  return { title, blocks, endAt, endSeq: enter(endAt, "fade", 1200), earthSeq: seq(enter(endAt - 300, "fade-zoom", 1400), [fx("emphasis-grow-shrink", endAt + 1100, 5200, { options: { amount: 116 } })]) };
+  return { title, blocks, endAt, endSeq: enter(endAt, "fade", 1200, sfx("shimmer")), earthSeq: seq(enter(endAt - 300, "fade-zoom", 1400), [fx("emphasis-grow-shrink", endAt + 1100, 5200, { options: { amount: 116 } })]) };
 });
 // The closing line waits for the roll, so the credits beat's narration lead is set from it.
 beat("credits").lead = finRoll().endAt + 700;

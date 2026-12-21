@@ -116,6 +116,17 @@ pub fn from_parse_error(error: &ParseError, entry: &str) -> Diagnostic {
     }
 }
 
+/// Font substitutions are informational in both WASM diagnostic formats.
+pub(crate) fn core_level(diagnostic: &CoreDiagnostic) -> DiagnosticLevel {
+    if diagnostic.level == DiagnosticLevel::Warning
+        && diagnostic.message.starts_with("missing-font:")
+    {
+        DiagnosticLevel::Advisory
+    } else {
+        diagnostic.level
+    }
+}
+
 /// Map a layout diagnostic. The message prefix is the contract for `missing-font:` and
 /// `missing-asset:`; other codes are inferred from stable phrases.
 pub fn from_core(diagnostic: &CoreDiagnostic, entry: &str) -> Diagnostic {
@@ -135,9 +146,8 @@ pub fn from_core(diagnostic: &CoreDiagnostic, entry: &str) -> Diagnostic {
     };
     // A substituted font is an intended fallback, not a defect: the bundled stand-ins are
     // metric-compatible, so it is information rather than a warning.
-    let severity = match diagnostic.level {
+    let severity = match core_level(diagnostic) {
         DiagnosticLevel::Error => Severity::Error,
-        DiagnosticLevel::Warning if code == "missing-font" => Severity::Info,
         DiagnosticLevel::Warning => Severity::Warning,
         DiagnosticLevel::Advisory => Severity::Info,
     };
@@ -146,7 +156,7 @@ pub fn from_core(diagnostic: &CoreDiagnostic, entry: &str) -> Diagnostic {
         out.line = Some(span.line);
         out.column = Some(span.col);
     }
-    out.slide = diagnostic.slide.map(|s| s + 1);
+    out.slide = diagnostic.slide;
     out.node_id.clone_from(&diagnostic.node_id);
     out
 }
@@ -160,7 +170,7 @@ mod tests {
     fn maps_prefixes_and_spans() {
         let core = CoreDiagnostic {
             level: DiagnosticLevel::Warning,
-            slide: Some(1),
+            slide: Some(2),
             node_id: Some("n1".into()),
             span: Some(SourceSpan { line: 4, col: 9 }),
             message: "missing-asset: image 'a.png' could not be read: nope".into(),

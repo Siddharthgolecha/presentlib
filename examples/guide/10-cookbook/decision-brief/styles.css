@@ -1,0 +1,74 @@
+/* Decision brief: white slides, Arial, one green family for the ask and the browser tests.
+   Colours are theme tokens set here and used by name in deck.html. The trace phases are greys and a
+   sand for the build and setup work, and three greens for the browser tests, so the tests read as
+   one block; the CI outcomes use warm hues for the two checks a laptop can run. Both sets were
+   checked for colour-vision separation between neighbours. */
+:root {
+  --font-heading: "Arial";
+  --font-body: "Arial";
+  --text: #14201d;
+  --muted: #56625e;
+  --ink2: #3c4744;
+  --primary: #0b473e;
+  --background: #ffffff;
+  --surface: #eef2f0;
+  --border: #d5ddd9;
+  --tint: #e7f1e9;
+  --on-dark: #dff0e6;
+
+  /* Trace phases, in time order */
+  --wasm: #ebd9ae;
+  --web: #9aa6a1;
+  --setup: #636f6b;
+  --chromium: #003f33;
+  --firefox: #1f9374;
+  --webkit: #9bdcc4;
+  --wrap: #454e4b;
+  --saved: #e6ece9;
+
+  /* CI outcomes */
+  --passed: #cfe3d8;
+  --clippy: #b0452b;
+  --rustfmt: #e39a4f;
+  --tests: #6d5ba8;
+  --other: #8a8f8c;
+}
+
+slide { background: var(--background); padding: 30pt 40pt 22pt; gap: 10pt; font-family: Arial; color: var(--text); }
+h1 { font-size: 25pt; line-height: 1.12; color: var(--text); }
+h2 { font-size: 14pt; line-height: 1.15; color: var(--text); }
+p { font-size: 10.5pt; line-height: 1.3; color: var(--text); }
+
+.lede { font-size: 11.5pt; color: var(--ink2); }
+.restate { font-size: 11pt; color: var(--muted); }
+.cap { font-size: 9.5pt; font-weight: bold; color: var(--ink2); }
+.fine { font-size: 8.5pt; color: var(--muted); }
+.source { font-size: 7.5pt; color: var(--muted); }
+
+/* Facts on the situation slide */
+.fact { gap: 3pt; }
+.fig { font-size: 24pt; font-weight: bold; line-height: 1.05; color: var(--primary); }
+.fig-unit { font-size: 12pt; font-weight: bold; color: var(--primary); }
+
+/* Causes and fixes: a numeral beside its heading */
+.head { gap: 10pt; align-items: center; }
+.num { width: 26pt; height: 26pt; flex-shrink: 0; font-size: 15pt; font-weight: bold; color: var(--background);
+       background: var(--primary); border-radius: 13pt; text-align: center; vertical-align: middle; }
+.day { font-size: 8pt; color: var(--muted); text-align: center; }
+
+/* Legend chips */
+.key { gap: 5pt; align-items: center; }
+.chip { width: 9pt; height: 9pt; flex-shrink: 0; }
+.key p { font-size: 8.5pt; color: var(--ink2); }
+
+/* Decision */
+.option { padding: 18pt 20pt; gap: 8pt; }
+.option p { font-size: 11pt; }
+.selected { background: var(--primary); }
+.selected p, .selected h2 { color: var(--background); }
+.alternate { background: var(--tint); }
+.option .label { font-size: 10pt; font-weight: bold; }
+.option .cost { font-size: 24pt; font-weight: bold; line-height: 1.05; }
+.plan td, .plan th { font-size: 10pt; color: var(--text); padding: 7pt 8pt; }
+.plan th { font-weight: bold; color: var(--ink2); }
+.owner { font-size: 11pt; color: var(--text); }

@@ -44,8 +44,8 @@ pub use assets::{
 pub use chart::{
     AxisAutoscale, AxisPos, AxisScale, ChartAxis, ChartCallout, ChartExEntry, ChartExKind,
     ChartExSpec, ChartKind, ChartLegend, ChartSeries, ChartSpec, DataLabels, ErrorBarKind,
-    ErrorBars, GridlineDash, GridlineStyle, LegendPos, MAX_TREEMAP_DEPTH, MarkerStyle, PlotArea,
-    ReferenceLine, SeriesKind, TickMark, TrendlineKind, TrendlineSpec,
+    ErrorBars, GridlineDash, GridlineStyle, LegendPos, LineLabelPosition, MAX_TREEMAP_DEPTH,
+    MarkerStyle, PlotArea, ReferenceLine, SeriesKind, TickMark, TrendlineKind, TrendlineSpec,
 };
 
 pub use css::{

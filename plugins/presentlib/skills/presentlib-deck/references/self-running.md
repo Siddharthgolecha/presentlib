@@ -1,6 +1,6 @@
 # Self-running decks
 
-A self-running deck plays like a film: a lobby loop, a recorded walk-through, or a story told before a talk. Every slide advances on its own, and a click skips ahead. The full worked example is the 33-scene Escape Velocity film in the [cookbook](https://github.com/Siddharthgolecha/presentlib/blob/main/docs/guide/10-cookbook.md#scenario-5-self-running-cinematic-film). [Film grammar](https://github.com/Siddharthgolecha/presentlib/blob/main/docs/guide/06-structure-and-presentation.md#film-grammar) explains the visual language.
+A self-running deck plays like a film: a lobby loop, a recorded walk-through, or a story told before a talk. Every slide advances on its own, and a click skips ahead. The full worked example is the 33-scene Escape Velocity film in the [cookbook](https://github.com/Siddharthgolecha/presentlib/blob/main/docs/guide/10-cookbook.md#scenario-2-self-running-cinematic-film). [Film grammar](https://github.com/Siddharthgolecha/presentlib/blob/main/docs/guide/06-structure-and-presentation.md#film-grammar) explains the visual language.
 
 ## The narration sets the clock
 

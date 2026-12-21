@@ -8,6 +8,8 @@ license.workspace = true
 workspace = true
 
 [dependencies]
+cosmic-text.workspace = true
+presentlib-fonts.workspace = true
 presentlib-ir.workspace = true
 presentlib-xml.workspace = true
 zip.workspace = true

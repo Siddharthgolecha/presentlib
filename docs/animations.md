@@ -74,6 +74,8 @@ Advance once to reveal West Pier, again to reveal Market, and a third time to ro
 
 Use `<group>` or the `group` attribute to animate several shapes together. For chart and SmartArt builds, animate the chart or diagram itself. A shape trigger references the unique HTML ID of a visible target on the same slide.
 
+Effects on an object can follow its own shape-click step with `with-previous` or `after-previous`. Effects on other objects follow the main slide sequence. To run effects on several objects from one shape click, give the `click(#object-id)` step and each of its follow-up steps the same numeric `interactiveGroup` in their `animate-sequence` arrays.
+
 ### Effect options and builds
 
 - Use `direction` in a sequence or `animation-effect-direction` in CSS to select a direction from the preset. Spin accepts `clockwise` and `counterclockwise`. Grow/Shrink accepts `horizontal` and `vertical`.
@@ -140,6 +142,52 @@ presentlib build examples/animations/harbor.html -o harbor.pptx
 presentlib verify --native examples/animations/harbor.html
 ```
 
-The catalog includes all 107 preset entries exposed by the PowerPoint for Mac 16.115.1 ribbon, its direction and effect choices, additional native presets, and media controls. Each sample slide shows the CSS declarations for the effect. The full catalog deck is sized for Studio. Use individual catalog slides or static JSON sequences in Playground.
+The catalog includes all 107 preset entries exposed by the PowerPoint for Mac 16.115.1 ribbon, its direction and effect choices, additional native presets, and media controls. Each sample slide shows the CSS declarations for the effect and the PowerPoint preset it writes, and the slides are grouped into native sections by class. [`scripts/gen-animation-catalog.py`](../scripts/gen-animation-catalog.py) generates the deck from the compiler's preset table, `crates/presentlib-ir/src/animation/catalog.json`; `scripts/check-examples.sh` fails if the deck is out of date. The full catalog deck is sized for Studio. Use individual catalog slides or static JSON sequences in Playground.
 
 Browser effects can differ in masks, color interpolation, and text shaping. Filled areas and strokes connecting multiple chart points can appear as series marks during category or element builds. SmartArt hierarchy builds use the diagram's item levels and branches. Morph uses the matching objects' current geometry and visibility on the outgoing slide and their initial geometry and visibility on the incoming slide.
+
+## Motion design patterns
+
+[Chapter 6](guide/06-structure-and-presentation.md#motion-storytelling-patterns) shows interactive tabs, persistent category blocks and Morph decks generated from data. This section collects the devices that a self-running film combines.
+
+### Film grammar
+
+A self-running film is a chain of automatic scenes. A few devices do most of the work:
+
+- **Letterbox iris.** Use two black bars with stable `morph-id` values. They are closed on the first and last slide and open everywhere else, and Morph moves them between the two states. The bars also hold the chapter, the year and the narration.
+- **Subtitle track.** Every caption sits at the same position in the lower bar. Each one fades in at its cue and out before the next. The last caption stays.
+- **Layered reveals.** The hero visual comes first, then its numbered annotations, then the stats. Each label appears while the caption names it, so a dense scene never arrives all at once.
+- **Push-in and pull-back.** Morph a small object into a full-frame version of itself on the next slide, or the reverse. Use `allow-offslide` on a target that deliberately extends beyond the frame.
+- **Countdown chains.** Stack the numbers at one position and enter and exit each one a second apart.
+- **Persistent tiles.** Give a few shapes stable `morph-id` values and recast them in every scene. In the launch film, five tiles start as scattered boxes. They become lines of code, an editor and its preview, a full-frame stage that shrinks back into a slide for the reveal, a fanned stack of cards, the slides a template generates, a terminal and runtime pills, and finally settle on the logo. Morph turns each cut into a move.
+- **Flank match cuts.** Hold one word and a card at fixed positions, then change only the card's content and the word beside it on each beat, as in "Real [chart] charts." and "Real [equation] math.".
+- **Timed advance.** Set `advance-after` to the full scene length, including any final hold. The timer starts after the incoming transition. With Previous effects run on the same slide clock.
+
+```css
+slide * { animation-trigger: with-previous; }
+.bar   { position: absolute; left: 0; width: 960pt; height: 40pt; background: #000000; }
+.bar.t { top: 0; }
+.bar.b { top: 500pt; }
+.bar.t.x { height: 270pt; }               /* closed */
+.bar.b.x { top: 270pt; height: 270pt; }
+.cap   { position: absolute; left: 60pt; top: 509pt; width: 840pt; text-align: center;
+         animation: pptx-entrance-fade 320ms, pptx-exit-fade 260ms; }
+.cap.l { animation: pptx-entrance-fade 320ms; }  /* the last caption stays */
+```
+
+```html
+<!-- Closed bars and one caption. The slide runs for 8.5 seconds. -->
+<slide name="open" transition="none" advance-after="8.5s">
+  <shape class="bar t x" morph-id="bar-top" /><shape class="bar b x" morph-id="bar-bottom" />
+  <p class="cap l" style="animation-delay: 900ms">Kazakhstan, a few seconds before 19:28 UTC.</p>
+</slide>
+
+<!-- The same bars without .x: Morph opens the iris. One delay per animation: in, then out. -->
+<slide name="sputnik" transition="morph" transition-option="objects" transition-duration="1400ms" advance-after="21.8s">
+  <shape class="bar t" morph-id="bar-top" /><shape class="bar b" morph-id="bar-bottom" />
+  <p class="cap" style="animation-delay: 900ms, 7120ms">Sputnik 1 is a polished aluminium sphere, 58 cm across.</p>
+  <!-- hero, hotspots and stats at their cues -->
+</slide>
+```
+
+The Playground's [Escape Velocity trailer](../playground/src/examples/cinematic-timeline/deck.html) writes nine scenes this way. The full 33-scene film in the [Cookbook](guide/10-cookbook.md#scenario-2-self-running-cinematic-film) generates the same timing from its narration, so editing a caption retimes the whole scene.

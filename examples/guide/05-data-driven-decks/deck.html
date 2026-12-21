@@ -1,154 +1,245 @@
 <!doctype html>
-<deck title="Data-Driven Deck" theme="default" size="16:9">
+<deck title="Internet use by World Bank region, 2005–2024" theme="default" size="16:9">
   <style>
-    :root {
-      --accent: #0F62FE;
-    }
+    slide { padding: 30pt 44pt 20pt; gap: 10pt; }
+    h1 { font-size: 25pt; line-height: 1.15; }
+    .lead { font-size: 13pt; line-height: 1.3; color: muted; }
+    .source { font-size: 9.5pt; line-height: 1.25; color: muted; }
 
-    slide {
-      padding: 32pt 48pt;
-      gap: 14pt;
-    }
+    .panels { column-gap: 22pt; row-gap: 14pt; }
+    .panel { gap: 1pt; }
+    .panel-name { font-size: 11.5pt; font-weight: bold; }
+    .panel-value { font-size: 19pt; font-weight: bold; }
+    .panel-note { font-size: 10pt; color: muted; }
 
-    .kicker {
-      color: var(--accent);
-      font-size: 11pt;
-      font-weight: bold;
-      letter-spacing: 1pt;
-      text-transform: uppercase;
-    }
+    .fact { background: surface; border-radius: 4pt; padding: 12pt 14pt; gap: 12pt; align-items: center; }
+    .fact-value { font-size: 22pt; font-weight: bold; width: 104pt; flex-shrink: 0; }
+    .fact-text { gap: 1pt; flex: 1; }
+    .fact-label { font-size: 12pt; }
+    .fact-note { font-size: 10.5pt; color: muted; }
 
-    .note {
-      color: muted;
-      font-size: 12pt;
-    }
-
-    .card {
-      background: surface;
-      border: 1pt solid border;
-      border-radius: 8pt;
-      padding: 12pt;
-      gap: 4pt;
-    }
-
-    .card-alert {
-      background: surface;
-      border: 1pt solid red;
-      border-radius: 8pt;
-      padding: 12pt;
-      gap: 4pt;
-    }
-
-    .big {
-      font-size: 28pt;
-      font-weight: bold;
-    }
+    .profile { font-size: 12pt; }
+    .summary { font-size: 12.5pt; }
   </style>
 
   <script>
-    // Load external data relative to the main deck directory
-    export const meta = loadJSON("data/meta.json");
-    export const rows = loadCSV("data/sales.csv");
+    // Internet use by World Bank region. Every figure on the slides is computed here from the two
+    // data files, so rerunning data/fetch_data.py and rebuilding refreshes the whole deck.
+    const profile = loadJSON("data/regions.json");
+    const rows = loadCSV("data/internet-use.csv");
 
-    const quarters = ["Q1", "Q2", "Q3", "Q4"];
+    export const [FIRST, LATEST] = profile.years;
+    export const years = [];
+    for (let y = FIRST; y <= LATEST; y++) years.push(y);
+    export const yearList = years.join(", ");
 
-    if (rows.length === 0) {
-      throw new Error("Sales file has no data rows");
+    // A region keeps its colour on every slide. A region added to the data needs a colour here.
+    const COLOR = {
+      "East Asia and Pacific": "teal",
+      "Europe and Central Asia": "purple",
+      "Latin America and Caribbean": "red",
+      "Middle East, North Africa, Afghanistan and Pakistan": "orange",
+      "North America": "navy",
+      "South Asia": "primary",
+      "Sub-Saharan Africa": "green",
+      "World": "subtle",
+    };
+
+    // Reconcile first: the build stops with a message if the two files disagree.
+    function check(ok, what) {
+      if (!ok) throw new Error("data does not reconcile: " + what);
     }
+    const places = [...profile.regions, profile.world];
+    check(rows.length === places.length * years.length, `internet-use.csv has ${rows.length} rows`);
 
-    for (const row of rows) {
-      if (!row.region || !quarters.includes(row.quarter) ||
-          !Number.isFinite(row.revenue) || !Number.isFinite(row.cost)) {
-        throw new Error("Each sales row requires region, quarter, numeric revenue and numeric cost");
-      }
-    }
-
-    export const regions = [...new Set(rows.map(r => r.region))];
-
-    // Aggregate regional performance
-    export const byRegion = regions.map(name => {
-      const regionRows = quarters.map(quarter => {
-        const matching = rows.filter(r => r.region === name && r.quarter === quarter);
-        if (matching.length !== 1) {
-          throw new Error(`Expected exactly one sales row for ${name} ${quarter}`);
-        }
-        return matching[0];
+    function shares(name) {
+      return years.map(year => {
+        const match = rows.filter(r => r.region === name && r.year === year);
+        check(match.length === 1, `${match.length} rows for ${name} in ${year}`);
+        check(match[0].share >= 0 && match[0].share <= 100, `${name} ${year} is not a percentage`);
+        return match[0].share;
       });
+    }
 
-      const totalRev = regionRows.reduce((sum, r) => sum + r.revenue, 0);
-      const totalCost = regionRows.reduce((sum, r) => sum + r.cost, 0);
-      const marginPct = Math.round(((totalRev - totalCost) / totalRev) * 100);
+    function describe(place) {
+      check(COLOR[place.name], `${place.name} has no colour`);
+      const series = shares(place.name);
+      const first = series[0];
+      const latest = series[series.length - 1];
+      return { ...place, color: COLOR[place.name], series, values: series.join(", "),
+               first, latest, gain: latest - first };
+    }
+    export const world = describe(profile.world);
+    const regions = profile.regions.map(describe);
 
-      return {
-        name,
-        color: regionRows[0].color,
-        revenue: totalRev.toFixed(1),
-        margin: marginPct,
-        series: regionRows.map(r => r.revenue).join(", "),
-      };
+    // The world is an average of the seven regions, so it must lie between the lowest and highest.
+    function between(value, all, what) {
+      check(value >= Math.min(...all) && value <= Math.max(...all), `world ${what} is outside the regional range`);
+    }
+    years.forEach((year, i) => between(world.series[i], regions.map(r => r.series[i]), `internet use in ${year}`));
+    for (const key of ["electricity", "gdpPerCapita"]) {
+      [0, 1].forEach(i => between(world[key][i], regions.map(r => r[key][i]), `${key} in ${profile.years[i]}`));
+    }
+
+    // Highlights, derived rather than typed. A loop hands each item to the template as a copy,
+    // so the highlights are stored as flags on the items instead of compared with ===.
+    export const ranked = regions.slice().sort((a, b) => b.latest - a.latest);
+    const leader = ranked[0];
+    export const laggard = ranked[ranked.length - 1];
+    export const fastest = regions.reduce((a, b) => (b.gain > a.gain ? b : a));
+    ranked.forEach((r, i) => {
+      r.rank = i + 1;
+      r.gap = r.latest - world.latest;
+      r.isLeader = r === leader;
+      r.isLaggard = r === laggard;
+      r.isFastest = r === fastest;
     });
+    export const allRose = regions.every(r => r.gain > 0);
+    check(laggard.gap < 0 && leader.gap > 0, "the world average is not between the leader and the laggard");
 
-    export const totalRevenue = rows.reduce((sum, r) => sum + r.revenue, 0).toFixed(1);
-    export const quarterList = quarters.join(", ");
+    // The lines a chart draws: a region against the world, or the world alone.
+    export const lines = r => (r.name === world.name ? [world] : [r, world]);
+    export const yearLabels = years.map(y => "’" + String(y).slice(2)).join(", ");
+
+    // Number formats. Shares and gaps are percentage points with one decimal.
+    export const num = v => Math.abs(v).toFixed(1);
+    export const pct = v => v.toFixed(1) + "%";
+    export const pts = v => (v < 0 ? "−" : "+") + num(v);
+    const usd = v => "$" + v.toLocaleString("en-US");
+    export const ordinal = n => n + (["th", "st", "nd", "rd"][n] || "th");  // enough for 7 regions
+
+    export function headline(r) {
+      if (r.isFastest) return `${r.short} added ${num(r.gain)} points since ${FIRST}, more than any other region`;
+      if (r.isLeader) return `${r.short} has the highest internet use of any region: ${pct(r.latest)} of people in ${LATEST}`;
+      if (r.isLaggard) return `${r.short} has the lowest internet use, ${num(r.gap)} points below the world average`;
+      return r.gap > 0
+        ? `${r.short} rose ${num(r.gain)} points to ${pct(r.latest)}, ${num(r.gap)} above the world average`
+        : `${r.short} rose ${num(r.gain)} points but is still ${num(r.gap)} below the world average`;
+    }
+
+    // The compact table on each region slide: one row per indicator, the region against the world.
+    export function profileRows(r) {
+      return [
+        { label: "Internet users (%)", a: r.first.toFixed(1), b: r.latest.toFixed(1), w: world.latest.toFixed(1) },
+        { label: "Access to electricity (%)", a: r.electricity[0].toFixed(1), b: r.electricity[1].toFixed(1), w: world.electricity[1].toFixed(1) },
+        { label: "GDP per capita ($, PPP)", a: usd(r.gdpPerCapita[0]), b: usd(r.gdpPerCapita[1]), w: usd(world.gdpPerCapita[1]) },
+      ];
+    }
+
+    // The closing summary for French-speaking readers: the same figures, formatted for French.
+    // Each region has its French name, and the name with its article for use in a sentence.
+    const FR = {
+      "East Asia and Pacific": ["Asie de l’Est et Pacifique", "l’Asie de l’Est et le Pacifique"],
+      "Europe and Central Asia": ["Europe et Asie centrale", "l’Europe et l’Asie centrale"],
+      "Latin America and Caribbean": ["Amérique latine et Caraïbes", "l’Amérique latine et les Caraïbes"],
+      "Middle East, North Africa, Afghanistan and Pakistan": ["Moyen-Orient, Afrique du Nord, Afghanistan et Pakistan",
+        "le Moyen-Orient, l’Afrique du Nord, l’Afghanistan et le Pakistan"],
+      "North America": ["Amérique du Nord", "l’Amérique du Nord"],
+      "South Asia": ["Asie du Sud", "l’Asie du Sud"],
+      "Sub-Saharan Africa": ["Afrique subsaharienne", "l’Afrique subsaharienne"],
+      "World": ["Monde", "le monde"],
+    };
+    for (const p of places) check(FR[p.name], `${p.name} has no French name`);
+    export const frName = r => FR[r.name][0];
+    export const frThe = r => FR[r.name][1];
+    export const fr = v => v.toLocaleString("fr-FR", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+    export const frInt = v => v.toLocaleString("fr-FR", { maximumFractionDigits: 0 });
   </script>
 
-  <!-- Reusable component definition -->
-  <component name="region-card">
-    <box class="{{ alert == 1 ? 'card-alert' : 'card' }}">
-      <p class="note">{{ name }}</p>
-      <p class="big" color="{{ accent }}">${{ revenue }}M</p>
-      <p class="note">{{ margin }}% margin</p>
-      <slot />
-    </box>
+  <!-- A fact with a value, a label and an optional note. Without a note, the fallback prints. -->
+  <component name="fact-card">
+    <row class="fact">
+      <p class="fact-value">{{ value }}</p>
+      <column class="fact-text">
+        <p class="fact-label">{{ label }}</p>
+        <slot name="note"><p class="fact-note">Percentage points of the population</p></slot>
+      </column>
+    </row>
   </component>
 
-  <!-- Slide 1: Summary Overview -->
-  <slide name="Executive Summary">
-    <p class="kicker">{{ meta.period }}</p>
-    <h1>{{ meta.title }}</h1>
+  <!-- The source line every English slide ends with. -->
+  <template id="source-note">
+    <p class="source">Source: World Bank, World Development Indicators, via Our World in Data (CC BY 4.0). Internet users: International Telecommunication Union. GDP per capita is in constant 2021 international dollars. MENAAP is the Middle East, North Africa, Afghanistan and Pakistan.</p>
+  </template>
 
-    <row gap="16pt">
-      <stat value="${{ totalRevenue }}M" label="total revenue" value-color="primary" />
-      <stat value="{{ regions.length }}" label="active regions" value-color="teal" />
-      <stat value="{{ rows.length }}" label="data rows parsed" value-color="purple" />
+  <slide name="All regions">
+    <h1 p-if="allRose">Internet use rose in every region since {{ FIRST }}, but {{ laggard.short }} is still {{ num(laggard.gap) }} points below the world</h1>
+    <h1 p-if="!allRose">{{ laggard.short }} is {{ num(laggard.gap) }} points below the world average in internet use</h1>
+    <row gap="18pt" align="center">
+      <p class="lead" flex="1">Share of people using the internet, {{ FIRST }}–{{ LATEST }}, ranked by {{ LATEST }}. Changes are in percentage points.</p>
+      <legend-item color="subtle" marker="square">World average</legend-item>
     </row>
-
-    <grid columns="3" gap="14pt">
-      <region-card p-for="r in byRegion"
-                   name="{{ r.name }}"
-                   revenue="{{ r.revenue }}"
-                   margin="{{ r.margin }}"
-                   accent="{{ r.color }}"
-                   alert="{{ r.margin < meta.targetMargin * 100 ? 1 : 0 }}">
-        <p class="note" p-if="r.margin < meta.targetMargin * 100">Below {{ meta.targetMargin * 100 }}% target</p>
-        <p class="note" p-if="r.margin >= meta.targetMargin * 100">On target</p>
-      </region-card>
+    <grid class="panels" columns="4" flex="1">
+      <column class="panel" p-for="r in [...ranked, world]">
+        <p class="panel-name">{{ r.short }}</p>
+        <p class="panel-value">{{ pct(r.latest) }}</p>
+        <p class="panel-note" p-if="!r.isFastest">{{ pts(r.gain) }} points since {{ FIRST }}</p>
+        <p class="panel-note" p-if="r.isFastest"><b>{{ pts(r.gain) }} points since {{ FIRST }}, the largest rise</b></p>
+        <chart kind="line" height="110pt" categories="{{ yearList }}"
+               alt="Internet users in {{ r.name }}, {{ FIRST }} to {{ LATEST }}: {{ pct(r.first) }} rising to {{ pct(r.latest) }}.">
+          <series p-for="s in lines(r)" name="{{ s.short }}" color="{{ s.color }}" values="{{ s.values }}" marker="none" />
+          <axis pos="left" min="0" max="100" major-interval="50" />
+          <axis pos="bottom" visible="false" />
+          <legend visible="false" />
+        </chart>
+      </column>
     </grid>
+    <source-note />
   </slide>
 
-  <!-- Dynamic Slides: Generated per region using p-for on <slide> -->
-  <slide p-for="r in byRegion" name="{{ r.name }}">
-    <p class="kicker">Region {{ regions.indexOf(r.name) + 1 }} of {{ regions.length }}</p>
-    <h1>{{ r.name }} Performance</h1>
-    <chart flex="1" kind="column" categories="{{ quarterList }}" show-values="true" alt="{{ r.name }} quarterly revenue in millions of dollars, in order from {{ quarterList }}: {{ r.series }}.">
-      <series name="Revenue ($M)" color="{{ r.color }}" values="{{ r.series }}" />
-      <legend visible="false" />
-    </chart>
-  </slide>
-
-  <!-- Slide 5: Strategic Highlights -->
-  <slide name="Highlights & Next Steps">
-    <h1>Strategic Highlights</h1>
-    <ul item-gap="8pt">
-      <li p-for="(h, i) in meta.highlights">
-        <b color="{{ h.good ? 'green' : 'red' }}">{{ i + 1 }}. {{ h.text }}</b>
-      </li>
-    </ul>
-
-    <row gap="12pt">
-      <process-step title="Extract" color="primary">Load CSV & JSON datasets</process-step>
-      <process-step title="Transform" color="teal">Validate & aggregate metrics</process-step>
-      <process-step title="Render" color="purple">Compile native slides</process-step>
+  <!-- One slide per region, in rank order -->
+  <slide p-for="r in ranked" name="{{ r.short }}">
+    <h1>{{ headline(r) }}</h1>
+    <p class="lead">{{ r.name }}: internet users went from {{ pct(r.first) }} to {{ pct(r.latest) }} of the population between {{ FIRST }} and {{ LATEST }}, while access to electricity reached {{ pct(r.electricity[1]) }}.</p>
+    <row flex="1" gap="26pt">
+      <chart kind="line" flex="3" categories="{{ yearLabels }}"
+             alt="Line chart of internet users as a share of the population, {{ FIRST }} to {{ LATEST }}. {{ r.name }} rose from {{ pct(r.first) }} to {{ pct(r.latest) }}; the world rose from {{ pct(world.first) }} to {{ pct(world.latest) }}.">
+        <series p-for="s in lines(r)" name="{{ s.short }}" color="{{ s.color }}" values="{{ s.values }}"
+                marker="none" label-points="{{ years.length - 1 }}" format='"{{ s.short }} "0.0"%"' />
+        <axis pos="left" min="0" max="100" major-interval="25" />
+        <!-- The plot stops short of the right edge, so the end labels sit beside the lines, not on them -->
+        <plot-area x="0.08" y="0.08" w="0.64" h="0.82" />
+        <legend visible="false" />
+      </chart>
+      <column flex="2" gap="10pt">
+        <fact-card value="{{ pct(r.latest) }}" label="used the internet in {{ LATEST }}">
+          <p slot="note" class="fact-note">{{ ordinal(r.rank) }} of {{ ranked.length }} regions</p>
+        </fact-card>
+        <fact-card value="{{ pts(r.gain) }} pts" label="change since {{ FIRST }}">
+          <p slot="note" class="fact-note" p-if="r.isFastest">The largest rise of any region</p>
+        </fact-card>
+        <fact-card value="{{ pts(r.gap) }} pts" label="against the world average">
+          <p slot="note" class="fact-note">World: {{ pct(world.latest) }} in {{ LATEST }}</p>
+        </fact-card>
+        <table class="profile" borders="horizontal" col-widths="2.3, 1, 1, 1">
+          <thead><tr><th>Indicator</th><th align="right">{{ FIRST }}</th><th align="right">{{ LATEST }}</th><th align="right">World</th></tr></thead>
+          <tbody>
+            <tr p-for="row in profileRows(r)"><td>{{ row.label }}</td><td align="right">{{ row.a }}</td><td align="right">{{ row.b }}</td><td align="right">{{ row.w }}</td></tr>
+          </tbody>
+        </table>
+      </column>
     </row>
+    <source-note />
+  </slide>
+
+  <!-- The same figures for French-speaking readers, formatted with toLocaleString("fr-FR") -->
+  <slide name="Résumé en français">
+    <h1>Internet : {{ fr(Math.abs(laggard.gap)) }} points séparent {{ frThe(laggard) }} de la moyenne mondiale</h1>
+    <p class="lead">Part de la population qui utilise Internet, accès à l’électricité et PIB par habitant, par région de la Banque mondiale.</p>
+    <row justify="space-around">
+      <stat value="{{ fr(world.latest) }}&nbsp;%" label="Monde" detail="part de la population en {{ LATEST }}" value-size="30" />
+      <stat value="+{{ fr(fastest.gain) }} points" label="{{ frName(fastest) }}" detail="plus forte hausse depuis {{ FIRST }}" value-size="30" />
+      <stat value="{{ fr(laggard.latest) }}&nbsp;%" label="{{ frName(laggard) }}" detail="taux le plus bas en {{ LATEST }}" value-size="30" />
+    </row>
+    <table class="summary" borders="horizontal" col-widths="3.2, 1, 1, 1, 1">
+      <thead><tr><th>Région</th><th align="right">Internet {{ FIRST }}</th><th align="right">Internet {{ LATEST }}</th><th align="right">Électricité {{ LATEST }}</th><th align="right">PIB/hab. {{ LATEST }}</th></tr></thead>
+      <tbody>
+        <tr p-for="r in ranked"><td>{{ frName(r) }}</td><td align="right">{{ fr(r.first) }}</td><td align="right">{{ fr(r.latest) }}</td><td align="right">{{ fr(r.electricity[1]) }}</td><td align="right">{{ frInt(r.gdpPerCapita[1]) }}</td></tr>
+      </tbody>
+      <tfoot>
+        <tr><td>{{ frName(world) }}</td><td align="right">{{ fr(world.first) }}</td><td align="right">{{ fr(world.latest) }}</td><td align="right">{{ fr(world.electricity[1]) }}</td><td align="right">{{ frInt(world.gdpPerCapita[1]) }}</td></tr>
+      </tfoot>
+    </table>
+    <p class="source">Internet et électricité : % de la population. PIB par habitant : dollars internationaux constants de 2021 (PPA). Source : Banque mondiale, Indicateurs du développement dans le monde, via Our World in Data (CC BY 4.0) ; utilisateurs d’Internet : Union internationale des télécommunications.</p>
   </slide>
 </deck>

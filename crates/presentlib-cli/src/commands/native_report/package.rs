@@ -1,4 +1,5 @@
 use std::collections::BTreeMap;
+use std::io::{Read, Seek};
 use std::path::Path;
 
 use presentlib_ir::security::{limits, read_input, read_zip_part};
@@ -7,13 +8,40 @@ use presentlib_ir::{SlideAdvance, Transition};
 use crate::pipeline::CliResult;
 
 use super::Counts;
+use super::audio::{self, AudioEvent};
 
 #[derive(Default)]
 pub(super) struct PackageScan {
     pub(super) combined: Counts,
     pub(super) slides: BTreeMap<usize, Counts>,
+    pub(super) effective_slides: BTreeMap<usize, Counts>,
     pub(super) playback: BTreeMap<usize, (Option<Transition>, SlideAdvance)>,
     pub(super) animations: BTreeMap<usize, Vec<String>>,
+    pub(super) audio: BTreeMap<usize, Vec<AudioEvent>>,
+}
+
+pub(super) fn read_part(
+    archive: &mut zip::ZipArchive<impl Read + Seek>,
+    part_name: &str,
+    remaining: &mut u64,
+) -> CliResult<Option<Vec<u8>>> {
+    let part = match archive.by_name(part_name) {
+        Ok(part) => part,
+        Err(zip::result::ZipError::FileNotFound) => return Ok(None),
+        Err(error) => return Err(error.into()),
+    };
+    let size = part.size();
+    Ok(Some(read_zip_part(part, size, remaining)?))
+}
+
+pub(super) fn parse_part(bytes: &[u8]) -> CliResult<roxmltree::Document<'_>> {
+    Ok(roxmltree::Document::parse_with_options(
+        std::str::from_utf8(bytes)?,
+        roxmltree::ParsingOptions {
+            nodes_limit: u32::try_from(limits().template_nodes).unwrap_or(u32::MAX),
+            ..Default::default()
+        },
+    )?)
 }
 
 pub(super) fn effective_transition(effect: Transition) -> Transition {
@@ -29,6 +57,7 @@ pub(super) fn scan_package(path: &Path) -> CliResult<PackageScan> {
     let limits = limits();
     let mut remaining = limits.zip_total_bytes;
     let mut scan = PackageScan::default();
+    let mut media = audio::MediaCache::default();
     for index in 0..archive.len() {
         let part = archive.by_index(index)?;
         let name = part.name()?.into_owned();
@@ -39,7 +68,6 @@ pub(super) fn scan_package(path: &Path) -> CliResult<PackageScan> {
         else {
             continue;
         };
-        let counts = scan.slides.entry(slide).or_default();
         let size = part.size();
         let xml = read_zip_part(part, size, &mut remaining)
             .map_err(|error| format!("{name}: {error}"))?;
@@ -50,28 +78,55 @@ pub(super) fn scan_package(path: &Path) -> CliResult<PackageScan> {
                 ..Default::default()
             },
         )?;
-        count_slide_signatures(&doc, counts);
+        let counts = scan.slides.entry(slide).or_default();
+        let effective_counts = scan.effective_slides.entry(slide).or_default();
+        count_slide_signatures(&doc, counts, effective_counts);
+        let mut signatures =
+            super::smartart::signatures(&doc, slide, &mut archive, &mut remaining)?;
+        signatures.extend(super::charts::signatures(
+            &doc,
+            slide,
+            &mut archive,
+            &mut remaining,
+        )?);
+        signatures.extend(doc.descendants().filter_map(video_timing_signature));
+        for key in signatures {
+            *counts.entry(key.clone()).or_default() += 1;
+            *effective_counts.entry(key).or_default() += 1;
+        }
         let animations = animation_signatures(&doc);
         if !animations.is_empty() {
             scan.animations.insert(slide, animations);
         }
-        let (effect, advance) = presentlib_decompile::slide_transition(std::str::from_utf8(&xml)?)?;
+        let (effect, advance, sound) =
+            presentlib_decompile::slide_transition_with_sound(std::str::from_utf8(&xml)?)?;
+        let events = audio::scan_slide(
+            &doc,
+            sound.as_deref(),
+            slide,
+            &mut archive,
+            &mut media,
+            &mut remaining,
+        )?;
+        if !events.is_empty() {
+            scan.audio.insert(slide, events);
+        }
         if effect.is_some() || !advance.is_default() {
             scan.playback.insert(slide, (effect, advance));
         }
         if let Some(effect) = effect {
             let effective = effective_transition(effect);
-            *counts
-                .entry(format!("transition {}", serde_json::to_string(&effective)?))
-                .or_default() += 1;
+            let key = format!("transition {}", serde_json::to_string(&effective)?);
+            *counts.entry(key.clone()).or_default() += 1;
+            *effective_counts.entry(key).or_default() += 1;
         }
         if !advance.is_default() {
-            *counts
-                .entry(format!("advance {}", serde_json::to_string(&advance)?))
-                .or_default() += 1;
+            let key = format!("advance {}", serde_json::to_string(&advance)?);
+            *counts.entry(key.clone()).or_default() += 1;
+            *effective_counts.entry(key).or_default() += 1;
         }
     }
-    for counts in scan.slides.values() {
+    for counts in scan.effective_slides.values() {
         for (key, count) in counts {
             *scan.combined.entry(key.clone()).or_default() += count;
         }
@@ -79,15 +134,100 @@ pub(super) fn scan_package(path: &Path) -> CliResult<PackageScan> {
     Ok(scan)
 }
 
-fn animation_signatures(doc: &roxmltree::Document<'_>) -> Vec<String> {
-    use std::fmt::Write;
-    let shapes: BTreeMap<_, _> = doc
+fn video_timing_signature(video: roxmltree::Node<'_, '_>) -> Option<String> {
+    if !video.has_tag_name("video") {
+        return None;
+    }
+    let media = video
+        .children()
+        .find(|node| node.has_tag_name("cMediaNode"))?;
+    let clock = media.children().find(|node| node.has_tag_name("cTn"))?;
+    let placement = match video.parent().and_then(|list| list.parent()) {
+        Some(root) if root.attribute("nodeType") == Some("tmRoot") => "root",
+        _ => "nested",
+    };
+    let looping = clock.attribute("repeatCount") == Some("indefinite");
+    let muted = matches!(media.attribute("mute"), Some("1" | "true"));
+    Some(format!(
+        "video media timing placement={placement} loop={looping} muted={muted}"
+    ))
+}
+
+pub(super) fn animation_nodes<'a>(
+    doc: &'a roxmltree::Document<'a>,
+) -> impl Iterator<Item = roxmltree::Node<'a, 'a>> {
+    doc.descendants()
+        .filter(|node| node.has_tag_name("cTn") && node.attribute("presetID").is_some())
+}
+
+/// Name animation targets by their visible content. For visually identical targets, use
+/// their reading order on the slide to distinguish them across shape-tree reordering.
+pub(super) fn animation_targets<'a>(
+    doc: &'a roxmltree::Document<'a>,
+) -> BTreeMap<&'a str, (String, usize)> {
+    let mut targets: Vec<_> = doc
         .descendants()
         .filter(|node| node.has_tag_name("cNvPr"))
-        .filter_map(|node| node.attribute("id"))
-        .enumerate()
-        .map(|(ordinal, id)| (id, ordinal))
+        .filter_map(|props| {
+            let id = props.attribute("id")?;
+            let shape = props.parent()?.parent()?;
+            let props_frame = shape
+                .children()
+                .find(|node| matches!(node.tag_name().name(), "spPr" | "grpSpPr" | "xfrm"));
+            let transform = props_frame.and_then(|frame| {
+                if frame.has_tag_name("xfrm") {
+                    Some(frame)
+                } else {
+                    frame.children().find(|node| node.has_tag_name("xfrm"))
+                }
+            });
+            let origin =
+                transform.and_then(|frame| frame.children().find(|node| node.has_tag_name("off")));
+            let coordinate = |attr| {
+                origin
+                    .and_then(|off| off.attribute(attr)?.parse::<i64>().ok())
+                    .unwrap_or(0)
+            };
+            let name = props
+                .attribute("name")
+                .filter(|name| name.starts_with("!!"))
+                .unwrap_or("");
+            let text: String = shape
+                .descendants()
+                .filter(|node| node.has_tag_name("t"))
+                .filter_map(|node| node.text())
+                .collect();
+            let desc = props.attribute("descr").unwrap_or("");
+            let preset = props_frame.and_then(|frame| {
+                frame
+                    .children()
+                    .find(|node| node.has_tag_name("prstGeom"))?
+                    .attribute("prst")
+            });
+            let key = if name.is_empty() && text.is_empty() && desc.is_empty() {
+                format!("{:?} {:?}", shape.tag_name().name(), preset)
+            } else {
+                format!("{name:?} {text:?} {desc:?}")
+            };
+            Some((key, coordinate("y"), coordinate("x"), id))
+        })
         .collect();
+    targets.sort_by(|a, b| (&a.0, a.1, a.2).cmp(&(&b.0, b.1, b.2)));
+    let mut seen = BTreeMap::new();
+    targets
+        .into_iter()
+        .map(|(key, _, _, id)| {
+            let index = seen.entry(key.clone()).or_insert(0usize);
+            let target = (key, *index);
+            *index += 1;
+            (id, target)
+        })
+        .collect()
+}
+
+fn animation_signatures(doc: &roxmltree::Document<'_>) -> Vec<String> {
+    use std::fmt::Write;
+    let shapes = animation_targets(doc);
     let builds: BTreeMap<_, _> = doc
         .descendants()
         .find(|node| node.has_tag_name("bldLst"))
@@ -95,8 +235,7 @@ fn animation_signatures(doc: &roxmltree::Document<'_>) -> Vec<String> {
         .flat_map(|builds| builds.children())
         .filter_map(|build| Some(((build.attribute("spid")?, build.attribute("grpId")?), build)))
         .collect();
-    doc.descendants()
-        .filter(|node| node.has_tag_name("cTn") && node.attribute("presetID").is_some())
+    animation_nodes(doc)
         .map(|effect| {
             let mut out = String::new();
             if let Some(sequence) = effect
@@ -130,7 +269,7 @@ fn animation_signatures(doc: &roxmltree::Document<'_>) -> Vec<String> {
 fn write_animation_node(
     out: &mut String,
     node: roxmltree::Node<'_, '_>,
-    shapes: &BTreeMap<&str, usize>,
+    shapes: &BTreeMap<&str, (String, usize)>,
 ) {
     use std::fmt::Write;
 
@@ -141,6 +280,8 @@ fn write_animation_node(
     for attr in attrs {
         let value = attr.value();
         match attr.name() {
+            // Sound asset identity is compared separately using resolved media bytes.
+            "embed" | "name" if tag == "sndTgt" => {}
             "id" | "grpId" => {}
             "spid" => {
                 let _ = write!(out, " target={:?}", shapes.get(value));
@@ -160,7 +301,11 @@ fn write_animation_node(
     let _ = write!(out, "</{tag}>");
 }
 
-fn count_slide_signatures(doc: &roxmltree::Document<'_>, counts: &mut Counts) {
+fn count_slide_signatures(
+    doc: &roxmltree::Document<'_>,
+    counts: &mut Counts,
+    effective: &mut Counts,
+) {
     for element in doc.descendants().filter(roxmltree::Node::is_element) {
         let local = element.tag_name().name();
         for name in match local {
@@ -171,7 +316,9 @@ fn count_slide_signatures(doc: &roxmltree::Document<'_>, counts: &mut Counts) {
             _ => &[],
         } {
             if let Some(value) = element.attribute(*name) {
-                *counts.entry(format!("{local}@{name}={value}")).or_default() += 1;
+                let key = format!("{local}@{name}={value}");
+                *counts.entry(key.clone()).or_default() += 1;
+                *effective.entry(key).or_default() += 1;
             }
         }
         if let Some(fields) = signature_fields(local, element) {
@@ -182,9 +329,52 @@ fn count_slide_signatures(doc: &roxmltree::Document<'_>, counts: &mut Counts) {
                     let _ = write!(key, " {field}={value}");
                 }
             }
-            *counts.entry(key).or_default() += 1;
+            *counts.entry(key.clone()).or_default() += 1;
+            if let Some(key) = effective_signature(element, key) {
+                *effective.entry(key).or_default() += 1;
+            }
         }
     }
+}
+
+fn effective_signature(element: roxmltree::Node<'_, '_>, key: String) -> Option<String> {
+    match element.tag_name().name() {
+        "headEnd" | "tailEnd" if element.attribute("type").is_none_or(|kind| kind == "none") => {
+            None
+        }
+        "gd" => Some(round_rect_radius(element).map_or(key, |radius| {
+            format!("roundRect corner-radius={radius:.2}pt")
+        })),
+        _ => Some(key),
+    }
+}
+
+/// A roundRect's adjustment scales with its shorter side, so a reflow can change the raw
+/// adjustment while retaining the same visible radius. Compare at hundredth-point precision.
+fn round_rect_radius(guide: roxmltree::Node<'_, '_>) -> Option<f64> {
+    if guide.attribute("name") != Some("adj") {
+        return None;
+    }
+    let list = guide.parent().filter(|node| node.has_tag_name("avLst"))?;
+    let geometry = list.parent().filter(|node| {
+        node.has_tag_name("prstGeom") && node.attribute("prst") == Some("roundRect")
+    })?;
+    let xfrm = geometry
+        .parent()?
+        .children()
+        .find(|node| node.has_tag_name("xfrm"))?;
+    let size = xfrm.children().find(|node| node.has_tag_name("ext"))?;
+    let width = size.attribute("cx")?.parse::<u64>().ok()?;
+    let height = size.attribute("cy")?.parse::<u64>().ok()?;
+    let adjustment = guide
+        .attribute("fmla")?
+        .strip_prefix("val ")?
+        .parse::<i32>()
+        .ok()?;
+    Some(
+        width.min(height) as f64 * f64::from(adjustment.clamp(0, 50_000))
+            / (f64::from(presentlib_ir::units::EMU_PER_PT) * 100_000.0),
+    )
 }
 
 fn signature_fields(
@@ -202,6 +392,13 @@ fn signature_fields(
         "animEffect" => Some(&["transition", "filter"]),
         "headEnd" | "tailEnd" => Some(&["type", "w", "len"]),
         "ph" => Some(&["type", "idx"]),
+        "blipFill"
+            if element
+                .parent()
+                .is_some_and(|parent| parent.has_tag_name("spPr")) =>
+        {
+            Some(&[])
+        }
         "pRg" => Some(&["st", "end"]),
         "tabLst" | "buNone" | "bldP" | "miter" | "round" | "bevel" => Some(&[]),
         _ => None,
@@ -215,6 +412,31 @@ mod tests {
     use presentlib_ir::security::{CompileOptions, ResourceLimits};
 
     use super::{Counts, count_slide_signatures, scan_package};
+
+    #[test]
+    fn reports_effective_round_radius_and_ignores_inactive_arrowheads() {
+        let measure = |height: u32, adjustment: u32| {
+            let xml = format!(
+                r#"<sp><spPr><xfrm><ext cx="3556000" cy="{height}"/></xfrm>
+                    <prstGeom prst="roundRect"><avLst><gd name="adj" fmla="val {adjustment}"/></avLst></prstGeom>
+                    <ln><headEnd type="none"/><tailEnd type="triangle"/></ln>
+                </spPr></sp>"#
+            );
+            let doc = roxmltree::Document::parse(&xml).unwrap();
+            let mut raw = Counts::new();
+            let mut effective = Counts::new();
+            count_slide_signatures(&doc, &mut raw, &mut effective);
+            (raw, effective)
+        };
+        let (raw, original) = measure(508_000, 20_000);
+        let (_, rebuilt) = measure(2_374_900, 4278);
+        let (_, changed) = measure(508_000, 10_000);
+        assert!(raw.contains_key("headEnd type=none"));
+        assert!(original.contains_key("tailEnd type=triangle"));
+        assert!(!original.contains_key("headEnd type=none"));
+        assert_eq!(original, rebuilt);
+        assert_ne!(original, changed);
+    }
 
     #[test]
     fn slide_parts_share_the_report_archive_budget() {
@@ -277,7 +499,7 @@ mod tests {
         )
         .unwrap();
         let mut counts = Counts::new();
-        count_slide_signatures(&doc, &mut counts);
+        count_slide_signatures(&doc, &mut counts, &mut Counts::new());
         assert_eq!(
             counts,
             Counts::from([

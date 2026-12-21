@@ -1,0 +1,657 @@
+{
+ "source": "cargo metadata --no-deps --format-version 1; non-blank lines and #[test] attributes in crates/*/src and crates/*/tests",
+ "lines": "non-blank lines in .rs files, comments included",
+ "retrieved": "2026-12-20",
+ "commit": "5f0fdf7a",
+ "changedFiles": 205,
+ "crates": [
+  {
+   "name": "presentlib-charts",
+   "version": "0.8.0",
+   "path": "crates/presentlib-charts",
+   "description": "",
+   "deps": [
+    {
+     "name": "presentlib-fonts",
+     "kind": "normal",
+     "optional": false
+    },
+    {
+     "name": "presentlib-ir",
+     "kind": "normal",
+     "optional": false
+    },
+    {
+     "name": "presentlib-xml",
+     "kind": "normal",
+     "optional": false
+    }
+   ],
+   "srcFiles": 26,
+   "srcLines": 7666,
+   "unitTests": 34,
+   "testFiles": 2,
+   "testLines": 442,
+   "integrationTests": 6,
+   "snapshotFiles": 1
+  },
+  {
+   "name": "presentlib-cli",
+   "version": "0.8.0",
+   "path": "crates/presentlib-cli",
+   "description": "",
+   "deps": [
+    {
+     "name": "presentlib-decompile",
+     "kind": "normal",
+     "optional": false
+    },
+    {
+     "name": "presentlib-fonts",
+     "kind": "normal",
+     "optional": false
+    },
+    {
+     "name": "presentlib-ir",
+     "kind": "normal",
+     "optional": false
+    },
+    {
+     "name": "presentlib-layout",
+     "kind": "normal",
+     "optional": false
+    },
+    {
+     "name": "presentlib-parse",
+     "kind": "normal",
+     "optional": false
+    },
+    {
+     "name": "presentlib-pptx",
+     "kind": "normal",
+     "optional": false
+    },
+    {
+     "name": "presentlib-style",
+     "kind": "normal",
+     "optional": false
+    },
+    {
+     "name": "presentlib-svg",
+     "kind": "normal",
+     "optional": false
+    }
+   ],
+   "srcFiles": 26,
+   "srcLines": 4923,
+   "unitTests": 17,
+   "testFiles": 13,
+   "testLines": 4290,
+   "integrationTests": 85,
+   "snapshotFiles": 4
+  },
+  {
+   "name": "presentlib-decompile",
+   "version": "0.8.0",
+   "path": "crates/presentlib-decompile",
+   "description": "",
+   "deps": [
+    {
+     "name": "presentlib-ir",
+     "kind": "normal",
+     "optional": false
+    },
+    {
+     "name": "presentlib-layout",
+     "kind": "normal",
+     "optional": false
+    },
+    {
+     "name": "presentlib-parse",
+     "kind": "normal",
+     "optional": false
+    },
+    {
+     "name": "presentlib-pptx",
+     "kind": "normal",
+     "optional": false
+    },
+    {
+     "name": "presentlib-style",
+     "kind": "normal",
+     "optional": false
+    }
+   ],
+   "srcFiles": 42,
+   "srcLines": 10511,
+   "unitTests": 23,
+   "testFiles": 0,
+   "testLines": 0,
+   "integrationTests": 0,
+   "snapshotFiles": 0
+  },
+  {
+   "name": "presentlib-diagram",
+   "version": "0.8.0",
+   "path": "crates/presentlib-diagram",
+   "description": "Pure-Rust Mermaid flowchart and sequence diagram compiler producing native presentlib shapes and connectors.",
+   "deps": [
+    {
+     "name": "presentlib-ir",
+     "kind": "normal",
+     "optional": false
+    }
+   ],
+   "srcFiles": 16,
+   "srcLines": 3656,
+   "unitTests": 45,
+   "testFiles": 1,
+   "testLines": 341,
+   "integrationTests": 7,
+   "snapshotFiles": 1
+  },
+  {
+   "name": "presentlib-fonts",
+   "version": "0.8.0",
+   "path": "crates/presentlib-fonts",
+   "description": "Bundled metric-compatible fonts, a predictable family alias table and a font-database builder for hosts without system fonts (WebAssembly).",
+   "deps": [
+    {
+     "name": "presentlib-ir",
+     "kind": "normal",
+     "optional": false
+    }
+   ],
+   "srcFiles": 4,
+   "srcLines": 845,
+   "unitTests": 16,
+   "testFiles": 0,
+   "testLines": 0,
+   "integrationTests": 0,
+   "snapshotFiles": 0
+  },
+  {
+   "name": "presentlib-ir",
+   "version": "0.8.0",
+   "path": "crates/presentlib-ir",
+   "description": "",
+   "deps": [],
+   "srcFiles": 33,
+   "srcLines": 8443,
+   "unitTests": 40,
+   "testFiles": 1,
+   "testLines": 72,
+   "integrationTests": 1,
+   "snapshotFiles": 1
+  },
+  {
+   "name": "presentlib-layout",
+   "version": "0.8.0",
+   "path": "crates/presentlib-layout",
+   "description": "",
+   "deps": [
+    {
+     "name": "presentlib-diagram",
+     "kind": "normal",
+     "optional": false
+    },
+    {
+     "name": "presentlib-fonts",
+     "kind": "normal",
+     "optional": false
+    },
+    {
+     "name": "presentlib-ir",
+     "kind": "normal",
+     "optional": false
+    },
+    {
+     "name": "presentlib-math",
+     "kind": "normal",
+     "optional": false
+    },
+    {
+     "name": "presentlib-smartart",
+     "kind": "normal",
+     "optional": false
+    },
+    {
+     "name": "presentlib-style",
+     "kind": "normal",
+     "optional": false
+    },
+    {
+     "name": "presentlib-parse",
+     "kind": "dev",
+     "optional": false
+    }
+   ],
+   "srcFiles": 21,
+   "srcLines": 5625,
+   "unitTests": 18,
+   "testFiles": 3,
+   "testLines": 265,
+   "integrationTests": 17,
+   "snapshotFiles": 0
+  },
+  {
+   "name": "presentlib-math",
+   "version": "0.8.0",
+   "path": "crates/presentlib-math",
+   "description": "",
+   "deps": [
+    {
+     "name": "presentlib-ir",
+     "kind": "normal",
+     "optional": false
+    }
+   ],
+   "srcFiles": 7,
+   "srcLines": 2783,
+   "unitTests": 5,
+   "testFiles": 0,
+   "testLines": 0,
+   "integrationTests": 0,
+   "snapshotFiles": 0
+  },
+  {
+   "name": "presentlib-parse",
+   "version": "0.8.0",
+   "path": "crates/presentlib-parse",
+   "description": "",
+   "deps": [
+    {
+     "name": "presentlib-ir",
+     "kind": "normal",
+     "optional": false
+    },
+    {
+     "name": "presentlib-script",
+     "kind": "normal",
+     "optional": true
+    }
+   ],
+   "srcFiles": 25,
+   "srcLines": 8608,
+   "unitTests": 29,
+   "testFiles": 2,
+   "testLines": 365,
+   "integrationTests": 3,
+   "snapshotFiles": 1
+  },
+  {
+   "name": "presentlib-pptx",
+   "version": "0.8.0",
+   "path": "crates/presentlib-pptx",
+   "description": "",
+   "deps": [
+    {
+     "name": "presentlib-ir",
+     "kind": "normal",
+     "optional": false
+    },
+    {
+     "name": "presentlib-layout",
+     "kind": "normal",
+     "optional": false
+    },
+    {
+     "name": "presentlib-pptx-core",
+     "kind": "normal",
+     "optional": false
+    },
+    {
+     "name": "presentlib-pptx-shapes",
+     "kind": "normal",
+     "optional": false
+    },
+    {
+     "name": "presentlib-style",
+     "kind": "normal",
+     "optional": false
+    },
+    {
+     "name": "presentlib-svg",
+     "kind": "normal",
+     "optional": false
+    },
+    {
+     "name": "presentlib-xml",
+     "kind": "normal",
+     "optional": false
+    },
+    {
+     "name": "presentlib-parse",
+     "kind": "dev",
+     "optional": false
+    }
+   ],
+   "srcFiles": 20,
+   "srcLines": 5493,
+   "unitTests": 44,
+   "testFiles": 0,
+   "testLines": 0,
+   "integrationTests": 0,
+   "snapshotFiles": 3
+  },
+  {
+   "name": "presentlib-pptx-core",
+   "version": "0.8.0",
+   "path": "crates/presentlib-pptx-core",
+   "description": "Internal building blocks shared by the presentlib-pptx emitters (DrawingML helpers, package parts, per-slide emission state).",
+   "deps": [
+    {
+     "name": "presentlib-ir",
+     "kind": "normal",
+     "optional": false
+    },
+    {
+     "name": "presentlib-layout",
+     "kind": "normal",
+     "optional": false
+    },
+    {
+     "name": "presentlib-style",
+     "kind": "normal",
+     "optional": false
+    },
+    {
+     "name": "presentlib-xml",
+     "kind": "normal",
+     "optional": false
+    }
+   ],
+   "srcFiles": 3,
+   "srcLines": 901,
+   "unitTests": 0,
+   "testFiles": 0,
+   "testLines": 0,
+   "integrationTests": 0,
+   "snapshotFiles": 0
+  },
+  {
+   "name": "presentlib-pptx-shapes",
+   "version": "0.8.0",
+   "path": "crates/presentlib-pptx-shapes",
+   "description": "Internal shape, table, chart, SmartArt and picture emitters for presentlib-pptx.",
+   "deps": [
+    {
+     "name": "presentlib-charts",
+     "kind": "normal",
+     "optional": false
+    },
+    {
+     "name": "presentlib-ir",
+     "kind": "normal",
+     "optional": false
+    },
+    {
+     "name": "presentlib-layout",
+     "kind": "normal",
+     "optional": false
+    },
+    {
+     "name": "presentlib-math",
+     "kind": "normal",
+     "optional": false
+    },
+    {
+     "name": "presentlib-pptx-core",
+     "kind": "normal",
+     "optional": false
+    },
+    {
+     "name": "presentlib-smartart",
+     "kind": "normal",
+     "optional": false
+    },
+    {
+     "name": "presentlib-style",
+     "kind": "normal",
+     "optional": false
+    },
+    {
+     "name": "presentlib-xml",
+     "kind": "normal",
+     "optional": false
+    }
+   ],
+   "srcFiles": 23,
+   "srcLines": 6155,
+   "unitTests": 10,
+   "testFiles": 0,
+   "testLines": 0,
+   "integrationTests": 0,
+   "snapshotFiles": 0
+  },
+  {
+   "name": "presentlib-py",
+   "version": "0.8.0",
+   "path": "crates/presentlib-py",
+   "description": "",
+   "deps": [
+    {
+     "name": "presentlib-ir",
+     "kind": "normal",
+     "optional": false
+    },
+    {
+     "name": "presentlib-layout",
+     "kind": "normal",
+     "optional": false
+    },
+    {
+     "name": "presentlib-parse",
+     "kind": "normal",
+     "optional": false
+    },
+    {
+     "name": "presentlib-pptx",
+     "kind": "normal",
+     "optional": false
+    },
+    {
+     "name": "presentlib-style",
+     "kind": "normal",
+     "optional": false
+    },
+    {
+     "name": "presentlib-svg",
+     "kind": "normal",
+     "optional": false
+    }
+   ],
+   "srcFiles": 1,
+   "srcLines": 169,
+   "unitTests": 0,
+   "testFiles": 0,
+   "testLines": 0,
+   "integrationTests": 0,
+   "snapshotFiles": 0
+  },
+  {
+   "name": "presentlib-script",
+   "version": "0.8.0",
+   "path": "crates/presentlib-script",
+   "description": "",
+   "deps": [
+    {
+     "name": "presentlib-ir",
+     "kind": "normal",
+     "optional": false
+    }
+   ],
+   "srcFiles": 5,
+   "srcLines": 1622,
+   "unitTests": 8,
+   "testFiles": 0,
+   "testLines": 0,
+   "integrationTests": 0,
+   "snapshotFiles": 0
+  },
+  {
+   "name": "presentlib-smartart",
+   "version": "0.8.0",
+   "path": "crates/presentlib-smartart",
+   "description": "",
+   "deps": [
+    {
+     "name": "presentlib-ir",
+     "kind": "normal",
+     "optional": false
+    },
+    {
+     "name": "presentlib-xml",
+     "kind": "normal",
+     "optional": false
+    }
+   ],
+   "srcFiles": 19,
+   "srcLines": 5677,
+   "unitTests": 5,
+   "testFiles": 0,
+   "testLines": 0,
+   "integrationTests": 0,
+   "snapshotFiles": 0
+  },
+  {
+   "name": "presentlib-style",
+   "version": "0.8.0",
+   "path": "crates/presentlib-style",
+   "description": "",
+   "deps": [
+    {
+     "name": "presentlib-ir",
+     "kind": "normal",
+     "optional": false
+    }
+   ],
+   "srcFiles": 23,
+   "srcLines": 6312,
+   "unitTests": 9,
+   "testFiles": 0,
+   "testLines": 0,
+   "integrationTests": 0,
+   "snapshotFiles": 1
+  },
+  {
+   "name": "presentlib-svg",
+   "version": "0.8.0",
+   "path": "crates/presentlib-svg",
+   "description": "",
+   "deps": [
+    {
+     "name": "presentlib-charts",
+     "kind": "normal",
+     "optional": false
+    },
+    {
+     "name": "presentlib-fonts",
+     "kind": "normal",
+     "optional": false
+    },
+    {
+     "name": "presentlib-ir",
+     "kind": "normal",
+     "optional": false
+    },
+    {
+     "name": "presentlib-layout",
+     "kind": "normal",
+     "optional": false
+    },
+    {
+     "name": "presentlib-math",
+     "kind": "normal",
+     "optional": false
+    },
+    {
+     "name": "presentlib-smartart",
+     "kind": "normal",
+     "optional": false
+    },
+    {
+     "name": "presentlib-style",
+     "kind": "normal",
+     "optional": false
+    },
+    {
+     "name": "presentlib-parse",
+     "kind": "dev",
+     "optional": false
+    }
+   ],
+   "srcFiles": 17,
+   "srcLines": 5380,
+   "unitTests": 14,
+   "testFiles": 0,
+   "testLines": 0,
+   "integrationTests": 0,
+   "snapshotFiles": 0
+  },
+  {
+   "name": "presentlib-wasm",
+   "version": "0.8.0",
+   "path": "crates/presentlib-wasm",
+   "description": "WebAssembly bindings: the playground Compiler session and the legacy compile_to_svgs/compile_to_pptx/lint_html exports.",
+   "deps": [
+    {
+     "name": "presentlib-fonts",
+     "kind": "normal",
+     "optional": false
+    },
+    {
+     "name": "presentlib-ir",
+     "kind": "normal",
+     "optional": false
+    },
+    {
+     "name": "presentlib-layout",
+     "kind": "normal",
+     "optional": false
+    },
+    {
+     "name": "presentlib-parse",
+     "kind": "normal",
+     "optional": false
+    },
+    {
+     "name": "presentlib-pptx",
+     "kind": "normal",
+     "optional": false
+    },
+    {
+     "name": "presentlib-style",
+     "kind": "normal",
+     "optional": false
+    },
+    {
+     "name": "presentlib-svg",
+     "kind": "normal",
+     "optional": false
+    }
+   ],
+   "srcFiles": 4,
+   "srcLines": 1754,
+   "unitTests": 25,
+   "testFiles": 0,
+   "testLines": 0,
+   "integrationTests": 0,
+   "snapshotFiles": 0
+  },
+  {
+   "name": "presentlib-xml",
+   "version": "0.8.0",
+   "path": "crates/presentlib-xml",
+   "description": "",
+   "deps": [],
+   "srcFiles": 1,
+   "srcLines": 189,
+   "unitTests": 6,
+   "testFiles": 0,
+   "testLines": 0,
+   "integrationTests": 0,
+   "snapshotFiles": 0
+  }
+ ]
+}

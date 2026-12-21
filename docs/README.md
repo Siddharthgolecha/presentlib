@@ -2,7 +2,7 @@
 
 **Presentations as code.** Compile slide-oriented HTML, supported CSS and optional build-time JavaScript into native, editable PowerPoint presentations and SVG previews. The Rust compiler does not require a headless browser. It is an experimental, early-development project; APIs, syntax and output may change or break. Pin tested versions and review generated slides.
 
-[Project vision](https://github.com/Siddharthgolecha/presentlib/blob/main/VISION.md) · [Real-world showcase](https://github.com/Siddharthgolecha/presentlib/tree/main/examples/showcase)
+[Project vision](https://github.com/Siddharthgolecha/presentlib/blob/main/VISION.md) · [Cookbook](guide/10-cookbook.md)
 
 Start with the [technical guide](guide/index.md) for complete decks and integrations, or choose a reference page below. To try presentlib without installing anything, use the experimental [online playground](playground.md).
 

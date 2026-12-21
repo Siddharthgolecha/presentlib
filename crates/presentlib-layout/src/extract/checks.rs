@@ -34,6 +34,34 @@ pub(super) fn check_slide_bounds(cx: &mut ExtractCtx<'_>, styled: &StyledNode, r
     }
 }
 
+/// An in-flow child can fit its own frame and still overrun its parent.
+pub(super) fn check_parent_height(
+    cx: &mut ExtractCtx<'_>,
+    parent: &StyledNode,
+    parent_layout: &Layout,
+    child: &StyledNode,
+    child_layout: &Layout,
+) {
+    let check_padding =
+        parent.node.tag == "slide" || parent.style.display == presentlib_style::Display::Grid;
+    let bottom = if check_padding {
+        parent_layout.size.height - parent_layout.padding.bottom - parent_layout.border.bottom
+    } else {
+        parent_layout.size.height
+    };
+    let excess = child_layout.location.y + child_layout.size.height - bottom;
+    if excess > TEXT_OVERFLOW_TOLERANCE_PT {
+        let area = if check_padding { " content area" } else { "" };
+        cx.warn(
+            child,
+            format!(
+                "<{}> extends {excess:.1}pt below the <{}>{area}",
+                child.node.tag, parent.node.tag
+            ),
+        );
+    }
+}
+
 /// Measure native table row minima using the actual resolved frame width.
 pub(super) fn check_table_fit(
     cx: &mut ExtractCtx<'_>,
@@ -64,6 +92,53 @@ pub(super) fn check_table_fit(
         );
     }
     heights
+}
+
+/// Warn when native auto-rotation and preview label skipping can differ.
+pub(super) fn check_line_categories(cx: &mut ExtractCtx<'_>, styled: &StyledNode, rect: Rect) {
+    let NodeKind::Chart(spec) = &styled.node.kind else {
+        return;
+    };
+    if spec.kind != presentlib_ir::ChartKind::Line
+        || spec.categories.len() < 2
+        || spec.axes.iter().any(|axis| {
+            axis.pos == presentlib_ir::AxisPos::Bottom
+                && (!axis.visible || axis.label_interval.is_some_and(|n| n > 0))
+        })
+    {
+        return;
+    }
+    let width = spec
+        .plot_area
+        .map_or(rect.width - 42.0, |plot| rect.width * plot.w);
+    let slot = width / spec.categories.len() as f32;
+    let mut measure = cx.text_measurer();
+    let constraints = TextConstraints {
+        font_size_override: Some(8.0),
+        wrap: false,
+        ..TextConstraints::wrapping(None)
+    };
+    let mut previous = None;
+    for (index, label) in spec
+        .categories
+        .iter()
+        .enumerate()
+        .filter(|(_, label)| !label.is_empty())
+    {
+        let paragraphs = [vec![presentlib_ir::RichSpan::plain(label)]];
+        let (measured, _) = measure.measure_paragraphs(&paragraphs, &styled.style, constraints);
+        let half = crate::text::text_wrap_width(measured) * 0.5;
+        if let Some((last_index, last_half)) = previous
+            && half + last_half + 2.0 > (index - last_index) as f32 * slot
+        {
+            cx.diag.advisory(
+                &styled.node,
+                "Crowded line chart category labels may rotate in PowerPoint. Set label-interval on the bottom axis to use the same interval in both outputs.",
+            );
+            return;
+        }
+        previous = Some((index, half));
+    }
 }
 
 /// Text overflow check and autofit. Returns the effective font size for the node.
@@ -116,11 +191,13 @@ pub(super) fn check_text_fit(cx: &mut ExtractCtx<'_>, styled: &StyledNode, layou
         );
     }
     let inner_w = (column_w - flow.indent.max(0.0)).max(1.0);
+    let tab_stops = styled.node.attrs.get("tab-stops").map(String::as_str);
     let bounds = TextFitBounds {
         width: inner_w,
         height: inner_h,
         columns: flow.columns,
         wrap,
+        tab_stops,
     };
     let mut text = cx.text_measurer();
     if autofit {
@@ -134,10 +211,19 @@ pub(super) fn check_text_fit(cx: &mut ExtractCtx<'_>, styled: &StyledNode, layou
                 font_size_override: Some(effective_font_size),
                 max_width_pt: Some(inner_w),
                 wrap,
+                tab_stops,
             },
         );
         let available_height = bounds.available_height(&styled.style, effective_font_size);
-        warn_text_overflow(cx, styled, (req_w, req_h), (inner_w, available_height));
+        // Measurement reserves extra horizontal room for font substitution in PowerPoint.
+        // Check the glyph advance itself when deciding whether the authored frame fits.
+        let glyph_width = crate::text::text_wrap_width(req_w);
+        warn_text_overflow(
+            cx,
+            styled,
+            (glyph_width, req_h),
+            (inner_w, available_height),
+        );
     }
     effective_font_size
 }

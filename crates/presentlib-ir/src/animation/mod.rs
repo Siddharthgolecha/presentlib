@@ -185,6 +185,9 @@ pub struct AnimationStep {
     pub delay_ms: Option<u32>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub trigger: Option<String>,
+    /// Keeps a sequence of effects on different objects bound to the same shape click.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub interactive_group: Option<u32>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub direction: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -265,6 +268,7 @@ impl AnimationStep {
             duration_ms: None,
             delay_ms: None,
             trigger: None,
+            interactive_group: None,
             direction: None,
             option: None,
             build: None,

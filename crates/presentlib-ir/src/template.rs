@@ -78,6 +78,9 @@ impl TemplatePackage {
         if needle.is_empty() {
             return None;
         }
+        if let Some(layout) = self.layouts.iter().find(|layout| layout.zip_path == needle) {
+            return Some(layout);
+        }
         self.layouts
             .iter()
             .find(|l| l.name.eq_ignore_ascii_case(needle))

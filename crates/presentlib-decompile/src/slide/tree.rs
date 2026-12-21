@@ -38,11 +38,33 @@ pub(super) fn parse_sp_tree_children(
             }
             _ => None,
         };
+        let binding = child
+            .children_elements()
+            .find_map(|nv| nv.child("nvPr")?.child("ph"))
+            .map(|ph| {
+                if let Some(index) = ph.attr("idx") {
+                    format!("idx:{index}")
+                } else {
+                    ph.attr("type").unwrap_or("idx:0").to_owned()
+                }
+            });
         if let Some(mut element) = parsed {
             if let Some(props) = child.children_elements().find_map(|nv| nv.child("cNvPr")) {
                 apply_non_visual_props(&mut element, props, scope);
             }
+            element.style.placeholder = binding;
             out.push(element);
+        } else if let Some(binding) = binding {
+            let name = child
+                .children_elements()
+                .find_map(|nv| nv.child("cNvPr")?.attr("name"))
+                .map(str::to_owned);
+            scope.warn(
+                ctx,
+                name,
+                "p:ph",
+                format!("placeholder binding omitted ({binding}): shape could not be recovered"),
+            );
         }
     }
 }
@@ -64,6 +86,14 @@ fn apply_non_visual_props(element: &mut ParsedElement, props: &XmlNode, scope: &
         .flat_map(XmlNode::children_elements)
         .filter_map(|ext| ext.child("decorative"))
         .any(|decorative| matches!(decorative.attr("val"), Some("1" | "true")));
+    element.style.authored_absolute = props
+        .child("extLst")
+        .into_iter()
+        .flat_map(XmlNode::children_elements)
+        .any(|ext| {
+            ext.attr("uri") == Some("{4C26FD85-7D7E-4C8A-8B3B-CC9F8C1E7AC0}")
+                && ext.child("absolute").is_some()
+        });
     if let Some(hlink) = props.child("hlinkClick") {
         element.style.tooltip = hlink
             .attr("tooltip")

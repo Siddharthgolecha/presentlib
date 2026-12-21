@@ -1,0 +1,38 @@
+<!--
+  The <q-circuit> component: places the primitives that circuit.js lays out. Shared by the quantum
+  cookbook recipes, which keep byte-identical copies of this file and of circuit.js.
+
+  <q-circuit spec="{{ BELL }}" x="40" y="96" width="420" height="120" prefix="bell" highlight="1" />
+
+  Props: spec (JSON description), x, y, width, height (points), prefix (names), highlight
+  (columns to tint), and optional alt, gate, label-width, ink, fill, tint, muted. README.md has the
+  full reference. Every gate gets a Morph name built from the prefix, so the same circuit on two
+  slides keeps each gate matched.
+-->
+<component name="q-circuit">
+  <shape p-for="t in qcircuit.draw(props).tints" kind="rounded" morph-id="{{ t.name }}" x="{{ t.x }}pt" y="{{ t.y }}pt"
+         width="{{ t.w }}pt" height="{{ t.h }}pt" fill="{{ t.fill }}" line="none" corner-adjustment="12%" decorative />
+  <group p-for="w in [qcircuit.draw(props).wires]" morph-id="{{ w.name }}" alt="{{ qcircuit.draw(props).alt }}" x="{{ w.x }}pt" y="{{ w.y }}pt"
+         width="{{ w.w }}pt" height="{{ w.h }}pt">
+    <connector p-for="c in w.segs" id="{{ c.id }}" x1="{{ c.x1 }}pt" y1="{{ c.y1 }}pt" x2="{{ c.x2 }}pt" y2="{{ c.y2 }}pt" arrow="none"
+               line="{{ w.ink }}" line-width="{{ w.lw }}pt" />
+  </group>
+  <p p-for="l in qcircuit.draw(props).labels" class="q-circuit-label" morph-id="{{ l.name }}" x="{{ l.x }}pt" y="{{ l.y }}pt" width="{{ l.w }}pt"
+     height="{{ l.h }}pt" size="{{ l.size }}pt" text-align="right" valign="middle" wrap="false">{{ l.base }}<sub p-if="l.sub">{{ l.sub }}</sub></p>
+  <shape p-for="b in qcircuit.draw(props).braces" kind="brace-down" morph-id="{{ b.name }}" x="{{ b.x }}pt" y="{{ b.y }}pt" width="{{ b.w }}pt"
+         height="{{ b.h }}pt" fill="none" line="{{ b.ink }}" line-width="0.75pt" decorative />
+  <p p-for="b in qcircuit.draw(props).braces" class="q-circuit-group" morph-id="{{ b.name }}-label" x="{{ b.tx }}pt" y="{{ b.ty }}pt" width="{{ b.tw }}pt"
+     height="{{ b.th }}pt" size="{{ b.size }}pt" color="{{ b.ink }}" text-align="center" valign="bottom" wrap="false">{{ b.label }}</p>
+  <shape p-for="b in qcircuit.draw(props).boxes" class="q-circuit-gate" morph-id="{{ b.name }}" x="{{ b.x }}pt" y="{{ b.y }}pt" width="{{ b.w }}pt"
+         height="{{ b.h }}pt" fill="{{ b.fill }}" line="{{ b.ink }}" line-width="{{ b.lw }}pt" color="{{ b.ink }}" size="{{ b.size }}pt"
+         text-align="center" valign="middle" padding="0" wrap="false">{{ b.text }}</shape>
+  <group p-for="g in qcircuit.draw(props).parts" morph-id="{{ g.name }}" x="{{ g.x }}pt" y="{{ g.y }}pt" width="{{ g.w }}pt" height="{{ g.h }}pt">
+    <connector p-for="c in g.links" from="#{{ c.from }}" to="#{{ c.to }}" from-anchor="bottom" to-anchor="top" arrow="none"
+               line="{{ c.color }}" line-width="{{ g.lw }}pt" />
+    <shape p-for="s in g.shapes" id="{{ s.id }}" kind="{{ s.kind }}" x="{{ s.x }}pt" y="{{ s.y }}pt" width="{{ s.w }}pt" height="{{ s.h }}pt"
+           fill="{{ s.fill }}" line="{{ s.line }}" line-width="{{ g.lw }}pt" decorative />
+    <connector p-for="c in g.segs" x1="{{ c.x1 }}pt" y1="{{ c.y1 }}pt" x2="{{ c.x2 }}pt" y2="{{ c.y2 }}pt" arrow="{{ c.arrow || 'none' }}"
+               arrow-end-width="small" arrow-end-length="small" dashed="{{ !!c.dashed }}" line="{{ c.color }}" line-width="{{ g.lw }}pt" />
+    <connector p-for="c in g.paths" points="{{ c.points }}" arrow="none" line="{{ c.color }}" line-width="{{ g.lw }}pt" />
+  </group>
+</component>

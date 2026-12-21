@@ -1,54 +1,202 @@
 <!doctype html>
-<deck title="Operations review">
-  <script>export const targetMet = true;</script>
-  <section name="Service">
-    <slide name="Service metrics" padding="30pt" gap="16pt">
-      <h1>Service metrics</h1>
-      <table col-widths="auto" borders="horizontal" width="850pt" height="150pt">
-        <thead><tr><th>Metric</th><th>Result</th><th>Achievement</th><th>Trend</th></tr></thead>
-        <tbody>
-          <tr>
-            <td valign="top" padding="6pt 10pt" border-left-color="primary"><p>Requests resolved</p><p>Within 24 hours</p></td>
-            <td bg="{{ targetMet ? '#DCFCE7' : '#FEE2E2' }}">91%</td>
-            <td><data-bar value="91" min="0" max="100" color="primary" track="#DBEAFE"/></td>
-            <td><sparkline values="78,84,83,88,91" color="primary"/></td>
-          </tr>
-        </tbody>
-      </table>
-      <chart kind="line" categories="Jan, Feb, Mar" width="700pt" height="210pt" alt="Demand rises from 20 to 29 cases.">
-        <series name="Demand" values="20,23,29">
-          <error-bars type="fixed" value="2" />
-        </series>
-        <data-table />
-        <callout series="0" point="2" dx="15pt" dy="-16pt">Peak demand</callout>
-      </chart>
-    </slide>
-  </section>
-  <section name="Budget">
-    <slide name="Budget bridge" padding="30pt" gap="16pt">
-      <h1>Budget bridge</h1>
-      <chart kind="waterfall" width="780pt" height="350pt" alt="Operating budget grows from 100 to 123.">
-        <item label="Opening" value="100" total />
-        <item label="New projects" value="30" />
-        <item label="Savings" value="-7" />
-        <item label="Closing" value="123" total />
-      </chart>
-    </slide>
-    <slide name="Intake and allocation" padding="30pt" gap="16pt">
-      <h1>Intake and allocation</h1>
-      <row gap="32pt">
-        <chart kind="funnel" width="400pt" height="330pt" alt="90 submissions narrowed to 15 accepted projects.">
-          <item label="Submitted" value="90" />
-          <item label="Reviewed" value="46" />
-          <item label="Accepted" value="15" />
+<!--
+  Operations review: A&E waiting times in NHS Scotland, from Public Health Scotland open data.
+
+  data/ae-scotland.csv   monthly attendances and waits, Scotland, by department type
+  data/ae-boards.csv     the same by NHS board, latest 13 months
+  operations-review.js   reconciliation checks, every figure and every status (build time only)
+
+  data/fetch_data.py regenerates the data files; data/SOURCES.md lists the datasets and licences.
+  The headlines are computed sentences: read them again when the data changes.
+-->
+<deck title="A&amp;E operations review: NHS Scotland" theme="default" size="16:9">
+  <style>
+    slide { padding: 28pt 40pt 16pt; gap: 8pt; }
+    h1 { font-size: 24pt; line-height: 1.15; }
+    .lead { font-size: 13pt; line-height: 1.3; color: muted; }
+    .source { font-size: 9pt; line-height: 1.25; color: muted; }
+
+    .panels { gap: 28pt; }
+    .panel { gap: 2pt; }
+    .panel-title { font-size: 12pt; font-weight: bold; }
+
+    .kpis { gap: 14pt; }
+    .kpi { background: surface; border-radius: 6pt; padding: 12pt 14pt; gap: 3pt; }
+    .kpi-label { font-size: 11pt; color: muted; }
+    .kpi-value { font-size: 26pt; font-weight: bold; }
+    .kpi-note { font-size: 10.5pt; line-height: 1.25; color: muted; }
+    .chip { font-size: 10.5pt; font-weight: bold; padding: 2pt 7pt; border-radius: 3pt; }
+
+    .facts { gap: 14pt; width: 220pt; justify-content: center; }
+    .fact { gap: 1pt; }
+    .fact-value { font-size: 20pt; font-weight: bold; }
+    .fact-label { font-size: 11pt; line-height: 1.25; color: muted; }
+    .rule { gap: 8pt; align-items: center; }
+    .rule-text { font-size: 11pt; line-height: 1.25; flex: 1; }
+
+    table { font-size: 10.5pt; }
+  </style>
+
+  <script src="operations-review.js"></script>
+
+  <slide name="Headline">
+    <h1>In {{ latest.month }}, {{ latest.pct }}% of A&amp;E patients in Scotland were seen within four hours, against a {{ STANDARD }}% standard</h1>
+
+    <row class="kpis">
+      <column class="kpi" flex="1">
+        <p class="kpi-label">Attendances</p>
+        <p class="kpi-value">{{ latest.attendances.value }}</p>
+        <p class="kpi-note">{{ latest.attendances.change }}% on {{ latest.prior }}</p>
+      </column>
+      <column class="kpi" flex="1">
+        <p class="kpi-label">Seen within 4 hours, all A&amp;E</p>
+        <p class="kpi-value">{{ latest.all.value }}</p>
+        <row gap="8pt" align="center">
+          <p class="chip" style="background: {{ latest.all.status.fill }}; color: {{ latest.all.status.ink }}">{{ latest.all.status.label }}</p>
+          <p class="kpi-note">{{ latest.prior }}: {{ latest.all.then }}</p>
+        </row>
+      </column>
+      <column class="kpi" flex="1">
+        <p class="kpi-label">Seen within 4 hours, EDs</p>
+        <p class="kpi-value">{{ latest.ed.value }}</p>
+        <row gap="8pt" align="center">
+          <p class="chip" style="background: {{ latest.ed.status.fill }}; color: {{ latest.ed.status.ink }}">{{ latest.ed.status.label }}</p>
+          <p class="kpi-note">{{ latest.prior }}: {{ latest.ed.then }}</p>
+        </row>
+      </column>
+      <column class="kpi" flex="1">
+        <p class="kpi-label">Waited over 12 hours in an ED</p>
+        <p class="kpi-value">{{ latest.twelve.value }}</p>
+        <p class="kpi-note">1 in {{ latest.twelve.oneIn }} ED patients. {{ latest.prior }}: {{ latest.twelve.then }}</p>
+      </column>
+    </row>
+
+    <row class="panels" flex="1">
+      <column class="panel" flex="1">
+        <p class="panel-title">Seen within four hours, %, last 13 months</p>
+        <chart kind="line" flex="1" categories="{{ recent.months }}"
+               alt="Share of A&amp;E patients seen within four hours over the last 13 months, all A&amp;E and emergency departments, every month below the {{ STANDARD }}% standard.">
+          <series name="All A&amp;E" color="primary" values="{{ recent.all }}" label-points="12" format="0.0" />
+          <series name="Emergency departments" color="teal" values="{{ recent.ed }}" label-points="12" format="0.0" />
+          <ref-line axis="left" value="{{ STANDARD }}" label="Standard {{ STANDARD }}%" color="muted" />
+          <axis pos="left" min="50" max="100" major-interval="10" />
+          <legend pos="top" />
         </chart>
-        <chart kind="treemap" width="400pt" height="330pt" alt="Project allocations by team and activity.">
-          <item path="Operations/Automation" value="28" />
-          <item path="Operations/Support" value="18" />
-          <item path="Engineering/Data" value="25" />
-          <item path="Engineering/Systems" value="19" />
+      </column>
+      <column class="facts" width="260pt">
+        <p class="panel-title">How a status is set</p>
+        <row class="rule" p-for="s in STATUS_KEY">
+          <p class="chip" style="background: {{ s.fill }}; color: {{ s.ink }}">{{ s.label }}</p>
+          <p class="rule-text">{{ s.rule }}</p>
+        </row>
+        <p class="rule-text">{{ latest.month }}: {{ boards.summary }}</p>
+      </column>
+    </row>
+    <p class="source">Source: Public Health Scotland, Monthly A&amp;E Activity and Waiting Times (Open Government Licence v3.0). All A&amp;E includes minor injuries units.</p>
+  </slide>
+
+  <slide name="Trend against the standard">
+    <h1>Scotland has not met the {{ STANDARD }}% four-hour standard over a calendar year since {{ history.lastMet }}, or in any month since {{ history.lastMetMonth }}</h1>
+    <p class="lead">After {{ history.before }}, the standard was met only from {{ history.spell }}, when attendances were {{ history.spellDrop }}% lower than a year earlier.</p>
+
+    <row class="panels" flex="1">
+      <column class="panel" flex="1">
+        <p class="panel-title">Seen within four hours, % of attendances, by calendar year</p>
+        <chart kind="line" flex="1" categories="{{ history.categories }}"
+               alt="Share seen within four hours by year from {{ history.firstYear }} to {{ history.current }}. All A&amp;E falls from above {{ STANDARD }}% to {{ history.currentPct }}%; emergency departments are lower every year.">
+          <series name="All A&amp;E" color="primary" values="{{ history.all }}" />
+          <series name="Emergency departments" color="teal" values="{{ history.ed }}" />
+          <ref-line axis="left" value="{{ STANDARD }}" label="Standard {{ STANDARD }}%" color="muted" />
+          <callout series="0" point="{{ history.lastMetAt }}" dx="40pt" dy="70pt">{{ history.lastMet }}: last year at the standard</callout>
+          <axis pos="left" min="50" max="100" major-interval="10" />
+          <legend pos="top" />
         </chart>
-      </row>
-    </slide>
-  </section>
+      </column>
+      <column class="facts">
+        <column class="fact">
+          <p class="fact-value">{{ history.run }} months</p>
+          <p class="fact-label">in a row below the standard, to {{ latest.month }}</p>
+        </column>
+        <column class="fact">
+          <p class="fact-value">{{ history.lastMetPct }}%</p>
+          <p class="fact-label">in {{ history.lastMet }}, the last full year at the standard</p>
+        </column>
+        <column class="fact">
+          <p class="fact-value">{{ history.currentPct }}%</p>
+          <p class="fact-label">in {{ history.current }} to {{ history.toDate }}; the lowest full year was {{ history.lowest }}, at {{ history.lowestPct }}%</p>
+        </column>
+      </column>
+    </row>
+    <p class="source">Source: Public Health Scotland, Monthly A&amp;E Activity and Waiting Times (OGL v3.0). {{ history.firstYear }} is the first full year of data; {{ history.current }}* is January to {{ history.toDate }}.</p>
+  </slide>
+
+  <slide name="Boards">
+    <h1>{{ boards.headline }}</h1>
+
+    <table borders="horizontal" header-fill="surface" width="880pt" height="410pt" col-widths="3.2, 1.6, 1.6, 1.5, 2.6, 2.6, 2">
+      <thead>
+        <tr><th scope="col">NHS board</th><th scope="col" align="right">Attendances</th><th scope="col" align="right">Within 4 hours</th><th scope="col" align="right">Change, pts</th><th scope="col">0 to 100%</th><th scope="col">Last 13 months</th><th scope="col" align="center">Status</th></tr>
+      </thead>
+      <tbody>
+        <tr p-for="r in boards.rows">
+          <th scope="row">{{ r.name }}</th>
+          <td align="right">{{ r.attendances }}</td>
+          <td align="right">{{ r.pct }}%</td>
+          <td align="right">{{ r.change }}</td>
+          <td><data-bar value="{{ r.value }}" min="0" max="100" color="primary" track="border" /></td>
+          <td><sparkline values="{{ r.trend }}" color="primary" /></td>
+          <td align="center" bg="{{ r.status.fill }}" color="{{ r.status.ink }}"><b>{{ r.status.label }}</b></td>
+        </tr>
+      </tbody>
+      <tfoot>
+        <tr>
+          <th scope="row">NHS Scotland</th>
+          <td align="right">{{ boards.total.attendances }}</td>
+          <td align="right">{{ boards.total.pct }}%</td>
+          <td align="right">{{ boards.total.change }}</td>
+          <td><data-bar value="{{ boards.total.value }}" min="0" max="100" color="primary" track="border" /></td>
+          <td><sparkline values="{{ boards.total.trend }}" color="primary" /></td>
+          <td align="center" bg="{{ boards.total.status.fill }}" color="{{ boards.total.status.ink }}"><b>{{ boards.total.status.label }}</b></td>
+        </tr>
+      </tfoot>
+    </table>
+    <spacer />
+    <p class="source">Source: Public Health Scotland (OGL v3.0). {{ latest.month }}; change is against {{ latest.prior }}. Improving: below {{ STANDARD }}% but higher than a year earlier. Worse: below {{ STANDARD }}% and no higher. Sparklines share no scale.</p>
+  </slide>
+
+  <slide name="Bridge and funnel">
+    <h1>Waits over four hours rose by {{ bridge.rise }} in a year; {{ bridge.first }} and {{ bridge.second }} account for {{ bridge.topShare }}% of the rise</h1>
+
+    <row class="panels" flex="1">
+      <column class="panel" flex="3">
+        <p class="panel-title">Patients waiting over four hours, {{ bridge.from }} to {{ bridge.to }}, by board</p>
+        <chart kind="waterfall" flex="1" format="#,##0"
+               alt="Patients waiting over four hours rise from {{ bridge.start }} in {{ latest.prior }} to {{ bridge.end }} in {{ latest.month }}, with the largest increases in {{ bridge.first }} and {{ bridge.second }}.">
+          <item label="{{ bridge.from }}" value="{{ bridge.start }}" total />
+          <item p-for="i in bridge.items" label="{{ i.label }}" value="{{ i.value }}" />
+          <item label="{{ bridge.to }}" value="{{ bridge.end }}" total />
+        </chart>
+      </column>
+      <column class="panel" flex="2">
+        <p class="panel-title">Emergency department waits, {{ latest.month }}</p>
+        <chart kind="funnel" flex="1" format="#,##0"
+               alt="Of emergency department attendances in {{ latest.month }}, {{ funnel.over4 }} waited over four hours, {{ funnel.over8 }} over eight and {{ funnel.over12 }} over twelve.">
+          <item p-for="s in funnel.stages" label="{{ s.label }}" value="{{ s.value }}" />
+        </chart>
+        <p class="lead">{{ funnel.over4Share }}% of ED patients waited over 4 hours, {{ funnel.over8Share }}% over 8 and {{ funnel.over12Share }}% over 12.</p>
+      </column>
+    </row>
+    <p class="source">Source: Public Health Scotland (OGL v3.0). The bridge covers all A&amp;E; the funnel covers emergency departments, where each stage is part of the one before.</p>
+  </slide>
+
+  <slide name="Where patients attend">
+    <h1>Emergency departments took {{ where.edShare }}% of {{ where.total }} A&amp;E attendances in a year; {{ where.top }} handled {{ where.topShare }}%</h1>
+    <p class="lead">Minor injuries units took the other {{ where.miuShare }}% and saw {{ where.miuPct }}% of their patients within four hours, against {{ where.edPct }}% at emergency departments.</p>
+
+    <chart kind="treemap" flex="1" show-values format="#,##0"
+           alt="A&amp;E attendances over 12 months by department type and board: emergency departments take {{ where.edShare }}%, led by {{ where.top }}.">
+      <item p-for="i in where.items" path="{{ i.path }}" value="{{ i.value }}" />
+    </chart>
+    <p class="source">Source: Public Health Scotland (OGL v3.0). Attendances, {{ where.from }} to {{ where.to }}, grouped by department type, then by NHS board.</p>
+  </slide>
 </deck>

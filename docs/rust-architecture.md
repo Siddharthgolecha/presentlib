@@ -7,6 +7,7 @@
 | Crate | Purpose |
 | :--- | :--- |
 | `presentlib-ir` | Typed `Deck`/`Slide`/`Node` IR, raw DOM, units (`pt`/`in`/`cm`/`px`/`%`), themes, CSS AST, transitions/animations |
+| `presentlib-fonts` | Bundled SIL OFL fonts, a predictable family fallback table and user-font management, for hosts without system fonts (the browser build) and for reproducible text measurement |
 | `presentlib-charts` | 14 chart kinds + combo charts, secondary Y-axis & trendlines: native `c:chartSpace` XML, embedded `.xlsx` workbook (PowerPoint "Edit Data"), and matching SVG |
 | `presentlib-math` | LaTeX compiler: native OMML, SVG, inline Unicode, and equation measuring |
 | `presentlib-diagram` | Pure-Rust Mermaid subset (flowchart, sequence): parser, layered layout, native shape/connector elements |
@@ -48,18 +49,19 @@ flowchart TD
     math[presentlib-math]
     diagram[presentlib-diagram]
     xml[presentlib-xml]
+    fonts[presentlib-fonts]
 
-    cli --> parse & style & layout & pptx & decompile & svg
+    cli --> parse & style & layout & pptx & decompile & svg & fonts
     py --> parse & style & layout & pptx & svg
-    wasm --> parse & style & layout & pptx & svg
+    wasm --> parse & style & layout & pptx & svg & fonts
     decompile --> parse & style & layout & pptx
     pptx --> core & shapes & svg & layout & style & xml
     shapes --> core & charts & smartart & math & layout & style & xml
     core --> layout & style & xml
-    svg --> charts & smartart & math & layout & style
-    layout --> style & math & smartart & diagram
+    svg --> charts & smartart & math & layout & style & fonts
+    layout --> style & math & smartart & diagram & fonts
     parse -.->|optional script feature| script
-    charts --> xml
+    charts --> xml & fonts
     smartart --> xml
 ```
 
@@ -70,8 +72,8 @@ Dependencies only point downward. A crate may depend on crates in lower layers, 
 | Layer | Crates | Depends on |
 | :--- | :--- | :--- |
 | 0. Foundation | `presentlib-ir`, `presentlib-xml` | No workspace crates (`xml` has none; `ir` has only external ones) |
-| 1. Engines | `presentlib-script`, `presentlib-style`, `presentlib-math`, `presentlib-diagram`, `presentlib-charts`, `presentlib-smartart` | Layer 0 only |
-| 2. Input and layout | `presentlib-parse`, `presentlib-layout` | `parse`: `ir` and, with its `script` feature, `script`. `layout`: `ir`, `style`, `math`, `diagram`, `smartart` |
+| 1. Engines | `presentlib-script`, `presentlib-style`, `presentlib-math`, `presentlib-diagram`, `presentlib-smartart`, `presentlib-fonts` | Layer 0 only |
+| 2. Input, layout and charts | `presentlib-parse`, `presentlib-layout`, `presentlib-charts` | `parse`: `ir` and, with its `script` feature, `script`. `layout`: `ir`, `style`, `math`, `diagram`, `smartart`, `fonts`. `charts`: `ir`, `xml`, `fonts` |
 | 3. Emitters | `presentlib-pptx-core`, `presentlib-svg` | Layers 0-2 |
 | 4. Shape emitters | `presentlib-pptx-shapes` | Layers 0-3 |
 | 5. PPTX facade | `presentlib-pptx` | `pptx-core`, `pptx-shapes` and layers 0-2 |
@@ -102,6 +104,7 @@ Large crates are split into focused modules; the public API of each crate is re-
 | `presentlib-pptx-shapes` | `lib.rs` (`emit_node`, `build_notes_tx_body`), `shapes/` (`geometry`, `text`, `picture`, `connector`), `text_body` (private; runs, text bodies, `RunStyle`), `codeblock`, `table`, `embedded`, `charts`, `smartart`, `svg_png` (SVG/poster PNG fallbacks) |
 | `presentlib-diagram` | `flowchart`, `sequence` (`SequenceLayout`), `layout/` (`layering` cycle removal and layers, `layered` dummy nodes and edge chains, `ordering` crossing minimisation, `coords` cross-axis placement and track alignment, `ports` node outlines at side centres, `routing` gaps, shared channels, orthogonal routes and label anchors, `placement` sizes and `FitTransform`, `emit`); entry point `compile_diagram` |
 | `presentlib-pptx` | `slide` (`emit_tree`), `package`, `animations`, `ooxml` |
+| `presentlib-fonts` | `lib.rs` (`bundled_font_system`, `preview_font_system`, `bundled_database`, `list_faces`, `add_user_font`), `catalog.rs` (`FontCatalog`, `resolve_family`), `bundled.rs` (the embedded faces) |
 | `presentlib-math` | `parser`, `omml`, `svg/` (`measure`, `render`, `inline`). Modules are private; use the functions re-exported from `lib.rs` |
 | `presentlib-svg` | `renderer`, `node`, `shapes`, `text`, `paint`, `connector`, `table/` (`mod`, `overlays`, `cell_text`), `widgets`, `media`, `embedded`, `codeblock`, `escape` |
 | `presentlib-decompile` | `package`, `theme`, `slide/` (`mod.rs` → `parse_slide`; `types`, `scope` (`SlideScope`), `transform`, `tree`, `sp`, `group`, `pic`, `connector`, `frame`, `style`, `notes`), `text`, `table`, `chart`, `smartart`, `animations`, `layout_infer/` (`mod`, `cards`, `cluster`, `geometry`), `emit/` (`EmitCtx`; `node`, `leaf`, `rich_text`, `table`, `chart`, `smartart`, `css`, `styles`, `format`, `deck`), `verify`, `xml_util` |

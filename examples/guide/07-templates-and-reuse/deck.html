@@ -1,30 +1,117 @@
 <!doctype html>
-<deck title="Regional Q3 Executive Briefing" template="corporate-template.pptx">
-  <!-- Slide 1: Branded title using the inherited template theme -->
-  <slide name="Executive Title" layout="Blank" padding="60pt 80pt" justify="center" gap="18pt">
-    <h1 style="font-size: 36pt; font-weight: bold; color: primary;">Regional Q3 Briefing</h1>
-    <p style="font-size: 18pt; color: muted;">EMEA Performance and Governance Update</p>
-  </slide>
+<!-- A deck on the corporate template. The template supplies the theme, the fonts and the layouts;
+     each slide picks a layout and binds its title, text, chart and table to the layout's
+     placeholders. Generate corporate-template.pptx first: bash build.sh -->
+<deck title="Government Major Projects Portfolio: delivery confidence at 31 March 2026"
+      author="Portfolio office" template="corporate-template.pptx" lang="en-GB">
+  <link rel="stylesheet" href="portfolio.css" />
+  <script src="portfolio.js"></script>
+  <style>
+    h1 { font-size: 24pt; font-weight: bold; color: text; }
+    .cover-title { font-size: 36pt; color: primary; }
+    .cover-subtitle { font-size: 16pt; color: muted; line-height: 1.3; }
+    .kpi { background: surface; border-radius: 6pt; padding: 12pt 14pt; gap: 2pt; }
+    .kpi-value { font-size: 26pt; font-weight: bold; color: primary; }
+    .kpi-label { font-size: 12pt; color: text; }
+    .mix-caption { font-size: 12pt; font-weight: bold; color: text; }
+    .mix-bar { height: 22pt; gap: 2pt; }
+    .mix-labels { gap: 2pt; }
+    .mix-label { gap: 1pt; }
+    .mix-label p { font-size: 11pt; color: text; }
+    .findings { font-size: 17pt; color: text; line-height: 1.3; }
+    table { font-size: 11pt; }
+    .source { font-size: 9pt; color: muted; }
+    .page { font-size: 9pt; color: muted; text-align: right; }
+  </style>
 
-  <!-- Slide 2: Content slide using the inherited template theme -->
-  <slide name="Regional Highlights" layout="Blank" padding="48pt 60pt" gap="20pt">
-    <h1 style="font-size: 28pt; font-weight: bold; color: primary;">EMEA Performance Summary</h1>
-    <grid columns="2" gap="20pt" flex="1">
-      <box bg="surface" padding="20pt" border="1pt solid #cbd5e1" border-radius="4pt" gap="10pt">
-        <p style="font-size: 13pt; font-weight: bold; color: muted;">REVENUE GROWTH</p>
-        <p style="font-size: 32pt; font-weight: bold; color: primary;">+28.4%</p>
-        <p style="font-size: 13pt; color: muted;">Exceeded quarterly regional target across enterprise accounts.</p>
-      </box>
-      <box bg="surface" padding="20pt" border="1pt solid #cbd5e1" border-radius="4pt" gap="10pt">
-        <p style="font-size: 13pt; font-weight: bold; color: muted;">RETENTION RATE</p>
-        <p style="font-size: 32pt; font-weight: bold; color: primary;">99.2%</p>
-        <p style="font-size: 13pt; color: muted;">Net revenue retention sustained across key banking partners.</p>
-      </box>
+  <slide name="Cover" layout="Title Slide" padding="0 48pt 56pt" justify="end" gap="14pt">
+    <h1 placeholder="title" class="cover-title">Three in four major projects are rated amber or red</h1>
+    <p placeholder="subTitle" class="cover-subtitle">The Government Major Projects Portfolio at
+      {{ REPORT.snapshot }}: delivery confidence, cost and schedule by department</p>
+    <grid columns="4" gap="12pt">
+      <column p-for="s in SUMMARY" class="kpi">
+        <p class="kpi-value">{{ s.value }}</p>
+        <p class="kpi-label">{{ s.label }}</p>
+      </column>
     </grid>
-    <notes>Highlight EMEA expansion drivers and customer renewal metrics.</notes>
+    <column gap="6pt">
+      <p class="mix-caption">Delivery confidence of all {{ REPORT.projects }} projects</p>
+      <row class="mix-bar">
+        <box p-for="m in MIX" flex="{{ m.count }}" bg="{{ m.color }}" border-radius="2pt" decorative />
+      </row>
+      <row class="mix-labels">
+        <column p-for="m in MIX" class="mix-label" flex="{{ m.count }}">
+          <p><b>{{ m.rating }}</b></p>
+          <p>{{ m.count }} · {{ m.pct }}%</p>
+        </column>
+      </row>
+    </column>
+    <p placeholder="ftr" class="source">{{ SOURCE }} Not an official publication.</p>
   </slide>
 
-  <!-- Slide 3: Reused slide imported from external approved presentation -->
-  <slide name="Mandatory Governance" pptx="corporate-template.pptx" slide-number="3"
-         preview="template-svg/slide-3.svg" />
+  <!-- The approved definitions slide, copied unchanged from the template file. -->
+  <slide name="Rating definitions" pptx="corporate-template.pptx" slide-number="1"
+         preview="build/template/slide-1.svg" />
+
+  <slide name="Ratings by department" layout="Chart and Table">
+    <h1 placeholder="title">Defence holds {{ MOD_RED }} of the {{ REPORT.ratings.Red }} red ratings; the costliest red
+      project is Defra’s farming programme</h1>
+    <chart placeholder="chart" kind="stacked_bar" categories="{{ DEPT_CHART.categories }}" gap-width="45"
+           alt="{{ DEPT_ALT }}">
+      <series p-for="(r, i) in RATINGS" name="{{ r }}" color="{{ RATING_COLOR[r] }}" values="{{ DEPT_CHART.values[i] }}" />
+      <axis pos="bottom" min="0" max="50" major-interval="10" />
+      <legend pos="top" />
+    </chart>
+    <table placeholder="tbl" col-widths="4.6, 1.3, 1.3, 1.1" header-fill="surface">
+      <thead>
+        <tr><th>Red-rated project</th><th>Dept</th><th align="right">Cost, £bn</th><th align="right">Ends</th></tr>
+      </thead>
+      <tbody>
+        <tr p-for="p in RED_TOP">
+          <td>{{ p.project }}</td><td>{{ p.department }}</td><td align="right">{{ p.cost }}</td><td align="right">{{ p.ends }}</td>
+        </tr>
+      </tbody>
+      <tfoot>
+        <tr><td colspan="2">All {{ RED_PUBLISHED.length }} red projects that publish a cost</td>
+          <td align="right">{{ RED_PUBLISHED_COST }}</td><td></td></tr>
+      </tfoot>
+    </table>
+    <p placeholder="ftr" class="source">{{ SOURCE }} Cost is whole-life cost in 2024-25 prices.</p>
+    <p placeholder="sldNum" class="page"><slide-number /></p>
+  </slide>
+
+  <slide name="Who rates" layout="Two Content">
+    <h1 placeholder="title">Independent reviews rate projects red almost three times as often as owners do</h1>
+    <ul placeholder="body" class="findings" item-gap="20pt">
+      <li>NISTA rated the {{ NISTA.projects }} projects it supported or reviewed in the six months to March 2026.
+        Senior responsible owners rated the other {{ SRO.projects }}.</li>
+      <li>Both put almost two thirds of their projects at amber: {{ NISTA.pct[1] }}% and {{ SRO.pct[1] }}%.</li>
+      <li>NISTA rated {{ NISTA.pct[0] }}% red and {{ NISTA.pct[2] }}% green. Owners rated {{ SRO.pct[0] }}% red and
+        {{ SRO.pct[2] }}% green.</li>
+      <li>NISTA’s group includes the projects it is already helping, so the two groups are not a like-for-like
+        comparison.</li>
+    </ul>
+    <chart placeholder="idx:2" kind="column" categories="Red, Amber, Green" gap-width="60" show-values
+           format='0"%"' alt="{{ WHO_ALT }}">
+      <series name="Rated by NISTA" color="primary" values="{{ NISTA.pct.join(', ') }}" />
+      <series name="Rated by the project’s SRO" color="purple" values="{{ SRO.pct.join(', ') }}" />
+      <axis pos="left" min="0" max="70" major-interval="10" title="Share of projects (%)" />
+      <legend pos="top" />
+    </chart>
+    <p placeholder="ftr" class="source">{{ SOURCE }}</p>
+    <p placeholder="sldNum" class="page"><slide-number /></p>
+  </slide>
+
+  <slide name="Schedule" layout="Title and Content">
+    <h1 placeholder="title">{{ GREEN_BY_2026 }} of the {{ REPORT.ratings.Green }} green-rated projects are due to finish by
+      the end of 2026</h1>
+    <chart placeholder="obj" kind="stacked_column" categories="{{ FINISH.categories }}" gap-width="40"
+           alt="{{ FINISH_ALT }}">
+      <series p-for="(r, i) in RATINGS" name="{{ r }}" color="{{ RATING_COLOR[r] }}" values="{{ FINISH.values[i] }}" />
+      <axis pos="left" min="0" max="30" major-interval="5" title="Projects" />
+      <legend pos="top" />
+    </chart>
+    <p placeholder="ftr" class="source">{{ SOURCE }} End year is the planned end date, or its mid estimate.</p>
+    <p placeholder="sldNum" class="page"><slide-number /></p>
+  </slide>
 </deck>

@@ -1,6 +1,6 @@
 /* presentlib: the launch film. Five tiles (tile-1 to tile-5) carry continuity: each scene places
    them with the rules at the end of this file, and Morph animates the move. Content without a
-   morph-id enters on a 100 ms beat grid (.s1 to .s21) after each transition. Palette and wordmark
+   morph-id enters on a sixteenth-note grid at 130 bpm (.s1 to .s21, 115 ms apart) after each transition. Palette and wordmark
    follow BRANDING.md. */
 :root {
   --font-heading: "Arial";
@@ -30,16 +30,16 @@ p { font-family: Arial; font-weight: bold; color: #172D38; }
 /* A chart build plays each category for the effect's duration, one after another. */
 .build { animation: pptx-entrance-wipe 150ms; animation-build: category; animation-effect-direction: bottom; }
 .build.quick { animation-duration: 100ms; }
-.s1 { animation-delay: 100ms; } .s2 { animation-delay: 200ms; } .s3 { animation-delay: 300ms; }
-.s4 { animation-delay: 400ms; } .s5 { animation-delay: 500ms; } .s6 { animation-delay: 600ms; }
-.s7 { animation-delay: 700ms; } .s8 { animation-delay: 800ms; } .s9 { animation-delay: 900ms; }
-.s10 { animation-delay: 1000ms; } .s11 { animation-delay: 1100ms; } .s12 { animation-delay: 1200ms; }
-.s13 { animation-delay: 1300ms; } .s14 { animation-delay: 1400ms; } .s15 { animation-delay: 1500ms; } .s16 { animation-delay: 1600ms; }
-.s17 { animation-delay: 1700ms; } .s20 { animation-delay: 2000ms; } .s21 { animation-delay: 2100ms; }
+.s1 { animation-delay: 115ms; } .s2 { animation-delay: 231ms; } .s3 { animation-delay: 346ms; }
+.s4 { animation-delay: 462ms; } .s5 { animation-delay: 577ms; } .s6 { animation-delay: 692ms; }
+.s7 { animation-delay: 808ms; } .s8 { animation-delay: 923ms; } .s9 { animation-delay: 1038ms; }
+.s10 { animation-delay: 1154ms; } .s11 { animation-delay: 1269ms; } .s12 { animation-delay: 1385ms; }
+.s13 { animation-delay: 1500ms; } .s14 { animation-delay: 1615ms; } .s15 { animation-delay: 1731ms; } .s16 { animation-delay: 1846ms; }
+.s17 { animation-delay: 1962ms; } .s20 { animation-delay: 2308ms; } .s21 { animation-delay: 2423ms; }
 
 /* ---------- Shared type ---------- */
-.ln { font-family: Menlo; font-weight: normal; font-size: 20pt; white-space: pre; color: #172D38; }
-.ln.sm { font-size: 16pt; }
+.ln { font-family: Menlo; font-weight: normal; font-size: 21pt; white-space: pre; color: #172D38; }
+.ln.sm { font-size: 14pt; }
 .ln .g { color: #0F7F78; }
 .ln .a { color: #64748B; }
 .mono { font-family: Menlo; font-weight: normal; font-size: 13pt; color: #64748B; }
@@ -82,10 +82,12 @@ slide.meet .tag-r { left: 798pt; }
 /* ---------- 9-13 What it makes possible, then the reveal ---------- */
 .ov { font-size: 72pt; line-height: 1.1; color: #F7F9F8; }
 /* The rocket's upper stages climb while the first stage falls away and fades. */
-.up { animation: pptx-motion-path-custom 1600ms 300ms; animation-path: path("M 0 0 L 0 -80"); }
-.drop { animation: pptx-motion-path-custom 1400ms 300ms, pptx-exit-fade 500ms 1100ms; animation-path: path("M 0 0 C 0 -40 0 40 0 213"), none; }
-.sk { font-size: 13pt; font-weight: normal; color: #C9DCD8; }
+.up { animation: pptx-motion-path-custom 1600ms 346ms; animation-path: path("M 0 0 L 0 -80"); }
+.drop { animation: pptx-motion-path-custom 1400ms 346ms, pptx-exit-fade 500ms 1269ms; animation-path: path("M 0 0 C 0 -40 0 40 0 213"), none; }
+.sk { font-size: 12.5pt; font-weight: normal; color: #C9DCD8; }
 .sk.teal-l { font-weight: bold; color: #48D0BF; }
+.tm { font-family: Menlo; font-size: 10.5pt; font-weight: normal; letter-spacing: 1pt; color: #8FA9A4; }
+.tm.teal-l { color: #48D0BF; font-weight: bold; }
 
 /* ---------- 14-17 Flank match cuts ---------- */
 .flank { position: absolute; left: 40pt; top: 236pt; width: 230pt; font-size: 54pt; text-align: right; }
@@ -119,15 +121,15 @@ slide.meet .tag-r { left: 798pt; }
   text-align: center; vertical-align: middle; }
 .step.on { background: #159A91; color: #FFFFFF; }
 .kcode { position: absolute; left: 72pt; top: 176pt; width: 390pt; gap: 16pt; }
-.ln.kl { font-size: 15pt; }
+.ln.kl { font-size: 16pt; }
 .kwho { position: absolute; left: 470pt; top: 176pt; width: 90pt; gap: 16pt; }
 .kwho p { font-family: Menlo; font-weight: normal; font-size: 15pt; color: #64748B; }
 .kwho p.teal { color: #159A91; }
 
 /* ---------- 26-27 The toolchain ---------- */
-.cl { font-family: Menlo; font-weight: normal; font-size: 17pt; white-space: pre; color: #E6EEEC; }
+.cl { font-family: Menlo; font-weight: normal; font-size: 19pt; white-space: pre; color: #E6EEEC; }
 .cl .g { color: #48D0BF; }
-.cc { font-family: Menlo; font-weight: normal; font-size: 14pt; color: #8FA9A4; }
+.cc { font-family: Menlo; font-weight: normal; font-size: 15pt; color: #8FA9A4; }
 .plab { font-size: 20pt; color: #FFFFFF; text-align: center; vertical-align: middle; }
 
 /* ---------- 28-38 Everything at once, then the film's own numbers ---------- */
@@ -135,6 +137,9 @@ slide.meet .tag-r { left: 798pt; }
 .mk { top: 196pt; font-size: 18pt; letter-spacing: 3pt; color: #48D0BF; }
 .mw { top: 224pt; font-size: 84pt; line-height: 1.1; color: #F7F9F8; }
 .tk { position: absolute; left: 0; top: 150pt; width: 960pt; font-size: 14pt; letter-spacing: 2pt; text-align: center; }
+.stat-card { background: #FFFFFF; border-radius: 14pt; box-shadow: 0 8pt 22pt rgba(23,45,56,0.09); }
+.stat-n { font-size: 46pt; line-height: 1.05; }
+.stat-l { font-family: Menlo; font-weight: normal; font-size: 12pt; letter-spacing: 1.5pt; color: #64748B; }
 
 /* ---------- 39-40 The close ---------- */
 .v { position: absolute; left: 64pt; width: 520pt; font-size: 72pt; line-height: 1.1; }
@@ -150,18 +155,18 @@ slide.meet .tag-r { left: 798pt; }
 .flat .tl { box-shadow: none; }
 
 slide.hook .t1 { left: 64pt; top: 330pt; width: 150pt; height: 96pt; background: #159A91; transform: rotate(-9deg); }
-slide.hook .t2 { left: 292pt; top: 372pt; width: 118pt; height: 118pt; background: #172D38; transform: rotate(7deg); animation: pptx-emphasis-teeter 600ms 700ms; }
+slide.hook .t2 { left: 292pt; top: 372pt; width: 118pt; height: 118pt; background: #172D38; transform: rotate(7deg); animation: pptx-emphasis-teeter 600ms 808ms; }
 slide.hook .t3 { left: 520pt; top: 54pt; width: 176pt; height: 84pt; background: #48D0BF; transform: rotate(-5deg); }
-slide.hook .t4 { left: 690pt; top: 344pt; width: 112pt; height: 74pt; background: #64748B; transform: rotate(13deg); animation: pptx-emphasis-teeter 600ms 900ms; }
+slide.hook .t4 { left: 690pt; top: 344pt; width: 112pt; height: 74pt; background: #64748B; transform: rotate(13deg); animation: pptx-emphasis-teeter 600ms 1038ms; }
 slide.hook .t5 { left: 800pt; top: 92pt; width: 130pt; height: 96pt; background: #DCE5E3; transform: rotate(-8deg); }
 
 /* The row pulses left to right once the words land. */
 slide.snap .tl { top: 356pt; width: 140pt; height: 88pt; animation: pptx-emphasis-pulse 300ms; }
-slide.snap .t1 { left: 82pt; background: #159A91; animation-delay: 800ms; }
-slide.snap .t2 { left: 246pt; background: #172D38; animation-delay: 900ms; }
-slide.snap .t3 { left: 410pt; background: #48D0BF; animation-delay: 1000ms; }
-slide.snap .t4 { left: 574pt; background: #64748B; animation-delay: 1100ms; }
-slide.snap .t5 { left: 738pt; background: #DCE5E3; animation-delay: 1200ms; }
+slide.snap .t1 { left: 82pt; background: #159A91; animation-delay: 923ms; }
+slide.snap .t2 { left: 246pt; background: #172D38; animation-delay: 1038ms; }
+slide.snap .t3 { left: 410pt; background: #48D0BF; animation-delay: 1154ms; }
+slide.snap .t4 { left: 574pt; background: #64748B; animation-delay: 1269ms; }
+slide.snap .t5 { left: 738pt; background: #DCE5E3; animation-delay: 1385ms; }
 
 /* Lines of code */
 slide.html .tl { height: 24pt; border-radius: 12pt; }
@@ -187,7 +192,7 @@ slide.editor .t1 { left: 40pt; top: 64pt; width: 540pt; height: 332pt; backgroun
 slide.editor .t2 { left: 40pt; top: 64pt; width: 540pt; height: 40pt; background: #E9EFED; border-radius: 12pt; box-shadow: none; }
 slide.editor .t3 { left: 612pt; top: 144pt; width: 308pt; height: 173pt; background: #FFFFFF; border-radius: 8pt; }
 slide.editor .t4 { left: 52pt; top: 72pt; width: 118pt; height: 32pt; background: #FFFFFF; border-radius: 8pt; box-shadow: none; }
-slide.editor .t5 { left: 472pt; top: 71pt; width: 96pt; height: 26pt; background: #172D38; border-radius: 13pt; box-shadow: none; animation: pptx-emphasis-pulse 300ms 2500ms; }
+slide.editor .t5 { left: 472pt; top: 71pt; width: 96pt; height: 26pt; background: #172D38; border-radius: 13pt; box-shadow: none; animation: pptx-emphasis-pulse 300ms 2885ms; }
 
 /* The editor slides off the left edge while the preview grows. Later scenes reuse these positions. */
 slide.output .t1 { left: -580pt; top: 64pt; width: 540pt; height: 380pt; background: #FFFFFF; border-radius: 12pt; }
@@ -255,16 +260,18 @@ slide.rt .t4 { left: 521pt; width: 176pt; background: #159A91; }
 slide.rt .t5 { left: 711pt; width: 150pt; }
 
 /* The PL mark, built from the tiles: stem, bowl, the L's two strokes and the bowl's counter */
-slide.verbs .t1 { left: 620pt; top: 150pt; width: 53pt; height: 189pt; background: #172D38; border-radius: 2pt; }
-slide.verbs .t2 { left: 620pt; top: 150pt; width: 150pt; height: 128pt; background: #172D38; border-radius: 40pt; }
-slide.verbs .t3 { left: 792pt; top: 203pt; width: 35pt; height: 119pt; background: #159A91; border-radius: 3pt; }
-slide.verbs .t4 { left: 695pt; top: 300pt; width: 132pt; height: 40pt; background: #159A91; border-radius: 3pt; }
-slide.verbs .t5 { left: 673pt; top: 198pt; width: 48pt; height: 31pt; background: #F7F9F8; border-radius: 0; }
 
 /* The same pieces over the wordmark's mark; they fade to reveal it. */
-slide.end .tl { animation: pptx-exit-fade 300ms 600ms; }
-slide.end .t1 { left: 261.5pt; top: 158.2pt; width: 19.9pt; height: 71.2pt; background: #172D38; border-radius: 1pt; }
-slide.end .t2 { left: 261.5pt; top: 158.2pt; width: 56.3pt; height: 48pt; background: #172D38; border-radius: 14.9pt; }
-slide.end .t3 { left: 326.1pt; top: 178.1pt; width: 13.2pt; height: 44.7pt; background: #159A91; border-radius: 1pt; }
-slide.end .t4 { left: 289.7pt; top: 214.5pt; width: 49.7pt; height: 14.9pt; background: #159A91; border-radius: 1pt; }
-slide.end .t5 { left: 281.4pt; top: 176.4pt; width: 18.2pt; height: 11.6pt; background: #F7F9F8; border-radius: 0; }
+
+/* Opening. The ink rectangle plays the dark background on the first two slides, so Morph keeps it
+   still while the mark grows; the zoomed mark covers it on the hook and stays through snap, so
+   nothing fades in view. At 100pt per unit the frame shows x 9.2-18.8, y 24.8-30.2 of the mark,
+   inside the P's stem (x 8-20). */
+.ink { position: absolute; left: 0; top: 0; width: 960pt; height: 540pt; background: #172D38; }
+.pl { position: absolute; left: 416pt; top: 214pt; width: 128pt; height: 112pt; }
+.pl.in { left: -920pt; top: -2480pt; width: 6400pt; height: 5600pt; }
+/* The brand mark beside the verbs, then Morph sets it in its place in the end card's wordmark
+   (.wm-light draws the lettering; translate(5 5) at 480pt / 290 units puts the mark here). */
+.pl.pl-verbs { left: 584.8pt; top: 123.6pt; width: 281.6pt; height: 246.4pt; }
+.pl.pl-end { left: 248.28pt; top: 148.28pt; width: 105.93pt; height: 92.69pt; }
+

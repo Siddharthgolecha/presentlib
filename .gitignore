@@ -29,11 +29,14 @@ build/
 ~$*
 *\[Auto-saved\]*
 *.pptx
-!examples/showcase/*/deck.pptx
+*.potx
 !examples/guide/10-cookbook/annual-review/deck.pptx
 !examples/guide/10-cookbook/escape-velocity/deck.pptx
 !examples/transitions/presentlib-trailer/deck.pptx
 examples/*.png
+
+# Licensed music and effects for the launch film's MP4 (tools/master_audio.py); never committed
+examples/transitions/presentlib-trailer/local-export/
 
 # Local quality-testing decks (not tracked)
 /quality-testing/

@@ -1,12 +1,12 @@
-/* Top Bar */
+/* Top bar */
 .top-bar {
   height: var(--header-height);
-  background-color: var(--bg-surface);
+  background-color: var(--bg-page);
   border-bottom: 1px solid var(--border-color);
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 0 10px;
+  padding: 0 12px 0 16px;
   gap: 12px;
   flex-shrink: 0;
   z-index: 20;
@@ -16,7 +16,8 @@
 .top-bar-right {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 2px;
+  min-width: 0;
 }
 
 .brand-link {
@@ -25,168 +26,209 @@
   gap: 8px;
   text-decoration: none;
   color: var(--text-main);
-  padding: 2px 4px;
+  padding: 2px;
   border-radius: var(--radius-sm);
 }
 
+.brand-link:hover {
+  text-decoration: none;
+}
+
 .brand-logo {
-  width: 22px;
-  height: 20px;
+  width: 24px;
+  height: 21px;
   flex-shrink: 0;
 }
 
 .brand-title {
   font-weight: 700;
-  font-size: var(--font-size-md);
-  letter-spacing: -0.2px;
+  font-size: 15px;
+  letter-spacing: -0.01em;
   color: var(--text-main);
 }
 
-.brand-separator {
-  color: var(--text-dim);
-  font-weight: 300;
-  margin: 0 2px;
-}
-
-.playground-title {
-  font-weight: 500;
-  font-size: var(--font-size-base);
+.product-label {
   color: var(--text-muted);
-  display: flex;
-  align-items: center;
-  gap: 6px;
+  margin: 0 4px 0 10px;
+  white-space: nowrap;
 }
 
-.tag-experimental {
-  font-size: 10px;
-  font-weight: 600;
-  padding: 1px 5px;
-  background-color: var(--accent-primary-subtle);
-  color: var(--accent-primary);
-  border-radius: var(--radius-xs);
-  text-transform: lowercase;
+.top-bar-divider {
+  width: 1px;
+  height: 20px;
+  background-color: var(--border-color);
+  margin: 0 10px;
+  flex-shrink: 0;
 }
 
 .btn-icon,
-.btn-top {
-  height: 26px;
-  padding: 0 8px;
+.btn-ghost,
+.btn-primary-top {
+  height: 30px;
   border-radius: var(--radius-sm);
-  font-size: var(--font-size-sm);
-  font-weight: 500;
+  gap: 6px;
+  white-space: nowrap;
+  transition: background-color var(--transition-fast), color var(--transition-fast);
+}
+
+.btn-icon {
+  width: 30px;
+  color: var(--text-muted);
+}
+
+.btn-ghost {
+  padding: 0 10px;
   color: var(--text-main);
-  background-color: var(--bg-surface);
-  border: 1px solid var(--border-color);
-  gap: 5px;
-  transition: background-color var(--transition-fast), border-color var(--transition-fast);
 }
 
 .btn-icon:hover,
-.btn-top:hover {
+.btn-ghost:hover {
   background-color: var(--bg-surface-hover);
-  border-color: var(--border-subtle);
+  color: var(--text-main);
 }
 
 .btn-icon:active,
-.btn-top:active {
+.btn-ghost:active {
   background-color: var(--bg-surface-active);
 }
 
-.btn-top.btn-primary {
-  background-color: var(--accent-primary);
-  color: var(--text-inverse);
-  border-color: var(--accent-primary);
+.project-title {
+  font-weight: 600;
+  padding-right: 8px;
+  min-width: 0;
 }
 
-.btn-top.btn-primary:hover {
-  background-color: var(--accent-primary-hover);
-  border-color: var(--accent-primary-hover);
+.project-title-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 32ch;
+}
+
+.project-title svg {
+  color: var(--text-muted);
+}
+
+.btn-primary-top {
+  padding: 0 10px 0 12px;
+  margin-left: 6px;
+  background-color: var(--primary-bg);
+  color: var(--primary-fg);
+  font-weight: 600;
+}
+
+.btn-primary-top:hover {
+  background-color: var(--primary-bg-hover);
+}
+
+.btn-primary-top:focus-visible {
+  outline-offset: 2px;
 }
 
 .top-bar-link {
-  font-size: var(--font-size-sm);
   color: var(--text-muted);
-  padding: 4px 6px;
+  padding: 0 9px;
+  height: 30px;
   border-radius: var(--radius-sm);
   text-decoration: none;
   display: inline-flex;
   align-items: center;
-  gap: 4px;
 }
 
 .top-bar-link:hover {
   color: var(--text-main);
-  background-color: var(--bg-surface-hover);
   text-decoration: none;
 }
 
-/* Notice Banner */
+.menu-anchor {
+  position: relative;
+}
+
+/* Notice */
 .notice-banner {
-  background-color: var(--color-warning-bg);
-  border-bottom: 1px solid var(--color-warning-border);
-  color: var(--color-warning-text);
-  font-size: var(--font-size-sm);
-  padding: 4px 12px;
+  min-height: var(--notice-height);
+  background-color: var(--bg-surface-subtle);
+  border-bottom: 1px solid var(--border-color);
+  color: var(--text-muted);
+  font-size: 12.5px;
+  padding: 4px 8px 4px 16px;
   display: flex;
   align-items: center;
-  justify-content: space-between;
   gap: 8px;
   flex-shrink: 0;
   z-index: 15;
 }
 
 .notice-banner-text {
-  display: flex;
-  align-items: center;
-  gap: 6px;
+  flex: 1;
+  min-width: 0;
+}
+
+.notice-banner strong {
+  color: var(--text-main);
+  font-weight: 600;
 }
 
 .notice-banner a {
-  color: var(--color-warning-text);
-  font-weight: 600;
+  color: var(--accent-text);
   text-decoration: underline;
+  text-underline-offset: 2px;
 }
 
 .notice-dismiss-btn {
-  background: none;
-  border: none;
-  color: var(--color-warning-text);
-  cursor: pointer;
-  padding: 2px 4px;
-  border-radius: var(--radius-xs);
-  font-size: 14px;
-  line-height: 1;
-}
-
-.notice-dismiss-btn:hover {
-  background-color: rgba(0, 0, 0, 0.05);
-}
-
-/* Mobile Tabs Header */
-.mobile-tabs {
-  display: none;
-  height: var(--tab-bar-height);
-  background-color: var(--bg-surface-subtle);
-  border-bottom: 1px solid var(--border-color);
+  width: 24px;
+  height: 24px;
+  border-radius: var(--radius-sm);
+  color: var(--text-muted);
   flex-shrink: 0;
 }
 
-.mobile-tab-btn {
-  flex: 1;
+.notice-dismiss-btn:hover {
+  background-color: var(--bg-surface-hover);
+  color: var(--text-main);
+}
+
+/* Tabs that mark the active one with a teal underline as wide as its label. */
+.underline-tab {
+  position: relative;
   height: 100%;
-  font-size: var(--font-size-sm);
-  font-weight: 500;
+  padding: 0 12px;
   color: var(--text-muted);
-  border-bottom: 2px solid transparent;
+  white-space: nowrap;
 }
 
-.mobile-tab-btn.active {
-  color: var(--accent-primary);
-  border-bottom-color: var(--accent-primary);
-  background-color: var(--bg-surface);
+.underline-tab:hover {
+  color: var(--text-main);
 }
 
-/* Main Split Area */
+.underline-tab.active {
+  color: var(--text-main);
+}
+
+.underline-tab.active::after {
+  content: "";
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: -1px;
+  height: 2px;
+  background-color: var(--accent-primary);
+}
+
+/* Mobile tabs */
+.mobile-tabs {
+  display: none;
+  height: var(--tab-bar-height);
+  background-color: var(--bg-page);
+  border-bottom: 1px solid var(--border-color);
+  flex-shrink: 0;
+  padding: 0 4px;
+}
+
+.mobile-tab-btn {
+  font-size: var(--font-size-base);
+}
+
+/* Main split area */
 .main-area {
   flex: 1;
   display: flex;
@@ -205,29 +247,35 @@
 
 .pane-editor {
   flex: 1 1 50%;
-  background-color: var(--bg-surface);
-  border-right: 1px solid var(--border-color);
+  background-color: var(--bg-page);
 }
 
 .pane-preview {
   flex: 1 1 50%;
-  background-color: var(--bg-page);
+  background-color: var(--bg-canvas);
   display: flex;
   flex-direction: column;
 }
 
-/* Splitter */
+/* Splitter: a hairline with a wider grab area. */
 .splitter {
-  width: 6px;
+  width: 1px;
   cursor: col-resize;
-  background-color: var(--bg-page);
-  border-left: 1px solid var(--border-color);
-  border-right: 1px solid var(--border-color);
+  background-color: var(--border-color);
   flex-shrink: 0;
   position: relative;
   z-index: 10;
   user-select: none;
   transition: background-color var(--transition-fast);
+}
+
+.splitter::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -3px;
+  right: -3px;
 }
 
 .splitter:hover,
@@ -237,17 +285,16 @@
   outline: none;
 }
 
-/* Compiling progress bar */
+/* Compiling progress line */
 .compiling-bar {
   position: absolute;
   top: 0;
   left: 0;
   right: 0;
   height: 2px;
-  background: linear-gradient(90deg, var(--brand-teal), var(--brand-mint));
+  background-color: var(--accent-primary);
   z-index: 100;
   transform: translateX(-100%);
-  transition: transform 300ms ease;
   pointer-events: none;
 }
 
@@ -261,60 +308,66 @@
   100% { transform: translateX(100%); }
 }
 
-/* Bottom Status Bar */
+/* Status bar, set like a slide footer */
 .status-bar {
   height: var(--status-bar-height);
-  background-color: var(--bg-surface);
+  background-color: var(--bg-page);
   border-top: 1px solid var(--border-color);
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 0 8px;
-  font-size: var(--font-size-xs);
+  gap: 16px;
+  padding: 0 10px 0 16px;
+  font-size: var(--font-size-sm);
   color: var(--text-muted);
   flex-shrink: 0;
   z-index: 20;
+  white-space: nowrap;
 }
 
 .status-left,
 .status-right {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 18px;
+  min-width: 0;
+}
+
+.status-left {
+  overflow: hidden;
 }
 
 .status-item {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: 6px;
 }
 
 .status-dot {
-  width: 8px;
-  height: 8px;
+  width: 7px;
+  height: 7px;
   border-radius: 50%;
   background-color: var(--text-dim);
 }
 
 .status-dot.status-idle { background-color: var(--color-success); }
-.status-dot.status-compiling { background-color: var(--brand-teal); animation: pulse 1s infinite alternate; }
+.status-dot.status-compiling { background-color: var(--accent-primary); animation: pulse 1s infinite alternate; }
 .status-dot.status-loading { background-color: var(--color-warning); animation: pulse 1s infinite alternate; }
 .status-dot.status-recovering { background-color: var(--color-warning); }
 .status-dot.status-failed { background-color: var(--color-error); }
 
 @keyframes pulse {
-  0% { opacity: 0.5; }
+  0% { opacity: 0.4; }
   100% { opacity: 1; }
 }
 
 .btn-status {
-  height: 20px;
+  height: 22px;
   padding: 0 6px;
-  border-radius: var(--radius-xs);
-  font-size: var(--font-size-xs);
+  border-radius: var(--radius-sm);
+  font-size: var(--font-size-sm);
   color: var(--text-muted);
-  background: transparent;
-  gap: 4px;
+  gap: 6px;
 }
 
 .btn-status:hover {
@@ -330,19 +383,23 @@
   color: var(--color-warning);
 }
 
-/* Collapsible Bottom Panel */
+.btn-status.has-info {
+  color: var(--color-info);
+}
+
+/* Collapsible bottom panel */
 .bottom-panel {
   position: absolute;
   bottom: var(--status-bar-height);
   left: 0;
   right: 0;
-  height: 200px;
-  background-color: var(--bg-surface);
-  border-top: 1px solid var(--border-color);
+  height: 220px;
+  background-color: var(--bg-page);
+  border-top: 1px solid var(--border-subtle);
   display: flex;
   flex-direction: column;
   z-index: 18;
-  box-shadow: 0 -2px 8px rgba(0, 0, 0, 0.08);
+  box-shadow: var(--shadow-float);
 }
 
 .bottom-panel.collapsed {
@@ -350,59 +407,68 @@
 }
 
 .bottom-panel-header {
-  height: 28px;
-  background-color: var(--bg-surface-subtle);
+  height: 34px;
   border-bottom: 1px solid var(--border-color);
   display: flex;
-  align-items: center;
+  align-items: stretch;
   justify-content: space-between;
-  padding: 0 8px;
+  padding: 0 8px 0 4px;
+  flex-shrink: 0;
 }
 
 .bottom-panel-tabs {
   display: flex;
-  align-items: center;
-  gap: 4px;
+  align-items: stretch;
 }
 
-.bottom-panel-tab {
+.bottom-panel-close {
+  align-self: center;
+  width: 24px;
   height: 24px;
-  padding: 0 8px;
-  font-size: var(--font-size-xs);
-  font-weight: 500;
+  border-radius: var(--radius-sm);
   color: var(--text-muted);
-  border-radius: var(--radius-xs);
 }
 
-.bottom-panel-tab.active {
-  background-color: var(--bg-surface);
+.bottom-panel-close:hover {
+  background-color: var(--bg-surface-hover);
   color: var(--text-main);
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
+}
+
+.tab-count {
+  margin-left: 6px;
+  color: var(--text-dim);
 }
 
 .bottom-panel-body {
   flex: 1;
   overflow-y: auto;
-  font-size: var(--font-size-xs);
+  font-size: var(--font-size-sm);
 }
 
-/* Responsive layout (<760px) */
+/* Narrow screens (<760px) */
 @media (max-width: 759px) {
+  /* Keep the mark, the project title and the actions; Export keeps its aria-label. */
   .top-bar-link,
-  .top-bar-spacer,
-  .brand-separator,
-  .playground-title {
+  .top-bar-divider,
+  .top-bar-help,
+  .brand-title,
+  .product-label,
+  .btn-ghost[data-testid="share"] span,
+  .btn-primary-top span {
     display: none;
   }
 
+  .btn-primary-top {
+    padding: 0 8px;
+  }
+
   .top-bar {
-    padding: 0 6px;
+    padding: 0 6px 0 10px;
     gap: 6px;
   }
 
-  .top-bar-left,
-  .top-bar-right {
-    gap: 4px;
+  .project-title-text {
+    max-width: 18ch;
   }
 
   .mobile-tabs {
@@ -424,7 +490,6 @@
     display: none;
   }
 
-  /* Status bar on mobile: compact view */
   .status-bar .status-item:not([data-testid="compiler-status"]) {
     display: none !important;
   }

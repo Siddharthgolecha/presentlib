@@ -91,7 +91,25 @@ impl SheetParser<'_> {
                         format_args!("unsupported or invalid CSS selector `{prelude}`"),
                     );
                 } else {
-                    let mut declarations = parse_declarations(block);
+                    let mut declarations = Vec::new();
+                    let mut audio_spans = Vec::new();
+                    let mut previous = self.original_offset(input);
+                    let mut position = self.span(input);
+                    for (decl, at) in declarations_with_source(block) {
+                        if matches!(
+                            decl.name.strip_prefix("-presentlib-").unwrap_or(&decl.name),
+                            "animation-sound"
+                                | "transition-sound"
+                                | "background-audio"
+                                | "background-audio-slides"
+                        ) {
+                            let next = self.original_offset(at);
+                            advance_position(&mut position, &self.original[previous..next]);
+                            previous = next;
+                            audio_spans.push((declarations.len(), position));
+                        }
+                        declarations.push(decl);
+                    }
                     if let Some(base) = &self.base {
                         for decl in &mut declarations {
                             decl.value = resolve_urls(&decl.value, base);
@@ -99,6 +117,7 @@ impl SheetParser<'_> {
                     }
                     let source = StyleRuleSource {
                         span: self.span(input),
+                        audio_spans,
                         media: media.to_vec(),
                     };
                     self.add_rule(selectors, declarations, source);
@@ -183,24 +202,21 @@ impl SheetParser<'_> {
         }
     }
 
-    fn span(&self, slice: &str) -> SourceSpan {
+    fn original_offset(&self, slice: &str) -> usize {
         let offset = slice.as_ptr() as usize - self.css.as_ptr() as usize;
         let i = self.offsets.partition_point(|(clean, _)| *clean <= offset);
-        let original_offset = self
-            .offsets
+        self.offsets
             .get(i.wrapping_sub(1))
-            .map_or(offset, |&(clean, original)| original + offset - clean);
-        let prefix = &self.original[..original_offset];
-        SourceSpan {
-            line: self.first_line + prefix.bytes().filter(|b| *b == b'\n').count(),
-            col: prefix
-                .rsplit('\n')
-                .next()
-                .unwrap_or_default()
-                .chars()
-                .count()
-                + 1,
-        }
+            .map_or(offset, |&(clean, original)| original + offset - clean)
+    }
+
+    fn span(&self, slice: &str) -> SourceSpan {
+        let mut position = SourceSpan {
+            line: self.first_line,
+            col: 1,
+        };
+        advance_position(&mut position, &self.original[..self.original_offset(slice)]);
+        position
     }
 
     fn notice(&mut self, input: &str, message: impl std::fmt::Display) {
@@ -454,36 +470,47 @@ pub fn extract_css_url(raw: &str) -> Option<String> {
 /// Parse semicolon-separated CSS declarations (also used for inline `style="..."`).
 pub fn parse_declarations(block: &str) -> Vec<Declaration> {
     let cleaned = strip_comments(block);
-    let mut out = Vec::new();
-    for raw_decl in split_top_level(&cleaned, ';') {
-        let decl = raw_decl.trim();
-        if decl.is_empty() {
-            continue;
-        }
-        let Some((name, val)) = decl.split_once(':') else {
-            continue;
-        };
-        let name = name.trim();
-        let name = if name.starts_with("--") {
-            name.to_string()
-        } else {
-            name.to_ascii_lowercase()
-        };
-        let mut value = val.trim().to_string();
-        let mut important = false;
-        if let Some(stripped) = value.strip_suffix("!important") {
-            value = stripped.trim().to_string();
-            important = true;
-        }
-        if !name.is_empty() && !value.is_empty() {
-            out.push(Declaration {
-                name,
-                value,
-                important,
-            });
-        }
+    declarations_with_source(&cleaned)
+        .map(|(declaration, _)| declaration)
+        .collect()
+}
+
+fn advance_position(position: &mut SourceSpan, input: &str) {
+    if let Some((before, last_line)) = input.rsplit_once('\n') {
+        position.line += 1 + before.bytes().filter(|&byte| byte == b'\n').count();
+        position.col = 1 + last_line.chars().count();
+    } else {
+        position.col += input.chars().count();
     }
-    out
+}
+
+fn declarations_with_source(block: &str) -> impl Iterator<Item = (Declaration, &str)> {
+    split_top_level(block, ';')
+        .into_iter()
+        .filter_map(|raw_decl| {
+            let decl = raw_decl.trim();
+            let (name, val) = decl.split_once(':')?;
+            let name = name.trim();
+            let name = if name.starts_with("--") {
+                name.to_string()
+            } else {
+                name.to_ascii_lowercase()
+            };
+            let mut value = val.trim().to_string();
+            let mut important = false;
+            if let Some(stripped) = value.strip_suffix("!important") {
+                value = stripped.trim().to_string();
+                important = true;
+            }
+            (!name.is_empty() && !value.is_empty()).then_some((
+                Declaration {
+                    name,
+                    value,
+                    important,
+                },
+                decl,
+            ))
+        })
 }
 
 fn parse_selector_list(input: &str) -> Vec<ComplexSelector> {

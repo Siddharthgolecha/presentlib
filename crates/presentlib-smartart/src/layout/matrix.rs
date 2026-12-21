@@ -132,10 +132,28 @@ pub(super) fn layout_titled_matrix(b: &mut LayoutBuilder<'_>, w: f32, h: f32) {
 }
 
 fn push_matrix_axes(b: &mut LayoutBuilder<'_>, w: f32, h: f32, gap: f32) -> (f32, f32) {
-    let y_bar_w = if b.spec.y_axis.is_some() { 54.0 } else { 0.0 };
-    let x_bar_h = if b.spec.x_axis.is_some() { 24.0 } else { 0.0 };
-    let ox = if y_bar_w > 0.0 { y_bar_w + gap } else { 0.0 };
-    let oy = if x_bar_h > 0.0 { x_bar_h + gap } else { 0.0 };
+    let y_bar_w = if b.spec.y_axis.is_some() || b.spec.y_axis_labels.is_some() {
+        54.0
+    } else {
+        0.0
+    };
+    let x_bar_h = if b.spec.x_axis.is_some() || b.spec.x_axis_labels.is_some() {
+        24.0
+    } else {
+        0.0
+    };
+    let x_title_h = if b.spec.x_axis.is_some() && b.spec.x_axis_labels.is_some() {
+        x_bar_h + gap
+    } else {
+        0.0
+    };
+    let y_title_w = if b.spec.y_axis.is_some() && b.spec.y_axis_labels.is_some() {
+        y_bar_w + gap
+    } else {
+        0.0
+    };
+    let ox = y_title_w + if y_bar_w > 0.0 { y_bar_w + gap } else { 0.0 };
+    let oy = x_title_h + if x_bar_h > 0.0 { x_bar_h + gap } else { 0.0 };
 
     let axis_style = AxisStyle {
         bg: b
@@ -148,6 +166,23 @@ fn push_matrix_axes(b: &mut LayoutBuilder<'_>, w: f32, h: f32, gap: f32) -> (f32
             .unwrap_or(Color::rgb(60, 60, 60)),
     };
 
+    if let Some(labels) = &b.spec.x_axis_labels {
+        let cell_w = ((w - ox).max(40.0) - gap) * 0.5;
+        for (index, label) in labels.iter().enumerate() {
+            push_axis_bar(
+                b,
+                ["X Axis 1", "X Axis 2"][index],
+                label,
+                (
+                    ox + index as f32 * (cell_w + gap),
+                    x_title_h,
+                    cell_w,
+                    x_bar_h,
+                ),
+                &axis_style,
+            );
+        }
+    }
     if let Some(ref x_lbl) = b.spec.x_axis {
         push_axis_bar(
             b,
@@ -158,6 +193,35 @@ fn push_matrix_axes(b: &mut LayoutBuilder<'_>, w: f32, h: f32, gap: f32) -> (f32
         );
     }
 
+    if let Some(labels) = &b.spec.y_axis_labels {
+        let start = b.shapes.len();
+        let cell_h = ((h - oy).max(40.0) - gap) * 0.5;
+        for (index, label) in labels.iter().enumerate() {
+            push_axis_bar(
+                b,
+                ["Y Axis 1", "Y Axis 2"][index],
+                label,
+                (
+                    y_title_w,
+                    oy + index as f32 * (cell_h + gap),
+                    y_bar_w,
+                    cell_h,
+                ),
+                &axis_style,
+            );
+            if let Some(shape) = b.shapes.last_mut() {
+                shape.pad_x = 2.0;
+            }
+        }
+        let rows = &mut b.shapes[start..];
+        let common_size = rows
+            .iter()
+            .map(|shape| shape.title_size_pt)
+            .fold(f32::INFINITY, f32::min);
+        for row in rows {
+            row.title_size_pt = common_size;
+        }
+    }
     if let Some(ref y_lbl) = b.spec.y_axis {
         push_axis_bar(
             b,

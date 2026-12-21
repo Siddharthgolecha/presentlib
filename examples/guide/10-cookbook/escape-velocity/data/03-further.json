@@ -9,15 +9,15 @@
               "Every tick on this ladder is ten times farther than the last. The Moon sits 1.3 light-seconds out.",
               "Mars swings between 3 and 22 light-minutes away, so every rover command arrives late.",
               "On 18 November 2026 Voyager 1 passed one light-day: 25.9 billion km, farther than anything else we have built.",
-              "Shrink it: if the ISS were 1 mm away, the Moon would be a metre off, and Voyager 1 65 km."
+              "Scale it down so the ISS is 1 mm away: the Moon would then be a metre off, and Voyager 1, 65 km."
             ],
         "stats": [
             {"v": "299,792", "u": "km/s", "l": "SPEED OF LIGHT", "at": [0, 1600]},
-            {"v": "25.9", "u": "billion km", "l": "ONE LIGHT-DAY", "at": [3, 1800]},
-            {"v": "1", "u": "mm", "l": "ISS", "at": [4, 900]},
-            {"v": "0.96", "u": "m", "l": "MOON", "at": [4, 1500]},
+            {"v": "25.9", "u": "billion km", "l": "ONE LIGHT-DAY", "at": [3, "twenty five point nine billion kilometers"]},
+            {"v": "1", "u": "mm", "l": "ISS", "at": [4, "one millimeter"]},
+            {"v": "0.96", "u": "m", "l": "MOON", "at": [4, "the Moon would then be a meter off"]},
             {"v": "0.14–1", "u": "km", "l": "MARS", "at": [4, 2100]},
-            {"v": "65", "u": "km", "l": "VOYAGER 1", "at": [4, 2700]}
+            {"v": "65", "u": "km", "l": "VOYAGER 1", "at": [4, "sixty five kilometers"]}
           ],
         "sources": ["fur-distances", "fur-hubble-orbit", "fur-voyager-lightday"]
       },
@@ -32,8 +32,8 @@
               "Five shuttle crews serviced it in all. The last left in May 2009, and it still circles Earth 15 times a day."
             ],
         "stats": [
-            {"v": "2.4", "u": "m", "l": "MIRROR", "at": [0, 1800]},
-            {"v": "13.2", "u": "m", "l": "LENGTH", "at": [0, 2400]},
+            {"v": "2.4", "u": "m", "l": "MIRROR", "at": [0, "two point four"]},
+            {"v": "13.2", "u": "m", "l": "LENGTH", "at": [0, "thirteen point two"]},
             {"v": "11,110", "u": "kg", "l": "AT LAUNCH", "at": [0, 3000]},
             {"v": "≈1.7 M", "u": "", "l": "OBSERVATIONS", "at": [3, 3400]}
           ],
@@ -48,14 +48,14 @@
             {
               "x": 204,
               "y": 242,
-              "at": [1, 500],
+              "at": [1, "two point two"],
               "b": "Primary mirror",
               "t": "2.4 m across, its edge 2.2 µm too flat"
             },
             {
               "x": 337,
               "y": 294,
-              "at": [2, 500],
+              "at": [2, "nineteen ninety three"],
               "b": "Instrument bay",
               "t": "COSTAR's small mirrors fixed the blur in 1993"
             },
@@ -70,10 +70,9 @@
             {
               "x": 132,
               "y": 106,
-              "at": [3, 2300],
+              "at": [3, "two thousand and nine"],
               "b": "Atlantis's robot arm",
-              "t": "let go on 19 May 2009, the last visit"
-            }
+              "t": "let go on 19 May 2009, the last visit", "sfx": "servo"}
           ],
         "sources": ["fur-hubble", "fur-hubble-orbit"]
       },
@@ -89,8 +88,8 @@
         "stats": [
             {"v": "2.6′", "u": "", "l": "FIELD WIDTH", "at": [1, 900]},
             {"v": "1/24 M", "u": "", "l": "OF THE SKY", "at": [1, 1700]},
-            {"v": "342", "u": "", "l": "EXPOSURES", "at": [2, 900]},
-            {"v": "10", "u": "days", "l": "18–28 DEC 1995", "at": [2, 1600]}
+            {"v": "342", "u": "", "l": "EXPOSURES", "at": [2, "three hundred and forty two"]},
+            {"v": "10", "u": "days", "l": "18–28 DEC 1995", "at": [2, "ten days"]}
           ],
         "sources": ["fur-hdf"]
       },
@@ -106,9 +105,9 @@
               "Hubble looked deeper in 2004. Webb's first deep field, in 2022, took just 12.5 hours."
             ],
         "stats": [
-            {"v": "≈3,000", "u": "", "l": "GALAXIES IN FRAME", "at": [0, 4600]},
+            {"v": "≈3,000", "u": "", "l": "GALAXIES IN FRAME", "at": [0, "three thousand"]},
             {"v": "24 M", "u": "", "l": "PATCHES TILE THE SKY", "at": [3, 700]},
-            {"v": "70 B+", "u": "", "l": "GALAXIES AT THIS DEPTH", "at": [3, 1700]}
+            {"v": "70 B+", "u": "", "l": "GALAXIES AT THIS DEPTH", "at": [3, "seventy billion"]}
           ],
         "hots": [
             {
@@ -121,7 +120,7 @@
             {
               "x": 370,
               "y": 324,
-              "at": [1, 600],
+              "at": [1, "our own galaxy"],
               "b": "Foreground star",
               "t": "inside our own galaxy; the spikes are an optical artefact"
             },
@@ -162,8 +161,8 @@
               "It shoots 60 frames, a family portrait of six planets. Minutes later its cameras are switched off for good."
             ],
         "stats": [
-            {"v": "6", "u": "billion km", "l": "FROM EARTH", "at": [0, 2200]},
-            {"v": "60", "u": "frames", "l": "FAMILY PORTRAIT", "at": [1, 900]}
+            {"v": "6", "u": "billion km", "l": "FROM EARTH", "at": [0, "six billion kilometers"]},
+            {"v": "60", "u": "frames", "l": "FAMILY PORTRAIT", "at": [1, "sixty frames"]}
           ],
         "sources": ["fur-pbd"]
       },
@@ -195,9 +194,9 @@
               "On 24 January it reached L2, 1.5 million km out, to see farther back in time than Hubble ever could."
             ],
         "stats": [
-            {"v": "6.5", "u": "m", "l": "MIRROR", "at": [1, 3800]},
-            {"v": "344", "u": "", "l": "SINGLE-POINT FAILURES", "at": [2, 500]},
-            {"v": "1.5 M", "u": "km", "l": "TO L2", "at": [4, 900]}
+            {"v": "6.5", "u": "m", "l": "MIRROR", "at": [1, "six point five"]},
+            {"v": "344", "u": "", "l": "SINGLE-POINT FAILURES", "at": [2, "three hundred and forty four"]},
+            {"v": "1.5 M", "u": "km", "l": "TO L2", "at": [4, "one point five million kilometers"]}
           ],
         "sources": ["fur-webb"]
       }
@@ -288,7 +287,7 @@
             }
           ],
       "furService": [
-            {"n": "SM1", "d": "DEC 1993", "t": "corrective optics", "at": [2, 300]},
+            {"n": "SM1", "d": "DEC 1993", "t": "corrective optics", "at": [2, "corrective optics"]},
             {"n": "SM2", "d": "FEB 1997", "t": "STIS, NICMOS", "at": [3, 300]},
             {"n": "SM3A", "d": "DEC 1999", "t": "six gyroscopes", "at": [3, 700]},
             {"n": "SM3B", "d": "MAR 2002", "t": "ACS, new arrays", "at": [3, 1100]},
@@ -356,12 +355,12 @@
           ],
       "furSequels": [
             {"y": "1995", "n": "Hubble Deep Field", "v": "≈3,000 galaxies · 10 days", "at": [4, 300]},
-            {"y": "2004", "n": "Hubble Ultra Deep Field", "v": "≈10,000 galaxies · 11 days", "at": [4, 900]},
+            {"y": "2004", "n": "Hubble Ultra Deep Field", "v": "≈10,000 galaxies · 11 days", "at": [4, "two thousand and four"]},
             {
               "y": "2022",
               "n": "Webb's First Deep Field",
               "v": "a grain of sand at arm's length · 12.5 h",
-              "at": [4, 1500]
+              "at": [4, "webb's first deep field"]
             }
           ],
       "furEarthLon": 335,
@@ -402,7 +401,7 @@
               "lx": 10,
               "ly": 6,
               "order": 2,
-              "at": [2, 3400]
+              "at": [2, "uranus"]
             },
             {
               "id": "neptune",
@@ -414,7 +413,7 @@
               "lx": -30,
               "ly": -24,
               "order": 3,
-              "at": [2, 5600]
+              "at": [2, "neptune"]
             }
           ],
       "furProbes": [
@@ -425,9 +424,9 @@
               "stops": [
                   {"au": 1, "lon": 327, "at": [0, 400]},
                   {"au": 5.2, "lon": 498, "at": [1, 2600]},
-                  {"au": 9.54, "lon": 552, "at": [2, 400]},
-                  {"au": 19.2, "lon": 618, "at": [2, 3400]},
-                  {"au": 30.1, "lon": 641, "at": [2, 5600]},
+                  {"au": 9.54, "lon": 552, "at": [2, "saturn"]},
+                  {"au": 19.2, "lon": 618, "at": [2, "uranus"]},
+                  {"au": 30.1, "lon": 641, "at": [2, "neptune"]},
                   {"au": 65.8, "lon": 652, "at": [3, 3200]}
                 ],
               "legend": "VOYAGER 2 · LAUNCHED 20 AUG 1977"
@@ -448,8 +447,8 @@
       "furEncounters": [
               {"b": "Jupiter", "t": "V1 5 Mar 1979 · V2 9 Jul 1979", "c": "#d9a066", "at": [1, 1800]},
               {"b": "Saturn", "t": "V1 12 Nov 1980 · V2 25 Aug 1981", "c": "#e3c27a", "at": [1, 4600]},
-              {"b": "Uranus", "t": "V2 24 Jan 1986", "c": "#7fd3df", "at": [2, 3400]},
-              {"b": "Neptune", "t": "V2 25 Aug 1989", "c": "#4f7cff", "at": [2, 5600]}
+              {"b": "Uranus", "t": "V2 24 Jan 1986", "c": "#7fd3df", "at": [2, "uranus"]},
+              {"b": "Neptune", "t": "V2 25 Aug 1989", "c": "#4f7cff", "at": [2, "neptune"]}
             ],
       "furFamily": [
             {"n": "Venus", "c": "#fde68a"},
@@ -460,10 +459,10 @@
             {"n": "Neptune", "c": "#4f7cff"}
           ],
       "furWebbSteps": [
-              {"d": "25 DEC 2021", "t": "Launch on Ariane 5, Kourou, 12:20 UTC", "at": [0, 900]},
+              {"d": "25 DEC 2021", "t": "Launch on Ariane 5, Kourou, 12:20 UTC", "at": [0, "ariane five"]},
               {"d": "4 JAN 2022", "t": "Sunshield's five layers tensioned", "at": [1, 1000]},
-              {"d": "8 JAN 2022", "t": "Last mirror wing latched", "at": [2, 2400]},
-              {"d": "24 JAN 2022", "t": "Arrives at L2, 1.5 million km out", "at": [4, 500]}
+              {"d": "8 JAN 2022", "t": "Last mirror wing latched", "at": [2, "last mirror wing latched"]},
+              {"d": "24 JAN 2022", "t": "Arrives at L2, 1.5 million km out", "at": [4, "l two one point five million kilometers out"]}
             ],
       "furAreas": [
             {"n": "HUBBLE", "d": "2.4 m", "m2": 4.5, "v": "4.5 m²"},

@@ -2,7 +2,7 @@
 
 use std::collections::HashMap;
 
-use presentlib_ir::{Node, NodeKind, ShapeKind};
+use presentlib_ir::{ConnectorRoute, ConnectorRouting, Node, NodeKind, ShapeKind};
 use presentlib_style::Display;
 
 use crate::diagnostics::SlideDiagnostics;
@@ -317,11 +317,25 @@ pub(crate) fn resolve_connectors(
     id_map: &HashMap<String, AttachmentTarget>,
     diag: &mut SlideDiagnostics<'_>,
 ) {
+    resolve_connector_tree(ln, id_map, diag, (0.0, 0.0));
+}
+
+fn resolve_connector_tree(
+    ln: &mut LayoutNode,
+    id_map: &HashMap<String, AttachmentTarget>,
+    diag: &mut SlideDiagnostics<'_>,
+    origin: (f32, f32),
+) {
     if ln.connector_points.is_none() {
-        resolve_connector(ln, id_map, diag);
+        resolve_connector(ln, id_map, diag, origin);
     }
-    for c in &mut ln.children {
-        resolve_connectors(c, id_map, diag);
+    let origin = if ln.node.grouped {
+        (ln.rect.x, ln.rect.y)
+    } else {
+        origin
+    };
+    for child in &mut ln.children {
+        resolve_connector_tree(child, id_map, diag, origin);
     }
 }
 
@@ -331,6 +345,7 @@ fn resolve_connector(
     ln: &mut LayoutNode,
     id_map: &HashMap<String, AttachmentTarget>,
     diag: &mut SlideDiagnostics<'_>,
+    (ox, oy): (f32, f32),
 ) {
     let NodeKind::Connector {
         from,
@@ -341,6 +356,7 @@ fn resolve_connector(
         y1,
         x2,
         y2,
+        routing,
         ..
     } = &ln.node.kind
     else {
@@ -359,19 +375,88 @@ fn resolve_connector(
         );
     }
     let from_end = ConnectorEnd {
-        x: *x1,
-        y: *y1,
+        x: x1.map(|v| v + ox),
+        y: y1.map(|v| v + oy),
         target: lookup_endpoint(from.as_deref(), "from", &ln.node, id_map, diag),
         anchor: from_anchor.as_deref(),
     };
     let to_end = ConnectorEnd {
-        x: *x2,
-        y: *y2,
+        x: x2.map(|v| v + ox),
+        y: y2.map(|v| v + oy),
         target: lookup_endpoint(to.as_deref(), "to", &ln.node, id_map, diag),
         anchor: to_anchor.as_deref(),
     };
-    let (rx1, ry1) = resolve_start(from_end, to_end, (ln.rect.x, ln.rect.y));
-    let (rx2, ry2) = resolve_end(to_end, from_end, (rx1, ry1));
+    let explicit_route = ln.node.attrs.get("points").and_then(|value| {
+        let points = value
+            .split_ascii_whitespace()
+            .map(|pair| {
+                let (x, y) = pair.split_once(',')?;
+                let x: f32 = x.parse().ok()?;
+                let y: f32 = y.parse().ok()?;
+                (x.is_finite() && y.is_finite()).then_some((x + ox, y + oy))
+            })
+            .take(513)
+            .collect::<Option<Vec<_>>>()?;
+        (2..=512).contains(&points.len()).then_some(points)
+    });
+    let ((rx1, ry1), (rx2, ry2)) = if let Some(points) = explicit_route {
+        let ends = (points[0], points[points.len() - 1]);
+        ln.connector_route = Some(ConnectorRoute {
+            points,
+            label_at: None,
+        });
+        ends
+    } else {
+        if ln.node.attrs.contains_key("points") {
+            diag.warn(
+                &ln.node,
+                "<connector> points must contain between 2 and 512 finite x,y pairs",
+            );
+        }
+        let start = resolve_start(from_end, to_end, (ln.rect.x, ln.rect.y));
+        (start, resolve_end(to_end, from_end, start))
+    };
+    if *routing == ConnectorRouting::Elbow && ln.connector_route.is_none() {
+        let start = (rx1, ry1);
+        let end = (rx2, ry2);
+        let vertical = |endpoint: ConnectorEnd<'_>, point| {
+            let target = endpoint.target?;
+            if endpoint.x.is_some() && endpoint.y.is_some() {
+                return None;
+            }
+            for side in ["top", "bottom", "left", "right"] {
+                if target.anchor(Some(side), target.rect) == point {
+                    return Some(matches!(side, "top" | "bottom"));
+                }
+            }
+            None
+        };
+        let vertical_start = vertical(from_end, start);
+        let vertical_end = vertical(to_end, end);
+        let first = vertical_start.or(vertical_end).unwrap_or(false);
+        let last = vertical_end.unwrap_or(first);
+        let authored_bend = ln
+            .node
+            .attrs
+            .get("elbow-bend")
+            .and_then(|value| value.parse::<f32>().ok())
+            .filter(|value| (0.0..=1.0).contains(value));
+        let bend = authored_bend.unwrap_or(0.5);
+        let mx = rx1 + (rx2 - rx1) * bend;
+        let my = ry1 + (ry2 - ry1) * bend;
+        let points = match (first, last) {
+            (true, true) => vec![start, (rx1, my), (rx2, my), end],
+            (false, false) => vec![start, (mx, ry1), (mx, ry2), end],
+            (true, false) => vec![start, (rx1, ry2), end],
+            (false, true) => vec![start, (rx2, ry1), end],
+        };
+        if vertical_start.is_some() || vertical_end.is_some() || authored_bend.is_some() {
+            ln.connector_route = Some(ConnectorRoute {
+                points,
+                label_at: None,
+            });
+        }
+    }
     ln.connector_points = Some((rx1, ry1, rx2, ry2));
     ln.rect = Rect {
         x: rx1.min(rx2),

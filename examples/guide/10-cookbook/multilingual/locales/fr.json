@@ -1,0 +1,225 @@
+{
+  "code": "fr",
+  "lang": "fr-FR",
+  "dir": "ltr",
+  "number": {
+    "decimal": ",",
+    "group": " ",
+    "minus": "−",
+    "percent": "{n} %",
+    "builtin": "fr-FR"
+  },
+  "months": [
+    "janvier",
+    "février",
+    "mars",
+    "avril",
+    "mai",
+    "juin",
+    "juillet",
+    "août",
+    "septembre",
+    "octobre",
+    "novembre",
+    "décembre"
+  ],
+  "date": "{d} {month} {y}",
+  "list": {
+    "pair": "{k} : {v}",
+    "sep": ", ",
+    "group": " ; "
+  },
+  "counts": {
+    "deaths": {
+      "one": "{n} décès",
+      "other": "{n} décès"
+    },
+    "million": {
+      "one": "{n} million",
+      "other": "{n} millions"
+    },
+    "years": {
+      "one": "{n} an",
+      "other": "{n} ans"
+    },
+    "times": {
+      "one": "{n} fois",
+      "other": "{n} fois"
+    },
+    "economies": {
+      "one": "{n} économie",
+      "other": "{n} économies"
+    },
+    "regions": {
+      "one": "{n} région",
+      "other": "{n} régions"
+    }
+  },
+  "deck": {
+    "title": "La survie de l’enfant, de 1990 à {yN}",
+    "author": "exemple presentlib",
+    "source": "Source : Banque mondiale, Indicateurs du développement dans le monde, mis à jour le {updated} et consultés le {retrieved}. Licence :",
+    "page": "{n} sur {total}"
+  },
+  "regions": {
+    "SSF": {
+      "name": "Afrique subsaharienne",
+      "label": "Afrique subsaharienne",
+      "the": "l’Afrique subsaharienne",
+      "in": "en Afrique subsaharienne"
+    },
+    "MEA": {
+      "name": "Moyen-Orient, Afrique du Nord, Afghanistan et Pakistan",
+      "label": "Moyen-Orient,\nAfrique du Nord,\nAfghanistan et Pakistan",
+      "the": "le Moyen-Orient, l’Afrique du Nord, l’Afghanistan et le Pakistan",
+      "in": "au Moyen-Orient, en Afrique du Nord, en Afghanistan et au Pakistan"
+    },
+    "SAS": {
+      "name": "Asie du Sud",
+      "label": "Asie du Sud",
+      "the": "l’Asie du Sud",
+      "in": "en Asie du Sud"
+    },
+    "LCN": {
+      "name": "Amérique latine et Caraïbes",
+      "label": "Amérique latine\net Caraïbes",
+      "the": "l’Amérique latine et les Caraïbes",
+      "in": "en Amérique latine et dans les Caraïbes"
+    },
+    "EAS": {
+      "name": "Asie de l’Est et Pacifique",
+      "label": "Asie de l’Est et Pacifique",
+      "the": "l’Asie de l’Est et le Pacifique",
+      "in": "en Asie de l’Est et dans le Pacifique"
+    },
+    "ECS": {
+      "name": "Europe et Asie centrale",
+      "label": "Europe et Asie centrale",
+      "the": "l’Europe et l’Asie centrale",
+      "in": "en Europe et en Asie centrale"
+    },
+    "NAC": {
+      "name": "Amérique du Nord",
+      "label": "Amérique du Nord",
+      "the": "l’Amérique du Nord",
+      "in": "en Amérique du Nord"
+    }
+  },
+  "trend": {
+    "title": "La mortalité des moins de 5 ans a reculé de {drop} entre {y0} et {yN}, à {rateN} pour {k} naissances vivantes",
+    "subtitle": "Monde, décès pour {k} naissances vivantes avant l’âge de cinq ans et au cours des 28 premiers jours de vie. La ligne en pointillés marque la cible de {target} des ODD, que chaque pays doit atteindre d’ici à 2030.",
+    "u5": "Taux de mortalité des moins de 5 ans",
+    "nmr": "Taux de mortalité néonatale, 28 premiers jours",
+    "target": "Cible des ODD : {target}",
+    "deaths": "d’enfants sont morts avant leur cinquième anniversaire en {yN}, contre {deaths0} en {y0}.",
+    "share": "de ces décès sont survenus au cours des 28 premiers jours de vie, contre {share0} en {y0}. La mortalité néonatale a reculé de {nmrDrop}, plus lentement.",
+    "pace": "par an : la baisse annuelle moyenne du taux de mortalité des moins de 5 ans de 2015 à {yN}, contre {earlier} par an de 2000 à 2015.",
+    "slower": "Les progrès ont ralenti.",
+    "faster": "Les progrès se sont accélérés.",
+    "alt": "Graphique linéaire des taux mondiaux de mortalité des moins de 5 ans et de mortalité néonatale pour {k} naissances vivantes, de {y0} à {yN}. Moins de 5 ans : {u5List}. Néonatale : {nmrList}.",
+    "notes": "Le taux mondial de mortalité des moins de 5 ans est passé de {rate0} à {rateN} pour {k} naissances vivantes. Les décès de nouveau-nés ont reculé plus lentement et représentent désormais {shareN} des décès avant l’âge de cinq ans.",
+    "averted": "de décès en moins en {yN} qu’au taux de {y0}, pour les {births} d’enfants nés cette année-là."
+  },
+  "regionsSlide": {
+    "title": "{Top} garde le taux le plus élevé, {rate} pour {k} naissances vivantes, malgré une baisse de {drop} depuis 2000",
+    "subtitle": "Taux de mortalité des moins de 5 ans pour {k} naissances vivantes par région de la Banque mondiale, en 2000 et en {yN}, sur une même échelle. Régions classées selon leur taux de {yN}.",
+    "drop": "{pct} de moins qu’en 2000",
+    "gap": "le taux observé {inLow}, où il est le plus bas. En 2000, l’écart était de {gap0}.",
+    "fast": "la plus forte baisse depuis 2000, {inFast}.",
+    "below": "sous la cible de {target} des ODD en {yN}, contre {below0#} en 2000.",
+    "alt": "Taux de mortalité des moins de 5 ans pour {k} naissances vivantes {inName} : {list}.",
+    "notes": "Toutes les colonnes partagent la même échelle. {Top} a réduit son taux de {drop}, mais perd encore {rate} enfants pour {k} naissances."
+  },
+  "share": {
+    "title": "{Top} compte {births} des naissances du monde, mais {deaths} des décès avant 5 ans",
+    "subtitle": "Part des naissances vivantes et des décès avant l’âge de cinq ans par région de la Banque mondiale, {yN}, en pourcentage. Les naissances vivantes sont le taux brut de natalité multiplié par la population.",
+    "births": "Naissances vivantes",
+    "deaths": "Décès avant 5 ans",
+    "region": "Région",
+    "both": "Ensemble, {top} et {second} comptent {bothBirths} des naissances du monde et {bothDeaths} des décès avant 5 ans. Dans chacune des autres régions, la part des décès est inférieure à celle des naissances.",
+    "alt": "Colonnes empilées à 100 % de la part des naissances vivantes et des décès avant 5 ans par région en {yN} : {list}.",
+    "notes": "La colonne de gauche montre où naissent les enfants, celle de droite où ils meurent avant l’âge de cinq ans. {Top} concentre {deaths} de ces décès.",
+    "deathsFact": "de décès avant 5 ans {inTop} en {yN}, plus que dans toutes les autres régions réunies, {rest}.",
+    "birthsFact": "des naissances du monde avaient lieu {inTop} en {y0}. En {yN}, cette part atteint {births} : la région pèse chaque année davantage dans le taux mondial."
+  },
+  "target": {
+    "title": "{above} restaient au-dessus de la cible de {target} des ODD en {yN}, dont {aboveTop} {inTop}",
+    "subtitle": "Économies selon leur taux de mortalité des moins de 5 ans par rapport à la cible des ODD de {target} décès pour {k} naissances vivantes d’ici à 2030, en 2000, 2015 et {yN}. {n} disposent d’estimations pour ces trois années.",
+    "aboveSeries": "Au-dessus de {target}",
+    "metSeries": "{target} ou moins",
+    "strips": "Économies au-dessus de la cible en {yN}, un point par économie. Point plein : toujours au-dessus de {target} en 2030 si l’économie garde son rythme de 2015 à {yN}.",
+    "miss": "seraient encore au-dessus de la cible en 2030 à leur rythme de 2015 à {yN}, dont {missTop} {inTop}.",
+    "alt": "Colonnes empilées du nombre d’économies au-dessus de la cible des ODD et à ce niveau ou en dessous, en 2000, 2015 et {yN} : {list}. Les points montrent les économies au-dessus de la cible en {yN}, par région.",
+    "notes": "La cible des ODD est un taux de mortalité des moins de 5 ans de {target} ou moins dans chaque pays d’ici à 2030. {above} étaient au-dessus en {yN}.",
+    "needed": "par an : la baisse médiane nécessaire pour que chaque économie au-dessus de la cible l’atteigne d’ici à 2030, contre {achieved} par an de 2015 à {yN}."
+  },
+  "life": {
+    "title": "L’espérance de vie à la naissance a progressé dans toutes les régions depuis 2000, surtout {inTop} : {gain} de plus",
+    "subtitle": "Espérance de vie à la naissance en années par région de la Banque mondiale, de {y0} à {yN}, sur une même échelle. Les étiquettes indiquent {y0} et {yN}.",
+    "gain": "{gain} de plus qu’en 2000",
+    "world": "d’espérance de vie à la naissance dans le monde en {yN}, soit {gain} de plus qu’en 2000.",
+    "dipBack": "de moins entre 2019 et {trough}, au plus fort des décès dus à la COVID-19. Le monde a dépassé son niveau de 2019 en {back}.",
+    "dipNotBack": "de moins entre 2019 et {trough}, au plus fort des décès dus à la COVID-19. En {yN}, le monde n’avait pas retrouvé son niveau de 2019.",
+    "alt": "Espérance de vie à la naissance {inName}, de {y0} à {yN} : {list}.",
+    "notes": "Chaque petit graphique utilise la même échelle. Le creux de 2020 et 2021 correspond à la pandémie."
+  },
+  "sources": {
+    "title": "Sources et notes",
+    "subtitle": "D’où viennent les chiffres, comment ils sont calculés et comment cette édition a été réalisée",
+    "left": [
+      {
+        "h": "Source",
+        "p": "Banque mondiale, Indicateurs du développement dans le monde, via son API publique, mis à jour le {updated} et consultés le {retrieved}. Les données sont publiées sous licence Creative Commons Attribution 4.0."
+      },
+      {
+        "h": "Indicateurs",
+        "p": "Les taux de mortalité des moins de 5 ans et de mortalité néonatale, ainsi que le nombre de décès, sont des estimations du Groupe interorganisations des Nations unies pour l’estimation de la mortalité juvénile. L’espérance de vie, les taux de natalité et la population reposent principalement sur les Perspectives de la population mondiale des Nations unies. Codes des indicateurs de la Banque mondiale :"
+      },
+      {
+        "h": "Régions",
+        "p": "Les sept régions de la Banque mondiale couvrent chaque économie une seule fois. L’Afghanistan et le Pakistan appartiennent à la région Moyen-Orient, Afrique du Nord, Afghanistan et Pakistan, et non plus à l’Asie du Sud."
+      }
+    ],
+    "codes": {
+      "u5": "Taux de mortalité des moins de 5 ans, pour {k} naissances vivantes",
+      "nmr": "Taux de mortalité néonatale, pour {k} naissances vivantes",
+      "u5Deaths": "Nombre de décès avant 5 ans",
+      "nDeaths": "Nombre de décès néonatals",
+      "cbr": "Taux brut de natalité, pour {k} habitants",
+      "pop": "Population totale",
+      "le": "Espérance de vie à la naissance, en années"
+    },
+    "method": {
+      "h": "Méthode",
+      "p": "Chaque chiffre est calculé pendant la génération de la présentation. Pour chaque année de {y0} à {yN}, les sept régions doivent reproduire le total mondial dans la limite indiquée, faute de quoi la génération s’arrête. Les taux sont des moyennes régionales pondérées par les naissances ou la population. Valeurs de {yN} :"
+    },
+    "checks": {
+      "head": {
+        "what": "Contrôle",
+        "regions": "Régions",
+        "world": "Monde",
+        "diff": "Écart",
+        "tol": "Limite"
+      },
+      "rows": {
+        "pop": "Population, en millions",
+        "births": "Naissances vivantes, en millions",
+        "u5Deaths": "Décès avant 5 ans, en milliers",
+        "nDeaths": "Décès néonatals, en milliers",
+        "u5": "Taux de mortalité des moins de 5 ans",
+        "le": "Espérance de vie, en années"
+      }
+    },
+    "right": [
+      {
+        "h": "Rythme et projection",
+        "p": "Le rythme est le taux annuel moyen de réduction. La projection pour 2030 suppose que chaque économie garde son rythme de 2015 à {yN}. Elle illustre l’écart et ne constitue pas une prévision."
+      },
+      {
+        "h": "Cette édition",
+        "p": "Une seule source produit la présentation en anglais, en français et en arabe. Les textes français et arabe ont été traduits pour cet exemple. Les caractères sont Noto Sans et Noto Sans Arabic, sous licence SIL Open Font License."
+      }
+    ],
+    "notes": "Toutes les données proviennent des Indicateurs du développement dans le monde de la Banque mondiale. La génération vérifie que les régions s’additionnent au total mondial pour chaque année de {y0} à {yN}."
+  }
+}

@@ -23,6 +23,7 @@ pub(super) struct SlideScope<'s> {
     pub(super) rels: &'s HashMap<String, Relationship>,
     pub(super) inheritance: &'s LayoutInheritance,
     pub(super) connector_targets: &'s HashSet<u32>,
+    pub(super) media: &'s HashMap<u32, crate::animations::MediaPlayback>,
     pub(super) animations: &'s HashMap<u32, Animation>,
 }
 

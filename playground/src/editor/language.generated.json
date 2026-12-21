@@ -32876,6 +32876,8 @@
             "rounded",
             "ellipse",
             "circle",
+            "stadium",
+            "cylinder",
             "chevron",
             "pentagon",
             "arrow",
@@ -32940,6 +32942,8 @@
             "rounded",
             "ellipse",
             "circle",
+            "stadium",
+            "cylinder",
             "chevron",
             "pentagon",
             "arrow",
@@ -35780,12 +35784,20 @@
           "description": "Top X-axis header label for titled-matrix"
         },
         {
+          "name": "x-axis-labels",
+          "description": "Pair of column labels separated by a vertical bar for titled-matrix"
+        },
+        {
           "name": "y",
           "description": "Absolute top coordinate (switches position to absolute)"
         },
         {
           "name": "y-axis",
           "description": "Left Y-axis header label for titled-matrix"
+        },
+        {
+          "name": "y-axis-labels",
+          "description": "Pair of row labels separated by a vertical bar for titled-matrix"
         }
       ]
     },

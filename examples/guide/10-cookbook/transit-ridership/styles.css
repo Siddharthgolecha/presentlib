@@ -1,0 +1,83 @@
+/* London ridership report. White slides, one type scale, and colours set once here as theme tokens.
+   Each mode keeps one hue on every slide, in a fixed order checked for colour-vision separation:
+   bus, Underground, Elizabeth line, Overground, DLR, tram, cable car. The 2019/20 baseline is always
+   grey, all modes together are dark ink, and red is kept for exceptions, which always carry a label.
+   The six accent tokens are set too, because native waterfalls take their colours from them:
+   increases from primary, falls from purple and totals from teal. */
+:root {
+  --text: #1d2329;
+  --muted: #5b636c;
+  --subtle: #8a929b;
+  --border: #dde1e5;
+  --surface: #f3f5f7;
+  --background: #ffffff;
+  --primary: #1d5fae;
+  --primary-light: #8db4e2;
+  --purple: #8a939c;
+  --teal: #2b333b;
+  --navy: #23384f;
+  --orange: #d9822b;
+  --red: #c8363a;
+  --green: #1d7a35;
+  --bus: #257de0;
+  --underground: #f47230;
+  --elizabeth: #00b894;
+  --overground: #f2a600;
+  --dlr: #ee7fac;
+  --tram: #008a17;
+  --cable-car: #6a4ce2;
+  --baseline: #a9b0b8;
+  --network: #1d2329;
+  --like: #6f7a86;
+}
+
+slide { padding: 24pt 36pt 10pt; gap: 8pt; background: background; }
+h1 { font-size: 21pt; line-height: 1.15; color: text; }
+p { font-size: 10.5pt; line-height: 1.3; color: text; }
+.lead { font-size: 12pt; line-height: 1.3; color: muted; }
+.source { font-size: 8pt; line-height: 1.25; color: muted; }
+.foot { font-size: 7.5pt; color: subtle; }
+.b { font-weight: bold; }
+.m { color: muted; }
+
+.panels { gap: 22pt; }
+.panel { gap: 3pt; }
+.panel-title { font-size: 11pt; font-weight: bold; }
+.panel-note { font-size: 9.5pt; line-height: 1.25; color: muted; }
+
+/* Summary */
+.kpi-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10pt; }
+.kpi { background: surface; border-radius: 6pt; padding: 9pt 12pt; gap: 2pt; }
+.kpi-value { font-size: 24pt; font-weight: bold; line-height: 1.1; }
+.kpi-label { font-size: 10pt; font-weight: bold; }
+.kpi-note { font-size: 9.5pt; line-height: 1.25; color: muted; }
+.bar { gap: 2pt; height: 40pt; }
+.seg { padding: 0 6pt; justify-content: center; }
+.seg-label { font-size: 9.5pt; font-weight: bold; color: white; }
+.key { gap: 14pt; justify-content: end; }
+.finding { gap: 2pt; }
+.finding-value { font-size: 15pt; font-weight: bold; }
+.finding-text { font-size: 10pt; line-height: 1.3; color: muted; }
+
+/* Small multiples */
+.grid { display: grid; grid-template-columns: 1fr 1fr 1fr; grid-template-rows: 1fr 1fr; gap: 10pt 22pt; }
+.cell { gap: 1pt; }
+.cell-head { gap: 6pt; align-items: center; }
+.cell-name { font-size: 11pt; font-weight: bold; }
+.cell-figures { font-size: 9.5pt; color: muted; }
+
+/* Table */
+table { font-size: 10pt; }
+table.small { font-size: 9.5pt; }
+
+/* Exceptions */
+.chip { font-size: 9.5pt; font-weight: bold; padding: 2pt 7pt; border-radius: 3pt; }
+.card { background: surface; border-radius: 6pt; padding: 10pt 12pt; gap: 4pt; }
+.rule { gap: 4pt; }
+.rule-text { font-size: 10pt; line-height: 1.3; }
+
+/* Sources */
+.cols { gap: 24pt; }
+.col { gap: 6pt; }
+.h { font-size: 11pt; font-weight: bold; }
+.t { font-size: 11pt; line-height: 1.35; color: text; }

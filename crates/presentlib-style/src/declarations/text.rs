@@ -86,27 +86,34 @@ fn apply_line_height(v: &str, style: &mut ComputedStyle) -> bool {
 /// Horizontal and vertical alignment and text direction.
 fn apply_alignment_declaration(name: &str, v: &str, style: &mut ComputedStyle) -> bool {
     match name {
-        "text-align" => match v.to_ascii_lowercase().as_str() {
-            "left" | "start" => style.text_align = HAlign::Left,
-            "center" => style.text_align = HAlign::Center,
-            "right" | "end" => style.text_align = HAlign::Right,
-            "justify" => style.text_align = HAlign::Justify,
-            _ => {}
-        },
+        "text-align" => {
+            let (align, logical_start) = match v.to_ascii_lowercase().as_str() {
+                "left" => (HAlign::Left, None),
+                "right" => (HAlign::Right, None),
+                "center" => (HAlign::Center, None),
+                "justify" => (HAlign::Justify, None),
+                "start" => (HAlign::Left, Some(true)),
+                "end" => (HAlign::Right, Some(false)),
+                _ => return false,
+            };
+            style.text_align = align;
+            style.text_align_start = logical_start;
+            style.resolve_logical_alignment();
+        }
         "vertical-align" => match v.to_ascii_lowercase().as_str() {
             "top" => style.vertical_align = VAlign::Top,
             "middle" | "center" => style.vertical_align = VAlign::Middle,
             "bottom" => style.vertical_align = VAlign::Bottom,
             _ => {}
         },
-        "direction" => match v.to_ascii_lowercase().as_str() {
-            "ltr" => style.dir = TextDir::Ltr,
-            "rtl" => {
-                style.dir = TextDir::Rtl;
-                style.text_align = HAlign::Right;
-            }
-            _ => return false,
-        },
+        "direction" => {
+            style.dir = match v.to_ascii_lowercase().as_str() {
+                "ltr" => TextDir::Ltr,
+                "rtl" => TextDir::Rtl,
+                _ => return false,
+            };
+            style.resolve_logical_alignment();
+        }
         _ => return false,
     }
     true

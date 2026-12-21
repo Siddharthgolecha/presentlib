@@ -2,7 +2,7 @@
 
 use std::fmt::Write;
 
-use presentlib_ir::{BulletItem, RichSpan};
+use presentlib_ir::{BulletItem, BulletMarker, OrderedListType, RichSpan};
 
 use super::format::{css_escape, html_attr_escape, html_text_escape, indent_pad};
 use crate::text::ParsedTextBody;
@@ -18,13 +18,41 @@ pub(super) fn emit_bullet_items(items: &[BulletItem], indent: usize, out: &mut S
     let pad = indent_pad(indent);
     for item in items {
         let content = format_rich_spans(&item.spans);
-        if item.children.is_empty() {
-            putln!(out, "{pad}<li>{content}</li>");
+        let value = if item.nested_marker.is_some() {
+            item.nested_number
+                .map_or_else(String::new, |n| format!(" value=\"{n}\""))
         } else {
-            putln!(out, "{pad}<li>{content}");
-            putln!(out, "{pad}  <ul>");
-            emit_bullet_items(&item.children, indent + 2, out);
-            putln!(out, "{pad}  </ul>");
+            String::new()
+        };
+        if item.children.is_empty() {
+            putln!(out, "{pad}<li{value}>{content}</li>");
+        } else {
+            putln!(out, "{pad}<li{value}>{content}");
+            for children in item.children.chunk_by(|a, b| {
+                a.nested_marker == b.nested_marker
+                    && a.nested_list_type == b.nested_list_type
+                    && a.nested_bullet_char == b.nested_bullet_char
+            }) {
+                let first = &children[0];
+                let (tag, mut attrs) = match first.nested_marker {
+                    Some(BulletMarker::Number) => ("ol", String::new()),
+                    Some(BulletMarker::Dash) => ("ul", " marker=\"dash\"".into()),
+                    Some(BulletMarker::None) => ("ul", " marker=\"none\"".into()),
+                    _ => ("ul", String::new()),
+                };
+                if let Some(kind) = first
+                    .nested_list_type
+                    .filter(|kind| *kind != OrderedListType::Decimal)
+                {
+                    let _ = write!(attrs, " type=\"{}\"", kind.html_type());
+                }
+                if let Some(ch) = &first.nested_bullet_char {
+                    let _ = write!(attrs, " bullet-char=\"{}\"", html_attr_escape(ch));
+                }
+                putln!(out, "{pad}  <{tag}{attrs}>");
+                emit_bullet_items(children, indent + 2, out);
+                putln!(out, "{pad}  </{tag}>");
+            }
             putln!(out, "{pad}</li>");
         }
     }
@@ -51,10 +79,14 @@ fn format_span(s: &RichSpan) -> String {
     if s.text == "\n" {
         return "<br />".to_string();
     }
-    let body = s.math.as_ref().map_or_else(
-        || html_text_escape(&s.text),
-        |latex| format!("<m>{}</m>", html_text_escape(latex)),
-    );
+    let body = match s.field {
+        Some(presentlib_ir::TextField::SlideNumber) => "<slide-number />".to_owned(),
+        Some(presentlib_ir::TextField::SlideCount) => "<slide-count />".to_owned(),
+        None => s.math.as_ref().map_or_else(
+            || html_text_escape(&s.text).replace('\t', "&#9;"),
+            |latex| format!("<m>{}</m>", html_text_escape(latex)),
+        ),
+    };
     let mut inner = wrap_script_and_decorations(s, body);
     if let Some(hl) = &s.highlight {
         inner = format!("<mark bg=\"{}\">{inner}</mark>", html_attr_escape(hl));
@@ -68,6 +100,9 @@ fn format_span(s: &RichSpan) -> String {
             "<span style=\"{}\">{inner}</span>",
             html_attr_escape(&styles)
         );
+    }
+    if let Some(title) = &s.abbr {
+        inner = format!("<abbr title=\"{}\">{inner}</abbr>", html_attr_escape(title));
     }
     if let Some(href) = &s.href {
         inner = format!("<a href=\"{}\">{inner}</a>", html_attr_escape(href));

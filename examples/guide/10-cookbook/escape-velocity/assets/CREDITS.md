@@ -54,3 +54,4 @@ This list is generated from the `credits` arrays in `data/*.json`, which also fe
 | `return-launch.jpg` | Artemis II lifts off from Launch Complex 39B, 1 Apr 2026 | NASA/Michael DeMocker | SLS_MAF_20260401_ArtemisIILaunch_03 |
 | `return-crew.png` | Artemis II crew back in Houston, 11 Apr 2026 (background removed) | NASA/Helen Arase Vargas | jsc2026e022311 |
 | `return-earthset.jpg` | Earthset from Orion during the Artemis II lunar flyby, 6 Apr 2026 | NASA | art002e021278 |
+| `return-earthset-ground.png` | The lunar ground from the same frame (cut out, by `tools/earthset_ground.py`) | NASA | art002e021278 |

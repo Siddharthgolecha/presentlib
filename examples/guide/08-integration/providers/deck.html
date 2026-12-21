@@ -1,19 +1,78 @@
 <!doctype html>
-<deck title="Custom diagram provider" size="16:9">
-  <style>slide { padding: 32pt; gap: 16pt; }</style>
+<!-- Slide 1 uses the built-in diagram provider. Slide 2 uses the custom "steps" provider, so
+     build it with --diagram-config providers.json. Plain `lint` stops on slide 2 by design. -->
+<deck title="Artemis II and the missions around it" size="16:9">
+  <style>
+    slide { padding: 32pt 44pt; gap: 14pt; }
+    h1 { font-size: 28pt; }
+    .fact { font-size: 30pt; font-weight: bold; }
+    .label { font-size: 13pt; color: muted; }
+    .mission { background: surface; border-radius: 8pt; padding: 14pt; gap: 6pt; }
+    .mission p { font-size: 15pt; }
+    .source { font-size: 10.5pt; color: muted; }
+  </style>
+
   <slide name="Built-in flowchart">
-    <h1>Intake</h1>
-    <diagram flex="1" alt="Request, then a readiness check that leads to scheduling or a request for details.">
+    <h1>Artemis II flew four astronauts around the Moon in nine days</h1>
+    <diagram height="96pt"
+             alt="Artemis II flight sequence: launch on 1 April, translunar injection on 2 April, lunar flyby on 6 April, splashdown on 11 April 2026.">
       flowchart LR
-        A[Request] --> B{Ready?}
-        B -->|yes| C[Schedule]
-        B -->|no| D[Ask for details]
+        A[Launch, 1 April] --> B[Translunar injection, 2 April]
+        B --> C[Lunar flyby, 6 April]
+        C --> D[Splashdown, 11 April]
     </diagram>
+    <row gap="28pt" flex="1">
+      <image src="assets/artemis-ii-earthset.jpg" width="430pt" height="206pt" fit="cover"
+             alt="Earth, half hidden, setting behind the cratered lunar horizon, photographed from Orion during the Artemis II flyby on 6 April 2026." />
+      <column flex="1" gap="12pt">
+        <column gap="2pt">
+          <p class="fact">406,771&nbsp;km</p>
+          <p class="label">Farthest distance from Earth, beating the Apollo 13 record</p>
+        </column>
+        <column gap="2pt">
+          <p class="fact">6,545&nbsp;km</p>
+          <p class="label">Closest approach, above the far side of the Moon</p>
+        </column>
+        <column gap="2pt">
+          <p class="fact">9&nbsp;d 1&nbsp;h 32&nbsp;min</p>
+          <p class="label">From liftoff at 22:35 UTC to splashdown off San Diego</p>
+        </column>
+      </column>
+    </row>
+    <p class="source">Source: NASA mission updates and news releases, April 2026 (see SOURCES.md). Photograph: NASA, art002e021278, public domain.</p>
   </slide>
+
   <slide name="Custom native provider">
-    <h1>Delivery</h1>
-    <diagram engine="steps" output="native" height="120pt"
-             alt="Export, then publish, then archive.">Export → Publish → Archive</diagram>
+    <h1>Artemis II was the first crewed flight of four Artemis missions</h1>
+    <diagram engine="steps" output="native" height="80pt"
+             alt="Artemis I in 2022, then Artemis II in 2026, Artemis III targeted for 2027 and Artemis IV targeted for 2028.">Artemis I, 2022 → Artemis II, 2026 → Artemis III, 2027 → Artemis IV, 2028</diagram>
+    <grid columns="4" gap="14pt">
+      <column class="mission">
+        <p><b>Artemis I</b></p>
+        <p>Flew 16 November 2022. The first SLS launch, with no crew aboard.</p>
+      </column>
+      <column class="mission">
+        <p><b>Artemis II</b></p>
+        <p>Flew 1 to 11 April 2026. A crewed lunar flyby in the Orion capsule Integrity.</p>
+      </column>
+      <column class="mission">
+        <p><b>Artemis III</b></p>
+        <p>Targeted for 2027. About 14 days in Earth orbit, docking with two lunar landers.</p>
+      </column>
+      <column class="mission">
+        <p><b>Artemis IV</b></p>
+        <p>Targeted for 2028. Now planned as the first Artemis crew landing on the Moon.</p>
+      </column>
+    </grid>
+    <p class="label">The Artemis II crew</p>
+    <grid columns="4" gap="14pt">
+      <column gap="2pt"><p><b>Reid Wiseman</b></p><p class="label">Commander, NASA</p></column>
+      <column gap="2pt"><p><b>Victor Glover</b></p><p class="label">Pilot, NASA</p></column>
+      <column gap="2pt"><p><b>Christina Koch</b></p><p class="label">Mission specialist, NASA</p></column>
+      <column gap="2pt"><p><b>Jeremy Hansen</b></p><p class="label">Mission specialist,<br />Canadian Space Agency</p></column>
+    </grid>
     <spacer />
+    <p class="label">The boxes and arrows at the top come from steps.mjs, a custom provider. Each is an editable PowerPoint shape or connector.</p>
+    <p class="source">Source: NASA, Artemis programme pages and news releases, retrieved 19 December 2026 (see SOURCES.md).</p>
   </slide>
 </deck>

@@ -1,3 +1,5 @@
+mod template_preview;
+
 use std::path::PathBuf;
 use std::process::ExitCode;
 use std::time::Instant;
@@ -57,7 +59,7 @@ pub(crate) fn run(args: BuildArgs) -> CliResult<ExitCode> {
     let started = Instant::now();
     validate_png_scale(args.png_scale)?;
     let host = DiagramHost::load(args.diagram_config.as_deref())?;
-    let laid = compile_layout_with(
+    let mut laid = compile_layout_with(
         DeckSource {
             input: &args.input,
             extra_css: &args.css,
@@ -70,6 +72,7 @@ pub(crate) fn run(args: BuildArgs) -> CliResult<ExitCode> {
         Some(&host),
     )?;
 
+    super::lint::check_slide_links(&mut laid);
     print_diagnostics(&laid.diagnostics);
     if has_errors(&laid.diagnostics) || (args.strict && has_strict_diagnostics(&laid.diagnostics)) {
         return Ok(ExitCode::FAILURE);
@@ -92,6 +95,9 @@ pub(crate) fn run(args: BuildArgs) -> CliResult<ExitCode> {
     );
 
     if render_previews {
+        if laid.template_pkg.is_some() {
+            template_preview::add_artwork(&mut laid, &out_path)?;
+        }
         let opts = SvgOptions {
             show_boxes: args.show_boxes,
             initial_animation_state: args.initial_preview,

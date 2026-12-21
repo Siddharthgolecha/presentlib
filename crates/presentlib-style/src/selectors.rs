@@ -134,14 +134,18 @@ fn matches_compound(
     {
         return false;
     }
-    if sel
-        .tag
+    if sel.tag.as_deref().is_some_and(|tag| {
+        let canonical = match tag {
+            "col" => "column",
+            "img" => "image",
+            "hr" => "divider",
+            _ => tag,
+        };
+        canonical != "*" && canonical != node.tag && tag != node.tag
+    }) || sel
+        .id
         .as_deref()
-        .is_some_and(|tag| tag != "*" && tag != node.tag)
-        || sel
-            .id
-            .as_deref()
-            .is_some_and(|id| node.id.as_deref() != Some(id))
+        .is_some_and(|id| node.id.as_deref() != Some(id))
         || !sel.classes.iter().all(|class| node.classes.contains(class))
     {
         return false;

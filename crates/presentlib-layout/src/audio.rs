@@ -4,6 +4,7 @@ use std::collections::HashMap;
 
 use presentlib_ir::audio::AudioUse;
 use presentlib_ir::{AssetSource, Diagnostic, DiagnosticLevel, Node};
+use presentlib_style::AudioSource;
 
 use crate::LayoutNode;
 
@@ -25,6 +26,7 @@ impl<'a> Validation<'a> {
         source: &mut Option<String>,
         use_as: AudioUse,
         node: &Node,
+        location: Option<&AudioSource>,
         slide: usize,
         diagnostics: &mut Vec<Diagnostic>,
     ) {
@@ -34,7 +36,7 @@ impl<'a> Validation<'a> {
             .entry((use_as, path.clone()))
             .or_insert_with(|| use_as.read(self.assets, path).map(|_| ()));
         if let Err(message) = result {
-            warn(node, slide, diagnostics, message.clone());
+            warn(node, location, slide, diagnostics, message.clone());
             *source = None;
         }
     }
@@ -47,11 +49,15 @@ impl<'a> Validation<'a> {
         diagnostics: &mut Vec<Diagnostic>,
     ) {
         let audio = &mut root.style.slide_audio;
+        let sources = root.style.audio_sources.as_deref();
         if root.node.attrs.contains_key("pptx")
             && (audio.transition.is_some() || audio.background.is_some())
         {
             warn(
                 &root.node,
+                sources.and_then(|sources| {
+                    sources.background.as_ref().or(sources.transition.as_ref())
+                }),
                 slide,
                 diagnostics,
                 "Slide audio declarations require an HTML-authored slide".into(),
@@ -63,12 +69,14 @@ impl<'a> Validation<'a> {
             &mut audio.transition,
             AudioUse::Cue,
             &root.node,
+            sources.and_then(|sources| sources.transition.as_ref()),
             slide,
             diagnostics,
         );
         if audio.background.is_some() && audio.range.count(remaining).is_none() {
             warn(
                 &root.node,
+                sources.and_then(|sources| sources.range.as_ref()),
                 slide,
                 diagnostics,
                 format!("background-audio-slides exceeds the {remaining} slides remaining"),
@@ -79,18 +87,29 @@ impl<'a> Validation<'a> {
             &mut audio.background,
             AudioUse::Music,
             &root.node,
+            sources.and_then(|sources| sources.background.as_ref()),
             slide,
             diagnostics,
         );
     }
 }
 
-fn warn(node: &Node, slide: usize, diagnostics: &mut Vec<Diagnostic>, message: String) {
+fn warn(
+    node: &Node,
+    source: Option<&AudioSource>,
+    slide: usize,
+    diagnostics: &mut Vec<Diagnostic>,
+    message: String,
+) {
+    let message = match source.and_then(|location| location.origin.as_deref()) {
+        Some(file) => format!("{file}: {message}"),
+        None => message,
+    };
     diagnostics.push(Diagnostic {
         level: DiagnosticLevel::Warning,
         slide: Some(slide),
         node_id: node.id.clone(),
-        span: node.span,
+        span: source.map(|location| location.span).or(node.span),
         message,
     });
 }

@@ -1,0 +1,17 @@
+/* The Arabic edition only: deck.html links this file when the locale is Arabic, so the English
+   and French files do not embed Noto Sans Arabic. Every slide carries lang="ar", so :lang(ar) sets
+   the Arabic face; text with class="latin" keeps Noto Sans. Chart text takes the theme body font,
+   not CSS, so the body font is Noto Sans Arabic too: previews then draw the Arabic categories with
+   the embedded face on any machine. PowerPoint draws them with its own Arabic font, because chart
+   text carries no complex-script font. */
+@font-face { font-family: "Noto Sans Arabic"; src: url("fonts/NotoSansArabic-Regular.ttf"); font-weight: normal; }
+@font-face { font-family: "Noto Sans Arabic"; src: url("fonts/NotoSansArabic-Bold.ttf"); font-weight: bold; }
+:root { --font-body: "Noto Sans Arabic"; --font-heading: "Noto Sans Arabic"; }
+:lang(ar) { font-family: "Noto Sans Arabic"; }
+.latin { font-family: "Noto Sans"; }
+
+/* Arabic letters look smaller than Latin ones at the same size, and the Arabic notes are shorter,
+   so the sources slide sets them a step larger. */
+.notes p { font-size: 10.5pt; }
+.notes .h { font-size: 11pt; }
+.code p, .ck p { font-size: 10pt; }

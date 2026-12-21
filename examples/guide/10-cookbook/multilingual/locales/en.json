@@ -1,0 +1,225 @@
+{
+  "code": "en",
+  "lang": "en-GB",
+  "dir": "ltr",
+  "number": {
+    "decimal": ".",
+    "group": ",",
+    "minus": "−",
+    "percent": "{n}%",
+    "builtin": "en-GB"
+  },
+  "months": [
+    "January",
+    "February",
+    "March",
+    "April",
+    "May",
+    "June",
+    "July",
+    "August",
+    "September",
+    "October",
+    "November",
+    "December"
+  ],
+  "date": "{d} {month} {y}",
+  "list": {
+    "pair": "{k}: {v}",
+    "sep": ", ",
+    "group": "; "
+  },
+  "counts": {
+    "deaths": {
+      "one": "{n} death",
+      "other": "{n} deaths"
+    },
+    "million": {
+      "one": "{n} million",
+      "other": "{n} million"
+    },
+    "years": {
+      "one": "{n} year",
+      "other": "{n} years"
+    },
+    "times": {
+      "one": "{n} time",
+      "other": "{n} times"
+    },
+    "economies": {
+      "one": "{n} economy",
+      "other": "{n} economies"
+    },
+    "regions": {
+      "one": "{n} region",
+      "other": "{n} regions"
+    }
+  },
+  "deck": {
+    "title": "Child survival, 1990 to {yN}",
+    "author": "presentlib example",
+    "source": "Source: World Bank, World Development Indicators, updated {updated} and retrieved {retrieved}. Licence:",
+    "page": "{n} of {total}"
+  },
+  "regions": {
+    "SSF": {
+      "name": "Sub-Saharan Africa",
+      "label": "Sub-Saharan Africa",
+      "the": "Sub-Saharan Africa",
+      "in": "in Sub-Saharan Africa"
+    },
+    "MEA": {
+      "name": "Middle East, North Africa, Afghanistan and Pakistan",
+      "label": "Middle East, North Africa,\nAfghanistan and Pakistan",
+      "the": "the Middle East, North Africa, Afghanistan and Pakistan",
+      "in": "in the Middle East, North Africa, Afghanistan and Pakistan"
+    },
+    "SAS": {
+      "name": "South Asia",
+      "label": "South Asia",
+      "the": "South Asia",
+      "in": "in South Asia"
+    },
+    "LCN": {
+      "name": "Latin America and the Caribbean",
+      "label": "Latin America and\nthe Caribbean",
+      "the": "Latin America and the Caribbean",
+      "in": "in Latin America and the Caribbean"
+    },
+    "EAS": {
+      "name": "East Asia and Pacific",
+      "label": "East Asia and Pacific",
+      "the": "East Asia and the Pacific",
+      "in": "in East Asia and the Pacific"
+    },
+    "ECS": {
+      "name": "Europe and Central Asia",
+      "label": "Europe and Central Asia",
+      "the": "Europe and Central Asia",
+      "in": "in Europe and Central Asia"
+    },
+    "NAC": {
+      "name": "North America",
+      "label": "North America",
+      "the": "North America",
+      "in": "in North America"
+    }
+  },
+  "trend": {
+    "title": "Under-5 mortality fell by {drop} between {y0} and {yN}, to {rateN} per {k} live births",
+    "subtitle": "World, deaths per {k} live births before age five and in the first 28 days of life. The dashed line is the SDG target of {target} that every country is to reach by 2030.",
+    "u5": "Under-5 mortality rate",
+    "nmr": "Neonatal mortality rate, first 28 days",
+    "target": "SDG target: {target}",
+    "deaths": "children died before their fifth birthday in {yN}, down from {deaths0} in {y0}.",
+    "share": "of these deaths came in the first 28 days of life, up from {share0} in {y0}. The neonatal rate fell by {nmrDrop}, more slowly.",
+    "pace": "a year: the average fall in the under-5 rate from 2015 to {yN}, against {earlier} a year from 2000 to 2015.",
+    "slower": "Progress has slowed.",
+    "faster": "Progress has sped up.",
+    "alt": "Line chart of the world’s under-5 and neonatal mortality rates per {k} live births, {y0} to {yN}. Under-5: {u5List}. Neonatal: {nmrList}.",
+    "notes": "The world’s under-5 mortality rate fell from {rate0} to {rateN} per {k} live births. Newborn deaths fell more slowly, so they are now {shareN} of all deaths before age five.",
+    "averted": "fewer deaths in {yN} than the {y0} rate would give for the {births} children born that year."
+  },
+  "regionsSlide": {
+    "title": "{Top} still has the highest rate, {rate} per {k} live births, after a fall of {drop} since 2000",
+    "subtitle": "Under-5 mortality rate per {k} live births by World Bank region, 2000 and {yN}, on one scale. Regions in order of their {yN} rate.",
+    "drop": "{pct} lower than in 2000",
+    "gap": "the rate {inLow}, where it is lowest. In 2000 the gap was {gap0}.",
+    "fast": "the largest fall since 2000, {inFast}.",
+    "below": "below the SDG target of {target} in {yN}, against {below0#} in 2000.",
+    "alt": "Under-5 mortality rate per {k} live births {inName}: {list}.",
+    "notes": "Every column uses the same scale. {Top} cut its rate by {drop} but still loses {rate} children for every {k} born."
+  },
+  "share": {
+    "title": "{Top} has {births} of the world’s births but {deaths} of its under-5 deaths",
+    "subtitle": "Share of live births and of deaths before age five by World Bank region, {yN}, per cent. Live births are the crude birth rate times the population.",
+    "births": "Live births",
+    "deaths": "Under-5 deaths",
+    "region": "Region",
+    "both": "{Top} and {second} together have {bothBirths} of the world’s births and {bothDeaths} of its under-5 deaths. Every other region has a smaller share of deaths than of births.",
+    "alt": "100% stacked columns of the share of live births and of under-5 deaths by region in {yN}: {list}.",
+    "notes": "The left column shows where children are born, the right column where children die before age five. {Top} accounts for {deaths} of these deaths.",
+    "deathsFact": "under-5 deaths {inTop} in {yN}, more than in all other regions together, {rest}.",
+    "birthsFact": "of the world’s births were {inTop} in {y0}. By {yN} the share was {births}, so the region weighs more in the world rate each year."
+  },
+  "target": {
+    "title": "{above} were still above the SDG target of {target} in {yN}, {aboveTop} of them {inTop}",
+    "subtitle": "Economies by under-5 mortality rate against the SDG target of {target} deaths per {k} live births by 2030, in 2000, 2015 and {yN}. {n} have estimates for all three years.",
+    "aboveSeries": "Above {target}",
+    "metSeries": "At or below {target}",
+    "strips": "Economies above the target in {yN}, one dot each. A filled dot is still above {target} in 2030 if the economy keeps its 2015 to {yN} pace.",
+    "miss": "would still be above the target in 2030 at their 2015 to {yN} pace, {missTop} of them {inTop}.",
+    "alt": "Stacked columns of the number of economies above the SDG target and at or below it in 2000, 2015 and {yN}: {list}. Dots show the economies above the target in {yN} by region.",
+    "notes": "The SDG target is an under-5 mortality rate of {target} or less in every country by 2030. {above} were above it in {yN}.",
+    "needed": "a year: the median cut each economy above the target needs to reach it by 2030, against {achieved} a year from 2015 to {yN}."
+  },
+  "life": {
+    "title": "Life expectancy at birth rose in every region since 2000, most {inTop}: {gain} more",
+    "subtitle": "Life expectancy at birth in years by World Bank region, {y0} to {yN}, on one scale. Labels show {y0} and {yN}.",
+    "gain": "{gain} more than in 2000",
+    "world": "world life expectancy at birth in {yN}, {gain} more than in 2000.",
+    "dipBack": "lost between 2019 and {trough}, when deaths from COVID-19 peaked. The world passed its 2019 level again in {back}.",
+    "dipNotBack": "lost between 2019 and {trough}, when deaths from COVID-19 peaked. By {yN} the world had not regained its 2019 level.",
+    "alt": "Life expectancy at birth {inName}, {y0} to {yN}: {list}.",
+    "notes": "Each small chart uses the same scale. The dip in 2020 and 2021 is the pandemic."
+  },
+  "sources": {
+    "title": "Sources and notes",
+    "subtitle": "Where the figures come from, how they are derived, and how this edition was made",
+    "left": [
+      {
+        "h": "Source",
+        "p": "World Bank, World Development Indicators, through its public API, updated {updated} and retrieved {retrieved}. The data is licensed under Creative Commons Attribution 4.0."
+      },
+      {
+        "h": "Indicators",
+        "p": "Under-5 and neonatal mortality rates and the numbers of deaths are estimates of the UN Inter-agency Group for Child Mortality Estimation. Life expectancy, birth rates and population are based mainly on the UN World Population Prospects. World Bank indicator codes:"
+      },
+      {
+        "h": "Regions",
+        "p": "The seven World Bank regions cover every economy once. Afghanistan and Pakistan belong to the Middle East, North Africa, Afghanistan and Pakistan region, not to South Asia."
+      }
+    ],
+    "codes": {
+      "u5": "Mortality rate, under-5, per {k} live births",
+      "nmr": "Mortality rate, neonatal, per {k} live births",
+      "u5Deaths": "Number of under-five deaths",
+      "nDeaths": "Number of neonatal deaths",
+      "cbr": "Birth rate, crude, per {k} people",
+      "pop": "Population, total",
+      "le": "Life expectancy at birth, total, years"
+    },
+    "method": {
+      "h": "Method",
+      "p": "Every figure is computed while the deck builds. In every year from {y0} to {yN} the seven regions must reproduce the world within the limit, or the build stops. Rates are averaged over the regions, weighted by births or population. The {yN} values:"
+    },
+    "checks": {
+      "head": {
+        "what": "Check",
+        "regions": "Regions",
+        "world": "World",
+        "diff": "Difference",
+        "tol": "Limit"
+      },
+      "rows": {
+        "pop": "Population, millions",
+        "births": "Live births, millions",
+        "u5Deaths": "Under-5 deaths, thousands",
+        "nDeaths": "Neonatal deaths, thousands",
+        "u5": "Under-5 mortality rate",
+        "le": "Life expectancy, years"
+      }
+    },
+    "right": [
+      {
+        "h": "Pace and projection",
+        "p": "Pace is the average annual rate of reduction. The 2030 projection holds each economy’s 2015 to {yN} pace constant. It illustrates the gap and is not a forecast."
+      },
+      {
+        "h": "This edition",
+        "p": "One source builds the deck in English, French and Arabic. The French and Arabic text was translated for this example. Type is Noto Sans and Noto Sans Arabic, under the SIL Open Font License."
+      }
+    ],
+    "notes": "All data comes from the World Bank’s World Development Indicators. The build checks that the regions add up to the world in every year from {y0} to {yN}."
+  }
+}

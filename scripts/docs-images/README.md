@@ -14,7 +14,7 @@ Columns are tab separated. Blank lines and lines starting with `#` are ignored.
 | 2 | `slide` | 1-based slide number |
 | 3 | `output` | Path relative to `docs/images/`, ending in `.png`, for example `guide/01-getting-started/first-deck.png` |
 | 4 | `alt` | Alt text for the Markdown image (kept for reviewers; the script does not write it anywhere) |
-| 5 | `flag` (optional) | `boxes` renders the slide with dashed layout bounding boxes (`--show-boxes`) |
+| 5 | `flag` (optional) | `boxes` renders the slide with dashed layout bounding boxes (`--show-boxes`). `roundtrip` builds the deck, decompiles the PPTX and renders the rebuilt deck, to show what decompile gives back. `template=PATH` builds the deck against a template (`--template PATH`, relative to the repository root); generate the template first, for example with `examples/guide/10-cookbook/branded-deck/make-template.sh`. `diagram-config=PATH` passes a diagram provider configuration (`--diagram-config PATH`); the providers it names must be installed. `css=PATH` adds a stylesheet (`--css PATH`), for example to show one state of an animated slide in a still |
 
 Each output may be listed only once across all manifests.
 

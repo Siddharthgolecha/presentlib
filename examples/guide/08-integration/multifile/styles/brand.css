@@ -1,29 +1,59 @@
+/* One stylesheet for every slide file. <link href> resolves from the file that contains it. */
 :root {
-  --accent: #0F62FE;
+  --card-gap: 16pt;
 }
 
 slide {
-  padding: 30pt 44pt;
+  padding: 28pt 44pt;
   gap: 12pt;
 }
 
-.kicker {
-  color: var(--accent);
-  font-size: 11pt;
-  font-weight: bold;
-  letter-spacing: 1pt;
-  text-transform: uppercase;
+h1 {
+  font-size: 28pt;
+}
+
+.lead {
+  font-size: 16pt;
+  color: muted;
+}
+
+.cards {
+  gap: var(--card-gap);
 }
 
 .card {
   background: surface;
-  border: 1pt solid border;
   border-radius: 8pt;
-  padding: 14pt;
-  gap: 4pt;
+  padding: 20pt;
+  gap: 8pt;
+}
+
+.label {
+  font-size: 14pt;
+  font-weight: bold;
 }
 
 .value {
-  font-size: 34pt;
+  font-size: 44pt;
   font-weight: bold;
+}
+
+.note {
+  font-size: 13pt;
+  color: muted;
+}
+
+.detail {
+  font-size: 13pt;
+  font-weight: bold;
+}
+
+.fact {
+  font-size: 32pt;
+  font-weight: bold;
+}
+
+.source {
+  font-size: 10.5pt;
+  color: muted;
 }

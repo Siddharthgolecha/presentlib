@@ -93,7 +93,13 @@ impl StyleCtx<'_> {
                     }
                 }
                 if let Some(specificity) = best_spec {
-                    for decl in &rule.declarations {
+                    let mut audio_spans =
+                        source.into_iter().flat_map(|s| &s.audio_spans).peekable();
+                    for (index, decl) in rule.declarations.iter().enumerate() {
+                        let span = audio_spans
+                            .next_if(|(i, _)| *i == index)
+                            .map(|(_, span)| *span)
+                            .or_else(|| source.map(|s| s.span));
                         matched.push(MatchedDecl {
                             important: decl.important,
                             specificity,
@@ -101,7 +107,7 @@ impl StyleCtx<'_> {
                             rule_order: rule.order,
                             decl,
                             origin: sheet.origin.as_deref(),
-                            span: source.map(|s| s.span),
+                            span,
                         });
                     }
                 }
@@ -168,7 +174,11 @@ impl StyleCtx<'_> {
             && let Some(valid) =
                 crate::declarations::audio::apply(&decl.name, &value, &mut style.slide_audio, false)
         {
-            if !valid {
+            if valid {
+                if decl.name != "background-audio-loop" {
+                    crate::declarations::audio::set_source(style, &decl.name, entry.audio_source());
+                }
+            } else {
                 self.notice(entry, format!("invalid value for `{}`: {value}", decl.name));
             }
             return valid;
@@ -177,6 +187,17 @@ impl StyleCtx<'_> {
             if let Err(message) = result {
                 self.notice(entry, message);
                 return false;
+            }
+            if matches!(
+                decl.name.as_str(),
+                "animation-sound" | "-presentlib-animation-sound"
+            ) && !node.attrs.contains_key("animate-sequence")
+            {
+                crate::declarations::audio::set_source(
+                    style,
+                    "animation-sound",
+                    entry.audio_source(),
+                );
             }
             return true;
         }
@@ -363,6 +384,15 @@ struct DeclarationSource<'a> {
     span: Option<SourceSpan>,
 }
 
+impl DeclarationSource<'_> {
+    fn audio_source(self) -> Option<crate::AudioSource> {
+        let span = self.span?;
+        Some(crate::AudioSource {
+            origin: self.origin.map(str::to_owned),
+            span,
+        })
+    }
+}
 fn takes_lengths(name: &str) -> bool {
     name.starts_with("grid-template-") && name != "grid-template-areas"
         || matches!(
@@ -427,9 +457,32 @@ pub(crate) fn style_node(
         pos,
     };
     let mut typography = cx.typography;
+    let mut flex_size_authored = false;
     let scoped = cx.cascade(site, &mut style, parent_style.font_size, |name| {
         typography.record(name);
+        flex_size_authored |= matches!(name, "flex" | "flex-grow" | "flex-shrink" | "flex-basis");
     });
+    if style.dir != parent_style.dir
+        && !typography.contains("text-align")
+        && matches!(
+            style.text_align,
+            presentlib_ir::HAlign::Left | presentlib_ir::HAlign::Right
+        )
+    {
+        style.text_align = if style.dir == presentlib_ir::TextDir::Rtl {
+            presentlib_ir::HAlign::Right
+        } else {
+            presentlib_ir::HAlign::Left
+        };
+    }
+    if matches!(node.kind, NodeKind::Spacer)
+        && (style.width != presentlib_ir::Length::Auto
+            || style.height != presentlib_ir::Length::Auto)
+        && !flex_size_authored
+    {
+        style.flex_grow = 0.0;
+        style.flex_shrink = 0.0;
+    }
     let cx = StyleCtx {
         vars: scoped.as_ref().unwrap_or(cx.vars),
         typography,
@@ -508,6 +561,11 @@ fn style_own_content(
     cx: StyleCtx<'_>,
 ) {
     if let NodeKind::Chart(spec) = kind {
+        spec.rtl = style.dir == presentlib_ir::TextDir::Rtl;
+        spec.lang.clone_from(&style.lang);
+        if style.font_family != cx.theme.body_font {
+            spec.font_family = Some(style.font_family.clone());
+        }
         apply_css_gridline_vars(spec, cx.vars);
         style_chart_axes(spec, ancestors, style.font_size, cx);
     }

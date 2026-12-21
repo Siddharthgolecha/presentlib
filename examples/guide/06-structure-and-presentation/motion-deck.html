@@ -1,0 +1,137 @@
+<!doctype html>
+<!-- A self-running deck timed with presentlib.motion. Every step runs With Previous at a delay from the start of its slide. -->
+<deck title="Artemis II, timed with presentlib.motion" transition="fade" transition-duration="600ms" advance-on-click="false">
+  <script src="artemis.js"></script>
+  <script>
+    const { enter, emphasis, along, glide, kenburns, seq, end, smooth } = presentlib.motion;
+    const HOLD = 1500;
+
+    // Slide 1: Orion's free return, drawn and flown through the same points (slide points, not to scale).
+    const route = [[211, 265], [330, 222], [470, 232], [610, 290], [720, 345], [810, 352], [868, 300],
+                   [862, 225], [800, 190], [690, 205], [570, 250], [450, 300], [320, 335], [211, 335]];
+    // Dots along the curve that along() follows, with the distance travelled at each dot.
+    const bezier = (a, b, c, d, t) => {
+      const u = 1 - t;
+      return [0, 1].map((k) => u * u * u * a[k] + 3 * u * u * t * b[k] + 3 * u * t * t * c[k] + t * t * t * d[k]);
+    };
+    const dots = [{ x: route[0][0], y: route[0][1], s: 0, stop: 0 }];
+    smooth(route).forEach(([c1, c2, to], i) => {
+      const from = route[i];
+      for (let step = 1; step <= 6; step++) {
+        const [x, y] = bezier(from, c1, c2, to, step / 6);
+        const last = dots[dots.length - 1];
+        dots.push({ x, y, s: last.s + Math.hypot(x - last.x, y - last.y), stop: step === 6 ? i + 1 : -1 });
+      }
+    });
+    const pathLength = dots[dots.length - 1].s;
+    const FLY_AT = 900, FLY_MS = 9000;
+    // When Orion, moving at an even speed along the path, passes route point i.
+    const passes = (i) => FLY_AT + Math.round((FLY_MS * dots.find((d) => d.stop === i).s) / pathLength);
+    const orion = along(FLY_AT, FLY_MS, route);
+    const stops = [
+      { i: 0, x: 60, y: 168, title: "Day 1, 1 April", text: "Launch from pad 39B" },
+      { i: 1, x: 268, y: 148, title: "Day 2, 2 April", text: fig.burn + " burn to the Moon" },
+      { i: 6, x: 660, y: 392, title: "Day 6, 6 April", text: fig.closestKm + " km above the far side" },
+      { i: 13, x: 60, y: 392, title: "Day 10, 10 April", text: "Splashdown, " + A.splashdown.local },
+    ].map((s) => Object.assign(s, { seq: enter(passes(s.i), "fade", 400) }));
+    const farthest = enter(passes(6) + 600, "fade", 400);
+    const routeMs = end(orion, stops.map((s) => s.seq), farthest) + HOLD;
+
+    // Slide 2: the ten flight days in order, with the key days pulsing as they arrive.
+    const days = A.flightDays.map((d, i) => {
+      const at = 500 + i * 450;
+      return Object.assign({}, d, { seq: seq(enter(at, "fade", 300), d.key && emphasis("pulse", at + 300, 500)) });
+    });
+    const elapsed = enter(end(days.map((d) => d.seq)) + 300, "zoom", 450, { sound: "audio/ping.wav" });
+    const daysMs = end(elapsed) + HOLD;
+
+    // Slide 3: the last four minutes, replayed 40 times faster than they happened.
+    const SPEED = 40, AXIS_X = 60, AXIS_Y = 272, AXIS_W = 520, START = "20:03";
+    const metric = [fig.drogueKm + " km up", "under " + fig.mainsKmh + " km/h", fig.splashKmh + " km/h"];
+    const clock = (t) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3));
+    const descent = A.entry.filter((e) => e.phase === "Descent");
+    const span = clock(descent[descent.length - 1].at) - clock(START);
+    const DESCEND_AT = 800, DESCEND_MS = (span * 60000) / SPEED;
+    const marks = descent.map((e) => {
+      const f = (clock(e.at) - clock(START)) / span;
+      return Object.assign({}, e, { x: AXIS_X + f * AXIS_W, seq: enter(DESCEND_AT + f * DESCEND_MS, "fade", 350) });
+    });
+    const capsule = glide(DESCEND_AT, DESCEND_MS, AXIS_W, 0);
+    const photo = kenburns(0, end(capsule, marks.map((m) => m.seq)), 106);
+    const descentMs = end(capsule, marks.map((m) => m.seq)) + HOLD;
+  </script>
+  <style>
+    slide { padding: 30pt 48pt; gap: 10pt; }
+    h1 { font-size: 26pt; line-height: 1.15; }
+    p { font-size: 13pt; line-height: 1.3; }
+    .label { font-size: 12pt; color: muted; }
+    .credit { font-size: 9pt; color: subtle; }
+    .stop { width: 230pt; gap: 1pt; }
+    .stop-title { font-size: 12pt; font-weight: bold; color: primary; }
+    .stat { font-size: 28pt; font-weight: bold; line-height: 1.05; color: navy; }
+    .day { flex: 1; gap: 2pt; padding: 10pt 8pt; border-radius: 6pt; background: surface; }
+    .day.key { background: navy; }
+    .dayno { font-size: 12pt; color: muted; }
+    .day.key p { color: white; }
+  </style>
+
+  <slide name="Free return" advance-after="{{ routeMs }}ms">
+    <h1>One burn out, and gravity brought Integrity home</h1>
+    <img src="{{ A.photos.earth.file }}" x="80pt" y="230pt" width="140pt" height="140pt" alt="Earth, the Blue Marble photograph." />
+    <img src="{{ A.photos.moon.file }}" x="740pt" y="230pt" width="100pt" height="100pt" alt="The full Moon." />
+    <shape p-for="d in dots" kind="ellipse" x="{{ d.x - 1.5 }}pt" y="{{ d.y - 1.5 }}pt" width="3pt" height="3pt" fill="subtle" decorative />
+    <shape kind="ellipse" x="{{ route[0][0] - 7 }}pt" y="{{ route[0][1] - 7 }}pt" width="14pt" height="14pt" fill="primary"
+           animate-sequence="{{ orion }}" aria-label="Orion" />
+    <column p-for="s in stops" class="stop" x="{{ s.x }}pt" y="{{ s.y }}pt" animate-sequence="{{ s.seq }}" group>
+      <p class="stop-title">{{ s.title }}</p>
+      <p class="label">{{ s.text }}</p>
+    </column>
+    <column x="640pt" y="92pt" width="272pt" gap="2pt" animate-sequence="{{ farthest }}" group>
+      <p class="stat">{{ fig.farthestKm }} km</p>
+      <p class="label">from Earth at the farthest point, a record for a crew</p>
+    </column>
+    <p class="credit" x="48pt" y="490pt" width="560pt">Path drawn to show the shape of a free return, not to scale. Photos: NASA, {{ A.photos.earth.id }} and {{ A.photos.moon.id }}.</p>
+    <notes>Orion flies the dotted path in {{ FLY_MS / 1000 }} seconds. Each label fades in as Orion passes its point.</notes>
+  </slide>
+
+  <slide name="Flight days" advance-after="{{ daysMs }}ms">
+    <h1>Ten flight days, from launch on 1 April to splashdown on 10 April</h1>
+    <grid columns="5" gap="10pt" flex="1">
+      <column p-for="d in days" class="{{ d.key ? 'day key' : 'day' }}" animate-sequence="{{ d.seq }}" group>
+        <p class="dayno">Flight day {{ d.day }}</p>
+        <p size="24pt" weight="bold">{{ d.date }}</p>
+        <spacer />
+        <p size="13pt">{{ d.event }}</p>
+      </column>
+    </grid>
+    <row gap="28pt" align="end">
+      <column gap="2pt" animate-sequence="{{ elapsed }}" group>
+        <p class="stat" size="36pt" color="primary">{{ fig.met }}</p>
+        <p class="label">from liftoff at {{ A.launch.local }} to splashdown at {{ A.splashdown.local }}</p>
+      </column>
+      <p class="label" flex="1">About four days out and four days back, with flight day 6 for the far side. Dark tiles mark the days of launch, the translunar injection burn, the flyby and splashdown.</p>
+    </row>
+    <notes>The tiles arrive one per 450 ms. The elapsed time zooms in last, with a chime.</notes>
+  </slide>
+
+  <slide name="Descent" advance-after="{{ descentMs }}ms">
+    <h1>Four minutes under parachutes, replayed {{ SPEED }} times faster</h1>
+    <img src="{{ A.photos.parachutes.file }}" x="640pt" y="80pt" width="272pt" height="400pt" fit="cover"
+         animate-sequence="{{ photo }}"
+         alt="Three red-and-white main parachutes lower the dark Orion capsule through a clear blue sky." />
+    <p class="credit" x="640pt" y="486pt" width="272pt">Photo: {{ A.photos.parachutes.credit }}</p>
+    <shape kind="rect" x="{{ AXIS_X }}pt" y="{{ AXIS_Y - 1 }}pt" width="{{ AXIS_W }}pt" height="2pt" fill="border" decorative />
+    <shape p-for="m in marks" kind="ellipse" x="{{ m.x - 5 }}pt" y="{{ AXIS_Y - 5 }}pt" width="10pt" height="10pt" fill="subtle" decorative />
+    <shape kind="ellipse" x="{{ AXIS_X - 9 }}pt" y="{{ AXIS_Y - 9 }}pt" width="18pt" height="18pt" fill="primary"
+           animate-sequence="{{ capsule }}" aria-label="Orion" />
+    <column p-for="(m, i) in marks" x="{{ Math.min(m.x - 20, AXIS_X + AXIS_W - 210) }}pt" y="{{ i % 2 ? AXIS_Y + 28 : AXIS_Y - 150 }}pt" width="210pt" gap="2pt"
+            animate-sequence="{{ m.seq }}" group>
+      <p class="stop-title">{{ m.at }} EDT</p>
+      <p size="13pt" weight="bold">{{ m.event }}</p>
+      <p class="label">{{ m.detail }}</p>
+      <p class="stat" size="24pt" margin="4pt 0 0 0">{{ metric[i] }}</p>
+    </column>
+    <p class="label" x="{{ AXIS_X }}pt" y="456pt" width="520pt">Each second here is {{ SPEED }} seconds of the descent. Times from NASA's planned flight day 10 timeline.</p>
+    <notes>The capsule slides along the time axis at an even speed, so each event appears at its real time, scaled.</notes>
+  </slide>
+</deck>

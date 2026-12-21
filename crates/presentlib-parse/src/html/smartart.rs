@@ -26,6 +26,14 @@ pub(super) fn parse_smartart_spec(
         gap_pt,
         x_axis,
         y_axis,
+        x_axis_labels: el
+            .attrs
+            .get("x-axis-labels")
+            .and_then(|value| presentlib_ir::smartart::matrix_axis_labels(value)),
+        y_axis_labels: el
+            .attrs
+            .get("y-axis-labels")
+            .and_then(|value| presentlib_ir::smartart::matrix_axis_labels(value)),
         items: extract_smartart_items(&el.children),
     }
 }
@@ -256,6 +264,10 @@ fn finalize_title_and_body(
     body_nodes: &[DomNode],
 ) -> (Vec<RichSpan>, Vec<Vec<RichSpan>>) {
     let mut body = extract_rich_paragraphs(body_nodes);
+    for paragraph in &mut body {
+        super::inline::trim_source_spans(paragraph);
+        paragraph.retain(|span| !span.text.is_empty());
+    }
     body.retain(|p| p.iter().any(|s| !s.text.trim().is_empty()));
 
     if title.is_empty() && !body.is_empty() {

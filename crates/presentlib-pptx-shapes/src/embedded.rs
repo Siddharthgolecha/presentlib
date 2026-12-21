@@ -17,6 +17,7 @@ use presentlib_pptx_core::drawingml::object_properties;
 use crate::charts::{chart_graphic_frame_xml, chartex_graphic_frame_xml};
 use crate::shapes::{MediaPictureInputs, emit_media_picture, emit_picture, emit_svg_picture};
 use crate::smartart::{DiagramRelIds, smartart_graphic_frame_xml};
+use crate::svg_fit::fit_svg_to_frame;
 use crate::svg_png::{generate_media_poster_png, rasterize_svg_fallback_png};
 
 /// Corner radius (pt) SmartArt shapes use when the node does not set one.
@@ -95,12 +96,14 @@ pub fn emit_svg(em: &mut SlideEmitter<'_>, ln: &LayoutNode, raw_svg: &str) {
         .then(|| ln.node.attrs.get("fallback-png"))
         .flatten()
         .and_then(|png| BASE64_STANDARD.decode(png).ok());
-    let png_bytes = fallback
-        .unwrap_or_else(|| rasterize_svg_fallback_png(raw_svg, ln.rect.width, ln.rect.height));
+    // PowerPoint stretches the picture to its frame, so give the drawing the frame's shape first.
+    let frame = ln.image_content_rect.unwrap_or(ln.rect);
+    let fitted = fit_svg_to_frame(raw_svg, frame.width, frame.height);
+    let svg = fitted.as_deref().unwrap_or(raw_svg);
+    let png_bytes =
+        fallback.unwrap_or_else(|| rasterize_svg_fallback_png(svg, frame.width, frame.height));
     let png_target = em.parts.embed_media_bytes("png", png_bytes);
-    let svg_target = em
-        .parts
-        .embed_media_bytes("svg", raw_svg.as_bytes().to_vec());
+    let svg_target = em.parts.embed_media_bytes("svg", svg.as_bytes().to_vec());
     let png_rid = add_rel(&mut em.rels, office_rel_type("image"), png_target, false);
     let svg_rid = add_rel(&mut em.rels, office_rel_type("image"), svg_target, false);
     let id = em.alloc_id();
@@ -231,10 +234,15 @@ fn emit_media_with_target(
 pub fn emit_chart(em: &mut SlideEmitter<'_>, ln: &LayoutNode, spec: &ChartSpec) {
     let chart_idx = em.parts.charts.len() + 1;
     let is_chartex = spec.chart_ex.is_some();
-    let result = if let Some(cx) = &spec.chart_ex {
-        presentlib_charts::build_ooxml_chartex(cx, chart_idx, spec.title.as_deref())
+    let result = if is_chartex {
+        presentlib_charts::build_themed_chartex(spec, chart_idx, em.theme)
     } else {
-        presentlib_charts::build_ooxml_chart(spec, chart_idx, em.theme)
+        presentlib_charts::build_ooxml_chart_with_size(
+            spec,
+            chart_idx,
+            em.theme,
+            [ln.rect.width, ln.rect.height],
+        )
     };
     let Ok(pkg) = result else {
         return;
@@ -247,7 +255,9 @@ pub fn emit_chart(em: &mut SlideEmitter<'_>, ln: &LayoutNode, spec: &ChartSpec) 
         xml: pkg.chart_xml,
         rels_xml: pkg.chart_rels_xml,
         xlsx_bytes: pkg.xlsx_bytes,
-        chartex_styles: is_chartex.then(presentlib_charts::build_chartex_styles),
+        drawing_xml: pkg.drawing_xml,
+        chartex_styles: is_chartex
+            .then(|| presentlib_charts::build_themed_chartex_styles(spec, em.theme)),
     });
     let rid = add_rel(
         &mut em.rels,

@@ -52,10 +52,11 @@ impl Default for PptxTheme {
             clr_map.insert(k.into(), v.into());
         }
 
+        let default_theme = presentlib_ir::Theme::default_theme();
         Self {
             colors,
-            heading_font: "IBM Plex Sans".into(),
-            body_font: "IBM Plex Sans".into(),
+            heading_font: default_theme.heading_font,
+            body_font: default_theme.body_font,
             clr_map,
         }
     }
@@ -75,10 +76,12 @@ pub struct PlaceholderInfo {
 
 #[derive(Debug, Clone, Default)]
 pub struct LayoutInheritance {
+    pub layout_path: Option<String>,
     pub background: Option<Background>,
     /// Keyed by `(ph_type, ph_idx)` where `ph_type` is e.g. `"title"`, `"body"`, `""`.
     pub placeholders: HashMap<(String, String), PlaceholderInfo>,
     pub clr_map_override: Option<HashMap<String, String>>,
+    pub artwork: Vec<(String, XmlNode)>,
 }
 
 impl PptxTheme {
@@ -253,6 +256,7 @@ pub fn load_slide_inheritance(
     slide_path: &str,
     slide_rels: &HashMap<String, crate::package::Relationship>,
     theme: &PptxTheme,
+    show_master_shapes: bool,
 ) -> LayoutInheritance {
     let mut info = LayoutInheritance::default();
 
@@ -266,6 +270,8 @@ pub fn load_slide_inheritance(
         return info;
     };
 
+    info.layout_path = Some(layout_path.clone());
+
     // Find slideMaster from slideLayout's rels
     let layout_rels = pkg.read_rels_for(&layout_path);
     let master_path = layout_rels
@@ -273,6 +279,11 @@ pub fn load_slide_inheritance(
         .find(|r| r.rel_type.ends_with("/slideMaster"))
         .map(|r| resolve_rel_target(&layout_path, &r.target));
 
+    let layout_xml = pkg.read_xml(&layout_path).ok().flatten();
+    let show_master_shapes = show_master_shapes
+        && layout_xml
+            .as_ref()
+            .is_none_or(|xml| !matches!(xml.attr("showMasterSp"), Some("0" | "false")));
     // Apply master first, then layout overrides
     if let Some(mp) = master_path
         && let Ok(Some(master_xml)) = pkg.read_xml(&mp)
@@ -285,13 +296,38 @@ pub fn load_slide_inheritance(
             info.clr_map_override = Some(m);
         }
         extract_bg_and_placeholders(&master_xml, theme, &mut info);
+        if show_master_shapes {
+            collect_artwork(&master_xml, &mp, &mut info);
+        }
     }
 
-    if let Ok(Some(layout_xml)) = pkg.read_xml(&layout_path) {
+    if let Some(layout_xml) = layout_xml {
         extract_bg_and_placeholders(&layout_xml, theme, &mut info);
+        collect_artwork(&layout_xml, &layout_path, &mut info);
     }
 
     info
+}
+
+fn collect_artwork(root: &XmlNode, part: &str, info: &mut LayoutInheritance) {
+    let Some(tree) = root.child("cSld").and_then(|slide| slide.child("spTree")) else {
+        return;
+    };
+    let mut tree = tree.clone();
+    tree.children.retain(|child| {
+        let crate::xml_util::XmlChild::Element(shape) = child else {
+            return false;
+        };
+        matches!(
+            shape.local_name.as_str(),
+            "sp" | "grpSp" | "pic" | "graphicFrame" | "cxnSp" | "AlternateContent"
+        ) && !shape
+            .children_elements()
+            .any(|nv| nv.child("nvPr").and_then(|pr| pr.child("ph")).is_some())
+    });
+    if !tree.children.is_empty() {
+        info.artwork.push((part.to_owned(), tree));
+    }
 }
 
 fn extract_bg_and_placeholders(root: &XmlNode, theme: &PptxTheme, info: &mut LayoutInheritance) {

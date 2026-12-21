@@ -1,6 +1,6 @@
 //! Small `El` constructors and axis ids shared by every chart XML builder.
 
-use presentlib_ir::Color;
+use presentlib_ir::{Color, Theme};
 use presentlib_xml::El;
 
 /// Axis ids shared by every plot and the axes that reference them.
@@ -8,8 +8,6 @@ pub(super) const CAT_AXIS_ID: u32 = 1001;
 pub(super) const VAL_AXIS_ID: u32 = 1002;
 pub(super) const VAL_AXIS_2_ID: u32 = 1003;
 pub(super) const CAT_AXIS_2_ID: u32 = 1004;
-/// Maximum bar gap width PowerPoint accepts.
-pub(super) const MAX_GAP_WIDTH: u32 = 500;
 
 /// `<tag val="…"/>`
 pub(super) fn val_el(tag: &'static str, val: impl std::fmt::Display) -> El {
@@ -22,6 +20,64 @@ pub(super) fn srgb(color: Color) -> El {
 
 pub(super) fn solid_fill(color: Color) -> El {
     El::new("a:solidFill").child(srgb(color))
+}
+
+pub(super) fn label_run(tag: &'static str, size: u32, color: Color, theme: &Theme) -> El {
+    let family = theme
+        .body_font
+        .split(',')
+        .next()
+        .unwrap_or(&theme.body_font);
+    let family = family.trim().trim_matches(['\'', '"']);
+    El::new(tag)
+        .attr("sz", size)
+        .child(solid_fill(color))
+        .child(El::new("a:latin").attr("typeface", family))
+        .child(El::new("a:ea").attr("typeface", family))
+        .child(El::new("a:cs").attr("typeface", family))
+}
+
+pub(crate) fn chart_text_properties(
+    tag: &'static str,
+    size: u32,
+    color: Color,
+    theme: &Theme,
+) -> El {
+    let properties = |tag| label_run(tag, size, color, theme);
+    // PowerPoint reads the ChartEx tick colour from the complete text body.
+    let extended = tag == "cx:txPr";
+    chart_text_body(tag, El::new("a:bodyPr"), properties, extended)
+}
+
+pub(super) fn horizontal_category_text(size: u32, color: Color, theme: &Theme) -> El {
+    chart_text_body(
+        "c:txPr",
+        El::new("a:bodyPr")
+            .attr("rot", 0)
+            .attr("vert", "horz")
+            .attr("wrap", "none"),
+        |tag| label_run(tag, size, color, theme),
+        false,
+    )
+}
+
+fn chart_text_body(
+    tag: &'static str,
+    body: El,
+    properties: impl Fn(&'static str) -> El,
+    extended: bool,
+) -> El {
+    El::new(tag)
+        .child(body)
+        .child(
+            El::new("a:lstStyle")
+                .child_opt(extended.then(|| El::new("a:lvl1pPr").child(properties("a:defRPr")))),
+        )
+        .child(
+            El::new("a:p")
+                .child(El::new("a:pPr").child(properties("a:defRPr")))
+                .child_opt(extended.then(|| properties("a:endParaRPr").attr("lang", "en-US"))),
+        )
 }
 
 pub(super) fn no_fill_line() -> El {

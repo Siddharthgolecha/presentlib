@@ -109,6 +109,13 @@ fn write_package_skeleton(
                 layout_count,
                 chart_count: c.parts.charts.len(),
                 chartex_indices: &chartex_indices,
+                chart_drawing_indices: &c
+                    .parts
+                    .charts
+                    .iter()
+                    .enumerate()
+                    .filter_map(|(index, chart)| chart.drawing_xml.is_some().then_some(index + 1))
+                    .collect::<Vec<_>>(),
                 diagram_count: c.parts.diagrams.len(),
                 note_slide_nums: &note_slide_nums,
                 image_exts: &image_exts,
@@ -262,6 +269,9 @@ fn write_charts_and_diagrams(
     for (index, chart) in parts.charts.iter().enumerate() {
         pkg.add_str(&chart.zip_path, &chart.xml)?;
         pkg.add_str(&chart.rels_zip_path, &chart.rels_xml)?;
+        if let Some(drawing) = &chart.drawing_xml {
+            pkg.add_str(&format!("ppt/charts/drawing{}.xml", index + 1), drawing)?;
+        }
         if let Some((style, colors)) = &chart.chartex_styles {
             let n = index + 1;
             pkg.add_str(&format!("ppt/charts/style{n}.xml"), style)?;

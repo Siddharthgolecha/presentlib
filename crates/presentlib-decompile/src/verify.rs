@@ -6,7 +6,7 @@ use std::collections::HashSet;
 use std::path::Path;
 
 use presentlib_ir::{BulletItem, NodeKind, RichSpan, TableCell};
-use presentlib_layout::{LayoutDeck, LayoutNode, Rect, layout_deck};
+use presentlib_layout::{LayoutDeck, LayoutNode, LayoutOptions, Rect, layout_deck_with};
 use presentlib_parse::parse_deck_file;
 use presentlib_pptx::render_pptx_bytes;
 use presentlib_style::style_deck;
@@ -54,7 +54,13 @@ pub fn verify_roundtrip(deck_html_path: &Path, original_slides: &[ParsedSlide]) 
     };
 
     let styled = style_deck(&deck);
-    let laid = layout_deck(&styled);
+    let laid = layout_deck_with(
+        &styled,
+        LayoutOptions {
+            base_dir: deck_html_path.parent(),
+            ..Default::default()
+        },
+    );
     let layout_warnings = format_layout_warnings(&laid);
 
     let pptx_bytes = match render_pptx_bytes(&laid, deck_html_path.parent()) {
@@ -69,10 +75,30 @@ pub fn verify_roundtrip(deck_html_path: &Path, original_slides: &[ParsedSlide]) 
         }
     };
 
+    let rebuilt_artwork = if laid.template_pkg.is_some() {
+        match crate::decompile_template_artwork(&pptx_bytes) {
+            Ok(project) => project.parsed_slides,
+            Err(error) => {
+                return failed_report(
+                    format!("could not inspect rebuilt template artwork: {error}"),
+                    original_slides.len(),
+                    laid.slides.len(),
+                    layout_warnings,
+                );
+            }
+        }
+    } else {
+        Vec::new()
+    };
     let per_slide: Vec<SlideRoundTripMetrics> = original_slides
         .iter()
         .enumerate()
-        .map(|(idx, orig)| measure_slide(idx, orig, &laid))
+        .map(|(idx, orig)| {
+            let inherited = rebuilt_artwork
+                .get(idx)
+                .map_or(&[][..], |slide| slide.inherited_elements.as_slice());
+            measure_slide(idx, orig, &laid, inherited)
+        })
         .collect();
 
     let total_ret: f32 = per_slide.iter().map(|m| m.text_retention_pct).sum();
@@ -114,21 +140,28 @@ fn format_layout_warnings(laid: &LayoutDeck) -> Vec<String> {
     laid.diagnostics
         .iter()
         .map(|d| match d.slide {
-            Some(s) => format!("[slide {}] {}", s + 1, d.message),
+            Some(s) => format!("[slide {s}] {}", d.message),
             None => d.message.clone(),
         })
         .collect()
 }
 
 /// Compare one original slide against the recompiled slide at the same index.
-fn measure_slide(idx: usize, orig: &ParsedSlide, laid: &LayoutDeck) -> SlideRoundTripMetrics {
+fn measure_slide(
+    idx: usize,
+    orig: &ParsedSlide,
+    laid: &LayoutDeck,
+    inherited: &[ParsedElement],
+) -> SlideRoundTripMetrics {
     let mut orig_rects = Vec::new();
     let mut orig_words = Vec::new();
+    collect_parsed_leaves(&orig.inherited_elements, &mut orig_rects, &mut orig_words);
     collect_parsed_leaves(&orig.elements, &mut orig_rects, &mut orig_words);
 
     let mut recomp_rects = Vec::new();
     let mut recomp_words = Vec::new();
     if let Some(ls) = laid.slides.get(idx) {
+        collect_parsed_leaves(inherited, &mut recomp_rects, &mut recomp_words);
         collect_layout_leaves(&ls.root, &mut recomp_rects, &mut recomp_words);
     }
 
@@ -149,12 +182,12 @@ fn collect_parsed_leaves(els: &[ParsedElement], rects: &mut Vec<Rect>, words: &m
             ElementPayload::Group { children } => collect_parsed_leaves(children, rects, words),
             ElementPayload::Text(tx) => {
                 rects.push(el.rect);
-                push_words(&tx.plain_text(), words);
+                push_parsed_text_words(tx, words);
             }
             ElementPayload::Shape { text, .. } => {
                 rects.push(el.rect);
                 if let Some(tx) = text {
-                    push_words(&tx.plain_text(), words);
+                    push_parsed_text_words(tx, words);
                 }
             }
             ElementPayload::Table(tbl) => {
@@ -189,7 +222,10 @@ fn collect_layout_leaves(node: &LayoutNode, rects: &mut Vec<Rect>, words: &mut V
         | NodeKind::Stack { .. }
         | NodeKind::Diagram { .. } => collect_child_leaves(node, rects, words),
         NodeKind::Box { .. } => {
-            if node.style.background.is_some() || node.style.border_width > 0.0 {
+            if node.style.background.is_some()
+                || node.style.background_image.is_some()
+                || node.style.border_width > 0.0
+            {
                 rects.push(node.rect);
             }
             collect_child_leaves(node, rects, words);
@@ -230,12 +266,22 @@ fn collect_layout_leaves(node: &LayoutNode, rects: &mut Vec<Rect>, words: &mut V
             rects.push(node.rect);
             push_words(latex, words);
         }
+        NodeKind::Connector { .. } => {
+            let rect = node
+                .connector_points
+                .map_or(node.rect, |(x1, y1, x2, y2)| Rect {
+                    x: x1.min(x2),
+                    y: y1.min(y2),
+                    width: (x1 - x2).abs(),
+                    height: (y1 - y2).abs(),
+                });
+            rects.push(rect);
+        }
         NodeKind::Image { .. }
         | NodeKind::Svg { .. }
         | NodeKind::Icon { .. }
         | NodeKind::Media { .. }
         | NodeKind::Divider { .. }
-        | NodeKind::Connector { .. }
         | NodeKind::Zoom { .. }
         | NodeKind::Progress { .. }
         | NodeKind::Meter { .. } => {
@@ -262,10 +308,21 @@ fn collect_child_leaves(node: &LayoutNode, rects: &mut Vec<Rect>, words: &mut Ve
     }
 }
 
-fn push_span_words(spans: &[RichSpan], out: &mut Vec<String>) {
-    for s in spans {
-        push_words(&s.text, out);
+fn push_parsed_text_words(text: &crate::text::ParsedTextBody, out: &mut Vec<String>) {
+    if text.is_bullets {
+        push_bullet_words(&text.bullet_items, out);
+    } else {
+        push_paragraph_words(&text.paragraphs, out);
     }
+}
+
+fn push_span_words(spans: &[RichSpan], out: &mut Vec<String>) {
+    let text: String = spans
+        .iter()
+        .filter(|span| span.field.is_none())
+        .map(|span| span.text.as_str())
+        .collect();
+    push_words(&text, out);
 }
 
 fn push_paragraph_words(paragraphs: &[Vec<RichSpan>], out: &mut Vec<String>) {
@@ -274,13 +331,11 @@ fn push_paragraph_words(paragraphs: &[Vec<RichSpan>], out: &mut Vec<String>) {
     }
 }
 
-/// Words of each item, then of its direct children (one nesting level, as before).
+/// Words of each item and its descendants.
 fn push_bullet_words(items: &[BulletItem], out: &mut Vec<String>) {
     for item in items {
         push_span_words(&item.spans, out);
-        for sub in &item.children {
-            push_span_words(&sub.spans, out);
-        }
+        push_bullet_words(&item.children, out);
     }
 }
 

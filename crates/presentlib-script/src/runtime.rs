@@ -103,6 +103,24 @@ if (typeof Intl === "undefined") {
       return sign + integer + (fraction ? decimal + fraction : "");
     },
   });
+  const originalDateLocale = Date.prototype.toLocaleDateString;
+  Object.defineProperty(Date.prototype, "toLocaleDateString", {
+    configurable: true,
+    writable: true,
+    value(locales, options) {
+      const names = locales === undefined ? [] :
+        typeof locales === "string" ? [locales] : Array.from(locales);
+      const formats = { "en-gb": "/", "fr": "/", "fr-fr": "/", "en-in": "/", "hi": "/", "hi-in": "/", "de": ".", "de-de": "." };
+      const key = names.map(name => String(name).toLowerCase()).find(name => Object.hasOwn(formats, name));
+      if (!key || (options !== undefined && Object.keys(options).length !== 0)) {
+        return originalDateLocale.call(this, locales, options);
+      }
+      if (!Number.isFinite(Date.prototype.getTime.call(this))) return "Invalid Date";
+      const pad = value => String(value).padStart(2, "0");
+      return [pad(this.getDate()), pad(this.getMonth() + 1), this.getFullYear()].join(formats[key]);
+    },
+  });
+
 }
 
 function loadJSON(relPath) {
@@ -337,14 +355,17 @@ pub(crate) fn is_valid_js_ident(s: &str) -> bool {
         )
 }
 
-/// Cache each binding's JSON literal when the binding is created. Expressions receive
-/// fresh objects, just as they did when the full scope was parsed for each expression.
-pub(crate) type Scope = HashMap<String, Rc<str>>;
+/// Keep lexical bindings in their original JavaScript context, including object identity.
+pub(crate) type Scope<'js> = HashMap<String, ScopeValue<'js>>;
 
-pub(crate) fn scope_value(value: &Value) -> Rc<str> {
-    serde_json::to_string(&value.to_string())
-        .expect("JSON strings are serializable")
-        .into()
+#[derive(Clone)]
+pub(crate) enum ScopeValue<'js> {
+    Live(rquickjs::Value<'js>),
+    Literal(Rc<str>),
+}
+
+pub(crate) fn scope_value<'js>(value: &Value) -> ScopeValue<'js> {
+    ScopeValue::Literal(value.to_string().into())
 }
 
 pub(crate) fn has_global_binding(
@@ -360,59 +381,71 @@ pub(crate) fn has_global_binding(
         .map_err(|error| format_js_err(ctx, error, timed_out))
 }
 
-fn build_scoped_js(expr: &str, scope: &Scope) -> String {
-    // A direct eval can reference any binding. An escaped JavaScript identifier need
-    // not contain its spelling in the source. Include all bindings for both cases.
-    let dynamic = expr.contains("eval") || expr.contains('\\');
-    let mut bindings: Vec<_> = scope
-        .iter()
-        .filter(|(key, _)| is_valid_js_ident(key) && (dynamic || expr.contains(key.as_str())))
-        .collect();
-    if bindings.is_empty() {
-        return format!("JSON.stringify(({expr}) ?? null)");
-    }
-    bindings.sort_unstable_by_key(|(name, _)| *name);
-    let keys = bindings
-        .iter()
-        .map(|(name, _)| name.as_str())
-        .collect::<Vec<_>>()
-        .join(", ");
-    let mut code = format!(
-        "((__presentlib_stringify, __presentlib_scope) => {{ const [{keys}] = __presentlib_scope; return __presentlib_stringify(({expr}) ?? null); }})(JSON.stringify, ["
-    );
-    for (_, value) in bindings {
-        code.push_str("JSON.parse(");
-        code.push_str(value);
-        code.push_str("),");
-    }
-    code.push_str("])");
-    code
+pub(crate) fn eval_value<'js>(
+    expr: &str,
+    ctx: &rquickjs::Ctx<'js>,
+    timed_out: &AtomicBool,
+    scope: &Scope<'js>,
+) -> Result<rquickjs::Value<'js>, ScriptError> {
+    let result = (|| {
+        // Escaped identifiers and direct eval can refer to a binding without spelling it out.
+        let dynamic = expr.contains("eval") || expr.contains('\\');
+        let mut bindings: Vec<_> = scope
+            .iter()
+            .filter(|(name, _)| dynamic || expr.contains(name.as_str()))
+            .collect();
+        if bindings.is_empty() {
+            return ctx.eval(format!("({expr})"));
+        }
+        bindings.sort_unstable_by_key(|(name, _)| *name);
+        let keys = bindings
+            .iter()
+            .map(|(name, _)| name.as_str())
+            .collect::<Vec<_>>()
+            .join(", ");
+        let values = rquickjs::Array::new(ctx.clone())?;
+        for (index, (_, value)) in bindings.into_iter().enumerate() {
+            let value = match value {
+                ScopeValue::Live(value) => value.clone(),
+                ScopeValue::Literal(json) => ctx.json_parse(json.to_string())?,
+            };
+            values.set(index, value)?;
+        }
+        let function: Function<'js> = ctx.eval(format!("(([{keys}]) => ({expr}))"))?;
+        function.call((values,))
+    })();
+    result.map_err(|error| format_js_err(ctx, error, timed_out))
 }
 
-pub(crate) fn eval_json(
+pub(crate) fn eval_json<'js>(
     expr: &str,
-    ctx: &rquickjs::Ctx<'_>,
+    ctx: &rquickjs::Ctx<'js>,
     timed_out: &AtomicBool,
-    scope: &Scope,
+    scope: &Scope<'js>,
 ) -> Result<Value, ScriptError> {
-    let code = build_scoped_js(expr, scope);
-    let raw: String = ctx
-        .eval(code)
-        .map_err(|e| format_js_err(ctx, e, timed_out))?;
-    serde_json::from_str(&raw).map_err(|e| ScriptError::Js(e.to_string()))
+    let value = eval_value(expr, ctx, timed_out, scope)?;
+    let raw = ctx
+        .json_stringify(value)
+        .map_err(|error| format_js_err(ctx, error, timed_out))?;
+    raw.map_or(Ok(Value::Null), |raw| {
+        let raw = raw
+            .to_string()
+            .map_err(|error| format_js_err(ctx, error, timed_out))?;
+        serde_json::from_str(&raw).map_err(|error| ScriptError::Js(error.to_string()))
+    })
 }
 
-pub(crate) fn eval_bool(
+pub(crate) fn eval_bool<'js>(
     expr: &str,
-    ctx: &rquickjs::Ctx<'_>,
+    ctx: &rquickjs::Ctx<'js>,
     timed_out: &AtomicBool,
-    scope: &Scope,
+    scope: &Scope<'js>,
 ) -> Result<bool, ScriptError> {
-    let val = eval_json(&format!("Boolean({expr})"), ctx, timed_out, scope)?;
-    Ok(val.as_bool().unwrap_or(false))
+    let value = eval_value(&format!("Boolean({expr})"), ctx, timed_out, scope)?;
+    Ok(value.as_bool().unwrap_or(false))
 }
 
-fn format_js_err(
+pub(crate) fn format_js_err(
     ctx: &rquickjs::Ctx<'_>,
     err: rquickjs::Error,
     timed_out: &AtomicBool,

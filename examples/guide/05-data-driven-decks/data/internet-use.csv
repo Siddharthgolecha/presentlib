@@ -1,0 +1,161 @@
+region,year,share
+East Asia and Pacific,2005,14.7
+East Asia and Pacific,2006,16.6
+East Asia and Pacific,2007,20.8
+East Asia and Pacific,2008,25.2
+East Asia and Pacific,2009,29.5
+East Asia and Pacific,2010,34.2
+East Asia and Pacific,2011,37.3
+East Asia and Pacific,2012,40.4
+East Asia and Pacific,2013,43.2
+East Asia and Pacific,2014,45.5
+East Asia and Pacific,2015,48.3
+East Asia and Pacific,2016,53.9
+East Asia and Pacific,2017,57.8
+East Asia and Pacific,2018,62.5
+East Asia and Pacific,2019,67.1
+East Asia and Pacific,2020,73.9
+East Asia and Pacific,2021,78.8
+East Asia and Pacific,2022,82.4
+East Asia and Pacific,2023,84.9
+East Asia and Pacific,2024,86.6
+Europe and Central Asia,2005,34.7
+Europe and Central Asia,2006,38.0
+Europe and Central Asia,2007,43.6
+Europe and Central Asia,2008,48.1
+Europe and Central Asia,2009,52.7
+Europe and Central Asia,2010,57.0
+Europe and Central Asia,2011,60.2
+Europe and Central Asia,2012,63.8
+Europe and Central Asia,2013,66.1
+Europe and Central Asia,2014,68.9
+Europe and Central Asia,2015,69.9
+Europe and Central Asia,2016,72.3
+Europe and Central Asia,2017,74.5
+Europe and Central Asia,2018,78.1
+Europe and Central Asia,2019,80.3
+Europe and Central Asia,2020,83.4
+Europe and Central Asia,2021,86.3
+Europe and Central Asia,2022,87.9
+Europe and Central Asia,2023,89.6
+Europe and Central Asia,2024,90.9
+Latin America and Caribbean,2005,16.6
+Latin America and Caribbean,2006,20.7
+Latin America and Caribbean,2007,23.7
+Latin America and Caribbean,2008,26.4
+Latin America and Caribbean,2009,31.0
+Latin America and Caribbean,2010,34.6
+Latin America and Caribbean,2011,39.3
+Latin America and Caribbean,2012,43.0
+Latin America and Caribbean,2013,46.1
+Latin America and Caribbean,2014,48.7
+Latin America and Caribbean,2015,54.4
+Latin America and Caribbean,2016,57.5
+Latin America and Caribbean,2017,60.2
+Latin America and Caribbean,2018,63.5
+Latin America and Caribbean,2019,67.8
+Latin America and Caribbean,2020,73.8
+Latin America and Caribbean,2021,75.8
+Latin America and Caribbean,2022,77.1
+Latin America and Caribbean,2023,80.0
+Latin America and Caribbean,2024,81.7
+"Middle East, North Africa, Afghanistan and Pakistan",2005,8.3
+"Middle East, North Africa, Afghanistan and Pakistan",2006,9.6
+"Middle East, North Africa, Afghanistan and Pakistan",2007,11.7
+"Middle East, North Africa, Afghanistan and Pakistan",2008,14.1
+"Middle East, North Africa, Afghanistan and Pakistan",2009,16.1
+"Middle East, North Africa, Afghanistan and Pakistan",2010,18.3
+"Middle East, North Africa, Afghanistan and Pakistan",2011,20.1
+"Middle East, North Africa, Afghanistan and Pakistan",2012,22.4
+"Middle East, North Africa, Afghanistan and Pakistan",2013,25.2
+"Middle East, North Africa, Afghanistan and Pakistan",2014,28.7
+"Middle East, North Africa, Afghanistan and Pakistan",2015,31.8
+"Middle East, North Africa, Afghanistan and Pakistan",2016,35.0
+"Middle East, North Africa, Afghanistan and Pakistan",2017,39.7
+"Middle East, North Africa, Afghanistan and Pakistan",2018,42.3
+"Middle East, North Africa, Afghanistan and Pakistan",2019,46.0
+"Middle East, North Africa, Afghanistan and Pakistan",2020,50.6
+"Middle East, North Africa, Afghanistan and Pakistan",2021,54.2
+"Middle East, North Africa, Afghanistan and Pakistan",2022,57.8
+"Middle East, North Africa, Afghanistan and Pakistan",2023,59.5
+"Middle East, North Africa, Afghanistan and Pakistan",2024,61.5
+North America,2005,68.3
+North America,2006,69.3
+North America,2007,74.8
+North America,2008,74.3
+North America,2009,71.9
+North America,2010,72.5
+North America,2011,71.0
+North America,2012,75.5
+North America,2013,72.8
+North America,2014,74.4
+North America,2015,76.1
+North America,2016,86.1
+North America,2017,87.8
+North America,2018,89.1
+North America,2019,89.7
+North America,2020,90.5
+North America,2021,91.5
+North America,2022,92.6
+North America,2023,93.3
+North America,2024,94.4
+South Asia,2005,2.1
+South Asia,2006,2.6
+South Asia,2007,3.7
+South Asia,2008,4.1
+South Asia,2009,4.9
+South Asia,2010,7.1
+South Asia,2011,9.4
+South Asia,2012,10.4
+South Asia,2013,11.7
+South Asia,2014,13.0
+South Asia,2015,14.7
+South Asia,2016,16.7
+South Asia,2017,18.8
+South Asia,2018,20.9
+South Asia,2019,29.7
+South Asia,2020,42.5
+South Asia,2021,48.0
+South Asia,2022,54.2
+South Asia,2023,58.3
+South Asia,2024,62.8
+Sub-Saharan Africa,2005,2.0
+Sub-Saharan Africa,2006,2.6
+Sub-Saharan Africa,2007,3.1
+Sub-Saharan Africa,2008,3.6
+Sub-Saharan Africa,2009,4.3
+Sub-Saharan Africa,2010,6.0
+Sub-Saharan Africa,2011,7.5
+Sub-Saharan Africa,2012,9.2
+Sub-Saharan Africa,2013,11.2
+Sub-Saharan Africa,2014,13.4
+Sub-Saharan Africa,2015,16.2
+Sub-Saharan Africa,2016,18.3
+Sub-Saharan Africa,2017,20.0
+Sub-Saharan Africa,2018,22.0
+Sub-Saharan Africa,2019,24.4
+Sub-Saharan Africa,2020,26.7
+Sub-Saharan Africa,2021,29.0
+Sub-Saharan Africa,2022,31.1
+Sub-Saharan Africa,2023,32.3
+Sub-Saharan Africa,2024,33.6
+World,2005,15.6
+World,2006,17.2
+World,2007,20.2
+World,2008,22.8
+World,2009,25.3
+World,2010,28.4
+World,2011,30.9
+World,2012,33.3
+World,2013,35.3
+World,2014,37.4
+World,2015,39.9
+World,2016,43.6
+World,2017,46.3
+World,2018,49.4
+World,2019,53.9
+World,2020,60.1
+World,2021,63.8
+World,2022,67.0
+World,2023,69.2
+World,2024,71.2

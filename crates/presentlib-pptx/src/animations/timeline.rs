@@ -13,7 +13,10 @@ use presentlib_pptx_core::MediaTiming;
 use presentlib_xml::El;
 
 use super::audio::MusicTiming;
-use super::{IdGen, cond_list, ctn, media_par, navigation_cond, target_part, target_shape};
+use super::{
+    IdGen, cond_list, ctn, entry_conditions, media_nodes, media_plays, navigation_cond,
+    target_part, target_shape,
+};
 
 pub(crate) fn timing(
     slide: &LayoutSlide,
@@ -33,7 +36,8 @@ pub(crate) fn timing(
         builds: BuildList::default(),
     };
     let mut clicks = Vec::new();
-    if let Some(entry) = writer.group(&slide.animations.entry, Start::Entry, music) {
+    let plays = media_plays(media, music, &mut writer.ids);
+    if let Some(entry) = writer.group(&slide.animations.entry, Start::Entry, plays) {
         clicks.push(entry);
     }
     clicks.extend(
@@ -41,51 +45,65 @@ pub(crate) fn timing(
             .animations
             .clicks
             .iter()
-            .filter_map(|effects| writer.group(effects, Start::Click, None)),
+            .filter_map(|effects| writer.group(effects, Start::Click, Vec::new())),
     );
-    clicks.extend(media_par(media, &mut writer.ids));
-    let mut sequences = vec![
-        El::new("p:seq")
-            .attr("concurrent", 1)
-            .attr("nextAc", "seek")
-            .child(
-                ctn(2)
-                    .attr("dur", "indefinite")
-                    .attr("nodeType", "mainSeq")
-                    .child(El::new("p:childTnLst").children(clicks)),
-            )
-            .child(navigation_cond("p:prevCondLst", "onPrev"))
-            .child(navigation_cond("p:nextCondLst", "onNext")),
-    ];
+    let mut sequences = Vec::new();
+    // PowerPoint omits the main sequence on trigger-only slides. An empty sequence stalls Mac movie export.
+    if !clicks.is_empty() {
+        sequences.push(
+            El::new("p:seq")
+                .attr("concurrent", 1)
+                .attr("nextAc", "seek")
+                .child(
+                    ctn(2)
+                        .attr("dur", "indefinite")
+                        .attr("nodeType", "mainSeq")
+                        .child(El::new("p:childTnLst").children(clicks)),
+                )
+                .child(navigation_cond("p:prevCondLst", "onPrev"))
+                .child(navigation_cond("p:nextCondLst", "onNext")),
+        );
+    }
     for group in &slide.animations.interactive {
         if let Some(&shape) = shapes.get(&group.trigger) {
             let id = writer.ids.next();
-            if let Some(effects) = writer.group(&group.effects, Start::Immediate, None) {
+            if let Some(effects) = writer.group(&group.effects, Start::Immediate, Vec::new()) {
+                let click_condition = || {
+                    El::new("p:cond")
+                        .attr("evt", "onClick")
+                        .attr("delay", "0")
+                        .child(target_shape(shape, None))
+                };
                 sequences.push(
                     El::new("p:seq")
                         .attr("concurrent", 1)
                         .attr("nextAc", "seek")
                         .child(
                             ctn(id)
-                                .attr("dur", "indefinite")
                                 .attr("restart", "whenNotActive")
+                                .attr("fill", "hold")
+                                .attr("evtFilter", "cancelBubble")
                                 .attr("nodeType", "interactiveSeq")
+                                .child(El::new("p:stCondLst").child(click_condition()))
                                 .child(
-                                    El::new("p:stCondLst").child(
-                                        El::new("p:cond")
-                                            .attr("evt", "onClick")
-                                            .attr("delay", "0")
-                                            .child(target_shape(shape, None)),
-                                    ),
+                                    El::new("p:endSync")
+                                        .attr("evt", "end")
+                                        .attr("delay", "0")
+                                        .child(El::new("p:rtn").attr("val", "all")),
                                 )
                                 .child(El::new("p:childTnLst").child(effects)),
-                        ),
+                        )
+                        .child(El::new("p:nextCondLst").child(click_condition())),
                 );
             }
         }
     }
 
+    sequences.extend(media_nodes(media, &mut writer.ids));
     sequences.extend(music.map(|track| track.node(&mut writer.ids)));
+    if sequences.is_empty() {
+        return String::new();
+    }
     let root = ctn(1)
         .attr("dur", "indefinite")
         .attr("restart", "never")
@@ -115,23 +133,14 @@ struct Writer<'a> {
 }
 
 impl Writer<'_> {
-    fn group(
-        &mut self,
-        effects: &[Effect],
-        start: Start,
-        music: Option<MusicTiming>,
-    ) -> Option<El> {
-        if effects.is_empty() && music.is_none() {
+    fn group(&mut self, effects: &[Effect], start: Start, mut block: Vec<El>) -> Option<El> {
+        if effects.is_empty() && block.is_empty() {
             return None;
         }
         let outer_id = self.ids.next();
         let mut offsets = 0u32;
         let mut parallel_duration = 0u32;
         let mut blocks = Vec::new();
-        let mut block: Vec<_> = music
-            .into_iter()
-            .map(|track| track.play(&mut self.ids))
-            .collect();
         for (index, effect) in effects.iter().enumerate() {
             let Some(spec) = preset_for(&effect.authored) else {
                 continue;
@@ -162,20 +171,11 @@ impl Writer<'_> {
         if !block.is_empty() {
             blocks.push(self.block(offsets, block));
         }
-        let delay = if matches!(start, Start::Immediate) {
-            "0"
-        } else {
-            "indefinite"
+        let conditions = match start {
+            Start::Entry => entry_conditions(),
+            Start::Click => cond_list("p:stCondLst", "indefinite"),
+            Start::Immediate => cond_list("p:stCondLst", "0"),
         };
-        let mut conditions = cond_list("p:stCondLst", delay);
-        if matches!(start, Start::Entry) {
-            conditions = conditions.child(
-                El::new("p:cond")
-                    .attr("evt", "onBegin")
-                    .attr("delay", "0")
-                    .child(El::new("p:tn").attr("val", 2)),
-            );
-        }
         Some(
             El::new("p:par").child(
                 ctn(outer_id)

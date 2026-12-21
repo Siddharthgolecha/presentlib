@@ -1,0 +1,78 @@
+{
+ "source": "presentlib build snippet/card.html; ppt/slides/slide1.xml; presentlib inspect --layout snippet/card.html",
+ "html": "<deck title=\"One card\">\n  <style>\n    :root { --surface: #F7F9F8; --text: #172D38; }\n    .card { width: 288pt; height: 120pt; padding: 16pt;\n            background: surface; border-radius: 12pt; }\n  </style>\n  <slide>\n    <box class=\"card\" x=\"48pt\" y=\"64pt\">\n      <h2>Parse once</h2>\n      <p>Every box is a native shape.</p>\n    </box>\n  </slide>\n</deck>",
+ "excerpt": "<p:sp>\n  <p:nvSpPr>\n    <p:cNvPr id=\"2\" name=\"box\">\n      <a:extLst>\n        <a:ext uri=\"{4C26FD85-7D7E-4C8A-8B3B-CC9F8C1E7AC0}\">\n          <pl:absolute xmlns:pl=\"https://presentlib.com/ooxml\"/>\n        </a:ext>\n      </a:extLst>\n    </p:cNvPr>\n    <p:cNvSpPr/>\n    <p:nvPr/>\n  </p:nvSpPr>\n  <p:spPr>\n    <a:xfrm>\n      <a:off x=\"609600\" y=\"812800\"/>\n      <a:ext cx=\"3657600\" cy=\"1524000\"/>\n    </a:xfrm>\n    <a:prstGeom prst=\"roundRect\">\n      <a:avLst><a:gd name=\"adj\" fmla=\"val 10000\"/></a:avLst>\n    </a:prstGeom>\n    <a:solidFill><a:srgbClr val=\"F7F9F8\"/></a:solidFill>\n    <a:ln><a:noFill/></a:ln>\n  </p:spPr>\n</p:sp>\n<!-- … -->\n<a:r>\n  <a:rPr lang=\"en-US\" sz=\"2000\" b=\"1\" i=\"0\" dirty=\"0\">\n    <a:solidFill><a:srgbClr val=\"172D38\"/></a:solidFill>\n    <a:latin typeface=\"Helvetica Neue\"/>\n    <!-- … -->\n  </a:rPr>\n  <a:t>Parse once</a:t>\n</a:r>",
+ "excerptLines": 33,
+ "xmlBytes": 2640,
+ "shapes": 3,
+ "values": {
+  "box": {
+   "off": [
+    609600,
+    812800
+   ],
+   "ext": [
+    3657600,
+    1524000
+   ],
+   "adj": 10000,
+   "fill": "F7F9F8"
+  },
+  "h2": {
+   "off": [
+    812800,
+    1016000
+   ],
+   "ext": [
+    3251200,
+    330200
+   ],
+   "sz": 2000,
+   "bold": true,
+   "typeface": "Helvetica Neue",
+   "text": "Parse once"
+  }
+ },
+ "layout": [
+  {
+   "tag": "slide",
+   "rect": {
+    "x": 0.0,
+    "y": 0.0,
+    "width": 960.0,
+    "height": 540.0
+   },
+   "fontSize": 14.0
+  },
+  {
+   "tag": "box",
+   "rect": {
+    "x": 48.0,
+    "y": 64.0,
+    "width": 288.0,
+    "height": 120.0
+   },
+   "fontSize": 14.0
+  },
+  {
+   "tag": "h2",
+   "rect": {
+    "x": 64.0,
+    "y": 80.0,
+    "width": 256.0,
+    "height": 26.0
+   },
+   "fontSize": 20.0
+  },
+  {
+   "tag": "p",
+   "rect": {
+    "x": 64.0,
+    "y": 106.0,
+    "width": 256.0,
+    "height": 20.0
+   },
+   "fontSize": 14.0
+  }
+ ]
+}

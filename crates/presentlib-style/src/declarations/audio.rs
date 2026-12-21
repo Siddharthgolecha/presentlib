@@ -3,6 +3,21 @@
 use presentlib_ir::audio::{MusicRange, SlideAudio};
 
 use crate::values::parse_css_url;
+use crate::{AudioSource, ComputedStyle};
+
+pub(crate) fn set_source(style: &mut ComputedStyle, name: &str, source: Option<AudioSource>) {
+    if source.is_none() && style.audio_sources.is_none() {
+        return;
+    }
+    let sources = style.audio_sources.get_or_insert_with(Default::default);
+    match name {
+        "transition-sound" => sources.transition = source,
+        "background-audio" => sources.background = source,
+        "background-audio-slides" => sources.range = source,
+        "animation-sound" => sources.animation = source,
+        _ => {}
+    }
+}
 
 pub(crate) fn apply(
     name: &str,

@@ -1,10 +1,32 @@
 <!doctype html>
-<deck title="Order readiness">
-  <slide name="Fulfilment status" padding="40pt" justify="center" align="center">
-    <chart kind="bar" categories="Ready, Pending" width="780pt" height="380pt"
-           alt="Of 100 orders, 74 are ready and 26 are pending.">
-      <series name="Orders" values="74, 26" color="primary" />
-      <legend visible="false" />
-    </chart>
+<!-- A static deck for the WebAssembly build: no scripts, so the figures are typed in.
+     make-data.py checks them against the IEA data. -->
+<deck title="Electric car sales by market, 2025">
+  <link rel="stylesheet" href="wasm-status.css" />
+  <slide name="Markets">
+    <h1>China bought 63% of the world's new electric cars in 2025</h1>
+    <row flex="1" gap="32pt">
+      <chart kind="bar" flex="1" categories="United States, Rest of the world, Europe, China"
+             show-values="true" format="0.00" show-legend="false"
+             alt="New electric cars sold in 2025, in millions, of 21.2 million worldwide: China 13.30, Europe 4.30, rest of the world 2.07, United States 1.53.">
+        <series name="2025" values="1.53, 2.07, 4.30, 13.30" color="primary" />
+        <axis pos="bottom" min="0" max="15" major-interval="5" />
+      </chart>
+      <column width="220pt" gap="16pt" justify="center">
+        <column gap="2pt">
+          <p class="share">63%</p>
+          <p class="label">China, 13.3 million cars</p>
+        </column>
+        <column gap="2pt">
+          <p class="share">20%</p>
+          <p class="label">Europe, 4.30 million</p>
+        </column>
+        <column gap="2pt">
+          <p class="share">17%</p>
+          <p class="label">United States and the rest of the world, 3.60 million</p>
+        </column>
+      </column>
+    </row>
+    <p class="source">Values in millions. Source: IEA, Global EV Outlook 2026, via Our World in Data. CC BY 4.0. Retrieved 19 December 2026.</p>
   </slide>
 </deck>

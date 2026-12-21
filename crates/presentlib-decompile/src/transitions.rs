@@ -118,8 +118,15 @@ pub(crate) fn compatible_namespace(uri: &[u8]) -> bool {
 
 /// Decode the effective transition and advance values from a single slide XML part.
 pub fn slide_transition(xml: &str) -> Result<(Option<Transition>, SlideAdvance), String> {
+    slide_transition_with_sound(xml).map(|(transition, advance, _)| (transition, advance))
+}
+
+/// Decode the effective transition and its embedded sound relationship, if any.
+pub fn slide_transition_with_sound(
+    xml: &str,
+) -> Result<(Option<Transition>, SlideAdvance, Option<String>), String> {
     parse_xml(xml).map(|root| {
-        let (transition, advance, _) = parse_transition(&root);
-        (transition, advance)
+        let (transition, advance, sound) = parse_transition(&root);
+        (transition, advance, sound.map(str::to_owned))
     })
 }

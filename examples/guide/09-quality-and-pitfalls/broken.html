@@ -1,45 +1,91 @@
 <!doctype html>
 <!-- INTENTIONALLY BROKEN. Chapter 9 of the guide walks through each problem.
-     Do not use this file as a template. See fixed.html. -->
-<deck title="Pitfalls (broken)" theme="default" size="16:9">
+     Do not use this file as a template. See fixed.html.
+     Figures: HadCRUT5 via Our World in Data, checked by make-data.py. See SOURCES.md. -->
+<deck title="Global temperature, 1850 to 2025 (broken)" size="16:9">
   <style>
-    slide { padding: 30pt 44pt; gap: 12pt; }
+    slide { padding: 30pt 44pt; gap: 14pt; }
+    h1 { font-size: 28pt; }
+    .card { background: surface; border-radius: 8pt; padding: 16pt; gap: 4pt; }
+    .note { font-size: 15pt; }
+    .value { font-size: 44pt; font-weight: bold; }
+    .label { font-size: 14pt; color: muted; }
+    .lead { font-size: 15pt; color: muted; }
+    .rank { background: surface; border-radius: 6pt; padding: 8pt; gap: 2pt; }
+    .source { font-size: 10.5pt; color: muted; }
 
-    /* 1. Selector uses the markup name, so it never matches. */
-    col { background: surface; padding: 12pt; }
-
-    /* 2. calc() is not supported, so the declaration is dropped. */
-    .wide { width: calc(100% - 40pt); }
-
-    .card { background: surface; border-radius: 8pt; padding: 12pt; }
+    /* 1. Mixes a percentage with points, so the declaration is skipped with an advisory. */
+    .cards { width: calc(100% - 40pt); gap: 16pt; }
   </style>
 
-  <!-- 3. Overflow: a text element with a fixed height smaller than its text. -->
-  <slide name="Overflow">
-    <h1>Overflow</h1>
-    <p class="card" height="40pt">This paragraph is much longer than the height it was given. The element is fixed at forty points tall, so the text needs more room than it has and runs past the bottom edge instead of fitting inside, which lint reports.</p>
+  <!-- 2. Overflow: a text element with a fixed height smaller than its text. -->
+  <slide name="Decades">
+    <h1>Each decade since the 1960s was warmer than the one before</h1>
+    <row gap="24pt" flex="1" align="center">
+      <chart kind="column" flex="1" height="370pt" show-legend="false" gap-width="40"
+             categories="1950s, 1960s, 1970s, 1980s, 1990s, 2000s, 2010s, 2020–25"
+             alt="Decade averages above 1861 to 1890: 0.27 °C in the 1950s, 0.25 in the 1960s, then 0.30, 0.52, 0.68, 0.88, 1.09, and 1.33 °C in 2020 to 2025.">
+        <series name="Temperature anomaly (°C)" color="primary" format="0.00" show-values="true"
+                values="0.27, 0.25, 0.30, 0.52, 0.68, 0.88, 1.09, 1.33" />
+        <axis pos="left" min="0" max="1.5" major-interval="0.5" />
+      </chart>
+      <p class="card note" width="280pt" height="40pt">The global average for 2020 to 2025 is 1.33&nbsp;°C above the 1861 to 1890 average, 0.24&nbsp;°C more than the 2010s. Each decade from the 1960s on was warmer than the decade before it.</p>
+    </row>
+    <p class="source">Source: Met Office Hadley Centre, HadCRUT5 (2026), processed by Our World in Data. Open Government Licence v3.0.</p>
   </slide>
 
-  <!-- 4. Out of bounds: a child wider than the slide. -->
-  <slide name="Out of bounds">
-    <h1>Out of bounds</h1>
-    <box class="card" width="1200pt" height="80pt"><p>This box is wider than the slide.</p></box>
+  <!-- 3. layout="row" is not an attribute of <box>, so the cards stack in a column. Only an advisory says so.
+       4. An awkward wrap: a short label in a box too narrow for it. -->
+  <slide name="Warmest years">
+    <h1>The three warmest years on record are the last three</h1>
+    <p class="lead">Global average temperature above the 1861 to 1890 average, ranked among 176 years of records from 1850 to 2025.</p>
+    <box layout="row" class="cards" height="200pt">
+      <column class="card" flex="1">
+        <p class="value">1.53&nbsp;°C</p>
+        <p class="label" width="90pt">2024, the warmest year</p>
+        <p class="label">0.06&nbsp;°C warmer than 2023</p>
+      </column>
+      <column class="card" flex="1">
+        <p class="value">1.47&nbsp;°C</p>
+        <p class="label">2023, the second warmest</p>
+        <p class="label">The first year above 1.4&nbsp;°C</p>
+      </column>
+      <column class="card" flex="1">
+        <p class="value">1.41&nbsp;°C</p>
+        <p class="label">2025, the third warmest</p>
+        <p class="label">0.12&nbsp;°C cooler than 2024</p>
+      </column>
+    </box>
+    <p>The 11 warmest years are the 11 years from 2015 to 2025, in this order:</p>
+    <grid columns="11" gap="8pt">
+      <column class="rank"><p class="label">1</p><p><b>2024</b></p><p class="label">1.53</p></column>
+      <column class="rank"><p class="label">2</p><p><b>2023</b></p><p class="label">1.47</p></column>
+      <column class="rank"><p class="label">3</p><p><b>2025</b></p><p class="label">1.41</p></column>
+      <column class="rank"><p class="label">4</p><p><b>2016</b></p><p class="label">1.29</p></column>
+      <column class="rank"><p class="label">5</p><p><b>2020</b></p><p class="label">1.28</p></column>
+      <column class="rank"><p class="label">6</p><p><b>2019</b></p><p class="label">1.25</p></column>
+      <column class="rank"><p class="label">7</p><p><b>2017</b></p><p class="label">1.20</p></column>
+      <column class="rank"><p class="label">8</p><p><b>2015</b></p><p class="label">1.18</p></column>
+      <column class="rank"><p class="label">9</p><p><b>2022</b></p><p class="label">1.17</p></column>
+      <column class="rank"><p class="label">10</p><p><b>2021</b></p><p class="label">1.13</p></column>
+      <column class="rank"><p class="label">11</p><p><b>2018</b></p><p class="label">1.12</p></column>
+    </grid>
+    <spacer />
+    <p class="source">Above the 1861 to 1890 average. Source: Met Office Hadley Centre, HadCRUT5 (2026), processed by Our World in Data. Open Government Licence v3.0.</p>
   </slide>
 
-  <!-- 5. Silent problems: these build with no warning. -->
-  <slide name="Silent" size="4:3" theme="dark">
-    <style> .x { color: red; } </style>
-    <h1 align="center">Centred?</h1>
-    <col class="wide"><p>The col selector above does not match this.</p></col>
-    <smartart type="chevron" quick-style="fancy" height="90pt">
-      <item title="One" />
-      <item title="Two" />
-    </smartart>
-    <p>**bold** is printed literally.</p>
-  </slide>
-
-  <!-- 6. Unknown layout name. -->
-  <slide name="Layout" layout="Title Slide">
-    <h1>Unknown layout</h1>
+  <!-- 5. Out of bounds: a child wider than the 960pt slide. -->
+  <slide name="Recent years">
+    <h1>Every year since 2015 beat the pre-2015 record of 2010</h1>
+    <box width="1200pt" flex="1">
+      <chart kind="column" flex="1" show-legend="false" gap-width="40"
+             categories="2010, 2011, 2012, 2013, 2014, 2015, 2016, 2017, 2018, 2019, 2020, 2021, 2022, 2023, 2024, 2025"
+             alt="Annual averages above 1861 to 1890 from 2010 to 2025. The highest year before 2015 is 2010 at 1.04 °C. Every year from 2015 is above 1.1 °C, peaking at 1.53 °C in 2024.">
+        <series name="Temperature anomaly (°C)" color="primary" format="0.00" show-values="true"
+                values="1.04, 0.90, 0.94, 0.98, 1.03, 1.18, 1.29, 1.20, 1.12, 1.25, 1.28, 1.13, 1.17, 1.47, 1.53, 1.41" />
+        <axis pos="left" min="0" max="2" major-interval="0.5" />
+      </chart>
+    </box>
+    <p class="source">Source: Met Office Hadley Centre, HadCRUT5 (2026), processed by Our World in Data. Open Government Licence v3.0.</p>
   </slide>
 </deck>

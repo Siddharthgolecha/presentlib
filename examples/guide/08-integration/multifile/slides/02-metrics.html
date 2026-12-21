@@ -1,9 +1,8 @@
-<p class="kicker">Results</p>
-<h1>{{ deckMeta.quarter }} metrics</h1>
+<h1>Solar generation grew {{ solarGrowth }}% in 2025, wind {{ windGrowth }}%</h1>
+<p class="lead">World electricity generation in 2025, the year solar passed wind.</p>
 
-<grid columns="3" gap="16pt" align="start">
+<grid columns="3" class="cards" flex="1">
   <metric-card p-for="m in metrics" label="{{ m.label }}" value="{{ m.value }}"
-               accent="{{ m.color }}" note="{{ m.note }}" />
+               accent="{{ m.accent }}" note="{{ m.note }}" detail="{{ m.detail }}" />
 </grid>
-<spacer />
 <include src="../partials/source-note.html" />

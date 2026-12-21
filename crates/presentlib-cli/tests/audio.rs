@@ -134,3 +134,70 @@ fn validates_ranges_and_deduplicates_independent_cues() {
         1
     );
 }
+
+#[test]
+fn native_report_checks_effect_transition_and_background_audio() {
+    let temp = tempfile::tempdir().unwrap();
+    let fixture =
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/animations/audio/deck.html");
+    let output = Command::new(env!("CARGO_BIN_EXE_presentlib"))
+        .args(["verify", "--native", "--json"])
+        .arg(fixture)
+        .current_dir(temp.path())
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let report: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
+    let audio = report["audio"].as_array().unwrap();
+    assert_eq!(audio.len(), 2);
+    assert_eq!(audio[0]["emitted"][0]["kind"], "animation");
+    assert_eq!(audio[0]["emitted"][1]["kind"], "background");
+    assert_eq!(audio[0]["emitted"][1]["slides"], 2);
+    assert_eq!(audio[0]["emitted"][1]["looping"], true);
+    assert_eq!(audio[1]["emitted"].as_array().unwrap().len(), 1);
+    assert_eq!(audio[1]["emitted"][0]["kind"], "transition");
+    assert!(audio.iter().all(|slide| slide["preserved"] == true));
+    assert_eq!(report["animations"][0]["preserved"], true);
+}
+
+#[test]
+fn missing_css_audio_points_to_the_winning_declaration() {
+    let temp = tempfile::tempdir().unwrap();
+    let dir = temp.path();
+    fs::write(
+        dir.join("deck.html"),
+        r#"<deck>
+      <link rel="stylesheet" href="sound.css">
+      <slide background-audio="losing.mp3"><p>Audio</p></slide>
+    </deck>"#,
+    )
+    .unwrap();
+    fs::write(
+        dir.join("sound.css"),
+        r#"slide {
+  /* A non-ASCII comment: café */
+  background-audio: url("winning.mp3") !important;
+}
+p {
+  animation: pptx-entrance-appear;
+  animation-sound: url("cue.wav");
+}
+"#,
+    )
+    .unwrap();
+    let diagnostics = run(&["build", "deck.html", "-o", "deck.pptx"], dir);
+    assert!(
+        diagnostics.contains("(3:3)") && diagnostics.contains("winning.mp3"),
+        "{diagnostics}"
+    );
+    assert!(
+        diagnostics.contains("(7:3)") && diagnostics.contains("cue.wav"),
+        "{diagnostics}"
+    );
+    assert!(diagnostics.contains("sound.css"));
+    assert!(!diagnostics.contains("losing.mp3"));
+}

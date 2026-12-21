@@ -1,0 +1,69 @@
+/* Quantum algorithm walkthrough. White slides on a 32pt margin grid. One hue per role, set once
+   here as theme tokens: primary for amplitudes and probabilities, orange for the marked item,
+   teal for the Bell pair, surface for the highlighted circuit column. Arial for text, Consolas
+   for code; equations use PowerPoint's math font. */
+:root {
+  --font-heading: "Arial";
+  --font-body: "Arial";
+  --font-mono: "Consolas";
+  --background: #ffffff;
+  --text: #1d1b2b;
+  --muted: #565469;
+  --subtle: #8c8a9c;
+  --border: #dcdae6;
+  --surface: #efedf8;
+  --primary: #5b3fc4;
+  --primary-light: #cfc6f0;
+  --orange: #c9500f;
+  --teal: #0c7a70;
+  --navy: #24214d;
+}
+slide { padding: 0; background: background; font-family: Arial; color: text; }
+p { font-size: 10pt; line-height: 1.3; color: text; }
+.b { font-weight: bold; }
+.w { color: orange; font-weight: bold; }
+
+/* Page furniture. Titles, subtitles and footers keep their morph-ids, so Morph cross-fades them. */
+.t { position: absolute; left: 32pt; top: 22pt; width: 896pt; font-size: 21pt; font-weight: bold; line-height: 1.15; color: text; }
+.st { position: absolute; left: 32pt; top: 54pt; width: 896pt; font-size: 10.5pt; line-height: 1.3; color: muted; }
+.src { position: absolute; left: 32pt; top: 514pt; width: 836pt; font-size: 7.5pt; color: muted; }
+.pn { position: absolute; left: 880pt; top: 514pt; width: 48pt; font-size: 7.5pt; text-align: right; color: muted; }
+
+/* Text roles */
+.h { font-size: 11pt; font-weight: bold; color: text; }
+.lede { font-size: 10.5pt; line-height: 1.35; color: text; }
+.small { font-size: 8.5pt; line-height: 1.3; color: muted; }
+.fig { font-size: 22pt; font-weight: bold; line-height: 1.05; color: text; }
+.fig.w { color: orange; }
+.fig.p { color: primary; }
+.fig.t2 { color: teal; }
+.figl { font-size: 8.5pt; line-height: 1.25; color: muted; }
+.tick { font-size: 7.5pt; color: muted; text-align: right; }
+.cat { font-size: 8.5pt; color: muted; text-align: center; }
+.cat.w { color: orange; font-weight: bold; }
+.val { font-size: 8.5pt; font-weight: bold; color: primary; text-align: center; }
+.val.w { color: orange; }
+.q-circuit-label { color: text; }
+.q-circuit-group { color: muted; }
+
+/* Panels: a light frame for grouped facts. */
+.panel { background: surface; border-radius: 6pt; }
+.step { background: surface; border-radius: 6pt; padding: 10pt 12pt; gap: 4pt; }
+.step p { font-size: 9pt; line-height: 1.3; color: text; }
+.step .h { font-size: 10.5pt; }
+.step .code { font-family: Consolas; font-size: 8pt; line-height: 1.35; color: navy; }
+
+/* Tables */
+.tbl { font-size: 9pt; color: text; }
+.tbl td, .tbl th { font-size: 9pt; color: text; }
+.tbl th { font-weight: bold; color: muted; }
+
+/* The showpiece chart on slide 9: placed here so the quoted markup stays short. */
+chart.found { position: absolute; left: 484pt; top: 204pt; width: 444pt; height: 290pt; }
+
+/* Code */
+codeblock { font-size: 8.5pt; }
+
+/* References */
+.ref p { font-size: 9pt; line-height: 1.35; color: text; }
+.ref { gap: 7pt; }

@@ -1,112 +1,130 @@
+/*
+ * Design tokens. The playground uses presentlib's own slide language: the typeface the default
+ * theme requests, ink text, hairline rules, teal only for focus and selection, and a canvas
+ * behind the slide. Every text colour passes WCAG AA on the surface it sits on.
+ */
 :root {
-  /* Core brand palette */
+  /* Brand */
   --brand-ink: #172D38;
   --brand-teal: #159A91;
   --brand-mint: #48D0BF;
   --brand-canvas: #F7F9F8;
-  --brand-slate: #64748B;
 
-  /* Typography */
-  --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-  --font-mono: ui-monospace, "SFMono-Regular", "Menlo", "Consolas", "Liberation Mono", monospace;
+  /* Typography: the default slide theme asks for Helvetica Neue, so the chrome does too. */
+  --font-sans: "Helvetica Neue", Helvetica, Arial, "Liberation Sans", sans-serif;
+  --font-mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, "Liberation Mono", monospace;
   --font-size-xs: 11px;
   --font-size-sm: 12px;
   --font-size-base: 13px;
   --font-size-md: 14px;
-  --font-size-lg: 16px;
+  --font-size-lg: 20px;
 
-  /* Radii - minimal per brand guide */
+  /* Corners: frames are square, controls nearly so. */
   --radius-xs: 2px;
-  --radius-sm: 3px;
-  --radius-md: 4px;
+  --radius-sm: 2px;
+  --radius-md: 2px;
 
-  /* Transitions */
   --transition-fast: 100ms ease;
   --transition-normal: 150ms ease;
 
   /* Light theme (default) */
-  --bg-page: #F7F9F8;
+  --bg-page: #FFFFFF;          /* chrome */
   --bg-surface: #FFFFFF;
-  --bg-surface-hover: #F1F5F9;
-  --bg-surface-active: #E2E8F0;
-  --bg-surface-subtle: #F8FAFC;
-  --bg-overlay: rgba(15, 26, 32, 0.5);
+  --bg-surface-subtle: #F7F9F8; /* notice strip, panel headers */
+  --bg-canvas: #ECF0EE;        /* behind the slide */
+  --bg-surface-hover: rgba(23, 45, 56, 0.05);
+  --bg-surface-active: rgba(23, 45, 56, 0.09);
+  --bg-overlay: rgba(15, 26, 32, 0.28);
 
-  --border-color: #E2E8F0;
-  --border-subtle: #CBD5E1;
+  --border-color: #DDE4E1;
+  --border-subtle: #C7D1CE;    /* stronger hairline: menus, inputs, modal frames */
   --border-focus: #159A91;
 
   --text-main: #172D38;
-  --text-muted: #64748B;
-  --text-dim: #94A3B8;
+  --text-muted: #56676C;
+  --text-dim: #647579;
   --text-inverse: #FFFFFF;
 
-  --accent-primary: #159A91;
-  --accent-primary-hover: #12827B;
-  --accent-primary-subtle: #E6F5F3;
-  --accent-primary-subtle-hover: #CEEEEB;
+  --accent-primary: #159A91;   /* selection and focus marks */
+  --accent-text: #0E7068;      /* teal that passes AA as text */
+  --accent-primary-subtle: rgba(21, 154, 145, 0.1);
 
-  --color-error: #DC2626;
-  --color-error-bg: #FEF2F2;
-  --color-error-border: #FCA5A5;
-  --color-error-text: #991B1B;
+  --primary-bg: #172D38;       /* the one filled button */
+  --primary-bg-hover: #23404E;
+  --primary-fg: #FFFFFF;
 
-  --color-warning: #D97706;
-  --color-warning-bg: #FFFBEB;
-  --color-warning-border: #FCD34D;
-  --color-warning-text: #92400E;
+  --color-error: #B3412E;
+  --color-error-bg: #FBEFEC;
+  --color-error-border: #E9C3BB;
+  --color-error-text: #8E3022;
 
-  --color-info: #2563EB;
-  --color-info-bg: #EFF6FF;
-  --color-info-border: #93C5FD;
-  --color-info-text: #1E40AF;
+  --color-warning: #9A6A0F;
+  --color-warning-bg: #FBF4E6;
+  --color-warning-border: #E8D3A6;
+  --color-warning-text: #7A530A;
 
-  --color-success: #16A34A;
-  --color-success-bg: #F0FDF4;
+  --color-info: #2F6690;
+  --color-info-bg: #EDF3F8;
+  --color-info-border: #C3D5E4;
+  --color-info-text: #24557A;
 
-  --header-height: 40px;
-  --status-bar-height: 26px;
-  --tab-bar-height: 32px;
-  --toolbar-height: 34px;
+  --color-success: #159A91;
+  --color-success-bg: #E8F5F3;
+
+  --shadow-slide: 0 1px 2px rgba(23, 45, 56, 0.06), 0 12px 32px -16px rgba(23, 45, 56, 0.22);
+  --shadow-float: 0 1px 2px rgba(23, 45, 56, 0.06), 0 12px 32px -12px rgba(23, 45, 56, 0.28);
+
+  --header-height: 48px;
+  --notice-height: 32px;
+  --status-bar-height: 28px;
+  --tab-bar-height: 38px;
+  --toolbar-height: 38px;
 }
 
 [data-theme="dark"] {
-  --bg-page: #0D161B;
-  --bg-surface: #14232C;
-  --bg-surface-hover: #1D313D;
-  --bg-surface-active: #27404E;
-  --bg-surface-subtle: #101D24;
-  --bg-overlay: rgba(0, 0, 0, 0.7);
+  --bg-page: #0F1B21;
+  --bg-surface: #0F1B21;
+  --bg-surface-subtle: #122128;
+  --bg-canvas: #091317;
+  --bg-surface-hover: rgba(230, 238, 237, 0.06);
+  --bg-surface-active: rgba(230, 238, 237, 0.1);
+  --bg-overlay: rgba(0, 0, 0, 0.55);
 
-  --border-color: #243946;
-  --border-subtle: #314C5B;
+  --border-color: #20323A;
+  --border-subtle: #2D4550;
   --border-focus: #48D0BF;
 
-  --text-main: #F5F8F7;
-  --text-muted: #94A3B8;
-  --text-dim: #64748B;
-  --text-inverse: #0D161B;
+  --text-main: #E6EEED;
+  --text-muted: #9AADB1;
+  --text-dim: #7F9599;
+  --text-inverse: #0D1A20;
 
   --accent-primary: #48D0BF;
-  --accent-primary-hover: #67DACD;
-  --accent-primary-subtle: #133334;
-  --accent-primary-subtle-hover: #1A4647;
+  --accent-text: #48D0BF;
+  --accent-primary-subtle: rgba(72, 208, 191, 0.12);
 
-  --color-error: #EF4444;
-  --color-error-bg: #2B1516;
-  --color-error-border: #7F1D1D;
-  --color-error-text: #FCA5A5;
+  --primary-bg: #48D0BF;
+  --primary-bg-hover: #67DACD;
+  --primary-fg: #0D1A20;
 
-  --color-warning: #F59E0B;
-  --color-warning-bg: #2B1F0F;
-  --color-warning-border: #78350F;
-  --color-warning-text: #FDE68A;
+  --color-error: #EE8B78;
+  --color-error-bg: #2A1714;
+  --color-error-border: #5C2D25;
+  --color-error-text: #F4AE9F;
 
-  --color-info: #60A5FA;
-  --color-info-bg: #111E33;
-  --color-info-border: #1E3A8A;
-  --color-info-text: #BFDBFE;
+  --color-warning: #E0B054;
+  --color-warning-bg: #261E0E;
+  --color-warning-border: #57441C;
+  --color-warning-text: #EDC77E;
 
-  --color-success: #4ADE80;
-  --color-success-bg: #0F291E;
+  --color-info: #7FB0D6;
+  --color-info-bg: #102030;
+  --color-info-border: #26435C;
+  --color-info-text: #A9CBE6;
+
+  --color-success: #48D0BF;
+  --color-success-bg: #0F2A28;
+
+  --shadow-slide: 0 1px 2px rgba(0, 0, 0, 0.4), 0 14px 36px -16px rgba(0, 0, 0, 0.7);
+  --shadow-float: 0 1px 2px rgba(0, 0, 0, 0.4), 0 14px 36px -12px rgba(0, 0, 0, 0.75);
 }

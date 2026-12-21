@@ -1,0 +1,138 @@
+{
+ "source": "CHANGELOG.md (## [version] - date, ### section, top-level bullets); git for-each-ref refs/tags; git rev-list --count",
+ "firstCommit": "2026-12-08",
+ "commitsByDay": {
+  "2026-12-08": 1,
+  "2026-12-09": 25,
+  "2026-12-10": 34,
+  "2026-12-11": 44,
+  "2026-12-12": 11,
+  "2026-12-13": 61,
+  "2026-12-14": 17,
+  "2026-12-15": 12,
+  "2026-12-16": 1,
+  "2026-12-17": 7
+ },
+ "totalCommits": 213,
+ "releases": [
+  {
+   "version": "Unreleased",
+   "date": null,
+   "entries": {
+    "Added": 4,
+    "Changed": 1,
+    "Fixed": 34
+   },
+   "tag": null,
+   "tagDate": null,
+   "commits": 4
+  },
+  {
+   "version": "0.8.0",
+   "date": "2026-12-17",
+   "entries": {
+    "Added": 13,
+    "Changed": 5,
+    "Fixed": 24,
+    "Security": 4
+   },
+   "tag": "v0.8.0",
+   "tagDate": "2026-12-17",
+   "commits": 7
+  },
+  {
+   "version": "0.7.0",
+   "date": "2026-12-15",
+   "entries": {
+    "Added": 5,
+    "Fixed": 1,
+    "Security": 4
+   },
+   "tag": "v0.7.0",
+   "tagDate": "2026-12-15",
+   "commits": 10
+  },
+  {
+   "version": "0.6.0",
+   "date": "2026-12-15",
+   "entries": {
+    "Added": 7,
+    "Changed": 1,
+    "Security": 4
+   },
+   "tag": "v0.6.0",
+   "tagDate": "2026-12-15",
+   "commits": 9
+  },
+  {
+   "version": "0.5.0",
+   "date": "2026-12-14",
+   "entries": {
+    "Added": 5,
+    "Changed": 4,
+    "Fixed": 4
+   },
+   "tag": "v0.5.0",
+   "tagDate": "2026-12-14",
+   "commits": 47
+  },
+  {
+   "version": "0.4.0",
+   "date": "2026-12-13",
+   "entries": {
+    "Added": 7,
+    "Changed": 5,
+    "Fixed": 2,
+    "Breaking Changes": 1
+   },
+   "tag": "v0.4.0",
+   "tagDate": "2026-12-13",
+   "commits": 31
+  },
+  {
+   "version": "0.3.0",
+   "date": "2026-12-12",
+   "entries": {
+    "Added": 2,
+    "Breaking Changes": 3,
+    "Fixed": 5
+   },
+   "tag": "v0.3.0",
+   "tagDate": "2026-12-12",
+   "commits": 89
+  },
+  {
+   "version": "0.2.1",
+   "date": "2026-12-11",
+   "entries": {
+    "Breaking Changes": 2,
+    "Added": 9,
+    "Changed": 4
+   },
+   "tag": null,
+   "tagDate": null
+  },
+  {
+   "version": "0.2.0",
+   "date": "2026-12-09",
+   "entries": {
+    "Breaking Changes": 3,
+    "Added": 8,
+    "Changed": 3
+   },
+   "tag": "v0.2.0",
+   "tagDate": "2026-12-09",
+   "commits": 1
+  },
+  {
+   "version": "0.1.0",
+   "date": "2026-12-09",
+   "entries": {
+    "Added": 7
+   },
+   "tag": "v0.1.0",
+   "tagDate": "2026-12-09",
+   "commits": 15
+  }
+ ]
+}

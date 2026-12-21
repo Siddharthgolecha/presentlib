@@ -24,21 +24,21 @@
             ],
         "stats": [
             {"v": "83.6", "u": "kg", "l": "MASS", "at": [0, 1600]},
-            {"v": "96.2", "u": "min", "l": "ONE ORBIT", "at": [1, 500]},
-            {"v": "215–939", "u": "km", "l": "PERIGEE – APOGEE", "at": [1, 1100]},
+            {"v": "96.2", "u": "min", "l": "ONE ORBIT", "at": [1, "ninety six point two"]},
+            {"v": "215–939", "u": "km", "l": "PERIGEE – APOGEE", "at": [1, "two hundred and fifteen"]},
             {"v": "29,000", "u": "km/h", "l": "ORBITAL SPEED", "at": [1, 1700]},
-            {"v": "22", "u": "days", "l": "RADIO SIGNAL", "at": [3, 500]},
-            {"v": "≈1,440", "u": "", "l": "ORBITS FLOWN", "at": [3, 1300]}
+            {"v": "22", "u": "days", "l": "RADIO SIGNAL", "at": [3, "twenty two days"]},
+            {"v": "≈1,440", "u": "", "l": "ORBITS FLOWN", "at": [3, "one thousand four hundred and forty"]}
           ],
         "hots": [
             {
               "x": 118,
               "y": 186,
-              "at": [0, 900],
+              "at": [0, "sphere"],
               "b": "Sphere",
               "t": "58 cm, polished aluminium alloy, pressurised with nitrogen"
             },
-            {"x": 312, "y": 146, "at": [0, 2000], "b": "Antennas", "t": "four whips, 2.4 and 2.9 m long"},
+            {"x": 312, "y": 146, "at": [0, "antennas"], "b": "Antennas", "t": "four whips, 2.4 and 2.9 m long"},
             {
               "x": 150,
               "y": 224,
@@ -49,7 +49,7 @@
             {
               "x": 122,
               "y": 254,
-              "at": [3, 300],
+              "at": [3, "batteries"],
               "b": "Batteries",
               "t": "silver-zinc, about 51 kg of the total mass"
             }

@@ -1,0 +1,209 @@
+entity,year,electricity,electricity_urban,electricity_rural,without_electricity,internet
+World,2000,78.22,94.81,66.50,1341674900,
+World,2001,78.72,94.70,68.35,1328954900,
+World,2002,79.10,94.85,68.56,1322102800,
+World,2003,79.97,95.02,67.38,1283891500,
+World,2004,79.96,94.98,67.08,1301346800,
+World,2005,80.70,95.16,68.40,1268753400,15.60
+World,2006,81.36,95.35,69.06,1241555500,17.20
+World,2007,81.97,95.55,69.10,1215643800,20.20
+World,2008,82.67,95.57,70.88,1183556200,22.80
+World,2009,82.87,95.96,72.43,1184820700,25.30
+World,2010,83.45,95.83,73.06,1158631400,28.40
+World,2011,84.51,96.38,74.21,1097810300,30.90
+World,2012,84.94,96.48,74.86,1080838900,33.30
+World,2013,85.71,96.50,75.94,1037958100,35.30
+World,2014,86.20,96.57,76.13,1014894800,37.40
+World,2015,86.93,96.44,76.59,972745660,39.90
+World,2016,88.11,96.91,79.16,895249100,43.60
+World,2017,88.94,97.15,80.86,842411260,46.30
+World,2018,89.80,97.04,81.94,784917600,49.40
+World,2019,90.11,97.29,82.62,769242000,53.90
+World,2020,90.40,97.26,82.95,754006660,60.10
+World,2021,91.34,97.64,84.48,685952100,63.80
+World,2022,91.28,97.65,84.01,696459700,67.00
+World,2023,91.60,97.78,84.41,677005200,69.20
+World,2024,91.93,97.76,84.89,657256770,71.20
+World,2025,,,,,73.60
+East Asia and Pacific (WB),2000,92.06,98.64,87.45,162744700,
+East Asia and Pacific (WB),2001,92.54,98.53,88.95,154245070,
+East Asia and Pacific (WB),2002,92.96,98.60,88.66,146763200,
+East Asia and Pacific (WB),2003,93.16,98.90,88.59,143766750,
+East Asia and Pacific (WB),2004,93.96,98.70,90.01,128050300,
+East Asia and Pacific (WB),2005,93.58,98.80,89.06,137143120,14.70
+East Asia and Pacific (WB),2006,94.65,98.88,90.72,115123030,16.60
+East Asia and Pacific (WB),2007,94.65,99.12,90.38,115838584,20.80
+East Asia and Pacific (WB),2008,95.21,99.19,91.29,104564696,25.20
+East Asia and Pacific (WB),2009,94.98,99.35,92.09,110324040,29.50
+East Asia and Pacific (WB),2010,95.55,99.43,93.00,98620536,34.20
+East Asia and Pacific (WB),2011,96.02,99.48,93.69,88810456,37.30
+East Asia and Pacific (WB),2012,96.21,99.48,94.01,85257190,40.40
+East Asia and Pacific (WB),2013,96.48,99.53,94.31,79899624,43.20
+East Asia and Pacific (WB),2014,96.64,99.56,94.50,76811144,45.50
+East Asia and Pacific (WB),2015,96.95,99.63,94.96,70174420,48.30
+East Asia and Pacific (WB),2016,97.03,99.69,94.89,68715360,53.90
+East Asia and Pacific (WB),2017,97.69,99.71,96.29,53867444,57.80
+East Asia and Pacific (WB),2018,97.66,99.74,96.03,54910630,62.50
+East Asia and Pacific (WB),2019,97.86,99.76,96.36,50414280,67.10
+East Asia and Pacific (WB),2020,97.80,99.75,96.02,52183948,73.90
+East Asia and Pacific (WB),2021,98.15,99.81,96.76,43858824,78.80
+East Asia and Pacific (WB),2022,98.22,99.80,96.53,42453016,82.40
+East Asia and Pacific (WB),2023,98.40,99.83,97.21,38044604,84.90
+East Asia and Pacific (WB),2024,98.56,99.90,97.32,34396776,86.60
+East Asia and Pacific (WB),2025,,,,,88.40
+Europe and Central Asia (WB),2000,99.12,99.37,98.47,7656034,
+Europe and Central Asia (WB),2001,99.17,99.37,98.59,7231264,
+Europe and Central Asia (WB),2002,99.20,99.39,98.71,6911659,
+Europe and Central Asia (WB),2003,99.21,99.38,98.78,6850757,
+Europe and Central Asia (WB),2004,99.24,99.39,98.81,6644006,
+Europe and Central Asia (WB),2005,99.28,99.42,98.92,6304939,34.70
+Europe and Central Asia (WB),2006,99.30,99.45,98.96,6135216,38.00
+Europe and Central Asia (WB),2007,99.36,99.48,99.06,5609051,43.60
+Europe and Central Asia (WB),2008,99.41,99.53,99.11,5233758,48.10
+Europe and Central Asia (WB),2009,99.47,99.59,99.20,4739018,52.70
+Europe and Central Asia (WB),2010,99.67,99.71,99.52,2980867,57.00
+Europe and Central Asia (WB),2011,99.66,99.75,99.48,3001385,60.20
+Europe and Central Asia (WB),2012,99.83,99.92,99.60,1540269,63.80
+Europe and Central Asia (WB),2013,99.85,99.93,99.65,1354198,66.10
+Europe and Central Asia (WB),2014,99.88,99.94,99.70,1119179,68.90
+Europe and Central Asia (WB),2015,99.17,99.15,99.20,7552636,69.90
+Europe and Central Asia (WB),2016,99.83,99.82,99.82,1558916,72.30
+Europe and Central Asia (WB),2017,99.96,99.83,99.91,328055,74.50
+Europe and Central Asia (WB),2018,99.97,99.98,99.94,268437,78.10
+Europe and Central Asia (WB),2019,99.95,99.86,99.97,429130,80.30
+Europe and Central Asia (WB),2020,99.98,99.87,99.98,221416,83.40
+Europe and Central Asia (WB),2021,99.99,99.87,99.97,109172,86.30
+Europe and Central Asia (WB),2022,100.00,99.85,99.99,20943,87.90
+Europe and Central Asia (WB),2023,100.00,100.00,100.00,0,89.60
+Europe and Central Asia (WB),2024,100.00,100.00,100.00,10627,90.90
+Europe and Central Asia (WB),2025,,,,,92.40
+Latin America and Caribbean (WB),2000,91.74,98.39,71.12,42994850,
+Latin America and Caribbean (WB),2001,92.33,98.14,74.01,40451364,
+Latin America and Caribbean (WB),2002,92.66,98.27,74.43,39270700,
+Latin America and Caribbean (WB),2003,92.74,98.15,74.91,39331916,
+Latin America and Caribbean (WB),2004,93.22,98.43,75.79,37190010,
+Latin America and Caribbean (WB),2005,93.52,98.44,76.84,35956600,16.60
+Latin America and Caribbean (WB),2006,94.26,98.66,79.11,32248280,20.70
+Latin America and Caribbean (WB),2007,94.48,98.76,79.58,31392324,23.70
+Latin America and Caribbean (WB),2008,95.22,98.99,81.92,27462912,26.40
+Latin America and Caribbean (WB),2009,95.43,99.02,82.53,26588864,31.00
+Latin America and Caribbean (WB),2010,95.88,99.17,83.99,24224880,34.60
+Latin America and Caribbean (WB),2011,96.18,99.25,85.03,22669730,39.30
+Latin America and Caribbean (WB),2012,96.57,99.32,86.36,20599000,43.00
+Latin America and Caribbean (WB),2013,96.86,99.40,87.30,19021432,46.10
+Latin America and Caribbean (WB),2014,97.05,99.38,87.94,18054398,48.70
+Latin America and Caribbean (WB),2015,97.28,99.40,89.12,16803956,54.40
+Latin America and Caribbean (WB),2016,97.48,99.49,93.46,15753475,57.50
+Latin America and Caribbean (WB),2017,97.71,99.52,90.56,14432709,60.20
+Latin America and Caribbean (WB),2018,97.76,99.53,90.53,14262322,63.50
+Latin America and Caribbean (WB),2019,98.00,99.61,91.37,12830691,67.80
+Latin America and Caribbean (WB),2020,98.15,99.59,96.10,11959288,73.80
+Latin America and Caribbean (WB),2021,98.28,99.57,96.81,11195251,75.80
+Latin America and Caribbean (WB),2022,98.58,99.64,97.05,9281448,77.10
+Latin America and Caribbean (WB),2023,98.42,99.71,92.78,10373144,80.00
+Latin America and Caribbean (WB),2024,98.05,99.66,91.03,12939678,81.70
+Latin America and Caribbean (WB),2025,,,,,83.70
+"Middle East, North Africa, Afghanistan and Pakistan (WB)",2000,82.57,97.24,74.24,86252830,
+"Middle East, North Africa, Afghanistan and Pakistan (WB)",2001,83.28,97.30,74.96,84687340,
+"Middle East, North Africa, Afghanistan and Pakistan (WB)",2002,83.61,97.39,75.31,84939110,
+"Middle East, North Africa, Afghanistan and Pakistan (WB)",2003,84.58,97.50,71.78,81753784,
+"Middle East, North Africa, Afghanistan and Pakistan (WB)",2004,84.98,97.64,72.30,81569384,
+"Middle East, North Africa, Afghanistan and Pakistan (WB)",2005,85.96,97.60,74.20,78103580,8.30
+"Middle East, North Africa, Afghanistan and Pakistan (WB)",2006,87.66,98.22,76.91,70344930,9.60
+"Middle East, North Africa, Afghanistan and Pakistan (WB)",2007,87.15,97.93,76.04,74999940,11.70
+"Middle East, North Africa, Afghanistan and Pakistan (WB)",2008,88.09,98.31,77.41,71170030,14.10
+"Middle East, North Africa, Afghanistan and Pakistan (WB)",2009,88.74,98.30,78.70,68923576,16.10
+"Middle East, North Africa, Afghanistan and Pakistan (WB)",2010,90.56,98.59,82.08,58978692,18.30
+"Middle East, North Africa, Afghanistan and Pakistan (WB)",2011,90.78,98.80,82.25,58945348,20.10
+"Middle East, North Africa, Afghanistan and Pakistan (WB)",2012,91.85,98.99,84.20,53214880,22.40
+"Middle East, North Africa, Afghanistan and Pakistan (WB)",2013,93.15,99.11,87.09,45734820,25.20
+"Middle East, North Africa, Afghanistan and Pakistan (WB)",2014,94.03,99.29,88.70,40624508,28.70
+"Middle East, North Africa, Afghanistan and Pakistan (WB)",2015,93.44,99.08,87.55,45569000,31.80
+"Middle East, North Africa, Afghanistan and Pakistan (WB)",2016,95.16,99.37,90.94,34228652,35.00
+"Middle East, North Africa, Afghanistan and Pakistan (WB)",2017,96.00,99.47,92.73,28746570,39.70
+"Middle East, North Africa, Afghanistan and Pakistan (WB)",2018,94.97,99.23,93.89,36732200,42.30
+"Middle East, North Africa, Afghanistan and Pakistan (WB)",2019,96.01,99.56,92.57,29643926,46.00
+"Middle East, North Africa, Afghanistan and Pakistan (WB)",2020,96.26,99.63,93.03,28273498,50.60
+"Middle East, North Africa, Afghanistan and Pakistan (WB)",2021,96.42,99.70,93.24,27504856,54.20
+"Middle East, North Africa, Afghanistan and Pakistan (WB)",2022,95.86,99.72,92.36,32359594,57.80
+"Middle East, North Africa, Afghanistan and Pakistan (WB)",2023,96.42,99.73,93.01,28540246,59.50
+"Middle East, North Africa, Afghanistan and Pakistan (WB)",2024,96.77,99.37,93.98,26235518,61.50
+"Middle East, North Africa, Afghanistan and Pakistan (WB)",2025,,,,,63.70
+North America (WB),2000,100.00,100.00,100.00,0,
+North America (WB),2001,100.00,100.00,100.00,0,
+North America (WB),2002,100.00,100.00,100.00,0,
+North America (WB),2003,100.00,100.00,100.00,0,
+North America (WB),2004,100.00,100.00,100.00,0,
+North America (WB),2005,100.00,100.00,100.00,0,68.30
+North America (WB),2006,100.00,100.00,100.00,0,69.30
+North America (WB),2007,100.00,100.00,100.00,0,74.80
+North America (WB),2008,100.00,100.00,100.00,0,74.30
+North America (WB),2009,100.00,100.00,100.00,0,71.90
+North America (WB),2010,100.00,100.00,100.00,0,72.50
+North America (WB),2011,100.00,100.00,100.00,0,71.00
+North America (WB),2012,100.00,100.00,100.00,0,75.50
+North America (WB),2013,100.00,100.00,100.00,0,72.80
+North America (WB),2014,100.00,100.00,100.00,0,74.40
+North America (WB),2015,100.00,100.00,100.00,0,76.10
+North America (WB),2016,100.00,100.00,100.00,0,86.10
+North America (WB),2017,100.00,100.00,100.00,0,87.80
+North America (WB),2018,100.00,100.00,100.00,0,89.10
+North America (WB),2019,100.00,100.00,100.00,0,89.70
+North America (WB),2020,100.00,100.00,100.00,0,90.50
+North America (WB),2021,100.00,100.00,100.00,0,91.50
+North America (WB),2022,100.00,100.00,100.00,0,92.60
+North America (WB),2023,100.00,100.00,100.00,0,93.30
+North America (WB),2024,100.00,100.00,100.00,0,94.40
+North America (WB),2025,,,,,95.60
+South Asia (WB),2000,56.77,88.54,45.27,534879500,
+South Asia (WB),2001,58.35,88.61,47.28,524870720,
+South Asia (WB),2002,59.42,89.21,48.30,520527000,
+South Asia (WB),2003,62.34,89.74,51.90,491202980,
+South Asia (WB),2004,61.48,89.80,50.48,510699360,
+South Asia (WB),2005,65.85,90.90,56.00,459912580,2.10
+South Asia (WB),2006,65.92,91.56,55.59,465888860,2.60
+South Asia (WB),2007,69.28,91.85,60.05,426003200,3.70
+South Asia (WB),2008,71.78,92.67,63.09,396811000,4.10
+South Asia (WB),2009,72.99,94.97,63.58,385041120,4.90
+South Asia (WB),2010,74.08,93.71,65.47,374584930,7.10
+South Asia (WB),2011,77.31,94.88,69.51,332278370,9.40
+South Asia (WB),2012,78.42,95.57,70.57,320157440,10.40
+South Asia (WB),2013,80.85,95.77,73.89,287606560,11.70
+South Asia (WB),2014,82.85,96.54,76.23,260682480,13.00
+South Asia (WB),2015,86.53,97.07,81.40,207041070,14.70
+South Asia (WB),2016,88.32,97.68,83.47,181661150,16.70
+South Asia (WB),2017,91.40,98.66,87.69,135262290,18.80
+South Asia (WB),2018,94.82,98.76,92.64,82331470,20.90
+South Asia (WB),2019,95.47,99.42,93.37,72726904,29.70
+South Asia (WB),2020,96.40,98.73,95.28,58336604,42.50
+South Asia (WB),2021,99.37,99.77,99.23,10310328,48.00
+South Asia (WB),2022,99.09,99.92,99.08,15004995,54.20
+South Asia (WB),2023,99.41,99.82,99.20,9829333,58.30
+South Asia (WB),2024,99.82,99.94,99.82,2941361,62.80
+South Asia (WB),2025,,,,,67.80
+Sub-Saharan Africa (WB),2000,25.71,62.93,11.72,505774460,
+Sub-Saharan Africa (WB),2001,26.16,63.04,13.91,516271140,
+Sub-Saharan Africa (WB),2002,27.34,64.18,,521900960,
+Sub-Saharan Africa (WB),2003,29.60,65.19,14.06,519520130,
+Sub-Saharan Africa (WB),2004,29.37,65.49,13.16,535524000,
+Sub-Saharan Africa (WB),2005,29.35,66.37,12.84,550515800,2.00
+Sub-Saharan Africa (WB),2006,31.20,67.05,14.56,550941950,2.60
+Sub-Saharan Africa (WB),2007,32.52,68.87,14.19,555450240,3.10
+Sub-Saharan Africa (WB),2008,32.40,67.62,15.23,572016640,3.60
+Sub-Saharan Africa (WB),2009,32.63,68.76,16.81,586104770,4.30
+Sub-Saharan Africa (WB),2010,33.34,68.73,16.83,596145860,6.00
+Sub-Saharan Africa (WB),2011,35.90,72.88,18.23,589159200,7.50
+Sub-Saharan Africa (WB),2012,36.78,72.90,19.08,597173200,9.20
+Sub-Saharan Africa (WB),2013,38.03,72.94,20.29,601566460,11.20
+Sub-Saharan Africa (WB),2014,38.35,72.95,19.34,614907900,13.40
+Sub-Saharan Africa (WB),2015,39.20,72.68,18.49,623029060,16.20
+Sub-Saharan Africa (WB),2016,43.83,75.36,25.33,591019840,18.30
+Sub-Saharan Africa (WB),2017,43.76,76.75,24.57,607510100,20.00
+Sub-Saharan Africa (WB),2018,46.41,75.95,27.30,594373000,22.00
+Sub-Saharan Africa (WB),2019,47.19,77.68,28.09,601187600,24.40
+Sub-Saharan Africa (WB),2020,48.54,78.68,28.82,601111740,26.70
+Sub-Saharan Africa (WB),2021,50.65,81.10,30.41,591215300,29.00
+Sub-Saharan Africa (WB),2022,51.51,81.36,30.94,595574700,31.10
+Sub-Saharan Africa (WB),2023,53.25,82.66,33.07,588483700,32.30
+Sub-Saharan Africa (WB),2024,55.11,82.87,35.70,579047800,33.60
+Sub-Saharan Africa (WB),2025,,,,,35.70

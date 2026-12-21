@@ -11,3 +11,4 @@ workspace = true
 [dependencies]
 presentlib-ir.workspace = true
 thiserror.workspace = true
+svgtypes = "0.16"

@@ -71,7 +71,7 @@ const orbStations = memo(function () {
     return Object.assign({}, s, {
       x: r1(x), y: r1(y), w: r1(w), h: r1(h), vb: "0 0 " + art.w + " " + art.h,
       lx: r1(s.cx - 54), ly: r1(y - 48),
-      seq: enter(t, s.kind === "iss" ? "fade-zoom" : "rise-up", s.kind === "iss" ? 900 : 700),
+      seq: enter(t, s.kind === "iss" ? "fade-zoom" : "rise-up", s.kind === "iss" ? 900 : 700, sfx(s.kind === "iss" ? "whoosh" : "whoosh-soft")),
       labelSeq: enter(t + 350, "fade", 420),
     });
   });
@@ -149,9 +149,9 @@ const orbDayNight = memo(function () {
 const ORB_RING = { at: 1500, dur: 2600 };
 const orbRingSeq = memo(function () { return enter(ORB_RING.at, "wheel", ORB_RING.dur, { option: "1-spoke", options: { smoothStart: 0, smoothEnd: 0 } }); });
 const orbSunrises = memo(function () {
-  return orbDayNight().rises.map((h) => {
+  return orbDayNight().rises.map((h, i) => {
     const p = orbAt(178, h), frac = (orbDeg(h) % 360) / 360;
-    return { css: "left: " + r1(p.x - 3) + "pt; top: " + r1(p.y - 3) + "pt", seq: enter(ORB_RING.at + frac * ORB_RING.dur, "zoom", 240) };
+    return { css: "left: " + r1(p.x - 3) + "pt; top: " + r1(p.y - 3) + "pt", seq: enter(ORB_RING.at + frac * ORB_RING.dur, "zoom", 240, sfx("ting-" + (1 + (i % 3)))) };
   });
 });
 const orbDialFace = memo(function () {
@@ -244,14 +244,14 @@ const orbFleetHots = memo(function () {
   orbYearsFlown().forEach((c) => { cols[c.y] = c; });
   return beat("orb-shuttle").hots.map((h, i) => {
     const c = cols[h.yr], t = c.t + 380;
-    return Object.assign({ n: i + 1 }, h, { x: r1(c.cx - 8), y: r1(c.top - 21), seq: enter(t, "zoom", 360), keySeq: enter(t + 120, "fade", 360) });
+    return Object.assign({ n: i + 1 }, h, { x: r1(c.cx - 8), y: r1(c.top - 21), seq: enter(t, "zoom", 360, sfx(h.sfx)), keySeq: enter(t + 120, "fade", 360) });
   });
 });
 const orbCursor = memo(function () {
   const F = ORB_FLEET, t0 = orbFleetT0(), run = 30 * F.per;
   return { x: r1(F.x0 - 22), endX: r1(F.x0 + 30 * F.pitch - 22), y: 266, run, t0,
     seq: seq(enter(t0 - 400, "fade", 300), glide(t0, run, 30 * F.pitch, 0, { options: { smoothStart: 0, smoothEnd: 0 } }), leave(t0 + run + 60, "fade", 240)),
-    landSeq: enter(t0 + run, "fade", 240) };
+    landSeq: enter(t0 + run, "fade", 240, sfx("sonic-boom")) };
 });
 // The orbiter drawn nose-right (mirror of the shared side view) so it can fly forward in time.
 const ORB_SHUTTLE = {
@@ -291,7 +291,7 @@ const orbLifts = memo(function () {
   return data("orbCost").map((c, i) => {
     const kg = orbLiftKg(c.usd), rows = Math.ceil(Math.max(1, Math.round(kg / 5)) / L.per), w = L.per * L.s, h = r1(rows * L.s);
     return { i, name: c.name, kg: orbComma(kg) + " kg", w, h, vb: "0 0 " + w + " " + h,
-      x: 48 + i * 146, seq: enter(t0 + i * 450, "wipe", 600, { direction: "down" }), tSeq: enter(t0 + i * 450 - 150, "fade", 300) };
+      x: 48 + i * 146, seq: enter(t0 + i * 450, "wipe", 600, sfx("whoosh-soft", { direction: "down" })), tSeq: enter(t0 + i * 450 - 150, "fade", 300) };
   });
 });
 

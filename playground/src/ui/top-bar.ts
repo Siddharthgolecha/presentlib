@@ -1,13 +1,14 @@
 /**
  * playground/src/ui/top-bar.ts
  *
- * Top navigation bar with branding, examples menu, docs/github links, theme toggle,
- * share button, export dropdown menu, and help button.
+ * Top bar: wordmark, the open project's title (opens Examples), docs and GitHub links, theme and
+ * help buttons, Share, and the Export menu (presentation and project downloads, import, reset).
  */
 
-import { AppStore } from "./state";
+import { AppStore, AppState } from "./state";
 import { nextThemePref, ThemePref } from "./lib/theme-pref";
 import { DialogManager } from "./dialogs";
+import { icon, IconName, setIconLabel } from "./icons";
 
 export interface TopBarCallbacks {
   onOpenExamples(): void;
@@ -23,6 +24,9 @@ export interface TopBarCallbacks {
   onThemePrefChange(nextPref: ThemePref): void;
 }
 
+const THEME_ICON: Record<ThemePref, IconName> = { system: "monitor", light: "sun", dark: "moon" };
+const THEME_LABEL: Record<ThemePref, string> = { system: "System", light: "Light", dark: "Dark" };
+
 export class TopBar {
   readonly element: HTMLElement;
   private readonly store: AppStore;
@@ -30,9 +34,13 @@ export class TopBar {
   private readonly callbacks: TopBarCallbacks;
 
   private logoImg!: HTMLImageElement;
-  private themeBtn!: HTMLElement;
+  private projectTitle!: HTMLElement;
+  private examplesBtn!: HTMLButtonElement;
+  private themeBtn!: HTMLButtonElement;
+  private exportBtn!: HTMLButtonElement;
   private exportMenuDropdown!: HTMLElement;
   private isExportMenuOpen = false;
+  private shownTheme: string | null = null;
 
   constructor(store: AppStore, dialogs: DialogManager, callbacks: TopBarCallbacks) {
     this.store = store;
@@ -51,149 +59,165 @@ export class TopBar {
   }
 
   private initDOM(): void {
-    // Left: Logo + Branding + Examples button
     const left = document.createElement("div");
     left.className = "top-bar-left";
 
     const brandLink = document.createElement("a");
     brandLink.className = "brand-link";
     brandLink.href = "../";
-    brandLink.title = "presentlib documentation";
+    brandLink.title = "presentlib home";
 
     this.logoImg = document.createElement("img");
     this.logoImg.className = "brand-logo";
     this.logoImg.src = "logo.svg";
-    this.logoImg.alt = "presentlib logo";
+    this.logoImg.alt = "";
     brandLink.appendChild(this.logoImg);
 
     const titleSpan = document.createElement("span");
     titleSpan.className = "brand-title";
     titleSpan.textContent = "presentlib";
     brandLink.appendChild(titleSpan);
-
     left.appendChild(brandLink);
 
-    const sep = document.createElement("span");
-    sep.className = "brand-separator";
-    sep.textContent = "/";
-    left.appendChild(sep);
+    const product = document.createElement("span");
+    product.className = "product-label";
+    product.textContent = "Playground";
+    left.appendChild(product);
 
-    const playgroundTitle = document.createElement("div");
-    playgroundTitle.className = "playground-title";
-    playgroundTitle.innerHTML = `<span>Playground</span><span class="tag-experimental">experimental</span>`;
-    left.appendChild(playgroundTitle);
+    left.appendChild(this.divider());
 
-    // Examples button
-    const examplesBtn = document.createElement("button");
-    examplesBtn.className = "btn-top";
-    examplesBtn.setAttribute("data-testid", "examples-button");
-    examplesBtn.setAttribute("aria-label", "Open examples menu");
-    examplesBtn.title = "Browse examples (Ctrl/Cmd+K)";
-    examplesBtn.innerHTML = `<span>Examples</span> <span style="font-size: 10px;">▼</span>`;
-    examplesBtn.addEventListener("click", () => this.callbacks.onOpenExamples());
-    left.appendChild(examplesBtn);
+    // The open project's title. It opens Examples, where another project can be picked.
+    this.examplesBtn = document.createElement("button");
+    this.examplesBtn.className = "btn-ghost project-title";
+    this.examplesBtn.setAttribute("data-testid", "examples-button");
+    this.examplesBtn.setAttribute("aria-haspopup", "dialog");
+    this.examplesBtn.title = "Browse examples (Ctrl/Cmd+K)";
+    this.projectTitle = document.createElement("span");
+    this.projectTitle.className = "project-title-text";
+    this.examplesBtn.append(this.projectTitle, icon("chevron-down", 14));
+    this.examplesBtn.addEventListener("click", () => this.callbacks.onOpenExamples());
+    left.appendChild(this.examplesBtn);
 
     this.element.appendChild(left);
 
-    // Right: Docs, GitHub, Theme, Share, Export, Help
     const right = document.createElement("div");
     right.className = "top-bar-right";
 
-    const docsLink = document.createElement("a");
-    docsLink.className = "top-bar-link";
-    docsLink.href = "../";
-    docsLink.target = "_blank";
-    docsLink.rel = "noopener";
-    docsLink.textContent = "Docs";
-    right.appendChild(docsLink);
+    for (const [label, href] of [
+      ["Docs", "../"],
+      ["GitHub", "https://github.com/Siddharthgolecha/presentlib"],
+    ] as const) {
+      const link = document.createElement("a");
+      link.className = "top-bar-link";
+      link.href = href;
+      link.target = "_blank";
+      link.rel = "noopener";
+      link.textContent = label;
+      right.appendChild(link);
+    }
 
-    const githubLink = document.createElement("a");
-    githubLink.className = "top-bar-link";
-    githubLink.href = "https://github.com/Siddharthgolecha/presentlib";
-    githubLink.target = "_blank";
-    githubLink.rel = "noopener";
-    githubLink.textContent = "GitHub";
-    right.appendChild(githubLink);
+    right.appendChild(this.divider());
 
-    // Theme toggle button
     this.themeBtn = document.createElement("button");
     this.themeBtn.className = "btn-icon";
     this.themeBtn.setAttribute("data-testid", "theme-toggle");
-    this.themeBtn.setAttribute("aria-label", "Toggle color theme");
-    this.themeBtn.title = "Toggle theme (System / Light / Dark)";
-    this.themeBtn.textContent = "◐";
     this.themeBtn.addEventListener("click", () => {
-      const current = this.store.getState().themePref;
-      const next = nextThemePref(current);
+      const next = nextThemePref(this.store.getState().themePref);
       this.callbacks.onThemePrefChange(next);
     });
     right.appendChild(this.themeBtn);
 
-    // Share button
+    const helpBtn = document.createElement("button");
+    helpBtn.className = "btn-icon top-bar-help";
+    helpBtn.setAttribute("aria-label", "Help and shortcuts");
+    helpBtn.title = "Keyboard shortcuts and help (?)";
+    helpBtn.appendChild(icon("help-circle"));
+    helpBtn.addEventListener("click", () => this.callbacks.onOpenHelp());
+    right.appendChild(helpBtn);
+
     const shareBtn = document.createElement("button");
-    shareBtn.className = "btn-top";
+    shareBtn.className = "btn-ghost";
     shareBtn.setAttribute("data-testid", "share");
     shareBtn.setAttribute("aria-label", "Share presentation link");
-    shareBtn.textContent = "Share";
+    setIconLabel(shareBtn, "share-2", "Share");
     shareBtn.addEventListener("click", () => this.callbacks.onOpenShare());
     right.appendChild(shareBtn);
 
-    // Export dropdown container
     const exportContainer = document.createElement("div");
-    exportContainer.style.position = "relative";
+    exportContainer.className = "menu-anchor";
 
-    const exportBtn = document.createElement("button");
-    exportBtn.className = "btn-top btn-primary";
-    exportBtn.setAttribute("aria-label", "Open export menu");
-    exportBtn.title = "Export presentation (Ctrl/Cmd+Shift+E)";
-    exportBtn.setAttribute("data-testid", "export-menu");
-    exportBtn.innerHTML = `<span>Export</span> <span style="font-size: 10px;">▼</span>`;
-    exportBtn.addEventListener("click", (e) => {
+    this.exportBtn = document.createElement("button");
+    this.exportBtn.className = "btn-primary-top";
+    this.exportBtn.setAttribute("aria-label", "Open export menu");
+    this.exportBtn.setAttribute("aria-haspopup", "menu");
+    this.exportBtn.setAttribute("aria-expanded", "false");
+    this.exportBtn.title = "Export presentation (Ctrl/Cmd+Shift+E)";
+    this.exportBtn.setAttribute("data-testid", "export-menu");
+    setIconLabel(this.exportBtn, "download", "Export");
+    this.exportBtn.appendChild(icon("chevron-down", 14));
+    this.exportBtn.addEventListener("click", (e) => {
       e.stopPropagation();
       this.toggleExportMenu();
     });
-    exportContainer.appendChild(exportBtn);
+    exportContainer.appendChild(this.exportBtn);
 
-    // Export Dropdown Menu
     this.exportMenuDropdown = document.createElement("div");
     this.exportMenuDropdown.className = "dropdown-menu";
-    this.exportMenuDropdown.style.display = "none";
+    this.exportMenuDropdown.hidden = true;
     this.exportMenuDropdown.setAttribute("role", "menu");
+    this.exportMenuDropdown.setAttribute("aria-label", "Export");
+    this.exportMenuDropdown.addEventListener("click", (e) => e.stopPropagation());
+    this.exportMenuDropdown.addEventListener("keydown", (e) => this.onMenuKey(e));
 
-    const addItem = (label: string, testId: string, action: () => void) => {
+    const addGroup = (label: string) => {
+      const header = document.createElement("div");
+      header.className = "dropdown-header";
+      header.setAttribute("role", "presentation");
+      header.textContent = label;
+      this.exportMenuDropdown.appendChild(header);
+    };
+    const addItem = (label: string, hint: string, testId: string | null, action: () => void) => {
       const item = document.createElement("button");
       item.className = "dropdown-item";
       item.setAttribute("role", "menuitem");
-      item.setAttribute("data-testid", testId);
-      item.textContent = label;
+      item.tabIndex = -1;
+      if (testId) item.setAttribute("data-testid", testId);
+      const text = document.createElement("span");
+      text.textContent = label;
+      item.appendChild(text);
+      if (hint) {
+        const hintEl = document.createElement("span");
+        hintEl.className = "dropdown-hint";
+        hintEl.textContent = hint;
+        item.appendChild(hintEl);
+      }
       item.addEventListener("click", () => {
         this.closeExportMenu();
         action();
       });
       this.exportMenuDropdown.appendChild(item);
-      return item;
+    };
+    const addDivider = () => {
+      const div = document.createElement("div");
+      div.className = "dropdown-divider";
+      div.setAttribute("role", "separator");
+      this.exportMenuDropdown.appendChild(div);
     };
 
-    addItem("PowerPoint (.pptx)", "export-pptx", () => this.callbacks.onExportPptx());
-    addItem("Current Slide (.svg)", "export-svg", () => this.callbacks.onExportSvg());
-    addItem("All Slides (.zip)", "export-svg-all", () => this.callbacks.onExportSvgAll());
-
-    const div1 = document.createElement("div");
-    div1.className = "dropdown-divider";
-    this.exportMenuDropdown.appendChild(div1);
-
-    addItem("Source HTML (.html)", "export-source", () => this.callbacks.onExportSource());
-    addItem("Project Archive (.zip)", "export-zip", () => this.callbacks.onExportZip());
-
-    const div2 = document.createElement("div");
-    div2.className = "dropdown-divider";
-    this.exportMenuDropdown.appendChild(div2);
+    addGroup("Presentation");
+    addItem("PowerPoint", ".pptx · native, editable", "export-pptx", () => this.callbacks.onExportPptx());
+    addItem("Current slide", ".svg", "export-svg", () => this.callbacks.onExportSvg());
+    addItem("All slides", ".zip", "export-svg-all", () => this.callbacks.onExportSvgAll());
+    addDivider();
+    addGroup("Project");
+    addItem("Source", ".html", "export-source", () => this.callbacks.onExportSource());
+    addItem("Project archive", ".zip", "export-zip", () => this.callbacks.onExportZip());
 
     // Hidden import file input
     const fileInput = document.createElement("input");
     fileInput.type = "file";
     fileInput.accept = ".html,.htm,.zip";
-    fileInput.style.display = "none";
+    fileInput.hidden = true;
     fileInput.setAttribute("data-testid", "import-file");
     fileInput.addEventListener("change", () => {
       const f = fileInput.files?.[0];
@@ -204,38 +228,55 @@ export class TopBar {
     });
     exportContainer.appendChild(fileInput);
 
-    const importItem = document.createElement("button");
-    importItem.className = "dropdown-item";
-    importItem.setAttribute("role", "menuitem");
-    importItem.textContent = "Import file / .zip...";
-    importItem.addEventListener("click", () => {
-      this.closeExportMenu();
-      fileInput.click();
-    });
-    this.exportMenuDropdown.appendChild(importItem);
-
-    addItem("Reset to original...", "reset", () => this.callbacks.onReset());
+    addItem("Import file or .zip…", "", null, () => fileInput.click());
+    addItem("Reset to original…", "", "reset", () => this.callbacks.onReset());
 
     exportContainer.appendChild(this.exportMenuDropdown);
     right.appendChild(exportContainer);
 
-    // Help button
-    const helpBtn = document.createElement("button");
-    helpBtn.className = "btn-icon";
-    helpBtn.setAttribute("aria-label", "Help and shortcuts");
-    helpBtn.title = "Keyboard shortcuts and help (?)";
-    helpBtn.textContent = "?";
-    helpBtn.addEventListener("click", () => this.callbacks.onOpenHelp());
-    right.appendChild(helpBtn);
-
     this.element.appendChild(right);
 
-    // Close export menu on outside click
+    // Close the export menu on an outside click.
     document.addEventListener("click", () => {
-      if (this.isExportMenuOpen) {
-        this.closeExportMenu();
-      }
+      if (this.isExportMenuOpen) this.closeExportMenu();
     });
+  }
+
+  private divider(): HTMLElement {
+    const div = document.createElement("span");
+    div.className = "top-bar-divider";
+    div.setAttribute("aria-hidden", "true");
+    return div;
+  }
+
+  private menuItems(): HTMLButtonElement[] {
+    return [...this.exportMenuDropdown.querySelectorAll<HTMLButtonElement>(".dropdown-item")];
+  }
+
+  private onMenuKey(e: KeyboardEvent): void {
+    const items = this.menuItems();
+    const index = items.indexOf(document.activeElement as HTMLButtonElement);
+    const focusAt = (i: number) => items[(i + items.length) % items.length]?.focus();
+    if (e.key === "ArrowDown") {
+      e.preventDefault();
+      focusAt(index + 1);
+    } else if (e.key === "ArrowUp") {
+      e.preventDefault();
+      focusAt(index - 1);
+    } else if (e.key === "Home") {
+      e.preventDefault();
+      focusAt(0);
+    } else if (e.key === "End") {
+      e.preventDefault();
+      focusAt(items.length - 1);
+    } else if (e.key === "Escape") {
+      e.preventDefault();
+      e.stopPropagation();
+      this.closeExportMenu();
+      this.exportBtn.focus();
+    } else if (e.key === "Tab") {
+      this.closeExportMenu();
+    }
   }
 
   private toggleExportMenu(): void {
@@ -248,22 +289,32 @@ export class TopBar {
 
   openExportMenu(): void {
     this.isExportMenuOpen = true;
-    this.exportMenuDropdown.style.display = "flex";
+    this.exportMenuDropdown.hidden = false;
+    this.exportBtn.setAttribute("aria-expanded", "true");
+    this.menuItems()[0]?.focus();
   }
 
   closeExportMenu(): void {
     this.isExportMenuOpen = false;
-    this.exportMenuDropdown.style.display = "none";
+    this.exportMenuDropdown.hidden = true;
+    this.exportBtn.setAttribute("aria-expanded", "false");
   }
 
-  private update(state: Readonly<import("./state").AppState>): void {
-    // Theme icon and logo update
-    if (state.themeMode === "dark") {
-      this.logoImg.src = "logo-dark.svg";
-      this.themeBtn.textContent = state.themePref === "system" ? "◐" : "☾";
-    } else {
-      this.logoImg.src = "logo.svg";
-      this.themeBtn.textContent = state.themePref === "system" ? "◐" : "☼";
+  private update(state: Readonly<AppState>): void {
+    const name = state.project.name || "Untitled";
+    if (this.projectTitle.textContent !== name) {
+      this.projectTitle.textContent = name;
+      this.examplesBtn.setAttribute("aria-label", `Examples: ${name}`);
+    }
+
+    const theme = `${state.themeMode}/${state.themePref}`;
+    if (theme !== this.shownTheme) {
+      this.shownTheme = theme;
+      this.logoImg.src = state.themeMode === "dark" ? "logo-dark.svg" : "logo.svg";
+      this.themeBtn.replaceChildren(icon(THEME_ICON[state.themePref]));
+      const label = THEME_LABEL[state.themePref];
+      this.themeBtn.setAttribute("aria-label", `Colour theme: ${label}. Change theme`);
+      this.themeBtn.title = `Theme: ${label} (System, Light, Dark)`;
     }
   }
 }

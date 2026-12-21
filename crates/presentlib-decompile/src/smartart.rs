@@ -4,7 +4,8 @@ use std::collections::{HashMap, HashSet};
 
 use presentlib_ir::smartart::SMARTART_LAYOUT_TEXT_PREFIX;
 use presentlib_ir::{
-    Color, RichSpan, SmartArtDirection, SmartArtItem, SmartArtKind, SmartArtRole, SmartArtSpec,
+    Color, RichSpan, SmartArtColorScheme, SmartArtDirection, SmartArtItem, SmartArtKind,
+    SmartArtQuickStyle, SmartArtRole, SmartArtSpec,
 };
 use presentlib_style::Background;
 
@@ -28,6 +29,8 @@ struct SemanticPoints {
     order: Vec<String>,
     x_axis: Option<String>,
     y_axis: Option<String>,
+    x_axis_labels: [Option<String>; 2],
+    y_axis_labels: [Option<String>; 2],
 }
 
 /// Parse a `ppt/diagrams/dataN.xml` (`<dgm:dataModel>`) into a `SmartArtSpec`.
@@ -37,7 +40,23 @@ pub fn parse_smartart_data(
     clr_map_ovr: Option<&HashMap<String, String>>,
 ) -> Option<SmartArtSpec> {
     let pt_lst = root.child("ptLst")?;
-    let (doc_id, kind) = find_doc_point(pt_lst);
+    let doc = pt_lst
+        .children_named("pt")
+        .find(|point| point.attr("type") == Some("doc"));
+    let doc_id = doc.and_then(|point| point.attr("modelId"));
+    let props = doc.and_then(|point| point.child("prSet"));
+    let kind = props
+        .and_then(|props| props.attr("loTypeId"))
+        .and_then(SmartArtKind::from_ooxml_uri)
+        .unwrap_or(SmartArtKind::VerticalList);
+    let quick_style = props
+        .and_then(|props| props.attr("qsTypeId"))
+        .and_then(SmartArtQuickStyle::from_ooxml_uri)
+        .unwrap_or_default();
+    let color_scheme = props
+        .and_then(|props| props.attr("csTypeId"))
+        .and_then(SmartArtColorScheme::from_ooxml_uri)
+        .unwrap_or_default();
     let points = collect_semantic_points(pt_lst, theme, clr_map_ovr);
     let children_map = build_children_map(root, &points);
 
@@ -47,7 +66,7 @@ pub fn parse_smartart_data(
         visited: HashSet::new(),
     };
     let mut items = Vec::new();
-    if let Some(top_ids) = doc_id.as_ref().and_then(|id| children_map.get(id)) {
+    if let Some(top_ids) = doc_id.and_then(|id| children_map.get(id)) {
         tree.push_items(top_ids, 0, &mut items);
     }
     // Fallback: if no `doc` parOf edges matched, emit remaining non-empty semantic nodes flat.
@@ -60,35 +79,20 @@ pub fn parse_smartart_data(
 
     Some(SmartArtSpec {
         kind,
+        quick_style,
+        color_scheme,
         direction: SmartArtDirection::Ltr,
         x_axis: points.x_axis,
         y_axis: points.y_axis,
+        x_axis_labels: complete_labels(points.x_axis_labels),
+        y_axis_labels: complete_labels(points.y_axis_labels),
         items,
         ..Default::default()
     })
 }
 
-/// The `doc` point's id and the SmartArt kind declared by its layout URI.
-fn find_doc_point(pt_lst: &XmlNode) -> (Option<String>, SmartArtKind) {
-    let mut doc_id = None;
-    let mut kind = SmartArtKind::VerticalList;
-    for pt in pt_lst.children_named("pt") {
-        let Some(model_id) = pt.attr("modelId") else {
-            continue;
-        };
-        if pt.attr("type") != Some("doc") {
-            continue;
-        }
-        doc_id = Some(model_id.to_string());
-        if let Some(k) = pt
-            .child("prSet")
-            .and_then(|pr_set| pr_set.attr("loTypeId"))
-            .and_then(SmartArtKind::from_ooxml_uri)
-        {
-            kind = k;
-        }
-    }
-    (doc_id, kind)
+fn complete_labels([first, second]: [Option<String>; 2]) -> Option<[String; 2]> {
+    Some([first?, second?])
 }
 
 fn collect_semantic_points(
@@ -101,6 +105,8 @@ fn collect_semantic_points(
         order: Vec::new(),
         x_axis: None,
         y_axis: None,
+        x_axis_labels: [None, None],
+        y_axis_labels: [None, None],
     };
     for pt in pt_lst.children_named("pt") {
         let Some(model_id) = pt.attr("modelId") else {
@@ -127,6 +133,10 @@ fn collect_semantic_points(
             match name {
                 "X Axis" => points.x_axis = Some(text()),
                 "Y Axis" => points.y_axis = Some(text()),
+                "X Axis 1" => points.x_axis_labels[0] = Some(text()),
+                "X Axis 2" => points.x_axis_labels[1] = Some(text()),
+                "Y Axis 1" => points.y_axis_labels[0] = Some(text()),
+                "Y Axis 2" => points.y_axis_labels[1] = Some(text()),
                 _ => {}
             }
             continue;
@@ -265,4 +275,20 @@ fn extract_dgm_paragraphs(pt: &XmlNode) -> Vec<Vec<RichSpan>> {
         }
     }
     paras
+}
+
+/// Recover the palette used by the diagram's default node style.
+pub(crate) fn parse_palette(root: &XmlNode, scope: crate::theme::ColorScope<'_>) -> Vec<String> {
+    root.children_named("styleLbl")
+        .find(|style| style.attr("name") == Some("node0"))
+        .and_then(|style| style.child("fillClrLst"))
+        .into_iter()
+        .flat_map(XmlNode::children_elements)
+        .filter_map(|element| {
+            scope
+                .theme
+                .resolve_color_with_map(element, scope.clr_map_ovr)
+        })
+        .map(|color| color.to_css())
+        .collect()
 }

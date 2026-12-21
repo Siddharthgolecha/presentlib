@@ -62,6 +62,43 @@ pub fn flatten_bullets<'a>(
     }
 }
 
+/// Visit list items in presentation order while preserving their marker metadata.
+pub fn flatten_list_items<'a>(items: &'a [BulletItem], indent: f32, gap: f32) -> Vec<ListRow<'a>> {
+    fn visit<'a>(
+        items: &'a [BulletItem],
+        depth: usize,
+        parent_margin: f32,
+        indent: f32,
+        gap: f32,
+        rows: &mut Vec<ListRow<'a>>,
+    ) {
+        for item in items {
+            let indent = item.nested_indent_pt.unwrap_or(indent);
+            let gap = item.nested_item_gap_pt.unwrap_or(gap);
+            let margin = parent_margin + indent;
+            rows.push(ListRow {
+                depth,
+                item,
+                margin,
+                indent,
+                gap,
+            });
+            visit(&item.children, depth + 1, margin, indent, gap, rows);
+        }
+    }
+    let mut rows = Vec::new();
+    visit(items, 0, 0.0, indent, gap, &mut rows);
+    rows
+}
+
+pub struct ListRow<'a> {
+    pub depth: usize,
+    pub item: &'a BulletItem,
+    pub margin: f32,
+    pub indent: f32,
+    pub gap: f32,
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

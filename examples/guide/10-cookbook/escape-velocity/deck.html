@@ -7,9 +7,14 @@
   art.js         flat vector artwork returned as { vb, svg }
   components.html  letterbox chrome, narration track and starfield components
   chapters/      one .html (scenes), .css and .js per chapter; every scene is a <slide>
+  audio/         narration, two Apollo 11 recordings, sound effects and the score (CREDITS.md)
+  tools/         the Python scripts that make every sound (README.md)
 
   Every slide advances on its own: the narration track in the lower letterbox bar sets the
-  scene length and drives advance-after in both PowerPoint and the browser.
+  scene length and drives advance-after in both PowerPoint and the browser. Each caption is
+  spoken (a machine-generated voice) and holds until its clip has finished. Each act's first
+  slide carries that act's track as background audio: the score, with the narration and the
+  repeated effects mixed in. The other effects play on their elements' own animations.
 -->
 <deck title="Escape Velocity — Seventy years of leaving Earth" size="16:9">
   <link rel="stylesheet" href="styles.css" />

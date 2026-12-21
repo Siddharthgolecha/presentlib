@@ -10,12 +10,13 @@ mod package;
 mod slide;
 mod smartart;
 mod table;
+mod template;
 mod text;
 mod theme;
 mod transitions;
 mod verify;
 mod xml_util;
-pub use transitions::slide_transition;
+pub use transitions::{slide_transition, slide_transition_with_sound};
 
 use std::collections::HashMap;
 use std::path::Path;
@@ -121,6 +122,27 @@ pub fn decompile_pptx_bytes(
     bytes: &[u8],
     opts: &DecompileOptions,
 ) -> Result<DecompiledProject, DecompileError> {
+    decompile_project(bytes, opts, false)
+}
+
+/// Extract layout and master artwork as exact-positioned slide content for native previews.
+pub fn decompile_template_artwork(bytes: &[u8]) -> Result<DecompiledProject, DecompileError> {
+    decompile_project(
+        bytes,
+        &DecompileOptions {
+            layout_mode: LayoutMode::Exact,
+            extract_data_js: false,
+            ..Default::default()
+        },
+        true,
+    )
+}
+
+fn decompile_project(
+    bytes: &[u8],
+    opts: &DecompileOptions,
+    inherited_only: bool,
+) -> Result<DecompiledProject, DecompileError> {
     let mut pkg = PptxPackage::open(bytes)?;
     let title = pkg.read_title();
     let metadata = pkg.read_metadata();
@@ -143,12 +165,18 @@ pub fn decompile_pptx_bytes(
             stats: &mut stats,
             warnings: &mut warnings,
         };
-        if let Some(slide) = parse_slide(idx, spath, (slide_w, slide_h), &mut ctx) {
+        if let Some(slide) = parse_slide(idx, spath, (slide_w, slide_h), inherited_only, &mut ctx) {
             parsed_slides.push(slide);
         }
     }
 
     pkg.check_read_failure()?;
+
+    let template_asset = if inherited_only {
+        None
+    } else {
+        template::preserve(bytes, &mut parsed_slides, &mut warnings)
+    };
 
     let inferred_slides: Vec<_> = parsed_slides
         .iter()
@@ -158,6 +186,7 @@ pub fn decompile_pptx_bytes(
 
     let files = emit_project(&emit::ProjectEmitInputs {
         title: title.as_deref(),
+        template: template_asset.as_ref().map(|asset| asset.rel_path.as_str()),
         metadata: &metadata,
         sections: &sections,
         slide_w,
@@ -166,6 +195,8 @@ pub fn decompile_pptx_bytes(
         slides: &inferred_slides,
         opts,
     });
+
+    assets.extend(template_asset);
 
     let report = DecompileReport {
         slide_count: parsed_slides.len(),
@@ -383,7 +414,8 @@ mod tests {
             assert!(zip.by_name(&format!("ppt/charts/style{i}.xml")).is_ok());
             assert!(zip.by_name(&format!("ppt/charts/colors{i}.xml")).is_ok());
             if i == 3 {
-                assert!(xml.contains(r#"<cx:pt idx="0">West</cx:pt><cx:pt idx="1"></cx:pt>"#));
+                assert!(xml.contains(r#"<cx:pt idx="0">A</cx:pt><cx:pt idx="1"></cx:pt>"#));
+                assert!(xml.contains(r#"<cx:pt idx="0">West</cx:pt><cx:pt idx="1">B</cx:pt>"#));
                 assert!(
                     xml.contains(r#"<cx:pt idx="0">Group</cx:pt><cx:pt idx="1">Group</cx:pt>"#)
                 );
@@ -408,6 +440,7 @@ mod tests {
         assert!(proj.files.deck_html.contains("title=\"Cash Flow\""));
         assert!(proj.files.deck_html.contains("total=\"true\""));
         assert!(proj.files.deck_html.contains("path=\"Group/West/A\""));
+        assert!(proj.files.deck_html.contains("path=\"Group/B\""));
         assert!(
             proj.files.deck_html.contains("kind=\"funnel\"")
                 && proj.files.deck_html.contains("kind=\"treemap\"")

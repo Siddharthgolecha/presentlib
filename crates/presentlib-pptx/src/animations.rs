@@ -312,14 +312,11 @@ pub fn timing_xml(
     }
 
     let mut ids = IdGen(FIRST_SHAPE_TIMING_ID);
-    let mut clicks: Vec<El> = music
-        .into_iter()
-        .map(|track| track.entry(&mut ids))
-        .collect();
+    let plays = media_plays(media, music, &mut ids);
+    let mut clicks: Vec<El> = media_entry(plays, &mut ids).into_iter().collect();
     clicks.extend(groups.iter().map(|g| click_group_el(g, &mut ids)));
 
-    clicks.extend(media_par(media, &mut ids));
-
+    let has_clicks = !clicks.is_empty();
     let main_seq = ctn(2)
         .attr("dur", "indefinite")
         .attr("nodeType", "mainSeq")
@@ -336,7 +333,8 @@ pub fn timing_xml(
         .attr("nodeType", "tmRoot")
         .child(
             El::new("p:childTnLst")
-                .child(seq)
+                .child_opt(has_clicks.then_some(seq))
+                .children(media_nodes(media, &mut ids))
                 .child_opt(music.map(|track| track.node(&mut ids))),
         );
     let builds = animated_shapes
@@ -355,36 +353,64 @@ pub fn timing_xml(
     format!("  {timing}\n")
 }
 
-fn media_par(media: &[MediaTiming], ids: &mut IdGen) -> Option<El> {
-    if media.is_empty() {
+fn entry_conditions() -> El {
+    cond_list("p:stCondLst", "indefinite").child(
+        El::new("p:cond")
+            .attr("evt", "onBegin")
+            .attr("delay", "0")
+            .child(El::new("p:tn").attr("val", 2)),
+    )
+}
+
+fn media_entry(plays: Vec<El>, ids: &mut IdGen) -> Option<El> {
+    if plays.is_empty() {
         return None;
     }
-    let mut auto_nodes: Vec<El> = Vec::new();
-    for m in media {
-        let media_tag = if m.is_video { "p:video" } else { "p:audio" };
-        let mut ctn_el = ctn(ids.next()).attr("fill", "hold");
-        if m.loop_playback {
-            ctn_el = ctn_el.attr("repeatCount", "indefinite");
-        }
-        if m.autoplay {
-            ctn_el = ctn_el.attr("nodeType", "afterEffect");
-        }
-        let delay = if m.autoplay { "0" } else { "indefinite" };
-        ctn_el = ctn_el.child(cond_list("p:stCondLst", delay));
-        let c_media = El::new("p:cMediaNode")
-            .attr_opt("mute", m.muted.then_some(1))
-            .child(ctn_el)
-            .child(target_shape(m.spid, None));
-        auto_nodes.push(El::new(media_tag).child(c_media));
-    }
-
+    let outer = ids.next();
     let inner = ctn(ids.next())
         .attr("fill", "hold")
         .child(cond_list("p:stCondLst", "0"))
-        .child(El::new("p:childTnLst").children(auto_nodes));
-    let outer = ctn(ids.next())
-        .attr("fill", "hold")
-        .child(cond_list("p:stCondLst", "0"))
-        .child(El::new("p:childTnLst").child(El::new("p:par").child(inner)));
-    Some(El::new("p:par").child(outer))
+        .child(El::new("p:childTnLst").children(plays));
+    Some(
+        El::new("p:par").child(
+            ctn(outer)
+                .attr("fill", "hold")
+                .child(entry_conditions())
+                .child(El::new("p:childTnLst").child(El::new("p:par").child(inner))),
+        ),
+    )
+}
+
+fn media_plays(
+    media: &[MediaTiming],
+    music: Option<audio::MusicTiming>,
+    ids: &mut IdGen,
+) -> Vec<El> {
+    media
+        .iter()
+        .filter(|medium| medium.autoplay)
+        .map(|medium| medium.spid)
+        .chain(music.map(|track| track.shape))
+        .map(|shape| audio::media_play(shape, ids))
+        .collect()
+}
+
+fn media_nodes(media: &[MediaTiming], ids: &mut IdGen) -> Vec<El> {
+    media
+        .iter()
+        .map(|m| {
+            let media_tag = if m.is_video { "p:video" } else { "p:audio" };
+            let timing = ctn(ids.next())
+                .attr("fill", "hold")
+                .attr("display", 0)
+                .attr_opt("repeatCount", m.loop_playback.then_some("indefinite"))
+                .child(cond_list("p:stCondLst", "indefinite"));
+            El::new(media_tag).child(
+                El::new("p:cMediaNode")
+                    .attr_opt("mute", m.muted.then_some(1))
+                    .child(timing)
+                    .child(target_shape(m.spid, None)),
+            )
+        })
+        .collect()
 }

@@ -1,12 +1,13 @@
-examples/hello.html: len=61707 hash=6db06ee1853df344
-examples/v02_features.html: len=118134 hash=6f1478cac17670b6
-examples/v021_features.html: len=89587 hash=ef9445076959efa6
-examples/charts_gallery.html: len=63333 hash=82d137475ccbdf66
-examples/smartart_gallery.html: len=308028 hash=881a746a6180eaf9
-examples/data_driven.html: len=56021 hash=d80de6c68d4f86d5
-examples/multifile/deck.html: len=53641 hash=5889d0822dc4953e
-crates/presentlib-cli/tests/fixtures/coverage/deck.html: len=126290 hash=5d98fb681dd6cc00
-stress: len=97188 hash=b9bc55d16dd6eccf
+examples/hello.html: len=139933 hash=8156284dbbe0aef9
+crates/presentlib-cli/tests/fixtures/features/v02_features.html: len=118171 hash=4424b9100fc21e00
+crates/presentlib-cli/tests/fixtures/features/v021_features.html: len=89661 hash=3f1253753bdea1dc
+crates/presentlib-cli/tests/fixtures/features/v060_features.html: len=137510 hash=7dcededb9f14b9f3
+examples/charts_gallery.html: len=383014 hash=43783d324686a09d
+examples/smartart_gallery.html: len=508735 hash=44f8b7f34ae0f61f
+examples/data_driven.html: len=74465 hash=fb7598907a03847f
+examples/guide/08-integration/multifile/deck.html: len=148593 hash=b71d64f0fe83237a
+crates/presentlib-cli/tests/fixtures/coverage/deck.html: len=126595 hash=5177917a2e0388d0
+stress: len=97443 hash=64333679f4b453eb
 empty: len=408 hash=438205cadd8d166b
 no deck: len=408 hash=438205cadd8d166b
 unclosed: len=2259 hash=5d6a073d7e2a331d

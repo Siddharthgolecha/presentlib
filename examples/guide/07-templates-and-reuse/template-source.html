@@ -1,38 +1,99 @@
 <!doctype html>
-<deck title="Acme Corporate Master Template" theme="plex" size="16:9">
-  <!-- Slide 1: Title slide -->
-  <slide name="Title" layout="column" padding="60pt 80pt" justify="center" gap="18pt">
-    <h1 style="font-size: 38pt; font-weight: bold; color: primary;">Acme Corporation</h1>
-    <p style="font-size: 20pt; color: muted;">Global Operations and Strategy Review</p>
-  </slide>
+<!-- Source of the corporate template. presentlib writes the theme below and each <layout> as a
+     real slide layout; make-template.py then adds the placeholders and writes
+     corporate-template.pptx and corporate-template.potx. build.sh runs both steps. -->
+<deck title="Corporate template" author="Portfolio office" size="16:9" lang="en-GB">
+  <link rel="stylesheet" href="portfolio.css" />
+  <style>
+    /* The theme. These values become the template's theme colours and fonts. */
+    :root {
+      --font-heading: "Arial";
+      --font-body: "Arial";
+      --text: #1E2329;
+      --muted: #5A6470;
+      --background: #FFFFFF;
+      --surface: #F1F4F6;
+      --primary: #00739C;
+      --purple: #8F5FD6;
+      --teal: #13917C;
+      --navy: #3A4D9A;
+      --red: #D0482E;
+      --orange: #C66A1C;
+    }
+    /* Layout chrome: a hairline above the footer on every slide that uses the layout. */
+    .footer-rule { position: absolute; left: 48pt; top: 492pt; width: 864pt; height: 0.75pt; background: border; }
 
-  <!-- Slide 2: Standard content layout -->
-  <slide name="Standard Content" layout="column" padding="48pt 60pt" gap="20pt">
-    <h1 style="font-size: 28pt; font-weight: bold; color: primary;">Operating Model</h1>
-    <box flex="1" layout="column" gap="14pt">
-      <p style="font-size: 16pt;">Core delivery principles across distributed teams:</p>
-      <ul>
-        <li>Standardize data interfaces and reporting schemas.</li>
-        <li>Automate verification in continuous integration pipelines.</li>
-        <li>Maintain consistent branding through shared slide templates.</li>
-      </ul>
-    </box>
-  </slide>
+    /* The approved slide. Its title, content and footer sit where the layout's placeholders are. */
+    slide { padding: 24pt 48pt 60pt; gap: 12pt; }
+    h1 { font-size: 24pt; font-weight: bold; color: text; height: 64pt; }
+    .lead { font-size: 15pt; color: text; line-height: 1.3; margin-bottom: 6pt; }
+    .rating { flex: 1; gap: 14pt; align-items: start; padding-top: 12pt; border-bottom: 0.75pt solid border; }
+    .swatch { width: 16pt; height: 16pt; border-radius: 3pt; }
+    .name { width: 70pt; font-size: 15pt; font-weight: bold; color: text; }
+    .meaning { flex: 1; font-size: 13pt; color: text; line-height: 1.3; }
+    .panel { background: surface; border-radius: 6pt; padding: 20pt; gap: 10pt; }
+    .panel h2 { font-size: 15pt; font-weight: bold; color: text; }
+    .panel p { font-size: 13pt; color: text; line-height: 1.3; margin-bottom: 8pt; }
+    .footer { position: absolute; left: 48pt; top: 498pt; width: 864pt; justify-content: space-between; }
+    .footer p { font-size: 9pt; color: muted; }
+  </style>
 
-  <!-- Slide 3: Approved Policy Slide (Used for Slide Reuse) -->
-  <slide name="Approved Policy" layout="column" padding="48pt 60pt" gap="20pt">
-    <h1 style="font-size: 28pt; font-weight: bold; color: primary;">Data Governance Policy</h1>
-    <box flex="1" layout="column" gap="12pt">
-      <p style="font-size: 15pt; line-height: 1.5;">This approved slide defines mandatory baseline requirements for all external client reporting and regulatory submissions.</p>
-      <box bg="surface" padding="16pt" border="1pt solid #cbd5e1" border-radius="4pt">
-        <p style="font-size: 14pt; font-weight: bold; color: primary;">Compliance Checklist:</p>
-        <ul>
-          <li>All financial figures must reconcile against the Q3 audited ledger.</li>
-          <li>Confidential client identifiers must remain masked in shared decks.</li>
-          <li>Exported deliverables must use approved corporate color tokens.</li>
-        </ul>
-      </box>
-    </box>
-    <notes>Verified by Corporate Compliance. Do not alter text when importing into subsidiary decks.</notes>
+  <layout name="Title Slide"><box class="footer-rule" /><slot /></layout>
+  <layout name="Title and Content"><box class="footer-rule" /><slot /></layout>
+  <layout name="Two Content"><box class="footer-rule" /><slot /></layout>
+  <layout name="Chart and Table"><box class="footer-rule" /><slot /></layout>
+  <layout name="Section Header"><slot /></layout>
+
+  <!-- Slide 1: approved wording, reused verbatim by decks with pptx= and slide-number="1". -->
+  <slide name="Delivery confidence ratings" layout="Title and Content">
+    <h1>Ratings are a snapshot of how likely a project is to succeed</h1>
+    <grid columns="2fr 1fr" gap="24pt" flex="1">
+      <column>
+        <p class="lead">The delivery confidence assessment (DCA) is an evaluation, by NISTA or by the project’s
+          senior responsible owner (SRO), of how likely a project is to achieve its aims and objectives on time
+          and on budget.</p>
+        <row class="rating">
+          <box class="swatch" bg="rating-green" decorative />
+          <p class="name">Green</p>
+          <p class="meaning">Successful delivery on time, budget and quality appears highly likely, and no major
+            outstanding issues appear to threaten delivery significantly.</p>
+        </row>
+        <row class="rating">
+          <box class="swatch" bg="rating-amber" decorative />
+          <p class="name">Amber</p>
+          <p class="meaning">Successful delivery appears feasible, but significant issues already exist and need
+            management attention. They appear resolvable and, if addressed promptly, should not cause a cost or
+            schedule overrun.</p>
+        </row>
+        <row class="rating">
+          <box class="swatch" bg="rating-red" decorative />
+          <p class="name">Red</p>
+          <p class="meaning">Successful delivery appears unachievable. There are major issues with definition,
+            schedule, budget, quality or benefits that do not appear manageable or resolvable at this stage.</p>
+        </row>
+        <row class="rating">
+          <box class="swatch" bg="rating-exempt" decorative />
+          <p class="name">Exempt</p>
+          <p class="meaning">The rating is withheld from publication under Freedom of Information exemptions,
+            such as national security or commercial interests.</p>
+        </row>
+      </column>
+      <column class="panel">
+        <h2>Who gives the rating</h2>
+        <p>NISTA rates projects it has actively supported, or reviewed independently, in the last six months.
+          The SRO rates the rest.</p>
+        <h2>What red means</h2>
+        <p>A red rating does not mean a project will fail. It signals significant issues that need urgent
+          attention, and triggers deeper support from NISTA.</p>
+        <h2>When it applies</h2>
+        <p>A rating holds at one moment, if risks and issues stay as they are. Projects move between ratings as
+          they deal with them.</p>
+      </column>
+    </grid>
+    <row class="footer">
+      <p>Source: NISTA Annual Report 2024-25, Annex A; NISTA Major Projects Annual Report 2025-26. Contains public
+        sector information licensed under the Open Government Licence v3.0.</p>
+      <p><slide-number /></p>
+    </row>
   </slide>
 </deck>

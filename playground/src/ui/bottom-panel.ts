@@ -8,6 +8,21 @@
 import { AppStore } from "./state";
 import { Diagnostic } from "../sdk/types";
 import { sortDiagnostics, countBySeverity } from "./lib/diagnostics-view";
+import { icon, type IconName } from "./icons";
+
+const SEVERITY_ICON: Record<Diagnostic["severity"], IconName> = {
+  error: "x-circle",
+  warning: "alert-triangle",
+  info: "info",
+};
+
+const SEVERITY_LABEL: Record<Diagnostic["severity"], string> = {
+  error: "Error",
+  warning: "Warning",
+  info: "Info",
+};
+
+type ProblemsFilter = "all" | "error" | "warning" | "info";
 
 export interface BottomPanelCallbacks {
   onSelectProblem(diagnostic: Diagnostic): void;
@@ -19,11 +34,13 @@ export class BottomPanel {
   private readonly store: AppStore;
   private readonly callbacks: BottomPanelCallbacks;
 
-  private problemsTabBtn!: HTMLElement;
-  private outputTabBtn!: HTMLElement;
+  private problemsTabBtn!: HTMLButtonElement;
+  private outputTabBtn!: HTMLButtonElement;
   private problemsContainer!: HTMLElement;
   private outputContainer!: HTMLElement;
   private problemsList!: HTMLElement;
+  private problemsCount!: HTMLElement;
+  private readonly filterButtons = new Map<ProblemsFilter, HTMLElement>();
 
   constructor(store: AppStore, callbacks: BottomPanelCallbacks) {
     this.store = store;
@@ -50,15 +67,20 @@ export class BottomPanel {
     tabsGroup.className = "bottom-panel-tabs";
 
     this.problemsTabBtn = document.createElement("button");
-    this.problemsTabBtn.className = "bottom-panel-tab active";
-    this.problemsTabBtn.textContent = "Problems";
+    this.problemsTabBtn.type = "button";
+    this.problemsTabBtn.className = "bottom-panel-tab underline-tab active";
+    this.problemsCount = document.createElement("span");
+    this.problemsCount.className = "tab-count num";
+    this.problemsCount.textContent = "0";
+    this.problemsTabBtn.append(document.createTextNode("Problems"), this.problemsCount);
     this.problemsTabBtn.addEventListener("click", () => {
       this.store.setState({ bottomPanelTab: "problems" });
     });
     tabsGroup.appendChild(this.problemsTabBtn);
 
     this.outputTabBtn = document.createElement("button");
-    this.outputTabBtn.className = "bottom-panel-tab";
+    this.outputTabBtn.type = "button";
+    this.outputTabBtn.className = "bottom-panel-tab underline-tab";
     this.outputTabBtn.textContent = "Output";
     this.outputTabBtn.addEventListener("click", () => {
       this.store.setState({ bottomPanelTab: "output" });
@@ -68,8 +90,9 @@ export class BottomPanel {
     header.appendChild(tabsGroup);
 
     const closeBtn = document.createElement("button");
-    closeBtn.className = "btn-status";
-    closeBtn.innerHTML = "&times;";
+    closeBtn.type = "button";
+    closeBtn.className = "bottom-panel-close";
+    closeBtn.appendChild(icon("x", 14));
     closeBtn.title = "Close panel";
     closeBtn.setAttribute("aria-label", "Close panel");
     closeBtn.addEventListener("click", () => this.callbacks.onClose());
@@ -88,13 +111,18 @@ export class BottomPanel {
     const filterToolbar = document.createElement("div");
     filterToolbar.className = "problems-toolbar";
 
-    const createFilterBtn = (filter: "all" | "error" | "warning" | "info", label: string) => {
+    filterToolbar.setAttribute("role", "group");
+    filterToolbar.setAttribute("aria-label", "Show problems by severity");
+
+    const createFilterBtn = (filter: ProblemsFilter, label: string) => {
       const btn = document.createElement("button");
-      btn.className = `filter-btn ${this.store.getState().problemsFilter === filter ? "active" : ""}`;
+      btn.type = "button";
+      btn.className = "filter-btn";
       btn.textContent = label;
       btn.addEventListener("click", () => {
         this.store.setState({ problemsFilter: filter });
       });
+      this.filterButtons.set(filter, btn);
       return btn;
     };
 
@@ -143,7 +171,12 @@ export class BottomPanel {
 
     // Update Problems tab badge
     const counts = countBySeverity(state.diagnostics);
-    this.problemsTabBtn.textContent = `Problems (${counts.total})`;
+    this.problemsCount.textContent = String(counts.total);
+    for (const [filter, btn] of this.filterButtons) {
+      const active = state.problemsFilter === filter;
+      btn.classList.toggle("active", active);
+      btn.setAttribute("aria-pressed", String(active));
+    }
 
     // Render problems list
     this.renderProblems(state);
@@ -153,7 +186,7 @@ export class BottomPanel {
   }
 
   private renderProblems(state: Readonly<import("./state").AppState>): void {
-    this.problemsList.innerHTML = "";
+    this.problemsList.replaceChildren();
 
     const sorted = sortDiagnostics(state.diagnostics);
     const filtered = sorted.filter((d) => {
@@ -162,9 +195,11 @@ export class BottomPanel {
     });
 
     if (filtered.length === 0) {
-      const empty = document.createElement("div");
+      const empty = document.createElement("li");
       empty.className = "problems-empty";
-      empty.textContent = "No problems found";
+      empty.textContent = state.diagnostics.length === 0
+        ? "No problems. The deck compiles cleanly."
+        : "No problems of this severity.";
       this.problemsList.appendChild(empty);
       return;
     }
@@ -176,10 +211,14 @@ export class BottomPanel {
       item.setAttribute("tabindex", "0");
       item.setAttribute("role", "button");
 
-      const badge = document.createElement("span");
-      badge.className = `problem-badge ${diag.severity}`;
-      badge.textContent = diag.severity;
-      item.appendChild(badge);
+      const severity = document.createElement("span");
+      severity.className = `problem-severity ${diag.severity}`;
+      severity.title = SEVERITY_LABEL[diag.severity];
+      const severityText = document.createElement("span");
+      severityText.className = "sr-only";
+      severityText.textContent = `${SEVERITY_LABEL[diag.severity]}:`;
+      severity.append(icon(SEVERITY_ICON[diag.severity], 14), severityText);
+      item.appendChild(severity);
 
       if (diag.file || diag.line !== null) {
         const loc = document.createElement("span");
@@ -223,7 +262,7 @@ export class BottomPanel {
     const timingSection = document.createElement("div");
     const timingTitle = document.createElement("div");
     timingTitle.className = "output-section-title";
-    timingTitle.textContent = "Build & Performance";
+    timingTitle.textContent = "Build timings";
     timingSection.appendChild(timingTitle);
 
     if (res && res.timings) {
@@ -243,9 +282,9 @@ export class BottomPanel {
       const fmt = (ms: number | null | undefined): string => (ms != null ? `${ms.toFixed(1)} ms` : "—");
       const rows: [string, string, boolean][] = [
         ["Parse", fmt(res.timings.parseMs), false],
-        ["Cascade & Style", fmt(res.timings.styleMs), false],
+        ["Cascade and style", fmt(res.timings.styleMs), false],
         ["Layout", fmt(res.timings.layoutMs), false],
-        ["SVG Generation", fmt(res.timings.svgMs), false],
+        ["SVG output", fmt(res.timings.svgMs), false],
         ["Total", fmt(res.timings.totalMs), true],
       ];
       for (const [label, value, bold] of rows) {
@@ -270,8 +309,8 @@ export class BottomPanel {
       timingSection.appendChild(table);
     } else {
       const p = document.createElement("p");
-      p.style.color = "var(--text-muted)";
-      p.textContent = "No compile timing data available.";
+      p.className = "output-note";
+      p.textContent = "No timings yet.";
       timingSection.appendChild(p);
     }
     this.outputContainer.appendChild(timingSection);
@@ -280,7 +319,7 @@ export class BottomPanel {
       const fontSection = document.createElement("div");
       const fontTitle = document.createElement("div");
       fontTitle.className = "output-section-title";
-      fontTitle.textContent = "Font Analysis";
+      fontTitle.textContent = "Fonts";
       fontSection.appendChild(fontTitle);
 
       if (res.fonts.used && res.fonts.used.length > 0) {
@@ -292,11 +331,10 @@ export class BottomPanel {
       }
       if (res.fonts.substituted && res.fonts.substituted.length > 0) {
         const table = document.createElement("table");
-        table.className = "output-table";
-        table.style.marginTop = "6px";
+        table.className = "output-table output-table-spaced";
         const thead = document.createElement("thead");
         const headRow = document.createElement("tr");
-        for (const h of ["Requested Family", "Bundled Substitute"]) {
+        for (const h of ["Requested", "Bundled substitute"]) {
           const th = document.createElement("th");
           th.textContent = h;
           headRow.appendChild(th);
@@ -318,9 +356,8 @@ export class BottomPanel {
         fontSection.appendChild(table);
       } else {
         const p = document.createElement("p");
-        p.style.color = "var(--text-muted)";
-        p.style.marginTop = "4px";
-        p.textContent = "No font substitutions required.";
+        p.className = "output-note";
+        p.textContent = "Every requested font is bundled. No substitutions.";
         fontSection.appendChild(p);
       }
       this.outputContainer.appendChild(fontSection);

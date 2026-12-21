@@ -1,5 +1,9 @@
 use serde::{Deserialize, Serialize};
 
+/// Marks value-axis settings computed by presentlib before writing a locked native axis.
+pub const REFERENCE_LINE_EXT_URI: &str = "https://presentlib.com/ooxml/reference-line";
+pub const COMPUTED_AXIS_EXT_URI: &str = "https://presentlib.com/ooxml/computed-axis";
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ChartKind {
@@ -201,15 +205,17 @@ pub struct ChartAxis {
     pub title: Option<String>,
     pub visible: bool,
     pub gridlines: bool,
-    pub min: Option<f32>,
-    pub max: Option<f32>,
+    pub min: Option<f64>,
+    pub max: Option<f64>,
     #[serde(default)]
     pub scale: AxisScale,
     pub log_base: Option<f32>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub major_unit: Option<f32>,
+    pub major_unit: Option<f64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub minor_unit: Option<f32>,
+    pub label_interval: Option<u32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub minor_unit: Option<f64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub major_tick_mark: Option<TickMark>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -240,6 +246,7 @@ impl Default for ChartAxis {
             scale: AxisScale::Linear,
             log_base: None,
             major_unit: None,
+            label_interval: None,
             minor_unit: None,
             major_tick_mark: None,
             minor_tick_mark: None,
@@ -299,6 +306,45 @@ pub struct DataLabels {
     pub format: Option<String>,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum LineLabelPosition {
+    Above,
+    Below,
+    Left,
+    Right,
+}
+
+impl LineLabelPosition {
+    pub fn parse(value: &str) -> Option<Self> {
+        match value {
+            "above" | "t" => Some(Self::Above),
+            "below" | "b" => Some(Self::Below),
+            "left" | "l" => Some(Self::Left),
+            "right" | "r" => Some(Self::Right),
+            _ => None,
+        }
+    }
+
+    pub fn ooxml(self) -> &'static str {
+        match self {
+            Self::Above => "t",
+            Self::Below => "b",
+            Self::Left => "l",
+            Self::Right => "r",
+        }
+    }
+
+    pub fn html(self) -> &'static str {
+        match self {
+            Self::Above => "above",
+            Self::Below => "below",
+            Self::Left => "left",
+            Self::Right => "right",
+        }
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub struct PlotArea {
     pub x: f32,
@@ -317,15 +363,25 @@ pub struct ChartCallout {
     pub text: String,
 }
 
+fn deserialize_points<'de, D: serde::Deserializer<'de>>(input: D) -> Result<Vec<f32>, D::Error> {
+    Ok(Vec::<Option<f32>>::deserialize(input)?
+        .into_iter()
+        .map(|value| value.unwrap_or(f32::NAN))
+        .collect())
+}
+
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct ChartSeries {
     pub name: String,
     pub color: Option<String>,
     /// Y values (or slice values for pie/doughnut).
+    #[serde(deserialize_with = "deserialize_points")]
     pub values: Vec<f32>,
     /// Optional X coordinates for scatter/bubble charts.
+    #[serde(deserialize_with = "deserialize_points")]
     pub x_values: Vec<f32>,
     /// Optional bubble sizes for bubble charts.
+    #[serde(deserialize_with = "deserialize_points")]
     pub sizes: Vec<f32>,
     /// Optional per-series override for data labels.
     pub show_values: Option<bool>,
@@ -349,6 +405,9 @@ pub struct ChartSeries {
     /// Optional marker symbol override for line/scatter/combo series.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub marker: Option<MarkerStyle>,
+    /// Curve the stroke joining points in a line or scatter series.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub smooth: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -369,6 +428,12 @@ pub struct ErrorBars {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ChartSpec {
     pub kind: ChartKind,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub rtl: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub lang: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub font_family: Option<String>,
     pub title: Option<String>,
     pub categories: Vec<String>,
     pub series: Vec<ChartSeries>,
@@ -383,6 +448,8 @@ pub struct ChartSpec {
     pub axes: Vec<ChartAxis>,
     pub legend: ChartLegend,
     pub data_labels: DataLabels,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub line_label_position: Option<LineLabelPosition>,
     pub plot_area: Option<PlotArea>,
     #[serde(default)]
     pub ref_lines: Vec<ReferenceLine>,
@@ -428,6 +495,9 @@ impl Default for ChartSpec {
     fn default() -> Self {
         Self {
             kind: ChartKind::Column,
+            rtl: false,
+            lang: None,
+            font_family: None,
             title: None,
             categories: Vec::new(),
             series: Vec::new(),
@@ -438,6 +508,7 @@ impl Default for ChartSpec {
             axes: Vec::new(),
             legend: ChartLegend::default(),
             data_labels: DataLabels::default(),
+            line_label_position: None,
             plot_area: None,
             ref_lines: Vec::new(),
             data_table: false,
@@ -469,6 +540,19 @@ impl ChartSpec {
                 return Err(
                     "ChartEx layouts do not support chart data tables, error bars, or callouts"
                         .into(),
+                );
+            }
+            if chart.kind == ChartExKind::Waterfall
+                && let Some(axis) = self
+                    .axes
+                    .iter()
+                    .find(|axis| matches!(axis.pos, AxisPos::Left | AxisPos::Right))
+                && (axis.min.is_some_and(|min| !min.is_finite())
+                    || axis.max.is_some_and(|max| !max.is_finite())
+                    || axis.min.zip(axis.max).is_some_and(|(min, max)| min >= max))
+            {
+                return Err(
+                    "waterfall value axis needs finite bounds with min less than max".into(),
                 );
             }
             return chart.validate();

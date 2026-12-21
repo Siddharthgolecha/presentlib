@@ -1,5 +1,7 @@
 //! Authored presentation audio and supported project asset formats.
 
+mod aac;
+
 use std::path::Path;
 
 use serde::{Deserialize, Serialize};
@@ -97,7 +99,7 @@ impl AudioUse {
                     || bytes.first() == Some(&0xff)
                         && bytes.get(1).is_some_and(|byte| byte & 0xe0 == 0xe0)
             }
-            "m4a" if self == Self::Music => bytes.get(4..8) == Some(b"ftyp"),
+            "m4a" if self == Self::Music => aac::is_aac_m4a(bytes),
             _ => false,
         }
     }

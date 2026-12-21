@@ -62,6 +62,7 @@ pub(super) struct LayoutBuilder<'a> {
     pub(super) shapes: Vec<DiagramShape>,
     pub(super) connectors: Vec<DiagramConnector>,
     pub(super) diagnostics: Vec<SmartArtLint>,
+    pub(super) assistants: std::collections::HashSet<usize>,
     addresses: std::collections::HashMap<*const SmartArtItem, DiagramAddress>,
 }
 
@@ -117,6 +118,7 @@ impl<'a> LayoutBuilder<'a> {
             shapes: Vec::new(),
             connectors: Vec::new(),
             diagnostics: Vec::new(),
+            assistants: std::collections::HashSet::new(),
             addresses: item_addresses(&spec.items),
         }
     }
@@ -312,6 +314,11 @@ impl<'a> LayoutBuilder<'a> {
     pub(super) fn bind_item(&mut self, item: &SmartArtItem) {
         if let Some(shape) = self.shapes.last_mut() {
             shape.animation_address = self.addresses.get(&(item as *const SmartArtItem)).copied();
+            if let Some(address) = shape.animation_address
+                && item.role == presentlib_ir::SmartArtRole::Assistant
+            {
+                self.assistants.insert(address.item);
+            }
         }
     }
 

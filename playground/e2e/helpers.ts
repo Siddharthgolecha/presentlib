@@ -115,7 +115,7 @@ export const EXAMPLE_IDS = [
 export async function loadExample(page: Page, id: string): Promise<void> {
   await page.getByTestId("examples-button").click();
   await page.getByTestId(`example-${id}`).click();
-  const confirm = page.getByRole("button", { name: "Load Example", exact: true });
+  const confirm = page.getByRole("button", { name: "Load example", exact: true });
   if (await confirm.isVisible().catch(() => false)) await confirm.click();
   await expect(page.locator(".modal-backdrop")).toHaveCount(0);
 }

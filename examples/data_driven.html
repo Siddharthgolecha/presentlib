@@ -1,53 +1,68 @@
 <!doctype html>
-<deck title="Q4 Data-Driven Review" theme="default" size="16:9">
+<!-- One slide generated from metrics.csv: solar generation in six areas, from Ember's Yearly Electricity
+     Data (CC BY 4.0), copied unchanged from examples/guide/04-data-visualization/data/electricity.csv. -->
+<deck title="Solar generation in 2025" theme="default" size="16:9">
   <link rel="stylesheet" href="data_driven.css" />
 
   <script>
-    export const rows = loadCSV("metrics.csv");
-    export const totalRev = rows.reduce((acc, r) => acc + r.revenue, 0).toFixed(1);
-    export const avgGrowth = Math.round(rows.reduce((acc, r) => acc + r.growth, 0) / rows.length);
-    export const regionsCsv = rows.map(r => r.region).join(", ");
-    export const revenuesCsv = rows.map(r => r.revenue).join(", ");
-    export const fastGrowing = rows.filter(r => r.growth >= 20);
+    export const rows = loadCSV("metrics.csv").map((r) => ({
+      ...r,
+      growth: r.solar_2025 / r.solar_2024 - 1,
+      share: r.solar_2025 / r.total_2025,
+    }));
+    const sum = (key) => rows.reduce((acc, r) => acc + r[key], 0);
+    export const twh = (x) => Math.round(x).toLocaleString("en-US");
+    export const pct = (x) => (100 * x).toFixed(1) + "%";
+    export const total = twh(sum("solar_2025"));
+    export const growth = "+" + Math.round(100 * (sum("solar_2025") / sum("solar_2024") - 1)) + "%";
+    export const fast = rows.filter((r) => r.growth >= 0.2);
+    export const slow = rows.filter((r) => r.growth < 0.2);
+    export const areasCsv = rows.map((r) => r.area).join(", ");
+    export const solarCsv = rows.map((r) => r.solar_2025.toFixed(1)).join(", ");
+    export const colorsCsv = rows.map((r) => (r.growth >= 0.2 ? r.color : "subtle")).join(", ");
   </script>
 
   <component name="kpi-card">
-    <box class="card" animate="fly-in">
-      <p class="kicker" color="{{ accent }}">{{ label }}</p>
+    <box class="card">
+      <p class="area" color="{{ accent }}">{{ label }}</p>
       <p class="big-num">{{ value }}</p>
       <slot />
     </box>
   </component>
 
-  <slide name="Regional Highlights" transition="fade" transition-duration="450">
-    <row align="center" gap="16pt">
+  <slide name="Solar in 2025" transition="fade" transition-duration="450">
+    <row align="center" gap="20pt">
       <col flex="1" gap="4pt">
-        <h1 class="title">Q4 Regional Performance</h1>
-        <p class="sub">Generated live from <b>metrics.csv</b> via embedded QuickJS + reusable components.</p>
+        <h1 class="title">Solar generation grew by more than 20% in {{ fast.length }} of these {{ rows.length }} areas in 2025</h1>
+        <p class="sub">Solar electricity in 2025 against 2024, in terawatt-hours (TWh). Every figure is computed from metrics.csv when the deck builds.</p>
       </col>
-      <stat value="${{ totalRev }}M" label="total revenue" value-color="primary" value-size="36" label-size="12" />
-      <stat value="+{{ avgGrowth }}%" label="avg YoY growth" value-color="teal" value-size="36" label-size="12" />
+      <stat value="{{ total }} TWh" label="solar in the six areas" value-color="primary" value-size="30" label-size="12" />
+      <stat value="{{ growth }}" label="on 2024, combined" value-color="teal" value-size="30" label-size="12" />
     </row>
 
-    <divider />
-
-    <grid columns="3" gap="16pt" flex="1">
-      <kpi-card p-for="r in rows" p-if="r.growth >= 20"
-                label="{{ r.region }}"
-                value="${{ r.revenue }}M"
+    <grid columns="{{ fast.length }}" gap="14pt">
+      <kpi-card p-for="r in rows" p-if="r.growth >= 0.2"
+                label="{{ r.area }}"
+                value="{{ twh(r.solar_2025) }} TWh"
                 accent="{{ r.color }}">
-        <p class="sub">+{{ r.growth }}% YoY growth</p>
+        <p class="sub">+{{ pct(r.growth) }} on 2024</p>
+        <p class="sub">{{ pct(r.share) }} of its electricity</p>
       </kpi-card>
     </grid>
 
-    <row gap="20pt" height="175pt" align="stretch">
-      <chart flex="1" kind="column" categories="{{ regionsCsv }}" show-values="true" animate="fade" alt="Column chart of revenue by region, in millions of dollars">
-        <series name="Revenue ($M)" color="primary" values="{{ revenuesCsv }}" />
+    <row gap="20pt" flex="1" align="stretch">
+      <chart flex="1" kind="column" categories="{{ areasCsv }}" show-legend="false"
+             alt="Solar generation in 2025 by area, in TWh: {{ rows.map((r) => r.area + ' ' + twh(r.solar_2025)).join(', ') }}.">
+        <series name="Solar, 2025 (TWh)" values="{{ solarCsv }}" colors="{{ colorsCsv }}" show-values="true" format="#,##0" />
+        <axis pos="left" min="0" max="1400" major-interval="200" title="TWh" />
       </chart>
-      <box width="260pt" class="card" justify="center" animate="fade">
-        <h2>High-Growth Markets</h2>
-        <p class="sub">{{ fastGrowing.length }} of {{ rows.length }} regions exceeded 20% YoY growth in Q4.</p>
+      <box width="250pt" class="card" justify="center">
+        <h2 class="side-title">Below 20%</h2>
+        <p class="sub" p-for="r in slow">{{ r.area }}: +{{ pct(r.growth) }}, {{ twh(r.solar_2025) }} TWh</p>
+        <p class="note">Grey bars in the chart.</p>
       </box>
     </row>
+
+    <p class="foot">Source: Ember, Yearly Electricity Data (CC BY 4.0), generation by source, 2024 and 2025. The EU is counted as one area.</p>
   </slide>
 </deck>

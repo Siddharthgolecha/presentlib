@@ -30,11 +30,33 @@ pub fn parse_slide(
     slide_index: usize,
     slide_path: &str,
     dimensions: (f32, f32),
+    inherited_only: bool,
     ctx: &mut ParseContext<'_, '_>,
 ) -> Option<ParsedSlide> {
     let slide_xml = ctx.pkg.read_xml(slide_path).ok()??;
     let rels = ctx.pkg.read_rels_for(slide_path);
-    let inheritance = load_slide_inheritance(ctx.pkg, slide_path, &rels, ctx.theme);
+    let show_master_artwork = !matches!(slide_xml.attr("showMasterSp"), Some("0" | "false"));
+    let inheritance =
+        load_slide_inheritance(ctx.pkg, slide_path, &rels, ctx.theme, show_master_artwork);
+    let has_inherited_artwork = !inheritance.artwork.is_empty();
+    let inherited_elements = parse_inherited_artwork(slide_index, &inheritance, ctx);
+    if inherited_only {
+        return Some(ParsedSlide {
+            source_layout: inheritance.layout_path,
+            show_master_artwork,
+            has_inherited_artwork,
+            index: slide_index,
+            name: None,
+            notes: None,
+            rich_notes: None,
+            background: inheritance.background,
+            transition: None,
+            advance: Default::default(),
+            audio: Default::default(),
+            inherited_elements,
+            elements: Vec::new(),
+        });
+    }
 
     let csld = slide_xml.child("cSld")?;
     let name = csld
@@ -69,6 +91,7 @@ pub fn parse_slide(
     let mut animations = parse_animations(&slide_xml);
     let mut timeline = crate::animations::parse_timeline(&slide_xml, dimensions);
     animations.retain(|id, _| !timeline.effects.contains_key(id));
+    let media = std::mem::take(&mut timeline.media);
 
     // Speaker notes
     let (notes, rich_notes) = extract_notes(ctx.pkg, slide_path, &rels, ctx.theme);
@@ -89,6 +112,7 @@ pub fn parse_slide(
             rels: &rels,
             inheritance: &inheritance,
             animations: &animations,
+            media: &media,
             connector_targets: &connector_targets,
         };
         parse_sp_tree_children(
@@ -106,6 +130,9 @@ pub fn parse_slide(
     crate::animations::attach_timeline(&mut elements, timeline, ctx.stats);
 
     Some(ParsedSlide {
+        source_layout: inheritance.layout_path,
+        show_master_artwork,
+        has_inherited_artwork,
         index: slide_index,
         name,
         notes,
@@ -114,6 +141,50 @@ pub fn parse_slide(
         transition,
         advance,
         audio,
+        inherited_elements,
         elements,
     })
+}
+
+/// Parse inherited visual objects separately from the authored slide's IDs, animation and layout.
+fn parse_inherited_artwork(
+    slide_index: usize,
+    inheritance: &crate::theme::LayoutInheritance,
+    ctx: &mut ParseContext<'_, '_>,
+) -> Vec<ParsedElement> {
+    let mut output = Vec::new();
+    for (part, tree) in &inheritance.artwork {
+        let rels = ctx.pkg.read_rels_for(part);
+        let scope = SlideScope {
+            slide_index,
+            slide_path: part,
+            rels: &rels,
+            inheritance,
+            animations: &Default::default(),
+            media: &Default::default(),
+            connector_targets: &Default::default(),
+        };
+        let mut elements = Vec::new();
+        parse_sp_tree_children(tree, &scope, GroupTransform::identity(), ctx, &mut elements);
+        for shape in tree.children_elements() {
+            let name = shape
+                .find_descendant("cNvPr")
+                .and_then(|nv| nv.attr("name"));
+            let emitted =
+                name.is_some_and(|name| elements.iter().any(|el| el.name.as_deref() == Some(name)));
+            let action = if emitted {
+                "flattened into slide artwork"
+            } else {
+                "could not recover shape"
+            };
+            scope.warn(
+                ctx,
+                name.map(str::to_owned),
+                "inherited artwork",
+                format!("{action} from {part}"),
+            );
+        }
+        output.extend(elements);
+    }
+    output
 }

@@ -2,75 +2,85 @@
 <deck title="Welcome to presentlib" author="presentlib" theme="default" size="16:9" transition="fade">
   <link rel="stylesheet" href="styles.css" />
 
-  <slide name="Presentations as code" class="hero" no-master notes="Edit anything on the left and the preview updates as you type.">
-    <box class="orb orb-a" />
-    <box class="orb orb-b" />
-    <box class="ring" radius="999pt" />
-    <p class="eyebrow">presentlib playground</p>
-    <h1 class="hero-title">Presentations as code.</h1>
-    <row class="verbs">
-      <p class="verb">Create.</p>
-      <p class="verb">Compose.</p>
-      <p class="verb-last">Compile.</p>
-    </row>
-    <p class="hero-sub">Write HTML and CSS. Export an editable PowerPoint file.<br />The playground runs the Rust compiler in WebAssembly.</p>
-    <row class="pills">
-      <p class="pill">HTML + CSS</p>
-      <p class="pill">Flexbox and Grid</p>
-      <p class="pill">Native charts</p>
-      <p class="pill">Editable .pptx</p>
-    </row>
-  </slide>
-
-  <slide name="How it works" notes="Three steps: write markup, style it, compile it.">
-    <p class="kicker">How it works</p>
-    <h1 class="title">From markup to a real .pptx</h1>
-    <column gap="12pt" flex="1">
-      <box class="step">
-        <p class="step-n">01 · CREATE</p>
-        <p class="step-t">Write slides in HTML</p>
-        <p class="step-d">Use &lt;slide&gt;, &lt;row&gt;, &lt;grid&gt;, &lt;chart&gt;, &lt;table&gt; and friends. No drag and drop.</p>
-      </box>
-      <box class="step">
-        <p class="step-n">02 · COMPOSE</p>
-        <p class="step-t">Style and arrange with CSS</p>
-        <p class="step-d">Flexbox, grid, gradients and variables. Put styles in a separate file with a link tag.</p>
-      </box>
-      <box class="step">
-        <p class="step-n">03 · COMPILE</p>
-        <p class="step-t">Export editable PowerPoint</p>
-        <p class="step-d">Every text box, shape and chart stays native, so colleagues can keep editing in PowerPoint.</p>
-      </box>
-    </column>
-  </slide>
-
-  <slide name="Try it" notes="Open the Examples menu to explore charts, tables, math and full decks.">
-    <p class="kicker">Next steps</p>
-    <h1 class="title">Everything is native</h1>
-    <grid columns="3" gap="14pt" height="200pt">
-      <box class="feature">
-        <icon name="bar-chart-2" color="teal" width="34pt" height="34pt" decorative />
-        <p class="feature-t">Charts</p>
-        <p class="feature-d">Bar, line, pie, scatter and more as real PowerPoint charts.</p>
-      </box>
-      <box class="feature">
-        <icon name="layers" color="teal" width="34pt" height="34pt" decorative />
-        <p class="feature-t">Layout</p>
-        <p class="feature-d">Flexbox rows and columns, CSS grid and layered stacks.</p>
-      </box>
-      <box class="feature">
-        <icon name="file-text" color="teal" width="34pt" height="34pt" decorative />
-        <p class="feature-t">Math and code</p>
-        <p class="feature-d">LaTeX equations and highlighted<br>code blocks.</p>
-      </box>
-    </grid>
+  <slide name="Presentations as code" notes="Edit anything on the left and the preview updates as you type.">
     <spacer />
-    <row class="cta">
-      <icon name="rocket" color="mint" width="28pt" height="28pt" decorative />
+    <row class="hero-row" gap="40pt">
       <column flex="1">
-        <p class="cta-t">Pick an example from the menu</p>
-        <p class="cta-d">Then change a colour, a number or a layout and watch the slide update.</p>
+        <h1 class="hero">Presentations<br />as code.</h1>
+        <p class="lead">Edit deck.html on the left. The preview recompiles as you type, and Export gives you a native, editable .pptx.</p>
       </column>
+      <column class="spec">
+        <column class="spec-row"><p class="spec-k">Input</p><p class="spec-v">HTML and CSS</p></column>
+        <column class="spec-row"><p class="spec-k">Layout</p><p class="spec-v">Flexbox and Grid</p></column>
+        <column class="spec-row"><p class="spec-k">Output</p><p class="spec-v">Native PowerPoint</p></column>
+      </column>
+    </row>
+    <box height="30pt" />
+    <row class="footer">
+      <p class="foot" flex="1">Every text box, rule and shape on this slide is a native PowerPoint object.</p>
+      <p class="page">1 / 3</p>
+    </row>
+  </slide>
+
+  <slide name="Native objects" notes="Export to .pptx, then double-click the chart in PowerPoint to edit its data.">
+    <h1 class="title">This chart and this table are native PowerPoint objects.</h1>
+    <box height="22pt" />
+    <row flex="1" gap="36pt">
+      <column flex="3" gap="6pt">
+        <p class="label">Examples in this playground, by category</p>
+        <!-- Keep in step with the categories in src/examples/index.ts. -->
+        <chart kind="bar" flex="1" categories="Math, Diagrams, Data, Layout, Basics, Motion, Decks" show-values="true" gap-width="60"
+               alt="Examples in this playground by category: Decks 4, Motion 4, Basics 3, Layout 2, Data 2, Diagrams 1, Math 1.">
+          <series name="Examples" color="#159A91" values="1, 1, 2, 2, 3, 4, 4" />
+          <axis pos="bottom" visible="false" gridlines="false" />
+          <legend visible="false" />
+        </chart>
+      </column>
+      <column flex="2" gap="6pt">
+        <p class="label">What the markup becomes</p>
+        <table borders="horizontal" col-widths="1, 1.4">
+          <thead><tr><th>Element</th><th>In PowerPoint</th></tr></thead>
+          <tbody>
+            <tr><td><code>&lt;chart&gt;</code></td><td>Chart with its data</td></tr>
+            <tr><td><code>&lt;table&gt;</code></td><td>Table</td></tr>
+            <tr><td><code>&lt;row&gt;</code>, <code>&lt;grid&gt;</code></td><td>Placed shapes and text</td></tr>
+            <tr><td><code>&lt;math&gt;</code></td><td>Equation</td></tr>
+            <tr><td><code>&lt;icon&gt;</code></td><td>Vector graphic</td></tr>
+          </tbody>
+        </table>
+      </column>
+    </row>
+    <box height="22pt" />
+    <row class="footer">
+      <p class="foot" flex="1">Source: the Examples menu of this playground (Ctrl/Cmd+K).</p>
+      <p class="page">2 / 3</p>
+    </row>
+  </slide>
+
+  <slide name="Next steps" notes="Open Examples to explore charts, tables, math and full decks.">
+    <h1 class="title">Change a value and watch it move.</h1>
+    <spacer />
+    <grid columns="3" gap="28pt">
+      <column class="step">
+        <p class="step-n">1</p>
+        <p class="step-t">Edit</p>
+        <p class="step-d">Change a colour in styles.css or a number in the chart on slide 2.</p>
+      </column>
+      <column class="step">
+        <p class="step-n">2</p>
+        <p class="step-t">Check</p>
+        <p class="step-d">The Problems panel lists overflow and unsupported markup, with the line to fix.</p>
+      </column>
+      <column class="step">
+        <p class="step-n">3</p>
+        <p class="step-t">Export</p>
+        <p class="step-d">Download a .pptx whose text, shapes and charts stay editable.</p>
+      </column>
+    </grid>
+    <box height="30pt" />
+    <row class="footer">
+      <p class="foot" flex="1">More examples: Ctrl/Cmd+K. Documentation: Docs, top right.</p>
+      <p class="page">3 / 3</p>
     </row>
   </slide>
 </deck>

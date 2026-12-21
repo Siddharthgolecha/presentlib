@@ -18,7 +18,7 @@ A transition belongs to the slide you are entering. Presentlib exports it as an 
 </deck>
 ```
 
-The [catalog](../examples/transitions/catalog.html) previews every effect family, and the [launch deck](../examples/transitions/launch.html) combines effects and timed advance in a briefing. The [presentlib launch film](../examples/transitions/presentlib-trailer/deck.html) chains 40 scenes with Morph, character-by-character Morph, hard cuts and `advance-after`, and plays on its own; [`deck.pptx`](../examples/transitions/presentlib-trailer/deck.pptx) is the built film. Run either deck with `presentlib dev deck.html` or export it with `presentlib build deck.html -o deck.pptx`. Use `presentlib verify --native deck.html` to compare transition settings after decompiling and rebuilding the exported file.
+The [catalog](../examples/transitions/catalog.html) previews every effect family, and the [launch deck](../examples/transitions/launch.html) combines effects and timed advance in a briefing. The [presentlib launch film](../examples/transitions/presentlib-trailer/deck.html) chains 41 scenes with Morph, character-by-character Morph, hard cuts and `advance-after`, and plays on its own. [`deck.pptx`](../examples/transitions/presentlib-trailer/deck.pptx) is the built deck. Run either deck with `presentlib dev deck.html` or export it with `presentlib build deck.html -o deck.pptx`. Use `presentlib verify --native deck.html` to compare transition settings after decompiling and rebuilding the exported file.
 
 For a walkthrough that combines object Morph, a motion path and timed advance, open the [shuttle rehearsal](guide/06-structure-and-presentation.md#rehearse-animations-and-transitions) in Studio or Playground.
 
@@ -51,6 +51,23 @@ The music starts on the opening slide and continues onto the second slide. The c
 Declare slide audio on an HTML-authored slide. The slide attributes `background-audio`, `background-audio-slides`, and `background-audio-loop` use the same settings. Script expressions can set these attributes from deck data. PowerPoint shows an editable audio object for the track in the editor and hides its icon during Slide Show. Find the transition cue on the **Transitions** tab.
 
 [Rehearse the complete audio example](animations.md#animation-sounds).
+
+On PowerPoint for Mac 16.115.1, the rehearsal’s transition cue played during Slide Show. An MP4 export of its timed version included the animation cue and background music and omitted the transition cue.
+
+### Put the cue back in the MP4
+
+For a cue that should play during the visual transition, mix its WAV into the exported movie at the first transition frame. This keeps the authored PowerPoint deck and its Slide Show cue intact. Use the time measured in the exported movie, since frame rounding can shift it from the sum of the authored slide timers.
+
+The example below adds `boarding.wav` at 3.037 seconds in the timed rehearsal. It mixes with the movie’s existing audio and copies the encoded video.
+
+```sh
+ffmpeg -i rehearsal.mp4 -i boarding.wav \
+  -filter_complex '[0:a:0]aresample=48000,aformat=channel_layouts=stereo[bed];[1:a:0]aresample=48000,aformat=channel_layouts=stereo,adelay=3037:all=1[cue];[bed][cue]amix=inputs=2:duration=longest:normalize=0[audio]' \
+  -map 0:v:0 -map '[audio]' -c:v copy -c:a aac -b:a 192k \
+  -movflags +faststart rehearsal-with-cue.mp4
+```
+
+For a cue that can play after the transition, put `animation-sound` on an entrance effect that starts `with-previous` on the incoming slide. In the Mac movie export, this cue followed the visual fade. Use this cue in place of the transition sound if the same deck will also play live.
 
 ## Effect names and options
 
@@ -85,6 +102,6 @@ Morph matches named objects across consecutive slides. Put the same `morph-id` o
 
 Objects with no match on the previous slide fade in during the Morph. PowerPoint can draw such an object above a matched shape that is moving or resizing, whatever their z-order. If a new object should stay hidden behind one, give it an entrance, such as `pptx-entrance-appear` with no delay: an object with an entrance stays hidden until the transition ends.
 
-The Playground's **Motion** examples use Morph for interactive tabs and for a self-running film whose letterbox bars open and close between scenes. The Cookbook combines those patterns in a five-phase roadmap generated from JSON and a 33-scene film timed by its narration. [Motion presets](guide/06-structure-and-presentation.md#motion-storytelling-patterns) · [Data-driven Morph deck](guide/10-cookbook.md#scenario-4-data-driven-interactive-morph-deck) · [Self-running film](guide/10-cookbook.md#scenario-5-self-running-cinematic-film)
+The Playground's **Motion** examples use Morph for interactive tabs and for a self-running film whose letterbox bars open and close between scenes. The Cookbook combines those patterns in a kiosk explorer of four public climate records, generated from JSON, and a 33-scene film timed by its narration. [Motion presets](guide/06-structure-and-presentation.md#motion-storytelling-patterns) · [Kiosk explorer](guide/10-cookbook.md#scenario-9-kiosk-explorer-for-public-climate-records) · [Self-running film](guide/10-cookbook.md#scenario-2-self-running-cinematic-film)
 
 PowerPoint runs the original effects. Studio and Playground recreate these using CSS, SVG and Canvas. Advanced effects use simplified folds, particles, and lighting. Browser Morph moves named objects and shaped text clusters in SVG. Matched single shapes with solid paint interpolate their outlines, rotation, and color. Complex artwork crossfades in its moving frame. The incoming slide’s entrance objects retain their starting visibility during the transition. The editor thumbnails and file-based SVG, PNG, and PDF previews are still images.

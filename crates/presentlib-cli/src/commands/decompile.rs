@@ -136,8 +136,18 @@ fn print_warnings(rep: &DecompileReport) {
 
 fn print_roundtrip(rt: &RoundTripReport) {
     if rt.compile_ok {
+        let status = if rt.original_slides == rt.recompiled_slides
+            && rt.overall_text_retention_pct >= 99.0
+            && rt.per_slide.iter().all(|slide| {
+                slide.original_elements == slide.recompiled_elements
+                    && slide.max_pos_drift_pt <= 5.0
+            }) {
+            "OK"
+        } else {
+            "DIFFERS"
+        };
         println!(
-            "  round-trip: OK ({} slides, {} bytes .pptx, {:.1}% text retention, {:.1}pt mean drift, {} layout warnings)",
+            "  round-trip: {status} ({} slides, {} bytes .pptx, {:.1}% text retention, {:.1}pt mean drift, {} layout warnings)",
             rt.recompiled_slides,
             rt.recompiled_pptx_bytes,
             rt.overall_text_retention_pct,

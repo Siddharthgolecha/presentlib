@@ -1,19 +1,121 @@
 <!doctype html>
-<deck title="Media Demonstration" theme="default" size="16:9">
+<deck title="Apollo 11: film and sound" lang="en-US" size="16:9">
   <style>
-    slide { padding: 40pt; gap: 16pt; }
-    .card { background: surface; border: 1pt solid border; border-radius: 8pt; padding: 16pt; gap: 10pt; }
-    .note { color: muted; font-size: 12pt; }
+    slide {
+      padding: 34pt 48pt 28pt;
+      gap: 14pt;
+    }
+
+    .card {
+      background: surface;
+      border: 1pt solid border;
+      border-radius: 8pt;
+      padding: 16pt 18pt;
+      gap: 8pt;
+    }
+
+    .note {
+      color: muted;
+      font-size: 12pt;
+    }
+
+    .credit {
+      color: muted;
+      font-size: 10.5pt;
+    }
+
+    .fact {
+      font-size: 22pt;
+      font-weight: bold;
+    }
+
+    .line {
+      font-size: 14pt;
+    }
+
+    .houston {
+      color: primary;
+      animation: pptx-entrance-fade 300ms;
+      animation-trigger: on-click;
+      animation-sound: url("quindar-intro.wav");
+    }
   </style>
 
-  <slide name="Audio check">
-    <h1>Embedded audio player</h1>
-    <p>Audio files are embedded directly in the PowerPoint presentation file.</p>
-    <col class="card" width="400pt">
-      <h3>System sound check</h3>
-      <p class="note">Press play to verify speaker output before presenting:</p>
-      <audio src="test-tone.wav" width="320pt" height="56pt" alt="Speaker test tone" />
-    </col>
-    <notes>Verify audio levels with the test tone before beginning the presentation.</notes>
+  <!-- Slide 1: an embedded video with a poster frame -->
+  <slide name="Launch film">
+    <h1>The Saturn V cleared its launch tower on 16 July 1969</h1>
+    <row gap="18pt" flex="1">
+      <video src="apollo11-liftoff.mp4" poster="apollo11-liftoff-poster.jpg" width="428pt" height="428pt" alt="Film of the white Saturn V beside its red launch tower on Pad 39A. The engines ignite, exhaust clouds billow out at the base, and the rocket climbs past the top of the tower." />
+      <col class="card" flex="1" gap="12pt">
+        <h3>From Pad 39A to the Moon-bound burn</h3>
+        <grid columns="2" gap="14pt 16pt">
+          <col gap="2pt">
+            <p class="fact">9:32 a.m.</p>
+            <p class="note">EDT liftoff, 16 July</p>
+          </col>
+          <col gap="2pt">
+            <p class="fact">363 ft</p>
+            <p class="note">height of Saturn V AS-506</p>
+          </col>
+          <col gap="2pt">
+            <p class="fact">7.5 million lb</p>
+            <p class="note">of thrust at liftoff</p>
+          </col>
+          <col gap="2pt">
+            <p class="fact">12 min</p>
+            <p class="note">to reach Earth orbit</p>
+          </col>
+          <col gap="2pt">
+            <p class="fact">2 h 44 min</p>
+            <p class="note">until the S-IVB reignited</p>
+          </col>
+          <col gap="2pt">
+            <p class="fact">5 min 48 s</p>
+            <p class="note">of burn to leave Earth orbit</p>
+          </col>
+        </grid>
+        <p>Click the film in Slide Show to play it. Until then, PowerPoint shows the poster frame.</p>
+        <p class="note">The clip is 35 seconds of NASA's 70 mm launch film, cropped square, with no sound.</p>
+        <p class="credit">Film: NASA/MSFC, KSC_69-71212. Figures: NASA Apollo 11 Mission Overview and "One Giant Leap for Mankind".</p>
+      </col>
+    </row>
+    <notes>Click the film to play it. It shows ignition and the first seconds of the climb past the tower.</notes>
+  </slide>
+
+  <!-- Slide 2: a sound cue on each entrance, plus an audio player -->
+  <slide name="Quindar tones">
+    <h1>Each reply from Houston opened with a quarter-second beep</h1>
+    <row gap="18pt" flex="1">
+      <col class="card" flex="1.62" gap="15pt">
+        <h3>Six lines from the landing, in ground elapsed time</h3>
+        <p class="line"><b>102:38:30 Eagle</b> It's a 1202.</p>
+        <p class="line houston"><b>102:38:53 Houston</b> Roger. We got you... We're Go on that alarm.</p>
+        <p class="line"><b>102:42:19 Eagle</b> Program Alarm. 1201</p>
+        <p class="line houston"><b>102:42:25 Houston</b> Roger. 1201 alarm. We're Go. Same type. We're Go.</p>
+        <p class="line"><b>102:45:58 Eagle</b> Houston, Tranquility Base here. The Eagle has landed.</p>
+        <p class="line houston"><b>102:46:06 Houston</b> Roger, Twan... Tranquility. We copy you on the ground. You got a bunch of guys about to turn blue. We're breathing again. Thanks a&nbsp;lot.</p>
+        <p class="note">In Slide Show, each click brings in Houston's next reply with the opening tone.</p>
+        <p class="credit">Transcript: Apollo Lunar Surface Journal, from the NASA air-to-ground transcript.</p>
+      </col>
+      <col class="card" flex="1" gap="10pt">
+        <h3>Quindar tones</h3>
+        <row gap="16pt">
+          <col flex="1" gap="2pt">
+            <p class="fact">2,525 Hz</p>
+            <p class="note">opening tone, 250 ms</p>
+          </col>
+          <col flex="1" gap="2pt">
+            <p class="fact">2,475 Hz</p>
+            <p class="note">closing tone, 250 ms</p>
+          </col>
+        </row>
+        <p>Keying the CAPCOM microphone sent the opening tone, which switched the remote transmitters on. Releasing the key sent the closing tone.</p>
+        <audio src="quindar-pair.wav" width="260pt" height="56pt" alt="Audio clip: a quarter-second beep at 2,525 hertz, one second of silence, then a slightly lower beep at 2,475 hertz." />
+        <p class="note">Press play to hear both tones, one second apart. The lines on the left use only the opening tone.</p>
+        <p class="note">make-tone.py synthesises both WAV files. They are not a recording of the mission.</p>
+        <p class="credit">Tone values: Wikipedia, "Quindar tones".</p>
+      </col>
+    </row>
+    <notes>Click three times. Each click fades in one of Charlie Duke's replies and plays the 2,525 Hz opening tone.</notes>
   </slide>
 </deck>

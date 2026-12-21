@@ -345,7 +345,7 @@ pub(super) fn collapse_whitespace(raw: &str) -> String {
     out
 }
 
-fn trim_source_spans(spans: &mut [RichSpan]) {
+pub(super) fn trim_source_spans(spans: &mut [RichSpan]) {
     for span in spans.iter_mut() {
         span.text = span.text.trim_start_matches(is_html_whitespace).to_string();
         if !span.text.is_empty() {

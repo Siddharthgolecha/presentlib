@@ -10,16 +10,26 @@ const source = `<deck>
 </deck>`;
 
 async function fullscreen(page: Page) {
-  // Firefox's headless fullscreen is unavailable on some CI hosts.
+  // Wait for the native request to settle before emulating headless fullscreen.
+  await page.evaluate(() => {
+    const stage = document.querySelector<HTMLElement>(".preview-stage")!;
+    const request = stage.requestFullscreen?.bind(stage);
+    stage.requestFullscreen = async (options) => {
+      try {
+        await request?.(options);
+      } catch {
+        // Some headless browsers reject the native request.
+      }
+      if (document.fullscreenElement !== stage) {
+        Object.defineProperty(document, "fullscreenElement", {configurable: true, get: () => stage});
+        document.dispatchEvent(new Event("fullscreenchange"));
+      }
+    };
+  });
   await page.getByTestId("fullscreen").click();
-  const entered = await page.evaluate(() => !!document.fullscreenElement);
-  if (!entered) {
-    await page.evaluate(() => {
-      const stage = document.querySelector(".preview-stage");
-      Object.defineProperty(document, "fullscreenElement", {configurable: true, get: () => stage});
-      document.dispatchEvent(new Event("fullscreenchange"));
-    });
-  }
+  await expect.poll(() => page.evaluate(
+    () => document.fullscreenElement === document.querySelector(".preview-stage"),
+  )).toBe(true);
 }
 
 async function recordMotionTransitions(preview: Locator) {

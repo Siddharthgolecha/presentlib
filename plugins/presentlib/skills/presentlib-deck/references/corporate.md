@@ -2,7 +2,7 @@
 
 This covers results reviews, investor and board updates, business reviews, operating plans and sustainability reports. Their readers read numbers for a living. Every figure must match its source, and a slide earns its place by showing a lot, clearly. The method works for any company. Only the data file, the names and the brand change.
 
-The worked example is the annual results review in the [cookbook](https://github.com/Siddharthgolecha/presentlib/blob/main/docs/guide/10-cookbook.md#scenario-6-annual-results-review-from-published-statements). It has fourteen slides: a two-slide opening, ten infographics and a two-slide close. Every figure is derived from published statements, and every slide's motion is scripted.
+The worked example is the annual results review in the [cookbook](https://github.com/Siddharthgolecha/presentlib/blob/main/docs/guide/10-cookbook.md#scenario-1-annual-results-review-from-published-statements). It has fourteen slides: a two-slide opening, ten infographics and a two-slide close. Every figure is derived from published statements, and every slide's motion is scripted.
 
 ## Whose deck is it?
 
@@ -10,7 +10,7 @@ Decide this first. It sets the brand, the sources and the wording.
 
 | Situation | Brand | Wording |
 |---|---|---|
-| **The company's own deck,** made by or for its staff | The company's template (`template="brand.pptx"` or `--template`), plus its fonts and logo from the files it supplies. See [Scenario 3](https://github.com/Siddharthgolecha/presentlib/blob/main/docs/guide/10-cookbook.md#scenario-3-branded-deck-on-a-template). | Its own voice ("we", "our"). Mark non-public figures as its disclosure policy requires. |
+| **The company's own deck,** made by or for its staff | The company's template (`template="brand.pptx"` or `--template`), plus its fonts and logo from the files it supplies. See [Scenario 8](https://github.com/Siddharthgolecha/presentlib/blob/main/docs/guide/10-cookbook.md#scenario-8-board-pack-on-two-brand-templates). | Its own voice ("we", "our"). Mark non-public figures as its disclosure policy requires. |
 | **A deck about a company:** analysis, teaching, a peer review, a demo | Your own neutral design: a white background, your palette and an open font. No logos, product photographs, artwork or brand fonts. | Third person. On the opening slide, in the footer and on the sources slide, say that it is not an official presentation and is not affiliated with or endorsed by the company. |
 
 - **Unofficial decks:**

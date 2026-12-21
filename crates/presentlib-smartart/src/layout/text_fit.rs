@@ -21,6 +21,10 @@ const OVERFLOW_WORD_WIDTH_TOLERANCE: f32 = 1.25;
 /// Autofit shrinks the font by this fraction of the base size per iteration.
 const AUTOFIT_SCALE_STEP: f32 = 0.08;
 
+pub(crate) fn is_breaking_space(ch: char) -> bool {
+    ch.is_whitespace() && !matches!(ch, '\u{00a0}' | '\u{2007}' | '\u{202f}')
+}
+
 pub(super) fn estimate_wrapped_lines(text: &str, font_size_pt: f32, max_w: f32) -> usize {
     let trimmed = text.trim();
     if trimmed.is_empty() {
@@ -32,7 +36,10 @@ pub(super) fn estimate_wrapped_lines(text: &str, font_size_pt: f32, max_w: f32) 
     for raw_line in trimmed.split('\n') {
         let mut cur = 0usize;
         let mut line_count = 1usize;
-        for word in raw_line.split_whitespace() {
+        for word in raw_line
+            .split(is_breaking_space)
+            .filter(|word| !word.is_empty())
+        {
             let wlen = word.chars().count();
             if cur == 0 {
                 cur = wlen;
@@ -42,7 +49,7 @@ pub(super) fn estimate_wrapped_lines(text: &str, font_size_pt: f32, max_w: f32) 
                 line_count += 1;
                 cur = wlen;
             }
-            if cur > chars_per_line {
+            if cur > chars_per_line && !word.contains(['\u{00a0}', '\u{2007}', '\u{202f}']) {
                 let extra = (cur - 1) / chars_per_line;
                 line_count += extra;
                 cur = ((cur - 1) % chars_per_line) + 1;
@@ -81,13 +88,14 @@ pub(super) fn autofit_text(
     }
 
     let max_title_word = title_str
-        .split_whitespace()
+        .split(is_breaking_space)
+        .filter(|word| !word.is_empty())
         .map(|s| s.chars().count())
         .max()
         .unwrap_or(0);
     let max_body_word = body_strs
         .iter()
-        .flat_map(|s| s.split_whitespace())
+        .flat_map(|s| s.split(is_breaking_space).filter(|word| !word.is_empty()))
         .map(|s| s.chars().count())
         .max()
         .unwrap_or(0);

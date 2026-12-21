@@ -1,6 +1,20 @@
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 
+/// Presentlib colour tokens carried by the DrawingML theme scheme.
+pub const DRAWINGML_THEME_TOKENS: [(&str, &str); 10] = [
+    ("dk1", "text"),
+    ("lt1", "background"),
+    ("dk2", "muted"),
+    ("lt2", "surface"),
+    ("accent1", "primary"),
+    ("accent2", "purple"),
+    ("accent3", "teal"),
+    ("accent4", "navy"),
+    ("accent5", "red"),
+    ("accent6", "orange"),
+];
+
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub struct Color {
     pub r: u8,
@@ -106,6 +120,11 @@ impl Weight {
         self.numeric() >= 600
     }
 
+    /// Bold shapes must use the face selected by DrawingML's binary bold flag.
+    pub fn native_numeric(self) -> u16 {
+        if self.is_bold() { 700 } else { self.numeric() }
+    }
+
     pub fn parse(raw: &str) -> Option<Self> {
         match raw.trim().to_ascii_lowercase().as_str() {
             "light" | "300" => Some(Self::Light),
@@ -159,11 +178,16 @@ struct Palette {
 
 impl Theme {
     pub fn by_name(name: &str) -> Self {
-        match name.trim().to_ascii_lowercase().as_str() {
+        Self::named(name).unwrap_or_else(Self::default_theme)
+    }
+
+    pub fn named(name: &str) -> Option<Self> {
+        Some(match name.trim().to_ascii_lowercase().as_str() {
             "dark" => Self::dark(),
             "plex" => Self::plex(),
-            _ => Self::default_theme(),
-        }
+            "default" => Self::default_theme(),
+            _ => return None,
+        })
     }
 
     pub fn resolve_color(&self, raw: &str) -> Option<Color> {

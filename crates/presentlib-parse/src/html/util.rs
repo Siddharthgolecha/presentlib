@@ -1,3 +1,14 @@
+use presentlib_ir::RawElement;
+
+pub(super) fn first_attribute<'a>(
+    el: &'a RawElement,
+    names: &[&'static str],
+) -> Option<(&'static str, &'a str)> {
+    names
+        .iter()
+        .find_map(|&name| el.attrs.get(name).map(|value| (name, value.as_str())))
+}
+
 pub(super) fn parse_crop_rect(raw: &str) -> Option<[f32; 4]> {
     let vals: Vec<f32> = raw
         .split(|c: char| c == ',' || c.is_ascii_whitespace())

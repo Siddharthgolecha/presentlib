@@ -8,6 +8,8 @@ pub enum MathNode {
     Operator(String),
     Text(String),
     Bold(Box<MathNode>),
+    Upright(Box<MathNode>),
+    Phantom(Box<MathNode>),
     Frac(Box<MathNode>, Box<MathNode>),
     Sqrt(Box<MathNode>),
     Sup(Box<MathNode>, Box<MathNode>),
@@ -98,6 +100,15 @@ fn flatten_row(mut nodes: Vec<MathNode>) -> MathNode {
         Some(only) if nodes.is_empty() => only,
         Some(last) => {
             nodes.push(last);
+            for i in 1..nodes.len() - 1 {
+                if matches!(&nodes[i - 1], MathNode::Operator(s) if s == "|")
+                    && matches!(&nodes[i + 1], MathNode::Operator(s) | MathNode::Ident(s) if s == "⟩")
+                    && let MathNode::Operator(sign) = &nodes[i]
+                    && matches!(sign.as_str(), "+" | "−")
+                {
+                    nodes[i] = MathNode::Text(sign.clone());
+                }
+            }
             MathNode::Row(nodes)
         }
         None => MathNode::Row(nodes),
@@ -301,6 +312,9 @@ impl<'a> Parser<'a> {
                 self.bump();
                 self.skip_ws();
                 sub = self.parse_atom();
+            } else if matches!(self.peek(), Some('\'' | '′')) && sup.is_none() {
+                let primes = self.take_while(|c| matches!(c, '\'' | '′'));
+                sup = Some(MathNode::Operator("′".repeat(primes.chars().count())));
             } else if self.peek() == Some('^') && sup.is_none() {
                 self.bump();
                 self.skip_ws();
@@ -447,7 +461,9 @@ impl<'a> Parser<'a> {
         {
             self.bump();
             return match c {
-                ',' | ';' | ':' | ' ' => MathNode::Text(" ".to_string()),
+                '!' => MathNode::Text("\u{200b}".into()),
+                ',' => MathNode::Text(" ".to_string()),
+                ';' | ':' | ' ' => MathNode::Text(" ".to_string()),
                 _ => MathNode::Operator(c.to_string()),
             };
         }
@@ -471,9 +487,10 @@ impl<'a> Parser<'a> {
                 self.skip_optional_bracket_arg();
                 MathNode::Sqrt(Box::new(self.parse_required_atom()))
             }
-            "text" | "textrm" | "mathrm" | "operatorname" | "mathsf" | "mathtt" => {
+            "text" | "textrm" | "operatorname" | "mathsf" | "mathtt" => {
                 MathNode::Text(self.read_braced_raw())
             }
+            "mathrm" => MathNode::Upright(Box::new(self.parse_required_atom())),
             "mathbb" => MathNode::Text(map_blackboard_bold(&self.read_braced_raw())),
             "mathcal" => MathNode::Text(map_mathcal(&self.read_braced_raw())),
             "mathbf" | "boldsymbol" | "bm" => MathNode::Bold(Box::new(self.parse_required_atom())),
@@ -482,6 +499,11 @@ impl<'a> Parser<'a> {
             "quad" => MathNode::Text("  ".to_string()),
             "qquad" => MathNode::Text("    ".to_string()),
             "left" => self.parse_delimited(),
+            "big" | "Big" | "bigg" | "Bigg" | "bigl" | "bigr" | "Bigl" | "Bigr" => {
+                MathNode::Operator(self.read_delim_token())
+            }
+            "phantom" => MathNode::Phantom(Box::new(self.parse_required_atom())),
+            "arcsin" | "arccos" | "arctan" => MathNode::Text(cmd),
             "begin" => {
                 let env = self.read_braced_raw();
                 self.parse_environment(&env)
@@ -780,6 +802,8 @@ fn misc_symbol(cmd: &str) -> Option<&'static str> {
         "lfloor" => "⌊",
         "rfloor" => "⌋",
         "mid" => "∣",
+        "lvert" | "rvert" | "vert" => "|",
+        "prime" => "′",
         _ => return None,
     })
 }

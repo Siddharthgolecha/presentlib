@@ -52,7 +52,7 @@ Presentlib starts the configured programs locally. Install dependencies before b
 
 ## Custom provider protocol
 
-Register a name under `providers` with a `command` and optional `args`. For instance, use `"command": "node", "args": ["steps.mjs"]` to run the [editable steps example](../examples/diagram-providers/steps.mjs). A provider can import a locally installed JavaScript library, invoke an existing CLI, or be written in another language.
+Register a name under `providers` with a `command` and optional `args`. For instance, use `"command": "node", "args": ["steps.mjs"]` to run the [editable steps example](../examples/guide/08-integration/providers/steps.mjs), which the example config runs from chapter 8's folder. A provider can import a locally installed JavaScript library, invoke an existing CLI, or be written in another language.
 
 Presentlib writes one JSON request to stdin and closes the stream. The request contains `version: 1`, `source`, `width_pt`, `height_pt`, `theme`, and `output`. Return one JSON object on stdout, then exit. Write diagnostics to stderr. Provider calls have a 30-second timeout and a 32 MiB output limit.
 

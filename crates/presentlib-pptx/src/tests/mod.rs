@@ -748,6 +748,65 @@ fn corporate_template() -> std::sync::Arc<presentlib_ir::TemplatePackage> {
 }
 
 #[test]
+fn drawingml_theme_tokens_round_trip_through_a_template() {
+    let html = r##"<deck>
+      <style>:root {
+        --text: #010101; --background: #020202; --muted: #030303; --surface: #040404;
+        --primary: #050505; --purple: #060606; --teal: #070707; --navy: #080808;
+        --red: #090909; --orange: #d9822b; --neutral: #dcdcdc;
+        --font-heading: Georgia; --font-body: Calibri;
+      }</style>
+      <slide><p>Template source</p></slide>
+    </deck>"##;
+    let original = lay_out(html);
+    let bytes = render_pptx_bytes(&original, None).unwrap();
+    let mut deck = parse_deck_str(
+        "<deck><slide><p>Template destination</p></slide></deck>",
+        None,
+    )
+    .unwrap();
+    deck.template_pkg = Some(std::sync::Arc::new(
+        presentlib_parse::parse_template(&bytes).unwrap(),
+    ));
+    let styled = style_deck(&deck);
+    for (slot, token, hex) in [
+        ("dk1", "text", "#010101"),
+        ("lt1", "background", "#020202"),
+        ("dk2", "muted", "#030303"),
+        ("lt2", "surface", "#040404"),
+        ("accent1", "primary", "#050505"),
+        ("accent2", "purple", "#060606"),
+        ("accent3", "teal", "#070707"),
+        ("accent4", "navy", "#080808"),
+        ("accent5", "red", "#090909"),
+        ("accent6", "orange", "#d9822b"),
+    ] {
+        let expected = presentlib_ir::Color::from_hex(hex);
+        assert_eq!(styled.theme.resolve_color(slot), expected, "{slot}");
+        assert_eq!(styled.theme.resolve_color(token), expected, "{token}");
+    }
+    assert_eq!(styled.theme.heading_font, "Georgia");
+    assert_eq!(styled.theme.body_font, "Calibri");
+}
+
+#[test]
+fn transparent_box_keeps_a_native_body_binding() {
+    let mut deck = parse_deck_str(
+        r#"<deck><slide layout="Title and Content"><box placeholder="body"><p>Child</p></box></slide></deck>"#,
+        None,
+    ).unwrap();
+    let bytes = template_fixture::corporate_template_bytes_with_slots(&["body"]);
+    deck.template_pkg = Some(std::sync::Arc::new(
+        presentlib_parse::parse_template(&bytes).unwrap(),
+    ));
+    let laid = layout_deck(&style_deck(&deck));
+    let mut archive = open_zip(render_pptx_bytes(&laid, None).unwrap());
+    let xml = read_entry(&mut archive, "ppt/slides/slide1.xml");
+    assert_eq!(xml.matches(r#"<p:ph type="body" idx="3"/>"#).count(), 1);
+    assert!(xml.contains(">Child</a:t>"));
+}
+
+#[test]
 fn corporate_defaults_use_the_layout_that_supplies_the_placeholders() {
     let mut deck = parse_deck_str(
         r#"<deck><slide><h1 placeholder="title">Title</h1></slide></deck>"#,
@@ -797,6 +856,14 @@ fn corporate_chart_table_and_media_keep_their_native_placeholder_ids() {
             .iter()
             .any(|d| d.message.contains("is incompatible with <p>"))
     );
+    let table = &laid.slides[0].root.children[1];
+    let slot = deck
+        .template_pkg
+        .as_ref()
+        .unwrap()
+        .find_placeholder(None, "table")
+        .unwrap();
+    assert!(table.rect.height < slot.height_pt);
     let mut archive = open_zip(render_pptx_bytes(&laid, Some(dir.path())).unwrap());
     let xml = read_entry(&mut archive, "ppt/slides/slide1.xml");
     for (kind, index) in [("chart", 3), ("tbl", 4), ("media", 5)] {

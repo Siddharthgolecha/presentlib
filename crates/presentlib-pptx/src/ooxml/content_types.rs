@@ -96,6 +96,7 @@ pub struct ContentTypesParams<'a> {
     pub layout_count: usize,
     pub chart_count: usize,
     pub chartex_indices: &'a [usize],
+    pub chart_drawing_indices: &'a [usize],
     pub diagram_count: usize,
     pub note_slide_nums: &'a [usize],
     pub image_exts: &'a [String],
@@ -122,6 +123,12 @@ pub fn content_types_xml(params: &ContentTypesParams<'_>) -> String {
     }
     add_slide_overrides(&mut types, params.slide_count, params.note_slide_nums);
     add_chart_overrides(&mut types, params.chart_count, params.chartex_indices);
+    for i in params.chart_drawing_indices {
+        types.add_override(
+            format!("/ppt/charts/drawing{i}.xml"),
+            format!("{CT_DRAWINGML}.chartshapes+xml"),
+        );
+    }
     for i in 1..=params.diagram_count {
         add_diagram_overrides(&mut types, i);
     }

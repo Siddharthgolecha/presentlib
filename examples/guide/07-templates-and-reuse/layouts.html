@@ -1,54 +1,82 @@
 <!doctype html>
-<deck title="Platform Architecture Review" theme="plex" size="16:9">
-  <!-- Shared Layout Definition with Header, Slot, and Footer -->
-  <layout name="branded-content">
-    <box layout="column" flex="1" padding="36pt 48pt" gap="16pt">
-      <!-- Fixed Header -->
-      <box layout="row" justify="space-between" align-items="center" border-bottom="1pt solid #cbd5e1" padding-bottom="10pt">
-        <p style="font-size: 12pt; font-weight: bold; color: var(--primary);">PLATFORM ARCHITECTURE REVIEW</p>
-        <p style="font-size: 11pt; color: var(--muted);">Confidential</p>
-      </box>
+<!-- A deck-level <layout>: the footer is written once and wraps every slide that names the layout.
+     No template is used, so this deck builds on its own. -->
+<deck title="Major projects by category, 31 March 2026" size="16:9" lang="en-GB">
+  <link rel="stylesheet" href="portfolio.css" />
+  <script src="portfolio.js"></script>
+  <style>
+    h1 { font-size: 24pt; font-weight: bold; color: text; }
+    .page-footer { border-top: 0.75pt solid border; padding-top: 6pt; gap: 24pt; }
+    .page-footer p { font-size: 9pt; color: muted; }
+    .share { gap: 2pt; padding: 10pt 0; border-bottom: 0.75pt solid border; }
+    .share-value { font-size: 24pt; font-weight: bold; color: primary; }
+    .share-label { font-size: 12pt; color: text; }
+    .note { font-size: 13pt; color: muted; line-height: 1.3; }
+    table { font-size: 13pt; }
+    td, th { padding: 10pt 8pt; }
+  </style>
 
-      <!-- Content Slot: Slide children are injected here -->
-      <slot flex="1" />
-
-      <!-- Fixed Footer -->
-      <box layout="row" justify="space-between" align-items="center" border-top="1pt solid #e2e8f0" padding-top="8pt">
-        <p style="font-size: 10pt; color: var(--muted);">Core Infrastructure Group</p>
-        <p style="font-size: 10pt; color: var(--muted);">Slide <slide-number /> / <slide-count /></p>
-      </box>
+  <layout name="portfolio-page">
+    <box flex="1" padding="28pt 48pt 14pt" gap="14pt">
+      <slot />
+      <row class="page-footer" justify="space-between" align-items="center">
+        <p>{{ SOURCE }}</p>
+        <p><slide-number /> of <slide-count /></p>
+      </row>
     </box>
   </layout>
 
-  <!-- Slide 1: Using the shared layout -->
-  <slide name="Service Mesh" layout="branded-content" gap="14pt">
-    <h2 style="font-size: 24pt; font-weight: bold; color: var(--primary);">Service Mesh Latency</h2>
-    <p style="font-size: 15pt; color: var(--text);">P99 round-trip latency decreased across distributed microservices following protocol buffers migration.</p>
-    <grid columns="2" gap="16pt" flex="1">
-      <box bg="surface" padding="16pt" border="1pt solid #e2e8f0" border-radius="4pt" gap="8pt">
-        <p style="font-size: 12pt; font-weight: bold; color: var(--muted);">BEFORE MIGRATION</p>
-        <p style="font-size: 26pt; font-weight: bold; color: #dc2626;">42.8 ms</p>
-        <p style="font-size: 12pt; color: var(--muted);">REST over JSON payload serialization overhead.</p>
-      </box>
-      <box bg="surface" padding="16pt" border="1pt solid #e2e8f0" border-radius="4pt" gap="8pt">
-        <p style="font-size: 12pt; font-weight: bold; color: var(--muted);">AFTER PROTOBUF</p>
-        <p style="font-size: 26pt; font-weight: bold; color: #16a34a;">14.2 ms</p>
-        <p style="font-size: 12pt; color: var(--muted);">Binary framing with persistent HTTP/2 connection pooling.</p>
-      </box>
+  <slide name="Published cost" layout="portfolio-page" gap="14pt">
+    <h1>Military projects publish less than a third of their whole-life cost</h1>
+    <grid columns="2fr 1fr" gap="28pt" flex="1">
+      <chart kind="column" categories="{{ CATEGORY_CHART.categories }}" gap-width="50" show-values
+             format='"£"0"bn"' alt="{{ CATEGORY_ALT }}">
+        <series name="Reported for the category" color="neutral" values="{{ CATEGORY_CHART.reported }}" />
+        <series name="Published for individual projects" color="primary" values="{{ CATEGORY_CHART.published }}" />
+        <axis pos="left" min="0" max="500" major-interval="100" title="Whole-life cost, £bn" />
+        <legend pos="top" />
+      </chart>
+      <column>
+        <p class="note">Share of each category’s reported whole-life cost that its projects publish.
+          The rest is exempt from publication or not yet estimated.</p>
+        <column p-for="c in CATEGORIES" class="share">
+          <p class="share-value">{{ c.publishedShare }}%</p>
+          <p class="share-label">{{ c.name }}: £{{ c.published }}bn of £{{ c.reported }}bn</p>
+        </column>
+      </column>
     </grid>
   </slide>
 
-  <!-- Slide 2: Second slide reusing the same layout -->
-  <slide name="Capacity Planning" layout="branded-content" gap="14pt">
-    <h2 style="font-size: 24pt; font-weight: bold; color: var(--primary);">Cluster Resource Utilization</h2>
-    <p style="font-size: 15pt; color: var(--text);">Autoscaling thresholds stabilized cluster memory consumption during peak ingestion windows.</p>
-    <box bg="surface" padding="18pt" border="1pt solid #e2e8f0" border-radius="4pt" gap="10pt">
-      <p style="font-size: 14pt; font-weight: bold; color: var(--primary);">Key Operational Findings:</p>
-      <ul>
-        <li>Node memory headroom remained above 35% during synthetic load spikes.</li>
-        <li>Worker pod restart frequency dropped from 12 per day to zero.</li>
-        <li>Ingress gateway CPU throttles resolved by expanding horizontal pod autoscalers.</li>
-      </ul>
-    </box>
+  <slide name="Ratings by category" layout="portfolio-page" gap="14pt">
+    <h1>One in three military projects is rated red, twice the rate of any other category</h1>
+    <grid columns="5fr 4fr" gap="28pt" flex="1">
+      <column gap="12pt">
+        <table col-widths="2.2, 1.4, 1, 1.3, 1.3, 1.4" header-fill="surface" zebra>
+          <thead>
+            <tr><th>Category</th><th align="right">Projects</th><th align="right">Red</th><th align="right">Amber</th>
+              <th align="right">Green</th><th align="right">Exempt</th></tr>
+          </thead>
+          <tbody>
+            <tr p-for="c in CATEGORIES">
+              <td>{{ c.name }}</td><td align="right">{{ c.projects }}</td>
+              <td p-for="n in c.counts" align="right">{{ n }}</td>
+            </tr>
+          </tbody>
+          <tfoot>
+            <tr><td>All projects</td><td align="right">{{ REPORT.projects }}</td>
+              <td p-for="r in RATINGS" align="right">{{ REPORT.ratings[r] }}</td></tr>
+          </tfoot>
+        </table>
+        <p class="note">All {{ MILITARY.projects }} military capability projects are the Ministry of Defence’s.
+          {{ MILITARY.counts[0] }} of them are rated red: {{ MILITARY_RED_PCT }}%, against
+          {{ Math.round(OTHER_RED_MAX * 100) }}% or less in every other category.</p>
+      </column>
+      <chart kind="stacked_bar_100" categories="{{ CATEGORY_MIX.categories }}" gap-width="50" show-values
+             format='0"%"' alt="{{ CATEGORY_MIX_ALT }}">
+        <series p-for="(r, i) in RATINGS" name="{{ r }}" color="{{ RATING_COLOR[r] }}" label-color="{{ RATING_LABEL[r] }}"
+                values="{{ CATEGORY_MIX.values[i] }}" />
+        <legend pos="top" />
+      </chart>
+    </grid>
   </slide>
 </deck>

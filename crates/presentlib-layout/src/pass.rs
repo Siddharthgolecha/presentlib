@@ -280,7 +280,10 @@ impl LayoutPass<'_> {
         (width, height): (f32, f32),
     ) -> Result<(TaffyTree<MeasureCtx>, NodeId), taffy::TaffyError> {
         let mut tree: TaffyTree<MeasureCtx> = TaffyTree::new();
-        let root_id = build_taffy_node(&mut tree, root, false, None)?;
+        if has_fractional_geometry(root) {
+            tree.disable_rounding();
+        }
+        let root_id = build_taffy_node(&mut tree, root, false, None, false)?;
         let avail = Size {
             width: AvailableSpace::Definite(width),
             height: AvailableSpace::Definite(height),
@@ -341,4 +344,32 @@ impl LayoutPass<'_> {
             root.style.font_size,
         )
     }
+}
+
+// Keep exact author coordinates on a slide using subpoint absolute geometry. Normal
+// flex/grid layouts retain Taffy's edge rounding.
+fn has_fractional_geometry(node: &StyledNode) -> bool {
+    use presentlib_ir::{Length, NodeKind};
+    let style = &node.style;
+    let authored = matches!(style.position, presentlib_style::Position::Absolute)
+        && [
+            Some(style.width),
+            Some(style.height),
+            style.left,
+            style.top,
+            style.right,
+            style.bottom,
+        ]
+        .into_iter()
+        .flatten()
+        .any(|length| matches!(length, Length::Pt(points) if points.fract() != 0.0));
+    let endpoint = if let NodeKind::Connector { x1, y1, x2, y2, .. } = node.node.kind {
+        [x1, y1, x2, y2]
+            .into_iter()
+            .flatten()
+            .any(|points| points.fract() != 0.0)
+    } else {
+        false
+    };
+    authored || endpoint || node.children.iter().any(has_fractional_geometry)
 }

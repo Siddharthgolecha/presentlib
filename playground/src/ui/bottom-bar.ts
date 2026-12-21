@@ -7,6 +7,7 @@
 
 import { AppStore } from "./state";
 import { countBySeverity, summarizeCounts } from "./lib/diagnostics-view";
+import { icon, type IconName } from "./icons";
 
 export interface BottomBarCallbacks {
   onToggleProblems(): void;
@@ -22,8 +23,11 @@ export class BottomBar {
   private timingItem!: HTMLElement;
   private slideCountItem!: HTMLElement;
   private fontsItem!: HTMLElement;
+  private fontsText!: HTMLElement;
   private compilerVersionItem!: HTMLElement;
   private problemsCountBtn!: HTMLElement;
+  private problemsIcon: IconName | null = null;
+  private problemsText!: HTMLElement;
   private saveStatusItem!: HTMLElement;
 
   constructor(store: AppStore, callbacks: BottomBarCallbacks) {
@@ -64,7 +68,7 @@ export class BottomBar {
 
     // Compile time
     this.timingItem = document.createElement("span");
-    this.timingItem.className = "status-item";
+    this.timingItem.className = "status-item num";
     this.timingItem.style.display = "none";
     left.appendChild(this.timingItem);
 
@@ -78,6 +82,8 @@ export class BottomBar {
     this.fontsItem = document.createElement("span");
     this.fontsItem.className = "status-item";
     this.fontsItem.style.display = "none";
+    this.fontsText = document.createElement("span");
+    this.fontsItem.append(icon("info", 14), this.fontsText);
     left.appendChild(this.fontsItem);
 
     this.element.appendChild(left);
@@ -96,13 +102,15 @@ export class BottomBar {
     this.problemsCountBtn.className = "btn-status";
     this.problemsCountBtn.setAttribute("data-testid", "problems-count");
     this.problemsCountBtn.setAttribute("aria-label", "Toggle problems panel");
-    this.problemsCountBtn.textContent = "0 Problems";
+    this.problemsText = document.createElement("span");
+    this.problemsText.textContent = "No problems";
+    this.problemsCountBtn.append(icon("check", 14), this.problemsText);
     this.problemsCountBtn.addEventListener("click", () => this.callbacks.onToggleProblems());
     right.appendChild(this.problemsCountBtn);
 
     // Compiler version
     this.compilerVersionItem = document.createElement("span");
-    this.compilerVersionItem.className = "status-item";
+    this.compilerVersionItem.className = "status-item num";
     this.compilerVersionItem.setAttribute("data-testid", "compiler-version");
     this.compilerVersionItem.textContent = "presentlib 0.4.0 · dev build";
     right.appendChild(this.compilerVersionItem);
@@ -146,11 +154,11 @@ export class BottomBar {
       const subs = res.fonts.substituted;
       if (subs && subs.length > 0) {
         this.fontsItem.style.display = "inline-flex";
-        this.fontsItem.textContent = `${subs[0]?.requested} → ${subs[0]?.actual}`;
+        this.fontsText.textContent = `${subs[0]?.requested} → ${subs[0]?.actual}`;
         this.fontsItem.title = subs.map((s) => `${s.requested} substituted by ${s.actual}`).join("\n");
       } else if (res.fonts.used && res.fonts.used.length > 0) {
         this.fontsItem.style.display = "inline-flex";
-        this.fontsItem.textContent = `${res.fonts.used.length} fonts`;
+        this.fontsText.textContent = `${res.fonts.used.length} fonts`;
         this.fontsItem.title = `Used fonts: ${res.fonts.used.join(", ")}`;
       } else {
         this.fontsItem.style.display = "none";
@@ -161,22 +169,39 @@ export class BottomBar {
 
     // 5. Problems count
     const counts = countBySeverity(state.diagnostics);
-    this.problemsCountBtn.textContent = summarizeCounts(counts);
+    this.problemsText.textContent = summarizeCounts(counts);
+    let severity = "";
+    let iconName: IconName = "check";
     if (counts.error > 0) {
-      this.problemsCountBtn.className = "btn-status has-errors";
+      severity = " has-errors";
+      iconName = "x-circle";
     } else if (counts.warning > 0) {
-      this.problemsCountBtn.className = "btn-status has-warnings";
-    } else {
-      this.problemsCountBtn.className = "btn-status";
+      severity = " has-warnings";
+      iconName = "alert-triangle";
+    } else if (counts.info > 0) {
+      severity = " has-info";
+      iconName = "info";
+    }
+    this.problemsCountBtn.className = `btn-status${severity}`;
+    if (iconName !== this.problemsIcon) {
+      this.problemsIcon = iconName;
+      this.problemsCountBtn.firstElementChild?.replaceWith(icon(iconName, 14));
     }
 
     // 6. Compiler version
     if (state.buildInfo) {
-      const commit = state.buildInfo.commit ? state.buildInfo.commit.slice(0, 7) : "dev";
-      this.compilerVersionItem.textContent = `presentlib ${state.buildInfo.version || "0.4.0"} · ${commit} · dev build`;
+      const info = state.buildInfo;
+      const commit = info.commit ? info.commit.slice(0, 7) : "dev";
+      this.compilerVersionItem.textContent = `presentlib ${info.version || "0.4.0"} · ${commit}`;
+      this.compilerVersionItem.title = [
+        `Development build of presentlib ${info.version}`,
+        info.commit ? `Commit ${info.commit}${info.dirty ? " (modified)" : ""}` : "",
+        info.profile ? `Profile ${info.profile}` : "",
+        info.builtAt ? `Built ${info.builtAt}` : "",
+      ].filter(Boolean).join("\n");
     }
 
     // 7. Save status
-    this.saveStatusItem.textContent = state.saveStatus === "saving" ? "Saving..." : "Saved";
+    this.saveStatusItem.textContent = state.saveStatus === "saving" ? "Saving…" : "Saved";
   }
 }

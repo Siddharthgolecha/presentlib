@@ -1,28 +1,50 @@
 //! Non-fatal HTML advisory diagnostics for unsupported standard HTML5 elements and attributes.
 
-use presentlib_ir::{Diagnostic, DiagnosticLevel, RawElement, RawNode};
+use presentlib_ir::{
+    Diagnostic, DiagnosticLevel, RawElement, RawNode, ShapeKind, SlideSize, SmartArtColorScheme,
+    SmartArtKind, SmartArtQuickStyle, Theme, icons::icon_svg_inner,
+};
+
+use super::chart::{chart_kind_attribute, parse_chart_ex_name, parse_chart_kind};
+use super::util::first_attribute;
 
 /// Collect advisory diagnostics for unsupported standard HTML tags and attributes in a slide subtree.
-pub(super) fn collect_html_advisories(
+pub(super) fn collect_slide_advisories(
+    el: &RawElement,
+    slide: usize,
+    out: &mut Vec<Diagnostic>,
+    theme: &Theme,
+) {
+    check_element(el, Some(slide), out, theme);
+    collect_html_advisories(&el.children, Some(slide), out, theme);
+}
+
+fn collect_html_advisories(
     nodes: &[RawNode],
     slide_index: Option<usize>,
     out: &mut Vec<Diagnostic>,
+    theme: &Theme,
 ) {
     for node in nodes {
         let RawNode::Element(el) = node else {
             continue;
         };
-        check_element(el, slide_index, out);
+        check_element(el, slide_index, out, theme);
         if !matches!(
             el.tag.as_str(),
             "svg" | "style" | "script" | "math" | "m" | "diagram" | "codeblock" | "pre"
         ) {
-            collect_html_advisories(&el.children, slide_index, out);
+            collect_html_advisories(&el.children, slide_index, out, theme);
         }
     }
 }
 
-fn check_element(el: &RawElement, slide_index: Option<usize>, out: &mut Vec<Diagnostic>) {
+fn check_element(
+    el: &RawElement,
+    slide_index: Option<usize>,
+    out: &mut Vec<Diagnostic>,
+    theme: &Theme,
+) {
     let tag = el.tag.as_str();
     if let Some(reason) = unsupported_tag_reason(tag) {
         out.push(advisory(
@@ -47,22 +69,239 @@ fn check_element(el: &RawElement, slide_index: Option<usize>, out: &mut Vec<Diag
                     "HTML <input type=\"{kind}\"> is not natively supported; only type=\"checkbox\" compiles to editable shapes"
                 ),
             ));
+            return;
         }
-        return;
     }
 
-    // Custom hyphenated tags (Web Components / unexpanded custom tags) are exempt from attr noise.
-    if tag.contains('-') && !is_builtin_hyphenated_tag(tag) {
+    if !is_known_tag(tag) && !el.attrs.contains_key("p-extension") {
+        let message = if tag.contains('-') {
+            format!("Undefined component <{tag}> was lowered as a generic box")
+        } else {
+            format!("HTML element <{tag}> is not recognized and was lowered as a generic box")
+        };
+        out.push(advisory(slide_index, el, message));
         return;
     }
-
-    if !is_known_tag(tag) {
-        out.push(advisory(
-            slide_index,
-            el,
-            format!("HTML element <{tag}> is not recognized and was lowered as a generic box"),
-        ));
+    let mut report = |message| out.push(advisory(slide_index, el, message));
+    match tag {
+        "style" => report("<style> inside <slide> is ignored. Move it to deck level.".into()),
+        "script" => {
+            report("<script> inside <slide> has no slide scope. Move it to deck level.".into());
+        }
+        "chart" => check_value(
+            chart_kind_attribute(el),
+            tag,
+            "using column",
+            |v| parse_chart_kind(v).is_some() || parse_chart_ex_name(v).is_some(),
+            &mut report,
+        ),
+        "smartart" => {
+            check_value(
+                first_attribute(el, &["type", "kind", "layout"]),
+                tag,
+                "using chevron",
+                |v| SmartArtKind::parse(v).is_some(),
+                &mut report,
+            );
+            check_value(
+                first_attribute(el, &["quick-style", "preset"]),
+                tag,
+                "using the default quick style",
+                |v| SmartArtQuickStyle::parse(v).is_some(),
+                &mut report,
+            );
+            check_value(
+                first_attribute(el, &["color-scheme", "scheme"]),
+                tag,
+                "using the default colour scheme",
+                |v| SmartArtColorScheme::parse(v).is_some(),
+                &mut report,
+            );
+        }
+        "shape" => check_value(
+            first_attribute(el, &["kind", "shape", "type"]),
+            tag,
+            "using rect",
+            |v| ShapeKind::parse_html_name(v).is_some(),
+            &mut report,
+        ),
+        "icon" => check_value(
+            first_attribute(el, &["name"]),
+            tag,
+            "the icon will not render",
+            |v| icon_svg_inner(v).is_some(),
+            &mut report,
+        ),
+        _ => {}
     }
+    check_value(
+        first_attribute(el, &["text-style"]),
+        tag,
+        "using inherited typography",
+        |v| theme.text_styles.contains_key(v),
+        &mut report,
+    );
+    if tag != "svg" {
+        check_attributes(el, &mut report);
+    }
+}
+
+fn check_value(
+    attr: Option<(&str, &str)>,
+    tag: &str,
+    fallback: &str,
+    valid: impl FnOnce(&str) -> bool,
+    report: &mut impl FnMut(String),
+) {
+    if let Some((name, value)) = attr
+        && !valid(value)
+    {
+        report(format!("Unknown {name}='{value}' on <{tag}> ({fallback})"));
+    }
+}
+
+pub(super) fn check_deck_attributes(el: &RawElement, out: &mut Vec<Diagnostic>) {
+    let mut report = |message| out.push(advisory(None, el, message));
+    check_value(
+        first_attribute(el, &["theme"]),
+        "deck",
+        "using the default theme",
+        |v| Theme::named(v).is_some(),
+        &mut report,
+    );
+    check_value(
+        first_attribute(el, &["size"]),
+        "deck",
+        "using 16:9",
+        |v| SlideSize::try_parse(v).is_some(),
+        &mut report,
+    );
+    check_attributes(el, &mut report);
+}
+
+// Attributes read by lowering, styling, and native output. Extension elements own their
+// attributes, and data-* remains available for author-defined CSS selector hooks.
+const KNOWN_ATTRIBUTES: &str = "
+advance-after advance-on-click align align-items align-self allow-offslide alt animate
+animate-group aria-hidden aria-label arrow arrow-end arrow-end-length arrow-end-width arrow-start
+arrow-start-length arrow-start-width assistant author autofit autoplay autoscale axis background
+background-audio background-audio-loop background-audio-slides bg border border-bottom-color
+border-color border-left-color border-radius border-right-color border-top-color border-width borders
+bullet-char categories cellpadding cellspacing chart-type checked cite class code-theme col-widths
+color color-scheme colors cols colspan column-gap column_gap columns company corner-adjustment
+crop dashed datetime decorative description dir direction disabled display-eq display-r2 download
+dx dy elbow-bend engine fill first-angle first-line-indent fit flex font font-family font-size
+font-weight for format from from-anchor gap gap-width gridline-color gridline-dash gridline-width
+gridlines group h hanging-indent header-fill header_fill headers height hidden high highlight
+highlight-lines hole href id image img indent item-gap justify justify-content keywords kind label
+label-color label-interval label-points labels lang language layout left left-label line line-cap
+line-height line-join line-numbers line-width line_numbers loading log-base loop low
+major-gridlines major-interval major-tick major-tick-mark major-unit margin marker max media min
+minor-gridlines minor-interval minor-tick minor-tick-direction minor-tick-mark minor-unit minus
+morph-id multiple muted name no-footer no-header no-master no-return-to-zoom notes numbering
+numbering-start opacity open optimum order orientation output padding paragraph-margin path period
+placeholder plus point points pos position poster pptx preset preview private quick-style radius
+readonly rel required reversed role routing row-gap row_gap rows rowspan rtl scale scale-mode
+scheme scope secondary-axis series shaft-adjustment shape show-legend show-master-artwork
+show-percent show-values size sizes slide slide-number slot smartart smooth span src srcset start
+stroke-width stroke_width style subject tab-stops tabindex target template text text-align
+text-column-gap text-columns text-style text-writing theme thickness tick-direction tip-adjustment
+title to to-anchor top top-label total track transition transition-dir transition-direction
+transition-duration transition-option transition-sound transition-speed type valign value values
+variant vertical vertical-align viewbox visible w weight width wrap x x-axis x-axis-labels
+x-values x1 x2 xmlns y y-axis y-axis-labels y1 y2 zebra
+";
+
+fn unknown_attribute(tag: &str, name: &str) -> Option<Option<&'static str>> {
+    match (tag, name) {
+        ("chart", "data-labels") => return Some(Some("show-values")),
+        ("axis", "ticks") => return Some(Some("major-interval")),
+        ("series", "bar") => return Some(Some("kind")),
+        _ => {}
+    }
+    if name.starts_with("data-")
+        || name.starts_with("aria-")
+        || name.starts_with("animate-")
+        || name.starts_with("pptx-")
+    {
+        return None;
+    }
+    if KNOWN_ATTRIBUTES
+        .split_ascii_whitespace()
+        .any(|known| known == name)
+    {
+        return None;
+    }
+    Some(
+        KNOWN_ATTRIBUTES
+            .split_ascii_whitespace()
+            .find(|known| adjacent_swap(name, known)),
+    )
+}
+
+fn check_attributes(el: &RawElement, report: &mut impl FnMut(String)) {
+    let tag = el.tag.as_str();
+    let mut names: Vec<_> = el.attrs.keys().map(String::as_str).collect();
+    names.sort_unstable();
+    for name in names {
+        match (tag, name) {
+            ("slide", "theme" | "size") => {
+                report(format!("'{name}' on <slide> is ignored. Set it on <deck>."));
+            }
+            ("box", "layout") => report(
+                "'layout' on <box> is ignored. Use a container such as <row> or <column>.".into(),
+            ),
+            (
+                _,
+                "box-shadow"
+                | "min-width"
+                | "max-width"
+                | "min-height"
+                | "max-height"
+                | "border-top"
+                | "border-right"
+                | "border-bottom"
+                | "border-left"
+                | "padding-top"
+                | "padding-right"
+                | "padding-bottom"
+                | "padding-left"
+                | "margin-top"
+                | "margin-right"
+                | "margin-bottom"
+                | "margin-left"
+                | "grid-template-columns"
+                | "grid-template-rows",
+            ) => report(format!(
+                "CSS property '{name}' on <{tag}> is ignored as an attribute. Use a stylesheet or style=\"…\"."
+            )),
+            ("chart", "labels") if el.attrs.get(name).is_some_and(|value| {
+                matches!(value.trim().to_ascii_lowercase().as_str(), "true" | "false")
+            }) => report("Boolean 'labels' on <chart> is read as a category label. Did you mean 'show-values'?".into()),
+            _ if is_known_tag(tag) && !el.attrs.contains_key("p-extension") => {
+                if let Some(hint) = unknown_attribute(tag, name) {
+                    let hint = hint.map_or_else(String::new, |correct| format!(" Did you mean '{correct}'?"));
+                    report(format!("Unrecognized attribute '{name}' on <{tag}>.{hint}"));
+                }
+            }
+            _ => {}
+        }
+    }
+}
+
+fn adjacent_swap(name: &str, correct: &str) -> bool {
+    let name = name.as_bytes();
+    let correct = correct.as_bytes();
+    if name.len() != correct.len() {
+        return false;
+    }
+    let Some(at) = name.iter().zip(correct).position(|(a, b)| a != b) else {
+        return false;
+    };
+    at + 1 < name.len()
+        && name[at] == correct[at + 1]
+        && name[at + 1] == correct[at]
+        && name[at + 2..] == correct[at + 2..]
 }
 
 fn advisory(slide: Option<usize>, el: &RawElement, message: String) -> Diagnostic {
@@ -95,13 +334,6 @@ fn unsupported_tag_reason(tag: &str) -> Option<&'static str> {
         }
         _ => None,
     }
-}
-
-fn is_builtin_hyphenated_tag(tag: &str) -> bool {
-    matches!(
-        tag,
-        "slide-number" | "slide-count" | "plot-area" | "ref-line" | "error-bars" | "chart-callout"
-    )
 }
 
 const KNOWN_TAGS: &[&str] = &[
@@ -204,8 +436,18 @@ const KNOWN_TAGS: &[&str] = &[
     "chart",
     "categories",
     "datalabels",
+    "data-labels",
     "plot_area",
     "data_table",
+    "data-table",
+    "data-bar",
+    "slide-number",
+    "slide-count",
+    "plot-area",
+    "ref-line",
+    "reference-line",
+    "error-bars",
+    "chart-callout",
     "series",
     "axis",
     "legend",
@@ -233,7 +475,7 @@ const KNOWN_TAGS: &[&str] = &[
 ];
 
 fn is_known_tag(tag: &str) -> bool {
-    KNOWN_TAGS.contains(&tag) || is_builtin_hyphenated_tag(tag)
+    KNOWN_TAGS.contains(&tag)
 }
 
 /// Report native properties that cannot be interpreted or shown in a static preview.

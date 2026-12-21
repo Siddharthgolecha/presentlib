@@ -43,6 +43,27 @@ pub fn tab_stops(value: &str) -> Option<Vec<(f32, &'static str)>> {
     Some(stops)
 }
 
+/// Advance between tab fields given the width of the following field.
+pub fn tab_offset(
+    stops: &[(f32, &str)],
+    cursor: f32,
+    width: f32,
+    decimal_width: impl FnOnce() -> f32,
+) -> f32 {
+    let (position, align) = stops
+        .iter()
+        .copied()
+        .find(|(p, _)| *p > cursor)
+        .unwrap_or(((cursor / 36.0).floor().mul_add(36.0, 36.0), "l"));
+    let aligned_width = match align {
+        "ctr" => width / 2.0,
+        "r" => width,
+        "dec" => decimal_width(),
+        _ => 0.0,
+    };
+    (position - aligned_width - cursor).max(0.0)
+}
+
 pub fn numbering_scheme(value: &str) -> Option<&'static str> {
     match value {
         "decimal" => Some("arabicPeriod"),

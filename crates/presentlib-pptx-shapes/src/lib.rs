@@ -12,6 +12,7 @@ pub use embedded::emit_background_audio;
 mod native_text;
 mod shapes;
 mod smartart;
+mod svg_fit;
 mod svg_png;
 mod table;
 mod text_body;
@@ -303,7 +304,7 @@ fn emit_container(em: &mut SlideEmitter<'_>, ln: &LayoutNode) {
             ln.rect,
         ));
     }
-    if has_visible_box(ln) || em.reserved_shape_id(ln).is_some() {
+    if has_visible_box(ln) || ln.placeholder_match.is_some() || em.reserved_shape_id(ln).is_some() {
         let id = authored_id(em, ln);
         shapes::emit_box_shape(em, id, ln);
     }

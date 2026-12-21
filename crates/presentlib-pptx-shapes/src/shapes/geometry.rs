@@ -48,7 +48,8 @@ fn is_brace(kind: ShapeKind) -> bool {
 fn preset_name(kind: ShapeKind) -> &'static str {
     match kind {
         ShapeKind::Rect => "rect",
-        ShapeKind::Rounded => "roundRect",
+        ShapeKind::Rounded | ShapeKind::Stadium => "roundRect",
+        ShapeKind::Cylinder => "can",
         ShapeKind::Ellipse | ShapeKind::Circle => "ellipse",
         ShapeKind::Chevron => "chevron",
         ShapeKind::Pentagon => "homePlate",
@@ -608,6 +609,7 @@ fn adjusted_preset(ln: &LayoutNode, kind: ShapeKind) -> Option<String> {
     use presentlib_ir::native_shape::preset_adjustment;
     let attrs = &ln.node.attrs;
     let guides = match kind {
+        ShapeKind::Stadium => vec![("adj", Some(0.5))],
         ShapeKind::Rounded => vec![("adj", preset_adjustment(attrs, "corner-adjustment", 50.0))],
         ShapeKind::Chevron => vec![("adj", preset_adjustment(attrs, "tip-adjustment", 100.0))],
         ShapeKind::Arrow | ShapeKind::LeftArrow | ShapeKind::UpArrow | ShapeKind::DownArrow => {
@@ -643,6 +645,11 @@ pub fn emit_geom_shape(
     kind: ShapeKind,
     label: Option<&[Vec<RichSpan>]>,
 ) {
+    let image_fill = if !is_brace(kind) && kind != ShapeKind::Line {
+        embed_background_fill(ln, ln.style.opacity, em.assets, em.parts, &mut em.rels)
+    } else {
+        None
+    };
     let sp_pr = format!(
         "{xfrm}{geom}{fill}{line}{eff}",
         xfrm = geom_xfrm(ln, kind),
@@ -660,7 +667,7 @@ pub fn emit_geom_shape(
                 ln.rect.height,
             )
         },
-        fill = geom_fill(ln, kind),
+        fill = image_fill.unwrap_or_else(|| geom_fill(ln, kind)),
         line = geom_line(ln, kind),
         eff = effect_xml(&ln.style),
     );

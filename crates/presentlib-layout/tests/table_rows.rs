@@ -24,3 +24,19 @@ fn explicit_height_preserves_row_ratios_when_constrained() {
     let heights = fit_table_row_heights(2, 50.0, &[30.0, 70.0]);
     assert_eq!(heights, vec![15.0, 35.0]);
 }
+
+#[test]
+fn measures_wrapped_rows_at_the_width_resolved_by_flex() {
+    let html = r#"<deck><slide padding="40pt">
+        <row gap="20pt" align="start">
+          <column width="400pt"><p>Side note</p></column>
+          <column flex="1"><table col-widths="1,3">
+            <tr><td>Decade chart</td><td>A long description that wraps across several lines in the resolved column width with a useful amount of text to fit.</td></tr>
+          </table></column>
+        </row>
+    </slide></deck>"#;
+    let laid = layout_deck(&style_deck(&parse_deck_str(html, None).unwrap()));
+    let table = &laid.slides[0].root.children[0].children[1].children[0];
+    assert!(table.table_row_heights_pt[0] > 37.0);
+    assert!((table.rect.height - table.table_row_heights_pt[0]).abs() <= 1.0);
+}

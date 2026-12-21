@@ -1,0 +1,8 @@
+<h1>Solar went from 1,000 to 2,000 TWh in {{ solarDoubling }} years; wind took {{ windDoubling }}</h1>
+<p class="lead">The first year each source reached a level of world generation.</p>
+
+<smartart type="timeline" quick-style="subtle" color-scheme="monochrome" flex="1"
+          alt="Milestones: {{ milestones.map((m) => m.when + ': ' + m.what).join('; ') }}.">
+  <item p-for="m in milestones" title="{{ m.when }}">{{ m.what }}</item>
+</smartart>
+<include src="../partials/source-note.html" />

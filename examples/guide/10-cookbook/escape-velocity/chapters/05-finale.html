@@ -1,7 +1,7 @@
 <!-- Finale: everything the film covered, counted; then the credits roll and the bars close. -->
 
 <!-- F.1 · Seventy years in numbers: the machines line up, then the stat wall fills in caption order. -->
-<slide name="finale" class="ch-finale" transition="fade" transition-option="through-black" transition-duration="900ms" advance-after="{{ sceneMs('finale') + 400 }}ms">
+<slide name="finale" class="ch-finale" transition="fade" transition-option="through-black" transition-duration="900ms" advance-after="{{ sceneMs('finale') + 400 }}ms" background-audio="audio/acts/finale.mp3" background-audio-slides="2">
   <p class="ghost fin-ghost" animate-sequence="{{ glide(0, sceneMs('finale'), -36, 0) }}">1957 – 2026</p>
   <column class="fin-head" group animate-sequence="{{ enter(200, 'fade') }}">
     <p class="kicker">FINALE · EVERYONE AND EVERYTHING THAT WENT</p>
@@ -30,6 +30,7 @@
     <p class="fin-roll-sub">A film in {{ TOTAL }} scenes about seventy years of spaceflight, 1957 – 2026</p>
     <p class="fin-roll-made">Written in HTML, CSS and JavaScript, compiled to native PowerPoint by presentlib.</p>
     <p class="fin-roll-made">Photographs courtesy of NASA, except the Statue of Liberty (Elcobbola, Wikimedia Commons). NASA does not endorse this film. Diagrams, charts and motion are generated at build time.</p>
+    <p class="fin-roll-made">The narrator is a machine-generated voice (Chatterbox, Resemble AI). Apollo 11 launch commentary and air-to-ground audio courtesy of NASA. Score and sound effects are original, synthesized in code.</p>
   </column>
   <column class="fin-roll" group p-for="b in finRoll().blocks" animate-sequence="{{ b.seq }}">
     <p class="fin-roll-ch">{{ b.label }}</p>

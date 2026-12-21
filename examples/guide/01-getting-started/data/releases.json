@@ -1,0 +1,150 @@
+{
+  "description": "presentlib releases: top-level CHANGELOG.md entries per section, and git tag times.",
+  "source": "CHANGELOG.md and git tags of the presentlib repository",
+  "retrieved": "2026-12-19",
+  "kinds": [
+    "Added",
+    "Changed",
+    "Fixed",
+    "Security",
+    "Breaking Changes"
+  ],
+  "releases": [
+    {
+      "version": "0.1.0",
+      "date": "2026-12-09",
+      "tag": "v0.1.0",
+      "tagged": "2026-12-09T12:42:26+05:30",
+      "note": "",
+      "entries": {
+        "Added": 7,
+        "Changed": 0,
+        "Fixed": 0,
+        "Security": 0,
+        "Breaking Changes": 0
+      }
+    },
+    {
+      "version": "0.2.0",
+      "date": "2026-12-09",
+      "tag": "v0.2.0",
+      "tagged": "2026-12-09T18:25:38+05:30",
+      "note": "",
+      "entries": {
+        "Added": 8,
+        "Changed": 3,
+        "Fixed": 0,
+        "Security": 0,
+        "Breaking Changes": 3
+      }
+    },
+    {
+      "version": "0.2.1",
+      "date": "2026-12-11",
+      "tag": null,
+      "tagged": null,
+      "note": "Development snapshot included in the public v0.3.0 release.",
+      "entries": {
+        "Added": 9,
+        "Changed": 4,
+        "Fixed": 0,
+        "Security": 0,
+        "Breaking Changes": 2
+      }
+    },
+    {
+      "version": "0.3.0",
+      "date": "2026-12-12",
+      "tag": "v0.3.0",
+      "tagged": "2026-12-12T20:33:22+05:30",
+      "note": "This release includes the features and workspace changes recorded under the 0.2.1 development snapshot.",
+      "entries": {
+        "Added": 2,
+        "Changed": 0,
+        "Fixed": 5,
+        "Security": 0,
+        "Breaking Changes": 3
+      }
+    },
+    {
+      "version": "0.4.0",
+      "date": "2026-12-13",
+      "tag": "v0.4.0",
+      "tagged": "2026-12-13T04:01:03+05:30",
+      "note": "",
+      "entries": {
+        "Added": 7,
+        "Changed": 5,
+        "Fixed": 2,
+        "Security": 0,
+        "Breaking Changes": 1
+      }
+    },
+    {
+      "version": "0.5.0",
+      "date": "2026-12-14",
+      "tag": "v0.5.0",
+      "tagged": "2026-12-14T11:03:02+05:30",
+      "note": "",
+      "entries": {
+        "Added": 5,
+        "Changed": 4,
+        "Fixed": 4,
+        "Security": 0,
+        "Breaking Changes": 0
+      }
+    },
+    {
+      "version": "0.6.0",
+      "date": "2026-12-15",
+      "tag": "v0.6.0",
+      "tagged": "2026-12-15T14:33:10+05:30",
+      "note": "",
+      "entries": {
+        "Added": 7,
+        "Changed": 1,
+        "Fixed": 0,
+        "Security": 4,
+        "Breaking Changes": 0
+      }
+    },
+    {
+      "version": "0.7.0",
+      "date": "2026-12-15",
+      "tag": "v0.7.0",
+      "tagged": "2026-12-15T16:58:59+05:30",
+      "note": "",
+      "entries": {
+        "Added": 5,
+        "Changed": 0,
+        "Fixed": 1,
+        "Security": 4,
+        "Breaking Changes": 0
+      }
+    },
+    {
+      "version": "0.8.0",
+      "date": "2026-12-17",
+      "tag": "v0.8.0",
+      "tagged": "2026-12-17T19:24:56+05:30",
+      "note": "",
+      "entries": {
+        "Added": 13,
+        "Changed": 5,
+        "Fixed": 24,
+        "Security": 4,
+        "Breaking Changes": 0
+      }
+    }
+  ],
+  "candidates": [
+    {
+      "tag": "v0.4.0-rc.1",
+      "tagged": "2026-12-13T01:31:46+05:30"
+    },
+    {
+      "tag": "v0.5.0-rc.1",
+      "tagged": "2026-12-13T17:26:09+05:30"
+    }
+  ]
+}

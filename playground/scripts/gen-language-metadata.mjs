@@ -621,8 +621,8 @@ const SPECIFIC_TAG_ATTRIBUTES = {
     { name: "columns", description: "Number of columns or track weights (e.g. '3' or '1fr 2fr 1fr')" },
   ],
   shape: [
-    { name: "kind", description: "Shape geometry kind", values: ["rect", "rounded", "ellipse", "circle", "chevron", "pentagon", "arrow", "triangle", "diamond", "line", "brace-left", "brace-right", "brace-up", "brace-down"] },
-    { name: "shape", description: "Alias for kind", values: ["rect", "rounded", "ellipse", "circle", "chevron", "pentagon", "arrow", "triangle", "diamond", "line", "brace-left", "brace-right", "brace-up", "brace-down"] },
+    { name: "kind", description: "Shape geometry kind", values: ["rect", "rounded", "ellipse", "circle", "stadium", "cylinder", "chevron", "pentagon", "arrow", "triangle", "diamond", "line", "brace-left", "brace-right", "brace-up", "brace-down"] },
+    { name: "shape", description: "Alias for kind", values: ["rect", "rounded", "ellipse", "circle", "stadium", "cylinder", "chevron", "pentagon", "arrow", "triangle", "diamond", "line", "brace-left", "brace-right", "brace-up", "brace-down"] },
   ],
   img: [
     { name: "src", description: "Image file path relative to deck" },
@@ -876,6 +876,8 @@ const SPECIFIC_TAG_ATTRIBUTES = {
     { name: "direction", description: "Diagram layout flow direction", values: ["ltr", "rtl"] },
     { name: "gap", description: "Spacing between SmartArt shapes in pt" },
     { name: "x-axis", description: "Top X-axis header label for titled-matrix" },
+    { name: "x-axis-labels", description: "Pair of column labels separated by a vertical bar for titled-matrix" },
+    { name: "y-axis-labels", description: "Pair of row labels separated by a vertical bar for titled-matrix" },
     { name: "top-label", description: "Alias for x-axis" },
     { name: "y-axis", description: "Left Y-axis header label for titled-matrix" },
     { name: "left-label", description: "Alias for y-axis" },

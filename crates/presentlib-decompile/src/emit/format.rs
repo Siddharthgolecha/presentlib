@@ -107,6 +107,9 @@ pub(super) fn format_animation_attrs(a: Animation) -> String {
     if a.delay_ms > 0 {
         put!(s, " animate-delay=\"{}ms\"", a.delay_ms);
     }
+    if a.duration_ms != 400 {
+        put!(s, " animate-duration=\"{}ms\"", a.duration_ms);
+    }
     if let Some(dir) = a.direction {
         let d = match dir {
             Direction::Left => "left",

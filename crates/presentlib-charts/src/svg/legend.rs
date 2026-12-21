@@ -1,14 +1,17 @@
 //! Chart legend: entries, placement and drawing, matching the `.pptx` legend rule.
 
 use presentlib_ir::text::xml_escape;
-use presentlib_ir::{ChartKind, ChartSpec, Color, LegendPos, Theme};
+use presentlib_ir::{
+    ChartKind, ChartSpec, Color, LegendPos, MarkerStyle, SeriesKind, Theme, TrendlineKind,
+};
 
 use super::common::{Frame, Point};
-use crate::{resolve_palette, series_color};
+use crate::{effective_series_kind, resolve_palette, series_color, series_name};
 
-const FONT_SIZE: f32 = 9.0;
+const FONT_SIZE: f32 = crate::LEGEND_FONT_SZ as f32 / 100.0;
 const CHAR_WIDTH: f32 = FONT_SIZE * 0.55;
 const SWATCH: f32 = 8.0;
+const LINE_KEY: f32 = 16.0;
 const SWATCH_GAP: f32 = 4.0;
 const ENTRY_GAP: f32 = 12.0;
 const ROW_HEIGHT: f32 = 14.0;
@@ -19,17 +22,40 @@ const MAX_SIDE_SHARE: f32 = 0.4;
 struct Entry {
     label: String,
     color: Color,
-    dashed_line: bool,
+    key: Key,
 }
 
-/// Whether the `.pptx` chart shows a legend: visible, with several series, trendlines, or pie/doughnut slices.
-fn is_shown(spec: &ChartSpec) -> bool {
-    let has_trendline = spec.series.iter().any(|s| !s.trendlines.is_empty());
-    spec.legend.visible
-        && (spec.series.len() > 1
-            || has_trendline
-            || (matches!(spec.kind, ChartKind::Pie | ChartKind::Doughnut)
-                && !spec.categories.is_empty()))
+enum Key {
+    Fill,
+    Bubble,
+    Line { marker: MarkerStyle, dashed: bool },
+}
+
+impl Entry {
+    fn key_width(&self) -> f32 {
+        match self.key {
+            Key::Fill | Key::Bubble => SWATCH,
+            Key::Line { .. } => LINE_KEY,
+        }
+    }
+
+    fn width(&self) -> f32 {
+        self.key_width() + SWATCH_GAP + text_width(&self.label)
+    }
+}
+
+fn trendline_name(kind: TrendlineKind, series: &str) -> String {
+    let kind = match kind {
+        TrendlineKind::Linear => "Linear",
+        TrendlineKind::Exponential => "Expon.",
+        TrendlineKind::Logarithmic => "Log.",
+        TrendlineKind::Polynomial(_) => "Poly.",
+        TrendlineKind::Power => "Power",
+        TrendlineKind::MovingAverage(period) => {
+            return format!("{} per. Mov. Avg. ({series})", period.max(2));
+        }
+    };
+    format!("{kind} ({series})")
 }
 
 /// Pie and doughnut charts list slices (categories); every other chart lists series and trendlines.
@@ -42,18 +68,44 @@ fn entries(spec: &ChartSpec, theme: &Theme) -> Vec<Entry> {
             .map(|(i, name)| Entry {
                 label: name.clone(),
                 color: resolve_palette(theme, spec.colors.get(i).map(|c| c.as_str()), i),
-                dashed_line: false,
+                key: Key::Fill,
             })
             .collect();
     }
     let mut list = Vec::new();
     for (i, s) in spec.series.iter().enumerate() {
         let base_color = series_color(spec, theme, s, i);
+        let line = if spec.uses_combo_plot() {
+            effective_series_kind(spec, s) == SeriesKind::Line
+        } else {
+            spec.kind == ChartKind::Line
+        };
+        let key = if line {
+            Key::Line {
+                marker: s.marker.unwrap_or(MarkerStyle::Circle),
+                dashed: false,
+            }
+        } else if spec.kind == ChartKind::Bubble {
+            Key::Bubble
+        } else {
+            Key::Fill
+        };
         list.push(Entry {
-            label: s.name.clone(),
+            label: series_name(s, i),
             color: base_color,
-            dashed_line: false,
+            key,
         });
+    }
+    let vertical_stack = matches!(spec.legend.pos, LegendPos::Left | LegendPos::Right)
+        && matches!(
+            spec.kind,
+            ChartKind::StackedColumn | ChartKind::StackedColumn100 | ChartKind::StackedArea
+        );
+    if spec.kind == ChartKind::Bar || vertical_stack {
+        list.reverse();
+    }
+    for (i, s) in spec.series.iter().enumerate() {
+        let base_color = series_color(spec, theme, s, i);
         for tl in &s.trendlines {
             let tl_color = tl
                 .color
@@ -63,11 +115,14 @@ fn entries(spec: &ChartSpec, theme: &Theme) -> Vec<Entry> {
             let label = tl
                 .label
                 .clone()
-                .unwrap_or_else(|| format!("Trendline ({})", s.name));
+                .unwrap_or_else(|| trendline_name(tl.kind, &series_name(s, i)));
             list.push(Entry {
                 label,
                 color: tl_color,
-                dashed_line: tl.dashed,
+                key: Key::Line {
+                    marker: MarkerStyle::None,
+                    dashed: tl.dashed,
+                },
             });
         }
     }
@@ -90,24 +145,40 @@ fn truncate(label: &str, max_width: f32) -> String {
 fn draw_entry(entry: &Entry, label: &str, at: Point, theme: &Theme, out: &mut String) {
     let Point { x, y } = at;
     let text = theme.resolve_color("text").unwrap_or(Color::DEFAULT_TEXT);
-    if entry.dashed_line {
-        let mid_y = y + ROW_HEIGHT * 0.5;
-        out.push_str(&format!(
-            "  <line x1=\"{x:.2}\" y1=\"{mid_y:.2}\" x2=\"{:.2}\" y2=\"{mid_y:.2}\" stroke=\"{}\" stroke-width=\"1.5\" stroke-dasharray=\"3 2\"/>\n",
-            x + SWATCH,
-            entry.color.to_css()
-        ));
-    } else {
-        out.push_str(&format!(
+    let mid_y = y + ROW_HEIGHT * 0.5;
+    match entry.key {
+        Key::Fill => out.push_str(&format!(
             "  <rect x=\"{x:.2}\" y=\"{:.2}\" width=\"{SWATCH:.2}\" height=\"{SWATCH:.2}\" fill=\"{}\"/>\n",
-            y + (ROW_HEIGHT - SWATCH) * 0.5,
-            entry.color.to_css()
-        ));
+            mid_y - SWATCH * 0.5, entry.color.to_css()
+        )),
+        Key::Bubble => {
+            super::line_area::draw_marker(
+                MarkerStyle::Circle,
+                Point::new(x + SWATCH * 0.5, mid_y),
+                entry.color,
+                SWATCH * 0.4,
+                out,
+            );
+        }
+        Key::Line { marker, dashed } => {
+            let dash = if dashed { " stroke-dasharray=\"3 2\"" } else { "" };
+            out.push_str(&format!(
+                "  <line x1=\"{x:.2}\" y1=\"{mid_y:.2}\" x2=\"{:.2}\" y2=\"{mid_y:.2}\" stroke=\"{}\" stroke-width=\"1.5\"{dash}/>\n",
+                x + LINE_KEY, entry.color.to_css()
+            ));
+            super::line_area::draw_marker(
+                marker,
+                Point::new(x + LINE_KEY * 0.5, mid_y),
+                entry.color,
+                2.5,
+                out,
+            );
+        }
     }
     out.push_str(&format!(
         "  <text x=\"{:.2}\" y=\"{:.2}\" dominant-baseline=\"central\" font-family=\"{}\" font-size=\"{FONT_SIZE}\" fill=\"{}\">{}</text>\n",
-        x + SWATCH + SWATCH_GAP,
-        y + ROW_HEIGHT * 0.5,
+        x + entry.key_width() + SWATCH_GAP,
+        mid_y,
         xml_escape(&theme.body_font),
         text.to_css(),
         xml_escape(label)
@@ -116,12 +187,11 @@ fn draw_entry(entry: &Entry, label: &str, at: Point, theme: &Theme, out: &mut St
 
 /// Greedy left-to-right rows of entries that fit `max_width`.
 fn wrap_rows(entries: &[Entry], max_width: f32) -> Vec<Vec<usize>> {
-    let entry_width = |e: &Entry| SWATCH + SWATCH_GAP + text_width(&e.label);
     let mut rows = Vec::new();
     let mut current_row = Vec::new();
     let mut used = 0.0;
     for (i, e) in entries.iter().enumerate() {
-        let w = entry_width(e);
+        let w = e.width();
         let needed = if used == 0.0 { w } else { used + ENTRY_GAP + w };
         if needed > max_width && used > 0.0 {
             rows.push(std::mem::take(&mut current_row));
@@ -144,7 +214,7 @@ pub(super) fn draw_legend(
     theme: &Theme,
     out: &mut String,
 ) -> Frame {
-    if !is_shown(spec) {
+    if !crate::show_legend(spec) {
         return frame;
     }
     let entries = entries(spec, theme);
@@ -173,10 +243,7 @@ fn draw_row_legend(
         frame.y + frame.height - thickness
     };
     for (r, row) in rows.iter().enumerate() {
-        let widths: Vec<f32> = row
-            .iter()
-            .map(|&i| SWATCH + SWATCH_GAP + text_width(&entries[i].label))
-            .collect();
+        let widths: Vec<f32> = row.iter().map(|&i| entries[i].width()).collect();
         let row_width = widths.iter().sum::<f32>() + ENTRY_GAP * (row.len() as f32 - 1.0);
         let mut x = (frame.x + (frame.width - row_width) * 0.5).max(frame.x + EDGE_PAD);
         let y = top + EDGE_PAD * 0.5 + r as f32 * ROW_HEIGHT;
@@ -206,13 +273,8 @@ fn draw_column_legend(
     theme: &Theme,
     out: &mut String,
 ) -> Frame {
-    let widest = entries
-        .iter()
-        .map(|e| text_width(&e.label))
-        .fold(0.0f32, f32::max);
-    let thickness = (SWATCH + SWATCH_GAP + widest + 2.0 * EDGE_PAD + ENTRY_GAP * 0.5)
-        .min(frame.width * MAX_SIDE_SHARE);
-    let label_width = thickness - SWATCH - SWATCH_GAP - 2.0 * EDGE_PAD;
+    let widest = entries.iter().map(Entry::width).fold(0.0f32, f32::max);
+    let thickness = (widest + 2.0 * EDGE_PAD + ENTRY_GAP * 0.5).min(frame.width * MAX_SIDE_SHARE);
     let left = if spec.legend.pos == LegendPos::Left {
         frame.x
     } else {
@@ -221,6 +283,7 @@ fn draw_column_legend(
     let block_height = entries.len() as f32 * ROW_HEIGHT;
     let top = (frame.y + (frame.height - block_height) * 0.5).max(frame.y);
     for (i, entry) in entries.iter().enumerate() {
+        let label_width = thickness - entry.key_width() - SWATCH_GAP - 2.0 * EDGE_PAD;
         let label = truncate(&entry.label, label_width);
         let at = Point::new(left + EDGE_PAD, top + i as f32 * ROW_HEIGHT);
         draw_entry(entry, &label, at, theme, out);

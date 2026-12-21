@@ -39,49 +39,6 @@ pub(crate) struct MusicTiming {
 }
 
 impl MusicTiming {
-    pub(super) fn entry(self, ids: &mut IdGen) -> El {
-        let outer = ids.next();
-        let inner = ids.next();
-        let play = self.play(ids);
-        El::new("p:par").child(
-            ctn(outer)
-                .attr("fill", "hold")
-                .child(cond_list("p:stCondLst", "indefinite").child(effect_begin("onBegin", 2)))
-                .child(
-                    El::new("p:childTnLst").child(
-                        El::new("p:par").child(
-                            ctn(inner)
-                                .attr("fill", "hold")
-                                .child(cond_list("p:stCondLst", "0"))
-                                .child(El::new("p:childTnLst").child(play)),
-                        ),
-                    ),
-                ),
-        )
-    }
-
-    pub(super) fn play(self, ids: &mut IdGen) -> El {
-        let id = ids.next();
-        let command = El::new("p:cmd")
-            .attr("type", "call")
-            .attr("cmd", "playFrom(0.0)")
-            .child(
-                El::new("p:cBhvr")
-                    .child(ctn(ids.next()).attr("dur", 1).attr("fill", "hold"))
-                    .child(target_shape(self.shape, None)),
-            );
-        El::new("p:par").child(
-            ctn(id)
-                .attr("presetID", 1)
-                .attr("presetClass", "mediacall")
-                .attr("presetSubtype", 0)
-                .attr("fill", "hold")
-                .attr("nodeType", "withEffect")
-                .child(cond_list("p:stCondLst", "0"))
-                .child(El::new("p:childTnLst").child(command)),
-        )
-    }
-
     pub(super) fn node(self, ids: &mut IdGen) -> El {
         let timing = ctn(ids.next())
             .attr_opt("repeatCount", self.loop_playback.then_some("indefinite"))
@@ -98,4 +55,26 @@ impl MusicTiming {
                 .child(target_shape(self.shape, None)),
         )
     }
+}
+
+pub(super) fn media_play(shape: u32, ids: &mut IdGen) -> El {
+    let id = ids.next();
+    let command = El::new("p:cmd")
+        .attr("type", "call")
+        .attr("cmd", "playFrom(0.0)")
+        .child(
+            El::new("p:cBhvr")
+                .child(ctn(ids.next()).attr("dur", 1).attr("fill", "hold"))
+                .child(target_shape(shape, None)),
+        );
+    El::new("p:par").child(
+        ctn(id)
+            .attr("presetID", 1)
+            .attr("presetClass", "mediacall")
+            .attr("presetSubtype", 0)
+            .attr("fill", "hold")
+            .attr("nodeType", "withEffect")
+            .child(cond_list("p:stCondLst", "0"))
+            .child(El::new("p:childTnLst").child(command)),
+    )
 }

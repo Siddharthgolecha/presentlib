@@ -1,197 +1,394 @@
 <!doctype html>
+<!--
+  Charts and tables, built from public data.
+
+  data/electricity.csv    Ember yearly electricity data (CC BY 4.0)
+  data/acs-income.csv     US Census Bureau ACS 1-year median household income and margins of error
+  data/co2-mauna-loa.csv  NOAA Global Monitoring Laboratory annual mean CO2 at Mauna Loa
+  charts-tables.js        reconciliation checks and every figure on the slides (build time only)
+
+  data/fetch_data.py regenerates the data files; data/SOURCES.md lists the datasets and licences.
+-->
 <deck title="Charts and tables" theme="default" size="16:9">
   <style>
-    :root { --accent: #0F62FE; }
+    slide { padding: 28pt 40pt 16pt; gap: 8pt; }
+    h1 { font-size: 24pt; line-height: 1.15; }
+    .lead { font-size: 13pt; line-height: 1.3; color: muted; }
+    .source { font-size: 9pt; line-height: 1.25; color: muted; }
 
-    slide { padding: 30pt 44pt; gap: 12pt; }
+    .panels { gap: 28pt; }
+    .panel { gap: 2pt; }
+    .panel-title { font-size: 12pt; font-weight: bold; }
+    .panel-note { font-size: 10.5pt; color: muted; }
 
-    .kicker { color: var(--accent); font-size: 11pt; font-weight: bold; letter-spacing: 1pt; text-transform: uppercase; }
-    .note   { color: muted; font-size: 12pt; }
-    .card   { background: surface; border: 1pt solid border; border-radius: 8pt; padding: 12pt; gap: 6pt; }
-    .card-title { font-size: 13pt; font-weight: bold; }
-    .center-num { font-size: 28pt; font-weight: bold; color: var(--accent); text-align: center; }
+    .facts { gap: 14pt; width: 210pt; justify-content: center; }
+    .fact { gap: 1pt; }
+    .fact-value { font-size: 20pt; font-weight: bold; }
+    .fact-label { font-size: 11pt; line-height: 1.25; color: muted; }
+
+    .key { gap: 7pt; justify-content: center; }
+    .key-row { gap: 8pt; align-items: center; }
+    .key-name { font-size: 12pt; flex: 1; }
+    .key-value { font-size: 12pt; font-weight: bold; width: 48pt; text-align: right; }
+    .hole-value { font-size: 22pt; font-weight: bold; text-align: center; }
+    .hole-label { font-size: 11pt; color: muted; text-align: center; }
+
+    table { font-size: 11pt; }
+    caption { font-size: 12pt; font-weight: bold; }
   </style>
 
-  <slide name="Column and line">
-    <p class="kicker">Charts</p>
-    <h1>Compare categories, show a trend</h1>
+  <script src="charts-tables.js"></script>
 
-    <row gap="16pt" flex="1">
-      <column class="card" flex="1">
-        <p class="card-title">Revenue by quarter ($M)</p>
-        <chart kind="column" flex="1" categories="Q1, Q2, Q3, Q4" show-values="true"
-               alt="Revenue by quarter. 2026 is above 2025 in every quarter.">
-          <series name="2025" color="neutral" values="12, 18, 24, 31" />
-          <series name="2026" color="primary" values="15, 22, 29, 38" />
-          <legend pos="bottom" />
+  <slide name="Column and line">
+    <h1>Wind and solar made {{ shares.world }}% of the world’s electricity in {{ YEAR }}, up from {{ shares.worldThen }}% in {{ BASE }}</h1>
+    <p class="lead">Every market below at least doubled its share in ten years. Solar overtook wind worldwide in {{ growth.passed }}.</p>
+
+    <row class="panels" flex="1">
+      <column class="panel" flex="1">
+        <p class="panel-title">Wind and solar share of generation, %</p>
+        <chart kind="column" flex="1" categories="{{ shares.categories }}"
+               alt="Wind and solar share of generation in {{ BASE }} and {{ YEAR }} for eight markets, led by {{ short(shares.leader.area) }} at {{ shares.leader.now.toFixed(1) }}%. The world reached {{ shares.world }}%.">
+          <series name="{{ BASE }}" color="neutral" values="{{ shares.then }}" />
+          <series name="{{ YEAR }}" color="primary" values="{{ shares.now }}" show-values="true" format="0" />
+          <ref-line axis="left" value="{{ shares.world }}" label="World {{ YEAR }}: {{ shares.world }}%" color="muted" />
+          <legend pos="top" />
         </chart>
       </column>
 
-      <column class="card" flex="1">
-        <p class="card-title">Active users (thousands)</p>
-        <chart kind="line" flex="1" categories="Jan, Feb, Mar, Apr, May, Jun"
-               alt="Active users grow from 40 to 88 thousand and pass the target of 60 in April.">
-          <series name="Users" color="teal" values="40, 46, 55, 61, 74, 88" />
-          <axis pos="left" title="Users (k)" min="0" max="100" />
-          <ref-line axis="left" value="60" label="Target" color="red" />
-          <callout series="0" point="3" dx="-70pt" dy="-40pt">Target passed</callout>
-          <legend visible="false" />
+      <column class="panel" flex="1">
+        <p class="panel-title">World generation from solar and wind, TWh</p>
+        <chart kind="line" flex="1" categories="{{ growth.years }}"
+               alt="World solar generation rose to {{ growth.solarNow }} TWh in {{ YEAR }} and passed wind, at {{ growth.windNow }} TWh, in {{ growth.passed }}.">
+          <series name="Solar" color="primary" values="{{ growth.solar }}" />
+          <series name="Wind" color="teal" values="{{ growth.wind }}" />
+          <callout series="0" point="{{ growth.passedAt }}" dx="-330pt" dy="50pt">Solar passes wind: {{ growth.solarNow }} against {{ growth.windNow }} TWh</callout>
+          <axis pos="bottom" label-interval="3" />
+          <legend pos="top" />
         </chart>
       </column>
     </row>
+    <p class="source">Source: Ember, Yearly Electricity Data (CC BY 4.0). EU is the 27 member states.</p>
+  </slide>
+
+  <slide name="Small multiples">
+    <h1>UK power-sector emissions fell {{ uk.emDrop }}% from {{ uk.first }} to {{ YEAR }}, while generation fell {{ uk.genDrop }}%</h1>
+    <p class="lead">Emissions are generation times carbon intensity. Intensity fell {{ uk.intDrop }}%, from {{ uk.intThen }} to {{ uk.intNow }} g per kWh, as coal and gas gave way to wind, solar and bioenergy.</p>
+
+    <row class="panels" flex="1">
+      <column flex="1" gap="10pt">
+        <column class="panel" flex="1">
+          <p class="panel-title">Generation, TWh</p>
+          <chart kind="column" flex="1" categories="{{ uk.years }}" gap-width="40"
+                 alt="UK electricity generation by year, {{ uk.first }} to {{ YEAR }}, down {{ uk.genDrop }}%.">
+            <series name="Generation (TWh)" color="primary" values="{{ uk.generation }}" />
+            <axis pos="bottom" label-interval="3" />
+            <legend visible="false" />
+          </chart>
+        </column>
+        <column class="panel" flex="1">
+          <p class="panel-title">Carbon intensity, g CO₂e per kWh</p>
+          <chart kind="line" flex="1" categories="{{ uk.years }}"
+                 alt="UK carbon intensity of electricity fell from {{ uk.intThen }} to {{ uk.intNow }} grams per kilowatt-hour.">
+            <series name="Carbon intensity (g/kWh)" color="teal" values="{{ uk.intensity }}" />
+            <axis pos="left" min="0" />
+            <axis pos="bottom" label-interval="3" />
+            <legend visible="false" />
+          </chart>
+        </column>
+      </column>
+
+      <column class="panel" flex="1">
+        <p class="panel-title">All three indexed, {{ uk.first }} = 100</p>
+        <chart kind="line" flex="1" categories="{{ uk.years }}"
+               alt="Indexed to {{ uk.first }} = 100, UK generation fell to {{ 100 - uk.genDrop }}, carbon intensity to {{ 100 - uk.intDrop }} and emissions to {{ 100 - uk.emDrop }}.">
+          <series name="Generation" color="primary" values="{{ uk.genIndex }}" label-points="{{ uk.lastPoint }}" />
+          <series name="Carbon intensity" color="teal" values="{{ uk.intIndex }}" label-points="{{ uk.lastPoint }}" />
+          <series name="Emissions" color="purple" values="{{ uk.emIndex }}" label-points="{{ uk.lastPoint }}" />
+          <axis pos="left" min="0" max="120" major-interval="20" />
+          <axis pos="bottom" label-interval="3" />
+          <legend pos="top" />
+        </chart>
+      </column>
+    </row>
+    <p class="source">Source: Ember, Yearly Electricity Data (CC BY 4.0). Carbon intensity is power-sector emissions (Mt CO₂e) divided by generation (TWh).</p>
   </slide>
 
   <slide name="Combo and trendline">
-    <p class="kicker">Charts</p>
-    <h1>Two scales on one chart</h1>
-    <p class="note">Revenue is columns on the left axis. Margin is a line on the right axis. The dashed line is a fitted trend.</p>
+    <h1>Germany has used more electricity than it generated every year since {{ de.since }}</h1>
+    <p class="lead">Generation fell {{ de.genDrop }}% from its {{ de.peakYear }} peak while demand fell {{ de.demandDrop }}%. Net imports covered {{ de.imports }} TWh of demand in {{ YEAR }}.</p>
 
-    <chart flex="1" kind="combo" categories="Q1, Q2, Q3, Q4"
-           alt="Revenue grows from 42 to 96 million while gross margin rises from 51 to 63 percent.">
-      <series name="Revenue ($M)" kind="column" color="primary" values="42, 58, 74, 96" show-values="true">
+    <chart flex="1" kind="combo" categories="{{ de.years }}"
+           alt="Germany's electricity generation and demand in TWh from {{ de.years.split(', ')[0] }} to {{ YEAR }}. Demand has been above generation since {{ de.since }}.">
+      <series name="Generation (TWh)" kind="column" color="primary" values="{{ de.generation }}">
         <trendline type="linear" color="navy" display-r2 />
       </series>
-      <series name="Gross margin (%)" kind="line" axis="right" color="teal" values="51, 54, 59, 63" />
-      <axis pos="left" title="Revenue ($M)" />
-      <axis pos="right" title="Margin (%)" gridlines="false" />
-      <legend pos="bottom" />
+      <series name="Demand (TWh)" kind="line" color="purple" values="{{ de.demand }}" />
+      <axis pos="left" title="TWh" min="0" max="700" major-interval="100" />
+      <legend pos="top" />
     </chart>
+    <p class="source">Source: Ember, Yearly Electricity Data (CC BY 4.0). Demand is generation plus net imports. The dashed line is a linear trend fitted to generation.</p>
   </slide>
 
-  <slide name="Share and stacks">
-    <p class="kicker">Charts</p>
-    <h1>Parts of a whole, with a centre label</h1>
+  <slide name="Parts of a whole">
+    <h1>Fossil fuels made {{ mix.worldFossil }}% of the world’s electricity in {{ YEAR }}; {{ mix.cleanest }}’s mix was {{ mix.cleanestFossil }}% fossil</h1>
 
-    <row gap="16pt" flex="1">
-      <column class="card" flex="1">
-        <p class="card-title">Revenue mix</p>
-        <stack flex="1">
-          <chart kind="doughnut" hole="65" alt="Revenue mix: product 62 percent, services 25, licences 13.">
-            <series labels="Product, Services, Licences" colors="primary, purple, teal" values="62, 25, 13" show-values="true" label-color="white" />
-            <legend pos="bottom" />
-          </chart>
-          <column align="center" justify="center">
-            <p class="center-num">$38M</p>
-            <p class="note">Q4 total</p>
+    <row class="panels" flex="1">
+      <column class="panel" width="400pt">
+        <p class="panel-title">World generation by source, {{ YEAR }}</p>
+        <row flex="1" gap="16pt">
+          <stack width="210pt">
+            <chart kind="doughnut" hole="62" alt="World electricity generation in {{ YEAR }}: fossil fuels {{ mix.worldFossil }}%, then hydro, solar, nuclear, wind and bioenergy.">
+              <series labels="{{ mix.labels }}" colors="{{ mix.colors }}" values="{{ mix.world }}" />
+              <legend visible="false" />
+            </chart>
+            <column align="center" justify="center">
+              <p class="hole-value">{{ mix.total }}</p>
+              <p class="hole-label">TWh</p>
+            </column>
+          </stack>
+          <column class="key" flex="1">
+            <row class="key-row" p-for="k in mix.key">
+              <legend-item color="{{ k.color }}">{{ k.name }}</legend-item>
+              <spacer />
+              <p class="key-value">{{ k.share }}%</p>
+            </row>
           </column>
-        </stack>
+        </row>
       </column>
 
-      <column class="card" flex="1">
-        <p class="card-title">Stacked: effort by team</p>
-        <chart kind="stacked-bar" flex="1" gap-width="60" alt="Effort by team split into build, fix and plan.">
-          <categories>Platform, Mobile, Data</categories>
-          <series name="Build" color="primary" values="8, 5, 6" />
-          <series name="Fix" color="orange" values="3, 4, 2" />
-          <series name="Plan" color="neutral" values="2, 2, 3" />
-          <datalabels visible="true" color="white" />
+      <column class="panel" flex="1">
+        <p class="panel-title">Generation mix by market, {{ YEAR }}, %</p>
+        <chart kind="stacked-bar-100" flex="1" gap-width="45" categories="{{ mix.categories }}"
+               alt="Generation mix in {{ YEAR }} for ten markets, from {{ mix.cleanest }} at {{ mix.cleanestFossil }}% fossil to {{ mix.dirtiest }} at {{ mix.dirtiestFossil }}% fossil.">
+          <series p-for="(s, i) in mix.series" name="{{ s.name }}" color="{{ s.color }}" values="{{ s.values }}"
+                  show-values="{{ i === 0 }}" format="0" label-color="text" />
           <legend pos="bottom" />
         </chart>
       </column>
     </row>
+    <p class="source">Source: Ember, Yearly Electricity Data (CC BY 4.0). Bars are labelled with the fossil share.</p>
   </slide>
 
-  <slide name="Uncertainty and relationships">
-    <p class="kicker">Charts</p>
-    <h1>Error bars and fitted curves</h1>
+  <slide name="Stacked area">
+    <h1>UK coal generation fell from {{ ukMix.coalThen }} TWh in {{ ukMix.first }} to {{ ukMix.coalNow }} TWh in {{ YEAR }}</h1>
 
-    <row gap="16pt" flex="1">
-      <column class="card" flex="1">
-        <p class="card-title">Measured latency (ms), custom error bars</p>
-        <chart kind="column" flex="1" categories="Run A, Run B, Run C"
-               alt="Latency of three runs with individual error bars.">
-          <series name="Latency" color="primary" values="120, 135, 128">
-            <error-bars type="custom" plus="8, 12, 6" minus="5, 9, 4" />
+    <row class="panels" flex="1">
+      <column class="panel" flex="1">
+        <p class="panel-title">UK generation by source, TWh</p>
+        <chart kind="stacked-area" flex="1" categories="{{ ukMix.years }}"
+               alt="UK generation by source, {{ ukMix.first }} to {{ YEAR }}. Coal shrinks to almost nothing while wind, solar and bioenergy grow.">
+          <series p-for="s in ukMix.series" name="{{ s.name }}" color="{{ s.color }}" values="{{ s.values }}" />
+          <legend pos="bottom" />
+        </chart>
+      </column>
+      <column class="facts">
+        <column class="fact">
+          <p class="fact-value">{{ ukMix.totalNow }} TWh</p>
+          <p class="fact-label">Total generation in {{ YEAR }}, down {{ ukMix.totalDrop }}% from {{ ukMix.totalThen }} TWh in {{ ukMix.first }}</p>
+        </column>
+        <column class="fact">
+          <p class="fact-value">{{ ukMix.wsNow }} TWh</p>
+          <p class="fact-label">Wind and solar in {{ YEAR }}, {{ ukMix.wsShare }}% of the mix, up from {{ ukMix.wsThen }} TWh</p>
+        </column>
+        <column class="fact">
+          <p class="fact-value">{{ ukMix.renewNow }}%</p>
+          <p class="fact-label">Renewable share of generation in {{ YEAR }}, up from {{ ukMix.renewThen }}%</p>
+        </column>
+      </column>
+    </row>
+    <p class="source">Source: Ember, Yearly Electricity Data (CC BY 4.0). Renewables are hydro, wind, solar, bioenergy and other renewables.</p>
+  </slide>
+
+  <slide name="Log axis">
+    <h1>On a log axis equal slopes mean equal growth: China and India both grew solar about {{ solar.rate }}% a year</h1>
+    <p class="lead">Average annual growth, {{ BASE }} to {{ YEAR }}: {{ solar.rates }}. On the linear axis only China’s growth is visible.</p>
+
+    <row class="panels" flex="1">
+      <column class="panel" flex="1">
+        <p class="panel-title">Solar generation, TWh, linear axis</p>
+        <chart kind="line" flex="1" categories="{{ solar.years }}"
+               alt="Solar generation in China, the US, the EU and India on a linear axis. China's line dwarfs the others.">
+          <series p-for="s in solar.series" name="{{ s.name }}" color="{{ s.color }}" values="{{ s.values }}" />
+          <legend pos="top" />
+        </chart>
+      </column>
+      <column class="panel" flex="1">
+        <p class="panel-title">The same data, log axis</p>
+        <chart kind="line" flex="1" categories="{{ solar.years }}"
+               alt="The same solar generation on a log axis. China's and India's lines rise with the same slope.">
+          <series p-for="s in solar.series" name="{{ s.name }}" color="{{ s.color }}" values="{{ s.values }}" label-points="{{ s.label ? solar.lastPoint : '' }}" format="#,##0" />
+          <axis pos="left" scale="log" min="1" max="10000" />
+          <!-- The plot stops short of the right edge, so the end labels sit beside their points,
+               and starts below the legend: the fractions are of the whole chart -->
+          <plot-area x="0.09" y="0.09" w="0.83" h="0.84" />
+          <legend pos="top" />
+        </chart>
+      </column>
+    </row>
+    <p class="source">Source: Ember, Yearly Electricity Data (CC BY 4.0). Growth is the compound annual rate.</p>
+  </slide>
+
+  <slide name="Waterfall">
+    <h1>UK generation fell {{ bridge.drop }} TWh from {{ bridge.from }} to {{ bridge.to }}: fossil fuels and nuclear lost {{ bridge.fall }} TWh, renewables added {{ bridge.rise }}</h1>
+
+    <row class="panels" flex="1">
+      <column class="panel" flex="1">
+        <p class="panel-title">Change in UK generation by source, TWh</p>
+        <chart kind="waterfall" flex="1"
+               alt="UK generation falls from {{ bridge.start }} TWh in {{ bridge.from }} to {{ bridge.end }} TWh in {{ bridge.to }}. Coal, gas and nuclear fall; wind, bioenergy and solar rise.">
+          <item label="{{ bridge.from }}" value="{{ bridge.start }}" total />
+          <item p-for="i in bridge.items" label="{{ i.label }}" value="{{ i.value }}" />
+          <item label="{{ bridge.to }}" value="{{ bridge.end }}" total />
+        </chart>
+      </column>
+      <column class="facts">
+        <column class="fact">
+          <p class="fact-value">{{ bridge.fossil }} TWh</p>
+          <p class="fact-label">Coal, gas and other fossil fuels</p>
+        </column>
+        <column class="fact">
+          <p class="fact-value">{{ bridge.nuclear }} TWh</p>
+          <p class="fact-label">Nuclear</p>
+        </column>
+        <column class="fact">
+          <p class="fact-value">{{ bridge.renewables }} TWh</p>
+          <p class="fact-label">Wind, solar, bioenergy, hydro and other renewables</p>
+        </column>
+      </column>
+    </row>
+    <p class="source">Source: Ember, Yearly Electricity Data (CC BY 4.0). Other sources are other fossil fuels, hydro and other renewables.</p>
+  </slide>
+
+  <slide name="Error bars">
+    <h1>{{ income.tieCount }} of the ten smallest states cannot be ranked: their median incomes are within ${{ income.spread }} of each other</h1>
+    <p class="lead">Each bar shows the {{ ACS_YEAR }} one-year survey estimate and its published 90% margin of error. No gap among {{ income.tie }} is statistically significant at the 90% level.</p>
+
+    <row class="panels" flex="1">
+      <column class="panel" flex="3">
+        <p class="panel-title">Median household income, ten least-populous states, $ thousands</p>
+        <chart kind="bar" flex="1" categories="{{ income.states }}" gap-width="50"
+               alt="Median household income in the ten least-populous states with 90% margins of error. {{ income.tie }} overlap.">
+          <series name="Median household income ($ thousands)" color="primary" values="{{ income.stateValues }}">
+            <error-bars type="custom" plus="{{ income.stateMoe }}" minus="{{ income.stateMoe }}" />
           </series>
+          <axis pos="bottom" min="0" max="120" major-interval="20" />
           <legend visible="false" />
         </chart>
       </column>
-
-      <column class="card" flex="1">
-        <p class="card-title">Response time (ms) by load, polynomial fit</p>
-        <chart kind="line" flex="1" categories="1k, 2k, 3k, 4k, 5k, 6k"
-               alt="Response time grows faster than load; a polynomial trendline follows the points.">
-          <series name="Response time" color="teal" values="2.1, 3.9, 7.8, 14.2, 25.1, 41.0">
-            <trendline type="polynomial" order="2" color="navy" display-eq />
+      <column class="panel" flex="2">
+        <p class="panel-title">New York City boroughs, $ thousands</p>
+        <chart kind="column" flex="1" categories="{{ income.boroughs }}" gap-width="60"
+               alt="Median household income in the five New York City boroughs with 90% margins of error. {{ income.widest }} has the widest margin, ±${{ income.widestMoe }}.">
+          <series name="Median household income ($ thousands)" color="primary" values="{{ income.boroughValues }}">
+            <error-bars type="custom" plus="{{ income.boroughMoe }}" minus="{{ income.boroughMoe }}" />
           </series>
+          <axis pos="left" min="0" max="140" major-interval="20" />
+          <legend visible="false" />
+        </chart>
+        <p class="panel-note">{{ income.widest }}, the least populous borough, has the widest margin of error: plus or minus ${{ income.widestMoe }}, {{ income.ratio }} times {{ income.largest }}’s.</p>
+      </column>
+    </row>
+    <p class="source">Source: US Census Bureau, {{ ACS_YEAR }} American Community Survey 1-year estimates, tables B19013 and B01003. In {{ ACS_YEAR }} inflation-adjusted dollars.</p>
+  </slide>
+
+  <slide name="Fitted curve">
+    <h1>CO₂ at Mauna Loa rose {{ co2.lastRate }} ppm a year in the latest decade, {{ co2.speedup }} times the rate from {{ co2.first }} to {{ co2.first + 10 }}</h1>
+    <p class="lead">The annual mean rose from {{ co2.start }} ppm in {{ co2.first }} to {{ co2.end }} ppm in {{ co2.last }}. A straight line would miss the upward bend; a second-order polynomial follows it.</p>
+
+    <row class="panels" flex="1">
+      <column class="panel" flex="3">
+        <p class="panel-title">Annual mean CO₂, ppm, every fifth year</p>
+        <chart kind="line" flex="1" categories="{{ co2.years }}"
+               alt="Annual mean CO2 at Mauna Loa every fifth year from {{ co2.first }} to {{ co2.last }}, rising from {{ co2.start }} to {{ co2.end }} ppm along a curve that steepens.">
+          <series name="CO₂ (ppm)" color="primary" values="{{ co2.values }}">
+            <trendline type="polynomial" order="2" color="navy" display-r2 />
+          </series>
+          <axis pos="left" min="320" max="440" major-interval="20" />
+          <legend visible="false" />
+        </chart>
+      </column>
+      <column class="panel" flex="2">
+        <p class="panel-title">Average annual rise by decade, ppm per year</p>
+        <chart kind="column" flex="1" categories="{{ co2.decades }}" show-values="true" format="0.00" gap-width="50"
+               alt="The average annual rise in CO2 by decade, from {{ co2.firstRate }} ppm per year in {{ co2.firstDecade }} to {{ co2.lastRate }} in {{ co2.lastDecade }}, the fastest.">
+          <series name="Rise (ppm per year)" color="primary" values="{{ co2.rates }}" />
+          <axis pos="left" min="0" max="3" major-interval="0.5" />
           <legend visible="false" />
         </chart>
       </column>
     </row>
+    <p class="source">Source: NOAA Global Monitoring Laboratory, Mauna Loa annual mean CO₂ (public domain). Decades run from one annual mean to the one ten years later.</p>
   </slide>
 
   <slide name="Tables">
-    <p class="kicker">Tables</p>
-    <h1>Native tables</h1>
+    <h1>The ten largest producers generated {{ producers.topShare }}% of the world’s electricity in {{ YEAR }}</h1>
 
-    <row gap="16pt" flex="1" align="start">
-      <table flex="2" borders="horizontal" header-fill="surface" zebra col-widths="2, 1, 1">
-        <thead><tr><th>Region</th><th align="right">Revenue</th><th align="right">Growth</th></tr></thead>
+    <row gap="24pt" flex="1" align="start">
+      <table flex="3" height="380pt" borders="horizontal" header-fill="surface">
+        <caption>Electricity generation by country, {{ YEAR }}</caption>
+        <colgroup><col width="20%" /><col width="14%" /><col width="15%" /><col width="15%" /><col width="14%" /><col width="22%" /></colgroup>
+        <thead>
+          <tr><th scope="col">Country</th><th scope="col" align="right">TWh</th><th scope="col" align="right">World share</th><th scope="col" align="right">Since {{ BASE }}</th><th scope="col" align="right">Fossil</th><th scope="col" align="right">Wind and solar</th></tr>
+        </thead>
         <tbody>
-          <tr><td>EMEA</td><td align="right">$4.2M</td><td align="right" color="green">+12%</td></tr>
-          <tr><td>APAC</td><td align="right">$2.4M</td><td align="right" color="green">+31%</td></tr>
-          <tr><td>Americas</td><td align="right">$4.8M</td><td align="right" color="red">-3%</td></tr>
-          <tr><td colspan="3" bg="surface"><i>Growth is year over year. Figures are unaudited.</i></td></tr>
+          <tr p-for="r in producers.rows"><th scope="row">{{ r.name }}</th><td align="right">{{ r.twh }}</td><td align="right">{{ r.share }}%</td><td align="right">{{ r.growth }}%</td><td align="right">{{ r.fossil }}%</td><td align="right">{{ r.ws }}%</td></tr>
         </tbody>
+        <tfoot>
+          <tr><th scope="row">{{ producers.top.name }}</th><td align="right">{{ producers.top.twh }}</td><td align="right">{{ producers.top.share }}%</td><td align="right">{{ producers.top.growth }}%</td><td align="right">{{ producers.top.fossil }}%</td><td align="right">{{ producers.top.ws }}%</td></tr>
+          <tr><th scope="row">{{ producers.world.name }}</th><td align="right">{{ producers.world.twh }}</td><td align="right">100.0%</td><td align="right">{{ producers.world.growth }}%</td><td align="right">{{ producers.world.fossil }}%</td><td align="right">{{ producers.world.ws }}%</td></tr>
+        </tfoot>
       </table>
 
-      <table flex="1" borders="all" header-fill="primary" col-widths="1, 1, 1">
-        <thead><tr><th color="white">Team</th><th color="white" align="center">H1</th><th color="white" align="center">H2</th></tr></thead>
+      <table flex="2" height="380pt" borders="all" header-fill="primary" col-widths="3, 4, 3, 3">
+        <caption>UK generation by source, TWh</caption>
+        <thead><tr><th color="white" colspan="2">Source</th><th color="white" align="right">{{ ukGroups.from }}</th><th color="white" align="right">{{ ukGroups.to }}</th></tr></thead>
         <tbody>
-          <tr><td rowspan="2">Platform</td><td align="center">4</td><td align="center">6</td></tr>
-          <tr><td align="center">5</td><td align="center">7</td></tr>
-          <tr><td>Data</td><td align="center">3</td><td align="center">3</td></tr>
+          <tr p-for="(l, i) in ukGroups.fossil"><td p-if="i === 0" rowspan="{{ ukGroups.fossil.length }}" valign="top">Fossil</td><td>{{ l.label }}</td><td align="right">{{ l.then }}</td><td align="right">{{ l.now }}</td></tr>
+          <tr p-for="(l, i) in ukGroups.clean"><td p-if="i === 0" rowspan="{{ ukGroups.clean.length }}" valign="top">Low-carbon</td><td>{{ l.label }}</td><td align="right">{{ l.then }}</td><td align="right">{{ l.now }}</td></tr>
         </tbody>
+        <tfoot><tr><td colspan="2"><b>Total</b></td><td align="right"><b>{{ ukGroups.total.then }}</b></td><td align="right"><b>{{ ukGroups.total.now }}</b></td></tr></tfoot>
       </table>
     </row>
+    <p class="source">Source: Ember, Yearly Electricity Data (CC BY 4.0). Change since {{ BASE }} is in total generation. Ten largest by {{ YEAR }} generation.</p>
   </slide>
 
   <slide name="Table versus chart">
-    <p class="kicker">Before and after</p>
-    <h1>Same data, two readings</h1>
-    <p class="note">The table gives exact values. The chart shows at a glance that Americas and EMEA are similar and APAC is about half of either.</p>
+    <h1>{{ producers.first }} generated {{ producers.ratio12 }} times as much electricity as the {{ producers.second }} in {{ YEAR }}, and the {{ producers.second }} {{ producers.ratio23 }} times as much as {{ producers.third }}</h1>
+    <p class="lead">The same six numbers twice. The table gives exact values; the bar chart shows the ratios at a glance.</p>
 
-    <row gap="16pt" flex="1" align="start">
-      <table flex="1" borders="horizontal" header-fill="surface" col-widths="2, 1">
-        <thead><tr><th>Region</th><th align="right">Revenue ($M)</th></tr></thead>
+    <row class="panels" flex="1" align="start">
+      <table flex="2" height="330pt" borders="horizontal" header-fill="surface" col-widths="3, 2">
+        <thead><tr><th scope="col">Country</th><th scope="col" align="right">Generation, TWh</th></tr></thead>
         <tbody>
-          <tr><td>EMEA</td><td align="right">4.2</td></tr>
-          <tr><td>APAC</td><td align="right">2.4</td></tr>
-          <tr><td>Americas</td><td align="right">4.8</td></tr>
+          <tr p-for="r in producers.six"><td>{{ r.name }}</td><td align="right">{{ r.twh }}</td></tr>
         </tbody>
       </table>
 
-      <chart kind="bar" flex="1" height="200pt" categories="Americas, EMEA, APAC" show-values="true"
-             alt="Revenue by region in millions: Americas 4.8, EMEA 4.2, APAC 2.4.">
-        <series name="Revenue ($M)" color="primary" values="4.8, 4.2, 2.4" />
+      <chart kind="bar" flex="3" height="330pt" categories="{{ sixUp.categories }}" show-values="true" format="#,##0" gap-width="45"
+             alt="Electricity generation in {{ YEAR }} for the six largest producers, from {{ producers.first }} at the top to {{ producers.six[5].name }} at the bottom.">
+        <series name="Generation (TWh)" color="primary" values="{{ sixUp.values }}" />
+        <axis pos="bottom" visible="false" />
         <legend visible="false" />
       </chart>
     </row>
+    <p class="source">Source: Ember, Yearly Electricity Data (CC BY 4.0).</p>
   </slide>
 
   <slide name="In-cell visuals">
-    <p class="kicker">Tables</p>
-    <h1>Data bars and sparklines in cells</h1>
+    <h1>{{ trend.leader.name }} got {{ trend.leader.now }}% of its electricity from wind and solar in {{ YEAR }}, {{ trend.ratio }} times the world share</h1>
 
-    <table col-widths="2, 1, 2, 2" borders="horizontal" header-fill="surface" width="860pt" height="180pt">
-      <thead><tr><th>Team</th><th align="right">SLA met</th><th>Progress</th><th>Last five weeks</th></tr></thead>
+    <table col-widths="2, 1.3, 3, 3, 1.5" borders="horizontal" header-fill="surface" zebra width="880pt" height="400pt">
+      <thead><tr><th scope="col">Market</th><th scope="col" align="right">{{ YEAR }}</th><th scope="col">Share of generation, 0 to 50%</th><th scope="col">{{ BASE }} to {{ YEAR }}</th><th scope="col" align="right">Change, pts</th></tr></thead>
       <tbody>
-        <tr>
-          <td>Support</td><td align="right">91%</td>
-          <td><data-bar value="91" max="100" color="primary" track="#DBEAFE" /></td>
-          <td><sparkline values="78,84,83,88,91" color="primary" /></td>
-        </tr>
-        <tr>
-          <td>Billing</td><td align="right">84%</td>
-          <td><data-bar value="84" max="100" color="teal" track="#CCFBF1" /></td>
-          <td><sparkline values="90,88,86,85,84" color="teal" /></td>
-        </tr>
-        <tr>
-          <td>Onboarding</td><td align="right">72%</td>
-          <td><data-bar value="72" max="100" color="orange" track="#FFEDD5" /></td>
-          <td><sparkline values="60,64,70,69,72" color="orange" /></td>
+        <tr p-for="r in trend.rows">
+          <td>{{ r.name }}</td><td align="right">{{ r.now }}%</td>
+          <td><data-bar value="{{ r.now }}" max="50" color="primary" track="border" /></td>
+          <td><sparkline values="{{ r.points }}" color="primary" /></td>
+          <td align="right">{{ r.rise }}</td>
         </tr>
       </tbody>
     </table>
+    <spacer />
+    <p class="source">Source: Ember, Yearly Electricity Data (CC BY 4.0). Wind and solar share of total generation. EU is the 27 member states. Sparklines share no scale; each shows one market’s own trend.</p>
   </slide>
 </deck>

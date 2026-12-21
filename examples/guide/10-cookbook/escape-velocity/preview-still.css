@@ -1,0 +1,5 @@
+/* For still previews of a scene only, such as the docs images:
+   scripts/docs-images/guide-6-10.tsv passes it with css=… (build --css).
+   A still frame shows every caption of the scene at once, stacked on one line.
+   Keep the first, as at the start of the scene. The film itself never loads this file. */
+.caption + .caption { opacity: 0; }

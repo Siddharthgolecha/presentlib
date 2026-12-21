@@ -27,7 +27,7 @@ const FLOWCHARTS: &[&str] = &[
     "A --> B --> C --> D\nD -->|retry| A",
     // A labelled diamond with three outputs.
     "A[Start] --> B{Route?}\nB -->|fast| C[Express]\nB -->|slow| D[Standard]\nB -->|hold| E[Review]\nC --> F[Done]\nD --> F\nE --> F",
-    // The pitch-deck diagram.
+    // A decision with a merge after both branches (from the former pitch-deck example).
     "A[Problem] --> B[Solution]\nB --> C{Conflict?}\nC -->|yes| D[Resolve]\nC -->|no| E[Timeline]\nD --> E",
 ];
 const DIRECTIONS: &[&str] = &["TD", "TB", "BT", "LR", "RL"];

@@ -1,38 +1,27 @@
-:root {
-  --surface: #F7F8FA;
-  --border: #E0E0E0;
-  --muted: #525252;
-}
+/* Chart gallery. White slides, one type scale, and every colour a theme token, so the gallery
+   follows the deck theme. Each card stacks a finding, the markup that draws it, the chart and
+   its source. A dataset keeps its colours on every card: earlier years are grey (subtle) and
+   the latest are primary; fossil fuels navy, nuclear purple, renewables teal; ratings use the
+   status tokens green, orange and red, always with a label. */
 
-slide {
-  padding: 20pt 28pt;
-  gap: 12pt;
-}
+slide { padding: 18pt 26pt 10pt; gap: 8pt; background: background; }
+h1 { font-size: 20pt; line-height: 1.15; color: text; }
 
-.title {
-  font-size: 28pt;
-  font-weight: bold;
+.cards {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  grid-template-rows: 1fr 1fr;
+  gap: 10pt 12pt;
 }
+.card { border: 0.75pt solid border; border-radius: 5pt; padding: 8pt 10pt 6pt; gap: 2pt; }
+.card-title { font-size: 10.5pt; font-weight: bold; line-height: 1.2; color: text; }
+.markup { font-size: 8.5pt; line-height: 1.2; color: muted; }
+.card-source { font-size: 7.5pt; line-height: 1.25; color: muted; }
+.footer { font-size: 7.5pt; line-height: 1.3; color: muted; }
 
-.sub {
-  font-size: 13pt;
-  color: var(--muted);
-}
-
-.chart-card {
-  background: var(--surface);
-  border: 1pt solid var(--border);
-  border-radius: 8pt;
-  padding: 10pt 12pt;
-  gap: 4pt;
-  height: 212pt;
-}
-
-chart {
-  height: 168pt;
-}
-
-.card-title {
-  font-size: 13pt;
-  font-weight: bold;
-}
+/* The doughnut card: total in the hole, and a key of shares beside it. */
+.hole-value { font-size: 15pt; font-weight: bold; line-height: 1.1; color: text; text-align: center; }
+.hole-label { font-size: 8.5pt; color: muted; text-align: center; }
+.key { gap: 5pt; justify-content: center; }
+.key-row { align-items: center; gap: 4pt; }
+.key-value { font-size: 9.5pt; font-weight: bold; color: text; }
