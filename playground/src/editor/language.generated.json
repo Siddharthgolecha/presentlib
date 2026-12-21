@@ -47210,7 +47210,7 @@
     },
     {
       "name": "flex-direction",
-      "description": "CSS property flex-direction",
+      "description": "Rows follow the inherited inline direction.",
       "values": [
         "column",
         "row"
@@ -47787,7 +47787,7 @@
     },
     {
       "name": "text-align",
-      "description": "Inherited.",
+      "description": "Inherited. `start` and `end` follow the text direction.",
       "values": [
         "center",
         "end",
