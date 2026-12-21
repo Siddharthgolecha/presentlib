@@ -45,12 +45,16 @@
     <h1>SLS lifted off with 15% more thrust than Saturn V</h1>
     <row class="body">
       <column class="text">
-        <grid columns="2" class="facts rocket-facts">
-          <column class="card"><p class="stat">{{ fig.slsHeightM }} m</p><p class="small">tall, taller than the Statue of Liberty</p></column>
-          <column class="card"><p class="stat">{{ fig.slsMassT }} t</p><p class="small">fuelled at liftoff</p></column>
-          <column class="card"><p class="stat">{{ fig.slsThrustMn }} MN</p><p class="small">maximum thrust</p></column>
-          <column class="card"><p class="stat">{{ A.sls.moonPayloadT }}+ t</p><p class="small">that it can send toward the Moon</p></column>
-        </grid>
+        <column class="rocket-facts">
+          <row>
+            <column class="card"><p class="stat">{{ fig.slsHeightM }} m</p><p class="small">tall, taller than the Statue of Liberty</p></column>
+            <column class="card"><p class="stat">{{ fig.slsMassT }} t</p><p class="small">fuelled at liftoff</p></column>
+          </row>
+          <row>
+            <column class="card"><p class="stat">{{ fig.slsThrustMn }} MN</p><p class="small">maximum thrust</p></column>
+            <column class="card"><p class="stat">{{ A.sls.moonPayloadT }}+ t</p><p class="small">that it can send toward the Moon</p></column>
+          </row>
+        </column>
         <column class="card" flex="1">
           <h3>Block 1, the version that flew</h3>
           <ul class="steps">
